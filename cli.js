@@ -593,6 +593,9 @@ async function loadCliExtensions(workspace) {
 const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
 // --bare / --safe-mode / --restricted (set once at start).
 let CLI_PROFILE = '';
+// --permission-prompt-tool: approvals go to that tool (or to stdio), so the terminal draws no approval box of its own. Set
+// in main() like CLI_PROFILE: the turn loop has no opts of its own, and reading opts there threw for every approval box.
+let PERM_TOOL = '';
 const RESTRICTED_OFF = new Set(['run_command', 'manage_task', 'package_app', 'web_fetch', 'web_interact', 'web_search', 'find_images', 'delegate_task', 'manage_mcp', 'schedule_task', 'lsp']);
 const profileTools = (list) => (CLI_PROFILE === 'restricted' ? list.filter((t) => !RESTRICTED_OFF.has(t.name) && !t.name.startsWith('rea_') && !t.name.startsWith('mcp_'))
   : CLI_PROFILE ? list.filter((t) => !t.name.startsWith('mcp_') && t.name !== 'manage_mcp') : list);
@@ -1511,7 +1514,7 @@ function cliNextStep(box) {
   const lines = [...(recap ? wrap(recap).map((l) => `${box.by === 'harness' ? C.muted : C.text}${l}${C.reset}`) : [])];
   if (box.ask) lines.push(...wrap(box.ask).map((l) => `${C.bold}${C.text}${l}${C.reset}`), ...(box.actions || []).map((x, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${x}${C.reset}${i === 0 ? ` ${C.dim}(recommended)${C.reset}` : ''}`));
   if (!lines.length) return;
-  console.log(`\n${C.rule}\u256d\u2500${C.reset} ${C.dim}Next step${C.reset}\n${lines.map((l) => `${C.rule}\u2502${C.reset} ${l}`).join('\n')}\n${C.rule}\u2570\u2500${C.reset}${box.ask && box.actions?.length ? ` ${C.dim}type 1${box.actions.length > 1 ? ' or 2' : ''} to answer${C.reset}` : ''}`);
+  console.log(`\n${C.rule}\u256d\u2500${C.reset} ${C.dim}Next Step${C.reset}\n${lines.map((l) => `${C.rule}\u2502${C.reset} ${l}`).join('\n')}\n${C.rule}\u2570\u2500${C.reset}${box.ask && box.actions?.length ? ` ${C.dim}type 1${box.actions.length > 1 ? ' or 2' : ''} to answer${C.reset}` : ''}`);
   cliNextActions = box.ask ? [...(box.actions || [])] : [];
 }
 // The harness's own tools in the terminal: the task list, a question, a memory, earlier chats and helpers.
@@ -1746,7 +1749,7 @@ let cliInteractive = false;
 // -> { ready: true } once gh is there and signed in, else { why }.
 async function cliAskGitHub(guide, askFn, signal) {
   if (!guide?.installed) {
-    const yes = await askFn(`${C.warn}This step needs GitHub CLI (gh), and it isn't installed. Download and install it now? (y/N): ${C.reset}`, signal, { tool: 'install_github_cli', input: { program: 'GitHub CLI' }, reason: 'This step needs GitHub CLI (gh), and it isn’t installed on this PC', eachTime: true });
+    const yes = await askFn(`${C.warn}This step needs GitHub CLI (gh), and it isn’t installed. Download and install it now? (y/N): ${C.reset}`, signal, { tool: 'install_github_cli', input: { program: 'GitHub CLI' }, reason: 'This step needs GitHub CLI (gh), and it isn’t installed on this PC', eachTime: true });
     if (!yes) return { why: 'GitHub CLI is not installed, and they did not say yes to installing it now.' };
     console.log(`${C.dim}(Installing GitHub CLI…)${C.reset}`);
     const r = await srv.installGhCli();
@@ -1977,7 +1980,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (!vaults.length && !(await obsidianInstalled(true))) {
       const plan = await obsidianPlan();
       const page = `Download it from ${OBSIDIAN_DOWNLOAD.page}, create a vault in it, then ask me again.`;
-      if (!plan.can || !await askFn(`${C.warn}Obsidian isn't installed on this PC, and notes are made for it. Install it now${plan.size ? ` (${plan.size})` : ''}? (y/N): ${C.reset}`, signal, { tool: 'install_obsidian', input: { program: 'Obsidian' }, reason: 'Downloads and installs Obsidian, the notes app', eachTime: true })) return done(`Obsidian isn't installed on this PC, so no note was made. ${page}`);
+      if (!plan.can || !await askFn(`${C.warn}Obsidian isn’t installed on this PC, and notes are made for it. Install it now${plan.size ? ` (${plan.size})` : ''}? (y/N): ${C.reset}`, signal, { tool: 'install_obsidian', input: { program: 'Obsidian' }, reason: 'Downloads and installs Obsidian, the notes app', eachTime: true })) return done(`Obsidian isn’t installed on this PC, so no note was made. ${page}`);
       console.log(`${C.dim}(Installing Obsidian. This can take a few minutes.)${C.reset}`);
       const r = await installObsidian({ dataDir: srv.DATA });
       if (!r.ok) return done(`Installing Obsidian didn't work: ${String(r.output).split('\n').slice(-1)[0]}. ${page}`);
@@ -2087,7 +2090,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (permHook?.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'hook', by: 'hook' });
     if (reason && permHook?.decision !== 'allow') {
       const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
-      if (box.banner && !opts.permTool) console.log(box.banner);
+      if (box.banner && !PERM_TOOL) console.log(box.banner);
       if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
       const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime: asksEachTime(tc.name, perm) });
       if (!ok) {
@@ -2451,10 +2454,10 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     await runTurnLoop(host, t);
   } catch (e) {
     live?.stop(); live?.end();
-    if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
+    if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped${C.reset}`); return; }
     throw e;
   }
-  if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
+  if (signal?.aborted) { console.log(`${C.warn}Stopped${C.reset}`); return; }
   // A turn that ended another way (a call that ends it, out of steps) still tells your Stop hooks (not waited for).
   if (!helper && !t.stopHookRan) cliHooks('Stop', { session_id: rec?.id || 'cli', last_message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 20000) }, workspace).catch(() => {});
   // Not read in time: a message is the next one by itself, the rest goes with it.
@@ -2486,10 +2489,10 @@ async function cliUpgrade(opts) {
   const name = st.remote?.tag || 'A newer release';
   if (st.state === 'off') { console.log('The update check is off (Settings → General → Check for Updates).'); return 0; }
   if (st.state === 'current') { console.log(`${C.ok}Up to date${C.reset} ${C.muted}(${short(st.local?.commit)}, GitHub has no newer release)${C.reset}`); return 0; }
-  if (st.state === 'pending') { console.log(`${name} is out${commits}, but its checks haven't all finished${st.checks?.waiting?.length ? ` (${st.checks.waiting.join(', ')})` : ''}. Try again in a few minutes.`); return 0; }
+  if (st.state === 'pending') { console.log(`${name} is out${commits}, but its checks haven’t all finished${st.checks?.waiting?.length ? ` (${st.checks.waiting.join(', ')})` : ''}. Try again in a few minutes.`); return 0; }
   if (st.state === 'failed') { console.log(`${C.bad}Not updating:${C.reset} ${name} is out${commits}, but a check failed (${(st.checks?.failed || []).join(', ')}).`); return 1; }
   if (st.state === 'diverged') { console.log(`This copy has commits that ${name} doesn’t, and ${name} has new ones too. Merge or rebase by hand.`); return 1; }
-  if (st.state !== 'available') { console.log(`Couldn’t check for updates${st.reason === 'offline' ? ': there is no internet connection' : st.error ? `: ${st.error}` : ''}.`); return 1; }
+  if (st.state !== 'available') { console.log(`Couldn’t check for updates${st.reason === 'offline' ? ': there is no internet connection' : st.error ? `: ${st.error}` : ''}`); return 1; }
   if (st.mode === 'release' && st.plan) {
     const { tag, asset, sumsAsset } = st.plan;
     const mb = asset.size ? `${(asset.size / (1024 * 1024)).toFixed(1)} MB` : 'unknown size';
@@ -2499,10 +2502,10 @@ async function cliUpgrade(opts) {
     if (!ok) {
       if (!process.stdin.isTTY) { console.log('Run it with --yes to download and verify without asking.'); return 1; }
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      ok = await askOn(rl)(`Download and verify ${asset.name} (${mb}) from GitHub Releases? [y/N] `);
+      ok = await askOn(rl)(`Download and verify ${asset.name} (${mb}) from GitHub Releases? (y/N): `);
       rl.close();
     }
-    if (!ok) { console.log('Not downloaded.'); return 0; }
+    if (!ok) { console.log('Not downloaded'); return 0; }
     try {
       const done = await srv.confirmReleaseUpdate({ confirm: true, tag });
       console.log(`${C.ok}Verified SHA-256${C.reset} (${done.sha256.slice(0, 16)}…)`);
@@ -2516,10 +2519,10 @@ async function cliUpgrade(opts) {
   if (!ok) {
     if (!process.stdin.isTTY) { console.log('Run it with --yes to update without asking.'); return 1; }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    ok = await askOn(rl)(`Update now? It closes the desktop app, gets ${name}, installs and rebuilds. [y/N] `);
+    ok = await askOn(rl)(`Update now? It closes the desktop app, gets ${name}, installs and rebuilds. (y/N): `);
     rl.close();
   }
-  if (!ok) { console.log('Not updated.'); return 0; }
+  if (!ok) { console.log('Not updated'); return 0; }
   const src = st.local.source;
   const r = process.platform === 'win32'
     ? spawnSync('cmd.exe', ['/d', '/c', 'update.bat', 'pull'], { cwd: src, stdio: 'inherit', env: { ...process.env, ...releaseEnv(st.remote) } })
@@ -2556,7 +2559,7 @@ async function cliSetupIde(args, opts) {
       const ext = extensionInstallCommand(t);
       if (!ext || dry) { console.log(`  ${C.faint}○${C.reset} ${t.name}: ${t.notes}`); continue; }
       const rl = !opts.yes && process.stdin.isTTY ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
-      const ok = opts.yes ? false : rl ? await askOn(rl)(`${t.name} needs the "${t.needsExtension}" extension (a download from its marketplace, about 1 MB). Install it? [y/N] `) : false;
+      const ok = opts.yes ? false : rl ? await askOn(rl)(`${t.name} needs the “${t.needsExtension}” extension (a download from its marketplace, about 1 MB). Install it? (y/N): `) : false;
       rl?.close();
       if (!ok) { console.log(`  ${C.faint}○${C.reset} ${t.name}: skipped (needs the ${t.needsExtension} extension)`); continue; }
       const r = spawnSync(ext.command, ext.args, { stdio: 'inherit', shell: process.platform === 'win32' && /.(cmd|bat)$/i.test(ext.command) });
@@ -2632,7 +2635,7 @@ async function cliPlugin(opts, workspace) {
     if (sub === 'update') src = reg.list().find((p) => p.name === src)?.source || '';
     if (!src) { console.error(`Usage: comedy plugin ${sub} <${sub === 'update' ? 'name' : 'source'}>`); process.exitCode = 1; return; }
     const k = sourceKind(src);
-    if (k.download && !(await ask(`${C.warn}Getting ${src} downloads it (${k.kind}). Continue? (y/N): ${C.reset}`))) { console.log('Not installed.'); return; }
+    if (k.download && !(await ask(`${C.warn}Getting ${src} downloads it (${k.kind}). Continue? (y/N): ${C.reset}`))) { console.log('Not installed'); return; }
     let wantSha = opts.sha256 || '';
     if (!wantSha) {
       for (const mk of reg.marketplaces()) {
@@ -2647,20 +2650,20 @@ async function cliPlugin(opts, workspace) {
     try {
       const pv = reg.preview(got.dir);
       console.log(`${C.bold}${pv.name}${C.reset} ${pv.version}${pv.description ? ` — ${pv.description}` : ''}`);
-      if (got.sha256) console.log(`  sha256: ${got.sha256}${got.verified ? ` ${C.ok}(verified)${C.reset}` : ''}`);
+      if (got.sha256) console.log(`  SHA-256: ${got.sha256}${got.verified ? ` ${C.ok}(verified)${C.reset}` : ''}`);
       if (pv.parts) for (const [label, items] of [['commands', pv.parts.commands.map((c) => c.name)], ['skills', pv.parts.skills], ['helper agents', pv.parts.agents], ['MCP servers', pv.parts.mcpServers.map(([n, c]) => `${n} (${c.url || [c.command, ...(c.args || [])].join(' ')})`)], ['mods', pv.parts.mods.map((x) => x.name)]]) if (items.length) console.log(`  ${label}: ${items.join(', ')}`);
-      if (pv.parts?.hooksFile) console.log(`  hooks: ${pv.parts.hooksFile}`);
+      if (pv.parts?.hooksFile) console.log(`  Hooks: ${pv.parts.hooksFile}`);
       if (pv.server) console.log(`  MCP Server: ${[pv.server.command, ...(pv.server.args || [])].join(' ')}`);
       if (Object.keys(pv.userConfig || {}).length) console.log(`${C.dim}  It asks for settings (${Object.keys(pv.userConfig).join(', ')}): set them in Customizations → Plugins after installing.${C.reset}`);
-      if (!(await ask(`Install ${pv.name}? Its hooks and MCP servers run commands on this PC while it is on. (y/N): `))) { console.log('Not installed.'); return; }
+      if (!(await ask(`Install ${pv.name}? Its hooks and MCP servers run commands on this PC while it is on. (y/N): `))) { console.log('Not installed'); return; }
       const done = await reg.install(got.dir, { source: src, sha256: got.sha256 || '' });
       srv.pluginsChanged();
-      console.log(`${C.ok}Installed ${done.name}.${C.reset}`);
+      console.log(`${C.ok}Installed ${done.name}${C.reset}`);
     } catch (e) { console.error(e.message); process.exitCode = 1; } finally { await got.cleanup(); }
     return;
   }
-  if (sub === 'remove' || sub === 'uninstall') { console.log((await reg.remove(rest[0] || '')) ? `Removed ${rest[0]}.` : `No plugin called ${rest[0]}.`); return; }
-  if (sub === 'enable' || sub === 'disable') { console.log(reg.setEnabled(rest[0] || '', sub === 'enable') ? `${rest[0]} is ${sub === 'enable' ? 'on' : 'off'}.` : `No plugin called ${rest[0]}.`); return; }
+  if (sub === 'remove' || sub === 'uninstall') { console.log((await reg.remove(rest[0] || '')) ? `Removed ${rest[0]}` : `No plugin called ${rest[0]}`); return; }
+  if (sub === 'enable' || sub === 'disable') { console.log(reg.setEnabled(rest[0] || '', sub === 'enable') ? `${rest[0]} is ${sub === 'enable' ? 'on' : 'off'}.` : `No plugin called ${rest[0]}`); return; }
   if (sub === 'market' || sub === 'marketplace') {
     if (rest[0] === 'add') {
       const src = rest.slice(1).join(' ');
@@ -2849,7 +2852,7 @@ async function main() {
     if (opts.rest[0] === 'install') {
       const missing = status().tools.filter((t) => t.state === 'missing' || t.state === 'failed');
       if (!missing.length) { console.log('Nothing is missing.'); list(); process.exit(0); }
-      if (!opts.yes && process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(`${C.warn}This downloads ${missing.map((t) => t.name).join(', ')} into Comedy Harness's data folder. Continue? (y/N): ${C.reset}`); rl.close(); if (!ok) process.exit(0); }
+      if (!opts.yes && process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(`${C.warn}This downloads ${missing.map((t) => t.name).join(', ')} into Comedy Harness’s data folder. Continue? (y/N): ${C.reset}`); rl.close(); if (!ok) process.exit(0); }
       console.log('Installing…');
       const r = await srv.ensureCodeTools(srv.DATA, { settingsLsp: srv.settings.lspServers });
       for (const x of r.results) console.log(`  ${x.name}: ${x.ok ? `installed ${x.version || ''}`.trim() : `failed: ${x.error}`}`);
@@ -2876,7 +2879,7 @@ async function main() {
     if (sub && !['index', 'rebuild', 'status'].includes(sub)) { console.log('Usage: comedy codegraph [index|rebuild]'); process.exit(2); }
     const show = (st) => {
       console.log(`CodeGraph: ${st.found ? `installed${st.version ? ` (${st.version})` : ''}` : 'not installed'}`);
-      if (!st.project) { console.log('  No project folder here.'); return; }
+      if (!st.project) { console.log('  No project folder here'); return; }
       const p = st.project;
       console.log(`  ${p.root}: ${p.indexed ? `indexed · ${p.files} files, ${p.nodes} nodes${p.languages.length ? ` · ${p.languages.join(', ')}` : ''}` : 'not indexed (comedy codegraph index)'}`);
       if (p.indexed && p.pending) console.log(`  ${p.pending} changed file${p.pending === 1 ? '' : 's'} since the last index.`);
@@ -2909,13 +2912,13 @@ async function main() {
     }
     if (sub === 'test' && opts.rest[1]) {
       const e = (srv.settings.environments || []).find((x) => x.id === opts.rest[1] || x.name.toLowerCase() === opts.rest[1].toLowerCase());
-      if (!e) { console.error(`Environment "${opts.rest[1]}" not found.`); process.exit(1); }
+      if (!e) { console.error(`Environment “${opts.rest[1]}” not found`); process.exit(1); }
       const r = await testEnvironment(e);
       console.log(`${r.ok ? `${C.ok}OK${C.reset}` : `${C.bad}FAILED${C.reset}`}: ${r.message}`);
       process.exit(r.ok ? 0 : 1);
     }
     const list = (srv.settings.environments || []).filter((e) => !e.archived);
-    if (!list.length) console.log('No saved environments yet. Run `comedy env discover` or add them in the app.');
+    if (!list.length) console.log('No saved environments yet. Run comedy env discover, or add them in the app.');
     for (const e of list) console.log(`  ${e.id}  [${e.type}]  ${e.name}${srv.settings.defaultEnvironmentId === e.id ? ' (default)' : ''}  ->  ${e.workspace}`);
     process.exit(0);
   }
@@ -2958,7 +2961,7 @@ async function main() {
     const at = (k) => { const i = rawArgs.indexOf(k); return i >= 0 ? rawArgs[i + 1] || '' : ''; };
     let files = listSpecs(root);
     if (pick) files = files.filter((f) => path.basename(f).toLowerCase().replace(/\.test\.md$/, '') === pick.toLowerCase().replace(/\.test\.md$/, ''));
-    if (!files.length) { console.log(pick ? `No spec "${pick}" in ${path.join(root, '.comedy', 'tests')}.` : `No specs in ${path.join(root, '.comedy', 'tests')} (name.test.md).`); process.exit(1); }
+    if (!files.length) { console.log(pick ? `No spec “${pick}” in ${path.join(root, '.comedy', 'tests')}` : `No specs in ${path.join(root, '.comedy', 'tests')} (name.test.md).`); process.exit(1); }
     try {
       const run = await runSpecs(files, { base: at('--base'), headed: rawArgs.includes('--headed'), onStep: (t, s, ok) => process.stdout.write(ok ? `${C.ok}.${C.reset}` : `${C.bad}x${C.reset}`) });
       console.log(`\n${e2eReport(run, (f) => path.relative(root, f))}`);
@@ -2981,7 +2984,7 @@ async function main() {
     if (sub === 'cleanup') {
       const r = cleanupSandboxGrants(srv.DATA, { forceAll: true });
       if (r.errors.length) { console.error(`Some folders couldn’t be cleaned: ${r.errors.join('; ')}`); process.exit(1); }
-      console.log(r.cleaned.length ? `Removed sandbox ACL grants from ${r.cleaned.length} folder(s).` : 'No tracked sandbox folder grants to remove.');
+      console.log(r.cleaned.length ? `Removed sandbox ACL grants from ${r.cleaned.length} folder${r.cleaned.length === 1 ? '' : 's'}.` : 'No tracked sandbox folder grants to remove.');
       process.exit(0);
     }
     if (sub === 'test') {
@@ -3002,14 +3005,14 @@ async function main() {
   if (cmd === 'browser') {
     const sub = opts.rest[0] || 'status';
     if (sub === 'setup') {
-      try { const r = setupBridge({ data: srv.DATA, root: srv.ROOT, node: systemNode() }); console.log(`Set up for ${r.registered.join(', ') || 'no browser'}.\nNow, in the browser's extensions page (chrome://extensions or edge://extensions), turn on Developer mode, click "Load unpacked" and choose:\n  ${r.extensionDir}\nThen restart the browser. The app must be running for the AI to use it.`); process.exit(0); }
+      try { const r = setupBridge({ data: srv.DATA, root: srv.ROOT, node: systemNode() }); console.log(`Set up for ${r.registered.join(', ') || 'no browser'}.\nNow, in the browser’s extensions page (chrome://extensions or edge://extensions), turn on Developer mode, click “Load unpacked” and choose:\n  ${r.extensionDir}\nThen restart the browser. The app must be running for the AI to use it.`); process.exit(0); }
       catch (e) { console.error(e.message); process.exit(1); }
     }
     if (sub === 'remove') { removeBridge({ data: srv.DATA }); console.log('Removed. Remove the extension in the browser too.'); process.exit(0); }
     const info = bridgeInfo({ data: srv.DATA });
     let live = null;
     try { const port = JSON.parse(fs.readFileSync(path.join(srv.DATA, 'browser-bridge.json'), 'utf8')).port; live = await (await fetch(`http://127.0.0.1:${port}/api/userbrowser/status`, { headers: { 'x-comedy': '1' }, signal: AbortSignal.timeout(3000) })).json(); } catch { /* the app is not running */ }
-    console.log(info.setup ? `Set up. Extension folder: ${info.extensionDir}` : 'Not set up (comedy browser setup).');
+    console.log(info.setup ? `Set up. Extension folder: ${info.extensionDir}` : 'Not set up (comedy browser setup)');
     console.log(live ? (live.connected ? `Connected: ${live.browsers.map((b) => b.browser).join(', ')}` : 'The app is running; no browser is connected.') : 'The app isn’t running (the AI uses your browser through the app).');
     process.exit(0);
   }
@@ -3143,7 +3146,7 @@ async function main() {
       let ok = true;
       if (srv.mcpWouldDownload({ action: 'connect', name }, workspace) && srv.settings.permissions?.askBeforeDownload !== false) {
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-        ok = await askOn(rl)(`${C.bad}[DOWNLOAD DETECTED] Starting "${name}" may download it the first time. Connect? (y/N): ${C.reset}`);
+        ok = await askOn(rl)(`${C.bad}[DOWNLOAD DETECTED] Starting “${name}” may download it the first time. Connect? (y/N): ${C.reset}`);
         rl.close();
       }
       if (ok) { try { console.log((await srv.tools.manage_mcp({ action: 'connect', name }, workspace, { onChunk: (t) => process.stdout.write(t) })).text); } catch (e) { console.error(e.message); } }
@@ -3172,10 +3175,10 @@ async function main() {
         for (const r of list) console.log(`${r.id}  ${r.status.padEnd(8)} ${cliAgo(r.started)}  ${r.title}${r.branch ? `  (branch ${r.branch})` : ''}${r.status !== 'running' && r.result ? `\n    ${C.dim}${r.result.split('\n')[0].slice(0, 120)}${C.reset}` : ''}`);
       } else if (sub === 'logs' || sub === 'log') console.log(bgLog(srv.DATA, id, 400) || '(nothing yet)');
       else if (sub === 'attach' || sub === 'follow') { for await (const line of followBg(srv.DATA, id)) console.log(line); }
-      else if (sub === 'stop' || sub === 'kill') { stopBg(srv.DATA, id); console.log(`Stopped ${id}.`); }
-      else if (sub === 'rm' || sub === 'remove') { removeBg(srv.DATA, id); console.log(`Removed ${id}.`); }
-      else if (sub === 'respawn') { const r = await respawnBg(srv.DATA, id, { cli: self }); console.log(`Started again as ${r.id}.`); }
-      else console.log('Use: comedy agents [list | logs <id> | attach <id> | stop <id> | respawn <id> | rm <id>]');
+      else if (sub === 'stop' || sub === 'kill') { stopBg(srv.DATA, id); console.log(`Stopped ${id}`); }
+      else if (sub === 'rm' || sub === 'remove') { removeBg(srv.DATA, id); console.log(`Removed ${id}`); }
+      else if (sub === 'respawn') { const r = await respawnBg(srv.DATA, id, { cli: self }); console.log(`Started again as ${r.id}`); }
+      else console.log('Usage: comedy agents [list | logs <id> | attach <id> | stop <id> | respawn <id> | rm <id>]');
     } catch (e) { console.error(e.message); process.exitCode = 1; }
     srv.stopRea(); srv.stopMcp();
     process.exit(process.exitCode || 0);
@@ -3184,10 +3187,11 @@ async function main() {
   if ((cmd === 'run' || opts.print) && !opts.bg && opts.inputFormat === 'stream-json') useJsonOutput('stream-json');
   const askedMode = String(opts.mode || '').toLowerCase();
   let mode = ['agent', 'plan', 'goal', 'boost', 'chat'].includes(askedMode) || modeFor(workspace, askedMode) ? askedMode : 'agent';
-  if (opts.mode && mode !== askedMode) console.log(`${C.warn}Unknown mode "${opts.mode}": using agent (agent, plan, goal, boost, chat, or a custom mode from .comedy/modes/*.md).${C.reset}`);
+  if (opts.mode && mode !== askedMode) console.log(`${C.warn}Unknown mode “${opts.mode}”: using agent (agent, plan, goal, boost, chat, or a custom mode from .comedy/modes/*.md).${C.reset}`);
   if (opts.effort) cliEffortSet = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let perm = opts.yes ? 'all' : normalizePerm(opts.perm); // --yes: like Turbo (downloads still ask)
   CLI_PROFILE = opts.profile || '';
+  PERM_TOOL = opts.permTool || '';
   cliStyle = OUTPUT_STYLES[srv.settings.outputStyle] ? srv.settings.outputStyle : ''; // Settings → General → Output Style
   if (CLI_PROFILE === 'restricted' && perm !== 'ask' && perm !== 'reads') perm = 'sandbox'; // files stay in the folder; never Turbo
   if (opts.rules?.length) srv.setFlagRules(opts.rules); // this run's own permission rules
@@ -3385,7 +3389,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (resumed.summary) cliSummary = resumed.summary;
     if (ratioInfo(resumed.mediaRatio)) cliRatio = resumed.mediaRatio;
     Object.assign(cliKept, { asked: resumed.asked || [], rules: resumed.keptRules || [], notes: resumed.compactNotes || null, hash: resumed.notesHash || '', files: resumed.notesFiles || [] });
-    console.log(`${C.dim}Continuing "${resumed.title || 'Chat'}" (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
+    console.log(`${C.dim}Continuing “${resumed.title || 'Chat'}” (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
   // The last turn's reasoning trace (public/react.js), built from the wire history with the durations and results the
   // CLI keeps off it (/trace, comedy run --trace). Nothing is stored twice: the chat's own messages are the source.
@@ -3832,7 +3836,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           cliInjected.push(delivery);
           return say('(Kept as context for your next message.)', `${C.dim}(Kept as context for your next message.)${C.reset}`);
         }
-        if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+        if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
         try { await doTurn(delivery.text, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
         if (!isIde) console.log('');
         return { handled: true, ranTurn: true };
@@ -3901,10 +3905,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return sayMd(lines.join('\n'));
         }
         case '/rename': {
-          if (!arg) return say(`Current title: "${rec.session.title || NEW_CHAT}". Rename with: ${typedCmd} <new name>`);
+          if (!arg) return say(`Current title: “${rec.session.title || NEW_CHAT}”. Rename with: ${typedCmd} <new name>`);
           rec.session.title = arg.slice(0, 120);
           await rec.save();
-          return say(`Renamed chat to "${rec.session.title}".`);
+          return say(`Renamed chat to “${rec.session.title}”`);
         }
         case '/fork': {
           if (!(rec.session.messages || []).length) return say('Nothing to fork yet');
@@ -3921,7 +3925,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           };
           rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: copy });
           await rec.save();
-          return say(`Forked into new chat ${rec.id} ("${copy.title}"). Original ${origId} is unchanged.`);
+          return say(`Forked into new chat ${rec.id} (“${copy.title}”). Original ${origId} is unchanged.`);
         }
         case '/export':
         case '/md': {
@@ -3960,7 +3964,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               const ok = isIde
                 ? await env.askConfirm(`${file} exists. Overwrite it?`, null, { tool: 'export', input: { path: file, format }, reason: `${file} already exists. Overwrite it?`, eachTime: true })
                 : await env.askConfirm(`${file} exists. Overwrite it? (y/N): `);
-              if (!ok) return say('Export cancelled.');
+              if (!ok) return say('Export cancelled');
             }
             fs.mkdirSync(path.dirname(file), { recursive: true });
             let content = '';
@@ -3983,7 +3987,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/compact': {
-          if (!model) return say('No active model to compact with.');
+          if (!model) return say('No active model to compact with');
           try {
             const r = await cliCompactAll(model, messages, arg, { rec, quiet: isIde });
             return { handled: true, reply: r.message };
@@ -4013,7 +4017,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return sayMd(`**Handoff Draft:**\n\n${draft}\n\nTo start a new linked chat with this draft, run \`/handoff --start ${goal}\`.`);
           }
           if (!startIt) return isIde ? sayMd(`**Handoff Draft** (not started):\n\n${draft}`) : { handled: true, reply: '' };
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const fromId = isIde ? await keepOldChat() : rec.id;
           messages.splice(1); said.length = 0; cliSummary = '';
           cliPendingAttachments.length = 0; cliInjected.length = 0;
@@ -4045,8 +4049,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             const targetRef = arg.replace(/^(?:summarize|sum)\s+/i, '').trim();
             const branches = listBranches(rec.session);
             const picked = /^\d+$/.test(targetRef) ? branches[Number(targetRef) - 1] : branches.find((b) => b.leafId === targetRef || b.leafId.startsWith(targetRef));
-            if (!picked) return say(`No branch "${targetRef}" (/tree lists them).`);
-            if (!model) return say('No active model to summarize with.', `${C.bad}No active model to summarize with.${C.reset}`);
+            if (!picked) return say(`No branch “${targetRef}” (/tree lists them)`);
+            if (!model) return say('No active model to summarize with', `${C.bad}No active model to summarize with${C.reset}`);
             const input = summarizeBranch(rec.session, picked.leafId, { targetLeafId: rec.session.activeLeaf });
             if (!input.ok) return say('That branch has no diverged messages to summarize.');
             try {
@@ -4072,13 +4076,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const activePath = pathTo(rec.session);
           const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
           if (!arg) return say('Usage: /edit <new prompt>  (branches from your last message without erasing history)');
-          if (!lastUser) return say('No earlier message to edit yet.');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!lastUser) return say('No earlier message to edit yet');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           rec.branchFrom(lastUser.id, null);
           messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
           said.length = 0;
           for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
-          if (!isIde) console.log(`${C.dim}(created sibling branch from "${String(lastUser.content || '').slice(0, 50)}")${C.reset}`);
+          if (!isIde) console.log(`${C.dim}(created sibling branch from “${String(lastUser.content || '').slice(0, 50)}”)${C.reset}`);
           try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
@@ -4086,8 +4090,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/retry': {
           const activePath = pathTo(rec.session);
           const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
-          if (!lastUser) return say('No message to retry yet.');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!lastUser) return say('No message to retry yet');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           if (isIde) cliPendingAttachments.length = 0; // (pictures sent with "/retry" belong to no message)
           rec.branchFrom(lastUser.id, null, { asChild: true });
           messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
@@ -4114,7 +4118,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/btw': {
           if (!arg) return say('Usage: /btw <question> (asks a quick side question about this chat without adding to it).');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-16).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
           try {
             const r = await callCliModel(model, [{ role: 'system', content: 'You answer a quick side question about the conversation below, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: arg }], []);
@@ -4123,9 +4127,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/recap': {
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-24).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
-          if (!said2.length) return say('Nothing to recap yet.');
+          if (!said2.length) return say('Nothing to recap yet');
           try {
             const r = await callCliModel(model, [{ role: 'system', content: 'You recap a conversation between a user and an AI agent, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: 'Recap this chat for me: what I asked for, what was done (files changed, commands run), what is finished and what is still open. A few short bullets.' }], []);
             const body = String(r.content || '').trim();
@@ -4221,7 +4225,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/copy': {
           const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
           if (!last) return say('No assistant reply to copy yet');
-          try { await writeClipboard(String(last.content)); return say('Copied last reply to clipboard.'); }
+          try { await writeClipboard(String(last.content)); return say('Copied the last reply to the clipboard'); }
           catch (e) { return sayErr(e.message); }
         }
         case '/trace': {
@@ -4234,7 +4238,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             try {
               const out = cliWriteTrace(file, task);
               return say(`Trace written to ${out}`, `${C.dim}Trace written to ${out}${C.reset}`);
-            } catch (e) { return sayErr(`Could not write the trace: ${e.message}`); }
+            } catch (e) { return sayErr(`Couldn’t write the trace: ${e.message}`); }
           }
           return say(renderTrace(events, { color: false, width: 80 }), renderTrace(events, { color: isColorEnabled() && !!process.stdout.isTTY, width: process.stdout.columns || 80 }));
         }
@@ -4245,11 +4249,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/resume': {
           if (!arg) return say('Usage: /resume <id> (/sessions lists the chats in this folder).');
           const s = (await srv.readSession(arg)) || (await cliChatsIn(workspace)).find((x) => x.id.startsWith(arg));
-          if (!s) return say('No chat with that id here (/sessions lists them).');
+          if (!s) return say('No chat with that id here (/sessions lists them)');
           await rec.save();
           messages.splice(1, messages.length - 1, ...cliHistory(s, model)); said.length = 0; cliSummary = s.summary || '';
           rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: s });
-          return say(`Continuing "${s.title || 'Chat'}".`);
+          return say(`Continuing “${s.title || 'Chat'}”`);
         }
         case '/mode': {
           const customs = discoverModes(workspace).map((m) => m.name);
@@ -4260,9 +4264,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             rec.session.mode = mode;
             await rec.save();
             emit({ type: 'system', subtype: 'mode', mode });
-            return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
+            return say(`Mode → ${mode}`, `Mode → ${C.accent}${mode}${C.reset}`);
           }
-          return say(`Unknown mode "${arg}". Use /mode agent|plan|goal|boost|chat, or a custom mode from .comedy/modes/*.md (/mode lists them).`);
+          return say(`Unknown mode “${arg}”. Use /mode agent|plan|goal|boost|chat, or a custom mode from .comedy/modes/*.md (/mode lists them).`);
         }
         case '/plan':
         case '/agent':
@@ -4273,9 +4277,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           rec.session.mode = mode;
           await rec.save();
           emit({ type: 'system', subtype: 'mode', mode });
-          if (!arg) return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
-          if (!model) return say(`Mode -> ${mode}. No active model found.`);
-          if (!isIde) console.log(`Mode -> ${C.accent}${mode}${C.reset}`);
+          if (!arg) return say(`Mode → ${mode}`, `Mode → ${C.accent}${mode}${C.reset}`);
+          if (!model) return say(`Mode → ${mode}. No active model found.`);
+          if (!isIde) console.log(`Mode → ${C.accent}${mode}${C.reset}`);
           try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
@@ -4285,7 +4289,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           rec.session.mode = mode;
           await rec.save();
           emit({ type: 'system', subtype: 'mode', mode });
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const prompt = `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
           try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
@@ -4294,7 +4298,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/think': {
           if (!arg) return say(`Effort: ${cliEffort() === 'on' ? 'auto' : cliEffort()}${model?.noEffort ? ' (this model ignores it)' : ''}. Choices: off, on (auto), low, medium, high.`);
           const v = arg.toLowerCase().replace(/^auto$/, 'on');
-          if (!EFFORTS.includes(v)) return say(`Unknown thinking effort "${arg}". Use ${typedCmd} off|on|low|medium|high (auto = on).`);
+          if (!EFFORTS.includes(v)) return say(`Unknown thinking effort “${arg}”. Use ${typedCmd} off|on|low|medium|high (auto = on).`);
           cliEffortSet = v;
           rec.session.think = cliEffort();
           await rec.save();
@@ -4320,7 +4324,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
               return say(`Fast Mode off: ${model.provider}:${model.name}`);
             }
-            if (fm) return say(`Fast mode is already on: ${fm.provider}:${fm.name}`);
+            if (fm) return say(`Fast Mode is already on: ${fm.provider}:${fm.name}`);
           }
           cliEffortSet = cliEffortSet === 'off' ? '' : 'off';
           rec.session.think = cliEffort();
@@ -4335,7 +4339,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return say(plain, styled);
           }
           const next = modelFromRef(arg);
-          if (!next) return say(`Couldn’t parse model "${arg}". Use provider:name (for example ollama:qwen3:8b).`);
+          if (!next) return say(`Couldn’t parse model “${arg}”. Use provider:name (for example ollama:qwen3:8b).`);
           model = next;
           cliNormalModel = null;
           cliLastRouted = null;
@@ -4348,13 +4352,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const choices = PERM_NAMES.join(', ');
           if (!arg) return say(`Permission preset: ${permLabel(perm)}. Choices: ${choices}.`);
           const next = parsePerm(arg);
-          if (!next) return say(`Unknown permission preset "${arg}". Choices: ${choices}.`);
+          if (!next) return say(`Unknown permission preset “${arg}”. Choices: ${choices}.`);
           if (!permAllowed(next)) return say(CLI_PROFILE === 'restricted' ? `--restricted only allows ask, reads and sandbox, not ${permLabel(next)}.` : 'The managed policy of this PC turns Turbo off.');
           perm = next;
           rec.session.permission = perm;
           await rec.save();
           emit({ type: 'system', subtype: 'permission', permission: permLabel(perm) });
-          return say(`Perm -> ${permLabel(perm)}`, `Perm -> ${C.accentSoft}${permLabel(perm)}${C.reset}`);
+          return say(`Perm → ${permLabel(perm)}`, `Perm → ${C.accentSoft}${permLabel(perm)}${C.reset}`);
         }
         case '/style': {
           const v = arg.toLowerCase();
@@ -4371,7 +4375,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/deep-research':
         case '/autofix-pr':
         case '/learn': {
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           try { await doTurn(PLAYBOOK_SLASH[c](arg), env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
@@ -4424,7 +4428,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               return say(`Current branch: ${b.current} (default: ${b.defaultBranch})\nLocal: ${b.local.map((x) => (x.current ? `* ${x.name}` : x.name)).join(', ')}`);
             }
             await gitx.switchBranch(workspace, arg);
-            return say(`Switched to branch ${arg}.`);
+            return say(`Switched to branch ${arg}`);
           } catch (e) { return sayErr(e.message); }
         }
         case '/pr': {
@@ -4471,12 +4475,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               else if (/^(?:s|session)$/.test(ans)) srv.setWorkspaceTrust(workspace, 'session');
               else srv.setWorkspaceTrust(workspace, 'restricted', { persistRestricted: false });
             }
-            if (!srv.workspaceTrusted(workspace)) untrusted = `\nThis folder is not trusted${srv.getWorkspaceTrust(workspace).restricted ? ', so it is read-only and' : ' yet, so'} its own hooks, MCP servers and extensions stay off. To trust it: comedy trust allow (in that folder).`;
+            if (!srv.workspaceTrusted(workspace)) untrusted = `\nThis folder isn’t trusted${srv.getWorkspaceTrust(workspace).restricted ? ', so it is read-only and' : ' yet, so'} its own hooks, MCP servers and extensions stay off. To trust it: comedy trust allow (in that folder).`;
           }
           cust = srv.discoverCustomizations(workspace);
           if (!CLI_PROFILE) { await loadCliExtensions(workspace).catch(() => {}); await loadCliMcp(workspace, 2000).catch(() => {}); } // (this folder's servers, not the last one's)
           env.onWorkspaceChanged?.();
-          return say(`Working folder -> ${workspace}${untrusted}`, `Working folder -> ${C.accentSoft}${workspace}${C.reset}${untrusted}`);
+          return say(`Working Folder → ${workspace}${untrusted}`, `Working Folder → ${C.accentSoft}${workspace}${C.reset}${untrusted}`);
         }
         case '/add-dir': {
           const raw = arg.replace(/^["']|["']$/g, '').trim();
@@ -4506,13 +4510,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           if (arg === 'clear') {
             cliPendingAttachments.length = 0;
-            return say('Cleared pending attachments.');
+            return say('Cleared pending attachments');
           }
           try {
             const att = await loadCliAttachment(arg);
             cliPendingAttachments.push(att);
             return say(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}${att.scan ? `, a scan of ${att.scan.pages} page${att.scan.pages === 1 ? '' : 's'}, read as pictures` : ''}${att.cut ? `, ${cutNote(att, (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]))}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can’t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
-          } catch (e) { return sayErr(`Couldn't attach ${arg}: ${e.message}`); }
+          } catch (e) { return sayErr(`Couldn’t attach ${arg}: ${e.message}`); }
         }
         case '/fetch': {
           if (!arg) return say('Usage: /fetch <url> (read a web page as Markdown with numbered links).');
@@ -4539,8 +4543,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/note': {
           const v = srv.vaultFor(workspace);
           if (!v) return say('No Obsidian vault is connected yet. Set one in the app (Settings → Obsidian; open with: comedy serve), or run /vault to see vaults on this PC.');
-          if (!arg) return say('What should the note be about? Use /note <topic>, /note add "text" to Note, /note link A and B, or /note search <word>.');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!arg) return say('What should the note be about? Use /note <topic>, /note add "text" to <note>, /note link A and B, or /note search <word>.');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           for (const n of Object.keys(NOTE_TOOL_DEFS)) cliActivate(n);
           const prompt = /^(add|append|put|insert|link|connect|search|find|look|which|list|show|read|open|summari[sz]e|what|update)\b/i.test(arg)
             ? `In my Obsidian vault: ${arg}`
@@ -4564,10 +4568,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/bg': {
           if (!arg) return say('Usage: /bg <task> (hand a task to a background agent; follow it with: comedy agents).');
-          if (CLI_PROFILE === 'restricted') return say('/bg is off with --restricted: a background agent would not be restricted.');
+          if (CLI_PROFILE === 'restricted') return say('/bg is off with --restricted: a background agent wouldn’t be restricted.');
           try {
             const r = await startBg({ data: srv.DATA, cli: toPath(import.meta.url), prompt: arg, workspace, model: model ? `${model.provider}:${model.name}` : '', perm: permLabel(perm), title: '' });
-            return say(`Started background agent ${r.id} ("${r.title}"). Follow it: comedy agents attach ${r.id}`);
+            return say(`Started background agent ${r.id} (“${r.title}”). Follow it: comedy agents attach ${r.id}`);
           } catch (e) { return sayErr(e.message); }
         }
         case '/schedule': {
@@ -4600,7 +4604,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               : 'No workflows yet. Save one as .comedy/workflows/name.js in the project (JavaScript that calls tools, like run_code).';
             return sayMd(body);
           }
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const prompt = `Run the workflow "${wname}" with run_code (workflow: "${wname}"${wrest.length ? `, input: { "text": ${JSON.stringify(wrest.join(' '))} }` : ''}) and tell me what it did.`;
           try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
@@ -4608,7 +4612,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/projects': {
           const list = srv.settings.projects || [];
-          if (!list.length) return say('No saved projects yet.');
+          if (!list.length) return say('No saved projects yet');
           return say(list.map((p) => `  - ${p.name}: ${p.path}`).join('\n'));
         }
         case '/tools': { // the list the AI gets from find_tool (public/toollist.js): everything, or the ones with these words
@@ -4622,7 +4626,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           for (const s of srv.settings.skills || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
           for (const s of srv.pluginCommands() || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
           for (const s of cliExtCommands || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
-          return say(lines.length ? lines.join('\n') : 'No skills or saved prompts found.');
+          return say(lines.length ? lines.join('\n') : 'No skills or saved prompts found');
         }
         case '/reload-skills': {
           try {
@@ -4675,7 +4679,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               return say(r.hadToken ? `Signed out of ${id}: its tokens are deleted from this PC.` : `${id} had no sign-in.`);
             }
             await srv.providerLogin(id, { onInfo: (run) => console.log(run.flow === 'device' ? `Open ${C.accent}${run.url}${C.reset} and enter the code ${C.bold}${run.userCode}${C.reset}. Waiting…` : `Sign in in your browser (it opened): ${run.url}\nWaiting…`) });
-            return say(`Signed in to ${id}.`, `${C.ok}Signed in to ${id}.${C.reset}`);
+            return say(`Signed in to ${id}`, `${C.ok}Signed in to ${id}${C.reset}`);
           } catch (e) { return say(e.message, `${C.bad}${e.message}${C.reset}`); }
         }
         case '/statusline': {
@@ -4699,7 +4703,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       if (extCmd?.found) {
         if (!extCmd.ok) return sayErr(`Extension command ${typedCmd} failed: ${extCmd.error}`);
         if (typeof extCmd.prompt === 'string' && extCmd.prompt.trim()) {
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           try { await doTurn(extCmd.prompt, env.askConfirm, { interactive: env.interactive, skipExt: true }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
@@ -4728,7 +4732,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // out as stream-json. Also: {"type":"control","subtype":"interrupt"} stops the answer, and permission_response
   // lines answer permission requests (--permission-prompt-tool stdio).
   if (oneShot && opts.inputFormat === 'stream-json') {
-    if (!model) { console.error('No model configured.'); process.exit(1); }
+    if (!model) { console.error('No model yet: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).'); process.exit(1); }
     useJsonOutput('stream-json');
     cliElicitMode = 'stream';
     emit({ type: 'system', subtype: 'init', session_id: rec.id, model: `${model.provider}:${model.name}`, workspace, mode, permission: perm === 'all' ? 'turbo' : perm, input: 'stream-json' });
@@ -4858,7 +4862,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (studioOne) {
       const jsonOutOne = ['json', 'stream-json'].includes(opts.format) ? opts.format : '';
       if (jsonOutOne) useJsonOutput(jsonOutOne);
-      if (OFFICE_KINDS.includes(studioOne.kind) && !model) { console.error('No model configured to write the file content. Set up Ollama or add a cloud key in Comedy Harness UI.'); process.exit(1); }
+      if (OFFICE_KINDS.includes(studioOne.kind) && !model) { console.error('No model to write the file content: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).'); process.exit(1); }
       let failedOne = null; let replyOne = '';
       try {
         const r = await runStudioSlash(studioOne, { workspace, model, lang: srv.settings.language || 'en', callTool: (n, a) => srv.tools[n](a, workspace), callModel: async (msgs) => (await callCliModel(model, msgs, [])).content });
@@ -4870,7 +4874,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       else if (!failedOne) console.log(renderMarkdown(replyOne));
       process.exit(failedOne ? 1 : 0);
     }
-    if (!model) { console.error('No model configured. Set up Ollama or add a cloud key in Comedy Harness UI.'); process.exit(1); }
+    if (!model) { console.error('No model yet: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).'); process.exit(1); }
     const jsonOut = ['json', 'stream-json'].includes(opts.format) ? opts.format : '';
     if (jsonOut) useJsonOutput(jsonOut);
     emit({ type: 'system', subtype: 'init', session_id: rec.id, model: `${model.provider}:${model.name}`, workspace, mode, permission: perm === 'all' ? 'turbo' : perm });
@@ -5137,7 +5141,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (cmdRes.handled) { await sendUnread(); promptNext(); continue; }
 
     if (!model) {
-      console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness UI.`);
+      console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).`);
       promptNext(); continue;
     }
     try {
@@ -5159,7 +5163,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 // /sessions and comedy sessions: the chats in this folder (--archived: the archived ones instead).
 async function cliListChats(workspace, current, { archived = false, all = false } = {}) {
   const list = await cliChatsIn(workspace, { archived });
-  if (!list.length) { console.log(archived ? 'No archived chats in this folder.' : 'No chats in this folder yet.'); return; }
+  if (!list.length) { console.log(archived ? 'No archived chats in this folder' : 'No chats in this folder yet'); return; }
   for (const s of all ? list : list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
   if (!all && list.length > 25) console.log(`${C.dim}The newest 25 of ${list.length}. All of them: ${current ? '/sessions all' : 'comedy sessions --all'}${C.reset}`);
   console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
@@ -5185,7 +5189,7 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
   const numArg = arg.replace(/(?:^|\s)--force(?=\s|$)/gi, ' ').trim();
   let n = /^\d+$/.test(numArg) ? Number(numArg) : NaN;
   if (numArg && !Number.isInteger(n)) {
-    log(`No checkpoint "${numArg}" (/rewind lists them).`);
+    log(`No checkpoint “${numArg}” (/rewind lists them)`);
     return out.join('\n');
   }
   if (!Number.isInteger(n)) {
@@ -5204,7 +5208,7 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
   }
   const cp = list[n - 1];
   if (!cp) {
-    if (numArg) log(`No checkpoint #${numArg} (/rewind lists them).`);
+    if (numArg) log(`No checkpoint #${numArg} (/rewind lists them)`);
     return out.join('\n');
   }
   const plan = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, dryRun: true });
@@ -5225,11 +5229,11 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
       reason: `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back?\n${planLines.join('\n')}`,
       eachTime: true,
     });
-    if (!ok) { log('Rewind cancelled.'); return out.join('\n'); }
+    if (!ok) { log('Rewind cancelled'); return out.join('\n'); }
   }
   let r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: forceFlag });
   if (!r.done && r.conflicts?.length) {
-    const conflictMsg = `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (by you or a command). Overwrite anyway? (y/N): `;
+    const conflictMsg = `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (by you or a command). Overwrite anyway? (y/N): `;
     if (!isIde) {
       if (!(await askYes(conflictMsg))) return out.join('\n');
       r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
@@ -5243,11 +5247,11 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
       if (!ok) { log('Rewind cancelled: files were changed since.'); return out.join('\n'); }
       r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
     } else {
-      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} --force to overwrite them.`);
+      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} --force to overwrite them.`);
       return out.join('\n');
     }
   }
-  log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} could not be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows "Before an earlier rewind", to undo this.)`);
+  log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} couldn’t be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows “Before an earlier rewind”, to undo this.)`);
   return out.join('\n');
 }
 
@@ -5262,7 +5266,7 @@ async function cliShellEscape(command, { workspace, perm, sessionId, askFn, sign
   if (decision === 'deny') { console.log(`${C.bad}Not run:${C.reset} ${DONTASK_DENIED}`); return null; }
   if (lim?.ask || decision === 'ask' || decision === 'check') { // 'check' (Auto) asks the user here: a shell escape never calls a model
     const why = lim?.ask || (srv.isDownloadCommand(command, workspace) ? 'Download detected. Explicit user confirmation is required before downloading anything.' : 'This command needs your OK under the current permission preset.');
-    if (!(await askFn(`${why} Run it? (y/N): `))) { console.log('Not run.'); return null; }
+    if (!(await askFn(`${why} Run it? (y/N): `))) { console.log('Not run'); return null; }
     srv.approvals.issue({ sessionId, tool: 'run_command', args, decision: 'once', by: 'cli' });
   }
   try { return await srv.tools.run_command(args, workspace, { sessionId, preset: perm, structured: true, signal }); }
