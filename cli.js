@@ -279,6 +279,7 @@ function parseFlags(argv) {
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--version' || a === '-v') opts.version = true;
     else if (a === '-') opts.stdin = true; // read the prompt from what is piped in
+    else if (cmd === 'rewind' && ['--both', '--code', '--chat', '--code-only', '--chat-only', '--code-and-chat'].includes(a.toLowerCase())) opts.rewindMode = a.toLowerCase();
     else if (a.startsWith('-') && a.length > 1) opts.unknown.push(a);
     else opts.rest.push(a);
   }
@@ -2859,7 +2860,8 @@ async function main() {
     const id = opts.rest[0] ? ((await srv.readSession(opts.rest[0])) || list.find((x) => x.id.startsWith(opts.rest[0])))?.id : list[0]?.id;
     if (!id) { console.log('No chat to rewind in this folder (comedy sessions lists them).'); return; }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    await cliRewind(id, askTextOn(rl, { pipe: true }), askOn(rl));
+    const rwArg = [opts.rest[1] || '', opts.rewindMode || '', opts.force ? '--force' : ''].filter(Boolean).join(' ');
+    await cliRewind(id, askTextOn(rl, { pipe: true }), askOn(rl), { arg: rwArg });
     rl.close();
     return;
   }
@@ -4200,7 +4202,21 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, ranTurn: true };
         }
         case '/rewind': {
-          const out = await cliRewind(rec.id, env.askText, env.askConfirm, { arg, surface: env.surface, canAskConfirm: env.canAskConfirm });
+          const out = await cliRewind(rec.id, env.askText, env.askConfirm, {
+            arg,
+            surface: env.surface,
+            canAskConfirm: env.canAskConfirm,
+            session: rec.session,
+            onSessionChanged: () => rec.save(),
+            onChatRewound: async () => {
+              messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+              said.length = 0;
+              for (const m of pathTo(rec.session)) {
+                if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: String(m.content), id: m.id });
+              }
+              await rec.save();
+            },
+          });
           return { handled: true, reply: isIde ? stripAnsi(String(out || '')) : '' };
         }
         case '/tree': {
@@ -5360,49 +5376,142 @@ async function cliListChats(workspace, current, { archived = false, all = false 
   if (!all && list.length > 25) console.log(`${C.dim}The newest 25 of ${list.length}. All of them: ${current ? '/sessions all' : 'comedy sessions --all'}${C.reset}`);
   console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
 }
-// /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
-// file changed since as it was (lib/checkpoints.js). The state before the rewind is kept, so it can be undone too.
-async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'terminal', canAskConfirm = true } = {}) {
+// /rewind and comedy rewind: three modes matching the app (public/app.js openRewind):
+//   --both (Code and Chat, default when files changed), --code (Code Only), --chat (Chat Only, default when no files
+//   changed). File restores use lib/checkpoints.js (keeping the pre-rewind state as "Before an earlier rewind");
+//   chat rewinds branch via public/sessiontree.js branchFrom so earlier messages stay reachable in /tree.
+async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'terminal', canAskConfirm = true, session = null, onChatRewound = null, onSessionChanged = null } = {}) {
   const isIde = surface === 'ide';
   const out = [];
   const log = (plain, styled = null) => {
     out.push(plain);
     if (!isIde) console.log(styled ?? plain);
   };
-  const list = (await srv.listCheckpoints(sessionId)).slice().reverse();
-  if (!list.length) { log('No file changes to undo in this chat.'); return out.join('\n'); }
-  const s = await srv.readSession(sessionId);
-  const label = (cp) => {
-    if (cp.kind === 'rewind') return 'Before an earlier rewind';
+  const list = await srv.listCheckpoints(sessionId);
+  const s = session || await srv.readSession(sessionId);
+  const active = s ? pathTo(s) : [];
+  const order = new Map(active.map((m, i) => [m.id, i]));
+  const turnCps = list.filter((c) => c.kind !== 'rewind');
+  const undos = list.filter((c) => c.kind === 'rewind').slice().reverse();
+  const shortWords = (text) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60) || '(attachments only)';
+
+  // Build entries the same way openRewind does: user messages newest first, any orphan turn checkpoints, then earlier undos.
+  const entries = [];
+  const userRows = active.map((m, i) => ({ m, i })).filter(({ m }) => m.role === 'user' && !m.hidden).reverse();
+  for (const { m, i } of userRows) {
+    const ownFiles = turnCps.filter((c) => c.turn === m.id).flatMap((c) => c.files || []);
+    const startCp = turnCps.find((c) => (order.get(c.turn) ?? -1) >= i) || null;
+    const text = shortWords(m.content);
+    entries.push({ kind: 'message', msg: m, at: m.ts || startCp?.at || s?.updated || Date.now(), label: `“${text}”`, shortLabel: text, ownFiles, cp: startCp, hasCode: !!startCp });
+  }
+  for (const cp of turnCps.slice().reverse()) {
+    if (order.has(cp.turn)) continue;
     const m = s?.messages?.find((x) => x.id === cp.turn);
-    return m ? `"${String(m.content || '').replace(/\s+/g, ' ').slice(0, 60)}"` : 'A message';
-  };
-  const forceFlag = /(?:^|\s)--force(?=\s|$)/i.test(arg);
-  const numArg = arg.replace(/(?:^|\s)--force(?=\s|$)/gi, ' ').trim();
+    const text = m ? shortWords(m.content) : 'A message';
+    entries.push({ kind: 'checkpoint', msg: null, at: cp.at, label: m ? `“${text}”` : 'A message', shortLabel: text, ownFiles: cp.files || [], cp, hasCode: true });
+  }
+  for (const cp of undos) {
+    entries.push({ kind: 'undo', msg: null, at: cp.at, label: 'Before an earlier rewind', shortLabel: 'Before an earlier rewind', ownFiles: cp.files || [], cp, hasCode: true });
+  }
+  if (!entries.length) { log('No file changes to undo in this chat.'); return out.join('\n'); }
+
+  // Parse flags: --force, --both / --code-and-chat, --code / --code-only, --chat / --chat-only.
+  const tokens = String(arg || '').trim().split(/\s+/).filter(Boolean);
+  let forceFlag = false;
+  const modeFlags = new Set();
+  const rest = [];
+  for (const tok of tokens) {
+    const low = tok.toLowerCase();
+    if (low === '--force') { forceFlag = true; continue; }
+    if (low === '--both' || low === '--code-and-chat') { modeFlags.add('both'); continue; }
+    if (low === '--code' || low === '--code-only') { modeFlags.add('code'); continue; }
+    if (low === '--chat' || low === '--chat-only') { modeFlags.add('chat'); continue; }
+    rest.push(tok);
+  }
+  if (modeFlags.size > 1) {
+    log('Choose one mode: --both, --code or --chat.');
+    return out.join('\n');
+  }
+  const modeFlag = [...modeFlags][0] || '';
+  const numArg = rest.join(' ').trim();
   let n = /^\d+$/.test(numArg) ? Number(numArg) : NaN;
   if (numArg && !Number.isInteger(n)) {
     log(`No checkpoint “${numArg}” (/rewind lists them)`);
     return out.join('\n');
   }
-  if (!Number.isInteger(n)) {
-    list.forEach((cp, i) => {
-      const files = `${cp.files.length} file${cp.files.length === 1 ? '' : 's'}: ${cp.files.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${cp.files.length > 3 ? ', …' : ''}`;
+  const pickedInteractively = !Number.isInteger(n);
+  if (pickedInteractively) {
+    entries.forEach((e, i) => {
+      const files = e.ownFiles.length
+        ? `${e.ownFiles.length} file${e.ownFiles.length === 1 ? '' : 's'}: ${e.ownFiles.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${e.ownFiles.length > 3 ? ', …' : ''}`
+        : e.hasCode ? 'file changes in later turns' : 'no file changes';
       log(
-        `  ${i + 1}. ${label(cp)} · ${cliAgo(cp.at)} · ${files}`,
-        `  ${i + 1}. ${label(cp)} ${C.dim}· ${cliAgo(cp.at)} · ${files}${C.reset}`,
+        `  ${i + 1}. ${e.label} · ${cliAgo(e.at)} · ${files}`,
+        `  ${i + 1}. ${e.label} ${C.dim}· ${cliAgo(e.at)} · ${files}${C.reset}`,
       );
     });
     if (isIde || !askText) {
-      log('Type /rewind <number> (for example /rewind 1) to restore files from that checkpoint.');
+      log('Type /rewind <number> [--both|--code|--chat] (for example /rewind 1) to rewind.');
       return out.join('\n');
     }
-    n = parseInt(await askText('Undo the changes from which one on? (number, Enter to cancel) '), 10);
+    n = parseInt(await askText('Rewind to which point? (number, Enter to cancel) '), 10);
   }
-  const cp = list[n - 1];
-  if (!cp) {
+  const entry = entries[n - 1];
+  if (!entry) {
     if (numArg) log(`No checkpoint #${numArg} (/rewind lists them)`);
     return out.join('\n');
   }
+
+  // Decide mode: explicit flag, interactive choice (when a message has file changes), or the app's default (Code and Chat if files changed, else Chat Only).
+  let mode = modeFlag;
+  if (!mode) {
+    if (entry.kind !== 'message') mode = 'code';
+    else if (!entry.hasCode) mode = 'chat';
+    else if (pickedInteractively && !isIde && askText) {
+      const pick = String(await askText('How to rewind? [1] Code and Chat (default) / [2] Code Only / [3] Chat Only: ') || '').trim().toLowerCase();
+      if (!pick || /^(1|both|code\s*(and|&)\s*chat)$/.test(pick)) mode = 'both';
+      else if (/^(2|code(\s*only)?)$/.test(pick)) mode = 'code';
+      else if (/^(3|chat(\s*only)?)$/.test(pick)) mode = 'chat';
+      else { log('Rewind cancelled'); return out.join('\n'); }
+    } else {
+      mode = 'both';
+    }
+  }
+  if ((mode === 'code' || mode === 'both') && !entry.hasCode) {
+    log(`No file changes to undo from that message on (use /rewind ${n} --chat for Chat Only).`);
+    return out.join('\n');
+  }
+  if ((mode === 'chat' || mode === 'both') && entry.kind !== 'message') {
+    log(`That entry only has file changes (use /rewind ${n} --code).`);
+    return out.join('\n');
+  }
+
+  const rewindChatHistory = async () => {
+    if (!s || !entry.msg) return;
+    branchFrom(s, entry.msg.id, null, { idGen: cliId });
+    if (onChatRewound) await onChatRewound();
+    else await srv.writeSession(s);
+    log(`Rewound chat to before “${entry.shortLabel}” (earlier branch kept in /tree).`);
+  };
+
+  if (mode === 'chat') {
+    const askMsg = `Rewind chat to before “${entry.shortLabel}”? Earlier messages stay in /tree; files aren’t changed. (y/N): `;
+    if (!isIde) {
+      if (!(await askYes(askMsg))) return out.join('\n');
+    } else if (canAskConfirm && askYes) {
+      const ok = await askYes(askMsg, null, {
+        tool: 'rewind',
+        input: { turn: entry.msg.id, checkpoint: n, mode: 'chat' },
+        reason: `Rewind chat to before “${entry.shortLabel}”? Earlier messages stay in /tree; files aren’t changed.`,
+        eachTime: true,
+      });
+      if (!ok) { log('Rewind cancelled'); return out.join('\n'); }
+    }
+    await rewindChatHistory();
+    return out.join('\n');
+  }
+
+  const cp = entry.cp;
   const plan = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, dryRun: true });
   const planLines = [];
   for (const x of plan.items) {
@@ -5411,14 +5520,17 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
     planLines.push(plain);
     log(plain, `  ${act} ${x.path}${x.changedSince ? ` ${C.warn}(changed since)${C.reset}` : ''}`);
   }
-  const askMsg = `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back? (y/N): `;
+  const filesWord = plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`;
+  const askMsg = mode === 'both'
+    ? `Put ${filesWord} back and rewind chat to before “${entry.shortLabel}”? (y/N): `
+    : `Put ${filesWord} back? (y/N): `;
   if (!isIde) {
     if (!(await askYes(askMsg))) return out.join('\n');
   } else if (canAskConfirm && askYes) {
     const ok = await askYes(askMsg, null, {
       tool: 'rewind',
-      input: { turn: cp.turn, checkpoint: n, files: plan.items.map((x) => x.path) },
-      reason: `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back?\n${planLines.join('\n')}`,
+      input: { turn: cp.turn, checkpoint: n, mode, files: plan.items.map((x) => x.path) },
+      reason: `${mode === 'both' ? `Put ${filesWord} back and rewind chat to before “${entry.shortLabel}”?` : `Put ${filesWord} back?`}\n${planLines.join('\n')}`,
       eachTime: true,
     });
     if (!ok) { log('Rewind cancelled'); return out.join('\n'); }
@@ -5432,18 +5544,26 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
     } else if (canAskConfirm && askYes) {
       const ok = await askYes(conflictMsg, null, {
         tool: 'rewind',
-        input: { turn: cp.turn, checkpoint: n, force: true, conflicts: r.conflicts },
+        input: { turn: cp.turn, checkpoint: n, mode, force: true, conflicts: r.conflicts },
         reason: `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Overwrite anyway?`,
         eachTime: true,
       });
       if (!ok) { log('Rewind cancelled: files were changed since.'); return out.join('\n'); }
       r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
     } else {
-      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} --force to overwrite them.`);
+      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} ${mode === 'code' ? '--code ' : ''}--force to overwrite them.`);
       return out.join('\n');
     }
   }
+  if (s && Array.isArray(s.fileChanges) && r.restored?.length && entry.kind !== 'undo') {
+    const normF = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+    const gone = new Set(r.restored.map(normF));
+    s.fileChanges = s.fileChanges.filter((c) => !gone.has(normF(c.path)));
+    if (onSessionChanged) await onSessionChanged();
+    else await srv.writeSession(s);
+  }
   log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} couldn’t be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows “Before an earlier rewind”, to undo this.)`);
+  if (mode === 'both') await rewindChatHistory();
   return out.join('\n');
 }
 
