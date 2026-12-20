@@ -44,6 +44,9 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/tag` | Marcar esta conversa: /tag work (/tag -work tira a marca) | uma etiqueta | ✓ | ✓ |  |
 | `/archive` | Esconder esta conversa das listas sem apagá-la |  | ✓ | ✓ |  |
 | `/unarchive` | Trazer uma conversa arquivada de volta para as listas |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Fixar ou desafixar esta conversa |  |  | ✓ |  |
+| `/search` | Buscar conversas por palavras ou #tag: /search &lt;query&gt; | palavras ou #tag (obrigatório) |  | ✓ |  |
+| `/delete` | Mover uma conversa para Excluídos Recentemente: /delete [id] |  |  | ✓ |  |
 | `/fork` | Ramificar esta conversa em uma nova |  | ✓ | ✓ |  |
 | `/copy` | Copiar a última resposta |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Salvar esta conversa como arquivo: /export json (pode ser importado de novo), /export md ou /export html | json, md ou html · Terminal: json, md ou html, e um nome de arquivo | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/think`, `/effort` | Raciocínio: /think off\|on\|low\|medium\|high | off, on, low, medium ou high | ✓ | ✓ | ✓ |
 | `/fast` | Modo Rápido: o modelo rápido das Configurações, ou raciocínio desligado (de novo: volta) |  | ✓ | ✓ | ✓ |
 | `/model` | Escolher o modelo desta conversa: /model &lt;name&gt; | o nome de um modelo | ✓ | ✓ | ✓ |
-| `/models` | Gerenciar modelos locais do Ollama |  | ✓ |  |  |
+| `/models` | Gerenciar modelos locais do Ollama |  | ✓ | ✓ |  |
+| `/keys` | Gerenciar as chaves de API salvas: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | O que a IA pode fazer sem perguntar: /perm ask, reads, workspace, sandbox, auto, dontask ou turbo | ask, reads, workspace, sandbox, auto, dontask ou turbo | ✓ | ✓ | ✓ |
 | `/style` | Como as respostas são escritas: /style concise, explanatory, learning ou default | concise, explanatory, learning ou default | ✓ | ✓ | ✓ |
 
@@ -131,6 +135,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Nota do Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palavra | o tema | ✓ | ✓ | ✓ |
 | `/vault` | Escolher seu cofre do Obsidian (Configurações → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Gerenciar as memórias de longo prazo: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Salvar lições reutilizáveis ou um SKILL.md desta sessão | o que olhar | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

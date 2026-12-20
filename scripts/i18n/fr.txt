@@ -4779,3 +4779,13 @@
 4870	4. Repository permissions : Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
 4871	5. Cliquez sur Create GitHub App, notez l’App ID, créez une clé privée (.pem) et installez l’app seulement sur {0}.
 4872	6. Enregistrez les deux comme secrets du dépôt :
+4873	Épingler ou détacher cette discussion
+4874	Chercher des discussions par mots ou #étiquette : /search <query>
+4875	Déplacer une discussion dans Supprimés Récemment : /delete [id]
+4876	Gérer les clés d’API enregistrées : /keys, /keys add <provider>, /keys remove <provider>
+4877	Gérer les souvenirs à long terme : /memory [search|add|delete|export|import]
+4878	une discussion précédente autour du message {0}
+4879	une discussion précédente
+4880	Chiffrée avec Windows (DPAPI) pour ne s’ouvrir que sur ce PC, dans un fichier que seuls vous, SYSTEM (le service du runner) et les administrateurs pouvez lire.
+4881	Gardée dans un fichier que seul votre compte peut lire (comme GitHub CLI sans trousseau). Elle n’est pas chiffrée.
+4882	mots ou #étiquette

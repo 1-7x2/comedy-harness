@@ -4778,3 +4778,13 @@
 4870	4. Repository permissions: Contents (Read and write)、Pull requests (Read and write)、Issues (Read and write)、Actions (Read-only)、Metadata (Read-only)。
 4871	5. Create GitHub App をクリックし、App ID を控え、秘密鍵（.pem）を作成して、アプリを {0} にだけインストールします。
 4872	6. 両方をリポジトリのシークレットとして保存します:
+4873	このチャットをピン留めまたは解除します
+4874	語句または #タグでチャットを検索します: /search <query>
+4875	チャットを「最近削除した項目」に移動します: /delete [id]
+4876	保存済みの API キーを管理します: /keys, /keys add <provider>, /keys remove <provider>
+4877	長期メモリを管理します: /memory [search|add|delete|export|import]
+4878	メッセージ {0} 付近の以前のチャット
+4879	以前のチャット
+4880	Windows（DPAPI）で暗号化されているため、この PC でしか開けません。読めるのはあなた、SYSTEM（ランナーサービス）、管理者だけのファイルに保存されています。
+4881	あなたのアカウントだけが読めるファイルに保存されています（キーチェーンのない GitHub CLI と同じ）。暗号化はされていません。
+4882	語句または #タグ

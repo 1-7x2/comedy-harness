@@ -4793,3 +4793,13 @@
 4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
 4871	5. Click Create GitHub App, write down the App ID, make a private key (.pem), and install the app on {0} only.
 4872	6. Save both as secrets of the repository:
+4873	Pin or unpin this chat
+4874	Search chats by words or #tag: /search <query>
+4875	Move a chat to Recently Deleted: /delete [id]
+4876	Manage saved API keys: /keys, /keys add <provider>, /keys remove <provider>
+4877	Manage long-term memories: /memory [search|add|delete|export|import]
+4878	an earlier chat around message {0}
+4879	an earlier chat
+4880	Encrypted with Windows (DPAPI) so it only opens on this PC, in a file only you, SYSTEM (the runner service) and administrators can read.
+4881	Kept in a file only your account can read (like the GitHub CLI without a keychain). It isn’t encrypted.
+4882	words or #tag

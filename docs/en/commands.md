@@ -44,6 +44,9 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/tag` | Tag this chat: /tag work (/tag -work takes it away) | a tag | ✓ | ✓ |  |
 | `/archive` | Hide this chat from the lists without deleting it |  | ✓ | ✓ |  |
 | `/unarchive` | Bring an archived chat back into the lists |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Pin or unpin this chat |  |  | ✓ |  |
+| `/search` | Search chats by words or #tag: /search &lt;query&gt; | words or #tag (required) |  | ✓ |  |
+| `/delete` | Move a chat to Recently Deleted: /delete [id] |  |  | ✓ |  |
 | `/fork` | Fork this chat into a new one |  | ✓ | ✓ |  |
 | `/copy` | Copy the last reply |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Save this chat as a file: /export json (can be imported again), /export md or /export html | json, md or html · Terminal: json, md or html, and a file name | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/think`, `/effort` | Thinking: /think off\|on\|low\|medium\|high | off, on, low, medium or high | ✓ | ✓ | ✓ |
 | `/fast` | Fast Mode: the fast model from Settings, or thinking off (again: back) |  | ✓ | ✓ | ✓ |
 | `/model` | Choose the model for this chat: /model &lt;name&gt; | a model’s name | ✓ | ✓ | ✓ |
-| `/models` | Manage local Ollama models |  | ✓ |  |  |
+| `/models` | Manage local Ollama models |  | ✓ | ✓ |  |
+| `/keys` | Manage saved API keys: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | What the AI may do without asking: /perm ask, reads, workspace, sandbox, auto, dontask or turbo | ask, reads, workspace, sandbox, auto, dontask or turbo | ✓ | ✓ | ✓ |
 | `/style` | How answers are written: /style concise, explanatory, learning or default | concise, explanatory, learning or default | ✓ | ✓ | ✓ |
 
@@ -131,6 +135,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word | the topic | ✓ | ✓ | ✓ |
 | `/vault` | Choose your Obsidian vault (Settings → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Manage long-term memories: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Save reusable lessons or SKILL.md from this session | what to look at | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

@@ -4779,3 +4779,13 @@
 4870	4. Repository permissions：Contents (Read and write)、Pull requests (Read and write)、Issues (Read and write)、Actions (Read-only)、Metadata (Read-only)。
 4871	5. 点击 Create GitHub App，记下 App ID，创建私钥（.pem），并只把应用安装到 {0}。
 4872	6. 把两者都保存为仓库的机密：
+4873	置顶或取消置顶此聊天
+4874	按词语或 #标签搜索聊天：/search <query>
+4875	把聊天移到“最近删除”：/delete [id]
+4876	管理已保存的 API 密钥：/keys, /keys add <provider>, /keys remove <provider>
+4877	管理长期记忆：/memory [search|add|delete|export|import]
+4878	消息 {0} 附近的一个早先聊天
+4879	一个早先聊天
+4880	用 Windows（DPAPI）加密，因此只能在这台电脑上打开，保存在只有你、SYSTEM（运行器服务）和管理员能读取的文件中。
+4881	保存在只有你的帐户能读取的文件中（类似没有钥匙串的 GitHub CLI）。它没有加密。
+4882	词语或 #标签

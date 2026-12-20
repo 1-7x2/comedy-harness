@@ -4778,3 +4778,13 @@
 4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
 4871	5. Haz clic en Create GitHub App, anota el App ID, crea una clave privada (.pem) e instala la app solo en {0}.
 4872	6. Guarda ambos como secretos del repositorio:
+4873	Fijar o soltar este chat
+4874	Buscar chats por palabras o #etiqueta: /search <query>
+4875	Mover un chat a Eliminados Recientemente: /delete [id]
+4876	Gestionar las claves de API guardadas: /keys, /keys add <provider>, /keys remove <provider>
+4877	Gestionar los recuerdos a largo plazo: /memory [search|add|delete|export|import]
+4878	un chat anterior alrededor del mensaje {0}
+4879	un chat anterior
+4880	Cifrada con Windows (DPAPI) para que solo se abra en este PC, en un archivo que solo pueden leer tú, SYSTEM (el servicio del runner) y los administradores.
+4881	Guardada en un archivo que solo tu cuenta puede leer (como GitHub CLI sin llavero). No está cifrada.
+4882	palabras o #etiqueta

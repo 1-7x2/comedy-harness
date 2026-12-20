@@ -44,6 +44,9 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/tag` | Étiqueter cette discussion : /tag work (/tag -work l’enlève) | une étiquette | ✓ | ✓ |  |
 | `/archive` | Masquer cette discussion dans les listes sans la supprimer |  | ✓ | ✓ |  |
 | `/unarchive` | Remettre une discussion archivée dans les listes |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Épingler ou détacher cette discussion |  |  | ✓ |  |
+| `/search` | Chercher des discussions par mots ou #étiquette : /search &lt;query&gt; | mots ou #étiquette (obligatoire) |  | ✓ |  |
+| `/delete` | Déplacer une discussion dans Supprimés Récemment : /delete [id] |  |  | ✓ |  |
 | `/fork` | Dupliquer cette discussion dans une nouvelle |  | ✓ | ✓ |  |
 | `/copy` | Copier la dernière réponse |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Enregistrer cette discussion dans un fichier : /export json (peut être réimporté), /export md ou /export html | json, md ou html · Terminal: json, md ou html, et un nom de fichier | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/think`, `/effort` | Réflexion : /think off\|on\|low\|medium\|high | off, on, low, medium ou high | ✓ | ✓ | ✓ |
 | `/fast` | Mode Rapide : le modèle rapide des Paramètres, ou réflexion coupée (à nouveau : retour) |  | ✓ | ✓ | ✓ |
 | `/model` | Choisir le modèle de cette discussion : /model &lt;name&gt; | le nom d’un modèle | ✓ | ✓ | ✓ |
-| `/models` | Gérer les modèles Ollama locaux |  | ✓ |  |  |
+| `/models` | Gérer les modèles Ollama locaux |  | ✓ | ✓ |  |
+| `/keys` | Gérer les clés d’API enregistrées : /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | Ce que l’IA peut faire sans demander : /perm ask, reads, workspace, sandbox, auto, dontask ou turbo | ask, reads, workspace, sandbox, auto, dontask ou turbo | ✓ | ✓ | ✓ |
 | `/style` | Comment les réponses sont écrites : /style concise, explanatory, learning ou default | concise, explanatory, learning ou default | ✓ | ✓ | ✓ |
 
@@ -131,6 +135,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Note Obsidian : /note sujet, /note add "texte" to Note, /note link A and B, /note search mot | le sujet | ✓ | ✓ | ✓ |
 | `/vault` | Choisir votre coffre Obsidian (Paramètres → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Gérer les souvenirs à long terme : /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Enregistrer des leçons réutilisables ou un SKILL.md de cette session | ce qu’il faut regarder | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

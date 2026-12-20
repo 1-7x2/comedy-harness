@@ -44,6 +44,9 @@
 | `/tag` | Пометить этот чат: /tag work (/tag -work убирает метку) | метка | ✓ | ✓ |  |
 | `/archive` | Скрыть этот чат из списков, не удаляя его |  | ✓ | ✓ |  |
 | `/unarchive` | Вернуть архивный чат в списки |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Закрепить или открепить этот чат |  |  | ✓ |  |
+| `/search` | Искать чаты по словам или #тегу: /search &lt;query&gt; | слова или #тег (обязательно) |  | ✓ |  |
+| `/delete` | Переместить чат в Недавно Удалённые: /delete [id] |  |  | ✓ |  |
 | `/fork` | Ответвить этот чат в новый |  | ✓ | ✓ |  |
 | `/copy` | Скопировать последний ответ |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Сохранить этот чат в файл: /export json (можно снова импортировать), /export md или /export html | json, md или html · Терминал: json, md или html и имя файла | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@
 | `/think`, `/effort` | Размышление: /think off\|on\|low\|medium\|high | off, on, low, medium или high | ✓ | ✓ | ✓ |
 | `/fast` | Быстрый Режим: быстрая модель из настроек или без размышлений (ещё раз: обратно) |  | ✓ | ✓ | ✓ |
 | `/model` | Выбрать модель для этого чата: /model &lt;name&gt; | название модели | ✓ | ✓ | ✓ |
-| `/models` | Управление локальными моделями Ollama |  | ✓ |  |  |
+| `/models` | Управление локальными моделями Ollama |  | ✓ | ✓ |  |
+| `/keys` | Управлять сохранёнными ключами API: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | Что ИИ может делать без вопросов: /perm ask, reads, workspace, sandbox, auto, dontask или turbo | ask, reads, workspace, sandbox, auto, dontask или turbo | ✓ | ✓ | ✓ |
 | `/style` | Как пишутся ответы: /style concise, explanatory, learning или default | concise, explanatory, learning или default | ✓ | ✓ | ✓ |
 
@@ -131,6 +135,7 @@
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Заметка Obsidian: /note тема, /note add "текст" to Заметка, /note link A and B, /note search слово | тема | ✓ | ✓ | ✓ |
 | `/vault` | Выбрать хранилище Obsidian (Настройки → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Управлять долговременной памятью: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Сохранить полезные уроки или SKILL.md из этой сессии | на что посмотреть | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

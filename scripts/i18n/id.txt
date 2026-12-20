@@ -4776,3 +4776,13 @@
 4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
 4871	5. Klik Create GitHub App, catat App ID-nya, buat kunci privat (.pem), dan pasang aplikasinya hanya di {0}.
 4872	6. Simpan keduanya sebagai secret repositori:
+4873	Sematkan atau lepas sematan obrolan ini
+4874	Cari obrolan dengan kata atau #tag: /search <query>
+4875	Pindahkan obrolan ke Baru Dihapus: /delete [id]
+4876	Kelola kunci API yang tersimpan: /keys, /keys add <provider>, /keys remove <provider>
+4877	Kelola memori jangka panjang: /memory [search|add|delete|export|import]
+4878	obrolan sebelumnya di sekitar pesan {0}
+4879	obrolan sebelumnya
+4880	Dienkripsi dengan Windows (DPAPI) agar hanya bisa dibuka di PC ini, dalam file yang hanya bisa dibaca kamu, SYSTEM (layanan runner) dan administrator.
+4881	Disimpan dalam file yang hanya bisa dibaca akunmu (seperti GitHub CLI tanpa keychain). Tidak dienkripsi.
+4882	kata atau #tag

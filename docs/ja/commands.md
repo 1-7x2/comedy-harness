@@ -44,6 +44,9 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/tag` | このチャットにタグを付けます: /tag work（/tag -work で外します） | タグ | ✓ | ✓ |  |
 | `/archive` | このチャットを消さずに一覧から隠します |  | ✓ | ✓ |  |
 | `/unarchive` | アーカイブしたチャットを一覧に戻します |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | このチャットをピン留めまたは解除します |  |  | ✓ |  |
+| `/search` | 語句または #タグでチャットを検索します: /search &lt;query&gt; | 語句または #タグ（必須） |  | ✓ |  |
+| `/delete` | チャットを「最近削除した項目」に移動します: /delete [id] |  |  | ✓ |  |
 | `/fork` | このチャットを新しいチャットにフォーク |  | ✓ | ✓ |  |
 | `/copy` | 最後の回答をコピー |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | このチャットをファイルに保存します: /export json（あとで読み込めます）、/export md、/export html | json、md、html · ターミナル: json、md、html とファイル名 | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/think`, `/effort` | 思考: /think off\|on\|low\|medium\|high | off、on、low、medium、high | ✓ | ✓ | ✓ |
 | `/fast` | 高速モード：設定の高速モデル、なければ思考オフ（もう一度で元に戻す） |  | ✓ | ✓ | ✓ |
 | `/model` | このチャットで使うモデルを選びます: /model &lt;name&gt; | モデルの名前 | ✓ | ✓ | ✓ |
-| `/models` | ローカルの Ollama モデルを管理 |  | ✓ |  |  |
+| `/models` | ローカルの Ollama モデルを管理 |  | ✓ | ✓ |  |
+| `/keys` | 保存済みの API キーを管理します: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | AI が確認なしでしてよいこと: /perm ask、reads、workspace、sandbox、auto、dontask、turbo | ask、reads、workspace、sandbox、auto、dontask、turbo | ✓ | ✓ | ✓ |
 | `/style` | 答えの書き方: /style concise、explanatory、learning、default | concise、explanatory、learning、default | ✓ | ✓ | ✓ |
 
@@ -131,6 +135,7 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian ノート: /note テーマ、/note add "文章" to ノート、/note link A and B、/note search 語句 | トピック | ✓ | ✓ | ✓ |
 | `/vault` | Obsidian の保管庫を選ぶ (設定 → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | 長期メモリを管理します: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | このセッションで得た再利用できる教訓や SKILL.md を保存 | 見てほしいところ | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

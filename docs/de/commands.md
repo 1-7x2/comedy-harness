@@ -44,6 +44,9 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/tag` | Diesen Chat markieren: /tag work (/tag -work nimmt es weg) | ein Tag | ✓ | ✓ |  |
 | `/archive` | Diesen Chat aus den Listen ausblenden, ohne ihn zu löschen |  | ✓ | ✓ |  |
 | `/unarchive` | Einen archivierten Chat zurück in die Listen holen |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Diesen Chat anheften oder lösen |  |  | ✓ |  |
+| `/search` | Chats nach Wörtern oder #Tag durchsuchen: /search &lt;query&gt; | Wörter oder #Tag (erforderlich) |  | ✓ |  |
+| `/delete` | Einen Chat in Zuletzt Gelöscht verschieben: /delete [id] |  |  | ✓ |  |
 | `/fork` | Diesen Chat in einen neuen abzweigen |  | ✓ | ✓ |  |
 | `/copy` | Die letzte Antwort kopieren |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html | json, md oder html · Terminal: json, md oder html und ein Dateiname | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/think`, `/effort` | Denken: /think off\|on\|low\|medium\|high | off, on, low, medium oder high | ✓ | ✓ | ✓ |
 | `/fast` | Schnellmodus: das schnelle Modell aus den Einstellungen oder Denken aus (nochmal: zurück) |  | ✓ | ✓ | ✓ |
 | `/model` | Das Modell für diesen Chat wählen: /model &lt;name&gt; | der Name eines Modells | ✓ | ✓ | ✓ |
-| `/models` | Lokale Ollama-Modelle verwalten |  | ✓ |  |  |
+| `/models` | Lokale Ollama-Modelle verwalten |  | ✓ | ✓ |  |
+| `/keys` | Gespeicherte API-Schlüssel verwalten: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | Was die KI ohne Nachfrage tun darf: /perm ask, reads, workspace, sandbox, auto, dontask oder turbo | ask, reads, workspace, sandbox, auto, dontask oder turbo | ✓ | ✓ | ✓ |
 | `/style` | Wie Antworten geschrieben werden: /style concise, explanatory, learning oder default | concise, explanatory, learning oder default | ✓ | ✓ | ✓ |
 
@@ -131,6 +135,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort | das Thema | ✓ | ✓ | ✓ |
 | `/vault` | Deinen Obsidian-Vault wählen (Einstellungen → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Langzeit-Erinnerungen verwalten: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Wiederverwendbare Erkenntnisse oder eine SKILL.md aus dieser Sitzung speichern | was angesehen werden soll | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
