@@ -1413,6 +1413,122 @@ async function cliManageKeys(args, { all = false, yes = false, askConfirm = null
   return { ok: false, out: sayErr('Usage: comedy keys [list [--all] | add <provider> | remove <provider>]') };
 }
 
+function cliFmtBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(0)} MB`;
+  return `${(n / 1024 ** 3).toFixed(1)} GB`;
+}
+
+// Local Ollama model management (shared by `comedy models` and `/models` in chat).
+// Mirrors the app's Models screen: list (size + loaded state), pull (Download Guard ask, never skipped by --yes),
+// delete (asks first), unload, and use (in chat).
+async function cliManageOllama(args, { yes = false, askConfirm = null, onUse = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const target = rest.join(' ').trim();
+  const askOnce = async (q) => {
+    if (askConfirm) return askConfirm(q);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const ok = await askOn(rl)(q);
+    rl.close();
+    return ok;
+  };
+
+  if (sub === 'list' || sub === 'ls' || sub === 'local' || sub === 'ollama') {
+    const r = await srv.ollamaModels();
+    if (!r.ok) return { ok: false, out: say(`Can’t reach Ollama at ${r.url} (${r.error}). Start the Ollama app, then try again.`) };
+    if (!r.models.length) {
+      return { ok: true, out: say(`Ollama is running at ${r.url}.\nNo local models installed. Pull one with: comedy models pull <name>`) };
+    }
+    const plain = [`Ollama is running at ${r.url}.`];
+    const styled = [`${C.muted}Ollama is running at ${r.url}.${C.reset}`];
+    for (const m of r.models) {
+      const sizeStr = cliFmtBytes(m.size);
+      const meta = [m.params, m.quant, sizeStr, m.loaded ? 'loaded' : 'not loaded'].filter(Boolean).join(' · ');
+      const badge = m.loaded ? `${C.ok}loaded${C.reset}` : `${C.dim}not loaded${C.reset}`;
+      const details = [m.params, m.quant, sizeStr].filter(Boolean).join(' · ');
+      plain.push(`  ${m.name} · ${meta}`);
+      styled.push(`  ${m.loaded ? `${C.ok}●${C.reset}` : `${C.faint}○${C.reset}`} ${C.accentSoft}${m.name}${C.reset}${details ? ` ${C.muted}${details}${C.reset}` : ''} ${C.faint}·${C.reset} ${badge}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'pull' || sub === 'download') {
+    if (!target) return { ok: false, out: sayErr('Usage: comedy models pull <name> (for example qwen3:8b)') };
+    // Look up local Ollama only (never a network download lookup) to show current size if updating an installed model.
+    const existing = (await srv.ollamaModels({ timeout: 2000 })).models.find((m) => m.name === target);
+    const sizeText = existing?.size
+      ? `currently ${cliFmtBytes(existing.size)} on disk; models are usually several GB`
+      : 'size varies, usually several GB';
+    const box = formatApprovalBox({
+      reason: 'DOWNLOAD DETECTED',
+      tool: 'ollama pull',
+      args: { model: target },
+      note: `Downloads “${target}” from the Ollama library (ollama.com) onto this computer (${sizeText}).`,
+    });
+    if (box.banner) console.log(box.banner);
+    // Download Guard: NEVER skipped by --yes.
+    const ok = await askOnce(box.ask);
+    if (!ok) return { ok: false, out: say('Not downloaded') };
+    let lastStatus = '';
+    let lastPct = -1;
+    try {
+      await srv.ollamaPull(target, {
+        onProgress: (j) => {
+          const st = String(j.status || '');
+          if (j.total > 0) {
+            const pct = Math.min(100, Math.round(((j.completed || 0) / j.total) * 100));
+            if (st !== lastStatus || pct >= lastPct + 20 || pct === 100) {
+              lastStatus = st;
+              lastPct = pct;
+              console.log(`${C.dim}  ${st} — ${cliFmtBytes(j.completed || 0)} / ${cliFmtBytes(j.total)} (${pct}%)${C.reset}`);
+            }
+          } else if (st && st !== lastStatus) {
+            lastStatus = st;
+            lastPct = -1;
+            console.log(`${C.dim}  ${st}${C.reset}`);
+          }
+        },
+      });
+      return { ok: true, out: say(`${target} is ready.`, `${C.ok}${target} is ready.${C.reset}`) };
+    } catch (e) {
+      return { ok: false, out: sayErr(`Couldn’t download ${target}: ${e.message}`) };
+    }
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+    if (!target) return { ok: false, out: sayErr('Usage: comedy models delete <name>') };
+    const ok = yes || await askOnce(`Delete “${target}”? The model files will be removed from this computer. You can download it again later. (y/N): `);
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    try {
+      await srv.ollamaDelete(target);
+      return { ok: true, out: say(`${target} deleted`, `${C.ok}${target} deleted${C.reset}`) };
+    } catch (e) {
+      return { ok: false, out: sayErr(`Couldn’t delete ${target}: ${e.message}`) };
+    }
+  }
+
+  if (sub === 'unload') {
+    if (!target) return { ok: false, out: sayErr('Usage: comedy models unload <name>') };
+    try {
+      await srv.ollamaUnload(target);
+      return { ok: true, out: say(`${target} unloaded`, `${C.ok}${target} unloaded${C.reset}`) };
+    } catch (e) {
+      return { ok: false, out: sayErr(`Couldn’t unload ${target}: ${e.message}`) };
+    }
+  }
+
+  if (sub === 'use' && onUse) {
+    if (!target) return { ok: false, out: sayErr('Usage: /models use <name>') };
+    return { ok: true, out: await onUse(target) };
+  }
+
+  return { ok: false, out: sayErr(`Usage: ${onUse ? '/models [list | pull <name> | delete <name> | unload <name> | use <name>]' : 'comedy models [list | local | pull <name> | delete <name> | unload <name>]'}`) };
+}
+
 // /style: how answers are written (the app's Settings has the same choice).
 let cliStyle = '';
 const OUTPUT_STYLES = {
@@ -3161,9 +3277,18 @@ async function main() {
     process.exit(0);
   }
   if (cmd === 'setup-ide') { process.exit(await cliSetupIde(rawArgs.slice(1), opts)); }
-  // comedy models [--json]: every model this PC can use now (Ollama's, then each cloud provider with a key), the
-  // list an IDE's model picker gets over ACP (lib/acp.js).
+  // comedy models [list | local | pull <name> | delete <name> | unload <name>] [--json]: every model this PC can use
+  // now (Ollama's with size and loaded status, then local servers and cloud providers), plus Ollama model management.
   if (cmd === 'models') {
+    const sub = String(opts.rest[0] || '').toLowerCase();
+    if (['local', 'ollama', 'pull', 'download', 'delete', 'rm', 'remove', 'unload'].includes(sub)) {
+      const r = await cliManageOllama(opts.rest, { yes: !!opts.yes });
+      process.exit(r.ok ? 0 : 1);
+    }
+    if (sub && sub !== 'list' && sub !== 'ls') {
+      console.error('Usage: comedy models [list | local | pull <name> | delete <name> | unload <name>] [--json]');
+      process.exit(1);
+    }
     const cat = await srv.modelCatalog();
     if (opts.format === 'json') realStdout(`${JSON.stringify(cat)}\n`);
     else {
@@ -3171,9 +3296,12 @@ async function main() {
       for (const m of cat.models) {
         if (m.providerName !== last) { last = m.providerName; console.log(`${C.bold}${last}${C.reset}`); }
         const ref = `${m.provider}:${m.name}`;
-        console.log(`  ${ref === cat.current ? `${C.accent}●${C.reset}` : ' '} ${ref}${m.label && m.label !== m.name ? ` ${C.muted}(${m.label})${C.reset}` : ''}${m.info ? ` ${C.muted}${m.info}${C.reset}` : ''}`);
+        const sizeStr = m.provider === 'ollama' && m.size ? cliFmtBytes(m.size) : '';
+        const loadStr = m.provider === 'ollama' ? (m.loaded ? ` · ${C.ok}loaded${C.reset}` : ` · ${C.dim}not loaded${C.reset}`) : '';
+        const extra = [m.info, sizeStr].filter(Boolean).join(' · ');
+        console.log(`  ${ref === cat.current ? `${C.accent}●${C.reset}` : ' '} ${ref}${m.label && m.label !== m.name ? ` ${C.muted}(${m.label})${C.reset}` : ''}${extra ? ` ${C.muted}${extra}${C.reset}` : ''}${loadStr}`);
       }
-      if (!cat.models.length) console.log('No models yet: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).');
+      if (!cat.models.length) console.log('No models yet: start Ollama or add a cloud key (comedy keys add <provider>).');
       for (const [p, e] of Object.entries(cat.errors || {})) console.log(`${C.muted}${p}: ${e}${C.reset}`);
     }
     process.exit(0);
@@ -4458,6 +4586,28 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           await rec.save();
           emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
           return say(`Active model: ${model.provider}:${model.name}`, `Active model: ${C.accentSoft}${model.provider}:${model.name}${C.reset}`);
+        }
+        case '/models': {
+          const parts = arg ? arg.split(/\s+/).filter(Boolean) : ['list'];
+          const r = await cliManageOllama(parts, {
+            yes: false,
+            askConfirm: env.askConfirm,
+            onUse: async (name) => {
+              const ref = name.includes(':') && srv.PROVIDER_MAP[name.split(':')[0]] ? name : `ollama:${name}`;
+              const next = modelFromRef(ref);
+              if (!next) return sayErr(`Couldn’t parse model “${name}”`);
+              model = next;
+              cliNormalModel = null;
+              cliLastRouted = null;
+              rec.session.model = { provider: model.provider, name: model.name };
+              await rec.save();
+              emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
+              return say(`Active model: ${model.provider}:${model.name}`, `Active model: ${C.accentSoft}${model.provider}:${model.name}${C.reset}`);
+            },
+            say,
+            sayErr,
+          });
+          return r.out || { handled: true, reply: '' };
         }
         case '/perm': {
           const choices = PERM_NAMES.join(', ');

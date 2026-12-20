@@ -59,7 +59,7 @@ export const COMMANDS = [
   { c: '/think', also: ['/effort'], g: 'modes', in: 'ati', d: 'Thinking: /think off|on|low|medium|high', next: 'off, on, low, medium or high', find: 'reasoning smart' },
   { c: '/fast', g: 'modes', in: 'ati', d: 'Fast Mode: the fast model from Settings, or thinking off (again: back)', find: 'speed quick' },
   { c: '/model', g: 'modes', in: 'ati', d: 'Choose the model for this chat: /model <name>', next: 'a model’s name', find: 'switch change ai' },
-  { c: '/models', g: 'modes', in: 'a', d: 'Manage local Ollama models', find: 'download pull delete' },
+  { c: '/models', g: 'modes', in: 'at', d: 'Manage local Ollama models', t: 'Manage local Ollama models: /models [pull|delete|unload|use <name>]', find: 'download pull delete' },
   { c: '/keys', g: 'modes', in: 't', d: 'Manage saved API keys: /keys, /keys add <provider>, /keys remove <provider>', find: 'api key provider secret token' },
   { c: '/perm', g: 'modes', in: 'ati', d: 'What the AI may do without asking: /perm ask, reads, workspace, sandbox, auto, dontask or turbo', next: 'ask, reads, workspace, sandbox, auto, dontask or turbo', find: 'permission approval allow safety' },
   { c: '/style', g: 'modes', in: 'ati', d: 'How answers are written: /style concise, explanatory, learning or default', next: 'concise, explanatory, learning or default', find: 'short long tone writing' },
