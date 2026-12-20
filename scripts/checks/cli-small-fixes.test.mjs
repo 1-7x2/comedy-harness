@@ -1,0 +1,69 @@
+// Small fixes in the terminal app (cli.js + lib/cli-ui.js): one check per fix.
+// Bug 10: comedy mcp serve names the real flag (--perm) and applies --allow rules before serving.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-cli-small-fixes-'));
+const closers = [];
+after(() => { for (const c of closers) c(); fs.rmSync(tmp, { recursive: true, force: true }); });
+const dir = (...p) => { const d = path.join(tmp, ...p); fs.mkdirSync(d, { recursive: true }); return d; };
+const quiet = { COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_ENGINE_APPS: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_WAKE_TASK: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_NO_REVEAL: '1' };
+
+// A scratch home/data/folder for a spawned cli.js: never the real user data or registry.
+function scratch(name) {
+  const base = dir(name);
+  const env = {
+    ...process.env, ...quiet,
+    USERPROFILE: dir(name, 'home'), HOME: dir(name, 'home'),
+    COMEDY_DATA: dir(name, 'data'), COMEDY_OUTPUT_DIR: dir(name, 'out'),
+    COMEDY_OBSIDIAN_DATA_BASE: dir(name, 'obs'),
+    COMEDY_POLICY_FILE: path.join(base, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(base, 'nomanaged'),
+  };
+  delete env.NO_COLOR;
+  return { base, env, ws: dir(name, 'ws') };
+}
+
+// Feed lines to `cli.js mcp serve` on stdin and read the one JSON-RPC answer per id from stdout.
+async function mcpServe(sc, args, calls) {
+  const child = spawn(process.execPath, [path.join(ROOT, 'cli.js'), 'mcp', 'serve', '-C', sc.ws, ...args], {
+    env: sc.env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  closers.push(() => child.kill());
+  let out = ''; let err = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { err += d; });
+  const code = await new Promise((resolve) => {
+    const t = setTimeout(() => { child.kill(); resolve(-1); }, 60000);
+    child.on('close', (c) => { clearTimeout(t); resolve(c); });
+    const lines = [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, ...calls.map((c, i) => ({ jsonrpc: '2.0', id: i + 2, method: 'tools/call', params: { name: c.name, arguments: c.args } }))];
+    child.stdin.end(`${lines.map((l) => JSON.stringify(l)).join('\n')}\n`);
+  });
+  const byId = new Map();
+  for (const line of out.split(/\r?\n/)) { if (!line.trim()) continue; try { const j = JSON.parse(line); if (j.id !== undefined) byId.set(j.id, j); } catch { /* not protocol */ } }
+  return { code, byId, err, out };
+}
+
+test('Bug 10: comedy mcp serve applies --allow rules and names --perm (not --permission-mode)', { timeout: 120000 }, async () => {
+  const sc = scratch('mcp-serve');
+  // Under the read-only preset, --allow write_file lets the write run; run_command has no rule, so it is refused.
+  const r = await mcpServe(sc, ['--perm', 'reads', '--allow', 'write_file'], [
+    { name: 'write_file', args: { path: 'allowed.txt', content: 'ok\n' } },
+    { name: 'run_command', args: { command: 'echo hi' } },
+  ]);
+  assert.equal(r.code, 0, r.err);
+  const wrote = r.byId.get(2);
+  assert.ok(wrote?.result && !wrote.result.isError, JSON.stringify(wrote));
+  assert.equal(fs.readFileSync(path.join(sc.ws, 'allowed.txt'), 'utf8'), 'ok\n', 'the --allow rule let write_file run');
+  const refused = r.byId.get(3);
+  assert.equal(refused?.result?.isError, true, JSON.stringify(refused));
+  const said = refused.result.content[0].text;
+  assert.match(said, /--perm turbo/);
+  assert.doesNotMatch(said, /--permission-mode/);
+  assert.match(said, /--allow/);
+});

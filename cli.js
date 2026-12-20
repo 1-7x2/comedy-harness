@@ -1818,7 +1818,7 @@ async function cliAskElicitation(e) {
   return { action: 'accept', content };
 }
 // comedy mcp serve: Comedy Harness's own tools for another app, as an MCP server over stdio (one JSON-RPC message per
-// line). The same rules as everywhere (public/approval.js) under --permission-mode: a call that would need an OK is
+// line). The same rules as everywhere (public/approval.js) under --perm: a call that would need an OK is
 // refused with the reason (there is no one to ask here), and the hard limits (the Sandbox, Download Guard) hold.
 const SERVE_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'multi_edit', 'apply_patch', 'run_command', 'web_fetch', 'web_search'];
 const SERVE_READ = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search']);
@@ -1841,7 +1841,7 @@ async function mcpServe(workspace, perm) {
       if (!defs.some((d) => d.name === name)) { fail(-32602, `Unknown tool ${name}`); continue; }
       const lim = srv.toolLimits(name, args, workspace, { preset: perm });
       const decision = srv.serverApproval(name, args, workspace, { preset: perm, hook: '', mode: 'agent' });
-      if (lim?.refuse || lim?.ask || decision !== 'run') { text(`Not run: ${lim?.refuse || lim?.ask || `this call needs the user's OK under the "${perm === 'all' ? 'turbo' : perm}" permission preset, and comedy mcp serve has no one to ask. Start it with --permission-mode turbo, or allow it with a rule (--allow).`}`, true); continue; }
+      if (lim?.refuse || lim?.ask || decision !== 'run') { text(`Not run: ${lim?.refuse || lim?.ask || `this call needs the user’s OK under the "${perm === 'all' ? 'turbo' : perm}" permission preset, and comedy mcp serve has no one to ask. Start it with --perm turbo, or allow it with a rule (--allow).`}`, true); continue; }
       try {
         const r = await srv.tools[name](args, workspace, { sessionId: 'mcp-serve', preset: perm });
         text(srv.finishToolOutput(name, args, typeof r === 'string' ? r : r?.text ?? JSON.stringify(r), workspace, 'mcp-serve'));
@@ -3138,7 +3138,10 @@ async function main() {
     return;
   }
 
-  if (cmd === 'mcp' && opts.rest[0] === 'serve') return mcpServe(workspace, opts.yes ? 'all' : normalizePerm(opts.perm));
+  if (cmd === 'mcp' && opts.rest[0] === 'serve') {
+    if (opts.rules?.length) srv.setFlagRules(opts.rules); // --allow / --ask / --deny for this server's calls
+    return mcpServe(workspace, opts.yes ? 'all' : normalizePerm(opts.perm));
+  }
   if (cmd === 'mcp') { // MCP servers: the list, or connect (start one now; for a project's .mcp.json server, allow it)
     const [sub, ...rest] = opts.rest;
     const name = rest.join(' ').trim();
