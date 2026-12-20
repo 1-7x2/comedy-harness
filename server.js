@@ -75,7 +75,9 @@ import { startSavedServers, startServer, startStatus, clearStartStatus, cleanSta
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
-import { keepRelevant, recallChats, recallTerms, relevance } from './public/textrules.js';
+import { keepRelevant, recallChats, recallChatsMulti, recallTerms, relevance, formatChatWindow } from './public/textrules.js';
+import { parseRecallDates, dateBound } from './public/recalldates.js';
+import { createRecallEmbed } from './lib/recallembed.js';
 import { searchSearXNG, searchExa, searchKagi, searchPerplexity, searxngSearchUrl } from './lib/searchproviders.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
@@ -604,20 +606,52 @@ function indexLater(s) {
 // when the compaction folded its first messages away.
 const normFolder = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
 const sameFolder = (a, b) => !!normFolder(a) && normFolder(a) === normFolder(b);
-async function recallFromIndex(query, exclude, workspace = '') {
-  const terms = recallTerms(query);
+// Meaning on top of the word search, only with an embedding model Ollama already has on this PC (lib/recallembed.js).
+const recallEmbed = createRecallEmbed({ baseUrl: () => settings.ollamaUrl, dataDir: DATA });
+async function recallFromIndex(query, exclude, workspace = '', opts = {}) {
+  // Period words ("last Tuesday", "kemarin") become a date range and leave the search words (public/recalldates.js).
+  // Several wordings of the same thing are searched at once (queries); their period words are taken out too.
+  const parsed = parseRecallDates(query);
+  let from = parsed.from; let to = parsed.to;
+  const wordings = [parsed.rest];
+  for (const q of Array.isArray(opts.queries) ? opts.queries.slice(0, 6) : []) {
+    const p = parseRecallDates(String(q || '').slice(0, 500));
+    if (from == null && p.from != null) { from = p.from; to = p.to; }
+    wordings.push(p.rest);
+  }
+  if (opts.from != null && opts.from !== '') from = dateBound(opts.from);
+  if (opts.to != null && opts.to !== '') to = dateBound(opts.to, true);
+  const uniq = [...new Set(wordings.map((w) => w.trim()).filter(Boolean))];
+  const termsList = uniq.map((w) => recallTerms(w)).filter((t) => t.size);
+  // A project by name (Settings → Projects) is its folder; a folder or a part of one works as given.
+  const asked = String(opts.project || '').trim();
+  const proj = asked && (settings.projects || []).find((p) => String(p.name || '').toLowerCase() === asked.toLowerCase());
+  const project = proj?.path || asked;
+  const ranged = from != null || to != null;
   let ids = null;
-  if (await sqlIndex.refresh().catch(() => false)) ids = terms.size ? sqlIndex.candidates(terms, { anyOf: true, exclude: exclude || '' }) : sqlIndex.latest(8, exclude || '');
-  if (!ids) { await chatIndex.refresh(); ids = terms.size ? chatIndex.candidates(terms, { anyOf: true }) : chatIndex.latest(8, exclude); }
+  // With only a period and no words, the chats of that period are listed: more than the usual newest few are read.
+  if (await sqlIndex.refresh().catch(() => false)) ids = termsList.length ? [...new Set(termsList.flatMap((t) => sqlIndex.candidates(t, { anyOf: true, exclude: exclude || '' })))] : sqlIndex.latest(ranged ? 400 : 8, exclude || '');
+  if (!ids) { await chatIndex.refresh(); ids = termsList.length ? [...new Set(termsList.flatMap((t) => chatIndex.candidates(t, { anyOf: true })))] : chatIndex.latest(ranged ? 400 : 8, exclude); }
   const sessions = (await Promise.all(ids.filter((id) => id !== exclude).slice(0, 400).map((id) => readSession(id)))).filter(Boolean);
   // (chats saved before answers were cleaned still hold made-up tags, and a model repeats what it reads: public/leaks.js)
   const names = Object.keys(tools);
   const clean = sessions.map((s) => ({ ...s, messages: (s.messages || []).map((m) => (m?.role === 'assistant' && /<\w/.test(m.content || '') ? { ...m, content: cleanLeaks(m.content, names) } : m)) }));
-  const results = recallChats(clean, query, { exclude, workspace });
-  return Promise.all(results.map(async (r) => {
+  const results = recallChatsMulti(clean, uniq.length ? uniq : [''], { exclude, workspace, from, to, project, tag: opts.tag, archived: opts.archived, withScore: true });
+  // Meaning re-ranks the word search's hits; the latest-chats list keeps its newest-first order.
+  const ranked = termsList.length && results.length > 1 ? await recallEmbed.rerank(results, clean, uniq.join(' ')) : results;
+  return Promise.all(ranked.map(async ({ score, ...r }) => {
     const { text } = await readChatNotes(scratchDirFor(r.id), { max: 4000 });
     return hasNotes(text) ? { ...r, notes: notesExcerpt(text, 400) } : r;
   }));
+}
+// Reading an earlier chat around a search_chats hit (read_chat): the user's own chats from DATA/sessions only,
+// never a helper's or an automation's, and never another data folder. The page calls /api/chat-read, the CLI this.
+async function readChatMessages(id, opts = {}) {
+  const chat = String(id || '');
+  if (!ID_RE.test(chat)) return { ok: false, output: 'Give the chat id from search_chats.' };
+  const s = await readSession(chat);
+  if (!s || s.subagent || s.automation) return { ok: false, output: `No chat "${chat}" among the user's own chats. Use an id from search_chats.` };
+  return { ok: true, output: formatChatWindow(s, opts) };
 }
 // The notes of the other chats (Scratchpad\<chat id>\context.md): for "last time…", when the chat they mean may not be
 // in the index. Same project first, then the words of the request in the notes and the title. With no words, the
@@ -7480,6 +7514,16 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
 
+  // An earlier chat's messages around a search_chats hit (read_chat): the page's tool calls this.
+  if (p === '/api/chat-read' && m === 'GET') {
+    const id = String(url.searchParams.get('id') || '');
+    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
+    const num = (k) => { const v = url.searchParams.get(k); return v == null || v === '' ? undefined : Number(v); };
+    const r = await readChatMessages(id, { at: num('at'), before: num('before'), after: num('after'), offset: num('offset'), limit: num('limit') });
+    if (!r.ok) return send(res, 404, { error: r.output });
+    return send(res, 200, { ok: true, output: r.output });
+  }
+
   // Chat notes: context.md in the chat's scratchpad (lib/workfolders.js), what the chat is about, kept across
   // compaction. The page reads and writes them; the AI reads the other chats' notes when the user refers to earlier work.
   if (p === '/api/chat-notes' && m === 'GET') {
@@ -8310,6 +8354,7 @@ export {
   foldCommandChanges,
   sqlIndex,
   recallFromIndex,
+  readChatMessages,
 };
 
 // The other tools that photograph a page: their pictures are kept too (computer and screen_capture do it themselves).

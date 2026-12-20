@@ -62,7 +62,7 @@ import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectno
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
 import { showCalc } from '/calclang.js';
-import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
+import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
 import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, GIT_RULE, GIT_RULE_LEAN } from '/integrity.js';
@@ -3572,9 +3572,9 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -3971,7 +3971,7 @@ const TOOL_ICONS = {
   list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
   lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
-  search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat_notes: 'note',
+  search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat: 'file', read_chat_notes: 'note',
   inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
 };
 const toolIcon = (name) => TOOL_ICONS[name] || (name.startsWith('rea_') ? 'cpu' : name.startsWith('mcp_') || name === 'manage_mcp' ? 'layers' : 'sliders');
@@ -4750,7 +4750,8 @@ const TOOL_DEFS = {
   [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
   [FIND_IMAGES_TOOL]: { description: FIND_IMAGES_DESCRIPTION, parameters: FIND_IMAGES_PARAMS },
   web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia; when those find nothing it searches Bing, DuckDuckGo or Brave in the built-in browser by itself). Returns titles, links and snippets. type "images" searches pictures for your own reference instead (what something looks like, a design or UI style the user means; to show the user pictures use find_images): image and page addresses, plus a picture of the results for a model that can see. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
-  search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' } }, required: ['query'] } },
+  search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
+  read_chat: { description: READ_CHAT_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'Chat id from search_chats' }, at: { type: 'integer', description: 'Message number to read around (from search_chats)' }, before: { type: 'integer', description: 'Messages before it (default 3)' }, after: { type: 'integer', description: 'Messages after it (default 6)' }, offset: { type: 'integer', description: 'Without at: first message number (default 1)' }, limit: { type: 'integer', description: 'Without at: how many messages (default 20)' } }, required: ['chat'] } },
   read_chat_notes: { description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
   remember: { description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] }, scope: { type: 'string', enum: ['global', 'project'], description: 'project: only for chats in this working folder. Default: global (project for category project)' } }, required: ['text'] } },
   memory_list: { description: 'List the long-term memories this chat sees (for every project, and this project\'s own), with their ids.', parameters: { type: 'object', properties: { scope: { type: 'string', enum: ['all', 'global', 'project'] } } } },
@@ -4932,10 +4933,10 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'read_chat_notes', 'remember', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'create_image', 'create_sound', 'create_video', 'create_3d']
+  let names = s.mode === 'chat' ? [...web, 'search_chats', 'read_chat', 'read_chat_notes', 'remember', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'create_image', 'create_sound', 'create_video', 'create_3d']
     : s.mode === 'plan'
-      ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
-      : ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
+      ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
+      : ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
   // The hidden video tools, in every mode, while the chat has a video (a chat from before videos were kept too: the
   // tools then say the original is gone). A sheet of frames is no use to a model that can't see.
@@ -4959,7 +4960,7 @@ function toolCatalog(s, model, skip, light, notes) {
   // always does: a sum inside a story ("a $40 shirt at 25% off") is not worked out beforehand, and it was searched on the web.
   if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || n === 'calculate' || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (chessLive(s)?.chess.phase === 'play') names = names.filter((n) => n !== 'start_chess'); // one game at a time
-  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'remember' || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
+  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || n === 'remember' || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   if (!screenVisible()) names = names.filter((n) => n !== 'screen_capture'); // (no screen to see from here: Linux with no display, another OS)
   const cmode = customMode(s);
@@ -5031,7 +5032,7 @@ const TOOL_HINTS = {
   multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
   undo_changes: 'undo or redo what this chat changed (put files back)',
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
-  schedule_task: 'recurring automation', web_interact: 'click and fill web pages', find_images: 'real pictures from the web, shown in your answer with their source', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
+  schedule_task: 'recurring automation', web_interact: 'click and fill web pages', find_images: 'real pictures from the web, shown in your answer with their source', search_chats: 'earlier chats', read_chat: 'read an earlier chat around a search_chats hit', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', view_chat_image: 'see a picture from earlier in this chat again (Image 3, Shot 2)', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
   inspect_frame: 'one frame of an attached video at full size, or a region of it', scrub_clip: 'a short stretch of an attached video, up to 30 frames a second', diff_frames: 'what changed between two frames of an attached video',
   computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo, .svg file or app icon (.ico) from SVG or HTML, or change a part of one', create_sound: 'make a sound effect, alarm, song or spoken line as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
@@ -5637,7 +5638,7 @@ function systemPrompt(s, model, tools, instr, later = []) {
   const p = [];
   const hasWebTool = tools.some((t) => t.function.name === 'web_search');
   const proj = projectForWs(s.workspace);
-  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat_notes', 'remember'].includes(t.function.name));
+  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat', 'read_chat_notes', 'remember'].includes(t.function.name));
   const lean = model?.provider === 'ollama' && s.mode !== 'chat' && agentTools;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   const asked = lastUser ? userWords(lastUser) : '';
@@ -7086,7 +7087,7 @@ async function runToolCall(s, tc, run, asst) {
 }
 // Calls that may run at the same time as their neighbours: they only read, and none needs the user's OK (two
 // approval cards at once would be confusing). Up to 6 at a time; results go back in the order they were asked for.
-const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', FIND_IMAGES_TOOL, 'find_guide', 'use_skill', 'search_chats', 'read_chat_notes', 'batch_tools']);
+const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', FIND_IMAGES_TOOL, 'find_guide', 'use_skill', 'search_chats', 'read_chat', 'read_chat_notes', 'batch_tools']);
 const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.args?._raw === undefined && !needsApproval(s, tc);
 // Loop interception for every agent, main and helpers (guardedRun in public/turnloop.js, the CLI's too).
 const runGuarded = (holder, tc, exec) => guardedRun(holder, tc, exec, { readOnly: READ_TOOLS.has(tc.name) && tc.name !== 'find_tool' });
@@ -7372,9 +7373,17 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'find_tool') return findTool(s, String(a.query ?? a.name ?? ''), run);
   if (tc.name === 'search_chats') {
     try {
-      const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
+      const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), queries: Array.isArray(a.queries) ? a.queries.map(String) : undefined, exclude: s.id, workspace: s.noFolder ? '' : s.workspace, project: a.project, tag: a.tag, archived: a.archived, from: a.from, to: a.to }), signal: run.ac.signal });
       return { ok: true, output: r.results.length ? `${formatRecall(r.results)}\n\n(Earlier chats can be out of date. Use only what matches what the user means.)` : 'No earlier chat matches that.' };
     } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
+  }
+  if (tc.name === 'read_chat') {
+    const qs = new URLSearchParams({ id: String(a.chat || '') });
+    for (const k of ['at', 'before', 'after', 'offset', 'limit']) if (a[k] != null && a[k] !== '') qs.set(k, String(a[k]));
+    try {
+      const r = await api(`/api/chat-read?${qs}`, { signal: run.ac.signal });
+      return { ok: true, output: r.output };
+    } catch (e) { if (e.name === 'AbortError') throw e; return { ok: false, output: `Error: ${e.message}` }; }
   }
   if (tc.name === 'read_chat_notes') return readChatNotesTool(s, a, run);
   if (tc.name === 'remember') {
@@ -13917,6 +13926,7 @@ function liveStatus(s, m) {
       case FIND_IMAGES_TOOL: return ['Looking for pictures', `“${String(a.query || '').slice(0, 50)}”`];
       case 'remember': return ['Remembering', ''];
       case 'search_chats': return ['Looking', `through earlier chats for “${String(a.query || '').slice(0, 50)}”`];
+      case 'read_chat': return ['Reading', a.at ? `an earlier chat around message ${a.at}` : 'an earlier chat'];
       case 'read_chat_notes': return a.chat ? ['Reading', 'the notes another chat kept'] : ['Looking', a.query ? `through the notes other chats kept for “${String(a.query).slice(0, 50)}”` : 'through the notes other chats kept'];
       case 'schedule_task': return ['Scheduling', a.name || 'automation'];
       case 'web_fetch': { let host = ''; try { host = new URL(a.url).host; } catch { /* ignore */ } return ['Browsing', host]; }
