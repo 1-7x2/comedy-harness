@@ -53,6 +53,8 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 **更新之后**，Comedy Harness 会在 Windows、macOS 和 Linux 上自动重新打开。在应用重新打开之前，会有一个小窗口显示正在做什么。如果更新失败，会打开你原来的版本。已安装的版本会下载新版本、校验、替换并重新打开；如果它无法写入自己的位置（系统软件包、AppImage），或者所在文件夹里还有其他文件，会告诉你文件在哪里。
 
+**从源代码文件夹更新：** 在 Windows 上，`update.bat` 会关闭 Comedy Harness，并用文件夹里的代码构建应用。请先运行 `git pull`，或者用 `update.bat pull` 一次完成两步。如果这台电脑上也安装了 Comedy Harness，已安装的版本也会换成新的构建，因此从开始菜单打开的是同一个版本。如果已安装的版本更新、正在运行，或者文件夹不在 `main` 分支上，已安装的版本会保持不变。在 macOS 和 Linux 上，请用 `npm run package:mac` 或 `npm run package:linux` 构建应用，然后运行 `node scripts/installer/installed.mjs` 来更新已安装的版本。
+
 **加载画面：** 应用打开时，会检查设置、聊天、模型、工具和网络连接是否都在并能正常工作。**跳过**（或 Esc）会立即关闭它；可在 **设置 → 通用** 中关闭。
 
 应用、终端和浏览器版共用一个聊天与设置文件夹（见下文），所以在其中一处创建的聊天也会出现在其他地方。回复仍在流式输出时聊天就会保存，窗口关闭时还会再保存一次，所以即使崩溃或突然关闭，最多也只会丢失几秒钟的内容。如果某个聊天是在回复中途被关闭的，再次打开时会有提示（“Comedy Harness 关闭时，这条回复中断了。发送‘继续’可让它接着往下说。”）。

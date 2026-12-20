@@ -108,6 +108,8 @@ echo [%N%/%STEPS%] Rebuilding the desktop app...
 call :step build
 call npm run package
 if errorlevel 1 goto :fail
+rem The Start menu opens the installed copy, not dist\: when there is one, it gets the new build too.
+if exist "scripts\installer\installed.mjs" call node "scripts\installer\installed.mjs"
 
 echo.
 set /a N+=1
@@ -121,7 +123,7 @@ if exist "scripts\comedy-agent\install-service.mjs" (
 
 echo.
 echo ==============================================
-echo   Done. Everything is up to date.
+echo   Done. The app is built from the code in this folder.
 echo   App: dist\Comedy Harness-win32-x64\Comedy Harness.exe
 echo ==============================================
 if not defined RELAUNCH goto :done_pause

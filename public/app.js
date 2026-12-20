@@ -1789,6 +1789,7 @@ function toggleFocusMode() {
 // every check on that release is green. Changes on the main branch that aren't released yet, and failed or still
 // running checks, keep it hidden.
 let updateInfo = null;
+let updating = false; // Update was pressed: a second press does nothing until the first is done
 async function refreshUpdateButton(force = false) {
   const btn = $('#update-btn');
   if (!btn) return;
@@ -1797,11 +1798,15 @@ async function refreshUpdateButton(force = false) {
   try { st = await api(`/api/self-update${force ? '?force=1' : ''}`); } catch { return; } // the server is busy: keep it as it is
   updateInfo = st?.state === 'available' ? st : null;
   btn.classList.toggle('hidden', !updateInfo);
-  if (updateInfo) btn.title = T('Comedy Harness {0} is ready on GitHub Releases', releaseName(updateInfo));
+  if (updateInfo && !btn.disabled) btn.title = T('Comedy Harness {0} is ready on GitHub Releases', releaseName(updateInfo));
 }
 const releaseName = (st) => st.plan?.version || st.remote?.version || st.plan?.tag || st.remote?.tag || '';
 async function startSelfUpdate() {
-  if (!updateInfo) return;
+  if (!updateInfo || updating) return;
+  updating = true;
+  try { await runUpdateButton(); } finally { updating = false; }
+}
+async function runUpdateButton() {
   // Ask again now: a newer release may be out, or the folder's changes were committed since the button last checked.
   const now = await api('/api/self-update?force=1').catch(() => null);
   if (now && now.state !== 'available') { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
@@ -1811,8 +1816,11 @@ async function startSelfUpdate() {
     const a = st.plan.asset || {};
     const mb = a.size ? dec(a.size / 1048576) : '?';
     if (!await confirmDialog(T('Update to {0}?', st.plan.version || st.plan.tag), `${T('Download {0} ({1} MB) from GitHub Releases and verify its SHA-256 checksum before installing.', a.name || '', mb)}${window.comedyDesktop ? ` ${T('Comedy Harness then closes, installs it and opens again. Your chats stay.')}` : ''}`, T('Download and Install'), T('Cancel'))) return;
-    toast(T('Downloading {0}…', a.name || ''));
+    const btn = $('#update-btn');
+    btn.disabled = true; btn.title = T('Downloading {0}…', a.name || ''); // (it stays gray until the app closes, or it didn't work)
+    toast(btn.title);
     const r = await api('/api/self-update/confirm', { method: 'POST', body: JSON.stringify({ confirm: true, tag: st.plan.tag }) }).catch((e) => ({ error: e.message }));
+    if (!r?.closing) { btn.disabled = false; btn.title = T('Comedy Harness {0} is ready on GitHub Releases', releaseName(st)); }
     if (r?.error || r?.ok === false) { toast(r.error || T('It didn’t work.'), true); refreshUpdateButton(true); return; }
     if (r.applied) {
       toast(T('Downloaded and checked. Comedy Harness closes now, installs it and opens again.'));

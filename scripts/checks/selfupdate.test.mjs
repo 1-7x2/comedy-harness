@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { checkForUpdate, judgeChecks, repoFromUrl, readStamp, updateBlocker, localVersion, dirtyConflicts, blockerText, checkSourceRelease, checkReleaseUpdate, compareVersions, releaseEnv, releasePullCommand } from '../../lib/selfupdate.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkForUpdate, judgeChecks, repoFromUrl, readStamp, updateBlocker, localVersion, dirtyConflicts, blockerText, checkSourceRelease, checkReleaseUpdate, compareVersions, releaseEnv, releasePullCommand, gitVersion, fetchReleaseTags } from '../../lib/selfupdate.js';
 
 const LOCAL = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -238,6 +239,73 @@ test('the release an update goes to is checked before any command line sees it',
 // update.bat's own "pull" part, run for real against a throwaway repository (only that part: the whole file closes the
 // running app and rebuilds it). The folder has a space in its name, like the user's.
 const hasGit = spawnSync('git', ['--version'], { windowsHide: true }).status === 0;
+// 2026-12-20: the folder was pulled to 1.0.36 and built, and the app called itself 1.0.35: a pull doesn't bring the tags.
+test('a build after "git pull origin main" says the release it is, not the one before', { skip: !hasGit && 'needs Git', timeout: 60000 }, async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy stamp '));
+  const run = (cwd, ...args) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'protocol.file.allow=always', ...args], { cwd, encoding: 'utf8', windowsHide: true }); assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
+  try {
+    const hub = path.join(tmp, 'hub'); const copy = path.join(tmp, 'my copy'); const root = new URL('../../', import.meta.url);
+    fs.mkdirSync(path.join(hub, 'scripts', 'release'), { recursive: true }); run(hub, 'init', '-b', 'main');
+    for (const f of ['scripts/stamp-version.mjs', 'scripts/release/plan.mjs', 'package.json']) fs.copyFileSync(new URL(f, root), path.join(hub, f));
+    fs.writeFileSync(path.join(hub, '.gitignore'), 'lib\nbuild\n');
+    const release = (tag) => { fs.writeFileSync(path.join(hub, 'a.txt'), tag); run(hub, 'add', '.'); run(hub, 'commit', '-m', tag); run(hub, 'tag', tag); };
+    release('v7.0.35'); run(tmp, 'clone', hub, copy);
+    fs.symlinkSync(fileURLToPath(new URL('lib', root)), path.join(copy, 'lib'), 'junction');
+    const env = { ...process.env }; for (const k of ['COMEDY_VERSION', 'CH_UPDATE_TAG', 'GITHUB_REF_NAME']) delete env[k];
+    const build = (more = {}) => { const r = spawnSync(process.execPath, ['scripts/stamp-version.mjs'], { cwd: copy, encoding: 'utf8', windowsHide: true, env: { ...env, ...more } }); assert.equal(r.status, 0, r.stderr); return [JSON.parse(fs.readFileSync(path.join(copy, 'build', 'version.json'), 'utf8')), r.stdout]; };
+    release('v7.0.36'); run(copy, 'pull', '--ff-only', 'origin', 'main');
+    assert.equal(gitVersion(copy), '7.0.35', 'the pull alone leaves the newest tag out');
+    assert.equal(build({ COMEDY_VERSION: '9.9.9' })[0].version, '9.9.9'); assert.equal(gitVersion(copy), '7.0.35', 'a release build is told its version and asks nobody');
+    const [stamp, said] = build();
+    assert.deepEqual([stamp.version, stamp.commit], ['7.0.36', run(hub, 'rev-parse', 'HEAD')]); assert.doesNotMatch(said, /newer release/);
+    assert.equal(gitVersion(copy), '7.0.36', 'and so does a copy started from the folder');
+    // A folder that was not pulled builds what it has, and says that there is more.
+    release('v7.0.37'); const [old, note] = build(); assert.equal(old.version, '7.0.36'); assert.match(note, /GitHub has a newer release, 7\.0\.37\. .*git pull/);
+    // Offline: the newest one it knows, and the build goes on. A shallow copy is left as it is.
+    run(copy, 'remote', 'set-url', 'origin', path.join(tmp, 'nowhere')); assert.match(build()[1], /could not be fetched[\s\S]*7\.0\.36/); assert.equal(await fetchReleaseTags(copy), false);
+    run(tmp, 'clone', '--depth', '1', '--no-tags', pathToFileURL(hub).href, 'shallow'); assert.equal(await fetchReleaseTags(path.join(tmp, 'shallow')), false); assert.equal(run(path.join(tmp, 'shallow'), 'tag'), '');
+    assert.equal(await fetchReleaseTags(tmp), false, 'no checkout');
+  } finally { fs.rmSync(path.join(tmp, 'my copy', 'lib'), { force: true }); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); }
+});
+
+// The copy the Start menu opens is not the one a build makes (dist/): after update.bat it was still the old version.
+test('a build also goes to the installed copy, when there is one and it is older', { timeout: 60000 }, async () => {
+  const { updateInstalled, builtStamp, builtApp, installedDir, report } = await import('../installer/installed.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy installed ')); const win = process.platform === 'win32'; const mac = process.platform === 'darwin';
+  const asar = (stamp) => { // a packaged app's archive: the sizes, the list of files, their bytes
+    const body = Buffer.from(JSON.stringify(stamp)); const list = Buffer.from(JSON.stringify({ files: { 'first.txt': { size: 3, offset: '0' }, build: { files: { 'version.json': { size: body.length, offset: '3' } } } } }));
+    const pad = Buffer.alloc((4 - (list.length % 4)) % 4); const n = [4, 8 + list.length + pad.length, 4 + list.length + pad.length, list.length]; const head = Buffer.alloc(16); n.forEach((v, i) => head.writeUInt32LE(v, i * 4));
+    return Buffer.concat([head, list, pad, Buffer.from('abc'), body]);
+  };
+  const app = (dir, version, commit = LOCAL, branch = 'main') => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    const at = mac ? path.join(dir, 'Contents', 'Resources') : path.join(dir, 'resources'); fs.mkdirSync(at, { recursive: true }); fs.writeFileSync(path.join(at, 'app.asar'), asar({ version, commit, branch }));
+    const program = mac ? path.join(dir, 'Contents', 'MacOS', 'Comedy Harness') : path.join(dir, win ? 'Comedy Harness.exe' : 'comedy-harness'); fs.mkdirSync(path.dirname(program), { recursive: true }); fs.writeFileSync(program, version, { mode: 0o755 });
+    return dir;
+  };
+  // (no registry and no process list of this PC: a stand-in answers)
+  const asked = []; let processes = ''; const run = async (file, args, o) => { asked.push([path.basename(file), ...args]); if (/ditto/.test(file)) { const { spawnQuiet } = await import('../../lib/setup/apps.js'); return spawnQuiet(file, args, o); } return { status: 0, stdout: file === 'ps' ? processes : '', stderr: '' }; };
+  try {
+    const name = mac ? 'Comedy Harness.app' : 'Comedy Harness'; const from = path.join(tmp, 'dist', name); const dir = path.join(tmp, 'Programs', name);
+    const go = async () => { const r = await updateInstalled({ from, dir, run, key: 'HKCU\\Software\\ComedyHarnessCheck' }); return [r.done, r.why || '', builtStamp(dir)?.version, report(r)]; };
+    app(from, '1.0.36', REL);
+    assert.deepEqual((await updateInstalled({ from, dir: '', run })).why, 'none'); assert.equal(fs.existsSync(dir), false, 'nothing is installed where nothing was'); assert.equal(report({ why: 'none' }), '');
+    app(dir, '1.0.35'); assert.deepEqual(await go(), [true, '', '1.0.36', `The installed copy in ${dir} is 1.0.36 now too.`]);
+    assert.deepEqual(fs.readdirSync(path.dirname(dir)), [name], 'nothing left beside it'); assert.equal(builtStamp(from).version, '1.0.36', 'the build stays');
+    if (win) assert.ok(asked.some((a) => a[0] === 'reg.exe' && a.includes('DisplayVersion') && a.includes('1.0.36')), 'Installed apps says it too');
+    assert.equal((await go())[1], 'same'); app(dir, '1.0.37', HEAD); assert.deepEqual((await go()).slice(0, 3), [false, 'newer', '1.0.37'], 'never back to an older version');
+    app(dir, '1.0.35'); app(from, '1.0.36', REL, 'my-branch'); assert.deepEqual((await go()).slice(0, 3), [false, 'not-main', '1.0.35']); app(from, '1.0.36', REL);
+    if (!win) { processes = `  41 1 ${path.join(dir, 'x')} --type=gpu\n`; assert.deepEqual((await go()).slice(0, 3), [false, 'open', '1.0.35']); processes = ''; }
+    if (!mac) { fs.writeFileSync(path.join(dir, 'my notes.txt'), 'mine'); assert.deepEqual((await go()).slice(0, 3), [false, 'shared', '1.0.35']); assert.equal(fs.readFileSync(path.join(dir, 'my notes.txt'), 'utf8'), 'mine'); fs.rmSync(path.join(dir, 'my notes.txt')); }
+    if (!win && !mac) { fs.writeFileSync(path.join(dir, 'uninstall.sh'), '#!/bin/sh'); assert.equal((await go())[0], true); assert.ok(fs.existsSync(path.join(dir, 'uninstall.sh')), 'its uninstaller stays'); assert.ok(fs.statSync(path.join(dir, 'comedy-harness')).mode & 0o100, 'and it still starts'); }
+    assert.equal(await installedDir({ platform: 'win32', run: async () => ({ status: 1, stdout: '' }) }), '', 'no entry in Installed apps: no installed copy');
+    app(dir, '1.0.35'); if (win) assert.equal(await installedDir({ run: async () => ({ status: 0, stdout: `\r\n    InstallLocation    REG_SZ    ${dir}\r\n` }) }), dir);
+    assert.match(builtApp('/src', 'linux'), /dist.Comedy Harness-linux-x64$/); assert.match(builtApp('/src', 'darwin', 'arm64'), /darwin-arm64.Comedy Harness\.app$/); assert.match(builtApp('/src', 'win32'), /win32-x64$/);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); }
+  const read = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+  assert.match(read('update.bat'), /call npm run package\r?\nif errorlevel 1 goto :fail\r?\n[^\n]*\nif exist "scripts\\installer\\installed\.mjs" call node "scripts\\installer\\installed\.mjs"/, 'only after a build that worked');
+  assert.match(read('lib/reopen.js'), /npm run "\$PKG_SCRIPT" \|\| fail[\s\S]{0,260}node scripts\/installer\/installed\.mjs/);
+});
 test('update.bat pull brings the folder to the release, not to the end of main', { skip: process.platform !== 'win32' || !hasGit ? 'needs Windows and Git' : false }, () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy update '));
   const run = (cwd, ...args) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', windowsHide: true }); assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };

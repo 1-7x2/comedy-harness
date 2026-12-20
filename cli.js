@@ -18,7 +18,7 @@ import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
 import { writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
-import { releaseEnv, releasePullCommand } from './lib/selfupdate.js';
+import { releaseEnv, releasePullCommand, fetchReleaseTags } from './lib/selfupdate.js';
 import { formatFoundImages } from './lib/webimages.js';
 import { FIND_IMAGES_PARAMS } from './public/webpics.js';
 import { discoverEnvironments, testEnvironment } from './lib/environments.js';
@@ -2525,6 +2525,7 @@ async function cliUpgrade(opts) {
     ? spawnSync('cmd.exe', ['/d', '/c', 'update.bat', 'pull'], { cwd: src, stdio: 'inherit', env: { ...process.env, ...releaseEnv(st.remote) } })
     : spawnSync('sh', ['-c', releasePullCommand(st.remote)], { cwd: src, stdio: 'inherit' });
   if (r.status !== 0) return r.status || 1;
+  await fetchReleaseTags(src); // (this copy's version is the newest release tag it has)
   if (process.platform !== 'win32') console.log(`Updated. Rebuild the desktop app with npm run package:${process.platform === 'darwin' ? 'mac' : 'linux'}.`);
   else console.log('Updated. Start the CLI again to use the new version.');
   return 0;

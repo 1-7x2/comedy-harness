@@ -88,7 +88,7 @@ import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { startGhLogin, stopGhLogin, ghLoginStatus } from './lib/ghlogin.js';
-import { readStamp, appVersion, localVersion, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { readStamp, appVersion, localVersion, compareVersions, fetchReleaseTags, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { searchChats } from './public/chatsearch.js';
 import { createTrash } from './lib/trash.js';
@@ -869,6 +869,9 @@ async function selfUpdateState({ force = false, quick = false } = {}) {
       const blocker = r.mode === 'release' && r.state === 'available' && r.plan ? '' : updateBlocker(local, r.incoming);
       Object.assign(r, { follows: 'releases', command: UPDATE_COMMAND, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [], ...(r.mode === 'release' && r.plan ? { canReleaseUpdate: true } : {}) });
       selfUpdate.last = r;
+      // It has the newest release but goes by an older number: its folder was pulled without the release's tag. The next
+      // start and the next build say the right one.
+      if (r.mode === 'source' && r.state === 'current' && compareVersions(r.remote?.version, APP_VERSION) > 0) fetchReleaseTags(local.source).catch(() => {});
       try { fs.writeFileSync(SELF_UPDATE_FILE, JSON.stringify(r)); } catch { /* the data folder is read-only */ }
       return r;
     })().finally(() => { selfUpdate.inflight = null; });
@@ -969,7 +972,22 @@ function updateWindow(version = '') {
 }
 // Explicit confirmation step for GitHub Releases updates (Step 39): never downloads without confirm === true,
 // always verifies SHA-256 against SHA256SUMS before staging/swapping, and rejects on any mismatch.
-async function confirmReleaseUpdate({
+// One at a time: pressed again while it downloads, Update Now started the same 160 MB a second time, and the first one was
+// cut off when the app closed. The second press now waits for the first; once the app is closing, nothing starts any more.
+let releaseUpdate = null; // { key, going }
+function confirmReleaseUpdate(opts = {}) {
+  const key = JSON.stringify([opts.tag || '', opts.installDir || '', opts.apply !== false]);
+  if (opts.confirm === true && releaseUpdate?.key === key) return releaseUpdate.going;
+  const going = getReleaseUpdate(opts);
+  if (opts.confirm === true) {
+    const mine = { key, going };
+    releaseUpdate = mine;
+    const over = () => { if (releaseUpdate === mine) releaseUpdate = null; };
+    going.then((r) => { if (!r.closing) over(); }, over);
+  }
+  return going;
+}
+async function getReleaseUpdate({
   confirm = false,
   tag = '',
   installDir = '',
@@ -1173,7 +1191,10 @@ process.on('uncaughtExceptionMonitor', (e, origin) => logLine('crash.log', `${or
 // Every download and unpack (lib/downloads.js) gets a line in logs/downloads.log, and one that never finished (the app
 // closed or froze while it ran) shows on the download bar the next time. stalls.log: each time the event loop was held
 // for more than 2 s (a frozen window, since this runs in the desktop app's main process), with what was downloading.
-initDownloads(DATA);
+// An update's download ("Comedy Harness 1.0.36") that this copy already has, or is past, is not reported: after an update
+// that worked, "Didn't finish last time" looked as if it had failed.
+const updateIsIn = (e) => { const v = /\d+\.\d+\.\d+$/.exec(e.name)?.[0]; return e.kind === 'update' && !!v && compareVersions(v, APP_VERSION) <= 0; };
+initDownloads(DATA, { settled: updateIsIn });
 watchStalls((t) => logLine('stalls.log', t));
 // The support bundle: what helps to find a problem, without chats, memories, keys or file contents.
 async function supportBundle() {
