@@ -1,6 +1,7 @@
 // Small fixes in the terminal app (cli.js + lib/cli-ui.js): one check per fix.
 // Bug 10: comedy mcp serve names the real flag (--perm) and applies --allow rules before serving.
 // Bug 11: createMarkdownStream with color off reads ```ui blocks the way renderMarkdown does.
+// Bug 12: renderHelp lists every registered command and says upgrade gets the newest verified release.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { renderMarkdown, createMarkdownStream, setColorEnabled } from '../../lib/cli-ui.js';
+import { renderMarkdown, createMarkdownStream, renderHelp, setColorEnabled } from '../../lib/cli-ui.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-cli-small-fixes-'));
@@ -16,6 +17,7 @@ const closers = [];
 after(() => { for (const c of closers) c(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const dir = (...p) => { const d = path.join(tmp, ...p); fs.mkdirSync(d, { recursive: true }); return d; };
 const quiet = { COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_ENGINE_APPS: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_WAKE_TASK: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_NO_REVEAL: '1' };
+const stripAnsi = (s) => String(s).replace(/\x1b\[[\d;?]*[ -/]*[@-~]/g, '');
 
 // A scratch home/data/folder for a spawned cli.js: never the real user data or registry.
 function scratch(name) {
@@ -97,4 +99,29 @@ test('Bug 11: createMarkdownStream with color off turns ```ui blocks into plain 
   } finally {
     setColorEnabled(true, 'truecolor');
   }
+});
+
+test('Bug 12: renderHelp lists every registered command and says upgrade gets the newest verified release', () => {
+  const help = stripAnsi(renderHelp('1.0.0', { cols: 80 }));
+  const lines = help.split('\n');
+  const chat = lines.find((l) => /^ {2}chat\s/.test(l));
+  assert.ok(chat, 'help lists chat');
+  const col = chat.indexOf('Start');
+  const expected = [
+    ['doctor', 'Setup check: tools, Git, GitHub and environments'],
+    ['env [sub]', 'List saved environments, discover hosts, or test one'],
+    ['pr [list|N|status]', 'GitHub pull requests: list, one number or status'],
+    ['ci-init [--dry-run]', 'Write a GitHub Actions workflow for /comedy mentions'],
+    ['models', 'List the models this PC can use now (--json)'],
+    ['trust [sub]', 'Folder trust: list, allow, session, restrict or revoke'],
+    ['providers check', 'Check cloud providers with a key (real requests)'],
+    ['upgrade', 'Update Comedy Harness to the newest verified release'],
+  ];
+  for (const [name, text] of expected) {
+    const line = lines.find((l) => l.startsWith(`  ${name} `));
+    assert.ok(line, `help lists ${name}`);
+    assert.equal(line.indexOf(text), col, `${name} description lines up with the other commands`);
+    assert.ok(line.length <= 80, `help line for ${name} is ${line.length} cols (over 80): ${line}`);
+  }
+  assert.doesNotMatch(help, /main branch/, 'upgrade no longer says it follows the main branch');
 });
