@@ -8649,6 +8649,7 @@ export {
   runAutomationNow,
   setAutomationEnabled,
   deleteAutomation,
+  findChatNotes, // (the CLI's read_chat_notes: the same notes the /api/chat-notes/find route gives the app)
 };
 
 // The other tools that photograph a page: their pictures are kept too (computer and screen_capture do it themselves).

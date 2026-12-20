@@ -46,6 +46,8 @@ import { writeCiWorkflow } from './lib/forge.js';
 import { NEW_CHAT, isUnnamed } from './public/chattitle.js';
 import { changeSteps, openSteps, stepsAnswer, TODO_TOOL } from './public/tasklist.js';
 import * as gitx from './lib/git.js';
+import { removeWorktree } from './lib/worktrees.js';
+import { readChatNotes } from './lib/workfolders.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -125,7 +127,7 @@ const { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWS
 const { testCounts } = await import('./public/checks.js'); // "12 passing · 1 failing · 0 pending" under a test run
 let cliTurnWrap = null; // this turn's wrap_up (shown when the job ends)
 let cliNextActions = []; // the last box's answers: typing 1 or 2 at the prompt sends that answer
-const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
+const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
 const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState, detectApp } = await import('./lib/ship.js');
@@ -453,6 +455,7 @@ const CLI_TOOL_DEFS = [
   { name: 'web_search', description: 'Search web via DuckDuckGo/Wikipedia (when they find nothing, Bing/DuckDuckGo/Brave in the built-in browser). type images searches pictures (references: how something looks, a design or UI style) and returns their addresses plus a picture of the results.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
   { name: 'web_fetch', description: 'Fetch URL as Markdown and links', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   { name: 'web_interact', description: 'Built-in browser: snapshot reads the page with element refs ([ref=e1]); click/type/select/check/press act by ref and return a fresh snapshot. navigate/open/tabs/focus/close, back/forward/reload, wait, screenshot, zoom (region [x0, y0, x1, y1] up close), drag (ref or x/y to to_ref or to_x/to_y), resize (preset mobile/tablet/desktop, or width/height), extract, evaluate, console, network, dialog. Legacy target ("[3]", CSS selector, visible text) still works. Never bypass CAPTCHAs or type passwords the user did not give. ' + searchRule(srv.settings.browserSearch), parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string' }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' } }, required: ['action'] } },
+  { name: 'user_browser', description: "Use the user's own browser (Chrome, Edge, Brave or Vivaldi with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
   { name: 'package_app', description: 'Make an app you built ready to ship: writes update.bat in the app folder (one double-click updates everything: closes the app, git pull in a git repository, updates dependencies, rebuilds the app and the installer; "update.bat nopause" skips the pause at the end) and installer scripts that update.bat packs into installer\\<name>-Setup-<version>.exe with Windows\' own IExpress. Call it when you finish building an app, then run "update.bat nopause".', parameters: { type: 'object', properties: {
     name: { type: 'string', description: 'The app\'s name as the user sees it' },
     folder: { type: 'string', description: 'The app\'s folder, relative to the working folder (default: the working folder)' },
@@ -485,7 +488,10 @@ const CLI_TOOL_DEFS = [
   { name: 'remember', description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] } }, required: ['text'] } },
   { name: 'search_chats', description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
   { name: 'read_chat', description: READ_CHAT_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'Chat id from search_chats' }, at: { type: 'integer', description: 'Message number to read around (from search_chats)' }, before: { type: 'integer', description: 'Messages before it (default 3)' }, after: { type: 'integer', description: 'Messages after it (default 6)' }, offset: { type: 'integer', description: 'Without at: first message number (default 1)' }, limit: { type: 'integer', description: 'Without at: how many messages (default 20)' } }, required: ['chat'] } },
+  { name: 'read_chat_notes', description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
   { name: 'delegate_task', description: 'Hand a self-contained sub-task to a helper agent with its own fresh context. Give it complete instructions in the task text. agent: one of the project\'s custom helper agents, when one fits. isolation "worktree": the helper works in its own Git copy of the project (on a branch); its changes come back as a branch to merge.', parameters: { type: 'object', properties: { task: { type: 'string', description: 'Complete instructions for the helper' }, agent: { type: 'string', description: 'Optional: the name of a custom helper agent' }, isolation: { type: 'string', enum: ['none', 'worktree'] } }, required: ['task'] } },
+  { name: 'enter_worktree', description: 'Move this chat into its own Git worktree of the project (a separate copy on a new branch, from the last commit), to try a change without touching the working folder. Leave it with exit_worktree.', parameters: { type: 'object', properties: { label: { type: 'string', description: 'A short name for the branch' }, symlinkDirectories: { type: 'array', items: { type: 'string' }, description: 'Folders to link from the project instead of copying, like node_modules' }, sparsePaths: { type: 'array', items: { type: 'string' }, description: 'Only check out these paths (big repositories)' } } } },
+  { name: 'exit_worktree', description: 'Leave the worktree entered with enter_worktree: its changes are committed on its branch (named in the result, to merge or delete), and the chat goes back to the project folder.', parameters: { type: 'object', properties: { message: { type: 'string', description: 'The commit message' }, discard: { type: 'boolean', description: 'true: throw the changes away instead' } } } },
   // Dice, coin, the exact calculator and Office files (lib/studio.js), and Obsidian notes (lib/obsidian.js). (The chess
   // board is the app's: a terminal has no board to play on.)
   ...Object.entries(studioToolDefs({})).filter(([n]) => !['look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'start_chess'].includes(n)).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
@@ -498,17 +504,17 @@ const CLI_TOOL_DEFS = [
   ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'read_chat', 'todo_write', 'ask_user', 'sleep_timer', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
+const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'read_chat', 'todo_write', 'ask_user', 'sleep_timer', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS, 'read_chat_notes']);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'read_chat', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'read_chat', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS, 'read_chat_notes']);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'todo_write', 'ask_user', 'delegate_task']);
 const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows, zoom, measure", screen_capture: 'see the screen: one screenshot (asks every time)', create_image: 'picture, logo, .svg file or .ico app icon from SVG or HTML, or change a part of one', create_sound: 'sound effect, alarm, music or a spoken line (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
-  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
-  manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats', read_chat: 'read an earlier chat around a search_chats hit',
+  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', user_browser: "the user's own signed-in browser (tabs, read, click, type)", package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
+  manage_task: 'background processes', enter_worktree: 'try changes in a separate Git copy of the project', exit_worktree: 'leave the Git copy: its changes go on a branch', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats', read_chat: 'read an earlier chat around a search_chats hit', read_chat_notes: 'notes other chats kept (goal, decisions, state)',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos', rename_branch: 'name the branch the harness made, in the repo\'s style, before a pull request',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', test_copy: 'throwaway copy of the project to test risky things in', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
   read_clipboard: 'read clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files to user', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
@@ -625,8 +631,8 @@ let cliHookCtx = { sessionId: 'cli', workspace: '' };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
 const cliModeTools = (mode, ws, { helper = false } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
-  return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'read_chat', 'remember', 'roll_dice', 'flip_coin', 'calculate', 'screen_capture'].includes(t.name))
+  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && (t.name !== 'user_browser' || srv.settings.userBrowser || bridgeInfo({ data: srv.DATA }).setup) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'read_chat', 'read_chat_notes', 'remember', 'roll_dice', 'flip_coin', 'calculate', 'screen_capture'].includes(t.name))
     : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
       : usable;
 };
@@ -639,7 +645,7 @@ function cliFindTool(query, allowed, lean = false) {
   const items = allowed.map((t) => { const m = CLI_MCP.get(t.name); const x = CLI_EXT_TOOLS.get(t.name); return { name: t.name, description: t.description, hint: CLI_HINTS[t.name] || '', loaded: CLI_CORE.has(t.name) || cliActive.has(t.name), source: t.name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: plugin(m.server) } : x ? { kind: 'extension', name: x.extension } : undefined }; });
   const ask = listAsked(q);
   if (ask !== null) {
-    const off = ask ? [] : CLI_TOOL_DEFS.filter((t) => !has(t.name) && !t.name.startsWith('rea_') && !CLI_MCP.has(t.name) && !CLI_EXT_TOOLS.has(t.name)).map((t) => ({ name: t.name, why: t.name.startsWith('note_') && !cliHasVault(cliHookCtx.workspace) ? 'no Obsidian vault is connected' : ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name) && !cliWebOn() ? 'web search is off in Settings' : 'not in this mode' }));
+    const off = ask ? [] : CLI_TOOL_DEFS.filter((t) => !has(t.name) && !t.name.startsWith('rea_') && !CLI_MCP.has(t.name) && !CLI_EXT_TOOLS.has(t.name)).map((t) => ({ name: t.name, why: t.name.startsWith('note_') && !cliHasVault(cliHookCtx.workspace) ? 'no Obsidian vault is connected' : ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name) && !cliWebOn() ? 'web search is off in Settings' : t.name === 'user_browser' && !srv.settings.userBrowser && !bridgeInfo({ data: srv.DATA }).setup ? 'your browser is not set up (comedy browser setup)' : 'not in this mode' }));
     const list = toolListing({ tools: items, off, servers: cliMcpServers.filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error })), lean, ask });
     if (list) return list;
   }
@@ -1900,6 +1906,23 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const r = await srv.readChatMessages(a.chat, a);
     return { ok: r.ok, output: r.output };
   }
+  // The notes other chats kept (readChatNotesTool in public/app.js): the same list and the same full read, from the
+  // same scratchpad files through the server's own helpers.
+  if (tc.name === 'read_chat_notes') {
+    try {
+      if (a.chat) {
+        const id = String(a.chat).trim();
+        const [s, notes] = await Promise.all([srv.readSession(id), readChatNotes(srv.scratchDirFor(id))]);
+        if (!s && !notes.mtime) return { ok: false, output: `Error: there is no chat with id ${id}. Call read_chat_notes without chat to list them.` };
+        const title = s?.title || '';
+        const files = (notes.files || []).filter((f) => f !== 'context.md');
+        if (!notesHaveContent(notes.text)) return { ok: true, output: `Chat “${title}” kept no notes.${files.length ? ` Its scratchpad has: ${files.join(', ')}.` : ''} search_chats finds what was said in it.` };
+        return { ok: true, output: `Notes of chat “${title}” (${s?.workspace ? `folder ${s.workspace}, ` : ''}last changed ${new Date(notes.mtime || s?.updated || 0).toDateString()}; ${notes.path}):\n${notes.text}${files.length ? `\n\nOther files in its scratchpad: ${files.join(', ')}` : ''}\n\n(Notes can be out of date: what the user says now wins.)` };
+      }
+      const results = await srv.findChatNotes({ query: String(a.query || '').slice(0, 500), workspace, exclude: rec?.id || '', max: 8 });
+      return { ok: true, output: results.length ? `Chats that kept notes, best match first:\n${results.map((r) => `- [${r.id}] “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}): ${r.excerpt}`).join('\n')}\n\nRead one in full with read_chat_notes and its chat id.` : 'No other chat kept notes that match.' };
+    } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
+  }
   if (tc.name === 'schedule_task') {
     if (!a.name || !a.prompt) return { ok: false, output: 'Error: name and prompt are required.' };
     const every = ['15', '30', '60', '360', 'daily', 'once', 'cron'].includes(String(a.every)) ? String(a.every) : a.cron ? 'cron' : a.at ? 'once' : /^\d+$/.test(String(a.every || '')) ? String(a.every) : '60';
@@ -2293,7 +2316,38 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   if (!helper) cliTurnWrap = null;
 
   // ---- one call: the same rules as the app and the server, here in this process
-  const toolFn = (tc) => acpToolFn(tc.name) || (tc.name === 'find_images' ? async (a, ws, c) => { const r = await srv.tools.find_images(a, ws, c); return { text: formatFoundImages(r.meta.webImages, { canShow: false }) }; } : null) || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
+  let wt = null; // the worktree this turn entered (enter_worktree): the working folder is the copy until exit_worktree
+  const toolFn = (tc) => acpToolFn(tc.name) || (tc.name === 'find_images' ? async (a, ws, c) => { const r = await srv.tools.find_images(a, ws, c); return { text: formatFoundImages(r.meta.webImages, { canShow: false }) }; } : null)
+    // The user's own browser through the server's bridge queue (tools.user_browser): every call asks (approval.js
+    // asksEachTime), and a setup that is not there says how to make it in the terminal.
+    || (tc.name === 'user_browser' ? async (a, ws, c) => {
+      try { return await srv.toolFor('user_browser')(a, ws, c); }
+      catch (e) { if (/not set up/i.test(String(e?.message || ''))) throw new Error(`${e.message} In the terminal: comedy browser setup.`); throw e; }
+    } : null)
+    // The chat's own Git copy (enter_worktree / exit_worktree in public/app.js): the same worktree helpers, here
+    // changing the working folder of this turn and restoring it on exit.
+    || (tc.name === 'enter_worktree' ? async (a = {}) => {
+      if (wt) throw new Error(`this chat is in a worktree already (${wt.path}, branch ${wt.branch}). Leave it with exit_worktree first.`);
+      const made = await srv.createHelperWorktree(workspace, a.label || 'chat', { sparsePaths: a.sparsePaths || [], symlinkDirectories: a.symlinkDirectories || [] });
+      wt = { ...made, from: workspace };
+      workspace = wt.path;
+      return `Now working in ${wt.path}, a Git worktree on the new branch ${wt.branch} (from the last commit${wt.dirty ? '; the project\'s uncommitted changes are not in it' : ''}). Every file tool and command works there now. Call exit_worktree when you are done.`;
+    } : null)
+    || (tc.name === 'exit_worktree' ? async (a = {}) => {
+      if (!wt) throw new Error('this chat is not in a worktree.');
+      const w = wt;
+      let note;
+      if (a.discard) {
+        const r = await removeWorktree(w.from, { worktree: w.root, branch: w.branch }).then(() => ({})).catch((e) => ({ error: e.message }));
+        note = r.error ? `Could not remove the worktree: ${r.error}` : `The worktree and its branch ${w.branch} were removed; nothing was kept.`;
+      } else {
+        const fin = await srv.finishHelperWorktree({ repo: w.repo, root: w.root, branch: w.branch, base: w.base, message: a.message || `Work from the chat "${rec?.session?.title || 'Chat'}"` }).catch((e) => ({ error: e.message }));
+        note = fin.error ? `Its changes could not be put on a branch: ${fin.error}. They are still in ${w.root}.` : fin.changed ? `Its changes are committed on the branch ${fin.branch}:\n${fin.stat}\nThey are not in the project folder yet: merge the branch (git merge ${fin.branch}) to use them, or tell the user its name.` : 'Nothing was changed there, so the worktree and its branch were removed.';
+      }
+      workspace = w.from; wt = null;
+      return note;
+    } : null)
+    || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
     : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a)
       : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
@@ -2769,6 +2823,14 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     live?.stop(); live?.end();
     if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped${C.reset}`); return; }
     throw e;
+  } finally {
+    // The turn ended while the chat was still in its worktree (no exit_worktree): its changes go on the branch, as
+    // a helper's do (delegate_task), and the working folder goes back, so no copy is left behind.
+    if (wt) {
+      const w = wt; wt = null; workspace = w.from;
+      const fin = await srv.finishHelperWorktree({ repo: w.repo, root: w.root, branch: w.branch, base: w.base, message: `Work from the chat "${rec?.session?.title || 'Chat'}"` }).catch((e) => ({ error: e.message }));
+      console.log(`${C.dim}(The turn ended in the worktree: ${fin.error ? `its changes could not be put on a branch (${fin.error}); they are still in ${w.root}` : fin.changed ? `its changes are committed on the branch ${fin.branch}, to merge or delete` : 'nothing was changed there, so the copy and its branch were removed'}.)${C.reset}`);
+    }
   }
   if (signal?.aborted) { console.log(`${C.warn}Stopped${C.reset}`); return; }
   // A turn that ended another way (a call that ends it, out of steps) still tells your Stop hooks (not waited for).
