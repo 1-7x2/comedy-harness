@@ -1721,7 +1721,7 @@ function cliHistory(s, model) {
 async function cliChatsIn(workspace, { archived = false } = {}) {
   const key = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
   return (await srv.allSessions()).filter((s) => !s.subagent && !!s.archived === archived && key(s.workspace) === key(workspace) && (s.messages || []).some((m) => m.role === 'user'))
-    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || 0) - (a.updated || 0));
 }
 const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 129600 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)} days ago`; };
 
@@ -3034,7 +3034,10 @@ async function main() {
   let workspace = opts.dir || srv.settings.defaultWorkspace || process.env.COMEDY_ENGINE_CWD || process.cwd(); // (an engine session's thread cannot chdir: lib/runtime/engine.js)
   if (opts.unknown.length) { console.error(`Unknown option${opts.unknown.length > 1 ? 's' : ''}: ${opts.unknown.join(' ')} (comedy --help lists them).`); process.exit(2); }
 
-  if (cmd === 'sessions') { await cliListChats(workspace, null, { archived: !!opts.archived, all: !!opts.all }); return; }
+  if (cmd === 'sessions') {
+    const r = await cliManageSessions(opts.rest, { workspace, all: !!opts.all, archived: !!opts.archived });
+    process.exit(r.ok ? 0 : 1);
+  }
   if (cmd === 'rewind') {
     const list = await cliChatsIn(workspace);
     const id = opts.rest[0] ? ((await srv.readSession(opts.rest[0])) || list.find((x) => x.id.startsWith(opts.rest[0])))?.id : list[0]?.id;
@@ -4455,11 +4458,51 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/archive':
         case '/unarchive': {
-          rec.session.archived = c === '/archive';
+          const archived = c === '/archive';
+          rec.session.archived = archived;
+          if (archived) { rec.session.pinned = false; rec.session.archivedAt = Date.now(); }
           await rec.save();
           return say(rec.session.archived
             ? 'Chat archived: hidden from the chat lists (comedy sessions --archived shows it; Ctrl+K still finds it). /unarchive brings it back.'
             : 'Chat unarchived: back in the chat lists.');
+        }
+        case '/pin': {
+          const isUnpin = typedCmd.toLowerCase() === '/unpin';
+          const targetId = arg.split(/\s+/)[0] || '';
+          if (targetId) {
+            const r = await cliManageSessions([isUnpin ? 'unpin' : 'pin', targetId], {
+              workspace, current: rec.id, say, sayErr,
+              onCurrentChanged: (id, patch) => { if (id === rec.id) Object.assign(rec.session, patch); },
+            });
+            return r.out || { handled: true, reply: '' };
+          }
+          const nextPinned = isUnpin ? false : !rec.session.pinned;
+          rec.session.pinned = nextPinned;
+          if (nextPinned) rec.session.archived = false;
+          await rec.save();
+          return say(nextPinned ? `Pinned “${rec.session.title || NEW_CHAT}”` : `Unpinned “${rec.session.title || NEW_CHAT}”`);
+        }
+        case '/search': {
+          if (!arg) return say('Usage: /search <query> (words in any order, "phrases", #tag)');
+          const r = await cliManageSessions(['search', arg], { workspace, current: rec.id, say, sayErr });
+          return r.out || { handled: true, reply: '' };
+        }
+        case '/delete': {
+          const targetId = arg.split(/\s+/)[0] || '';
+          if (!targetId) {
+            await rec.save();
+            if (!(await srv.readSession(rec.id))) return say('Nothing to delete yet');
+          }
+          const r = await cliManageSessions(['delete', targetId || rec.id], {
+            workspace, current: rec.id, say, sayErr,
+            onCurrentDeleted: () => {
+              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+              cliPendingAttachments.length = 0; cliInjected.length = 0;
+              Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
+              rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
+            },
+          });
+          return r.out || { handled: true, reply: '' };
         }
         case '/copy': {
           const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
@@ -4482,8 +4525,18 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(renderTrace(events, { color: false, width: 80 }), renderTrace(events, { color: isColorEnabled() && !!process.stdout.isTTY, width: process.stdout.columns || 80 }));
         }
         case '/sessions': {
-          await cliListChats(workspace, rec.id, { all: /^all$/i.test(arg) });
-          return { handled: true, reply: '' };
+          const parts = arg ? arg.split(/\s+/).filter(Boolean) : [];
+          const r = await cliManageSessions(parts, {
+            workspace, current: rec.id, say, sayErr,
+            onCurrentChanged: (id, patch) => { if (id === rec.id) Object.assign(rec.session, patch); },
+            onCurrentDeleted: () => {
+              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+              cliPendingAttachments.length = 0; cliInjected.length = 0;
+              Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
+              rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
+            },
+          });
+          return r.out || { handled: true, reply: '' };
         }
         case '/resume': {
           if (!arg) return say('Usage: /resume <id> (/sessions lists the chats in this folder).');
@@ -5436,9 +5489,115 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 async function cliListChats(workspace, current, { archived = false, all = false } = {}) {
   const list = await cliChatsIn(workspace, { archived });
   if (!list.length) { console.log(archived ? 'No archived chats in this folder' : 'No chats in this folder yet'); return; }
-  for (const s of all ? list : list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
+  for (const s of all ? list : list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.pinned ? ' · pinned' : ''}${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
   if (!all && list.length > 25) console.log(`${C.dim}The newest 25 of ${list.length}. All of them: ${current ? '/sessions all' : 'comedy sessions --all'}${C.reset}`);
   console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
+}
+// Shared chat management for `comedy sessions` and `/sessions`, `/search`, `/pin`, `/delete`.
+async function cliFindSession(ref, workspace) {
+  const raw = String(ref || '').trim();
+  if (!raw) return { session: null, error: 'A chat id is required.' };
+  const exact = await srv.readSession(raw).catch(() => null);
+  if (exact) return { session: exact };
+  const all = (await srv.allSessions()).filter((s) => !s.subagent);
+  const key = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const hits = all.filter((s) => s.id.startsWith(raw));
+  if (hits.length === 1) return { session: hits[0] };
+  const inWs = hits.filter((s) => key(s.workspace) === key(workspace));
+  if (inWs.length === 1) return { session: inWs[0] };
+  if (hits.length > 1) return { session: null, error: `More than one chat starts with “${raw}”: give a longer id.` };
+  return { session: null, error: `No chat with id “${raw}”` };
+}
+async function cliManageSessions(args, { workspace, current = null, all = false, archived = false, onCurrentChanged = null, onCurrentDeleted = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = '', ...rest] = args;
+  const sub = String(rawSub || '').toLowerCase();
+
+  if (!sub || sub === 'list' || sub === 'ls' || sub === 'all' || sub === 'archived') {
+    await cliListChats(workspace, current, { archived: archived || sub === 'archived', all: all || sub === 'all' });
+    return { ok: true };
+  }
+
+  if (sub === 'search' || sub === 'find') {
+    const query = rest.map((x) => (/\s/.test(x) && !/^".*"$/.test(x) ? `"${x.replace(/"/g, '')}"` : x)).join(' ').trim();
+    if (!query) return { ok: false, out: sayErr('Usage: comedy sessions search <query> (words in any order, "phrases", #tag)') };
+    const r = await srv.searchSessions(query, { limit: 50 });
+    if (!r.results.length) return { ok: true, out: say(`No chats matched “${query}”`) };
+    const plain = [`Found ${r.total} chat${r.total === 1 ? '' : 's'}${r.total > r.results.length ? ` (showing ${r.results.length})` : ''}:`];
+    const styled = [`${C.bold}${C.accent}Found ${r.total} chat${r.total === 1 ? '' : 's'}${r.total > r.results.length ? ` (showing ${r.results.length})` : ''}:${C.reset}`];
+    for (const s of r.results) {
+      const meta = [cliAgo(s.updated || 0), s.pinned && 'pinned', s.archived && 'archived', (s.tags || []).length && `tags: ${s.tags.join(', ')}`].filter(Boolean).join(' · ');
+      plain.push(`  ${s.id}  ${s.title || 'Chat'} · ${meta}${s.snippet ? `\n    ${s.snippet}` : ''}`);
+      styled.push(`  ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${meta}${C.reset}${s.snippet ? `\n    ${C.muted}${s.snippet}${C.reset}` : ''}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'trash' || sub === 'deleted') {
+    const list = await srv.listTrash();
+    if (!list.length) return { ok: true, out: say('Recently Deleted is empty') };
+    const plain = ['Recently Deleted (kept for 30 days):'];
+    const styled = [`${C.bold}${C.accent}Recently Deleted${C.reset} ${C.dim}(kept for 30 days):${C.reset}`];
+    for (const t of list) {
+      const daysLeft = Math.max(1, Math.ceil((t.until - Date.now()) / 864e5));
+      const meta = `deleted ${cliAgo(t.deletedAt)} · ${daysLeft}d left · ${t.messages} message${t.messages === 1 ? '' : 's'}`;
+      plain.push(`  ${t.id}  ${t.title || 'Chat'} · ${meta}`);
+      styled.push(`  ${C.accentSoft}${t.id}${C.reset}  ${t.title || 'Chat'} ${C.dim}· ${meta}${C.reset}`);
+    }
+    plain.push('Restore one with: comedy sessions restore <id>');
+    styled.push(`${C.dim}Restore one with: comedy sessions restore <id>${C.reset}`);
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'restore') {
+    const ref = rest[0] || '';
+    if (!ref) return { ok: false, out: sayErr('Usage: comedy sessions restore <id> (comedy sessions trash lists them)') };
+    const list = await srv.listTrash();
+    const hits = list.filter((t) => t.id === ref || t.id.startsWith(ref));
+    const exact = hits.find((t) => t.id === ref);
+    const hit = exact || (hits.length === 1 ? hits[0] : null);
+    if (!hit) return { ok: false, out: sayErr(hits.length > 1 ? `More than one deleted chat starts with “${ref}”: give a longer id.` : `No deleted chat with id “${ref}”`) };
+    try {
+      const chat = await srv.restoreSession(hit.id);
+      return { ok: true, out: say(`Restored “${chat.title || 'Chat'}” (${chat.id})`, `${C.ok}Restored “${chat.title || 'Chat'}” (${chat.id})${C.reset}`) };
+    } catch (e) { return { ok: false, out: sayErr(e.message) }; }
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+    const ref = rest[0] || current || '';
+    if (!ref) return { ok: false, out: sayErr('Usage: comedy sessions delete <id>') };
+    const { session, error } = await cliFindSession(ref, workspace);
+    if (!session) return { ok: false, out: sayErr(error) };
+    const ok = await srv.trashSession(session.id);
+    if (!ok) return { ok: false, out: sayErr(`Couldn’t delete “${session.id}”`) };
+    if (session.id === current) onCurrentDeleted?.();
+    return { ok: true, out: say(`Moved “${session.title || 'Chat'}” (${session.id}) to Recently Deleted (kept for 30 days). Restore it with: comedy sessions restore ${session.id}`) };
+  }
+
+  if (sub === 'pin' || sub === 'unpin') {
+    const ref = rest[0] || current || '';
+    if (!ref) return { ok: false, out: sayErr(`Usage: comedy sessions ${sub} <id>`) };
+    const { session, error } = await cliFindSession(ref, workspace);
+    if (!session) return { ok: false, out: sayErr(error) };
+    const pinned = sub === 'pin';
+    const out = await srv.setSessionPinned(session.id, pinned);
+    if (!out) return { ok: false, out: sayErr(`No chat with id “${session.id}”`) };
+    onCurrentChanged?.(session.id, { pinned: out.pinned, archived: out.archived });
+    return { ok: true, out: say(pinned ? `Pinned “${out.title || 'Chat'}” (${out.id})` : `Unpinned “${out.title || 'Chat'}” (${out.id})`) };
+  }
+
+  if (sub === 'archive' || sub === 'unarchive') {
+    const ref = rest[0] || current || '';
+    if (!ref) return { ok: false, out: sayErr(`Usage: comedy sessions ${sub} <id>`) };
+    const { session, error } = await cliFindSession(ref, workspace);
+    if (!session) return { ok: false, out: sayErr(error) };
+    const arch = sub === 'archive';
+    const out = await srv.setSessionArchived(session.id, arch);
+    if (!out) return { ok: false, out: sayErr(`No chat with id “${session.id}”`) };
+    onCurrentChanged?.(session.id, { archived: out.archived, pinned: out.pinned });
+    return { ok: true, out: say(arch ? `Archived “${out.title || 'Chat'}” (${out.id})` : `Unarchived “${out.title || 'Chat'}” (${out.id})`) };
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy sessions [list | search <query> | delete <id> | trash | restore <id> | pin <id> | unpin <id> | archive <id> | unarchive <id>]') };
 }
 // /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
 // file changed since as it was (lib/checkpoints.js). The state before the rewind is kept, so it can be undone too.

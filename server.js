@@ -719,9 +719,32 @@ async function trashSession(id) {
   await trash.put(s); await closeSession(id); return true;
 }
 async function restoreSession(id) {
-  const t = await trash.take(id); if (!t) throw new Error('That chat is not in Recently deleted any more.');
+  const t = await trash.take(id); if (!t) throw new Error('That chat isn’t in Recently Deleted any more.');
   if (await readSession(id)) throw new Error('That chat is in the list already.'); // (it was imported again meanwhile)
   await writeSession(t.chat); await t.done(); return t.chat;
+}
+const listTrash = () => trash.list();
+async function searchSessions(q, { limit = 50 } = {}) {
+  const r = searchChats(await allSessions(), String(q || ''), { limit: Math.min(1000, Math.max(1, Number(limit) || 50)), textOf: textOfMessage });
+  return { total: r.total, words: r.words, results: r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at })) };
+}
+async function setSessionPinned(id, pinned) {
+  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
+  const s = await readSession(id);
+  if (!s) return null;
+  s.pinned = !!pinned;
+  if (s.pinned) s.archived = false;
+  await writeSession(s);
+  return summarize(s);
+}
+async function setSessionArchived(id, archived) {
+  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
+  const s = await readSession(id);
+  if (!s) return null;
+  s.archived = !!archived;
+  if (s.archived) { s.pinned = false; s.archivedAt = Date.now(); }
+  await writeSession(s);
+  return summarize(s);
 }
 // Tags for the list and Ctrl+K: short lowercase labels, deduped, at most 20.
 function cleanTags(v) {
@@ -3345,6 +3368,12 @@ const sdkApi = createSdkApi({
   allSessions,
   readSession,
   writeSession,
+  searchSessions,
+  trashSession,
+  restoreSession,
+  listTrash,
+  setSessionPinned,
+  setSessionArchived,
   deleteSession,
   summarize,
   newId,
@@ -6855,11 +6884,9 @@ async function handleApi(req, res, url) {
   if (p === '/api/sessions/archive' && m === 'POST') {
     const { id, archived } = await readBody(req);
     if (!ID_RE.test(String(id || ''))) return send(res, 400, { error: 'bad id' });
-    const s = await readSession(id);
-    if (!s) return send(res, 404, { error: 'not found' });
-    s.archived = !!archived;
-    await writeSession(s);
-    return send(res, 200, { ok: true, archived: s.archived });
+    const out = await setSessionArchived(id, archived);
+    if (!out) return send(res, 404, { error: 'not found' });
+    return send(res, 200, { ok: true, archived: out.archived });
   }
   if (p === '/api/sessions/bulk' && m === 'POST') {
     const { ids, action, tag } = await readBody(req);
@@ -6988,9 +7015,8 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/search' && m === 'GET') {
     // public/chatsearch.js. count=1: how many there are in all, and the words to light up; without it only the list, as ever.
-    const r = searchChats(await allSessions(), url.searchParams.get('q') || '', { limit: Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 50)), textOf: textOfMessage });
-    const results = r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at }));
-    return send(res, 200, url.searchParams.get('count') === '1' ? { total: r.total, words: r.words, results } : results);
+    const r = await searchSessions(url.searchParams.get('q') || '', { limit: url.searchParams.get('limit') });
+    return send(res, 200, url.searchParams.get('count') === '1' ? r : r.results);
   }
 
   if (p === '/api/export' && (m === 'GET' || m === 'POST')) {
@@ -8360,6 +8386,12 @@ export {
   allSessions,
   readSession,
   writeSession,
+  searchSessions,
+  trashSession,
+  restoreSession,
+  listTrash,
+  setSessionPinned,
+  setSessionArchived,
   tools,
   github,
   forge,
