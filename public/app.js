@@ -1,5 +1,5 @@
 // Comedy Harness — browser app.
-import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
+import { PROVIDERS, PROVIDER_MAP, GUESS_VISION } from '/providers.js';
 import { turnLog, turnReads, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
 import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
 import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
@@ -885,7 +885,7 @@ const providerName = (id) => PROVIDER_MAP[id]?.name || id;
 const CLOUD_COUNT = PROVIDERS.filter((p) => !p.keyOptional).length; // named providers, not counting Custom
 const cloudCache = new Map(); // provider id -> { at, models, error }
 const GUESS_THINK = /reason|think|(^|[-/:])r1\b|(^|\/)o[134](-|$)|qwq|deepseek-v4|kimi-k2\.5|glm-4\.[5-9]|gpt-5/i;
-const GUESS_VISION = /vision|-vl\b|vl-|gpt-4o|gpt-4\.1|gpt-5|claude|gemini|pixtral|llava|llama-4|grok-4|kimi-k2\.5|mistral-medium|mistral-small-3/i;
+// (GUESS_VISION, the same name guess for images, is shared with the CLI: public/providers.js)
 
 // Asks the provider for its model list (through the local server, which adds the key).
 // Falls back to the built-in list when the provider can't list models.
