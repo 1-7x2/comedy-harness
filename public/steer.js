@@ -113,6 +113,8 @@ export const NUDGE = {
 };
 const INTENT_RE = /\b(I will|I'll|I am going to|I'm going to|let me|let's|now I(?:'ll| will| need to)?|next,? I(?:'ll| will)?|I need to|I should|we need to|we should|the next step is|run the following|use the following command|here is the command|I'll now)\b/i;
 const ASKS_RE = /\?\s*$|\b(would you like|do you want|should I|shall I|let me know|which (one|option)|can you (confirm|tell me|provide)|please (confirm|provide|tell me))\b/i;
+// A reply that asks the user something is a real stop (stallReason), and is never sent back to work (item 83).
+export const asksUser = (text) => ASKS_RE.test(String(text || '').trim().slice(-500));
 const APOLOGY_RE = /\b(I apologi[sz]e|I'm sorry|I am sorry|sorry for (the|any) confusion|my apologies|unfortunately,? I (cannot|can't|am unable))\b/i;
 const SHELL_BLOCK = /```(?:sh|bash|shell|powershell|ps1|pwsh|cmd|console|bat)\b/i;
 const DONE_RE = /\b(all (the )?tests (now )?pass(ed)?|tests? (are )?passing|(task|job|work) is (now )?(complete|done|finished)|I have (finished|completed|fixed|implemented|added|updated|renamed)|successfully (fixed|implemented|added|updated|renamed|completed)|everything (works|is working))\b/i;

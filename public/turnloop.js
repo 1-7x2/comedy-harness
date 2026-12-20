@@ -10,9 +10,10 @@
 //   { id, name, args, content, ok, harness?, pending?, denied?, media?: [paths], sub?: [helper calls], isolated? }
 // (app.js builds it from the chat's messages, cli.js keeps it as the tools run). "c", the turn's context:
 //   { mode, helper, automation, folder, canTools, tools: [names], weak, light, quiet, final, asked }
-import { failed as stepFailed, stallReason, NUDGE, unfinishedNote, renamesIn, UI_FILE, LOOK_TOOLS } from './steer.js';
+import { failed as stepFailed, stallReason, NUDGE, unfinishedNote, renamesIn, UI_FILE, LOOK_TOOLS, asksUser } from './steer.js';
 import { callKey, failKey, repeatNote, repeatSeen, sameAttemptNote, failStreakNote } from './toolrepair.js';
 import { hasReport, reportText, missingFromReport, missingCopies } from './report.js';
+import { testCounts } from './checks.js';
 import { asksForUi, hasUi } from './genui.js';
 import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './textrules.js';
 import { buildRequest as asksToBuild } from './projects.js';
@@ -56,6 +57,28 @@ export function buildsInOtherWords(text) {
 export const appRequest = (text) => !!text && text.length < 4000 && !asksForUi(text) && (BUILD_APP_RE.test(text) || buildsInOtherWords(text)); // ("a calculator right here in the chat" is a ui block, not an app)
 export const shipRequest = (text) => appRequest(text) && !NO_SHIP_RE.test(text);
 
+// A test the user asked for (roadmap item 83, small models finish the job): "add a test for X", "with tests",
+// "test it", "unit tests", "run the tests". A question about a test ("what does this test do?") is not one, nor
+// "no tests" / "without tests" / "don't write tests". intentText reads the verb in other languages, as appRequest does.
+const TEST_ASKED_RE = /\b(?:write|add|create|make|include|build|generate|need|want)\s+(?:[\w'-]+\s+){0,3}tests?\b|\bwith\s+(?:[\w'-]+\s+){0,2}tests?\b|\b(?:and|plus|including|then|also)\s+(?:[\w'-]+\s+){0,2}tests?\b|\btests?\s+(?:for|of|covering)\b|\bunit\s+tests?\b|\btest\s+coverage\b|\btest\s+(?:it|this|that|them|everything)\b|\btest\s+(?:the|my|our)\s+\w+|\brun\s+(?:the\s+|all\s+(?:the\s+)?)?tests?\b/i;
+const NO_TESTS_RE = /\b(?:no|without|skip|avoid|never)\s+(?:[\w'-]+\s+){0,2}tests?\b|\bdon'?t\s+(?:[\w'-]+\s+){0,3}tests?\b|\bdo\s+not\s+(?:[\w'-]+\s+){0,3}tests?\b|\btests?\s+(?:are\s+)?(?:not\s+needed|optional|unnecessary)\b/i;
+export function testAsked(text) {
+  const t = String(text || '');
+  if (!t || t.length >= 4000) return false;
+  const said = intentText(t);
+  return TEST_ASKED_RE.test(said) && !NO_TESTS_RE.test(said);
+}
+// What the test is for, when the request names it ("a test for the parser"): the words after for/of, or after
+// "test the". '' when it does not (or names only a pronoun).
+const TEST_OF_RE = /\btests?\s+(?:for|of|covering)\s+([^\n.,;!?]{2,60})/i;
+const TEST_THE_RE = /\btest\s+(?:the|my|our)\s+([^\n.,;!?]{2,60})/i;
+export function testOf(text) {
+  const said = intentText(String(text || ''));
+  const m = TEST_OF_RE.exec(said) || TEST_THE_RE.exec(said);
+  const of = m ? m[1].trim().replace(/\s+/g, ' ').replace(/\s+(?:please|thanks|thank you)$/i, '').slice(0, 60) : '';
+  return /^(?:it|this|that|them|everything|anything|something|us|me|you)$/i.test(of) ? '' : of;
+}
+
 // ---- the turn log
 export const turnCalls = (log) => log.filter((c) => !c.harness && !c.pending);
 const answered = (c) => !c.pending && c.ok !== false;
@@ -70,6 +93,27 @@ export function renamesOf(c) {
 }
 // Changes that worked this turn (edits, not pictures).
 export const turnWrites = (log) => turnCalls(log).filter((c) => EDIT_TOOLS.includes(c.name) && !stepFailed(c.content, c.ok));
+// A file that is a test (or holds tests): foo.test.js, foo.spec.ts, test_foo.py, foo_test.go, tests/, __tests__/,
+// FooTest.java, FooTests.cs, foo_spec.rb, tests.py.
+export const TEST_FILE_RE = /(?:^|[\\/])(?:tests?|__tests__|specs?)(?:[\\/]|$)|(?:^|[\\/])tests?\.py$|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[\\/])test_[^\\/]+\.py$|_test\.(?:py|go|rb)$|_spec\.rb$|Tests?\.(?:java|kt|cs|scala)$/i;
+// A command that runs tests: a runner (npm test, pytest, node --test, cargo test…), as one command or in a line.
+export const TEST_RUN_RE = /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|\b(?:pytest|py\.test|rspec|phpunit|jest|vitest|mocha|ctest)\b|\bnode\s+--test\b|\b(?:cargo|go|dotnet|mvnw?|gradlew?|make|mix|deno|composer)\s+test\b|\bpython[3]?\s+-m\s+(?:pytest|unittest)\b|\bmanage\.py\s+test\b/i;
+// A test written or run this turn: a test file changed, or a command that runs tests (a runner, a test file named
+// in it, or output with test counts). A helper's write counts too (the lead can hand the tests out).
+export function testDone(log) {
+  const testFile = (p) => TEST_FILE_RE.test(String(p || '').replace(/\\/g, '/'));
+  for (const c of turnCalls(log)) {
+    if (stepFailed(c.content, c.ok)) continue;
+    if (EDIT_TOOLS.includes(c.name) && testFile(c.args?.path)) return true;
+    if (c.name === 'apply_patch') for (const m of String(c.args?.patch || '').matchAll(/^\*\*\* (?:Add|Update) File: *(.+)$/gm)) if (testFile(m[1])) return true;
+    if (c.name === 'run_command' || c.name === 'manage_task') {
+      const cmd = String(c.args?.command || '');
+      if (cmd && (TEST_RUN_RE.test(cmd) || testFile(cmd) || testCounts(c.content))) return true;
+    }
+    if (!c.isolated) for (const x of c.sub || []) if (x.done && x.ok !== false && EDIT_TOOLS.includes(x.name) && testFile(x.args?.path)) return true;
+  }
+  return false;
+}
 // Every file this turn changed: edits, packages, pictures, sounds, videos, and what its helpers wrote.
 export function changedFiles(log) {
   const files = new Set();
@@ -291,19 +335,51 @@ export function reviewVerdict(r, names = []) {
   return { problems: !!r?.ok && !good && !unfinished, good, text };
 }
 
+// What is still broken after the changes, as the note the reply ends with and the instruction that names it: a
+// rename left behind, a last run that failed, changes that were never run. null when nothing is missing. Shared by
+// unfinishedCheck (the forced last answer) and finishGap (the send-back before "done", roadmap item 83).
+async function unfinishedGaps(c, log, workCheck) {
+  const calls = turnCalls(log);
+  const writes = calls.filter((x) => EDIT_TOOLS.includes(x.name) && !stepFailed(x.content, x.ok));
+  if (!writes.length) return null;
+  const lastWrite = calls.lastIndexOf(writes.at(-1));
+  const runs = calls.slice(lastWrite + 1).filter((x) => x.name === 'run_command');
+  let r = null;
+  try { r = await workCheck([...new Set(writes.map((x) => x.args.path).filter(Boolean))], writes.flatMap(renamesOf)); } catch (e) { if (e?.name === 'AbortError') throw e; return null; }
+  const leftovers = r?.leftovers || [];
+  const lastRunFailed = runs.length > 0 && stepFailed(runs.at(-1).content, runs.at(-1).ok);
+  const unverified = !runs.length ? r?.verify || '' : '';
+  const note = unfinishedNote({ leftovers, lastRunFailed, unverified });
+  if (!note) return null;
+  const files = [...new Set(writes.map((x) => x.args.path).filter(Boolean))];
+  const nudge = leftovers.length ? NUDGE.leftover(leftovers[0]) : lastRunFailed ? NUDGE.falseDone : NUDGE.verify(files.length ? files : ['files'], unverified);
+  const what = leftovers.length ? 'sent back once: the rename was left behind' : lastRunFailed ? 'sent back once: the last run failed' : 'sent back once: the changes were never run';
+  return { note, nudge, what };
+}
 // When the nudges ran out and the changed code is still broken (a rename left behind, the last run failed, never
 // run), the reply ends with a plain note instead of standing as "done". Once a turn.
 export async function unfinishedCheck(c, log, st, workCheck) {
   if (st.finalChecked || !isJob(c.mode) || c.automation) return '';
   st.finalChecked = true;
-  const calls = turnCalls(log);
-  const writes = calls.filter((x) => EDIT_TOOLS.includes(x.name) && !stepFailed(x.content, x.ok));
-  if (!writes.length) return '';
-  const lastWrite = calls.lastIndexOf(writes.at(-1));
-  const runs = calls.slice(lastWrite + 1).filter((x) => x.name === 'run_command');
-  let r = null;
-  try { r = await workCheck([...new Set(writes.map((x) => x.args.path).filter(Boolean))], writes.flatMap(renamesOf)); } catch (e) { if (e?.name === 'AbortError') throw e; return ''; }
-  return unfinishedNote({ leftovers: r?.leftovers || [], lastRunFailed: runs.length > 0 && stepFailed(runs.at(-1).content, runs.at(-1).ok), unverified: !runs.length ? r?.verify || '' : '' });
+  return (await unfinishedGaps(c, log, workCheck))?.note || '';
+}
+// The turn ended on a denied approval: the last call the user said no to (or one skipped because of it).
+const deniedEnd = (log) => { const last = turnCalls(log).at(-1); return !!last && (last.denied || DENIED_RE.test(String(last.content || ''))); };
+// Roadmap item 83, small models finish the job: a reply that would end the turn with something the user asked for
+// missing — a test never written or run, or the gaps unfinishedCheck names — gets one send-back with that part as
+// its next instruction; the second time the turn ends with the note, as before. null when nothing is missing.
+export async function finishGap(c, log, workCheck) {
+  if (!isJob(c.mode) || c.automation || !c.canTools) return null;
+  const asked = String(c.asked || '');
+  if (testAsked(asked) && !testDone(log)) {
+    const of = testOf(asked);
+    return {
+      nudge: `SYSTEM: You were asked for ${of ? `a test of ${of}` : 'a test'} and none was written or run. Write it now, run it with run_command, fix what fails, then report.`,
+      note: 'Not finished: the test you asked for was not written or run.',
+      what: 'sent back once: the test is missing',
+    };
+  }
+  return unfinishedGaps(c, log, workCheck);
 }
 // An empty answer (some local models stop like this, often right after a tool call failed) says so.
 export const emptyAnswerNote = (log) => `*No answer: the model stopped without replying${log.length && log.at(-1).ok === false ? ', right after a tool call failed (see above)' : ''}. Send "continue" to let it go on, or try another model.*`;
@@ -783,8 +859,22 @@ async function finishChecks(host, t, reply, tools) {
       if (nudge) { host.nudge(nudge, { what: 'the user chose what happens to the branch' }); host.leave(reply); return 'again'; }
     }
   }
-  // Last: still broken after the nudges and the review? The reply says so.
-  if (live() && c.canTools) { const note = await unfinishedCheck(c, host.log(), t, host.workCheck); if (note) host.appendNote(reply, `*${note}*`); }
+  // Last: still broken after the nudges and the review? A small model that stops with something the user asked for
+  // missing (a test never written or run, changes never checked) is sent back once with that part named (roadmap
+  // item 83); the second time the reply ends with the note, as before. Never sent back when it asked the user
+  // something, the reply errored, or the last call was denied (Stop, Chat and Plan mode are already out).
+  if (live() && c.canTools) {
+    const gap = await finishGap(c, host.log(), host.workCheck);
+    if (gap) {
+      if (!t.sentBack && !reply.error && !asksUser(reply.content) && !deniedEnd(host.log())) {
+        t.sentBack = true;
+        host.nudge(gap.nudge, { what: gap.what });
+        host.leave(reply);
+        return 'again';
+      }
+      host.appendNote(reply, `*${gap.note}*`);
+    }
+  }
   // An empty answer (some local models stop like this, often right after a tool call failed) says so.
   if (!String(reply.content || '').trim() && !reply.error && live()) host.appendNote(reply, emptyAnswerNote(host.log()));
   // The end of a job: the report (withReport), the next-step box, the project's notes.
