@@ -13,7 +13,7 @@ import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildLaunchArgs, connectCdp, createCdpBrowser } from '../../lib/cdpbrowser.js';
-import { findBrowser } from '../../lib/shot.js';
+import { findBrowser, ONE_PROCESS } from '../../lib/shot.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -193,6 +193,24 @@ test('cdpbrowser: the headless launch command uses a throwaway profile and a ran
   const fixed = buildLaunchArgs({ profileDir: profile, port: 9222, width: 800, height: 600 });
   assert.ok(fixed.includes('--remote-debugging-port=9222'));
   assert.ok(fixed.includes('--window-size=800,600'));
+});
+
+// Edge 159 on Windows started itself a second time, and the process we started ended with 0 before its page was there.
+test('a browser we start stays the process we started, and everything that starts one sees to that', { timeout: 60000 }, async (t) => {
+  assert.ok(buildLaunchArgs({ profileDir: path.join(tmp, 'p') }).includes(ONE_PROCESS));
+  const starters = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(f) && /'--headless=new'/.test(fs.readFileSync(f, 'utf8'))) starters.push(f); } };
+  walk(path.join(ROOT, 'lib')); assert.ok(starters.length >= 4);
+  for (const f of starters) assert.equal(fs.readFileSync(f, 'utf8').split(/\bONE_PROCESS\b/).length - 1, 2, `${path.relative(ROOT, f)} passes the switch (its import or definition, and its arguments)`);
+  const exe = findBrowser(); if (!exe) return t.diagnostic('no Edge, Chrome or Chromium here');
+  const profileDir = path.join(tmp, 'one-process'); fs.mkdirSync(profileDir);
+  const child = spawn(exe, buildLaunchArgs({ profileDir }), { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }); const ended = new Promise((r) => { child.on('exit', () => r('')); });
+  let said = ''; const url = new Promise((r) => { child.stderr.on('data', (d) => { said += d; const m = /DevTools listening on (ws:\S+)/.exec(said); if (m) r(m[1]); }); });
+  try {
+    const at = await Promise.race([url, ended]);
+    if (!at && process.platform !== 'win32') return t.diagnostic(`the browser would not start here: ${said.slice(-300)}`);
+    assert.ok(at, `it ended (${child.exitCode}) before it said its address: ${said.slice(-300)}`); assert.equal(child.exitCode, null, 'and it still runs');
+    child.kill(); await ended; await assert.rejects(connectCdp(at).ready, undefined, 'stopping it stopped the browser');
+  } finally { child.kill(); }
 });
 
 test('cdpbrowser: the WebSocket client fails cleanly when nothing listens', async () => {
