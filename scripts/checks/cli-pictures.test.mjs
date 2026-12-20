@@ -94,6 +94,10 @@ test('an attached picture reaches a seeing Ollama model as a real picture, and a
   assert.ok(shown.includes('sees:1b'), 'the terminal asked Ollama whether the model sees, with no sound attached');
   assert.ok(seen.length >= 1, 'the model was asked');
   assert.ok(userImages(seen[0]).includes(b64), 'the seeing model received the attached picture itself (Ollama images)');
+  const seesText = allText(seen[0]);
+  assert.match(seesText, /Silent pixel measurements for/, 'a seeing model gets the short companion beside its own eyes');
+  assert.match(seesText, /You can see pictures directly/, 'and the native double-source rule');
+  assert.ok(!seesText.includes('Main subject:'), 'not the long full report: it can see');
 
   const blindStart = seen.length;
   const blindEnv = setup(url);
@@ -102,6 +106,10 @@ test('an attached picture reaches a seeing Ollama model as a real picture, and a
   assert.equal(blind.code, 0, blind.out.slice(-1500));
   assert.ok(seen.length > blindStart, 'the blind model was asked too');
   assert.ok(seen.slice(blindStart).every((req) => !userImages(req).length), 'a blind model is not sent picture bytes');
+  const blindText = allText(seen[blindStart]);
+  assert.match(blindText, /built-in vision looked at it/, 'the blind model gets the vision report of the attachment');
+  assert.match(blindText, /Main subject:/, 'the FULL report (its colour map and subject), not the short companion');
+  assert.match(blindText, /You cannot see pictures/, 'and the blind honesty rule in its prompt');
 });
 
 test('a scanned PDF’s pages reach a seeing Ollama model as pictures', { timeout: 240000 }, async () => {

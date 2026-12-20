@@ -157,6 +157,7 @@ const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
 const { colorPickIntent, colorPickRule, colorPickNote } = await import('./public/plugins/colorpick.js'); // the hidden colour picker
 const { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } = await import('./public/plugins/imagetags.js'); // Image 1, Image 2…
+const { visionRule, visionAttachmentText, visionDiffText, shotVisionText } = await import('./public/plugins/vision.js'); // built-in vision's rules and notes, shared with the app
 // The hidden video tools (inspect_frame, scrub_clip, diff_frames) read a video in the app's page: the terminal has no browser.
 const { VIDEO_TOOLS, VIDEO_TOOLS_NEED_APP } = await import('./public/plugins/videotools.js');
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
@@ -1456,7 +1457,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError, sight, sightCompanion, sightSummary }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}), ...(sight ? { sight } : {}), ...(sightCompanion ? { sightCompanion } : {}), ...(sightSummary ? { sightSummary } : {}) })) } : {}; // the vision reports stay on the picture, as the app keeps them (the next turn's rule reads them)
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (isUnnamed(s.title)) s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -2164,15 +2165,24 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         const res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
         resMeta = res?.meta || null;
         out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
-        // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): run built-in vision so terminal agents can inspect them too.
+        // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): built-in vision
+        // measures them as the app does (silentShotVision) — a blind model gets the full report, a seeing one the
+        // short companion beside its own eyes.
         const shotData = (tc.name === 'web_interact' && ['screenshot', 'zoom'].includes(tc.args?.action) && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
         if (shotData && typeof srv.seeImages === 'function') {
           try {
             const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shotData));
             if (sm) {
-              const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: 'companion', signal });
-              const rep = vr?.companion || vr?.results?.[0]?.companion;
-              if (rep) out = `${out}\n\n[Built-in vision measured this ${tc.name} screenshot from its pixels:\n${rep}\n]`;
+              const native = supportsVision(model);
+              const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: native ? 'companion' : 'full', signal });
+              if (native) {
+                const rep = vr?.companion || vr?.results?.[0]?.companion;
+                if (rep) out = `${out}\n\n[Built-in vision measured this ${tc.name} screenshot from its pixels:\n${rep}\n]`;
+              } else {
+                const rep = vr?.results?.[0]?.report || '';
+                out += rep ? shotVisionText(rep, { native: false, source: tc.name }) : '\n\n(This model cannot see images: answer from the page text above.)';
+              }
+              addVisionRule(native);
             }
           } catch { /* silent helper must never break a CLI tool result */ }
         }
@@ -2199,6 +2209,12 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const bad = /^Error:/.test(String(out)) || out === 'Unknown tool' || (tc.name === 'run_command' && stepFailed(out));
     if (rec?.id && srv.telemetry) srv.telemetry.recordSpan(rec.id, { name: `tool:${tc.name}`, kind: 'tool', turnId, startMs: toolStartMs, endMs: Date.now(), status: bad ? 'error' : 'ok', attributes: { tool: tc.name, ok: !bad } });
     return { ok: !bad, output: String(out ?? ''), meta: resMeta, ms: Date.now() - toolStartMs }; // how long the call took (the trace reads it)
+  };
+  // The vision rule goes into the system prompt as soon as a picture has a report mid-turn (a tool's screenshot),
+  // as the app's prompt has it (hasBlindSight / hasCompanionSight in public/app.js).
+  const addVisionRule = (native) => {
+    const rule = visionRule({ native });
+    if (messages[0]?.role === 'system' && !messages[0].content.includes(rule)) messages[0].content += `\n\n${rule}`;
   };
   // The result, in the history and the saved chat, remembered for pruning and the anchor (public/steer.js).
   const pushTool = (tc, r) => {
@@ -3338,11 +3354,21 @@ async function main() {
       if (r.created) console.log(`${C.dim}Started notes for ${r.project.name} in Obsidian (${r.project.rel}).${C.reset}`);
     } catch { /* best-effort: the job itself is done */ }
   };
+  // The built-in vision rule (public/plugins/vision.js), added as the app adds it (hasBlindSight / hasCompanionSight
+  // in public/app.js): once a picture in this chat has a vision report, a blind model gets the honesty rule and a
+  // model that sees gets the double-source rule. forModel: this turn's model (the router may have picked another).
+  const cliVisionRuleLine = (forModel) => {
+    const native = supportsVision(forModel);
+    const msgs = rec?.session?.messages || [];
+    const hasSight = msgs.some((m) => (m.role === 'user' && (m.attachments || []).some((a) => (native ? (a.sightCompanion || a.sight) : a.sight))) || m.shotSight);
+    return hasSight ? visionRule({ native }) : '';
+  };
   // Rebuilt every turn: /mode can change the mode, and the app-shipping rule depends on it (and on what was asked).
   // heard: the hidden plugins found a pun or a joke in this message. Local models get the joke guides only then,
   // and the short shipping rule: a short prompt is what makes them use their tools (see leanAgentPrompt in app.js).
-  const sysPromptFor = (text, heard = false) => {
+  const sysPromptFor = (text, heard = false, forModel = model) => {
     const local = model?.provider === 'ollama';
+    const visionLine = cliVisionRuleLine(forModel);
     const agent = !['chat', 'plan'].includes(mode); // these modes have package_app
     // The shipping rule comes with a request to build an app (the harness checks it too); guides and extra tools are
     // named, not pasted: the model loads them with find_guide / find_tool (or calls a tool by name) when it needs them.
@@ -3384,7 +3410,7 @@ ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools:
 ${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}
 ${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
 ${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${scratchRule(srv.scratchDirFor(CLI_RUN.chatId || 'cli'), local)}\n${local ? NOTES_RULE_LEAN : NOTES_RULE}\n`}${ratioInfo(cliRatio) || !local ? `${ratioPromptLine(cliRatio)}\n` : ''}
-${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}`;
+${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}${visionLine ? `\n\n${visionLine}` : ''}`;
   };
   // The hidden plugins read each message with what was said before it (the user's own words, not the notes).
   const said = [];
@@ -3604,11 +3630,21 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     turnModel = await cliWithVision(turnModel); // whether this model sees pictures, for every provider (as the app knows it)
     const turn = userTurn(typed);
     const imgAtts = attachments.filter((a) => a.kind === 'image' && a.data);
+    const visionOk = supportsVision(turnModel);
     if (imgAtts.length && typeof srv.seeImages === 'function') {
       try {
-        const vr = await srv.seeImages(imgAtts, { mode: 'companion' });
-        const rep = vr?.companion || (vr?.results || []).map((r) => r.companion || r.description).filter(Boolean).join('\n\n');
-        if (rep) turn.content = `${turn.content}\n\n[Built-in vision measured the attached image(s):\n${rep}\n]`;
+        // Measured as the app measures them (public/app.js): a blind model gets the full report, a seeing one the
+        // short companion beside its own eyes; two or more are compared. The notes are the app's own
+        // (visionAttachmentText / visionDiffText), and the reports stay on the pictures for the next turn's rule.
+        const vr = await srv.seeImages(imgAtts, { mode: visionOk ? 'companion' : 'full', compare: imgAtts.length >= 2 });
+        (vr?.results || []).forEach((r, i) => {
+          const a = imgAtts[i];
+          if (!a) return;
+          if (r.ok) { if (visionOk) a.sightCompanion = r.companion; else a.sight = r.report; a.sightSummary = r.summary; }
+          else if (!visionOk) a.sight = `Picture "${r.name}": built-in vision couldn't open it (${r.error}).`;
+        });
+        for (const a of imgAtts) turn.content += visionAttachmentText(a, { full: true, canLook: true, native: visionOk });
+        if (vr?.diff) turn.content += visionDiffText(vr.diff, { native: visionOk });
       } catch { /* native vision still receives image attachments */ }
     }
     // The hidden colour picker (public/plugins/colorpick.js): "make a page in this picture's colours" gets them measured.
@@ -3620,7 +3656,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     await loadNotes(typed);
     cliTurnLogs = [];
     cliReact = isJob(mode) && !(await cliCanTools(turnModel)); // this turn's model: native tools, or the ReAct JSON protocol
-    const sysPrompt = sysPromptFor(typed, turn.heard);
+    const sysPrompt = sysPromptFor(typed, turn.heard, turnModel);
     messages[0].content = turn.joke ? `${sysPrompt}\n\n${jokeGuide}` : sysPrompt;
     if (cliInjected.length) turn.content = injectedPrefix(cliInjected.splice(0, cliInjected.length)) + turn.content; // /inject while idle
     // Picture numbers (public/plugins/imagetags.js): this message's pictures come after the chat's earlier ones, keep
@@ -3639,6 +3675,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     messages.push(buildCliUserMessage(turn.content, attachments, turnModel, picNos));
     const turnId = rec.user(typed, attachments);
+    const vRule = cliVisionRuleLine(turnModel); // this message's pictures now have their reports (saved just above)
+    if (vRule && !messages[0].content.includes(vRule)) messages[0].content += `\n\n${vRule}`;
     cliHookCtx = { sessionId: rec.id, workspace };
     await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change
     const turnSpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId, attributes: { model: turnModel.name, provider: turnModel.provider, mode } });
