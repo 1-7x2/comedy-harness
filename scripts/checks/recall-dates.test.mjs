@@ -263,5 +263,5 @@ test('the app and the CLI pass the filters through (their search_chats definitio
     for (const k of ['project', 'tag', 'archived', 'from', 'to']) assert.ok(def.includes(`${k}:`), `search_chats offers ${k}`);
   }
   assert.match(app, /project: a\.project, tag: a\.tag, archived: a\.archived, from: a\.from, to: a\.to/);
-  assert.match(cli, /srv\.recallFromIndex\(String\(a\.query \|\| ''\)\.slice\(0, 500\), rec\?\.id, workspace, \{ project: a\.project, tag: a\.tag, archived: a\.archived, from: a\.from, to: a\.to \}\)/);
+  assert.match(cli, /srv\.recallFromIndex\(String\(a\.query \|\| ''\)\.slice\(0, 500\), rec\?\.id, workspace, \{[^}]*project: a\.project, tag: a\.tag, archived: a\.archived, from: a\.from, to: a\.to/);
 });

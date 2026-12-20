@@ -135,7 +135,7 @@ const readable = (m) => !!m.content && (m.role === 'user' || m.role === 'assista
 // that only called tools counts too), numbered 1..N. search_chats reports a hit's message number in this same list.
 const chatReadable = (m) => !!m && (m.role === 'user' || m.role === 'assistant') && (!!m.content || (m.role === 'assistant' && !!(m.toolCalls || []).length)) && (!m.hidden || !!m.compacted);
 export function chatReadList(s) { return pathTo(s).filter(chatReadable); }
-export function recallChats(sessions, query, { exclude, max = 5, workspace, from, to, project, tag, archived } = {}) {
+export function recallChats(sessions, query, { exclude, max = 5, workspace, from, to, project, tag, archived, withScore } = {}) {
   const terms = keyTerms(query, RECALL_FILLER);
   // A period (public/recalldates.js, or from/to given): the chat's own time or one of its messages' times is in it.
   const inRange = (s) => {
@@ -184,7 +184,29 @@ export function recallChats(sessions, query, { exclude, max = 5, workspace, from
     const num = read.indexOf(best.m);
     out.push({ id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: best.m.role, score: best.score, ...(num >= 0 ? { at: num + 1 } : {}), snippet: `${start ? '…' : ''}${text.slice(start, start + 600)}${text.length > start + 600 ? '…' : ''}` });
   }
-  return out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, max).map(({ score, ...r }) => r);
+  const best = out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, max);
+  return withScore ? best : best.map(({ score, ...r }) => r);
+}
+// Several wordings of the same thing at once (roadmap 97): "car", "automobile", "mobil" — each is searched, the
+// results are merged (a chat found by more than one wording ranks a little higher), duplicates removed, best first.
+export function recallChatsMulti(sessions, queries, opts = {}) {
+  const seen = new Set(); const wordings = [];
+  for (const q of Array.isArray(queries) ? queries : [queries]) {
+    const t = String(q || '').trim(); const k = t.toLowerCase();
+    if (t && !seen.has(k)) { seen.add(k); wordings.push(t); }
+  }
+  if (wordings.length <= 1) return recallChats(sessions, wordings[0] || '', opts);
+  const byId = new Map();
+  for (const w of wordings) {
+    for (const r of recallChats(sessions, w, { ...opts, withScore: true })) {
+      const cur = byId.get(r.id);
+      if (!cur) byId.set(r.id, { ...r, hits: 1 });
+      else { cur.hits++; if (r.score > cur.score) Object.assign(cur, r, { hits: cur.hits }); }
+    }
+  }
+  const out = [...byId.values()].map(({ hits, ...r }) => ({ ...r, score: r.score + (hits - 1) * 2 }))
+    .sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, opts.max || 5);
+  return opts.withScore ? out : out.map(({ score, ...r }) => r);
 }
 
 // ------------------------------------------------------------------ reading an earlier chat (read_chat)
@@ -231,7 +253,7 @@ export function formatChatWindow(s, opts = {}) {
 export const NAMES_RULE = 'Names: spell every name (games, shows, people, products, places, usernames) exactly as the user or your sources spell it. Never split, merge, translate or re-capitalize a name: "Deltarune", not "Delta Rune"; "YouTube", not "You Tube". If you are unsure of a spelling, copy it from the user\'s message.';
 export const SEARCH_RULE = 'Staying on the question: search only for what the user asked, and put their key words (names exactly as they wrote them) in the query. Use only the results that answer the question. If a result is about something else that merely shares a word with it (a TV show, product or person nobody asked about), ignore it completely: do not mention it and do not ask about it. Do not add side topics the user did not ask for.';
 export const RECALL_RULE = 'Earlier conversations: you can look through the user\'s earlier chats with search_chats and read around a hit with read_chat. Use it only when the user refers to something from before ("last time", "the script we made", "what did I tell you about…") and it is not already in this conversation. Earlier chats can be out of date: what the user says now wins. If the user asks you to remember something you found there, save it with remember.';
-export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier conversations in Comedy Harness and get the matching parts back, each with its chat id and message number (read around a hit with read_chat). Use it only when the user refers to something from a previous chat that is not in this one. Words like "yesterday" or "last Tuesday" become a date filter; project, tag, archived, from and to narrow it further. Do not use it for ordinary questions or for web lookups.';
+export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier chats in Comedy Harness and get the matching parts back, each with its chat id and message number (read around a hit with read_chat). Pass 2-4 wordings in queries, also in the user\'s other languages ("car", "automobile", "mobil"). Words like "yesterday" or "last Tuesday" become a date filter; project, tag, archived, from and to narrow it further. Use it only when the user refers to something from a previous chat that is not in this one, not for ordinary questions or web lookups.';
 export const READ_CHAT_DESCRIPTION = 'Read the messages of an earlier chat, like reading a file: what was said around a search_chats hit. chat: the chat id from search_chats. at: the hit\'s message number, with before/after messages around it (default 3 before, 6 after). Without at: offset (first message number, default 1) and limit (default 20) page through it. Long messages are cut with a note; the result says how many more there are.';
 
 // ------------------------------------------------------------------ questions that need looking up
