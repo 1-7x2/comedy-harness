@@ -27,6 +27,7 @@ import { parseShellEscape, shellContextNote } from './public/shellescape.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
 import { steerNote, hasSteer, injectedPrefix, parseDelivery, joinsJob, askedMeanwhile } from './public/steering.js';
 import { isLocalProvider } from './lib/localengines.js';
+import { GUESS_VISION } from './public/providers.js'; // the app's name guess for a cloud model's vision (providerModels)
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
@@ -159,7 +160,7 @@ const { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } = await
 // The hidden video tools (inspect_frame, scrub_clip, diff_frames) read a video in the app's page: the terminal has no browser.
 const { VIDEO_TOOLS, VIDEO_TOOLS_NEED_APP } = await import('./public/plugins/videotools.js');
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
-const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, buildAttachmentParts, supportsVision, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
 // The hidden hearing plugin: sound files (and a video's sound track) measured into a Sound Sheet and a picture.
 const { HEARING_RULE, LISTEN_TOOL_DEF, findSound, listenWindow, listenHeading, compareText, soundSheet } = await import('./public/plugins/hearing.js');
 const { readSoundFile, hearPcm, pictureDataUrl } = await import('./lib/hearing.js');
@@ -689,7 +690,7 @@ async function cliPhysicalCandidates(force = false) {
     for (const extraId of srv.settings.extraModels?.[id] || []) {
       if (!extraId || seen.has(extraId)) continue;
       seen.add(extraId);
-      list.push({ provider: id, name: extraId, wire: p.wire, ctx: 128000, caps: ['completion', 'tools'] });
+      list.push({ provider: id, name: extraId, wire: p.wire, ctx: 128000, caps: ['completion', 'tools', ...(GUESS_VISION.test(extraId) ? ['vision'] : [])] });
     }
     for (const m of p.models || []) {
       if (!m?.id || seen.has(m.id)) continue;
@@ -740,6 +741,22 @@ async function cliOllamaCaps(model) {
   return cliCaps.get(model.name);
 }
 async function cliThinks(model) { return (await cliOllamaCaps(model)).includes('thinking'); }
+// Whether this model sees pictures, known the way the app knows it for every provider (loadModels / providerModels in
+// public/app.js): Ollama's own capabilities, a local server's reported vision (lib/localengines.js), the provider's
+// built-in flags, and for a model typed in by hand the same name guess. Without this the terminal sent pictures only
+// to built-in cloud models: an Ollama model that can see, a local server and an extra cloud model all looked blind.
+async function cliWithVision(model) {
+  if (!model || isVirtualModel(model) || model.caps || model.vision !== undefined) return model;
+  if (model.provider === 'ollama') return { ...model, caps: await cliOllamaCaps(model) };
+  if (isLocalProvider(model.provider)) {
+    try {
+      const m = ((await srv.localEngines()).models || []).find((x) => x.provider === model.provider && x.name === model.name);
+      return { ...model, vision: m?.vision ? 1 : 0 };
+    } catch { return { ...model, vision: 0 }; }
+  }
+  const meta = srv.PROVIDER_MAP[model.provider]?.models?.find((x) => x.id === model.name);
+  return { ...model, vision: (meta ? !!meta.vision : GUESS_VISION.test(model.name)) ? 1 : 0 };
+}
 // Whether a model can call tools natively. One that cannot gets the ReAct JSON protocol in the agent modes
 // (public/react.js): a small everyday set, no tools array on the wire, its decision parsed into a normal reply.
 async function cliCanTools(model) {
@@ -1874,6 +1891,7 @@ let cliLocalNote = ''; // the note about files the latest message names (userTur
 // loop for every surface (public/turnloop.js runTurnLoop). This function says how each thing is done here: the
 // wire-format history in `messages`, the saved chat (rec), the terminal and stream-json, and the tools in this process.
 async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt }) {
+  model = await cliWithVision(model); // tool screenshots and view_chat_image need to know whether this model sees (also on /retry and helpers)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
   // ReAct (public/react.js): a model without native tool calling works in the agent modes through JSON decisions,
   // with the small everyday set (no find_tool: the protocol is one action per reply, a long catalog only confuses it).
@@ -3250,6 +3268,7 @@ async function main() {
   const modeDef = modeFor(workspace, mode);
   if (modeDef?.preset && !opts.perm && !opts.yes && CLI_PROFILE !== 'restricted') perm = modeDef.preset;
   if (modeDef?.model && !opts.model && !resumed) { const mm = modelFromRef(modeDef.model); if (mm) model = mm; }
+  if (model) model = await cliWithVision(model); // the chat's model knows whether it sees, as the app's does
   // Workspace trust check (Step 38): prompt once on interactive start in an unknown folder before loading project configs.
   if (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) {
     if (opts.trust) {
@@ -3582,6 +3601,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         routedFrom = extVm.virtualModel || `${model.provider}:${model.name}`;
       }
     }
+    turnModel = await cliWithVision(turnModel); // whether this model sees pictures, for every provider (as the app knows it)
     const turn = userTurn(typed);
     const imgAtts = attachments.filter((a) => a.kind === 'image' && a.data);
     if (imgAtts.length && typeof srv.seeImages === 'function') {
@@ -3617,10 +3637,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       messages[0].content = `${messages[0].content}\n\n${HEARING_RULE}`;
       cliActivate('listen_to_sound');
     }
-    // A local model named on the command line comes without its capabilities: ask Ollama whether it sees pictures,
-    // so a vision model gets the sound picture with the Sound Sheet.
-    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && attachments.some((a) => a.soundPic) ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
-    messages.push(buildCliUserMessage(turn.content, attachments, seeModel, picNos));
+    messages.push(buildCliUserMessage(turn.content, attachments, turnModel, picNos));
     const turnId = rec.user(typed, attachments);
     cliHookCtx = { sessionId: rec.id, workspace };
     await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change
@@ -4115,6 +4132,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           turnAc = new AbortController();
           let retryErr = null;
           try {
+            model = await cliWithVision(model);
             messages[0].content = sysPromptFor(String(lastUser.content || ''), false);
             await runCliTurn({ model, messages, workspace, mode, perm, askFn: env.askConfirm, typed: String(lastUser.content || ''), signal: turnAc.signal, rec, turnId: lastUser.id, maxTurns: opts.maxTurns || 25, sessionId: rec.id });
           } catch (e) { retryErr = e; }
