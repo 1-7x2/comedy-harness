@@ -25,7 +25,13 @@ function connect() {
   });
   p.onDisconnect.addListener(() => {
     void chrome.runtime.lastError;
-    if (port === p) port = null;
+    if (port === p) {
+      port = null;
+      // Calls waiting on this port will never get an answer now: tell Open app at once (offline) and clear their
+      // timers, instead of leaving the button disabled until the 15 s timeout runs out.
+      for (const w of calls.values()) w({ ok: false, error: 'offline' });
+      calls.clear();
+    }
     badge('', null);
     chrome.storage.session.set({ connected: false });
     later();

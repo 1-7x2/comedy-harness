@@ -27,6 +27,7 @@ import { parseShellEscape, shellContextNote } from './public/shellescape.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
 import { steerNote, hasSteer, injectedPrefix, parseDelivery, joinsJob, askedMeanwhile } from './public/steering.js';
 import { isLocalProvider } from './lib/localengines.js';
+import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText } from './public/lookback.js';
@@ -925,9 +926,13 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   const calls = [];
   // A server on this PC: the reply keeps its writing speed, as Ollama's replies do (speedMeter in public/context.js).
   const meter = isLocalProvider(model.provider) ? speedMeter() : null;
+  // The last chunks kept whole so a server that reports its own timings (llama.cpp's timings, LM Studio's stats)
+  // fills the turn's spans, as Ollama's final line does.
+  let timingsTail = '';
   for await (const j of sseJson(r)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
     meter?.chunk(j);
+    if (meter) timingsTail = (timingsTail + JSON.stringify(j) + '\n').slice(-4096);
     const ch = j.choices?.[0];
     const d = ch?.delta || {};
     if (ch?.finish_reason) stopReason = ch.finish_reason;
@@ -944,7 +949,15 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   }
   const tps = meter?.tps(usage?.completion);
   if (tps && usage) usage.tps = tps;
-  recordModelSpan({ promptTokens: Number(usage?.prompt) || 0, completionTokens: Number(usage?.completion) || 0, status: 'ok' });
+  const reported = meter ? serverTimingsFromTail(timingsTail) : null;
+  recordModelSpan({
+    loadDurationNs: reported?.loadDurationNs || 0,
+    promptEvalDurationNs: reported?.promptEvalDurationNs || 0,
+    evalDurationNs: reported?.evalDurationNs || 0,
+    promptTokens: Number(usage?.prompt) || reported?.promptTokens || 0,
+    completionTokens: Number(usage?.completion) || reported?.completionTokens || 0,
+    status: 'ok',
+  });
   return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage, stopReason, wire: 'openai' };
 }
 
