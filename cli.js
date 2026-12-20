@@ -82,7 +82,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -1300,14 +1300,117 @@ function askOn(rl) {
 function askTextOn(rl, { pipe = false } = {}) {
   let closed = false;
   rl.on('close', () => { closed = true; });
-  // hidden: what is typed shows as * (a password ssh asks for)
-  return (q, signal, { hidden = false } = {}) => new Promise((resolve) => {
-    if (closed || signal?.aborted || (!pipe && !process.stdin.isTTY)) { resolve(''); return; }
+  // hidden: what is typed shows as * (a password ssh asks for); silent: nothing is echoed (API keys).
+  return (q, signal, { hidden = false, silent = false, pipe: allowPipe = pipe } = {}) => new Promise((resolve) => {
+    if (closed || signal?.aborted || (!allowPipe && !process.stdin.isTTY)) { resolve(''); return; }
     const orig = rl._writeToOutput;
-    if (hidden && typeof orig === 'function') rl._writeToOutput = (t) => orig.call(rl, t.startsWith(q) ? t : t.replace(/[^\r\n]/g, '*'));
-    const done = (v) => { if (hidden) rl._writeToOutput = orig; resolve(v); };
+    if ((hidden || silent) && typeof orig === 'function') rl._writeToOutput = (t) => orig.call(rl, t.startsWith(q) ? t : silent ? t.replace(/[^\r\n]/g, '') : t.replace(/[^\r\n]/g, '*'));
+    const done = (v) => { if (hidden || silent) rl._writeToOutput = orig; resolve(v); };
     try { rl.question(q, signal ? { signal } : {}, (ans) => done(String(ans || '').trim())); signal?.addEventListener('abort', () => done(''), { once: true }); } catch { done(''); }
   });
+}
+// Reads a secret line for standalone CLI commands: no echo on a TTY (works on Windows, macOS and Linux),
+// or the first line from stdin when piped.
+function readSecretLine(promptText) {
+  if (!process.stdin.isTTY) {
+    return new Promise((resolve) => {
+      let data = '';
+      process.stdin.setEncoding('utf8');
+      process.stdin.on('data', (c) => { data += c; });
+      process.stdin.on('end', () => resolve(String(data.split(/\r?\n/)[0] || '').trim()));
+      process.stdin.resume();
+    });
+  }
+  return new Promise((resolve) => {
+    process.stdout.write(promptText);
+    const wasRaw = !!process.stdin.isRaw;
+    if (typeof process.stdin.setRawMode === 'function') process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.setEncoding('utf8');
+    let buf = '';
+    const finish = (val) => {
+      process.stdin.removeListener('data', onData);
+      if (typeof process.stdin.setRawMode === 'function') process.stdin.setRawMode(wasRaw);
+      process.stdin.pause();
+      process.stdout.write('\n');
+      resolve(val);
+    };
+    const onData = (chunk) => {
+      for (const ch of String(chunk)) {
+        if (ch === '\u0003') { finish(''); return; }
+        if (ch === '\r' || ch === '\n') { finish(buf.trim()); return; }
+        if (ch === '\u007f' || ch === '\b') { buf = buf.slice(0, -1); continue; }
+        if (ch >= ' ') buf += ch;
+      }
+    };
+    process.stdin.on('data', onData);
+  });
+}
+
+// API keys: shared handler for `comedy keys`, `comedy providers list|add|remove`, and `/keys` in chat.
+// Never prints a key (shows only that one is saved, like the app) and saves through srv.setApiKey().
+async function cliManageKeys(args, { all = false, yes = false, askConfirm = null, readSecret = readSecretLine, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const list = srv.apiKeySummary();
+  const findProvider = (raw) => list.find((p) => p.id.toLowerCase() === String(raw || '').trim().toLowerCase()) || null;
+
+  if (sub === 'list' || sub === 'ls') {
+    const showAll = all || rest.includes('--all') || rest.includes('all');
+    const items = showAll ? list : list.filter((p) => p.saved || p.signedIn || (p.keyOptional && p.hasUrl));
+    if (!items.length) {
+      return { ok: true, out: say('No saved API keys yet. Add one with: comedy keys add <provider> (or comedy keys list --all to see every provider).') };
+    }
+    const plain = [showAll ? 'Providers:' : 'Saved API Keys:'];
+    const styled = [`${C.bold}${C.accent}${showAll ? 'Providers:' : 'Saved API Keys:'}${C.reset}`];
+    for (const p of items) {
+      const tags = [p.saved && 'saved', p.signedIn && 'signed in', p.hasUrl && 'custom URL'].filter(Boolean);
+      const statePlain = tags.length ? tags.join(' · ') : 'not set';
+      const stateStyled = tags.length ? `${C.ok}${tags.join(' · ')}${C.reset}` : `${C.dim}not set${C.reset}`;
+      plain.push(`  ${p.id.padEnd(20)} ${p.name} · ${statePlain}`);
+      styled.push(`  ${C.accentSoft}${p.id.padEnd(20)}${C.reset} ${p.name} ${C.dim}·${C.reset} ${stateStyled}`);
+    }
+    const kr = srv.keyringStatus();
+    if (!kr.available && kr.warning) {
+      plain.push(kr.warning);
+      styled.push(`${C.warn}${kr.warning}${C.reset}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'add' || sub === 'set' || sub === 'set-key') {
+    const rawId = rest[0] || '';
+    if (!rawId) return { ok: false, out: sayErr('Usage: comedy keys add <provider> (run comedy keys list --all to see every provider).') };
+    const p = findProvider(rawId);
+    if (!p) return { ok: false, out: sayErr(`Unknown provider “${rawId}”. Run comedy keys list --all to see every provider.`) };
+    if (rest.length > 1) return { ok: false, out: sayErr(`Don’t pass an API key on the command line (shell history records it). Run comedy keys add ${p.id} and paste it at the hidden prompt or pipe it on stdin.`) };
+    const key = await readSecret(`Enter API key for ${p.name} (input hidden): `);
+    if (!key) return { ok: false, out: say('No key entered; nothing was saved.') };
+    const res = await srv.setApiKey(p.id, key);
+    return { ok: true, out: say(`Saved API key for ${res.name} (${res.id})`, `${C.ok}Saved API key for ${res.name} (${res.id})${C.reset}`) };
+  }
+
+  if (sub === 'remove' || sub === 'rm' || sub === 'delete' || sub === 'clear' || sub === 'clear-key') {
+    const rawId = rest[0] || '';
+    if (!rawId) return { ok: false, out: sayErr('Usage: comedy keys remove <provider>') };
+    const p = findProvider(rawId);
+    if (!p) return { ok: false, out: sayErr(`Unknown provider “${rawId}”. Run comedy keys list --all to see every provider.`) };
+    if (!p.saved) return { ok: true, out: say(`No saved API key for ${p.name} (${p.id})`) };
+    let ok = yes;
+    if (!ok) {
+      if (askConfirm) ok = await askConfirm(`Remove the saved API key for ${p.name} (${p.id})? (y/N): `);
+      else {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        ok = await askOn(rl)(`Remove the saved API key for ${p.name} (${p.id})? (y/N): `);
+        rl.close();
+      }
+    }
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    const res = await srv.setApiKey(p.id, '');
+    return { ok: true, out: say(`Removed saved API key for ${res.name} (${res.id})`, `${C.ok}Removed saved API key for ${res.name} (${res.id})${C.reset}`) };
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy keys [list [--all] | add <provider> | remove <provider>]') };
 }
 
 // /style: how answers are written (the app's Settings has the same choice).
@@ -3075,13 +3178,21 @@ async function main() {
     }
     process.exit(0);
   }
-  // comedy providers check [provider[:model] …] [--effort …] [--json]: one real two-step turn per cloud provider that
-  // has a key (public/providercheck.js, roadmap Step 20), through the CLI's own stream readers. It sends real requests:
-  // a few thousand tokens per provider.
+  // comedy keys [list [--all] | add <provider> | remove <provider>]: manage sealed API keys without opening the app.
+  if (cmd === 'keys') {
+    const r = await cliManageKeys(opts.rest, { all: !!opts.all, yes: !!opts.yes });
+    process.exit(r.ok ? 0 : 1);
+  }
+  // comedy providers [list | add <provider> | remove <provider> | check [provider[:model] …]]: manage provider API keys,
+  // or run `check` (one real two-step turn per cloud provider that has a key, public/providercheck.js).
   if (cmd === 'providers') {
-    const pc = await import('./public/providercheck.js');
     const [sub = 'check', ...names] = opts.rest;
-    if (sub !== 'check') { console.log('Usage: comedy providers check [provider[:model] …] [--effort off|low|medium|high] [--json]'); process.exit(1); }
+    if (['list', 'ls', 'add', 'set', 'set-key', 'remove', 'rm', 'delete', 'clear', 'clear-key'].includes(String(sub).toLowerCase())) {
+      const r = await cliManageKeys([sub, ...names], { all: !!opts.all, yes: !!opts.yes });
+      process.exit(r.ok ? 0 : 1);
+    }
+    const pc = await import('./public/providercheck.js');
+    if (sub !== 'check') { console.log('Usage: comedy providers [list [--all] | add <provider> | remove <provider> | check [provider[:model] …]]'); process.exit(1); }
     if (opts.effort) cliEffortSet = opts.effort;
     const keyed = (id) => { const t = srv.cloudTarget(id); return !t.error && !t.p?.local && !t.p?.keyOptional; };
     const wanted = names.length
@@ -4657,6 +4768,17 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             if (r) { await loadCliRea(); await loadCliMcp(workspace, 2000); }
             return { handled: true, reply: '' };
           } catch (e) { return sayErr(e.message); }
+        }
+        case '/keys': {
+          const parts = arg ? arg.split(/\s+/).filter(Boolean) : ['list'];
+          const r = await cliManageKeys(parts, {
+            yes: false,
+            askConfirm: env.askConfirm,
+            readSecret: (q) => (env.askText ? env.askText(q, null, { silent: true, pipe: true }) : Promise.resolve('')),
+            say,
+            sayErr,
+          });
+          return r.out || { handled: true, reply: '' };
         }
         case '/login':
         case '/logout': {

@@ -573,6 +573,32 @@ function publicSettings() {
   return { ...rest, customizations: maskMcp(customizations), keys: keyHints(apiKeys), searchKeyHints: keyHints(searchKeys), keyring: keyringStatus(),
     providerOAuth: maskProviderOAuth(providerOAuth), oauthStatus: oauthStatusAll() };
 }
+// Shared API key helpers for PUT /api/settings and the CLI: never expose a key, and always save via saveSettings()
+// so OS key sealing (DPAPI / Keychain / Secret Service) applies identically across surfaces.
+function applyApiKey(id, key) {
+  const pid = Object.keys(PROVIDER_MAP).find((k) => k.toLowerCase() === String(id || '').trim().toLowerCase()) || '';
+  if (!pid) return null;
+  if (typeof key === 'string' && key.trim()) settings.apiKeys[pid] = key.trim();
+  else delete settings.apiKeys[pid];
+  unreadableKeys.delete(`apiKeys/${pid}`); // entered again or removed: an old unreadable copy is gone
+  return pid;
+}
+async function setApiKey(id, key) {
+  const pid = applyApiKey(id, key);
+  if (!pid) throw new Error(`Unknown provider “${id}”.`);
+  await saveSettings();
+  return { id: pid, name: PROVIDER_MAP[pid].name, saved: Boolean(settings.apiKeys[pid]) };
+}
+function apiKeySummary() {
+  return Object.values(PROVIDER_MAP).map((p) => ({
+    id: p.id,
+    name: p.name,
+    saved: Boolean(settings.apiKeys?.[p.id]),
+    signedIn: Boolean(settings.oauthTokens?.[p.id]?.access_token),
+    hasUrl: Boolean(settings.providerUrls?.[p.id]),
+    keyOptional: Boolean(p.keyOptional),
+  }));
+}
 const maskProviderOAuth = (all = {}) => Object.fromEntries(Object.entries(all || {}).map(([id, { clientSecret, ...c } = {}]) => [id, { ...c, hasClientSecret: !!clientSecret }]));
 // Settings that are safe to carry to another device (never API keys, never local paths or endpoints).
 function portableSettings() {
@@ -5815,11 +5841,7 @@ async function handleApi(req, res, url) {
       if (!(k in DEFAULT_SETTINGS) || k === 'seenSkills') continue;
       if (k === 'apiKeys') {
         if (!v || typeof v !== 'object') continue;
-        for (const [id, key] of Object.entries(v)) {
-          if (!PROVIDER_MAP[id]) continue;
-          if (typeof key === 'string' && key.trim()) settings.apiKeys[id] = key.trim(); else delete settings.apiKeys[id];
-          unreadableKeys.delete(`apiKeys/${id}`); // entered again or removed: an old unreadable copy is gone
-        }
+        for (const [id, key] of Object.entries(v)) applyApiKey(id, key);
         continue;
       }
       if (k === 'searchKeys') {
@@ -8207,6 +8229,8 @@ export {
   settings,
   saveSettings,
   publicSettings,
+  setApiKey,
+  apiKeySummary,
   allSessions,
   readSession,
   writeSession,
