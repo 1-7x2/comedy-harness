@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="i18n-wait">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
           <rect x="4" y="6" width="16" height="12"></rect>
           <path d="M9 11h.01M15 11h.01M9 15h6M12 3v3"></path>
         </svg>
-        <div class="brand-name">ComedyAgent <span class="tag" id="where-tag">PC</span></div>
+        <div class="brand-name">ComedyAgent <span class="tag notranslate" id="where-tag">PC</span></div>
       </div>
 
       <nav class="nav" aria-label="Sections">
@@ -63,7 +63,7 @@
         <header class="view-head">
           <div>
             <h1>Reviewer Models</h1>
-            <p class="muted">Every model you can use: the ones on this PC, Strata’s saved profiles, and those of providers with a saved API key. Click a model to switch to it, or <strong>@ Username</strong> on its card to set what GitHub shows instead of its full name.</p>
+            <p class="muted">Every model you can use: the ones on this PC, Strata’s saved profiles, and those of providers with a saved API key. Click a model to switch to it, or @ Username on its card to set what GitHub shows instead of its full name.</p>
           </div>
           <div class="head-actions">
             <button class="btn hidden" id="btn-models-wake-strata">Wake Strata</button>
@@ -163,7 +163,7 @@
         <header class="view-head">
           <div>
             <h1>Settings</h1>
-            <p class="muted">Every ComedyAgent setting, saved in <code id="settings-config-path">~/.comedy-agent/config.json</code>. The runner on this PC reads it for every review.</p>
+            <p class="muted" id="settings-intro">Every ComedyAgent setting, saved in ~/.comedy-agent/config.json. The runner on this PC reads it for every review.</p>
           </div>
           <div class="head-actions">
             <button class="btn primary" id="btn-save-settings-top">Save Settings</button>
@@ -177,7 +177,7 @@
               <h2>Model Usernames (what GitHub shows)</h2>
               <span class="badge" id="usernames-count-badge">0 saved</span>
             </div>
-            <p class="muted">Give a model a short name, like <code>comedy-4b</code>. Reviews, comments and commits on GitHub then show that instead of its full name. It works while Strata is stopped too.</p>
+            <p class="muted">Give a model a short name, like comedy-4b. Reviews, comments and commits on GitHub then show that instead of its full name. It works while Strata is stopped too.</p>
             <div class="form-row wrap-row">
               <div class="field grow">
                 <label for="uname-add-model">Model (from the list, or any name)</label>
@@ -199,7 +199,7 @@
               <h2>API Keys</h2>
               <span class="badge" id="keys-count-badge">0 saved</span>
             </div>
-            <p class="muted">Use cloud models next to the ones on this PC: save a provider’s key and its models appear under <strong>Models</strong>. A cloud model only runs when you pick it. The code a review or fix reads then goes to that provider, which bills your key.</p>
+            <p class="muted">Use cloud models next to the ones on this PC: save a provider’s key and its models appear under Models. A cloud model only runs when you pick it. The code a review or fix reads then goes to that provider, which bills your key.</p>
             <div class="form-row wrap-row">
               <div class="field grow">
                 <label for="key-provider">Provider</label>
@@ -365,7 +365,7 @@
             <div class="form-grid">
               <div class="field">
                 <label for="cfg-bot-name">Name on Commits</label>
-                <input type="text" id="cfg-bot-name" placeholder="ComedyAgent[bot]">
+                <input type="text" id="cfg-bot-name" class="notranslate" placeholder="ComedyAgent[bot]">
               </div>
               <div class="field">
                 <label for="cfg-mention">Mention</label>
@@ -374,7 +374,7 @@
             </div>
             <div class="field">
               <label for="cfg-bot-email">Email on Commits (so GitHub counts them for the bot)</label>
-              <input type="text" id="cfg-bot-email" placeholder="41898282+github-actions[bot]@users.noreply.github.com">
+              <input type="text" id="cfg-bot-email" class="notranslate" placeholder="41898282+github-actions[bot]@users.noreply.github.com">
             </div>
             <div class="btn-row">
               <button class="btn" id="btn-sync-gh-vars">Save Model &amp; Mode as GitHub Variables</button>
@@ -395,6 +395,12 @@
                 <input type="text" id="cfg-runner-dir" placeholder="C:\actions-runner or ~/actions-runner">
               </div>
             </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-language">Language</label>
+                <select id="cfg-language"></select>
+              </div>
+            </div>
             <div class="btn-row">
               <button class="btn primary" id="btn-save-settings">Save All Settings</button>
               <button class="btn danger" id="btn-reset-settings">Reset to Defaults</button>
@@ -408,7 +414,7 @@
         <header class="view-head">
           <div>
             <h1>GitHub Setup</h1>
-            <p class="muted">Connect this PC to GitHub as a runner: pull requests are then reviewed here, and <code id="setup-mention">@ComedyAgent</code> comments answered here, with the models you picked.</p>
+            <p class="muted" id="setup-intro">Connect this PC to GitHub as a runner: pull requests are then reviewed here, and @ComedyAgent comments answered here, with the models you picked.</p>
           </div>
           <div class="head-actions">
             <button class="btn" id="btn-refresh-setup">Refresh</button>
@@ -433,7 +439,7 @@
 
           <div class="card form-card">
             <div class="card-head">
-              <h2>Runner and Background Services (<span id="setup-repo">…</span>)</h2>
+              <h2 id="setup-repo">Runner and Background Services</h2>
             </div>
             <div id="runner-list" class="runner-list"></div>
             <div class="runner-row" id="service-status-row">

@@ -164,8 +164,8 @@ export async function checkConnection(conn, key, { fetchImpl = fetch, timeoutMs 
     return { ok: true, count: models.length, note: discover ? '' : `${conn.name} has no model list to check the key with: the first review will tell.` };
   } catch (err) {
     const status = Number(err?.status) || 0;
-    if (status === 401 || status === 403 || (status === 400 && /api[ _-]?key/i.test(detailOf(err)))) return { ok: false, count: 0, error: `${conn.name} says this key isn't valid (HTTP ${status}).${detailOf(err) ? ` It said: ${cleanProviderText(detailOf(err), key)}` : ''}` };
-    return { ok: true, count: 0, note: `The key is saved but couldn't be checked: ${providerError(conn, err, key).message}` };
+    if (status === 401 || status === 403 || (status === 400 && /api[ _-]?key/i.test(detailOf(err)))) return { ok: false, count: 0, error: `${conn.name} says this key isn’t valid (HTTP ${status}).${detailOf(err) ? ` It said: ${cleanProviderText(detailOf(err), key)}` : ''}` };
+    return { ok: true, count: 0, note: `The key is saved, but it couldn’t be checked: ${providerError(conn, err, key).message}` };
   }
 }
 
@@ -173,7 +173,7 @@ export async function checkConnection(conn, key, { fetchImpl = fetch, timeoutMs 
 // Checks a key with its provider and saves it. A key the provider calls wrong isn't saved.
 export async function addProviderKey({ provider, key = '', baseUrl = '' } = {}, { env = process.env, configPath = '', fetchImpl = fetch, platform = process.platform } = {}) {
   const p = (await providerChoices()).find((x) => x.id === provider);
-  if (!p) return { ok: false, error: `"${String(provider || '').slice(0, 60)}" isn't a provider ComedyAgent knows.` };
+  if (!p) return { ok: false, error: `“${String(provider || '').slice(0, 60)}” isn’t a provider ComedyAgent knows.` };
   const k = String(key || '').trim();
   if (!k && !p.keyOptional) return { ok: false, error: `Paste the API key for ${p.name} first.` };
   try {

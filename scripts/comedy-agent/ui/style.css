@@ -51,6 +51,9 @@
 * { box-sizing: border-box; line-height: var(--lh, round(1.5em, var(--dp))); }
 /* One line of text in the middle of its box, or beside an icon or a square (with everything inside it). */
 .btn, .nav-btn, .seg, .toggle-btn, .badge, .pill-count, .tag, .brand-name, .provider-row, .status-row, input, select { --lh: normal; }
+/* Hidden until the page is in its language (client.js removes the class; at most 2.5 seconds). */
+html.i18n-wait body { visibility: hidden; }
+
 html, body {
   margin: 0;
   height: 100%;

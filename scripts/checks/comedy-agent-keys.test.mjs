@@ -62,7 +62,7 @@ test('a key is kept apart from the settings, never readable as it was typed on W
   assert.equal(removeKey(file, 'openrouter'), true); assert.equal(removeKey(file, 'openrouter'), false);
   assert.deepEqual(listConnections(file).map((c) => c.id), ['groq']);
   await assert.rejects(saveKey(file, { id: 'groq', baseUrl: 'https://a.test', key: 'two words' }), /no spaces/);
-  await assert.rejects(saveKey(file, { id: '__proto__', baseUrl: 'https://a.test', key: 'abc' }), /isn't a provider/);
+  await assert.rejects(saveKey(file, { id: '__proto__', baseUrl: 'https://a.test', key: 'abc' }), /isn’t a provider/);
   fs.writeFileSync(file, 'not json');
   assert.deepEqual(listConnections(file), [], 'a broken file counts as empty');
 });
@@ -117,10 +117,10 @@ test('the app: a key is checked before it is saved, never given back, and its mo
   assert.equal((await call('/api/keys', { provider: 'custom', key: KEY, baseUrl: `${provider.url}/v1` }, {})).status, 403, 'another page can\'t save a key');
 
   const wrong = await call('/api/keys', { provider: 'custom', key: 'wrong-made-up-key-000', baseUrl: `${provider.url}/v1` });
-  assert.equal(wrong.status, 400); assert.match(wrong.error, /isn't valid \(HTTP 401\)/); assert.doesNotMatch(wrong.error, /wrong-made-up/, 'a key the provider repeats is taken out');
+  assert.equal(wrong.status, 400); assert.match(wrong.error, /isn’t valid \(HTTP 401\)/); assert.doesNotMatch(wrong.error, /wrong-made-up/, 'a key the provider repeats is taken out');
   assert.equal(fs.existsSync(keysPath({ configPath })), false, 'not saved');
   assert.match((await call('/api/keys', { provider: 'openai', key: '' })).error, /Paste the API key/);
-  assert.match((await call('/api/keys', { provider: 'nobody', key: KEY })).error, /isn't a provider/);
+  assert.match((await call('/api/keys', { provider: 'nobody', key: KEY })).error, /isn’t a provider/);
   assert.match((await call('/api/select-model', { role: 'reviewer', model: 'cloud/custom/big-coder-70b' })).error, /Save an API key for custom first/);
 
   const saved = await call('/api/keys', { provider: 'custom', key: KEY, baseUrl: `${provider.url}/v1` });
@@ -330,7 +330,7 @@ test('the terminal: a key comes from the keyboard or a pipe, is checked, listed 
     child.on('close', (status) => { outs.push(stdout, stderr); resolve({ status, stdout, stderr }); }); child.stdin.end(input);
   });
   assert.match((await run(['keys', 'add', 'azure'], KEY)).stderr, /--url/);
-  assert.match((await run(['keys', 'add', 'custom', '--url', `${p.url}/v1`], 'wrong-made-up-key')).stderr, /isn't valid/);
+  assert.match((await run(['keys', 'add', 'custom', '--url', `${p.url}/v1`], 'wrong-made-up-key')).stderr, /isn’t valid/);
   const added = await run(['keys', 'add', 'custom', '--url', `${p.url}/v1`], `${KEY}\n`);
   assert.equal(added.status, 0, added.stderr); assert.match(added.stdout, /Saved the Custom .* key/);
   assert.match((await run(['keys'])).stdout, /key ending in 9Zq7/);

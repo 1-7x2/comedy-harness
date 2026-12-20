@@ -375,7 +375,7 @@ export async function finishGap(c, log, workCheck) {
     const of = testOf(asked);
     return {
       nudge: `SYSTEM: You were asked for ${of ? `a test of ${of}` : 'a test'} and none was written or run. Write it now, run it with run_command, fix what fails, then report.`,
-      note: 'Not finished: the test you asked for was not written or run.',
+      note: 'Not finished: the test you asked for wasn’t written or run.',
       what: 'sent back once: the test is missing',
     };
   }

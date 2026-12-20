@@ -54,6 +54,7 @@ import {
   sanitizeAppName,
 } from './create-github-app.mjs';
 import { getServiceStatus, installService } from './install-service.mjs';
+import { uiLanguage, languageChoices, translatorFile } from './language.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.join(HERE, 'ui');
@@ -132,7 +133,7 @@ function sendJson(res, status, data) {
 }
 
 function listRecentPrs(repo, cwd) {
-  if (!repo) return { ok: false, prs: [], error: 'No GitHub repository detected.' };
+  if (!repo) return { ok: false, prs: [], error: 'No GitHub repository found' };
   try {
     const raw = execFileSync('gh', [
       'pr', 'list', '--repo', repo, '--state', 'all', '--limit', '20',
@@ -146,7 +147,7 @@ function listRecentPrs(repo, cwd) {
 }
 
 function syncRepoVariables({ repo, model, reviewMode, cwd }) {
-  if (!repo) throw new Error('No GitHub repository detected.');
+  if (!repo) throw new Error('No GitHub repository found');
   const updated = [];
   if (model) {
     execFileSync('gh', ['variable', 'set', 'COMEDY_AGENT_MODEL', '--repo', repo, '--body', model], {
@@ -164,7 +165,7 @@ function syncRepoVariables({ repo, model, reviewMode, cwd }) {
 }
 
 function clearRepoVariables({ repo, cwd }) {
-  if (!repo) throw new Error('No GitHub repository detected.');
+  if (!repo) throw new Error('No GitHub repository found');
   const removed = [];
   for (const name of ['COMEDY_AGENT_MODEL', 'COMEDY_AGENT_REVIEW_MODE']) {
     try {
@@ -326,8 +327,10 @@ export function createAppServer({
           return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
         }
         const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-        const resolved = rel === 'center.js' ? CENTER_JS : path.resolve(UI_DIR, rel);
-        if (resolved !== CENTER_JS && !resolved.startsWith(UI_DIR + path.sep) && resolved !== UI_DIR) {
+        // Comedy Harness's translator and its dictionaries (language.mjs), else the app's own files.
+        const shared = rel === 'center.js' ? CENTER_JS : translatorFile(rel);
+        const resolved = shared || path.resolve(UI_DIR, rel);
+        if (!shared && !resolved.startsWith(UI_DIR + path.sep) && resolved !== UI_DIR) {
           res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
           return res.end('Forbidden');
         }
@@ -381,6 +384,8 @@ export function createAppServer({
           repo: getRepo(),
           platform: process.platform,
           jobRunning: Boolean(activeJob && !activeJob.done),
+          language: uiLanguage(config, { env: fullEnv() }),
+          languages: languageChoices(),
         });
       }
 
@@ -524,6 +529,7 @@ export function createAppServer({
           patch.port = portNum;
         }
         if (body.runnerDir !== undefined) patch.runnerDir = String(body.runnerDir ?? '').trim();
+        if (body.language !== undefined) patch.language = String(body.language ?? '').trim();
         if (body.models && typeof body.models === 'object') patch.models = body.models;
         if (body.usernames && typeof body.usernames === 'object') patch.usernames = body.usernames;
         let saved;
@@ -597,7 +603,7 @@ export function createAppServer({
         const target = body.strataUrl !== undefined
           ? (String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : '')
           : config.strataUrl;
-        if (!target) return sendJson(res, 400, { ok: false, error: 'Enter a Strata server URL first.' });
+        if (!target) return sendJson(res, 400, { ok: false, error: 'Type Strata’s address first.' });
         const models = await listStrataModels(target, { fetchImpl });
         return sendJson(res, 200, {
           ok: true,
@@ -768,7 +774,7 @@ export function createAppServer({
         const picked = pickModel({ config, role: 'reviewer', models });
         const modelToSync = picked.model || config.models.default || config.models.reviewer;
         if (!modelToSync) {
-          return sendJson(res, 400, { ok: false, error: 'Pick a model first before syncing to GitHub Variables.' });
+          return sendJson(res, 400, { ok: false, error: 'Pick a model first.' });
         }
         const updated = syncVarsImpl
           ? await syncVarsImpl({ repo, model: modelToSync, reviewMode: config.reviewMode })
@@ -778,7 +784,7 @@ export function createAppServer({
 
       if (method === 'POST' && pathname === '/api/review/run') {
         if (activeJob && !activeJob.done) {
-          return sendJson(res, 409, { ok: false, error: 'A review run is already in progress.' });
+          return sendJson(res, 409, { ok: false, error: 'A review is running already.' });
         }
         const body = await readJsonBody(req);
         const pr = body.pr ? Number(body.pr) : 0;

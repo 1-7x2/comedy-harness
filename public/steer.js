@@ -155,7 +155,7 @@ export function stallReason(reply, { lastFailed = false, open = [], steps = 0, n
 export function unfinishedNote({ leftovers = [], lastRunFailed = false, unverified = '' } = {}) {
   if (leftovers.length) { const l = leftovers[0]; return `Not finished: ${l.from} was renamed${l.to ? ` to ${l.to}` : ''}, but it is still used in ${l.hits.slice(0, 3).map((h) => h.split(': ')[0]).join(', ')}.`; }
   if (lastRunFailed) return 'Not finished: the last run after the changes failed (see above).';
-  if (unverified) return `Not checked: the changes were not run. Run \`${unverified}\` to check them.`;
+  if (unverified) return `Not checked: the changes weren’t run. Run \`${unverified}\` to check them.`;
   return '';
 }
 

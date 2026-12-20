@@ -454,9 +454,9 @@ export async function ensureStrata(conf, {
   if (!model || !conf.strataUrl) return { needed: false, ready: false, started: false };
   if (await strataReady(conf.strataUrl, { fetchImpl })) return { needed: true, ready: true, started: false };
   const where = conf.strataUrl;
-  if (conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and starting it is turned off in the ComedyAgent app's Settings.` };
+  if (conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn’t running at ${where}, and starting it is turned off in the ComedyAgent app’s Settings.` };
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and ComedyAgent can't start it: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn’t running at ${where}, and ComedyAgent can’t start it: ${e.message}.` }; }
   // As you: Strata's own command line. As the Windows service: the task that runs it as you.
   const cli = ss.strataCli({ env, platform });
   const profile = await profileFor(conf, cli, platform);
@@ -470,7 +470,7 @@ export async function ensureStrata(conf, {
         : `Strata isn't running at ${where}, and this account (${os.userInfo().username}) can't start it. Pick ${model} again in the ComedyAgent app${platform === 'win32' ? ` (it sets up the Scheduled Task "${STRATA_TASK}" that starts Strata as you)` : ''}, or start Strata yourself.` };
     }
   } catch (e) {
-    return { needed: true, ready: false, started: false, error: `Strata couldn't be started (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}).` };
+    return { needed: true, ready: false, started: false, error: `Strata couldn’t be started (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}).` };
   }
   log(`Strata isn't running at ${where}: starting it (${how}) and waiting for ${model.slice('strata/'.length)} to load`);
   const t0 = Date.now();
@@ -483,7 +483,7 @@ export async function ensureStrata(conf, {
     }
   }
   return { needed: true, ready: false, started: true, how, waitedMs: Date.now() - t0,
-    error: `Strata was started (${how}) but wasn't ready after ${Math.round(effectiveWaitMs / 60000)} minutes${how.includes('Task') ? ` (the task runs only while you're signed in to Windows)` : ''}.` };
+    error: `Strata was started (${how}) but wasn’t ready after ${Math.round(effectiveWaitMs / 60000)} minutes${how.includes('Task') ? ` (the task runs only while you’re signed in to Windows)` : ''}.` };
 }
 
 // Non-blocking wake-up: kicks off Strata in the background if not already ready or loading.
@@ -491,10 +491,10 @@ export async function wakeStrata(conf = {}, {
   env = process.env, platform = process.platform, fetchImpl = fetch, exec = defaultExec, launchImpl, task = STRATA_TASK,
 } = {}) {
   const where = conf?.strataUrl || '';
-  if (!where) return { ok: false, error: 'Strata URL is empty in Settings.' };
+  if (!where) return { ok: false, error: 'Strata has no address in Settings.' };
   if (await strataReady(where, { fetchImpl })) return { ok: true, alreadyReady: true, started: false, profile: conf.strataProfile || '' };
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can't start Strata: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can’t start Strata: ${e.message}.` }; }
   if (await ss.listening(where)) return { ok: true, loading: true, started: false, profile: conf.strataProfile || '' };
   const cli = ss.strataCli({ env, platform });
   const profile = await profileFor(conf, cli, platform, { fallbackFirst: true });
@@ -514,7 +514,7 @@ export async function wakeStrata(conf = {}, {
         : `Strata CLI was not found on this PC${platform === 'win32' ? ` and Scheduled Task "${task}" is not installed` : ''}.`,
     };
   } catch (e) {
-    return { ok: false, error: `Could not start Strata: ${String(e?.stderr || e?.message || e).trim().slice(0, 300)}` };
+    return { ok: false, error: `Strata couldn’t be started: ${String(e?.stderr || e?.message || e).trim().slice(0, 300)}` };
   }
 }
 
@@ -523,11 +523,11 @@ export async function stopStrata(conf = {}, {
   env = process.env, platform = process.platform, exec = defaultExec, home = os.homedir(),
 } = {}) {
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can't stop Strata: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can’t stop Strata: ${e.message}.` }; }
   const cli = ss.strataCli({ env, platform, home });
-  if (!cli) return { ok: false, error: 'Strata CLI (strata) was not found on this PC.' };
+  if (!cli) return { ok: false, error: 'Strata’s command line (strata) isn’t on this PC.' };
   const profile = await profileFor(conf, cli, platform, { fallbackFirst: true });
-  if (!profile) return { ok: false, error: 'No saved Strata profile found to stop.' };
+  if (!profile) return { ok: false, error: 'No saved Strata profile to stop' };
   if (!PROFILE_ID.test(profile)) return { ok: false, error: `Invalid Strata profile name "${profile}".` };
   try {
     runCliSync(cli, ['runtime', 'stop', '--profile', profile, '--quiet'], { exec, timeout: 60000 });
@@ -544,9 +544,9 @@ export async function prepareStrataStart(conf, {
   env = process.env, platform = process.platform, exec = defaultExec, dir = path.join(os.homedir(), '.comedy-agent'), task = STRATA_TASK,
 } = {}) {
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can't start Strata: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can’t start Strata: ${e.message}.` }; }
   const cli = ss.strataCli({ env, platform });
-  if (!cli) return { ok: false, error: 'Strata’s command line (strata) was not found on this PC, so reviews can’t start Strata. Start it yourself before a review.' };
+  if (!cli) return { ok: false, error: 'Strata’s command line (strata) isn’t on this PC, so reviews can’t start Strata. Start it yourself before a review.' };
   const profile = conf?.strataProfile || await profileFor({ ...conf, strataProfile: '' }, cli, platform) || '';
   if (!profile) return { ok: false, error: `No saved Strata profile serves ${conf.strataUrl}. Save one in Strata, then pick the model again.` };
   if (platform !== 'win32') return { ok: true, profile }; // the runner runs as you there: it starts Strata itself
@@ -559,7 +559,7 @@ export async function prepareStrataStart(conf, {
     exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { timeout: 60000 });
     return { ok: true, profile, task, script, atLogon };
   } catch (e) {
-    return { ok: false, profile, error: `The Scheduled Task "${task}" couldn't be made (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}). Reviews by the runner service can't start Strata; start it yourself before a review.` };
+    return { ok: false, profile, error: `The Scheduled Task “${task}” couldn’t be made (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}). Reviews by the runner service can't start Strata; start it yourself before a review.` };
   }
 }
 
@@ -571,11 +571,11 @@ export function installStrataBackgroundServiceSync(conf = {}, {
 } = {}) {
   const cli = strataCliSync({ env, platform, home: homeDir });
   if (!cli) {
-    return { ok: false, skipped: true, cliFound: false, profile: '', error: 'Strata CLI (strata) was not found on this PC.' };
+    return { ok: false, skipped: true, cliFound: false, profile: '', error: 'Strata’s command line (strata) isn’t on this PC.' };
   }
   const profile = profileForSync(conf, cli, { exec, fallbackFirst: true });
   if (!profile) {
-    return { ok: false, skipped: true, cliFound: true, profile: '', error: `No saved Strata profile found for ${conf?.strataUrl || 'Strata'}.` };
+    return { ok: false, skipped: true, cliFound: true, profile: '', error: `No saved Strata profile for ${conf?.strataUrl || 'Strata'}` };
   }
   const atLogon = conf?.strataStartOnBoot !== false;
 
@@ -633,7 +633,7 @@ export function installStrataBackgroundServiceSync(conf = {}, {
       const desktopPath = strataAutostartDesktopPath(homeDir, env);
       fs.mkdirSync(path.dirname(desktopPath), { recursive: true });
       fs.writeFileSync(desktopPath, buildLinuxStrataDesktop({ cli, profile, atLogon }), 'utf8');
-      return { ok: true, kind: 'autostart', name: 'comedy-agent-strata.desktop', profile, atLogon, unitPath: desktopPath, message: `Configured XDG autostart for Strata profile ${profile}.` };
+      return { ok: true, kind: 'autostart', name: 'comedy-agent-strata.desktop', profile, atLogon, unitPath: desktopPath, message: `Strata starts with your desktop, with the profile ${profile}.` };
     } catch (e) {
       return { ok: false, kind: 'systemd-user', name: STRATA_SYSTEMD_UNIT, profile, atLogon, error: String(e?.stderr || e?.message || e).trim().slice(0, 300) };
     }
@@ -670,13 +670,13 @@ export function removeStrataBackgroundService({
       exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Unregister-ScheduledTask -TaskName '${safeTask}' -Confirm:$false -ErrorAction SilentlyContinue | Out-Null`]);
     } catch { /* already absent */ }
     try { fs.rmSync(path.join(dir, 'start-strata.js'), { force: true }); } catch { /* ignore */ }
-    return { ok: true, kind: 'scheduled-task', name: task, message: `Removed Scheduled Task "${task}".` };
+    return { ok: true, kind: 'scheduled-task', name: task, message: `The Scheduled Task “${task}” is removed.` };
   }
   if (platform === 'darwin') {
     const plistPath = strataLaunchAgentPath(homeDir);
     try { exec('launchctl', ['unload', plistPath]); } catch { /* ignore */ }
     try { fs.rmSync(plistPath, { force: true }); } catch { /* ignore */ }
-    return { ok: true, kind: 'launchd', name: STRATA_LAUNCHD_LABEL, message: `Removed LaunchAgent ${STRATA_LAUNCHD_LABEL}.` };
+    return { ok: true, kind: 'launchd', name: STRATA_LAUNCHD_LABEL, message: `The LaunchAgent ${STRATA_LAUNCHD_LABEL} is removed.` };
   }
   const unitPath = strataSystemdUnitPath(homeDir, env);
   const desktopPath = strataAutostartDesktopPath(homeDir, env);
@@ -684,5 +684,5 @@ export function removeStrataBackgroundService({
   try { fs.rmSync(unitPath, { force: true }); } catch { /* ignore */ }
   try { fs.rmSync(desktopPath, { force: true }); } catch { /* ignore */ }
   try { exec('systemctl', ['--user', 'daemon-reload']); } catch { /* ignore */ }
-  return { ok: true, kind: 'systemd-user', name: STRATA_SYSTEMD_UNIT, message: `Removed Strata background service (${STRATA_SYSTEMD_UNIT}).` };
+  return { ok: true, kind: 'systemd-user', name: STRATA_SYSTEMD_UNIT, message: `Strata’s background service (${STRATA_SYSTEMD_UNIT}) is removed.` };
 }

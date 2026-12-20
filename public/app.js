@@ -6807,7 +6807,8 @@ async function runTurn(s, opts = {}) {
       commitReply: (reply) => { scheduleUpdate(s, reply); renderTokenMeter(); touch(s); },
       statusOnly: (reply) => { reply.heartbeat = true; scheduleUpdate(s, reply); },
       nudge: (text, o = {}) => (o.card === 'ship' ? shipCard(s, o.folder || '.', text) : harnessNudge(s, text)),
-      appendNote: (reply, note) => { reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${note}`; scheduleUpdate(s, reply); touch(s); },
+      // The note is the app's ("Not finished: …"), in the app's language; the reply around it stays as the model wrote it.
+      appendNote: (reply, note) => { const said = String(note).replace(/^\*([\s\S]+)\*$/, (_, x) => `*${trUi(x)}*`); reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${said}`; scheduleUpdate(s, reply); touch(s); },
       log: () => turnLog(s),
       workspace: () => s.workspace,
       shipInfo: shipInfoFor(s, run),

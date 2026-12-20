@@ -237,7 +237,7 @@ test('the Windows runner service (no Strata of its own) starts it through the Sc
   assert.equal(missing.started, false); assert.match(missing.error, /can't start it\. Pick strata\/qwen4-35b-a3b again/); assert.ok(Date.now() - t0 < 5000);
   // started but never ready: gives up after the wait
   const stuck = await ensureStrata(strataConf(`http://127.0.0.1:${port2}`, { strataProfile: 'p' }), { env: none, platform: 'win32', exec: () => '', waitMs: 300, pollMs: 100 });
-  assert.equal(stuck.ready, false); assert.equal(stuck.started, true); assert.match(stuck.error, /wasn't ready after .*signed in to Windows/);
+  assert.equal(stuck.ready, false); assert.equal(stuck.started, true); assert.match(stuck.error, /wasn’t ready after .*signed in to Windows/);
 });
 
 test('resolveRoleModel starts Strata for a review whose model is Strata, then lists its model', { timeout: 30000 }, async () => {

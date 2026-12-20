@@ -115,7 +115,7 @@ test('still missing after the send-back: the turn ends with the note, no loop', 
   assert.equal(done, true);
   assert.equal(nudges(host).length, 1, 'sent back once, not again');
   assert.equal(notes(host).length, 1);
-  assert.match(notes(host)[0][1], /Not finished: the test you asked for was not written or run\./);
+  assert.match(notes(host)[0][1], /Not finished: the test you asked for wasn’t written or run\./);
   // Three model calls (edit, first stop, second stop): no fourth pass.
   assert.equal(host.ev.filter((e) => e[0] === 'reply').length, 3);
 });
@@ -230,7 +230,7 @@ test('changes never run: sent back once to run them, then the note', async () =>
   assert.match(nudges(host)[0][1], /node app\.js/);
   assert.equal(nudges(host)[0][2], 'sent back once: the changes were never run');
   assert.equal(notes(host).length, 1);
-  assert.match(notes(host)[0][1], /Not checked: the changes were not run/);
+  assert.match(notes(host)[0][1], /Not checked: the changes weren’t run/);
 });
 
 // ---------------------------------------------------------------- the pieces, on their own

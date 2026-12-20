@@ -97,13 +97,13 @@ function writeStore(file, providers, platform) {
 const PRIVATE_HOST = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\]|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[a-z0-9-]+|[a-z0-9-]+\.local)$/i;
 export function cleanBaseUrl(raw) {
   let s = String(raw ?? '').trim();
-  if (!s) throw new Error('Type the server\'s address first.');
+  if (!s) throw new Error('Type the server’s address first.');
   const gap = /\{[^}]*\}/.exec(s);
   if (gap) throw new Error(`Replace ${gap[0]} in the address with your own value first.`);
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = `https://${s}`;
   let u;
-  try { u = new URL(s); } catch { throw new Error(`"${s.slice(0, 120)}" isn't an address.`); }
-  if (u.username || u.password) throw new Error('The address can\'t hold a name or password.');
+  try { u = new URL(s); } catch { throw new Error(`“${s.slice(0, 120)}” isn’t an address.`); }
+  if (u.username || u.password) throw new Error('The address can’t hold a name or password.');
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && PRIVATE_HOST.test(u.hostname))) throw new Error('The address has to start with https:// (http:// only works for this PC or your own network), so the key is never sent in the clear.');
   u.search = ''; u.hash = '';
   return u.toString().replace(/\/+$/, '').replace(/\/(?:chat\/completions|models|v1\/messages)$/i, '');
@@ -134,8 +134,8 @@ export async function readKey(file, id) {
 }
 
 export async function saveKey(file, { id, name = '', wire = 'openai', baseUrl, auth = '', key = '' }, { platform = process.platform } = {}) {
-  if (!PROVIDER_ID.test(String(id || ''))) throw new Error(`"${String(id).slice(0, 60)}" isn't a provider.`);
-  if (!WIRES.includes(wire)) throw new Error(`ComedyAgent can't talk to ${name || id} yet.`);
+  if (!PROVIDER_ID.test(String(id || ''))) throw new Error(`“${String(id).slice(0, 60)}” isn’t a provider.`);
+  if (!WIRES.includes(wire)) throw new Error(`ComedyAgent can’t talk to ${name || id} yet.`);
   const k = String(key).trim();
   if (/[^\x21-\x7e]/.test(k)) throw new Error('An API key has no spaces or special characters. Copy it again.');
   const entry = {
