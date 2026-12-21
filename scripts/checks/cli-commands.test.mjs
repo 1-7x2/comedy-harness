@@ -474,6 +474,7 @@ async function runTerminalReplTest() {
     `/folder ${sub}`,
     '/folder ~/tilde-proj',
     `/folder ${ws}`,
+    track('/ide'),
     track('/add-dir'),
     `/add-dir ${extra}`,
     '/status',

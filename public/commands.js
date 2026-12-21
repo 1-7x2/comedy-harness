@@ -76,7 +76,7 @@ export const COMMANDS = [
   { c: '/init', g: 'code', in: 'ati', d: 'Create or update the project instructions file', find: 'COMEDY.md AGENTS.md rules start' },
   { c: '/deep-research', g: 'code', in: 'ati', d: 'Research a question in depth: /deep-research topic', next: 'the question', find: 'web search report sources' },
   { c: '/rea', g: 'code', in: 'at', d: 'Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)', t: 'Reverse Engineer Anything: inspect an app, file or page', next: 'an app, file or page', find: 'decompile analyze' },
-  { c: '/ide', g: 'code', in: 'a', d: 'Open this project in your editor or file manager', find: 'vscode cursor editor' },
+  { c: '/ide', g: 'code', in: 'at', d: 'Open this project in your editor or file manager', find: 'vscode cursor editor' },
   { c: '/doctor', g: 'code', in: 'at', d: 'Setup check: tools, Git, GitHub and environments', find: 'problem broken install' },
   { c: '/env', also: ['/environments'], g: 'code', in: 'at', d: 'Environments: folders, worktrees and remote machines', nextT: 'discover', find: 'ssh wsl docker' },
   { c: '/skill-doctor', g: 'code', in: 'at', d: 'Check every skill: what is wrong or worth knowing', find: 'guides problem' },
@@ -104,7 +104,7 @@ export const COMMANDS = [
 
   // Notes and memory
   { c: '/note', also: ['/notes', '/obsidian'], g: 'notes', in: 'ati', d: 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word', next: 'the topic', find: 'write save vault', skill: true },
-  { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show the connected Obsidian vault', find: 'notes folder', skill: true },
+  { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show or choose the Obsidian vault: /vault <path|name|off>', find: 'notes folder', skill: true },
   { c: '/memory', g: 'notes', in: 't', d: 'Manage long-term memories: /memory [search|add|delete|export|import]', find: 'remember forget export import' },
   { c: '/learn', g: 'notes', in: 'ati', d: 'Save reusable lessons or SKILL.md from this session', next: 'what to look at', find: 'remember memory' },
 

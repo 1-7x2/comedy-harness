@@ -80,7 +80,7 @@ import { parseRecallDates, dateBound } from './public/recalldates.js';
 import { createRecallEmbed } from './lib/recallembed.js';
 import { searchSearXNG, searchExa, searchKagi, searchPerplexity, searxngSearchUrl } from './lib/searchproviders.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
-import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
+import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp, findOnPath } from './lib/lsp.js';
 import { formatAndRefresh, detectFormatters, isAutoFormatEnabled } from './lib/formatter.js';
 import { repoMap, astGrep, astPatternToRegex } from './lib/repomap.js';
 import { createCodeRunner, listWorkflows } from './lib/coderun.js';
@@ -6039,6 +6039,82 @@ const soundRoutes = hearingRoutes(DATA); // also keeps attached videos, for the 
 const videoRoutes = videoToolRoutes(); // the hidden video tools' frame compare (lib/videotools.js)
 // The setup guide and the uninstaller's start (lib/setup/index.js), inside the app.
 let handleSetup = null;
+// Open a folder or a file in an editor, or show it in the file manager (the project panel's Open in, /ide in the
+// terminal). COMEDY_NO_REVEAL=1 (tests) reports the choice without launching anything.
+async function openIde({ folder, target = 'auto', file, line, col, editor } = {}) {
+  const dry = process.env.COMEDY_NO_REVEAL === '1';
+  // The project panel's Open in: an editor from the ones found on this PC (editorTargets), by its id.
+  if (editor && typeof folder === 'string' && folder && fs.existsSync(folder)) {
+    const t = (await editorTargets()).find((x) => x.id === editor);
+    if (!t) return { error: 'That editor wasn’t found on this PC.' };
+    const dir = path.resolve(folder);
+    if (!t.cli) { if (!dry) revealLocal(dir, { isDir: true }); return { ok: true, launched: t.name, folder: dir }; }
+    if (dry) return { ok: true, launched: t.name, folder: dir };
+    const ok = await new Promise((resolve) => {
+      try {
+        // A .cmd runs only through cmd.exe: the whole line is quoted for it (paths with spaces, "Epik Project").
+        const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(t.cli);
+        const ch = viaShell ? spawn(`"${t.cli}" "${dir.replace(/"/g, '')}"`, { shell: true, detached: true, windowsHide: true, stdio: 'ignore' })
+          : spawn(t.cli, [dir], { detached: true, windowsHide: true, stdio: 'ignore' });
+        ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
+      } catch { resolve(false); }
+    });
+    if (ok && editor !== settings.openInEditor) { settings.openInEditor = editor; saveSettings().catch(() => {}); }
+    return ok ? { ok: true, launched: t.name, folder: dir } : { error: `${t.name} didn’t start.` };
+  }
+  // A file at a line (a file:line link in an answer, "Open in Editor"): VS Code or Antigravity with --goto, on every
+  // OS the same; with neither, the file is shown in its folder.
+  if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
+    const at = `${path.resolve(file)}${Number(line) > 0 ? `:${Math.floor(Number(line))}${Number(col) > 0 ? `:${Math.floor(Number(col))}` : ''}` : ''}`;
+    const editors = target === 'vscode' ? ['code'] : target === 'antigravity' ? ['antigravity'] : ['code', 'antigravity'];
+    if (dry) {
+      const found = editors.find((c) => !!findOnPath(c));
+      return { ok: true, launched: found || 'explorer', file: at };
+    }
+    const run = (cmd) => new Promise((resolve) => {
+      try {
+        // Windows: the editors are .cmd files, which Node runs only through cmd.exe, so the path is quoted for it
+        // (spaces and all: "Epik Project"); elsewhere it goes as one argument with no shell.
+        const win = process.platform === 'win32';
+        const ch = spawn(cmd, ['--goto', win ? `"${at.replace(/"/g, '')}"` : at], { detached: true, windowsHide: true, stdio: 'ignore', shell: win });
+        ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
+      } catch { resolve(false); }
+    });
+    for (const c of editors) if (await run(c)) return { ok: true, launched: c, file: at };
+    revealLocal(path.resolve(file));
+    return { ok: true, launched: 'explorer', file: at };
+  }
+  // The Comedy Harness folder (lib/workfolders.js) is made the first time Settings opens it.
+  if (!dry && target === 'explorer' && typeof folder === 'string' && folder && path.resolve(folder) === path.resolve(outputRoot())) { try { fs.mkdirSync(outputRoot(), { recursive: true }); } catch { /* opens the fallback below */ } }
+  const dir = folder && fs.existsSync(folder) ? path.resolve(folder) : resolveIn(settings.defaultWorkspace, '.');
+  const candidates = target === 'explorer' ? [] : target === 'vscode' ? ['code']
+    : target === 'antigravity' ? ['antigravity', 'agy']
+    : ['antigravity', 'agy', 'code'];
+  if (dry) {
+    const found = candidates.find((c) => !!findOnPath(c));
+    return { ok: true, launched: found || 'explorer', folder: dir };
+  }
+  const trySpawn = (cmd, args) => new Promise((resolve) => {
+    try {
+      const ch = spawn(cmd, args, { detached: true, windowsHide: true, stdio: 'ignore', shell: process.platform === 'win32' });
+      ch.on('error', () => resolve(false));
+      ch.unref();
+      setTimeout(() => resolve(true), 200);
+    } catch { resolve(false); }
+  });
+  if (target === 'explorer') {
+    if (process.platform === 'win32') revealLocal(dir);
+    else if (process.platform === 'darwin') await trySpawn('open', [dir]);
+    else await trySpawn('xdg-open', [dir]);
+    return { ok: true, launched: 'explorer', folder: dir };
+  }
+  for (const c of candidates) {
+    // (through cmd.exe on Windows, so a folder with a space, "Epik Project", is quoted to stay one argument)
+    if (await trySpawn(c, [process.platform === 'win32' ? `"${dir.replace(/"/g, '')}"` : dir])) return { ok: true, launched: c, folder: dir };
+  }
+  if (process.platform === 'win32') revealLocal(dir);
+  return { ok: true, launched: 'explorer', folder: dir };
+}
 async function handleApi(req, res, url) {
   if (url.pathname.startsWith('/api/setup/')) {
     if (url.pathname === '/api/setup/first' && req.method === 'GET') return send(res, 200, { show: FIRST_RUN && !setupRecord(DATA).seen, desktop: !!process.env.COMEDY_EMBEDDED, packaged: /\.asar([\\/]|$)/i.test(ROOT) });
@@ -6274,69 +6350,8 @@ async function handleApi(req, res, url) {
 
   // ---- Open IDE / Explorer & Workspace Checkout Mode
   if (p === '/api/open-ide' && m === 'POST') {
-    const { folder, target = 'auto', file, line, col, editor } = await readBody(req);
-    // The project panel's Open in: an editor from the ones found on this PC (editorTargets), by its id.
-    if (editor && typeof folder === 'string' && folder && fs.existsSync(folder)) {
-      const t = (await editorTargets()).find((x) => x.id === editor);
-      if (!t) return send(res, 200, { error: 'That editor wasn’t found on this PC.' });
-      const dir = path.resolve(folder);
-      if (!t.cli) { revealLocal(dir, { isDir: true }); return send(res, 200, { ok: true, launched: t.name, folder: dir }); }
-      const ok = await new Promise((resolve) => {
-        try {
-          // A .cmd runs only through cmd.exe: the whole line is quoted for it (paths with spaces, "Epik Project").
-          const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(t.cli);
-          const ch = viaShell ? spawn(`"${t.cli}" "${dir.replace(/"/g, '')}"`, { shell: true, detached: true, windowsHide: true, stdio: 'ignore' })
-            : spawn(t.cli, [dir], { detached: true, windowsHide: true, stdio: 'ignore' });
-          ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
-        } catch { resolve(false); }
-      });
-      if (ok && editor !== settings.openInEditor) { settings.openInEditor = editor; saveSettings().catch(() => {}); }
-      return send(res, 200, ok ? { ok: true, launched: t.name, folder: dir } : { error: `${t.name} didn’t start.` });
-    }
-    // A file at a line (a file:line link in an answer, "Open in Editor"): VS Code or Antigravity with --goto, on every
-    // OS the same; with neither, the file is shown in its folder.
-    if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
-      const at = `${path.resolve(file)}${Number(line) > 0 ? `:${Math.floor(Number(line))}${Number(col) > 0 ? `:${Math.floor(Number(col))}` : ''}` : ''}`;
-      const run = (cmd) => new Promise((resolve) => {
-        try {
-          // Windows: the editors are .cmd files, which Node runs only through cmd.exe, so the path is quoted for it
-          // (spaces and all: "Epik Project"); elsewhere it goes as one argument with no shell.
-          const win = process.platform === 'win32';
-          const ch = spawn(cmd, ['--goto', win ? `"${at.replace(/"/g, '')}"` : at], { detached: true, windowsHide: true, stdio: 'ignore', shell: win });
-          ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
-        } catch { resolve(false); }
-      });
-      const editors = target === 'vscode' ? ['code'] : target === 'antigravity' ? ['antigravity'] : ['code', 'antigravity'];
-      for (const c of editors) if (await run(c)) return send(res, 200, { ok: true, launched: c, file: at });
-      revealLocal(path.resolve(file));
-      return send(res, 200, { ok: true, launched: 'explorer', file: at });
-    }
-    // The Comedy Harness folder (lib/workfolders.js) is made the first time Settings opens it.
-    if (target === 'explorer' && typeof folder === 'string' && folder && path.resolve(folder) === path.resolve(outputRoot())) { try { fs.mkdirSync(outputRoot(), { recursive: true }); } catch { /* opens the fallback below */ } }
-    const dir = folder && fs.existsSync(folder) ? path.resolve(folder) : resolveIn(settings.defaultWorkspace, '.');
-    const trySpawn = (cmd, args) => new Promise((resolve) => {
-      try {
-        const ch = spawn(cmd, args, { detached: true, windowsHide: true, stdio: 'ignore', shell: process.platform === 'win32' });
-        ch.on('error', () => resolve(false));
-        ch.unref();
-        setTimeout(() => resolve(true), 200);
-      } catch { resolve(false); }
-    });
-    if (target === 'explorer') {
-      if (process.platform === 'win32') revealLocal(dir);
-      else if (process.platform === 'darwin') await trySpawn('open', [dir]);
-      else await trySpawn('xdg-open', [dir]);
-      return send(res, 200, { ok: true, launched: 'explorer', folder: dir });
-    }
-    const candidates = target === 'vscode' ? ['code']
-      : target === 'antigravity' ? ['antigravity', 'agy']
-      : ['antigravity', 'agy', 'code'];
-    for (const c of candidates) {
-      // (through cmd.exe on Windows, so a folder with a space, "Epik Project", is quoted to stay one argument)
-      if (await trySpawn(c, [process.platform === 'win32' ? `"${dir.replace(/"/g, '')}"` : dir])) return send(res, 200, { ok: true, launched: c, folder: dir });
-    }
-    if (process.platform === 'win32') revealLocal(dir);
-    return send(res, 200, { ok: true, launched: 'explorer', folder: dir });
+    const result = await openIde(await readBody(req));
+    return send(res, 200, result);
   }
 
   // ---- The project panel at the top of the Tasks tab (lib/projectpanel.js, public/projectpanel.js)
@@ -8521,6 +8536,7 @@ export {
   PROVIDER_MAP,
   settings,
   saveSettings,
+  openIde,
   publicSettings,
   setApiKey,
   apiKeySummary,
