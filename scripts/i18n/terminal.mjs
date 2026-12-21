@@ -63,7 +63,8 @@ export function jsStrings(src) {
 // The strings of the terminal that a person reads.
 const PRINTS = /(?:console\.(?:log|error|warn)|process\.std(?:out|err)\.write|\bsay|\bsayErr|\blog|\bask|\baskFn|askOn\(rl\))\(\s*$/;
 const IN_LOG = /console\.(?:log|error|warn)\([^;]*$/;
-export function terminalTexts(file, src = fs.readFileSync(path.join(ROOT, file), 'utf8')) {
+// (resolve, not join: a path may be absolute, on another drive than the repo: GitHub's Windows has the repo on D:)
+export function terminalTexts(file, src = fs.readFileSync(path.resolve(ROOT, file), 'utf8')) {
   const all = file.endsWith('cli-ui.js');
   // The jokes under the banner speak their own way, like the app's ("free" in kinds.tsv).
   const lines = src.split('\n'); const from = lines.findIndex((l) => /CLI_TAGLINES = \[/.test(l)) + 1;
