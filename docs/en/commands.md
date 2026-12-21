@@ -145,7 +145,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Hand a task to a background agent: it works on its own (see the Agents tab) | the task (required) | ✓ | ✓ |  |
-| `/loop` | Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m and what to do | ✓ |  |  |
+| `/loop` | Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m and what to do | ✓ | ✓ |  |
 | `/schedule` | Schedule a recurring automation |  | ✓ | ✓ |  |
 | `/workflow` | Run a saved workflow: /workflow name (no name: list them) | a workflow’s name | ✓ | ✓ | ✓ |
 

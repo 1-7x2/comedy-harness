@@ -14,7 +14,7 @@ import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
-import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from './public/extra-tools.js';
 import { writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
@@ -502,13 +502,13 @@ const CLI_TOOL_DEFS = [
   // A picture from earlier in the chat again (public/lookback.js): here as built-in vision's report of it.
   { name: VIEW_IMAGE_TOOL, description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS },
   // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (public/extra-tools.js).
-  ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
+  ...EXTRA_TOOL_DEFS.filter((t) => !['list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
 ];
 
 const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'read_chat', 'todo_write', 'ask_user', 'sleep_timer', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS, 'read_chat_notes']);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'read_chat', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', 'read_chat_notes', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'read_chat', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'read_chat_notes', ...VIDEO_TOOLS]);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
@@ -519,6 +519,7 @@ const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with on
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos', rename_branch: 'name the branch the harness made, in the repo\'s style, before a pull request',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', test_copy: 'throwaway copy of the project to test risky things in', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
   read_clipboard: 'read clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files to user', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
+  cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', undo_changes: 'undo or redo what this chat changed (put files back)', create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', note_create: 'Obsidian note', note_append: 'add to a note', note_read: 'read a note', note_search: 'search the vault', note_folders: 'vault folders', note_link: 'link notes',
   sleep_timer: 'wait for a task or a timer; wakes on finish, match, or the user' };
 const cliActive = new Set(); // in the order they were loaded: a new one goes at the end of the tool list
@@ -629,14 +630,14 @@ let CLI_HOOK_EVENTS = false; // --include-hook-events
 // and announced as hook.fired, whichever surface fired it.
 const cliHooks = async (...a) => {
   if (CLI_PROFILE) return { decision: '', reason: '', context: [], ran: 0, errors: [] };
-  const [event, input = {}, ws = '', skills = []] = a;
+  const [event, input = {}, ws = '', skills = cliHookCtx.skills || []] = a;
   const r = await srv.runtimeRunner.fireHook({ event, sessionId: String(input?.session_id || ''), payload: input, workspace: ws || '', skills, source: process.env.COMEDY_ENGINE_SESSION ? 'engine' : 'cli' }).catch((e) => ({ decision: '', reason: '', context: [], ran: 0, errors: [e.message] }));
   if (CLI_HOOK_EVENTS && r?.ran) emit({ type: 'hook', event: a[0], decision: r.decision || '', reason: r.reason || '', notes: r.context?.length || 0, errors: r.errors || [] });
   return r;
 };
 // The chat and folder of the turn running now, for the hooks fired outside it (compaction, an MCP server's question,
 // a notification): the same events, with the same fields, as the app fires (public/app.js runHooksFor).
-let cliHookCtx = { sessionId: 'cli', workspace: '' };
+let cliHookCtx = { sessionId: 'cli', workspace: '', skills: [] };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
 const cliModeTools = (mode, ws, { helper = false } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
@@ -1827,7 +1828,7 @@ function cliNextStep(box) {
   cliNextActions = box.ask ? [...(box.actions || [])] : [];
 }
 // The harness's own tools in the terminal: the task list, a question, a memory, earlier chats and helpers.
-async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId }) {
+async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId, skillAllow = null, skillSkip = null, skillNames = null }) {
   const a = tc.args || {};
   if (VIDEO_TOOLS.includes(tc.name)) return { ok: true, output: VIDEO_TOOLS_NEED_APP }; // (not a failure to retry: the answer is to say so)
   if (tc.name === 'start_session') return { ok: true, output: FORK_CLI_TEXT }; // public/forks.js: the app's
@@ -1974,6 +1975,24 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const t = nextRun(item);
     return { ok: true, output: `Scheduled "${item.name}" (${every === 'cron' ? `cron ${item.cron}` : every === 'once' ? `once, ${item.at}` : every === 'daily' ? `daily at ${item.time}` : `every ${every} minutes`}). Next run: ${t ? new Date(t).toLocaleString() : 'none'}. Comedy Harness runs it while it is running (the app or node server.js).` };
   }
+  if (tc.name === 'cron_create') {
+    if (!cliLoopsApi) return { ok: false, output: 'Error: recurring loops need an open interactive chat (comedy chat), not a one-shot comedy run. Use schedule_task or schedule_wakeup to schedule work after this command exits.' };
+    if (!a.prompt) return { ok: false, output: 'Error: prompt is required.' };
+    try {
+      const e = cliLoopsApi.start(rec?.id || CLI_RUN.chatId || 'cli', a.interval || '5m', a.prompt, a.max_runs || 20);
+      return { ok: true, output: `Started recurring session loop ${e.id}: every ${e.interval} (up to ${e.maxRuns} runs) while this chat stays open. Stop with cron_delete({"id":"${e.id}"}).` };
+    } catch (err) { return { ok: false, output: `Error: ${err.message}` }; }
+  }
+  if (tc.name === 'cron_list') {
+    if (!cliLoopsApi) return { ok: true, output: 'No active recurring loops: loops need an open interactive chat (comedy chat), not a one-shot comedy run.' };
+    const list = cliLoopsApi.list(rec?.id || CLI_RUN.chatId || 'cli');
+    return { ok: true, output: list.length ? list.map((l) => `- ${l.id}: every ${l.interval} (${l.runs}/${l.maxRuns} runs) — "${l.prompt.slice(0, 120)}"`).join('\n') : 'No active recurring loops in this chat.' };
+  }
+  if (tc.name === 'cron_delete') {
+    if (!cliLoopsApi) return { ok: true, output: 'No active recurring loops: loops need an open interactive chat (comedy chat), not a one-shot comedy run.' };
+    const n = cliLoopsApi.stop(String(a.id || ''), rec?.id || CLI_RUN.chatId || 'cli');
+    return { ok: true, output: n ? `Stopped ${n} loop(s).` : `No active loop matching "${a.id}".` };
+  }
   if (tc.name === 'delegate_task') {
     if (helper) return { ok: false, output: 'Helpers cannot delegate further.' };
     const task = String(a.task || '').trim();
@@ -2012,7 +2031,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const subSummary = { value: '' }; // isolated rolling compaction for this helper (never touches main cliSummary)
     let note = '';
     await cliHooks('SubagentStart', { session_id: rec?.id || 'cli', agent_type: def?.name || a.role || 'helper', task: task.slice(0, 4000), isolated: !!wt }, workspace).catch(() => null);
-    try { await runCliTurn({ model: subModel, messages: sub, workspace: wt ? wt.path : workspace, mode: 'agent', perm: subPerm, askFn, typed: task, signal, rec: null, turnId, maxTurns: def?.steps || 20, helper: true, only, ckChat: wt ? null : rec?.id, summaryRef: subSummary }); }
+    try { await runCliTurn({ model: subModel, messages: sub, workspace: wt ? wt.path : workspace, mode: 'agent', perm: subPerm, askFn, typed: task, signal, rec: null, turnId, maxTurns: def?.steps || 20, helper: true, only, ckChat: wt ? null : rec?.id, summaryRef: subSummary, skillAllow, skillSkip, skillNames }); }
     finally {
       cliEffortSet = effortBefore;
       if (wt) {
@@ -2080,6 +2099,8 @@ let cliAskOver = null; // --question-prompt-tool stdio: ask_user goes out as a q
 // The interactive REPL: a person is at the terminal to answer the end-of-job pull-request question (host.askPr).
 // Not --print/json/automation/ACP runs: those never ask it.
 let cliInteractive = false;
+// Active only while an interactive `comedy chat` REPL is open ({ start, stop, list }); null in one-shot `comedy run`.
+let cliLoopsApi = null;
 // A GitHub step without GitHub CLI: asked here, as in the app (askGitHubCli). Nothing is installed without a yes.
 // -> { ready: true } once gh is there and signed in, else { why }.
 async function cliAskGitHub(guide, askFn, signal) {
@@ -2195,20 +2216,37 @@ let cliLocalNote = ''; // the note about files the latest message names (userTur
 // One turn in the terminal and the IDE sessions (ACP runs this on engine threads). The steps are the app's: one
 // loop for every surface (public/turnloop.js runTurnLoop). This function says how each thing is done here: the
 // wire-format history in `messages`, the saved chat (rec), the terminal and stream-json, and the tools in this process.
-async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt }) {
+async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt, skillAllow = null, skillSkip = null, skillNames = null }) {
   model = await cliWithVision(model); // tool screenshots and view_chat_image need to know whether this model sees (also on /retry and helpers)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
+  // Per-turn SKILL.md settings (public/app.js useSkill / run.skillAllow / run.skipTools / run.skillModel /
+  // run.thinkBefore, and skill hooks via cliHookCtx.skills): held for this turn only and restored in finally.
+  const turnSkill = {
+    allow: new Set(skillAllow || []),
+    skip: new Set(skillSkip || []),
+    skills: new Set(skillNames || []),
+    thinkSet: false,
+    thinkBefore: '',
+  };
+  const lastRecUser = !helper ? [...(rec?.session?.messages || [])].reverse().find((m) => m.role === 'user') : null;
+  if (lastRecUser && lastRecUser.id === turnId) {
+    for (const a of lastRecUser.attachments || []) if (/^skill:/.test(a.name || '')) turnSkill.skills.add(a.name.slice(6));
+  }
+  const prevHookSkills = cliHookCtx.skills || [];
+  const syncHookSkills = () => { cliHookCtx.skills = [...turnSkill.skills]; };
+  syncHookSkills();
   // ReAct (public/react.js): a model without native tool calling works in the agent modes through JSON decisions,
   // with the small everyday set (no find_tool: the protocol is one action per reply, a long catalog only confuses it).
-  const react = reactOpt ?? (isJob(mode) && !(await cliCanTools(model)));
-  let allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
+  let react = reactOpt ?? (isJob(mode) && !(await cliCanTools(model)));
+  let allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }))).filter((t) => !turnSkill.skip.has(t.name));
   if (react) allowed = allowed.filter((t) => reactTools(mode).includes(t.name) || (REACT_MORE.includes(t.name) && (cliActive.has(t.name) || TOOL_TRIGGERS.some(([n, re]) => n === t.name && re.test(typed || '')))));
   const lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
   const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
   const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, ...extra });
+  const chatGrants = () => [...(Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []), ...turnSkill.allow];
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, grants: chatGrants(), ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
@@ -2239,12 +2277,63 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (shipRequest(typed) && allowed.some((t) => t.name === 'package_app')) cliActivate('package_app');
     if (typed) for (const n of mcpWanted(typed, cliMcpServers)) if (allowed.some((t) => t.name === n)) cliActivate(n);
   };
-  // A guide loaded for the model before it starts, as a find_guide call of the harness's own (once per chat).
-  const loadGuide = async (name, why) => {
-    if (!name || messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === name)) return;
+  // A loaded SKILL.md guide (find_guide's meta.skill, lib/skills.js): allowed-tools grants auto-approval for this
+  // turn (user guides only — server.js strips workspace allowedTools), disallowed-tools removes tools for the rest
+  // of the turn (always keeping find_guide, find_tool, use_skill), hooks.json joins while this turn runs, explicit
+  // model and effort apply for this turn only, and context: fork runs the guide in a helper (matching app.js useSkill).
+  const applySkill = async (res, explicit) => {
+    const k = res?.meta?.skill;
+    if (!k) return res;
+    if (k.name) { turnSkill.skills.add(k.name); syncHookSkills(); }
+    if (k.allowedTools?.length) for (const n of k.allowedTools) turnSkill.allow.add(n);
+    if (k.disallowedTools?.length) {
+      for (const n of k.disallowedTools) if (!['find_guide', 'find_tool', 'use_skill'].includes(n)) turnSkill.skip.add(n);
+      allowed = allowed.filter((t) => !turnSkill.skip.has(t.name));
+    }
+    if (explicit && k.model) {
+      const m = modelFromRef(k.model);
+      const targetOk = m && !isVirtualModel(m) && (m.provider === 'ollama' || isLocalProvider(m.provider) || !srv.cloudTarget(m.provider)?.error);
+      if (targetOk && await cliCanTools(m)) {
+        model = await cliWithVision(m);
+        if (react) react = false;
+        console.log(`${C.dim}(Skill “${k.name}”: using model ${model.provider}:${model.name})${C.reset}`);
+      } else {
+        console.log(`${C.dim}(Skill “${k.name}”: couldn’t use model ${k.model}, staying on ${model.provider}:${model.name})${C.reset}`);
+      }
+    }
+    if (explicit && k.effort && !turnSkill.thinkSet) {
+      turnSkill.thinkSet = true;
+      turnSkill.thinkBefore = cliEffortSet;
+      cliEffortSet = k.effort;
+      console.log(`${C.dim}(Skill “${k.name}”: using thinking effort ${k.effort})${C.reset}`);
+    }
+    if (k.fork && !helper) {
+      if (CLI_PROFILE === 'restricted') {
+        return { ...res, text: `${res.text}\n\n(Note: context: fork is off with --restricted, so this guide is shown here instead of running in a helper.)` };
+      }
+      const agents = srv.agentsFor(workspace);
+      const wantAgent = k.agent && agents.some((x) => x.name === String(k.agent).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')) ? k.agent : '';
+      const r = await cliHarnessTool(
+        { id: `call_fork_${Date.now().toString(36)}`, name: 'delegate_task', args: { task: `${typed || ''}\n\nWork through this with the guide below, then report what you did and what you found.\n\n${res.text}`, ...(wantAgent ? { agent: wantAgent } : {}) } },
+        { model, workspace, mode, perm, askFn, signal, rec, helper, turnId, skillAllow: turnSkill.allow, skillSkip: turnSkill.skip, skillNames: turnSkill.skills },
+      );
+      return { ...res, text: `The guide ${k.name} ran in a helper of its own (context: fork). The helper's report:\n${r.output}` };
+    }
+    return res;
+  };
+  // A guide loaded for the model before it starts, as a find_guide call of the harness's own (once per chat;
+  // when explicitly named again on a later turn, its per-turn settings still apply for this turn).
+  const loadGuide = async (name, why, named = false) => {
+    if (!name || (helper && turnSkill.skills.has(name))) return;
+    const alreadyLoaded = messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === name);
+    if (alreadyLoaded && !named) return;
     const tc = { id: `call_guide_${Date.now().toString(36)}`, name: 'find_guide', args: { query: name } };
     try {
-      const res = await srv.tools.find_guide(tc.args, workspace);
+      let res = await srv.tools.find_guide(tc.args, workspace, toolCtx());
+      if (!named && !res?.meta?.skill) return;
+      const forked = !!res?.meta?.skill?.fork;
+      if (res?.meta?.skill) res = await applySkill(res, named);
+      if (alreadyLoaded && !forked) return;
       const out = String(typeof res === 'string' ? res : res?.text || '');
       messages.push(model.provider === 'ollama'
         ? { role: 'assistant', content: '', tool_calls: [{ function: { name: tc.name, arguments: tc.args } }] }
@@ -2253,13 +2342,19 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       toolMeta.set(msg, { name: tc.name, args: tc.args, ok: true, order: -1 });
       messages.push(msg);
       harnessLine('find_guide', name, why);
-    } catch { /* the model can still load it itself */ }
+    } catch (e) { if (e?.name === 'AbortError') throw e; /* the model can still load it itself */ }
   };
-  // A guide the user named ("grill me", "good-ui", or REA for reverse-engineer-anything): small models seldom go
-  // looking for one. A picture, a video or 3D: its craft guide.
+  // A guide the user named ("grill me", "good-ui", "/name", or REA for reverse-engineer-anything): small models seldom
+  // go looking for one. A picture, a video or 3D: its craft guide.
   const canGuide = () => !!typed && typed.length < 4000 && allowed.some((t) => t.name === 'find_guide');
-  const namedGuide = async () => { if (canGuide()) await loadGuide(srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name, 'loaded for this task'); };
-  const craftGuide = async () => { if (canGuide()) for (const g of craftGuidesFor(typed, said)) await loadGuide(g, 'how to make it look good'); };
+  const namedGuide = async () => {
+    if (!canGuide()) return;
+    const slashName = /^\/([a-zA-Z0-9][\w:-]*)(?:\s|$)/.exec(String(typed || '').trim())?.[1];
+    const exactSlash = slashName && srv.discoverCustomizations(workspace).skills.find((k) => k.enabled !== false && k.name.toLowerCase() === slashName.toLowerCase())?.name;
+    const pick = exactSlash || srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name;
+    if (pick) await loadGuide(pick, 'loaded for this task', true);
+  };
+  const craftGuide = async () => { if (canGuide()) for (const g of craftGuidesFor(typed, said)) await loadGuide(g, 'how to make it look good', false); };
   // Links in the message are opened first (any model, tools or not), within the same limits as web_fetch.
   const openLinks = async () => {
     const seen = new Set();
@@ -2310,7 +2405,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const connect = async (v) => {
       srv.settings.obsidianVault = v.path; await srv.saveSettings();
       console.log(`${C.dim}(Notes go to your Obsidian vault ${v.name}: ${v.path})${C.reset}`);
-      allowed = onlyThese(cliModeTools(mode, workspace, { helper })); for (const n of ['note_create', 'note_append', 'note_search']) cliActivate(n);
+      allowed = onlyThese(cliModeTools(mode, workspace, { helper })).filter((t) => !turnSkill.skip.has(t.name)); for (const n of ['note_create', 'note_append', 'note_search']) if (!turnSkill.skip.has(n)) cliActivate(n);
       noteOnUser(NOTE_GUIDE);
     };
     let vaults = await findVaults();
@@ -2395,7 +2490,6 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
   // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
-  const chatGrants = () => (Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []);
   const approvalMeta = (c, hook = '') => (srv.pageDecides(c.name)
     ? { key: c.name, download: false }
     : srv.serverApprovalInfo(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
@@ -2406,10 +2500,11 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const announce = (tc) => { console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
   const runOne = async (tc, grouped) => {
     if (grouped) tc.announceLater = true; else announce(tc); // reads that run together print in order, as each result comes
+    if (turnSkill.skip.has(tc.name)) return { ok: false, output: `Error: ${tc.name} is disallowed by the active skill for this turn.` };
     if (tc.name === 'find_tool') return { ok: true, output: cliFindTool(tc.args?.query ?? tc.args?.name, allowed, model?.provider === 'ollama') };
     // The task list, a question, a memory, earlier chats and helpers are the harness's own (no approval).
     if (CLI_HARNESS.has(tc.name)) {
-      const r = await cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
+      const r = await cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId, skillAllow: turnSkill.allow, skillSkip: turnSkill.skip, skillNames: turnSkill.skills });
       // The user's answer to ask_user is the user's own words too: it can allow main or untested work this turn
       // (public/integrity.js turnFlags; the page does the same with its ask card).
       if (tc.name === 'ask_user' && r.ok !== false && r.output) Object.assign(turn, turnFlags([typed || '', ...cliSaid, r.output].join('\n')));
@@ -2525,7 +2620,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
         // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
         const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
-        const res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
+        let res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
+        if (res?.meta?.skill) res = await applySkill(res, false);
         resMeta = res?.meta || null;
         out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
         // Tool screenshots in the CLI (computer, screen_capture, web_interact, preview_screenshot, create_image…,
@@ -2551,8 +2647,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         }
         if (res?.meta?.mcp?.changed) { // a server was added or connected: its tools work from the next step on
           await loadCliMcp(workspace, 2000);
-          allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
-          for (const n of (res.meta.mcp.tools || []).slice(0, 4)) cliActivate(n);
+          allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }))).filter((t) => !turnSkill.skip.has(t.name));
+          for (const n of (res.meta.mcp.tools || []).slice(0, 4)) if (!turnSkill.skip.has(n)) cliActivate(n);
         }
       }
     } catch (e) {
@@ -2903,6 +2999,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped${C.reset}`); return; }
     throw e;
   } finally {
+    if (turnSkill.thinkSet) cliEffortSet = turnSkill.thinkBefore;
+    cliHookCtx.skills = prevHookSkills;
     // The turn ended while the chat was still in its worktree (no exit_worktree): its changes go on the branch, as
     // a helper's do (delegate_task), and the working folder goes back, so no copy is left behind.
     if (wt) {
@@ -2913,7 +3011,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   }
   if (signal?.aborted) { console.log(`${C.warn}Stopped${C.reset}`); return; }
   // A turn that ended another way (a call that ends it, out of steps) still tells your Stop hooks (not waited for).
-  if (!helper && !t.stopHookRan) cliHooks('Stop', { session_id: rec?.id || 'cli', last_message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 20000) }, workspace).catch(() => {});
+  if (!helper && !t.stopHookRan) cliHooks('Stop', { session_id: rec?.id || 'cli', last_message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 20000) }, workspace, [...turnSkill.skills]).catch(() => {});
   // Not read in time: a message is the next one by itself, the rest goes with it.
   if (!helper) for (const x of cliSteerQueue.splice(0, cliSteerQueue.length)) { if (x.kind === 'message') cliUnread.push(x.text); else cliInjected.push(x); }
 }
@@ -4271,7 +4369,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const turnId = rec.user(typed, attachments);
     const vRule = cliVisionRuleLine(turnModel); // this message's pictures now have their reports (saved just above)
     if (vRule && !messages[0].content.includes(vRule)) messages[0].content += `\n\n${vRule}`;
-    cliHookCtx = { sessionId: rec.id, workspace };
+    cliHookCtx = { sessionId: rec.id, workspace, skills: [] };
     await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change
     const turnSpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId, attributes: { model: turnModel.name, provider: turnModel.provider, mode } });
     let turnErr = null;
@@ -4523,6 +4621,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, exit: true };
         case '/new': {
           const keptId = isIde ? await keepOldChat() : '';
+          cliLoopsApi?.stop('all', rec.id);
           cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
           messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
           cliPendingAttachments.length = 0; cliInjected.length = 0;
@@ -4546,6 +4645,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const branch = currentGitBranch();
           const vault = srv.vaultFor(workspace);
           const autoCount = (srv.settings.automations || []).filter((a) => a && a.enabled !== false).length;
+          const loops = cliLoopsApi ? cliLoopsApi.list(rec.id) : [];
           const userCount = (rec.session.messages || []).filter((m) => m.role === 'user' && !m.hidden).length;
           const fastOn = !!cliNormalModel || cliEffortSet === 'off';
           const eff = cliEffort() === 'on' ? 'auto' : cliEffort();
@@ -4558,6 +4658,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             ...(rec.session.addedFolders?.length ? [`- **Extra Folders:** ${rec.session.addedFolders.map((x) => `\`${x}\``).join(', ')}`] : []),
             ...(branch ? [`- **Branch:** \`${branch}\``] : []),
             ...(vault ? [`- **Vault:** \`${vault}\``] : []),
+            ...(cliLoopsApi ? [`- **Loops:** ${loops.length ? loops.map((l) => `\`${l.id}\` ${l.interval}`).join(', ') : 'none'}`] : []),
             `- **Automations:** ${autoCount ? `${autoCount} enabled${isIde ? '' : ' (/schedule lists them)'}` : 'none'}`,
             `- **Chat:** \`${rec.id}\` · "${rec.session.title || NEW_CHAT}" (${userCount} message${userCount === 1 ? '' : 's'})`,
           ];
@@ -4928,6 +5029,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const r = await cliManageSessions(['delete', targetId || rec.id], {
             workspace, current: rec.id, say, sayErr,
             onCurrentDeleted: () => {
+              cliLoopsApi?.stop('all', rec.id);
               messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
               cliPendingAttachments.length = 0; cliInjected.length = 0;
               Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
@@ -4962,6 +5064,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             workspace, current: rec.id, say, sayErr,
             onCurrentChanged: (id, patch) => { if (id === rec.id) Object.assign(rec.session, patch); },
             onCurrentDeleted: () => {
+              cliLoopsApi?.stop('all', rec.id);
               messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
               cliPendingAttachments.length = 0; cliInjected.length = 0;
               Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
@@ -4974,6 +5077,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!arg) return say('Usage: /resume <id> (/sessions lists the chats in this folder).');
           const s = (await srv.readSession(arg)) || (await cliChatsIn(workspace)).find((x) => x.id.startsWith(arg));
           if (!s) return say('No chat with that id here (/sessions lists them)');
+          cliLoopsApi?.stop('all', rec.id);
           await rec.save();
           // Restore what startup --resume restores: the chat's folder, model, mode and permission preset, its kept
           // notes and picture shape. The recorder keeps the chat's own saved settings (from: s); the live session follows.
@@ -5339,6 +5443,36 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             const r = await startBg({ data: srv.DATA, cli: toPath(import.meta.url), prompt: arg, workspace, model: model ? `${model.provider}:${model.name}` : '', perm: permLabel(perm), title: '' });
             return say(`Started background agent ${r.id} (“${r.title}”). Follow it: comedy agents attach ${r.id}`);
           } catch (e) { return sayErr(e.message); }
+        }
+        case '/loop': {
+          if (!cliLoopsApi) return say('Recurring loops need an open interactive chat (comedy chat)');
+          const [first = '', ...more] = arg.split(/\s+/).filter(Boolean);
+          const sub = first.toLowerCase();
+          if (!sub || sub === 'list') {
+            const loops = cliLoopsApi.list(rec.id);
+            if (!loops.length) return say('No loops in this chat. Start one: /loop 5m prompt');
+            const body = `**Loops in This Chat**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns} — ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\nStop one with /loop stop id, or all with /loop stop all.`;
+            return sayMd(body);
+          }
+          if (sub === 'stop') {
+            const n = cliLoopsApi.stop(more[0] || 'all', rec.id);
+            return say(n ? (n === 1 ? 'Stopped 1 loop' : `Stopped ${n} loops`) : 'No loop to stop');
+          }
+          let prompt = more.join(' ').trim();
+          if (!parseLoopInterval(first) || !prompt) return say('Use it like this: /loop 5m check the build');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
+          if (prompt.startsWith('/') && !prompt.startsWith('/loop')) {
+            const subCmd = commandOf(prompt);
+            const subDef = subCmd && findCommand(subCmd.name);
+            if (subDef && PLAYBOOK_SLASH[subDef.c]) prompt = PLAYBOOK_SLASH[subDef.c](subCmd.rest);
+            else prompt = expandPrompt(prompt) || prompt;
+          }
+          let e;
+          try { e = cliLoopsApi.start(rec.id, first, prompt); } catch (err) { return sayErr(err.message); }
+          if (!isIde) console.log(`${C.ok}Loop ${e.id} started:${C.reset} every ${e.interval}`);
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (err) { return turnFailed(err.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
         }
         case '/schedule': {
           const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['list'];
@@ -5860,7 +5994,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
   };
   const promptNext = () => {
-    if (inputClosed) return;
+    if (inputClosed || replClosed) return;
     statusLine();
     framed = replTty ? openPromptFrame(statusState()) : false;
     atPrompt = true;
@@ -5869,6 +6003,92 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const finishPromptFrame = () => {
     atPrompt = false;
     if (framed) { closePromptFrame(); framed = false; }
+  };
+  // Session-scoped recurring loops (/loop and cron_create/cron_list/cron_delete): active while this interactive
+  // chat stays open, serialized so a loop tick never overlaps another turn (waits for it), and stopped when the chat ends.
+  const replLoops = new Map();
+  const pendingLoopTicks = new Set();
+  let replClosed = false;
+  let turnBusy = false;
+  const turnWaiters = [];
+  const acquireTurn = async () => {
+    if (!turnBusy) { turnBusy = true; return; }
+    await new Promise((r) => turnWaiters.push(r));
+  };
+  const releaseTurn = () => {
+    const next = turnWaiters.shift();
+    if (next) { next(); return; }
+    turnBusy = false;
+    if (pendingLoopTicks.size && !replClosed) setImmediate(() => { drainLoopTicks().catch(() => {}); });
+  };
+  const drainLoopTicks = async () => {
+    if (replClosed || turnBusy || !pendingLoopTicks.size) return;
+    await acquireTurn();
+    let ranAny = false;
+    try {
+      while (pendingLoopTicks.size && !replClosed && !turnWaiters.length) {
+        const id = pendingLoopTicks.values().next().value;
+        pendingLoopTicks.delete(id);
+        const entry = replLoops.get(id);
+        if (!entry || entry.chatId !== rec.id || !model) continue;
+        if (entry.runs >= entry.maxRuns) { cliLoopsApi.stop(id); continue; }
+        entry.runs++;
+        ranAny = true;
+        finishPromptFrame();
+        console.log(`\n${C.accent}\u21bb${C.reset} ${C.dim}[Loop ${entry.id} · run ${entry.runs}/${entry.maxRuns}]${C.reset} ${entry.prompt}`);
+        try {
+          await doTurn(`[Loop ${entry.id} · run ${entry.runs}/${entry.maxRuns}] ${entry.prompt}`, askConfirm, { interactive: true });
+          const left = cliCountdown(model, messages);
+          if (left) console.log(`${C.dim}(${left})${C.reset}`);
+        } catch (e) {
+          console.error(`${C.bad}Error:${C.reset} ${e.message}`);
+        }
+        await sendUnread();
+        console.log('');
+        if (entry.runs >= entry.maxRuns) cliLoopsApi.stop(id);
+      }
+    } finally {
+      releaseTurn();
+      if (ranAny && !turnBusy && !inputClosed && !replClosed) promptNext();
+    }
+  };
+  // Test-only override: COMEDY_LOOP_TICK_MS caps the loop timer interval in ms so automated checks don't wait 15s+ for a tick.
+  const loopTickOverrideMs = Number(process.env.COMEDY_LOOP_TICK_MS) > 0 ? Math.max(20, Math.round(Number(process.env.COMEDY_LOOP_TICK_MS))) : 0;
+  cliLoopsApi = {
+    start(chatId, intervalStr, prompt, maxRuns = 20) {
+      const ms = parseLoopInterval(intervalStr);
+      if (!ms) throw new Error(`Invalid interval "${intervalStr}". Use formats like 30s, 5m, 15m, or 1h.`);
+      const id = `loop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const max = Math.min(Math.max(Number(maxRuns) || 20, 1), 200);
+      const waitMs = loopTickOverrideMs ? Math.min(ms, loopTickOverrideMs) : ms;
+      const entry = { id, chatId, interval: String(intervalStr || '5m'), ms, prompt: String(prompt), runs: 0, maxRuns: max, createdAt: Date.now(), timer: null };
+      entry.timer = setInterval(() => {
+        if (replClosed || entry.chatId !== rec.id) { cliLoopsApi?.stop(id); return; }
+        if (entry.runs >= entry.maxRuns) { cliLoopsApi?.stop(id); return; }
+        pendingLoopTicks.add(id);
+        if (!turnBusy) drainLoopTicks().catch(() => {});
+      }, waitMs);
+      replLoops.set(id, entry);
+      return entry;
+    },
+    stop(id, chatId = '') {
+      if (id === 'all') {
+        let n = 0;
+        for (const [k, v] of [...replLoops.entries()]) {
+          if (!chatId || v.chatId === chatId) { clearInterval(v.timer); replLoops.delete(k); pendingLoopTicks.delete(k); n++; }
+        }
+        return n;
+      }
+      const e = replLoops.get(id);
+      if (!e || (chatId && e.chatId !== chatId)) return 0;
+      clearInterval(e.timer);
+      replLoops.delete(id);
+      pendingLoopTicks.delete(id);
+      return 1;
+    },
+    list(chatId = '') {
+      return [...replLoops.values()].filter((v) => !chatId || v.chatId === chatId).map(({ timer: _t, ...rest }) => rest);
+    },
   };
   // Ctrl+C: stops the answer being written (the model call and a running command); with nothing running, a second
   // Ctrl+C within 2 seconds quits.
@@ -5884,10 +6104,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
   // comedy "<prompt>": asked first, then the chat goes on.
   if (startPrompt && model) {
-    console.log(`${C.accent}\u276f${C.reset} ${startPrompt}`);
-    try { await doTurn(startPrompt, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-    await sendUnread();
-    console.log('');
+    await acquireTurn();
+    try {
+      console.log(`${C.accent}\u276f${C.reset} ${startPrompt}`);
+      try { await doTurn(startPrompt, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      await sendUnread();
+      console.log('');
+    } finally { releaseTurn(); }
   }
   promptNext();
   let multi = ''; let block = false;
@@ -5905,59 +6128,69 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     rl.setPrompt(promptString());
     let line = text.trim();
     if (!line) { promptNext(); continue; }
-    // 1 or 2 right after a next-step box with answers: that answer is the message.
-    if (cliNextActions.length && /^[12]$/.test(line) && cliNextActions[Number(line) - 1]) { line = cliNextActions[Number(line) - 1]; console.log(`${C.dim}\u2192 ${line}${C.reset}`); }
-    cliNextActions = [];
-    // !command: run it in the working folder through the same guards as run_command, show a compact shell card,
-    // and leave the output as a note the next model turn reads. Zero model calls for this line.
-    const shellCmd = parseShellEscape(line);
-    if (shellCmd) {
-      cliStudioPending = null;
-      turnAc = new AbortController();
-      let r = null;
-      try { r = await cliShellEscape(shellCmd.command, { workspace, perm, sessionId: rec.id, askFn: askConfirm, signal: turnAc.signal }); }
-      finally { turnAc = null; }
-      if (r) {
-        console.log(`${C.accent}$ ${shellCmd.command}${C.reset}`);
-        const out = [r.stdout, r.stderr].map((x) => String(x || '').trim()).filter(Boolean).join('\n');
-        if (out) console.log(`${C.dim}${out.slice(0, 4000)}${out.length > 4000 ? '\n…[truncated]' : ''}${C.reset}`);
-        console.log(`${r.code === 0 ? C.ok : C.bad}exit ${r.timedOut ? 'timeout' : r.code ?? 'error'}${C.reset} ${C.dim}(${r.ms}ms)${C.reset}`);
-        const note = shellContextNote({ command: shellCmd.command, ...r });
-        messages.push({ role: 'user', content: note });
-        rec.user(note);
-        rec.session.messages.at(-1).shell = true;
-        await rec.save();
-      }
-      promptNext(); continue;
-    }
-    const cmdRes = await handleSlashLine(line, {
-      surface: 'terminal',
-      askConfirm,
-      askText: cliAskText,
-      canAskConfirm: true,
-      interactive: true,
-      vimRef: { get: () => vim, set: (v) => { vim = v; vimNormal = false; } },
-      onClearScreen: () => { if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H'); showBanner(); },
-      onWorkspaceChanged: () => { if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`); },
-    });
-    if (cmdRes.exit) break;
-    if (cmdRes.handled) { await sendUnread(); promptNext(); continue; }
-
-    if (!model) {
-      console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).`);
-      promptNext(); continue;
-    }
+    let exitRepl = false;
+    await acquireTurn();
     try {
-      await doTurn(line, askConfirm, { interactive: true });
-      const left = cliCountdown(model, messages);
-      if (left) console.log(`${C.dim}(${left})${C.reset}`);
-    } catch (e) {
-      console.error(`${C.bad}Error:${C.reset} ${e.message}`);
+      // 1 or 2 right after a next-step box with answers: that answer is the message.
+      if (cliNextActions.length && /^[12]$/.test(line) && cliNextActions[Number(line) - 1]) { line = cliNextActions[Number(line) - 1]; console.log(`${C.dim}\u2192 ${line}${C.reset}`); }
+      cliNextActions = [];
+      // !command: run it in the working folder through the same guards as run_command, show a compact shell card,
+      // and leave the output as a note the next model turn reads. Zero model calls for this line.
+      const shellCmd = parseShellEscape(line);
+      if (shellCmd) {
+        cliStudioPending = null;
+        turnAc = new AbortController();
+        let r = null;
+        try { r = await cliShellEscape(shellCmd.command, { workspace, perm, sessionId: rec.id, askFn: askConfirm, signal: turnAc.signal }); }
+        finally { turnAc = null; }
+        if (r) {
+          console.log(`${C.accent}$ ${shellCmd.command}${C.reset}`);
+          const out = [r.stdout, r.stderr].map((x) => String(x || '').trim()).filter(Boolean).join('\n');
+          if (out) console.log(`${C.dim}${out.slice(0, 4000)}${out.length > 4000 ? '\n…[truncated]' : ''}${C.reset}`);
+          console.log(`${r.code === 0 ? C.ok : C.bad}exit ${r.timedOut ? 'timeout' : r.code ?? 'error'}${C.reset} ${C.dim}(${r.ms}ms)${C.reset}`);
+          const note = shellContextNote({ command: shellCmd.command, ...r });
+          messages.push({ role: 'user', content: note });
+          rec.user(note);
+          rec.session.messages.at(-1).shell = true;
+          await rec.save();
+        }
+      } else {
+        const cmdRes = await handleSlashLine(line, {
+          surface: 'terminal',
+          askConfirm,
+          askText: cliAskText,
+          canAskConfirm: true,
+          interactive: true,
+          vimRef: { get: () => vim, set: (v) => { vim = v; vimNormal = false; } },
+          onClearScreen: () => { if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H'); showBanner(); },
+          onWorkspaceChanged: () => { if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`); },
+        });
+        if (cmdRes.exit) { exitRepl = true; replClosed = true; cliLoopsApi?.stop('all'); }
+        else if (cmdRes.handled) { await sendUnread(); }
+        else if (!model) {
+          console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).`);
+        } else {
+          try {
+            await doTurn(line, askConfirm, { interactive: true });
+            const left = cliCountdown(model, messages);
+            if (left) console.log(`${C.dim}(${left})${C.reset}`);
+          } catch (e) {
+            console.error(`${C.bad}Error:${C.reset} ${e.message}`);
+          }
+          await sendUnread();
+          console.log('');
+        }
+      }
+    } finally {
+      releaseTurn();
     }
-    await sendUnread();
-    console.log('');
-    promptNext();
+    if (exitRepl) break;
+    if (!turnBusy) promptNext();
   }
+  replClosed = true;
+  cliLoopsApi?.stop('all');
+  cliLoopsApi = null;
+  if (turnBusy) { turnAc?.abort(); await acquireTurn(); releaseTurn(); }
   rl.close();
   await rec.save();
   await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null);

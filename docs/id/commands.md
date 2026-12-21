@@ -145,7 +145,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Serahkan tugas ke agen latar belakang: ia bekerja sendiri (lihat tab Agen) | tugasnya (wajib) | ✓ | ✓ |  |
-| `/loop` | Ulangi prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m dan apa yang dikerjakan | ✓ |  |  |
+| `/loop` | Ulangi prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m dan apa yang dikerjakan | ✓ | ✓ |  |
 | `/schedule` | Jadwalkan otomatisasi berulang |  | ✓ | ✓ |  |
 | `/workflow` | Jalankan workflow tersimpan: /workflow nama (tanpa nama: daftar) | nama alur kerja | ✓ | ✓ | ✓ |
 
