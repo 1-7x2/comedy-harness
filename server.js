@@ -32,6 +32,7 @@ import { createRuntimeRoutes } from './lib/routes/runtime.js';
 import { createModelRoutes } from './lib/routes/models.js';
 import { createTurnRoutes } from './lib/routes/turn.js';
 import { createGitRoutes } from './lib/routes/git.js';
+import { createEnvironmentRoutes } from './lib/routes/environments.js';
 import { createPhoneBridge } from './lib/phone.js';
 import { createPhoneRoutes } from './lib/routes/phone.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
@@ -5137,6 +5138,7 @@ const videoRoutes = videoToolRoutes(); // the hidden video tools' frame compare 
 // The setup guide and the uninstaller's start (lib/setup/index.js), inside the app.
 let handleSetup = null;
 let handleGitRoutes = null;
+let handleEnvironmentRoutes = null;
 async function handleApi(req, res, url) {
   if (url.pathname.startsWith('/api/setup/')) {
     if (url.pathname === '/api/setup/first' && req.method === 'GET') return send(res, 200, { show: FIRST_RUN && !setupRecord(DATA).seen, desktop: !!process.env.COMEDY_EMBEDDED, packaged: /\.asar([\\/]|$)/i.test(ROOT) });
@@ -5164,6 +5166,8 @@ async function handleApi(req, res, url) {
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
   handleGitRoutes ||= createGitRoutes({ send, readBody, resolveIn, getSettings: () => settings, github, serverLlm, installGhCli, prWatcher });
   if (await handleGitRoutes(req, res, url) !== false) return; // Git, GitHub and PR watcher routes (lib/routes/git.js)
+  handleEnvironmentRoutes ||= createEnvironmentRoutes({ send, readBody, getSettings: () => settings, saveSettings, previewMgr });
+  if (await handleEnvironmentRoutes(req, res, url) !== false) return; // Environments and preview dev-server routes (lib/routes/environments.js)
 
   if (p === '/api/info' && m === 'GET') {
     return send(res, 200, {
@@ -5706,109 +5710,6 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 200, { error: e.message }); }
   }
   if (p === '/api/ide/test' && m === 'POST') return send(res, 200, await ideSelfTest());
-
-  // ---- Environments API (Local, Worktree, SSH, WSL)
-  if (p === '/api/environments' && m === 'GET') {
-    // Pinned ones first, the rest in the order they were added.
-    const envs = [...(settings.environments || [])].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-    return send(res, 200, { environments: envs, defaultEnvironmentId: settings.defaultEnvironmentId || '' });
-  }
-  if (p === '/api/environments/discover' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    try { return send(res, 200, await discoverEnvironments(ws)); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/environments/default' && m === 'POST') {
-    const { id } = await readBody(req);
-    settings.defaultEnvironmentId = id ? String(id) : '';
-    await saveSettings();
-    return send(res, 200, { ok: true, defaultEnvironmentId: settings.defaultEnvironmentId });
-  }
-  if (p === '/api/environments/run-setup' && m === 'POST') {
-    const { id, workspace } = await readBody(req);
-    const env = id ? (settings.environments || []).find((e) => e.id === id) : findEnvironmentForWorkspace(settings.environments, workspace || '');
-    try { return send(res, 200, await runSetupScript(env || { type: 'local', workspace: workspace || '' }, workspace || '')); }
-    catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/environments' && m === 'POST') {
-    const body = await readBody(req);
-    const env = normalizeEnvironment(body);
-    settings.environments = [...(settings.environments || []), env];
-    await saveSettings();
-    return send(res, 200, { ok: true, environment: env, environments: settings.environments });
-  }
-  const em = p.match(/^\/api\/environments\/([^/]+)(\/test)?$/);
-  if (em) {
-    const eid = decodeURIComponent(em[1]);
-    const list = settings.environments || [];
-    const idx = list.findIndex((e) => e.id === eid);
-    if (em[2] === '/test' && m === 'POST') {
-      const body = await readBody(req).catch(() => ({}));
-      const target = idx >= 0 ? list[idx] : body;
-      if (!target) return send(res, 404, { error: 'Environment not found.' });
-      return send(res, 200, await testEnvironment(target));
-    }
-    if (idx < 0) return send(res, 404, { error: 'Environment not found.' });
-    if (m === 'PUT') {
-      const patch = await readBody(req);
-      settings.environments[idx] = normalizeEnvironment(patch, list[idx]);
-      await saveSettings();
-      return send(res, 200, { ok: true, environment: settings.environments[idx], environments: settings.environments });
-    }
-    if (m === 'DELETE') {
-      settings.environments.splice(idx, 1);
-      if (settings.defaultEnvironmentId === eid) settings.defaultEnvironmentId = '';
-      await saveSettings();
-      return send(res, 200, { ok: true, environments: settings.environments });
-    }
-  }
-
-  // ---- Preview Dev-Server Manager API
-  if (p === '/api/preview-servers' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    return send(res, 200, { ...previewMgr.list(ws), presets: VIEWPORT_PRESETS });
-  }
-  if (p === '/api/preview-servers/start' && m === 'POST') {
-    const b = await readBody(req);
-    try {
-      const activeEnv = findEnvironmentForWorkspace(settings.environments, b.workspace || '');
-      const envVars = environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: {} });
-      const r = await previewMgr.start({ workspace: b.workspace, chatId: b.chatId || 'default', name: b.name || '', config: b.config || null, envVars });
-      return send(res, 200, { ok: true, ...r });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/preview-servers/stop' && m === 'POST') {
-    const { serverId } = await readBody(req);
-    const r = previewMgr.stop(String(serverId || ''));
-    return send(res, r.ok ? 200 : 404, r);
-  }
-  if (p === '/api/preview-servers/logs' && m === 'GET') {
-    try {
-      return send(res, 200, previewMgr.getLogs(url.searchParams.get('serverId') || '', {
-        level: url.searchParams.get('level') || 'all',
-        search: url.searchParams.get('search') || '',
-        lines: Number(url.searchParams.get('lines')) || 150,
-      }));
-    } catch (e) { return send(res, 404, { error: e.message }); }
-  }
-  if (p === '/api/preview-servers/save-config' && m === 'POST') {
-    const { workspace, configurations } = await readBody(req);
-    try { return send(res, 200, { ok: true, ...(await saveLaunchConfig(workspace, configurations || [])) }); }
-    catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/preview-servers/resize' && m === 'POST') {
-    const b = await readBody(req);
-    const preset = String(b.preset || '').toLowerCase();
-    const spec = VIEWPORT_PRESETS[preset];
-    const width = spec ? spec.width : Number(b.width) || 0;
-    const height = spec ? spec.height : Number(b.height) || 0;
-    const mobile = preset === 'mobile' || !!b.mobile;
-    const reset = preset === 'reset' || !!b.reset;
-    if (!global.electronBrowser?.available?.()) return send(res, 200, { ok: false, error: 'Viewport resize requires the desktop app Browser tab.' });
-    try {
-      const r = await global.electronBrowser.op(b.chatId || 'default', 'resize', { width, height, mobile, reset }, { by: 'user' });
-      return send(res, 200, { ok: true, text: r.text, viewport: reset ? null : { width, height, mobile, preset } });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
 
   // ---- Setup & Environment Diagnostics (/doctor)
   if (p === '/api/doctor' && m === 'GET') {
