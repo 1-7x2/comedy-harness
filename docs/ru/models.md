@@ -27,7 +27,7 @@
 
 | Стиль API | Провайдеры |
 |---|---|
-| Совместимые с OpenAI | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot (+CN), Kimi For Coding, Z.AI (+Coding CN), Qwen Token Plan (3 региона), Xiaomi MiMo (+3 тарифа токенов), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen и Go, Cloudflare Workers AI и AI Gateway, Azure OpenAI, Свой |
+| Совместимые с OpenAI | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot (+CN), Kimi for Coding, Z.AI (+Coding CN), Qwen Token Plan (3 региона), Xiaomi MiMo (+3 тарифа токенов), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen и Go, Cloudflare Workers AI и AI Gateway, Azure OpenAI, Свой |
 | Anthropic Messages | Anthropic (Claude), MiniMax (+CN) |
 | OpenAI Responses | Meta (Llama) |
 

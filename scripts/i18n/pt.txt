@@ -3789,7 +3789,7 @@
 3875	Abrir o Desinstalador
 3876	CodeGraph, RTK e REA
 3877	Baixado só quando algo acima precisa e este PC não tem.
-3878	O REA dá a toda IA suas ferramentas de engenharia reversa. O Comedy Harness o instala sozinho em segundo plano; se ainda estiver faltando, abra Configurações → Geral → Inteligência de Código e pressione Instalar os que faltam.
+3878	O REA dá a toda IA suas ferramentas de engenharia reversa. O Comedy Harness o instala sozinho em segundo plano; se ainda estiver faltando, abra Configurações → Geral → Inteligência de Código e pressione Instalar os Que Faltam.
 3879	Criar uma Nota
 3880	Instalação do Comedy Harness
 3881	Etapas
@@ -4819,3 +4819,6 @@
 4911	A variável do repositório {0} não pôde ser definida ({1}).
 4912	Nenhum repositório do GitHub foi encontrado, então os segredos não foram salvos no GitHub.
 4913	O arquivo de configurações deste PC não pôde ser atualizado ({0}).
+4914	Escolhe um modelo por turno conforme a tarefa, visão, ferramentas e estado offline
+4915	Gráfico
+4916	Tabela

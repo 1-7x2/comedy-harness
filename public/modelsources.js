@@ -219,7 +219,7 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
     <p class="sub">${esc(T('For providers that offer sign-in instead of (or besides) an API key. Comedy Harness has no OAuth app of its own: register one in the provider’s developer settings with the address below, then enter it here. The token is encrypted on this PC and used as that provider’s key.'))}</p>
     <div class="field"><label>${esc(T('Redirect Address for Your OAuth App'))}</label><input type="text" class="mono notranslate" readonly value="${esc(redirect)}" id="si-redirect"></div>
     ${rows ? `<div class="field"><label>${esc(T('Your Sign-Ins'))}</label>${rows}</div>` : ''}
-    <div class="field" style="margin-top:14px"><label for="si-prov">${esc(T('Provider'))}</label><select id="si-prov">${ctx.providers.map((p) => `<option value="${esc(p.id)}" ${p.id === pick ? 'selected' : ''}>${esc(p.id)}  ·  ${esc(p.name)}${all[p.id]?.signedIn ? '  ✓' : ''}</option>`).join('')}</select></div>
+    <div class="field" style="margin-top:14px"><label for="si-prov">${esc(T('Provider'))}</label><select id="si-prov">${ctx.providers.map((p) => `<option value="${esc(p.id)}" ${p.id === pick ? 'selected' : ''}>${esc(p.name)}${all[p.id]?.signedIn ? '  ✓' : ''}</option>`).join('')}</select></div>
     <div class="field-row">${f('clientId', 'Client ID', cur.clientId)}${f('clientSecret', 'Client Secret (optional)', '', cur.hasClientSecret ? T('Saved. Type to replace.') : '', 'password')}</div>
     ${f('authorizationEndpoint', 'Authorization URL (browser sign-in)', cur.authorizationEndpoint, 'https://…/authorize')}
     ${f('deviceAuthorizationEndpoint', 'Device Code URL (sign-in with a code)', cur.deviceAuthorizationEndpoint, 'https://…/device/code')}

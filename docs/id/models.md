@@ -27,7 +27,7 @@ Pilih penyedia di **Pengaturan → Model & Kunci**, tempel kuncinya, dan modelny
 
 | Gaya API | Penyedia |
 |---|---|
-| Kompatibel dengan OpenAI | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot (+CN), Kimi For Coding, Z.AI (+Coding CN), Qwen Token Plan (3 wilayah), Xiaomi MiMo (+3 paket token), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen dan Go, Cloudflare Workers AI dan AI Gateway, Azure OpenAI, Custom |
+| Kompatibel dengan OpenAI | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot (+CN), Kimi for Coding, Z.AI (+Coding CN), Qwen Token Plan (3 wilayah), Xiaomi MiMo (+3 paket token), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen dan Go, Cloudflare Workers AI dan AI Gateway, Azure OpenAI, Custom |
 | Anthropic Messages | Anthropic (Claude), MiniMax (+CN) |
 | OpenAI Responses | Meta (Llama) |
 

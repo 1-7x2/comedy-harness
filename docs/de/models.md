@@ -27,7 +27,7 @@ Wähle unter **Einstellungen → Modelle & Schlüssel** einen Anbieter, füge se
 
 | API-Stil | Anbieter |
 |---|---|
-| OpenAI-kompatibel | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot (+CN), Kimi For Coding, Z.AI (+Coding CN), Qwen Token Plan (3 Regionen), Xiaomi MiMo (+3 Token-Pläne), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen und Go, Cloudflare Workers AI und AI Gateway, Azure OpenAI, Custom |
+| OpenAI-kompatibel | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot (+CN), Kimi for Coding, Z.AI (+Coding CN), Qwen Token Plan (3 Regionen), Xiaomi MiMo (+3 Token-Pläne), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen und Go, Cloudflare Workers AI und AI Gateway, Azure OpenAI, Custom |
 | Anthropic Messages | Anthropic (Claude), MiniMax (+CN) |
 | OpenAI Responses | Meta (Llama) |
 

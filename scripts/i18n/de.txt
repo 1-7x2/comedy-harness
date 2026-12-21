@@ -3790,7 +3790,7 @@
 3875	Deinstallationsprogramm Öffnen
 3876	CodeGraph, RTK und REA
 3877	Wird nur heruntergeladen, wenn etwas oben es braucht und dieser PC es nicht hat.
-3878	REA gibt jeder KI ihre Reverse-Engineering-Werkzeuge. Comedy Harness installiert es von selbst im Hintergrund; wenn es noch fehlt, öffne Einstellungen → Allgemein → Code-Intelligenz und drücke auf Fehlende installieren.
+3878	REA gibt jeder KI ihre Reverse-Engineering-Werkzeuge. Comedy Harness installiert es von selbst im Hintergrund; wenn es noch fehlt, öffne Einstellungen → Allgemein → Code-Intelligenz und drücke auf Fehlende Installieren.
 3879	Eine Notiz Anlegen
 3880	Comedy Harness Einrichten
 3881	Schritte
@@ -4820,3 +4820,6 @@
 4911	Die Repository-Variable {0} konnte nicht gesetzt werden ({1}).
 4912	Es wurde kein GitHub-Repository gefunden, daher wurden die Geheimnisse nicht auf GitHub gespeichert.
 4913	Die Einstellungsdatei auf diesem PC konnte nicht aktualisiert werden ({0}).
+4914	Wählt je Runde ein Modell nach Aufgabe, Bildern, Werkzeugen und Offline-Status
+4915	Diagramm
+4916	Tabelle

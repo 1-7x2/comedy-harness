@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------- the Extensions tab
 import { many, tl as Tl } from './i18n.js';
 const SIDECAR_STATE = { running: 'Running', stopped: 'Stopped', backoff: 'Waiting to Restart', crashed: 'Crashed', starting: 'Starting' };
+const FORGE_NAME = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea', forgejo: 'Forgejo' };
 
 export function extensionsTabHtml(ctx) {
   const { esc, T } = ctx;
@@ -78,7 +79,7 @@ export async function mountExtensionsTab(el, ctx) {
   const forge = !ws ? `<div class="aux-empty">${esc(T('Open a project folder to see its Git forge.'))}</div>`
     : !fg?.detected ? `<div class="aux-empty">${esc(fg?.error || T('This folder has no GitHub, GitLab, Gitea or Forgejo remote.'))}</div>`
     : `<div class="cust-grid"><div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(fg.detected.repo ? [fg.detected.repo.owner, fg.detected.repo.repo].filter(Boolean).join('/') || fg.detected.repo.projectPath : fg.detected.host)}</span><span class="cust-badge notranslate">${esc(fg.detected.kind)}</span></div>
+      <div class="cust-card-head"><span class="notranslate">${esc(fg.detected.repo ? [fg.detected.repo.owner, fg.detected.repo.repo].filter(Boolean).join('/') || fg.detected.repo.projectPath : fg.detected.host)}</span><span class="cust-badge notranslate">${esc(FORGE_NAME[fg.detected.kind] || fg.detected.kind)}</span></div>
       <p class="mono notranslate">${esc(fg.detected.host || '')}</p>
       <p>${esc(fg.auth?.error ? fg.auth.error : fg.auth?.authenticated ? (fg.auth.login ? T('Signed in as {0} ({1})', fg.auth.login, fg.auth.source || '') : T('A token is set ({0})', fg.auth.source || '')) : T('No token: public repositories only. Set one in Settings → Models & Keys, or with the forge’s own CLI.'))}</p>
     </div></div>`;
