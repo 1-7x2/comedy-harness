@@ -44,4 +44,8 @@ export function needsDate(text, { chat = false } = {}) {
   if (/\d/.test(t) || TIME.test(t)) return true;
   return ASKS.test(t) && (cjk.test(t) ? t.length >= 6 : t.trim().split(/\s+/).length >= 4);
 }
+// Words that mark a message as work on files, code, the web or the PC (not plain talk): shared by the app
+// (public/app.js lightTurn / buildMessages) and the terminal (cli.js) when deciding whether today's date may matter.
+export const HEAVY_TURN = /```|[\\/][\w.-]+[\\/]|\b[\w-]+\.[a-z]{1,5}\b|@\w|\b(files?|folders?|directory|projects?|repo|code|scripts?|functions?|bugs?|errors?|fix|edit|refactor|implement|build|compile|run|install|commands?|terminal|tests?|commit|git|github|gh|pull requests?|branch(?:es)?|npm|deploy|read|open|write|create|make|generate|save|delete|rename|move|copy|search|find|look|check|scan|analy[sz]e|review|browse|website|url|link|download|tasks?|todo|plan|schedule|remember|skills?|agents?|continue|proceed|go ahead|do it|yes|yeah|yep|ok|okay|sure|again|retry)\b/i;
+
 export const dateNote = (now = new Date()) => `[From Comedy Harness, not typed by the user: today is ${now.toDateString()}. It is only here for when the answer depends on the date. Otherwise don't mention it, and don't say you were told it.]`;
