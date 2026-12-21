@@ -2,16 +2,14 @@
 // (with the tools assigned and spread in after it); the terminal's is CLI_TOOL_DEFS in cli.js. The parity check
 // (scripts/checks/tool-parity.test.mjs) fails when a tool is in one place only and is not listed here with a reason.
 // A tool that needs the app's window is fine here; a tool both surfaces can do belongs in both, not here.
+import { STUDIO_READ, STUDIO_MAKE } from './studio.js'; // (relative: the terminal imports this file too)
 
 // In the app, not in the terminal.
 export const APP_ONLY = {
   use_skill: 'Older name of find_guide: a call by it is repaired to find_guide on both surfaces (TOOL_ALIASES in public/toolrepair.js); the app keeps the definition for that, the terminal needs none of its own.',
   send_message: 'The terminal forms no team of helpers: cli.js gives the turn loop a no-op formTeam, so helpers work alone and report to the agent that sent them (delegate_task). There is no team mailbox to deliver to.',
   task_board: 'The terminal forms no team of helpers: cli.js gives the turn loop a no-op formTeam, so helpers work alone and report to the agent that sent them (delegate_task). There is no shared team board to act on.',
-  submit_plan: 'Plan mode in the terminal (/plan, /mode plan) is read-only and the plan is the reply itself; there is no approval card to submit it to. The user approves with their next message.',
-  enter_plan_mode: 'The terminal user switches modes with /plan and /mode; the plan is the reply itself, so there is no plan card for the model to enter.',
-  exit_plan_mode: 'The terminal user switches modes with /plan and /mode; the plan is the reply itself, so there is no plan card for the model to leave.',
-  list_agents: 'The terminal lists its background agents with comedy agents (the same list the app shows); its helpers report back through delegate_task when they finish, so there is nothing else to list.',
+  submit_plan: 'Plan mode in the terminal (/plan, /mode plan) is read-only and uses exit_plan_mode for plan approval; there is no app approval card for submit_plan.',
   start_session: 'Starting another chat is the app window’s: the terminal runs one chat at a time and answers a call by name that it needs the app (CLI_TEXT in public/forks.js).',
   hand_off_task: 'Handing the job to another chat is the app window’s: the terminal runs one chat at a time and answers a call by name that it needs the app (HANDOFF_CLI_TEXT in public/turnend.js).',
   start_chess: 'The chess board is the app’s window: a terminal has no board to play on.',
@@ -22,3 +20,32 @@ export const APP_ONLY = {
 
 // In the terminal, not in the app.
 export const TERMINAL_ONLY = {};
+
+// Chat mode's tools, shared by the app (toolCatalog in public/app.js) and the terminal (cliModeTools in cli.js).
+// In the terminal, tools in APP_ONLY are omitted because a terminal cannot run them: start_chess needs the app's
+// chess board, and inspect_frame / scrub_clip / diff_frames need the app's video player. Web tools need web search
+// on, screen_capture needs a display, look_at_image / pick_color join when the chat has pictures, and
+// listen_to_sound / view_chat_image join when the chat has sounds or pictures.
+export const CHAT_MODE_WEB = ['web_search', 'web_fetch', 'web_interact', 'find_images'];
+export const CHAT_MODE_BASE = [
+  'search_chats', 'read_chat', 'read_chat_notes', 'remember',
+  ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, // the studio's tools (public/studio.js), the same lists the app spreads
+];
+export const CHAT_MODE_VISION = ['look_at_image', 'pick_color'];
+export const CHAT_MODE_DESKTOP = ['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification'];
+export const CHAT_MODE_MEDIA = ['create_image', 'create_sound', 'create_video', 'create_3d'];
+
+export function chatModeTools({ web = true, hasImages = false, hasSounds = false, hasPictures = false, screen = true, terminal = false } = {}) {
+  const list = [
+    ...(web ? CHAT_MODE_WEB : []),
+    ...CHAT_MODE_BASE,
+    ...(hasImages ? CHAT_MODE_VISION : []),
+    ...CHAT_MODE_DESKTOP,
+    'computer',
+    ...(screen ? ['screen_capture'] : []),
+    ...CHAT_MODE_MEDIA,
+    ...(hasSounds ? ['listen_to_sound'] : []),
+    ...(hasPictures ? ['view_chat_image'] : []),
+  ];
+  return terminal ? list.filter((n) => !APP_ONLY[n]) : list;
+}

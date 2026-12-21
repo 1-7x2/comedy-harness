@@ -8,14 +8,15 @@ import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmo
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
 import { fileTitle } from '/filename.js';
-import { osWords, hasWsl, joinIn } from '/os.js';
+import { osWords, hasWsl, joinIn, envLine as formatEnvLine } from '/os.js';
 import { forVision } from '/topng.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
 import { initByKeys, sayAloud, cursorLater } from '/bykeys.js';
 import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
-import { findJokeTags } from '/tonetag.js';
-import { needsDate, dateNote } from '/datenote.js';
+import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
+import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
+import { CHAT_MODE_BASE, CHAT_MODE_DESKTOP, CHAT_MODE_MEDIA } from '/toolparity.js';
 import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
 import { readSettings, findSettings } from '/settingsfind.js';
@@ -183,6 +184,8 @@ function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCod
 // ------------------------------------------------------------------ internet tone tags & slang
 // The system prompt explains tone tags in general; on top of that, every user message that uses one
 // gets a short reading note, so even small local models don't take "/s" literally.
+// Kept here for the composer highlighter and scripts/checks (commands.test.mjs, message-box.test.mjs); SLANG,
+// TONE_GUIDE, stripToneTags and toneNote live in public/tonetag.js (shared with cli.js).
 const TONE_TAGS = {
   s: 'sarcastic', sarc: 'sarcastic', j: 'joking', hj: 'half-joking', srs: 'serious', nsrs: 'not serious', lh: 'lighthearted',
   gen: 'genuine', g: 'genuine', genq: 'genuine question', pos: 'positive tone', neg: 'negative tone', neu: 'neutral tone',
@@ -192,28 +195,9 @@ const TONE_TAGS = {
   cb: 'clickbait', q: 'quoting someone', ot: 'off-topic', lu: 'a little upset', nf: 'not forced', nbr: 'not being rude',
   npa: 'not passive-aggressive', pa: 'passive-aggressive', pc: 'positive connotation', nc: 'negative connotation', ref: 'a reference',
 };
-const SLANG = {
-  lol: 'laughing', lmao: 'laughing hard', lmfao: 'laughing really hard', rofl: 'laughing hard', fr: 'for real', frfr: 'for real, seriously',
-  ngl: 'not gonna lie', tbh: 'to be honest', tbf: 'to be fair', imo: 'in my opinion', imho: 'in my humble opinion', iirc: 'if I remember correctly',
-  afaik: 'as far as I know', idk: 'I don’t know', idc: 'I don’t care', smh: 'shaking my head (disappointed)', ikr: 'I know, right?',
-  iykyk: 'if you know, you know', istg: 'I swear to god', ong: 'on god (I swear)', deadass: 'seriously', lowkey: 'kind of / quietly',
-  // Everyday words that are also slang (bet, cap, mid, based, cope, ratio, npc) are left to the system prompt.
-  highkey: 'very / openly', 'no cap': 'no lie, for real', sus: 'suspicious', 'touch grass': 'go outside, you are too online',
-  'skill issue': 'you just need to get better (teasing)', rizz: 'charm', delulu: 'delusional (playfully)', 'it’s giving': 'it has the vibe of',
-  slay: 'did great', slayed: 'did great', goated: 'the best', bussin: 'really good', yapping: 'talking a lot',
-  brainrot: 'silly low-effort internet content', 'main character energy': 'acting like the star of the story',
-  wdym: 'what do you mean', wyd: 'what are you doing', hbu: 'how about you', nvm: 'never mind', tysm: 'thank you so much',
-  ty: 'thank you', yw: 'you’re welcome', btw: 'by the way', fyi: 'for your information', irl: 'in real life', tldr: 'too long, didn’t read (summary)',
-  pov: 'point of view (sets up a scenario)', ftw: 'for the win', asf: 'very', ykwim: 'you know what I mean', ofc: 'of course', omw: 'on my way',
-  brb: 'be right back', gg: 'good game / it’s over', ez: 'easy', xd: 'laughing', '💀': 'dying of laughter (not literally)',
-  '😭': 'laughing or overwhelmed (often not actually sad)', '🗿': 'deadpan, unimpressed', '🙏': 'please or thank you',
-};
 const TONE_RE = /(^|[\s(“"'])\/([a-z]{1,5})(?=\s*(?:$|[).,!?;:…”"'*~]|\/[a-z]|[A-Z](?![:\\/])|\p{Extended_Pictographic}))/gmu;
 // Lines that look like shell commands: their /s, /q, /f are switches, not tone tags.
 const CMD_LINE = /^\s*(?:[>$#]\s*)?(cmd|del|erase|rd|rmdir|dir|copy|xcopy|robocopy|move|shutdown|taskkill|tasklist|sfc|chkdsk|ipconfig|netsh|findstr|attrib|icacls|schtasks|reg|wmic|format|start|choice|timeout|ping|tracert|net|sc|bcdedit|dism|diskpart|msiexec|powershell|pwsh|setx|where|tree|type|ren|cipher|takeown|runas|gpupdate|certutil|cscript|wscript)\b|\b(cmd|del|rd|rmdir|xcopy|robocopy|shutdown|taskkill|tasklist|sfc|chkdsk|ipconfig|netsh|findstr|attrib|icacls|schtasks|wmic|bcdedit|dism|diskpart|msiexec|setx|takeown|gpupdate|certutil|cscript|wscript)(\.exe)?\s+\S*\/[a-z]/i;
-const SLANG_WORDS = Object.keys(SLANG).filter((k) => /^[\p{L}’ ]+$/u.test(k));
-const SLANG_EMOJI = Object.keys(SLANG).filter((k) => !SLANG_WORDS.includes(k));
-const SLANG_RE = new RegExp(`(^|[^\\p{L}\\p{N}_-])(${SLANG_WORDS.sort((a, b) => b.length - a.length).map((k) => k.replace(/’/g, '[’\']').replace(/ /g, '\\s+')).join('|')})(?=$|[^\\p{L}\\p{N}_-])`, 'giu');
 
 // Tone tags in prose (not in code, not in command lines), with their positions. /j and /hj count anywhere in a message,
 // also in the middle of a sentence or straight after a word (public/tonetag.js); the others end a sentence.
@@ -235,23 +219,8 @@ function findToneTags(text) {
   for (const x of findJokeTags(text)) out.push({ ...x, meaning: TONE_TAGS[x.tag] });
   return out.sort((a, b) => a.start - b.start);
 }
-const stripToneTags = (text) => { let t = String(text || ''); for (const x of findToneTags(t).reverse()) t = t.slice(0, x.start) + t.slice(x.end); return t; };
-function toneNote(text) {
-  if (!text || text.length > 4000) return '';
-  const tags = [...new Map(findToneTags(text).map((x) => [x.tag, x])).values()];
-  const prose = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ');
-  const slang = new Map();
-  if (prose.length < 1500) {
-    for (const mt of prose.matchAll(SLANG_RE)) { const k = mt[2].toLowerCase().replace(/'/g, '’').replace(/\s+/g, ' '); if (SLANG[k] && slang.size < 6) slang.set(k, SLANG[k]); }
-    for (const e of SLANG_EMOJI) if (prose.includes(e) && slang.size < 6) slang.set(e, SLANG[e]);
-  }
-  if (!tags.length && !slang.size) return '';
-  const parts = [
-    ...tags.map((x) => `“/${x.tag}” = ${x.meaning}${x.tag === 's' || x.tag === 'sarc' ? ', so they mean the opposite of what they literally wrote' : ''}`),
-    ...[...slang].map(([k, v]) => `“${k}” = ${v}`),
-  ];
-  return `[Reading guide added by Comedy Harness, not typed by the user: ${parts.join('; ')}.]`;
-}
+const stripToneTags = (text) => sharedStripToneTags(text, findToneTags);
+const toneNote = (text) => sharedToneNote(text, findToneTags);
 // ------------------------------------------------------------------ links the user types
 // Full links (https://…, www.…) and bare domains with a common ending (example.com, site.io/path).
 // File names like server.js or notes.md don't match because .js / .md aren't in the list.
@@ -4892,8 +4861,7 @@ const webOn = () => state.settings.webSearch !== false && effectivePerm(state.cu
 const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact', FIND_IMAGES_TOOL];
 // Plain conversation on a local model ("tell me a joke", "what does lowkey mean") does not need 30 tool descriptions
 // in front of it: that is thousands of tokens the PC has to read before the first word comes out. Anything that
-// smells like work on files, code, the web or the PC keeps the full agent.
-const HEAVY_TURN = /```|[\\/][\w.-]+[\\/]|\b[\w-]+\.[a-z]{1,5}\b|@\w|\b(files?|folders?|directory|projects?|repo|code|scripts?|functions?|bugs?|errors?|fix|edit|refactor|implement|build|compile|run|install|commands?|terminal|tests?|commit|git|github|gh|pull requests?|branch(?:es)?|npm|deploy|read|open|write|create|make|generate|save|delete|rename|move|copy|search|find|look|check|scan|analy[sz]e|review|browse|website|url|link|download|tasks?|todo|plan|schedule|remember|skills?|agents?|continue|proceed|go ahead|do it|yes|yeah|yep|ok|okay|sure|again|retry)\b/i;
+// smells like work on files, code, the web or the PC keeps the full agent (HEAVY_TURN is shared in public/datenote.js).
 function lightTurn(s, model) {
   // Talk while a chess game is on the board ("go easy on me", "nice move!"): a chat, not a job, for every model (no
   // job nudges: "I'll play fair" is not a step it forgot to take).
@@ -4934,7 +4902,7 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'read_chat', 'read_chat_notes', 'remember', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'create_image', 'create_sound', 'create_video', 'create_3d']
+  let names = s.mode === 'chat' ? [...web, ...CHAT_MODE_BASE, ...(chatHasImages(s) ? VISION_TOOLS : []), ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]
     : s.mode === 'plan'
       ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
       : ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
@@ -5440,7 +5408,6 @@ ${NOTE_STYLE}
 - Code you write should run as-is: complete, idiomatic, with the imports it needs and error handling where it matters.
 - Be honest about what you don't know. Never invent facts, quotes, links, APIs or sources.
 - Don't use emoji in your replies.`;
-const TONE_GUIDE = `Internet tone tags and slang: people often end a sentence with a tone tag. /s = sarcastic (they mean the opposite of the literal words), /j = joking, /hj = half-joking, /srs = serious, /nsrs = not serious, /lh = lighthearted, /gen or /g = genuine, /genq = genuine question, /pos and /neg = positive or negative tone, /nm = not mad, /nbh = not directed at anyone here, /rh = rhetorical, /t = teasing, /ij = inside joke, /hyp = hyperbole, /ex = exaggerating, /li = literally, /m = metaphor, /p = platonic, /r = romantic, /c = copypasta, /l or /ly = song lyrics, /q = quoting, /ref = a reference, /f = fake, /th = threat (usually a joke), /ot = off-topic. Read the message in that tone: never take a /s or /j statement literally, and play along with the joke while still answering what they need. Understand common internet slang (ngl, fr, tbh, imo, lowkey, highkey, no cap, iykyk, istg, smh, mid, based, sus, rizz, delulu, 💀 or 😭 = laughing). Match a casual tone when the user is casual, and you may use a tone tag yourself when a joke could be misread. Inside code or shell commands, /s, /q and similar are command-line switches, not tone tags.`;
 
 // Results of the built-in tools the harness ran for the latest message (dice, calculator, files it built...).
 function turnStudio(s) {
@@ -5537,11 +5504,9 @@ function folderLine(s, proj) {
   if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
   return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
 }
-// What this PC really has (server: lib/shellfix.js pcTools), so a model does not guess python3, && or bash tools.
+// What this PC really has (server: lib/shellfix.js pcTools; formatted in public/os.js, shared with cli.js).
 function envLine(win) {
-  const pc = state.info.pc || {};
-  const tools = [pc.node && `Node ${pc.node}`, pc.npm && 'npm', pc.git && 'git', pc.python ? `Python ${pc.python}` : (win && 'no Python installed')].filter(Boolean).join(', ');
-  return `${win ? 'Windows; run_command uses PowerShell 5.1 (chain commands with ";", not "&&"; Comedy Harness rewrites && and common bash commands)' : `${state.info.platform}; run_command uses bash`}${tools ? `; ${tools}` : ''}`;
+  return formatEnvLine(win ? 'win32' : state.info.platform, state.info.pc || {});
 }
 // Teamwork, Goal, Boost and Plan mode notes (for both prompts).
 function modeNotes(s) {
@@ -7365,7 +7330,8 @@ async function executeToolInner(s, tc, run, asst) {
     return { ok: true, output: CHAPTER_DONE(title) };
   }
   if (tc.name === 'list_agents') {
-    const helpers = (s.subagents || []).map((h) => `- helper "${h.name || h.id}" [${h.status || 'running'}]${h.branch ? ` (branch ${h.branch})` : ''}: ${String(h.task || '').slice(0, 100)}`);
+    // This chat's helpers, as runSubagentCore records them (its Git copy's branch is in its first step).
+    const helpers = (s.subagentLogs || []).map((h) => { const branch = (h.steps || []).map((x) => /own Git copy on branch (\S+)/.exec(String(x))?.[1]).find(Boolean); return `- helper "${h.role || h.id}" [${h.status || 'running'}]${branch ? ` (branch ${branch})` : ''}: ${String(h.task || '').slice(0, 100)}`; });
     let bg = [];
     try { bg = ((await api('/api/bg'))?.agents || []).map((b) => `- background ${b.id} [${b.status}]: ${String(b.prompt || '').slice(0, 100)}`); } catch { /* ignore */ }
     const all = [...helpers, ...bg];
@@ -7478,7 +7444,7 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'start_chess') return startChessTool(s, tc);
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
-  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(tc.name))
+  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && ![...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
   // A web server started only to look at a plain page (npx http-server, python -m http.server…) is not needed: the
   // folder is served already. The command is not run (so nothing downloads and no one is asked); the model gets the

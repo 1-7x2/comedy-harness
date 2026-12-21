@@ -52,7 +52,7 @@ test('the catalogs are read the way the surfaces build them', () => {
   assert.ok(appAt > 0 && cliAt > 0 && appBlock.length > 1000 && cliBlock.length > 1000);
   assert.match(appBlock, /\[VIEW_IMAGE_TOOL\]: \{/); assert.match(appBlock, /\[FIND_IMAGES_TOOL\]: \{/);
   assert.match(app, /Object\.assign\(TOOL_DEFS, studioToolDefs/); assert.match(app, /Object\.assign\(TOOL_DEFS, VIDEO_TOOL_DEFS\)/);
-  assert.match(cliBlock, /studioToolDefs\(\{\}\)/); assert.match(cliBlock, /Object\.entries\(NOTE_TOOL_DEFS\)/); assert.match(cliBlock, /EXTRA_TOOL_DEFS\.filter/);
+  assert.match(cliBlock, /studioToolDefs\(\{\}\)/); assert.match(cliBlock, /Object\.entries\(NOTE_TOOL_DEFS\)/); assert.match(cliBlock, /\.\.\.EXTRA_TOOL_DEFS(?:\.filter|,)/); // every extra tool, or all but a written list
   assert.ok(appNames.size > 90 && cliNames.size > 90, `${appNames.size} app tools, ${cliNames.size} terminal tools`);
   for (const n of ['read_file', 'find_tool', 'delegate_task', 'wrap_up', 'mark_chapter', 'listen_to_sound', VIEW_IMAGE_TOOL, FIND_IMAGES_TOOL]) {
     assert.ok(appNames.has(n), `${n} in the app catalog`); assert.ok(cliNames.has(n), `${n} in the terminal catalog`);
