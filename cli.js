@@ -31,6 +31,7 @@ import { GUESS_VISION } from './public/providers.js'; // the app's name guess fo
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
+import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from './public/mcpprompts.js'; // MCP prompts as "/" commands, read as the app reads them
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from './public/lookback.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { sanitizeSession } from './lib/sanitize.js';
@@ -418,7 +419,7 @@ function acpToolFn(name) {
 }
 
 function showHelp(opts = {}) {
-  console.log(renderHelp(srv.APP_VERSION, { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, cols: termWidth(), ...opts }));
+  console.log(renderHelp(srv.APP_VERSION, { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, mcpPrompts: cliMcpPrompts, cols: termWidth(), ...opts }));
 }
 
 
@@ -564,6 +565,14 @@ async function loadCliMcp(workspace, wait = 15000) {
     for (const x of r.servers) if (x.alwaysLoad) for (const d of x.toolDefs || []) cliActivate(d.name);
     return r.servers;
   } catch { return []; }
+}
+// MCP servers' prompts as "/" commands (/mcp__<server>__<prompt>), as in the app's "/" menu: listed once the servers
+// are loaded (for Tab, /help and "did you mean"), and read again when one is used. lib/mcpservers.js is the module
+// server.js set up (the same instance), so it knows this folder's trusted servers.
+let cliMcpPrompts = [];
+async function loadCliMcpPrompts(workspace) {
+  try { cliMcpPrompts = (await (await import('./lib/mcpservers.js')).mcpPrompts(srv.settings, workspace)).map((p) => ({ ...p, c: mcpPromptCmd(p), d: p.description || `From MCP server ${p.server}` })); } catch { cliMcpPrompts = []; }
+  return cliMcpPrompts;
 }
 const cliMcpSummary = () => cliMcpServers.filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.label || x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
 // A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are loaded.
@@ -3758,6 +3767,7 @@ async function main() {
   let cust = srv.discoverCustomizations(workspace);
   await loadCliRea();
   if (!CLI_PROFILE) await loadCliMcp(workspace);
+  if (!CLI_PROFILE) loadCliMcpPrompts(workspace); // (in the background: a slow server doesn't hold up the start)
   if (!CLI_PROFILE) await loadCliExtensions(workspace);
   let rec = null;
   // The project's notes in Obsidian (lib/projectnotes.js), as the app keeps them: a brief in the prompt before each
@@ -4393,6 +4403,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     for (const k of srv.settings.skills || []) push(k?.name, k?.description || '');
     for (const k of srv.pluginCommands() || []) push(k?.name, k?.description || '');
     for (const k of cliExtCommands || []) push(k?.name, k?.description || '');
+    for (const k of cliMcpPrompts) push(k.c, k.d);
     return out;
   };
   // An IDE's chat keeps its id when it starts over, so what was said moves to a saved chat of its own first (listed in
@@ -4526,7 +4537,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say('Cleared history (a new chat starts).', `${C.muted}Cleared history (a new chat starts).${C.reset}\n`);
         }
         case '/help': {
-          const extra = { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands };
+          const extra = { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, mcpPrompts: cliMcpPrompts };
           if (isIde) return say(renderSlashHelp({ place: 'ide', ...extra, markdown: true }));
           console.log(renderHelp(srv.APP_VERSION, { ...extra, cols: termWidth() }));
           return { handled: true, reply: '' };
@@ -5456,6 +5467,29 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       }
     }
 
+    // An MCP server's prompt (/mcp__<server>__<prompt> and its arguments): its server fills it in, and what comes back
+    // is sent as your message, as in the app (mcpPromptText in public/app.js). Missing arguments are asked for here.
+    const mcpLine = CLI_PROFILE ? null : mcpPromptLine(line);
+    if (mcpLine) {
+      const p = (await loadCliMcpPrompts(workspace)).find((x) => x.c === mcpLine[0]);
+      if (!p) return say(`There is no MCP prompt called ${mcpLine[0]} here (/help lists them)`);
+      const params = p.arguments || [];
+      const args = mcpPromptArgs(mcpLine[1], params);
+      for (const a of mcpPromptMissing(params, args)) {
+        if (isIde || !env.interactive || !env.askText) return say(`${p.c} needs ${a.name}: ${p.c} ${params.map((x) => `${x.name}=…`).join(' ')}`);
+        const v = String(await env.askText(`${a.name}${a.description ? ` (${a.description})` : ''}: `) || '').trim();
+        if (!v) return say(`Not sent: ${a.name} is needed`);
+        args[a.name] = v;
+      }
+      let text = '';
+      try { text = await (await import('./lib/mcpservers.js')).mcpGetPrompt(srv.settings, workspace, p.server, p.name, args); } catch (e) { return sayErr(`The MCP prompt didn’t load: ${e.message}`); }
+      if (!text) return sayErr('The MCP prompt didn’t load: it was empty');
+      if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
+      try { await doTurn(text, env.askConfirm, { interactive: env.interactive, skipExt: true }); } catch (e) { return turnFailed(e.message); }
+      if (!isIde) console.log('');
+      return { handled: true, ranTurn: true };
+    }
+
     // Saved prompt or plugin command: let doTurn expand and send it.
     if (expandPrompt(line)) return { handled: false };
     // The name of a guide ("/web-research solar panels"): the AI knows its guides and loads it.
@@ -5701,7 +5735,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // saved prompts, plugin commands, extension commands, and @paths in the working folder.
   const completer = (lineNow) => {
     if (/^\/\S*$/.test(lineNow)) {
-      const all = slashCompletions({ savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands });
+      const all = slashCompletions({ savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, mcpPrompts: cliMcpPrompts });
       const q = lineNow.toLowerCase();
       const hits = all.filter((c) => c.toLowerCase().startsWith(q));
       return [hits.length ? hits : all, lineNow];

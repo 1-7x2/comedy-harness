@@ -113,6 +113,7 @@ import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalize
 import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
 import { railSpot } from '/railspot.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
+import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from '/mcpprompts.js'; // MCP prompts as "/" commands, read as the terminal reads them
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
@@ -10059,22 +10060,18 @@ function mcpPromptList(ws) {
   }
   return have?.list || [];
 }
-const mcpPromptCmd = (p) => `/mcp__${p.slug}__${String(p.name).replace(/[^\w-]+/g, '_')}`;
 // The prompt's text for "/mcp__server__prompt …": its arguments as key=value, or the words in order (the last one
 // takes the rest); missing required ones are asked for. null: not an MCP prompt; '': nothing to send.
 async function mcpPromptText(s, text) {
-  const m = String(text).match(/^(\/mcp__[\w-]+?__\S+)(?:\s+([\s\S]*))?$/);
+  const m = mcpPromptLine(text);
   if (!m) return null;
-  const p = mcpPromptList(s.workspace).find((x) => mcpPromptCmd(x) === m[1]);
-  if (!p) { toast(T('There is no MCP prompt called {0} here.', m[1]), true); return ''; }
-  const rest = (m[2] || '').trim();
+  const p = mcpPromptList(s.workspace).find((x) => mcpPromptCmd(x) === m[0]);
+  if (!p) { toast(T('There is no MCP prompt called {0} here.', m[0]), true); return ''; }
   const params = p.arguments || [];
-  const args = {};
-  if (/(^|\s)[\w-]+=/.test(rest)) for (const [, k, v1, v2] of rest.matchAll(/([\w-]+)=(?:"([^"]*)"|(\S+))/g)) args[k] = v1 ?? v2;
-  else if (rest) { const words = rest.split(/\s+/); params.forEach((a, i) => { if (i < words.length) args[a.name] = i === params.length - 1 ? words.slice(i).join(' ') : words[i]; }); }
-  const missing = params.filter((a) => a.required && !args[a.name]);
+  const args = mcpPromptArgs(m[1], params);
+  const missing = mcpPromptMissing(params, args);
   if (missing.length) {
-    const v = await formDialog(m[1], missing.map((a) => ({ key: a.name, label: a.description ? `${a.name}: ${a.description}` : a.name, required: true })), T('Use'));
+    const v = await formDialog(m[0], missing.map((a) => ({ key: a.name, label: a.description ? `${a.name}: ${a.description}` : a.name, required: true })), T('Use'));
     if (!v) return '';
     Object.assign(args, v);
   }
