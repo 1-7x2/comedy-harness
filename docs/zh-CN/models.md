@@ -27,7 +27,7 @@
 
 | API 类型 | 提供商 |
 |---|---|
-| 兼容 OpenAI | DeepSeek、OpenAI、Google Gemini、xAI、Mistral、Groq、OpenRouter、Together、Fireworks、Cerebras、Hugging Face、NVIDIA、Moonshot（+CN）、Kimi For Coding、Z.AI（+Coding CN）、Qwen Token Plan（3 个区域）、Xiaomi MiMo（+3 个 Token Plan）、Ant Ling、Baseten、Vercel AI Gateway、OpenCode Zen 和 Go、Cloudflare Workers AI 和 AI Gateway、Azure OpenAI、自定义 |
+| 兼容 OpenAI | DeepSeek、OpenAI、Google Gemini、xAI、Mistral、Groq、OpenRouter、Together、Fireworks、Cerebras、Hugging Face、NVIDIA、Moonshot（+CN）、Kimi for Coding、Z.AI（+Coding CN）、Qwen Token Plan（3 个区域）、Xiaomi MiMo（+3 个 Token Plan）、Ant Ling、Baseten、Vercel AI Gateway、OpenCode Zen 和 Go、Cloudflare Workers AI 和 AI Gateway、Azure OpenAI、自定义 |
 | Anthropic Messages | Anthropic（Claude）、MiniMax（+CN） |
 | OpenAI Responses | Meta（Llama） |
 

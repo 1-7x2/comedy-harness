@@ -3787,7 +3787,7 @@
 3875	Buka Pencopot Pemasangan
 3876	CodeGraph, RTK, dan REA
 3877	Diunduh hanya bila sesuatu di atas membutuhkannya dan PC ini belum punya.
-3878	REA memberi setiap AI alat rekayasa baliknya. Comedy Harness memasangnya sendiri di latar belakang; kalau masih belum ada, buka Pengaturan → Umum → Kecerdasan Kode lalu tekan Pasang yang belum ada.
+3878	REA memberi setiap AI alat rekayasa baliknya. Comedy Harness memasangnya sendiri di latar belakang; kalau masih belum ada, buka Pengaturan → Umum → Kecerdasan Kode lalu tekan Pasang yang Belum Ada.
 3879	Buat Catatan
 3880	Penyiapan Comedy Harness
 3881	Langkah
@@ -4817,3 +4817,6 @@
 4911	Variabel repositori {0} tidak bisa diatur ({1}).
 4912	Tidak ada repositori GitHub yang ditemukan, jadi secret tidak disimpan di GitHub.
 4913	File pengaturan di PC ini tidak bisa diperbarui ({0}).
+4914	Memilih model tiap giliran berdasarkan tugas, visi, alat, dan status offline
+4915	Grafik
+4916	Tabel

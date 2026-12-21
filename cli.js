@@ -30,8 +30,8 @@ import { offlineLines, WORKS_OFFLINE } from './public/offline.js';
 import { parseShellEscape, shellContextNote } from './public/shellescape.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
 import { steerNote, hasSteer, injectedPrefix, parseDelivery, joinsJob, askedMeanwhile } from './public/steering.js';
-import { isLocalProvider } from './lib/localengines.js';
-import { GUESS_VISION } from './public/providers.js'; // the app's name guess for a cloud model's vision (providerModels)
+import { isLocalProvider, configuredLocalTargets } from './lib/localengines.js';
+import { GUESS_VISION, providerDisplayName } from './public/providers.js'; // the app's name guess for a cloud model's vision (providerModels)
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
@@ -3789,7 +3789,7 @@ async function main() {
         console.log(`  ${ref === cat.current ? `${C.accent}●${C.reset}` : ' '} ${ref}${m.label && m.label !== m.name ? ` ${C.muted}(${m.label})${C.reset}` : ''}${extra ? ` ${C.muted}${extra}${C.reset}` : ''}${loadStr}`);
       }
       if (!cat.models.length) console.log('No models yet: start Ollama or add a cloud key (comedy keys add <provider>).');
-      for (const [p, e] of Object.entries(cat.errors || {})) console.log(`${C.muted}${p}: ${e}${C.reset}`);
+      for (const [p, e] of Object.entries(cat.errors || {})) console.log(`${C.muted}${providerDisplayName(p, srv.PROVIDER_MAP)}: ${e}${C.reset}`);
     }
     process.exit(0);
   }
@@ -4826,7 +4826,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             ...(vault ? [`- **Vault:** \`${vault}\``] : []),
             ...(cliLoopsApi ? [`- **Loops:** ${loops.length ? loops.map((l) => `\`${l.id}\` ${l.interval}`).join(', ') : 'none'}`] : []),
             `- **Automations:** ${autoCount ? `${autoCount} enabled${isIde ? '' : ' (/schedule lists them)'}` : 'none'}`,
-            `- **Chat:** \`${rec.id}\` · "${rec.session.title || NEW_CHAT}" (${userCount} message${userCount === 1 ? '' : 's'})`,
+            `- **Chat:** \`${rec.id}\` · “${rec.session.title || NEW_CHAT}” (${userCount} message${userCount === 1 ? '' : 's'})`,
           ];
           return sayMd(lines.join('\n'));
         }
@@ -6074,10 +6074,18 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
   // Interactive REPL
   const replTty = !!process.stdout.isTTY && !!process.stdin.isTTY;
+  const bannerModel = () => {
+    if (!model) return null;
+    if (model.providerName) return model;
+    const localMatch = isLocalProvider(model.provider)
+      ? configuredLocalTargets({ localEngines: srv.settings.localEngines, ollamaUrl: srv.settings.ollamaUrl }).find((t) => t.id === model.provider)
+      : null;
+    return localMatch?.name ? { ...model, providerName: localMatch.name } : model;
+  };
   const showBanner = (resumedTitle = '') => {
     console.log(renderBanner({
       version: srv.APP_VERSION,
-      model,
+      model: bannerModel(),
       workspace,
       mode,
       perm,

@@ -1,5 +1,5 @@
 // Comedy Harness — browser app.
-import { PROVIDERS, PROVIDER_MAP, GUESS_VISION } from '/providers.js';
+import { PROVIDERS, PROVIDER_MAP, GUESS_VISION, providerDisplayName } from '/providers.js';
 import { turnLog, turnReads, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
 import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
 import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
@@ -579,7 +579,7 @@ const configuredProviders = () => PROVIDERS.filter((p) => state.settings.keys?.[
 // Runs on this PC: Ollama, or another model server here (LM Studio, llama.cpp, vLLM: lib/localengines.js). Free, and
 // nothing leaves the machine.
 const isLocalModel = (m) => !!m && (m.provider === 'ollama' || !!PROVIDER_MAP[m.provider]?.local);
-const providerName = (id) => PROVIDER_MAP[id]?.name || id;
+const providerName = (id) => (id === 'router' ? T('Auto Router') : providerDisplayName(id, PROVIDER_MAP));
 const CLOUD_COUNT = PROVIDERS.filter((p) => !p.keyOptional).length; // named providers, not counting Custom
 const cloudCache = new Map(); // provider id -> { at, models, error }
 const GUESS_THINK = /reason|think|(^|[-/:])r1\b|(^|\/)o[134](-|$)|qwq|deepseek-v4|kimi-k2\.5|glm-4\.[5-9]|gpt-5/i;
@@ -2492,8 +2492,14 @@ async function renderAuxPaneInner() {
         : a.type === 'mermaid' // drawn by the same diagram code as replies (public/markdown.js)
           ? `<div class="artifact-view md">${md(`\`\`\`mermaid\n${String(shownContent(a)).replace(/^\s*```(?:mermaid)?\s*\n?|\n?```\s*$/g, '')}\n\`\`\``)}</div>`
           : `<div class="artifact-view md">${md(shownContent(a))}</div>`;
+      const ARTIFACT_TYPES = { markdown: 'Markdown', html: 'HTML', mermaid: 'Mermaid', chart: 'Chart', table: 'Table', slides: 'Slides' };
+      const ARTIFACT_NAMES = new Set(['markdown', 'html', 'mermaid']);
+      const artType = ARTIFACT_TYPES[a.type];
+      const artBadge = artType
+        ? (ARTIFACT_NAMES.has(a.type) ? `<span class="cust-badge notranslate">${esc(artType)}</span>` : `<span class="cust-badge">${esc(T(artType))}</span>`)
+        : `<span class="cust-badge">${esc(Tl(String(a.type || '')))}</span>`;
       return `<div class="aux-card" data-art="${idx}">
-        <div class="aux-card-head"><span class="notranslate">${esc(a.title)}</span><span class="cust-badge">${esc(a.type)}</span></div>
+        <div class="aux-card-head"><span class="notranslate">${esc(a.title)}</span>${artBadge}</div>
         ${a.summary ? `<div class="muted notranslate">${esc(a.summary)}</div>` : ''}
         ${view}
         <div class="aux-actions">
@@ -2908,12 +2914,17 @@ function emptyState() {
   const noModels = !allModels().length;
   const who = state.settings.userName?.trim() ? `, ${state.settings.userName.trim()}` : '';
   const heading = `Good to see you${who}. What’s next?`;
+  const chipIsLocal = !!m && isLocalModel(m);
+  const chipIsVirtual = !!m && isVirtualModel(m);
+  const chipText = !m ? T('No Model') : chipIsLocal ? Tl('local') : chipIsVirtual ? T('Auto Router') : providerName(m.provider);
+  const chipTitle = chipIsVirtual ? T('Picks a model per turn by task, vision, tools and offline state') : (m && !chipIsLocal ? T('Answers come from {0}', providerName(m.provider)) : T('Runs on this computer'));
+  const chipNoTr = !!(m && !chipIsLocal && !chipIsVirtual);
   return `<div class="empty">
     <div class="ag-hero">
       <img src="/icon.png" alt="" class="ag-mark">
       <h2>${esc(heading)}</h2>
       <div class="ag-sub">
-        <span class="chip" title="${m && !isLocalModel(m) ? `Answers come from ${esc(providerName(m.provider))}` : 'Runs on this computer'}">${m ? (!isLocalModel(m) ? esc(m.provider) : esc(Tl('local'))) : esc(T('No Model'))}</span>
+        <span class="chip${chipNoTr ? ' notranslate' : ''}" title="${esc(chipTitle)}" data-keep="title">${esc(chipText)}</span>
         ${state.settings.jokes ? ` · ${esc(pick(TAGLINES, `${seed}t`))}` : ''}
       </div>
     </div>
@@ -10893,7 +10904,7 @@ async function openCustomizationsModal(tab = 'skills') {
     <p class="sub" style="margin:0 0 8px">${esc(T('Mods are small scripts that react to what the app does: put one in ~/.comedy/mods (name.js). Each runs on its own, with no network and no access to your files; it can show a status line, a pane, a toast or a note for the AI.'))}</p>
     <div class="cust-grid">${(modList.mods || []).map((md) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(md.name)}</span><input type="checkbox" class="switch" data-mod-toggle="${esc(md.name)}" ${md.enabled ? 'checked' : ''}></div>
-      <span class="cust-badge" style="align-self:flex-start">${esc(md.source === 'yours' ? Tl('yours') : md.source)}</span>
+      <span class="cust-badge${md.source.startsWith('plugin ') ? ' notranslate' : ''}" style="align-self:flex-start">${esc(md.source === 'yours' ? Tl('yours') : md.source.startsWith('plugin ') ? `${Tl('plugin')}: ${md.source.slice(7)}` : Tl(md.source))}</span>
     </div>`).join('') || `<div class="aux-empty">${esc(T('No mods yet'))}</div>`}</div>`;
   } else if (tab === 'skills') {
     body = `<div class="aux-actions" style="margin-bottom:10px">
@@ -10948,7 +10959,7 @@ async function openCustomizationsModal(tab = 'skills') {
     const count = state.reaTools?.length || rea.tools || 0;
     body = `<div class="cust-card">
         <div class="cust-card-head"><span>Reverse Engineer Anything (REA)</span><span class="cust-badge">${rea.found ? `Installed · ${esc(rea.version)}` : 'Not Installed'}</span></div>
-        <p>${rea.found ? `Built in. Every AI finds REA’s ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install missing.'))}</p>
+        <p>${rea.found ? `Built in. Every AI finds REA’s ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install Missing.'))}</p>
         ${rea.found ? `<p class="mono">${esc(rea.dir)}</p>` : ''}
         <div class="aux-actions"><button class="btn small" id="rea-refresh">Reload REA’s Tools</button></div>
         <div id="rea-out" class="rea-box hidden" style="margin-top:6px"></div>

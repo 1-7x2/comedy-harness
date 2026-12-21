@@ -290,7 +290,7 @@ export const PROVIDERS = [{"id":"deepseek","name":"DeepSeek","wire":"openai","ba
 {"id":"kimi-k2.7-code","name":"Kimi K2.7 Code","think":1,"vision":1,"ctx":262144},
 {"id":"kimi-k2.7-code-highspeed","name":"Kimi K2.7 Code HighSpeed","think":1,"vision":1,"ctx":262144},
 {"id":"kimi-k3","name":"Kimi K3","think":1,"vision":1,"ctx":1048576,"echo":1}]},
-{"id":"kimi-coding","name":"Kimi For Coding","wire":"openai","baseUrl":"https://api.kimi.com/coding/v1","keyUrl":"kimi.com","models":[{"id":"k3","name":"Kimi K3","think":1,"vision":1,"ctx":1048576,"echo":1},
+{"id":"kimi-coding","name":"Kimi for Coding","wire":"openai","baseUrl":"https://api.kimi.com/coding/v1","keyUrl":"kimi.com","models":[{"id":"k3","name":"Kimi K3","think":1,"vision":1,"ctx":1048576,"echo":1},
 {"id":"k3-256k","name":"Kimi K3-256K","think":1,"vision":1,"ctx":262144,"echo":1},
 {"id":"kimi-for-coding","think":1,"vision":1,"ctx":1048576,"echo":1},
 {"id":"kimi-for-coding-highspeed","name":"Kimi For Coding HighSpeed","think":1,"vision":1,"ctx":262144}]},
@@ -579,6 +579,23 @@ export const PROVIDERS = [{"id":"deepseek","name":"DeepSeek","wire":"openai","ba
 {"id":"custom","name":"Custom (OpenAI-compatible)","wire":"openai","baseUrl":"http://127.0.0.1:1234/v1","keyUrl":"LM Studio, vLLM, llama.cpp, LiteLLM…","keyOptional":true,"models":[]}];
 
 export const PROVIDER_MAP = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
+
+const KNOWN_PROVIDER_NAMES = {
+  ollama: 'Ollama',
+  router: 'Auto Router',
+  lmstudio: 'LM Studio',
+  llamacpp: 'llama.cpp',
+  vllm: 'vLLM',
+  strata: 'Strata',
+  'openai-compat': 'OpenAI-Compatible',
+};
+
+// Human-readable name for any provider ID (cloud catalog, Ollama, Auto Router, or local model servers).
+export function providerDisplayName(id, extraMap = PROVIDER_MAP) {
+  const key = String(id || '').trim();
+  if (!key) return '';
+  return extraMap?.[key]?.name || PROVIDER_MAP[key]?.name || KNOWN_PROVIDER_NAMES[key] || key;
+}
 
 // A cloud model not in the built-in lists (typed in by hand, or new): its name says whether it takes images. The app
 // guesses with it (providerModels in public/app.js), and the CLI asks the same question (cliWithVision in cli.js).

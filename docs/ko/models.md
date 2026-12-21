@@ -27,7 +27,7 @@
 
 | API 방식 | 제공업체 |
 |---|---|
-| OpenAI 호환 | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot(+CN), Kimi For Coding, Z.AI(+Coding CN), Qwen Token Plan(3개 지역), Xiaomi MiMo(+토큰 플랜 3개), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen과 Go, Cloudflare Workers AI와 AI Gateway, Azure OpenAI, Custom |
+| OpenAI 호환 | DeepSeek, OpenAI, Google Gemini, xAI, Mistral, Groq, OpenRouter, Together, Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot(+CN), Kimi for Coding, Z.AI(+Coding CN), Qwen Token Plan(3개 지역), Xiaomi MiMo(+토큰 플랜 3개), Ant Ling, Baseten, Vercel AI Gateway, OpenCode Zen과 Go, Cloudflare Workers AI와 AI Gateway, Azure OpenAI, Custom |
 | Anthropic Messages | Anthropic(Claude), MiniMax(+CN) |
 | OpenAI Responses | Meta(Llama) |
 

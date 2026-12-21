@@ -27,7 +27,7 @@
 
 | API の形式 | プロバイダー |
 |---|---|
-| OpenAI 互換 | DeepSeek、OpenAI、Google Gemini、xAI、Mistral、Groq、OpenRouter、Together、Fireworks、Cerebras、Hugging Face、NVIDIA、Moonshot（+CN）、Kimi For Coding、Z.AI（+Coding CN）、Qwen Token Plan（3 リージョン）、Xiaomi MiMo（+3 つのトークンプラン）、Ant Ling、Baseten、Vercel AI Gateway、OpenCode Zen と Go、Cloudflare Workers AI と AI Gateway、Azure OpenAI、カスタム |
+| OpenAI 互換 | DeepSeek、OpenAI、Google Gemini、xAI、Mistral、Groq、OpenRouter、Together、Fireworks、Cerebras、Hugging Face、NVIDIA、Moonshot（+CN）、Kimi for Coding、Z.AI（+Coding CN）、Qwen Token Plan（3 リージョン）、Xiaomi MiMo（+3 つのトークンプラン）、Ant Ling、Baseten、Vercel AI Gateway、OpenCode Zen と Go、Cloudflare Workers AI と AI Gateway、Azure OpenAI、カスタム |
 | Anthropic Messages | Anthropic（Claude）、MiniMax（+CN） |
 | OpenAI Responses | Meta（Llama） |
 

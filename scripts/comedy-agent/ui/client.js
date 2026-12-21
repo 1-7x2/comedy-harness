@@ -4,6 +4,7 @@ import { screenPixels, centerInk } from '/center.js';
 // Comedy Harness's translator and dictionaries (language.mjs): the page is written in English and shown in the language
 // the server says, like the app.
 import { setLanguage, num, t } from '/i18n.js';
+import { tl } from '/i18n.js';
 
 (() => {
   'use strict';
@@ -346,7 +347,7 @@ import { setLanguage, num, t } from '/i18n.js';
         if (cap === 'completion') continue;
         const b = document.createElement('span');
         b.className = 'badge cap';
-        b.textContent = cap;
+        b.textContent = tl(cap);
         titleRow.appendChild(b);
       }
       if (m.server === 'strata' || m.server === 'cloud') {

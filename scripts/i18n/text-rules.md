@@ -69,13 +69,16 @@ look, and a wrong letter makes the app look careless.
 
 | Write | Not |
 |---|---|
-| CodeGraph, GitHub, ComedyAgent | codegraph, Github, Comedy Agent |
+| CodeGraph, GitHub, GitLab, Gitea, Forgejo, ComedyAgent | codegraph, Github, gitlab, gitea, forgejo, Comedy Agent |
 | REA, MCP, RTK | rea, Mcp, rtk |
-| Ollama, Obsidian, Strata, VS Code, macOS | ollama, obsidian, strata, VSCode, MacOS |
+| OpenRouter, OpenCode Go, OpenCode Zen, OpenAI, Anthropic, Gemini | openrouter, opencode-go, opencode, openai, anthropic, gemini |
+| Ollama, LM Studio, llama.cpp, vLLM, Obsidian, Strata, VS Code, macOS | ollama, lmstudio, llamacpp, vllm, obsidian, strata, VSCode, MacOS |
 
-Wrong ones come in because programs also have a small name for the computer: `codegraph` in `.mcp.json`, `rea` in a list of
-servers. That one is for files and commands. Where a person reads it, show the real name (`mcpLabel` in `server.js` does this
-for MCP servers).
+Wrong ones come in because programs and providers also have a small ID for the computer: `codegraph` in `.mcp.json`, `rea`
+in a list of servers, `openrouter` and `opencode-go` in `public/providers.js`, `github` in `lib/forge.js`, or `html` on an
+artifact. Those IDs are for files, keys and commands. Where a person reads it — on a chip, a badge, a dropdown or a banner —
+show the real name (`providerDisplayName` in `public/providers.js` does this for providers, `mcpLabel` in `server.js` for
+MCP servers, and `Tl(…)` for lowercase states and types).
 
 **What has to be typed stays as it is typed**: `codegraph index`, `/note`, `gh`, `npm`, `winget`, `.mcp.json`, `models.dev`,
 `ntfy`, `ctx`. With a capital it wouldn't work.

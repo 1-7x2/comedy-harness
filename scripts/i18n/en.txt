@@ -3804,7 +3804,7 @@
 3875	Open the Uninstaller
 3876	CodeGraph, RTK and REA
 3877	Downloaded only when something above needs it and this PC has none.
-3878	REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install missing.
+3878	REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install Missing.
 3879	Make a Note
 3880	Comedy Harness Setup
 3881	Steps
@@ -4834,3 +4834,6 @@
 4911	The repository variable {0} couldn’t be set ({1}).
 4912	No GitHub repository was found, so the secrets weren’t saved on GitHub.
 4913	The settings file on this PC couldn’t be updated ({0}).
+4914	Picks a model per turn by task, vision, tools and offline state
+4915	Chart
+4916	Table

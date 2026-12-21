@@ -43,9 +43,9 @@ const ONE_WAY = [
 ];
 // Names, and how they are written wrong. Where a person reads them, so not inside a command, an address or a file name.
 const NAMES = {
-  CodeGraph: 'codegraph|Codegraph|Code Graph', ComedyAgent: 'Comedy Agent|Comedyagent|comedyagent', 'Comedy Harness': 'ComedyHarness|Comedy harness|comedy harness', DeepSeek: 'Deepseek|deepseek',
-  GitHub: 'Github|github|Git Hub', 'Hugging Face': 'HuggingFace|Huggingface', JavaScript: 'Javascript|javascript', macOS: 'MacOS|Mac OS|Macos|macos', MCP: 'Mcp|mcp', Obsidian: 'obsidian', Ollama: 'ollama', OpenAI: 'OpenAi|Openai',
-  PowerPoint: 'Powerpoint|Power Point', PowerShell: 'Powershell|Power Shell', REA: 'Rea|rea', RTK: 'Rtk|rtk', Strata: 'strata', TypeScript: 'Typescript|typescript', 'VS Code': 'VSCode|Vscode|VS code|Vs Code', 'Wi-Fi': 'Wifi|WiFi|wifi|Wi-fi|wi-fi', YouTube: 'Youtube',
+  Anthropic: 'anthropic', CodeGraph: 'codegraph|Codegraph|Code Graph', ComedyAgent: 'Comedy Agent|Comedyagent|comedyagent', 'Comedy Harness': 'ComedyHarness|Comedy harness|comedy harness', DeepSeek: 'Deepseek|deepseek',
+  Forgejo: 'forgejo', Gemini: 'gemini', Gitea: 'gitea', GitHub: 'Github|github|Git Hub', GitLab: 'gitlab|Gitlab|Git Lab', 'Hugging Face': 'HuggingFace|Huggingface', JavaScript: 'Javascript|javascript', 'LM Studio': 'lmstudio|LMStudio|Lm Studio', 'llama.cpp': 'llamacpp|Llama\\.cpp|LLaMA\\.cpp', macOS: 'MacOS|Mac OS|Macos|macos', MCP: 'Mcp|mcp', MiniMax: 'minimax|Minimax', NVIDIA: 'Nvidia|nvidia', Obsidian: 'obsidian', Ollama: 'ollama', OpenAI: 'OpenAi|Openai|openai', OpenCode: 'opencode|Opencode|Open Code', 'OpenCode Go': 'opencode-go|Opencode-go', 'OpenCode Zen': 'opencode-zen|Opencode-zen', OpenRouter: 'openrouter|Openrouter|Open Router',
+  PowerPoint: 'Powerpoint|Power Point', PowerShell: 'Powershell|Power Shell', REA: 'Rea|rea', RTK: 'Rtk|rtk', Strata: 'strata', TypeScript: 'Typescript|typescript', vLLM: 'vllm|Vllm|VLLM', 'VS Code': 'VSCode|Vscode|VS code|Vs Code', 'Wi-Fi': 'Wifi|WiFi|wifi|Wi-fi|wi-fi', xAI: 'xai|Xai|XAI', YouTube: 'Youtube', 'Z.AI': 'z\\.ai|Z\\.ai',
 };
 const WRONG_NAMES = Object.entries(NAMES).map(([name, wrong]) => [new RegExp(`(?<![\\p{L}\\p{N}_./@:\\\\-])(?:${wrong})(?![\\p{L}\\p{N}_/@:\\\\-]|\\.\\p{L})`, 'u'), name]);
 export const wrongName = (text) => WRONG_NAMES.find(([re]) => re.test(text.replace(/`[^`]*`/g, '')))?.[1] || '';
