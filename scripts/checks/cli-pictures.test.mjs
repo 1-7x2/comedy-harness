@@ -45,8 +45,9 @@ function scanPdf(n) {
   return Buffer.concat([...parts, Buffer.from(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${off}\n%%EOF`)]);
 }
 
-// ---- the stand-in Ollama: one model reports vision, the other does not; every /api/chat body is kept
-async function standInOllama() {
+// ---- the stand-in Ollama: one model reports vision, the other does not; every /api/chat body is kept.
+// firstTool: the model calls this tool on its first reply, then answers once the result is in.
+async function standInOllama(firstTool = null) {
   const seen = []; const shown = [];
   const capsOf = (name) => (String(name).startsWith('sees') ? ['completion', 'tools', 'vision'] : ['completion', 'tools']);
   const srv = http.createServer((req, res) => {
@@ -56,8 +57,12 @@ async function standInOllama() {
       if (req.url === '/api/show') { const b = JSON.parse(body || '{}'); shown.push(b.model); res.end(JSON.stringify({ capabilities: capsOf(b.model), model_info: { 'x.context_length': 32768 } })); return; }
       if (req.url !== '/api/chat') { res.statusCode = 404; res.end('{}'); return; }
       const b = JSON.parse(body); seen.push(b);
+      const asked = b.messages.some((m) => m.role === 'tool');
+      const message = firstTool && !asked
+        ? { role: 'assistant', content: '', tool_calls: [{ function: { name: firstTool.name, arguments: firstTool.args || {} } }] }
+        : { role: 'assistant', content: 'I looked at it.' };
       res.setHeader('content-type', 'application/x-ndjson');
-      res.end(`${JSON.stringify({ message: { role: 'assistant', content: 'I looked at it.' }, done: false })}\n${JSON.stringify({ done: true, prompt_eval_count: 10, eval_count: 10 })}\n`);
+      res.end(`${JSON.stringify({ message, done: false })}\n${JSON.stringify({ done: true, prompt_eval_count: 10, eval_count: 10 })}\n`);
     });
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -125,4 +130,77 @@ test('a scanned PDF’s pages reach a seeing Ollama model as pictures', { timeou
   assert.equal(r.code, 0, r.out.slice(-1500));
   assert.ok(userImages(seen[0]).length >= 1, 'the seeing model received the scan’s pages as pictures');
   assert.match(allText(seen[0]), /This PDF is a scan/, 'the scan’s own note goes with it');
+});
+
+// A tool that returns a picture (meta.image), as computer / screen_capture / preview_screenshot / create_image do.
+// A user extension in the throwaway home: trusted, no approval, nothing real is captured.
+function shotExtension(home, dataUrl) {
+  const d = path.join(home, '.comedy', 'extensions');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'fakeshot.mjs'), `export default function (api) {
+  api.registerTool({
+    name: 'fake_screenshot',
+    description: 'Take a screenshot of the screen (stand-in for the checks).',
+    parameters: { type: 'object', properties: {} },
+    async run() { return { text: 'A screenshot of the screen.', meta: { image: ${JSON.stringify(dataUrl)} } }; },
+  });
+}`);
+}
+
+test('a tool’s screenshot reaches a seeing model as a real picture in the next request; a blind one gets the full report', { timeout: 240000 }, async () => {
+  const pic = png(32, 20, [31, 31, 31]);
+  const b64 = pic.toString('base64');
+  const dataUrl = `data:image/png;base64,${b64}`;
+
+  const sees = await standInOllama({ name: 'fake_screenshot' });
+  const seesEnv = setup(sees.url);
+  shotExtension(seesEnv.home, dataUrl);
+  const rSees = await runCli(seesEnv, ['run', 'take a screenshot and tell me what is on it', '--model', 'ollama:sees:1b', '--perm', 'all']);
+  assert.equal(rSees.code, 0, rSees.out.slice(-1500));
+  assert.ok(sees.seen.length >= 2, 'the tool ran and the model answered');
+  const after = sees.seen[1];
+  assert.ok(userImages(after).includes(b64), 'the screenshot itself went with the next request (Ollama images)');
+  const afterText = allText(after);
+  assert.match(afterText, /The screenshot fake_screenshot took just now/, 'the picture’s note names the tool that took it');
+  assert.match(afterText, /Silent pixel measurements of this fake_screenshot/, 'the companion rides with the picture');
+  assert.match(afterText, /The screenshot itself comes with the next message/, 'the tool result says so');
+  assert.match(afterText, /You can see pictures directly/, 'the native double-source rule is in the prompt');
+
+  const blind = await standInOllama({ name: 'fake_screenshot' });
+  const blindEnv = setup(blind.url);
+  shotExtension(blindEnv.home, dataUrl);
+  const rBlind = await runCli(blindEnv, ['run', 'take a screenshot and tell me what is on it', '--model', 'ollama:blind:1b', '--perm', 'all']);
+  assert.equal(rBlind.code, 0, rBlind.out.slice(-1500));
+  assert.ok(blind.seen.length >= 2, 'the tool ran for the blind model too');
+  assert.ok(blind.seen.every((req) => !userImages(req).length), 'a blind model is not sent picture bytes');
+  const blindText = allText(blind.seen[1]);
+  assert.match(blindText, /Built-in vision measured this fake_screenshot from its pixels/, 'the full report stands in the tool result');
+  assert.match(blindText, /Main subject:/, 'it is the FULL report, not the short companion');
+  assert.match(blindText, /You cannot see pictures/, 'and the blind honesty rule is in the prompt');
+});
+
+test('view_chat_image shows a seeing model the picture itself again; a blind one gets the full report', { timeout: 240000 }, async () => {
+  const pic = png(24, 16, [237, 37, 83]);
+  const b64 = pic.toString('base64');
+
+  const sees = await standInOllama({ name: 'view_chat_image', args: { image: 'Image 1' } });
+  const seesEnv = setup(sees.url);
+  fs.writeFileSync(path.join(seesEnv.ws, 'red.png'), pic);
+  const rSees = await runCli(seesEnv, ['run', 'look at my picture again and tell me its color', '--model', 'ollama:sees:1b', '--perm', 'all', '--attach', 'red.png']);
+  assert.equal(rSees.code, 0, rSees.out.slice(-1500));
+  assert.ok(sees.seen.length >= 2, 'the tool ran and the model answered');
+  const after = sees.seen[1];
+  const picMsg = after.messages.find((m) => m.role === 'user' && typeof m.content === 'string' && m.content.includes('shown again by view_chat_image'));
+  assert.ok(picMsg && (picMsg.images || []).includes(b64), 'the picture itself was shown again with the next request, with its note');
+  assert.match(allText(after), /It is shown to you right after this result/, 'the tool result says so');
+
+  const blind = await standInOllama({ name: 'view_chat_image', args: { image: 'Image 1' } });
+  const blindEnv = setup(blind.url);
+  fs.writeFileSync(path.join(blindEnv.ws, 'red.png'), pic);
+  const rBlind = await runCli(blindEnv, ['run', 'look at my picture again and tell me its color', '--model', 'ollama:blind:1b', '--perm', 'all', '--attach', 'red.png']);
+  assert.equal(rBlind.code, 0, rBlind.out.slice(-1500));
+  assert.ok(blind.seen.every((req) => !userImages(req).length), 'a blind model is not sent picture bytes');
+  const toolMsg = blind.seen[1].messages.find((m) => m.role === 'tool' && /built-in vision report of it/.test(m.content || ''));
+  assert.ok(toolMsg, 'the blind model gets the report of the picture in the tool result');
+  assert.match(toolMsg.content, /Main subject:/, 'the FULL report');
 });

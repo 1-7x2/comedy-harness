@@ -31,7 +31,7 @@ import { GUESS_VISION } from './public/providers.js'; // the app's name guess fo
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
-import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText } from './public/lookback.js';
+import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from './public/lookback.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { sanitizeSession } from './lib/sanitize.js';
 import { listWorkflows } from './lib/coderun.js';
@@ -1716,7 +1716,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
       soon();
     },
     tool(tc, content, ok, meta) {
-      appendMessage(s, { id: cliId(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: String(content).slice(0, 20000), ok, ts: Date.now() }, { idGen: cliId });
+      appendMessage(s, { id: cliId(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: String(content).slice(0, 20000), ok, ts: Date.now(), ...(meta?.shot ? { shot: meta.shot } : {}), ...(meta?.shotSight ? { shotSight: true } : {}) }, { idGen: cliId }); // the newest screenshot stays in the chat (view_chat_image shows it again), as the app keeps it
       for (const fc of meta?.fileChanges || []) { const k = fc.relPath || fc.path; const i = s.fileChanges.findIndex((x) => (x.relPath || x.path) === k); if (i >= 0) s.fileChanges[i] = { ...fc, status: s.fileChanges[i].status === 'added' ? 'added' : fc.status }; else s.fileChanges.push(fc); }
       if (meta?.artifact) s.artifacts.push(meta.artifact);
       soon();
@@ -1742,14 +1742,44 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
 }
 // A saved chat (the app's or the terminal's) as the CLI's history: ONLY the active root->leaf path
 // goes to the model (public/sessiontree.js; backward compatible with old linear sessions).
-function cliHistory(s, model) {
+async function cliHistory(s, model) {
   const out = [];
   const local = model?.provider === 'ollama';
   const active = pathTo(s);
   const results = new Map(active.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
+  // An earlier message keeps its attachments, as in the app (attachmentText + buildAttachmentParts): file text and
+  // folder trees inline, pictures for a model that sees them, Sound Sheets. The latest few user messages carry full
+  // media; older pictures go as a one-line note (Settings: older pictures on request), within the app's size limits.
+  const providerInfo = srv.PROVIDER_MAP[model?.provider];
+  const modelMeta = providerInfo?.models?.find((x) => x.id === model?.name);
+  let capsModel = modelMeta && model?.vision === undefined && !model?.caps ? { ...model, ...(modelMeta.vision ? { vision: 1 } : {}) } : model;
+  if (local && capsModel?.vision === undefined && !capsModel?.caps) capsModel = { ...capsModel, caps: await cliOllamaCaps(capsModel) };
+  const visionOk = supportsVision(capsModel);
+  const numbers = numberImages(active);
+  const recentUsers = new Set(active.filter((m) => m.role === 'user' && !m.hidden).slice(-6)); // HIDDEN_NOTES_FOR in the app
+  const oldPicsOn = srv.settings.oldPicsOnRequest !== false;
   for (const m of active) {
     if (m.role === 'event' && m.kind === 'steer' && m.from === 'terminal') out.push({ role: 'user', content: steerNote([{ kind: m.steer, text: m.content }]) }); // (the app keeps its own copy as a note)
-    else if (m.role === 'user' && !m.hidden) out.push({ role: 'user', content: [quotesNote(m.quotes), String(m.content || ''), ...(m.attachments || []).map((a) => `[attached: ${a.name}]`)].filter(Boolean).join('\n') });
+    else if (m.role === 'user' && !m.hidden) {
+      const atts = m.attachments || [];
+      const recent = recentUsers.has(m);
+      let text = [quotesNote(m.quotes), String(m.content || '')].filter(Boolean).join('\n');
+      for (const a of atts) {
+        if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${cutText(a.text || '').text}\n</attachment>`;
+        if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${cutText(a.text || '').text}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
+      }
+      const oldPics = !recent && oldPicsOn && visionOk;
+      const { parts: mediaParts, textNotes } = buildAttachmentParts(atts, capsModel, { numbers, recent, oldPics, videoFrames: srv.settings?.videoFrames !== false, perPicture: !local, canListen: true });
+      for (const note of textNotes) text += `\n\n${note}`;
+      const msg = { role: 'user', content: text };
+      if (local) { // Ollama's pictures ride beside the text, not as parts between it
+        const imgs = mediaParts.filter((p) => p?.type === 'image_url' && p.image_url?.url).map((p) => String(p.image_url.url).replace(/^data:[^,]*,/, ''));
+        if (imgs.length) msg.images = imgs;
+      } else if (mediaParts.length) {
+        msg.content = [{ type: 'text', text: text || ' ' }, ...mediaParts];
+      }
+      out.push(msg);
+    }
     else if (m.role === 'assistant' && !m.hidden) {
       const calls = (m.toolCalls || []).filter((t) => t?.name);
       if (!m.content && !calls.length) continue;
@@ -1806,7 +1836,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     return { ok: true, output: CHAPTER_DONE(title) };
   }
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
-  if (tc.name === VIEW_IMAGE_TOOL) return cliViewImage(a, rec);
+  if (tc.name === VIEW_IMAGE_TOOL) return cliViewImage(a, rec, model);
   if (tc.name === 'todo_write') {
     const now = rec?.session?.todos || [];
     const before = new Map(now.map((t) => [t.content, t.status]));
@@ -2014,8 +2044,9 @@ async function cliListen(a, rec) {
   } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
 }
 // view_chat_image in the terminal: the chat's pictures (attached ones and the files tools saved), and one of them again
-// as built-in vision's full report (a tool result here can't carry the picture itself).
-async function cliViewImage(a, rec) {
+// as the app does (viewChatImage in public/app.js): a model that sees gets the picture itself right after the result,
+// in this turn only; one that cannot see gets built-in vision's full report of it.
+async function cliViewImage(a, rec, model) {
   const msgs = rec?.session?.messages || [];
   const list = chatPictures(msgs, numberImages(msgs));
   if (!String(a.image ?? '').trim()) return { ok: true, output: pictureListText(list) };
@@ -2027,10 +2058,13 @@ async function cliViewImage(a, rec) {
   }
   if (!img?.data) return { ok: false, output: `${p.ref} (${p.name}) is no longer kept.` };
   const head = p.kind === 'attached' ? `${p.ref} (${p.name}), attached by the user${p.said ? ` with "${p.said}"` : ''}.` : `${p.ref} (${p.name}), from ${p.tool}.`;
-  try {
-    const vr = await srv.seeImages([img], {});
-    return { ok: true, output: `${head} Here it is as Comedy Harness's built-in vision measured it from its pixels (not 100% accurate):\n\n${vr?.text || vr?.results?.[0]?.report || '(no report)'}` };
-  } catch (e) { return { ok: false, output: `${head} Built-in vision could not read it: ${e.message}` }; }
+  if (supportsVision(model)) return { ok: true, output: `${head} It is shown to you right after this result.`, viewImage: { ref: p.ref, kind: p.kind, n: p.n, name: p.name, tool: p.tool || '', said: p.said || '', ...(p.path ? { path: p.path } : {}) }, viewData: { mime: img.mime || 'image/png', data: img.data } };
+  // A model that can't see: built-in vision's report (measured when it was attached, or now).
+  let sight = p.a?.sight || '';
+  if (!sight) {
+    try { const vr = await srv.seeImages([img], {}); sight = vr?.text || vr?.results?.[0]?.report || ''; } catch { /* no report */ }
+  }
+  return { ok: true, output: `${head} This model can't see pictures, so here is Comedy Harness's built-in vision report of it (not 100% accurate). For a closer look, call look_at_image with image "${p.path || p.name}".\n\n${sight || '(built-in vision could not read it)'}` };
 }
 let cliAskText = async () => '';
 let cliAskOver = null; // --question-prompt-tool stdio: ask_user goes out as a question_request event (lib/acp.js shows it)
@@ -2370,7 +2404,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       // The user's answer to ask_user is the user's own words too: it can allow main or untested work this turn
       // (public/integrity.js turnFlags; the page does the same with its ask card).
       if (tc.name === 'ask_user' && r.ok !== false && r.output) Object.assign(turn, turnFlags([typed || '', ...cliSaid, r.output].join('\n')));
-      return { ok: r.ok !== false, output: r.output };
+      return { ok: r.ok !== false, output: r.output, ...(r.viewData ? { viewData: r.viewData, viewImage: r.viewImage } : {}) }; // view_chat_image: the picture itself, for a model that sees
     }
     // A web server only to look at a plain page is not needed: the folder is served already (public/preview.js).
     if ((tc.name === 'run_command' || (tc.name === 'manage_task' && tc.args?.action === 'start')) && isStaticServer(tc.args?.command)) {
@@ -2451,7 +2485,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       }
       srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: always ? 'always' : 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
     }
-    let out; let resMeta = null;
+    let out; let resMeta = null; let shot = ''; let shotSight = ''; // a picture this tool took: a seeing model gets it with the next request
     // A command prints as it runs (dim), so a long build or test run is not a silent wait.
     let printed = false;
     let atLineStart = true;
@@ -2485,26 +2519,26 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         const res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
         resMeta = res?.meta || null;
         out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
-        // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): built-in vision
-        // measures them as the app does (silentShotVision) — a blind model gets the full report, a seeing one the
-        // short companion beside its own eyes.
-        const shotData = (tc.name === 'web_interact' && ['screenshot', 'zoom'].includes(tc.args?.action) && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
-        if (shotData && typeof srv.seeImages === 'function') {
-          try {
-            const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shotData));
-            if (sm) {
-              const native = supportsVision(model);
-              const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: native ? 'companion' : 'full', signal });
-              if (native) {
-                const rep = vr?.companion || vr?.results?.[0]?.companion;
-                if (rep) out = `${out}\n\n[Built-in vision measured this ${tc.name} screenshot from its pixels:\n${rep}\n]`;
-              } else {
-                const rep = vr?.results?.[0]?.report || '';
-                out += rep ? shotVisionText(rep, { native: false, source: tc.name }) : '\n\n(This model cannot see images: answer from the page text above.)';
+        // Tool screenshots in the CLI (computer, screen_capture, web_interact, preview_screenshot, create_image…,
+        // run_e2e, an MCP tool's picture): as the app does it (silentShotVision + pushResult) — a seeing model gets
+        // the picture itself with the next request and the short companion beside it; a blind one gets the full
+        // built-in vision report in the result.
+        shot = (tc.name === 'web_interact' && ['screenshot', 'zoom'].includes(tc.args?.action) && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
+        if (shot) {
+          const native = supportsVision(model);
+          let rep = '';
+          if (typeof srv.seeImages === 'function') {
+            try {
+              const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shot));
+              if (sm) {
+                const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: native ? 'companion' : 'full', signal });
+                rep = (native ? (vr?.companion || vr?.results?.[0]?.companion) : vr?.results?.[0]?.report) || '';
               }
-              addVisionRule(native);
-            }
-          } catch { /* silent helper must never break a CLI tool result */ }
+            } catch { /* silent helper must never break a CLI tool result */ }
+          }
+          if (native) { shotSight = rep; out += '\n\n(The screenshot itself comes with the next message.)'; }
+          else { out += rep ? shotVisionText(rep, { native: false, source: tc.name }) : '\n\n(This model cannot see images: answer from the page text above.)'; shot = ''; }
+          addVisionRule(native);
         }
         if (res?.meta?.mcp?.changed) { // a server was added or connected: its tools work from the next step on
           await loadCliMcp(workspace, 2000);
@@ -2528,8 +2562,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (hookNotes.length) out = `${out}\n\n${hooksNote(hookNotes)}`;
     const bad = /^Error:/.test(String(out)) || out === 'Unknown tool' || (tc.name === 'run_command' && stepFailed(out));
     if (rec?.id && srv.telemetry) srv.telemetry.recordSpan(rec.id, { name: `tool:${tc.name}`, kind: 'tool', turnId, startMs: toolStartMs, endMs: Date.now(), status: bad ? 'error' : 'ok', attributes: { tool: tc.name, ok: !bad } });
-    return { ok: !bad, output: String(out ?? ''), meta: resMeta, ms: Date.now() - toolStartMs }; // how long the call took (the trace reads it)
+    return { ok: !bad, output: String(out ?? ''), meta: resMeta, ms: Date.now() - toolStartMs, ...(shot ? { shot, shotSight } : {}) }; // how long the call took (the trace reads it)
   };
+  let lastShotMsg = null; // only the newest screenshot is kept (as the app keeps it): an older one is not sent again
   // The vision rule goes into the system prompt as soon as a picture has a report mid-turn (a tool's screenshot),
   // as the app's prompt has it (hasBlindSight / hasCompanionSight in public/app.js).
   const addVisionRule = (native) => {
@@ -2540,12 +2575,23 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const pushTool = (tc, r) => {
     if (tc.announceLater) { delete tc.announceLater; announce(tc); }
     if (Array.isArray(r.meta?.tasks)) { cliTasks.length = 0; cliTasks.push(...r.meta.tasks); } // manage_task's list: which tasks run here (sleep_timer's everyday-set check)
+    if (r.meta?.addDir && rec) { // manage_environment add_dir: the chat gains an extra folder, as in the app (public/app.js)
+      rec.session.addedFolders = [...new Set([...(rec.session.addedFolders || []), r.meta.addDir])];
+      if (!extraDirs.includes(r.meta.addDir)) extraDirs.push(r.meta.addDir); // the rest of this turn reads it too
+      rec.save();
+    }
     const content = String(r.output ?? ''); const ok = r.ok !== false;
     const msg = model.provider === 'ollama' ? { role: 'tool', content, tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content };
-    toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length, ...(r.ms != null ? { ms: r.ms } : {}) });
+    if (r.shot) {
+      const old = lastShotMsg && toolMeta.get(lastShotMsg);
+      if (old) { delete old.shot; delete old.shotSight; }
+      lastShotMsg = msg;
+    }
+    toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length, ...(r.ms != null ? { ms: r.ms } : {}), ...(r.shot ? { shot: r.shot, shotSight: r.shotSight || '' } : {}), ...(r.viewData ? { viewData: r.viewData, viewImage: r.viewImage } : {}) });
     log.push({ id: tc.id, name: tc.name, args: tc.args || {}, content, ok, ...(r.denied ? { denied: true } : {}), ...(r.ms != null ? { ms: r.ms } : {}) });
     messages.push(msg);
-    rec?.tool(tc, content, ok, r.meta || null);
+    if (r.shot) for (const m of rec?.session?.messages || []) { delete m.shot; delete m.shotSight; }
+    rec?.tool(tc, content, ok, r.shot ? { ...(r.meta || {}), shot: r.shot, shotSight: true } : r.meta || null);
     emit({ type: 'tool_result', id: tc.id, name: tc.name, ok, output: content.slice(0, 4000) });
     console.log(formatToolResult(content, ok, r.meta || null));
     if (r.flagged?.length) console.log(`  ${C.warn}! Text in this result reads like instructions to the AI: it was treated as data.${C.reset}`);
@@ -2584,12 +2630,36 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       const view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
       const notes = [redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts)].filter(Boolean);
       if (notes.length) addToLastUser(view, notes.join('\n\n'));
-      if (others.length && view.length) { const last = view[view.length - 1]; view[view.length - 1] = { ...last, content: `${typeof last.content === 'string' ? last.content : cliMsgText(last.content)}\n\n${othersNote(others)}` }; }
-      if (react) { // the JSON protocol: the tool list and decision format in the system message, history as plain text
-        if (view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\n${reactSystem(tools || allowed)}` };
-        return reactMessages(view);
+      // A picture a tool took or looked at again this turn goes to a model that sees as a real picture, right after
+      // its result (as the app sends it, buildMessages in public/app.js); a blind model got the vision report instead.
+      let sent = view;
+      if (supportsVision(model)) {
+        const lastUser = messages.map((m) => m.role).lastIndexOf('user');
+        sent = [];
+        view.forEach((m, i) => {
+          sent.push(m);
+          if (i <= lastUser) return;
+          const meta = toolMeta.get(messages[i]); // the original message: cliView may have pruned a copy
+          if (meta?.viewData) {
+            const note = `[${viewedNote(meta.viewImage)}. Look at it for what it shows.]`;
+            sent.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [meta.viewData.data] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: `data:${meta.viewData.mime || 'image/png'};base64,${meta.viewData.data}` } }] });
+          }
+          if (meta?.shot) {
+            const note = `[The screenshot ${meta.name} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotVisionText(meta.shotSight, { native: true, source: meta.name })}`;
+            sent.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [String(meta.shot).replace(/^data:[^,]*,/, '')] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: String(meta.shot) } }] });
+          }
+        });
       }
-      return view;
+      if (others.length && sent.length) {
+        const last = sent[sent.length - 1];
+        if (typeof last.content === 'string') sent[sent.length - 1] = { ...last, content: `${last.content}\n\n${othersNote(others)}` };
+        else sent.push({ role: 'user', content: othersNote(others) }); // an image message keeps its pictures
+      }
+      if (react) { // the JSON protocol: the tool list and decision format in the system message, history as plain text
+        if (sent[0]?.role === 'system') sent[0] = { ...sent[0], content: `${sent[0].content}\n\n${reactSystem(tools || allowed)}` };
+        return reactMessages(sent);
+      }
+      return sent;
     },
     compact: ({ req, tools, force }) => cliCompact(model, messages, req, tools, turnUsage, { force: !!force, helper, summaryRef, signal }),
     newReply: () => { live = cliLive(); return { content: '', reasoning: '', toolCalls: [] }; },
@@ -3756,6 +3826,10 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
       : mode === 'boost' ? 'BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.'
         : cm ? `CUSTOM MODE "${cm.name}" ACTIVE${cm.description ? `: ${cm.description}` : ''}.` : '';
     const team = agent && !local && (!cm || modeAllowsTool(cm, 'delegate_task')) ? 'Teamwork: for a large job with independent parts, give a part to a helper with delegate_task (complete instructions in the task text).' : '';
+    // The project's own helper agents (.comedy/agents/*.md), by name and what they are for, so the model knows they
+    // exist (the app lists them in modeNotes, public/app.js).
+    const helpers = !CLI_PROFILE && agent && (!cm || modeAllowsTool(cm, 'delegate_task')) ? srv.agentsFor(workspace) : [];
+    const helpersLine = helpers.length ? `Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.` : '';
     const memPick = CLI_PROFILE ? { items: [], omitted: 0 } : selectMemoriesForPrompt(cliMemories(workspace), text, { workspace });
     const memText = memPick.items.length ? formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }) : '';
     const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
@@ -3763,7 +3837,7 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
     const extraFoldersLine = rec?.session?.addedFolders?.length ? `Extra folders added to this chat (you may read files inside them with full paths): ${rec.session.addedFolders.join(', ')}.` : '';
     const styleLine = OUTPUT_STYLES[cliStyle] || '';
-    const extras = [modeLine, cm?.body, team, memText, notes.brief, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
+    const extras = [modeLine, cm?.body, helpersLine, team, memText, notes.brief, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
     return `You are Comedy Harness CLI, an expert AI coding & research agent.
 Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}
 ${srv.settings.permissions?.askBeforeDownload !== false
@@ -3805,7 +3879,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   }, { types: ['sleep.started'] });
   const messages = [{ role: 'system', content: sysPromptFor('') }];
   if (resumed) {
-    messages.push(...cliHistory(resumed, model));
+    messages.push(...(await cliHistory(resumed, model)));
     for (const m of resumed.messages || []) if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: m.content });
     if (resumed.summary) cliSummary = resumed.summary;
     if (ratioInfo(resumed.mediaRatio)) cliRatio = resumed.mediaRatio;
@@ -4614,7 +4688,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             session: rec.session,
             onSessionChanged: () => rec.save(),
             onChatRewound: async () => {
-              messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+              messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
               said.length = 0;
               for (const m of pathTo(rec.session)) {
                 if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: String(m.content), id: m.id });
@@ -4625,8 +4699,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, reply: isIde ? stripAnsi(String(out || '')) : '' };
         }
         case '/tree': {
-          const syncTree = () => {
-            messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          const syncTree = async () => {
+            messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
             said.length = 0;
             for (const m of pathTo(rec.session)) {
               if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
@@ -4655,7 +4729,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           const r = rec.switchTo(arg);
           if (!r.ok) return say(r.error);
-          syncTree();
+          await syncTree();
           await rec.save();
           const activeBranch = listBranches(rec.session).find((b) => b.active);
           return say(`Switched to branch ${activeBranch ? `#${activeBranch.index}` : r.activeLeaf} (${r.path.length} messages on active path).`);
@@ -4667,7 +4741,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!lastUser) return say('No earlier message to edit yet');
           if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           rec.branchFrom(lastUser.id, null);
-          messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
           said.length = 0;
           for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
           if (!isIde) console.log(`${C.dim}(created sibling branch from “${String(lastUser.content || '').slice(0, 50)}”)${C.reset}`);
@@ -4682,7 +4756,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           if (isIde) cliPendingAttachments.length = 0; // (pictures sent with "/retry" belong to no message)
           rec.branchFrom(lastUser.id, null, { asChild: true });
-          messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
           said.length = 0;
           for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
           if (!isIde) console.log(`${C.dim}(retrying on a new sibling branch; previous reply kept in /tree)${C.reset}`);
@@ -4890,7 +4964,22 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const s = (await srv.readSession(arg)) || (await cliChatsIn(workspace)).find((x) => x.id.startsWith(arg));
           if (!s) return say('No chat with that id here (/sessions lists them)');
           await rec.save();
-          messages.splice(1, messages.length - 1, ...cliHistory(s, model)); said.length = 0; cliSummary = s.summary || '';
+          // Restore what startup --resume restores: the chat's folder, model, mode and permission preset, its kept
+          // notes and picture shape. The recorder keeps the chat's own saved settings (from: s); the live session follows.
+          if (s.workspace && fs.existsSync(s.workspace) && s.workspace !== workspace) {
+            const oldCwd = workspace; workspace = s.workspace;
+            cliHooks('CwdChanged', { session_id: s.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
+            cust = srv.discoverCustomizations(workspace);
+            if (!CLI_PROFILE) { await loadCliExtensions(workspace).catch(() => {}); await loadCliMcp(workspace, 2000).catch(() => {}); }
+            env.onWorkspaceChanged?.();
+          }
+          if (s.model?.name && s.model.provider !== 'studio') model = { provider: s.model.provider, name: s.model.name };
+          if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(s.mode) || modeFor(workspace, s.mode)) mode = s.mode;
+          if (s.permission) perm = normalizePerm(s.permission);
+          messages.splice(1, messages.length - 1, ...(await cliHistory(s, model))); said.length = 0; cliSummary = s.summary || '';
+          for (const m of s.messages || []) if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: m.content });
+          cliRatio = ratioInfo(s.mediaRatio) ? s.mediaRatio : '';
+          Object.assign(cliKept, { asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null, hash: s.notesHash || '', files: s.notesFiles || [] });
           rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: s });
           return say(`Continuing “${s.title || 'Chat'}”`);
         }
