@@ -145,7 +145,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Pasar una tarea a un agente en segundo plano: trabaja solo (mira la pestaña Agentes) | la tarea (obligatorio) | ✓ | ✓ |  |
-| `/loop` | Repetir un prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m y qué hacer | ✓ |  |  |
+| `/loop` | Repetir un prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m y qué hacer | ✓ | ✓ |  |
 | `/schedule` | Programar una automatización recurrente |  | ✓ | ✓ |  |
 | `/workflow` | Ejecutar un flujo guardado: /workflow nombre (sin nombre: lista) | el nombre de un flujo | ✓ | ✓ | ✓ |
 

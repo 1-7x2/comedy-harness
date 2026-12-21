@@ -145,7 +145,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | Commande | Ce qu’elle fait | Ce qui peut suivre | Application | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Confier une tâche à un agent en arrière-plan : il travaille seul (voir l’onglet Agents) | la tâche (obligatoire) | ✓ | ✓ |  |
-| `/loop` | Répéter un prompt : /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m et ce qu’il faut faire | ✓ |  |  |
+| `/loop` | Répéter un prompt : /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m et ce qu’il faut faire | ✓ | ✓ |  |
 | `/schedule` | Planifier une automatisation récurrente |  | ✓ | ✓ |  |
 | `/workflow` | Lancer un workflow enregistré : /workflow nom (sans nom : la liste) | le nom d’un workflow | ✓ | ✓ | ✓ |
 

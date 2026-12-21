@@ -145,7 +145,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Eine Aufgabe an einen Hintergrund-Agenten geben: Er arbeitet allein (siehe Tab Agenten) | die Aufgabe (erforderlich) | ✓ | ✓ |  |
-| `/loop` | Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id\|all] | 5m und was zu tun ist | ✓ |  |  |
+| `/loop` | Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id\|all] | 5m und was zu tun ist | ✓ | ✓ |  |
 | `/schedule` | Eine wiederkehrende Automatisierung planen |  | ✓ | ✓ |  |
 | `/workflow` | Einen gespeicherten Workflow ausführen: /workflow name (ohne Namen: Liste) | der Name eines Workflows | ✓ | ✓ | ✓ |
 
