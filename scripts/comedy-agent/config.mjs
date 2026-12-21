@@ -3,6 +3,7 @@
 // Control App immediately applies to runs of the CLI and to self-hosted GitHub Actions runs on the same PC without editing
 // repository files. Node built-ins only.
 import fs from 'node:fs';
+import { knownLanguage } from './language.mjs'; // (self-contained: the GitHub jobs run this folder alone)
 import os from 'node:os';
 import path from 'node:path';
 
@@ -57,6 +58,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   mentionHandle: DEFAULT_MENTION,
   port: DEFAULT_PORT,
   runnerDir: '',
+  // The app's language ('' = Comedy Harness's, else this PC's; language.mjs).
+  language: '',
 });
 
 let tmpCounter = 0;
@@ -244,6 +247,7 @@ export function sanitizeConfig(raw = {}) {
     mentionHandle: mentionHandle.slice(0, 80),
     port: Math.round(parseNum(src.port, DEFAULT_PORT, 1024, 65535)),
     runnerDir: cleanRunnerDir(src.runnerDir),
+    language: knownLanguage(src.language),
   };
 }
 

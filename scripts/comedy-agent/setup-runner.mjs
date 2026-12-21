@@ -29,7 +29,7 @@ export function detectRepo(cwd = process.cwd()) {
 }
 
 export function listRunners(repo, cwd = process.cwd()) {
-  if (!repo) return { ok: false, runners: [], error: 'No GitHub repository detected.' };
+  if (!repo) return { ok: false, runners: [], error: 'No GitHub repository found' };
   try {
     const raw = execFileSync('gh', ['api', `repos/${repo}/actions/runners`], {
       cwd,
@@ -56,18 +56,23 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
     : platform === 'darwin' || platform === 'macos' ? 'macos'
       : 'linux';
   const url = `https://github.com/${repo}`;
+  // The same last step everywhere but Windows (where GitHub CLI is named in full).
+  const needs = '5. Your model server has to be running (or a role uses a cloud model), and Node.js 20 or newer and gh have to be installed and on PATH.';
 
   if (p === 'windows') {
     return {
       platform: 'windows',
-      title: 'Windows self-hosted runner (PowerShell + Windows Service)',
+      title: 'Windows: Self-Hosted Runner as a Windows Service',
       steps: [
-        '1. Open https://github.com/' + repo + '/settings/actions/runners/new and choose Windows x64 (or run `gh api -X POST repos/' + repo + '/actions/runners/registration-token --jq .token` to get a registration token).',
-        '2. Create a clean runner directory (outside the repo), e.g. `mkdir C:\\actions-runner; cd C:\\actions-runner` and download + verify the latest actions-runner-win-x64 zip from GitHub\'s runner page.',
-        '3. Configure with the `comedy-agent` label so only ComedyAgent jobs run on your PC:',
+        `1. Open https://github.com/${repo}/settings/actions/runners/new and pick Windows x64. A registration token also comes from this command:`,
+        `   gh api -X POST repos/${repo}/actions/runners/registration-token --jq .token`,
+        '2. Make a folder for the runner outside the repository, then download and check the newest actions-runner-win-x64 zip from GitHub’s runner page:',
+        '   mkdir C:\\actions-runner; cd C:\\actions-runner',
+        '3. Set it up with the comedy-agent label, so only ComedyAgent’s jobs run on this PC:',
         `   .\\config.cmd --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-win`,
-        '4. Run `npm run agent:service` (or run `update.bat`) to install and start the Windows Service automatically and sync `COMEDY_AGENT_CONFIG` into `.env`, OR test interactively with `.\\run.cmd`.',
-        '5. Make sure your model server is running (or a role uses a cloud model), and Node.js 20+ and GitHub CLI (`gh`) are on PATH.',
+        '4. Install and start the Windows service with this command (update.bat does it too). It also writes COMEDY_AGENT_CONFIG into .env. To try the runner first, run .\\run.cmd instead.',
+        '   npm run agent:service',
+        '5. Your model server has to be running (or a role uses a cloud model), and Node.js 20 or newer and GitHub CLI (gh) have to be on PATH.',
       ],
     };
   }
@@ -75,45 +80,47 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
   if (p === 'macos') {
     return {
       platform: 'macos',
-      title: 'macOS self-hosted runner (launchd service)',
+      title: 'macOS: Self-Hosted Runner as a launchd Service',
       steps: [
-        '1. Open https://github.com/' + repo + '/settings/actions/runners/new and choose macOS (ARM64 or x64).',
-        '2. Create `mkdir -p ~/actions-runner && cd ~/actions-runner`, download and extract the official runner archive.',
-        '3. Configure with the `comedy-agent` label:',
+        `1. Open https://github.com/${repo}/settings/actions/runners/new and pick macOS (ARM64 or x64).`,
+        '2. Make a folder for the runner, then download and unpack the official runner archive in it:',
+        '   mkdir -p ~/actions-runner && cd ~/actions-runner',
+        '3. Set it up with the comedy-agent label:',
         `   ./config.sh --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-mac`,
-        '4. Test with `./run.sh`, or install as a launchd user service:',
+        '4. Try it with ./run.sh, or install it as a launchd service of your user:',
         '   ./svc.sh install && ./svc.sh start',
-        '5. Make sure your model server is running (or a role uses a cloud model), and Node.js 20+ and `gh` are installed and on PATH.',
+        needs,
       ],
     };
   }
 
   return {
     platform: 'linux',
-    title: 'Linux self-hosted runner (systemd service)',
+    title: 'Linux: Self-Hosted Runner as a systemd Service',
     steps: [
-      '1. Open https://github.com/' + repo + '/settings/actions/runners/new and choose Linux x64/ARM64.',
-      '2. Create `mkdir -p ~/actions-runner && cd ~/actions-runner`, download and extract the official runner tarball.',
-      '3. Configure with the `comedy-agent` label:',
+      `1. Open https://github.com/${repo}/settings/actions/runners/new and pick Linux (x64 or ARM64).`,
+      '2. Make a folder for the runner, then download and unpack the official runner archive in it:',
+      '   mkdir -p ~/actions-runner && cd ~/actions-runner',
+      '3. Set it up with the comedy-agent label:',
       `   ./config.sh --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-linux`,
-      '4. Test with `./run.sh`, or install as a systemd service:',
+      '4. Try it with ./run.sh, or install it as a systemd service:',
       '   sudo ./svc.sh install "$USER" && sudo ./svc.sh start',
-      '5. Make sure your model server is running (or a role uses a cloud model), and Node.js 20+ and `gh` are installed and on PATH.',
+      needs,
     ],
   };
 }
 
 export function githubAppGuide({ repo = 'OWNER/REPO' } = {}) {
   return {
-    title: 'ComedyAgent[bot] GitHub App (2-click automated setup or manual steps)',
-    summary: 'Recommended: click "Create GitHub App" above (or run `npm run agent:create-app`) to register ComedyAgent[bot] via GitHub App Manifest and auto-save COMEDY_AGENT_APP_ID & COMEDY_AGENT_PRIVATE_KEY secrets. Or register manually:',
+    title: 'ComedyAgent[bot] GitHub App by Hand',
+    summary: 'The easy way is Create GitHub App above (or npm run agent:create-app): it makes ComedyAgent[bot] from a GitHub App manifest and saves the secrets COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY. By hand it goes like this:',
     steps: [
       '1. Open https://github.com/settings/apps/new',
-      '2. GitHub App name: `ComedyAgent` (if taken globally, pick e.g. `ComedyAgent-1-7x2` — GitHub assigns `<slug>[bot]` automatically).',
-      '3. Homepage URL: `https://github.com/' + repo + '` (uncheck Webhook -> Active).',
-      '4. Repository permissions: Contents (Read & write), Pull requests (Read & write), Issues (Read & write), Actions (Read-only), Metadata (Read-only).',
-      '5. Click "Create GitHub App", note the numeric App ID, generate a Private Key (.pem), and install the app on `' + repo + '` only.',
-      '6. Save both as repository secrets:',
+      '2. GitHub App name: ComedyAgent. If someone has it already, pick another one, like ComedyAgent-1-7x2: GitHub adds [bot] to it by itself.',
+      `3. Homepage URL: https://github.com/${repo}. Turn off Webhook → Active.`,
+      '4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).',
+      `5. Click Create GitHub App, write down the App ID, make a private key (.pem), and install the app on ${repo} only.`,
+      '6. Save both as secrets of the repository:',
       `   gh secret set COMEDY_AGENT_APP_ID --repo ${repo} --body "<APP_ID>"`,
       `   gh secret set COMEDY_AGENT_PRIVATE_KEY --repo ${repo} < path/to/private-key.pem`,
     ],

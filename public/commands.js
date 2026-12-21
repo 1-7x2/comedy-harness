@@ -33,18 +33,21 @@ export const COMMANDS = [
   { c: '/recap', g: 'chats', in: 'ati', d: 'A short recap of this chat: what was done and what is left', find: 'summary summarize' },
   { c: '/context', g: 'chats', in: 'ati', d: 'What fills the context window, part by part', find: 'tokens full memory size' },
   { c: '/cost', g: 'chats', in: 'ati', d: 'Tokens used in this chat (and the cost, when the provider reports it)', find: 'price money usage spending' },
-  { c: '/status', g: 'chats', in: 'ati', d: 'Model, mode, folder, branch, PR watch and loops', t: 'Model, mode, folder, branch and automations', find: 'info state' },
+  { c: '/status', g: 'chats', in: 'ati', d: 'Model, mode, folder, branch, PR watch and loops', t: 'Model, mode, folder, branch, automations and loops', find: 'info state' },
   { c: '/insights', g: 'chats', in: 'ati', d: 'A report on your chats: activity, tools, models, projects', next: 'days, like 30', find: 'statistics stats usage' },
   { c: '/rename', also: ['/title'], g: 'chats', in: 'ati', d: 'Rename this chat: /rename New name', next: 'the new name', find: 'name' },
   { c: '/tag', g: 'chats', in: 'at', d: 'Tag this chat: /tag work (/tag -work takes it away)', next: 'a tag', find: 'label organize' },
   { c: '/archive', g: 'chats', in: 'at', d: 'Hide this chat from the lists without deleting it', find: 'remove hide' },
   { c: '/unarchive', g: 'chats', in: 'at', d: 'Bring an archived chat back into the lists', find: 'show restore' },
+  { c: '/pin', also: ['/unpin'], g: 'chats', in: 't', d: 'Pin or unpin this chat', find: 'star top keep' },
+  { c: '/search', g: 'chats', in: 't', d: 'Search chats by words or #tag: /search <query>', next: 'words or #tag', need: true, find: 'find filter tag' },
+  { c: '/delete', g: 'chats', in: 't', d: 'Move a chat to Recently Deleted: /delete [id]', find: 'trash remove' },
   { c: '/fork', g: 'chats', in: 'at', d: 'Fork this chat into a new one', find: 'copy duplicate branch' },
   { c: '/copy', g: 'chats', in: 'at', d: 'Copy the last reply', find: 'clipboard' },
   { c: '/export', also: ['/export-html'], g: 'chats', in: 'ati', d: 'Save this chat as a file: /export json (can be imported again), /export md or /export html', next: 'json, md or html', nextT: 'json, md or html, and a file name', find: 'download backup share' },
   { c: '/md', g: 'chats', in: 'at', d: 'Download this chat as Markdown', nextT: 'a file name', find: 'export save text' },
   { c: '/trace', g: 'chats', in: 'at', d: 'How the last answer was worked out, step by step', nextT: 'save, and a file name', find: 'reasoning thinking steps debug' },
-  { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', next: 'all, for every chat', find: 'history previous' },
+  { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', t: 'Manage chats: /sessions [all|archived|search <query>|delete <id>|trash|restore <id>|pin <id>|unpin <id>]', next: 'all, for every chat', find: 'history previous' },
   { c: '/resume', g: 'chats', in: 't', d: 'Go on with another chat: /resume <id>', next: 'the chat’s id', need: true, find: 'continue open' },
   { c: '/help', g: 'chats', in: 'ati', d: 'Show commands', find: 'list how' },
 
@@ -59,7 +62,8 @@ export const COMMANDS = [
   { c: '/think', also: ['/effort'], g: 'modes', in: 'ati', d: 'Thinking: /think off|on|low|medium|high', next: 'off, on, low, medium or high', find: 'reasoning smart' },
   { c: '/fast', g: 'modes', in: 'ati', d: 'Fast Mode: the fast model from Settings, or thinking off (again: back)', find: 'speed quick' },
   { c: '/model', g: 'modes', in: 'ati', d: 'Choose the model for this chat: /model <name>', next: 'a model’s name', find: 'switch change ai' },
-  { c: '/models', g: 'modes', in: 'a', d: 'Manage local Ollama models', find: 'download pull delete' },
+  { c: '/models', g: 'modes', in: 'at', d: 'Manage local Ollama models', t: 'Manage local Ollama models: /models [pull|delete|unload|use <name>]', find: 'download pull delete' },
+  { c: '/keys', g: 'modes', in: 't', d: 'Manage saved API keys: /keys, /keys add <provider>, /keys remove <provider>', find: 'api key provider secret token' },
   { c: '/perm', g: 'modes', in: 'ati', d: 'What the AI may do without asking: /perm ask, reads, workspace, sandbox, auto, dontask or turbo', next: 'ask, reads, workspace, sandbox, auto, dontask or turbo', find: 'permission approval allow safety' },
   { c: '/style', g: 'modes', in: 'ati', d: 'How answers are written: /style concise, explanatory, learning or default', next: 'concise, explanatory, learning or default', find: 'short long tone writing' },
 
@@ -72,7 +76,7 @@ export const COMMANDS = [
   { c: '/init', g: 'code', in: 'ati', d: 'Create or update the project instructions file', find: 'COMEDY.md AGENTS.md rules start' },
   { c: '/deep-research', g: 'code', in: 'ati', d: 'Research a question in depth: /deep-research topic', next: 'the question', find: 'web search report sources' },
   { c: '/rea', g: 'code', in: 'at', d: 'Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)', t: 'Reverse Engineer Anything: inspect an app, file or page', next: 'an app, file or page', find: 'decompile analyze' },
-  { c: '/ide', g: 'code', in: 'a', d: 'Open this project in your editor or file manager', find: 'vscode cursor editor' },
+  { c: '/ide', g: 'code', in: 'at', d: 'Open this project in your editor or file manager', find: 'vscode cursor editor' },
   { c: '/doctor', g: 'code', in: 'at', d: 'Setup check: tools, Git, GitHub and environments', find: 'problem broken install' },
   { c: '/env', also: ['/environments'], g: 'code', in: 'at', d: 'Environments: folders, worktrees and remote machines', nextT: 'discover', find: 'ssh wsl docker' },
   { c: '/skill-doctor', g: 'code', in: 'at', d: 'Check every skill: what is wrong or worth knowing', find: 'guides problem' },
@@ -100,13 +104,14 @@ export const COMMANDS = [
 
   // Notes and memory
   { c: '/note', also: ['/notes', '/obsidian'], g: 'notes', in: 'ati', d: 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word', next: 'the topic', find: 'write save vault', skill: true },
-  { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show the connected Obsidian vault', find: 'notes folder', skill: true },
+  { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show or choose the Obsidian vault: /vault <path|name|off>', find: 'notes folder', skill: true },
+  { c: '/memory', g: 'notes', in: 't', d: 'Manage long-term memories: /memory [search|add|delete|export|import]', find: 'remember forget export import' },
   { c: '/learn', g: 'notes', in: 'ati', d: 'Save reusable lessons or SKILL.md from this session', next: 'what to look at', find: 'remember memory' },
 
   // Works by itself
   { c: '/bg', g: 'auto', in: 'at', d: 'Hand a task to a background agent: it works on its own (see the Agents tab)', t: 'Hand a task to a background agent: it works on its own (comedy agents lists them)', next: 'the task', need: true, find: 'background helper parallel' },
-  { c: '/loop', g: 'auto', in: 'a', d: 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]', next: '5m and what to do', find: 'every again timer' },
-  { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', t: 'List the automations and when each runs next', find: 'cron daily every timer' },
+  { c: '/loop', g: 'auto', in: 'at', d: 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]', next: '5m and what to do', find: 'every again timer' },
+  { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', t: 'Manage automations: /schedule [on|off|run|delete <id>]', find: 'cron daily every timer' },
   { c: '/workflow', g: 'auto', in: 'ati', d: 'Run a saved workflow: /workflow name (no name: list them)', next: 'a workflow’s name', find: 'script steps' },
 
   // App and terminal

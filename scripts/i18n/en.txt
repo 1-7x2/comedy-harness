@@ -4469,3 +4469,368 @@
 4545	Exported every chat → {0}
 4546	{0} skipped
 4547	The terminal version is missing from this copy. Install Comedy Harness again to get it back.
+4548	Screenshots in Documents
+4549	Not finished: the test you asked for wasn’t written or run.
+4550	Not finished: the last run after the changes failed (see above).
+4551	Not checked: the changes weren’t run. Run `{0}` to check them.
+4552	Not finished: {0} was renamed to {1}, but it is still used in {2}.
+4553	Not finished: {0} was renamed, but it is still used in {1}.
+4554	Review PR
+4555	GitHub Setup
+4556	Checking the model server…
+4557	Start Strata in the Background
+4558	Wake
+4559	Active Reviewer
+4560	None
+4561	Reviewer Models
+4562	Every model you can use: the ones on this PC, Strata’s saved profiles, and those of providers with a saved API key. Click a model to switch to it, or @ Username on its card to set what GitHub shows instead of its full name.
+4563	Wake Strata
+4564	All Roles
+4565	Reviewer
+4566	Verifier
+4567	Search Models or @usernames
+4568	Use Default
+4569	Review Mode
+4570	Hybrid (Auto + Model)
+4571	Deep (4 Reviewers)
+4572	Automated Only
+4573	Run Review
+4574	See what ComedyAgent would say first, or post its notes and summary on a pull request.
+4575	Reload PRs
+4576	Target
+4577	Changes in This Folder (this branch and what isn’t committed, against main)
+4578	Dry-Run Preview
+4579	Post Review to GitHub PR
+4580	Progress
+4581	Idle
+4582	Rendered Review
+4583	Save Settings
+4584	Model Usernames (what GitHub shows)
+4585	Give a model a short name, like comedy-4b. Reviews, comments and commits on GitHub then show that instead of its full name. It works while Strata is stopped too.
+4586	Model (from the list, or any name)
+4587	Username on GitHub
+4588	Set Username
+4589	API Keys
+4590	Use cloud models next to the ones on this PC: save a provider’s key and its models appear under Models. A cloud model only runs when you pick it. The code a review or fix reads then goes to that provider, which bills your key.
+4591	API Key
+4592	Paste the key
+4593	Save & Check
+4594	Server Address
+4595	Refresh Strata
+4596	Model Server Address
+4597	Test It
+4598	Strata Address (leave empty to turn Strata off)
+4599	Test Strata
+4600	Strata Profile
+4601	Automatic (the one on this port)
+4602	How Long to Wait for Strata (seconds)
+4603	Start Strata When You Sign In
+4604	It starts in the background after every restart of the PC, without a window (a Scheduled Task on Windows, a LaunchAgent on macOS, a systemd user unit on Linux).
+4605	Wake Strata When a Review Needs It
+4606	If Strata stopped or crashed, the runner starts it again and waits until the model is loaded.
+4607	Strata in the Background
+4608	Checking Strata…
+4609	Set Up Auto-Start
+4610	Stop Strata
+4611	Remove Task
+4612	Review, Auto-Fix & Model
+4613	Hybrid (checks and the model)
+4614	Deep (four reviewers with tools)
+4615	Automated Only (checks, no model)
+4616	Tools for the Reviewer
+4617	Automatic (on in Deep, off in Hybrid)
+4618	On (when the model can use tools)
+4619	Off (fastest: only the changes and the code around them)
+4620	Fixes confirmed problems and failed checks on the pull request’s branch (a small model has to confirm them twice). Off: no pull request is auto-fixed. For a single one, use the label “no auto-fix” on GitHub, or “no review” to leave it out completely.
+4621	Automatic (off for reviews, on for fixes)
+4622	On (for models that can think)
+4623	Off (fastest)
+4624	Context Window
+4625	Automatic (fits the changes and the model)
+4626	Temperature (0 to 2)
+4627	How Long to Wait for the Model (seconds)
+4628	Model for Each Role
+4629	Bot Identity & GitHub Variables
+4630	Name on Commits
+4631	Mention
+4632	Email on Commits (so GitHub counts them for the bot)
+4633	Save Model & Mode as GitHub Variables
+4634	Clear GitHub Variables
+4635	This App & the Runner
+4636	Port of This App (from its next start)
+4637	Runner Folder (empty: found by itself)
+4638	C:\actions-runner or ~/actions-runner
+4639	Save All Settings
+4640	ComedyAgent[bot] GitHub App
+4641	Make a private GitHub App in two clicks: reviews, notes, commits and pull requests then come from ComedyAgent[bot], and the checks run on them.
+4642	GitHub App Name
+4643	Create GitHub App
+4644	Runner and Background Services
+4645	Runner Service
+4646	Install / Start Service
+4647	Who Can Use This PC
+4648	Runner Setup Guide
+4649	GitHub App by Hand
+4650	Confirm
+4651	Continue
+4652	Model Server {0}
+4653	Model Server Online
+4654	Strata: off
+4655	Strata · {0} model
+4656	Strata · {0} models
+4657	Strata at {0}
+4658	Every role uses {0}.
+4659	Picked by itself: {0}. Click a model to keep it.
+4660	{0} uses {1}.
+4661	{0} uses the model of All Roles ({1}). Click a model to set one for it alone.
+4662	The model server doesn’t answer at {0}
+4663	No models yet
+4664	Clear the search box to see all models.
+4665	Download a model with your model server, save a Strata profile, or save an API key in Settings. Then press Refresh.
+4666	Selected
+4667	In VRAM ({0})
+4668	Stopped (saved profile)
+4669	GitHub shows this name instead of the model’s full one. Click to change it.
+4670	Start the Strata profile {0} in the background
+4671	@ Rename
+4672	@ Username
+4673	The name GitHub shows instead of this model’s full one
+4674	Active
+4675	Use Model
+4676	Show
+4677	API Key (empty if the server needs none)
+4678	{0} saved
+4679	{0} key removed. Back to automatic: {1}
+4680	{0} key removed
+4681	The providers couldn’t be loaded: {0}
+4682	{0} key saved: {1} models are in the list under Models
+4683	Mode: {0} · Reviewer: {1} · Verifier: {2}
+4684	No usernames yet. Pick a model above, or click @ Username on its card.
+4685	Click to change it
+4686	{0} shows its full name on GitHub again
+4687	Strata Is Off
+4688	Type its address above to use it.
+4689	Strata Running
+4690	Strata Running · Auto-Start Ready
+4691	Strata Running · Manual
+4692	{0} · profile {1} · Strata isn’t installed here
+4693	{0} · profile {1}
+4694	{0} · Strata isn’t installed here
+4695	Update Auto-Start
+4696	Strata is off: it has no address.
+4697	Strata starts in the background when you sign in, with the profile {0}. If it stops later, ComedyAgent wakes it.
+4698	Strata: {0}
+4699	Off in Settings
+4700	Auto ({0})
+4701	{0} uses the model of All Roles again
+4702	Every ComedyAgent setting, saved in {0}. The runner on this PC reads it for every review.
+4703	{0} tokens (custom)
+4704	Connect this PC to GitHub as a runner: pull requests are then reviewed here, and {0} comments answered here, with the models you picked.
+4705	Automatic ({0})
+4706	{0} tokens
+4707	Runner and Background Services ({0})
+4708	Active ({0})
+4709	Its ID and private key are saved as secrets of this repository (COMEDY_AGENT_APP_ID, COMEDY_AGENT_PRIVATE_KEY).
+4710	Unavailable
+4711	Using GITHUB_TOKEN
+4712	Create GitHub App makes ComedyAgent[bot] in two clicks in your browser. Its secrets are saved in this repository, and the private key is never written on this PC.
+4713	Service: {0}
+4714	Check Service
+4715	Lock and Check Service
+4716	Only jobs from your own repository. Jobs from other people’s forks are refused.
+4717	The runner starts a script of yours before each job ({0}), so the lock against other people’s forks isn’t set.
+4718	This repository has no runner yet. The guide below connects this PC.
+4719	The pull requests couldn’t be loaded: {0}
+4720	The setup status couldn’t be loaded: {0}
+4721	Strata is running already.
+4722	Strata is starting and loading its model…
+4723	Starting Strata ({0}) in the background. Press Refresh in a moment.
+4724	Strata stopped ({0})
+4725	Strata stopped
+4726	Strata starts by itself now
+4727	Strata no longer starts by itself
+4728	{0} shows as @{1} on GitHub
+4729	{0} uses {1} now
+4730	Strata starts by itself with the profile {0} ({1}).
+4731	Strata starts by itself with the profile {0}.
+4732	Starting Strata ({0}) in the background…
+4733	Strata in the background: {0}
+4734	Running…
+4735	Review posted on pull request #{0}
+4736	The review failed
+4737	Pick a model or type its name first.
+4738	Stopping the review…
+4739	The model server answers (version {0}, {1} models)
+4740	The model server doesn’t answer: {0}
+4741	Strata answers ({0} model loaded)
+4742	Strata answers ({0} models loaded)
+4743	Strata doesn’t answer at {0}
+4744	Settings are back to their defaults. The bot’s name and the usernames stayed.
+4745	Saved on GitHub: {0}
+4746	Cleared: {0}
+4747	GitHub opens in your browser. Press Refresh here when you are done.
+4748	The runner service is up to date
+4749	{0} ctx
+4750	Model Server Offline
+4751	Strata: stopped
+4752	No Strata Address in Settings
+4753	Cloud
+4754	PC + Cloud
+4755	None yet
+4756	No model picked
+4757	Auto-Fix
+4758	Start it on this PC, or save an API key in Settings, then press Refresh.
+4759	Typed by hand: not in the provider’s list
+4760	Loaded
+4761	Profile: {0}
+4762	Click Use Model to pick it and wake Strata
+4763	Billed to your key
+4764	{0} more cloud models match: type more of the name.
+4765	{0} model
+4766	{0} more: search for the one you want.
+4767	A model that isn’t listed: type cloud/{0}/ and its name in the search box.
+4768	{0} already has a saved address: saving again replaces it.
+4769	{0} already has a key ending in {1}: saving again replaces it.
+4770	{0} already has a key: saving again replaces it.
+4771	Get a key at:
+4772	For: {0}
+4773	No Key
+4774	Remove the {0} key?
+4775	ComedyAgent forgets the key, and roles that use a {0} model go back to automatic. The key itself stays valid: delete it at {1} to switch it off for good.
+4776	Auto-start isn’t set up yet
+4777	Strata Running · {0}
+4778	Strata Stopped · {0}
+4779	Auto-Start Ready
+4780	Manual
+4781	ComedyAgent doesn’t start Strata: start it yourself before a review.
+4782	ComedyAgent starts Strata only when a review needs it.
+4783	Configured
+4784	No runner on this PC yet
+4785	Jobs from other people’s forks aren’t refused here yet: press Lock and Check Service.
+4786	GitHub CLI (gh) couldn’t list the runners.
+4787	Stop Strata?
+4788	It finishes what it is answering, then stops. You can wake it again any time.
+4789	Remove auto-start?
+4790	Strata no longer starts when you sign in. You can set it up again any time.
+4791	Username for {0}
+4792	Use a {0} model?
+4793	The code a review or fix reads (the changes of each pull request, and files around them) is sent to {0}, which bills your key.
+4794	The code a review or fix reads (the changes of each pull request, and files around them) is sent to {0} at {1}.
+4795	{0} picks its model by itself again
+4796	Post the review on pull request #{0}?
+4797	Its notes go on the changed lines, and ComedyAgent’s summary comment is updated.
+4798	The preview is ready
+4799	Review Mode: {0}
+4800	Hybrid
+4801	Deep
+4802	Auto-Fix is on
+4803	Auto-Fix is off
+4804	Strata starts by itself when you sign in
+4805	Strata no longer starts when you sign in
+4806	Reviews wake Strata when they need it
+4807	Reviews don’t wake Strata
+4808	All settings saved
+4809	Reset the settings?
+4810	The server addresses, the review mode, the model settings and the port go back to their defaults. The bot’s name, the usernames and the API keys stay.
+4811	Clear the GitHub variables?
+4812	COMEDY_AGENT_MODEL and COMEDY_AGENT_REVIEW_MODE are deleted from the repository, so every review uses the settings of this app.
+4813	No GitHub variables to clear
+4814	No GitHub repository found
+4815	Type Strata’s address first.
+4816	Pick a model first.
+4817	A review is running already.
+4818	Changes in a folder have no pull request to post to: pick a pull request first.
+4819	Stopped by user
+4820	Save an API key for {0} first (Settings, API keys).
+4821	The model server doesn’t answer at {0}: {1}
+4822	Strata isn’t running at {0}, and starting it is turned off in the ComedyAgent app’s Settings.
+4823	Strata isn’t running at {0}, and ComedyAgent can’t start it: {1}.
+4824	Strata couldn’t be started ({0}).
+4825	Strata couldn’t be started: {0}
+4826	Strata has no address in Settings.
+4827	ComedyAgent can’t start Strata: {0}.
+4828	ComedyAgent can’t stop Strata: {0}.
+4829	Strata’s command line (strata) isn’t on this PC.
+4830	No saved Strata profile to stop
+4832	No saved Strata profile serves {0}. Save one in Strata, then pick the model again.
+4833	No saved Strata profile for {0}
+4834	The Scheduled Task “{0}” is removed.
+4835	The LaunchAgent {0} is removed.
+4836	Strata’s background service ({0}) is removed.
+4837	Strata starts with your desktop, with the profile {0}.
+4838	{0} says this key isn’t valid (HTTP {1}).
+4839	The key is saved, but it couldn’t be checked: {0}
+4840	“{0}” isn’t a provider ComedyAgent knows.
+4841	Paste the API key for {0} first.
+4842	Windows took too long to encrypt or decrypt the key.
+4843	Type the server’s address first.
+4844	Replace {0} in the address with your own value first.
+4845	“{0}” isn’t an address.
+4846	The address can’t hold a name or password.
+4847	The address has to start with https:// (http:// only works for this PC or your own network), so the key is never sent in the clear.
+4848	“{0}” isn’t a provider.
+4849	ComedyAgent can’t talk to {0} yet.
+4850	An API key has no spaces or special characters. Copy it again.
+4851	The lock on this PC needs a folder without a space in its path, and {0} has one.
+4852	Runner not configured
+4853	1. Open https://github.com/{0}/settings/actions/runners/new and pick Windows x64. A registration token also comes from this command:
+4854	2. Make a folder for the runner outside the repository, then download and check the newest actions-runner-win-x64 zip from GitHub’s runner page:
+4855	3. Set it up with the comedy-agent label, so only ComedyAgent’s jobs run on this PC:
+4856	4. Install and start the Windows service with this command (update.bat does it too). It also writes COMEDY_AGENT_CONFIG into .env. To try the runner first, run .\run.cmd instead.
+4857	5. Your model server has to be running (or a role uses a cloud model), and Node.js 20 or newer and GitHub CLI (gh) have to be on PATH.
+4858	1. Open https://github.com/{0}/settings/actions/runners/new and pick macOS (ARM64 or x64).
+4859	2. Make a folder for the runner, then download and unpack the official runner archive in it:
+4860	3. Set it up with the comedy-agent label:
+4861	4. Try it with ./run.sh, or install it as a launchd service of your user:
+4862	5. Your model server has to be running (or a role uses a cloud model), and Node.js 20 or newer and gh have to be installed and on PATH.
+4863	1. Open https://github.com/{0}/settings/actions/runners/new and pick Linux (x64 or ARM64).
+4864	4. Try it with ./run.sh, or install it as a systemd service:
+4865	ComedyAgent[bot] GitHub App by Hand
+4866	The easy way is Create GitHub App above (or npm run agent:create-app): it makes ComedyAgent[bot] from a GitHub App manifest and saves the secrets COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY. By hand it goes like this:
+4867	1. Open https://github.com/settings/apps/new
+4868	2. GitHub App name: ComedyAgent. If someone has it already, pick another one, like ComedyAgent-1-7x2: GitHub adds [bot] to it by itself.
+4869	3. Homepage URL: https://github.com/{0}. Turn off Webhook → Active.
+4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
+4871	5. Click Create GitHub App, write down the App ID, make a private key (.pem), and install the app on {0} only.
+4872	6. Save both as secrets of the repository:
+4873	Pin or unpin this chat
+4874	Search chats by words or #tag: /search <query>
+4875	Move a chat to Recently Deleted: /delete [id]
+4876	Manage saved API keys: /keys, /keys add <provider>, /keys remove <provider>
+4877	Manage long-term memories: /memory [search|add|delete|export|import]
+4878	an earlier chat around message {0}
+4879	an earlier chat
+4880	Encrypted with Windows (DPAPI) so it only opens on this PC, in a file only you, SYSTEM (the runner service) and administrators can read.
+4881	Kept in a file only your account can read (like the GitHub CLI without a keychain). It isn’t encrypted.
+4882	words or #tag
+4883	Create the ComedyAgent GitHub App
+4884	Register {0} on GitHub
+4885	GitHub opens with the permissions for {0} filled in. Click {1} there, and GitHub sends you back here.
+4886	Permissions: {0}. No webhooks, and only its owner can install it.
+4887	Continue to GitHub
+4888	Bot Account
+4889	App ID
+4890	Commit Email
+4891	Repository Secrets
+4892	{0} and {1} are saved
+4893	Not saved: see the notes below
+4894	Repository Variable
+4895	{0} is saved
+4896	Saved in {0}
+4897	Notes
+4898	Step 2: Install {0} on {1}
+4899	your repository
+4900	On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, ComedyAgent’s comments, reviews, commits and pull requests come from {3}.
+4901	App Registered
+4902	Setup Failed
+4903	This setup isn’t open any more
+4904	GitHub came back for a setup this PC isn’t waiting for. Start the setup again.
+4905	GitHub came back for a setup this PC isn’t waiting for. Start it again on the GitHub Setup tab.
+4906	{0} is registered
+4907	Couldn’t finish making the GitHub App
+4908	The secrets are saved in {0}.
+4909	Install {0} with the button below.
+4910	The repository secrets couldn’t be saved with the GitHub CLI ({0}). Set {1} and {2} yourself.
+4911	The repository variable {0} couldn’t be set ({1}).
+4912	No GitHub repository was found, so the secrets weren’t saved on GitHub.
+4913	The settings file on this PC couldn’t be updated ({0}).

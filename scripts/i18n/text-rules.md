@@ -172,6 +172,24 @@ In the code: `saveFile` (`public/savefile.js`) says what became of a file. Show 
   Jokes, the chess opponent's chatter and what you say to the AI may be looser: those numbers are on a `free` line of
   `kinds.tsv`.
 
+## 11. The terminal
+
+The terminal (`comedy`, `cli.js` and `lib/cli-ui.js`) stays in English: the user chose that (roadmap item 38). Everything
+else here counts for it too, because a person reads it the same way: the apostrophe ’, couldn’t and not "could not",
+“quotes” around a name, … and →, one word for one thing, no full stop after a short note, Title Case for a heading or a
+label (`Next Step`, `Working Folder → …`), names as their owners write them.
+
+Two things only the terminal has:
+
+- **A question ends with `(y/N): `**, always the same way, so you know what to type. One that offers "always" ends with
+  `(y/a/N): `.
+- **What has to be typed stays as it is typed**: `comedy codegraph index`, `/mode plan`, `ollama:qwen3:8b`. Quote marks
+  around a command may stay straight (`run "comedy trust"`); around a name they are “curly”.
+
+`node scripts/i18n/terminal.mjs` finds the texts the terminal prints (what goes to `console.log`, `say`, an ask…) and
+checks them; `scripts/checks/terminal-text.test.mjs` runs it. Text only the models read (tool descriptions, prompts, tool
+results) is never given to those, so it is left alone.
+
 ## Adding a text
 
 1. Decide what it is (rule 1) and write it.

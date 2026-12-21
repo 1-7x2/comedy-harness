@@ -4452,3 +4452,368 @@
 4545	Semua obrolan diekspor → {0}
 4546	{0} dilewati
 4547	Versi terminal tidak ada di salinan ini. Pasang lagi Comedy Harness untuk mendapatkannya kembali.
+4548	Tangkapan Layar di Dokumen
+4549	Belum selesai: tes yang kamu minta belum ditulis atau dijalankan.
+4550	Belum selesai: jalannya terakhir setelah perubahan gagal (lihat di atas).
+4551	Belum dicek: perubahannya belum dijalankan. Jalankan `{0}` untuk mengeceknya.
+4552	Belum selesai: {0} diganti namanya menjadi {1}, tapi masih dipakai di {2}.
+4553	Belum selesai: {0} diganti namanya, tapi masih dipakai di {1}.
+4554	Tinjau PR
+4555	Penyiapan GitHub
+4556	Mengecek server model…
+4557	Jalankan Strata di Latar Belakang
+4558	Bangunkan
+4559	Peninjau Aktif
+4560	Tidak Ada
+4561	Model Peninjau
+4562	Semua model yang bisa kamu pakai: yang ada di PC ini, profil Strata yang tersimpan, dan model dari penyedia yang kunci API-nya tersimpan. Klik model untuk beralih ke model itu, atau @ Nama Pengguna di kartunya untuk mengatur nama yang ditampilkan GitHub, bukan nama lengkapnya.
+4563	Bangunkan Strata
+4564	Semua Peran
+4565	Peninjau
+4566	Pemeriksa
+4567	Cari Model atau @Nama Pengguna
+4568	Pakai Bawaan
+4569	Mode Tinjauan
+4570	Hibrida (Otomatis + Model)
+4571	Mendalam (4 Peninjau)
+4572	Hanya Otomatis
+4573	Jalankan Tinjauan
+4574	Lihat dulu apa yang akan dikatakan ComedyAgent, atau kirim catatan dan ringkasannya ke pull request.
+4575	Muat Ulang PR
+4576	Sasaran
+4577	Perubahan di Folder Ini (branch ini dan yang belum di-commit, dibandingkan dengan main)
+4578	Pratinjau Uji Coba
+4579	Kirim Tinjauan ke PR GitHub
+4580	Kemajuan
+4581	Diam
+4582	Tinjauan yang Ditampilkan
+4583	Simpan Pengaturan
+4584	Nama Pengguna Model (yang ditampilkan GitHub)
+4585	Beri model nama pendek, seperti comedy-4b. Tinjauan, komentar, dan commit di GitHub lalu menampilkan nama itu, bukan nama lengkapnya. Ini juga berfungsi saat Strata dihentikan.
+4586	Model (dari daftar, atau nama apa pun)
+4587	Nama Pengguna di GitHub
+4588	Atur Nama Pengguna
+4589	Kunci API
+4590	Pakai model cloud di samping model di PC ini: simpan kunci penyedia dan modelnya muncul di bawah Model. Model cloud hanya berjalan saat kamu memilihnya. Kode yang dibaca tinjauan atau perbaikan lalu dikirim ke penyedia itu, yang menagih kuncimu.
+4591	Kunci API
+4592	Tempel kuncinya
+4593	Simpan & Cek
+4594	Alamat Server
+4595	Muat Ulang Strata
+4596	Alamat Server Model
+4597	Uji
+4598	Alamat Strata (kosongkan untuk mematikan Strata)
+4599	Uji Strata
+4600	Profil Strata
+4601	Otomatis (yang ada di port ini)
+4602	Berapa Lama Menunggu Strata (detik)
+4603	Jalankan Strata Saat Kamu Masuk
+4604	Strata berjalan di latar belakang setelah setiap PC dinyalakan ulang, tanpa jendela (Scheduled Task di Windows, LaunchAgent di macOS, unit pengguna systemd di Linux).
+4605	Bangunkan Strata Saat Tinjauan Membutuhkannya
+4606	Jika Strata berhenti atau macet, runner menjalankannya lagi dan menunggu sampai modelnya dimuat.
+4607	Strata di Latar Belakang
+4608	Mengecek Strata…
+4609	Siapkan Mulai Otomatis
+4610	Hentikan Strata
+4611	Hapus Tugas
+4612	Tinjauan, Perbaikan Otomatis & Model
+4613	Hibrida (pengecekan dan model)
+4614	Mendalam (empat peninjau dengan alat)
+4615	Hanya Otomatis (pengecekan, tanpa model)
+4616	Alat untuk Peninjau
+4617	Otomatis (aktif di Mendalam, mati di Hibrida)
+4618	Aktif (saat model bisa memakai alat)
+4619	Mati (tercepat: hanya perubahan dan kode di sekitarnya)
+4620	Memperbaiki masalah yang sudah dipastikan dan pengecekan yang gagal di branch pull request (model kecil harus memastikannya dua kali). Mati: tidak ada pull request yang diperbaiki otomatis. Untuk satu saja, pakai label “no auto-fix” di GitHub, atau “no review” untuk melewatinya sepenuhnya.
+4621	Otomatis (mati untuk tinjauan, aktif untuk perbaikan)
+4622	Aktif (untuk model yang bisa berpikir)
+4623	Mati (tercepat)
+4624	Jendela Konteks
+4625	Otomatis (menyesuaikan perubahan dan model)
+4626	Suhu (0 sampai 2)
+4627	Berapa Lama Menunggu Model (detik)
+4628	Model untuk Setiap Peran
+4629	Identitas Bot & Variabel GitHub
+4630	Nama di Commit
+4631	Sebutan
+4632	Email di Commit (agar GitHub menghitungnya untuk bot)
+4633	Simpan Model & Mode sebagai Variabel GitHub
+4634	Hapus Variabel GitHub
+4635	Aplikasi Ini & Runner
+4636	Port Aplikasi Ini (mulai dari peluncuran berikutnya)
+4637	Folder Runner (kosong: dicari sendiri)
+4638	C:\actions-runner atau ~/actions-runner
+4639	Simpan Semua Pengaturan
+4640	Aplikasi GitHub ComedyAgent[bot]
+4641	Buat Aplikasi GitHub pribadi dengan dua klik: tinjauan, catatan, commit, dan pull request lalu datang dari ComedyAgent[bot], dan pengecekan berjalan di sana.
+4642	Nama Aplikasi GitHub
+4643	Buat Aplikasi GitHub
+4644	Runner dan Layanan Latar Belakang
+4645	Layanan Runner
+4646	Pasang / Jalankan Layanan
+4647	Siapa yang Bisa Memakai PC Ini
+4648	Panduan Menyiapkan Runner
+4649	Aplikasi GitHub Secara Manual
+4650	Konfirmasi
+4651	Lanjutkan
+4652	Server Model {0}
+4653	Server Model Daring
+4654	Strata: mati
+4655	Strata · {0} model
+4656	Strata · {0} model
+4657	Strata di {0}
+4658	Setiap peran memakai {0}.
+4659	Dipilih sendiri: {0}. Klik model untuk mempertahankannya.
+4660	{0} memakai {1}.
+4661	{0} memakai model Semua Peran ({1}). Klik model untuk mengatur model khusus untuknya.
+4662	Server model tidak menjawab di {0}
+4663	Belum ada model
+4664	Kosongkan kotak pencarian untuk melihat semua model.
+4665	Unduh model dengan server modelmu, simpan profil Strata, atau simpan kunci API di Pengaturan. Lalu tekan Muat Ulang.
+4666	Dipilih
+4667	Di VRAM ({0})
+4668	Berhenti (profil tersimpan)
+4669	GitHub menampilkan nama ini, bukan nama lengkap model. Klik untuk mengubahnya.
+4670	Jalankan profil Strata {0} di latar belakang
+4671	@ Ganti Nama
+4672	@ Nama Pengguna
+4673	Nama yang ditampilkan GitHub, bukan nama lengkap model ini
+4674	Aktif
+4675	Pakai Model
+4676	Tampilkan
+4677	Kunci API (kosongkan jika server tidak memerlukannya)
+4678	{0} tersimpan
+4679	Kunci {0} dihapus. Kembali ke otomatis: {1}
+4680	Kunci {0} dihapus
+4681	Penyedia tidak bisa dimuat: {0}
+4682	Kunci {0} tersimpan: {1} model ada di daftar di bawah Model
+4683	Mode: {0} · Peninjau: {1} · Pemeriksa: {2}
+4684	Belum ada nama pengguna. Pilih model di atas, atau klik @ Nama Pengguna di kartunya.
+4685	Klik untuk mengubahnya
+4686	{0} menampilkan nama lengkapnya lagi di GitHub
+4687	Strata Mati
+4688	Ketik alamatnya di atas untuk memakainya.
+4689	Strata Berjalan
+4690	Strata Berjalan · Mulai Otomatis Siap
+4691	Strata Berjalan · Manual
+4692	{0} · profil {1} · Strata tidak terpasang di sini
+4693	{0} · profil {1}
+4694	{0} · Strata tidak terpasang di sini
+4695	Perbarui Mulai Otomatis
+4696	Strata mati: tidak punya alamat.
+4697	Strata berjalan di latar belakang saat kamu masuk, dengan profil {0}. Jika nanti berhenti, ComedyAgent membangunkannya.
+4698	Strata: {0}
+4699	Mati di Pengaturan
+4700	Otomatis ({0})
+4701	{0} memakai model Semua Peran lagi
+4702	Semua pengaturan ComedyAgent, tersimpan di {0}. Runner di PC ini membacanya untuk setiap tinjauan.
+4703	{0} token (khusus)
+4704	Hubungkan PC ini ke GitHub sebagai runner: pull request lalu ditinjau di sini, dan komentar {0} dijawab di sini, dengan model yang kamu pilih.
+4705	Otomatis ({0})
+4706	{0} token
+4707	Runner dan Layanan Latar Belakang ({0})
+4708	Aktif ({0})
+4709	ID dan kunci privatnya tersimpan sebagai secret repositori ini (COMEDY_AGENT_APP_ID, COMEDY_AGENT_PRIVATE_KEY).
+4710	Tidak Tersedia
+4711	Memakai GITHUB_TOKEN
+4712	Buat Aplikasi GitHub membuat ComedyAgent[bot] dengan dua klik di browsermu. Secret-nya tersimpan di repositori ini, dan kunci privatnya tidak pernah ditulis di PC ini.
+4713	Layanan: {0}
+4714	Cek Layanan
+4715	Kunci dan Cek Layanan
+4716	Hanya pekerjaan dari repositorimu sendiri. Pekerjaan dari fork orang lain ditolak.
+4717	Runner menjalankan skrip milikmu sebelum setiap pekerjaan ({0}), jadi kunci terhadap fork orang lain tidak dipasang.
+4718	Repositori ini belum punya runner. Panduan di bawah menghubungkan PC ini.
+4719	Pull request tidak bisa dimuat: {0}
+4720	Status penyiapan tidak bisa dimuat: {0}
+4721	Strata sudah berjalan.
+4722	Strata sedang dijalankan dan memuat modelnya…
+4723	Menjalankan Strata ({0}) di latar belakang. Tekan Muat Ulang sebentar lagi.
+4724	Strata dihentikan ({0})
+4725	Strata dihentikan
+4726	Strata sekarang berjalan sendiri
+4727	Strata tidak lagi berjalan sendiri
+4728	{0} tampil sebagai @{1} di GitHub
+4729	{0} sekarang memakai {1}
+4730	Strata berjalan sendiri dengan profil {0} ({1}).
+4731	Strata berjalan sendiri dengan profil {0}.
+4732	Menjalankan Strata ({0}) di latar belakang…
+4733	Strata di latar belakang: {0}
+4734	Berjalan…
+4735	Tinjauan dikirim ke pull request #{0}
+4736	Tinjauan gagal
+4737	Pilih model atau ketik namanya dulu.
+4738	Menghentikan tinjauan…
+4739	Server model menjawab (versi {0}, {1} model)
+4740	Server model tidak menjawab: {0}
+4741	Strata menjawab ({0} model dimuat)
+4742	Strata menjawab ({0} model dimuat)
+4743	Strata tidak menjawab di {0}
+4744	Pengaturan kembali ke bawaannya. Nama bot dan nama pengguna tetap.
+4745	Tersimpan di GitHub: {0}
+4746	Dihapus: {0}
+4747	GitHub terbuka di browsermu. Tekan Muat Ulang di sini setelah selesai.
+4748	Layanan runner sudah terbaru
+4749	{0} ctx
+4750	Server Model Luring
+4751	Strata: berhenti
+4752	Tidak Ada Alamat Strata di Pengaturan
+4753	Cloud
+4754	PC + Cloud
+4755	Belum ada
+4756	Belum ada model yang dipilih
+4757	Perbaikan Otomatis
+4758	Jalankan di PC ini, atau simpan kunci API di Pengaturan, lalu tekan Muat Ulang.
+4759	Diketik manual: tidak ada di daftar penyedia
+4760	Dimuat
+4761	Profil: {0}
+4762	Klik Pakai Model untuk memilihnya dan membangunkan Strata
+4763	Ditagihkan ke kuncimu
+4764	{0} model cloud lain cocok: ketik lebih banyak dari namanya.
+4765	{0} model
+4766	{0} lagi: cari yang kamu mau.
+4767	Model yang tidak ada di daftar: ketik cloud/{0}/ dan namanya di kotak pencarian.
+4768	{0} sudah punya alamat tersimpan: menyimpan lagi akan menggantinya.
+4769	{0} sudah punya kunci yang berakhiran {1}: menyimpan lagi akan menggantinya.
+4770	{0} sudah punya kunci: menyimpan lagi akan menggantinya.
+4771	Dapatkan kunci di:
+4772	Untuk: {0}
+4773	Tanpa Kunci
+4774	Hapus kunci {0}?
+4775	ComedyAgent melupakan kuncinya, dan peran yang memakai model {0} kembali ke otomatis. Kuncinya sendiri tetap berlaku: hapus di {1} untuk mematikannya selamanya.
+4776	Mulai otomatis belum disiapkan
+4777	Strata Berjalan · {0}
+4778	Strata Berhenti · {0}
+4779	Mulai Otomatis Siap
+4780	Manual
+4781	ComedyAgent tidak menjalankan Strata: jalankan sendiri sebelum tinjauan.
+4782	ComedyAgent menjalankan Strata hanya saat tinjauan membutuhkannya.
+4783	Sudah Diatur
+4784	Belum ada runner di PC ini
+4785	Pekerjaan dari fork orang lain belum ditolak di sini: tekan Kunci dan Cek Layanan.
+4786	GitHub CLI (gh) tidak bisa menampilkan daftar runner.
+4787	Hentikan Strata?
+4788	Strata menyelesaikan yang sedang dijawabnya, lalu berhenti. Kamu bisa membangunkannya lagi kapan saja.
+4789	Hapus mulai otomatis?
+4790	Strata tidak lagi berjalan saat kamu masuk. Kamu bisa menyiapkannya lagi kapan saja.
+4791	Nama Pengguna untuk {0}
+4792	Pakai model {0}?
+4793	Kode yang dibaca tinjauan atau perbaikan (perubahan setiap pull request, dan file di sekitarnya) dikirim ke {0}, yang menagih kuncimu.
+4794	Kode yang dibaca tinjauan atau perbaikan (perubahan setiap pull request, dan file di sekitarnya) dikirim ke {0} di {1}.
+4795	{0} memilih modelnya sendiri lagi
+4796	Kirim tinjauan ke pull request #{0}?
+4797	Catatannya ditaruh di baris yang berubah, dan komentar ringkasan ComedyAgent diperbarui.
+4798	Pratinjau sudah siap
+4799	Mode Tinjauan: {0}
+4800	Hibrida
+4801	Mendalam
+4802	Perbaikan Otomatis aktif
+4803	Perbaikan Otomatis mati
+4804	Strata berjalan sendiri saat kamu masuk
+4805	Strata tidak lagi berjalan saat kamu masuk
+4806	Tinjauan membangunkan Strata saat membutuhkannya
+4807	Tinjauan tidak membangunkan Strata
+4808	Semua pengaturan tersimpan
+4809	Setel ulang pengaturan?
+4810	Alamat server, mode tinjauan, pengaturan model, dan port kembali ke bawaannya. Nama bot, nama pengguna, dan kunci API tetap.
+4811	Hapus variabel GitHub?
+4812	COMEDY_AGENT_MODEL dan COMEDY_AGENT_REVIEW_MODE dihapus dari repositori, jadi setiap tinjauan memakai pengaturan aplikasi ini.
+4813	Tidak ada variabel GitHub untuk dihapus
+4814	Tidak ada repositori GitHub
+4815	Ketik alamat Strata dulu.
+4816	Pilih model dulu.
+4817	Tinjauan sudah berjalan.
+4818	Perubahan di folder tidak punya pull request untuk dikirimi: pilih pull request dulu.
+4819	Dihentikan oleh pengguna
+4820	Simpan kunci API untuk {0} dulu (Pengaturan, kunci API).
+4821	Server model tidak menjawab di {0}: {1}
+4822	Strata tidak berjalan di {0}, dan menjalankannya dimatikan di Pengaturan aplikasi ComedyAgent.
+4823	Strata tidak berjalan di {0}, dan ComedyAgent tidak bisa menjalankannya: {1}.
+4824	Strata tidak bisa dijalankan ({0}).
+4825	Strata tidak bisa dijalankan: {0}
+4826	Strata tidak punya alamat di Pengaturan.
+4827	ComedyAgent tidak bisa menjalankan Strata: {0}.
+4828	ComedyAgent tidak bisa menghentikan Strata: {0}.
+4829	Baris perintah Strata (strata) tidak ada di PC ini.
+4830	Tidak ada profil Strata tersimpan untuk dihentikan
+4832	Tidak ada profil Strata tersimpan yang melayani {0}. Simpan satu di Strata, lalu pilih modelnya lagi.
+4833	Tidak ada profil Strata tersimpan untuk {0}
+4834	Scheduled Task “{0}” sudah dihapus.
+4835	LaunchAgent {0} sudah dihapus.
+4836	Layanan latar belakang Strata ({0}) sudah dihapus.
+4837	Strata berjalan bersama desktopmu, dengan profil {0}.
+4838	{0} bilang kunci ini tidak berlaku (HTTP {1}).
+4839	Kuncinya tersimpan, tapi tidak bisa dicek: {0}
+4840	“{0}” bukan penyedia yang dikenal ComedyAgent.
+4841	Tempel kunci API untuk {0} dulu.
+4842	Windows terlalu lama mengenkripsi atau mendekripsi kuncinya.
+4843	Ketik alamat server dulu.
+4844	Ganti {0} di alamat dengan nilaimu sendiri dulu.
+4845	“{0}” bukan alamat.
+4846	Alamatnya tidak boleh berisi nama atau kata sandi.
+4847	Alamatnya harus diawali https:// (http:// hanya berfungsi untuk PC ini atau jaringanmu sendiri), agar kuncinya tidak pernah dikirim tanpa enkripsi.
+4848	“{0}” bukan penyedia.
+4849	ComedyAgent belum bisa terhubung ke {0}.
+4850	Kunci API tidak berisi spasi atau karakter khusus. Salin lagi.
+4851	Kunci di PC ini membutuhkan folder tanpa spasi di jalurnya, dan {0} punya spasi.
+4852	Runner belum diatur
+4853	1. Buka https://github.com/{0}/settings/actions/runners/new dan pilih Windows x64. Token pendaftaran juga bisa didapat dari perintah ini:
+4854	2. Buat folder untuk runner di luar repositori, lalu unduh dan cek zip actions-runner-win-x64 terbaru dari halaman runner GitHub:
+4855	3. Siapkan dengan label comedy-agent, agar hanya pekerjaan ComedyAgent yang berjalan di PC ini:
+4856	4. Pasang dan jalankan layanan Windows dengan perintah ini (update.bat juga melakukannya). Perintah ini juga menulis COMEDY_AGENT_CONFIG ke .env. Untuk mencoba runner dulu, jalankan .\run.cmd saja.
+4857	5. Server modelmu harus berjalan (atau ada peran yang memakai model cloud), dan Node.js 20 atau lebih baru serta GitHub CLI (gh) harus ada di PATH.
+4858	1. Buka https://github.com/{0}/settings/actions/runners/new dan pilih macOS (ARM64 atau x64).
+4859	2. Buat folder untuk runner, lalu unduh dan ekstrak arsip runner resmi di dalamnya:
+4860	3. Siapkan dengan label comedy-agent:
+4861	4. Coba dengan ./run.sh, atau pasang sebagai layanan launchd milik penggunamu:
+4862	5. Server modelmu harus berjalan (atau ada peran yang memakai model cloud), dan Node.js 20 atau lebih baru serta gh harus terpasang dan ada di PATH.
+4863	1. Buka https://github.com/{0}/settings/actions/runners/new dan pilih Linux (x64 atau ARM64).
+4864	4. Coba dengan ./run.sh, atau pasang sebagai layanan systemd:
+4865	Aplikasi GitHub ComedyAgent[bot] Secara Manual
+4866	Cara mudahnya adalah Buat Aplikasi GitHub di atas (atau npm run agent:create-app): cara itu membuat ComedyAgent[bot] dari manifest Aplikasi GitHub dan menyimpan secret COMEDY_AGENT_APP_ID dan COMEDY_AGENT_PRIVATE_KEY. Secara manual caranya begini:
+4867	1. Buka https://github.com/settings/apps/new
+4868	2. GitHub App name: ComedyAgent. Jika sudah dipakai orang lain, pilih nama lain, seperti ComedyAgent-1-7x2: GitHub menambahkan [bot] sendiri.
+4869	3. Homepage URL: https://github.com/{0}. Matikan Webhook → Active.
+4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
+4871	5. Klik Create GitHub App, catat App ID-nya, buat kunci privat (.pem), dan pasang aplikasinya hanya di {0}.
+4872	6. Simpan keduanya sebagai secret repositori:
+4873	Sematkan atau lepas sematan obrolan ini
+4874	Cari obrolan dengan kata atau #tag: /search <query>
+4875	Pindahkan obrolan ke Baru Dihapus: /delete [id]
+4876	Kelola kunci API yang tersimpan: /keys, /keys add <provider>, /keys remove <provider>
+4877	Kelola memori jangka panjang: /memory [search|add|delete|export|import]
+4878	obrolan sebelumnya di sekitar pesan {0}
+4879	obrolan sebelumnya
+4880	Dienkripsi dengan Windows (DPAPI) agar hanya bisa dibuka di PC ini, dalam file yang hanya bisa dibaca kamu, SYSTEM (layanan runner) dan administrator.
+4881	Disimpan dalam file yang hanya bisa dibaca akunmu (seperti GitHub CLI tanpa keychain). Tidak dienkripsi.
+4882	kata atau #tag
+4883	Buat Aplikasi GitHub ComedyAgent
+4884	Daftarkan {0} di GitHub
+4885	GitHub terbuka dengan izin untuk {0} yang sudah terisi. Klik {1} di sana, dan GitHub akan membawamu kembali ke sini.
+4886	Izin: {0}. Tanpa webhook, dan hanya pemiliknya yang bisa memasangnya.
+4887	Lanjut ke GitHub
+4888	Akun Bot
+4889	ID Aplikasi
+4890	Email Commit
+4891	Secret Repositori
+4892	{0} dan {1} sudah disimpan
+4893	Tidak disimpan: lihat catatan di bawah
+4894	Variabel Repositori
+4895	{0} sudah disimpan
+4896	Disimpan di {0}
+4897	Catatan
+4898	Langkah 2: Pasang {0} di {1}
+4899	repositorimu
+4900	Di halaman pemasangan GitHub, pilih {0}, pilih {1} lalu klik {2}. Setelah itu, komentar, review, commit, dan pull request ComedyAgent datang dari {3}.
+4901	Aplikasi Terdaftar
+4902	Penyiapan Gagal
+4903	Penyiapan ini sudah tidak terbuka
+4904	GitHub kembali untuk penyiapan yang tidak sedang ditunggu PC ini. Mulai penyiapan lagi.
+4905	GitHub kembali untuk penyiapan yang tidak sedang ditunggu PC ini. Mulai lagi di tab Penyiapan GitHub.
+4906	{0} sudah terdaftar
+4907	Tidak bisa menyelesaikan pembuatan Aplikasi GitHub
+4908	Secret sudah disimpan di {0}.
+4909	Pasang {0} dengan tombol di bawah.
+4910	Secret repositori tidak bisa disimpan dengan GitHub CLI ({0}). Atur {1} dan {2} sendiri.
+4911	Variabel repositori {0} tidak bisa diatur ({1}).
+4912	Tidak ada repositori GitHub yang ditemukan, jadi secret tidak disimpan di GitHub.
+4913	File pengaturan di PC ini tidak bisa diperbarui ({0}).

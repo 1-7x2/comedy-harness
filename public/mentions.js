@@ -43,6 +43,28 @@ export function matching(list, needle, nameOf = (x) => x) {
     .sort((a, b) => Number(b.name === n) - Number(a.name === n) || Number(b.name.startsWith(n)) - Number(a.name.startsWith(n)) || a.i - b.i).map((o) => o.x);
 }
 
+// Every "@" mention in a whole message (outside fenced code blocks and inline code), for the terminal CLI:
+// @src/app.js, @"my docs/Shopping list.txt", @folder/, @skill:good-ui, @rule:COMEDY.md, @chat:"Trip plan", @note:Roses.
+// Email addresses (me@example.com) and lone "@" are ignored. Returns [{ raw, kind, value, quoted, altValue }].
+export function extractMentions(text) {
+  const plain = String(text || '').replace(/```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`/g, (m) => ' '.repeat(m.length));
+  const out = [];
+  const re = /(?:^|[\s([,])@((?:[a-z]+:)?(?:"[^"\n]{1,240}"|[^\s@"`]+))/gi;
+  for (const m of plain.matchAll(re)) {
+    const token = m[1];
+    const km = /^([a-z]+):(.*)$/i.exec(token);
+    const kind = km && MENTION_KINDS.includes(km[1].toLowerCase()) ? km[1].toLowerCase() : '';
+    const body = kind ? km[2] : token;
+    const quoted = body.length >= 2 && body.startsWith('"') && body.endsWith('"');
+    let value = quoted ? body.slice(1, -1).trim() : body.replace(/[,;:!?)\]]+$/, '');
+    if (!value || (!quoted && /^\.+$/.test(value))) continue;
+    const altValue = !quoted && /\.+$/.test(value) ? value.replace(/\.+$/, '') : '';
+    const raw = `@${kind ? `${kind}:` : ''}${quoted ? `"${value}"` : value}`;
+    out.push({ raw, kind, value, quoted, altValue });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ another chat
 const WHO = { user: 'USER', assistant: 'ASSISTANT' };
 const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();

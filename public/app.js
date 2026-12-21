@@ -1,5 +1,5 @@
 // Comedy Harness — browser app.
-import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
+import { PROVIDERS, PROVIDER_MAP, GUESS_VISION } from '/providers.js';
 import { turnLog, turnReads, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
 import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
 import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
@@ -8,14 +8,15 @@ import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmo
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
 import { fileTitle } from '/filename.js';
-import { osWords, hasWsl, joinIn } from '/os.js';
+import { osWords, hasWsl, joinIn, envLine as formatEnvLine } from '/os.js';
 import { forVision } from '/topng.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
 import { initByKeys, sayAloud, cursorLater } from '/bykeys.js';
 import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
-import { findJokeTags } from '/tonetag.js';
-import { needsDate, dateNote } from '/datenote.js';
+import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
+import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
+import { CHAT_MODE_BASE, CHAT_MODE_DESKTOP, CHAT_MODE_MEDIA } from '/toolparity.js';
 import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
 import { readSettings, findSettings } from '/settingsfind.js';
@@ -31,7 +32,7 @@ import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands
 import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } from '/mentions.js';
 import { buildHandoffDraft } from '/handoff.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
-import { deliverablesOf, deliverablesHtml, turnDiffHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
+import { deliverablesOf, deliverablesHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
 import { bootPart, bootGone } from '/boot.js';
 import { branchOf, refreshBranch, forgetBranch, chipTitle, openBranchMenu } from '/branchchip.js';
@@ -49,20 +50,20 @@ import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/pr
 import { asksAbout, abilityNote } from '/abilities.js';
 import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
 import { detectLang, isStopword } from '/plugins/lang.js';
-import { openImageViewer, SENT_HINT, viewerActs } from '/annotate.js';
+import { openImageViewer, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
 import { saveFile } from '/savefile.js';
 import { createNotices, recentHtml } from '/notices.js';
 import { MAX_TEXT, cutText, cutNote } from '/cuttext.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
-import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, webPictureItem, pictureSheet } from '/genuiview.js';
+import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, pictureSheet } from '/genuiview.js';
 import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES_RULE, PICTURES_RULE_LEAN, WITH_PICTURES_NOTE, picturesForEach, wantsPictures, pictureQuery, finishPictures, pictureNames, plainPictures, picturesNote } from '/webpics.js';
 import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackName, NAME_PROMPT } from '/projects.js';
 import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectnotes.js';
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
 import { showCalc } from '/calclang.js';
-import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
+import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
 import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, GIT_RULE, GIT_RULE_LEAN } from '/integrity.js';
@@ -106,13 +107,22 @@ import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, review
 import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
 import { steerNote, hasSteer, parseDelivery, joinsJob } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
-import { testCounts, prCheckCounts } from '/checks.js';
+import { testCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
 import { DATA_RULE, DATA_RULE_LEAN, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
-import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE, findFileRefs, parseFileRef, resolveRef } from '/turnend.js';
+import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE } from '/turnend.js';
+import { createChatLinks } from '/chatlinks.js';
+import { CHAT_PICTURES, createViewers } from '/viewers.js';
+import { createPrWatch } from '/prwatch.js';
+import { MUST_ASK_TEXT, planNotesMessage, createAskCards } from '/askcards.js';
+import { createNotesFlow } from '/notesflow.js';
+import { createStudioFlow } from '/studioflow.js';
+import { createSettingsPanes } from '/settingspanes.js';
+import { createRewind } from '/rewind.js';
 import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
 import { railSpot } from '/railspot.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
+import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from '/mcpprompts.js'; // MCP prompts as "/" commands, read as the terminal reads them
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
@@ -182,6 +192,8 @@ function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCod
 // ------------------------------------------------------------------ internet tone tags & slang
 // The system prompt explains tone tags in general; on top of that, every user message that uses one
 // gets a short reading note, so even small local models don't take "/s" literally.
+// Kept here for the composer highlighter and scripts/checks (commands.test.mjs, message-box.test.mjs); SLANG,
+// TONE_GUIDE, stripToneTags and toneNote live in public/tonetag.js (shared with cli.js).
 const TONE_TAGS = {
   s: 'sarcastic', sarc: 'sarcastic', j: 'joking', hj: 'half-joking', srs: 'serious', nsrs: 'not serious', lh: 'lighthearted',
   gen: 'genuine', g: 'genuine', genq: 'genuine question', pos: 'positive tone', neg: 'negative tone', neu: 'neutral tone',
@@ -191,28 +203,9 @@ const TONE_TAGS = {
   cb: 'clickbait', q: 'quoting someone', ot: 'off-topic', lu: 'a little upset', nf: 'not forced', nbr: 'not being rude',
   npa: 'not passive-aggressive', pa: 'passive-aggressive', pc: 'positive connotation', nc: 'negative connotation', ref: 'a reference',
 };
-const SLANG = {
-  lol: 'laughing', lmao: 'laughing hard', lmfao: 'laughing really hard', rofl: 'laughing hard', fr: 'for real', frfr: 'for real, seriously',
-  ngl: 'not gonna lie', tbh: 'to be honest', tbf: 'to be fair', imo: 'in my opinion', imho: 'in my humble opinion', iirc: 'if I remember correctly',
-  afaik: 'as far as I know', idk: 'I don’t know', idc: 'I don’t care', smh: 'shaking my head (disappointed)', ikr: 'I know, right?',
-  iykyk: 'if you know, you know', istg: 'I swear to god', ong: 'on god (I swear)', deadass: 'seriously', lowkey: 'kind of / quietly',
-  // Everyday words that are also slang (bet, cap, mid, based, cope, ratio, npc) are left to the system prompt.
-  highkey: 'very / openly', 'no cap': 'no lie, for real', sus: 'suspicious', 'touch grass': 'go outside, you are too online',
-  'skill issue': 'you just need to get better (teasing)', rizz: 'charm', delulu: 'delusional (playfully)', 'it’s giving': 'it has the vibe of',
-  slay: 'did great', slayed: 'did great', goated: 'the best', bussin: 'really good', yapping: 'talking a lot',
-  brainrot: 'silly low-effort internet content', 'main character energy': 'acting like the star of the story',
-  wdym: 'what do you mean', wyd: 'what are you doing', hbu: 'how about you', nvm: 'never mind', tysm: 'thank you so much',
-  ty: 'thank you', yw: 'you’re welcome', btw: 'by the way', fyi: 'for your information', irl: 'in real life', tldr: 'too long, didn’t read (summary)',
-  pov: 'point of view (sets up a scenario)', ftw: 'for the win', asf: 'very', ykwim: 'you know what I mean', ofc: 'of course', omw: 'on my way',
-  brb: 'be right back', gg: 'good game / it’s over', ez: 'easy', xd: 'laughing', '💀': 'dying of laughter (not literally)',
-  '😭': 'laughing or overwhelmed (often not actually sad)', '🗿': 'deadpan, unimpressed', '🙏': 'please or thank you',
-};
 const TONE_RE = /(^|[\s(“"'])\/([a-z]{1,5})(?=\s*(?:$|[).,!?;:…”"'*~]|\/[a-z]|[A-Z](?![:\\/])|\p{Extended_Pictographic}))/gmu;
 // Lines that look like shell commands: their /s, /q, /f are switches, not tone tags.
 const CMD_LINE = /^\s*(?:[>$#]\s*)?(cmd|del|erase|rd|rmdir|dir|copy|xcopy|robocopy|move|shutdown|taskkill|tasklist|sfc|chkdsk|ipconfig|netsh|findstr|attrib|icacls|schtasks|reg|wmic|format|start|choice|timeout|ping|tracert|net|sc|bcdedit|dism|diskpart|msiexec|powershell|pwsh|setx|where|tree|type|ren|cipher|takeown|runas|gpupdate|certutil|cscript|wscript)\b|\b(cmd|del|rd|rmdir|xcopy|robocopy|shutdown|taskkill|tasklist|sfc|chkdsk|ipconfig|netsh|findstr|attrib|icacls|schtasks|wmic|bcdedit|dism|diskpart|msiexec|setx|takeown|gpupdate|certutil|cscript|wscript)(\.exe)?\s+\S*\/[a-z]/i;
-const SLANG_WORDS = Object.keys(SLANG).filter((k) => /^[\p{L}’ ]+$/u.test(k));
-const SLANG_EMOJI = Object.keys(SLANG).filter((k) => !SLANG_WORDS.includes(k));
-const SLANG_RE = new RegExp(`(^|[^\\p{L}\\p{N}_-])(${SLANG_WORDS.sort((a, b) => b.length - a.length).map((k) => k.replace(/’/g, '[’\']').replace(/ /g, '\\s+')).join('|')})(?=$|[^\\p{L}\\p{N}_-])`, 'giu');
 
 // Tone tags in prose (not in code, not in command lines), with their positions. /j and /hj count anywhere in a message,
 // also in the middle of a sentence or straight after a word (public/tonetag.js); the others end a sentence.
@@ -234,226 +227,19 @@ function findToneTags(text) {
   for (const x of findJokeTags(text)) out.push({ ...x, meaning: TONE_TAGS[x.tag] });
   return out.sort((a, b) => a.start - b.start);
 }
-const stripToneTags = (text) => { let t = String(text || ''); for (const x of findToneTags(t).reverse()) t = t.slice(0, x.start) + t.slice(x.end); return t; };
-function toneNote(text) {
-  if (!text || text.length > 4000) return '';
-  const tags = [...new Map(findToneTags(text).map((x) => [x.tag, x])).values()];
-  const prose = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ');
-  const slang = new Map();
-  if (prose.length < 1500) {
-    for (const mt of prose.matchAll(SLANG_RE)) { const k = mt[2].toLowerCase().replace(/'/g, '’').replace(/\s+/g, ' '); if (SLANG[k] && slang.size < 6) slang.set(k, SLANG[k]); }
-    for (const e of SLANG_EMOJI) if (prose.includes(e) && slang.size < 6) slang.set(e, SLANG[e]);
-  }
-  if (!tags.length && !slang.size) return '';
-  const parts = [
-    ...tags.map((x) => `“/${x.tag}” = ${x.meaning}${x.tag === 's' || x.tag === 'sarc' ? ', so they mean the opposite of what they literally wrote' : ''}`),
-    ...[...slang].map(([k, v]) => `“${k}” = ${v}`),
-  ];
-  return `[Reading guide added by Comedy Harness, not typed by the user: ${parts.join('; ')}.]`;
-}
-// ------------------------------------------------------------------ links the user types
-// Full links (https://…, www.…) and bare domains with a common ending (example.com, site.io/path).
-// File names like server.js or notes.md don't match because .js / .md aren't in the list.
-// (LINK_RE and findLinks: public/turnloop.js, the CLI opens the same links)
-const linkState = new Map(); // href -> true (real site) | false (doesn't exist) ; missing = not checked yet
-const linkWaiting = new Set();
-let linkTimer = 0;
-// Asks the server (DNS lookup) which links are real, then recolors every link on screen.
-function checkLinks(hrefs) {
-  const todo = [...new Set(hrefs)].filter((h) => !linkState.has(h) && !linkWaiting.has(h));
-  if (!todo.length) return;
-  todo.forEach((h) => linkWaiting.add(h));
-  clearTimeout(linkTimer);
-  linkTimer = setTimeout(async () => {
-    const batch = [...linkWaiting]; linkWaiting.clear();
-    try {
-      const r = await api('/api/link-check', { method: 'POST', body: JSON.stringify({ urls: batch }) });
-      for (const h of batch) linkState.set(h, !!r.results?.[h]);
-    } catch { /* offline or server busy: leave them uncolored */ }
-    paintLinks();
-    renderInputMirror();
-  }, 250);
-}
-function linkClass(href) { const st = linkState.get(href); return st === true ? ' real' : st === false ? ' dead' : ''; }
-function paintLinks(root = document) {
-  const want = [];
-  for (const a of $$('.ulink', root)) {
-    const st = linkState.get(a.dataset.href);
-    a.classList.toggle('real', st === true);
-    a.classList.toggle('dead', st === false);
-    if (st === undefined) want.push(a.dataset.href);
-  }
-  if (want.length) checkLinks(want);
-}
-// ---- Full paths in answers (C:\...\Calculator App, a file the AI made) are links: red, like a web link, once the
-// server says the path exists, and a click shows it in File Explorer (a folder opens, a file is selected; nothing
-// runs). Code blocks are left alone (they hold commands).
-const pathState = new Map(); // path -> 'dir' | 'file' | null
-const pathWaiting = new Set(); let pathTimer = null;
-const PATH_RE = /[A-Za-z]:[\\/][^\n<>"|?*`]*/g;
-// "C:\Users\me\Calculator App, then open it": the longest part that exists, cut at a word or punctuation.
-function pathCandidates(raw) {
-  const trim = (x) => x.replace(/[\s.,;:!?)\]'"]+$/, '');
-  const out = []; let t = trim(raw);
-  for (let k = 0; k < 10 && t.length > 3; k++) {
-    out.push(t);
-    const cut = Math.max(t.lastIndexOf(' '), t.lastIndexOf(','), t.lastIndexOf('('));
-    if (cut <= 3) break;
-    t = trim(t.slice(0, cut));
-  }
-  return out;
-}
-function checkPaths(paths) {
-  for (const p of paths) if (!pathState.has(p)) pathWaiting.add(p);
-  if (!pathWaiting.size) return;
-  clearTimeout(pathTimer);
-  pathTimer = setTimeout(async () => {
-    const batch = [...pathWaiting].slice(0, 200); for (const p of batch) pathWaiting.delete(p);
-    try { const r = await api('/api/fs/paths', { method: 'POST', body: JSON.stringify({ paths: batch }) }); for (const p of batch) pathState.set(p, r.paths?.[p] || null); }
-    catch { for (const p of batch) pathState.set(p, null); }
-    paintPaths(document);
-  }, 200);
-}
-function paintPaths(root = document) {
-  paintFileRefs(root); // file:line references first, so a full path with a line becomes one link
-  const boxes =[...(root.matches?.('.md, .studio') ? [root] : []), ...$$('.msg.assistant .md:not(.typing-live), .studio', root)];
-  const want = [];
-  for (const box of boxes) {
-    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('pre, a, .plink, button, textarea, input') ? NodeFilter.FILTER_REJECT : /[A-Za-z]:[\\/]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
-    const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
-    for (const node of nodes) {
-      const text = node.nodeValue; const parts = []; let at = 0;
-      for (const m of text.matchAll(PATH_RE)) {
-        const cands = pathCandidates(m[0]);
-        const hit = cands.find((c) => pathState.get(c));
-        if (!hit) { if (cands.some((c) => !pathState.has(c))) want.push(...cands); continue; }
-        parts.push(text.slice(at, m.index), { path: hit }); at = m.index + hit.length;
-      }
-      if (!parts.length) continue;
-      parts.push(text.slice(at));
-      const frag = document.createDocumentFragment();
-      for (const p of parts) {
-        if (typeof p === 'string') { if (p) frag.append(p); continue; }
-        const a = document.createElement('a');
-        a.className = 'plink'; a.dataset.reveal = p.path; a.textContent = p.path;
-        const win = state.info?.platform === 'win32'; const files = T(osWords(state.info?.platform).files); // Finder, Files
-        a.title = pathState.get(p.path) === 'dir' ? (win ? T('Open This Folder in File Explorer') : T('Open This Folder in {0}', files)) : win ? T('Show This File in File Explorer') : T('Show This File in {0}', files);
-        frag.append(a);
-      }
-      node.replaceWith(frag);
-    }
-  }
-  if (want.length) checkPaths(want);
-}
-async function revealPath(p) {
-  try { await api('/api/fs/reveal', { method: 'POST', body: JSON.stringify({ path: p }) }); }
-  catch (e) { toast(e.message, true); }
-}
-// ---- File references in answers (public/turnend.js): "src/app.js:42", "app.js:42-50", "C:\x\a.js:7" become links
-// once the server says the file is there (relative ones are in the chat's folder), and a click opens the file at that
-// line, lit, with Open in editor (VS Code or Antigravity at that line) and Show in folder. Markdown links to a
-// file:line ("[the check](src/app.js:42)") open the same way.
-const FREF_QUICK = /\.[A-Za-z][A-Za-z0-9]{0,9}(?::\d|#L\d)/;
-function paintFileRefs(root = document) {
-  const s = state.current; if (!s) return;
-  const ws = s.noFolder ? '' : s.workspace || '';
-  const boxes = [...(root.matches?.('.md') ? [root] : []), ...$$('.msg.assistant .md:not(.typing-live)', root)];
-  const want = [];
-  for (const box of boxes) {
-    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('pre, a, .plink, button, textarea, input') ? NodeFilter.FILTER_REJECT : FREF_QUICK.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
-    const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
-    for (const node of nodes) {
-      const text = node.nodeValue; const parts = []; let at = 0;
-      for (const r of findFileRefs(text)) {
-        const abs = resolveRef(r.path, ws);
-        if (!abs || r.index < at) continue;
-        if (!pathState.has(abs)) { want.push(abs); continue; }
-        if (pathState.get(abs) !== 'file') continue;
-        parts.push(text.slice(at, r.index), { ...r, abs }); at = r.index + r.text.length;
-      }
-      if (!parts.length) continue;
-      parts.push(text.slice(at));
-      const frag = document.createDocumentFragment();
-      for (const p of parts) {
-        if (typeof p === 'string') { if (p) frag.append(p); continue; }
-        const a = document.createElement('a');
-        a.className = 'plink fref'; a.dataset.fref = p.abs; a.dataset.line = String(p.line);
-        if (p.col) a.dataset.col = String(p.col);
-        if (p.end) a.dataset.end = String(p.end);
-        a.textContent = p.text; a.title = T('Open {0} at Line {1}', baseName(p.abs), p.line);
-        frag.append(a);
-      }
-      node.replaceWith(frag);
-    }
-  }
-  if (want.length) checkPaths(want);
-}
-document.addEventListener('click', (e) => {
-  if (e.button !== 0) return;
-  const fr = e.target.closest?.('[data-fref]');
-  if (fr) { e.preventDefault(); e.stopPropagation(); openFileAt(fr.dataset.fref, +fr.dataset.line || 0, +fr.dataset.col || 0, +fr.dataset.end || 0); return; }
-  const a = e.target.closest?.('.msg a[href]'); if (!a) return;
-  const href = a.getAttribute('href') || '';
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(href) || /^(?:mailto|data|javascript|blob|about):/i.test(href) || href.startsWith('#')) return;
-  let r = null; try { r = parseFileRef(decodeURI(href)); } catch { /* not a file reference */ }
-  const abs = r && resolveRef(r.path, state.current?.noFolder ? '' : state.current?.workspace || '');
-  if (!abs) return;
-  e.preventDefault(); e.stopPropagation();
-  openFileAt(abs, r.line, r.col, r.end);
-}, true);
-const FV_AROUND = 300; // lines shown on each side of a long file's line
-async function openFileAt(abs, line = 0, col = 0, end = 0) {
-  const s = state.current;
-  let text;
-  try { text = (await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s?.noFolder ? '' : s?.workspace || '', path: abs }) })).text; }
-  catch (e) { toast(e.message, true); revealPath(abs); return; }
-  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
-  const from = Math.max(1, Math.min(line || 1, lines.length));
-  const to = Math.max(from, Math.min(end || from, lines.length));
-  const start = Math.max(1, from - FV_AROUND); const stop = Math.min(lines.length, to + FV_AROUND);
-  const rows = lines.slice(start - 1, stop).map((l, k) => { const n = start + k; return `<div class="fv-row${line && n >= from && n <= to ? ' hit' : ''}"${n === from ? ' id="fv-hit"' : ''}><span class="fv-n">${n}</span><span class="fv-t">${esc(l) || ' '}</span></div>`; }).join('');
-  const cut = start > 1 || stop < lines.length ? `<div class="fv-cut">${esc(T('Lines {0} to {1} of {2}', start, stop, lines.length))}</div>` : '';
-  openModal(`<h2 class="fv-title"><span class="notranslate">${esc(baseName(abs))}</span>${line ? `<span class="fv-at notranslate">:${from}${to > from ? `-${to}` : ''}</span>` : ''}</h2><p class="sub notranslate fv-path">${esc(abs)}</p>${cut}<div class="fv-code notranslate">${rows}</div>
-    <div class="modal-actions"><button class="btn" data-x="reveal">${esc(T('Show in Folder'))}</button><button class="btn" data-x="editor">${esc(T('Open in Editor'))}</button><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
-    el.classList.add('wide');
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelector('[data-x=reveal]').onclick = () => revealPath(abs);
-    el.querySelector('[data-x=editor]').onclick = async () => {
-      try {
-        const r = await api('/api/open-ide', { method: 'POST', body: JSON.stringify({ file: abs, line: from, col }) });
-        if (r.launched === 'explorer') toast(T('No code editor found (VS Code or Antigravity), so the file is shown in its folder.')); else closeModal();
-      } catch (err) { toast(err.message, true); }
-    };
-    setTimeout(() => { const hit = el.querySelector('#fv-hit'); const box = el.querySelector('.fv-code'); if (hit && box) box.scrollTop = Math.max(0, hit.offsetTop - box.offsetTop - box.clientHeight / 3); }, 0);
-  });
-}
-// Pictures in sent messages and Browser-tab screenshots open to look at (no marking up: a sent message is changed
-// with Edit, which puts its pictures back in the message box, where they can be marked up).
-const CHAT_PICTURES = '.attach-thumbs img, .tool-shot, [data-md-view] img, [data-wp]'; // sent, taken by the AI, made by it, found on the web
-function pictureItem(el) {
-  if (el.dataset.wp) return webPictureItem(el.dataset.wp);
-  if (!el.src) return null;
-  const card = el.closest('[data-md-view]');
-  const mime = (el.src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
-  if (card) return { src: el.src, name: card.dataset.mdName || '', size: card.dataset.mdSize?.split('x').map(Number), mime };
-  return { src: el.src, name: el.alt && el.alt !== 'Browser Preview' ? el.alt : (state.browserState?.title || 'Screenshot'), mime, hint: el.closest('.attach-thumbs') ? SENT_HINT : '' };
-}
-// Opens a picture of the chat, with the chat's other pictures before and after it (those on screen now: not the ones in
-// a folded block). The same picture shown twice, under a step and under the answer, is gone through once.
-function viewPicture(el) {
-  const open = pictureItem(el); if (!open) return;
-  const list = [];
-  for (const x of $$(CHAT_PICTURES, el.closest('#messages') || undefined)) {
-    if (x !== el && !x.getClientRects().length) continue;
-    const it = x === el ? open : pictureItem(x);
-    if (it && (x === el || !list.some((y) => y.src === it.src))) { const same = list.findIndex((y) => y.src === it.src); if (same >= 0) list[same] = it; else list.push(it); }
-  }
-  if (!el.closest('#messages')) { openImageViewer(open); return; }
-  openImageViewer({ ...open, list, at: list.indexOf(open) });
-}
-document.addEventListener('click', (e) => {
-  const pic = e.target.closest?.('.attach-thumbs img, .browser-shot, .tool-shot');
-  if (pic && e.button === 0) viewPicture(pic);
+const stripToneTags = (text) => sharedStripToneTags(text, findToneTags);
+const toneNote = (text) => sharedToneNote(text, findToneTags);
+// ------------------------------------------------------------------ links, local paths and file references (public/chatlinks.js)
+const { linkState, checkLinks, linkClass, paintLinks, paintPaths, revealPath } = createChatLinks({
+  api: (...a) => api(...a), $$, getState: () => state, toast: (...a) => toast(...a),
+  baseName: (p) => baseName(p), renderInputMirror: () => renderInputMirror(), openFileAt: (...a) => openFileAt(...a),
+});
+const { openFileAt, pictureItem, viewPicture } = createViewers({
+  api: (...a) => api(...a), $, $$, esc, ic: (...a) => ic(...a), getState: () => state,
+  toast: (...a) => toast(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a),
+  baseName: (p) => baseName(p), revealPath, isRunning: (...a) => isRunning(...a),
+  rewindChat: (...a) => rewindChat(...a), touch: (...a) => touch(...a),
+  renderMessages: () => renderMessages(), renderAuxPane: () => renderAuxPane(),
 });
 // Interactive replies and web pictures (public/genuiview.js): an answer picked there goes out as your next message,
 // and waits its turn while a reply is being written. What you were typing in the box stays.
@@ -475,94 +261,6 @@ setupUiView({
   md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, view: viewPicture, save: (s) => touch(s, false, true),
   send: (s, text) => { if (!s || state.current?.id !== s.id) return false; send({ text, queue: true }); return true; },
 });
-// "62 frames" on a sent video: every frame the AI was given, each with its tag under it ("clip.mp4 #12 frame"), like
-// EveryInk's frames gallery. A frame that looked the same as the one before shows that one's picture.
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest?.('[data-frames]');
-  if (!btn || e.button !== 0) return;
-  const [mid, aid] = btn.dataset.frames.split('|');
-  const m = state.current?.messages.find((x) => x.id === mid);
-  const a = (m?.attachments || []).find((x) => x.kind === 'video' && (x.id || '') === aid);
-  if (a) openFramesViewer(a);
-});
-// "Sound Picture" on a sent sound (or video): the picture of it the AI was given with its Sound Sheet.
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest?.('[data-soundpic]');
-  if (!btn || e.button !== 0) return;
-  const [mid, aid] = btn.dataset.soundpic.split('|');
-  const m = state.current?.messages.find((x) => x.id === mid);
-  const a = (m?.attachments || []).find((x) => x.soundPic && (x.id || '') === aid);
-  if (a) openImageViewer({ src: a.soundPic, name: a.name, mime: 'image/jpeg', editable: false, hint: T('The picture of the sound the AI gets with its Sound Sheet: waveform, spectrogram with the pitch line, and loudness over time.') });
-});
-const frameUrls = new WeakMap(); // frame → a blob: URL, so a long video's frames don't sit in the page as text
-function frameUrl(f) {
-  if (!f?.data) return '';
-  if (!frameUrls.has(f)) {
-    const bin = atob(String(f.data).replace(/^data:[^,]*,/, ''));
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    frameUrls.set(f, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
-  }
-  return frameUrls.get(f);
-}
-function openFramesViewer(a) {
-  const all = numberedFrames(a);
-  const raw = new Map((a.frames || []).map((f, i) => [Number(f.n) || i + 1, f])); // the stored frames (blob URLs are kept per frame)
-  const repeats = all.filter((f) => !f.data).length;
-  const shape = Number(a.width) > 0 && Number(a.height) > 0 ? ` style="aspect-ratio:${Number(a.width)}/${Number(a.height)}"` : ' style="aspect-ratio:16/9"';
-  const tiles = all.map((f) => {
-    const pic = raw.get(f.data ? f.n : Number(f.same));
-    return `<figure class="vf-tile${f.data ? '' : ' same'}"><button type="button" class="vf-pic" data-vf="${f.n}"${shape}><img loading="lazy" alt="" src="${frameUrl(pic)}"></button><figcaption><span class="notranslate">${esc(T('{0} #{1} frame', a.name, f.n))}</span><span class="vf-time">${esc(tileTime(f.t))}</span>${f.data ? '' : `<small>${esc(T('Same as #{0}', f.same))}</small>`}</figcaption></figure>`;
-  }).join('');
-  const sub = [many(all.length, '1 frame, with the tag the AI sees under it.', '{0} frames, {1} per second, each with the tag the AI sees under it.', Number(a.fps) || 5), repeats ? T('{0} looked the same as the frame before, so they aren’t sent again.', repeats) : ''].filter(Boolean).join(' ');
-  openModal(`<h2 class="notranslate">${esc(a.name)}</h2><p class="sub">${esc(sub)}</p><div class="vf-grid">${tiles}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
-    el.classList.add('wide');
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelector('.vf-grid').onclick = (ev) => {
-      const b = ev.target.closest('[data-vf]'); if (!b) return;
-      const f = all.find((x) => x.n === Number(b.dataset.vf));
-      const img = b.querySelector('img'); if (!f || !img?.src) return;
-      const list = all.map((x) => ({ src: $(`[data-vf="${x.n}"] img`, el)?.src, name: frameTag(a.name, x.n), mime: 'image/jpeg' })).filter((x) => x.src);
-      const at = list.findIndex((x) => x.name === frameTag(a.name, f.n));
-      openImageViewer({ ...list[at], list, at });
-    };
-  });
-}
-// The files card under an answer: a row or View changes opens what this turn changed; Undo puts back everything the
-// turn changed (the same undo as /rewind, which can undo it again).
-document.addEventListener('click', async (e) => {
-  const view = e.target.closest?.('[data-dlv-view]');
-  const undo = e.target.closest?.('[data-dlv-undo]');
-  if (!view && !undo) return;
-  e.preventDefault();
-  const s = state.current; const msg = e.target.closest('.msg');
-  const m = s && msg ? s.messages.find((x) => `m-${x.id}` === msg.id) : null;
-  const d = m?.deliverables; if (!d) return;
-  if (view) { openTurnDiff(s, d, view.dataset.dlvView || ''); return; }
-  if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
-  if (await rewindChat(s, d.turn, { turn: d.turn })) { d.undone = true; touch(s); renderMessages(); } // (from this turn's message on, never further back)
-});
-async function openTurnDiff(s, d, focus = '') {
-  let net = d.fromTools ? null : await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(d.turn || '')}`).catch(() => null);
-  if (!net?.files?.length) { state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return; } // (no snapshot of this turn: the Files tab has the changes)
-  openModal(`<h2>${esc(T('Changes in This Turn'))}</h2><p class="sub">${esc(T('{0} file(s) changed in this turn', net.files.length))}</p><div class="td-list">${turnDiffHtml(net, { esc, T, ic }, focus)}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
-    el.classList.add('wide');
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    if (focus) setTimeout(() => el.querySelector('.td-file.focus')?.scrollIntoView({ block: 'start' }), 0);
-  });
-}
-document.addEventListener('click', (e) => {
-  const pf = e.target.closest?.('[data-pf-reveal]');
-  if (!pf) return;
-  e.preventDefault(); e.stopPropagation();
-  revealPath(pf.dataset.pfReveal);
-});
-document.addEventListener('click', (e) => {
-  const el = e.target.closest?.('[data-reveal]');
-  if (!el) return;
-  e.preventDefault(); e.stopPropagation();
-  revealPath(el.dataset.reveal);
-}, true);
 // User bubble text: links (red once they're confirmed real, like links in answers) and tone tags as small hints.
 function userTextHtml(text) {
   const links = findLinks(text);
@@ -885,7 +583,7 @@ const providerName = (id) => PROVIDER_MAP[id]?.name || id;
 const CLOUD_COUNT = PROVIDERS.filter((p) => !p.keyOptional).length; // named providers, not counting Custom
 const cloudCache = new Map(); // provider id -> { at, models, error }
 const GUESS_THINK = /reason|think|(^|[-/:])r1\b|(^|\/)o[134](-|$)|qwq|deepseek-v4|kimi-k2\.5|glm-4\.[5-9]|gpt-5/i;
-const GUESS_VISION = /vision|-vl\b|vl-|gpt-4o|gpt-4\.1|gpt-5|claude|gemini|pixtral|llava|llama-4|grok-4|kimi-k2\.5|mistral-medium|mistral-small-3/i;
+// (GUESS_VISION, the same name guess for images, is shared with the CLI: public/providers.js)
 
 // Asks the provider for its model list (through the local server, which adds the key).
 // Falls back to the built-in list when the provider can't list models.
@@ -1569,160 +1267,13 @@ function openDoctor(s = state.current) {
   Promise.resolve().then(() => openDoctorModal(envCtx(s))).catch((e) => toast(e.message, true));
 }
 
-// ---- The PR pill (topbar): the pull request for this chat's branch, its checks and whether it is watched.
-const prCache = new Map(); // normWs(ws) -> { at, branch, pr, repo }
-const PR_TTL = 30000;
-let prPillTimer = 0;
-function schedulePrPill(force = false) {
-  clearTimeout(prPillTimer);
-  prPillTimer = setTimeout(() => refreshPrPill(state.current, force), force ? 0 : 400);
-}
-function prChecks(pr) {
-  const FAIL = new Set(['failure', 'error', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
-  const PASS = new Set(['success', 'completed', 'neutral', 'skipped']);
-  let failed = 0, pending = 0, passed = 0;
-  for (const c of pr?.checks || []) {
-    const st = String(c.state || c.conclusion || c.status || '').toLowerCase();
-    if (FAIL.has(st)) failed++; else if (PASS.has(st)) passed++; else pending++;
-  }
-  return { failed, pending, passed, overall: failed ? 'fail' : pending ? 'pending' : passed ? 'pass' : 'none' };
-}
-// Called by the Files tab after it reads git status: a new branch means the cached PR is someone else's.
-function notePrBranch(ws, branch) {
-  const c = prCache.get(normWs(ws));
-  if (c && branch && c.branch && c.branch !== branch) { prCache.delete(normWs(ws)); schedulePrPill(); }
-}
-async function refreshPrPill(s, force = false) {
-  const pill = $('#pr-pill'); if (!pill) return;
-  const hide = () => { pill.classList.add('hidden'); pill.innerHTML = ''; pill.dataset.number = ''; };
-  const ws = s && !s.noFolder ? s.workspace : '';
-  if (!ws || /^(ssh|wsl):/i.test(ws)) { hide(); return; }
-  const key = normWs(ws);
-  let c = prCache.get(key);
-  if (force || !c || Date.now() - c.at > PR_TTL) {
-    try {
-      const r = await api(`/api/git/prs/branch?workspace=${encodeURIComponent(ws)}`);
-      c = { at: Date.now(), branch: r?.branch || r?.pr?.head || '', pr: r?.error ? null : r?.pr || null, repo: r?.repo || null };
-    } catch { c = { at: Date.now(), branch: '', pr: null, repo: null }; }
-    prCache.set(key, c);
-  }
-  if (state.current?.id !== s.id) return; // switched chats while it loaded
-  const watch = (state.prWatches || new Map()).get(s.id) || null;
-  const pr = c.pr || (watch?.active && normWs(watch.workspace) === key ? { number: watch.number, title: watch.title, state: watch.state, checks: [] } : null);
-  if (!pr?.number) { hide(); return; }
-  const merged = pr.state === 'merged' || pr.merged;
-  const sum = c.pr ? prChecks(c.pr) : { overall: watch?.checks?.overall || 'none' };
-  const tone = merged ? 'merged' : pr.state === 'closed' ? 'closed' : sum.overall === 'fail' ? 'bad' : sum.overall === 'pass' ? 'ok' : 'wait';
-  const statusText = merged ? T('Merged') : pr.state === 'closed' ? T('Closed') : sum.overall === 'fail' ? T('Checks Failing') : sum.overall === 'pass' ? T('Checks Passing') : sum.overall === 'pending' ? T('Checks Running') : T('No Checks');
-  const watched = !!(watch?.active && watch.number === pr.number);
-  pill.dataset.number = pr.number;
-  pill.className = `pr-pill tone-${tone}${watched ? ' watched' : ''}`;
-  pill.innerHTML = `${ic('git-pr')}<span class="pr-num notranslate">#${esc(pr.number)}</span><span class="pr-dot"></span>${watched ? `<span class="pr-watch">${ic(watch.autoFix ? 'zap' : 'eye')}</span>` : ''}`;
-  const counts = c.pr?.checks?.length ? prCheckCounts(c.pr.checks) : null;
-  pill.title = `${T('Pull Request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${counts ? `: ${T('{0} passing', counts.passed)}, ${T('{0} failing', counts.failed)}, ${T('{0} pending', counts.pending)}` : ''}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
-  pill.setAttribute('data-keep', 'title data-tip');
-}
-
-// ---- PR watches (lib/prwatch.js): the server polls GitHub; the page follows the events while any watch is active.
-async function loadPrWatches() {
-  try {
-    const r = await api('/api/github/watch');
-    state.prWatches = new Map((r?.watches || []).filter((w) => w?.chatId && w.active !== false).map((w) => [w.chatId, w]));
-  } catch { state.prWatches ||= new Map(); }
-  syncPrPoller();
-}
-function syncWatchState(chatId, w) {
-  if (!chatId) return;
-  state.prWatches ||= new Map();
-  if (w && w.active !== false) state.prWatches.set(chatId, w);
-  else state.prWatches.delete(chatId);
-  syncPrPoller();
-  if (state.current?.id === chatId) schedulePrPill(true);
-}
-let prPoller = 0, prPolling = false;
-function syncPrPoller() {
-  const any = (state.prWatches?.size || 0) > 0;
-  if (any && !prPoller) prPoller = setInterval(pollPrWatches, 15000);
-  else if (!any && prPoller) { clearInterval(prPoller); prPoller = 0; }
-}
-async function pollPrWatches() {
-  if (prPolling || !state.prWatches?.size) return;
-  prPolling = true;
-  try {
-    for (const [chatId, old] of [...state.prWatches]) {
-      let r;
-      try { r = await api(`/api/github/watch?chat=${encodeURIComponent(chatId)}`); } catch { continue; }
-      const w = r?.watch || null;
-      if (!w || w.active === false) {
-        // The server drops a watch once its PR is merged or closed: find out which, then tidy up.
-        state.prWatches.delete(chatId);
-        await prFinished(chatId, old);
-        continue;
-      }
-      state.prWatches.set(chatId, w);
-      const events = (w.events || []).filter((e) => e?.id);
-      if (events.length) {
-        const upToId = events[events.length - 1].id; // the server keeps them in order and drops up to this one
-        await api('/api/github/watch/ack', { method: 'POST', body: JSON.stringify({ chatId, upToId }) }).catch(() => {});
-        for (const ev of events) await handlePrEvent(chatId, w, ev);
-      }
-      if (state.current?.id === chatId) schedulePrPill(true);
-    }
-  } finally { prPolling = false; syncPrPoller(); }
-}
-async function prFinished(chatId, old) {
-  if (!old?.number) return;
-  let st = '';
-  if (old.workspace) {
-    try { const r = await api(`/api/git/prs/get?workspace=${encodeURIComponent(old.workspace)}&number=${encodeURIComponent(old.number)}`); st = r?.pr?.merged ? 'merged' : r?.pr?.state || ''; } catch { /* unknown */ }
-  }
-  if (state.current?.id === chatId) schedulePrPill(true);
-  // Still open (unwatched from another window) or unknown: nothing to report.
-  if (st !== 'merged' && st !== 'closed') return;
-  await handlePrEvent(chatId, old, { type: st, number: old.number, autoArchive: old.autoArchive });
-}
-const prReported = new Set(); // "chat:number" already reported as merged or closed
-// One event from a watched PR: failing checks, new review comments or conflicts start a fix turn when auto-fix is
-// on (queued behind a running reply); merged and closed say so and, with auto-archive, tidy the chat away.
-async function handlePrEvent(chatId, w, ev) {
-  const n = ev.number || w?.number;
-  if (['checks_failed', 'review_comments', 'conflicts'].includes(ev.type)) {
-    const autoFix = ev.autoFix ?? w?.autoFix;
-    if (!autoFix) { toast(ev.message || prEventText(ev.type, n), ev.type !== 'review_comments'); return; }
-    const s = await ensureLoaded(chatId);
-    if (!s) return;
-    sendPromptTo(s, prFixPrompt(ev, n));
-    toast(T('Auto-fix triggered for PR #{0}', n));
-    return;
-  }
-  if (ev.type === 'checks_passed') { toast(T('PR #{0}: all checks passed', n)); return; }
-  if (ev.type === 'merged' || ev.type === 'closed') {
-    if (prReported.has(`${chatId}:${n}`)) return;
-    prReported.add(`${chatId}:${n}`);
-    toast(ev.type === 'merged' ? T('PR #{0} merged', n) : T('PR #{0} closed', n));
-    if (ev.autoArchive ?? w?.autoArchive) await archiveChat(chatId);
-  }
-}
-function prEventText(type, n) {
-  return type === 'checks_failed' ? T('PR #{0}: checks failed', n) : type === 'conflicts' ? T('PR #{0} has merge conflicts.', n) : T('PR #{0} has new review comments.', n);
-}
-function prFixPrompt(ev, n) {
-  const lines = [];
-  if (ev.type === 'checks_failed') {
-    lines.push(`The CI checks on pull request #${n} failed${ev.failedNames?.length ? `: ${ev.failedNames.join(', ')}` : ''}.`);
-    lines.push('Use github_checks to read the failing jobs, find the cause, fix it in this branch, run the relevant tests, then commit and push the fix.');
-    if (ev.failedLog) lines.push('', 'Failed log (tail):', '```', String(ev.failedLog).slice(-6000), '```');
-  } else if (ev.type === 'conflicts') {
-    lines.push(`Pull request #${n} has merge conflicts with its base branch.`);
-    lines.push('Bring in the base branch, resolve the conflicts carefully (keep both sides\' intent), run the tests, then commit and push.');
-  } else {
-    lines.push(`Pull request #${n} has new unresolved review comments.`);
-    lines.push('Address each one in the code (or explain why not), run the tests, then commit and push. Reply on the PR when done.');
-    for (const c of (ev.unresolvedComments || []).slice(0, 20)) lines.push(`- ${c.path ? `${c.path}${c.line ? `:${c.line}` : ''} ` : ''}${c.author ? `(${c.author}) ` : ''}${String(c.body || '').replace(/\s+/g, ' ').slice(0, 600)}`);
-  }
-  if (ev.message && !lines.includes(ev.message)) lines.push('', ev.message);
-  return lines.join('\n');
-}
+// ---- The PR pill (topbar) and PR watches (public/prwatch.js)
+const { prCache, schedulePrPill, notePrBranch, loadPrWatches, syncWatchState } = createPrWatch({
+  api: (...a) => api(...a), $, esc, ic: (...a) => ic(...a), getState: () => state,
+  normWs: (...a) => normWs(...a), toast: (...a) => toast(...a),
+  ensureLoaded: (...a) => ensureLoaded(...a), sendPromptTo: (...a) => sendPromptTo(...a),
+  archiveChat: (...a) => archiveChat(...a),
+});
 // An archived chat is unpinned and marked archived (kept in its file); the chat list hides it until Show archived.
 async function archiveChat(chatId) {
   const s = await ensureLoaded(chatId);
@@ -3572,9 +3123,9 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -3813,165 +3364,17 @@ document.addEventListener('click', (e) => {
   const msg = head.closest('.msg'); const m = msg && s.messages.find((x) => `m-${x.id}` === msg.id);
   if (m) box.outerHTML = turnTasksHtml(s, m);
 });
-// Why a click always waits for a yes (public/safety.js browserActRisk), on its approval card.
-const MUST_ASK_TEXT = {
-  buy: 'This click buys something, so it always waits for your yes.',
-  send: 'This click sends or posts something, so it always waits for your yes.',
-  delete: 'This click deletes something for good, so it always waits for your yes.',
-  terms: 'This click accepts terms or gives permission, so it always waits for your yes.',
-  account: 'This click creates an account, so it always waits for your yes.',
-  money: 'This click moves money, so it always waits for your yes.',
-  form: 'This submits a form, so it always waits for your yes.',
-};
-// A result with text that reads like instructions to the AI (public/safety.js): said under its card, with what it said.
-function dataFlagHtml(res) {
-  if (!res?.flagged?.length) return '';
-  return `<div class="data-flag" title="${esc(res.flagged.join('\n'))}" data-keep="title">${ic('shield', 'inl')}<span>${esc(T('This result has text that reads like instructions to the AI. It was treated as data, not as your words.'))}</span></div>`;
-}
-// ask_user's card (public/turnend.js askSpec). Plain answers are buttons, as before. A real choice (options with a
-// description or a preview, or several picks allowed) is a list: each option with what it means, "Recommended" on the
-// one the AI recommends, and its preview beside the list for the option under the mouse or the keyboard focus. One
-// pick answers at once; several picks are ticked and sent with Send. Typing an answer of your own always works.
-const askPicks = new Map(); // tool call id -> Set of picked labels (kept while the card redraws)
-const askFocus = new Map(); // tool call id -> the option whose preview shows
-function askCard(tc, res, pending) {
-  const specs = askSpecs(tc.args || {});
-  if (specs.length > 1) return askManyCard(tc, specs, res, pending);
-  const spec = specs[0] || askSpec(tc.args || {});
-  const q = `<div class="ask-q">${ic('help', 'inl')}<span class="notranslate">${mdi(spec.question || '')}</span></div>`;
-  if (res) return `<div class="ask-card done">${q}<div class="ask-said notranslate">${esc(T('You answered: {0}', res.content))}</div></div>`;
-  const input = pending ? `<div class="ask-type"><input class="ask-input" type="text" placeholder="${esc(T('Type an answer…'))}">${spec.multi ? `<button class="btn small primary" data-ask-send>${esc(T('Send'))}</button>` : `<button class="btn small primary" data-answer-input>${esc(T('Answer'))}</button>`}</div>` : '';
-  if (!spec.rich) return `<div class="ask-card" data-tc="${esc(tc.id)}">${q}${spec.options.length ? `<div class="opts">${spec.options.map((o) => `<button class="btn small notranslate" data-answer="${esc(o.label)}">${esc(o.label)}</button>`).join('')}</div>` : ''}${input}</div>`;
-  const picks = askPicks.get(tc.id) || new Set();
-  const withPics = spec.options.some((o) => o.preview);
-  const focus = Math.min(askFocus.get(tc.id) ?? Math.max(0, spec.options.findIndex((o) => o.recommended)), spec.options.length - 1);
-  const rows = spec.options.map((o, i) => `<button type="button" class="ask-opt${picks.has(o.label) ? ' on' : ''}${i === focus && withPics ? ' focus' : ''}${spec.multi ? ' multi' : ''}" data-ask-opt="${i}"${pending ? '' : ' disabled'}><span class="ask-mark">${spec.multi ? ic('tick') : ''}</span><span class="ask-txt"><span class="ask-label"><span class="notranslate">${esc(o.label)}</span>${o.recommended ? `<span class="pp-rec">${esc(T('Recommended'))}</span>` : ''}</span>${o.description ? `<span class="ask-desc notranslate">${esc(o.description)}</span>` : ''}</span></button>`).join('');
-  const pic = withPics ? `<pre class="ask-pre notranslate">${esc(spec.options[focus]?.preview || '')}</pre>` : '';
-  return `<div class="ask-card rich" data-tc="${esc(tc.id)}">${q}<div class="ask-body${withPics ? ' with-pre' : ''}"><div class="ask-list">${rows}</div>${pic}</div>${input}</div>`;
-}
-// The card's clicks: a row answers (one pick) or is ticked (several); the mouse or the keyboard on a row shows its
-// preview; Send sends the ticked ones and anything typed.
-function askCardClick(e, s, run) {
-  const card = e.target.closest('.ask-card[data-tc]'); if (!card || !run) return false;
-  const tc = s.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === card.dataset.tc); if (!tc) return false;
-  if (card.classList.contains('many')) return askManyClick(e, s, run, tc, card);
-  const spec = askSpecs(tc.args || {})[0] || askSpec(tc.args || {});
-  const done = run.pending.get(tc.id);
-  const typed = () => $('.ask-input', card)?.value.trim() || '';
-  const row = e.target.closest('[data-ask-opt]');
-  if (row) {
-    const o = spec.options[+row.dataset.askOpt]; if (!o || !done) return true;
-    if (!spec.multi) { done(askAnswerText(spec, [o.label], typed())); return true; }
-    const picks = askPicks.get(tc.id) || new Set();
-    if (picks.has(o.label)) picks.delete(o.label); else picks.add(o.label);
-    askPicks.set(tc.id, picks);
-    row.classList.toggle('on', picks.has(o.label));
-    return true;
-  }
-  if (e.target.closest('[data-ask-send]') && done) {
-    const picks = [...(askPicks.get(tc.id) || [])];
-    const answer = askAnswerText(spec, picks, typed());
-    if (answer) { askPicks.delete(tc.id); done(answer); }
-    return true;
-  }
-  return false;
-}
-document.addEventListener('pointerover', (e) => askPreviewFor(e.target.closest?.('.ask-card.rich [data-ask-opt]')));
-document.addEventListener('focusin', (e) => askPreviewFor(e.target.closest?.('.ask-card.rich [data-ask-opt]')));
-function askPreviewFor(row) {
-  const card = row?.closest('.ask-card[data-tc]'); const pre = card && $('.ask-pre', card); if (!pre) return;
-  const tc = state.current?.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === card.dataset.tc); if (!tc) return;
-  const i = +row.dataset.askOpt;
-  askFocus.set(tc.id, i);
-  const specs = askSpecs(tc.args || {});
-  pre.textContent = (specs.length > 1 ? specs[askMany.get(tc.id)?.at || 0] : specs[0] || askSpec(tc.args || {}))?.options[i]?.preview || '';
-  $$('[data-ask-opt]', card).forEach((b) => b.classList.toggle('focus', b === row));
-}
-// Several questions at once (ask_user's questions, up to 4): a tab per question (its header, ticked once answered),
-// one question shown at a time with its options as above, Back and Next, and Send answers once one is answered (the
-// ones left out go back as not answered). A pick on a one-answer question moves on to the next one by itself.
-const askMany = new Map(); // tool call id -> { at, picks: [Set], typed: [''] } while the card is open
-function askManyState(tc, specs) {
-  let st = askMany.get(tc.id);
-  if (!st || st.picks.length !== specs.length) { st = { at: 0, picks: specs.map(() => new Set()), typed: specs.map(() => '') }; askMany.set(tc.id, st); }
-  return st;
-}
-const askManyAnswer = (sp, st, i) => askAnswerText(sp, [...st.picks[i]], st.typed[i]);
-function askManyCard(tc, specs, res, pending) {
-  if (res) {
-    const answers = Array.isArray(tc.answers) ? tc.answers : [];
-    const rows = specs.map((sp, i) => `<div class="ask-done-row"><span class="ask-chip notranslate">${esc(sp.header)}</span><span class="ask-done-q notranslate">${mdi(sp.question)}</span><span class="ask-said notranslate">${esc(answers[i] ? T('You answered: {0}', answers[i]) : T('Not answered'))}</span></div>`).join('');
-    return `<div class="ask-card done many">${answers.length ? rows : `<div class="ask-said notranslate">${esc(T('You answered: {0}', res.content))}</div>`}</div>`;
-  }
-  const st = askManyState(tc, specs);
-  const at = Math.min(st.at, specs.length - 1);
-  const spec = specs[at];
-  const answered = (i) => !!askManyAnswer(specs[i], st, i);
-  const tabs = `<div class="ask-tabs" role="tablist">${specs.map((sp, i) => `<button type="button" role="tab" class="ask-tab${i === at ? ' on' : ''}${answered(i) ? ' done' : ''}" data-ask-tab="${i}" aria-selected="${i === at}">${answered(i) ? ic('tick') : `<span class="ask-n">${i + 1}</span>`}<span class="notranslate">${esc(sp.header)}</span></button>`).join('')}</div>`;
-  const withPics = spec.options.some((o) => o.preview);
-  const focus = Math.min(askFocus.get(tc.id) ?? Math.max(0, spec.options.findIndex((o) => o.recommended)), Math.max(0, spec.options.length - 1));
-  const rows = spec.options.map((o, i) => `<button type="button" class="ask-opt${st.picks[at].has(o.label) ? ' on' : ''}${i === focus && withPics ? ' focus' : ''}${spec.multi ? ' multi' : ''}" data-ask-opt="${i}"${pending ? '' : ' disabled'}><span class="ask-mark">${spec.multi ? ic('tick') : ''}</span><span class="ask-txt"><span class="ask-label"><span class="notranslate">${esc(o.label)}</span>${o.recommended ? `<span class="pp-rec">${esc(T('Recommended'))}</span>` : ''}</span>${o.description ? `<span class="ask-desc notranslate">${esc(o.description)}</span>` : ''}</span></button>`).join('');
-  const pic = withPics ? `<pre class="ask-pre notranslate">${esc(spec.options[focus]?.preview || '')}</pre>` : '';
-  const anyDone = specs.some((_, i) => answered(i));
-  const last = at === specs.length - 1;
-  const foot = pending ? `<div class="ask-type"><input class="ask-input" type="text" placeholder="${esc(T('Type an answer…'))}" value="${esc(st.typed[at])}"></div>
-    <div class="ask-foot"><span class="ask-step">${esc(T('Question {0} of {1}', at + 1, specs.length))}</span><span class="spacer"></span>${at > 0 ? `<button class="btn small" data-ask-back>${esc(T('Back'))}</button>` : ''}${last ? '' : `<button class="btn small" data-ask-next>${esc(T('Next'))}</button>`}<button class="btn small${last || specs.every((_, i) => answered(i)) ? ' primary' : ''}" data-ask-all${anyDone ? '' : ' disabled'}>${esc(T('Send Answers'))}</button></div>` : '';
-  return `<div class="ask-card rich many" data-tc="${esc(tc.id)}">${tabs}<div class="ask-q">${ic('help', 'inl')}<span class="notranslate">${mdi(spec.question)}</span></div>${spec.options.length ? `<div class="ask-body${withPics ? ' with-pre' : ''}"><div class="ask-list">${rows}</div>${pic}</div>` : ''}${foot}</div>`;
-}
-function redrawAsk(s, tc) {
-  const card = document.querySelector(`.ask-card[data-tc="${CSS.escape(tc.id)}"]`); if (!card) return;
-  const run = state.running.get(s.id);
-  card.outerHTML = askCard(tc, toolResult(s, tc), run?.pending.get(tc.id));
-  const input = document.querySelector(`.ask-card[data-tc="${CSS.escape(tc.id)}"] .ask-input`);
-  if (input && document.activeElement === document.body) input.focus({ preventScroll: true });
-}
-function askManyClick(e, s, run, tc, card) {
-  const specs = askSpecs(tc.args || {});
-  const st = askManyState(tc, specs);
-  const done = run.pending.get(tc.id); if (!done) return true;
-  const at = Math.min(st.at, specs.length - 1);
-  const keepTyped = () => { const v = $('.ask-input', card)?.value; if (typeof v === 'string') st.typed[at] = v; };
-  const go = (i) => { keepTyped(); st.at = Math.max(0, Math.min(specs.length - 1, i)); askFocus.delete(tc.id); redrawAsk(s, tc); };
-  const tab = e.target.closest('[data-ask-tab]');
-  if (tab) { go(+tab.dataset.askTab); return true; }
-  const row = e.target.closest('[data-ask-opt]');
-  if (row) {
-    const o = specs[at].options[+row.dataset.askOpt]; if (!o) return true;
-    keepTyped();
-    const picks = st.picks[at];
-    if (specs[at].multi) { if (picks.has(o.label)) picks.delete(o.label); else picks.add(o.label); redrawAsk(s, tc); return true; }
-    picks.clear(); picks.add(o.label);
-    const next = specs.findIndex((_, i) => i > at && !askManyAnswer(specs[i], st, i));
-    if (next >= 0) go(next); else redrawAsk(s, tc);
-    return true;
-  }
-  if (e.target.closest('[data-ask-back]')) { go(at - 1); return true; }
-  if (e.target.closest('[data-ask-next]')) { go(at + 1); return true; }
-  if (e.target.closest('[data-ask-all]')) {
-    keepTyped();
-    const answers = specs.map((sp, i) => askManyAnswer(sp, st, i));
-    if (!answers.some(Boolean)) return true;
-    tc.answers = answers; // kept with the chat, so the card shows each answer under its question afterwards
-    askMany.delete(tc.id);
-    done(askAnswersText(specs, answers));
-    return true;
-  }
-  return false;
-}
-// A timer that is over, in one line: how long the AI slept and what woke it. (While it runs: the row above the box.)
-const SLEEP_WHY = { timer: 'the time was up', task: 'the task had ended', matched: 'what it waited for appeared', message: 'you wrote something', user: 'you woke it', stop: 'stopped' };
-function sleepCard(tc, res) {
-  if (!res) return '';
-  const z = res.sleep;
-  const text = res.ok === false ? T('The timer didn’t start.') : z ? T('Waited {0}: {1}', traceTime(z.sleptMs) || '0s', T(SLEEP_WHY[z.why] || SLEEP_WHY.timer)) : T('Waited');
-  return `<div class="tool-line">${ic('clock', 'inl')}<span>${esc(text)}</span>${tc.args?.reason ? `<span class="tl-args-plain notranslate">· ${esc(String(tc.args.reason).slice(0, 120))}</span>` : ''}</div>`;
-}
+// ask_user cards, safety data-flag banner, sleep timer card and plan note annotations (public/askcards.js)
+const { dataFlagHtml, askPicks, askMany, askManyState, askManyAnswer, askCard, askCardClick, sleepCard, planWithNotes, planClick } = createAskCards({
+  $, $$, esc, ic: (...a) => ic(...a), mdi, getState: () => state,
+  toolResult: (...a) => toolResult(...a), touch: (...a) => touch(...a), updateMessageEl: (...a) => updateMessageEl(...a),
+});
 // The icon of a tool, on its card and in the trace.
 const TOOL_ICONS = {
   list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
   lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
-  search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat_notes: 'note',
+  search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat: 'file', read_chat_notes: 'note',
   inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
 };
 const toolIcon = (name) => TOOL_ICONS[name] || (name.startsWith('rea_') ? 'cpu' : name.startsWith('mcp_') || name === 'manage_mcp' ? 'layers' : 'sliders');
@@ -4547,73 +3950,6 @@ function scheduleUpdate(s, m) {
     refreshChatFind();
   });
 }
-// Plan notes: in the plan the user still has to approve, every heading, bullet, paragraph and code block can carry
-// notes (s.planNotes[toolCallId] = [{ i, quote, text }]). "Send my notes" sends them back in one message and the
-// chat stays in Plan mode, so the model revises the plan instead of building it.
-const PN_BLOCKS = 'h1, h2, h3, h4, h5, h6, li, p, pre, blockquote';
-function planBlocks(root) {
-  return [...root.querySelectorAll(PN_BLOCKS)].filter((el) => !el.parentElement?.closest('li, blockquote') || el.matches('li'));
-}
-function planWithNotes(html, notes) {
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html;
-  planBlocks(tpl.content).forEach((el, i) => {
-    el.classList.add('pn-able');
-    el.dataset.pn = i;
-    const mine = notes.map((n, k) => ({ ...n, k })).filter((n) => n.i === i);
-    if (!mine.length) return;
-    const box = document.createElement('div');
-    box.className = 'pn-notes';
-    box.innerHTML = mine.map((n) => `<div class="pn-note">${ic('note', 'inl')}<span class="pn-text">${esc(n.text)}</span><button class="icon-btn pn-del" data-pn-del="${n.k}" data-tip="${esc(T('Remove Note'))}">${ic('x')}</button></div>`).join('');
-    if (el.matches('li')) el.append(box); else el.after(box);
-  });
-  return tpl.innerHTML;
-}
-function planNoteEditor(card, block) {
-  $$('.pn-edit', card).forEach((x) => x.remove());
-  const ed = document.createElement('div');
-  ed.className = 'pn-edit';
-  ed.dataset.pnFor = block.dataset.pn;
-  ed.innerHTML = `<textarea class="pn-input" rows="2" placeholder="${esc(T('What should change here?'))}"></textarea><div class="pn-row"><button class="btn primary small" data-pn-save>${esc(T('Add Note'))}</button><button class="btn small" data-pn-cancel>${esc(T('Cancel'))}</button></div>`;
-  if (block.matches('li')) block.append(ed); else (block.nextElementSibling?.classList.contains('pn-notes') ? block.nextElementSibling : block).after(ed);
-  const ta = $('.pn-input', ed);
-  ta.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('[data-pn-save]', ed).click(); }
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ed.remove(); }
-  };
-  ta.focus();
-}
-function planNotesMessage(notes) {
-  const clip = (t) => (t.length > 90 ? `${t.slice(0, 90)}…` : t);
-  return `${T('Please revise the plan. My notes:')}\n\n${notes.map((n, k) => `${k + 1}. ${T('On “{0}”: {1}', clip(n.quote), n.text)}`).join('\n')}`;
-}
-function planClick(e, s) {
-  const card = e.target.closest('.plan-card.pn-on');
-  if (!card || !s) return false;
-  const tcId = card.dataset.plan;
-  const m = s.messages.find((x) => x.toolCalls?.some((t) => t.id === tcId));
-  const redraw = () => { touch(s); if (m) updateMessageEl(s, m); };
-  const del = e.target.closest('[data-pn-del]');
-  if (del) { (s.planNotes[tcId] || []).splice(Number(del.dataset.pnDel), 1); redraw(); return true; }
-  if (e.target.closest('[data-pn-cancel]')) { e.target.closest('.pn-edit')?.remove(); return true; }
-  if (e.target.closest('[data-pn-save]')) {
-    const ed = e.target.closest('.pn-edit');
-    const text = $('.pn-input', ed).value.trim();
-    if (!text) { $('.pn-input', ed).focus(); return true; }
-    const block = $(`[data-pn="${ed.dataset.pnFor}"]`, card);
-    const quote = (block?.cloneNode(true) || null);
-    quote?.querySelectorAll('.pn-notes, .pn-edit').forEach((x) => x.remove());
-    s.planNotes = s.planNotes || {};
-    (s.planNotes[tcId] ||= []).push({ i: Number(ed.dataset.pnFor), quote: (quote?.textContent || '').replace(/\s+/g, ' ').trim(), text });
-    redraw();
-    return true;
-  }
-  if (e.target.closest('.pn-edit, .pn-notes, a, button, input, textarea, summary, .copy-code')) return e.target.closest('.pn-edit, .pn-notes') !== null;
-  const block = e.target.closest('.pn-able');
-  if (!block || String(getSelection?.() || '').trim()) return false; // selecting text to copy it is not a click
-  planNoteEditor(card, block);
-  return true;
-}
 
 function updateMessageEl(s, m) {
   if (state.current?.id !== s.id) return;
@@ -4750,7 +4086,8 @@ const TOOL_DEFS = {
   [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
   [FIND_IMAGES_TOOL]: { description: FIND_IMAGES_DESCRIPTION, parameters: FIND_IMAGES_PARAMS },
   web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia; when those find nothing it searches Bing, DuckDuckGo or Brave in the built-in browser by itself). Returns titles, links and snippets. type "images" searches pictures for your own reference instead (what something looks like, a design or UI style the user means; to show the user pictures use find_images): image and page addresses, plus a picture of the results for a model that can see. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
-  search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' } }, required: ['query'] } },
+  search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
+  read_chat: { description: READ_CHAT_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'Chat id from search_chats' }, at: { type: 'integer', description: 'Message number to read around (from search_chats)' }, before: { type: 'integer', description: 'Messages before it (default 3)' }, after: { type: 'integer', description: 'Messages after it (default 6)' }, offset: { type: 'integer', description: 'Without at: first message number (default 1)' }, limit: { type: 'integer', description: 'Without at: how many messages (default 20)' } }, required: ['chat'] } },
   read_chat_notes: { description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
   remember: { description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] }, scope: { type: 'string', enum: ['global', 'project'], description: 'project: only for chats in this working folder. Default: global (project for category project)' } }, required: ['text'] } },
   memory_list: { description: 'List the long-term memories this chat sees (for every project, and this project\'s own), with their ids.', parameters: { type: 'object', properties: { scope: { type: 'string', enum: ['all', 'global', 'project'] } } } },
@@ -4890,8 +4227,7 @@ const webOn = () => state.settings.webSearch !== false && effectivePerm(state.cu
 const WEB_TOOLS = ['web_search', 'web_fetch', 'web_interact', FIND_IMAGES_TOOL];
 // Plain conversation on a local model ("tell me a joke", "what does lowkey mean") does not need 30 tool descriptions
 // in front of it: that is thousands of tokens the PC has to read before the first word comes out. Anything that
-// smells like work on files, code, the web or the PC keeps the full agent.
-const HEAVY_TURN = /```|[\\/][\w.-]+[\\/]|\b[\w-]+\.[a-z]{1,5}\b|@\w|\b(files?|folders?|directory|projects?|repo|code|scripts?|functions?|bugs?|errors?|fix|edit|refactor|implement|build|compile|run|install|commands?|terminal|tests?|commit|git|github|gh|pull requests?|branch(?:es)?|npm|deploy|read|open|write|create|make|generate|save|delete|rename|move|copy|search|find|look|check|scan|analy[sz]e|review|browse|website|url|link|download|tasks?|todo|plan|schedule|remember|skills?|agents?|continue|proceed|go ahead|do it|yes|yeah|yep|ok|okay|sure|again|retry)\b/i;
+// smells like work on files, code, the web or the PC keeps the full agent (HEAVY_TURN is shared in public/datenote.js).
 function lightTurn(s, model) {
   // Talk while a chess game is on the board ("go easy on me", "nice move!"): a chat, not a job, for every model (no
   // job nudges: "I'll play fair" is not a step it forgot to take).
@@ -4932,10 +4268,10 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, 'search_chats', 'read_chat_notes', 'remember', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...(chatHasImages(s) ? VISION_TOOLS : []), 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'create_image', 'create_sound', 'create_video', 'create_3d']
+  let names = s.mode === 'chat' ? [...web, ...CHAT_MODE_BASE, ...(chatHasImages(s) ? VISION_TOOLS : []), ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]
     : s.mode === 'plan'
-      ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
-      : ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
+      ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
+      : ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
   // The hidden video tools, in every mode, while the chat has a video (a chat from before videos were kept too: the
   // tools then say the original is gone). A sheet of frames is no use to a model that can't see.
@@ -4959,7 +4295,7 @@ function toolCatalog(s, model, skip, light, notes) {
   // always does: a sum inside a story ("a $40 shirt at 25% off") is not worked out beforehand, and it was searched on the web.
   if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || n === 'calculate' || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (chessLive(s)?.chess.phase === 'play') names = names.filter((n) => n !== 'start_chess'); // one game at a time
-  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'remember' || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
+  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || n === 'remember' || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   if (!screenVisible()) names = names.filter((n) => n !== 'screen_capture'); // (no screen to see from here: Linux with no display, another OS)
   const cmode = customMode(s);
@@ -5031,7 +4367,7 @@ const TOOL_HINTS = {
   multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
   undo_changes: 'undo or redo what this chat changed (put files back)',
   package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
-  schedule_task: 'recurring automation', web_interact: 'click and fill web pages', find_images: 'real pictures from the web, shown in your answer with their source', search_chats: 'earlier chats', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
+  schedule_task: 'recurring automation', web_interact: 'click and fill web pages', find_images: 'real pictures from the web, shown in your answer with their source', search_chats: 'earlier chats', read_chat: 'read an earlier chat around a search_chats hit', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', view_chat_image: 'see a picture from earlier in this chat again (Image 3, Shot 2)', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
   inspect_frame: 'one frame of an attached video at full size, or a region of it', scrub_clip: 'a short stretch of an attached video, up to 30 frames a second', diff_frames: 'what changed between two frames of an attached video',
   computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo, .svg file or app icon (.ico) from SVG or HTML, or change a part of one', create_sound: 'make a sound effect, alarm, song or spoken line as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
@@ -5438,7 +4774,6 @@ ${NOTE_STYLE}
 - Code you write should run as-is: complete, idiomatic, with the imports it needs and error handling where it matters.
 - Be honest about what you don't know. Never invent facts, quotes, links, APIs or sources.
 - Don't use emoji in your replies.`;
-const TONE_GUIDE = `Internet tone tags and slang: people often end a sentence with a tone tag. /s = sarcastic (they mean the opposite of the literal words), /j = joking, /hj = half-joking, /srs = serious, /nsrs = not serious, /lh = lighthearted, /gen or /g = genuine, /genq = genuine question, /pos and /neg = positive or negative tone, /nm = not mad, /nbh = not directed at anyone here, /rh = rhetorical, /t = teasing, /ij = inside joke, /hyp = hyperbole, /ex = exaggerating, /li = literally, /m = metaphor, /p = platonic, /r = romantic, /c = copypasta, /l or /ly = song lyrics, /q = quoting, /ref = a reference, /f = fake, /th = threat (usually a joke), /ot = off-topic. Read the message in that tone: never take a /s or /j statement literally, and play along with the joke while still answering what they need. Understand common internet slang (ngl, fr, tbh, imo, lowkey, highkey, no cap, iykyk, istg, smh, mid, based, sus, rizz, delulu, 💀 or 😭 = laughing). Match a casual tone when the user is casual, and you may use a tone tag yourself when a joke could be misread. Inside code or shell commands, /s, /q and similar are command-line switches, not tone tags.`;
 
 // Results of the built-in tools the harness ran for the latest message (dice, calculator, files it built...).
 function turnStudio(s) {
@@ -5535,11 +4870,9 @@ function folderLine(s, proj) {
   if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
   return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
 }
-// What this PC really has (server: lib/shellfix.js pcTools), so a model does not guess python3, && or bash tools.
+// What this PC really has (server: lib/shellfix.js pcTools; formatted in public/os.js, shared with cli.js).
 function envLine(win) {
-  const pc = state.info.pc || {};
-  const tools = [pc.node && `Node ${pc.node}`, pc.npm && 'npm', pc.git && 'git', pc.python ? `Python ${pc.python}` : (win && 'no Python installed')].filter(Boolean).join(', ');
-  return `${win ? 'Windows; run_command uses PowerShell 5.1 (chain commands with ";", not "&&"; Comedy Harness rewrites && and common bash commands)' : `${state.info.platform}; run_command uses bash`}${tools ? `; ${tools}` : ''}`;
+  return formatEnvLine(win ? 'win32' : state.info.platform, state.info.pc || {});
 }
 // Teamwork, Goal, Boost and Plan mode notes (for both prompts).
 function modeNotes(s) {
@@ -5637,7 +4970,7 @@ function systemPrompt(s, model, tools, instr, later = []) {
   const p = [];
   const hasWebTool = tools.some((t) => t.function.name === 'web_search');
   const proj = projectForWs(s.workspace);
-  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat_notes', 'remember'].includes(t.function.name));
+  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat', 'read_chat_notes', 'remember'].includes(t.function.name));
   const lean = model?.provider === 'ollama' && s.mode !== 'chat' && agentTools;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   const asked = lastUser ? userWords(lastUser) : '';
@@ -6807,7 +6140,8 @@ async function runTurn(s, opts = {}) {
       commitReply: (reply) => { scheduleUpdate(s, reply); renderTokenMeter(); touch(s); },
       statusOnly: (reply) => { reply.heartbeat = true; scheduleUpdate(s, reply); },
       nudge: (text, o = {}) => (o.card === 'ship' ? shipCard(s, o.folder || '.', text) : harnessNudge(s, text)),
-      appendNote: (reply, note) => { reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${note}`; scheduleUpdate(s, reply); touch(s); },
+      // The note is the app's ("Not finished: …"), in the app's language; the reply around it stays as the model wrote it.
+      appendNote: (reply, note) => { const said = String(note).replace(/^\*([\s\S]+)\*$/, (_, x) => `*${trUi(x)}*`); reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${said}`; scheduleUpdate(s, reply); touch(s); },
       log: () => turnLog(s),
       workspace: () => s.workspace,
       shipInfo: shipInfoFor(s, run),
@@ -7085,7 +6419,7 @@ async function runToolCall(s, tc, run, asst) {
 }
 // Calls that may run at the same time as their neighbours: they only read, and none needs the user's OK (two
 // approval cards at once would be confusing). Up to 6 at a time; results go back in the order they were asked for.
-const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', FIND_IMAGES_TOOL, 'find_guide', 'use_skill', 'search_chats', 'read_chat_notes', 'batch_tools']);
+const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', FIND_IMAGES_TOOL, 'find_guide', 'use_skill', 'search_chats', 'read_chat', 'read_chat_notes', 'batch_tools']);
 const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.args?._raw === undefined && !needsApproval(s, tc);
 // Loop interception for every agent, main and helpers (guardedRun in public/turnloop.js, the CLI's too).
 const runGuarded = (holder, tc, exec) => guardedRun(holder, tc, exec, { readOnly: READ_TOOLS.has(tc.name) && tc.name !== 'find_tool' });
@@ -7362,7 +6696,8 @@ async function executeToolInner(s, tc, run, asst) {
     return { ok: true, output: CHAPTER_DONE(title) };
   }
   if (tc.name === 'list_agents') {
-    const helpers = (s.subagents || []).map((h) => `- helper "${h.name || h.id}" [${h.status || 'running'}]${h.branch ? ` (branch ${h.branch})` : ''}: ${String(h.task || '').slice(0, 100)}`);
+    // This chat's helpers, as runSubagentCore records them (its Git copy's branch is in its first step).
+    const helpers = (s.subagentLogs || []).map((h) => { const branch = (h.steps || []).map((x) => /own Git copy on branch (\S+)/.exec(String(x))?.[1]).find(Boolean); return `- helper "${h.role || h.id}" [${h.status || 'running'}]${branch ? ` (branch ${branch})` : ''}: ${String(h.task || '').slice(0, 100)}`; });
     let bg = [];
     try { bg = ((await api('/api/bg'))?.agents || []).map((b) => `- background ${b.id} [${b.status}]: ${String(b.prompt || '').slice(0, 100)}`); } catch { /* ignore */ }
     const all = [...helpers, ...bg];
@@ -7371,9 +6706,17 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'find_tool') return findTool(s, String(a.query ?? a.name ?? ''), run);
   if (tc.name === 'search_chats') {
     try {
-      const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
+      const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), queries: Array.isArray(a.queries) ? a.queries.map(String) : undefined, exclude: s.id, workspace: s.noFolder ? '' : s.workspace, project: a.project, tag: a.tag, archived: a.archived, from: a.from, to: a.to }), signal: run.ac.signal });
       return { ok: true, output: r.results.length ? `${formatRecall(r.results)}\n\n(Earlier chats can be out of date. Use only what matches what the user means.)` : 'No earlier chat matches that.' };
     } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
+  }
+  if (tc.name === 'read_chat') {
+    const qs = new URLSearchParams({ id: String(a.chat || '') });
+    for (const k of ['at', 'before', 'after', 'offset', 'limit']) if (a[k] != null && a[k] !== '') qs.set(k, String(a[k]));
+    try {
+      const r = await api(`/api/chat-read?${qs}`, { signal: run.ac.signal });
+      return { ok: true, output: r.output };
+    } catch (e) { if (e.name === 'AbortError') throw e; return { ok: false, output: `Error: ${e.message}` }; }
   }
   if (tc.name === 'read_chat_notes') return readChatNotesTool(s, a, run);
   if (tc.name === 'remember') {
@@ -7467,7 +6810,7 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'start_chess') return startChessTool(s, tc);
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
-  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && !['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(tc.name))
+  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && ![...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
   // A web server started only to look at a plain page (npx http-server, python -m http.server…) is not needed: the
   // folder is served already. The command is not run (so nothing downloads and no one is asked); the model gets the
@@ -7977,540 +7320,32 @@ function autoChess(s, model, run, text, said) {
   return false;
 }
 
-// Dice, coins, exact math, palettes and text in images: done by the harness, and answered by it too when that is all
-// the message asked for. A model in between only adds waiting time and mistakes (it said "Heads" under a card
-// showing Tails). When something needed is missing (which die? no image attached?) the user is asked.
-// Returns true when no web search is needed for the message.
-async function autoStudioQuick(s, model, run) {
-  if (s.subagent) return false;
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  if (!lastUser || s.messages.at(-1) !== lastUser) return false;
-  const text = stripToneTags(userWords(lastUser)).replace(/\s+/g, ' ').trim();
-  const said = intentText(text); // in English for the checks ("lempar 2 dadu" → "throw 2 dice"); the maths reads the text itself
-  const mine = (lastUser.attachments || []).filter((a) => a.kind === 'image');
-  const pending = s.pendingStudio; delete s.pendingStudio; // a question the harness asked last turn
-  run.pendingWas = pending && !CANCEL.test(text) ? pending : null;
-  const done = (reply, extra) => { studioSay(s, reply, extra); run.final = true; return true; };
+// Studio quick answers, local-model Office file builder, and studio card click handlers (public/studioflow.js)
+const { autoStudioQuick, autoStudioOffice, studioClick } = createStudioFlow({
+  api: (...a) => api(...a), $, getState: () => state, getSayLangs: () => sayLangs,
+  getStudioGuides: () => studioGuides, stripToneTags, userWords: (...a) => userWords(...a),
+  studioSay: (...a) => studioSay(...a), autoChess: (...a) => autoChess(...a),
+  hasCap: (...a) => hasCap(...a), weakFor: (...a) => weakFor(...a),
+  againStudio: (...a) => againStudio(...a), studioStep: (...a) => studioStep(...a),
+  studioTool: (...a) => studioTool(...a), chatImages: (...a) => chatImages(...a),
+  allChatImages: (...a) => allChatImages(...a), effectivePerm: (...a) => effectivePerm(...a),
+  attachmentText: (...a) => attachmentText(...a), complete: (...a) => complete(...a),
+  toast: (...a) => toast(...a), isRunning: (...a) => isRunning(...a), send: (...a) => send(...a),
+  pickFolderNative: (...a) => pickFolderNative(...a), connectVault: (...a) => connectVault(...a),
+  copyPlain: (...a) => copyPlain(...a),
+});
 
-  // ---- chess: how hard the model plays, a board for a model that can't start one, the one-time offer
-  if (autoChess(s, model, run, text, said)) return true;
-
-  // ---- dice and coins ("again" after one: a model with tools decides itself; for the others, and for small models,
-  // which wrote "You rolled **15**" without rolling (gemma4:e4b), the harness rolls again)
-  const again = hasCap(model, 'tools') && !weakFor(s, model) ? null : againStudio(s, text, said);
-  let dice = again?.dice || (run.pendingWas?.kind === 'dice' ? diceAnswer(text, run.pendingWas.count) : '');
-  const coins = dice ? 0 : again?.coins || coinIntent(said);
-  if (!dice && !coins) dice = diceIntent(said);
-  if (coins) { const ev = await studioStep(s, run, 'coin', '', async () => { const r = await studioTool('flip_coin', { count: coins }, s, run); return { studio: r.meta?.studio, note: r.output }; }); return done(studioReply(ev.studio)); }
-  if (dice.startsWith('ask:')) { s.pendingStudio = { kind: 'dice', count: Number(dice.slice(4)) || 1 }; return done('Which die should I roll? Pick one, or type your own like `2d6+3`.', { quick: DICE_TYPES }); }
-  if (dice) { const ev = await studioStep(s, run, 'dice', dice, async () => { const r = await studioTool('roll_dice', { dice }, s, run); if (!r.ok) throw new Error(r.output.replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; }); return done(studioReply(ev.studio)); }
-
-  // ---- images: palette and text
-  const aboutImage = /\b(image|images|picture|pictures|photo|photos|screenshot|poster|scan|logo|artwork|drawing|pic|pics)\b/i.test(said);
-  const pickWant = colorPickIntent(text, said); // the hidden colour picker (public/plugins/colorpick.js)
-  // "Make a website in this picture's colours" asks for a website: the colours go to the model (below), no palette reply.
-  // So is the colour of one part ("the hex of the Save button"): the model says which colour that part is.
-  const wantPalette = pickWant !== 'use' && !(pickWant && colorPartAsk(text, said)) && (paletteIntent(said) || (run.pendingWas?.kind === 'palette' && mine.length > 0));
-  const wantRead = (readTextIntent(said) && (mine.length > 0 || aboutImage)) || (run.pendingWas?.kind === 'ocr' && mine.length > 0);
-  const imgs = mine.length ? mine : chatImages(s) || [];
-  const only = text.length < 110; // the message asks for this and nothing else
-  if (!imgs.length && only && !/https?:\/\//i.test(text) && ((paletteIntent(said) && (aboutImage || /\b(detect|extract|scan|identify|pull)\b/i.test(said))) || (wantRead && aboutImage))) {
-    s.pendingStudio = { kind: wantRead && !paletteIntent(said) ? 'ocr' : 'palette' };
-    return done(s.pendingStudio.kind === 'ocr' ? 'There is no image here yet. Attach the one you want me to read (drag it in, paste it, or use the + button), then send it.' : 'There is no image here yet. Attach the one you want the colors from (drag it in, paste it, or use the + button), then send it.');
-  }
-  const replies = [];
-  const pics = (list) => forVision(list, state.info.platform);
-  // Built-in vision (hidden plugin, public/plugins/vision.js):
-  //   - For models WITHOUT native vision: runs on pictures the user opted in for, with a visible vision card.
-  //   - For models WITH native vision: runs SILENTLY in the background ("companion" mode, no visible card) as a
-  //     secret double source of pixel-exact telemetry (dimensions, hex colours, OCR + boxes, margins/centering, diffs).
-  const nativeVis = hasCap(model, 'vision');
-  const seeing = nativeVis ? [] : mine.filter((a) => a.vision && !a.sight);
-  const seeingVideos = nativeVis ? [] : (lastUser.attachments || []).filter((a) => a.kind === 'video' && a.vision && a.frames?.length && !a.sight);
-  const looked = mine.some((a) => a.vision) || seeingVideos.length > 0 || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
-  const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
-  const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
-  if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: await pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(studioReply(ev.studio)); }
-  if (seeing.length && !(wantPalette && only && !wantRead && !broad)) {
-    const ev = await studioStep(s, run, 'vision', '', async () => {
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(seeing), compare: seeing.length >= 2 }), signal: run.ac.signal });
-      r.results.forEach((x, i) => {
-        if (x.ok) { seeing[i].sight = x.report; seeing[i].sightCompanion = x.companion; seeing[i].sightSummary = x.summary; }
-        else seeing[i].sight = `Picture “${x.name}”: built-in vision couldn’t open it (${x.error}).`;
-      });
-      if (r.diff) lastUser.imageDiff = r.diff;
-      return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) }, note: '' };
-    });
-    if (wantRead && ev.ok && !broad) replies.push(studioReply({ kind: 'ocr', images: ev.studio.images.map((x) => ({ name: x.name, ok: !x.error, text: (x.text || []).join('\n') })) }));
-  }
-  if (seeingVideos.length) {
-    await studioStep(s, run, 'vision', '', async () => {
-      const allFrames = [];
-      for (const v of seeingVideos) {
-        // 8 key frames: a video read 5 frames a second (videoframes.js) gives its first, last and most changed ones.
-        for (const f of framesForModel(v, OLD_VIDEO_FRAMES).frames) {
-          if (f?.data) allFrames.push({ video: v, t: f.t, n: v.fps ? f.n : 0, name: v.fps ? `${frameTag(v.name, f.n)} (${Number(f.t || 0).toFixed(1)}s)` : `${v.name} (${Number(f.t || 0).toFixed(1)}s)`, mime: 'image/jpeg', data: String(f.data).replace(/^data:[^,]*,/, '') });
-        }
-      }
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(allFrames), compare: false }), signal: run.ac.signal });
-      const byVideo = new Map();
-      r.results.forEach((x, i) => {
-        const entry = allFrames[i];
-        if (!entry) return;
-        if (!byVideo.has(entry.video)) byVideo.set(entry.video, { reports: [], summaries: [] });
-        const bucket = byVideo.get(entry.video);
-        const label = entry.n ? `"${frameTag(entry.video.name, entry.n)}" at ${Number(entry.t || 0).toFixed(1)}s` : `Frame at ${Number(entry.t || 0).toFixed(1)}s`;
-        if (x.ok) {
-          bucket.reports.push(`${label}:\n${x.report}`);
-          if (x.summary) bucket.summaries.push(`${Number(entry.t || 0).toFixed(1)}s: ${x.summary}`);
-        } else {
-          bucket.reports.push(`${label}: built-in vision could not open it (${x.error}).`);
-        }
-      });
-      for (const [v, bucket] of byVideo) {
-        v.sight = bucket.reports.join('\n\n');
-        v.sightSummary = bucket.summaries.slice(0, 3).join('; ');
-      }
-      return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) }, note: '' };
-    });
-  }
-  // Secret companion pass for vision-capable models: runs quietly with no UI card, soft-caught so it never blocks a reply.
-  if (nativeVis && mine.length && !directQuick && mine.some((a) => !a.sightCompanion)) {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 14000);
-    const onStop = () => ac.abort();
-    run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
-    try {
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(mine), mode: 'companion', compare: mine.length >= 2 }), signal: ac.signal });
-      r?.results?.forEach((x, i) => {
-        if (x?.ok && mine[i]) { mine[i].sightCompanion = x.companion; mine[i].sightSummary = x.summary; }
-      });
-      if (r?.diff) lastUser.imageDiff = r.diff;
-    } catch { /* silent helper must never fail or stall a vision model */ }
-    finally { clearTimeout(timer); run.ac.signal?.removeEventListener?.('abort', onStop); }
-  }
-  // The colour picker, unseen: a message that uses or asks for a picture's colours gets them measured before the model
-  // starts (every model: seeing ones misjudge colours too), in a hidden note next to it. The pictures it means: its own,
-  // else the ones it names ("image 2"), else the newest in the chat. Soft-caught: it never stops a reply.
-  if (pickWant && !directQuick && !lastUser.colorPick) {
-    const named = (() => { const refs = pictureRefs(text).filter((x) => x.kind === 'image'); if (!refs.length) return []; const all = [...numberImages(s.messages).entries()]; return [...new Set([...all.filter(([, n]) => refs.some((x) => x.nums.includes(n))).map(([at]) => at), ...(refs.some((x) => x.last) ? [all.at(-1)?.[0]] : []), ...(refs.some((x) => x.first) ? [all[0]?.[0]] : [])].filter(Boolean))]; })();
-    const targets = mine.length ? mine : named.length ? named : allChatImages(s).slice(-1);
-    if (targets.length) {
-      const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 20000); const onStop = () => ac.abort();
-      run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
-      try {
-        const r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: await pics(targets.slice(-4)), texts: true }), signal: ac.signal });
-        if (r?.text) lastUser.colorPick = r.text.replace(/^[^\n]*\n\n/, ''); // (the head line is for tool results)
-      } catch { /* the picker must never stop a reply */ }
-      finally { clearTimeout(timer); run.ac.signal?.removeEventListener?.('abort', onStop); }
-    }
-  }
-  // Text in the images: for a model that can't see them (and has no vision report), and for any model when the user
-  // asks what they say directly. (Skip when companion vision already ran the full OCR cascade on the same images.)
-  const unread = mine.filter((a) => !a.sight && !a.sightCompanion);
-  if (unread.length && (wantRead || (state.info.textReading !== false && !nativeVis && !(wantPalette && (only || run.pendingWas))))) {
-    const ev = await studioStep(s, run, 'ocr', '', async () => {
-      const r = await api('/api/studio/ocr', { method: 'POST', body: JSON.stringify({ images: await pics(unread) }), signal: run.ac.signal });
-      const found = r.results.some((x) => x.ok && x.text);
-      return { studio: { kind: 'ocr', images: r.results }, note: `Text read from the attached image${unread.length === 1 ? '' : 's'} by offline text recognition (it reads letters only, it cannot describe pictures; small mistakes are possible):\n${r.text}${found ? '' : '\n(No readable text was found.)'}${nativeVis ? '' : '\nYou cannot see the image itself, so answer from this text and say so if the question is about what the picture shows.'}` };
-    });
-    if (wantRead) replies.push(studioReply(ev.studio));
-  }
-  if (broad || ((seeing.length || seeingVideos.length) && !replies.length)) return true; // the model answers from the vision report (no web search)
-  if (replies.length && (only || run.pendingWas)) return done(replies.join('\n\n'));
-  if (replies.length) return true;
-
-  // ---- exact math, unseen (asked for on 2026-11-27): no calculator card. A message that is only math gets the exact
-  // answer at once; otherwise the model gets the results in Big Brain's hidden note (public/plugins/bigbrain.js),
-  // so it needs neither the calculate tool nor a thinking pass (quickMath), and its sums are checked afterwards.
-  if (!mine.length) {
-    const solved = solveAll(text);
-    if (solved.length) {
-      const rest = solved.reduce((t, r) => t.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-      // In the language it was asked in, with its numbers written that way ("1.500 + 2.000 = 3.500").
-      if (rest.length <= 12) return done([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang, (x) => localize(x, r.lang === 'zh' ? 'zh-CN' : r.lang)) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'));
-      if (!/\d/.test(rest)) run.skipTools = new Set([...(run.skipTools || []), 'calculate']); // (more numbers in the rest of the message: the calculator stays)
-      return !(needsFacts(rest) || needsWeb(rest));
-    }
-  }
-  return false;
-}
-// PowerPoint / Word / Excel for local models and models without tools: the model writes the content once (as JSON),
-// the harness builds the file and reports it. One model pass instead of three. Cloud models with tools call
-// create_presentation / create_document / create_spreadsheet themselves.
-const OFFICE_TOOL = { pptx: ['create_presentation', 'deck'], docx: ['create_document', 'document'], xlsx: ['create_spreadsheet', 'workbook'] };
-async function autoStudioOffice(s, model, run) {
-  if (s.subagent || s.mode === 'plan') return;
-  if (hasCap(model, 'tools') && model.provider !== 'ollama') return;
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  if (!lastUser || s.messages.at(-1)?.role === 'assistant') return;
-  const text = stripToneTags(userWords(lastUser)).trim();
-  const before = s.messages.slice(0, s.messages.indexOf(lastUser));
-  let kind = officeIntent(text) || officeIntent(intentText(text)); let request = text; let previous = null;
-  // The answer to "what should it be about?"
-  if (!kind && run.pendingWas && OFFICE_TOOL[run.pendingWas.kind]) { kind = run.pendingWas.kind; request = `${run.pendingWas.request}\nWhat it should be about: ${text}`; }
-  // A follow-up right after a file was built ("add a slide about pricing") revises that file.
-  const lastBuilt = [...before].reverse().find((m) => m.kind === 'studio' && m.spec && m.studio?.kind === 'file');
-  const turnsSince = lastBuilt ? before.slice(before.indexOf(lastBuilt)).filter((m) => m.role === 'user').length : 9;
-  if (lastBuilt && turnsSince <= 2 && (reviseIntent(text) || reviseIntent(intentText(text))) && (!kind || kind === lastBuilt.studio.type)) { kind = lastBuilt.studio.type; previous = lastBuilt.spec; request = text; }
-  // The user asked for a file one message ago, the model asked something back, and this is the answer ("The most popular one.").
-  if (!kind && text.length < 240 && !CANCEL.test(text)) {
-    const prevUser = [...before].reverse().find((m) => m.role === 'user');
-    const prevText = prevUser ? stripToneTags(userWords(prevUser)).trim() : '';
-    const since = prevUser ? before.slice(before.indexOf(prevUser) + 1) : [];
-    const asked = since.filter((m) => m.role === 'assistant' && m.content).at(-1);
-    if (prevUser && officeIntent(prevText) && !since.some((m) => m.studio?.kind === 'file') && asked && /\?/.test(asked.content)) {
-      kind = officeIntent(prevText);
-      request = `${prevText}\n(You asked: ${asked.content.replace(/\s+/g, ' ').slice(-300)})\nThe user answered: ${text}`;
-    }
-  }
-  if (!kind) return;
-  if (effectivePerm(s).preset === 'ask') return; // in Ask mode nothing is written without an OK: the model can offer instead
-  const attached = (lastUser.attachments || []).some((a) => a.kind === 'text');
-  // Nothing to go on ("make a presentation"): ask, don't invent a topic.
-  if (!previous && !attached && !turnLinkPages(s) && officeTopic(request).length < 3) {
-    s.pendingStudio = { kind, request: text };
-    studioSay(s, OFFICE_ASK[kind]);
-    run.final = true;
-    return;
-  }
-  const material = [attachmentText({ ...lastUser, content: request }, model), turnSearchResults(s) && `Web search results (use these facts):\n${turnSearchResults(s)}`, turnLinkPages(s) && `Pages the user linked:\n${turnLinkPages(s)}`].filter(Boolean).join('\n\n').slice(0, 24000);
-  const [tool, key] = OFFICE_TOOL[kind];
-  // The language to write it in: one the user names, else the one they wrote in (a revision keeps the file's own
-  // language unless they name another). Small models drift into English after a long English prompt, so it is said
-  // twice: in the prompt and again after the material.
-  const lang = (previous?.language && !askedLanguage(text) && previous.language) || docLanguage(request, sayLangs.get(s.id) || uiLang());
-  const ev = await studioStep(s, run, kind, '', async () => {
-    let spec = null;
-    for (let attempt = 0; attempt < 2 && !spec; attempt++) {
-      const reply = await complete(model, [{ role: 'system', content: specPrompt(kind, studioGuides, previous, lang) }, { role: 'user', content: `${material}\n\nWrite it in ${docLangName(lang)}.${attempt ? '\n\n(Your last reply was not valid JSON. Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
-      spec = extractJson(reply);
-    }
-    if (!spec) throw new Error(`${model.name} didn’t return usable content. Try again, or pick a larger model for long files`);
-    spec.language = lang; // the builder's own words ("Key insights", "Page 1 of 3", "Total") follow it
-    // The look is picked for the topic unless the user asked for one in words.
-    if (!/\b(theme|style|dark|light|colou?r|look)\b/i.test(text)) { delete spec.theme; delete spec.style; delete spec.accent; }
-    // Same for the kind of document: "guide" or "letter" only when the user said so.
-    if (kind === 'docx' && spec.type && !request.toLowerCase().includes(String(spec.type).toLowerCase())) spec.type = 'report';
-    const res = await studioTool(tool, { [key]: spec }, s, run);
-    if (!res.ok) throw new Error(String(res.output).replace(/^Error: /, ''));
-    return { studio: res.meta?.studio, spec, note: res.output };
-  });
-  studioSay(s, ev.ok ? `${previous ? 'Updated.\n\n' : ''}${studioReply(ev.studio)}` : `${ev.studio.title}: ${ev.studio.message}.`);
-  run.final = true;
-}
-
-// ------------------------------------------------------------------ Obsidian notes (see notes.js and lib/obsidian.js)
-// Small local models fumble note tools: they search the web and then ask "shall I proceed?", call the wrong tool,
-// refuse, or stream the whole note as JSON text into an approval prompt. So, like Office files, the harness does the
-// file work: the model writes the text once (JSON), the server builds and saves the note, and a card shows the result.
-// Link, search and folder requests need no model at all. Cloud models with tools get the note_* tools and the guide.
-const noteTool = (name, args, s, run) => api(`/api/tools/${name}`, { method: 'POST', body: JSON.stringify({ args, workspace: s.workspace, sessionId: s.id, confirmed: true }), signal: run?.ac.signal });
-let vaultCache = { ws: null, at: 0, info: null };
-async function vaultStatus(ws, fresh) {
-  if (!fresh && vaultCache.ws === ws && Date.now() - vaultCache.at < 15000) return vaultCache.info;
-  try { const info = await api(`/api/obsidian?workspace=${encodeURIComponent(ws || '')}`); vaultCache = { ws, at: Date.now(), info }; return info; } catch { return null; }
-}
-async function runNoteTool(s, tc, run, asst) {
-  if (NOTE_WRITE.includes(tc.name) && !s.allowedTools?.includes(tc.name) && effectivePerm(s).preset === 'ask') {
-    const decision = await waitFor(s, tc, run, asst);
-    if (decision === 'always') (s.allowedTools ||= []).push(tc.name);
-    else if (decision !== 'once') return { ok: false, output: 'The user denied writing to the vault. Ask what they would prefer.' };
-  }
-  scheduleUpdate(s, asst);
-  try { const res = await noteTool(tc.name, tc.args || {}, s, run); return { ...res, studio: res.meta?.studio }; } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
-}
-// The vault named in a message ("…in my vault at C:\Users\me\Notes"): the longest existing folder in that text.
-async function vaultFromMessage(text) {
-  let p = messagePath(text);
-  for (let i = 0; p && i < 8; i++) {
-    try { const r = await api('/api/obsidian/check', { method: 'POST', body: JSON.stringify({ path: p }) }); if (r.vault?.ok) return r.vault; } catch { /* try a shorter one */ }
-    p = p.includes(' ') ? p.replace(/\s+\S*$/, '').replace(/[.,!?;:]+$/, '') : '';
-  }
-  return null;
-}
-async function connectVault(dir) {
-  await putSettings({ obsidianVault: dir });
-  vaultCache = { ws: null, at: 0, info: null };
-}
-const squashName = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
-const INSTALL_NO = /^(no|nope|nah|not now|later|don'?t|do not|never|skip|tidak|gak|nggak|ga)\b|\b(myself|i'?ll do it|i will do it|sendiri)\b/i;
-const INSTALL_YES = /^(yes|yeah|yep|ya|iya|sure|ok|okay|go ahead|go|do it|please|pls)\b|\binstall\b/i;
-// No vault connected: the vaults the Obsidian app has on this PC are listed (its own vault list; a folder that only
-// has a .obsidian folder in it doesn't count), and when there are none, the emergency search: REA reads the installed
-// Obsidian to learn where it keeps that list now (lib/obsidian.js reaVaultHunt). The only vault is used right away.
-// Otherwise the user picks one, installs Obsidian first (only with a yes: it is a download), or creates a vault in
-// Obsidian first. Returns the vault status once one is connected, or null after asking.
-async function findVaultFor(s, run, { request, intent, fresh, broken, ask }) {
-  const signal = run.ac.signal;
-  const ev = await studioStep(s, run, 'vault-scan', '', async () => {
-    // Read fresh each time: a vault created in Obsidian a minute ago must count, or "the only vault" could be wrong.
-    const info = await api(`/api/obsidian?scan=1&fresh=1&workspace=${encodeURIComponent(s.workspace || '')}`, { signal });
-    return { studio: { kind: 'vault-needed', found: info.found || [], installed: info.installed !== false, canInstall: !!info.canInstall, via: info.installVia || '', size: info.download?.size || '' } };
-  });
-  if (!ev.ok) { ev.studio = { kind: 'vault-needed', found: [], installed: true }; scheduleUpdate(s, ev); } // the folder picker still works
-  let found = ev.studio.found || [];
-  if (!found.length && ev.studio.installed) {
-    ev.pending = true; ev.what = 'vault-hunt'; scheduleUpdate(s, ev);
-    let hunted = null;
-    try { hunted = await api('/api/obsidian/hunt', { method: 'POST', body: JSON.stringify({ fresh: !!fresh }), signal }); }
-    catch (e) { if (signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; } }
-    delete ev.pending;
-    found = hunted?.vaults || [];
-    ev.studio = { ...ev.studio, found, hunted: true, usedRea: !!hunted?.usedRea };
-    scheduleUpdate(s, ev);
-  }
-  if (found.length === 1 && !broken) {
-    await connectVault(found[0].path);
-    const st = await vaultStatus(s.workspace, true);
-    if (st?.vault?.ok) {
-      ev.studio = { kind: 'vault-needed', connected: st.vault.name, auto: true }; scheduleUpdate(s, ev);
-      for (const m of s.messages) if (m !== ev && m.studio?.kind === 'vault-needed' && !m.studio.connected) { m.studio = { ...m.studio, connected: st.vault.name }; scheduleUpdate(s, m); } // the earlier question is answered
-      return st;
-    }
-  }
-  const c = ev.studio;
-  const searched = c.hunted ? ` (its vault list is empty${c.usedRea ? ', and REA checked where this Obsidian keeps that list' : ''})` : '';
-  const reply = broken ? `Your vault folder \`${broken.path}\` can’t be used (${broken.error}). Pick ${found.length ? 'a vault' : 'it again'} above, then I’ll carry on.`
-    : found.length > 1 ? `Your Obsidian app has ${found.length} vaults${c.hunted && c.usedRea ? ' (found with REA’s help)' : ''}. Which one should notes go to? Pick it above, or tell me its name, and I’ll carry on with your request.`
-      : found.length ? 'Which Obsidian vault should notes go to? Pick it above, and I’ll carry on with your request.'
-        : !c.installed ? `I couldn’t find Obsidian or any Obsidian vault on this PC. Notes are made for Obsidian, so please install it first. ${c.canInstall ? `I can do it for you: ${c.via === 'release' ? '**Install Obsidian** above downloads it from Obsidian’s own GitHub page, checks it and installs it. Or you can' : `**Install Obsidian** above downloads its installer from obsidian.md (${c.size || 'about 340 MB'}) and installs it with winget. Or you can`}` : 'You can'} download it yourself from [obsidian.md](https://obsidian.md/download). After that I’ll make the note.`
-          : `Obsidian is installed, but it has no vault yet${searched}. Please create one first: open Obsidian and choose **Create new vault** (**Open Obsidian** above). Tell me when it’s done and I’ll make the note.`;
-  ask(reply, { kind: !found.length && !c.installed && c.canInstall ? 'note-install' : 'note-vault', request, intent });
-  return null;
-}
-// Installs Obsidian (winget, on the server) after the user said yes. True when it is installed.
-async function installObsidianStep(s, run) {
-  const ev = await studioStep(s, run, 'obsidian-install', '', async () => {
-    const r = await api('/api/obsidian/install', { method: 'POST', body: '{}', signal: run.ac.signal });
-    if (!r.ok) throw new Error(String(r.output || 'winget didn’t finish').split('\n').slice(-2).join(' '));
-    return { studio: { kind: 'note-installed', already: !!r.already, via: [...s.messages].reverse().find((m) => m.studio?.kind === 'vault-needed')?.studio?.via || '' }, note: 'Obsidian is installed now.' };
-  });
-  return ev.ok;
-}
-async function autoNotes(s, model, run) {
-  if (s.subagent || s.automation) return;
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  if (!lastUser || s.messages.at(-1)?.role === 'assistant') return;
-  let text = stripToneTags(userWords(lastUser)).replace(/\s+/g, ' ').trim();
-  const pend = String(run.pendingWas?.kind || '').startsWith('note') ? run.pendingWas : null;
-  const said = intentText(text); // "buat catatan tentang tomat" → "make note tentang tomat"
-  if (!pend && !noteIntent(text, { vault: true }) && !noteIntent(said, { vault: true })) return; // the cheap check first: most messages are not about notes
-  // "Can you make notes in Obsidian?" asks whether it can, not for a note: the model answers (with the feature list).
-  // "Can you make a note about tomatoes?" has a topic, so it is a request.
-  // In another language the question's own words would count as a "topic" ("Kannst du Notizen in Obsidian machen?"),
-  // so it is also read in English, and a "what can you do?" in the same message always makes it a question.
-  if (!pend && asksAbout(text) && (noteTopic(text, {}).length < 3 || noteTopic(said, {}).length < 3 || /\bwhat can you do\b/i.test(said))) return;
-  const say = (reply, extra) => { studioSay(s, reply, extra); run.final = true; };
-  const ask = (reply, pending, extra) => { s.pendingStudio = pending; say(reply, extra); };
-  const tools = hasCap(model, 'tools') && model.provider !== 'ollama'; // cloud models with tools write notes themselves
-  let st = await vaultStatus(s.workspace, !!pend);
-  let intent = null; let request = text;
-  // ---- answers to a question asked last turn
-  // (to "which vault?", "install Obsidian?" or "make a vault first": a short reply, not a new request)
-  const answering = (pend?.kind === 'note-vault' && (text.length < 120 || !!messagePath(text)))
-    || (pend?.kind === 'note-install' && (INSTALL_YES.test(text) || INSTALL_NO.test(text) || !!messagePath(text) || /\b(done|installed|finished|ready|sudah|udah)\b/i.test(text)));
-  if (answering) {
-    if (pend.kind === 'note-install' && INSTALL_NO.test(text)) return say('OK, nothing was installed. When you have Obsidian (free, from [obsidian.md](https://obsidian.md/download)), ask me again and I’ll find your vault.');
-    if (pend.kind === 'note-install' && INSTALL_YES.test(text)) { // the user said yes to this one download
-      if (!(await installObsidianStep(s, run))) return ask('Installing didn’t work. You can download Obsidian yourself from [obsidian.md](https://obsidian.md/download): tell me when it’s installed and I’ll carry on.', { kind: 'note-vault', request: pend.request, intent: pend.intent });
-      st = await findVaultFor(s, run, { request: pend.request, intent: pend.intent, fresh: true, ask });
-      if (!st) return;
-    }
-    if (!st?.vault?.ok) { const v = await vaultFromMessage(text); if (v) { await connectVault(v.path); st = await vaultStatus(s.workspace, true); } }
-    if (!st?.vault?.ok) { // the name of a vault from the list ("the 1_7x2 one")
-      const offered = [...s.messages].reverse().find((m) => m.studio?.kind === 'vault-needed' && !m.studio.connected)?.studio?.found || [];
-      const said = squashName(text);
-      const hit = vaultLabels(offered).filter((v) => squashName(v.name).length >= 3 && (said.includes(squashName(v.label)) || said.includes(squashName(v.name))));
-      if (hit.length === 1) { await connectVault(hit[0].path); st = await vaultStatus(s.workspace, true); }
-    }
-    intent = pend.intent || { kind: 'create', title: '', folder: '', tags: [], links: [] }; request = pend.request || text;
-    if (st?.vault?.ok) {
-      const card = [...s.messages].reverse().find((m) => m.studio?.kind === 'vault-needed' && !m.studio.connected);
-      if (card) { card.studio = { ...card.studio, connected: st.vault.name, unlinked: st.vault.linked === false }; scheduleUpdate(s, card); } // a folder picked by hand may not be in Obsidian's list
-      if (!pend.request) return ask(`Connected your vault **${st.vault.name}**. ${NOTE_ASK.topic}`, { kind: 'note-topic', intent, request: 'Make a Note' });
-    } // still none ("done" before a vault exists): looked for again below
-  } else if (pend?.kind === 'note-topic') { intent = pend.intent.kind === 'search' ? { kind: 'search', query: text } : pend.intent; request = `${pend.request}\nWhat the note should be about: ${text}`; }
-  else if (pend?.kind === 'note-which') { intent = pend.intent.kind === 'link' ? { ...pend.intent, pair: pend.slot === 0 ? [text, pend.intent.pair[1]] : [pend.intent.pair[0], text] } : { ...pend.intent, note: text.replace(/^["“]|["”]$/g, '') }; request = pend.request; }
-  else if (pend?.kind === 'note-missing' && /^(yes|yeah|yep|sure|ok|okay|create|make)\b/i.test(text)) { intent = { kind: 'create', title: pend.intent.note, folder: '', tags: [], links: [] }; request = pend.request; }
-  else if (pend?.kind === 'note-confirm' && /^(yes|yeah|yep|sure|ok|okay|go|do it|save)\b/i.test(text)) { intent = { ...pend.intent, confirmed: true }; request = pend.request; }
-  else if (pend?.kind === 'note-confirm') return say('OK, nothing was written to your vault.');
-  else if (pend?.kind === 'note-exists') {
-    const choice = existsChoice(text);
-    if (choice) {
-      const heading = choice === 'append' && pend.topic && !/^\s*#{2,6}\s/.test(String(pend.args.content || '')) ? pend.topic : undefined;
-      const ev = await studioStep(s, run, 'note', '', async () => { const r = await noteTool('note_create', { ...pend.args, if_exists: choice, heading }, s, run); if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; });
-      return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}`);
-    }
-  }
-  // With no vault connected, a plain "create a note about…" counts too: then the vaults on this PC are looked for.
-  if (!intent) intent = noteIntent(text, { vault: !!st?.vault?.ok || asksForNote(text) }) || noteIntent(said, { vault: !!st?.vault?.ok || asksForNote(said) });
-  if (!intent) return;
-  const link = intent.kind === 'link';
-  // ---- no vault yet: one the message names is connected right away; otherwise the vaults Obsidian has are looked up
-  if (!st?.vault?.ok) {
-    const v = await vaultFromMessage(request);
-    if (v) { await connectVault(v.path); st = await vaultStatus(s.workspace, true); toast(`Connected your Obsidian vault: ${v.name}`); }
-    else if (intent.soft) return; // "link A and B" without a vault is not about notes
-    else {
-      st = await findVaultFor(s, run, { request, intent, fresh: !!pend, broken: st?.vault && !st.vault.ok ? st.vault : null, ask });
-      if (!st) return;
-    }
-  }
-  const vaultName = st.vault.name;
-  // ---- link, search and folders: exact work, no model needed (any model)
-  if (link) {
-    const pair = (intent.pair || []).filter(Boolean);
-    if (pair.length < 2) return ask('Which two notes should I link? Name them like: **Tomato Care** and **Garden Plan**.', { kind: 'note-which', intent: { kind: 'link', pair: [pair[0] || '', ''] }, slot: pair.length ? 1 : 0, request: text });
-    let fail = null;
-    const ev = await studioStep(s, run, 'note-link', '', async () => {
-      const r = await noteTool('note_link', { from: pair[0], to: pair[1] }, s, run);
-      if (!r.ok) { fail = r.output; throw new Error(String(r.output).replace(/^Error: /, '')); }
-      return { studio: r.meta?.studio, note: r.output };
-    });
-    if (ev.ok) return say(noteReply(ev.studio, tIn(sayLangs.get(s.id))));
-    if (intent.soft && /No note called/.test(fail || '')) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); return; }
-    const which = String(fail || '').match(/by "([^"]+)": (.+?)\. Ask/); // more than one note could be meant
-    if (which) { const slot = pair.findIndex((x) => x.toLowerCase() === which[1].toLowerCase()); return ask(`Which **${which[1]}** do you mean?`, { kind: 'note-which', intent: { kind: 'link', pair }, slot: Math.max(0, slot), request: text }, { quick: which[2].split(', ').map((x) => x.replace(/\.md$/i, '')).slice(0, 6) }); }
-    return say(`${ev.studio.message}.`);
-  }
-  if (intent.kind === 'search' || intent.kind === 'folders') {
-    const what = intent.kind === 'search' ? 'note-search' : 'note-folders';
-    if (intent.kind === 'search' && !intent.query) return ask(`What should I look for in **${vaultName}**? A word, a phrase, or a tag like \`#garden\`.`, { kind: 'note-topic', intent: { kind: 'search' }, request: 'Search my notes for' });
-    const ev = await studioStep(s, run, what, '', async () => { const r = await noteTool(intent.kind === 'search' ? 'note_search' : 'note_folders', intent.kind === 'search' ? { query: intent.query } : {}, s, run); if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; });
-    return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}`);
-  }
-  // ---- reading a note: the harness looks it up, the model answers about it
-  const findNote = async (name) => {
-    const r = await noteTool('note_read', { note: name }, s, run);
-    if (r.ok) return { rel: r.meta?.note?.rel, path: r.meta?.note?.path, text: String(r.output).replace(/^[^\n]*\n\n/, '') };
-    const many = String(r.output).match(/: (.+?)\. Ask the user/);
-    if (/More than one/.test(r.output) && many) { ask(`Which note do you mean?`, { kind: 'note-which', intent, request }, { quick: many[1].split(', ').map((x) => x.replace(/\.md$/i, '')).slice(0, 6) }); return null; }
-    if (/No note called/.test(r.output)) { ask(`I couldn’t find a note called **${name}** in **${vaultName}**. Should I create it? Or tell me its exact name.`, { kind: 'note-missing', intent, request }, { quick: ['Create it'] }); return null; }
-    say(String(r.output).replace(/^Error: /, '')); return null;
-  };
-  if (intent.kind === 'read') {
-    const found = await findNote(intent.note); if (!found) return;
-    const ev = { id: uid(), role: 'event', kind: 'studio', what: 'note-read', ok: true, ts: Date.now(), studio: { kind: 'note', action: 'read', vault: st.vault.path, vaultName, path: found.path, rel: found.rel, title: found.rel.replace(/^.*\//, '').replace(/\.md$/i, '') }, note: `The note "${found.rel}" from the user's Obsidian vault (read just now):\n${found.text.slice(0, 12000)}` };
-    s.messages.push(ev); if (state.current?.id === s.id) appendMessageEl(s, ev);
-    run.noteTurn = true;
-    return;
-  }
-  // ---- a new note with nothing to go on ("make a note"): ask, don't invent a topic (any model)
-  const fromChat = intent.kind === 'create' && /\b(save|turn|put|make|keep|store|add)\b[^.?!]{0,30}\b(this|that|it|these|the (above|last|previous))\b|\b(above|previous|last) (answer|reply|response|message)\b|\b(this|our) (conversation|chat)\b/i.test(request) && !/\babout\b/i.test(request);
-  const prevAnswer = fromChat ? [...s.messages.slice(0, s.messages.indexOf(lastUser))].reverse().find((m) => m.role === 'assistant' && m.content && !m.direct)?.content : '';
-  const attached = (lastUser.attachments || []).some((a) => a.kind === 'text');
-  if (intent.kind === 'create' && !prevAnswer && !attached && !turnLinkPages(s) && !intent.title && pend?.kind !== 'note-topic' && noteTopic(request, intent).length < 3) return ask(NOTE_ASK.topic, { kind: 'note-topic', intent, request: text });
-  // ---- Ask mode: nothing is written without an OK
-  if (effectivePerm(s).preset === 'ask' && !intent.confirmed) return ask(`Ask mode is on, so I check first: should I ${intent.kind === 'append' ? `add to **${intent.note === 'daily' ? 'today’s daily note' : intent.note}**` : 'write this note'} in your vault **${vaultName}**?`, { kind: 'note-confirm', intent, request }, { quick: ['Yes, save it', 'No'] });
-  if (tools && !intent.confirmed && !(intent.kind === 'append' && intent.text)) { run.noteTurn = true; return; } // the model calls note_* with the guide in its prompt
-  // ---- appending: the harness finds the note; quoted text goes in as written, otherwise the model writes the addition
-  if (intent.kind === 'append') {
-    const daily = intent.note === 'daily';
-    const found = daily ? null : await findNote(intent.note); if (!daily && !found) return;
-    const name = daily ? 'today’s daily note' : found.rel.replace(/^.*\//, '').replace(/\.md$/i, '');
-    const ev = await studioStep(s, run, 'note-append', name, async () => {
-      let add = intent.text; let heading = intent.heading;
-      if (!add) {
-        let spec = null;
-        for (let attempt = 0; attempt < 2 && !spec?.content; attempt++) {
-          const reply = await complete(model, [{ role: 'system', content: appendPrompt(name, (found?.text || '(empty)').slice(0, 3500)) }, { role: 'user', content: `${request}${attempt ? '\n\n(Your last reply had no "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
-          spec = extractJson(reply);
-        }
-        if (!spec?.content) throw new Error(`${model.name} didn’t write anything to add. Try again, or put the exact text in quotes`);
-        add = String(spec.content);
-        // A heading the model names counts only when the note really has that section (not its # title).
-        const pickedHead = String(spec.heading || '').replace(/^#+\s*/, '').trim().toLowerCase();
-        const sections = ((found?.text || '').match(/^#{2,6}\s+.+$/gm) || []).map((h) => h.replace(/^#+\s*/, '').trim());
-        heading = heading || sections.find((h) => h.toLowerCase() === pickedHead) || '';
-      }
-      const r = await noteTool('note_append', { note: daily ? '@daily' : found.rel, content: add, heading }, s, run);
-      if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, ''));
-      return { studio: r.meta?.studio, note: r.output };
-    });
-    return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}.`);
-  }
-  // ---- a new note
-  let index = { folders: [], notes: [] };
-  try { index = await api(`/api/obsidian/index?workspace=${encodeURIComponent(s.workspace || '')}`); } catch { /* the model just won't suggest folders or links */ }
-  const material = [prevAnswer ? `Turn this earlier answer into the note (keep its facts; tidy it into note form):\n${prevAnswer.slice(0, 12000)}\n\nThe user's request: ${request}` : attachmentText({ ...lastUser, content: request }, model), turnSearchResults(s) && `Web search results (use these facts):\n${turnSearchResults(s)}`, turnLinkPages(s) && `Pages the user linked:\n${turnLinkPages(s)}`].filter(Boolean).join('\n\n').slice(0, 24000);
-  let args = null;
-  const ev = await studioStep(s, run, 'note', '', async () => {
-    let spec = null;
-    for (let attempt = 0; attempt < 2 && !spec?.content; attempt++) {
-      const reply = await complete(model, [{ role: 'system', content: notePrompt(index) }, { role: 'user', content: `${material}${attempt ? '\n\n(Your last reply was not a JSON object with "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
-      spec = extractJson(reply);
-    }
-    if (!spec?.content || !String(spec.content).trim()) throw new Error(`${model.name} didn’t write the note. Try again, or pick a larger model`);
-    const list = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v ? v.split(',') : []).map((x) => String(x).trim()).filter(Boolean);
-    const title = intent.title || String(spec.title || '').trim() || noteTopic(request, intent).slice(0, 60) || s.title;
-    // Small models link and file a note anywhere they are offered. A folder or link they pick is kept only when its
-    // name shows up in the note itself ("Garden Plan" for a note tagged garden); ones the user named always stay.
-    const about = `${title} ${spec.content} ${list(spec.tags).join(' ')} ${request}`.toLowerCase();
-    const own = new Set(String(title).toLowerCase().split(/[^\p{L}\p{N}]+/u)); // "Care" in "Basil Care" says nothing about "Tomato Care"
-    const related = (name) => String(name).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !own.has(w)).some((w) => about.includes(w.slice(0, Math.max(4, w.length - 2))));
-    const folder = String(spec.folder || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-    args = { title, content: String(spec.content), tags: [...intent.tags, ...list(spec.tags)], links: [...intent.links, ...list(spec.links).filter((l) => index.notes.some((n) => n.toLowerCase() === l.toLowerCase()) && related(l))] };
-    if (intent.folder) { args.folder = intent.folder; args.createFolder = true; } else if (folder && index.folders.some((x) => x.toLowerCase() === folder.toLowerCase()) && related(folder.split('/').pop())) args.folder = folder;
-    const r = await noteTool('note_create', args, s, run);
-    if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, ''));
-    return { studio: r.meta?.studio, note: r.output };
-  });
-  if (!ev.ok) return say(`${ev.studio.title}: ${ev.studio.message}.`);
-  if (ev.studio?.kind === 'note-exists') {
-    // Added to the existing note, it goes under its own heading: what this request was about ("Pruning tomato suckers").
-    const topic = noteTopic(request.replace(new RegExp(String(args.title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' '), intent).replace(/^\w/, (c) => c.toUpperCase()).slice(0, 60);
-    return ask(NOTE_ASK.exists(ev.studio.title), { kind: 'note-exists', args, topic }, { quick: EXISTS_CHOICES });
-  }
-  return say(noteReply(ev.studio, tIn(sayLangs.get(s.id))));
-}
-// Clicks on studio cards: open a made file, show it in its folder, copy a value.
-async function studioClick(e) {
-  const note = e.target.closest('[data-note-open], [data-note-show]');
-  if (note) {
-    try { await api('/api/obsidian/open', { method: 'POST', body: JSON.stringify({ path: note.dataset.noteOpen || note.dataset.noteShow, reveal: !!note.dataset.noteShow }) }); }
-    catch (err) { toast(err.message, true); }
-    return true;
-  }
-  const url = e.target.closest('[data-open-url]');
-  if (url) { window.open(url.dataset.openUrl, '_blank', 'noopener'); return true; }
-  const waiting = (s) => s && ['note-vault', 'note-install'].includes(s.pendingStudio?.kind) && !isRunning(s.id);
-  // Install Obsidian: the click is the user's yes to this one download, said in the chat so it is on record.
-  if (e.target.closest('[data-obsidian-install]')) {
-    const s = state.current; if (!s || isRunning(s.id)) return true;
-    if (s.pendingStudio?.kind !== 'note-install') s.pendingStudio = { kind: 'note-install', request: '', intent: null };
-    $('#input').value = 'Yes, install Obsidian'; send();
-    return true;
-  }
-  if (e.target.closest('[data-obsidian-launch]')) {
-    try { await api('/api/obsidian/launch', { method: 'POST', body: '{}' }); toast('Opening Obsidian: choose “Create new vault”, then tell me when it’s done.'); }
-    catch (err) { toast(err.message, true); }
-    return true;
-  }
-  const vb = e.target.closest('[data-vault-pick], [data-vault-use]');
-  if (vb) {
-    const dir = vb.dataset.vaultUse || await pickFolderNative(state.settings.obsidianVault || '', 'vault');
-    if (dir === undefined) { toast('The folder picker isn’t available here. Set the vault in Settings → Obsidian.', true); return true; }
-    if (!dir) return true;
-    try { await connectVault(dir); } catch (err) { toast(err.message, true); return true; }
-    const s = state.current;
-    // The request that was waiting for a vault carries on by itself.
-    if (waiting(s)) { $('#input').value = `Use the vault at ${dir}`; send(); }
-    else toast(`Obsidian vault: ${dir}`);
-    return true;
-  }
-  const open = e.target.closest('[data-made-open], [data-made-show]');
-  if (open) {
-    try { await api('/api/studio/open', { method: 'POST', body: JSON.stringify({ path: open.dataset.madeOpen || open.dataset.madeShow, reveal: !!open.dataset.madeShow }) }); }
-    catch (err) { toast(err.message, true); }
-    return true;
-  }
-  const quick = e.target.closest('[data-quick-send]');
-  if (quick && state.current && !isRunning(state.current.id)) { $('#input').value = quick.dataset.quickSend; send(); return true; }
-  const copy = e.target.closest('.studio [data-copy]');
-  if (copy && !getSelection().toString()) { if (await copyPlain(copy.dataset.copy)) toast(copy.dataset.copy.length > 40 ? T('Copied the text') : T('Copied {0}', copy.dataset.copy)); else toast(T('Couldn’t copy'), true); return true; }
-  return false;
-}
+// ------------------------------------------------------------------ Obsidian notes (public/notesflow.js)
+const { noteTool, clearVaultCache, vaultStatus, runNoteTool, connectVault, autoNotes } = createNotesFlow({
+  api: (...a) => api(...a), getState: () => state, getSayLangs: () => sayLangs,
+  effectivePerm: (...a) => effectivePerm(...a), waitFor: (...a) => waitFor(...a),
+  scheduleUpdate: (...a) => scheduleUpdate(...a), putSettings: (...a) => putSettings(...a),
+  studioStep: (...a) => studioStep(...a), dropMessageEl: (...a) => dropMessageEl(...a),
+  stripToneTags, userWords: (...a) => userWords(...a), studioSay: (...a) => studioSay(...a),
+  hasCap: (...a) => hasCap(...a), toast: (...a) => toast(...a), uid,
+  appendMessageEl: (...a) => appendMessageEl(...a), complete: (...a) => complete(...a),
+  attachmentText: (...a) => attachmentText(...a),
+});
 
 function waitFor(s, tc, run, asst) {
   return new Promise((resolve) => {
@@ -8977,143 +7812,16 @@ async function maybeTitle(s, model) {
   } catch { /* keep fallback */ }
 }
 
-// ------------------------------------------------------------------ undoing the AI's file changes
-// Before an AI file tool changes a file, the server keeps a copy (lib/checkpoints.js), by chat and by the message
-// the turn answered. From here a chat's changes can be undone: one file (Files tab → Revert), everything (Files tab →
-// Undo all file changes), everything since a message (/rewind, or editing or retrying an earlier message). What
-// commands changed is covered too when workspace snapshots are on (the server says so: commandsCovered). The state
-// before an undo is kept too, so /rewind can undo the undo.
-const restoreFiles = (body) => api('/api/checkpoints/restore', { method: 'POST', body: JSON.stringify(body) });
-const checkpointsOf = async (s) => { try { const r = await api(`/api/checkpoints?sessionId=${encodeURIComponent(s.id)}`); state.cmdCovered = !!r.commandsCovered; return r.checkpoints || []; } catch { return []; } };
-const nothingToUndo = () => (state.cmdCovered ? T('No file changes to undo here') : T('No file changes to undo here (changes made by commands aren’t covered)'));
-const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
-// The Files tab follows an undo: the files put back leave its list, and are kept with the undo's id (the server's
-// "before the undo" checkpoint), so undoing that undo lists them again as they were.
-function forgetChanges(s, paths, undoId) {
-  const gone = new Set(paths.map(normFile));
-  const removed = (s.fileChanges || []).filter((c) => gone.has(normFile(c.path)));
-  s.fileChanges = (s.fileChanges || []).filter((c) => !gone.has(normFile(c.path)));
-  if (undoId && removed.length) { s.undoneChanges ||= {}; s.undoneChanges[undoId] = removed; }
-  touch(s); renderAuxPane();
-}
-function bringBackChanges(s, undoId, paths) {
-  const back = (s.undoneChanges || {})[undoId] || [];
-  const want = new Set(paths.map(normFile));
-  const keep = back.filter((c) => want.has(normFile(c.path)));
-  s.fileChanges = [...(s.fileChanges || []).filter((c) => !want.has(normFile(c.path))), ...keep];
-  if (s.undoneChanges) delete s.undoneChanges[undoId];
-  touch(s); renderAuxPane();
-}
-async function revertFile(s, f) {
-  if (!f?.path || isRunning(s.id)) return;
-  const name = f.relPath || baseName(f.path);
-  let plan;
-  try { plan = await restoreFiles({ sessionId: s.id, file: f.path, dryRun: true }); } catch (e) { toast(e.message, true); return; }
-  const x = plan.items?.[0];
-  if (!x) { await checkpointsOf(s); toast(state.cmdCovered ? T('No copy of {0} was kept, so it can’t be put back.', name) : T('No copy of {0} was kept, so it can’t be put back (changes made by commands aren’t covered).', name), true); return; }
-  const body = [x.action === 'delete' ? T('{0} was made in this chat: reverting deletes it.', name) : T('{0} goes back to how it was before this chat changed it.', name),
-    x.changedSince ? T('It was changed again afterwards (by you or a command), and that is overwritten too.') : ''].filter(Boolean).join(' ');
-  if (!(await confirmDialog(T('Revert {0}?', name), body, 'Revert'))) return;
-  let r;
-  try { r = await restoreFiles({ sessionId: s.id, file: f.path, force: true }); } catch (e) { toast(e.message, true); return; }
-  if (r.failed?.length) { toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true); return; }
-  forgetChanges(s, r.restored || [], r.undoId);
-  toast(T('Reverted {0}', name));
-}
-// Everything the AI's file tools changed since a message (fromId), or in the whole chat. ask: false when the user
-// already said yes.
-async function rewindChat(s, fromId = null, { offer = false, turn = null } = {}) {
-  if (isRunning(s.id)) { toast('Wait for the current run to finish.'); return false; }
-  const list = await checkpointsOf(s);
-  const order = new Map(s.messages.map((m, i) => [m.id, i]));
-  let start = turn ? list.find((c) => c.turn === turn) : null;
-  if (!start) {
-    const turns = list.filter((c) => c.kind !== 'rewind');
-    start = fromId ? turns.find((c) => (order.get(c.turn) ?? -1) >= (order.get(fromId) ?? Infinity)) : turns[0];
-  }
-  if (!start) { if (!offer) toast(nothingToUndo()); return false; }
-  let plan;
-  try { plan = await restoreFiles({ sessionId: s.id, turn: start.turn, dryRun: true }); } catch (e) { toast(e.message, true); return false; }
-  const items = (plan.items || []).filter((x) => x.action !== 'skip-big');
-  if (!items.length) { if (!offer) toast(nothingToUndo()); return false; }
-  const names = items.map((x) => baseName(x.path));
-  const shown = nameList(names);
-  const changed = items.filter((x) => x.changedSince).map((x) => baseName(x.path));
-  const lead = start.kind === 'rewind' ? T('Put the files back as they were before that undo? Files: {0}.', shown)
-    : offer ? T('The AI changed files after this message. Put them back as they were before it, so the new answer starts from there? Files: {0}.', shown)
-      : fromId || start.turn !== list.find((c) => c.kind !== 'rewind')?.turn ? T('Undo the AI’s file changes since this message? Files put back as they were before it: {0}.', shown)
-        : T('Undo every file change the AI made in this chat? Files put back as they were: {0}.', shown);
-  const body = [lead, changed.length ? T('Changed afterwards by you or a command (overwritten too): {0}.', changed.join(', ')) : '', state.cmdCovered ? '' : T('Changes made by commands aren’t undone.')].filter(Boolean).join(' ');
-  if (!(await confirmDialog(offer ? 'Undo the file changes too?' : 'Undo file changes?', body, offer ? 'Undo Them' : 'Undo Changes', offer ? 'Keep Them' : 'Cancel'))) return false;
-  let r;
-  try { r = await restoreFiles({ sessionId: s.id, turn: start.turn, force: true }); } catch (e) { toast(e.message, true); return false; }
-  if (r.failed?.length) toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true);
-  // Undoing an undo brings its files back to the list; any other undo takes them off it.
-  if (start.kind === 'rewind') bringBackChanges(s, start.turn, r.restored || []);
-  else forgetChanges(s, r.restored || [], r.undoId);
-  if (r.restored?.length) toast(T('Files put back: {0}', r.restored.length));
-  return true;
-}
-// /rewind (Alt+Shift+Z): pick one of your messages, newest first (with the files the AI changed answering it), and
-// how far back to go: code and conversation (files put back, the chat returns to that message and it waits in the
-// box again), code only (files put back, messages stay) or conversation only (files stay). The messages set aside
-// are kept as a branch (‹ › on the next message), like Edit. Earlier undos can be undone at the bottom.
-async function openRewind(s) {
-  if (!s) return;
-  if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
-  const cps = await checkpointsOf(s);
-  const order = new Map(s.messages.map((m, i) => [m.id, i]));
-  const turnCps = cps.filter((c) => c.kind !== 'rewind');
-  const undos = cps.filter((c) => c.kind === 'rewind').slice().reverse();
-  const rows = s.messages.map((m, i) => ({ m, i })).filter((x) => x.m.role === 'user').reverse().map(({ m, i }) => {
-    const own = turnCps.filter((c) => c.turn === m.id).flatMap((c) => c.files || []);
-    const names = [...new Set(own.map((f) => baseName(f.path)))];
-    const hasCode = turnCps.some((c) => (order.get(c.turn) ?? -1) >= i);
-    return { m, i, names, hasCode };
-  });
-  if (!rows.length && !undos.length) { toast(T('Nothing to rewind in this chat yet.')); return; }
-  const words = (m) => String(userWords(m) || m.content || '').replace(/\s+/g, ' ').trim().slice(0, 90) || T('(attachments only)');
-  const MODES = [
-    { k: 'both', icon: 'undo', label: T('Code and Chat'), desc: T('Files go back to how they were before this message, and the chat returns to it. Your message waits in the box.') },
-    { k: 'code', icon: 'file', label: T('Code Only'), desc: T('Files go back to how they were before this message. The messages stay.') },
-    { k: 'chat', icon: 'note', label: T('Chat Only'), desc: T('The chat returns to this message. Files stay as they are now.') },
-  ];
-  openModal(`<h2>${esc(T('Rewind'))}</h2><p class="sub">${esc(state.cmdCovered ? T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. What commands changed goes back too.') : T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. Changes made by commands aren’t covered.'))}</p>
-    ${rows.length ? `<div class="rewind-list rw-list">${moreList(rows.map((r, n) => `<button type="button" class="rw-row${n === 0 ? ' on' : ''}" data-rw-row="${n}"><span class="rw-top"><span class="rw-words notranslate">“${esc(words(r.m))}”</span><span class="rw-age">${esc(agoText(r.m.ts || s.updated))}</span></span><span class="rw-files">${r.names.length ? `${ic('file', 'inl')}<span class="mono notranslate">${esc(r.names.slice(0, 6).join(', '))}${r.names.length > 6 ? ` +${r.names.length - 6}` : ''}</span>` : `<span>${esc(T('No file changes in this turn'))}</span>`}</span></button>`), 60)}</div>
-    <div class="seg rw-modes" role="radiogroup">${MODES.map((x) => `<button type="button" class="rw-mode" data-rw-mode="${x.k}">${ic(x.icon)}<span>${esc(x.label)}</span></button>`).join('')}</div>
-    <p class="rw-desc"></p>` : ''}
-    ${undos.length ? `<div class="rw-undos"><div class="rw-undos-head">${esc(T('Earlier Undos'))}</div>${undos.map((c, n) => `<div class="rw-undo"><span class="rw-files">${ic('redo', 'inl')}<span class="mono notranslate">${esc((c.files || []).map((f) => baseName(f.path)).slice(0, 6).join(', '))}</span></span><span class="rw-age">${esc(agoText(c.at))}</span><button type="button" class="aux-mini" data-rw-undo="${n}">${esc(T('Undo This Undo'))}</button></div>`).join('')}</div>` : ''}
-    <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Cancel'))}</button>${rows.length ? `<button class="btn primary" data-x="go">${esc(T('Rewind'))}</button>` : ''}</div>`, (el) => {
-    let pick = 0, mode = '';
-    const paint = () => {
-      const r = rows[pick];
-      el.querySelectorAll('[data-rw-row]').forEach((b) => b.classList.toggle('on', +b.dataset.rwRow === pick));
-      if (!r) return;
-      if (!mode || (!r.hasCode && mode !== 'chat')) mode = r.hasCode ? 'both' : 'chat';
-      el.querySelectorAll('[data-rw-mode]').forEach((b) => {
-        const code = b.dataset.rwMode !== 'chat';
-        b.disabled = code && !r.hasCode;
-        b.classList.toggle('on', b.dataset.rwMode === mode);
-        b.title = code && !r.hasCode ? T('The AI changed no files from this message on.') : '';
-      });
-      el.querySelector('.rw-desc').textContent = MODES.find((x) => x.k === mode)?.desc || '';
-    };
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelectorAll('[data-rw-row]').forEach((b) => b.onclick = () => { pick = +b.dataset.rwRow; paint(); });
-    el.querySelectorAll('[data-rw-mode]').forEach((b) => b.onclick = () => { if (b.disabled) return; mode = b.dataset.rwMode; paint(); });
-    el.querySelectorAll('[data-rw-undo]').forEach((b) => b.onclick = async () => { const c = undos[+b.dataset.rwUndo]; closeModal(); await rewindChat(s, null, { turn: c.turn }); });
-    el.querySelector('[data-x=go]')?.addEventListener('click', async () => {
-      const r = rows[pick]; if (!r) return;
-      closeModal();
-      if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
-      if (mode === 'code') { await rewindChat(s, r.m.id); return; }
-      if (mode === 'both') { if (!(await rewindChat(s, r.m.id))) return; }
-      else if (!(await confirmDialog(T('Rewind the chat?'), T('The chat returns to “{0}”. What comes after it is kept as a branch you can switch back to. Files aren’t changed.', words(r.m)), T('Rewind')))) return;
-      rewindConversation(s, r.m);
-    });
-    paint();
-  });
-}
+// ------------------------------------------------------------------ undoing the AI's file changes (public/rewind.js)
+const { revertFile, rewindChat, openRewind, noteDeliverables } = createRewind({
+  api: (...a) => api(...a), esc, ic: (...a) => ic(...a), getState: () => state,
+  baseName: (p) => baseName(p), isRunning: (...a) => isRunning(...a), toast: (...a) => toast(...a),
+  confirmDialog: (...a) => confirmDialog(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a),
+  touch: (...a) => touch(...a), renderAuxPane: () => renderAuxPane(), renderMessages: () => renderMessages(),
+  renderAttachments: () => renderAttachments(), renderTokenMeter: () => renderTokenMeter(),
+  setComposerText: (...a) => setComposerText(...a), keepBranch: (...a) => keepBranch(...a),
+  userWords: (...a) => userWords(...a), agoText: (...a) => agoText(...a), uid,
+});
 // The Files tab's newer parts (public/filesmore.js).
 const filesCtx = (s) => ({
   api, esc, T, ic, toast, confirmDialog, openModal, closeModal, backdropCloses, fmtBytes, diffHtml,
@@ -9128,55 +7836,6 @@ const filesCtx = (s) => ({
   // The AI gets the merge conflicts as your next message (sent at once when this chat is open and idle).
   askAi: (text) => { if (state.current?.id !== s.id) return toast(text); setComposerText(text); if (!isRunning(s.id)) send(); },
 });
-// Deliverables: when a turn ends, what it changed in the project folder (start to end, commands included) goes on its
-// last answer as a card; the files present_files handed over are marked.
-async function noteDeliverables(s, turn) {
-  const i = s.messages.findIndex((x) => x.id === turn);
-  if (i < 0) return;
-  const after = s.messages.slice(i + 1);
-  // (under the answer with the next-step box or with words: the reviewer's card can come after it)
-  const answers = after.filter((x) => x.role === 'assistant' && !x.nudge).reverse();
-  const last = answers.find((x) => x.nextStep) || answers.find((x) => String(x.content || '').trim()) || answers[0];
-  if (!last) return;
-  const net = await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(turn)}`).catch(() => null);
-  // Workspace snapshots off (or no Git on this PC): the card comes from what the file tools changed in this turn, so
-  // it still lists them with their +/− counts and Undo (the file tools' own copies).
-  const fromTools = !net?.enabled || !net?.files ? toolDeliverables(s, i) : null;
-  const d = fromTools || deliverablesOf(net, after.filter((x) => x.role === 'tool').flatMap((x) => x.presentedFiles || []));
-  if (!d) return;
-  d.turn ||= turn;
-  last.deliverables = d;
-  touch(s);
-  if (state.current?.id === s.id) renderMessages();
-}
-// The files card from the file tools' own log of one turn (the turn's user message at index i).
-function toolDeliverables(s, i) {
-  if (s.messages.map((x) => x.role).lastIndexOf('user') !== i) return null; // only the turn that just ended
-  const f = turnReportFacts(s);
-  const ws = String(s.workspace || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  const rel = (p) => { const n = String(p).replace(/\\/g, '/'); return ws && n.toLowerCase().startsWith(`${ws}/`) ? n.slice(ws.length + 1) : n; };
-  const files = [...[...f.added].map(([p, st]) => ({ p, st, status: 'added' })), ...[...f.changed].map(([p, st]) => ({ p, st, status: 'modified' })), ...[...f.removed].map((p) => ({ p, st: null, status: 'deleted' }))]
-    .map((x) => ({ path: x.p, relPath: rel(x.p), status: x.status, additions: x.st?.add || 0, deletions: x.st?.del || 0, binary: false }));
-  if (!files.length) return null;
-  return { turn: s.messages[i].id, files: files.slice(0, 30), count: files.length, additions: files.reduce((a, x) => a + x.additions, 0), deletions: files.reduce((a, x) => a + x.deletions, 0), fromTools: true };
-}
-// The conversation part of a rewind: the chat goes back to just before this message (the rest kept as a branch) and
-// the message waits in the box again, with its attachments.
-function rewindConversation(s, m) {
-  const i = s.messages.indexOf(m);
-  if (i < 0) return;
-  keepBranch(s, i);
-  s.messages.splice(i);
-  touch(s, true);
-  if (state.current?.id === s.id) {
-    state.editing = null;
-    state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
-    renderAttachments();
-    setComposerText(m.content || '');
-    renderMessages(); renderAuxPane(); renderTokenMeter();
-  }
-  toast(T('Rewound to your message'));
-}
 
 // ------------------------------------------------------------------ /context and /btw
 // /context: what the next request would fill the context window with, part by part, built the way the agent loop
@@ -9223,7 +7882,7 @@ async function contextReport(s) {
   const fmt = (n) => num(Math.round(n));
   const pct = (n) => `${num(Math.round((n / Math.max(1, limit)) * 1000) / 10)}%`;
   const rows = [
-    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom], [T('Memories ({0})', mems.length), parts.memories],
+    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom], [T('Memories ({0})', memPick.items.length), parts.memories],
     [T('Summary of Compacted Messages'), parts.summary], [T('Kept Word for Word at Compaction'), parts.kept], [T('Tools Ready ({0})', tools.length), toolsTok], [T('Tools to Load When Needed ({0})', later.length), parts.catalog],
     [T('Your Messages ({0})', count.user), sum.user], [T('AI Replies ({0})', count.assistant), sum.assistant], [T('Tool Results ({0})', count.tool), sum.tool], [T('Pictures ({0})', count.images), sum.images],
     [T('Room Kept for the Reply'), room],
@@ -10049,22 +8708,18 @@ function mcpPromptList(ws) {
   }
   return have?.list || [];
 }
-const mcpPromptCmd = (p) => `/mcp__${p.slug}__${String(p.name).replace(/[^\w-]+/g, '_')}`;
 // The prompt's text for "/mcp__server__prompt …": its arguments as key=value, or the words in order (the last one
 // takes the rest); missing required ones are asked for. null: not an MCP prompt; '': nothing to send.
 async function mcpPromptText(s, text) {
-  const m = String(text).match(/^(\/mcp__[\w-]+?__\S+)(?:\s+([\s\S]*))?$/);
+  const m = mcpPromptLine(text);
   if (!m) return null;
-  const p = mcpPromptList(s.workspace).find((x) => mcpPromptCmd(x) === m[1]);
-  if (!p) { toast(T('There is no MCP prompt called {0} here.', m[1]), true); return ''; }
-  const rest = (m[2] || '').trim();
+  const p = mcpPromptList(s.workspace).find((x) => mcpPromptCmd(x) === m[0]);
+  if (!p) { toast(T('There is no MCP prompt called {0} here.', m[0]), true); return ''; }
   const params = p.arguments || [];
-  const args = {};
-  if (/(^|\s)[\w-]+=/.test(rest)) for (const [, k, v1, v2] of rest.matchAll(/([\w-]+)=(?:"([^"]*)"|(\S+))/g)) args[k] = v1 ?? v2;
-  else if (rest) { const words = rest.split(/\s+/); params.forEach((a, i) => { if (i < words.length) args[a.name] = i === params.length - 1 ? words.slice(i).join(' ') : words[i]; }); }
-  const missing = params.filter((a) => a.required && !args[a.name]);
+  const args = mcpPromptArgs(m[1], params);
+  const missing = mcpPromptMissing(params, args);
   if (missing.length) {
-    const v = await formDialog(m[1], missing.map((a) => ({ key: a.name, label: a.description ? `${a.name}: ${a.description}` : a.name, required: true })), T('Use'));
+    const v = await formDialog(m[0], missing.map((a) => ({ key: a.name, label: a.description ? `${a.name}: ${a.description}` : a.name, required: true })), T('Use'));
     if (!v) return '';
     Object.assign(args, v);
   }
@@ -11090,232 +9745,23 @@ const RESETTABLE = {
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & Keys form
-function providerFormHtml(st) {
-  const keyed = (id) => PROVIDERS.find((x) => x.id === id); // (cloud accounts and model servers have their own dialogs)
-  const p = keyed(settingsProvider) || keyed(configuredProviders()[0]?.id) || PROVIDERS[0];
-  settingsProvider = p.id;
-  const hint = st.keys?.[p.id];
-  const base = st.providerUrls?.[p.id] || p.baseUrl;
-  const holes = base.match(/\{[A-Z_]+\}/g);
-  const saved = configuredProviders();
-  const rows = saved.map((x) => {
-    const n = state.models.cloud.filter((y) => y.provider === x.id).length;
-    const err = state.models.errors[x.id];
-    return `<div class="model-row" data-prov="${esc(x.id)}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
-      <div class="mr-info">${esc(st.keys?.[x.id] ? T('key {0}', st.keys[x.id]) : st.oauthStatus?.[x.id]?.signedIn ? T('signed in') : T('no key'))} · ${esc(many(n, '1 model', '{0} models'))}${err ? ` · <span style="color:var(--bad)">${esc(err)}</span>` : ''}</div></div>
-      <button class="btn small" data-pv="check">${esc(T('Check'))}</button><button class="btn small" data-pv="edit">Edit</button><button class="btn small danger" data-pv="remove">Remove</button></div>`;
-  }).join('');
-  return `
-    <p class="sub">Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this computer’s data folder, are only sent to that provider, and are never exported.</p>
-    ${st.keyring && st.keyring.available === false && st.keyring.warning ? `<div class="sbx-note warn-note">${ic('alert', 'inl')} ${esc(st.keyring.warning)}</div>` : ''}
-    <div class="field"><label>Provider</label><select id="s-prov">${PROVIDERS.map((x) => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(x.id)}  ·  ${esc(x.name)}${st.keys?.[x.id] ? '  ✓' : ''}</option>`).join('')}</select></div>
-    <div class="field"><label>${esc(p.name)} API Key${p.keyOptional ? ' <span class="muted">(optional)</span>' : ''}</label>
-      <input type="password" id="s-key" data-prov="${esc(p.id)}" placeholder="${hint ? `Saved (${esc(hint)}). Type to replace.` : 'Paste the key here'}" autocomplete="off">
-      <div class="help">${esc(T(p.keyOptional ? 'Any server that speaks the OpenAI Chat Completions API: {0}.' : 'Get one at {0}.', p.keyUrl))}</div></div>
-    <div class="field"><label>Base URL</label><input type="url" id="s-base" value="${esc(base)}" placeholder="${esc(p.baseUrl)}">
-      <div class="help">${holes ? `<span style="color:var(--warn)">Replace ${esc(holes.join(' and '))} with your own value.</span> ` : ''}${p.wire === 'anthropic' ? 'Uses the Anthropic Messages API.' : p.wire === 'responses' ? 'Uses the OpenAI Responses API.' : 'Uses the OpenAI-compatible Chat Completions API.'}</div></div>
-    <div class="field"><label>Extra Model IDs <span class="muted">(optional, comma-separated)</span></label><input type="text" id="s-extra" value="${esc((st.extraModels?.[p.id] || []).join(', '))}" placeholder="${p.discover === false || p.keyOptional ? 'e.g. the deployment or model names you use' : 'Only if a model is missing from the list'}"></div>
-    <div style="display:flex;gap:8px;align-items:center"><button class="btn primary small" id="s-prov-save">${hint ? `Update ${esc(p.name)}` : `Add ${esc(p.name)}`}</button><span class="muted" id="s-prov-status" style="font-size:12.5px"></span></div>
-    <div class="field" style="margin-top:18px"><label>Your Providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
-    <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model Servers on This PC…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign In to a Provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & Spending…'))}</button><button type="button" class="btn small" id="s-ms-check">${ic('check')} ${esc(T('Check Providers…'))}</button></div>
-    <div class="field" style="margin-top:18px"><label>Web Search Keys <span class="muted">(optional)</span></label>
-      <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API Key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API Key'}" autocomplete="off">
-        <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API Key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API Key (Bot token)'))}" autocomplete="off">
-        <input type="password" id="s-pplx" placeholder="${st.searchKeyHints?.perplexity ? esc(T('Perplexity: saved ({0})', st.searchKeyHints.perplexity)) : esc(T('Perplexity API Key'))}" autocomplete="off"><input type="url" id="s-searxng" class="mono notranslate" value="${esc(st.searxngUrl || '')}" placeholder="http://localhost:8080" title="${esc(T('SearXNG URL'))}" spellcheck="false"></div>
-      <div class="help">Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.<span> ${esc(T('SearXNG: your own instance (JSON format enabled), used first when set.'))}</span>${['tavily', 'brave', 'exa', 'kagi', 'perplexity'].some((k) => st.searchKeyHints?.[k]) ? ' <a href="#" id="s-search-clear">Remove Search Keys</a>' : ''}</div></div>
-    <div class="field" style="margin-top:18px"><label>GitHub</label>
-      <label class="check gh-check"><input type="checkbox" id="s-gh-cli" ${st.githubUseCli !== false ? 'checked' : ''}> <span>${esc(T('Use GitHub CLI (gh) by default'))} <span class="muted">${esc(T('(optional)'))}</span></span></label>
-      <div class="help">${esc(T('Recommended — signs in once for pull requests, issues, Actions, and git push/pull. Turn off to use a Personal Access Token or Git’s own credentials instead.'))}</div>
-      <div class="aux-actions" id="s-gh-actions" style="margin:6px 0 4px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="s-gh-status">${esc(T('Checking GitHub CLI…'))}</span><button type="button" class="btn small" id="s-gh-guide">${esc(T('Setup Guide…'))}</button><button type="button" class="btn small" id="s-gh-recheck">${esc(T('Check Again'))}</button></div>
-      <div id="s-gh-pat-wrap" style="margin-top:8px${st.githubUseCli !== false ? ';display:none' : ''}">
-        <input type="password" id="s-gh-token" placeholder="${st.searchKeyHints?.github ? esc(T('GitHub token: saved ({0})', st.searchKeyHints.github)) : esc(T('GitHub Personal Access Token (optional)'))}" autocomplete="off">
-        <div class="help">${esc(T('Used when GitHub CLI is off (or leave empty for public repos and Git’s own credentials).'))}${st.searchKeyHints?.github ? ` <a href="#" id="s-gh-clear">${esc(T('Remove GitHub Token'))}</a>` : ''}</div>
-      </div>
-    </div>
-    <div class="field" style="margin-top:18px"><label>Ollama URL</label><input type="url" id="s-ollama" value="${esc(st.ollamaUrl)}"></div>
-    ${ctxFieldHtml(st)}`;
-}
-// Laid out like Ollama's own Context length setting: icon, title and a line under it, then the slider with every
-// stop labelled under the thumb's position (style.css, "Settings → Context Length").
-function ctxFieldHtml(st) {
-  const i = ctxStop(st.contextLength);
-  return `<div class="field ctx-set">
-      ${ic('gear', 'ctx-ic')}
-      <label class="ctx-title" for="s-ctx">Context Length</label>
-      <div class="ctx-desc">How much of a chat local models can remember and use when they answer.</div>
-      <div class="ctx-slider">
-        <input type="range" id="s-ctx" min="0" max="${CTX_STOPS.length - 1}" step="1" value="${i}" data-start="${i}" style="--p:${i / (CTX_STOPS.length - 1)}" aria-valuetext="${ctxLabel(CTX_STOPS[i])}">
-        <div class="ctx-stops" style="--n:${CTX_STOPS.length - 1}" aria-hidden="true">${CTX_STOPS.map((v, k) => `<span style="--i:${k}"${k === i ? ' class="on"' : ''}>${ctxLabel(v)}</span>`).join('')}</div>
-      </div>
-      <div class="help">Where each chat’s window starts (Ollama’s <code>num_ctx</code>), never past what the model itself supports. It grows by itself as a chat gets longer, up to what fits on this PC for each model; set it higher to go past that. Bigger remembers more but uses more memory and is slower.</div>
-      ${deviceHelp()}</div>`;
-}
-// What Ollama reported about this PC, and each local model's window here (lib/ollamactx.js).
-function deviceHelp() {
-  const d = state.models.device;
-  const how = (x) => (x.ctxBy === 'ollama' ? 'Ollama’s own setting' : x.ctxWhere === 'gpu' ? 'fits on the GPU' : x.ctxWhere === 'split' ? 'too big to fit on the GPU with a long window: part runs on the CPU' : x.ctxWhere === 'cpu' ? 'runs on the CPU' : '');
-  const k = (n) => `${Math.round(n % 1000 === 0 ? n / 1000 : n / 1024)}k`; // 131,072 and 128,000 are both "128k"
-  const rows = state.models.ollama.filter((x) => x.autoCtx).map((x) => `<li><code>${esc(x.name)}</code> ${k(x.autoCtx)}${how(x) ? `, ${how(x)}` : ''}${x.ctx ? ` <span class="muted">(model max ${k(x.ctx)})</span>` : ''}</li>`).join('');
-  if (!d && !rows) return '';
-  const gpu = d?.gpus?.length ? `${d.gpus.map((g) => esc(g.name)).join(' + ')}, ${dec(d.vramTotal / 2 ** 30)} GiB` : 'no GPU found';
-  const src = d?.source === 'Ollama' ? 'as Ollama detected it' : d?.source === 'nvidia-smi' ? 'from nvidia-smi' : '';
-  const own = d?.ollamaCtx ? ` Ollama’s own default here: ${Math.round(d.ollamaCtx / 1024)}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one isn’t).` : '';
-  return `<div class="help">This PC: ${gpu}${src ? ` (${src})` : ''}, ${Math.round((d?.ramTotal || 0) / 2 ** 30)} GB RAM.${own}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
-}
-// Builds the settings patch for the provider form; null when nothing changed.
-function providerPatch(el) {
-  const keyEl = $('#s-key', el); if (!keyEl) return null;
-  const id = keyEl.dataset.prov; const p = PROVIDER_MAP[id];
-  const st = state.settings;
-  const key = keyEl.value.trim();
-  const base = $('#s-base', el).value.trim().replace(/\/+$/, '');
-  const extra = [...new Set($('#s-extra', el).value.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean))];
-  const urls = { ...(st.providerUrls || {}) };
-  if (base && (base !== p.baseUrl || p.keyOptional)) urls[id] = base; else delete urls[id];
-  const extras = { ...(st.extraModels || {}) };
-  if (extra.length) extras[id] = extra; else delete extras[id];
-  const patch = {};
-  if (key) patch.apiKeys = { [id]: key };
-  if (JSON.stringify(urls) !== JSON.stringify(st.providerUrls || {})) patch.providerUrls = urls;
-  if (JSON.stringify(extras) !== JSON.stringify(st.extraModels || {})) patch.extraModels = extras;
-  return Object.keys(patch).length ? { id, patch } : null;
-}
-async function saveProvider(el) {
-  const r = providerPatch(el);
-  if (!r) return false;
-  const p = PROVIDER_MAP[r.id];
-  if (!r.patch.apiKeys && !state.settings.keys?.[r.id] && !p.keyOptional) { toast(`Paste a ${p.name} API key first.`, true); return false; }
-  state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(r.patch) });
-  cloudCache.delete(r.id);
-  await loadModels();
-  const n = state.models.cloud.filter((x) => x.provider === r.id).length;
-  toast(state.models.errors[r.id] && !n ? `${p.name}: ${state.models.errors[r.id]}` : `${p.name} saved · ${n} model${n === 1 ? '' : 's'}`, !!(state.models.errors[r.id] && !n));
-  return true;
-}
-async function removeProvider(id) {
-  const st = state.settings;
-  const urls = { ...(st.providerUrls || {}) }; delete urls[id];
-  const extras = { ...(st.extraModels || {}) }; delete extras[id];
-  state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ apiKeys: { [id]: '' }, providerUrls: urls, extraModels: extras }) });
-  cloudCache.delete(id);
-  await loadModels();
-  renderAll();
-  toast(`${providerName(id)} removed`);
-}
-// Settings → Obsidian: where notes go, and a short tutorial with example requests (a click puts one in the message box).
-const NOTE_EXAMPLES = [
-  'Make a note about how to care for tomato plants',
-  'Create a note called Weekly Review in the Journal folder, tagged review',
-  'Add “buy 6 ft stakes” to my Garden Plan note',
-  'Add a section about pruning to my Tomato Care note',
-  'Link Tomato Care and Garden Plan',
-  'Search my notes for basil',
-  'Summarize my Garden Plan note',
-  'Save that answer as an Obsidian note',
-];
-function obsidianTabHtml(st) {
-  return `<p class="sub">Let the AI write notes straight into your Obsidian vault: real Markdown with tags, a created date, [[links]] and callouts. It never writes outside the vault and never replaces a note without asking.</p>
-    <div class="field"><label>Vault Folder</label><div style="display:flex;gap:8px"><input type="text" id="s-vault" value="${esc(st.obsidianVault || '')}" placeholder="The folder you opened in Obsidian"><button class="btn" data-browse="#s-vault" data-purpose="vault">Browse…</button></div>
-      <div class="help" id="s-vault-status">${st.obsidianVault ? 'Checking…' : 'Not connected yet. A project can also have its own vault (Project Settings).'}</div>
-      <div class="vault-known" id="s-vault-known" hidden></div></div>
-    <h3 class="set-h">How to Use It</h3>
-    <ol class="vault-steps">
-      <li><b>Connect</b> your vault above: the folder you opened in Obsidian. It has a hidden <code>.obsidian</code> folder inside.</li>
-      <li><b>Ask</b> in any chat, in your own words or with <code>/note</code>. You can name a folder, tags, or notes to link.</li>
-      <li><b>Open</b> the result: each note gets a card with <b>Open in Obsidian</b> and <b>Show in Folder</b>.</li>
-    </ol>
-    <h3 class="set-h">Try Asking</h3>
-    <div class="vault-examples">${NOTE_EXAMPLES.map((x) => `<button class="starter" data-example="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <p class="help">Works with every model, small local ones too: the app saves the file itself and the model only writes the text. If a note with that name already exists, you’re asked whether to add to it, keep both, or replace it.</p>`;
-}
-function mountObsidianTab(el) {
-  const inp = $('#s-vault', el); const status = $('#s-vault-status', el); const known = $('#s-vault-known', el);
-  const check = async () => {
-    const dir = inp.value.trim();
-    if (!dir) { status.textContent = 'Not connected yet. A project can also have its own vault (Project Settings).'; return; }
-    try {
-      const r = await api('/api/obsidian/check', { method: 'POST', body: JSON.stringify({ path: dir }) });
-      const v = r.vault;
-      status.textContent = !v?.ok ? `${v?.error || 'That folder can’t be used.'}` : v.linked ? `Vault “${v.name}”, linked to your Obsidian app.`
-        : `“${v.name}” isn’t in Obsidian’s vault list${v.isVault ? ' (it has a .obsidian folder, but Obsidian doesn’t have it open as a vault)' : ''}. Notes still work; to see them in Obsidian, open the folder there: “Open folder as vault”.`;
-      status.classList.toggle('bad', !v?.ok);
-    } catch { status.textContent = ''; }
-  };
-  inp.addEventListener('change', check); inp.addEventListener('input', () => { clearTimeout(inp._t); inp._t = setTimeout(check, 400); });
-  check();
-  // Every vault the Obsidian app has (its own vault list), one click to fill in.
-  api(`/api/obsidian?scan=1&workspace=${encodeURIComponent(state.current?.workspace || '')}`).catch(() => null).then((info) => {
-    const list = vaultLabels((info?.found || info?.known || []).filter((v) => v.path.toLowerCase() !== inp.value.trim().toLowerCase()));
-    if (!known.isConnected) return;
-    if (!list.length) {
-      if (info && info.installed === false && !inp.value.trim()) { known.innerHTML = '<span>Obsidian isn’t installed on this PC.</span><button class="btn small" data-open-url="https://obsidian.md/download">Download Page</button>'; known.hidden = false; known.onclick = (e) => { const b = e.target.closest('[data-open-url]'); if (b) window.open(b.dataset.openUrl, '_blank', 'noopener'); }; }
-      return;
-    }
-    known.innerHTML = `<span>Vaults in Your Obsidian:</span>${moreList(list.map((v) => `<button class="btn small" data-vault-fill="${esc(v.path)}" data-tip="${esc(v.path)}">${esc(v.label)}</button>`), 6, 'vaults')}`;
-    known.hidden = false;
-    known.onclick = (e) => { const b = e.target.closest('[data-vault-fill]'); if (b) { inp.value = b.dataset.vaultFill; check(); } };
-  });
-  el.querySelector('.vault-examples').onclick = (e) => {
-    const b = e.target.closest('[data-example]'); if (!b) return;
-    const input = $('#input'); input.value = b.dataset.example; autosize(); closeModal(); input.focus();
-  };
-}
-// Settings → General → Language: the languages this build has a dictionary for (public/i18n/), laid out like a
-// system language list (three columns, the language's own name over its name in the app's language, a check on the
-// one in use) with a search box. Choosing one translates the app at once and saves it; back() reopens Settings.
-function langName(l) {
-  if (uiLang() === 'en') return l.english;
-  try {
-    const id = { 'zh-CN': 'zh-Hans' }[l.code] || l.code;
-    const n = new Intl.DisplayNames([htmlLang()], { type: 'language' }).of(id);
-    return n && n.toLowerCase() !== id.toLowerCase() ? n.charAt(0).toLocaleUpperCase(htmlLang()) + n.slice(1) : l.english;
-  } catch { return l.english; }
-}
-async function openLanguagePicker(back) {
-  const packs = await availablePacks();
-  const cur = uiLang();
-  const ready = sortedLangs().filter((l) => l.code === 'en' || packs[l.code]);
-  const row = (l) => `<button class="lp-item${l.code === cur ? ' on' : ''}" data-lang="${l.code}" role="option" aria-selected="${l.code === cur}"><span class="lp-text"><span class="lp-native notranslate">${esc(l.native)}</span><span class="lp-sub notranslate">${esc(langName(l))}</span></span>${l.code === cur ? ic('tick') : ''}</button>`;
-  const leave = () => { closeModal(); back?.(); };
-  openModal(`<div class="lp-head"><h2>Choose Your Language</h2><button class="icon-btn" data-x="close" title="Close">${ic('x')}</button></div>
-    <label class="lp-search">${ic('search')}<input type="search" id="lp-q" placeholder="Search Languages" autocomplete="off" spellcheck="false"></label>
-    <div class="lp-grid" role="listbox" aria-label="Languages">${ready.map(row).join('')}<div class="lp-empty" hidden>No language matches that</div></div>`, (el) => {
-    $('#modal').classList.add('lang-modal');
-    const q = $('#lp-q', el);
-    const items = $$('.lp-item', el);
-    const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const visible = () => items.filter((b) => !b.hidden);
-    q.addEventListener('input', () => {
-      const v = norm(q.value.trim());
-      for (const b of items) { const l = langInfo(b.dataset.lang); b.hidden = !!v && ![l.native, l.english, langName(l), l.code].some((x) => norm(x).includes(v)); }
-      $('.lp-empty', el).hidden = visible().length > 0;
-    });
-    const choose = async (code) => {
-      if (code === uiLang()) return leave();
-      const got = await setLanguage(code);
-      state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ language: got }) });
-      renderAll(); renderStatus();
-      leave();
-    };
-    for (const b of items) b.onclick = () => choose(b.dataset.lang);
-    // Keys: Enter picks the first match, arrows move through the grid (three across), Esc closes.
-    q.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { const f = visible()[0]; if (f) choose(f.dataset.lang); e.preventDefault(); }
-      if (e.key === 'ArrowDown') { visible()[0]?.focus(); e.preventDefault(); }
-    });
-    $('.lp-grid', el).addEventListener('keydown', (e) => {
-      const list = visible(); const i = list.indexOf(document.activeElement);
-      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key];
-      if (i < 0 || !step) return;
-      e.preventDefault();
-      if (i + step < 0) { q.focus(); return; }
-      list[Math.min(list.length - 1, i + step)]?.focus();
-    });
-    el.querySelector('[data-x=close]').onclick = leave;
-    setTimeout(() => el.querySelector('.lp-item.on')?.scrollIntoView({ block: 'center' }), 0);
-  });
-  $('#modal-backdrop').onclick = (e) => { if (e.target.id === 'modal-backdrop') leave(); };
-}
+const {
+  providerFormHtml, providerPatch, saveProvider, removeProvider,
+  obsidianTabHtml, mountObsidianTab, openLanguagePicker,
+  mountNotifyState, mountSettingsSearch, openCli, updateEverything,
+  mountGitHubSettings, mountIdeSettings, mountSandbox,
+} = createSettingsPanes({
+  api: (...a) => api(...a), $, $$, esc, ic: (...a) => ic(...a), getState: () => state,
+  getProvider: () => settingsProvider, setProvider: (v) => { settingsProvider = v; },
+  configuredProviders: () => configuredProviders(), providerName: (...a) => providerName(...a),
+  CTX_STOPS, ctxStop, ctxLabel, cloudCache, loadModels: (...a) => loadModels(...a),
+  renderAll: () => renderAll(), renderStatus: () => renderStatus(), toast: (...a) => toast(...a),
+  autosize: () => autosize(), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a),
+  confirmDialog: (...a) => confirmDialog(...a), putSettings: (...a) => putSettings(...a),
+  openSettings: (...a) => openSettings(...a), saveSettingsFrom: (...a) => saveSettingsFrom(...a),
+  askNotifications: (...a) => askNotifications(...a), getSettingsTabs: () => SETTINGS_TABS,
+  mcpByWs, loadReaTools: () => loadReaTools(), gitCtx: (...a) => gitCtx(...a),
+});
 // ------------------------------------------------------------------ teams: helpers handed out together
 // Each gets a name, the others' names and tasks, send_message and task_board. The lead (the agent that handed out the
 // work) can use them too while the team exists; messages to "lead" arrive on its next step.
@@ -11657,105 +10103,12 @@ function openSettings(tab = 'general', find = null) {
   });
   backdropCloses();
 }
-// The browser version: whether the browser lets Comedy Harness notify, and a button that asks it.
-function mountNotifyState(el) {
-  const out = $('#s-notify-state', el); if (!out || window.comedyDesktop?.notify) return;
-  const draw = () => {
-    const p = typeof Notification === 'undefined' ? 'none' : Notification.permission;
-    out.innerHTML = p === 'granted' ? '' : p === 'default' ? `<button type="button" class="btn small" id="s-notify-ask">${esc(T('Allow Notifications'))}</button>` : esc(p === 'denied' ? T('Your browser blocks them: allow notifications for this page in its site settings.') : T('This browser has no notifications.'));
-    const b = $('#s-notify-ask', out); if (b) b.onclick = async (e) => { e.preventDefault(); await askNotifications({ again: true }); if (out.isConnected) draw(); };
-  };
-  draw();
-}
-// The search box of Settings (public/settingsfind.js). What is found is listed in place of the page (which keeps what you
-// typed in it); a click saves the page like its tabs do, goes to the setting's page and lights it up.
-function mountSettingsSearch(el, tab, body, find) {
-  const input = $('#s-find', el); const found = $('#s-found', el); const page = $('#s-body', el);
-  let list = null; let hits = [];
-  const all = () => {
-    if (list) return list;
-    list = SETTINGS_TABS.flatMap(([k]) => { const root = document.createElement('div'); root.innerHTML = k === 'models' ? providerFormHtml(state.settings) : body[k] || ''; return readSettings(root, k, T); });
-    list.push(...PROVIDERS.map((p) => ({ tab: 'models', id: 's-prov', provider: p.id, title: p.name, help: T('API key and base URL'), more: p.id })));
-    return list;
-  };
-  const tabName = (k) => T(SETTINGS_TABS.find(([x]) => x === k)?.[1] || k);
-  const draw = () => {
-    const q = input.value.trim(); found.classList.toggle('hidden', !q); page.hidden = !!q; if (!q) return;
-    hits = findSettings(all(), q, tabName);
-    found.innerHTML = hits.length ? moreList(hits.map((h, i) => `<button type="button" class="set-hit" data-hit="${i}"><b${h.provider ? ' class="notranslate"' : ''}>${esc(h.title)}</b><small>${esc([tabName(h.tab), h.help.length > 130 ? `${h.help.slice(0, 130).replace(/\s+\S*$/, '')}…` : h.help].filter(Boolean).join(' · '))}</small></button>`), 12) : `<p class="empty-note">${esc(T('No matching settings'))}</p>`;
-  };
-  input.oninput = draw;
-  input.onkeydown = (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); $('[data-hit]', found)?.click(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); $('[data-hit]', found)?.focus(); }
-    else if (e.key === 'Escape' && input.value) { e.preventDefault(); e.stopPropagation(); input.value = ''; draw(); }
-  };
-  found.onkeydown = (e) => { const b = e.target.closest('[data-hit]'); const next = b && { ArrowDown: b.nextElementSibling, ArrowUp: b.previousElementSibling || input }[e.key]; if (next) { e.preventDefault(); next.focus(); } };
-  found.onclick = async (e) => {
-    const h = hits[+(e.target.closest('[data-hit]')?.dataset.hit ?? -1)]; if (!h) return;
-    await saveSettingsFrom(el, tab, true); if (h.provider) settingsProvider = h.provider; openSettings(h.tab, h);
-  };
-  if (!find) return;
-  const target = find.id ? $(`#${CSS.escape(find.id)}`, el) : $$(`input[name="${CSS.escape(find.name || '')}"]`, el).find((x) => x.value === find.value); if (!target) return;
-  const row = target.closest('label.check, .field') || target;
-  requestAnimationFrame(() => { row.scrollIntoView({ block: 'center' }); row.classList.add('set-here'); cursorLater(() => target.isConnected && target.focus({ preventScroll: true }), 120); setTimeout(() => row.classList.remove('set-here'), 2600); }); // (after the window's own first focus)
-}
-// The terminal CLI opens in its own console window and works on the same chats and settings as this app.
-async function openCli() {
-  try {
-    await api('/api/open-cli', { method: 'POST', body: JSON.stringify({ workspace: state.current?.workspace || '' }) });
-    toast('Terminal CLI opened in a new window');
-  } catch (e) { toast(`Couldn’t open the CLI: ${e.message}`, true); }
-}
-// The update button beside the name: every installed plugin fetched again from its source, then REA and every allowed
-// MCP server restarted with their tools listed again (updateAll in server.js; `comedy update` in the CLI). What would
-// download (a plugin from Git/GitHub/npm/a link, a server whose start fetches its package) is asked first.
-const UPDATE_WHY = new Set(['needs a download', 'its source is gone', 'installed without a source']); // the server's reasons, shown in the app's language
-async function updateEverything() {
-  const btn = $('#update-all');
-  if (btn.classList.contains('busy')) return;
-  const s = state.current;
-  const ws = s && !s.noFolder ? s.workspace || '' : '';
-  let plan;
-  try { plan = await api(`/api/update-all?workspace=${encodeURIComponent(ws)}`); } catch (e) { toast(e.message, true); return; }
-  const tools = plan.codeTools || []; // Settings → Code Intelligence: the language servers, formatters, CodeGraph and RTK
-  if (!plan.plugins.length && !plan.mcp.length && !plan.rea && !tools.length) { toast(T('No MCP servers or plugins to update.')); return; }
-  const lookups = plan.lookups || []; // MCP servers (and REA) that look for a newer version: npx, uvx, docker, global npm…
-  const why = [plan.downloads.length ? T('Updating {0} downloads them again from the internet.', plan.downloads.join(', ')) : '',
-    lookups.length ? T('MCP servers ({0}) look for newer versions and download them.', lookups.join(', ')) : '',
-    tools.length ? T('Code intelligence ({0}) looks for newer versions and downloads them.', tools.map((t) => t.name).join(', ')) : ''].filter(Boolean).join(' ');
-  const downloads = why ? await confirmDialog(T('Download updates?'), why, T('Download'), T('Skip Those')) : false;
-  btn.classList.add('busy');
-  toast(T('Updating MCP servers, plugins and code intelligence…'));
-  try {
-    const r = await api('/api/update-all', { method: 'POST', body: JSON.stringify({ workspace: ws, downloads }) });
-    // Four kinds of answer: updated (old → new version), already the newest (or runs online), only restarted (a program
-    // on this PC with no version to look up), and not updated (why).
-    const all = [...(r.rea ? [{ name: 'REA', ...r.rea }] : []), ...r.mcp, ...(r.codeTools || []), ...r.plugins];
-    const named = (x) => (x.version && x.from && x.version !== x.from ? `${x.name} ${x.from} → ${x.version}` : x.version && !x.from ? `${x.name} ${x.version}` : x.name);
-    const current = (x) => (x.version && !x.online ? `${x.name} ${x.version}` : x.name);
-    const done = all.filter((x) => x.ok && !x.upToDate && !x.online && !x.restarted).map(named);
-    const same = all.filter((x) => x.ok && (x.upToDate || x.online)).map(current);
-    const restarted = all.filter((x) => x.ok && x.restarted).map((x) => x.name);
-    const bad = all.filter((x) => !x.ok).map((x) => `${x.name} (${UPDATE_WHY.has(x.error) ? T(x.error) : String(x.error || '').slice(0, 80)})`);
-    if (!done.length && !bad.length && same.length) toast(T('Everything is already up to date: {0}', same.join(', ')));
-    else {
-      if (done.length) toast(T('Updated: {0}', done.join(', ')));
-      if (same.length) toast(T('Already up to date: {0}', same.join(', ')));
-    }
-    if (restarted.length) toast(T('Restarted (programs on this PC, nothing to look up): {0}', restarted.join(', ')));
-    if (bad.length) toast(T('Not updated: {0}', bad.join(', ')), true);
-    mcpByWs.clear(); // the next turn lists the tools again
-    if (r.rea) loadReaTools();
-  } catch (e) { toast(e.message, true); }
-  finally { btn.classList.remove('busy'); }
-}
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
   if (tab === 'general') patch.midJobSend = v('s-midjob').checked ? 'step' : 'done';
   if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
-  if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); vaultCache = { ws: null, at: 0, info: null }; }
+  if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); clearVaultCache(); }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
     if (ollamaUrl !== state.settings.ollamaUrl) patch.ollamaUrl = ollamaUrl;
@@ -11789,189 +10142,6 @@ async function saveSettingsFrom(el, tab, quiet = false) {
   if (!quiet) toast('Settings saved');
 }
 
-// Settings → Models & Keys: GitHub CLI status, setup tutorial launcher, and optional fallback PAT toggle.
-function mountGitHubSettings(el) {
-  const statusEl = $('#s-gh-status', el);
-  const cliBox = $('#s-gh-cli', el);
-  const patWrap = $('#s-gh-pat-wrap', el);
-  const guideBtn = $('#s-gh-guide', el);
-  const recheckBtn = $('#s-gh-recheck', el);
-  const clearGh = $('#s-gh-clear', el);
-  if (!statusEl) return;
-  let lastAuth = null;
-  const syncPatVis = () => { if (patWrap && cliBox) patWrap.style.display = cliBox.checked ? 'none' : ''; };
-  if (cliBox) cliBox.onchange = syncPatVis;
-  if (clearGh) clearGh.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { github: '' } }); openSettings('models'); toast(T('GitHub token removed')); };
-  const refresh = async (force = false) => {
-    statusEl.textContent = T('Checking GitHub CLI…');
-    const r = await api(`/api/github/status${force ? '?refresh=1' : ''}`).catch((e) => ({ error: e.message }));
-    if (!statusEl.isConnected) return;
-    if (r?.error || !r?.auth) { statusEl.textContent = r?.error || T('Couldn’t check GitHub CLI'); return; }
-    const a = r.auth; lastAuth = a;
-    if (a.ghAuthenticated) {
-      statusEl.textContent = a.login
-        ? T('Signed in as {0} via gh CLI', `@${a.login}`) + (a.ghVersion ? ` (gh ${a.ghVersion})` : '')
-        : T('Signed in via gh CLI') + (a.ghVersion ? ` (gh ${a.ghVersion})` : '');
-    } else if (a.ghInstalled) {
-      statusEl.textContent = T('GitHub CLI is installed, not signed in yet.') + (a.ghVersion ? ` (gh ${a.ghVersion})` : '');
-    } else {
-      statusEl.textContent = T('GitHub CLI (gh) isn’t installed yet.');
-    }
-  };
-  if (recheckBtn) recheckBtn.onclick = () => refresh(true);
-  if (guideBtn) guideBtn.onclick = async () => {
-    await saveSettingsFrom(el, 'models', true);
-    openGhSetupModal(gitCtx(state.current), lastAuth?.setupGuide || null, { onDone: () => openSettings('models') });
-  };
-  refresh(false);
-}
-
-// Settings → General: the IDEs on this PC that can use Comedy Harness as their ACP agent (lib/ideconnect.js, lib/acp.js).
-// Connect / Disconnect writes Comedy Harness into (or out of) that IDE's own settings, with a backup the first time.
-// A VS Code-family editor needs the ACP Client extension first, an Obsidian vault the Agent Client plugin: downloads,
-// so they're asked every time. The list is drawn into whichever Settings page is open when an answer comes (the
-// confirm dialog reopens Settings), the newest answer wins, and a row stays busy until its install or connect is done.
-const ideUi = { busy: new Map(), at: 0 };
-function mountIdeSettings(el) {
-  if (!el.querySelector('#s-ide-list')) return;
-  // T3 Code watches its settings file and picks the change up by itself; Windsurf and Obsidian read theirs at start.
-  const restartNote = (t) => (t.family === 'windsurf' || t.family === 'obsidian' ? ` ${T('Restart {0} to see Comedy Harness in it.', t.family === 'obsidian' ? 'Obsidian' : t.name)}` : '');
-  // The confirm dialog took the modal: Settings comes back with this list in view (after openModal's own focus).
-  const backToList = () => { openSettings('general'); setTimeout(() => document.querySelector('#s-ide-list')?.scrollIntoView({ block: 'center' }), 80); };
-  const show = (r, at = Date.now()) => {
-    if (at < ideUi.at) return;
-    ideUi.at = at;
-    draw(r);
-  };
-  const run = async (t, path, body, busyLabel) => {
-    ideUi.busy.set(t.id, busyLabel);
-    show(ideUi.last);
-    const x = await api(path, { method: 'POST', body: JSON.stringify(body) }).catch((e) => ({ error: e.message }));
-    ideUi.busy.delete(t.id);
-    if (x.targets) show(x); else show(ideUi.last);
-    if (x.error || x.ok === false) { toast(x.error || x.message, true); return null; }
-    return x;
-  };
-  const draw = (r) => {
-    const box = document.querySelector('#s-ide-list');
-    if (!box) return;
-    if (r?.targets) ideUi.last = r;
-    if (r?.spec?.error || r?.error) { box.innerHTML = `<span class="muted">${esc(r.spec?.error || r.error)}</span>`; return; }
-    if (!r?.targets?.length) { box.innerHTML = `<span class="muted">${esc(T('No IDE that can connect was found on this PC.'))}</span>`; return; }
-    box.innerHTML = r.targets.map((t) => {
-      const needs = t.needsExtension && !t.extensionInstalled;
-      const label = t.upToDate ? T('Connected') : t.registered ? T('Connected to an older path') : needs ? (t.family === 'obsidian' ? T('Needs the Agent Client plugin') : T('Needs the ACP Client extension')) : T('Not Connected');
-      const busy = ideUi.busy.get(t.id);
-      const canInstall = t.family === 'obsidian' || (t.family === 'vscode' && t.cli);
-      const btn = busy ? `<button class="btn small" disabled>${esc(busy)}</button>`
-        : t.registered ? `${t.upToDate ? '' : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Update'))}</button>`}<button class="btn small" data-ide="off" data-id="${esc(t.id)}">${esc(T('Disconnect'))}</button>`
-          : needs ? (canInstall ? `<button class="btn small" data-ide="ext" data-id="${esc(t.id)}">${esc(t.family === 'obsidian' ? T('Install Plugin…') : T('Install Extension…'))}</button>` : '')
-            : `<button class="btn small" data-ide="on" data-id="${esc(t.id)}">${esc(T('Connect'))}</button>`;
-      return `<div class="ide-row"><span class="ide-dot${t.upToDate ? ' on' : ''}"></span><span class="ide-name notranslate">${esc(t.name)}</span><span class="muted ide-state">${esc(label)}</span>${btn}</div>`;
-    }).join('');
-    box.querySelectorAll('[data-ide]').forEach((b) => b.onclick = async () => {
-      const t = r.targets.find((x) => x.id === b.dataset.id);
-      if (!t) return;
-      if (b.dataset.ide === 'ext') {
-        const obs = t.family === 'obsidian';
-        const ok = obs
-          ? await confirmDialog(T('Install the Agent Client plugin?'), T('{0} needs the “Agent Client” community plugin (by RAIT-09) to talk to Comedy Harness. This downloads it from GitHub (about 1 MB) into this vault, turns it on, then connects.', t.name), T('Download and Install'), T('Cancel'))
-          : await confirmDialog(T('Install the ACP Client extension?'), T('{0} needs the “ACP Client” extension (formulahendry.acp-client) to talk to Comedy Harness. This downloads it from the editor’s extension marketplace (a small download), then connects.', t.name), T('Download and Install'), T('Cancel'));
-        backToList();
-        if (!ok) return;
-        toast(obs ? T('Installing the Agent Client plugin in {0}…', t.name) : T('Installing the extension in {0}…', t.name));
-        const x = await run(t, '/api/ide/extension', { id: t.id }, T('Installing…'));
-        if (!x) return;
-        toast(`${T('Connected to {0}', t.name)}${restartNote(t)}${obs && x.restrictedMode ? ` ${T('When Obsidian asks whether you trust this vault’s author, trust it so the plugin can run.')}` : ''}`);
-        return;
-      }
-      const off = b.dataset.ide === 'off';
-      const x = await run(t, '/api/ide/connect', { id: t.id, remove: off }, off ? T('Disconnecting…') : T('Connecting…'));
-      if (!x) return;
-      toast(off ? T('Disconnected from {0}', t.name) : `${T('Connected to {0}', t.name)}${restartNote(t)}`);
-    });
-  };
-  const asked = Date.now();
-  api('/api/ide').then((r) => show(r, asked)).catch(() => show({ error: T('Couldn’t look for IDEs') }, asked));
-  const test = el.querySelector('#s-ide-test');
-  if (test) test.onclick = async () => {
-    const out = el.querySelector('#s-ide-test-out');
-    test.disabled = true; out.textContent = T('Starting the agent the way an IDE does…');
-    const r = await api('/api/ide/test', { method: 'POST' }).catch((e) => ({ ok: false, error: e.message }));
-    if (!out.isConnected) return;
-    test.disabled = false;
-    out.textContent = r.ok ? T('It answers (ACP version {0}).', r.protocolVersion) : T('It didn’t answer: {0}', r.error || '');
-  };
-}
-
-// Settings → Permissions: the operating system sandbox (lib/sandbox.js): its state, setting up the Windows users and
-// firewall rule (the UAC prompt is the user's), removing them, and a check that a command in it cannot read the home
-// folder or a protected .env, cannot reach the internet with Internet Off, and leaves no folder access behind.
-// The check's lines are worded here by their key (the server's own wording is English, for the CLI).
-const SBX_CHECKS = {
-  home: () => [T('Couldn’t read a file in your home folder.'), T('Could read a file in your home folder.')],
-  protectedFile: () => [T('Couldn’t read a protected .env file.'), T('Could read a protected .env file.')],
-  network: () => [T('Couldn’t reach the internet with Internet Off.'), T('Could reach the internet with Internet Off.')],
-  aclClean: () => [T('Its folder access was all taken back afterwards.'), T('Some folder access was left behind afterwards.')],
-};
-function mountSandbox(el) {
-  const box = el.querySelector('#s-sbx-actions');
-  if (!box) return;
-  let lastTest = null; // the newest check's results, shown under the buttons until the section is drawn anew
-  const show = async () => {
-    const st = await api('/api/sandbox/status').catch(() => null);
-    if (!st || !box.isConnected) return;
-    const win = st.platform === 'win32';
-    const line = !win ? (st.ready ? T('{0} is installed.', st.kind) : T('{0} isn’t installed on this computer.', st.kind))
-      : !st.installed ? T('The Windows sandbox users aren’t set up yet.')
-        : st.helperReady === false ? T('.NET Framework 4 (csc.exe) wasn’t found, so the sandbox’s helper program can’t be built.')
-          : !st.hasPassword ? T('The sandbox users exist, but this copy of Comedy Harness has no password for them. Set up again to give them new ones.')
-          : st.needsUpgrade ? T('Ready, but set up by an older version: Windows Firewall doesn’t block its network yet. Set up again to add the firewall rule and the Internet On user.')
-            : !st.network ? T('Ready, but Windows Firewall is turned off, so its network isn’t blocked.')
-              : T('Ready. Windows Firewall blocks its internet when Internet is Off or Allowlisted Domains Only.');
-    // What changes when it is on, said before anyone ticks it.
-    const note = el.querySelector('#s-sbx-note');
-    const points = win
-      ? [T('Commands run as a separate Windows user (ComedySandbox, or ComedySandboxNet when Internet is On), started directly by a small helper program. Stopping a command stops everything it started.'),
-        T('The first command in a project gives that user access to the project folder. Comedy Harness takes it back when it closes.'),
-        T('In PowerShell the project shows as the drive ComedyWork:\\.'),
-        T('Internet Off: every connection is blocked, even from programs that ignore proxy settings. Allowlisted domains only: only the allowed sites, through Comedy Harness’s local proxy. Internet On: not blocked.'),
-        T('Connections to this computer itself (localhost) aren’t blocked: Windows Firewall doesn’t filter them.')]
-      : [T('Commands can’t see your home folder (only toolchains such as nvm or cargo), so caches and settings kept there (npm, git) aren’t used.'), T('With Internet set to Off, commands have no network either.')];
-    const results = lastTest?.checks ? `<ul class="sbx-checks">${Object.entries(lastTest.checks).filter(([k]) => SBX_CHECKS[k]).map(([k, c]) => `<li class="${c.ok ? 'ok' : 'bad'}">${ic(c.ok ? 'check' : 'x', 'sm')}<span>${esc(SBX_CHECKS[k]()[c.ok ? 0 : 1])}</span></li>`).join('')}</ul>` : '';
-    if (note) note.innerHTML = `${results}<b>${esc(T('When it is on, in the Sandbox preset:'))}</b><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
-    const setupBtn = win && (!st.ready || st.needsUpgrade) && st.helperReady !== false ? `<button class="btn small" data-sbx="install">${esc(st.installed ? T('Set Up Again (administrator)') : T('Set Up (administrator)'))}</button>` : '';
-    box.innerHTML = `<span class="muted" style="font-size:12px;flex:1 1 100%">${esc(line)}</span>${setupBtn}${win && st.installed ? `<button class="btn small" data-sbx="cleanup" title="${esc(T('The sandbox user keeps access to each project folder it worked in. This takes it back from all of them; it is given again the next time a command runs there.'))}">${esc(T('Clean Up Sandbox Folder Permissions'))}</button><button class="btn small" data-sbx="uninstall">${esc(T('Remove'))}</button>` : ''}${st.ready ? `<button class="btn small" data-sbx="test">${esc(T('Test'))}</button>` : ''}`;
-    box.querySelectorAll('[data-sbx]').forEach((b) => b.onclick = async () => {
-      const k = b.dataset.sbx;
-      if (k === 'install' && !(await confirmDialog(T('Set up the Windows sandbox users?'), T('Windows asks once for administrator rights (its UAC prompt) to create two local users with few rights and random passwords that only this app can read (ComedySandbox, and ComedySandboxNet for Internet On), and a Windows Firewall rule that blocks ComedySandbox’s internet. Commands in the Sandbox preset then run as those users.'), T('Set Up')))) return;
-      if (k === 'uninstall' && !(await confirmDialog(T('Remove the sandbox users?'), T('Windows asks for administrator rights to delete the ComedySandbox and ComedySandboxNet users, their files and the firewall rule. The OS sandbox is turned off.'), T('Remove')))) return;
-      b.disabled = true;
-      if (k === 'cleanup') {
-        const r = await api('/api/sandbox/cleanup', { method: 'POST', body: JSON.stringify({ all: true }) }).catch((err) => ({ ok: false, errors: [err.message] }));
-        const n = r.cleaned?.length || 0;
-        toast(r.errors?.length ? T('Some folders couldn’t be cleaned: {0}', r.errors[0]) : n ? T(n === 1 ? 'The sandbox user no longer has access to {0} folder.' : 'The sandbox user no longer has access to {0} folders.', n) : T('The sandbox user has no folder access to take back.'), !!r.errors?.length);
-        show(); return;
-      }
-      if (k === 'test') {
-        b.textContent = T('Testing…');
-        const r = await api('/api/sandbox/test', { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, output: err.message }));
-        lastTest = r;
-        const failed = Object.entries(r.checks || {}).find(([key, c]) => !c.ok && SBX_CHECKS[key]);
-        toast(r.ok ? T('The sandbox works: every check passed.') : T('The sandbox check failed: {0}', failed ? SBX_CHECKS[failed[0]]()[1] : String(r.output || '').split('\n').filter(Boolean).pop() || ''), !r.ok);
-      } else {
-        toast(T('Waiting for Windows (answer its administrator prompt)…'));
-        const r = await api(`/api/sandbox/${k}`, { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, log: err.message }));
-        // Setting it up is the choice to use it: the server switches it on (and Remove off); the box follows.
-        const on = r.ok && k === 'install';
-        toast(on ? T('Set up and switched on for the Sandbox preset.') : r.ok ? T('Done') : r.log === 'cancelled' ? T('Cancelled') : T('It didn’t work: {0}', r.log || ''), !r.ok);
-        if (r.ok) { state.settings.osSandbox = on; const c = el.querySelector('#s-os-sbx'); if (c) c.checked = on; }
-      }
-      show();
-    });
-  };
-  show();
-}
 
 function openTransfer(tab = 'export') {
   const tabs = `<div class="tabs"><button data-tab="export" class="${tab === 'export' ? 'on' : ''}">${ic('download')} Export</button><button data-tab="import" class="${tab === 'import' ? 'on' : ''}">${ic('upload')} Import</button></div>`;
@@ -12561,7 +10731,7 @@ function openProjectSettings(projId) {
           method: 'PUT',
           body: JSON.stringify({ name: $('#ps-name', el).value.trim(), path: $('#ps-path', el).value.trim(), checkoutMode: $('#ps-co', el).value, rules: $('#ps-rules', el).value, startupCommand: $('#ps-cmd', el).value.trim(), vault: $('#ps-vault', el).value.trim() }),
         });
-        vaultCache = { ws: null, at: 0, info: null };
+        clearVaultCache();
       } catch (e) { toast(e.message, true); return; }
       state.projects = state.projects.map((x) => (x.id === p.id ? updated : x));
       closeModal(); renderSidebar(); renderHeader();
@@ -13916,6 +12086,7 @@ function liveStatus(s, m) {
       case FIND_IMAGES_TOOL: return ['Looking for pictures', `“${String(a.query || '').slice(0, 50)}”`];
       case 'remember': return ['Remembering', ''];
       case 'search_chats': return ['Looking', `through earlier chats for “${String(a.query || '').slice(0, 50)}”`];
+      case 'read_chat': return ['Reading', a.at ? `an earlier chat around message ${a.at}` : 'an earlier chat'];
       case 'read_chat_notes': return a.chat ? ['Reading', 'the notes another chat kept'] : ['Looking', a.query ? `through the notes other chats kept for “${String(a.query).slice(0, 50)}”` : 'through the notes other chats kept'];
       case 'schedule_task': return ['Scheduling', a.name || 'automation'];
       case 'web_fetch': { let host = ''; try { host = new URL(a.url).host; } catch { /* ignore */ } return ['Browsing', host]; }

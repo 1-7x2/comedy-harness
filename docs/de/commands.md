@@ -44,6 +44,9 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/tag` | Diesen Chat markieren: /tag work (/tag -work nimmt es weg) | ein Tag | ✓ | ✓ |  |
 | `/archive` | Diesen Chat aus den Listen ausblenden, ohne ihn zu löschen |  | ✓ | ✓ |  |
 | `/unarchive` | Einen archivierten Chat zurück in die Listen holen |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Diesen Chat anheften oder lösen |  |  | ✓ |  |
+| `/search` | Chats nach Wörtern oder #Tag durchsuchen: /search &lt;query&gt; | Wörter oder #Tag (erforderlich) |  | ✓ |  |
+| `/delete` | Einen Chat in Zuletzt Gelöscht verschieben: /delete [id] |  |  | ✓ |  |
 | `/fork` | Diesen Chat in einen neuen abzweigen |  | ✓ | ✓ |  |
 | `/copy` | Die letzte Antwort kopieren |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html | json, md oder html · Terminal: json, md oder html und ein Dateiname | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/think`, `/effort` | Denken: /think off\|on\|low\|medium\|high | off, on, low, medium oder high | ✓ | ✓ | ✓ |
 | `/fast` | Schnellmodus: das schnelle Modell aus den Einstellungen oder Denken aus (nochmal: zurück) |  | ✓ | ✓ | ✓ |
 | `/model` | Das Modell für diesen Chat wählen: /model &lt;name&gt; | der Name eines Modells | ✓ | ✓ | ✓ |
-| `/models` | Lokale Ollama-Modelle verwalten |  | ✓ |  |  |
+| `/models` | Lokale Ollama-Modelle verwalten |  | ✓ | ✓ |  |
+| `/keys` | Gespeicherte API-Schlüssel verwalten: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | Was die KI ohne Nachfrage tun darf: /perm ask, reads, workspace, sandbox, auto, dontask oder turbo | ask, reads, workspace, sandbox, auto, dontask oder turbo | ✓ | ✓ | ✓ |
 | `/style` | Wie Antworten geschrieben werden: /style concise, explanatory, learning oder default | concise, explanatory, learning oder default | ✓ | ✓ | ✓ |
 
@@ -87,7 +91,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/init` | Die Projektanweisungsdatei erstellen oder aktualisieren |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Eine Frage gründlich recherchieren: /deep-research Thema | die Frage | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: eine App, Datei oder Seite untersuchen (ohne Text: der REA-Tab) | eine App, Datei oder Seite | ✓ | ✓ |  |
-| `/ide` | Dieses Projekt im Editor oder Dateimanager öffnen |  | ✓ |  |  |
+| `/ide` | Dieses Projekt im Editor oder Dateimanager öffnen |  | ✓ | ✓ |  |
 | `/doctor` | Einrichtungsprüfung: Werkzeuge, Git, GitHub und Umgebungen |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Umgebungen: Ordner, Worktrees und entfernte Rechner | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Alle Skills prüfen: was falsch ist oder gut zu wissen |  | ✓ | ✓ |  |
@@ -131,6 +135,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort | das Thema | ✓ | ✓ | ✓ |
 | `/vault` | Deinen Obsidian-Vault wählen (Einstellungen → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Langzeit-Erinnerungen verwalten: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Wiederverwendbare Erkenntnisse oder eine SKILL.md aus dieser Sitzung speichern | was angesehen werden soll | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
@@ -140,7 +145,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Eine Aufgabe an einen Hintergrund-Agenten geben: Er arbeitet allein (siehe Tab Agenten) | die Aufgabe (erforderlich) | ✓ | ✓ |  |
-| `/loop` | Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id\|all] | 5m und was zu tun ist | ✓ |  |  |
+| `/loop` | Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id\|all] | 5m und was zu tun ist | ✓ | ✓ |  |
 | `/schedule` | Eine wiederkehrende Automatisierung planen |  | ✓ | ✓ |  |
 | `/workflow` | Einen gespeicherten Workflow ausführen: /workflow name (ohne Namen: Liste) | der Name eines Workflows | ✓ | ✓ | ✓ |
 

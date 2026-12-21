@@ -4454,3 +4454,368 @@
 4545	Todas as conversas exportadas → {0}
 4546	{0} ignoradas
 4547	Falta a versão de terminal nesta cópia. Instale o Comedy Harness de novo para tê-la de volta.
+4548	Capturas em Documentos
+4549	Não terminado: o teste que você pediu não foi escrito nem executado.
+4550	Não terminado: a última execução depois das mudanças falhou (veja acima).
+4551	Não verificado: as mudanças não foram executadas. Execute `{0}` para verificá-las.
+4552	Não terminado: {0} foi renomeado para {1}, mas ainda é usado em {2}.
+4553	Não terminado: {0} foi renomeado, mas ainda é usado em {1}.
+4554	Revisar PR
+4555	Configuração do GitHub
+4556	Verificando o servidor de modelos…
+4557	Iniciar o Strata em Segundo Plano
+4558	Despertar
+4559	Revisor Ativo
+4560	Nenhum
+4561	Modelos Revisores
+4562	Todos os modelos que você pode usar: os deste PC, os perfis salvos do Strata e os de provedores com uma chave de API salva. Clique em um modelo para mudar para ele, ou em @ Nome de Usuário no cartão dele para definir o que o GitHub mostra no lugar do nome completo.
+4563	Despertar o Strata
+4564	Todas as Funções
+4565	Revisor
+4566	Verificador
+4567	Buscar Modelos ou @Usuários
+4568	Usar o Padrão
+4569	Modo de Revisão
+4570	Híbrido (Automático + Modelo)
+4571	Profundo (4 Revisores)
+4572	Só Automático
+4573	Executar Revisão
+4574	Veja primeiro o que o ComedyAgent diria, ou publique as notas e o resumo dele em um pull request.
+4575	Recarregar PRs
+4576	Alvo
+4577	Mudanças Nesta Pasta (este branch e o que não foi commitado, comparado com main)
+4578	Prévia de Teste
+4579	Publicar Revisão no PR do GitHub
+4580	Progresso
+4581	Parado
+4582	Revisão Renderizada
+4583	Salvar Configurações
+4584	Nomes de Usuário dos Modelos (o que o GitHub mostra)
+4585	Dê a um modelo um nome curto, como comedy-4b. Revisões, comentários e commits no GitHub mostram então esse nome no lugar do completo. Também funciona com o Strata parado.
+4586	Modelo (da lista, ou qualquer nome)
+4587	Nome de Usuário no GitHub
+4588	Definir Nome de Usuário
+4589	Chaves de API
+4590	Use modelos na nuvem junto com os deste PC: salve a chave de um provedor e os modelos dele aparecem em Modelos. Um modelo na nuvem só roda quando você o escolhe. O código que uma revisão ou correção lê vai então para esse provedor, que cobra da sua chave.
+4591	Chave de API
+4592	Cole a chave
+4593	Salvar e Verificar
+4594	Endereço do Servidor
+4595	Atualizar o Strata
+4596	Endereço do Servidor de Modelos
+4597	Testar
+4598	Endereço do Strata (deixe vazio para desligar o Strata)
+4599	Testar o Strata
+4600	Perfil do Strata
+4601	Automático (o desta porta)
+4602	Quanto Tempo Esperar pelo Strata (segundos)
+4603	Iniciar o Strata ao Entrar
+4604	Ele inicia em segundo plano depois de cada reinício do PC, sem janela (uma tarefa agendada no Windows, um LaunchAgent no macOS, uma unidade de usuário do systemd no Linux).
+4605	Despertar o Strata Quando uma Revisão Precisar
+4606	Se o Strata parou ou travou, o runner o inicia de novo e espera até o modelo carregar.
+4607	Strata em Segundo Plano
+4608	Verificando o Strata…
+4609	Configurar Início Automático
+4610	Parar o Strata
+4611	Remover Tarefa
+4612	Revisão, Correção Automática e Modelo
+4613	Híbrido (verificações e o modelo)
+4614	Profundo (quatro revisores com ferramentas)
+4615	Só Automático (verificações, sem modelo)
+4616	Ferramentas para o Revisor
+4617	Automático (ligado no Profundo, desligado no Híbrido)
+4618	Ligado (quando o modelo pode usar ferramentas)
+4619	Desligado (o mais rápido: só as mudanças e o código em volta delas)
+4620	Corrige problemas confirmados e verificações que falharam no branch do pull request (um modelo pequeno tem que confirmá-los duas vezes). Desligado: nenhum pull request é corrigido automaticamente. Para um só, use o rótulo “no auto-fix” no GitHub, ou “no review” para deixá-lo totalmente de fora.
+4621	Automático (desligado nas revisões, ligado nas correções)
+4622	Ligado (para modelos que sabem pensar)
+4623	Desligado (o mais rápido)
+4624	Janela de Contexto
+4625	Automático (se ajusta às mudanças e ao modelo)
+4626	Temperatura (0 a 2)
+4627	Quanto Tempo Esperar pelo Modelo (segundos)
+4628	Modelo para Cada Função
+4629	Identidade do Bot e Variáveis do GitHub
+4630	Nome nos Commits
+4631	Menção
+4632	E-Mail nos Commits (para o GitHub contá-los para o bot)
+4633	Salvar Modelo e Modo Como Variáveis do GitHub
+4634	Limpar Variáveis do GitHub
+4635	Este App e o Runner
+4636	Porta Deste App (a partir do próximo início)
+4637	Pasta do Runner (vazia: encontrada sozinha)
+4638	C:\actions-runner ou ~/actions-runner
+4639	Salvar Todas as Configurações
+4640	App do GitHub ComedyAgent[bot]
+4641	Crie um App do GitHub privado em dois cliques: revisões, notas, commits e pull requests vêm então do ComedyAgent[bot], e as verificações rodam neles.
+4642	Nome do App do GitHub
+4643	Criar App do GitHub
+4644	Runner e Serviços em Segundo Plano
+4645	Serviço do Runner
+4646	Instalar / Iniciar Serviço
+4647	Quem Pode Usar Este PC
+4648	Guia de Configuração do Runner
+4649	App do GitHub à Mão
+4650	Confirmar
+4651	Continuar
+4652	Servidor de Modelos {0}
+4653	Servidor de Modelos Online
+4654	Strata: desligado
+4655	Strata · {0} modelo
+4656	Strata · {0} modelos
+4657	Strata em {0}
+4658	Todas as funções usam {0}.
+4659	Escolhido sozinho: {0}. Clique em um modelo para mantê-lo.
+4660	{0} usa {1}.
+4661	{0} usa o modelo de Todas as Funções ({1}). Clique em um modelo para definir um só para ela.
+4662	O servidor de modelos não responde em {0}
+4663	Ainda não há modelos
+4664	Limpe a caixa de busca para ver todos os modelos.
+4665	Baixe um modelo com o seu servidor de modelos, salve um perfil do Strata ou salve uma chave de API em Configurações. Depois aperte Atualizar.
+4666	Selecionado
+4667	Na VRAM ({0})
+4668	Parado (perfil salvo)
+4669	O GitHub mostra este nome no lugar do nome completo do modelo. Clique para mudá-lo.
+4670	Iniciar o perfil do Strata {0} em segundo plano
+4671	@ Renomear
+4672	@ Nome de Usuário
+4673	O nome que o GitHub mostra no lugar do nome completo deste modelo
+4674	Ativo
+4675	Usar Modelo
+4676	Mostrar
+4677	Chave de API (vazia se o servidor não precisar)
+4678	{0} salvos
+4679	Chave do {0} removida. De volta ao automático: {1}
+4680	Chave do {0} removida
+4681	Não foi possível carregar os provedores: {0}
+4682	Chave do {0} salva: {1} modelos estão na lista em Modelos
+4683	Modo: {0} · Revisor: {1} · Verificador: {2}
+4684	Ainda não há nomes de usuário. Escolha um modelo acima, ou clique em @ Nome de Usuário no cartão dele.
+4685	Clique para mudá-lo
+4686	{0} mostra de novo o nome completo no GitHub
+4687	O Strata Está Desligado
+4688	Digite o endereço dele acima para usá-lo.
+4689	Strata Rodando
+4690	Strata Rodando · Início Automático Pronto
+4691	Strata Rodando · Manual
+4692	{0} · perfil {1} · o Strata não está instalado aqui
+4693	{0} · perfil {1}
+4694	{0} · o Strata não está instalado aqui
+4695	Atualizar Início Automático
+4696	O Strata está desligado: ele não tem endereço.
+4697	O Strata inicia em segundo plano quando você entra, com o perfil {0}. Se parar depois, o ComedyAgent o desperta.
+4698	Strata: {0}
+4699	Desligado nas Configurações
+4700	Automático ({0})
+4701	{0} usa de novo o modelo de Todas as Funções
+4702	Todas as configurações do ComedyAgent, salvas em {0}. O runner deste PC as lê em cada revisão.
+4703	{0} tokens (personalizado)
+4704	Conecte este PC ao GitHub como runner: os pull requests são então revisados aqui, e os comentários para {0} respondidos aqui, com os modelos que você escolheu.
+4705	Automático ({0})
+4706	{0} tokens
+4707	Runner e Serviços em Segundo Plano ({0})
+4708	Ativo ({0})
+4709	O ID e a chave privada dele estão salvos como segredos deste repositório (COMEDY_AGENT_APP_ID, COMEDY_AGENT_PRIVATE_KEY).
+4710	Indisponível
+4711	Usando GITHUB_TOKEN
+4712	Criar App do GitHub faz o ComedyAgent[bot] em dois cliques no seu navegador. Os segredos dele ficam salvos neste repositório, e a chave privada nunca é escrita neste PC.
+4713	Serviço: {0}
+4714	Verificar Serviço
+4715	Bloquear e Verificar Serviço
+4716	Só trabalhos do seu próprio repositório. Trabalhos de forks de outras pessoas são recusados.
+4717	O runner inicia um script seu antes de cada trabalho ({0}), então o bloqueio contra forks de outras pessoas não está definido.
+4718	Este repositório ainda não tem runner. O guia abaixo conecta este PC.
+4719	Não foi possível carregar os pull requests: {0}
+4720	Não foi possível carregar o estado da configuração: {0}
+4721	O Strata já está rodando.
+4722	O Strata está iniciando e carregando o modelo…
+4723	Iniciando o Strata ({0}) em segundo plano. Aperte Atualizar daqui a pouco.
+4724	Strata parado ({0})
+4725	Strata parado
+4726	O Strata agora inicia sozinho
+4727	O Strata não inicia mais sozinho
+4728	{0} aparece como @{1} no GitHub
+4729	{0} usa {1} agora
+4730	O Strata inicia sozinho com o perfil {0} ({1}).
+4731	O Strata inicia sozinho com o perfil {0}.
+4732	Iniciando o Strata ({0}) em segundo plano…
+4733	Strata em segundo plano: {0}
+4734	Rodando…
+4735	Revisão publicada no pull request #{0}
+4736	A revisão falhou
+4737	Escolha um modelo ou digite o nome dele primeiro.
+4738	Parando a revisão…
+4739	O servidor de modelos responde (versão {0}, {1} modelos)
+4740	O servidor de modelos não responde: {0}
+4741	O Strata responde ({0} modelo carregado)
+4742	O Strata responde ({0} modelos carregados)
+4743	O Strata não responde em {0}
+4744	As configurações voltaram aos padrões. O nome do bot e os nomes de usuário ficaram.
+4745	Salvo no GitHub: {0}
+4746	Limpo: {0}
+4747	O GitHub abre no seu navegador. Aperte Atualizar aqui quando terminar.
+4748	O serviço do runner está atualizado
+4749	{0} ctx
+4750	Servidor de Modelos Offline
+4751	Strata: parado
+4752	Sem Endereço do Strata nas Configurações
+4753	Nuvem
+4754	PC + Nuvem
+4755	Nenhum ainda
+4756	Nenhum modelo escolhido
+4757	Correção Automática
+4758	Inicie-o neste PC, ou salve uma chave de API em Configurações, e depois aperte Atualizar.
+4759	Digitado à mão: não está na lista do provedor
+4760	Carregado
+4761	Perfil: {0}
+4762	Clique em Usar Modelo para escolhê-lo e despertar o Strata
+4763	Cobrado da sua chave
+4764	Mais {0} modelos na nuvem combinam: digite mais do nome.
+4765	{0} modelo
+4766	Mais {0}: busque o que você quer.
+4767	Um modelo que não está na lista: digite cloud/{0}/ e o nome dele na caixa de busca.
+4768	{0} já tem um endereço salvo: salvar de novo o substitui.
+4769	{0} já tem uma chave que termina em {1}: salvar de novo a substitui.
+4770	{0} já tem uma chave: salvar de novo a substitui.
+4771	Consiga uma chave em:
+4772	Para: {0}
+4773	Sem Chave
+4774	Remover a chave do {0}?
+4775	O ComedyAgent esquece a chave, e as funções que usam um modelo do {0} voltam ao automático. A chave em si continua válida: apague-a em {1} para desligá-la de vez.
+4776	O início automático ainda não está configurado
+4777	Strata Rodando · {0}
+4778	Strata Parado · {0}
+4779	Início Automático Pronto
+4780	Manual
+4781	O ComedyAgent não inicia o Strata: inicie-o você mesmo antes de uma revisão.
+4782	O ComedyAgent inicia o Strata só quando uma revisão precisa.
+4783	Configurado
+4784	Ainda não há runner neste PC
+4785	Trabalhos de forks de outras pessoas ainda não são recusados aqui: aperte Bloquear e Verificar Serviço.
+4786	O GitHub CLI (gh) não conseguiu listar os runners.
+4787	Parar o Strata?
+4788	Ele termina o que está respondendo e depois para. Você pode despertá-lo de novo quando quiser.
+4789	Remover o início automático?
+4790	O Strata não inicia mais quando você entra. Você pode configurá-lo de novo quando quiser.
+4791	Nome de Usuário para {0}
+4792	Usar um modelo do {0}?
+4793	O código que uma revisão ou correção lê (as mudanças de cada pull request, e arquivos em volta delas) é enviado ao {0}, que cobra da sua chave.
+4794	O código que uma revisão ou correção lê (as mudanças de cada pull request, e arquivos em volta delas) é enviado ao {0} em {1}.
+4795	{0} volta a escolher o modelo sozinho
+4796	Publicar a revisão no pull request #{0}?
+4797	As notas dele vão nas linhas mudadas, e o comentário de resumo do ComedyAgent é atualizado.
+4798	A prévia está pronta
+4799	Modo de Revisão: {0}
+4800	Híbrido
+4801	Profundo
+4802	A correção automática está ligada
+4803	A correção automática está desligada
+4804	O Strata inicia sozinho quando você entra
+4805	O Strata não inicia mais quando você entra
+4806	As revisões despertam o Strata quando precisam
+4807	As revisões não despertam o Strata
+4808	Todas as configurações salvas
+4809	Redefinir as configurações?
+4810	Os endereços dos servidores, o modo de revisão, as configurações do modelo e a porta voltam aos padrões. O nome do bot, os nomes de usuário e as chaves de API ficam.
+4811	Limpar as variáveis do GitHub?
+4812	COMEDY_AGENT_MODEL e COMEDY_AGENT_REVIEW_MODE são apagadas do repositório, então cada revisão usa as configurações deste app.
+4813	Nenhuma variável do GitHub para limpar
+4814	Nenhum repositório do GitHub encontrado
+4815	Digite primeiro o endereço do Strata.
+4816	Escolha um modelo primeiro.
+4817	Já há uma revisão rodando.
+4818	Mudanças em uma pasta não têm pull request onde publicar: escolha um pull request primeiro.
+4819	Parado pelo usuário
+4820	Salve primeiro uma chave de API para o {0} (Configurações, chaves de API).
+4821	O servidor de modelos não responde em {0}: {1}
+4822	O Strata não está rodando em {0}, e iniciá-lo está desligado nas Configurações do app ComedyAgent.
+4823	O Strata não está rodando em {0}, e o ComedyAgent não consegue iniciá-lo: {1}.
+4824	Não foi possível iniciar o Strata ({0}).
+4825	Não foi possível iniciar o Strata: {0}
+4826	O Strata não tem endereço nas Configurações.
+4827	O ComedyAgent não consegue iniciar o Strata: {0}.
+4828	O ComedyAgent não consegue parar o Strata: {0}.
+4829	A linha de comando do Strata (strata) não está neste PC.
+4830	Nenhum perfil do Strata salvo para parar
+4832	Nenhum perfil do Strata salvo atende {0}. Salve um no Strata e depois escolha o modelo de novo.
+4833	Nenhum perfil do Strata salvo para {0}
+4834	A tarefa agendada “{0}” foi removida.
+4835	O LaunchAgent {0} foi removido.
+4836	O serviço em segundo plano do Strata ({0}) foi removido.
+4837	O Strata inicia com a sua área de trabalho, com o perfil {0}.
+4838	{0} diz que esta chave não é válida (HTTP {1}).
+4839	A chave está salva, mas não foi possível verificá-la: {0}
+4840	“{0}” não é um provedor que o ComedyAgent conhece.
+4841	Cole primeiro a chave de API para o {0}.
+4842	O Windows demorou demais para criptografar ou descriptografar a chave.
+4843	Digite primeiro o endereço do servidor.
+4844	Substitua primeiro {0} no endereço pelo seu próprio valor.
+4845	“{0}” não é um endereço.
+4846	O endereço não pode ter um nome nem uma senha.
+4847	O endereço tem que começar com https:// (http:// só funciona para este PC ou a sua própria rede), para a chave nunca ser enviada sem criptografia.
+4848	“{0}” não é um provedor.
+4849	O ComedyAgent ainda não consegue falar com {0}.
+4850	Uma chave de API não tem espaços nem caracteres especiais. Copie-a de novo.
+4851	O bloqueio deste PC precisa de uma pasta sem espaço no caminho, e {0} tem um.
+4852	Runner não configurado
+4853	1. Abra https://github.com/{0}/settings/actions/runners/new e escolha Windows x64. Um token de registro também vem deste comando:
+4854	2. Crie uma pasta para o runner fora do repositório, depois baixe e verifique o zip actions-runner-win-x64 mais recente da página de runners do GitHub:
+4855	3. Configure-o com o rótulo comedy-agent, para que só os trabalhos do ComedyAgent rodem neste PC:
+4856	4. Instale e inicie o serviço do Windows com este comando (o update.bat também faz isso). Ele também escreve COMEDY_AGENT_CONFIG no .env. Para testar o runner primeiro, execute .\run.cmd no lugar.
+4857	5. O seu servidor de modelos tem que estar rodando (ou uma função usa um modelo na nuvem), e o Node.js 20 ou mais novo e o GitHub CLI (gh) têm que estar no PATH.
+4858	1. Abra https://github.com/{0}/settings/actions/runners/new e escolha macOS (ARM64 ou x64).
+4859	2. Crie uma pasta para o runner, depois baixe e descompacte nela o arquivo oficial do runner:
+4860	3. Configure-o com o rótulo comedy-agent:
+4861	4. Teste-o com ./run.sh, ou instale-o como serviço launchd do seu usuário:
+4862	5. O seu servidor de modelos tem que estar rodando (ou uma função usa um modelo na nuvem), e o Node.js 20 ou mais novo e o gh têm que estar instalados e no PATH.
+4863	1. Abra https://github.com/{0}/settings/actions/runners/new e escolha Linux (x64 ou ARM64).
+4864	4. Teste-o com ./run.sh, ou instale-o como serviço do systemd:
+4865	App do GitHub ComedyAgent[bot] à Mão
+4866	O jeito fácil é Criar App do GitHub acima (ou npm run agent:create-app): ele faz o ComedyAgent[bot] a partir de um manifesto de App do GitHub e salva os segredos COMEDY_AGENT_APP_ID e COMEDY_AGENT_PRIVATE_KEY. À mão, é assim:
+4867	1. Abra https://github.com/settings/apps/new
+4868	2. GitHub App name: ComedyAgent. Se alguém já tiver esse nome, escolha outro, como ComedyAgent-1-7x2: o GitHub acrescenta [bot] sozinho.
+4869	3. Homepage URL: https://github.com/{0}. Desligue Webhook → Active.
+4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
+4871	5. Clique em Create GitHub App, anote o App ID, crie uma chave privada (.pem) e instale o app só em {0}.
+4872	6. Salve os dois como segredos do repositório:
+4873	Fixar ou desafixar esta conversa
+4874	Buscar conversas por palavras ou #tag: /search <query>
+4875	Mover uma conversa para Excluídos Recentemente: /delete [id]
+4876	Gerenciar as chaves de API salvas: /keys, /keys add <provider>, /keys remove <provider>
+4877	Gerenciar as memórias de longo prazo: /memory [search|add|delete|export|import]
+4878	uma conversa anterior perto da mensagem {0}
+4879	uma conversa anterior
+4880	Criptografada com o Windows (DPAPI) para só abrir neste PC, num arquivo que só você, o SYSTEM (o serviço do runner) e os administradores podem ler.
+4881	Guardada num arquivo que só a sua conta pode ler (como o GitHub CLI sem chaveiro). Não é criptografada.
+4882	palavras ou #tag
+4883	Criar o App do GitHub do ComedyAgent
+4884	Registrar {0} no GitHub
+4885	O GitHub abre com as permissões para {0} já preenchidas. Clique em {1} lá, e o GitHub traz você de volta para cá.
+4886	Permissões: {0}. Sem webhooks, e só o dono pode instalá-lo.
+4887	Continuar para o GitHub
+4888	Conta do Bot
+4889	ID do App
+4890	E-Mail dos Commits
+4891	Segredos do Repositório
+4892	{0} e {1} estão salvos
+4893	Não salvos: veja as notas abaixo
+4894	Variável do Repositório
+4895	{0} está salva
+4896	Salvo em {0}
+4897	Notas
+4898	Passo 2: Instalar {0} em {1}
+4899	seu repositório
+4900	Na página de instalação do GitHub, escolha {0}, selecione {1} e clique em {2}. Depois disso, os comentários, revisões, commits e pull requests do ComedyAgent vêm de {3}.
+4901	App Registrado
+4902	Falha na Configuração
+4903	Esta configuração não está mais aberta
+4904	O GitHub voltou para uma configuração que este PC não está esperando. Comece a configuração de novo.
+4905	O GitHub voltou para uma configuração que este PC não está esperando. Comece-a de novo na aba Configuração do GitHub.
+4906	{0} está registrado
+4907	Não deu para terminar de criar o App do GitHub
+4908	Os segredos estão salvos em {0}.
+4909	Instale {0} com o botão abaixo.
+4910	Os segredos do repositório não puderam ser salvos com o GitHub CLI ({0}). Defina {1} e {2} você mesmo.
+4911	A variável do repositório {0} não pôde ser definida ({1}).
+4912	Nenhum repositório do GitHub foi encontrado, então os segredos não foram salvos no GitHub.
+4913	O arquivo de configurações deste PC não pôde ser atualizado ({0}).

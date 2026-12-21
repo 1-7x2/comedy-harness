@@ -44,6 +44,9 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/tag` | 이 채팅에 태그 달기: /tag work (/tag -work로 뗍니다) | 태그 | ✓ | ✓ |  |
 | `/archive` | 이 채팅을 지우지 않고 목록에서 숨깁니다 |  | ✓ | ✓ |  |
 | `/unarchive` | 보관한 채팅을 목록으로 되돌립니다 |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | 이 채팅을 고정하거나 고정 해제합니다 |  |  | ✓ |  |
+| `/search` | 단어나 #태그로 채팅을 검색합니다: /search &lt;query&gt; | 단어 또는 #태그 (필수) |  | ✓ |  |
+| `/delete` | 채팅을 최근 삭제된 항목으로 옮깁니다: /delete [id] |  |  | ✓ |  |
 | `/fork` | 이 채팅을 새 채팅으로 포크 |  | ✓ | ✓ |  |
 | `/copy` | 마지막 답변 복사 |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | 이 채팅을 파일로 저장: /export json(다시 가져올 수 있음), /export md, /export html | json, md 또는 html · 터미널: json, md 또는 html과 파일 이름 | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/think`, `/effort` | 생각: /think off\|on\|low\|medium\|high | off, on, low, medium 또는 high | ✓ | ✓ | ✓ |
 | `/fast` | 빠른 모드: 설정의 빠른 모델, 없으면 생각 끄기(다시 입력하면 원래대로) |  | ✓ | ✓ | ✓ |
 | `/model` | 이 채팅에서 쓸 모델 고르기: /model &lt;name&gt; | 모델 이름 | ✓ | ✓ | ✓ |
-| `/models` | 로컬 Ollama 모델 관리 |  | ✓ |  |  |
+| `/models` | 로컬 Ollama 모델 관리 |  | ✓ | ✓ |  |
+| `/keys` | 저장된 API 키를 관리합니다: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | AI가 묻지 않고 해도 되는 일: /perm ask, reads, workspace, sandbox, auto, dontask 또는 turbo | ask, reads, workspace, sandbox, auto, dontask 또는 turbo | ✓ | ✓ | ✓ |
 | `/style` | 답변을 쓰는 방식: /style concise, explanatory, learning 또는 default | concise, explanatory, learning 또는 default | ✓ | ✓ | ✓ |
 
@@ -87,7 +91,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/init` | 프로젝트 지침 파일 만들기 또는 업데이트 |  | ✓ | ✓ | ✓ |
 | `/deep-research` | 질문을 깊이 조사: /deep-research 주제 | 알아볼 질문 | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: 앱, 파일, 페이지 살펴보기 (글자 없이: REA 탭) | 앱, 파일 또는 페이지 | ✓ | ✓ |  |
-| `/ide` | 이 프로젝트를 편집기나 파일 관리자에서 열기 |  | ✓ |  |  |
+| `/ide` | 이 프로젝트를 편집기나 파일 관리자에서 열기 |  | ✓ | ✓ |  |
 | `/doctor` | 설정 점검: 도구, Git, GitHub, 환경 |  | ✓ | ✓ |  |
 | `/env`, `/environments` | 환경: 폴더, 워크트리, 원격 컴퓨터 | 터미널: discover | ✓ | ✓ |  |
 | `/skill-doctor` | 모든 스킬 점검: 문제점이나 알아둘 점 |  | ✓ | ✓ |  |
@@ -131,6 +135,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian 노트: /note 주제, /note add "내용" to 노트, /note link A and B, /note search 단어 | 주제 | ✓ | ✓ | ✓ |
 | `/vault` | Obsidian 보관소 선택 (설정 → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | 장기 메모리를 관리합니다: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | 이번 세션에서 재사용할 교훈이나 SKILL.md 저장 | 살펴볼 곳 | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
@@ -140,7 +145,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | 명령 | 하는 일 | 뒤에 쓸 내용 | 앱 | 터미널 | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | 백그라운드 에이전트에게 작업 맡기기: 혼자 작업합니다(에이전트 탭 참고) | 작업 (필수) | ✓ | ✓ |  |
-| `/loop` | 프롬프트 반복: /loop 5m 프롬프트, /loop list, /loop stop [ID\|all] | 5m과 할 일 | ✓ |  |  |
+| `/loop` | 프롬프트 반복: /loop 5m 프롬프트, /loop list, /loop stop [ID\|all] | 5m과 할 일 | ✓ | ✓ |  |
 | `/schedule` | 반복 자동화 예약 |  | ✓ | ✓ |  |
 | `/workflow` | 저장된 워크플로 실행: /workflow 이름(이름 없으면 목록) | 워크플로 이름 | ✓ | ✓ | ✓ |
 

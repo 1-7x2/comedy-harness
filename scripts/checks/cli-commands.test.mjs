@@ -221,7 +221,7 @@ test('/help (renderHelp & renderSlashHelp): grouped, aliases, 80-col readable, e
     }
   }
   // Saved prompts, plugin and extension commands appear after the built-in groups.
-  for (const extra of ['Saved Prompts', '/my-prompt', 'Plugin commands', '/my-plugin', 'Extension commands', '/my-ext']) {
+  for (const extra of ['Saved Prompts', '/my-prompt', 'Plugin Commands', '/my-plugin', 'Extension Commands', '/my-ext']) {
     const pos = slashBlock.indexOf(extra);
     assert.ok(pos > lastPos, `"${extra}" appears after built-in groups`);
   }
@@ -415,6 +415,9 @@ async function runTerminalReplTest() {
     track('/doctor'),
     track('/pr'),
     track('/vault'),
+    track('/loop'),
+    '/loop list',
+    '/loop stop all',
     track('/schedule'),
     track('/offline'),
     track('/update'),
@@ -474,6 +477,7 @@ async function runTerminalReplTest() {
     `/folder ${sub}`,
     '/folder ~/tilde-proj',
     `/folder ${ws}`,
+    track('/ide'),
     track('/add-dir'),
     `/add-dir ${extra}`,
     '/status',
@@ -534,6 +538,14 @@ async function runTerminalReplTest() {
     '/workflow demo',
     '/j why did the chicken cross the road?',
     '/greet Alice',
+    // The chat and model commands the terminal has since 2026-12-21 (safe forms: no prompt, nothing deleted)
+    track('/pin'),
+    '/unpin',
+    track('/search hello'),
+    track('/delete no-such-chat'),
+    track('/models'),
+    track('/keys'),
+    track('/memory'),
     track('/tools'),
     track('/new'),
     '/clear',
@@ -580,10 +592,10 @@ async function runTerminalReplTest() {
 
   // /perm alone, invalid refused, valid accepted
   assert.match(plain, /Permission preset: reads\. Choices: ask, reads, workspace, sandbox, auto, dontask, turbo\./);
-  assert.match(plain, /Unknown permission preset "boguspreset"\. Choices: ask, reads, workspace, sandbox, auto, dontask, turbo\./);
-  assert.match(plain, /Perm -> auto/);
-  assert.match(plain, /Perm -> dontask/);
-  assert.match(plain, /Perm -> turbo/);
+  assert.match(plain, /Unknown permission preset “boguspreset”\. Choices: ask, reads, workspace, sandbox, auto, dontask, turbo\./);
+  assert.match(plain, /Perm → auto/);
+  assert.match(plain, /Perm → dontask/);
+  assert.match(plain, /Perm → turbo/);
 
   // Usage messages for missing args
   assert.match(plain, /Usage: \/resume <id>/);
@@ -599,9 +611,9 @@ async function runTerminalReplTest() {
   assert.match(plain, /No Obsidian vault is connected yet/);
   assert.match(plain, /Added folder:/);
   assert.match(plain, /Extra Folders:/);
-  assert.match(plain, /Working folder ->/);
-  assert.match(plain, /Renamed chat to "Terminal Renamed"/);
-  assert.match(plain, /Renamed chat to "Title Alias"/);
+  assert.match(plain, /Working Folder →/);
+  assert.match(plain, /Renamed chat to “Terminal Renamed”/);
+  assert.match(plain, /Renamed chat to “Title Alias”/);
   assert.match(plain, /Forked into new chat/);
   assert.match(plain, /= \*\*36\*\*/);
   assert.match(plain, /You rolled \*\*\d+\*\* on 2d6\+3|You rolled \d+ on 2d6\+3/);
@@ -621,7 +633,7 @@ async function runTerminalReplTest() {
   assert.match(quotedExport, /<!doctype html>/i);
   assert.doesNotMatch(quotedExport, /sanitized: secrets and personal paths redacted/i, 'quoted filename containing "redact" must not trigger sanitize');
   assert.match(fs.readFileSync(path.join(ws, 'out-md.md'), 'utf8'), /^# Title Alias/m);
-  assert.ok(plain.includes(`Working folder -> ${homeSub}`), '/folder expands leading ~ to home folder');
+  assert.ok(plain.includes(`Working Folder → ${homeSub}`), '/folder expands leading ~ to home folder');
 
   // Saved prompt expanded and playbook / grill-me / learn / e2e / workflow prompts reached the stand-in model
   const allUserPrompts = ollama.calls.flatMap((c) => (c.messages || []).filter((m) => m.role === 'user').map((m) => String(m.content || '')));
@@ -876,7 +888,7 @@ async function runIdeStreamJsonTest() {
     assert.match(rwList.assistant, /1\./);
     assert.match(rwList.assistant, /\/rewind <number>/);
     const rwBad = await runNoModel('/rewind 1abc', '/rewind');
-    assert.match(rwBad.assistant, /No checkpoint "1abc"/);
+    assert.match(rwBad.assistant, /No checkpoint “1abc”/);
     assert.ok(fs.existsSync(path.join(ws, 'checkpoint-test.txt')), 'invalid /rewind 1abc must NOT restore checkpoint #1');
     const rwDo = await runNoModel('/rewind 1');
     assert.match(rwDo.assistant, /Put back 1 file/);
@@ -963,10 +975,10 @@ test('--restricted: no command lifts it, and a folder opened with /folder is not
     child.stdin.end(`${[...lines, '/exit'].join('\n')}\n`);
   });
   const shut = await chat(['--restricted'], ['/perm turbo', '/perm workspace', '/perm ask', '/bg do something', `/folder "${other}"`]);
-  assert.match(shut, /--restricted only allows ask, reads and sandbox, not turbo/); assert.match(shut, /not workspace/); assert.match(shut, /Perm -> ask/);
-  assert.match(shut, /\/bg is off with --restricted/); assert.match(shut, /This folder is not trusted, so it is read-only/);
+  assert.match(shut, /--restricted only allows ask, reads and sandbox, not turbo/); assert.match(shut, /not workspace/); assert.match(shut, /Perm → ask/);
+  assert.match(shut, /\/bg is off with --restricted/); assert.match(shut, /This folder isn’t trusted, so it is read-only/);
   const open = await chat([], ['/perm turbo', `/folder "${other}"`]);
-  assert.match(open, /Perm -> turbo/); assert.match(open, /This folder is not trusted yet/);
+  assert.match(open, /Perm → turbo/); assert.match(open, /This folder isn’t trusted yet/);
 });
 
 async function runIdePermAndVaultTest() {

@@ -44,6 +44,9 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/tag` | Etiquetar este chat: /tag work (/tag -work la quita) | una etiqueta | ✓ | ✓ |  |
 | `/archive` | Ocultar este chat de las listas sin borrarlo |  | ✓ | ✓ |  |
 | `/unarchive` | Devolver un chat archivado a las listas |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Fijar o soltar este chat |  |  | ✓ |  |
+| `/search` | Buscar chats por palabras o #etiqueta: /search &lt;query&gt; | palabras o #etiqueta (obligatorio) |  | ✓ |  |
+| `/delete` | Mover un chat a Eliminados Recientemente: /delete [id] |  |  | ✓ |  |
 | `/fork` | Bifurcar este chat en uno nuevo |  | ✓ | ✓ |  |
 | `/copy` | Copiar la última respuesta |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Guardar este chat como archivo: /export json (se puede volver a importar), /export md o /export html | json, md o html · Terminal: json, md o html, y un nombre de archivo | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/think`, `/effort` | Razonamiento: /think off\|on\|low\|medium\|high | off, on, low, medium o high | ✓ | ✓ | ✓ |
 | `/fast` | Modo Rápido: el modelo rápido de Configuración, o sin razonamiento (otra vez: volver) |  | ✓ | ✓ | ✓ |
 | `/model` | Elegir el modelo de este chat: /model &lt;name&gt; | el nombre de un modelo | ✓ | ✓ | ✓ |
-| `/models` | Administrar modelos locales de Ollama |  | ✓ |  |  |
+| `/models` | Administrar modelos locales de Ollama |  | ✓ | ✓ |  |
+| `/keys` | Gestionar las claves de API guardadas: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | Qué puede hacer la IA sin preguntar: /perm ask, reads, workspace, sandbox, auto, dontask o turbo | ask, reads, workspace, sandbox, auto, dontask o turbo | ✓ | ✓ | ✓ |
 | `/style` | Cómo se escriben las respuestas: /style concise, explanatory, learning o default | concise, explanatory, learning o default | ✓ | ✓ | ✓ |
 
@@ -87,7 +91,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/init` | Crear o actualizar el archivo de instrucciones del proyecto |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Investigar un tema a fondo: /deep-research tema | la pregunta | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: inspeccionar una app, archivo o página (sin texto: la pestaña REA) | una app, un archivo o una página | ✓ | ✓ |  |
-| `/ide` | Abrir este proyecto en tu editor o gestor de archivos |  | ✓ |  |  |
+| `/ide` | Abrir este proyecto en tu editor o gestor de archivos |  | ✓ | ✓ |  |
 | `/doctor` | Comprobación de configuración: herramientas, Git, GitHub y entornos |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Entornos: carpetas, worktrees y máquinas remotas | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Revisar cada skill: qué falla o conviene saber |  | ✓ | ✓ |  |
@@ -131,6 +135,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Nota de Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palabra | el tema | ✓ | ✓ | ✓ |
 | `/vault` | Elegir tu bóveda de Obsidian (Configuración → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Gestionar los recuerdos a largo plazo: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Guardar lecciones reutilizables o un SKILL.md de esta sesión | qué mirar | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
@@ -140,7 +145,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Pasar una tarea a un agente en segundo plano: trabaja solo (mira la pestaña Agentes) | la tarea (obligatorio) | ✓ | ✓ |  |
-| `/loop` | Repetir un prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m y qué hacer | ✓ |  |  |
+| `/loop` | Repetir un prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m y qué hacer | ✓ | ✓ |  |
 | `/schedule` | Programar una automatización recurrente |  | ✓ | ✓ |  |
 | `/workflow` | Ejecutar un flujo guardado: /workflow nombre (sin nombre: lista) | el nombre de un flujo | ✓ | ✓ | ✓ |
 

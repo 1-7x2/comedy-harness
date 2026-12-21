@@ -44,6 +44,9 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/tag` | Beri tag pada obrolan ini: /tag work (/tag -work menghapusnya) | sebuah tag | ✓ | ✓ |  |
 | `/archive` | Sembunyikan obrolan ini dari daftar tanpa menghapusnya |  | ✓ | ✓ |  |
 | `/unarchive` | Kembalikan obrolan yang diarsipkan ke daftar |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | Sematkan atau lepas sematan obrolan ini |  |  | ✓ |  |
+| `/search` | Cari obrolan dengan kata atau #tag: /search &lt;query&gt; | kata atau #tag (wajib) |  | ✓ |  |
+| `/delete` | Pindahkan obrolan ke Baru Dihapus: /delete [id] |  |  | ✓ |  |
 | `/fork` | Cabangkan obrolan ini menjadi obrolan baru |  | ✓ | ✓ |  |
 | `/copy` | Salin balasan terakhir |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html | json, md, atau html · Terminal: json, md, atau html, dan nama berkas | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/think`, `/effort` | Berpikir: /think off\|on\|low\|medium\|high | off, on, low, medium, atau high | ✓ | ✓ | ✓ |
 | `/fast` | Mode Cepat: model cepat dari Pengaturan, atau berpikir dimatikan (sekali lagi: kembali) |  | ✓ | ✓ | ✓ |
 | `/model` | Pilih model untuk obrolan ini: /model &lt;name&gt; | nama model | ✓ | ✓ | ✓ |
-| `/models` | Kelola model Ollama lokal |  | ✓ |  |  |
+| `/models` | Kelola model Ollama lokal |  | ✓ | ✓ |  |
+| `/keys` | Kelola kunci API yang tersimpan: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | Apa yang boleh dilakukan AI tanpa bertanya: /perm ask, reads, workspace, sandbox, auto, dontask, atau turbo | ask, reads, workspace, sandbox, auto, dontask, atau turbo | ✓ | ✓ | ✓ |
 | `/style` | Cara jawaban ditulis: /style concise, explanatory, learning, atau default | concise, explanatory, learning, atau default | ✓ | ✓ | ✓ |
 
@@ -87,7 +91,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/init` | Buat atau perbarui file instruksi proyek |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Teliti pertanyaan secara mendalam: /deep-research topik | pertanyaannya | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: periksa aplikasi, file, atau halaman (tanpa teks: tab REA) | aplikasi, berkas, atau halaman | ✓ | ✓ |  |
-| `/ide` | Buka proyek ini di editor atau pengelola file |  | ✓ |  |  |
+| `/ide` | Buka proyek ini di editor atau pengelola file |  | ✓ | ✓ |  |
 | `/doctor` | Pemeriksaan penyiapan: alat, Git, GitHub, dan lingkungan |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Lingkungan: folder, worktree, dan komputer jarak jauh | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Periksa setiap skill: yang salah atau perlu diketahui |  | ✓ | ✓ |  |
@@ -131,6 +135,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Catatan Obsidian: /note topik, /note add "teks" to Catatan, /note link A and B, /note search kata | topiknya | ✓ | ✓ | ✓ |
 | `/vault` | Pilih vault Obsidian-mu (Pengaturan → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | Kelola memori jangka panjang: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | Simpan pelajaran yang bisa dipakai ulang atau SKILL.md dari sesi ini | apa yang dilihat | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
@@ -140,7 +145,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Serahkan tugas ke agen latar belakang: ia bekerja sendiri (lihat tab Agen) | tugasnya (wajib) | ✓ | ✓ |  |
-| `/loop` | Ulangi prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m dan apa yang dikerjakan | ✓ |  |  |
+| `/loop` | Ulangi prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m dan apa yang dikerjakan | ✓ | ✓ |  |
 | `/schedule` | Jadwalkan otomatisasi berulang |  | ✓ | ✓ |  |
 | `/workflow` | Jalankan workflow tersimpan: /workflow nama (tanpa nama: daftar) | nama alur kerja | ✓ | ✓ | ✓ |
 

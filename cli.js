@@ -14,7 +14,11 @@ import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { systemNode } from './lib/lsp.js';
 import { rtkStatus } from './lib/rtk.js';
 import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
-import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS } from './public/extra-tools.js';
+import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from './public/extra-tools.js';
+import { chatModeTools } from './public/toolparity.js';
+import { envLine } from './public/os.js';
+import { TONE_GUIDE, toneNote, stripToneTags } from './public/tonetag.js';
+import { HEAVY_TURN, needsDate, dateNote } from './public/datenote.js';
 import { writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
@@ -27,21 +31,28 @@ import { parseShellEscape, shellContextNote } from './public/shellescape.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
 import { steerNote, hasSteer, injectedPrefix, parseDelivery, joinsJob, askedMeanwhile } from './public/steering.js';
 import { isLocalProvider } from './lib/localengines.js';
+import { GUESS_VISION } from './public/providers.js'; // the app's name guess for a cloud model's vision (providerModels)
+import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { quotesNote } from './public/messagebox.js'; // what the user quoted in the app goes with their message
-import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText } from './public/lookback.js';
+import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from './public/mcpprompts.js'; // MCP prompts as "/" commands, read as the app reads them
+import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from './public/lookback.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { sanitizeSession } from './lib/sanitize.js';
 import { listWorkflows } from './lib/coderun.js';
-import { vaultInfo, knownVaults } from './lib/obsidian.js';
+import { PRIVATE_DIR, vaultInfo, knownVaults } from './lib/obsidian.js';
 import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
 import { plainJoke } from './public/plugins/jokes.js';
 import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
+import { extractMentions, mentionAt, mentionKind, mentionText, matching, chatText } from './public/mentions.js';
+import { scanTree } from './lib/scan.js';
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
 import { writeCiWorkflow } from './lib/forge.js';
 import { NEW_CHAT, isUnnamed } from './public/chattitle.js';
 import { changeSteps, openSteps, stepsAnswer, TODO_TOOL } from './public/tasklist.js';
 import * as gitx from './lib/git.js';
+import { removeWorktree } from './lib/worktrees.js';
+import { readChatNotes } from './lib/workfolders.js';
 import { fileURLToPath as toPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -82,7 +93,7 @@ import {
 } from './lib/cli-ui.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'schedule', 'automations']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -110,7 +121,7 @@ const srv = await import('./server.js');
 await srv.ready;
 // Hidden plugins (wordplay decoder, joke sense): the same ones every model in the app gets.
 const { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, bugSweepNote, JOKE_GUIDE } = await import('./public/plugins/index.js');
-const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport, missingCopies } = await import('./public/report.js');
+const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE, COPY_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport, missingCopies } = await import('./public/report.js');
 const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine } = await import('./public/lookup.js');
 const { mapScratch, scratchRule } = await import('./public/scratchpad.js');
 const { othersNote, CLI_TEXT: FORK_CLI_TEXT } = await import('./public/forks.js');
@@ -121,7 +132,7 @@ const { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWS
 const { testCounts } = await import('./public/checks.js'); // "12 passing · 1 failing · 0 pending" under a test run
 let cliTurnWrap = null; // this turn's wrap_up (shown when the job ends)
 let cliNextActions = []; // the last box's answers: typing 1 or 2 at the prompt sends that answer
-const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
+const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
 const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState, detectApp } = await import('./lib/ship.js');
@@ -155,28 +166,29 @@ const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
 const { colorPickIntent, colorPickRule, colorPickNote } = await import('./public/plugins/colorpick.js'); // the hidden colour picker
 const { numberImages, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } = await import('./public/plugins/imagetags.js'); // Image 1, Image 2…
+const { visionRule, visionAttachmentText, visionDiffText, shotVisionText } = await import('./public/plugins/vision.js'); // built-in vision's rules and notes, shared with the app
 // The hidden video tools (inspect_frame, scrub_clip, diff_frames) read a video in the app's page: the terminal has no browser.
 const { VIDEO_TOOLS, VIDEO_TOOLS_NEED_APP } = await import('./public/plugins/videotools.js');
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
-const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, buildAttachmentParts, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, buildAttachmentParts, supportsVision, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
 // The hidden hearing plugin: sound files (and a video's sound track) measured into a Sound Sheet and a picture.
 const { HEARING_RULE, LISTEN_TOOL_DEF, findSound, listenWindow, listenHeading, compareText, soundSheet } = await import('./public/plugins/hearing.js');
 const { readSoundFile, hearPcm, pictureDataUrl } = await import('./lib/hearing.js');
 const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
 const { readDocument } = await import('./lib/pdfpages.js');
-const { cutText, cutNote } = await import('./public/cuttext.js');
+const { cutText, cutNote, MAX_TEXT } = await import('./public/cuttext.js');
 const { matchRule } = await import('./public/permrules.js');
 const { vetMemory, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } = await import('./public/memory.js');
 const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
 const { traceFetch, formatTelemetryWaterfall, flushTraceRecorders } = await import('./lib/telemetry.js');
-const { recallChats, SEARCH_CHATS_DESCRIPTION } = await import('./public/textrules.js');
+const { SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION } = await import('./public/textrules.js');
 const { studioToolDefs, STUDIO_READ } = await import('./public/studio.js');
 const { NOTE_TOOL_DEFS, NOTE_READ, NOTE_GUIDE, noteIntent, noteTopic, asksForNote } = await import('./public/notes.js');
 const { findVaults, obsidianInstalled, obsidianPlan, installObsidian, OBSIDIAN_DOWNLOAD } = await import('./lib/obsidian.js');
 const { projectNotesBrief, projectNotesLog } = await import('./lib/projectnotes.js'); // the project's notes in Obsidian, as in the app
 const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('./public/projectnotes.js');
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
-const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
+const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, replyRoom, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
 const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
 const { usageCostUsd, spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
@@ -256,6 +268,8 @@ function parseFlags(argv) {
     else if (a === '--max-budget-usd' && next) opts.budget = Math.max(0, Number(argv[++i]) || 0);
     else if (a === '--archived') opts.archived = true; // comedy sessions --archived: the archived chats
     else if (a === '--all') opts.all = true; // comedy sessions --all: every chat, not only the newest 25
+    else if (a === '--category' && next) opts.category = String(argv[++i]).toLowerCase(); // comedy memory add/list
+    else if (a === '--project') opts.project = true; // comedy memory / comedy vault: scope to current project
     else if (a === '--json-schema' && next) opts.jsonSchema = String(argv[++i]);
     else if (a === '--advisor' && next) opts.advisor = String(argv[++i]);
     else if (a === '--fast') opts.fast = true;
@@ -277,6 +291,7 @@ function parseFlags(argv) {
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--version' || a === '-v') opts.version = true;
     else if (a === '-') opts.stdin = true; // read the prompt from what is piped in
+    else if (cmd === 'rewind' && ['--both', '--code', '--chat', '--code-only', '--chat-only', '--code-and-chat'].includes(a.toLowerCase())) opts.rewindMode = a.toLowerCase();
     else if (a.startsWith('-') && a.length > 1) opts.unknown.push(a);
     else opts.rest.push(a);
   }
@@ -408,7 +423,7 @@ function acpToolFn(name) {
 }
 
 function showHelp(opts = {}) {
-  console.log(renderHelp(srv.APP_VERSION, { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, cols: termWidth(), ...opts }));
+  console.log(renderHelp(srv.APP_VERSION, { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, mcpPrompts: cliMcpPrompts, cols: termWidth(), ...opts }));
 }
 
 
@@ -445,6 +460,7 @@ const CLI_TOOL_DEFS = [
   { name: 'web_search', description: 'Search web via DuckDuckGo/Wikipedia (when they find nothing, Bing/DuckDuckGo/Brave in the built-in browser). type images searches pictures (references: how something looks, a design or UI style) and returns their addresses plus a picture of the results.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
   { name: 'web_fetch', description: 'Fetch URL as Markdown and links', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   { name: 'web_interact', description: 'Built-in browser: snapshot reads the page with element refs ([ref=e1]); click/type/select/check/press act by ref and return a fresh snapshot. navigate/open/tabs/focus/close, back/forward/reload, wait, screenshot, zoom (region [x0, y0, x1, y1] up close), drag (ref or x/y to to_ref or to_x/to_y), resize (preset mobile/tablet/desktop, or width/height), extract, evaluate, console, network, dialog. Legacy target ("[3]", CSS selector, visible text) still works. Never bypass CAPTCHAs or type passwords the user did not give. ' + searchRule(srv.settings.browserSearch), parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string' }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' } }, required: ['action'] } },
+  { name: 'user_browser', description: "Use the user's own browser (Chrome, Edge, Brave or Vivaldi with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
   { name: 'package_app', description: 'Make an app you built ready to ship: writes update.bat in the app folder (one double-click updates everything: closes the app, git pull in a git repository, updates dependencies, rebuilds the app and the installer; "update.bat nopause" skips the pause at the end) and installer scripts that update.bat packs into installer\\<name>-Setup-<version>.exe with Windows\' own IExpress. Call it when you finish building an app, then run "update.bat nopause".', parameters: { type: 'object', properties: {
     name: { type: 'string', description: 'The app\'s name as the user sees it' },
     folder: { type: 'string', description: 'The app\'s folder, relative to the working folder (default: the working folder)' },
@@ -475,8 +491,12 @@ const CLI_TOOL_DEFS = [
   { name: 'memory_write', description: 'Save a long-term memory, or rewrite one (give its id). One short sentence: a lasting fact, preference or rule about the user or this project.', parameters: { type: 'object', properties: { text: { type: 'string' }, id: { type: 'string' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] }, scope: { type: 'string', enum: ['global', 'project'] } }, required: ['text'] } },
   { name: 'memory_forget', description: 'Delete one long-term memory by id (when it is wrong or out of date).', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'remember', description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] } }, required: ['text'] } },
-  { name: 'search_chats', description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to' } }, required: ['query'] } },
-  { name: 'delegate_task', description: 'Hand a self-contained sub-task to a helper agent with its own fresh context. Give it complete instructions in the task text. agent: one of the project\'s custom helper agents, when one fits. isolation "worktree": the helper works in its own Git copy of the project (on a branch); its changes come back as a branch to merge.', parameters: { type: 'object', properties: { task: { type: 'string', description: 'Complete instructions for the helper' }, agent: { type: 'string', description: 'Optional: the name of a custom helper agent' }, isolation: { type: 'string', enum: ['none', 'worktree'] } }, required: ['task'] } },
+  { name: 'search_chats', description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
+  { name: 'read_chat', description: READ_CHAT_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'Chat id from search_chats' }, at: { type: 'integer', description: 'Message number to read around (from search_chats)' }, before: { type: 'integer', description: 'Messages before it (default 3)' }, after: { type: 'integer', description: 'Messages after it (default 6)' }, offset: { type: 'integer', description: 'Without at: first message number (default 1)' }, limit: { type: 'integer', description: 'Without at: how many messages (default 20)' } }, required: ['chat'] } },
+  { name: 'read_chat_notes', description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
+  { name: 'delegate_task', description: 'Hand a self-contained sub-task to a helper agent with its own fresh context. Give it complete instructions in the task text. agent: one of the project\'s custom helper agents, when one fits. isolation "worktree": the helper works in its own Git copy of the project (on a branch); its changes come back as a branch to merge.', parameters: { type: 'object', properties: { task: { type: 'string', description: 'Complete instructions for the helper' }, agent: { type: 'string', description: 'Optional: the name of a custom helper agent' }, isolation: { type: 'string', enum: ['none', 'worktree'] }, background: { type: 'boolean', description: 'true: you go on while it works; its report comes back as a note when it is done' } }, required: ['task'] } },
+  { name: 'enter_worktree', description: 'Move this chat into its own Git worktree of the project (a separate copy on a new branch, from the last commit), to try a change without touching the working folder. Leave it with exit_worktree.', parameters: { type: 'object', properties: { label: { type: 'string', description: 'A short name for the branch' }, symlinkDirectories: { type: 'array', items: { type: 'string' }, description: 'Folders to link from the project instead of copying, like node_modules' }, sparsePaths: { type: 'array', items: { type: 'string' }, description: 'Only check out these paths (big repositories)' } } } },
+  { name: 'exit_worktree', description: 'Leave the worktree entered with enter_worktree: its changes are committed on its branch (named in the result, to merge or delete), and the chat goes back to the project folder.', parameters: { type: 'object', properties: { message: { type: 'string', description: 'The commit message' }, discard: { type: 'boolean', description: 'true: throw the changes away instead' } } } },
   // Dice, coin, the exact calculator and Office files (lib/studio.js), and Obsidian notes (lib/obsidian.js). (The chess
   // board is the app's: a terminal has no board to play on.)
   ...Object.entries(studioToolDefs({})).filter(([n]) => !['look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'start_chess'].includes(n)).map(([name, d]) => ({ name, description: d.description, parameters: d.parameters })),
@@ -486,25 +506,26 @@ const CLI_TOOL_DEFS = [
   // A picture from earlier in the chat again (public/lookback.js): here as built-in vision's report of it.
   { name: VIEW_IMAGE_TOOL, description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS },
   // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (public/extra-tools.js).
-  ...EXTRA_TOOL_DEFS.filter((t) => !['cron_create', 'cron_list', 'cron_delete', 'list_agents', 'enter_plan_mode', 'exit_plan_mode'].includes(t.name)),
+  ...EXTRA_TOOL_DEFS,
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'todo_write', 'ask_user', 'sleep_timer', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS]);
+const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'read_chat', 'todo_write', 'ask_user', 'sleep_timer', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS, 'read_chat_notes']);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'present_files', 'push_notification', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'remember', 'search_chats', 'read_chat', 'delegate_task', 'schedule_task', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'schedule_wakeup', 'cron_create', 'cron_list', 'cron_delete', 'read_chat_notes', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', ...VIDEO_TOOLS]);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'run_e2e', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'todo_write', 'ask_user', 'delegate_task']);
 const CLI_HINTS = { wrap_up: 'the next-step box: a recap, and a question with one or two answers', mark_chapter: 'a divider when the work moves to a new phase', computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows, zoom, measure", screen_capture: 'see the screen: one screenshot (asks every time)', create_image: 'picture, logo, .svg file or .ico app icon from SVG or HTML, or change a part of one', create_sound: 'sound effect, alarm, music or a spoken line (.wav), or a sound module for an app', create_video: 'animation or video (mp4, webm, gif) with a soundtrack', create_3d: '3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
-  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
-  manage_task: 'background processes', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats',
+  look_at_image: 'see or measure an image file: built-in vision, zoom, points, diff', pick_color: 'exact colors in an image file (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared', view_chat_image: 'a picture from earlier in this chat again (Image 3, Shot 2)', read_image_text: 'text in an image', detect_palette: 'colors of an image', multi_edit: 'many edits, one file', apply_patch: 'patch several files', batch_tools: 'parallel reads', web_interact: 'click and fill web pages', user_browser: "the user's own signed-in browser (tabs, read, click, type)", package_app: 'update.bat + installer', manage_mcp: 'add or connect MCP servers',
+  manage_task: 'background processes', enter_worktree: 'try changes in a separate Git copy of the project', exit_worktree: 'leave the Git copy: its changes go on a branch', notebook_edit: 'Jupyter notebook cells', lsp: 'errors, definitions, references, renames', run_code: 'many steps in one go (JavaScript), workflows', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide', remember: 'save a memory', search_chats: 'earlier chats', read_chat: 'read an earlier chat around a search_chats hit', read_chat_notes: 'notes other chats kept (goal, decisions, state)',
   github_prs: 'GitHub pull requests (list, view, create, merge, auto-merge, review, inline comments)', github_issues: 'GitHub issues (list, view, create, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch a PR with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos', rename_branch: 'name the branch the harness made, in the repo\'s style, before a pull request',
   manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts', test_copy: 'throwaway copy of the project to test risky things in', preview_start: 'start dev server from launch.json', preview_stop: 'stop dev server', preview_list: 'list dev servers & configs', preview_logs: 'dev server logs', preview_inspect: 'inspect DOM element & CSS styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility snapshot', preview_screenshot: 'browser screenshot', preview_console_logs: 'browser console', preview_network: 'browser network', preview_click: 'click in preview', preview_fill: 'fill preview form', preview_eval: 'run JS in preview',
   read_clipboard: 'read clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files to user', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
+  cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', undo_changes: 'undo or redo what this chat changed (put files back)', create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', note_create: 'Obsidian note', note_append: 'add to a note', note_read: 'read a note', note_search: 'search the vault', note_folders: 'vault folders', note_link: 'link notes',
-  sleep_timer: 'wait for a task or a timer; wakes on finish, match, or the user' };
+  sleep_timer: 'wait for a task or a timer; wakes on finish, match, or the user', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode' };
 const cliActive = new Set(); // in the order they were loaded: a new one goes at the end of the tool list
 const cliUsedAt = new Map(); // name -> when it was last used
 let cliTick = 0;
@@ -550,6 +571,14 @@ async function loadCliMcp(workspace, wait = 15000) {
     return r.servers;
   } catch { return []; }
 }
+// MCP servers' prompts as "/" commands (/mcp__<server>__<prompt>), as in the app's "/" menu: listed once the servers
+// are loaded (for Tab, /help and "did you mean"), and read again when one is used. lib/mcpservers.js is the module
+// server.js set up (the same instance), so it knows this folder's trusted servers.
+let cliMcpPrompts = [];
+async function loadCliMcpPrompts(workspace) {
+  try { cliMcpPrompts = (await (await import('./lib/mcpservers.js')).mcpPrompts(srv.settings, workspace)).map((p) => ({ ...p, c: mcpPromptCmd(p), d: p.description || `From MCP server ${p.server}` })); } catch { cliMcpPrompts = []; }
+  return cliMcpPrompts;
+}
 const cliMcpSummary = () => cliMcpServers.filter((x) => (x.toolDefs || []).length).map((x) => ({ name: x.label || x.name, tools: x.toolDefs.length, prefix: `mcp_${x.slug}_*` }));
 // A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are loaded.
 const cliBuiltInNotes = (mode) => (mode === 'chat' ? '' : cliMcpServers.filter((x) => x.builtIn && x.alwaysLoad && x.instructions && (x.toolDefs || []).length).map((x) => `\n${x.instructions}`).join(''));
@@ -575,6 +604,15 @@ const cliInjected = []; // /inject while nothing runs: context in front of the n
 const cliUnread = []; // messages sent while a turn ran that it ended without reading: the next message, sent by itself
 let cliSaid = []; // what the user wrote while this turn worked, once the AI has read it: pinned with the task (cliView)
 const cliTasks = []; // the background tasks as the last manage_task/run_command result listed them: sleep_timer joins the everyday tools while one runs here
+const cliHelpers = []; // helper agents started in this chat (delegate_task, foreground and background): listed by list_agents
+const cliBgDone = []; // finished background helpers waiting to be delivered as a note to the model on the next step/turn
+async function waitCliHelpers() {
+  for (;;) {
+    const pending = cliHelpers.filter((h) => h.status === 'running' && h.promise).map((h) => h.promise);
+    if (!pending.length) break;
+    await Promise.allSettled(pending);
+  }
+}
 async function loadCliExtensions(workspace) {
   try {
     for (let i = CLI_TOOL_DEFS.length - 1; i >= 0; i--) if (CLI_EXT_TOOLS.has(CLI_TOOL_DEFS[i].name)) CLI_TOOL_DEFS.splice(i, 1);
@@ -593,6 +631,9 @@ async function loadCliExtensions(workspace) {
 const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
 // --bare / --safe-mode / --restricted (set once at start).
 let CLI_PROFILE = '';
+// --permission-prompt-tool: approvals go to that tool (or to stdio), so the terminal draws no approval box of its own. Set
+// in main() like CLI_PROFILE: the turn loop has no opts of its own, and reading opts there threw for every approval box.
+let PERM_TOOL = '';
 const RESTRICTED_OFF = new Set(['run_command', 'manage_task', 'package_app', 'web_fetch', 'web_interact', 'web_search', 'find_images', 'delegate_task', 'manage_mcp', 'schedule_task', 'lsp']);
 const profileTools = (list) => (CLI_PROFILE === 'restricted' ? list.filter((t) => !RESTRICTED_OFF.has(t.name) && !t.name.startsWith('rea_') && !t.name.startsWith('mcp_'))
   : CLI_PROFILE ? list.filter((t) => !t.name.startsWith('mcp_') && t.name !== 'manage_mcp') : list);
@@ -602,21 +643,30 @@ let CLI_HOOK_EVENTS = false; // --include-hook-events
 // and announced as hook.fired, whichever surface fired it.
 const cliHooks = async (...a) => {
   if (CLI_PROFILE) return { decision: '', reason: '', context: [], ran: 0, errors: [] };
-  const [event, input = {}, ws = '', skills = []] = a;
+  const [event, input = {}, ws = '', skills = cliHookCtx.skills || []] = a;
   const r = await srv.runtimeRunner.fireHook({ event, sessionId: String(input?.session_id || ''), payload: input, workspace: ws || '', skills, source: process.env.COMEDY_ENGINE_SESSION ? 'engine' : 'cli' }).catch((e) => ({ decision: '', reason: '', context: [], ran: 0, errors: [e.message] }));
   if (CLI_HOOK_EVENTS && r?.ran) emit({ type: 'hook', event: a[0], decision: r.decision || '', reason: r.reason || '', notes: r.context?.length || 0, errors: r.errors || [] });
   return r;
 };
 // The chat and folder of the turn running now, for the hooks fired outside it (compaction, an MCP server's question,
 // a notification): the same events, with the same fields, as the app fires (public/app.js runHooksFor).
-let cliHookCtx = { sessionId: 'cli', workspace: '' };
+let cliHookCtx = { sessionId: 'cli', workspace: '', skills: [] };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
-const cliModeTools = (mode, ws, { helper = false } = {}) => {
+const cliModeTools = (mode, ws, { helper = false, rec = null } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
-  return mode === 'chat' ? usable.filter((t) => ['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember', 'roll_dice', 'flip_coin', 'calculate', 'screen_capture'].includes(t.name))
-    : mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
-      : usable;
+  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && (t.name !== 'user_browser' || srv.settings.userBrowser || bridgeInfo({ data: srv.DATA }).setup) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  if (mode === 'chat') {
+    const msgs = rec?.session?.messages || [];
+    const hasImages = msgs.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image'));
+    const hasSounds = msgs.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.hearing && (a.kind === 'audio' || a.kind === 'video')));
+    const hasPictures = hasImages || chatPictures(msgs, numberImages(msgs)).length > 0;
+    // Shared with the app (public/toolparity.js chatModeTools), minus APP_ONLY tools the terminal truly can't run
+    // (start_chess needs the app's chess board; inspect_frame / scrub_clip / diff_frames need the app's video player).
+    const chatSet = new Set(chatModeTools({ web: cliWebOn(), hasImages, hasSounds, hasPictures, screen: srv.screenCaptureOk(), terminal: true }));
+    return usable.filter((t) => chatSet.has(t.name));
+  }
+  return mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
+    : usable;
 };
 const CLI_REA_NOTE = '[REA means Reverse Engineer Anything: the reverse-engineering toolkit built into Comedy Harness (its tools are rea_*, found with find_tool, and its guide is reverse-engineer-anything).]';
 function cliFindTool(query, allowed, lean = false) {
@@ -627,7 +677,7 @@ function cliFindTool(query, allowed, lean = false) {
   const items = allowed.map((t) => { const m = CLI_MCP.get(t.name); const x = CLI_EXT_TOOLS.get(t.name); return { name: t.name, description: t.description, hint: CLI_HINTS[t.name] || '', loaded: CLI_CORE.has(t.name) || cliActive.has(t.name), source: t.name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: plugin(m.server) } : x ? { kind: 'extension', name: x.extension } : undefined }; });
   const ask = listAsked(q);
   if (ask !== null) {
-    const off = ask ? [] : CLI_TOOL_DEFS.filter((t) => !has(t.name) && !t.name.startsWith('rea_') && !CLI_MCP.has(t.name) && !CLI_EXT_TOOLS.has(t.name)).map((t) => ({ name: t.name, why: t.name.startsWith('note_') && !cliHasVault(cliHookCtx.workspace) ? 'no Obsidian vault is connected' : ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name) && !cliWebOn() ? 'web search is off in Settings' : 'not in this mode' }));
+    const off = ask ? [] : CLI_TOOL_DEFS.filter((t) => !has(t.name) && !t.name.startsWith('rea_') && !CLI_MCP.has(t.name) && !CLI_EXT_TOOLS.has(t.name)).map((t) => ({ name: t.name, why: t.name.startsWith('note_') && !cliHasVault(cliHookCtx.workspace) ? 'no Obsidian vault is connected' : ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name) && !cliWebOn() ? 'web search is off in Settings' : t.name === 'user_browser' && !srv.settings.userBrowser && !bridgeInfo({ data: srv.DATA }).setup ? 'your browser is not set up (comedy browser setup)' : 'not in this mode' }));
     const list = toolListing({ tools: items, off, servers: cliMcpServers.filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error })), lean, ask });
     if (list) return list;
   }
@@ -685,7 +735,7 @@ async function cliPhysicalCandidates(force = false) {
     for (const extraId of srv.settings.extraModels?.[id] || []) {
       if (!extraId || seen.has(extraId)) continue;
       seen.add(extraId);
-      list.push({ provider: id, name: extraId, wire: p.wire, ctx: 128000, caps: ['completion', 'tools'] });
+      list.push({ provider: id, name: extraId, wire: p.wire, ctx: 128000, caps: ['completion', 'tools', ...(GUESS_VISION.test(extraId) ? ['vision'] : [])] });
     }
     for (const m of p.models || []) {
       if (!m?.id || seen.has(m.id)) continue;
@@ -696,6 +746,20 @@ async function cliPhysicalCandidates(force = false) {
       });
     }
   }
+  // Model servers on this PC besides Ollama (LM Studio, llama.cpp, vLLM, Strata: lib/localengines.js), as in the app.
+  try {
+    const r = await srv.localEngines({ force, fast: true });
+    for (const e of r?.engines || []) {
+      for (const x of e.models || []) {
+        if (!x?.id) continue;
+        list.push({
+          provider: e.id, name: x.id, label: x.name || x.id, wire: 'openai', local: true, loaded: x.loaded !== false, vision: !!x.vision,
+          ctx: x.ctx || 8192,
+          caps: ['completion', ...(x.tools === false ? [] : ['tools']), ...(x.think ? ['thinking'] : []), ...(x.vision ? ['vision'] : [])],
+        });
+      }
+    }
+  } catch { /* no local model servers running */ }
   cliCandidateCache = { at: Date.now(), list };
   return list;
 }
@@ -710,7 +774,7 @@ async function getAvailableCliModel(overrideRef) {
   if (picked) return picked;
   // Like a new chat in the app: the model used last, then the default.
   for (const ref of [srv.settings.lastModel, srv.settings.defaultModel]) if (ref?.provider && ref?.name) return ref;
-  // Check Ollama first, then first configured cloud provider
+  // Check Ollama first, then first configured cloud provider, then any running local model server (never starts one).
   try {
     const r = await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(2000) });
     if (r.ok) {
@@ -721,6 +785,12 @@ async function getAvailableCliModel(overrideRef) {
   for (const [id, key] of Object.entries(srv.settings.apiKeys || {})) {
     if (key && srv.PROVIDER_MAP[id]?.models?.[0]?.id) return { provider: id, name: srv.PROVIDER_MAP[id].models[0].id };
   }
+  try {
+    const r = await srv.localEngines({ fast: true });
+    const models = r?.models || [];
+    const pick = models.find((m) => m.loaded !== false) || models[0];
+    if (pick?.provider && pick?.name) return { provider: pick.provider, name: pick.name };
+  } catch { /* no local model servers running */ }
   return null;
 }
 
@@ -736,6 +806,22 @@ async function cliOllamaCaps(model) {
   return cliCaps.get(model.name);
 }
 async function cliThinks(model) { return (await cliOllamaCaps(model)).includes('thinking'); }
+// Whether this model sees pictures, known the way the app knows it for every provider (loadModels / providerModels in
+// public/app.js): Ollama's own capabilities, a local server's reported vision (lib/localengines.js), the provider's
+// built-in flags, and for a model typed in by hand the same name guess. Without this the terminal sent pictures only
+// to built-in cloud models: an Ollama model that can see, a local server and an extra cloud model all looked blind.
+async function cliWithVision(model) {
+  if (!model || isVirtualModel(model) || model.caps || model.vision !== undefined) return model;
+  if (model.provider === 'ollama') return { ...model, caps: await cliOllamaCaps(model) };
+  if (isLocalProvider(model.provider)) {
+    try {
+      const m = ((await srv.localEngines()).models || []).find((x) => x.provider === model.provider && x.name === model.name);
+      return { ...model, vision: m?.vision ? 1 : 0 };
+    } catch { return { ...model, vision: 0 }; }
+  }
+  const meta = srv.PROVIDER_MAP[model.provider]?.models?.find((x) => x.id === model.name);
+  return { ...model, vision: (meta ? !!meta.vision : GUESS_VISION.test(model.name)) ? 1 : 0 };
+}
 // Whether a model can call tools natively. One that cannot gets the ReAct JSON protocol in the agent modes
 // (public/react.js): a small everyday set, no tools array on the wire, its decision parsed into a normal reply.
 async function cliCanTools(model) {
@@ -763,7 +849,7 @@ async function httpError(r) {
 // signal (Ctrl+C) stops it. The wire formats come from public/wire.js, the same code the app uses: Anthropic's tool
 // results go back in one message, the Responses API (Meta) works, and the effort setting is sent where the provider
 // takes it.
-async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, sessionId = '', turnId = '' } = {}) {
+async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, sessionId = '', turnId = '', effort: effortOpt = '' } = {}) {
   if (isVirtualModel(model)) {
     const phys = await cliResolvePhysical(model, {});
     if (!phys) throw new Error('No physical model available for router.');
@@ -788,7 +874,7 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
       ...extra,
     });
   };
-  const effort = cliEffort();
+  const effort = effortOpt && EFFORTS.includes(effortOpt) ? effortOpt : cliEffort();
   if (model.provider === 'ollama') {
     // Thinking at Auto: a quick question ("1+1?") is answered without a thinking pass (public/quickask.js), as in the app.
     const last = messages.at(-1);
@@ -922,9 +1008,13 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   const calls = [];
   // A server on this PC: the reply keeps its writing speed, as Ollama's replies do (speedMeter in public/context.js).
   const meter = isLocalProvider(model.provider) ? speedMeter() : null;
+  // The last chunks kept whole so a server that reports its own timings (llama.cpp's timings, LM Studio's stats)
+  // fills the turn's spans, as Ollama's final line does.
+  let timingsTail = '';
   for await (const j of sseJson(r)) {
     if (j.error) throw new Error(j.error.message || (typeof j.error === 'string' ? j.error : 'API error'));
     meter?.chunk(j);
+    if (meter) timingsTail = (timingsTail + JSON.stringify(j) + '\n').slice(-4096);
     const ch = j.choices?.[0];
     const d = ch?.delta || {};
     if (ch?.finish_reason) stopReason = ch.finish_reason;
@@ -941,7 +1031,15 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
   }
   const tps = meter?.tps(usage?.completion);
   if (tps && usage) usage.tps = tps;
-  recordModelSpan({ promptTokens: Number(usage?.prompt) || 0, completionTokens: Number(usage?.completion) || 0, status: 'ok' });
+  const reported = meter ? serverTimingsFromTail(timingsTail) : null;
+  recordModelSpan({
+    loadDurationNs: reported?.loadDurationNs || 0,
+    promptEvalDurationNs: reported?.promptEvalDurationNs || 0,
+    evalDurationNs: reported?.evalDurationNs || 0,
+    promptTokens: Number(usage?.prompt) || reported?.promptTokens || 0,
+    completionTokens: Number(usage?.completion) || reported?.completionTokens || 0,
+    status: 'ok',
+  });
   return { content, reasoning, toolCalls: calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) })), usage, stopReason, wire: 'openai' };
 }
 
@@ -960,7 +1058,7 @@ function replyCost(model, u) {
 const pause = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
 async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
   const o = { ...opts };
-  if (CLI_RUN.partial) {
+  if (CLI_RUN.partial && !o.silent) {
     const t0 = o.onText; const k0 = o.onThink;
     o.onText = (t) => { emit({ type: 'stream_event', event: { type: 'text_delta', text: t } }); t0?.(t); };
     o.onThink = (t) => { emit({ type: 'stream_event', event: { type: 'thinking_delta', text: t } }); k0?.(t); };
@@ -1278,18 +1376,26 @@ async function cliCompactAll(model, messages, focus = '', { signal = null, rec =
   return { ok: true, message };
 }
 
-// A yes/no question on this readline. When there is no input left to read (stdin was piped and has ended, or the
-// window was closed), the answer is no: a download or a change is never allowed without someone saying yes.
+// A yes/no question on this readline (or y/a/N when info.allowAlways is set, returning 'always' for a/always).
+// When there is no input left to read (stdin was piped and has ended, or the window was closed), the answer is no:
+// a download or a change is never allowed without someone saying yes.
 function askOn(rl) {
   let closed = false;
   const waiting = new Set(); // questions still open when the input ends get no as well
   rl.on('close', () => { closed = true; for (const r of waiting) r(false); waiting.clear(); });
-  return (q, signal) => new Promise((resolve) => {
+  return (q, signal, info = {}) => new Promise((resolve) => {
     if (closed) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); resolve(false); return; }
     if (signal?.aborted) { resolve(false); return; }
     waiting.add(resolve);
     const done = (v) => { waiting.delete(resolve); resolve(v); };
-    try { rl.question(q, signal ? { signal } : {}, (ans) => done(/^y(es)?$/i.test(String(ans).trim()))); signal?.addEventListener('abort', () => done(false), { once: true }); } catch { done(false); }
+    try {
+      rl.question(q, signal ? { signal } : {}, (ans) => {
+        const t = String(ans).trim();
+        if (info?.allowAlways && /^a(lways)?$/i.test(t)) return done('always');
+        done(/^y(es)?$/i.test(t));
+      });
+      signal?.addEventListener('abort', () => done(false), { once: true });
+    } catch { done(false); }
   });
 }
 // A question with a free answer (ask_user, picking a chat), or '' when nobody can answer.
@@ -1297,14 +1403,233 @@ function askOn(rl) {
 function askTextOn(rl, { pipe = false } = {}) {
   let closed = false;
   rl.on('close', () => { closed = true; });
-  // hidden: what is typed shows as * (a password ssh asks for)
-  return (q, signal, { hidden = false } = {}) => new Promise((resolve) => {
-    if (closed || signal?.aborted || (!pipe && !process.stdin.isTTY)) { resolve(''); return; }
+  // hidden: what is typed shows as * (a password ssh asks for); silent: nothing is echoed (API keys).
+  return (q, signal, { hidden = false, silent = false, pipe: allowPipe = pipe } = {}) => new Promise((resolve) => {
+    if (closed || signal?.aborted || (!allowPipe && !process.stdin.isTTY)) { resolve(''); return; }
     const orig = rl._writeToOutput;
-    if (hidden && typeof orig === 'function') rl._writeToOutput = (t) => orig.call(rl, t.startsWith(q) ? t : t.replace(/[^\r\n]/g, '*'));
-    const done = (v) => { if (hidden) rl._writeToOutput = orig; resolve(v); };
+    if ((hidden || silent) && typeof orig === 'function') rl._writeToOutput = (t) => orig.call(rl, t.startsWith(q) ? t : silent ? t.replace(/[^\r\n]/g, '') : t.replace(/[^\r\n]/g, '*'));
+    const done = (v) => { if (hidden || silent) rl._writeToOutput = orig; resolve(v); };
     try { rl.question(q, signal ? { signal } : {}, (ans) => done(String(ans || '').trim())); signal?.addEventListener('abort', () => done(''), { once: true }); } catch { done(''); }
   });
+}
+// Reads a secret line for standalone CLI commands: no echo on a TTY (works on Windows, macOS and Linux),
+// or the first line from stdin when piped.
+function readSecretLine(promptText) {
+  if (!process.stdin.isTTY) {
+    return new Promise((resolve) => {
+      let data = '';
+      process.stdin.setEncoding('utf8');
+      process.stdin.on('data', (c) => { data += c; });
+      process.stdin.on('end', () => resolve(String(data.split(/\r?\n/)[0] || '').trim()));
+      process.stdin.resume();
+    });
+  }
+  return new Promise((resolve) => {
+    process.stdout.write(promptText);
+    const wasRaw = !!process.stdin.isRaw;
+    if (typeof process.stdin.setRawMode === 'function') process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.setEncoding('utf8');
+    let buf = '';
+    const finish = (val) => {
+      process.stdin.removeListener('data', onData);
+      if (typeof process.stdin.setRawMode === 'function') process.stdin.setRawMode(wasRaw);
+      process.stdin.pause();
+      process.stdout.write('\n');
+      resolve(val);
+    };
+    const onData = (chunk) => {
+      for (const ch of String(chunk)) {
+        if (ch === '\u0003') { finish(''); return; }
+        if (ch === '\r' || ch === '\n') { finish(buf.trim()); return; }
+        if (ch === '\u007f' || ch === '\b') { buf = buf.slice(0, -1); continue; }
+        if (ch >= ' ') buf += ch;
+      }
+    };
+    process.stdin.on('data', onData);
+  });
+}
+
+// API keys: shared handler for `comedy keys`, `comedy providers list|add|remove`, and `/keys` in chat.
+// Never prints a key (shows only that one is saved, like the app) and saves through srv.setApiKey().
+async function cliManageKeys(args, { all = false, yes = false, askConfirm = null, readSecret = readSecretLine, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const list = srv.apiKeySummary();
+  const findProvider = (raw) => list.find((p) => p.id.toLowerCase() === String(raw || '').trim().toLowerCase()) || null;
+
+  if (sub === 'list' || sub === 'ls') {
+    const showAll = all || rest.includes('--all') || rest.includes('all');
+    const items = showAll ? list : list.filter((p) => p.saved || p.signedIn || (p.keyOptional && p.hasUrl));
+    if (!items.length) {
+      return { ok: true, out: say('No saved API keys yet. Add one with: comedy keys add <provider> (or comedy keys list --all to see every provider).') };
+    }
+    const plain = [showAll ? 'Providers:' : 'Saved API Keys:'];
+    const styled = [`${C.bold}${C.accent}${showAll ? 'Providers:' : 'Saved API Keys:'}${C.reset}`];
+    for (const p of items) {
+      const tags = [p.saved && 'saved', p.signedIn && 'signed in', p.hasUrl && 'custom URL'].filter(Boolean);
+      const statePlain = tags.length ? tags.join(' · ') : 'not set';
+      const stateStyled = tags.length ? `${C.ok}${tags.join(' · ')}${C.reset}` : `${C.dim}not set${C.reset}`;
+      plain.push(`  ${p.id.padEnd(20)} ${p.name} · ${statePlain}`);
+      styled.push(`  ${C.accentSoft}${p.id.padEnd(20)}${C.reset} ${p.name} ${C.dim}·${C.reset} ${stateStyled}`);
+    }
+    const kr = srv.keyringStatus();
+    if (!kr.available && kr.warning) {
+      plain.push(kr.warning);
+      styled.push(`${C.warn}${kr.warning}${C.reset}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'add' || sub === 'set' || sub === 'set-key') {
+    const rawId = rest[0] || '';
+    if (!rawId) return { ok: false, out: sayErr('Usage: comedy keys add <provider> (run comedy keys list --all to see every provider).') };
+    const p = findProvider(rawId);
+    if (!p) return { ok: false, out: sayErr(`Unknown provider “${rawId}”. Run comedy keys list --all to see every provider.`) };
+    if (rest.length > 1) return { ok: false, out: sayErr(`Don’t pass an API key on the command line (shell history records it). Run comedy keys add ${p.id} and paste it at the hidden prompt or pipe it on stdin.`) };
+    const key = await readSecret(`Enter API key for ${p.name} (input hidden): `);
+    if (!key) return { ok: false, out: say('No key entered; nothing was saved.') };
+    const res = await srv.setApiKey(p.id, key);
+    return { ok: true, out: say(`Saved API key for ${res.name} (${res.id})`, `${C.ok}Saved API key for ${res.name} (${res.id})${C.reset}`) };
+  }
+
+  if (sub === 'remove' || sub === 'rm' || sub === 'delete' || sub === 'clear' || sub === 'clear-key') {
+    const rawId = rest[0] || '';
+    if (!rawId) return { ok: false, out: sayErr('Usage: comedy keys remove <provider>') };
+    const p = findProvider(rawId);
+    if (!p) return { ok: false, out: sayErr(`Unknown provider “${rawId}”. Run comedy keys list --all to see every provider.`) };
+    if (!p.saved) return { ok: true, out: say(`No saved API key for ${p.name} (${p.id})`) };
+    let ok = yes;
+    if (!ok) {
+      if (askConfirm) ok = await askConfirm(`Remove the saved API key for ${p.name} (${p.id})? (y/N): `);
+      else {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        ok = await askOn(rl)(`Remove the saved API key for ${p.name} (${p.id})? (y/N): `);
+        rl.close();
+      }
+    }
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    const res = await srv.setApiKey(p.id, '');
+    return { ok: true, out: say(`Removed saved API key for ${res.name} (${res.id})`, `${C.ok}Removed saved API key for ${res.name} (${res.id})${C.reset}`) };
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy keys [list [--all] | add <provider> | remove <provider>]') };
+}
+
+function cliFmtBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(0)} MB`;
+  return `${(n / 1024 ** 3).toFixed(1)} GB`;
+}
+
+// Local Ollama model management (shared by `comedy models` and `/models` in chat).
+// Mirrors the app's Models screen: list (size + loaded state), pull (Download Guard ask, never skipped by --yes),
+// delete (asks first), unload, and use (in chat).
+async function cliManageOllama(args, { yes = false, askConfirm = null, onUse = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const target = rest.join(' ').trim();
+  const askOnce = async (q) => {
+    if (askConfirm) return askConfirm(q);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const ok = await askOn(rl)(q);
+    rl.close();
+    return ok;
+  };
+
+  if (sub === 'list' || sub === 'ls' || sub === 'local' || sub === 'ollama') {
+    const r = await srv.ollamaModels();
+    if (!r.ok) return { ok: false, out: say(`Can’t reach Ollama at ${r.url} (${r.error}). Start the Ollama app, then try again.`) };
+    if (!r.models.length) {
+      return { ok: true, out: say(`Ollama is running at ${r.url}.\nNo local models installed. Pull one with: comedy models pull <name>`) };
+    }
+    const plain = [`Ollama is running at ${r.url}.`];
+    const styled = [`${C.muted}Ollama is running at ${r.url}.${C.reset}`];
+    for (const m of r.models) {
+      const sizeStr = cliFmtBytes(m.size);
+      const meta = [m.params, m.quant, sizeStr, m.loaded ? 'loaded' : 'not loaded'].filter(Boolean).join(' · ');
+      const badge = m.loaded ? `${C.ok}loaded${C.reset}` : `${C.dim}not loaded${C.reset}`;
+      const details = [m.params, m.quant, sizeStr].filter(Boolean).join(' · ');
+      plain.push(`  ${m.name} · ${meta}`);
+      styled.push(`  ${m.loaded ? `${C.ok}●${C.reset}` : `${C.faint}○${C.reset}`} ${C.accentSoft}${m.name}${C.reset}${details ? ` ${C.muted}${details}${C.reset}` : ''} ${C.faint}·${C.reset} ${badge}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'pull' || sub === 'download') {
+    if (!target) return { ok: false, out: sayErr('Usage: comedy models pull <name> (for example qwen3:8b)') };
+    // Look up local Ollama only (never a network download lookup) to show current size if updating an installed model.
+    const existing = (await srv.ollamaModels({ timeout: 2000 })).models.find((m) => m.name === target);
+    const sizeText = existing?.size
+      ? `currently ${cliFmtBytes(existing.size)} on disk; models are usually several GB`
+      : 'size varies, usually several GB';
+    const box = formatApprovalBox({
+      reason: 'DOWNLOAD DETECTED',
+      tool: 'ollama pull',
+      args: { model: target },
+      note: `Downloads “${target}” from the Ollama library (ollama.com) onto this computer (${sizeText}).`,
+    });
+    if (box.banner) console.log(box.banner);
+    // Download Guard: NEVER skipped by --yes.
+    const ok = await askOnce(box.ask);
+    if (!ok) return { ok: false, out: say('Not downloaded') };
+    let lastStatus = '';
+    let lastPct = -1;
+    try {
+      await srv.ollamaPull(target, {
+        onProgress: (j) => {
+          const st = String(j.status || '');
+          if (j.total > 0) {
+            const pct = Math.min(100, Math.round(((j.completed || 0) / j.total) * 100));
+            if (st !== lastStatus || pct >= lastPct + 20 || pct === 100) {
+              lastStatus = st;
+              lastPct = pct;
+              console.log(`${C.dim}  ${st} — ${cliFmtBytes(j.completed || 0)} / ${cliFmtBytes(j.total)} (${pct}%)${C.reset}`);
+            }
+          } else if (st && st !== lastStatus) {
+            lastStatus = st;
+            lastPct = -1;
+            console.log(`${C.dim}  ${st}${C.reset}`);
+          }
+        },
+      });
+      return { ok: true, out: say(`${target} is ready.`, `${C.ok}${target} is ready.${C.reset}`) };
+    } catch (e) {
+      return { ok: false, out: sayErr(`Couldn’t download ${target}: ${e.message}`) };
+    }
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+    if (!target) return { ok: false, out: sayErr('Usage: comedy models delete <name>') };
+    const ok = yes || await askOnce(`Delete “${target}”? The model files will be removed from this computer. You can download it again later. (y/N): `);
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    try {
+      await srv.ollamaDelete(target);
+      return { ok: true, out: say(`${target} deleted`, `${C.ok}${target} deleted${C.reset}`) };
+    } catch (e) {
+      return { ok: false, out: sayErr(`Couldn’t delete ${target}: ${e.message}`) };
+    }
+  }
+
+  if (sub === 'unload') {
+    if (!target) return { ok: false, out: sayErr('Usage: comedy models unload <name>') };
+    try {
+      await srv.ollamaUnload(target);
+      return { ok: true, out: say(`${target} unloaded`, `${C.ok}${target} unloaded${C.reset}`) };
+    } catch (e) {
+      return { ok: false, out: sayErr(`Couldn’t unload ${target}: ${e.message}`) };
+    }
+  }
+
+  if (sub === 'use' && onUse) {
+    if (!target) return { ok: false, out: sayErr('Usage: /models use <name>') };
+    return { ok: true, out: await onUse(target) };
+  }
+
+  return { ok: false, out: sayErr(`Usage: ${onUse ? '/models [list | pull <name> | delete <name> | unload <name> | use <name>]' : 'comedy models [list | local | pull <name> | delete <name> | unload <name>]'}`) };
 }
 
 // /style: how answers are written (the app's Settings has the same choice).
@@ -1423,7 +1748,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
     session: s,
     user(text, attachments = []) {
       const id = cliId();
-      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
+      const recAtt = Array.isArray(attachments) && attachments.length ? { attachments: attachments.map(({ id: aid, name, mime, kind, format, size, duration, width, height, frames, text: atext, data, no, path: apath, hearing, soundPic, hearingError, pages, scan, cut, files, skipped, sight, sightCompanion, sightSummary }) => ({ id: aid, name, mime, kind, ...(no ? { no } : {}), ...(apath && (kind === 'folder' || hearing || hearingError) ? { path: apath } : {}), ...(hearing ? { hearing } : {}), ...(soundPic ? { soundPic } : {}), ...(sight ? { sight } : {}), ...(sightCompanion ? { sightCompanion } : {}), ...(sightSummary ? { sightSummary } : {}), ...(hearingError ? { hearingError } : {}), ...(format ? { format } : {}), ...(size != null ? { size } : {}), ...(duration != null ? { duration } : {}), ...(width != null ? { width } : {}), ...(height != null ? { height } : {}), ...(Array.isArray(frames) && frames.length ? { frames } : {}), ...(Array.isArray(pages) && pages.length ? { pages } : {}), ...(scan ? { scan } : {}), ...(cut ? { cut } : {}), ...(files != null ? { files } : {}), ...(Array.isArray(skipped) && skipped.length ? { skipped } : {}), ...(atext ? { text: atext } : {}), ...(data ? { data } : {}) })) } : {};
       appendMessage(s, { id, role: 'user', content: text, ...recAtt, ts: Date.now() }, { idGen: cliId });
       if (isUnnamed(s.title)) s.title = text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Terminal chat';
       soon();
@@ -1443,7 +1768,7 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
       soon();
     },
     tool(tc, content, ok, meta) {
-      appendMessage(s, { id: cliId(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: String(content).slice(0, 20000), ok, ts: Date.now() }, { idGen: cliId });
+      appendMessage(s, { id: cliId(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: String(content).slice(0, 20000), ok, ts: Date.now(), ...(meta?.shot ? { shot: meta.shot } : {}), ...(meta?.shotSight ? { shotSight: true } : {}) }, { idGen: cliId }); // the newest screenshot stays in the chat (view_chat_image shows it again), as the app keeps it
       for (const fc of meta?.fileChanges || []) { const k = fc.relPath || fc.path; const i = s.fileChanges.findIndex((x) => (x.relPath || x.path) === k); if (i >= 0) s.fileChanges[i] = { ...fc, status: s.fileChanges[i].status === 'added' ? 'added' : fc.status }; else s.fileChanges.push(fc); }
       if (meta?.artifact) s.artifacts.push(meta.artifact);
       soon();
@@ -1469,14 +1794,44 @@ function cliRecorder({ workspace, model, mode, perm, noSave, from, title, automa
 }
 // A saved chat (the app's or the terminal's) as the CLI's history: ONLY the active root->leaf path
 // goes to the model (public/sessiontree.js; backward compatible with old linear sessions).
-function cliHistory(s, model) {
+async function cliHistory(s, model) {
   const out = [];
   const local = model?.provider === 'ollama';
   const active = pathTo(s);
   const results = new Map(active.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
+  // An earlier message keeps its attachments, as in the app (attachmentText + buildAttachmentParts): file text and
+  // folder trees inline, pictures for a model that sees them, Sound Sheets. The latest few user messages carry full
+  // media; older pictures go as a one-line note (Settings: older pictures on request), within the app's size limits.
+  const providerInfo = srv.PROVIDER_MAP[model?.provider];
+  const modelMeta = providerInfo?.models?.find((x) => x.id === model?.name);
+  let capsModel = modelMeta && model?.vision === undefined && !model?.caps ? { ...model, ...(modelMeta.vision ? { vision: 1 } : {}) } : model;
+  if (local && capsModel?.vision === undefined && !capsModel?.caps) capsModel = { ...capsModel, caps: await cliOllamaCaps(capsModel) };
+  const visionOk = supportsVision(capsModel);
+  const numbers = numberImages(active);
+  const recentUsers = new Set(active.filter((m) => m.role === 'user' && !m.hidden).slice(-6)); // HIDDEN_NOTES_FOR in the app
+  const oldPicsOn = srv.settings.oldPicsOnRequest !== false;
   for (const m of active) {
     if (m.role === 'event' && m.kind === 'steer' && m.from === 'terminal') out.push({ role: 'user', content: steerNote([{ kind: m.steer, text: m.content }]) }); // (the app keeps its own copy as a note)
-    else if (m.role === 'user' && !m.hidden) out.push({ role: 'user', content: [quotesNote(m.quotes), String(m.content || ''), ...(m.attachments || []).map((a) => `[attached: ${a.name}]`)].filter(Boolean).join('\n') });
+    else if (m.role === 'user' && !m.hidden) {
+      const atts = m.attachments || [];
+      const recent = recentUsers.has(m);
+      let text = [quotesNote(m.quotes), String(m.content || '')].filter(Boolean).join('\n');
+      for (const a of atts) {
+        if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${cutText(a.text || '').text}\n</attachment>`;
+        if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${cutText(a.text || '').text}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
+      }
+      const oldPics = !recent && oldPicsOn && visionOk;
+      const { parts: mediaParts, textNotes } = buildAttachmentParts(atts, capsModel, { numbers, recent, oldPics, videoFrames: srv.settings?.videoFrames !== false, perPicture: !local, canListen: true });
+      for (const note of textNotes) text += `\n\n${note}`;
+      const msg = { role: 'user', content: text };
+      if (local) { // Ollama's pictures ride beside the text, not as parts between it
+        const imgs = mediaParts.filter((p) => p?.type === 'image_url' && p.image_url?.url).map((p) => String(p.image_url.url).replace(/^data:[^,]*,/, ''));
+        if (imgs.length) msg.images = imgs;
+      } else if (mediaParts.length) {
+        msg.content = [{ type: 'text', text: text || ' ' }, ...mediaParts];
+      }
+      out.push(msg);
+    }
     else if (m.role === 'assistant' && !m.hidden) {
       const calls = (m.toolCalls || []).filter((t) => t?.name);
       if (!m.content && !calls.length) continue;
@@ -1499,7 +1854,7 @@ function cliHistory(s, model) {
 async function cliChatsIn(workspace, { archived = false } = {}) {
   const key = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
   return (await srv.allSessions()).filter((s) => !s.subagent && !!s.archived === archived && key(s.workspace) === key(workspace) && (s.messages || []).some((m) => m.role === 'user'))
-    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || 0) - (a.updated || 0));
 }
 const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 129600 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)} days ago`; };
 
@@ -1511,13 +1866,42 @@ function cliNextStep(box) {
   const lines = [...(recap ? wrap(recap).map((l) => `${box.by === 'harness' ? C.muted : C.text}${l}${C.reset}`) : [])];
   if (box.ask) lines.push(...wrap(box.ask).map((l) => `${C.bold}${C.text}${l}${C.reset}`), ...(box.actions || []).map((x, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${x}${C.reset}${i === 0 ? ` ${C.dim}(recommended)${C.reset}` : ''}`));
   if (!lines.length) return;
-  console.log(`\n${C.rule}\u256d\u2500${C.reset} ${C.dim}Next step${C.reset}\n${lines.map((l) => `${C.rule}\u2502${C.reset} ${l}`).join('\n')}\n${C.rule}\u2570\u2500${C.reset}${box.ask && box.actions?.length ? ` ${C.dim}type 1${box.actions.length > 1 ? ' or 2' : ''} to answer${C.reset}` : ''}`);
+  console.log(`\n${C.rule}\u256d\u2500${C.reset} ${C.dim}Next Step${C.reset}\n${lines.map((l) => `${C.rule}\u2502${C.reset} ${l}`).join('\n')}\n${C.rule}\u2570\u2500${C.reset}${box.ask && box.actions?.length ? ` ${C.dim}type 1${box.actions.length > 1 ? ' or 2' : ''} to answer${C.reset}` : ''}`);
   cliNextActions = box.ask ? [...(box.actions || [])] : [];
 }
 // The harness's own tools in the terminal: the task list, a question, a memory, earlier chats and helpers.
-async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId }) {
+async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId, skillAllow = null, skillSkip = null, skillNames = null, setMode }) {
   const a = tc.args || {};
   if (VIDEO_TOOLS.includes(tc.name)) return { ok: true, output: VIDEO_TOOLS_NEED_APP }; // (not a failure to retry: the answer is to say so)
+  if (tc.name === 'enter_plan_mode') {
+    if (helper) return { ok: false, output: 'Error: helpers cannot change chat mode.' };
+    await setMode?.('plan');
+    const why = String(a.reason || '').trim();
+    console.log(`  ${C.dim}Mode → plan${why ? ` (${why})` : ''}${C.reset}`);
+    return { ok: true, output: `Switched this chat into read-only Plan mode${why ? ` (${why})` : ''}. Explore the codebase and call exit_plan_mode when your plan is ready.` };
+  }
+  if (tc.name === 'exit_plan_mode') {
+    if (helper) return { ok: false, output: 'Error: helpers cannot change chat mode.' };
+    const plan = String(a.plan || '').trim();
+    if (!plan) return { ok: false, output: 'Error: plan is required.' };
+    const title = String(a.title || '').trim();
+    const heading = title ? `Plan: ${title}` : 'Plan';
+    console.log(`\n${C.rule}\u256d\u2500${C.reset} ${C.bold}${C.accentSoft}${heading}${C.reset}\n${renderMarkdown(plan)}\n${C.rule}\u2570\u2500${C.reset}`);
+    const ok = askFn ? await askFn(`${C.accent}Approve this plan and switch to Agent Mode? (y/N): ${C.reset}`, signal, { tool: 'exit_plan_mode', input: { title, plan }, reason: 'Approve the plan and switch to Agent Mode', eachTime: true }) : false;
+    if (ok) {
+      await setMode?.('agent');
+      console.log(`  ${C.dim}Mode → agent${C.reset}`);
+      return { ok: true, output: 'Plan approved. Switched back to Agent mode; go ahead and implement the plan step by step.' };
+    }
+    return { ok: true, output: 'Plan shown to the user, who did not approve switching to Agent mode yet. Stay in Plan mode and wait for their feedback or revisions.', stop: true };
+  }
+  if (tc.name === 'list_agents') {
+    const helpers = cliHelpers.map((h) => `- helper "${h.name || h.id}" [${h.status || 'running'}]${h.background ? ' (background)' : ''}${h.branch ? ` (branch ${h.branch})` : ''}: ${String(h.task || '').slice(0, 100)}`);
+    let bg = [];
+    try { bg = (listBg({ data: srv.DATA }) || []).map((b) => `- background ${b.id} [${b.status}]: ${String(b.prompt || '').slice(0, 100)}`); } catch { /* ignore */ }
+    const all = [...helpers, ...bg];
+    return { ok: true, output: all.length ? all.join('\n') : 'No helper or background agents running right now.' };
+  }
   if (tc.name === 'start_session') return { ok: true, output: FORK_CLI_TEXT }; // public/forks.js: the app's
   if (tc.name === 'hand_off_task') return { ok: true, output: HANDOFF_CLI_TEXT };
   if (tc.name === 'wrap_up') { // shown under the job's last answer (cliNextStep)
@@ -1533,7 +1917,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     return { ok: true, output: CHAPTER_DONE(title) };
   }
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
-  if (tc.name === VIEW_IMAGE_TOOL) return cliViewImage(a, rec);
+  if (tc.name === VIEW_IMAGE_TOOL) return cliViewImage(a, rec, model);
   if (tc.name === 'todo_write') {
     const now = rec?.session?.todos || [];
     const before = new Map(now.map((t) => [t.content, t.status]));
@@ -1624,9 +2008,31 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     return { ok: true, output: 'Memory deleted.' };
   }
   if (tc.name === 'search_chats') {
-    const found = recallChats(await srv.allSessions(), String(a.query || '').slice(0, 500), { exclude: rec?.id });
+    // The same pipeline as the app's (server.js recallFromIndex): period words become a date range, filters narrow it.
+    const found = await srv.recallFromIndex(String(a.query || '').slice(0, 500), rec?.id, workspace, { queries: Array.isArray(a.queries) ? a.queries.map(String) : undefined, project: a.project, tag: a.tag, archived: a.archived, from: a.from, to: a.to });
     if (!found.length) return { ok: true, output: 'No earlier chat matches that.' };
-    return { ok: true, output: `${found.slice(0, 5).map((r, i) => `[${i + 1}] ${r.title || 'Chat'} (${cliAgo(r.updated || 0)})\n${String(r.snippet || '').slice(0, 1500)}${r.answer ? `\nAnswer: ${r.answer}` : ''}`).join('\n\n')}\n\n(Earlier chats can be out of date. Use only what matches what the user means.)` };
+    return { ok: true, output: `${found.slice(0, 5).map((r, i) => `[${i + 1}] Chat "${r.title || 'Chat'}" (id ${r.id}, ${cliAgo(r.updated || 0)}), ${r.role === 'summary' ? 'from the summary of its compacted part' : `${r.role} wrote${r.at ? ` (message ${r.at})` : ''}`}:\n${String(r.snippet || '').slice(0, 1500)}${r.answer ? `\nAnswer: ${r.answer}` : ''}${r.notes ? `\nIts notes: ${r.notes}` : ''}`).join('\n\n')}\n\n(Earlier chats can be out of date. Use only what matches what the user means. Read around a hit with read_chat: its chat id and message number are given.)` };
+  }
+  if (tc.name === 'read_chat') {
+    const r = await srv.readChatMessages(a.chat, a);
+    return { ok: r.ok, output: r.output };
+  }
+  // The notes other chats kept (readChatNotesTool in public/app.js): the same list and the same full read, from the
+  // same scratchpad files through the server's own helpers.
+  if (tc.name === 'read_chat_notes') {
+    try {
+      if (a.chat) {
+        const id = String(a.chat).trim();
+        const [s, notes] = await Promise.all([srv.readSession(id), readChatNotes(srv.scratchDirFor(id))]);
+        if (!s && !notes.mtime) return { ok: false, output: `Error: there is no chat with id ${id}. Call read_chat_notes without chat to list them.` };
+        const title = s?.title || '';
+        const files = (notes.files || []).filter((f) => f !== 'context.md');
+        if (!notesHaveContent(notes.text)) return { ok: true, output: `Chat “${title}” kept no notes.${files.length ? ` Its scratchpad has: ${files.join(', ')}.` : ''} search_chats finds what was said in it.` };
+        return { ok: true, output: `Notes of chat “${title}” (${s?.workspace ? `folder ${s.workspace}, ` : ''}last changed ${new Date(notes.mtime || s?.updated || 0).toDateString()}; ${notes.path}):\n${notes.text}${files.length ? `\n\nOther files in its scratchpad: ${files.join(', ')}` : ''}\n\n(Notes can be out of date: what the user says now wins.)` };
+      }
+      const results = await srv.findChatNotes({ query: String(a.query || '').slice(0, 500), workspace, exclude: rec?.id || '', max: 8 });
+      return { ok: true, output: results.length ? `Chats that kept notes, best match first:\n${results.map((r) => `- [${r.id}] “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}): ${r.excerpt}`).join('\n')}\n\nRead one in full with read_chat_notes and its chat id.` : 'No other chat kept notes that match.' };
+    } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
   }
   if (tc.name === 'schedule_task') {
     if (!a.name || !a.prompt) return { ok: false, output: 'Error: name and prompt are required.' };
@@ -1640,6 +2046,24 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const t = nextRun(item);
     return { ok: true, output: `Scheduled "${item.name}" (${every === 'cron' ? `cron ${item.cron}` : every === 'once' ? `once, ${item.at}` : every === 'daily' ? `daily at ${item.time}` : `every ${every} minutes`}). Next run: ${t ? new Date(t).toLocaleString() : 'none'}. Comedy Harness runs it while it is running (the app or node server.js).` };
   }
+  if (tc.name === 'cron_create') {
+    if (!cliLoopsApi) return { ok: false, output: 'Error: recurring loops need an open interactive chat (comedy chat), not a one-shot comedy run. Use schedule_task or schedule_wakeup to schedule work after this command exits.' };
+    if (!a.prompt) return { ok: false, output: 'Error: prompt is required.' };
+    try {
+      const e = cliLoopsApi.start(rec?.id || CLI_RUN.chatId || 'cli', a.interval || '5m', a.prompt, a.max_runs || 20);
+      return { ok: true, output: `Started recurring session loop ${e.id}: every ${e.interval} (up to ${e.maxRuns} runs) while this chat stays open. Stop with cron_delete({"id":"${e.id}"}).` };
+    } catch (err) { return { ok: false, output: `Error: ${err.message}` }; }
+  }
+  if (tc.name === 'cron_list') {
+    if (!cliLoopsApi) return { ok: true, output: 'No active recurring loops: loops need an open interactive chat (comedy chat), not a one-shot comedy run.' };
+    const list = cliLoopsApi.list(rec?.id || CLI_RUN.chatId || 'cli');
+    return { ok: true, output: list.length ? list.map((l) => `- ${l.id}: every ${l.interval} (${l.runs}/${l.maxRuns} runs) — "${l.prompt.slice(0, 120)}"`).join('\n') : 'No active recurring loops in this chat.' };
+  }
+  if (tc.name === 'cron_delete') {
+    if (!cliLoopsApi) return { ok: true, output: 'No active recurring loops: loops need an open interactive chat (comedy chat), not a one-shot comedy run.' };
+    const n = cliLoopsApi.stop(String(a.id || ''), rec?.id || CLI_RUN.chatId || 'cli');
+    return { ok: true, output: n ? `Stopped ${n} loop(s).` : `No active loop matching "${a.id}".` };
+  }
   if (tc.name === 'delegate_task') {
     if (helper) return { ok: false, output: 'Helpers cannot delegate further.' };
     const task = String(a.task || '').trim();
@@ -1651,47 +2075,94 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
       def = defs.find((x) => x.name === String(a.agent).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')) || null;
       if (!def) return { ok: false, output: `Error: there is no helper agent called "${a.agent}".${defs.length ? ` This project has: ${defs.map((x) => x.name).join(', ')}.` : ' This project sets up none (.comedy/agents/*.md): leave agent out for a general helper.'}` };
     }
-    const rawSubModel = def?.model ? (await getAvailableCliModel(def.model)) || model : model;
-    const subModel = isVirtualModel(rawSubModel) ? (await cliResolvePhysical(rawSubModel, { text: task, mode: 'agent' })) || model : rawSubModel;
-    // Its own Git copy (lib/worktrees.js), so its changes come back as a branch.
-    let wt = null;
-    if (!a.review && (a.isolation === 'worktree' || def?.isolation === 'worktree')) {
-      try { wt = await srv.createHelperWorktree(workspace, def?.name || 'helper', { sparsePaths: def?.sparsePaths || [], symlinkDirectories: def?.symlinkDirectories || [] }); } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
-    }
-    const where = wt ? `${wt.path} (your own Git copy of the project, on the branch ${wt.branch}, from its last commit; change files only there)` : workspace;
-    console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}delegate_task${C.reset}${def ? ` ${C.accentSoft}${def.name}${C.reset}` : ''} ${C.muted}${task.split('\n')[0].slice(0, 120)}${C.reset}${wt ? ` ${C.faint}(worktree: ${wt.branch})${C.reset}` : ''}`);
-    const memsAll = def?.memory === 'user' ? cliMemories(workspace, 'global') : def?.memory === 'project' ? cliMemories(workspace) : [];
-    const mems = memsAll.length ? selectMemoriesForPrompt(memsAll, task, { workspace }).items : [];
-    const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} of Comedy Harness CLI with your own fresh context. Working folder: ${where}. Do this one task completely with your tools, check it, then end with a short report of what you did and found (the agent that sent you reads it).\n${aiLanguageLine(srv.settings.language) || ''}${def?.body ? `\n\nYour own instructions:\n${def.body}` : ''}${mems.length ? `\n\nWhat is remembered about the user:\n${mems.map((x) => `- ${x.text}`).join('\n')}` : ''}`;
-    // Its tools: the file's list, less the ones it may not use and other MCP servers' tools; its preset never above ours.
-    const slug = (x) => String(x).toLowerCase().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-    let only = def?.tools || null;
-    if (def?.disallowedTools?.length || def?.mcpServers?.length) {
-      only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => !def.disallowedTools.includes(n) && (!n.startsWith('mcp_') || !def.mcpServers.length || def.mcpServers.some((x) => n.startsWith(`mcp_${slug(x)}_`))));
-    }
-    if (a.review) only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => CLI_READ_ONLY.has(n) || ['run_command', 'manage_task'].includes(n)); // the teamwork reviewer looks and runs, it never edits
-    const RANK = { ask: 0, reads: 1, sandbox: 2, workspace: 3, auto: 3, dontask: 3, all: 4 };
-    const subPerm = def?.permissionMode && (RANK[def.permissionMode] ?? 9) <= (RANK[perm] ?? 0) ? def.permissionMode : perm;
-    const effortBefore = cliEffortSet;
-    if (def?.effort) cliEffortSet = def.effort;
-    const sub = [{ role: 'system', content: sys }, { role: 'user', content: task }];
-    const subSummary = { value: '' }; // isolated rolling compaction for this helper (never touches main cliSummary)
-    let note = '';
-    await cliHooks('SubagentStart', { session_id: rec?.id || 'cli', agent_type: def?.name || a.role || 'helper', task: task.slice(0, 4000), isolated: !!wt }, workspace).catch(() => null);
-    try { await runCliTurn({ model: subModel, messages: sub, workspace: wt ? wt.path : workspace, mode: 'agent', perm: subPerm, askFn, typed: task, signal, rec: null, turnId, maxTurns: def?.steps || 20, helper: true, only, ckChat: wt ? null : rec?.id, summaryRef: subSummary }); }
-    finally {
-      cliEffortSet = effortBefore;
-      if (wt) {
-        const fin = await srv.finishHelperWorktree({ repo: wt.repo, root: wt.root, branch: wt.branch, base: wt.base, message: `Helper${def ? ` (${def.name})` : ''}: ${task.split('\n')[0].slice(0, 120)}` }).catch((e) => ({ error: e.message }));
-        note = fin.error ? `[The helper's changes could not be put on a branch: ${fin.error}. They are still in ${wt.root}.]`
-          : fin.changed ? `[The helper worked in its own Git copy. Its changes are committed on the branch ${fin.branch}:\n${fin.stat}\nThey are NOT in the working folder yet: merge them with run_command "git merge ${fin.branch}", or tell the user the branch name.]`
-            : '[The helper worked in its own Git copy and changed nothing; the copy was removed.]';
+    const isBg = !!(a.background || def?.background) && !a.review;
+    const name = String(def?.name || a.agent || a.role || 'helper');
+    const entry = {
+      id: tc.id || `helper_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      task,
+      status: 'running',
+      background: isBg,
+      branch: '',
+      startedAt: Date.now(),
+      finishedAt: 0,
+      output: '',
+      promise: null,
+    };
+    if (!a.review) cliHelpers.push(entry);
+    const runHelper = async () => {
+      const rawSubModel = def?.model ? (await getAvailableCliModel(def.model)) || model : model;
+      const subModel = isVirtualModel(rawSubModel) ? (await cliResolvePhysical(rawSubModel, { text: task, mode: 'agent' })) || model : rawSubModel;
+      // Its own Git copy (lib/worktrees.js), so its changes come back as a branch.
+      let wt = null;
+      if (!a.review && (a.isolation === 'worktree' || def?.isolation === 'worktree')) {
+        try { wt = await srv.createHelperWorktree(workspace, def?.name || 'helper', { sparsePaths: def?.sparsePaths || [], symlinkDirectories: def?.symlinkDirectories || [] }); }
+        catch (e) { entry.status = 'failed'; entry.finishedAt = Date.now(); entry.output = `Error: ${e.message}`; return { ok: false, output: entry.output }; }
+        entry.branch = wt.branch || '';
       }
+      const where = wt ? `${wt.path} (your own Git copy of the project, on the branch ${wt.branch}, from its last commit; change files only there)` : workspace;
+      if (!isBg) console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}delegate_task${C.reset}${def ? ` ${C.accentSoft}${def.name}${C.reset}` : ''} ${C.muted}${task.split('\n')[0].slice(0, 120)}${C.reset}${wt ? ` ${C.faint}(worktree: ${wt.branch})${C.reset}` : ''}`);
+      const memsAll = def?.memory === 'user' ? cliMemories(workspace, 'global') : def?.memory === 'project' ? cliMemories(workspace) : [];
+      const mems = memsAll.length ? selectMemoriesForPrompt(memsAll, task, { workspace }).items : [];
+      const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} of Comedy Harness CLI with your own fresh context. Working folder: ${where}. Do this one task completely with your tools, check it, then end with a short report of what you did and found (the agent that sent you reads it).\n${aiLanguageLine(srv.settings.language) || ''}${def?.body ? `\n\nYour own instructions:\n${def.body}` : ''}${mems.length ? `\n\nWhat is remembered about the user:\n${mems.map((x) => `- ${x.text}`).join('\n')}` : ''}`;
+      // Its tools: the file's list, less the ones it may not use and other MCP servers' tools; its preset never above ours.
+      const slug = (x) => String(x).toLowerCase().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      let only = def?.tools || null;
+      if (def?.disallowedTools?.length || def?.mcpServers?.length) {
+        only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => !def.disallowedTools.includes(n) && (!n.startsWith('mcp_') || !def.mcpServers.length || def.mcpServers.some((x) => n.startsWith(`mcp_${slug(x)}_`))));
+      }
+      if (a.review) only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => CLI_READ_ONLY.has(n) || ['run_command', 'manage_task'].includes(n)); // the teamwork reviewer looks and runs, it never edits
+      const RANK = { ask: 0, reads: 1, sandbox: 2, workspace: 3, auto: 3, dontask: 3, all: 4 };
+      const subPerm = def?.permissionMode && (RANK[def.permissionMode] ?? 9) <= (RANK[perm] ?? 0) ? def.permissionMode : perm;
+      const sub = [{ role: 'system', content: sys }, { role: 'user', content: task }];
+      const subSummary = { value: '' }; // isolated rolling compaction for this helper (never touches main cliSummary)
+      let note = '';
+      await cliHooks('SubagentStart', { session_id: rec?.id || 'cli', agent_type: name, task: task.slice(0, 4000), isolated: !!wt }, workspace).catch(() => null);
+      try {
+        await runCliTurn({ model: subModel, messages: sub, workspace: wt ? wt.path : workspace, mode: 'agent', perm: subPerm, askFn: isBg ? (async () => false) : askFn, typed: task, signal, rec: null, turnId, maxTurns: def?.steps || 20, helper: true, only, ckChat: wt ? null : rec?.id, summaryRef: subSummary, skillAllow, skillSkip, skillNames, silent: isBg, effort: def?.effort || '' });
+      } catch (e) {
+        entry.status = 'failed'; entry.finishedAt = Date.now(); entry.output = `Error: ${e.message}`;
+        return { ok: false, output: entry.output };
+      } finally {
+        if (wt) {
+          const fin = await srv.finishHelperWorktree({ repo: wt.repo, root: wt.root, branch: wt.branch, base: wt.base, message: `Helper${def ? ` (${def.name})` : ''}: ${task.split('\n')[0].slice(0, 120)}` }).catch((e) => ({ error: e.message }));
+          note = fin.error ? `[The helper's changes could not be put on a branch: ${fin.error}. They are still in ${wt.root}.]`
+            : fin.changed ? `[The helper worked in its own Git copy. Its changes are committed on the branch ${fin.branch}:\n${fin.stat}\nThey are NOT in the working folder yet: merge them with run_command "git merge ${fin.branch}", or tell the user the branch name.]`
+              : '[The helper worked in its own Git copy and changed nothing; the copy was removed.]';
+        }
+      }
+      const last = [...sub].reverse().find((m) => m.role === 'assistant' && m.content);
+      cliHooks('SubagentStop', { session_id: rec?.id || 'cli', agent_type: name, ok: !!last, result: String(last?.content || '').slice(0, 8000) }, workspace).catch(() => {});
+      const res = a.review && last
+        ? { ok: true, output: last.content } // the reviewer's own words: reviewVerdict (public/turnloop.js) reads how they start
+        : { ok: !!last, output: `${last ? `The helper's report:\n${last.content}` : 'The helper finished without a report.'}${note ? `\n\n${note}` : ''}` };
+      entry.status = res.ok ? 'done' : 'failed';
+      entry.finishedAt = Date.now();
+      entry.output = String(res.output || '').slice(0, 12000);
+      return res;
+    };
+    if (isBg) {
+      console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}delegate_task${C.reset}${def ? ` ${C.accentSoft}${def.name}${C.reset}` : ''} ${C.muted}${task.split('\n')[0].slice(0, 120)}${C.reset} ${C.faint}(background)${C.reset}`);
+      const p = runHelper().then((r) => {
+        const ok = r?.ok !== false;
+        const out = String(r?.output || '').slice(0, 12000);
+        cliBgDone.push({ id: entry.id, name: entry.name, ok, output: out });
+        const preview = out.replace(/^The helper's report:\s*/i, '').split(/\r?\n/).find((x) => x.trim()) || '';
+        console.log(`  ${C.dim}Background helper “${entry.name}” ${ok ? 'finished' : 'failed'}${preview ? `: ${preview.slice(0, 100)}` : ''}${C.reset}`);
+        if (rec?.session?.messages) {
+          rec.session.messages.push({ id: cliId(), role: 'event', kind: 'helper', content: `Background helper ${entry.name} ${ok ? 'finished' : 'failed'}`, summary: String(r?.output || '').slice(0, 20000), ts: Date.now() });
+          rec.save?.();
+        }
+        return r;
+      }).catch((e) => {
+        entry.status = 'failed'; entry.finishedAt = Date.now(); entry.output = `Error: ${e.message}`;
+        cliBgDone.push({ id: entry.id, name: entry.name, ok: false, output: entry.output });
+        console.log(`  ${C.dim}Background helper “${entry.name}” failed: ${String(e.message || e).slice(0, 100)}${C.reset}`);
+      });
+      entry.promise = p;
+      return { ok: true, output: `Started the background helper "${name}". It works while you go on; its report comes back as a note when it is done. Do not wait for it or start it again.` };
     }
-    const last = [...sub].reverse().find((m) => m.role === 'assistant' && m.content);
-    cliHooks('SubagentStop', { session_id: rec?.id || 'cli', agent_type: def?.name || a.role || 'helper', ok: !!last, result: String(last?.content || '').slice(0, 8000) }, workspace).catch(() => {});
-    if (a.review && last) return { ok: true, output: last.content }; // the reviewer's own words: reviewVerdict (public/turnloop.js) reads how they start
-    return { ok: !!last, output: `${last ? `The helper's report:\n${last.content}` : 'The helper finished without a report.'}${note ? `\n\n${note}` : ''}` };
+    return runHelper();
   }
   return { ok: false, output: `Error: ${tc.name} is not available in the terminal.` };
 }
@@ -1719,8 +2190,9 @@ async function cliListen(a, rec) {
   } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
 }
 // view_chat_image in the terminal: the chat's pictures (attached ones and the files tools saved), and one of them again
-// as built-in vision's full report (a tool result here can't carry the picture itself).
-async function cliViewImage(a, rec) {
+// as the app does (viewChatImage in public/app.js): a model that sees gets the picture itself right after the result,
+// in this turn only; one that cannot see gets built-in vision's full report of it.
+async function cliViewImage(a, rec, model) {
   const msgs = rec?.session?.messages || [];
   const list = chatPictures(msgs, numberImages(msgs));
   if (!String(a.image ?? '').trim()) return { ok: true, output: pictureListText(list) };
@@ -1732,21 +2204,26 @@ async function cliViewImage(a, rec) {
   }
   if (!img?.data) return { ok: false, output: `${p.ref} (${p.name}) is no longer kept.` };
   const head = p.kind === 'attached' ? `${p.ref} (${p.name}), attached by the user${p.said ? ` with "${p.said}"` : ''}.` : `${p.ref} (${p.name}), from ${p.tool}.`;
-  try {
-    const vr = await srv.seeImages([img], {});
-    return { ok: true, output: `${head} Here it is as Comedy Harness's built-in vision measured it from its pixels (not 100% accurate):\n\n${vr?.text || vr?.results?.[0]?.report || '(no report)'}` };
-  } catch (e) { return { ok: false, output: `${head} Built-in vision could not read it: ${e.message}` }; }
+  if (supportsVision(model)) return { ok: true, output: `${head} It is shown to you right after this result.`, viewImage: { ref: p.ref, kind: p.kind, n: p.n, name: p.name, tool: p.tool || '', said: p.said || '', ...(p.path ? { path: p.path } : {}) }, viewData: { mime: img.mime || 'image/png', data: img.data } };
+  // A model that can't see: built-in vision's report (measured when it was attached, or now).
+  let sight = p.a?.sight || '';
+  if (!sight) {
+    try { const vr = await srv.seeImages([img], {}); sight = vr?.text || vr?.results?.[0]?.report || ''; } catch { /* no report */ }
+  }
+  return { ok: true, output: `${head} This model can't see pictures, so here is Comedy Harness's built-in vision report of it (not 100% accurate). For a closer look, call look_at_image with image "${p.path || p.name}".\n\n${sight || '(built-in vision could not read it)'}` };
 }
 let cliAskText = async () => '';
 let cliAskOver = null; // --question-prompt-tool stdio: ask_user goes out as a question_request event (lib/acp.js shows it)
 // The interactive REPL: a person is at the terminal to answer the end-of-job pull-request question (host.askPr).
 // Not --print/json/automation/ACP runs: those never ask it.
 let cliInteractive = false;
+// Active only while an interactive `comedy chat` REPL is open ({ start, stop, list }); null in one-shot `comedy run`.
+let cliLoopsApi = null;
 // A GitHub step without GitHub CLI: asked here, as in the app (askGitHubCli). Nothing is installed without a yes.
 // -> { ready: true } once gh is there and signed in, else { why }.
 async function cliAskGitHub(guide, askFn, signal) {
   if (!guide?.installed) {
-    const yes = await askFn(`${C.warn}This step needs GitHub CLI (gh), and it isn't installed. Download and install it now? (y/N): ${C.reset}`, signal, { tool: 'install_github_cli', input: { program: 'GitHub CLI' }, reason: 'This step needs GitHub CLI (gh), and it isn’t installed on this PC', eachTime: true });
+    const yes = await askFn(`${C.warn}This step needs GitHub CLI (gh), and it isn’t installed. Download and install it now? (y/N): ${C.reset}`, signal, { tool: 'install_github_cli', input: { program: 'GitHub CLI' }, reason: 'This step needs GitHub CLI (gh), and it isn’t installed on this PC', eachTime: true });
     if (!yes) return { why: 'GitHub CLI is not installed, and they did not say yes to installing it now.' };
     console.log(`${C.dim}(Installing GitHub CLI…)${C.reset}`);
     const r = await srv.installGhCli();
@@ -1815,7 +2292,7 @@ async function cliAskElicitation(e) {
   return { action: 'accept', content };
 }
 // comedy mcp serve: Comedy Harness's own tools for another app, as an MCP server over stdio (one JSON-RPC message per
-// line). The same rules as everywhere (public/approval.js) under --permission-mode: a call that would need an OK is
+// line). The same rules as everywhere (public/approval.js) under --perm: a call that would need an OK is
 // refused with the reason (there is no one to ask here), and the hard limits (the Sandbox, Download Guard) hold.
 const SERVE_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'multi_edit', 'apply_patch', 'run_command', 'web_fetch', 'web_search'];
 const SERVE_READ = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search']);
@@ -1838,7 +2315,7 @@ async function mcpServe(workspace, perm) {
       if (!defs.some((d) => d.name === name)) { fail(-32602, `Unknown tool ${name}`); continue; }
       const lim = srv.toolLimits(name, args, workspace, { preset: perm });
       const decision = srv.serverApproval(name, args, workspace, { preset: perm, hook: '', mode: 'agent' });
-      if (lim?.refuse || lim?.ask || decision !== 'run') { text(`Not run: ${lim?.refuse || lim?.ask || `this call needs the user's OK under the "${perm === 'all' ? 'turbo' : perm}" permission preset, and comedy mcp serve has no one to ask. Start it with --permission-mode turbo, or allow it with a rule (--allow).`}`, true); continue; }
+      if (lim?.refuse || lim?.ask || decision !== 'run') { text(`Not run: ${lim?.refuse || lim?.ask || `this call needs the user’s OK under the "${perm === 'all' ? 'turbo' : perm}" permission preset, and comedy mcp serve has no one to ask. Start it with --perm turbo, or allow it with a rule (--allow).`}`, true); continue; }
       try {
         const r = await srv.tools[name](args, workspace, { sessionId: 'mcp-serve', preset: perm });
         text(srv.finishToolOutput(name, args, typeof r === 'string' ? r : r?.text ?? JSON.stringify(r), workspace, 'mcp-serve'));
@@ -1857,22 +2334,41 @@ let cliLocalNote = ''; // the note about files the latest message names (userTur
 // One turn in the terminal and the IDE sessions (ACP runs this on engine threads). The steps are the app's: one
 // loop for every surface (public/turnloop.js runTurnLoop). This function says how each thing is done here: the
 // wire-format history in `messages`, the saved chat (rec), the terminal and stream-json, and the tools in this process.
-async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt }) {
+async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, hasAttachments = false, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt, skillAllow = null, skillSkip = null, skillNames = null, setMode = null, silent = false, effort = '' }) {
+  model = await cliWithVision(model); // tool screenshots and view_chat_image need to know whether this model sees (also on /retry and helpers)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
+  // Per-turn SKILL.md settings (public/app.js useSkill / run.skillAllow / run.skipTools / run.skillModel /
+  // run.thinkBefore, and skill hooks via cliHookCtx.skills): held for this turn only and restored in finally.
+  const turnSkill = {
+    allow: new Set(skillAllow || []),
+    skip: new Set(skillSkip || []),
+    skills: new Set(skillNames || []),
+    thinkSet: false,
+    thinkBefore: '',
+  };
+  const lastRecUser = !helper ? [...(rec?.session?.messages || [])].reverse().find((m) => m.role === 'user') : null;
+  if (lastRecUser && lastRecUser.id === turnId) {
+    for (const a of lastRecUser.attachments || []) if (/^skill:/.test(a.name || '')) turnSkill.skills.add(a.name.slice(6));
+  }
+  const prevHookSkills = cliHookCtx.skills || [];
+  const syncHookSkills = () => { cliHookCtx.skills = [...turnSkill.skills]; };
+  syncHookSkills();
   // ReAct (public/react.js): a model without native tool calling works in the agent modes through JSON decisions,
   // with the small everyday set (no find_tool: the protocol is one action per reply, a long catalog only confuses it).
-  const react = reactOpt ?? (isJob(mode) && !(await cliCanTools(model)));
-  let allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
+  let react = reactOpt ?? (isJob(mode) && !(await cliCanTools(model)));
+  let allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }))).filter((t) => !turnSkill.skip.has(t.name));
   if (react) allowed = allowed.filter((t) => reactTools(mode).includes(t.name) || (REACT_MORE.includes(t.name) && (cliActive.has(t.name) || TOOL_TRIGGERS.some(([n, re]) => n === t.name && re.test(typed || '')))));
-  const lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
+  let lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   const turn = { ...turnFlags(typed), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
-  const extraDirs = [scratchHere, ...(rec?.session?.addedFolders || [])].filter(Boolean);
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, ...extra });
+  const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
+  const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
+  const chatGrants = () => [...(Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []), ...turnSkill.allow];
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, grants: chatGrants(), ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
-  if (typed) cliGoals.push(typed);
+  if (typed && !helper) cliGoals.push(typed);
   if (!helper) cliSaid = [];
   const said = typed ? intentText(typed) : ''; // the same words in English, for a message in another language
   // ---- before the first step (prepareTurn in public/turnloop.js, the app's order). What the harness finds goes with
@@ -1899,12 +2395,63 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (shipRequest(typed) && allowed.some((t) => t.name === 'package_app')) cliActivate('package_app');
     if (typed) for (const n of mcpWanted(typed, cliMcpServers)) if (allowed.some((t) => t.name === n)) cliActivate(n);
   };
-  // A guide loaded for the model before it starts, as a find_guide call of the harness's own (once per chat).
-  const loadGuide = async (name, why) => {
-    if (!name || messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === name)) return;
+  // A loaded SKILL.md guide (find_guide's meta.skill, lib/skills.js): allowed-tools grants auto-approval for this
+  // turn (user guides only — server.js strips workspace allowedTools), disallowed-tools removes tools for the rest
+  // of the turn (always keeping find_guide, find_tool, use_skill), hooks.json joins while this turn runs, explicit
+  // model and effort apply for this turn only, and context: fork runs the guide in a helper (matching app.js useSkill).
+  const applySkill = async (res, explicit) => {
+    const k = res?.meta?.skill;
+    if (!k) return res;
+    if (k.name) { turnSkill.skills.add(k.name); syncHookSkills(); }
+    if (k.allowedTools?.length) for (const n of k.allowedTools) turnSkill.allow.add(n);
+    if (k.disallowedTools?.length) {
+      for (const n of k.disallowedTools) if (!['find_guide', 'find_tool', 'use_skill'].includes(n)) turnSkill.skip.add(n);
+      allowed = allowed.filter((t) => !turnSkill.skip.has(t.name));
+    }
+    if (explicit && k.model) {
+      const m = modelFromRef(k.model);
+      const targetOk = m && !isVirtualModel(m) && (m.provider === 'ollama' || isLocalProvider(m.provider) || !srv.cloudTarget(m.provider)?.error);
+      if (targetOk && await cliCanTools(m)) {
+        model = await cliWithVision(m);
+        if (react) react = false;
+        console.log(`${C.dim}(Skill “${k.name}”: using model ${model.provider}:${model.name})${C.reset}`);
+      } else {
+        console.log(`${C.dim}(Skill “${k.name}”: couldn’t use model ${k.model}, staying on ${model.provider}:${model.name})${C.reset}`);
+      }
+    }
+    if (explicit && k.effort && !turnSkill.thinkSet) {
+      turnSkill.thinkSet = true;
+      turnSkill.thinkBefore = cliEffortSet;
+      cliEffortSet = k.effort;
+      console.log(`${C.dim}(Skill “${k.name}”: using thinking effort ${k.effort})${C.reset}`);
+    }
+    if (k.fork && !helper) {
+      if (CLI_PROFILE === 'restricted') {
+        return { ...res, text: `${res.text}\n\n(Note: context: fork is off with --restricted, so this guide is shown here instead of running in a helper.)` };
+      }
+      const agents = srv.agentsFor(workspace);
+      const wantAgent = k.agent && agents.some((x) => x.name === String(k.agent).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')) ? k.agent : '';
+      const r = await cliHarnessTool(
+        { id: `call_fork_${Date.now().toString(36)}`, name: 'delegate_task', args: { task: `${typed || ''}\n\nWork through this with the guide below, then report what you did and what you found.\n\n${res.text}`, ...(wantAgent ? { agent: wantAgent } : {}) } },
+        { model, workspace, mode, perm, askFn, signal, rec, helper, turnId, skillAllow: turnSkill.allow, skillSkip: turnSkill.skip, skillNames: turnSkill.skills },
+      );
+      return { ...res, text: `The guide ${k.name} ran in a helper of its own (context: fork). The helper's report:\n${r.output}` };
+    }
+    return res;
+  };
+  // A guide loaded for the model before it starts, as a find_guide call of the harness's own (once per chat;
+  // when explicitly named again on a later turn, its per-turn settings still apply for this turn).
+  const loadGuide = async (name, why, named = false) => {
+    if (!name || (helper && turnSkill.skills.has(name))) return;
+    const alreadyLoaded = messages.some((m) => toolMeta.get(m)?.name === 'find_guide' && toolMeta.get(m)?.args?.query === name);
+    if (alreadyLoaded && !named) return;
     const tc = { id: `call_guide_${Date.now().toString(36)}`, name: 'find_guide', args: { query: name } };
     try {
-      const res = await srv.tools.find_guide(tc.args, workspace);
+      let res = await srv.tools.find_guide(tc.args, workspace, toolCtx());
+      if (!named && !res?.meta?.skill) return;
+      const forked = !!res?.meta?.skill?.fork;
+      if (res?.meta?.skill) res = await applySkill(res, named);
+      if (alreadyLoaded && !forked) return;
       const out = String(typeof res === 'string' ? res : res?.text || '');
       messages.push(model.provider === 'ollama'
         ? { role: 'assistant', content: '', tool_calls: [{ function: { name: tc.name, arguments: tc.args } }] }
@@ -1913,13 +2460,19 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       toolMeta.set(msg, { name: tc.name, args: tc.args, ok: true, order: -1 });
       messages.push(msg);
       harnessLine('find_guide', name, why);
-    } catch { /* the model can still load it itself */ }
+    } catch (e) { if (e?.name === 'AbortError') throw e; /* the model can still load it itself */ }
   };
-  // A guide the user named ("grill me", "good-ui", or REA for reverse-engineer-anything): small models seldom go
-  // looking for one. A picture, a video or 3D: its craft guide.
+  // A guide the user named ("grill me", "good-ui", "/name", or REA for reverse-engineer-anything): small models seldom
+  // go looking for one. A picture, a video or 3D: its craft guide.
   const canGuide = () => !!typed && typed.length < 4000 && allowed.some((t) => t.name === 'find_guide');
-  const namedGuide = async () => { if (canGuide()) await loadGuide(srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name, 'loaded for this task'); };
-  const craftGuide = async () => { if (canGuide()) for (const g of craftGuidesFor(typed, said)) await loadGuide(g, 'how to make it look good'); };
+  const namedGuide = async () => {
+    if (!canGuide()) return;
+    const slashName = /^\/([a-zA-Z0-9][\w:-]*)(?:\s|$)/.exec(String(typed || '').trim())?.[1];
+    const exactSlash = slashName && srv.discoverCustomizations(workspace).skills.find((k) => k.enabled !== false && k.name.toLowerCase() === slashName.toLowerCase())?.name;
+    const pick = exactSlash || srv.matchGuides(typed, workspace).find((g) => g.explicit)?.name;
+    if (pick) await loadGuide(pick, 'loaded for this task', true);
+  };
+  const craftGuide = async () => { if (canGuide()) for (const g of craftGuidesFor(typed, said)) await loadGuide(g, 'how to make it look good', false); };
   // Links in the message are opened first (any model, tools or not), within the same limits as web_fetch.
   const openLinks = async () => {
     const seen = new Set();
@@ -1970,14 +2523,14 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const connect = async (v) => {
       srv.settings.obsidianVault = v.path; await srv.saveSettings();
       console.log(`${C.dim}(Notes go to your Obsidian vault ${v.name}: ${v.path})${C.reset}`);
-      allowed = onlyThese(cliModeTools(mode, workspace, { helper })); for (const n of ['note_create', 'note_append', 'note_search']) cliActivate(n);
+      allowed = onlyThese(cliModeTools(mode, workspace, { helper, rec })).filter((t) => !turnSkill.skip.has(t.name)); for (const n of ['note_create', 'note_append', 'note_search']) if (!turnSkill.skip.has(n)) cliActivate(n);
       noteOnUser(NOTE_GUIDE);
     };
     let vaults = await findVaults();
     if (!vaults.length && !(await obsidianInstalled(true))) {
       const plan = await obsidianPlan();
       const page = `Download it from ${OBSIDIAN_DOWNLOAD.page}, create a vault in it, then ask me again.`;
-      if (!plan.can || !await askFn(`${C.warn}Obsidian isn't installed on this PC, and notes are made for it. Install it now${plan.size ? ` (${plan.size})` : ''}? (y/N): ${C.reset}`, signal, { tool: 'install_obsidian', input: { program: 'Obsidian' }, reason: 'Downloads and installs Obsidian, the notes app', eachTime: true })) return done(`Obsidian isn't installed on this PC, so no note was made. ${page}`);
+      if (!plan.can || !await askFn(`${C.warn}Obsidian isn’t installed on this PC, and notes are made for it. Install it now${plan.size ? ` (${plan.size})` : ''}? (y/N): ${C.reset}`, signal, { tool: 'install_obsidian', input: { program: 'Obsidian' }, reason: 'Downloads and installs Obsidian, the notes app', eachTime: true })) return done(`Obsidian isn’t installed on this PC, so no note was made. ${page}`);
       console.log(`${C.dim}(Installing Obsidian. This can take a few minutes.)${C.reset}`);
       const r = await installObsidian({ dataDir: srv.DATA });
       if (!r.ok) return done(`Installing Obsidian didn't work: ${String(r.output).split('\n').slice(-1)[0]}. ${page}`);
@@ -2019,25 +2572,68 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   if (!helper) cliTurnWrap = null;
 
   // ---- one call: the same rules as the app and the server, here in this process
-  const toolFn = (tc) => acpToolFn(tc.name) || (tc.name === 'find_images' ? async (a, ws, c) => { const r = await srv.tools.find_images(a, ws, c); return { text: formatFoundImages(r.meta.webImages, { canShow: false }) }; } : null) || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
+  let wt = null; // the worktree this turn entered (enter_worktree): the working folder is the copy until exit_worktree
+  const toolFn = (tc) => acpToolFn(tc.name) || (tc.name === 'find_images' ? async (a, ws, c) => { const r = await srv.tools.find_images(a, ws, c); return { text: formatFoundImages(r.meta.webImages, { canShow: false }) }; } : null)
+    // The user's own browser through the server's bridge queue (tools.user_browser): every call asks (approval.js
+    // asksEachTime), and a setup that is not there says how to make it in the terminal.
+    || (tc.name === 'user_browser' ? async (a, ws, c) => {
+      try { return await srv.toolFor('user_browser')(a, ws, c); }
+      catch (e) { if (/not set up/i.test(String(e?.message || ''))) throw new Error(`${e.message} In the terminal: comedy browser setup.`); throw e; }
+    } : null)
+    // The chat's own Git copy (enter_worktree / exit_worktree in public/app.js): the same worktree helpers, here
+    // changing the working folder of this turn and restoring it on exit.
+    || (tc.name === 'enter_worktree' ? async (a = {}) => {
+      if (wt) throw new Error(`this chat is in a worktree already (${wt.path}, branch ${wt.branch}). Leave it with exit_worktree first.`);
+      const made = await srv.createHelperWorktree(workspace, a.label || 'chat', { sparsePaths: a.sparsePaths || [], symlinkDirectories: a.symlinkDirectories || [] });
+      wt = { ...made, from: workspace };
+      workspace = wt.path;
+      return `Now working in ${wt.path}, a Git worktree on the new branch ${wt.branch} (from the last commit${wt.dirty ? '; the project\'s uncommitted changes are not in it' : ''}). Every file tool and command works there now. Call exit_worktree when you are done.`;
+    } : null)
+    || (tc.name === 'exit_worktree' ? async (a = {}) => {
+      if (!wt) throw new Error('this chat is not in a worktree.');
+      const w = wt;
+      let note;
+      if (a.discard) {
+        const r = await removeWorktree(w.from, { worktree: w.root, branch: w.branch }).then(() => ({})).catch((e) => ({ error: e.message }));
+        note = r.error ? `Could not remove the worktree: ${r.error}` : `The worktree and its branch ${w.branch} were removed; nothing was kept.`;
+      } else {
+        const fin = await srv.finishHelperWorktree({ repo: w.repo, root: w.root, branch: w.branch, base: w.base, message: a.message || `Work from the chat "${rec?.session?.title || 'Chat'}"` }).catch((e) => ({ error: e.message }));
+        note = fin.error ? `Its changes could not be put on a branch: ${fin.error}. They are still in ${w.root}.` : fin.changed ? `Its changes are committed on the branch ${fin.branch}:\n${fin.stat}\nThey are not in the project folder yet: merge the branch (git merge ${fin.branch}) to use them, or tell the user its name.` : 'Nothing was changed there, so the worktree and its branch were removed.';
+      }
+      workspace = w.from; wt = null;
+      return note;
+    } : null)
+    || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
     : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a)
       : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
   // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
-  const decide = (c, hook = '') => (srv.pageDecides(c.name) ? (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run')
-    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, wantsUndo: turn.wantsUndo }));
+  const approvalMeta = (c, hook = '') => (srv.pageDecides(c.name)
+    ? { key: c.name, download: false }
+    : srv.serverApprovalInfo(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
+  const decide = (c, hook = '') => (srv.pageDecides(c.name)
+    ? (chatGrants().includes(c.name) ? 'run' : (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run'))
+    : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
   const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: extraDirs });
-  const announce = (tc) => { console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
+  const announce = (tc) => { if (silent) return; console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
+  const switchTurnMode = async (next) => {
+    mode = next;
+    t.mode = next;
+    await setMode?.(next);
+    allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }));
+    lazy = mode !== 'chat' && allowed.some((x) => x.name === 'find_tool');
+  };
   const runOne = async (tc, grouped) => {
     if (grouped) tc.announceLater = true; else announce(tc); // reads that run together print in order, as each result comes
+    if (turnSkill.skip.has(tc.name)) return { ok: false, output: `Error: ${tc.name} is disallowed by the active skill for this turn.` };
     if (tc.name === 'find_tool') return { ok: true, output: cliFindTool(tc.args?.query ?? tc.args?.name, allowed, model?.provider === 'ollama') };
     // The task list, a question, a memory, earlier chats and helpers are the harness's own (no approval).
     if (CLI_HARNESS.has(tc.name)) {
-      const r = await cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId });
+      const r = await cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId, skillAllow: turnSkill.allow, skillSkip: turnSkill.skip, skillNames: turnSkill.skills, setMode: switchTurnMode });
       // The user's answer to ask_user is the user's own words too: it can allow main or untested work this turn
       // (public/integrity.js turnFlags; the page does the same with its ask card).
       if (tc.name === 'ask_user' && r.ok !== false && r.output) Object.assign(turn, turnFlags([typed || '', ...cliSaid, r.output].join('\n')));
-      return { ok: r.ok !== false, output: r.output };
+      return { ok: r.ok !== false, output: r.output, ...(r.stop ? { stop: true } : {}), ...(r.viewData ? { viewData: r.viewData, viewImage: r.viewImage } : {}) }; // view_chat_image: the picture itself, for a model that sees
     }
     // A web server only to look at a plain page is not needed: the folder is served already (public/preview.js).
     if ((tc.name === 'run_command' || (tc.name === 'manage_task' && tc.args?.action === 'start')) && isStaticServer(tc.args?.command)) {
@@ -2069,8 +2665,11 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (risk.level === 'never') return { ok: false, output: NEVER_TEXT(risk) };
       if (risk.level === 'ask') tc.mustAsk = ASK_NOTE(risk);
     }
-    let decision = decide(tc, ['allow', 'ask'].includes(pre.decision) ? pre.decision : '');
-    if (lim?.ask && decision === 'run') decision = 'ask';
+    const hookHint = ['allow', 'ask'].includes(pre.decision) ? pre.decision : '';
+    const appInfo = approvalMeta(tc, hookHint);
+    const hasGrant = chatGrants().includes(appInfo.key);
+    let decision = decide(tc, hookHint);
+    if (lim?.ask && decision === 'run' && !(hasGrant && /^The permission rule /.test(lim.ask))) decision = 'ask';
     if (tc.mustAsk) decision = perm === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
     if (decision === 'deny') return { ok: false, output: `Error: ${DONTASK_DENIED}` };
     if (decision === 'check') { // the Auto preset: the safety check first (public/classify.js)
@@ -2086,17 +2685,36 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const permHook = reason ? await cliHooks('PermissionRequest', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => null) : null;
     if (permHook?.decision === 'allow') srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'hook', by: 'hook' });
     if (reason && permHook?.decision !== 'allow') {
-      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '' });
-      if (box.banner && !opts.permTool) console.log(box.banner);
+      const grantSite = /^web_interact(:js)?@/.test(appInfo.key) ? appInfo.key.replace(/^[^@]*@/, '') : '';
+      const isDl = appInfo.download || /DOWNLOAD/i.test(reason);
+      const isForceUndo = tc.name === 'undo_changes' && (tc.args?.force === true || tc.args?.force === 'true');
+      const isAllowlistAsk = !!lim?.ask && !/^The permission rule /.test(lim.ask);
+      const eachTime = asksEachTime(tc.name, perm) || isDl || grantSite === '?' || !!tc.mustAsk || pre.decision === 'ask' || isForceUndo || isAllowlistAsk;
+      const canAlways = !!rec?.session && !eachTime;
+      const alwaysLabel = !canAlways ? '' : grantSite
+        ? `a = allow on ${grantSite} in this chat`
+        : appInfo.key === 'rea:external'
+          ? 'a = always allow REA outside the folder in this chat'
+          : appInfo.key.endsWith(':external')
+            ? `a = always allow ${tc.name} outside the folder in this chat`
+            : `a = always allow ${tc.name} in this chat`;
+      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || '', allowAlways: canAlways, alwaysLabel });
+      if (box.banner && !PERM_TOOL) console.log(box.banner);
       if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
-      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime: asksEachTime(tc.name, perm) });
+      const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime, allowAlways: canAlways });
       if (!ok) {
         cliHooks('PermissionDenied', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => {});
         return { ok: false, denied: true, output: 'Denied by user. Do not ask for this again; tell the user what is missing or try another way that needs no download.' };
       }
-      srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
+      const always = ok === 'always' && canAlways;
+      if (always) {
+        rec.session.allowedTools ||= [];
+        if (!rec.session.allowedTools.includes(appInfo.key)) rec.session.allowedTools.push(appInfo.key);
+        await rec.save();
+      }
+      srv.approvals.issue({ sessionId: rec?.id || 'cli', tool: tc.name, args: tc.args || {}, decision: always ? 'always' : 'once', by: 'cli' }); // the log of approvals (lib/approvals.js)
     }
-    let out; let resMeta = null;
+    let out; let resMeta = null; let shot = ''; let shotSight = ''; // a picture this tool took: a seeing model gets it with the next request
     // A command prints as it runs (dim), so a long build or test run is not a silent wait.
     let printed = false;
     let atLineStart = true;
@@ -2127,25 +2745,35 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
         // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
         const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
-        const res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
+        let res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
+        if (res?.meta?.skill) res = await applySkill(res, false);
         resMeta = res?.meta || null;
         out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
-        // Tool screenshots in the CLI (web_interact screenshot, preview_screenshot, run_e2e failure): run built-in vision so terminal agents can inspect them too.
-        const shotData = (tc.name === 'web_interact' && ['screenshot', 'zoom'].includes(tc.args?.action) && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
-        if (shotData && typeof srv.seeImages === 'function') {
-          try {
-            const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shotData));
-            if (sm) {
-              const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: 'companion', signal });
-              const rep = vr?.companion || vr?.results?.[0]?.companion;
-              if (rep) out = `${out}\n\n[Built-in vision measured this ${tc.name} screenshot from its pixels:\n${rep}\n]`;
-            }
-          } catch { /* silent helper must never break a CLI tool result */ }
+        // Tool screenshots in the CLI (computer, screen_capture, web_interact, preview_screenshot, create_image…,
+        // run_e2e, an MCP tool's picture): as the app does it (silentShotVision + pushResult) — a seeing model gets
+        // the picture itself with the next request and the short companion beside it; a blind one gets the full
+        // built-in vision report in the result.
+        shot = (tc.name === 'web_interact' && ['screenshot', 'zoom'].includes(tc.args?.action) && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
+        if (shot) {
+          const native = supportsVision(model);
+          let rep = '';
+          if (typeof srv.seeImages === 'function') {
+            try {
+              const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shot));
+              if (sm) {
+                const vr = await srv.seeImages([{ name: `${tc.name}.png`, mime: sm[1], data: sm[2] }], { mode: native ? 'companion' : 'full', signal });
+                rep = (native ? (vr?.companion || vr?.results?.[0]?.companion) : vr?.results?.[0]?.report) || '';
+              }
+            } catch { /* silent helper must never break a CLI tool result */ }
+          }
+          if (native) { shotSight = rep; out += '\n\n(The screenshot itself comes with the next message.)'; }
+          else { out += rep ? shotVisionText(rep, { native: false, source: tc.name }) : '\n\n(This model cannot see images: answer from the page text above.)'; shot = ''; }
+          addVisionRule(native);
         }
         if (res?.meta?.mcp?.changed) { // a server was added or connected: its tools work from the next step on
           await loadCliMcp(workspace, 2000);
-          allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper }));
-          for (const n of (res.meta.mcp.tools || []).slice(0, 4)) cliActivate(n);
+          allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }))).filter((t) => !turnSkill.skip.has(t.name));
+          for (const n of (res.meta.mcp.tools || []).slice(0, 4)) if (!turnSkill.skip.has(n)) cliActivate(n);
         }
       }
     } catch (e) {
@@ -2164,28 +2792,52 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (hookNotes.length) out = `${out}\n\n${hooksNote(hookNotes)}`;
     const bad = /^Error:/.test(String(out)) || out === 'Unknown tool' || (tc.name === 'run_command' && stepFailed(out));
     if (rec?.id && srv.telemetry) srv.telemetry.recordSpan(rec.id, { name: `tool:${tc.name}`, kind: 'tool', turnId, startMs: toolStartMs, endMs: Date.now(), status: bad ? 'error' : 'ok', attributes: { tool: tc.name, ok: !bad } });
-    return { ok: !bad, output: String(out ?? ''), meta: resMeta, ms: Date.now() - toolStartMs }; // how long the call took (the trace reads it)
+    return { ok: !bad, output: String(out ?? ''), meta: resMeta, ms: Date.now() - toolStartMs, ...(shot ? { shot, shotSight } : {}) }; // how long the call took (the trace reads it)
+  };
+  let lastShotMsg = null; // only the newest screenshot is kept (as the app keeps it): an older one is not sent again
+  // The vision rule goes into the system prompt as soon as a picture has a report mid-turn (a tool's screenshot),
+  // as the app's prompt has it (hasBlindSight / hasCompanionSight in public/app.js).
+  const addVisionRule = (native) => {
+    const rule = visionRule({ native });
+    if (messages[0]?.role === 'system' && !messages[0].content.includes(rule)) messages[0].content += `\n\n${rule}`;
   };
   // The result, in the history and the saved chat, remembered for pruning and the anchor (public/steer.js).
   const pushTool = (tc, r) => {
     if (tc.announceLater) { delete tc.announceLater; announce(tc); }
     if (Array.isArray(r.meta?.tasks)) { cliTasks.length = 0; cliTasks.push(...r.meta.tasks); } // manage_task's list: which tasks run here (sleep_timer's everyday-set check)
+    if (r.meta?.addDir && rec) { // manage_environment add_dir: the chat gains an extra folder, as in the app (public/app.js)
+      rec.session.addedFolders = [...new Set([...(rec.session.addedFolders || []), r.meta.addDir])];
+      if (!extraDirs.includes(r.meta.addDir)) extraDirs.push(r.meta.addDir); // the rest of this turn reads it too
+      rec.save();
+    }
     const content = String(r.output ?? ''); const ok = r.ok !== false;
     const msg = model.provider === 'ollama' ? { role: 'tool', content, tool_name: tc.name } : { role: 'tool', tool_call_id: tc.id, content };
-    toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length, ...(r.ms != null ? { ms: r.ms } : {}) });
+    if (r.shot) {
+      const old = lastShotMsg && toolMeta.get(lastShotMsg);
+      if (old) { delete old.shot; delete old.shotSight; }
+      lastShotMsg = msg;
+    }
+    toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length, ...(r.ms != null ? { ms: r.ms } : {}), ...(r.shot ? { shot: r.shot, shotSight: r.shotSight || '' } : {}), ...(r.viewData ? { viewData: r.viewData, viewImage: r.viewImage } : {}) });
     log.push({ id: tc.id, name: tc.name, args: tc.args || {}, content, ok, ...(r.denied ? { denied: true } : {}), ...(r.ms != null ? { ms: r.ms } : {}) });
     messages.push(msg);
-    rec?.tool(tc, content, ok, r.meta || null);
-    emit({ type: 'tool_result', id: tc.id, name: tc.name, ok, output: content.slice(0, 4000) });
-    console.log(formatToolResult(content, ok, r.meta || null));
-    if (r.flagged?.length) console.log(`  ${C.warn}! Text in this result reads like instructions to the AI: it was treated as data.${C.reset}`);
-    // The checks line under a test run as it finishes (public/checks.js reads what the test runner printed).
-    const checks = ['run_command', 'manage_task'].includes(tc.name) ? testCounts(content) : null;
-    if (checks) console.log(`  ${C.rule}╰─${C.reset} ${checks.passed ? C.ok : C.dim}${checks.passed} passing${C.reset} ${C.faint}·${C.reset} ${checks.failed ? C.bad : C.dim}${checks.failed} failing${C.reset} ${C.faint}·${C.reset} ${C.dim}${checks.pending} pending${C.reset}`);
+    if (r.shot) for (const m of rec?.session?.messages || []) { delete m.shot; delete m.shotSight; }
+    rec?.tool(tc, content, ok, r.shot ? { ...(r.meta || {}), shot: r.shot, shotSight: true } : r.meta || null);
+    if (!silent) {
+      emit({ type: 'tool_result', id: tc.id, name: tc.name, ok, output: content.slice(0, 4000) });
+      console.log(formatToolResult(content, ok, r.meta || null));
+      if (r.flagged?.length) console.log(`  ${C.warn}! Text in this result reads like instructions to the AI: it was treated as data.${C.reset}`);
+      // The checks line under a test run as it finishes (public/checks.js reads what the test runner printed).
+      const checks = ['run_command', 'manage_task'].includes(tc.name) ? testCounts(content) : null;
+      if (checks) console.log(`  ${C.rule}╰─${C.reset} ${checks.passed ? C.ok : C.dim}${checks.passed} passing${C.reset} ${C.faint}·${C.reset} ${checks.failed ? C.bad : C.dim}${checks.failed} failing${C.reset} ${C.faint}·${C.reset} ${C.dim}${checks.pending} pending${C.reset}`);
+    }
   };
 
   // ---- the steps
-  const t = { maxSteps: maxTurns, helper, mode, quiet: !!joke?.quiet, joke, hb: !helper && isJob(mode) ? newHeartbeat() : null, asked: typed || '', askedPlain: typed || '' };
+  const quietLive = { think() {}, text() {}, stop() {}, end() {}, show() {} };
+  const dateSaid = stripToneTags(typed || '');
+  const dateTalk = mode === 'chat' || (dateSaid.length <= 240 && !hasAttachments && !HEAVY_TURN.test(dateSaid) && !HEAVY_TURN.test(intentText(dateSaid)));
+  const wantsDate = helper || !!rec?.session?.automation || needsDate(dateSaid, { chat: dateTalk });
+  const t = { maxSteps: maxTurns, helper, mode, quiet: !!joke?.quiet, joke, hb: !helper && isJob(mode) ? newHeartbeat() : null, asked: typed || '', askedPlain: dateSaid };
   const redo = {}; // what the model gets with the user's message while a reply is done again: facts, joke, lookup
   const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
   let others = []; let live = null; let committed = null; let assistantMsg = null; let recMsg = null;
@@ -2206,26 +2858,58 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
     tools: () => {
       const taskRunning = cliTasks.some((t) => t.sessionId === (rec?.id || 'cli') && t.status === 'running'); // waiting is everyday while a background task runs here
-      const tools = !lazy ? allowed : [...allowed.filter((x) => (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name) || (x.name === 'sleep_timer' && taskRunning)) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
+      const tools = !lazy ? allowed : [...allowed.filter((x) => (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name) || (x.name === 'sleep_timer' && taskRunning) || (x.name === 'exit_plan_mode' && mode === 'plan')) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
       return { tools, later: allowed.filter((x) => !tools.includes(x)) };
     },
-    stepNotes: async () => { others = helper ? [] : await cliBeat(rec, workspace, model, log); }, // the other models running in this folder (lib/runningjobs.js)
+    stepNotes: async () => {
+      if (!helper && cliBgDone.length) {
+        const bgNote = cliBgDone.splice(0, cliBgDone.length).map((b) => `[Background helper ${b.name} ${b.ok ? 'finished' : 'failed'}. Its report:\n${b.output}]`).join('\n\n');
+        if (messages.at(-1)?.role === 'user' && !messages.at(-1)?.harness) noteOnUser(bgNote);
+        else messages.push({ role: 'user', content: bgNote, harness: true });
+      }
+      others = helper ? [] : await cliBeat(rec, workspace, model, log); // the other models running in this folder (lib/runningjobs.js)
+    },
     request: ({ tools } = {}) => {
       const view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
-      const notes = [redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts)].filter(Boolean);
+      // Today's date goes with the newest user message (public/datenote.js), not the system prompt, so the prompt prefix stays stable.
+      const notes = [wantsDate && dateNote(), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts)].filter(Boolean);
       if (notes.length) addToLastUser(view, notes.join('\n\n'));
-      if (others.length && view.length) { const last = view[view.length - 1]; view[view.length - 1] = { ...last, content: `${typeof last.content === 'string' ? last.content : cliMsgText(last.content)}\n\n${othersNote(others)}` }; }
-      if (react) { // the JSON protocol: the tool list and decision format in the system message, history as plain text
-        if (view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\n${reactSystem(tools || allowed)}` };
-        return reactMessages(view);
+      // A picture a tool took or looked at again this turn goes to a model that sees as a real picture, right after
+      // its result (as the app sends it, buildMessages in public/app.js); a blind model got the vision report instead.
+      let sent = view;
+      if (supportsVision(model)) {
+        const lastUser = messages.map((m) => m.role).lastIndexOf('user');
+        sent = [];
+        view.forEach((m, i) => {
+          sent.push(m);
+          if (i <= lastUser) return;
+          const meta = toolMeta.get(messages[i]); // the original message: cliView may have pruned a copy
+          if (meta?.viewData) {
+            const note = `[${viewedNote(meta.viewImage)}. Look at it for what it shows.]`;
+            sent.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [meta.viewData.data] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: `data:${meta.viewData.mime || 'image/png'};base64,${meta.viewData.data}` } }] });
+          }
+          if (meta?.shot) {
+            const note = `[The screenshot ${meta.name} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.]${shotVisionText(meta.shotSight, { native: true, source: meta.name })}`;
+            sent.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [String(meta.shot).replace(/^data:[^,]*,/, '')] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: String(meta.shot) } }] });
+          }
+        });
       }
-      return view;
+      if (others.length && sent.length) {
+        const last = sent[sent.length - 1];
+        if (typeof last.content === 'string') sent[sent.length - 1] = { ...last, content: `${last.content}\n\n${othersNote(others)}` };
+        else sent.push({ role: 'user', content: othersNote(others) }); // an image message keeps its pictures
+      }
+      if (react) { // the JSON protocol: the tool list and decision format in the system message, history as plain text
+        if (sent[0]?.role === 'system') sent[0] = { ...sent[0], content: `${sent[0].content}\n\n${reactSystem(tools || allowed)}` };
+        return reactMessages(sent);
+      }
+      return sent;
     },
     compact: ({ req, tools, force }) => cliCompact(model, messages, req, tools, turnUsage, { force: !!force, helper, summaryRef, signal }),
-    newReply: () => { live = cliLive(); return { content: '', reasoning: '', toolCalls: [] }; },
+    newReply: () => { live = silent ? quietLive : cliLive(); return { content: '', reasoning: '', toolCalls: [] }; },
     replayId: () => '',
     stream: async (reply, view, { tools }) => {
-      live ||= cliLive(); // a try after a drop: a new line
+      live ||= silent ? quietLive : cliLive(); // a try after a drop: a new line
       const before = reply.content || '';
       const t0 = Date.now();
       try {
@@ -2242,7 +2926,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
             else live.text(cur); // the view switched from thought to final: the corrected-reply path shows the truth at the end
             shown = cur;
           };
-          const call = (msgs) => cliModelCall(model, msgs, [], turnUsage, { signal, onText, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId, loop: true });
+          const call = (msgs) => cliModelCall(model, msgs, [], turnUsage, { signal, onText, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId, loop: true, effort, silent });
           let r = await call(view);
           let d = parseReact(r.content || '', names);
           if (d.problem) { // one repair request, then the text is the answer
@@ -2259,7 +2943,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
             live.end(); live = null; // the thought was streamed; the tool cards follow (commitReply shows nothing more)
           }
         } else {
-          const r = await cliModelCall(model, view, tools, turnUsage, { signal, onText: (x) => { reply.content += x; live.text(x); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId, loop: true });
+          const r = await cliModelCall(model, view, tools, turnUsage, { signal, onText: (x) => { reply.content += x; live.text(x); }, onThink: live.think, sessionId: sessionId || rec?.id || '', turnId, loop: true, effort, silent });
           Object.assign(reply, r, { content: before + (r.content || '') });
         }
       } catch (e) { live?.stop(); live?.end(); live = null; throw e; }
@@ -2268,6 +2952,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     isLocal: () => /^(ollama|lmstudio|llamacpp|vllm|local)/.test(String(model?.provider || '')),
     notice: (kind, i) => {
+      if (silent) return;
       if (kind === 'net') {
         console.log(`\n${C.dim}(The connection dropped${i.said ? ' mid-reply' : ''}: trying again in ${Math.round(i.ms / 1000)}s${i.said ? ', going on from where it stopped' : ''}.)${C.reset}`);
         emit({ type: 'system', subtype: 'network_retry', wait_ms: i.ms, resumed: !!i.said, error: String(i.error?.message || i.error).slice(0, 200) });
@@ -2348,7 +3033,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     commitReply: (reply) => {
       live?.show(reply.content); live = null;
-      if (reply.content) emit({ type: 'assistant', text: reply.content });
+      if (!silent && reply.content) emit({ type: 'assistant', text: reply.content });
       assistantMsg = {
         role: 'assistant',
         content: reply.content || '',
@@ -2368,11 +3053,11 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     statusOnly: () => {},
     nudge: (text, o = {}) => {
-      if (!o.quiet && o.what) console.log(`${C.dim}(Comedy Harness: ${o.what})${C.reset}`);
+      if (!silent && !o.quiet && o.what) console.log(`${C.dim}(Comedy Harness: ${o.what})${C.reset}`);
       messages.push({ role: 'user', content: text, harness: true });
     },
     appendNote: (reply, note) => {
-      console.log(`${C.warn}${String(note).replace(/^\*|\*$/g, '')}${C.reset}`);
+      if (!silent) console.log(`${C.warn}${String(note).replace(/^\*|\*$/g, '')}${C.reset}`);
       reply.content = `${reply.content ? `${reply.content}\n\n` : ''}${note}`;
       if (assistantMsg && committed === reply) assistantMsg.content = reply.content;
       if (recMsg && committed === reply) { recMsg.content = reply.content; rec?.save?.(); }
@@ -2439,7 +3124,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     toolResult: (tc, r) => pushTool(tc, r),
     afterGroup: () => {},
     react: () => react, // on the JSON protocol (public/react.js)
-    stepLimit: (max) => console.log(`${C.warn}Stopped after ${max} steps (the most for one answer; --max-turns changes it). Say "continue" to go on.${C.reset}`),
+    stepLimit: (max) => { if (!silent) console.log(`${C.warn}Stopped after ${max} steps (the most for one answer; --max-turns changes it). Say "continue" to go on.${C.reset}`); },
   };
   try {
     // A helper's task is not the user's message: its tools and the guide it names, nothing searched or answered for it.
@@ -2451,26 +3136,38 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     await runTurnLoop(host, t);
   } catch (e) {
     live?.stop(); live?.end();
-    if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped.${C.reset}`); return; }
+    if (signal?.aborted || e?.name === 'AbortError') { console.log(`\n${C.warn}Stopped${C.reset}`); return; }
     throw e;
+  } finally {
+    if (turnSkill.thinkSet) cliEffortSet = turnSkill.thinkBefore;
+    cliHookCtx.skills = prevHookSkills;
+    // The turn ended while the chat was still in its worktree (no exit_worktree): its changes go on the branch, as
+    // a helper's do (delegate_task), and the working folder goes back, so no copy is left behind.
+    if (wt) {
+      const w = wt; wt = null; workspace = w.from;
+      const fin = await srv.finishHelperWorktree({ repo: w.repo, root: w.root, branch: w.branch, base: w.base, message: `Work from the chat "${rec?.session?.title || 'Chat'}"` }).catch((e) => ({ error: e.message }));
+      console.log(`${C.dim}(The turn ended in the worktree: ${fin.error ? `its changes could not be put on a branch (${fin.error}); they are still in ${w.root}` : fin.changed ? `its changes are committed on the branch ${fin.branch}, to merge or delete` : 'nothing was changed there, so the copy and its branch were removed'}.)${C.reset}`);
+    }
   }
-  if (signal?.aborted) { console.log(`${C.warn}Stopped.${C.reset}`); return; }
+  if (signal?.aborted) { console.log(`${C.warn}Stopped${C.reset}`); return; }
   // A turn that ended another way (a call that ends it, out of steps) still tells your Stop hooks (not waited for).
-  if (!helper && !t.stopHookRan) cliHooks('Stop', { session_id: rec?.id || 'cli', last_message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 20000) }, workspace).catch(() => {});
+  if (!helper && !t.stopHookRan) cliHooks('Stop', { session_id: rec?.id || 'cli', last_message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 20000) }, workspace, [...turnSkill.skills]).catch(() => {});
   // Not read in time: a message is the next one by itself, the rest goes with it.
   if (!helper) for (const x of cliSteerQueue.splice(0, cliSteerQueue.length)) { if (x.kind === 'message') cliUnread.push(x.text); else cliInjected.push(x); }
 }
-// The note for a reply done again goes with the user's latest message (a copy: the history is not changed).
+// The note for a reply done again (and today's date) goes with the user's latest message (a copy: the history is not changed).
 function addToLastUser(view, text) {
+  let target = -1;
   for (let i = view.length - 1; i >= 0; i--) {
-    const m = view[i];
-    if (m.role !== 'user') continue;
-    if (typeof m.content === 'string') view[i] = { ...m, content: `${m.content}\n\n${text}` };
-    else if (Array.isArray(m.content)) {
-      const k = m.content.findIndex((p) => p?.type === 'text');
-      view[i] = { ...m, content: k >= 0 ? m.content.map((p, j) => (j === k ? { ...p, text: `${p.text}\n\n${text}` } : p)) : [{ type: 'text', text }, ...m.content] };
-    }
-    return;
+    if (view[i].role === 'user' && !view[i].harness) { target = i; break; }
+    if (view[i].role === 'user' && target < 0) target = i;
+  }
+  if (target < 0) return;
+  const m = view[target];
+  if (typeof m.content === 'string') view[target] = { ...m, content: `${m.content}\n\n${text}` };
+  else if (Array.isArray(m.content)) {
+    const k = m.content.findIndex((p) => p?.type === 'text');
+    view[target] = { ...m, content: k >= 0 ? m.content.map((p, j) => (j === k ? { ...p, text: `${p.text}\n\n${text}` } : p)) : [{ type: 'text', text }, ...m.content] };
   }
 }
 // `comedy rea <file>` and /rea <file>: REA (Reverse Engineer Anything) says what the file or app folder is; an archive
@@ -2486,10 +3183,10 @@ async function cliUpgrade(opts) {
   const name = st.remote?.tag || 'A newer release';
   if (st.state === 'off') { console.log('The update check is off (Settings → General → Check for Updates).'); return 0; }
   if (st.state === 'current') { console.log(`${C.ok}Up to date${C.reset} ${C.muted}(${short(st.local?.commit)}, GitHub has no newer release)${C.reset}`); return 0; }
-  if (st.state === 'pending') { console.log(`${name} is out${commits}, but its checks haven't all finished${st.checks?.waiting?.length ? ` (${st.checks.waiting.join(', ')})` : ''}. Try again in a few minutes.`); return 0; }
+  if (st.state === 'pending') { console.log(`${name} is out${commits}, but its checks haven’t all finished${st.checks?.waiting?.length ? ` (${st.checks.waiting.join(', ')})` : ''}. Try again in a few minutes.`); return 0; }
   if (st.state === 'failed') { console.log(`${C.bad}Not updating:${C.reset} ${name} is out${commits}, but a check failed (${(st.checks?.failed || []).join(', ')}).`); return 1; }
   if (st.state === 'diverged') { console.log(`This copy has commits that ${name} doesn’t, and ${name} has new ones too. Merge or rebase by hand.`); return 1; }
-  if (st.state !== 'available') { console.log(`Couldn’t check for updates${st.reason === 'offline' ? ': there is no internet connection' : st.error ? `: ${st.error}` : ''}.`); return 1; }
+  if (st.state !== 'available') { console.log(`Couldn’t check for updates${st.reason === 'offline' ? ': there is no internet connection' : st.error ? `: ${st.error}` : ''}`); return 1; }
   if (st.mode === 'release' && st.plan) {
     const { tag, asset, sumsAsset } = st.plan;
     const mb = asset.size ? `${(asset.size / (1024 * 1024)).toFixed(1)} MB` : 'unknown size';
@@ -2499,10 +3196,10 @@ async function cliUpgrade(opts) {
     if (!ok) {
       if (!process.stdin.isTTY) { console.log('Run it with --yes to download and verify without asking.'); return 1; }
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      ok = await askOn(rl)(`Download and verify ${asset.name} (${mb}) from GitHub Releases? [y/N] `);
+      ok = await askOn(rl)(`Download and verify ${asset.name} (${mb}) from GitHub Releases? (y/N): `);
       rl.close();
     }
-    if (!ok) { console.log('Not downloaded.'); return 0; }
+    if (!ok) { console.log('Not downloaded'); return 0; }
     try {
       const done = await srv.confirmReleaseUpdate({ confirm: true, tag });
       console.log(`${C.ok}Verified SHA-256${C.reset} (${done.sha256.slice(0, 16)}…)`);
@@ -2516,10 +3213,10 @@ async function cliUpgrade(opts) {
   if (!ok) {
     if (!process.stdin.isTTY) { console.log('Run it with --yes to update without asking.'); return 1; }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    ok = await askOn(rl)(`Update now? It closes the desktop app, gets ${name}, installs and rebuilds. [y/N] `);
+    ok = await askOn(rl)(`Update now? It closes the desktop app, gets ${name}, installs and rebuilds. (y/N): `);
     rl.close();
   }
-  if (!ok) { console.log('Not updated.'); return 0; }
+  if (!ok) { console.log('Not updated'); return 0; }
   const src = st.local.source;
   const r = process.platform === 'win32'
     ? spawnSync('cmd.exe', ['/d', '/c', 'update.bat', 'pull'], { cwd: src, stdio: 'inherit', env: { ...process.env, ...releaseEnv(st.remote) } })
@@ -2556,7 +3253,7 @@ async function cliSetupIde(args, opts) {
       const ext = extensionInstallCommand(t);
       if (!ext || dry) { console.log(`  ${C.faint}○${C.reset} ${t.name}: ${t.notes}`); continue; }
       const rl = !opts.yes && process.stdin.isTTY ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
-      const ok = opts.yes ? false : rl ? await askOn(rl)(`${t.name} needs the "${t.needsExtension}" extension (a download from its marketplace, about 1 MB). Install it? [y/N] `) : false;
+      const ok = opts.yes ? false : rl ? await askOn(rl)(`${t.name} needs the “${t.needsExtension}” extension (a download from its marketplace, about 1 MB). Install it? (y/N): `) : false;
       rl?.close();
       if (!ok) { console.log(`  ${C.faint}○${C.reset} ${t.name}: skipped (needs the ${t.needsExtension} extension)`); continue; }
       const r = spawnSync(ext.command, ext.args, { stdio: 'inherit', shell: process.platform === 'win32' && /.(cmd|bat)$/i.test(ext.command) });
@@ -2632,7 +3329,7 @@ async function cliPlugin(opts, workspace) {
     if (sub === 'update') src = reg.list().find((p) => p.name === src)?.source || '';
     if (!src) { console.error(`Usage: comedy plugin ${sub} <${sub === 'update' ? 'name' : 'source'}>`); process.exitCode = 1; return; }
     const k = sourceKind(src);
-    if (k.download && !(await ask(`${C.warn}Getting ${src} downloads it (${k.kind}). Continue? (y/N): ${C.reset}`))) { console.log('Not installed.'); return; }
+    if (k.download && !(await ask(`${C.warn}Getting ${src} downloads it (${k.kind}). Continue? (y/N): ${C.reset}`))) { console.log('Not installed'); return; }
     let wantSha = opts.sha256 || '';
     if (!wantSha) {
       for (const mk of reg.marketplaces()) {
@@ -2647,20 +3344,20 @@ async function cliPlugin(opts, workspace) {
     try {
       const pv = reg.preview(got.dir);
       console.log(`${C.bold}${pv.name}${C.reset} ${pv.version}${pv.description ? ` — ${pv.description}` : ''}`);
-      if (got.sha256) console.log(`  sha256: ${got.sha256}${got.verified ? ` ${C.ok}(verified)${C.reset}` : ''}`);
+      if (got.sha256) console.log(`  SHA-256: ${got.sha256}${got.verified ? ` ${C.ok}(verified)${C.reset}` : ''}`);
       if (pv.parts) for (const [label, items] of [['commands', pv.parts.commands.map((c) => c.name)], ['skills', pv.parts.skills], ['helper agents', pv.parts.agents], ['MCP servers', pv.parts.mcpServers.map(([n, c]) => `${n} (${c.url || [c.command, ...(c.args || [])].join(' ')})`)], ['mods', pv.parts.mods.map((x) => x.name)]]) if (items.length) console.log(`  ${label}: ${items.join(', ')}`);
-      if (pv.parts?.hooksFile) console.log(`  hooks: ${pv.parts.hooksFile}`);
+      if (pv.parts?.hooksFile) console.log(`  Hooks: ${pv.parts.hooksFile}`);
       if (pv.server) console.log(`  MCP Server: ${[pv.server.command, ...(pv.server.args || [])].join(' ')}`);
       if (Object.keys(pv.userConfig || {}).length) console.log(`${C.dim}  It asks for settings (${Object.keys(pv.userConfig).join(', ')}): set them in Customizations → Plugins after installing.${C.reset}`);
-      if (!(await ask(`Install ${pv.name}? Its hooks and MCP servers run commands on this PC while it is on. (y/N): `))) { console.log('Not installed.'); return; }
+      if (!(await ask(`Install ${pv.name}? Its hooks and MCP servers run commands on this PC while it is on. (y/N): `))) { console.log('Not installed'); return; }
       const done = await reg.install(got.dir, { source: src, sha256: got.sha256 || '' });
       srv.pluginsChanged();
-      console.log(`${C.ok}Installed ${done.name}.${C.reset}`);
+      console.log(`${C.ok}Installed ${done.name}${C.reset}`);
     } catch (e) { console.error(e.message); process.exitCode = 1; } finally { await got.cleanup(); }
     return;
   }
-  if (sub === 'remove' || sub === 'uninstall') { console.log((await reg.remove(rest[0] || '')) ? `Removed ${rest[0]}.` : `No plugin called ${rest[0]}.`); return; }
-  if (sub === 'enable' || sub === 'disable') { console.log(reg.setEnabled(rest[0] || '', sub === 'enable') ? `${rest[0]} is ${sub === 'enable' ? 'on' : 'off'}.` : `No plugin called ${rest[0]}.`); return; }
+  if (sub === 'remove' || sub === 'uninstall') { console.log((await reg.remove(rest[0] || '')) ? `Removed ${rest[0]}` : `No plugin called ${rest[0]}`); return; }
+  if (sub === 'enable' || sub === 'disable') { console.log(reg.setEnabled(rest[0] || '', sub === 'enable') ? `${rest[0]} is ${sub === 'enable' ? 'on' : 'off'}.` : `No plugin called ${rest[0]}`); return; }
   if (sub === 'market' || sub === 'marketplace') {
     if (rest[0] === 'add') {
       const src = rest.slice(1).join(' ');
@@ -2812,13 +3509,25 @@ async function main() {
   let workspace = opts.dir || srv.settings.defaultWorkspace || process.env.COMEDY_ENGINE_CWD || process.cwd(); // (an engine session's thread cannot chdir: lib/runtime/engine.js)
   if (opts.unknown.length) { console.error(`Unknown option${opts.unknown.length > 1 ? 's' : ''}: ${opts.unknown.join(' ')} (comedy --help lists them).`); process.exit(2); }
 
-  if (cmd === 'sessions') { await cliListChats(workspace, null, { archived: !!opts.archived, all: !!opts.all }); return; }
+  if (cmd === 'schedule' || cmd === 'automations') {
+    const r = await cliManageAutomations(opts.rest, { yes: !!opts.yes });
+    process.exit(r.ok ? 0 : 1);
+  }
+  if (cmd === 'memory') {
+    const r = await cliManageMemory(opts.rest, { workspace, category: opts.category || '', project: !!opts.project, yes: !!opts.yes, useStdin: !!opts.stdin });
+    process.exit(r.ok ? 0 : 1);
+  }
+  if (cmd === 'sessions') {
+    const r = await cliManageSessions(opts.rest, { workspace, all: !!opts.all, archived: !!opts.archived });
+    process.exit(r.ok ? 0 : 1);
+  }
   if (cmd === 'rewind') {
     const list = await cliChatsIn(workspace);
     const id = opts.rest[0] ? ((await srv.readSession(opts.rest[0])) || list.find((x) => x.id.startsWith(opts.rest[0])))?.id : list[0]?.id;
     if (!id) { console.log('No chat to rewind in this folder (comedy sessions lists them).'); return; }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    await cliRewind(id, askTextOn(rl, { pipe: true }), askOn(rl));
+    const rwArg = [opts.rest[1] || '', opts.rewindMode || '', opts.force ? '--force' : ''].filter(Boolean).join(' ');
+    await cliRewind(id, askTextOn(rl, { pipe: true }), askOn(rl), { arg: rwArg });
     rl.close();
     return;
   }
@@ -2849,7 +3558,7 @@ async function main() {
     if (opts.rest[0] === 'install') {
       const missing = status().tools.filter((t) => t.state === 'missing' || t.state === 'failed');
       if (!missing.length) { console.log('Nothing is missing.'); list(); process.exit(0); }
-      if (!opts.yes && process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(`${C.warn}This downloads ${missing.map((t) => t.name).join(', ')} into Comedy Harness's data folder. Continue? (y/N): ${C.reset}`); rl.close(); if (!ok) process.exit(0); }
+      if (!opts.yes && process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(`${C.warn}This downloads ${missing.map((t) => t.name).join(', ')} into Comedy Harness’s data folder. Continue? (y/N): ${C.reset}`); rl.close(); if (!ok) process.exit(0); }
       console.log('Installing…');
       const r = await srv.ensureCodeTools(srv.DATA, { settingsLsp: srv.settings.lspServers });
       for (const x of r.results) console.log(`  ${x.name}: ${x.ok ? `installed ${x.version || ''}`.trim() : `failed: ${x.error}`}`);
@@ -2876,7 +3585,7 @@ async function main() {
     if (sub && !['index', 'rebuild', 'status'].includes(sub)) { console.log('Usage: comedy codegraph [index|rebuild]'); process.exit(2); }
     const show = (st) => {
       console.log(`CodeGraph: ${st.found ? `installed${st.version ? ` (${st.version})` : ''}` : 'not installed'}`);
-      if (!st.project) { console.log('  No project folder here.'); return; }
+      if (!st.project) { console.log('  No project folder here'); return; }
       const p = st.project;
       console.log(`  ${p.root}: ${p.indexed ? `indexed · ${p.files} files, ${p.nodes} nodes${p.languages.length ? ` · ${p.languages.join(', ')}` : ''}` : 'not indexed (comedy codegraph index)'}`);
       if (p.indexed && p.pending) console.log(`  ${p.pending} changed file${p.pending === 1 ? '' : 's'} since the last index.`);
@@ -2909,13 +3618,13 @@ async function main() {
     }
     if (sub === 'test' && opts.rest[1]) {
       const e = (srv.settings.environments || []).find((x) => x.id === opts.rest[1] || x.name.toLowerCase() === opts.rest[1].toLowerCase());
-      if (!e) { console.error(`Environment "${opts.rest[1]}" not found.`); process.exit(1); }
+      if (!e) { console.error(`Environment “${opts.rest[1]}” not found`); process.exit(1); }
       const r = await testEnvironment(e);
       console.log(`${r.ok ? `${C.ok}OK${C.reset}` : `${C.bad}FAILED${C.reset}`}: ${r.message}`);
       process.exit(r.ok ? 0 : 1);
     }
     const list = (srv.settings.environments || []).filter((e) => !e.archived);
-    if (!list.length) console.log('No saved environments yet. Run `comedy env discover` or add them in the app.');
+    if (!list.length) console.log('No saved environments yet. Run comedy env discover, or add them in the app.');
     for (const e of list) console.log(`  ${e.id}  [${e.type}]  ${e.name}${srv.settings.defaultEnvironmentId === e.id ? ' (default)' : ''}  ->  ${e.workspace}`);
     process.exit(0);
   }
@@ -2958,7 +3667,7 @@ async function main() {
     const at = (k) => { const i = rawArgs.indexOf(k); return i >= 0 ? rawArgs[i + 1] || '' : ''; };
     let files = listSpecs(root);
     if (pick) files = files.filter((f) => path.basename(f).toLowerCase().replace(/\.test\.md$/, '') === pick.toLowerCase().replace(/\.test\.md$/, ''));
-    if (!files.length) { console.log(pick ? `No spec "${pick}" in ${path.join(root, '.comedy', 'tests')}.` : `No specs in ${path.join(root, '.comedy', 'tests')} (name.test.md).`); process.exit(1); }
+    if (!files.length) { console.log(pick ? `No spec “${pick}” in ${path.join(root, '.comedy', 'tests')}` : `No specs in ${path.join(root, '.comedy', 'tests')} (name.test.md).`); process.exit(1); }
     try {
       const run = await runSpecs(files, { base: at('--base'), headed: rawArgs.includes('--headed'), onStep: (t, s, ok) => process.stdout.write(ok ? `${C.ok}.${C.reset}` : `${C.bad}x${C.reset}`) });
       console.log(`\n${e2eReport(run, (f) => path.relative(root, f))}`);
@@ -2981,7 +3690,7 @@ async function main() {
     if (sub === 'cleanup') {
       const r = cleanupSandboxGrants(srv.DATA, { forceAll: true });
       if (r.errors.length) { console.error(`Some folders couldn’t be cleaned: ${r.errors.join('; ')}`); process.exit(1); }
-      console.log(r.cleaned.length ? `Removed sandbox ACL grants from ${r.cleaned.length} folder(s).` : 'No tracked sandbox folder grants to remove.');
+      console.log(r.cleaned.length ? `Removed sandbox ACL grants from ${r.cleaned.length} folder${r.cleaned.length === 1 ? '' : 's'}.` : 'No tracked sandbox folder grants to remove.');
       process.exit(0);
     }
     if (sub === 'test') {
@@ -3002,14 +3711,14 @@ async function main() {
   if (cmd === 'browser') {
     const sub = opts.rest[0] || 'status';
     if (sub === 'setup') {
-      try { const r = setupBridge({ data: srv.DATA, root: srv.ROOT, node: systemNode() }); console.log(`Set up for ${r.registered.join(', ') || 'no browser'}.\nNow, in the browser's extensions page (chrome://extensions or edge://extensions), turn on Developer mode, click "Load unpacked" and choose:\n  ${r.extensionDir}\nThen restart the browser. The app must be running for the AI to use it.`); process.exit(0); }
+      try { const r = setupBridge({ data: srv.DATA, root: srv.ROOT, node: systemNode() }); console.log(`Set up for ${r.registered.join(', ') || 'no browser'}.\nNow, in the browser’s extensions page (chrome://extensions or edge://extensions), turn on Developer mode, click “Load unpacked” and choose:\n  ${r.extensionDir}\nThen restart the browser. The app must be running for the AI to use it.`); process.exit(0); }
       catch (e) { console.error(e.message); process.exit(1); }
     }
     if (sub === 'remove') { removeBridge({ data: srv.DATA }); console.log('Removed. Remove the extension in the browser too.'); process.exit(0); }
     const info = bridgeInfo({ data: srv.DATA });
     let live = null;
     try { const port = JSON.parse(fs.readFileSync(path.join(srv.DATA, 'browser-bridge.json'), 'utf8')).port; live = await (await fetch(`http://127.0.0.1:${port}/api/userbrowser/status`, { headers: { 'x-comedy': '1' }, signal: AbortSignal.timeout(3000) })).json(); } catch { /* the app is not running */ }
-    console.log(info.setup ? `Set up. Extension folder: ${info.extensionDir}` : 'Not set up (comedy browser setup).');
+    console.log(info.setup ? `Set up. Extension folder: ${info.extensionDir}` : 'Not set up (comedy browser setup)');
     console.log(live ? (live.connected ? `Connected: ${live.browsers.map((b) => b.browser).join(', ')}` : 'The app is running; no browser is connected.') : 'The app isn’t running (the AI uses your browser through the app).');
     process.exit(0);
   }
@@ -3055,9 +3764,18 @@ async function main() {
     process.exit(0);
   }
   if (cmd === 'setup-ide') { process.exit(await cliSetupIde(rawArgs.slice(1), opts)); }
-  // comedy models [--json]: every model this PC can use now (Ollama's, then each cloud provider with a key), the
-  // list an IDE's model picker gets over ACP (lib/acp.js).
+  // comedy models [list | local | pull <name> | delete <name> | unload <name>] [--json]: every model this PC can use
+  // now (Ollama's with size and loaded status, then local servers and cloud providers), plus Ollama model management.
   if (cmd === 'models') {
+    const sub = String(opts.rest[0] || '').toLowerCase();
+    if (['local', 'ollama', 'pull', 'download', 'delete', 'rm', 'remove', 'unload'].includes(sub)) {
+      const r = await cliManageOllama(opts.rest, { yes: !!opts.yes });
+      process.exit(r.ok ? 0 : 1);
+    }
+    if (sub && sub !== 'list' && sub !== 'ls') {
+      console.error('Usage: comedy models [list | local | pull <name> | delete <name> | unload <name>] [--json]');
+      process.exit(1);
+    }
     const cat = await srv.modelCatalog();
     if (opts.format === 'json') realStdout(`${JSON.stringify(cat)}\n`);
     else {
@@ -3065,20 +3783,31 @@ async function main() {
       for (const m of cat.models) {
         if (m.providerName !== last) { last = m.providerName; console.log(`${C.bold}${last}${C.reset}`); }
         const ref = `${m.provider}:${m.name}`;
-        console.log(`  ${ref === cat.current ? `${C.accent}●${C.reset}` : ' '} ${ref}${m.label && m.label !== m.name ? ` ${C.muted}(${m.label})${C.reset}` : ''}${m.info ? ` ${C.muted}${m.info}${C.reset}` : ''}`);
+        const sizeStr = m.provider === 'ollama' && m.size ? cliFmtBytes(m.size) : '';
+        const loadStr = m.provider === 'ollama' ? (m.loaded ? ` · ${C.ok}loaded${C.reset}` : ` · ${C.dim}not loaded${C.reset}`) : '';
+        const extra = [m.info, sizeStr].filter(Boolean).join(' · ');
+        console.log(`  ${ref === cat.current ? `${C.accent}●${C.reset}` : ' '} ${ref}${m.label && m.label !== m.name ? ` ${C.muted}(${m.label})${C.reset}` : ''}${extra ? ` ${C.muted}${extra}${C.reset}` : ''}${loadStr}`);
       }
-      if (!cat.models.length) console.log('No models yet: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).');
+      if (!cat.models.length) console.log('No models yet: start Ollama or add a cloud key (comedy keys add <provider>).');
       for (const [p, e] of Object.entries(cat.errors || {})) console.log(`${C.muted}${p}: ${e}${C.reset}`);
     }
     process.exit(0);
   }
-  // comedy providers check [provider[:model] …] [--effort …] [--json]: one real two-step turn per cloud provider that
-  // has a key (public/providercheck.js, roadmap Step 20), through the CLI's own stream readers. It sends real requests:
-  // a few thousand tokens per provider.
+  // comedy keys [list [--all] | add <provider> | remove <provider>]: manage sealed API keys without opening the app.
+  if (cmd === 'keys') {
+    const r = await cliManageKeys(opts.rest, { all: !!opts.all, yes: !!opts.yes });
+    process.exit(r.ok ? 0 : 1);
+  }
+  // comedy providers [list | add <provider> | remove <provider> | check [provider[:model] …]]: manage provider API keys,
+  // or run `check` (one real two-step turn per cloud provider that has a key, public/providercheck.js).
   if (cmd === 'providers') {
-    const pc = await import('./public/providercheck.js');
     const [sub = 'check', ...names] = opts.rest;
-    if (sub !== 'check') { console.log('Usage: comedy providers check [provider[:model] …] [--effort off|low|medium|high] [--json]'); process.exit(1); }
+    if (['list', 'ls', 'add', 'set', 'set-key', 'remove', 'rm', 'delete', 'clear', 'clear-key'].includes(String(sub).toLowerCase())) {
+      const r = await cliManageKeys([sub, ...names], { all: !!opts.all, yes: !!opts.yes });
+      process.exit(r.ok ? 0 : 1);
+    }
+    const pc = await import('./public/providercheck.js');
+    if (sub !== 'check') { console.log('Usage: comedy providers [list [--all] | add <provider> | remove <provider> | check [provider[:model] …]]'); process.exit(1); }
     if (opts.effort) cliEffortSet = opts.effort;
     const keyed = (id) => { const t = srv.cloudTarget(id); return !t.error && !t.p?.local && !t.p?.keyOptional; };
     const wanted = names.length
@@ -3135,7 +3864,10 @@ async function main() {
     return;
   }
 
-  if (cmd === 'mcp' && opts.rest[0] === 'serve') return mcpServe(workspace, opts.yes ? 'all' : normalizePerm(opts.perm));
+  if (cmd === 'mcp' && opts.rest[0] === 'serve') {
+    if (opts.rules?.length) srv.setFlagRules(opts.rules); // --allow / --ask / --deny for this server's calls
+    return mcpServe(workspace, opts.yes ? 'all' : normalizePerm(opts.perm));
+  }
   if (cmd === 'mcp') { // MCP servers: the list, or connect (start one now; for a project's .mcp.json server, allow it)
     const [sub, ...rest] = opts.rest;
     const name = rest.join(' ').trim();
@@ -3143,7 +3875,7 @@ async function main() {
       let ok = true;
       if (srv.mcpWouldDownload({ action: 'connect', name }, workspace) && srv.settings.permissions?.askBeforeDownload !== false) {
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-        ok = await askOn(rl)(`${C.bad}[DOWNLOAD DETECTED] Starting "${name}" may download it the first time. Connect? (y/N): ${C.reset}`);
+        ok = await askOn(rl)(`${C.bad}[DOWNLOAD DETECTED] Starting “${name}” may download it the first time. Connect? (y/N): ${C.reset}`);
         rl.close();
       }
       if (ok) { try { console.log((await srv.tools.manage_mcp({ action: 'connect', name }, workspace, { onChunk: (t) => process.stdout.write(t) })).text); } catch (e) { console.error(e.message); } }
@@ -3172,10 +3904,10 @@ async function main() {
         for (const r of list) console.log(`${r.id}  ${r.status.padEnd(8)} ${cliAgo(r.started)}  ${r.title}${r.branch ? `  (branch ${r.branch})` : ''}${r.status !== 'running' && r.result ? `\n    ${C.dim}${r.result.split('\n')[0].slice(0, 120)}${C.reset}` : ''}`);
       } else if (sub === 'logs' || sub === 'log') console.log(bgLog(srv.DATA, id, 400) || '(nothing yet)');
       else if (sub === 'attach' || sub === 'follow') { for await (const line of followBg(srv.DATA, id)) console.log(line); }
-      else if (sub === 'stop' || sub === 'kill') { stopBg(srv.DATA, id); console.log(`Stopped ${id}.`); }
-      else if (sub === 'rm' || sub === 'remove') { removeBg(srv.DATA, id); console.log(`Removed ${id}.`); }
-      else if (sub === 'respawn') { const r = await respawnBg(srv.DATA, id, { cli: self }); console.log(`Started again as ${r.id}.`); }
-      else console.log('Use: comedy agents [list | logs <id> | attach <id> | stop <id> | respawn <id> | rm <id>]');
+      else if (sub === 'stop' || sub === 'kill') { stopBg(srv.DATA, id); console.log(`Stopped ${id}`); }
+      else if (sub === 'rm' || sub === 'remove') { removeBg(srv.DATA, id); console.log(`Removed ${id}`); }
+      else if (sub === 'respawn') { const r = await respawnBg(srv.DATA, id, { cli: self }); console.log(`Started again as ${r.id}`); }
+      else console.log('Usage: comedy agents [list | logs <id> | attach <id> | stop <id> | respawn <id> | rm <id>]');
     } catch (e) { console.error(e.message); process.exitCode = 1; }
     srv.stopRea(); srv.stopMcp();
     process.exit(process.exitCode || 0);
@@ -3184,10 +3916,11 @@ async function main() {
   if ((cmd === 'run' || opts.print) && !opts.bg && opts.inputFormat === 'stream-json') useJsonOutput('stream-json');
   const askedMode = String(opts.mode || '').toLowerCase();
   let mode = ['agent', 'plan', 'goal', 'boost', 'chat'].includes(askedMode) || modeFor(workspace, askedMode) ? askedMode : 'agent';
-  if (opts.mode && mode !== askedMode) console.log(`${C.warn}Unknown mode "${opts.mode}": using agent (agent, plan, goal, boost, chat, or a custom mode from .comedy/modes/*.md).${C.reset}`);
+  if (opts.mode && mode !== askedMode) console.log(`${C.warn}Unknown mode “${opts.mode}”: using agent (agent, plan, goal, boost, chat, or a custom mode from .comedy/modes/*.md).${C.reset}`);
   if (opts.effort) cliEffortSet = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let perm = opts.yes ? 'all' : normalizePerm(opts.perm); // --yes: like Turbo (downloads still ask)
   CLI_PROFILE = opts.profile || '';
+  PERM_TOOL = opts.permTool || '';
   cliStyle = OUTPUT_STYLES[srv.settings.outputStyle] ? srv.settings.outputStyle : ''; // Settings → General → Output Style
   if (CLI_PROFILE === 'restricted' && perm !== 'ask' && perm !== 'reads') perm = 'sandbox'; // files stay in the folder; never Turbo
   if (opts.rules?.length) srv.setFlagRules(opts.rules); // this run's own permission rules
@@ -3233,6 +3966,7 @@ async function main() {
   const modeDef = modeFor(workspace, mode);
   if (modeDef?.preset && !opts.perm && !opts.yes && CLI_PROFILE !== 'restricted') perm = modeDef.preset;
   if (modeDef?.model && !opts.model && !resumed) { const mm = modelFromRef(modeDef.model); if (mm) model = mm; }
+  if (model) model = await cliWithVision(model); // the chat's model knows whether it sees, as the app's does
   // Workspace trust check (Step 38): prompt once on interactive start in an unknown folder before loading project configs.
   if (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) {
     if (opts.trust) {
@@ -3273,6 +4007,7 @@ async function main() {
   let cust = srv.discoverCustomizations(workspace);
   await loadCliRea();
   if (!CLI_PROFILE) await loadCliMcp(workspace);
+  if (!CLI_PROFILE) loadCliMcpPrompts(workspace); // (in the background: a slow server doesn't hold up the start)
   if (!CLI_PROFILE) await loadCliExtensions(workspace);
   let rec = null;
   // The project's notes in Obsidian (lib/projectnotes.js), as the app keeps them: a brief in the prompt before each
@@ -3302,12 +4037,27 @@ async function main() {
       if (r.created) console.log(`${C.dim}Started notes for ${r.project.name} in Obsidian (${r.project.rel}).${C.reset}`);
     } catch { /* best-effort: the job itself is done */ }
   };
+  // The built-in vision rule (public/plugins/vision.js), added as the app adds it (hasBlindSight / hasCompanionSight
+  // in public/app.js): once a picture in this chat has a vision report, a blind model gets the honesty rule and a
+  // model that sees gets the double-source rule. forModel: this turn's model (the router may have picked another).
+  const cliVisionRuleLine = (forModel) => {
+    const native = supportsVision(forModel);
+    const msgs = rec?.session?.messages || [];
+    const hasSight = msgs.some((m) => (m.role === 'user' && (m.attachments || []).some((a) => (native ? (a.sightCompanion || a.sight) : a.sight))) || m.shotSight);
+    return hasSight ? visionRule({ native }) : '';
+  };
   // Rebuilt every turn: /mode can change the mode, and the app-shipping rule depends on it (and on what was asked).
   // heard: the hidden plugins found a pun or a joke in this message. Local models get the joke guides only then,
   // and the short shipping rule: a short prompt is what makes them use their tools (see leanAgentPrompt in app.js).
-  const sysPromptFor = (text, heard = false) => {
-    const local = model?.provider === 'ollama';
+  const sysPromptFor = (text, heard = false, forModel = model) => {
+    const local = forModel?.provider === 'ollama';
+    const lean = local && mode !== 'chat';
+    const visionLine = cliVisionRuleLine(forModel);
     const agent = !['chat', 'plan'].includes(mode); // these modes have package_app
+    const pcEnv = mode === 'chat' ? '' : `\nEnvironment: ${envLine(process.platform, srv.pcTools())}.`;
+    const canWrite = cliModeTools(mode, workspace, { rec }).some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.name));
+    const copyLine = canWrite ? (local && agent ? COPY_RULE_LEAN : COPY_RULE) : '';
+    const toneLine = !lean || toneNote(text) ? TONE_GUIDE : '';
     // The shipping rule comes with a request to build an app (the harness checks it too); guides and extra tools are
     // named, not pasted: the model loads them with find_guide / find_tool (or calls a tool by name) when it needs them.
     const building = isBuildRequest(text);
@@ -3317,12 +4067,12 @@ async function main() {
 ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${WRAP_RULE}\n${DATA_RULE}`}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${UNDO_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${local ? GIT_RULE_LEAN : GIT_RULE}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
       : mode === 'plan' ? `\n${BUGFIX_RULE_PLAN}\n` : `\n${BUGFIX_RULE_CHAT}\n`;
     // Look things up instead of giving up (public/lookup.js), and Big Brain's thinking aid for shallow thinkers.
-    const lookup = `${cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : ''}${cliModeTools(mode, workspace).some((t) => t.name === 'calculate') ? `${local ? CALC_RULE_LEAN : CALC_RULE}\n` : ''}`;
-    const brain = cliWeak(model) ? `${brainRule({ lean: local && agent })}\n` : '';
+    const lookup = `${cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : ''}${cliModeTools(mode, workspace, { rec }).some((t) => t.name === 'calculate') ? `${local ? CALC_RULE_LEAN : CALC_RULE}\n` : ''}`;
+    const brain = cliWeak(forModel) ? `${brainRule({ lean: local && agent })}\n` : '';
     const ui = !!text && text.length < 4000 && (UI_REQUEST_RE.test(text) || BUILD_APP_RE.test(text));
     const names = CLI_PROFILE === 'safe' ? [] : cust.skills.filter((s) => s.enabled && s.autoinvoke !== false).map((s) => s.name);
     const hints = [ui && 'good-ui', building && 'update-and-installer', /\b(tests?|pytest|jest|vitest|failing)\b/i.test(text) && 'honest-testing', /\b(whole|entire|this)\s+(project|codebase|repo)\b/i.test(text) && 'big-projects', REA_WORDS.test(text) && 'reverse-engineer-anything'].filter((n) => n && names.includes(n));
-    const later = (mode === 'chat' ? [] : cliModeTools(mode, workspace)).filter((t) => !CLI_CORE.has(t.name) && !cliActive.has(t.name));
+    const later = (mode === 'chat' ? [] : cliModeTools(mode, workspace, { rec })).filter((t) => !CLI_CORE.has(t.name) && !cliActive.has(t.name));
     const find = mode === 'chat' || cliReact ? '' : `${later.length ? `More tools load when you call them by name (or search with find_tool; with no query it lists every tool you have): ${cliCatalog(later)}.\n` : ''}Step-by-step guides load with find_guide when a job needs one: ${names.join(', ')}.${hints.length ? ` This task calls for ${hints.map((h) => `"${h}"`).join(' and ')}: load ${hints.length > 1 ? 'them' : 'it'} with find_guide before you start.` : ''}\n`; // (a ReAct model has only its everyday set: the JSON protocol lists them, no catalog to load from)
     // What the app's agents get too: the mode's own line, teamwork, the memories, the project's rules files and the
     // user's custom instructions (before, the terminal knew none of them).
@@ -3331,6 +4081,10 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
       : mode === 'boost' ? 'BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.'
         : cm ? `CUSTOM MODE "${cm.name}" ACTIVE${cm.description ? `: ${cm.description}` : ''}.` : '';
     const team = agent && !local && (!cm || modeAllowsTool(cm, 'delegate_task')) ? 'Teamwork: for a large job with independent parts, give a part to a helper with delegate_task (complete instructions in the task text).' : '';
+    // The project's own helper agents (.comedy/agents/*.md), by name and what they are for, so the model knows they
+    // exist (the app lists them in modeNotes, public/app.js).
+    const helpers = !CLI_PROFILE && agent && (!cm || modeAllowsTool(cm, 'delegate_task')) ? srv.agentsFor(workspace) : [];
+    const helpersLine = helpers.length ? `Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.` : '';
     const memPick = CLI_PROFILE ? { items: [], omitted: 0 } : selectMemoriesForPrompt(cliMemories(workspace), text, { workspace });
     const memText = memPick.items.length ? formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }) : '';
     const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
@@ -3338,17 +4092,17 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
     const extraFoldersLine = rec?.session?.addedFolders?.length ? `Extra folders added to this chat (you may read files inside them with full paths): ${rec.session.addedFolders.join(', ')}.` : '';
     const styleLine = OUTPUT_STYLES[cliStyle] || '';
-    const extras = [modeLine, cm?.body, team, memText, notes.brief, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
+    const extras = [modeLine, cm?.body, helpersLine, team, memText, notes.brief, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
     return `You are Comedy Harness CLI, an expert AI coding & research agent.
-Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}
+Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}${pcEnv}
 ${srv.settings.permissions?.askBeforeDownload !== false
     ? 'Installing or downloading (npm install, pip install, winget, curl -o, git clone, ollama pull): when the task needs it, run the command. Comedy Harness stops and asks the user to approve it before anything downloads, so do not ask in chat first, and never try to get around it. If the user says no, stop and tell them what is missing. ' + DOWNLOAD_FOLDER_RULE
     : 'IMPORTANT: Always ask the user before downloading any file, package, or binary.'} Never attempt to bypass CAPTCHAs.
 ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools: true, internet: cliWebOn(), folder: true, cli: true })}\n` : ''}
 ${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}
-${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
-${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${scratchRule(srv.scratchDirFor(CLI_RUN.chatId || 'cli'), local)}\n${local ? NOTES_RULE_LEAN : NOTES_RULE}\n`}${ratioInfo(cliRatio) || !local ? `${ratioPromptLine(cliRatio)}\n` : ''}
-${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}`;
+${toneLine ? `${toneLine}\n` : ''}${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
+${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${scratchRule(srv.scratchDirFor(CLI_RUN.chatId || 'cli'), local)}\n${local ? NOTES_RULE_LEAN : NOTES_RULE}\n`}${copyLine ? `${copyLine}\n` : ''}${ratioInfo(cliRatio) || !local ? `${ratioPromptLine(cliRatio)}\n` : ''}
+${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}${visionLine ? `\n\n${visionLine}` : ''}`;
   };
   // The hidden plugins read each message with what was said before it (the user's own words, not the notes).
   const said = [];
@@ -3358,7 +4112,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     // Files the message names that are in the working folder (server.js namedFiles): a note, so "math.js" is read,
     // not looked up on the web as the mathjs library.
     cliLocalNote = srv.namedFilesNote(srv.namedFiles(workspace, text));
-    const content = [text, read.note, read.brain, /\brea\b/i.test(text) && CLI_REA_NOTE, MCP_WORDS.test(text) && mcpNote(cliMcpSummary(), { canManage: !['chat', 'plan'].includes(mode) }), cliLocalNote].filter(Boolean).join('\n\n');
+    const tNote = toneNote(text);
+    const content = [text, tNote, read.note, read.brain, /\brea\b/i.test(text) && CLI_REA_NOTE, MCP_WORDS.test(text) && mcpNote(cliMcpSummary(), { canManage: !['chat', 'plan'].includes(mode) }), cliLocalNote].filter(Boolean).join('\n\n');
     return { content, joke: read.turn, heard: read.joking }; // the joke and wordplay rules: only on a message tagged /j
   };
   const jokeGuide = JOKE_GUIDE; // the longer guide to how jokes work, on joke turns only
@@ -3380,12 +4135,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   }, { types: ['sleep.started'] });
   const messages = [{ role: 'system', content: sysPromptFor('') }];
   if (resumed) {
-    messages.push(...cliHistory(resumed, model));
+    messages.push(...(await cliHistory(resumed, model)));
     for (const m of resumed.messages || []) if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: m.content });
     if (resumed.summary) cliSummary = resumed.summary;
     if (ratioInfo(resumed.mediaRatio)) cliRatio = resumed.mediaRatio;
     Object.assign(cliKept, { asked: resumed.asked || [], rules: resumed.keptRules || [], notes: resumed.compactNotes || null, hash: resumed.notesHash || '', files: resumed.notesFiles || [] });
-    console.log(`${C.dim}Continuing "${resumed.title || 'Chat'}" (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
+    console.log(`${C.dim}Continuing “${resumed.title || 'Chat'}” (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
   // The last turn's reasoning trace (public/react.js), built from the wire history with the durations and results the
   // CLI keeps off it (/trace, comedy run --trace). Nothing is stored twice: the chat's own messages are the source.
@@ -3401,9 +4156,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     fs.writeFileSync(full, traceJsonl(task, cliTraceEvents(task), cliTraceMeta()));
     return full;
   };
-  // Multimodal attachments for CLI (--attach <file> and REPL /attach <file>): images, PDFs (their text, through
-  // lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture: the hearing plugin; WAV here,
-  // other formats with ffmpeg or macOS's afconvert), Office docs and text files.
+  // Expand a leading ~ to the user's home folder across Windows, macOS and Linux.
+  const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
+  // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
+  const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
+  // Multimodal attachments for CLI (--attach <file>, REPL /attach <file>, and @mentions): images, folders, PDFs (their
+  // text and scanned pages, through lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture),
+  // Office docs and text files.
   const hearAttachment = async (full, video) => {
     try {
       const pcm = await readSoundFile(full);
@@ -3412,11 +4171,16 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     } catch (e) { return { hearingError: e.message, path: full }; }
   };
   const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-  const loadCliAttachment = async (rawPath) => {
+  const loadCliAttachment = async (rawPath, { displayName = '' } = {}) => {
     const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
     if (!clean) throw new Error('file path is required');
-    const full = path.isAbsolute(clean) ? clean : path.resolve(workspace, clean);
+    const expanded = expandHome(clean);
+    const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
     const st = fs.statSync(full);
+    if (st.isDirectory()) {
+      const tree = await scanTree(full, { depth: 3, maxEntries: 300 });
+      return { id: cliId(), kind: 'folder', name: path.basename(full) || full, path: full, text: tree.text, files: tree.files, skipped: tree.skipped };
+    }
     if (!st.isFile()) throw new Error('not a file');
     const name = path.basename(full);
     const ext = (name.split('.').pop() || '').toLowerCase();
@@ -3450,7 +4214,127 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (st.size > 2e6) throw new Error('file over 2 MB');
     const text = buf.toString('utf8');
     if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
-    return { id: cliId(), kind: 'text', name, mime: 'text/plain', ...cutText(text) };
+    return { id: cliId(), kind: 'text', name: displayName || name, mime: 'text/plain', ...cutText(text) };
+  };
+  // Resolve "@" mentions in a terminal message (@file, @folder/, @"path with spaces", @skill:<name>, @rule:<name>,
+  // @chat:<id or title>, @note:<title>) the same way public/app.js does (reusing public/mentions.js, lib/scan.js,
+  // lib/obsidian.js). Anything that does not resolve stays in the message text and prints one short notice line.
+  const resolveCliMentions = async (text, attachments, activeModel) => {
+    const mentions = extractMentions(text);
+    if (!mentions.length) return;
+    const normPath = (p) => path.resolve(String(p || '')).replace(/[\\/]+$/, '').toLowerCase();
+    const hasName = (n) => attachments.some((a) => a.name === n);
+    const hasFolder = (p) => attachments.some((a) => a.kind === 'folder' && a.path && normPath(a.path) === normPath(p));
+    const sayUnresolved = (raw, why) => console.log(`${C.dim}Couldn’t attach ${raw}: ${why} (kept as text)${C.reset}`);
+    const seen = new Set();
+    for (const m of mentions) {
+      const dedupKey = `${m.kind}:${m.value.toLowerCase()}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      const val = m.value;
+      const needle = val.toLowerCase();
+      if (m.kind === 'skill') {
+        const list = cust.skills || [];
+        const exact = list.find((k) => k.name.toLowerCase() === needle);
+        const hits = exact ? [exact] : matching(list, needle, (k) => k.name);
+        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} skills` : 'skill not found'); continue; }
+        const k = hits[0];
+        const name = `skill:${k.name}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(k.content || '') });
+        continue;
+      }
+      if (m.kind === 'rule') {
+        const list = cust.rules || [];
+        const exact = list.find((r) => {
+          const rn = String(r.name || '').toLowerCase();
+          const base = path.basename(rn);
+          return rn === needle || base === needle || base.replace(/\.md$/i, '') === needle;
+        });
+        const hits = exact ? [exact] : matching(list, needle, (r) => r.name);
+        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} rules` : 'rule not found'); continue; }
+        const r = hits[0];
+        const name = `rule:${r.name}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(r.content || '') });
+        continue;
+      }
+      if (m.kind === 'chat') {
+        let chat = val !== rec?.id ? await srv.readSession(val).catch(() => null) : null;
+        if (!chat) {
+          const all = (await srv.allSessions()).filter((x) => !x.subagent && x.id !== rec?.id).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+          const byId = all.find((x) => x.id === val) || (val.length >= 4 ? (() => { const pref = all.filter((x) => x.id.startsWith(val)); return pref.length === 1 ? pref[0] : null; })() : null);
+          if (byId) chat = byId;
+          else {
+            const exactTitle = all.find((x) => String(x.title || '').trim().toLowerCase() === needle);
+            if (exactTitle) chat = exactTitle;
+            else {
+              const hits = matching(all, needle, (c) => c.title || '');
+              if (hits.length === 1) chat = hits[0];
+              else { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} chats` : 'chat not found'); continue; }
+            }
+          }
+          if (chat) chat = (await srv.readSession(chat.id).catch(() => null)) || chat;
+        }
+        const activeChat = { ...chat, messages: pathTo(chat) };
+        const room = Math.min(MAX_TEXT, Math.max(6000, cliLimit(activeModel)));
+        const got = chatText(activeChat, room);
+        const name = `chat:${chat.title || chat.id}`;
+        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(got.text) });
+        continue;
+      }
+      if (m.kind === 'note') {
+        if (!srv.vaultFor(workspace)) { sayUnresolved(m.raw, 'no Obsidian vault connected'); continue; }
+        try {
+          const r = await srv.tools.note_read({ note: val }, workspace);
+          const label = r?.meta?.note?.rel ? path.basename(r.meta.note.rel, '.md') : val;
+          const body = String(r?.text || '').replace(/^[^\n]*\n\n/, '');
+          const name = `note:${label}`;
+          if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(`[The user's Obsidian note "${label}"]\n${body}`) });
+        } catch (e) {
+          sayUnresolved(m.raw, String(e?.message || 'note not found').split('.')[0]);
+        }
+        continue;
+      }
+      if (m.kind === 'terminal') { sayUnresolved(m.raw, 'terminal mentions need the app’s window'); continue; }
+      if (m.kind === 'artifact') {
+        const list = [...(rec?.session?.artifacts || [])].reverse();
+        const exact = list.find((a) => String(a.title || '').toLowerCase() === needle);
+        const hits = exact ? [exact] : matching(list, needle, (a) => a.title || '');
+        if (hits.length !== 1) { sayUnresolved(m.raw, 'artifact not found'); continue; }
+        const a = hits[0];
+        const name = `artifact:${a.title}`;
+        if (!hasName(name)) {
+          const body = a.type === 'file'
+            ? `[A ${a.fileType || 'file'} the AI made earlier in this chat: "${a.title}", saved at ${a.path}]\n${a.summary || ''}`
+            : `[The artifact "${a.title}" (${a.type}${a.version > 1 ? `, version ${a.version}` : ''}) from this chat]\n${a.content || ''}`;
+          attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(body) });
+        }
+        continue;
+      }
+      if (m.kind === 'image') continue; // @image refers to numbered pictures already in the chat
+      // Default: file or folder path (relative to working folder, ~/…, or absolute).
+      const candidates = [val, ...(m.altValue ? [m.altValue] : [])];
+      let resolvedPath = ''; let displayRel = '';
+      for (const cand of candidates) {
+        const expanded = expandHome(cand);
+        const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
+        try { fs.statSync(full); resolvedPath = full; displayRel = path.isAbsolute(expanded) ? path.basename(full) : cand.replace(/\\/g, '/').replace(/\/+$/, ''); break; } catch { /* try next */ }
+      }
+      if (!resolvedPath) { sayUnresolved(m.raw, 'file or folder not found'); continue; }
+      try {
+        const st = fs.statSync(resolvedPath);
+        if (st.isDirectory()) {
+          if (!hasFolder(resolvedPath)) attachments.push(await loadCliAttachment(resolvedPath));
+        } else {
+          if (!attachments.some((a) => a.from === resolvedPath || a.name === displayRel)) {
+            const att = await loadCliAttachment(resolvedPath, { displayName: displayRel });
+            att.from = resolvedPath;
+            attachments.push(att);
+          }
+        }
+      } catch (e) {
+        sayUnresolved(m.raw, e.message);
+      }
+    }
   };
   const cliPendingAttachments = [];
   for (const fp of opts.attach || []) {
@@ -3463,7 +4347,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const list = Array.isArray(attachments) ? attachments : [];
     let text = String(baseText || '');
     for (const a of list) {
-      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
+      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${cutText(a.text || '').text}\n</attachment>`;
+      if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${cutText(a.text || '').text}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
     }
     const providerInfo = srv.PROVIDER_MAP[activeModel?.provider];
     const modelMeta = providerInfo?.models?.find((x) => x.id === activeModel?.name);
@@ -3491,6 +4376,27 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     return msg;
   };
+  // Reload everything a running chat reads: the server's extensions, skills and rules (cust), REA and MCP servers.
+  // /reload (one-shot and the turn loop) and /reload-skills both use this, so neither can miss what the other refreshes.
+  const reloadEverything = async ({ ide = false } = {}) => {
+    const r = await srv.reloadAll(workspace);
+    cust = srv.discoverCustomizations(workspace);
+    if (!CLI_PROFILE) await loadCliExtensions(workspace);
+    if (!ide) {
+      await loadCliRea();
+      if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
+    }
+    return r;
+  };
+  // Shared mode switch used by /mode, /plan../boost, /grill-me, and enter_plan_mode / exit_plan_mode.
+  const setCliMode = async (nextMode) => {
+    mode = nextMode;
+    if (rec?.session) {
+      rec.session.mode = mode;
+      await rec.save();
+    }
+    emit({ type: 'system', subtype: 'mode', mode });
+  };
   // One turn: the user's words, the turn, the save. Ctrl+C aborts ac.
   let turnAc = null;
   const doTurn = async (text, askFn, { interactive = false, skipExt = false } = {}) => {
@@ -3499,8 +4405,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       const cm = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(String(rawText || '').trim());
       if (cm) {
         if (cm[1] === 'reload') {
-          const r = await srv.reloadAll(workspace);
-          await loadCliExtensions(workspace);
+          const r = await reloadEverything();
           const msg = `Reloaded (gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} tool(s), ${r.extensions.commands.length} command(s).`;
           console.log(msg);
           emit({ type: 'assistant', text: msg });
@@ -3533,6 +4438,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     // Channels: what MCP servers set up with "channel": true pushed for this folder since the last message.
     hookNotes.push(...srv.takeChannelNotes(workspace));
+    // "@" mentions in the message (@file, @folder/, @skill:, @rule:, @chat:, @note:) attach the same way as in the app.
+    await resolveCliMentions(typed, attachments, model);
     // Virtual model auto-router (lib/router.js): pick a physical (provider, model, effort) once per user turn and keep
     // it sticky across tool follow-ups and retries within this turn.
     let turnModel = model;
@@ -3565,13 +4472,24 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         routedFrom = extVm.virtualModel || `${model.provider}:${model.name}`;
       }
     }
+    turnModel = await cliWithVision(turnModel); // whether this model sees pictures, for every provider (as the app knows it)
     const turn = userTurn(typed);
     const imgAtts = attachments.filter((a) => a.kind === 'image' && a.data);
+    const visionOk = supportsVision(turnModel);
     if (imgAtts.length && typeof srv.seeImages === 'function') {
       try {
-        const vr = await srv.seeImages(imgAtts, { mode: 'companion' });
-        const rep = vr?.companion || (vr?.results || []).map((r) => r.companion || r.description).filter(Boolean).join('\n\n');
-        if (rep) turn.content = `${turn.content}\n\n[Built-in vision measured the attached image(s):\n${rep}\n]`;
+        // Measured as the app measures them (public/app.js): a blind model gets the full report, a seeing one the
+        // short companion beside its own eyes; two or more are compared. The notes are the app's own
+        // (visionAttachmentText / visionDiffText), and the reports stay on the pictures for the next turn's rule.
+        const vr = await srv.seeImages(imgAtts, { mode: visionOk ? 'companion' : 'full', compare: imgAtts.length >= 2 });
+        (vr?.results || []).forEach((r, i) => {
+          const a = imgAtts[i];
+          if (!a) return;
+          if (r.ok) { if (visionOk) a.sightCompanion = r.companion; else a.sight = r.report; a.sightSummary = r.summary; }
+          else if (!visionOk) a.sight = `Picture "${r.name}": built-in vision couldn't open it (${r.error}).`;
+        });
+        for (const a of imgAtts) turn.content += visionAttachmentText(a, { full: true, canLook: true, native: visionOk });
+        if (vr?.diff) turn.content += visionDiffText(vr.diff, { native: visionOk });
       } catch { /* native vision still receives image attachments */ }
     }
     // The hidden colour picker (public/plugins/colorpick.js): "make a page in this picture's colours" gets them measured.
@@ -3583,7 +4501,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     await loadNotes(typed);
     cliTurnLogs = [];
     cliReact = isJob(mode) && !(await cliCanTools(turnModel)); // this turn's model: native tools, or the ReAct JSON protocol
-    const sysPrompt = sysPromptFor(typed, turn.heard);
+    const sysPrompt = sysPromptFor(typed, turn.heard, turnModel);
     messages[0].content = turn.joke ? `${sysPrompt}\n\n${jokeGuide}` : sysPrompt;
     if (cliInjected.length) turn.content = injectedPrefix(cliInjected.splice(0, cliInjected.length)) + turn.content; // /inject while idle
     // Picture numbers (public/plugins/imagetags.js): this message's pictures come after the chat's earlier ones, keep
@@ -3601,16 +4519,28 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       cliActivate('listen_to_sound');
     }
     // A local model named on the command line comes without its capabilities: ask Ollama whether it sees pictures,
-    // so a vision model gets the sound picture with the Sound Sheet.
-    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && attachments.some((a) => a.soundPic) ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
+    // so a vision model gets attached pictures, scanned PDF pages and the sound picture with the Sound Sheet.
+    const needsVisualCaps = attachments.some((a) => a.kind === 'image' || a.soundPic || a.pages?.length || a.frames?.length);
+    const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && needsVisualCaps ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
     messages.push(buildCliUserMessage(turn.content, attachments, seeModel, picNos));
     const turnId = rec.user(typed, attachments);
-    cliHookCtx = { sessionId: rec.id, workspace };
+    const vRule = cliVisionRuleLine(turnModel); // this message's pictures now have their reports (saved just above)
+    if (vRule && !messages[0].content.includes(vRule)) messages[0].content += `\n\n${vRule}`;
+    cliHookCtx = { sessionId: rec.id, workspace, skills: [] };
     await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change
     const turnSpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId, attributes: { model: turnModel.name, provider: turnModel.provider, mode } });
     let turnErr = null;
     turnAc = new AbortController();
-    const turnArgs = () => ({ model: turnModel, messages, workspace, mode, perm, askFn, joke: turn.joke, typed, signal: turnAc.signal, rec, turnId, maxTurns: opts.maxTurns || 25, sessionId: rec.id, routedFrom, react: cliReact });
+    const turnArgs = () => ({
+      model: turnModel, messages, workspace, mode, perm, askFn, joke: turn.joke, typed, hasAttachments: attachments.length > 0, signal: turnAc.signal, rec, turnId, maxTurns: opts.maxTurns || 25, sessionId: rec.id, routedFrom, react: cliReact,
+      setMode: async (next) => {
+        await setCliMode(next);
+        const nextSys = sysPromptFor(typed, turn.heard, turnModel);
+        messages[0].content = turn.joke ? `${nextSys}\n\n${jokeGuide}` : nextSys;
+        const vr = cliVisionRuleLine(turnModel);
+        if (vr && !messages[0].content.includes(vr)) messages[0].content += `\n\n${vr}`;
+      },
+    });
     try {
       await runCliTurn(turnArgs()); // (your Stop hooks run inside the turn, public/turnloop.js, as in the app)
       await logNotes(typed, !!turnAc.signal.aborted); // the job goes into the project's log in Obsidian
@@ -3692,8 +4622,6 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     srv.stopRea(); srv.stopMcp();
     process.exit(0);
   }
-  // Expand a leading ~ to the user's home folder across Windows, macOS and Linux.
-  const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
   // Current git branch of the working folder (recomputed on demand for /status and banner after /branch or /folder).
   const currentGitBranch = () => {
     if (!workspace || /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace)) return '';
@@ -3739,6 +4667,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     for (const k of srv.settings.skills || []) push(k?.name, k?.description || '');
     for (const k of srv.pluginCommands() || []) push(k?.name, k?.description || '');
     for (const k of cliExtCommands || []) push(k?.name, k?.description || '');
+    for (const k of cliMcpPrompts) push(k.c, k.d);
     return out;
   };
   // An IDE's chat keeps its id when it starts over, so what was said moves to a saved chat of its own first (listed in
@@ -3755,11 +4684,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const emptyChat = async (title, more = {}) => {
     if (opts.noSave) await dropCheckpoints(rec.id);
     for (const k of ['asked', 'keptRules', 'compactNotes', 'notesHash', 'notesFiles', 'handoffFrom', 'treeRest', 'usage', 'usageByModel']) delete rec.session[k];
-    Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], title, updated: Date.now(), ...more });
+    Object.assign(rec.session, { messages: [], activeLeaf: null, summary: '', fileChanges: [], todos: [], artifacts: [], subagentLogs: [], allowedTools: [], title, updated: Date.now(), ...more });
     if (!opts.noSave && await srv.readSession(rec.id).catch(() => null)) await srv.writeSession(rec.session).catch(() => {});
   };
-  // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
-  const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
   // What --restricted and a managed policy leave of the permission presets.
   const permAllowed = (p) => (CLI_PROFILE !== 'restricted' || ['ask', 'reads', 'sandbox'].includes(p)) && !(p === 'all' && srv.managedPolicy().disableTurbo);
   const handleSlashLine = async (line, env) => {
@@ -3832,7 +4759,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           cliInjected.push(delivery);
           return say('(Kept as context for your next message.)', `${C.dim}(Kept as context for your next message.)${C.reset}`);
         }
-        if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+        if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
         try { await doTurn(delivery.text, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
         if (!isIde) console.log('');
         return { handled: true, ranTurn: true };
@@ -3860,9 +4787,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, exit: true };
         case '/new': {
           const keptId = isIde ? await keepOldChat() : '';
+          cliLoopsApi?.stop('all', rec.id);
           cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
           messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
-          cliPendingAttachments.length = 0; cliInjected.length = 0;
+          cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
           if (isIde) {
             await emptyChat(NEW_CHAT);
@@ -3874,7 +4802,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say('Cleared history (a new chat starts).', `${C.muted}Cleared history (a new chat starts).${C.reset}\n`);
         }
         case '/help': {
-          const extra = { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands };
+          const extra = { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, mcpPrompts: cliMcpPrompts };
           if (isIde) return say(renderSlashHelp({ place: 'ide', ...extra, markdown: true }));
           console.log(renderHelp(srv.APP_VERSION, { ...extra, cols: termWidth() }));
           return { handled: true, reply: '' };
@@ -3883,6 +4811,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const branch = currentGitBranch();
           const vault = srv.vaultFor(workspace);
           const autoCount = (srv.settings.automations || []).filter((a) => a && a.enabled !== false).length;
+          const loops = cliLoopsApi ? cliLoopsApi.list(rec.id) : [];
           const userCount = (rec.session.messages || []).filter((m) => m.role === 'user' && !m.hidden).length;
           const fastOn = !!cliNormalModel || cliEffortSet === 'off';
           const eff = cliEffort() === 'on' ? 'auto' : cliEffort();
@@ -3895,16 +4824,17 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             ...(rec.session.addedFolders?.length ? [`- **Extra Folders:** ${rec.session.addedFolders.map((x) => `\`${x}\``).join(', ')}`] : []),
             ...(branch ? [`- **Branch:** \`${branch}\``] : []),
             ...(vault ? [`- **Vault:** \`${vault}\``] : []),
+            ...(cliLoopsApi ? [`- **Loops:** ${loops.length ? loops.map((l) => `\`${l.id}\` ${l.interval}`).join(', ') : 'none'}`] : []),
             `- **Automations:** ${autoCount ? `${autoCount} enabled${isIde ? '' : ' (/schedule lists them)'}` : 'none'}`,
             `- **Chat:** \`${rec.id}\` · "${rec.session.title || NEW_CHAT}" (${userCount} message${userCount === 1 ? '' : 's'})`,
           ];
           return sayMd(lines.join('\n'));
         }
         case '/rename': {
-          if (!arg) return say(`Current title: "${rec.session.title || NEW_CHAT}". Rename with: ${typedCmd} <new name>`);
+          if (!arg) return say(`Current title: “${rec.session.title || NEW_CHAT}”. Rename with: ${typedCmd} <new name>`);
           rec.session.title = arg.slice(0, 120);
           await rec.save();
-          return say(`Renamed chat to "${rec.session.title}".`);
+          return say(`Renamed chat to “${rec.session.title}”`);
         }
         case '/fork': {
           if (!(rec.session.messages || []).length) return say('Nothing to fork yet');
@@ -3921,7 +4851,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           };
           rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: copy });
           await rec.save();
-          return say(`Forked into new chat ${rec.id} ("${copy.title}"). Original ${origId} is unchanged.`);
+          return say(`Forked into new chat ${rec.id} (“${copy.title}”). Original ${origId} is unchanged.`);
         }
         case '/export':
         case '/md': {
@@ -3960,7 +4890,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               const ok = isIde
                 ? await env.askConfirm(`${file} exists. Overwrite it?`, null, { tool: 'export', input: { path: file, format }, reason: `${file} already exists. Overwrite it?`, eachTime: true })
                 : await env.askConfirm(`${file} exists. Overwrite it? (y/N): `);
-              if (!ok) return say('Export cancelled.');
+              if (!ok) return say('Export cancelled');
             }
             fs.mkdirSync(path.dirname(file), { recursive: true });
             let content = '';
@@ -3983,7 +4913,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/compact': {
-          if (!model) return say('No active model to compact with.');
+          if (!model) return say('No active model to compact with');
           try {
             const r = await cliCompactAll(model, messages, arg, { rec, quiet: isIde });
             return { handled: true, reply: r.message };
@@ -4013,10 +4943,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return sayMd(`**Handoff Draft:**\n\n${draft}\n\nTo start a new linked chat with this draft, run \`/handoff --start ${goal}\`.`);
           }
           if (!startIt) return isIde ? sayMd(`**Handoff Draft** (not started):\n\n${draft}`) : { handled: true, reply: '' };
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const fromId = isIde ? await keepOldChat() : rec.id;
           messages.splice(1); said.length = 0; cliSummary = '';
-          cliPendingAttachments.length = 0; cliInjected.length = 0;
+          cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
           if (isIde) await emptyChat(goal.replace(/\s+/g, ' ').slice(0, 60), { handoffFrom: fromId });
           else {
@@ -4029,12 +4959,26 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, ranTurn: true };
         }
         case '/rewind': {
-          const out = await cliRewind(rec.id, env.askText, env.askConfirm, { arg, surface: env.surface, canAskConfirm: env.canAskConfirm });
+          const out = await cliRewind(rec.id, env.askText, env.askConfirm, {
+            arg,
+            surface: env.surface,
+            canAskConfirm: env.canAskConfirm,
+            session: rec.session,
+            onSessionChanged: () => rec.save(),
+            onChatRewound: async () => {
+              messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
+              said.length = 0;
+              for (const m of pathTo(rec.session)) {
+                if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: String(m.content), id: m.id });
+              }
+              await rec.save();
+            },
+          });
           return { handled: true, reply: isIde ? stripAnsi(String(out || '')) : '' };
         }
         case '/tree': {
-          const syncTree = () => {
-            messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          const syncTree = async () => {
+            messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
             said.length = 0;
             for (const m of pathTo(rec.session)) {
               if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
@@ -4045,8 +4989,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             const targetRef = arg.replace(/^(?:summarize|sum)\s+/i, '').trim();
             const branches = listBranches(rec.session);
             const picked = /^\d+$/.test(targetRef) ? branches[Number(targetRef) - 1] : branches.find((b) => b.leafId === targetRef || b.leafId.startsWith(targetRef));
-            if (!picked) return say(`No branch "${targetRef}" (/tree lists them).`);
-            if (!model) return say('No active model to summarize with.', `${C.bad}No active model to summarize with.${C.reset}`);
+            if (!picked) return say(`No branch “${targetRef}” (/tree lists them)`);
+            if (!model) return say('No active model to summarize with', `${C.bad}No active model to summarize with${C.reset}`);
             const input = summarizeBranch(rec.session, picked.leafId, { targetLeafId: rec.session.activeLeaf });
             if (!input.ok) return say('That branch has no diverged messages to summarize.');
             try {
@@ -4063,7 +5007,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           const r = rec.switchTo(arg);
           if (!r.ok) return say(r.error);
-          syncTree();
+          await syncTree();
           await rec.save();
           const activeBranch = listBranches(rec.session).find((b) => b.active);
           return say(`Switched to branch ${activeBranch ? `#${activeBranch.index}` : r.activeLeaf} (${r.path.length} messages on active path).`);
@@ -4072,13 +5016,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const activePath = pathTo(rec.session);
           const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
           if (!arg) return say('Usage: /edit <new prompt>  (branches from your last message without erasing history)');
-          if (!lastUser) return say('No earlier message to edit yet.');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!lastUser) return say('No earlier message to edit yet');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           rec.branchFrom(lastUser.id, null);
-          messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
           said.length = 0;
           for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
-          if (!isIde) console.log(`${C.dim}(created sibling branch from "${String(lastUser.content || '').slice(0, 50)}")${C.reset}`);
+          if (!isIde) console.log(`${C.dim}(created sibling branch from “${String(lastUser.content || '').slice(0, 50)}”)${C.reset}`);
           try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
@@ -4086,11 +5030,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/retry': {
           const activePath = pathTo(rec.session);
           const lastUser = [...activePath].reverse().find((m) => m.role === 'user' && !m.hidden);
-          if (!lastUser) return say('No message to retry yet.');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!lastUser) return say('No message to retry yet');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           if (isIde) cliPendingAttachments.length = 0; // (pictures sent with "/retry" belong to no message)
           rec.branchFrom(lastUser.id, null, { asChild: true });
-          messages.splice(1, messages.length - 1, ...cliHistory(rec.session, model));
+          messages.splice(1, messages.length - 1, ...(await cliHistory(rec.session, model)));
           said.length = 0;
           for (const m of pathTo(rec.session)) if ((m.role === 'user' || m.role === 'assistant') && m.content) said.push({ role: m.role, content: String(m.content), id: m.id });
           if (!isIde) console.log(`${C.dim}(retrying on a new sibling branch; previous reply kept in /tree)${C.reset}`);
@@ -4098,8 +5042,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           turnAc = new AbortController();
           let retryErr = null;
           try {
+            model = await cliWithVision(model);
             messages[0].content = sysPromptFor(String(lastUser.content || ''), false);
-            await runCliTurn({ model, messages, workspace, mode, perm, askFn: env.askConfirm, typed: String(lastUser.content || ''), signal: turnAc.signal, rec, turnId: lastUser.id, maxTurns: opts.maxTurns || 25, sessionId: rec.id });
+            await runCliTurn({
+              model, messages, workspace, mode, perm, askFn: env.askConfirm, typed: String(lastUser.content || ''), hasAttachments: !!(lastUser.attachments?.length), signal: turnAc.signal, rec, turnId: lastUser.id, maxTurns: opts.maxTurns || 25, sessionId: rec.id,
+              setMode: async (next) => { await setCliMode(next); messages[0].content = sysPromptFor(String(lastUser.content || ''), false); },
+            });
           } catch (e) { retryErr = e; }
           finally {
             retrySpan?.end({ status: retryErr ? 'error' : 'ok' });
@@ -4114,7 +5062,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/btw': {
           if (!arg) return say('Usage: /btw <question> (asks a quick side question about this chat without adding to it).');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-16).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
           try {
             const r = await callCliModel(model, [{ role: 'system', content: 'You answer a quick side question about the conversation below, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: arg }], []);
@@ -4123,9 +5071,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/recap': {
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const said2 = messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content).slice(-24).map((m) => ({ role: m.role, content: String(m.content).slice(0, 3000) }));
-          if (!said2.length) return say('Nothing to recap yet.');
+          if (!said2.length) return say('Nothing to recap yet');
           try {
             const r = await callCliModel(model, [{ role: 'system', content: 'You recap a conversation between a user and an AI agent, briefly and plainly, from what was said in it. You have no tools.' }, ...said2, { role: 'user', content: 'Recap this chat for me: what I asked for, what was done (files changed, commands run), what is finished and what is still open. A few short bullets.' }], []);
             const body = String(r.content || '').trim();
@@ -4133,30 +5081,74 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/context': {
-          const sys = sysPromptFor('');
-          const tools = compactTools(cliModeTools(mode, workspace).filter((t) => CLI_CORE.has(t.name) || cliActive.has(t.name)), schemaProfile(model, srv.settings.schemaProfile));
-          const parts = [
-            ['System prompt (rules, memories, instructions)', estimateTokens(sys) + (cliSummary ? estimateTokens(cliSummary) : 0)],
-            ['Tools ready', estimateTokens(tools)],
-            ['Your Messages', estimateTokens(messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n'))],
-            ['AI replies', estimateTokens(messages.filter((m) => m.role === 'assistant').map((m) => `${m.content || ''}${JSON.stringify(m.tool_calls || [])}`).join('\n'))],
-            ['Tool results', estimateTokens(messages.filter((m) => m.role === 'tool').map((m) => m.content).join('\n'))],
-          ];
-          const limit = model ? cliLimit(model) : 0;
-          const total = parts.reduce((x, [, n]) => x + n, 0);
-          if (!isIde) {
-            if (limit > 0) console.log(`\n  ${renderContextBar(total, limit)}\n`);
-            for (const [k, n] of parts) console.log(`  ${k.padEnd(46)} ${String(n).padStart(8)}`);
-            console.log(`  ${'Total (estimate, about 3 characters a token)'.padEnd(46)} ${String(total).padStart(8)} of ${limit}`);
-            return { handled: true, reply: '' };
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
+          const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+          const lastText = lastUser ? cliMsgText(lastUser.content) : '';
+          const sysBase = sysPromptFor(lastText);
+          const toolList = cliModeTools(mode, workspace, { rec });
+          const later = (mode === 'chat' ? [] : toolList).filter((t) => !CLI_CORE.has(t.name) && !cliActive.has(t.name));
+          const loaded = mode === 'chat' ? toolList : toolList.filter((t) => CLI_CORE.has(t.name) || cliActive.has(t.name)); // Chat mode sends its whole short list
+          const tools = compactTools(loaded, schemaProfile(model, srv.settings.schemaProfile));
+          const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
+          const memPick = CLI_PROFILE ? { items: [], omitted: 0 } : selectMemoriesForPrompt(cliMemories(workspace), lastText, { workspace });
+          const memBlock = memPick.items.length ? formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }) : '';
+          const kept = compactExtras({ asked: cliKept.asked, rules: cliKept.rules, notes: cliKept.notes });
+          const summaryBlock = cliSummary ? `Summary of the earlier part of this conversation (older messages were compacted):\n${cliSummary}` : '';
+          const sys = [sysBase, summaryBlock, kept].filter(Boolean).join('\n\n');
+          const catalogText = later.length ? cliCatalog(later) : '';
+          const rules = instr.content && sys.includes(instr.content) ? estimateTokens(instr.content) : 0;
+          const custom = !CLI_PROFILE && srv.settings.instructions?.trim() && sys.includes(srv.settings.instructions.trim()) ? estimateTokens(srv.settings.instructions) : 0;
+          const memories = memBlock && sys.includes(memBlock) ? estimateTokens(memBlock) : 0;
+          const summary = cliSummary && sys.includes(cliSummary) ? estimateTokens(cliSummary) : 0;
+          const keptTok = kept && sys.includes(kept) ? estimateTokens(kept) : 0;
+          const catalog = catalogText && sys.includes(catalogText) ? estimateTokens(catalogText) : 0;
+          const sysTok = estimateTokens(sys);
+          const base = Math.max(0, sysTok - (rules + custom + memories + summary + keptTok + catalog));
+          const body = messages.filter((m) => m.role !== 'system');
+          const count = { user: 0, assistant: 0, tool: 0, images: 0 };
+          const sum = { user: 0, assistant: 0, tool: 0, images: 0 };
+          for (const m of body) {
+            const imgs = (Array.isArray(m.content) ? m.content.filter((c) => c.type === 'image_url').length : 0) + (m.images?.length || 0);
+            if (imgs) { count.images += imgs; sum.images += estimateTokens({ images: m.images || [], content: Array.isArray(m.content) ? m.content.filter((c) => c.type === 'image_url') : [] }); }
+            const text = Array.isArray(m.content) ? m.content.filter((c) => c.type !== 'image_url').map((c) => c.text || '').join('\n') : String(m.content || '');
+            const k = m.role === 'tool' ? 'tool' : m.role === 'assistant' ? 'assistant' : 'user';
+            count[k]++; sum[k] += estimateTokens(text) + (m.tool_calls ? estimateTokens(m.tool_calls) : 0);
           }
-          const pct = limit > 0 ? Math.round((total / limit) * 100) : 0;
-          const lines = [
-            `**Context Window:** ${total.toLocaleString()} / ${limit.toLocaleString()} tokens${limit > 0 ? ` (${pct}%)` : ''}`,
-            '',
-            ...parts.map(([k, n]) => `- ${k}: ${n.toLocaleString()} tokens`),
-          ];
-          return sayMd(lines.join('\n'));
+          const toolsTok = estimateTokens(tools);
+          const room = replyRoom(model);
+          const limit = cliLimit(model);
+          const used = sysTok + toolsTok + sum.user + sum.assistant + sum.tool + sum.images + room;
+          const free = Math.max(0, limit - used);
+          const fmt = (n) => Math.round(n).toLocaleString('en-US');
+          const pctOf = (n) => `${(Math.round((n / Math.max(1, limit)) * 1000) / 10).toLocaleString('en-US')}%`;
+          const rows = [
+            ['Base Instructions', base], ['Project Rules and Instructions', rules], ['Your Custom Instructions', custom], [`Memories (${memPick.items.length})`, memories],
+            ['Summary of Compacted Messages', summary], ['Kept Word for Word at Compaction', keptTok], [`Tools Ready (${tools.length})`, toolsTok], [`Tools to Load When Needed (${later.length})`, catalog],
+            [`Your Messages (${count.user})`, sum.user], [`AI Replies (${count.assistant})`, sum.assistant], [`Tool Results (${count.tool})`, sum.tool], [`Pictures (${count.images})`, sum.images],
+            ['Room Kept for the Reply', room],
+          ].filter(([, n], i) => n > 0 || i === 0);
+          const modelName = model.label || model.name;
+          const head = `Context for the next request with ${modelName}: about ${fmt(used)} of ${fmt(limit)} tokens (${pctOf(used)}).`;
+          const footer = `${tokensShort(untilCompact(used, cliCompactLimit(model)))} until auto-compact. Estimates (about 3 characters per token); the provider counts exactly. Older tool results are shortened to one-line notes, and compaction folds the oldest messages into the summary.`;
+          if (isIde) {
+            return sayMd([
+              `**Context for the next request** with ${modelName}: about ${fmt(used)} of ${fmt(limit)} tokens (${pctOf(used)}).`,
+              '',
+              '| Part | Tokens | Share |', '|---|---:|---:|',
+              ...rows.map(([label, n]) => `| ${label} | ${fmt(n)} | ${pctOf(n)} |`),
+              `| **Free** | **${fmt(free)}** | **${pctOf(free)}** |`,
+              '',
+              footer,
+            ].join('\n'));
+          }
+          console.log(`\n  ${renderContextBar(used, limit)}\n`);
+          console.log(`  ${head}`);
+          console.log(`  ${'Part'.padEnd(46)} ${'Tokens'.padStart(10)} ${'Share'.padStart(7)}`);
+          for (const [label, n] of rows) console.log(`  ${label.padEnd(46)} ${fmt(n).padStart(10)} ${pctOf(n).padStart(7)}`);
+          console.log(`  ${'Free'.padEnd(46)} ${fmt(free).padStart(10)} ${pctOf(free).padStart(7)}`);
+          console.log(`  ${'Total (estimate, about 3 characters a token)'.padEnd(46)} ${`${fmt(used)} of ${fmt(limit)}`.padStart(10)}`);
+          console.log(`\n  ${footer}`);
+          return { handled: true, reply: '' };
         }
         case '/cost': {
           const phys = isVirtualModel(model) && cliLastRouted ? cliLastRouted : model;
@@ -4212,16 +5204,57 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/archive':
         case '/unarchive': {
-          rec.session.archived = c === '/archive';
+          const archived = c === '/archive';
+          rec.session.archived = archived;
+          if (archived) { rec.session.pinned = false; rec.session.archivedAt = Date.now(); }
           await rec.save();
           return say(rec.session.archived
             ? 'Chat archived: hidden from the chat lists (comedy sessions --archived shows it; Ctrl+K still finds it). /unarchive brings it back.'
             : 'Chat unarchived: back in the chat lists.');
         }
+        case '/pin': {
+          const isUnpin = typedCmd.toLowerCase() === '/unpin';
+          const targetId = arg.split(/\s+/)[0] || '';
+          if (targetId) {
+            const r = await cliManageSessions([isUnpin ? 'unpin' : 'pin', targetId], {
+              workspace, current: rec.id, say, sayErr,
+              onCurrentChanged: (id, patch) => { if (id === rec.id) Object.assign(rec.session, patch); },
+            });
+            return r.out || { handled: true, reply: '' };
+          }
+          const nextPinned = isUnpin ? false : !rec.session.pinned;
+          rec.session.pinned = nextPinned;
+          if (nextPinned) rec.session.archived = false;
+          await rec.save();
+          return say(nextPinned ? `Pinned “${rec.session.title || NEW_CHAT}”` : `Unpinned “${rec.session.title || NEW_CHAT}”`);
+        }
+        case '/search': {
+          if (!arg) return say('Usage: /search <query> (words in any order, "phrases", #tag)');
+          const r = await cliManageSessions(['search', arg], { workspace, current: rec.id, say, sayErr });
+          return r.out || { handled: true, reply: '' };
+        }
+        case '/delete': {
+          const targetId = arg.split(/\s+/)[0] || '';
+          if (!targetId) {
+            await rec.save();
+            if (!(await srv.readSession(rec.id))) return say('Nothing to delete yet');
+          }
+          const r = await cliManageSessions(['delete', targetId || rec.id], {
+            workspace, current: rec.id, say, sayErr,
+            onCurrentDeleted: () => {
+              cliLoopsApi?.stop('all', rec.id);
+              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+              cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
+              Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
+              rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
+            },
+          });
+          return r.out || { handled: true, reply: '' };
+        }
         case '/copy': {
           const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
           if (!last) return say('No assistant reply to copy yet');
-          try { await writeClipboard(String(last.content)); return say('Copied last reply to clipboard.'); }
+          try { await writeClipboard(String(last.content)); return say('Copied the last reply to the clipboard'); }
           catch (e) { return sayErr(e.message); }
         }
         case '/trace': {
@@ -4234,58 +5267,76 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             try {
               const out = cliWriteTrace(file, task);
               return say(`Trace written to ${out}`, `${C.dim}Trace written to ${out}${C.reset}`);
-            } catch (e) { return sayErr(`Could not write the trace: ${e.message}`); }
+            } catch (e) { return sayErr(`Couldn’t write the trace: ${e.message}`); }
           }
           return say(renderTrace(events, { color: false, width: 80 }), renderTrace(events, { color: isColorEnabled() && !!process.stdout.isTTY, width: process.stdout.columns || 80 }));
         }
         case '/sessions': {
-          await cliListChats(workspace, rec.id, { all: /^all$/i.test(arg) });
-          return { handled: true, reply: '' };
+          const parts = arg ? arg.split(/\s+/).filter(Boolean) : [];
+          const r = await cliManageSessions(parts, {
+            workspace, current: rec.id, say, sayErr,
+            onCurrentChanged: (id, patch) => { if (id === rec.id) Object.assign(rec.session, patch); },
+            onCurrentDeleted: () => {
+              cliLoopsApi?.stop('all', rec.id);
+              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+              cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
+              Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
+              rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
+            },
+          });
+          return r.out || { handled: true, reply: '' };
         }
         case '/resume': {
           if (!arg) return say('Usage: /resume <id> (/sessions lists the chats in this folder).');
           const s = (await srv.readSession(arg)) || (await cliChatsIn(workspace)).find((x) => x.id.startsWith(arg));
-          if (!s) return say('No chat with that id here (/sessions lists them).');
+          if (!s) return say('No chat with that id here (/sessions lists them)');
+          cliLoopsApi?.stop('all', rec.id);
           await rec.save();
-          messages.splice(1, messages.length - 1, ...cliHistory(s, model)); said.length = 0; cliSummary = s.summary || '';
+          // Restore what startup --resume restores: the chat's folder, model, mode and permission preset, its kept
+          // notes and picture shape. The recorder keeps the chat's own saved settings (from: s); the live session follows.
+          if (s.workspace && fs.existsSync(s.workspace) && s.workspace !== workspace) {
+            const oldCwd = workspace; workspace = s.workspace;
+            cliHooks('CwdChanged', { session_id: s.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
+            cust = srv.discoverCustomizations(workspace);
+            if (!CLI_PROFILE) { await loadCliExtensions(workspace).catch(() => {}); await loadCliMcp(workspace, 2000).catch(() => {}); }
+            env.onWorkspaceChanged?.();
+          }
+          if (s.model?.name && s.model.provider !== 'studio') model = { provider: s.model.provider, name: s.model.name };
+          if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(s.mode) || modeFor(workspace, s.mode)) mode = s.mode;
+          if (s.permission) perm = normalizePerm(s.permission);
+          messages.splice(1, messages.length - 1, ...(await cliHistory(s, model))); said.length = 0; cliSummary = s.summary || ''; cliHelpers.length = 0; cliBgDone.length = 0;
+          for (const m of s.messages || []) if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: m.content });
+          cliRatio = ratioInfo(s.mediaRatio) ? s.mediaRatio : '';
+          Object.assign(cliKept, { asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null, hash: s.notesHash || '', files: s.notesFiles || [] });
           rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave, from: s });
-          return say(`Continuing "${s.title || 'Chat'}".`);
+          return say(`Continuing “${s.title || 'Chat'}”`);
         }
         case '/mode': {
           const customs = discoverModes(workspace).map((m) => m.name);
           if (!arg) return say(`Mode: ${mode}. Available: agent, plan, goal, boost, chat${customs.length ? `, ${customs.join(', ')} (custom: .comedy/modes/*.md)` : ''}. Switch: /mode <name>`);
           const v = arg.toLowerCase();
           if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(v) || modeFor(workspace, v)) {
-            mode = v;
-            rec.session.mode = mode;
-            await rec.save();
-            emit({ type: 'system', subtype: 'mode', mode });
-            return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
+            await setCliMode(v);
+            return say(`Mode → ${mode}`, `Mode → ${C.accent}${mode}${C.reset}`);
           }
-          return say(`Unknown mode "${arg}". Use /mode agent|plan|goal|boost|chat, or a custom mode from .comedy/modes/*.md (/mode lists them).`);
+          return say(`Unknown mode “${arg}”. Use /mode agent|plan|goal|boost|chat, or a custom mode from .comedy/modes/*.md (/mode lists them).`);
         }
         case '/plan':
         case '/agent':
         case '/chat':
         case '/goal':
         case '/boost': {
-          mode = c.slice(1);
-          rec.session.mode = mode;
-          await rec.save();
-          emit({ type: 'system', subtype: 'mode', mode });
-          if (!arg) return say(`Mode -> ${mode}`, `Mode -> ${C.accent}${mode}${C.reset}`);
-          if (!model) return say(`Mode -> ${mode}. No active model found.`);
-          if (!isIde) console.log(`Mode -> ${C.accent}${mode}${C.reset}`);
+          await setCliMode(c.slice(1));
+          if (!arg) return say(`Mode → ${mode}`, `Mode → ${C.accent}${mode}${C.reset}`);
+          if (!model) return say(`Mode → ${mode}. No active model found.`);
+          if (!isIde) console.log(`Mode → ${C.accent}${mode}${C.reset}`);
           try { await doTurn(arg, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
         case '/grill-me': {
-          mode = 'agent';
-          rec.session.mode = mode;
-          await rec.save();
-          emit({ type: 'system', subtype: 'mode', mode });
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          await setCliMode('agent');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const prompt = `Use find_guide("grill-me") to interview me thoroughly before building${arg ? ` about: ${arg}` : ''}. Ask one focused question at a time with ask_user until decisions are clear.`;
           try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
@@ -4294,7 +5345,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/think': {
           if (!arg) return say(`Effort: ${cliEffort() === 'on' ? 'auto' : cliEffort()}${model?.noEffort ? ' (this model ignores it)' : ''}. Choices: off, on (auto), low, medium, high.`);
           const v = arg.toLowerCase().replace(/^auto$/, 'on');
-          if (!EFFORTS.includes(v)) return say(`Unknown thinking effort "${arg}". Use ${typedCmd} off|on|low|medium|high (auto = on).`);
+          if (!EFFORTS.includes(v)) return say(`Unknown thinking effort “${arg}”. Use ${typedCmd} off|on|low|medium|high (auto = on).`);
           cliEffortSet = v;
           rec.session.think = cliEffort();
           await rec.save();
@@ -4320,7 +5371,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
               return say(`Fast Mode off: ${model.provider}:${model.name}`);
             }
-            if (fm) return say(`Fast mode is already on: ${fm.provider}:${fm.name}`);
+            if (fm) return say(`Fast Mode is already on: ${fm.provider}:${fm.name}`);
           }
           cliEffortSet = cliEffortSet === 'off' ? '' : 'off';
           rec.session.think = cliEffort();
@@ -4335,7 +5386,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return say(plain, styled);
           }
           const next = modelFromRef(arg);
-          if (!next) return say(`Couldn’t parse model "${arg}". Use provider:name (for example ollama:qwen3:8b).`);
+          if (!next) return say(`Couldn’t parse model “${arg}”. Use provider:name (for example ollama:qwen3:8b).`);
           model = next;
           cliNormalModel = null;
           cliLastRouted = null;
@@ -4344,17 +5395,39 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
           return say(`Active model: ${model.provider}:${model.name}`, `Active model: ${C.accentSoft}${model.provider}:${model.name}${C.reset}`);
         }
+        case '/models': {
+          const parts = arg ? arg.split(/\s+/).filter(Boolean) : ['list'];
+          const r = await cliManageOllama(parts, {
+            yes: false,
+            askConfirm: env.askConfirm,
+            onUse: async (name) => {
+              const ref = name.includes(':') && srv.PROVIDER_MAP[name.split(':')[0]] ? name : `ollama:${name}`;
+              const next = modelFromRef(ref);
+              if (!next) return sayErr(`Couldn’t parse model “${name}”`);
+              model = next;
+              cliNormalModel = null;
+              cliLastRouted = null;
+              rec.session.model = { provider: model.provider, name: model.name };
+              await rec.save();
+              emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
+              return say(`Active model: ${model.provider}:${model.name}`, `Active model: ${C.accentSoft}${model.provider}:${model.name}${C.reset}`);
+            },
+            say,
+            sayErr,
+          });
+          return r.out || { handled: true, reply: '' };
+        }
         case '/perm': {
           const choices = PERM_NAMES.join(', ');
           if (!arg) return say(`Permission preset: ${permLabel(perm)}. Choices: ${choices}.`);
           const next = parsePerm(arg);
-          if (!next) return say(`Unknown permission preset "${arg}". Choices: ${choices}.`);
+          if (!next) return say(`Unknown permission preset “${arg}”. Choices: ${choices}.`);
           if (!permAllowed(next)) return say(CLI_PROFILE === 'restricted' ? `--restricted only allows ask, reads and sandbox, not ${permLabel(next)}.` : 'The managed policy of this PC turns Turbo off.');
           perm = next;
           rec.session.permission = perm;
           await rec.save();
           emit({ type: 'system', subtype: 'permission', permission: permLabel(perm) });
-          return say(`Perm -> ${permLabel(perm)}`, `Perm -> ${C.accentSoft}${permLabel(perm)}${C.reset}`);
+          return say(`Perm → ${permLabel(perm)}`, `Perm → ${C.accentSoft}${permLabel(perm)}${C.reset}`);
         }
         case '/style': {
           const v = arg.toLowerCase();
@@ -4371,7 +5444,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/deep-research':
         case '/autofix-pr':
         case '/learn': {
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           try { await doTurn(PLAYBOOK_SLASH[c](arg), env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
@@ -4424,7 +5497,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               return say(`Current branch: ${b.current} (default: ${b.defaultBranch})\nLocal: ${b.local.map((x) => (x.current ? `* ${x.name}` : x.name)).join(', ')}`);
             }
             await gitx.switchBranch(workspace, arg);
-            return say(`Switched to branch ${arg}.`);
+            return say(`Switched to branch ${arg}`);
           } catch (e) { return sayErr(e.message); }
         }
         case '/pr': {
@@ -4439,6 +5512,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             else out = await srv.tools.github_prs({ action: a === 'status' ? 'status' : 'list' }, workspace);
           } catch (e) { out = `Error: ${e.message}`; }
           return say(typeof out === 'string' ? out : out?.text || '');
+        }
+        case '/ide': {
+          if (!workspace) return sayErr('This chat has no working folder to open');
+          try {
+            const r = await srv.openIde({ folder: workspace, target: 'auto' });
+            if (r.error) return sayErr(r.error);
+            return say(`Opened in ${r.launched}: ${r.folder}`);
+          } catch (e) { return sayErr(e.message); }
         }
         case '/folder': {
           if (!arg) return say(`Working Folder: ${workspace || '(none)'}. Change it with: /folder <path>`);
@@ -4471,12 +5552,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               else if (/^(?:s|session)$/.test(ans)) srv.setWorkspaceTrust(workspace, 'session');
               else srv.setWorkspaceTrust(workspace, 'restricted', { persistRestricted: false });
             }
-            if (!srv.workspaceTrusted(workspace)) untrusted = `\nThis folder is not trusted${srv.getWorkspaceTrust(workspace).restricted ? ', so it is read-only and' : ' yet, so'} its own hooks, MCP servers and extensions stay off. To trust it: comedy trust allow (in that folder).`;
+            if (!srv.workspaceTrusted(workspace)) untrusted = `\nThis folder isn’t trusted${srv.getWorkspaceTrust(workspace).restricted ? ', so it is read-only and' : ' yet, so'} its own hooks, MCP servers and extensions stay off. To trust it: comedy trust allow (in that folder).`;
           }
           cust = srv.discoverCustomizations(workspace);
           if (!CLI_PROFILE) { await loadCliExtensions(workspace).catch(() => {}); await loadCliMcp(workspace, 2000).catch(() => {}); } // (this folder's servers, not the last one's)
           env.onWorkspaceChanged?.();
-          return say(`Working folder -> ${workspace}${untrusted}`, `Working folder -> ${C.accentSoft}${workspace}${C.reset}${untrusted}`);
+          return say(`Working Folder → ${workspace}${untrusted}`, `Working Folder → ${C.accentSoft}${workspace}${C.reset}${untrusted}`);
         }
         case '/add-dir': {
           const raw = arg.replace(/^["']|["']$/g, '').trim();
@@ -4506,13 +5587,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           if (arg === 'clear') {
             cliPendingAttachments.length = 0;
-            return say('Cleared pending attachments.');
+            return say('Cleared pending attachments');
           }
           try {
             const att = await loadCliAttachment(arg);
             cliPendingAttachments.push(att);
             return say(`Attached ${att.name} (${att.kind}${att.hearing ? `, measured: ${att.hearing.duration.toFixed(1)} s${att.hearing.loud?.integrated != null ? `, ${att.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : ''}${att.scan ? `, a scan of ${att.scan.pages} page${att.scan.pages === 1 ? '' : 's'}, read as pictures` : ''}${att.cut ? `, ${cutNote(att, (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]))}` : ''}) for the next message.${att.kind === 'video' ? ' The terminal has no browser, so the AI gets no frames of it here and can’t look closer at it (inspect_frame, scrub_clip, diff_frames): for that, attach it in the Comedy Harness app.' : ''}`);
-          } catch (e) { return sayErr(`Couldn't attach ${arg}: ${e.message}`); }
+          } catch (e) { return sayErr(`Couldn’t attach ${arg}: ${e.message}`); }
         }
         case '/fetch': {
           if (!arg) return say('Usage: /fetch <url> (read a web page as Markdown with numbered links).');
@@ -4536,11 +5617,16 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           return say(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
         }
+        case '/memory': {
+          const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['list'];
+          const r = await cliManageMemory(parts, { workspace: localBase(), yes: false, askConfirm: env.askConfirm, say, sayErr });
+          return r.out || { handled: true, reply: '' };
+        }
         case '/note': {
           const v = srv.vaultFor(workspace);
           if (!v) return say('No Obsidian vault is connected yet. Set one in the app (Settings → Obsidian; open with: comedy serve), or run /vault to see vaults on this PC.');
-          if (!arg) return say('What should the note be about? Use /note <topic>, /note add "text" to Note, /note link A and B, or /note search <word>.');
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!arg) return say('What should the note be about? Use /note <topic>, /note add "text" to <note>, /note link A and B, or /note search <word>.');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           for (const n of Object.keys(NOTE_TOOL_DEFS)) cliActivate(n);
           const prompt = /^(add|append|put|insert|link|connect|search|find|look|which|list|show|read|open|summari[sz]e|what|update)\b/i.test(arg)
             ? `In my Obsidian vault: ${arg}`
@@ -4550,46 +5636,80 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, ranTurn: true };
         }
         case '/vault': {
-          const v = srv.vaultFor(workspace);
-          if (v) {
-            const info = vaultInfo(v);
-            const note = info && !info.ok ? ` (${info.error})` : info && !info.linked ? ' (not in Obsidian\'s vault list yet)' : '';
-            return say(`Connected Obsidian vault: ${info?.name || path.basename(v)} (${info?.path || v})${note}. Change it in the app (Settings → Obsidian; open with: comedy serve).`);
+          const raw = String(arg || '').replace(/^["']|["']$/g, '').trim();
+          if (!raw) {
+            const v = srv.vaultFor(workspace);
+            if (v) {
+              const info = vaultInfo(v);
+              const note = info && !info.ok ? ` (${info.error})` : info && !info.linked ? ' (not in Obsidian’s vault list yet)' : '';
+              return say(`Connected Obsidian vault: ${info?.name || path.basename(v)} (${info?.path || v})${note}. Change it in the app (Settings → Obsidian; open with: comedy serve).`);
+            }
+            const found = knownVaults();
+            const lines = ['No Obsidian vault is connected yet.'];
+            if (found.length) lines.push(`Vaults found on this PC: ${found.map((x) => `${x.name} (${x.path})`).join(', ')}.`);
+            lines.push('Set one in the app (Settings → Obsidian; open with: comedy serve), or set "obsidianVault" in settings.json.');
+            return say(lines.join('\n'));
           }
-          const found = knownVaults();
-          const lines = ['No Obsidian vault is connected yet.'];
-          if (found.length) lines.push(`Vaults found on this PC: ${found.map((x) => `${x.name} (${x.path})`).join(', ')}.`);
-          lines.push('Set one in the app (Settings → Obsidian; open with: comedy serve), or set "obsidianVault" in settings.json.');
-          return say(lines.join('\n'));
+          const prev = srv.settings.obsidianVault || '';
+          if (raw.toLowerCase() === 'off') {
+            srv.settings.obsidianVault = '';
+            try { await srv.saveSettings(); } catch (e) { srv.settings.obsidianVault = prev; return sayErr(e.message); }
+            return say('Obsidian vault disconnected');
+          }
+          const plain = !/[\\/]/.test(raw) && !/^[A-Za-z]:/.test(raw) && !raw.startsWith('~');
+          const named = plain ? knownVaults().find((x) => x.name.toLowerCase() === raw.toLowerCase()) : null;
+          const target = named ? named.path : path.resolve(localBase(), expandHome(raw));
+          if (target.split(/[\\/]+/).some((seg) => PRIVATE_DIR.test(seg))) return sayErr('Comedy Harness never opens a folder called DO NOT READ: pick another one');
+          const info = vaultInfo(target);
+          if (!info || !info.ok) return sayErr(info?.error || 'That folder no longer exists.');
+          if (!info.isVault) return sayErr(`That folder isn’t an Obsidian vault (no .obsidian folder): ${info.path}`);
+          srv.settings.obsidianVault = info.path;
+          try { await srv.saveSettings(); } catch (e) { srv.settings.obsidianVault = prev; return sayErr(e.message); }
+          const note = info.linked ? '' : ' (not in Obsidian’s vault list yet)';
+          return say(`Connected Obsidian vault: ${info.name} (${info.path})${note}. Change it in the app (Settings → Obsidian; open with: comedy serve).`);
         }
         case '/bg': {
           if (!arg) return say('Usage: /bg <task> (hand a task to a background agent; follow it with: comedy agents).');
-          if (CLI_PROFILE === 'restricted') return say('/bg is off with --restricted: a background agent would not be restricted.');
+          if (CLI_PROFILE === 'restricted') return say('/bg is off with --restricted: a background agent wouldn’t be restricted.');
           try {
             const r = await startBg({ data: srv.DATA, cli: toPath(import.meta.url), prompt: arg, workspace, model: model ? `${model.provider}:${model.name}` : '', perm: permLabel(perm), title: '' });
-            return say(`Started background agent ${r.id} ("${r.title}"). Follow it: comedy agents attach ${r.id}`);
+            return say(`Started background agent ${r.id} (“${r.title}”). Follow it: comedy agents attach ${r.id}`);
           } catch (e) { return sayErr(e.message); }
         }
-        case '/schedule': {
-          const list = srv.settings.automations || [];
-          if (!list.length) return say('No scheduled automations yet. Create one in the app (open with: comedy serve).');
-          const lines = ['Scheduled automations:'];
-          for (const a of list) {
-            const on = a.enabled !== false;
-            const sched = a.every === 'cron' ? `cron "${a.cron || ''}"` : a.every === 'daily' ? `daily at ${a.time || '09:00'}` : a.every === 'once' ? `once at ${a.at || '?'}` : `every ${Number(a.every) || 60}m`;
-            let nextText = 'paused';
-            if (on) {
-              const err = a.every === 'cron' ? cronProblem(a.cron) : '';
-              if (err) nextText = `invalid cron (${err})`;
-              else {
-                const t = nextRun(a);
-                nextText = t ? new Date(t).toLocaleString() : 'finished';
-              }
-            }
-            lines.push(`  - ${a.name || String(a.prompt || '').replace(/\s+/g, ' ').slice(0, 50) || a.id} [${on ? 'on' : 'paused'}] · ${sched} · next: ${nextText}`);
+        case '/loop': {
+          if (!cliLoopsApi) return say('Recurring loops need an open interactive chat (comedy chat)');
+          const [first = '', ...more] = arg.split(/\s+/).filter(Boolean);
+          const sub = first.toLowerCase();
+          if (!sub || sub === 'list') {
+            const loops = cliLoopsApi.list(rec.id);
+            if (!loops.length) return say('No loops in this chat. Start one: /loop 5m prompt');
+            const body = `**Loops in This Chat**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns} — ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\nStop one with /loop stop id, or all with /loop stop all.`;
+            return sayMd(body);
           }
-          lines.push('Create or edit automations in the app (open with: comedy serve).');
-          return say(lines.join('\n'));
+          if (sub === 'stop') {
+            const n = cliLoopsApi.stop(more[0] || 'all', rec.id);
+            return say(n ? (n === 1 ? 'Stopped 1 loop' : `Stopped ${n} loops`) : 'No loop to stop');
+          }
+          let prompt = more.join(' ').trim();
+          if (!parseLoopInterval(first) || !prompt) return say('Use it like this: /loop 5m check the build');
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
+          if (prompt.startsWith('/') && !prompt.startsWith('/loop')) {
+            const subCmd = commandOf(prompt);
+            const subDef = subCmd && findCommand(subCmd.name);
+            if (subDef && PLAYBOOK_SLASH[subDef.c]) prompt = PLAYBOOK_SLASH[subDef.c](subCmd.rest);
+            else prompt = expandPrompt(prompt) || prompt;
+          }
+          let e;
+          try { e = cliLoopsApi.start(rec.id, first, prompt); } catch (err) { return sayErr(err.message); }
+          if (!isIde) console.log(`${C.ok}Loop ${e.id} started:${C.reset} every ${e.interval}`);
+          try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (err) { return turnFailed(err.message); }
+          if (!isIde) console.log('');
+          return { handled: true, ranTurn: true };
+        }
+        case '/schedule': {
+          const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['list'];
+          const r = await cliManageAutomations(parts, { yes: false, askConfirm: env.askConfirm, say, sayErr });
+          return r.out || { handled: true, reply: '' };
         }
         case '/workflow': {
           const wl = listWorkflows(workspace ? srv.resolveIn(workspace, '.') : '');
@@ -4600,7 +5720,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               : 'No workflows yet. Save one as .comedy/workflows/name.js in the project (JavaScript that calls tools, like run_code).';
             return sayMd(body);
           }
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const prompt = `Run the workflow "${wname}" with run_code (workflow: "${wname}"${wrest.length ? `, input: { "text": ${JSON.stringify(wrest.join(' '))} }` : ''}) and tell me what it did.`;
           try { await doTurn(prompt, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
@@ -4608,11 +5728,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/projects': {
           const list = srv.settings.projects || [];
-          if (!list.length) return say('No saved projects yet.');
+          if (!list.length) return say('No saved projects yet');
           return say(list.map((p) => `  - ${p.name}: ${p.path}`).join('\n'));
         }
         case '/tools': { // the list the AI gets from find_tool (public/toollist.js): everything, or the ones with these words
-          const list = cliFindTool(arg ? `all ${arg}` : '', cliModeTools(mode, workspace));
+          const list = cliFindTool(arg ? `all ${arg}` : '', cliModeTools(mode, workspace, { rec }));
           const text = String(list || '').replace(/(?:,| \()?\(all of them: find_tool with "all ([^"]+)"[^)]*\)/g, (_, g) => `(all of them: /tools ${g})`).replace(/ Call any of them by name: one that is not marked \(ready\) loads by itself\./, ' The ones marked (ready) go with every message; the others load when the AI needs them.').replace(/^You have /, 'The AI has ');
           return say(text, text);
         }
@@ -4622,17 +5742,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           for (const s of srv.settings.skills || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
           for (const s of srv.pluginCommands() || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
           for (const s of cliExtCommands || []) lines.push(`  - /${s.name}: ${s.description || ''}`);
-          return say(lines.length ? lines.join('\n') : 'No skills or saved prompts found.');
+          return say(lines.length ? lines.join('\n') : 'No skills or saved prompts found');
         }
         case '/reload-skills': {
           try {
-            const r = await srv.reloadAll(workspace);
-            cust = srv.discoverCustomizations(workspace);
-            if (!CLI_PROFILE) await loadCliExtensions(workspace);
-            if (!isIde) {
-              await loadCliRea();
-              if (!CLI_PROFILE) await loadCliMcp(workspace, 2000);
-            }
+            const r = await reloadEverything({ ide: isIde });
             emit({ type: 'system', subtype: 'reloaded', generation: r.generation });
             const summary = `(gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} ext tool(s), ${r.extensions.commands.length} ext command(s), ${r.customizations.skills.length} skill(s), ${r.customizations.rules.length} rule(s).`;
             return say(`Reloaded ${summary}`, `${C.ok}Reloaded${C.reset} ${summary}`);
@@ -4653,6 +5767,17 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             if (r) { await loadCliRea(); await loadCliMcp(workspace, 2000); }
             return { handled: true, reply: '' };
           } catch (e) { return sayErr(e.message); }
+        }
+        case '/keys': {
+          const parts = arg ? arg.split(/\s+/).filter(Boolean) : ['list'];
+          const r = await cliManageKeys(parts, {
+            yes: false,
+            askConfirm: env.askConfirm,
+            readSecret: (q) => (env.askText ? env.askText(q, null, { silent: true, pipe: true }) : Promise.resolve('')),
+            say,
+            sayErr,
+          });
+          return r.out || { handled: true, reply: '' };
         }
         case '/login':
         case '/logout': {
@@ -4675,7 +5800,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               return say(r.hadToken ? `Signed out of ${id}: its tokens are deleted from this PC.` : `${id} had no sign-in.`);
             }
             await srv.providerLogin(id, { onInfo: (run) => console.log(run.flow === 'device' ? `Open ${C.accent}${run.url}${C.reset} and enter the code ${C.bold}${run.userCode}${C.reset}. Waiting…` : `Sign in in your browser (it opened): ${run.url}\nWaiting…`) });
-            return say(`Signed in to ${id}.`, `${C.ok}Signed in to ${id}.${C.reset}`);
+            return say(`Signed in to ${id}`, `${C.ok}Signed in to ${id}${C.reset}`);
           } catch (e) { return say(e.message, `${C.bad}${e.message}${C.reset}`); }
         }
         case '/statusline': {
@@ -4699,13 +5824,36 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       if (extCmd?.found) {
         if (!extCmd.ok) return sayErr(`Extension command ${typedCmd} failed: ${extCmd.error}`);
         if (typeof extCmd.prompt === 'string' && extCmd.prompt.trim()) {
-          if (!model) return say('No active model found.', `${C.bad}No active model found.${C.reset}`);
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           try { await doTurn(extCmd.prompt, env.askConfirm, { interactive: env.interactive, skipExt: true }); } catch (e) { return turnFailed(e.message); }
           if (!isIde) console.log('');
           return { handled: true, ranTurn: true };
         }
         return sayMd(String(extCmd.reply || ''));
       }
+    }
+
+    // An MCP server's prompt (/mcp__<server>__<prompt> and its arguments): its server fills it in, and what comes back
+    // is sent as your message, as in the app (mcpPromptText in public/app.js). Missing arguments are asked for here.
+    const mcpLine = CLI_PROFILE ? null : mcpPromptLine(line);
+    if (mcpLine) {
+      const p = (await loadCliMcpPrompts(workspace)).find((x) => x.c === mcpLine[0]);
+      if (!p) return say(`There is no MCP prompt called ${mcpLine[0]} here (/help lists them)`);
+      const params = p.arguments || [];
+      const args = mcpPromptArgs(mcpLine[1], params);
+      for (const a of mcpPromptMissing(params, args)) {
+        if (isIde || !env.interactive || !env.askText) return say(`${p.c} needs ${a.name}: ${p.c} ${params.map((x) => `${x.name}=…`).join(' ')}`);
+        const v = String(await env.askText(`${a.name}${a.description ? ` (${a.description})` : ''}: `) || '').trim();
+        if (!v) return say(`Not sent: ${a.name} is needed`);
+        args[a.name] = v;
+      }
+      let text = '';
+      try { text = await (await import('./lib/mcpservers.js')).mcpGetPrompt(srv.settings, workspace, p.server, p.name, args); } catch (e) { return sayErr(`The MCP prompt didn’t load: ${e.message}`); }
+      if (!text) return sayErr('The MCP prompt didn’t load: it was empty');
+      if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
+      try { await doTurn(text, env.askConfirm, { interactive: env.interactive, skipExt: true }); } catch (e) { return turnFailed(e.message); }
+      if (!isIde) console.log('');
+      return { handled: true, ranTurn: true };
     }
 
     // Saved prompt or plugin command: let doTurn expand and send it.
@@ -4728,7 +5876,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // out as stream-json. Also: {"type":"control","subtype":"interrupt"} stops the answer, and permission_response
   // lines answer permission requests (--permission-prompt-tool stdio).
   if (oneShot && opts.inputFormat === 'stream-json') {
-    if (!model) { console.error('No model configured.'); process.exit(1); }
+    if (!model) { console.error('No model yet: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).'); process.exit(1); }
     useJsonOutput('stream-json');
     cliElicitMode = 'stream';
     emit({ type: 'system', subtype: 'init', session_id: rec.id, model: `${model.provider}:${model.name}`, workspace, mode, permission: perm === 'all' ? 'turbo' : perm, input: 'stream-json' });
@@ -4751,7 +5899,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const lines = readline.createInterface({ input: process.stdin });
     lines.on('line', (line) => {
       let j; try { j = JSON.parse(line); } catch { emit({ type: 'system', subtype: 'error', error: 'not a JSON line' }); return; }
-      if (j.type === 'permission_response') { const r = pendingPerms.get(j.id); if (r) { pendingPerms.delete(j.id); r(String(j.behavior || j.decision || '').toLowerCase() === 'allow' || j.allow === true); } return; }
+      if (j.type === 'permission_response') {
+        const r = pendingPerms.get(j.id);
+        if (r) {
+          pendingPerms.delete(j.id);
+          const beh = String(j.behavior || j.decision || '').toLowerCase();
+          r(beh === 'always' || beh === 'allow_always' ? 'always' : (beh === 'allow' || j.allow === true));
+        }
+        return;
+      }
       if (j.type === 'acp_response') {
         const p = acpPending.get(j.id);
         if (p) { acpPending.delete(j.id); if (j.ok) p.resolve(j.result || {}); else p.reject(new Error(j.error || 'ACP client request failed')); }
@@ -4841,6 +5997,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
       emit({ type: 'result', subtype: 'turn', is_error: !!turnErr, ...(turnErr ? { error: turnErr } : {}), result: last?.content || '', session_id: rec.id, usage: cliUsage.total || null });
     }
+    await waitCliHelpers();
     await rec.save();
     srv.stopRea(); srv.stopMcp();
     emit({ type: 'result', subtype: 'end', session_id: rec.id, usage: cliUsage.total || null, ...(CLI_RUN.spent ? { total_cost_usd: Number(CLI_RUN.spent.toFixed(6)) } : {}) });
@@ -4858,7 +6015,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (studioOne) {
       const jsonOutOne = ['json', 'stream-json'].includes(opts.format) ? opts.format : '';
       if (jsonOutOne) useJsonOutput(jsonOutOne);
-      if (OFFICE_KINDS.includes(studioOne.kind) && !model) { console.error('No model configured to write the file content. Set up Ollama or add a cloud key in Comedy Harness UI.'); process.exit(1); }
+      if (OFFICE_KINDS.includes(studioOne.kind) && !model) { console.error('No model to write the file content: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).'); process.exit(1); }
       let failedOne = null; let replyOne = '';
       try {
         const r = await runStudioSlash(studioOne, { workspace, model, lang: srv.settings.language || 'en', callTool: (n, a) => srv.tools[n](a, workspace), callModel: async (msgs) => (await callCliModel(model, msgs, [])).content });
@@ -4870,7 +6027,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       else if (!failedOne) console.log(renderMarkdown(replyOne));
       process.exit(failedOne ? 1 : 0);
     }
-    if (!model) { console.error('No model configured. Set up Ollama or add a cloud key in Comedy Harness UI.'); process.exit(1); }
+    if (!model) { console.error('No model yet: start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).'); process.exit(1); }
     const jsonOut = ['json', 'stream-json'].includes(opts.format) ? opts.format : '';
     if (jsonOut) useJsonOutput(jsonOut);
     emit({ type: 'system', subtype: 'init', session_id: rec.id, model: `${model.provider}:${model.name}`, workspace, mode, permission: perm === 'all' ? 'turbo' : perm });
@@ -4897,6 +6054,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         if (!structured) failed = new Error(`The answer did not fit the JSON schema: ${schemaProblems.slice(0, 8).join('; ')}`);
       }
+      // Wait for any background helpers started during this one-shot run so none are left orphaned.
+      await waitCliHelpers();
+      await rec.save();
     } catch (e) { failed = e; console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
     finally { rl.close(); await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null); srv.stopRea(); srv.stopMcp(); }
     const left = cliCountdown(model, messages);
@@ -4945,18 +6105,35 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // saved prompts, plugin commands, extension commands, and @paths in the working folder.
   const completer = (lineNow) => {
     if (/^\/\S*$/.test(lineNow)) {
-      const all = slashCompletions({ savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands });
+      const all = slashCompletions({ savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, mcpPrompts: cliMcpPrompts });
       const q = lineNow.toLowerCase();
       const hits = all.filter((c) => c.toLowerCase().startsWith(q));
       return [hits.length ? hits : all, lineNow];
     }
-    const at = /@([^\s@]*)$/.exec(lineNow);
+    const at = mentionAt(lineNow);
     if (at) {
-      const typed = at[1].replace(/\\/g, '/');
+      const { kind, needle } = mentionKind(at.q);
+      const sub = lineNow.slice(at.start);
+      if (kind === 'skill') {
+        const hits = matching(cust.skills || [], needle, (k) => k.name).map((k) => mentionText('skill', k.name));
+        return [hits.slice(0, 60), sub];
+      }
+      if (kind === 'rule') {
+        const hits = matching(cust.rules || [], needle, (r) => r.name).map((r) => mentionText('rule', r.name));
+        return [hits.slice(0, 60), sub];
+      }
+      if (kind === 'note' || kind === 'chat') return [[], sub];
+      const typed = at.q.replace(/\\/g, '/');
       const dir = typed.includes('/') ? typed.slice(0, typed.lastIndexOf('/') + 1) : '';
       let names = [];
-      try { names = fs.readdirSync(path.join(workspace, dir), { withFileTypes: true }).filter((d) => !['node_modules', '.git'].includes(d.name)).map((d) => `@${dir}${d.name}${d.isDirectory() ? '/' : ''}`); } catch { /* no such folder */ }
-      return [names.filter((n) => n.toLowerCase().startsWith(`@${typed}`.toLowerCase())).slice(0, 60), `@${typed}`];
+      try {
+        names = fs.readdirSync(path.join(localBase(), dir), { withFileTypes: true })
+          .filter((d) => !['node_modules', '.git'].includes(d.name))
+          .map((d) => mentionText('file', `${dir}${d.name}${d.isDirectory() ? '/' : ''}`));
+      } catch { /* no such folder */ }
+      const prefixes = !dir ? ['@skill:', '@rule:', '@chat:', '@note:'].filter((p) => p.toLowerCase().startsWith(`@${typed}`.toLowerCase())) : [];
+      const hits = [...names.filter((n) => n.toLowerCase().startsWith(sub.toLowerCase()) || n.replace(/"/g, '').toLowerCase().startsWith(`@${typed}`.toLowerCase())), ...prefixes];
+      return [hits.slice(0, 60), sub];
     }
     return [[], lineNow];
   };
@@ -5053,7 +6230,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
   };
   const promptNext = () => {
-    if (inputClosed) return;
+    if (inputClosed || replClosed) return;
     statusLine();
     framed = replTty ? openPromptFrame(statusState()) : false;
     atPrompt = true;
@@ -5062,6 +6239,92 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const finishPromptFrame = () => {
     atPrompt = false;
     if (framed) { closePromptFrame(); framed = false; }
+  };
+  // Session-scoped recurring loops (/loop and cron_create/cron_list/cron_delete): active while this interactive
+  // chat stays open, serialized so a loop tick never overlaps another turn (waits for it), and stopped when the chat ends.
+  const replLoops = new Map();
+  const pendingLoopTicks = new Set();
+  let replClosed = false;
+  let turnBusy = false;
+  const turnWaiters = [];
+  const acquireTurn = async () => {
+    if (!turnBusy) { turnBusy = true; return; }
+    await new Promise((r) => turnWaiters.push(r));
+  };
+  const releaseTurn = () => {
+    const next = turnWaiters.shift();
+    if (next) { next(); return; }
+    turnBusy = false;
+    if (pendingLoopTicks.size && !replClosed) setImmediate(() => { drainLoopTicks().catch(() => {}); });
+  };
+  const drainLoopTicks = async () => {
+    if (replClosed || turnBusy || !pendingLoopTicks.size) return;
+    await acquireTurn();
+    let ranAny = false;
+    try {
+      while (pendingLoopTicks.size && !replClosed && !turnWaiters.length) {
+        const id = pendingLoopTicks.values().next().value;
+        pendingLoopTicks.delete(id);
+        const entry = replLoops.get(id);
+        if (!entry || entry.chatId !== rec.id || !model) continue;
+        if (entry.runs >= entry.maxRuns) { cliLoopsApi.stop(id); continue; }
+        entry.runs++;
+        ranAny = true;
+        finishPromptFrame();
+        console.log(`\n${C.accent}\u21bb${C.reset} ${C.dim}[Loop ${entry.id} · run ${entry.runs}/${entry.maxRuns}]${C.reset} ${entry.prompt}`);
+        try {
+          await doTurn(`[Loop ${entry.id} · run ${entry.runs}/${entry.maxRuns}] ${entry.prompt}`, askConfirm, { interactive: true });
+          const left = cliCountdown(model, messages);
+          if (left) console.log(`${C.dim}(${left})${C.reset}`);
+        } catch (e) {
+          console.error(`${C.bad}Error:${C.reset} ${e.message}`);
+        }
+        await sendUnread();
+        console.log('');
+        if (entry.runs >= entry.maxRuns) cliLoopsApi.stop(id);
+      }
+    } finally {
+      releaseTurn();
+      if (ranAny && !turnBusy && !inputClosed && !replClosed) promptNext();
+    }
+  };
+  // Test-only override: COMEDY_LOOP_TICK_MS caps the loop timer interval in ms so automated checks don't wait 15s+ for a tick.
+  const loopTickOverrideMs = Number(process.env.COMEDY_LOOP_TICK_MS) > 0 ? Math.max(20, Math.round(Number(process.env.COMEDY_LOOP_TICK_MS))) : 0;
+  cliLoopsApi = {
+    start(chatId, intervalStr, prompt, maxRuns = 20) {
+      const ms = parseLoopInterval(intervalStr);
+      if (!ms) throw new Error(`Invalid interval "${intervalStr}". Use formats like 30s, 5m, 15m, or 1h.`);
+      const id = `loop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const max = Math.min(Math.max(Number(maxRuns) || 20, 1), 200);
+      const waitMs = loopTickOverrideMs ? Math.min(ms, loopTickOverrideMs) : ms;
+      const entry = { id, chatId, interval: String(intervalStr || '5m'), ms, prompt: String(prompt), runs: 0, maxRuns: max, createdAt: Date.now(), timer: null };
+      entry.timer = setInterval(() => {
+        if (replClosed || entry.chatId !== rec.id) { cliLoopsApi?.stop(id); return; }
+        if (entry.runs >= entry.maxRuns) { cliLoopsApi?.stop(id); return; }
+        pendingLoopTicks.add(id);
+        if (!turnBusy) drainLoopTicks().catch(() => {});
+      }, waitMs);
+      replLoops.set(id, entry);
+      return entry;
+    },
+    stop(id, chatId = '') {
+      if (id === 'all') {
+        let n = 0;
+        for (const [k, v] of [...replLoops.entries()]) {
+          if (!chatId || v.chatId === chatId) { clearInterval(v.timer); replLoops.delete(k); pendingLoopTicks.delete(k); n++; }
+        }
+        return n;
+      }
+      const e = replLoops.get(id);
+      if (!e || (chatId && e.chatId !== chatId)) return 0;
+      clearInterval(e.timer);
+      replLoops.delete(id);
+      pendingLoopTicks.delete(id);
+      return 1;
+    },
+    list(chatId = '') {
+      return [...replLoops.values()].filter((v) => !chatId || v.chatId === chatId).map(({ timer: _t, ...rest }) => rest);
+    },
   };
   // Ctrl+C: stops the answer being written (the model call and a running command); with nothing running, a second
   // Ctrl+C within 2 seconds quits.
@@ -5077,10 +6340,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
   // comedy "<prompt>": asked first, then the chat goes on.
   if (startPrompt && model) {
-    console.log(`${C.accent}\u276f${C.reset} ${startPrompt}`);
-    try { await doTurn(startPrompt, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
-    await sendUnread();
-    console.log('');
+    await acquireTurn();
+    try {
+      console.log(`${C.accent}\u276f${C.reset} ${startPrompt}`);
+      try { await doTurn(startPrompt, askConfirm, { interactive: true }); } catch (e) { console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
+      await sendUnread();
+      console.log('');
+    } finally { releaseTurn(); }
   }
   promptNext();
   let multi = ''; let block = false;
@@ -5098,59 +6364,69 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     rl.setPrompt(promptString());
     let line = text.trim();
     if (!line) { promptNext(); continue; }
-    // 1 or 2 right after a next-step box with answers: that answer is the message.
-    if (cliNextActions.length && /^[12]$/.test(line) && cliNextActions[Number(line) - 1]) { line = cliNextActions[Number(line) - 1]; console.log(`${C.dim}\u2192 ${line}${C.reset}`); }
-    cliNextActions = [];
-    // !command: run it in the working folder through the same guards as run_command, show a compact shell card,
-    // and leave the output as a note the next model turn reads. Zero model calls for this line.
-    const shellCmd = parseShellEscape(line);
-    if (shellCmd) {
-      cliStudioPending = null;
-      turnAc = new AbortController();
-      let r = null;
-      try { r = await cliShellEscape(shellCmd.command, { workspace, perm, sessionId: rec.id, askFn: askConfirm, signal: turnAc.signal }); }
-      finally { turnAc = null; }
-      if (r) {
-        console.log(`${C.accent}$ ${shellCmd.command}${C.reset}`);
-        const out = [r.stdout, r.stderr].map((x) => String(x || '').trim()).filter(Boolean).join('\n');
-        if (out) console.log(`${C.dim}${out.slice(0, 4000)}${out.length > 4000 ? '\n…[truncated]' : ''}${C.reset}`);
-        console.log(`${r.code === 0 ? C.ok : C.bad}exit ${r.timedOut ? 'timeout' : r.code ?? 'error'}${C.reset} ${C.dim}(${r.ms}ms)${C.reset}`);
-        const note = shellContextNote({ command: shellCmd.command, ...r });
-        messages.push({ role: 'user', content: note });
-        rec.user(note);
-        rec.session.messages.at(-1).shell = true;
-        await rec.save();
-      }
-      promptNext(); continue;
-    }
-    const cmdRes = await handleSlashLine(line, {
-      surface: 'terminal',
-      askConfirm,
-      askText: cliAskText,
-      canAskConfirm: true,
-      interactive: true,
-      vimRef: { get: () => vim, set: (v) => { vim = v; vimNormal = false; } },
-      onClearScreen: () => { if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H'); showBanner(); },
-      onWorkspaceChanged: () => { if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`); },
-    });
-    if (cmdRes.exit) break;
-    if (cmdRes.handled) { await sendUnread(); promptNext(); continue; }
-
-    if (!model) {
-      console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness UI.`);
-      promptNext(); continue;
-    }
+    let exitRepl = false;
+    await acquireTurn();
     try {
-      await doTurn(line, askConfirm, { interactive: true });
-      const left = cliCountdown(model, messages);
-      if (left) console.log(`${C.dim}(${left})${C.reset}`);
-    } catch (e) {
-      console.error(`${C.bad}Error:${C.reset} ${e.message}`);
+      // 1 or 2 right after a next-step box with answers: that answer is the message.
+      if (cliNextActions.length && /^[12]$/.test(line) && cliNextActions[Number(line) - 1]) { line = cliNextActions[Number(line) - 1]; console.log(`${C.dim}\u2192 ${line}${C.reset}`); }
+      cliNextActions = [];
+      // !command: run it in the working folder through the same guards as run_command, show a compact shell card,
+      // and leave the output as a note the next model turn reads. Zero model calls for this line.
+      const shellCmd = parseShellEscape(line);
+      if (shellCmd) {
+        cliStudioPending = null;
+        turnAc = new AbortController();
+        let r = null;
+        try { r = await cliShellEscape(shellCmd.command, { workspace, perm, sessionId: rec.id, askFn: askConfirm, signal: turnAc.signal }); }
+        finally { turnAc = null; }
+        if (r) {
+          console.log(`${C.accent}$ ${shellCmd.command}${C.reset}`);
+          const out = [r.stdout, r.stderr].map((x) => String(x || '').trim()).filter(Boolean).join('\n');
+          if (out) console.log(`${C.dim}${out.slice(0, 4000)}${out.length > 4000 ? '\n…[truncated]' : ''}${C.reset}`);
+          console.log(`${r.code === 0 ? C.ok : C.bad}exit ${r.timedOut ? 'timeout' : r.code ?? 'error'}${C.reset} ${C.dim}(${r.ms}ms)${C.reset}`);
+          const note = shellContextNote({ command: shellCmd.command, ...r });
+          messages.push({ role: 'user', content: note });
+          rec.user(note);
+          rec.session.messages.at(-1).shell = true;
+          await rec.save();
+        }
+      } else {
+        const cmdRes = await handleSlashLine(line, {
+          surface: 'terminal',
+          askConfirm,
+          askText: cliAskText,
+          canAskConfirm: true,
+          interactive: true,
+          vimRef: { get: () => vim, set: (v) => { vim = v; vimNormal = false; } },
+          onClearScreen: () => { if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H'); showBanner(); },
+          onWorkspaceChanged: () => { if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`); },
+        });
+        if (cmdRes.exit) { exitRepl = true; replClosed = true; cliLoopsApi?.stop('all'); }
+        else if (cmdRes.handled) { await sendUnread(); }
+        else if (!model) {
+          console.log(`${C.bad}No active model found.${C.reset} Start Ollama or add a cloud key in Comedy Harness (Settings → Models & Keys).`);
+        } else {
+          try {
+            await doTurn(line, askConfirm, { interactive: true });
+            const left = cliCountdown(model, messages);
+            if (left) console.log(`${C.dim}(${left})${C.reset}`);
+          } catch (e) {
+            console.error(`${C.bad}Error:${C.reset} ${e.message}`);
+          }
+          await sendUnread();
+          console.log('');
+        }
+      }
+    } finally {
+      releaseTurn();
     }
-    await sendUnread();
-    console.log('');
-    promptNext();
+    if (exitRepl) break;
+    if (!turnBusy) promptNext();
   }
+  replClosed = true;
+  cliLoopsApi?.stop('all');
+  cliLoopsApi = null;
+  if (turnBusy) { turnAc?.abort(); await acquireTurn(); releaseTurn(); }
   rl.close();
   await rec.save();
   await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null);
@@ -5159,54 +6435,435 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 // /sessions and comedy sessions: the chats in this folder (--archived: the archived ones instead).
 async function cliListChats(workspace, current, { archived = false, all = false } = {}) {
   const list = await cliChatsIn(workspace, { archived });
-  if (!list.length) { console.log(archived ? 'No archived chats in this folder.' : 'No chats in this folder yet.'); return; }
-  for (const s of all ? list : list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
+  if (!list.length) { console.log(archived ? 'No archived chats in this folder' : 'No chats in this folder yet'); return; }
+  for (const s of all ? list : list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.pinned ? ' · pinned' : ''}${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
   if (!all && list.length > 25) console.log(`${C.dim}The newest 25 of ${list.length}. All of them: ${current ? '/sessions all' : 'comedy sessions --all'}${C.reset}`);
   console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
 }
-// /rewind and comedy rewind: the file changes the AI made in a chat, by message; going back to before one puts every
-// file changed since as it was (lib/checkpoints.js). The state before the rewind is kept, so it can be undone too.
-async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'terminal', canAskConfirm = true } = {}) {
+// Shared chat management for `comedy sessions` and `/sessions`, `/search`, `/pin`, `/delete`.
+async function cliFindSession(ref, workspace) {
+  const raw = String(ref || '').trim();
+  if (!raw) return { session: null, error: 'A chat id is required.' };
+  const exact = await srv.readSession(raw).catch(() => null);
+  if (exact) return { session: exact };
+  const all = (await srv.allSessions()).filter((s) => !s.subagent);
+  const key = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const hits = all.filter((s) => s.id.startsWith(raw));
+  if (hits.length === 1) return { session: hits[0] };
+  const inWs = hits.filter((s) => key(s.workspace) === key(workspace));
+  if (inWs.length === 1) return { session: inWs[0] };
+  if (hits.length > 1) return { session: null, error: `More than one chat starts with “${raw}”: give a longer id.` };
+  return { session: null, error: `No chat with id “${raw}”` };
+}
+async function cliManageSessions(args, { workspace, current = null, all = false, archived = false, onCurrentChanged = null, onCurrentDeleted = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = '', ...rest] = args;
+  const sub = String(rawSub || '').toLowerCase();
+
+  if (!sub || sub === 'list' || sub === 'ls' || sub === 'all' || sub === 'archived') {
+    await cliListChats(workspace, current, { archived: archived || sub === 'archived', all: all || sub === 'all' });
+    return { ok: true };
+  }
+
+  if (sub === 'search' || sub === 'find') {
+    const query = rest.map((x) => (/\s/.test(x) && !/^".*"$/.test(x) ? `"${x.replace(/"/g, '')}"` : x)).join(' ').trim();
+    if (!query) return { ok: false, out: sayErr('Usage: comedy sessions search <query> (words in any order, "phrases", #tag)') };
+    const r = await srv.searchSessions(query, { limit: 50 });
+    if (!r.results.length) return { ok: true, out: say(`No chats matched “${query}”`) };
+    const plain = [`Found ${r.total} chat${r.total === 1 ? '' : 's'}${r.total > r.results.length ? ` (showing ${r.results.length})` : ''}:`];
+    const styled = [`${C.bold}${C.accent}Found ${r.total} chat${r.total === 1 ? '' : 's'}${r.total > r.results.length ? ` (showing ${r.results.length})` : ''}:${C.reset}`];
+    for (const s of r.results) {
+      const meta = [cliAgo(s.updated || 0), s.pinned && 'pinned', s.archived && 'archived', (s.tags || []).length && `tags: ${s.tags.join(', ')}`].filter(Boolean).join(' · ');
+      plain.push(`  ${s.id}  ${s.title || 'Chat'} · ${meta}${s.snippet ? `\n    ${s.snippet}` : ''}`);
+      styled.push(`  ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${meta}${C.reset}${s.snippet ? `\n    ${C.muted}${s.snippet}${C.reset}` : ''}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'trash' || sub === 'deleted') {
+    const list = await srv.listTrash();
+    if (!list.length) return { ok: true, out: say('Recently Deleted is empty') };
+    const plain = ['Recently Deleted (kept for 30 days):'];
+    const styled = [`${C.bold}${C.accent}Recently Deleted${C.reset} ${C.dim}(kept for 30 days):${C.reset}`];
+    for (const t of list) {
+      const daysLeft = Math.max(1, Math.ceil((t.until - Date.now()) / 864e5));
+      const meta = `deleted ${cliAgo(t.deletedAt)} · ${daysLeft}d left · ${t.messages} message${t.messages === 1 ? '' : 's'}`;
+      plain.push(`  ${t.id}  ${t.title || 'Chat'} · ${meta}`);
+      styled.push(`  ${C.accentSoft}${t.id}${C.reset}  ${t.title || 'Chat'} ${C.dim}· ${meta}${C.reset}`);
+    }
+    plain.push('Restore one with: comedy sessions restore <id>');
+    styled.push(`${C.dim}Restore one with: comedy sessions restore <id>${C.reset}`);
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'restore') {
+    const ref = rest[0] || '';
+    if (!ref) return { ok: false, out: sayErr('Usage: comedy sessions restore <id> (comedy sessions trash lists them)') };
+    const list = await srv.listTrash();
+    const hits = list.filter((t) => t.id === ref || t.id.startsWith(ref));
+    const exact = hits.find((t) => t.id === ref);
+    const hit = exact || (hits.length === 1 ? hits[0] : null);
+    if (!hit) return { ok: false, out: sayErr(hits.length > 1 ? `More than one deleted chat starts with “${ref}”: give a longer id.` : `No deleted chat with id “${ref}”`) };
+    try {
+      const chat = await srv.restoreSession(hit.id);
+      return { ok: true, out: say(`Restored “${chat.title || 'Chat'}” (${chat.id})`, `${C.ok}Restored “${chat.title || 'Chat'}” (${chat.id})${C.reset}`) };
+    } catch (e) { return { ok: false, out: sayErr(e.message) }; }
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+    const ref = rest[0] || current || '';
+    if (!ref) return { ok: false, out: sayErr('Usage: comedy sessions delete <id>') };
+    const { session, error } = await cliFindSession(ref, workspace);
+    if (!session) return { ok: false, out: sayErr(error) };
+    const ok = await srv.trashSession(session.id);
+    if (!ok) return { ok: false, out: sayErr(`Couldn’t delete “${session.id}”`) };
+    if (session.id === current) onCurrentDeleted?.();
+    return { ok: true, out: say(`Moved “${session.title || 'Chat'}” (${session.id}) to Recently Deleted (kept for 30 days). Restore it with: comedy sessions restore ${session.id}`) };
+  }
+
+  if (sub === 'pin' || sub === 'unpin') {
+    const ref = rest[0] || current || '';
+    if (!ref) return { ok: false, out: sayErr(`Usage: comedy sessions ${sub} <id>`) };
+    const { session, error } = await cliFindSession(ref, workspace);
+    if (!session) return { ok: false, out: sayErr(error) };
+    const pinned = sub === 'pin';
+    const out = await srv.setSessionPinned(session.id, pinned);
+    if (!out) return { ok: false, out: sayErr(`No chat with id “${session.id}”`) };
+    onCurrentChanged?.(session.id, { pinned: out.pinned, archived: out.archived });
+    return { ok: true, out: say(pinned ? `Pinned “${out.title || 'Chat'}” (${out.id})` : `Unpinned “${out.title || 'Chat'}” (${out.id})`) };
+  }
+
+  if (sub === 'archive' || sub === 'unarchive') {
+    const ref = rest[0] || current || '';
+    if (!ref) return { ok: false, out: sayErr(`Usage: comedy sessions ${sub} <id>`) };
+    const { session, error } = await cliFindSession(ref, workspace);
+    if (!session) return { ok: false, out: sayErr(error) };
+    const arch = sub === 'archive';
+    const out = await srv.setSessionArchived(session.id, arch);
+    if (!out) return { ok: false, out: sayErr(`No chat with id “${session.id}”`) };
+    onCurrentChanged?.(session.id, { archived: out.archived, pinned: out.pinned });
+    return { ok: true, out: say(arch ? `Archived “${out.title || 'Chat'}” (${out.id})` : `Unarchived “${out.title || 'Chat'}” (${out.id})`) };
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy sessions [list | search <query> | delete <id> | trash | restore <id> | pin <id> | unpin <id> | archive <id> | unarchive <id>]') };
+}
+// Shared long-term memory management for `comedy memory` and `/memory` in chat.
+async function cliManageMemory(args, { workspace, category = '', project = false, yes = false, useStdin = false, askConfirm = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const baseDir = workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd();
+  const expandTilde = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
+  const askOnce = async (q) => {
+    if (askConfirm) return askConfirm(q);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const ok = await askOn(rl)(q);
+    rl.close();
+    return ok;
+  };
+
+  if (sub === 'list' || sub === 'ls' || sub === 'search' || sub === 'find') {
+    const q = rest.join(' ').trim();
+    if ((sub === 'search' || sub === 'find') && !q) return { ok: false, out: sayErr('Usage: comedy memory search <query>') };
+    const items = srv.listMemories({ q, kind: category, where: project && workspace ? workspace : '' });
+    if (!items.length) {
+      return { ok: true, out: say(q ? `No memories matched “${q}”` : 'No memories yet. Add one with: comedy memory add "<fact or preference>"') };
+    }
+    const plain = [q ? `Matching Memories (${items.length}):` : `Memories (${items.length}):`];
+    const styled = [`${C.bold}${C.accent}${q ? `Matching Memories (${items.length}):` : `Memories (${items.length}):`}${C.reset}`];
+    for (const m of items) {
+      const src = m.source === 'auto' ? 'saved by auto-memory' : m.source === 'agent' ? 'saved by the agent' : 'saved by you';
+      const meta = [m.category, src, m.muted && 'paused', m.project && `only ${path.basename(m.project)}`].filter(Boolean).join(' · ');
+      plain.push(`  ${m.id}  ${m.text} · ${meta}`);
+      styled.push(`  ${C.accentSoft}${m.id}${C.reset}  ${m.text} ${C.dim}· ${meta}${C.reset}`);
+    }
+    return { ok: true, out: say(plain.join('\n'), styled.join('\n')) };
+  }
+
+  if (sub === 'add') {
+    let cat = category;
+    let scoped = project;
+    const words = [];
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--category' && rest[i + 1]) { cat = String(rest[++i]).toLowerCase(); continue; }
+      if (rest[i] === '--project') { scoped = true; continue; }
+      words.push(rest[i]);
+    }
+    const text = words.join(' ').trim();
+    if (!text) return { ok: false, out: sayErr('Usage: comedy memory add "<text>" [--category preference|fact|project|rule|note] [--project]') };
+    const r = await srv.addMemoryItem({ text, category: cat || 'note', source: 'you', project: scoped ? baseDir : '' });
+    if (!r.ok) return { ok: false, out: sayErr(`Couldn’t save memory: ${r.error}`) };
+    return { ok: true, out: say(`${r.action === 'updated' ? 'Updated' : 'Saved'} memory (${r.entry.id}): ${r.entry.text}`, `${C.ok}${r.action === 'updated' ? 'Updated' : 'Saved'} memory (${r.entry.id}):${C.reset} ${r.entry.text}`) };
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove' || sub === 'forget') {
+    const ref = rest[0] || '';
+    if (!ref) return { ok: false, out: sayErr('Usage: comedy memory delete <id>') };
+    const list = srv.settings.memories || [];
+    const hits = list.filter((m) => m.id === ref || String(m.id || '').startsWith(ref));
+    const hit = hits.find((m) => m.id === ref) || (hits.length === 1 ? hits[0] : null);
+    if (!hit) return { ok: false, out: sayErr(hits.length > 1 ? `More than one memory starts with “${ref}”: give a longer id.` : `No memory with id “${ref}”`) };
+    const preview = hit.text.length > 80 ? `${hit.text.slice(0, 79)}…` : hit.text;
+    const ok = yes || await askOnce(`Delete memory “${preview}”? (y/N): `);
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    await srv.deleteMemoryItem(hit.id);
+    return { ok: true, out: say(`Deleted memory ${hit.id}`, `${C.ok}Deleted memory ${hit.id}${C.reset}`) };
+  }
+
+  if (sub === 'export') {
+    const payload = srv.exportMemoriesPayload();
+    const target = rest.join(' ').trim() || (useStdin ? '-' : '');
+    if (target === '-') {
+      realStdout(`${JSON.stringify(payload, null, 2)}\n`);
+      return { ok: true };
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    const file = path.resolve(baseDir, target ? expandTilde(target) : `comedy-harness-memory-${stamp}.json`);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(payload, null, 2), 'utf8');
+      const n = payload.memories.length;
+      return { ok: true, out: say(`Exported ${n} ${n === 1 ? 'memory' : 'memories'} → ${file}`, `${C.ok}Exported ${n} ${n === 1 ? 'memory' : 'memories'} → ${file}${C.reset}`) };
+    } catch (e) { return { ok: false, out: sayErr(`Couldn’t export memories: ${e.message}`) }; }
+  }
+
+  if (sub === 'import') {
+    const target = rest.join(' ').trim() || (useStdin ? '-' : '');
+    if (!target) return { ok: false, out: sayErr('Usage: comedy memory import <file>') };
+    let raw = '';
+    try {
+      if (target === '-') {
+        raw = await new Promise((resolve) => {
+          let buf = '';
+          process.stdin.setEncoding('utf8');
+          process.stdin.on('data', (c) => { buf += c; });
+          process.stdin.on('end', () => resolve(buf));
+          process.stdin.resume();
+        });
+      } else {
+        raw = fs.readFileSync(path.resolve(baseDir, expandTilde(target)), 'utf8');
+      }
+      const r = await srv.importMemoriesText(raw);
+      const msg = r.added || r.updated
+        ? `Imported memories: ${r.added} new, ${r.updated} updated, ${r.skipped} skipped`
+        : 'No new memories in that file';
+      return { ok: true, out: say(msg, `${C.ok}${msg}${C.reset}`) };
+    } catch (e) { return { ok: false, out: sayErr(`Couldn’t import memories: ${e.message}`) }; }
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy memory [list | search <query> | add "<text>" | delete <id> | export [file] | import <file>]') };
+}
+// Shared automation management for `comedy schedule` / `comedy automations` and `/schedule` in chat.
+async function cliManageAutomations(args, { yes = false, askConfirm = null, say = (p, s) => console.log(s ?? p), sayErr = (m) => console.error(`${C.bad}Error:${C.reset} ${m}`) } = {}) {
+  const [rawSub = 'list', ...rest] = args;
+  const sub = String(rawSub || 'list').toLowerCase();
+  const list = srv.automationsView();
+  const askOnce = async (q) => {
+    if (askConfirm) return askConfirm(q);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const ok = await askOn(rl)(q);
+    rl.close();
+    return ok;
+  };
+  const findAuto = (ref) => {
+    const q = String(ref || '').trim();
+    if (!q) return { hit: null, error: 'An automation id or name is required.' };
+    const exactId = list.find((a) => a.id === q);
+    if (exactId) return { hit: exactId };
+    const exactName = list.filter((a) => String(a.name || '').toLowerCase() === q.toLowerCase());
+    if (exactName.length === 1) return { hit: exactName[0] };
+    const pref = list.filter((a) => String(a.id || '').startsWith(q));
+    if (pref.length === 1) return { hit: pref[0] };
+    if (pref.length > 1 || exactName.length > 1) return { hit: null, error: `More than one automation matches “${q}”: give its full id.` };
+    return { hit: null, error: `No automation matching “${q}”` };
+  };
+
+  if (sub === 'list' || sub === 'ls') {
+    if (!list.length) return { ok: true, out: say('No scheduled automations yet. Create one in the app (open with: comedy serve).') };
+    const lines = ['Scheduled automations:'];
+    for (const a of list) {
+      const on = a.enabled !== false;
+      const sched = a.every === 'cron' ? `cron "${a.cron || ''}"` : a.every === 'daily' ? `daily at ${a.time || '09:00'}` : a.every === 'once' ? `once at ${a.at || '?'}` : `every ${Number(a.every) || 60}m`;
+      let nextText = 'paused';
+      if (on) {
+        if (a.cronError) nextText = `invalid cron (${a.cronError})`;
+        else nextText = a.nextRun ? new Date(a.nextRun).toLocaleString() : 'finished';
+      }
+      const last = a.running ? ' · running' : a.lastResult?.status ? ` · last: ${a.lastResult.status}` : '';
+      const label = a.name || String(a.prompt || '').replace(/\s+/g, ' ').slice(0, 50) || a.id;
+      lines.push(`  - ${label} [${on ? 'on' : 'paused'}] · ${sched} · next: ${nextText}${last} (id: ${a.id})`);
+    }
+    lines.push('Manage: on|off|run|delete <id> (or create/edit in the app with: comedy serve).');
+    return { ok: true, out: say(lines.join('\n')) };
+  }
+
+  if (sub === 'on' || sub === 'enable' || sub === 'resume' || sub === 'off' || sub === 'disable' || sub === 'pause') {
+    const ref = rest.join(' ').trim();
+    const { hit, error } = findAuto(ref);
+    if (!hit) return { ok: false, out: sayErr(error) };
+    const enabled = sub === 'on' || sub === 'enable' || sub === 'resume';
+    await srv.setAutomationEnabled(hit.id, enabled);
+    return { ok: true, out: say(`Automation “${hit.name || hit.id}” is ${enabled ? 'on' : 'off'}.`, `${C.ok}Automation “${hit.name || hit.id}” is ${enabled ? 'on' : 'off'}.${C.reset}`) };
+  }
+
+  if (sub === 'run') {
+    const ref = rest.join(' ').trim();
+    const { hit, error } = findAuto(ref);
+    if (!hit) return { ok: false, out: sayErr(error) };
+    console.log(`${C.dim}Running automation “${hit.name || hit.id}”…${C.reset}`);
+    const r = await srv.runAutomationNow(hit.id, { wait: true });
+    if (!r.ok) return { ok: false, out: sayErr(`Automation “${hit.name || hit.id}” failed: ${r.error || 'unknown error'}`) };
+    const chatPart = r.result?.sessionId ? ` (chat ${r.result.sessionId})` : '';
+    const sumPart = r.result?.summary ? `\n  ${r.result.summary}` : '';
+    return { ok: true, out: say(`Automation “${hit.name || hit.id}” finished${chatPart}.${sumPart}`, `${C.ok}Automation “${hit.name || hit.id}” finished${chatPart}.${C.reset}${sumPart}`) };
+  }
+
+  if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+    const ref = rest.join(' ').trim();
+    const { hit, error } = findAuto(ref);
+    if (!hit) return { ok: false, out: sayErr(error) };
+    const ok = yes || await askOnce(`Delete automation “${hit.name || hit.id}”? It won’t run anymore. The chats from its earlier runs stay. (y/N): `);
+    if (!ok) return { ok: true, out: say('Cancelled') };
+    await srv.deleteAutomation(hit.id);
+    return { ok: true, out: say(`Deleted automation “${hit.name || hit.id}”`, `${C.ok}Deleted automation “${hit.name || hit.id}”${C.reset}`) };
+  }
+
+  return { ok: false, out: sayErr('Usage: comedy schedule [list | on <id> | off <id> | run <id> | delete <id>]') };
+}
+// /rewind and comedy rewind: three modes matching the app (public/app.js openRewind):
+//   --both (Code and Chat, default when files changed), --code (Code Only), --chat (Chat Only, default when no files
+//   changed). File restores use lib/checkpoints.js (keeping the pre-rewind state as "Before an earlier rewind");
+//   chat rewinds branch via public/sessiontree.js branchFrom so earlier messages stay reachable in /tree.
+async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'terminal', canAskConfirm = true, session = null, onChatRewound = null, onSessionChanged = null } = {}) {
   const isIde = surface === 'ide';
   const out = [];
   const log = (plain, styled = null) => {
     out.push(plain);
     if (!isIde) console.log(styled ?? plain);
   };
-  const list = (await srv.listCheckpoints(sessionId)).slice().reverse();
-  if (!list.length) { log('No file changes to undo in this chat.'); return out.join('\n'); }
-  const s = await srv.readSession(sessionId);
-  const label = (cp) => {
-    if (cp.kind === 'rewind') return 'Before an earlier rewind';
+  const list = await srv.listCheckpoints(sessionId);
+  const s = session || await srv.readSession(sessionId);
+  const active = s ? pathTo(s) : [];
+  const order = new Map(active.map((m, i) => [m.id, i]));
+  const turnCps = list.filter((c) => c.kind !== 'rewind');
+  const undos = list.filter((c) => c.kind === 'rewind').slice().reverse();
+  const shortWords = (text) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60) || '(attachments only)';
+
+  // Build entries the same way openRewind does: user messages newest first, any orphan turn checkpoints, then earlier undos.
+  const entries = [];
+  const userRows = active.map((m, i) => ({ m, i })).filter(({ m }) => m.role === 'user' && !m.hidden).reverse();
+  for (const { m, i } of userRows) {
+    const ownFiles = turnCps.filter((c) => c.turn === m.id).flatMap((c) => c.files || []);
+    const startCp = turnCps.find((c) => (order.get(c.turn) ?? -1) >= i) || null;
+    const text = shortWords(m.content);
+    entries.push({ kind: 'message', msg: m, at: m.ts || startCp?.at || s?.updated || Date.now(), label: `“${text}”`, shortLabel: text, ownFiles, cp: startCp, hasCode: !!startCp });
+  }
+  for (const cp of turnCps.slice().reverse()) {
+    if (order.has(cp.turn)) continue;
     const m = s?.messages?.find((x) => x.id === cp.turn);
-    return m ? `"${String(m.content || '').replace(/\s+/g, ' ').slice(0, 60)}"` : 'A message';
-  };
-  const forceFlag = /(?:^|\s)--force(?=\s|$)/i.test(arg);
-  const numArg = arg.replace(/(?:^|\s)--force(?=\s|$)/gi, ' ').trim();
-  let n = /^\d+$/.test(numArg) ? Number(numArg) : NaN;
-  if (numArg && !Number.isInteger(n)) {
-    log(`No checkpoint "${numArg}" (/rewind lists them).`);
+    const text = m ? shortWords(m.content) : 'A message';
+    entries.push({ kind: 'checkpoint', msg: null, at: cp.at, label: m ? `“${text}”` : 'A message', shortLabel: text, ownFiles: cp.files || [], cp, hasCode: true });
+  }
+  for (const cp of undos) {
+    entries.push({ kind: 'undo', msg: null, at: cp.at, label: 'Before an earlier rewind', shortLabel: 'Before an earlier rewind', ownFiles: cp.files || [], cp, hasCode: true });
+  }
+  if (!entries.length) { log('No file changes to undo in this chat.'); return out.join('\n'); }
+
+  // Parse flags: --force, --both / --code-and-chat, --code / --code-only, --chat / --chat-only.
+  const tokens = String(arg || '').trim().split(/\s+/).filter(Boolean);
+  let forceFlag = false;
+  const modeFlags = new Set();
+  const rest = [];
+  for (const tok of tokens) {
+    const low = tok.toLowerCase();
+    if (low === '--force') { forceFlag = true; continue; }
+    if (low === '--both' || low === '--code-and-chat') { modeFlags.add('both'); continue; }
+    if (low === '--code' || low === '--code-only') { modeFlags.add('code'); continue; }
+    if (low === '--chat' || low === '--chat-only') { modeFlags.add('chat'); continue; }
+    rest.push(tok);
+  }
+  if (modeFlags.size > 1) {
+    log('Choose one mode: --both, --code or --chat.');
     return out.join('\n');
   }
-  if (!Number.isInteger(n)) {
-    list.forEach((cp, i) => {
-      const files = `${cp.files.length} file${cp.files.length === 1 ? '' : 's'}: ${cp.files.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${cp.files.length > 3 ? ', …' : ''}`;
+  const modeFlag = [...modeFlags][0] || '';
+  const numArg = rest.join(' ').trim();
+  let n = /^\d+$/.test(numArg) ? Number(numArg) : NaN;
+  if (numArg && !Number.isInteger(n)) {
+    log(`No checkpoint “${numArg}” (/rewind lists them)`);
+    return out.join('\n');
+  }
+  const pickedInteractively = !Number.isInteger(n);
+  if (pickedInteractively) {
+    entries.forEach((e, i) => {
+      const files = e.ownFiles.length
+        ? `${e.ownFiles.length} file${e.ownFiles.length === 1 ? '' : 's'}: ${e.ownFiles.slice(0, 3).map((f) => path.basename(f.path)).join(', ')}${e.ownFiles.length > 3 ? ', …' : ''}`
+        : e.hasCode ? 'file changes in later turns' : 'no file changes';
       log(
-        `  ${i + 1}. ${label(cp)} · ${cliAgo(cp.at)} · ${files}`,
-        `  ${i + 1}. ${label(cp)} ${C.dim}· ${cliAgo(cp.at)} · ${files}${C.reset}`,
+        `  ${i + 1}. ${e.label} · ${cliAgo(e.at)} · ${files}`,
+        `  ${i + 1}. ${e.label} ${C.dim}· ${cliAgo(e.at)} · ${files}${C.reset}`,
       );
     });
     if (isIde || !askText) {
-      log('Type /rewind <number> (for example /rewind 1) to restore files from that checkpoint.');
+      log('Type /rewind <number> [--both|--code|--chat] (for example /rewind 1) to rewind.');
       return out.join('\n');
     }
-    n = parseInt(await askText('Undo the changes from which one on? (number, Enter to cancel) '), 10);
+    n = parseInt(await askText('Rewind to which point? (number, Enter to cancel) '), 10);
   }
-  const cp = list[n - 1];
-  if (!cp) {
-    if (numArg) log(`No checkpoint #${numArg} (/rewind lists them).`);
+  const entry = entries[n - 1];
+  if (!entry) {
+    if (numArg) log(`No checkpoint #${numArg} (/rewind lists them)`);
     return out.join('\n');
   }
+
+  // Decide mode: explicit flag, interactive choice (when a message has file changes), or the app's default (Code and Chat if files changed, else Chat Only).
+  let mode = modeFlag;
+  if (!mode) {
+    if (entry.kind !== 'message') mode = 'code';
+    else if (!entry.hasCode) mode = 'chat';
+    else if (pickedInteractively && !isIde && askText) {
+      const pick = String(await askText('How to rewind? [1] Code and Chat (default) / [2] Code Only / [3] Chat Only: ') || '').trim().toLowerCase();
+      if (!pick || /^(1|both|code\s*(and|&)\s*chat)$/.test(pick)) mode = 'both';
+      else if (/^(2|code(\s*only)?)$/.test(pick)) mode = 'code';
+      else if (/^(3|chat(\s*only)?)$/.test(pick)) mode = 'chat';
+      else { log('Rewind cancelled'); return out.join('\n'); }
+    } else {
+      mode = 'both';
+    }
+  }
+  if ((mode === 'code' || mode === 'both') && !entry.hasCode) {
+    log(`No file changes to undo from that message on (use /rewind ${n} --chat for Chat Only).`);
+    return out.join('\n');
+  }
+  if ((mode === 'chat' || mode === 'both') && entry.kind !== 'message') {
+    log(`That entry only has file changes (use /rewind ${n} --code).`);
+    return out.join('\n');
+  }
+
+  const rewindChatHistory = async () => {
+    if (!s || !entry.msg) return;
+    branchFrom(s, entry.msg.id, null, { idGen: cliId });
+    if (onChatRewound) await onChatRewound();
+    else await srv.writeSession(s);
+    log(`Rewound chat to before “${entry.shortLabel}” (earlier branch kept in /tree).`);
+  };
+
+  if (mode === 'chat') {
+    const askMsg = `Rewind chat to before “${entry.shortLabel}”? Earlier messages stay in /tree; files aren’t changed. (y/N): `;
+    if (!isIde) {
+      if (!(await askYes(askMsg))) return out.join('\n');
+    } else if (canAskConfirm && askYes) {
+      const ok = await askYes(askMsg, null, {
+        tool: 'rewind',
+        input: { turn: entry.msg.id, checkpoint: n, mode: 'chat' },
+        reason: `Rewind chat to before “${entry.shortLabel}”? Earlier messages stay in /tree; files aren’t changed.`,
+        eachTime: true,
+      });
+      if (!ok) { log('Rewind cancelled'); return out.join('\n'); }
+    }
+    await rewindChatHistory();
+    return out.join('\n');
+  }
+
+  const cp = entry.cp;
   const plan = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, dryRun: true });
   const planLines = [];
   for (const x of plan.items) {
@@ -5215,39 +6872,50 @@ async function cliRewind(sessionId, askText, askYes, { arg = '', surface = 'term
     planLines.push(plain);
     log(plain, `  ${act} ${x.path}${x.changedSince ? ` ${C.warn}(changed since)${C.reset}` : ''}`);
   }
-  const askMsg = `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back? (y/N): `;
+  const filesWord = plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`;
+  const askMsg = mode === 'both'
+    ? `Put ${filesWord} back and rewind chat to before “${entry.shortLabel}”? (y/N): `
+    : `Put ${filesWord} back? (y/N): `;
   if (!isIde) {
     if (!(await askYes(askMsg))) return out.join('\n');
   } else if (canAskConfirm && askYes) {
     const ok = await askYes(askMsg, null, {
       tool: 'rewind',
-      input: { turn: cp.turn, checkpoint: n, files: plan.items.map((x) => x.path) },
-      reason: `Put ${plan.items.length === 1 ? 'this file' : `these ${plan.items.length} files`} back?\n${planLines.join('\n')}`,
+      input: { turn: cp.turn, checkpoint: n, mode, files: plan.items.map((x) => x.path) },
+      reason: `${mode === 'both' ? `Put ${filesWord} back and rewind chat to before “${entry.shortLabel}”?` : `Put ${filesWord} back?`}\n${planLines.join('\n')}`,
       eachTime: true,
     });
-    if (!ok) { log('Rewind cancelled.'); return out.join('\n'); }
+    if (!ok) { log('Rewind cancelled'); return out.join('\n'); }
   }
   let r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: forceFlag });
   if (!r.done && r.conflicts?.length) {
-    const conflictMsg = `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (by you or a command). Overwrite anyway? (y/N): `;
+    const conflictMsg = `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (by you or a command). Overwrite anyway? (y/N): `;
     if (!isIde) {
       if (!(await askYes(conflictMsg))) return out.join('\n');
       r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
     } else if (canAskConfirm && askYes) {
       const ok = await askYes(conflictMsg, null, {
         tool: 'rewind',
-        input: { turn: cp.turn, checkpoint: n, force: true, conflicts: r.conflicts },
+        input: { turn: cp.turn, checkpoint: n, mode, force: true, conflicts: r.conflicts },
         reason: `${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Overwrite anyway?`,
         eachTime: true,
       });
       if (!ok) { log('Rewind cancelled: files were changed since.'); return out.join('\n'); }
       r = await srv.restoreCheckpoint(sessionId, { turn: cp.turn, force: true });
     } else {
-      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI's last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} --force to overwrite them.`);
+      log(`${r.conflicts.length} file${r.conflicts.length === 1 ? ' was' : 's were'} changed since the AI’s last change (${r.conflicts.map((f) => path.basename(f)).join(', ')}). Run /rewind ${n} ${mode === 'code' ? '--code ' : ''}--force to overwrite them.`);
       return out.join('\n');
     }
   }
-  log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} could not be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows "Before an earlier rewind", to undo this.)`);
+  if (s && Array.isArray(s.fileChanges) && r.restored?.length && entry.kind !== 'undo') {
+    const normF = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+    const gone = new Set(r.restored.map(normF));
+    s.fileChanges = s.fileChanges.filter((c) => !gone.has(normF(c.path)));
+    if (onSessionChanged) await onSessionChanged();
+    else await srv.writeSession(s);
+  }
+  log(`Put back ${r.restored.length} file${r.restored.length === 1 ? '' : 's'}${r.failed.length ? `; ${r.failed.length} couldn’t be: ${r.failed.map((f) => `${path.basename(f.path)} (${f.why})`).join(', ')}` : ''}. (/rewind again shows “Before an earlier rewind”, to undo this.)`);
+  if (mode === 'both') await rewindChatHistory();
   return out.join('\n');
 }
 
@@ -5262,7 +6930,7 @@ async function cliShellEscape(command, { workspace, perm, sessionId, askFn, sign
   if (decision === 'deny') { console.log(`${C.bad}Not run:${C.reset} ${DONTASK_DENIED}`); return null; }
   if (lim?.ask || decision === 'ask' || decision === 'check') { // 'check' (Auto) asks the user here: a shell escape never calls a model
     const why = lim?.ask || (srv.isDownloadCommand(command, workspace) ? 'Download detected. Explicit user confirmation is required before downloading anything.' : 'This command needs your OK under the current permission preset.');
-    if (!(await askFn(`${why} Run it? (y/N): `))) { console.log('Not run.'); return null; }
+    if (!(await askFn(`${why} Run it? (y/N): `))) { console.log('Not run'); return null; }
     srv.approvals.issue({ sessionId, tool: 'run_command', args, decision: 'once', by: 'cli' });
   }
   try { return await srv.tools.run_command(args, workspace, { sessionId, preset: perm, structured: true, signal }); }

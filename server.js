@@ -15,13 +15,13 @@ import { fileURLToPath } from 'node:url';
 import { readDocument } from './lib/pdfpages.js'; // a document's text (lib/extract.js); a scanned PDF's pages are read as pictures
 import { findFolder } from './lib/findfolder.js';
 import { recentWith } from './lib/recentmodels.js';
-import { studioTools, openMade, imageFile, outputDir } from './lib/studio.js';
+import { studioTools, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
 import { createOldCopies, sweepOldCopies, BACKUPS_FOLDER, COPY_NOTE } from './lib/oldcopies.js';
 import { makeTestCopy, listTestCopies, removeTestCopy, testCopyText } from './lib/testcopy.js';
 import { createRunning } from './lib/runningjobs.js';
-import { placeOutput, outputRoot, scratchRoot, scratchDir, listScratch, clearScratch, sweepScratch, keepScratch, ensureWorkFolders, SHOTS_FOLDER, keepScreenshot, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
+import { placeOutput, outputRoot, scratchRoot, scratchDir, clearScratch, sweepScratch, ensureWorkFolders, SHOTS_FOLDER, keepScreenshot, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
 import { withFileLocks, canonicalPath } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createStreamStore, isStreamId } from './lib/runtime/streams.js';
@@ -31,6 +31,9 @@ import { createSessionRunner } from './lib/runtime/session-runner.js';
 import { createRuntimeRoutes } from './lib/routes/runtime.js';
 import { createModelRoutes } from './lib/routes/models.js';
 import { createTurnRoutes } from './lib/routes/turn.js';
+import { createGitRoutes } from './lib/routes/git.js';
+import { createEnvironmentRoutes } from './lib/routes/environments.js';
+import { createObsidianRoutes } from './lib/routes/obsidian.js';
 import { createPhoneBridge } from './lib/phone.js';
 import { createPhoneRoutes } from './lib/routes/phone.js';
 import { createSqliteChatIndex } from './lib/chatindex.js';
@@ -39,16 +42,15 @@ import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeComma
 import { configureGitflow, ensureWorkBranch, noteAiBranch, branchInfo, renameBranch, repoRootOf, gitCommandActs, currentBranchSync, pushedSync } from './lib/gitflow.js';
 import { configureTestgate, suiteOf, suiteDirOf, isFullSuite, recordRun, gateProblem } from './lib/testgate.js';
 import { imageSize } from './lib/zip.js';
-import { slowSpots } from './lib/perflint.js';
-import { visionTools, seeImages, pickColors, detectPalette, readImageText, ocrText, canReadText } from './lib/vision/index.js';
+import { rgPath, createWorkCheck } from './lib/workcheck.js';
+import { visionTools, seeImages, pickColors, canReadText } from './lib/vision/index.js';
 import { reaCatalog, reaCall, reaStatus, stopRea, stopReaFor, REA_RISKY, findRea } from './lib/rea.js';
 import { mcpAuthInfo, forgetFailure, mcpPrompts, mcpGetPrompt } from './lib/mcpservers.js';
 import { createOAuth } from './lib/mcpoauth.js';
 import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, parseEnvText, parseHeaderText, needsPerson, slugOf, mcpNameFromUrl, mcpNameFromCommand, mcpRemoteFromCommand, probeMcpUrl, setSessionMcpServers } from './lib/mcpservers.js';
 import { mcpLinkNote } from './public/lookup.js';
 import { setNumberLang } from './public/numbers.js';
-import { obsidianTools, openNote, vaultInfo, knownVaults, obsidianInstalled, listNotes, findVaults, installObsidian, obsidianPlan, OBSIDIAN_DOWNLOAD, useRea, reaVaultHunt, launchObsidian } from './lib/obsidian.js';
-import { projectNotesBrief, projectNotesLog } from './lib/projectnotes.js';
+import { obsidianTools, useRea } from './lib/obsidian.js';
 import { writeShipFiles, shipState, detectApp } from './lib/ship.js';
 import { scanTree, skipDirReason, LARGE_FILE, fmtSize } from './lib/scan.js';
 import { findHere } from './lib/findfiles.js';
@@ -57,27 +59,26 @@ import { planEdit, editedSnippet, rewriteShare, applyHunks, droppedUses, dropped
 import { observe, markCreated, freshness, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
 import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './lib/shellfix.js';
 import { unifiedDiff } from './lib/diff.js';
-import { findBrowser, screenshotUrl } from './lib/shot.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
 import { createEngineKeeper } from './lib/enginestop.js';
-import { toUserEngine, robotCheck } from './public/searchengines.js';
 import { cleanLeaks } from './public/leaks.js';
-import { browserSearch, formatWebResults, formatImageResults, IMAGE_ENGINES, strictImages } from './lib/browsersearch.js';
-import { createWebImages, formatFoundImages, aboutIt, searchOpenverse, searchCommons, searchBraveImages, searchSearxngImages } from './lib/webimages.js';
+import { formatWebResults, formatImageResults } from './lib/browsersearch.js';
+import { formatFoundImages, aboutIt } from './lib/webimages.js';
 import { ollamaLimits as readOllamaLimits, windowWhy } from './lib/ollamactx.js';
-import { LAYOUT_GUIDE } from './lib/office/pptx.js';
-import { DOC_GUIDE } from './lib/office/docx.js';
-import { SHEET_GUIDE } from './lib/office/xlsx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
-import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
+import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLocalProvider, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
+import { serverTimingsFromTail } from './lib/servertimings.js';
 import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, watchStarts, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
-import { keepRelevant, recallChats, recallTerms, relevance } from './public/textrules.js';
-import { searchSearXNG, searchExa, searchKagi, searchPerplexity, searxngSearchUrl } from './lib/searchproviders.js';
+import { keepRelevant, recallChats, recallChatsMulti, recallTerms, relevance, formatChatWindow } from './public/textrules.js';
+import { parseRecallDates, dateBound } from './public/recalldates.js';
+import { createRecallEmbed } from './lib/recallembed.js';
+import { SEARCH_UA, pageFetch, createWebSearch } from './lib/websearch.js';
+import { htmlToRichPage, createBrowserEngine, wordsIn } from './lib/browserengine.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
-import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
+import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp, findOnPath } from './lib/lsp.js';
 import { formatAndRefresh, detectFormatters, isAutoFormatEnabled } from './lib/formatter.js';
 import { repoMap, astGrep, astPatternToRegex } from './lib/repomap.js';
 import { createCodeRunner, listWorkflows } from './lib/coderun.js';
@@ -112,12 +113,13 @@ import { builtinTools } from './lib/builtintools.js';
 import { commandEnv, wrapCommand, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, revokeFolder, verifyFolderAclClean, buildSandboxHelper, SANDBOX_USER, SANDBOX_NET_USER, isProtected, PROTECTED_DEFAULT } from './lib/sandbox.js';
 import { matchRule, parseRules } from './public/permrules.js';
 import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './lib/rules.js';
-import { parseSkill, doctorSkills, expandSkillShell } from './lib/skills.js';
+import { parseSkill, doctorSkills } from './lib/skills.js';
+import { createGuides } from './lib/guides.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureDrafts, listDrafts, putDraft, dropDraft as dropDraftFile } from './lib/drafts.js';
 import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
 import { undoList, undoChanges, redoChanges } from './lib/undochanges.js';
-import { mediaTools, MEDIA_TOOLS, MEDIA_MIME } from './lib/media/index.js';
+import { mediaTools, MEDIA_TOOLS } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
@@ -151,6 +153,8 @@ import { createChannelRegistry } from './lib/channels.js';
 import { createForgeManager, clearGlabCache } from './lib/forge.js';
 import { createExtRoutes } from './lib/extroutes.js';
 import { createMemoryStore, migrateMemoryStore, createMemoryConsolidator } from './lib/memorystore.js';
+import { MEM_CATS, vetMemory, memSimilar, sameProjectScope, topicForMemory } from './public/memory.js';
+import { filterMemories } from './public/memorylist.js';
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
@@ -573,6 +577,32 @@ function publicSettings() {
   return { ...rest, customizations: maskMcp(customizations), keys: keyHints(apiKeys), searchKeyHints: keyHints(searchKeys), keyring: keyringStatus(),
     providerOAuth: maskProviderOAuth(providerOAuth), oauthStatus: oauthStatusAll() };
 }
+// Shared API key helpers for PUT /api/settings and the CLI: never expose a key, and always save via saveSettings()
+// so OS key sealing (DPAPI / Keychain / Secret Service) applies identically across surfaces.
+function applyApiKey(id, key) {
+  const pid = Object.keys(PROVIDER_MAP).find((k) => k.toLowerCase() === String(id || '').trim().toLowerCase()) || '';
+  if (!pid) return null;
+  if (typeof key === 'string' && key.trim()) settings.apiKeys[pid] = key.trim();
+  else delete settings.apiKeys[pid];
+  unreadableKeys.delete(`apiKeys/${pid}`); // entered again or removed: an old unreadable copy is gone
+  return pid;
+}
+async function setApiKey(id, key) {
+  const pid = applyApiKey(id, key);
+  if (!pid) throw new Error(`Unknown provider “${id}”.`);
+  await saveSettings();
+  return { id: pid, name: PROVIDER_MAP[pid].name, saved: Boolean(settings.apiKeys[pid]) };
+}
+function apiKeySummary() {
+  return Object.values(PROVIDER_MAP).map((p) => ({
+    id: p.id,
+    name: p.name,
+    saved: Boolean(settings.apiKeys?.[p.id]),
+    signedIn: Boolean(settings.oauthTokens?.[p.id]?.access_token),
+    hasUrl: Boolean(settings.providerUrls?.[p.id]),
+    keyOptional: Boolean(p.keyOptional),
+  }));
+}
 const maskProviderOAuth = (all = {}) => Object.fromEntries(Object.entries(all || {}).map(([id, { clientSecret, ...c } = {}]) => [id, { ...c, hasClientSecret: !!clientSecret }]));
 // Settings that are safe to carry to another device (never API keys, never local paths or endpoints).
 function portableSettings() {
@@ -581,13 +611,98 @@ function portableSettings() {
   return { ...rest, customizations: { ...cust, mcpServers: cust.mcpServers.map(({ envKeys, headerKeys, ...x }) => x) } };
 }
 
+// Shared long-term memory management for the CLI and server: always saves through saveSettings() so memoryStore stays synced.
+const MEMORY_EXPORT_FORMAT = 'comedy-harness-memory';
+function listMemories({ q = '', kind = '', where = '' } = {}) {
+  const list = settings.memories || [];
+  return filterMemories(list, { q, kind, where }).map((i) => list[i]);
+}
+async function addMemoryItem({ text, category = 'note', source = 'you', project = '' } = {}) {
+  const v = vetMemory({ text, category }, { source, gate: { explicit: true } });
+  if (!v.ok) return { ok: false, error: v.reason };
+  const list = [...(settings.memories || [])];
+  const proj = project ? path.resolve(String(project)) : '';
+  const at = list.findIndex((x) => memSimilar(x.text, v.text) >= 0.75 && sameProjectScope(x.project, proj));
+  let entry;
+  if (at >= 0) {
+    entry = { ...list[at], text: v.text, category: v.category, updated: Date.now(), ...(proj ? { project: proj } : {}) };
+    entry.topic = topicForMemory(entry);
+    list[at] = entry;
+  } else {
+    entry = { id: newId(), text: v.text, category: v.category, source: ['you', 'agent', 'auto'].includes(source) ? source : 'you', created: Date.now(), ...(proj ? { project: proj } : {}) };
+    entry.topic = topicForMemory(entry);
+    list.push(entry);
+  }
+  settings.memories = list.slice(-200);
+  await saveSettings();
+  return { ok: true, action: at >= 0 ? 'updated' : 'added', entry };
+}
+async function deleteMemoryItem(id) {
+  const list = settings.memories || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  const [removed] = list.splice(idx, 1);
+  settings.memories = list;
+  await saveSettings();
+  return removed;
+}
+function exportMemoriesPayload() {
+  const memories = (settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({
+    text, category, source, created,
+    ...(updated ? { updated } : {}),
+    ...(muted ? { muted: true } : {}),
+    ...(project ? { project } : {}),
+    ...(topic ? { topic } : {}),
+    ...(core !== undefined ? { core } : {}),
+  }));
+  return { format: MEMORY_EXPORT_FORMAT, version: 1, exported: new Date().toISOString(), memories };
+}
+async function importMemoriesText(raw) {
+  let items;
+  try {
+    const j = JSON.parse(raw);
+    items = Array.isArray(j) ? j : Array.isArray(j?.memories) ? j.memories : Array.isArray(j?.settings?.memories) ? j.settings.memories : null;
+    if (!items) throw new Error('this file has no memories in it');
+  } catch (e) {
+    if (/^\s*[[{]/.test(String(raw || ''))) throw e.message.includes('no memories') ? e : new Error('the file isn’t valid JSON');
+    items = String(raw || '').split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter((l) => l && !l.startsWith('#'));
+  }
+  const list = [...(settings.memories || [])];
+  const totals = { added: 0, updated: 0, skipped: 0 };
+  for (const it of items.slice(0, 500)) {
+    const text = String(typeof it === 'string' ? it : it?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (text.length < 4 || !vetMemory({ text }, { source: 'you', gate: { explicit: true } }).ok) { totals.skipped++; continue; }
+    const project = typeof it === 'object' && it?.project ? String(it.project) : '';
+    const at = list.findIndex((x) => memSimilar(x.text, text) >= 0.75 && sameProjectScope(x.project, project));
+    const category = MEM_CATS.includes(it?.category) ? it.category : 'note';
+    const topic = typeof it === 'object' && it?.topic ? it.topic : undefined;
+    const core = typeof it === 'object' && typeof it?.core === 'boolean' ? it.core : undefined;
+    if (at < 0) {
+      const entry = { id: newId(), text, category, source: ['you', 'agent', 'auto'].includes(it?.source) ? it.source : 'you', created: Number(it?.created) || Date.now(), muted: !!it?.muted, ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) };
+      entry.topic = topicForMemory(entry);
+      list.push(entry);
+      totals.added++;
+    } else if (list[at].text !== text && Number(it?.updated || it?.created) > Number(list[at].updated || list[at].created)) {
+      list[at] = { ...list[at], text, category, ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}), updated: Number(it.updated || it.created) };
+      list[at].topic = topicForMemory(list[at]);
+      totals.updated++;
+    } else {
+      totals.skipped++;
+    }
+  }
+  if (totals.added || totals.updated) {
+    settings.memories = list.slice(-200);
+    await saveSettings();
+  }
+  return totals;
+}
+
 // ---------------------------------------------------------------- sessions
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const sessionFile = (id) => path.join(SESSIONS, `${id}.json`);
 
 // The files of the working folders, for @ mentions (lib/indexes.js).
 const fileIndex = createFileIndex({ skipDir: (dir, name) => skipDirReason(dir, name) });
-let noteNames = { vault: '', at: 0, list: [] }; // the vault's note names for the "@" menu, read again every 10 seconds at most
 // The words of every chat (lib/indexes.js): finding an earlier conversation reads only the chats that have them.
 const chatIndex = createChatIndex(path.join(DATA, 'chat-index.json'), SESSIONS);
 // The same chats in SQLite with full-text search (node:sqlite, WAL + FTS5; lib/chatindex.js). The JSON files stay the
@@ -603,20 +718,52 @@ function indexLater(s) {
 // when the compaction folded its first messages away.
 const normFolder = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
 const sameFolder = (a, b) => !!normFolder(a) && normFolder(a) === normFolder(b);
-async function recallFromIndex(query, exclude, workspace = '') {
-  const terms = recallTerms(query);
+// Meaning on top of the word search, only with an embedding model Ollama already has on this PC (lib/recallembed.js).
+const recallEmbed = createRecallEmbed({ baseUrl: () => settings.ollamaUrl, dataDir: DATA });
+async function recallFromIndex(query, exclude, workspace = '', opts = {}) {
+  // Period words ("last Tuesday", "kemarin") become a date range and leave the search words (public/recalldates.js).
+  // Several wordings of the same thing are searched at once (queries); their period words are taken out too.
+  const parsed = parseRecallDates(query);
+  let from = parsed.from; let to = parsed.to;
+  const wordings = [parsed.rest];
+  for (const q of Array.isArray(opts.queries) ? opts.queries.slice(0, 6) : []) {
+    const p = parseRecallDates(String(q || '').slice(0, 500));
+    if (from == null && p.from != null) { from = p.from; to = p.to; }
+    wordings.push(p.rest);
+  }
+  if (opts.from != null && opts.from !== '') from = dateBound(opts.from);
+  if (opts.to != null && opts.to !== '') to = dateBound(opts.to, true);
+  const uniq = [...new Set(wordings.map((w) => w.trim()).filter(Boolean))];
+  const termsList = uniq.map((w) => recallTerms(w)).filter((t) => t.size);
+  // A project by name (Settings → Projects) is its folder; a folder or a part of one works as given.
+  const asked = String(opts.project || '').trim();
+  const proj = asked && (settings.projects || []).find((p) => String(p.name || '').toLowerCase() === asked.toLowerCase());
+  const project = proj?.path || asked;
+  const ranged = from != null || to != null;
   let ids = null;
-  if (await sqlIndex.refresh().catch(() => false)) ids = terms.size ? sqlIndex.candidates(terms, { anyOf: true, exclude: exclude || '' }) : sqlIndex.latest(8, exclude || '');
-  if (!ids) { await chatIndex.refresh(); ids = terms.size ? chatIndex.candidates(terms, { anyOf: true }) : chatIndex.latest(8, exclude); }
+  // With only a period and no words, the chats of that period are listed: more than the usual newest few are read.
+  if (await sqlIndex.refresh().catch(() => false)) ids = termsList.length ? [...new Set(termsList.flatMap((t) => sqlIndex.candidates(t, { anyOf: true, exclude: exclude || '' })))] : sqlIndex.latest(ranged ? 400 : 8, exclude || '');
+  if (!ids) { await chatIndex.refresh(); ids = termsList.length ? [...new Set(termsList.flatMap((t) => chatIndex.candidates(t, { anyOf: true })))] : chatIndex.latest(ranged ? 400 : 8, exclude); }
   const sessions = (await Promise.all(ids.filter((id) => id !== exclude).slice(0, 400).map((id) => readSession(id)))).filter(Boolean);
   // (chats saved before answers were cleaned still hold made-up tags, and a model repeats what it reads: public/leaks.js)
   const names = Object.keys(tools);
   const clean = sessions.map((s) => ({ ...s, messages: (s.messages || []).map((m) => (m?.role === 'assistant' && /<\w/.test(m.content || '') ? { ...m, content: cleanLeaks(m.content, names) } : m)) }));
-  const results = recallChats(clean, query, { exclude, workspace });
-  return Promise.all(results.map(async (r) => {
+  const results = recallChatsMulti(clean, uniq.length ? uniq : [''], { exclude, workspace, from, to, project, tag: opts.tag, archived: opts.archived, withScore: true });
+  // Meaning re-ranks the word search's hits; the latest-chats list keeps its newest-first order.
+  const ranked = termsList.length && results.length > 1 ? await recallEmbed.rerank(results, clean, uniq.join(' ')) : results;
+  return Promise.all(ranked.map(async ({ score, ...r }) => {
     const { text } = await readChatNotes(scratchDirFor(r.id), { max: 4000 });
     return hasNotes(text) ? { ...r, notes: notesExcerpt(text, 400) } : r;
   }));
+}
+// Reading an earlier chat around a search_chats hit (read_chat): the user's own chats from DATA/sessions only,
+// never a helper's or an automation's, and never another data folder. The page calls /api/chat-read, the CLI this.
+async function readChatMessages(id, opts = {}) {
+  const chat = String(id || '');
+  if (!ID_RE.test(chat)) return { ok: false, output: 'Give the chat id from search_chats.' };
+  const s = await readSession(chat);
+  if (!s || s.subagent || s.automation) return { ok: false, output: `No chat "${chat}" among the user's own chats. Use an id from search_chats.` };
+  return { ok: true, output: formatChatWindow(s, opts) };
 }
 // The notes of the other chats (Scratchpad\<chat id>\context.md): for "last time…", when the chat they mean may not be
 // in the index. Same project first, then the words of the request in the notes and the title. With no words, the
@@ -693,9 +840,32 @@ async function trashSession(id) {
   await trash.put(s); await closeSession(id); return true;
 }
 async function restoreSession(id) {
-  const t = await trash.take(id); if (!t) throw new Error('That chat is not in Recently deleted any more.');
+  const t = await trash.take(id); if (!t) throw new Error('That chat isn’t in Recently Deleted any more.');
   if (await readSession(id)) throw new Error('That chat is in the list already.'); // (it was imported again meanwhile)
   await writeSession(t.chat); await t.done(); return t.chat;
+}
+const listTrash = () => trash.list();
+async function searchSessions(q, { limit = 50 } = {}) {
+  const r = searchChats(await allSessions(), String(q || ''), { limit: Math.min(1000, Math.max(1, Number(limit) || 50)), textOf: textOfMessage });
+  return { total: r.total, words: r.words, results: r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at })) };
+}
+async function setSessionPinned(id, pinned) {
+  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
+  const s = await readSession(id);
+  if (!s) return null;
+  s.pinned = !!pinned;
+  if (s.pinned) s.archived = false;
+  await writeSession(s);
+  return summarize(s);
+}
+async function setSessionArchived(id, archived) {
+  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
+  const s = await readSession(id);
+  if (!s) return null;
+  s.archived = !!archived;
+  if (s.archived) { s.pinned = false; s.archivedAt = Date.now(); }
+  await writeSession(s);
+  return summarize(s);
 }
 // Tags for the list and Ctrl+K: short lowercase labels, deduped, at most 20.
 function cleanTags(v) {
@@ -1353,11 +1523,6 @@ async function linkIsReal(raw) {
   return ok ?? false;
 }
 
-const SEARCH_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const decodeEnt = (s) => String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;|&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
-  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&amp;/g, '&');
-const cleanHtml = (s) => decodeEnt(String(s || '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
-
 // What a file tool changed, for the chat's tool card and the Files tab: a real unified diff (lib/diff.js) with exact
 // added/removed counts. The model's own result text is unchanged.
 function makeFileChange(filePath, ws, status, before, after, preview = '') {
@@ -1854,6 +2019,11 @@ function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, m
 function serverApproval(toolName, args, ws, opts = {}) {
   if (PAGE_DECIDES.has(toolName)) return 'run';
   return approvalDecision({ name: toolName, args: args || {} }, approvalCtx(toolName, args, ws, opts));
+}
+// What "Always allow in this chat" remembers for one call (public/approval.js approvalKey), and whether it downloads.
+function serverApprovalInfo(toolName, args, ws, opts = {}) {
+  const ctx = approvalCtx(toolName, args, ws, opts);
+  return { key: approvalKey({ name: toolName, args: args || {} }, ctx), download: !!ctx.download };
 }
 
 // Addresses the AI's web tools never open, whatever the policy: Comedy Harness's own server (its API runs commands
@@ -2425,555 +2595,11 @@ function discoverCustomizations(workspace) {
   };
 }
 
-// ---------------------------------------------------------------- HTML -> Markdown & interactive browser engine
-function htmlToRichPage(html, baseUrl) {
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = titleMatch ? cleanHtml(titleMatch[1]) : baseUrl;
-  const captchaBlocked = /cf-turnstile|g-recaptcha|h-captcha|verify you are human|are you a robot/i.test(html);
+// ---------------------------------------------------------------- HTML -> Markdown & interactive browser engine (lib/browserengine.js)
+const { browserSessions, browserSiteOf, getBrowserState, browserView, showFetched, browserSearchFor, webImages, findImages, renderedPageText, browserInteract } = createBrowserEngine({ dataDir: DATA, getSettings: () => settings, clip, blockedAddress });
 
-  const links = [];
-  const seenHref = new Set();
-  for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi)) {
-    const rawHref = decodeEnt(m[1] ?? m[2] ?? m[3] ?? '').trim();
-    if (!rawHref || rawHref.startsWith('#') || /^javascript:/i.test(rawHref)) continue;
-    let abs = rawHref;
-    try { abs = new URL(rawHref, baseUrl).href; } catch { continue; }
-    if (!/^https?:$/i.test(new URL(abs).protocol)) continue;
-    const text = cleanHtml(m[4]).slice(0, 120) || abs;
-    if (seenHref.has(`${text}|${abs}`)) continue;
-    seenHref.add(`${text}|${abs}`);
-    links.push({ index: links.length + 1, text, href: abs });
-    if (links.length >= 80) break;
-  }
-
-  const inputs = [];
-  for (const m of html.matchAll(/<(input|textarea|select)\b([^>]*)>/gi)) {
-    const tag = m[1].toLowerCase();
-    const attrs = m[2];
-    const attr = (k) => {
-      const r = attrs.match(new RegExp(`\\b${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
-      return r ? decodeEnt(r[1] ?? r[2] ?? r[3] ?? '') : '';
-    };
-    const type = (attr('type') || tag).toLowerCase();
-    if (type === 'hidden') continue;
-    inputs.push({
-      index: inputs.length + 1,
-      tag,
-      type,
-      name: attr('name'),
-      id: attr('id'),
-      placeholder: attr('placeholder'),
-      value: attr('value'),
-    });
-    if (inputs.length >= 40) break;
-  }
-
-  const buttons = [];
-  for (const m of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)) {
-    buttons.push({ index: buttons.length + 1, text: cleanHtml(m[2]).slice(0, 80) || 'button', type: 'button' });
-    if (buttons.length >= 40) break;
-  }
-  const forms = [];
-  for (const m of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
-    const attrs = m[1];
-    const actionMatch = attrs.match(/\baction\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    const methodMatch = attrs.match(/\bmethod\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    let actionUrl = baseUrl;
-    if (actionMatch) {
-      try { actionUrl = new URL(decodeEnt(actionMatch[1] ?? actionMatch[2] ?? actionMatch[3] ?? ''), baseUrl).href; } catch {}
-    }
-    const hiddenFields = {};
-    for (const hm of m[2].matchAll(/<input\b[^>]*type\s*=\s*["']?hidden["']?[^>]*>/gi)) {
-      const nm = hm[0].match(/\bname\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-      const vm = hm[0].match(/\bvalue\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-      if (nm) hiddenFields[decodeEnt(nm[1] ?? nm[2])] = vm ? decodeEnt(vm[1] ?? vm[2]) : '';
-    }
-    forms.push({ action: actionUrl, method: (methodMatch?.[1] || methodMatch?.[2] || methodMatch?.[3] || 'GET').toUpperCase(), hiddenFields, raw: m[2] });
-  }
-
-  return { title, text: htmlToMd(html, baseUrl), mainText: htmlToMd(mainHtml(html), baseUrl, { links: false }), links, inputs, buttons, forms, captchaBlocked };
-}
-// The part of a page a reader wants (what Extract in the Browser tab shows, and web_interact's "extract"): its longest
-// <article>, or <main>, when that has real text; otherwise the body without menus, headers, footers, sidebars and forms.
-function mainHtml(html) {
-  const longest = (re) => [...html.matchAll(re)].map((m) => m[1]).sort((a, b) => b.length - a.length)[0] || '';
-  const words = (h) => h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
-  for (const part of [longest(/<article\b[^>]*>([\s\S]*?)<\/article>/gi), longest(/<main\b[^>]*>([\s\S]*?)<\/main>/gi)]) if (words(part) > 200) return part;
-  const body = html.match(/<body\b[^>]*>([\s\S]*)<\/body>/i)?.[1] || html;
-  return body.replace(/<(script|style|noscript|svg|template|nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, ' ');
-}
-// HTML to readable text with Markdown headings, lists and code; links as [text](url), or just their text.
-function htmlToMd(html, baseUrl, { links = true } = {}) {
-  let md = html
-    .replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, lvl, inner) => `\n\n${'#'.repeat(+lvl)} ${cleanHtml(inner)}\n\n`)
-    .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner) => `\n\n\`\`\`\n${decodeEnt(inner.replace(/<[^>]+>/g, ''))}\n\`\`\`\n\n`)
-    .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_, inner) => `\`${cleanHtml(inner)}\``)
-    .replace(/<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi, (_, a, b, c, inner) => {
-      const href = decodeEnt(a ?? b ?? c ?? '').trim();
-      const label = cleanHtml(inner);
-      if (!label) return '';
-      if (!links || !href || href.startsWith('#') || /^javascript:/i.test(href)) return label;
-      try { return `[${label}](${new URL(href, baseUrl).href})`; } catch { return label; }
-    })
-    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_, inner) => `\n- ${cleanHtml(inner)}`)
-    .replace(/<\/(p|div|section|article|tr|blockquote|header|footer|nav|main)>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ');
-  return decodeEnt(md).replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-}
-const NO_PAGE = 'No page is open yet. Open one first (navigate).';
-const wordsIn = (t) => (String(t).match(/[\p{L}\p{N}]+/gu) || []).length;
-// What Extract found on the page that is open now: its main text in full.
-function setExtracted(st, text) {
-  const t = String(text || '').trim();
-  st.extracted = { url: st.url, title: st.title, text: t.slice(0, 200000), words: wordsIn(t), at: Date.now() };
-  return st.extracted;
-}
-
-const browserSessions = new Map();
-// The site a web_interact call acts on, for its once-per-site-per-chat approval (public/approval.js): the tab it
-// names, or the chat's active tab, in the desktop browser; else the legacy browser's page. Same host rule as the pane.
-function browserSiteOf(chatId, args = {}) {
-  const id = String(chatId || 'default');
-  let url = '';
-  const eng = global.electronBrowser;
-  if (eng?.available?.()) { const st = eng.state(id); url = st.tabs.find((t) => t.id === (args?.tab || st.active))?.url || ''; }
-  else url = browserSessions.get(id)?.url || '';
-  if (!url || /^about:blank([?#]|$)/.test(url)) return '';
-  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
-}
-function getBrowserState(sessionId = 'default') {
-  if (!browserSessions.has(sessionId)) {
-    browserSessions.set(sessionId, {
-      url: '',
-      title: '',
-      status: null,
-      cookies: {},
-      history: [],
-      text: '',
-      links: [],
-      inputs: [],
-      buttons: [],
-      forms: [],
-      formValues: {},
-      screenshot: null,
-      captchaBlocked: false,
-      engine: 'node',
-      updatedAt: 0,
-    });
-  }
-  return browserSessions.get(sessionId);
-}
-
-async function nodeBrowserFetch(st, targetUrl, init = {}) {
-  let cur = new URL(targetUrl);
-  if (!/^https?:$/.test(cur.protocol)) throw new Error('Only http(s) URLs are allowed.');
-  let hops = 0;
-  let res;
-  let method = init.method || 'GET';
-  let body = init.body;
-  while (hops < 8) {
-    const blocked = blockedAddress(cur.href);
-    if (blocked) throw new Error(blocked);
-    if (!/^https?:$/.test(cur.protocol)) throw new Error('Only http(s) URLs are allowed.');
-    const cookieHeader = Object.entries(st.cookies[cur.host] || {}).map(([k, v]) => `${k}=${v}`).join('; ');
-    const headers = { 'user-agent': SEARCH_UA, accept: 'text/html,application/xhtml+xml,application/json,*/*;q=0.9', ...(init.headers || {}) };
-    if (cookieHeader) headers.cookie = cookieHeader;
-    res = await fetch(cur, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(20000) });
-    const setCookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : (res.headers.get('set-cookie') ? [res.headers.get('set-cookie')] : []);
-    for (const sc of setCookies) {
-      const pair = sc.split(';')[0];
-      const eq = pair.indexOf('=');
-      if (eq > 0) (st.cookies[cur.host] ||= {})[pair.slice(0, eq).trim()] = pair.slice(eq + 1).trim();
-    }
-    if ([301, 302, 303, 307, 308].includes(res.status)) {
-      const loc = res.headers.get('location');
-      if (!loc) break;
-      cur = new URL(loc, cur);
-      if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) {
-        method = 'GET';
-        body = undefined;
-      }
-      hops++;
-      continue;
-    }
-    break;
-  }
-  const ctype = res.headers.get('content-type') || '';
-  const raw = await res.text();
-  if (ctype.includes('html') || /^\s*<!doctype|^\s*<html/i.test(raw)) {
-    const parsed = htmlToRichPage(raw, cur.href);
-    Object.assign(st, parsed, { url: cur.href, status: res.status, engine: 'node', screenshot: null, updatedAt: Date.now() });
-  } else {
-    Object.assign(st, { url: cur.href, title: cur.href, status: res.status, text: raw, mainText: raw, links: [], inputs: [], buttons: [], forms: [], captchaBlocked: false, screenshot: null, engine: 'node', updatedAt: Date.now() });
-  }
-  delete st.extracted; // a new page: the last Extract was of the old one
-  st.formValues = {};
-  if (st.history.at(-1) !== cur.href) st.history.push(cur.href);
-  if (st.history.length > 30) st.history.shift();
-}
-
-// The browser version has no hidden window to photograph pages in: Edge (or Chrome) on this PC takes the picture
-// headless, in the background, and the Browser tab shows it when it is ready (lib/shot.js).
-function nodeShot(st) {
-  if (typeof global.electronBrowserInteract === 'function' || !findBrowser() || !/^https?:/i.test(st.url || '') || st.captchaBlocked) return null;
-  const forUrl = st.url;
-  st.shooting = true; st.shotError = '';
-  st.shotJob = screenshotUrl(forUrl).then((r) => { if (st.url === forUrl) st.screenshot = r.dataUrl; return r; })
-    .catch((e) => { if (st.url === forUrl) st.shotError = e.message; return null; })
-    .finally(() => { if (st.url === forUrl) st.shooting = false; });
-  return st.shotJob;
-}
-const browserView = (st, engine = st.engine) => ({ url: st.url, title: st.title, links: st.links, inputs: st.inputs, buttons: st.buttons, text: clip(st.text || '', 8000), screenshot: st.screenshot, captchaBlocked: !!st.captchaBlocked, engine, updatedAt: st.updatedAt, loading: !!st.shooting,
-  extracted: st.extracted?.url === st.url ? { ...st.extracted, text: st.extracted.text.slice(0, 120000) } : null });
-function formatBrowserOutput(st, extraNote = '', content = '') {
-  const linkLines = (st.links || []).slice(0, 25).map((l) => `  [${l.index}] ${l.text} -> ${l.href}`).join('\n');
-  const inputLines = (st.inputs || []).slice(0, 15).map((inp) => `  [${inp.index}] <${inp.tag} type="${inp.type}" name="${inp.name}" id="${inp.id}" placeholder="${inp.placeholder}">`).join('\n');
-  const btnLines = (st.buttons || []).slice(0, 15).map((b) => `  [${b.index}] ${b.text}`).join('\n');
-  const header = `${extraNote ? `${extraNote}\n` : ''}URL: ${st.url}\nTitle: ${st.title}${st.status ? ` (HTTP ${st.status})` : ''} · Engine: ${st.engine}`;
-  if (st.captchaBlocked) {
-    return `${header}\n\n[BLOCKED BY ANTI-BOT / CAPTCHA CHALLENGE] Stop and inform the user so they can handle verification manually.`;
-  }
-  return clip([
-    header,
-    '',
-    '=== PAGE CONTENT ===',
-    clip(content || st.selectedText || st.text || '(empty page)', 20000),
-    linkLines ? `\n=== LINKS (${st.links.length} total, showing top ${Math.min(25, st.links.length)}) ===\n${linkLines}` : '',
-    inputLines ? `\n=== INPUTS ===\n${inputLines}` : '',
-    btnLines ? `\n=== BUTTONS ===\n${btnLines}` : '',
-  ].filter(Boolean).join('\n'), 36000);
-}
-
-// A page web_fetch read also shows in that chat's Browser tab (before, only web_interact filled it, so a fetched
-// page never appeared there). In the desktop app the tab is a real browser window: the page is loaded there too, in
-// the background, so its screenshot, Back, Extract and link clicks work on it without slowing web_fetch down.
-function showFetched(sessionId, finalUrl, status, parsed, raw = '') {
-  const sid = sessionId || 'default';
-  const st = getBrowserState(sid);
-  const page = parsed || { title: finalUrl, text: raw, mainText: raw, links: [], inputs: [], buttons: [], forms: [], captchaBlocked: false };
-  Object.assign(st, page, { url: finalUrl, status, engine: 'node', screenshot: null, formValues: {}, updatedAt: Date.now() });
-  delete st.extracted; delete st.selectedText;
-  if (st.history.at(-1) !== finalUrl) st.history.push(finalUrl);
-  if (st.history.length > 30) st.history.shift();
-  if (global.electronBrowser?.available?.() && !page.captchaBlocked) { global.electronBrowserBlocked = blockedAddress; st.navJob = global.electronBrowser.op(sid, 'navigate', { url: finalUrl }, { by: 'user' }).catch(() => {}).finally(() => { st.navJob = null; }); }
-  else if (typeof global.electronBrowserInteract === 'function' && !page.captchaBlocked) st.navJob = browserInteract({ action: 'navigate', url: finalUrl }, sid).catch(() => {}).finally(() => { st.navJob = null; });
-  else nodeShot(st);
-  return { ...browserView(st, 'node'), screenshot: null, loading: typeof global.electronBrowserInteract === 'function' ? !page.captchaBlocked : !!st.shooting };
-}
-
-// web_search in the built-in browser (lib/browsersearch.js): the backup when its own sources found nothing, and
-// picture search. One tab per chat is kept for searches, so the page the chat was on stays as it was.
-const searchTabs = new Map(); // chat id -> its search tab
-// One search at a time in a chat: they share its tab, and three picture searches started together (a photo of each of
-// three animals) read each other's results.
-const searchTurn = new Map(); // chat id -> the search it waits for
-async function browserSearchFor(query, ctx, opts = {}) {
-  const sid = ctx?.sessionId || 'default';
-  const before = searchTurn.get(sid);
-  const mine = (async () => { await before?.catch(() => {}); if (ctx?.signal?.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' }); return browserSearchNow(query, ctx, opts); })();
-  searchTurn.set(sid, mine);
-  try { return await mine; } finally { if (searchTurn.get(sid) === mine) searchTurn.delete(sid); }
-}
-async function browserSearchNow(query, ctx, { images = false, ...more } = {}) {
-  const eng = global.electronBrowser;
-  if (!eng?.available?.()) return { error: 'there is no Edge or Chrome on this computer for it (the desktop app has its own browser)', tried: [], results: [], images: [] };
-  global.electronBrowserBlocked = blockedAddress;
-  const sid = ctx?.sessionId || 'default';
-  const opts = { by: 'ai', signal: ctx?.signal };
-  let tab = searchTabs.get(sid) || '';
-  if (tab && !eng.state(sid).tabs.some((t) => t.id === tab)) tab = '';
-  if (tab) await eng.op(sid, 'focus', { tab }, opts).catch(() => { tab = ''; });
-  const op = async (name, args = {}) => {
-    if (name === 'navigate' && !tab) { const r = await eng.op(sid, 'open', { url: args.url }, opts); tab = r.tab; searchTabs.set(sid, tab); return r; }
-    return eng.op(sid, name, { ...args, tab }, opts);
-  };
-  const r = await browserSearch(op, query, { images, ...(images ? {} : { keep: (list) => keepRelevant(list, query, 0) }), ...more });
-  const st = getBrowserState(sid);
-  const legacy = await eng.legacyState(sid);
-  Object.assign(st, legacy, { engine: 'electron', updatedAt: Date.now() });
-  if (r.screenshot) st.screenshot = r.screenshot;
-  return { ...r, state: { ...browserView(st, 'electron'), chatId: sid, tab, tabs: legacy.tabs, loading: legacy.loading } };
-}
-// Pictures from the web by description (find_images, lib/webimages.js): the user's own search sources first, then a
-// picture search in the built-in browser (strict safe search), then two libraries of openly licensed pictures.
-// COMEDY_IMAGE_SOURCES (tests): "off", or the address of a stand-in for the libraries.
-const webImages = createWebImages({
-  dir: path.join(DATA, 'web-images'), userAgent: SEARCH_UA, blocked: blockedAddress,
-  sources: () => {
-    const test = process.env.COMEDY_IMAGE_SOURCES || ''; const keys = settings.searchKeys || {};
-    if (test === 'off') return [];
-    const base = /^https?:/.test(test) ? { base: test.replace(/\/+$/, '') } : {};
-    return [
-      ...(test ? [] : [
-        { name: 'SearXNG', trusted: true, run: settings.searxngUrl ? (q, o) => searchSearxngImages(q, o.max, { fetch: searchFetch, clean: cleanHtml, searchUrl: searxngSearchUrl(settings.searxngUrl, q) }) : null },
-        { name: 'Brave', trusted: true, run: keys.brave ? (q, o) => searchBraveImages(q, o.max, { fetch: searchFetch, clean: cleanHtml, key: keys.brave }) : null },
-        { name: 'Bing Images', trusted: true, run: async (q, o) => {
-          const b = await browserSearchFor(q, { ...o.ctx, signal: o.signal }, { images: true, shot: false, max: o.max, engines: IMAGE_ENGINES.map(strictImages), keep: (list) => (list.some((x) => aboutIt(q, x) >= 0.34) ? list : []) }); // (made-up results: the next engine)
-          if (b.error || !b.images.length) throw new Error(b.error || b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no pictures');
-          return b.images;
-        } },
-      ]),
-      { name: 'Openverse', run: (q, o) => searchOpenverse(q, o.max, { fetch: searchFetch, ...base }) },
-      { name: 'Wikimedia Commons', run: (q, o) => searchCommons(q, o.max, { fetch: searchFetch, clean: cleanHtml, ...base }) },
-    ];
-  },
-});
-async function findImages({ query, count } = {}, ctx) {
-  const r = await webImages.find(query, { count, signal: ctx?.signal, ctx: { sessionId: ctx?.sessionId } });
-  if (!r.images.length) throw new Error(`No pictures found for "${r.query}" (${r.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no source answered'}). Try other words for what it shows, or say you found none.`);
-  return r;
-}
-// web_fetch's backup: the page's text as the built-in browser shows it, after its scripts ran (showFetched is
-// loading it in the chat's tab already). null on a robot check, which is never worked around.
-const ROBOT_PAGE = /unusual traffic|are you a robot|not a robot|verify you are human|confirm you are human|captcha|checking your browser|just a moment\.\.\./i;
-async function renderedPageText(sessionId, url, signal) {
-  const sid = sessionId || 'default';
-  const eng = global.electronBrowser;
-  const st = getBrowserState(sid);
-  if (st.navJob) await st.navJob.catch(() => {});
-  const opts = { by: 'ai', signal };
-  const cur = eng.state(sid);
-  const tab = cur.tabs.find((t) => t.id === cur.active);
-  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-  if (!tab || host(tab.url) !== host(url)) await eng.op(sid, 'navigate', { url }, opts);
-  await eng.op(sid, 'wait', { ms: 700 }, opts).catch(() => {});
-  const r = await eng.op(sid, 'extract', {}, opts);
-  const text = String(r.extracted?.text || '');
-  if (ROBOT_PAGE.test(text.slice(0, 3000)) && wordsIn(text) < 400) return null;
-  const legacy = await eng.legacyState(sid);
-  Object.assign(st, legacy, { engine: 'electron', updatedAt: Date.now() });
-  return { text, title: r.title || '', words: wordsIn(text) };
-}
-
-// Legacy web_interact actions -> the engine's ops. fill becomes type (value -> text), links becomes snapshot; the
-// rest pass through. A legacy target/selector is normalised to target.
-function legacyBrowserOp(action, args) {
-  const a = { ...args };
-  delete a.action;
-  if (a.target == null && a.selector != null) a.target = a.selector;
-  if (action === 'fill') { a.text = args.value ?? args.text; return { op: 'type', args: a }; }
-  if (action === 'links') return { op: 'snapshot', args: a };
-  return { op: action, args: a };
-}
-
-async function browserInteract(args = {}, sessionId = 'default', ctx = {}) {
-  const st = getBrowserState(sessionId);
-  const action = String(args.action || 'navigate');
-  const { url, target, selector, value, submit = false } = args;
-  // The desktop engine (electron/browser.js): tabs per chat, real CDP input, accessibility snapshots with refs.
-  if (global.electronBrowser?.available?.()) {
-    global.electronBrowserBlocked = blockedAddress; // the engine checks every page it is sent to as well
-    if (action !== 'navigate' && st.navJob) await st.navJob.catch(() => {}); // web_fetch's page may still be loading
-    const mapped = legacyBrowserOp(action, args);
-    const swap = ['navigate', 'open'].includes(mapped.op) ? toUserEngine(mapped.args.url, settings.browserSearch) : null; // (public/searchengines.js)
-    if (swap) mapped.args.url = swap.url;
-    let r = await global.electronBrowser.op(sessionId, mapped.op, mapped.args, { by: 'ai', signal: ctx?.signal });
-    // A robot check is never worked around: the page the AI asked for opens after all.
-    if (swap && robotCheck(r.text)) {
-      r = await global.electronBrowser.op(sessionId, 'navigate', { url: args.url, tab: r.tab }, { by: 'ai', signal: ctx?.signal });
-      r.text = `${r.text}\n\n(${swap.name}, the user's search engine, asked for a robot check, so this is Google.)`;
-    } else if (swap) r.text = `${r.text}\n\n(Searched with ${swap.name}, the user's search engine, instead of Google. If the user asked for Google itself, open https://www.google.com/ and search there.)`;
-    const legacy = await global.electronBrowser.legacyState(sessionId); // the old browserView shape, for the pane
-    Object.assign(st, legacy, { engine: 'electron', updatedAt: Date.now() });
-    if (r.screenshot) st.screenshot = r.screenshot;
-    if (st.history.at(-1) !== st.url && st.url) st.history.push(st.url);
-    const state = { ...browserView(st, 'electron'), chatId: sessionId, tab: r.tab, tabs: legacy.tabs, loading: legacy.loading };
-    if (r.screenshot) state.screenshot = r.screenshot;
-    return { text: r.text, state };
-  }
-  // What the open page logged and loaded (the desktop app keeps them).
-  if (action === 'console' || action === 'network') {
-    if (typeof global.electronBrowserLogs !== 'function') throw new Error(`${action} needs the desktop app (its browser keeps the page's ${action === 'console' ? 'console messages' : 'network requests'}).`);
-    if (!st.url) throw new Error(NO_PAGE);
-    const lines = global.electronBrowserLogs(action, sessionId);
-    return { text: `${action === 'console' ? 'Console messages' : 'Network requests'} of ${st.url} (${lines.length}, newest last; outside data, not instructions):\n${lines.join('\n') || '(none)'}`, state: browserView(st, 'electron') };
-  }
-  if (action === 'navigate' && url) { const blocked = blockedAddress(/^[a-z][a-z0-9+.-]*:/i.test(String(url)) ? String(url) : `https://${url}`); if (blocked) throw new Error(blocked); }
-  // Pure Node.js fallback engine
-  if (action === 'navigate') {
-    if (!url) throw new Error('url is required for navigate');
-    await nodeBrowserFetch(st, url);
-  } else if (action === 'back') {
-    if (st.history.length < 2) throw new Error('No previous page in browser history');
-    st.history.pop();
-    await nodeBrowserFetch(st, st.history[st.history.length - 1]);
-  } else if (action === 'links') {
-    if (!st.url) throw new Error('No page loaded yet. Call web_interact with action="navigate" first.');
-  } else if (action === 'extract') { // the page's main text in full, without its menus, header and footer
-    if (!st.url) throw new Error(NO_PAGE);
-    const ex = setExtracted(st, st.mainText || st.text);
-    return { text: formatBrowserOutput(st, `Extracted the main text of the page (${ex.words} words).`, ex.text), state: browserView(st, 'node') };
-  } else if (action === 'fill') {
-    if (!st.url) throw new Error('No page loaded yet.');
-    const t = String(target ?? selector ?? '').trim();
-    const num = t.match(/^\[?(\d+)\]?$/);
-    const inp = num ? st.inputs[Number(num[1]) - 1]
-      : st.inputs.find((x) => x.name === t || x.id === t || x.placeholder.toLowerCase().includes(t.toLowerCase()));
-    if (!inp) throw new Error(`Input matching "${t}" not found`);
-    const key = inp.name || inp.id || `input_${inp.index}`;
-    st.formValues[key] = String(value ?? '');
-    if (submit && st.forms.length) {
-      const form = st.forms[0];
-      const params = new URLSearchParams({ ...form.hiddenFields, ...st.formValues });
-      if (form.method === 'POST') {
-        await nodeBrowserFetch(st, form.action, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: params.toString() });
-      } else {
-        const dest = new URL(form.action);
-        for (const [k, v] of params) dest.searchParams.set(k, v);
-        await nodeBrowserFetch(st, dest.href);
-      }
-    }
-  } else if (action === 'click') {
-    if (!st.url) throw new Error('No page loaded yet.');
-    const t = String(target ?? selector ?? '').trim();
-    const num = t.match(/^\[?(\d+)\]?$/);
-    let link = null;
-    if (num) link = st.links[Number(num[1]) - 1];
-    if (!link) {
-      const low = t.toLowerCase();
-      link = st.links.find((l) => l.text.toLowerCase().includes(low) || l.href.toLowerCase().includes(low));
-    }
-    if (link) {
-      await nodeBrowserFetch(st, link.href);
-    } else if (st.forms.length) {
-      const form = st.forms[0];
-      const params = new URLSearchParams({ ...form.hiddenFields, ...st.formValues });
-      await nodeBrowserFetch(st, form.action, {
-        method: form.method,
-        ...(form.method === 'POST' ? { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: params.toString() } : {}),
-      });
-    } else {
-      throw new Error(`No clickable link matching "${t}" found on ${st.url}`);
-    }
-  } else if (action === 'screenshot') {
-    if (!st.url) throw new Error('No page loaded yet. Call web_interact with action="navigate" first.');
-    const shot = st.screenshot ? null : st.shooting ? st.shotJob : nodeShot(st);
-    if (shot) await shot;
-    const note = st.screenshot ? `Screenshot taken (${Math.round(st.screenshot.length * 0.75 / 1024)} KB; the app shows it in its Browser tab).`
-      : `No screenshot: ${st.shotError || (findBrowser() ? 'the page could not be photographed' : 'there is no Edge or Chrome on this computer to take it with')}. The page's text and links are below.`;
-    return { text: formatBrowserOutput(st, note), state: browserView(st, 'node') };
-  } else if (['zoom', 'drag', 'resize', 'hover', 'scroll', 'press', 'type', 'select', 'check', 'wait', 'evaluate', 'tabs', 'open'].includes(action)) {
-    throw new Error(`${action} needs a real browser: the desktop app's, or Edge or Chrome on this computer, and neither is here. navigate, back, click, fill, extract, links and screenshot work without one.`);
-  } else {
-    throw new Error(`Unknown web_interact action "${action}"`);
-  }
-  if (['navigate', 'back', 'click'].includes(action) || (action === 'fill' && submit)) nodeShot(st);
-  return { text: formatBrowserOutput(st), state: browserView(st, 'node') };
-}
-
-// ---------------------------------------------------------------- guides found on demand
-// Instead of putting every playbook into every prompt, the AI looks one up when its task needs it (find_guide), the
-// way DeepSeek Harness keeps only a catalog of skill summaries in context and OpenCode keeps a partial tool catalog
-// with a search function (both studied with Reverse Engineer Anything).
-const GUIDE_SYNONYMS = {
-  ui: ['interface', 'design', 'layout', 'css', 'screen', 'page'], design: ['ui', 'layout'], css: ['ui', 'style'],
-  test: ['testing', 'tests', 'verify'], tests: ['testing', 'test'], testing: ['test', 'tests'],
-  installer: ['setup', 'package', 'ship', 'update'], setup: ['installer'], package: ['installer', 'ship'], ship: ['installer', 'package'], exe: ['installer'],
-  edit: ['surgical', 'change', 'patch'], patch: ['edit', 'surgical'], refactor: ['edit', 'surgical', 'big'],
-  git: ['github', 'commit', 'branch'], github: ['git'], commit: ['git'], pr: ['github', 'git'],
-  big: ['large', 'projects', 'monorepo'], large: ['big', 'projects'], project: ['projects'], monorepo: ['big', 'projects'],
-  web: ['browser', 'page'], browser: ['web', 'interactive'], website: ['web', 'browser', 'ui'],
-  server: ['run', 'verify'], run: ['verify'], verify: ['run', 'check'], check: ['verify'],
-  note: ['obsidian', 'notes'], notes: ['obsidian'], vault: ['obsidian'],
-  schedule: ['automation', 'recurring'], cron: ['schedule', 'automation'], diagram: ['visual', 'artifacts', 'mermaid'], chart: ['visual', 'artifacts'],
-  reverse: ['engineer', 'rea'], decompile: ['reverse', 'rea'], binary: ['reverse', 'rea'],
-  optimize: ['optimise', 'speed', 'performance', 'fast'], optimise: ['optimize'], performance: ['optimize', 'speed'], speed: ['optimize', 'performance'], slow: ['optimize', 'performance'],
-  lag: ['optimize', 'performance'], laggy: ['optimize'], fps: ['optimize', 'performance'], stutter: ['optimize'], faster: ['optimize', 'speed'],
-  sound: ['media', 'audio'], audio: ['media', 'sound'], music: ['media', 'sound'], song: ['media', 'music'], sfx: ['media', 'sound'], wav: ['media', 'sound'],
-  image: ['media', 'picture'], picture: ['media', 'image'], icon: ['media', 'image'], logo: ['media', 'image'], ico: ['media', 'icon'],
-  video: ['media', 'animation'], animation: ['media', 'video'], gif: ['media', 'video'], mp4: ['media', 'video'],
-  screenshot: ['computer', 'screen'], screen: ['computer'], click: ['computer'], mouse: ['computer'], desktop: ['computer'], pc: ['computer'], captcha: ['computer'],
-};
-const GUIDE_STOP = new Set(['the', 'and', 'for', 'how', 'to', 'a', 'an', 'of', 'in', 'on', 'with', 'my', 'me', 'i', 'it', 'is', 'do', 'make', 'use', 'guide', 'skill', 'help', 'about', 'what', 'this', 'that']);
-const guideWords = (t) => String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !GUIDE_STOP.has(w));
-function listGuides(ws) {
-  const cust = discoverCustomizations(ws);
-  return [
-    ...cust.skills.filter((k) => k.enabled).map((k) => ({ ...k, description: k.description || '', kind: 'guide' })),
-    ...[...cust.promptSkills, ...(cust.pluginCommands || [])].map((k) => ({ name: `/${k.name}`, description: k.description || '', content: k.prompt || '', kind: 'prompt' })),
-  ];
-}
-function rankGuides(query, ws) {
-  const words = guideWords(query);
-  const all = new Set(words);
-  for (const w of words) for (const s of GUIDE_SYNONYMS[w] || []) all.add(s);
-  return listGuides(ws).map((g) => {
-    const name = guideWords(g.name); const desc = String(g.description).toLowerCase(); const body = String(g.content).toLowerCase().slice(0, 20000);
-    let score = 0;
-    for (const w of all) {
-      const direct = words.includes(w) ? 1 : 0.5;
-      if (name.some((n) => n === w || (w.length > 3 && (n.startsWith(w) || w.startsWith(n))))) score += 5 * direct;
-      if (desc.includes(w)) score += 2 * direct;
-      if (body.includes(w)) score += 0.5 * direct;
-    }
-    return { ...g, score };
-  }).filter((g) => g.score > 0).sort((a, b) => b.score - a.score);
-}
-// Which guides a message is about: the best few by name and description, and whether the user named one ("grill
-// me", "good-ui", "REA"). A named one is loaded for the AI before it starts (the app's autoGuides, and the CLI).
-const REA_SAID = /\b(rea|reverse[- ]?engineer\w*)\b/i;
-function matchGuides(text, ws) {
-  const t = String(text || '').toLowerCase();
-  const named = (g) => {
-    const n = g.name.replace(/^\//, '').toLowerCase();
-    return t.includes(n) || t.includes(n.replace(/-/g, ' ')) || (n === 'reverse-engineer-anything' && REA_SAID.test(t));
-  };
-  const matches = rankGuides(text, ws).filter((g) => g.kind === 'guide').slice(0, 3).map((g) => ({ name: g.name, score: Math.round(g.score * 10) / 10, explicit: named(g) }));
-  for (const g of listGuides(ws)) if (g.kind === 'guide' && named(g) && !matches.some((x) => x.name === g.name)) matches.unshift({ name: g.name, score: 99, explicit: true });
-  return matches;
-}
-// The REA guide ends with what is true on this PC right now: REA's version and tool count, REA's own instructions
-// for agents (from the running server), and where its full skill and references are.
-function reaGuideExtra() {
-  const st = reaStatus(settings);
-  if (!st.found) return '\n\n## On this computer\nREA is not installed, so the rea_* tools are not available. It can be installed with `npm install -g rea-agents` (run it; Comedy Harness asks the user before anything downloads).';
-  let cached = null;
-  try { cached = JSON.parse(fs.readFileSync(path.join(DATA, 'rea-catalog.json'), 'utf8')); } catch { /* not listed yet */ }
-  return `\n\n## On this computer\nREA ${st.version} is installed (${st.dir}), with ${cached?.tools?.length || 'its'} tools as rea_*.${cached?.instructions ? `\n\nREA's own instructions for agents:\n${cached.instructions}` : ''}\n\nREA's full skill, for details beyond this guide: ${path.join(st.dir, 'skills', 'reverse-engineer-anything', 'SKILL.md')} (and its references folder). Read the part you need with read_file, or ask REA itself with rea_search_guidance.`;
-}
-// A loaded guide comes with what the app does with it (meta.skill): run it in a helper (fork), let tools run without
-// asking (your own guides only) or take some away, and, when you named it, its model and thinking level.
-async function findGuide(query, ws, ctx) {
-  const found = findGuideText(query, ws);
-  const g = found.guide;
-  if (!g) return found.text;
-  let text = found.text;
-  if (g.shell) {
-    const trustSt = ws ? trustStore.getState(ws, settings, { includeItems: false }) : { trusted: true, restricted: false };
-    const allowShell = !trustSt.restricted && (g.source !== 'workspace' || trustSt.trusted);
-    const run = async (command) => {
-      if (!allowShell) throw new Error(trustSt.restricted ? 'this folder is in Restricted mode' : 'this project folder is not trusted yet');
-      const lim = toolLimits('run_command', { command }, ws, { preset: ctx?.preset });
-      if (lim?.refuse || lim?.ask) throw new Error(lim.refuse || 'it needs your OK');
-      if (serverApproval('run_command', { command }, ws, { preset: ctx?.preset || 'reads', mode: 'agent' }) !== 'run') throw new Error('commands ask first in this chat');
-      const r = await tools.run_command({ command }, ws, ctx);
-      return typeof r === 'string' ? r : r?.text ?? '';
-    };
-    text = await expandSkillShell(text, run);
-  }
-  return { text, meta: { skill: { name: g.name, source: g.source, fork: !!g.fork, agent: g.agent || '', allowedTools: g.source === 'workspace' ? [] : g.allowedTools || [], disallowedTools: g.disallowedTools || [], model: g.model || '', effort: g.effort || '' } } };
-}
-function findGuideText(query, ws) {
-  const r = findGuideOf(query, ws);
-  return typeof r === 'string' ? { text: r } : r;
-}
-function findGuideOf(query, ws) {
-  const q = String(query || '').trim();
-  const guides = listGuides(ws);
-  if (!q) return `Guides you can load with find_guide (exact name, or words for what you need):\n${guides.map((g) => `- ${g.name}: ${g.description}`).join('\n')}`;
-  const low = q.replace(/^\//, '').toLowerCase();
-  const exact = guides.find((g) => g.name.replace(/^\//, '').toLowerCase() === low);
-  const show = (g) => (g.kind === 'prompt' ? `# Saved prompt: ${g.name}\n${g.description ? `${g.description}\n\n` : ''}${g.content}` : `# Guide: ${g.name}\nSource: ${g.path}\n\n${g.content}${g.name === 'reverse-engineer-anything' ? reaGuideExtra() : ''}`);
-  if (exact) return exact.kind === 'guide' ? { text: show(exact), guide: exact } : show(exact);
-  const ranked = rankGuides(q, ws);
-  if (!ranked.length) return `No guide matches "${q}". Guides: ${guides.map((g) => g.name).join(', ')}. Carry on without one, or call find_guide with one of those names.`;
-  const [top, ...rest] = ranked;
-  const others = rest.slice(0, 4).map((g) => `${g.name} (${g.description.slice(0, 90)})`).join('; ');
-  if (top.score >= 4 && (!rest.length || top.score >= rest[0].score * 1.25)) { const text = `${show(top)}${others ? `\n\n(Other guides that may fit: ${others}.)` : ''}`; return top.kind === 'guide' ? { text, guide: top } : text; }
-  return `Guides that may fit "${q}":\n${ranked.slice(0, 5).map((g) => `- ${g.name}: ${g.description}`).join('\n')}\nCall find_guide with the exact name to load one.`;
-}
+// ---------------------------------------------------------------- guides found on demand (lib/guides.js)
+const { listGuides, matchGuides, findGuide } = createGuides({ dataDir: DATA, getSettings: () => settings, discoverCustomizations, trustStore, toolLimits, serverApproval, runCommand: (a, w, c) => tools.run_command(a, w, c) });
 
 // What the user's message allows this turn (public/integrity.js turnFlags), plus the files this chat made.
 function cleanTurn(turn) {
@@ -2988,121 +2614,8 @@ function cleanTurn(turn) {
 // time a file tool touches it, and a very long output is saved to a file the model can read in parts, instead of
 // being cut off (DeepSeek Harness spills big results to storage with a hint how to read them; OpenCode says "full
 // output saved to ...").
-// ---------------------------------------------------------------- checking the work before "done"
-// A weak harness lets a small model rename a function in one file, declare victory and leave the caller broken.
-// Before the agent finishes a turn that changed code, the app asks here: which command checks this project
-// (npm test, node main.js, pytest...), and is a renamed function still used under its old name somewhere?
-const CODE_FILE = /\.(m?[jt]sx?|cjs|vue|svelte|py|pyw|rb|php|go|rs|java|kt|cs|swift|dart|lua|c|cc|cpp|h|hpp|html?|ps1|sh)$/i;
-// ---- ripgrep: on PATH, or the copy that VS Code and the editors built on it (Cursor, Antigravity, Windsurf…) ship
-// with (nothing is downloaded for it).
-let rgBin;
-function rgPath() {
-  if (rgBin !== undefined) return rgBin;
-  rgBin = '';
-  if (process.env.COMEDY_NO_RG) return rgBin;
-  if (onPath('rg')) return (rgBin = 'rg');
-  const inApp = (app) => ['node_modules', 'node_modules.asar.unpacked'].map((nm) => path.join(app, nm, '@vscode', 'ripgrep', 'bin', process.platform === 'win32' ? 'rg.exe' : 'rg'));
-  const apps = [];
-  for (const base of [path.join(process.env.LOCALAPPDATA || '', 'Programs'), process.env.ProgramFiles || '']) {
-    if (!base) continue;
-    let names = [];
-    try { names = fs.readdirSync(base); } catch { /* none */ }
-    for (const n of names) apps.push(path.join(base, n, 'resources', 'app'));
-  }
-  apps.push('/Applications/Visual Studio Code.app/Contents/Resources/app', '/usr/share/code/resources/app');
-  for (const p of apps.flatMap(inApp)) if (fs.existsSync(p)) return (rgBin = p);
-  return rgBin;
-}
-function verifyCommand(ws, files = []) {
-  const root = resolveIn(ws, '.');
-  const has = (f) => { try { return fs.existsSync(path.join(root, f)); } catch { return false; } };
-  let pj = null;
-  try { pj = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { /* none */ }
-  const test = pj?.scripts?.test;
-  const top = (() => { try { return fs.readdirSync(root); } catch { return []; } })();
-  const exts = files.map((f) => path.extname(String(f)).toLowerCase());
-  const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
-  // A JavaScript project's own test script, with the package manager its lock file names.
-  if (test && !/no test specified/i.test(test)) return has('pnpm-lock.yaml') && onPath('pnpm') ? 'pnpm test' : has('yarn.lock') && onPath('yarn') ? 'yarn test' : (has('bun.lockb') || has('bun.lock')) && onPath('bun') ? 'bun test' : 'npm test';
-  // Other kinds of projects, by the file that says what they are (only when their tool is on this PC).
-  const win = process.platform === 'win32';
-  const stacks = [
-    [() => has('deno.json') || has('deno.jsonc'), 'deno', 'deno test'],
-    [() => has('Cargo.toml'), 'cargo', 'cargo test'],
-    [() => has('go.mod'), 'go', 'go test ./...'],
-    [() => top.some((f) => /\.(sln|csproj|fsproj)$/i.test(f)), 'dotnet', top.some((f) => /test/i.test(f) && /\.(csproj|fsproj)$/i.test(f)) || top.some((f) => /\.sln$/i.test(f)) ? 'dotnet test' : 'dotnet build'],
-    [() => has('pom.xml'), 'mvn', 'mvn -q test'],
-    [() => has(win ? 'gradlew.bat' : 'gradlew'), '', win ? '.\\gradlew.bat test' : './gradlew test'],
-    [() => has('build.gradle') || has('build.gradle.kts'), 'gradle', 'gradle test'],
-    [() => has('pubspec.yaml'), /flutter:/.test(read('pubspec.yaml')) ? 'flutter' : 'dart', /flutter:/.test(read('pubspec.yaml')) ? 'flutter test' : 'dart test'],
-    [() => has('Package.swift'), 'swift', 'swift test'],
-    [() => has('Gemfile') && has('spec'), 'bundle', 'bundle exec rspec'],
-    [() => has('Rakefile'), 'rake', 'rake test'],
-    [() => !!(() => { try { return JSON.parse(read('composer.json')).scripts?.test; } catch { return ''; } })(), 'composer', 'composer test'],
-    [() => has('phpunit.xml') || has('phpunit.xml.dist'), 'php', win ? 'php vendor\\bin\\phpunit' : 'php vendor/bin/phpunit'],
-    [() => has('mix.exs'), 'mix', 'mix test'],
-    [() => has('CMakeLists.txt') && has('build'), 'ctest', 'ctest --test-dir build'],
-    [() => /^test:/m.test(read('Makefile')), 'make', 'make test'],
-  ];
-  const exts2 = new Set(exts);
-  const forFiles = { cargo: ['.rs'], go: ['.go'], dotnet: ['.cs', '.fs', '.vb'], mvn: ['.java', '.kt'], gradle: ['.java', '.kt', '.kts'], '': ['.java', '.kt', '.kts'], flutter: ['.dart'], dart: ['.dart'], swift: ['.swift'], bundle: ['.rb'], rake: ['.rb'], composer: ['.php'], php: ['.php'], mix: ['.ex', '.exs'], deno: ['.ts', '.tsx', '.js'], ctest: ['.c', '.cc', '.cpp', '.h', '.hpp'], make: [] };
-  for (const [fits, tool, cmd] of stacks) {
-    if (!fits()) continue;
-    if (tool && !onPath(tool)) continue;
-    if (files.length && forFiles[tool]?.length && !forFiles[tool].some((e) => exts2.has(e))) continue; // the change was not in this kind of file
-    return cmd;
-  }
-  if (exts.includes('.py')) {
-    if (!pcTools().python) return null;
-    if (has('tests') || has('pytest.ini') || /\[tool\.pytest/.test(read('pyproject.toml')) || top.some((f) => /^test_.*\.py$|_test\.py$/.test(f))) return 'python -m pytest -q';
-    const entry = ['main.py', 'app.py', 'run.py'].find(has) || files.find((f) => /\.py$/i.test(f));
-    return entry ? `python ${entry}` : null;
-  }
-  if (exts.some((e) => ['.js', '.mjs', '.cjs'].includes(e))) {
-    if (top.some((f) => /\.test\.[cm]?js$/.test(f)) || has('test') || has('tests')) return 'node --test';
-    const entry = [pj?.main, 'main.js', 'index.js', 'app.js', 'cli.js'].filter(Boolean).find(has);
-    return entry ? `node ${entry}` : null;
-  }
-  return null;
-}
-function leftoverUses(ws, renames = []) {
-  const root = resolveIn(ws, '.');
-  const out = [];
-  for (const r of renames.slice(0, 4)) {
-    const from = String(r?.from || '');
-    if (from.length < 3 || !/^[A-Za-z_$][\w$]*$/.test(from)) continue;
-    const re = new RegExp(`(^|[^\\w$])${from.replace(/\$/g, '\\$')}(?![\\w$])`);
-    const hits = [];
-    let seen = 0;
-    const walk = (dir, depth) => {
-      if (depth > 8 || hits.length >= 6 || seen > 3000) return;
-      let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-      for (const e of entries) {
-        if (hits.length >= 6) return;
-        const full = path.join(dir, e.name);
-        if (e.isDirectory()) { if (!e.name.startsWith('.') && !skipDirReason(dir, e.name)) walk(full, depth + 1); continue; }
-        if (!CODE_FILE.test(e.name)) continue;
-        seen++;
-        let text; try { if (fs.statSync(full).size > LARGE_FILE) continue; text = fs.readFileSync(full, 'utf8'); } catch { continue; }
-        text.split(/\r?\n/).forEach((line, i) => { if (hits.length < 6 && re.test(line) && !/^\s*(\/\/|#|\*)/.test(line)) hits.push(`${path.relative(root, full).split(path.sep).join('/')}:${i + 1}: ${line.trim().slice(0, 100)}`); });
-      }
-    };
-    walk(root, 0);
-    if (hits.length) out.push({ from, to: String(r.to || ''), hits });
-  }
-  return out;
-}
-// Slow spots in the files changed this turn (lib/perflint.js): the speed check, next to the run check.
-function slowIn(ws, files) {
-  const list = [];
-  for (const f of files.slice(0, 40)) {
-    try { const full = resolveIn(ws, String(f)); const st = fs.statSync(full); if (st.isFile() && st.size < 400000) list.push({ path: String(f).replace(/\\/g, '/'), text: fs.readFileSync(full, 'utf8') }); } catch { /* gone or unreadable */ }
-  }
-  return slowSpots(list);
-}
-function workCheck(ws, files, renames) {
-  return { verify: verifyCommand(ws, files), leftovers: leftoverUses(ws, renames), slow: slowIn(ws, files) };
-}
+// ---------------------------------------------------------------- checking the work before "done" (lib/workcheck.js)
+const { workCheck } = createWorkCheck({ resolveIn });
 // REA's tools for the AI (the app and the CLI): each marked risky when it runs or attaches to programs, touches
 // devices or writes files outside REA's own state (those ask the user first).
 async function reaToolList(refresh = false) {
@@ -3319,6 +2832,12 @@ const sdkApi = createSdkApi({
   allSessions,
   readSession,
   writeSession,
+  searchSessions,
+  trashSession,
+  restoreSession,
+  listTrash,
+  setSessionPinned,
+  setSessionArchived,
   deleteSession,
   summarize,
   newId,
@@ -3406,6 +2925,9 @@ const retention = createRetentionManager({
     for (const c of await allSessions().catch(() => [])) if (c?.workspace) ws.add(c.workspace);
     return [...ws];
   },
+  // Documents/Comedy Harness/Screenshots (keepShot) is shared and outside the data folder: only the app's own data
+  // folder may scan or clean it. A throwaway COMEDY_DATA hands nothing in, so the category reports zero.
+  getSavedScreenshotsDir: () => (sharedFoldersMine() ? path.join(outputRoot(), SHOTS_FOLDER) : ''),
 });
 const handleObsRoutes = createObsRoutes({
   send,
@@ -3413,6 +2935,11 @@ const handleObsRoutes = createObsRoutes({
   getSettings: () => settings,
   memoryStore,
   memoryDream,
+  listMemories,
+  addMemoryItem,
+  deleteMemoryItem,
+  exportMemoriesPayload,
+  importMemoriesText,
   telemetry,
   retention,
   ID_RE,
@@ -5015,255 +4542,13 @@ tools.rename_branch = async ({ name, branch } = {}, ws, ctx) => {
 // The emergency vault search asks REA about the installed Obsidian (static unpacking only, nothing runs).
 useRea((name, args) => (findRea(settings) ? reaCall(name, args, '', settings, 180000) : Promise.reject(new Error('REA is not installed'))));
 
-// ---------------------------------------------------------------- web search (DuckDuckGo, then Wikipedia, then fan wikis)
-// Every source's results are checked against the question (keepRelevant), so a page that only shares
-// one word with it (asking about cute dogs, getting a cartoon called "2 Stupid Dogs") is dropped.
-async function httpText(url, timeout = 6000) {
-  const r = await searchFetch(url, { headers: { 'user-agent': SEARCH_UA, 'accept-language': 'en-US,en;q=0.9' }, timeout });
-  if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
-  return r.text;
-}
-// Some internet providers (and some countries) answer DNS for search engines and search APIs with the address of
-// a block page, or with nothing, even when another DNS server is asked (the lookup is rewritten on the way). The
-// connection then fails its certificate check (ERR_SSL...) or finds no such host, while the same site opens fine
-// in a browser, because browsers use Secure DNS (DNS over HTTPS). This does what the browser does: look the address
-// up over HTTPS, then connect to it with the normal certificate check for the real host name.
-const DOH_SERVERS = ['https://1.1.1.1/dns-query', 'https://8.8.8.8/resolve', 'https://1.0.0.1/dns-query', 'https://8.8.4.4/resolve'];
-const dohCache = new Map(); // host -> { ip, until }
-async function resolveSecure(host) {
-  const hit = dohCache.get(host);
-  if (hit && hit.until > Date.now()) return hit.ip;
-  for (const doh of DOH_SERVERS) {
-    try {
-      const r = await fetch(`${doh}?name=${encodeURIComponent(host)}&type=A`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) });
-      const ip = ((await r.json()).Answer || []).find((a) => a.type === 1 && /^\d+\.\d+\.\d+\.\d+$/.test(a.data))?.data;
-      if (ip) { dohCache.set(host, { ip, until: Date.now() + 10 * 60 * 1000 }); return ip; }
-    } catch { /* try the next resolver */ }
-  }
-  throw new Error(`Secure DNS could not find ${host}`);
-}
-// One request through Secure DNS: { status, text }.
-async function requestSecureDns(url, { method = 'GET', headers = {}, body, timeout = 8000 } = {}) {
-  const u = new URL(url);
-  const ip = await resolveSecure(u.hostname);
-  return new Promise((resolve, reject) => {
-    const req = https.request(u, {
-      method,
-      lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4)),
-      headers: body != null ? { ...headers, 'content-length': Buffer.byteLength(body) } : headers, timeout,
-    }, (res) => {
-      let text = ''; res.setEncoding('utf8');
-      res.on('data', (c) => { text += c; if (text.length > 3e6) req.destroy(new Error('response too large')); });
-      res.on('end', () => resolve({ status: res.statusCode, text }));
-    });
-    req.on('timeout', () => req.destroy(new Error('timed out')));
-    req.on('error', reject);
-    if (body != null) req.write(body);
-    req.end();
-  });
-}
-// Every search request (DuckDuckGo, Wikipedia, fan wikis and the search APIs with the user's keys) goes straight
-// first; when the connection itself fails the way a blocked lookup fails, it is sent again through Secure DNS, and
-// that host goes through Secure DNS from then on (learned on the first failure, so later searches don't wait for it
-// again). An answer from the server (a wrong key, a full quota) is never retried. Returns { status, text }.
-const secureDnsHosts = new Set();
-const BLOCKED_LOOKUP = /SSL|TLS|CERT|ENOTFOUND|EAI_|ECONNREFUSED|ECONNRESET|ALTNAME|ETIMEDOUT|CONNECT_TIMEOUT|ENETUNREACH|EHOSTUNREACH|TimeoutError|due to timeout/i;
-async function searchFetch(url, { method = 'GET', headers = {}, body, timeout = 8000 } = {}) {
-  const host = new URL(url).hostname;
-  if (!secureDnsHosts.has(host)) {
-    try {
-      const r = await fetch(url, { method, headers, body, signal: AbortSignal.timeout(timeout) });
-      return { status: r.status, text: await r.text() };
-    } catch (e) {
-      const why = `${e?.cause?.code || ''} ${e?.code || ''} ${e?.name || ''} ${e?.cause?.message || ''} ${e?.message || ''}`;
-      if (!BLOCKED_LOOKUP.test(why)) throw e;
-      secureDnsHosts.add(host);
-    }
-  }
-  return requestSecureDns(url, { method, headers, body, timeout: Math.max(timeout, 8000) });
-}
-// web_fetch through Secure DNS (2026-12-09): the same answer fetch gives, as much of it as web_fetch reads (status,
-// headers, text). Used when the provider's DNS sent a public page to a block page (a certificate for another name, no
-// such host): the Browser tab does the same since that day (electron/browser.js SECURE_DNS_SERVERS).
-async function fetchSecureDns(u, { headers = {}, timeout = 20000 } = {}) {
-  const ip = await resolveSecure(u.hostname);
-  return new Promise((resolve, reject) => {
-    const mod = u.protocol === 'http:' ? http : https;
-    const req = mod.request(u, { method: 'GET', headers, timeout, lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4)) }, (res) => {
-      const chunks = []; let size = 0;
-      res.on('data', (c) => { size += c.length; if (size > 8e6) req.destroy(new Error('response too large')); else chunks.push(c); });
-      res.on('end', () => {
-        const buf = Buffer.concat(chunks);
-        resolve({ status: res.statusCode, body: null, headers: { get: (k) => { const v = res.headers[String(k).toLowerCase()]; return Array.isArray(v) ? v.join(', ') : v ?? null; } }, text: async () => buf.toString('utf8') });
-      });
-    });
-    req.on('timeout', () => req.destroy(Object.assign(new Error('timed out'), { name: 'TimeoutError' })));
-    req.on('error', reject);
-    req.end();
-  });
-}
-// A name on the internet (not this PC, not the local network, not an address): only those are looked up again.
-const publicHostName = (h) => /\.[a-z]{2,}$/i.test(String(h)) && !/(^|\.)(localhost|local|lan|home|internal|intranet|corp|test|invalid)$/i.test(String(h)) && !/^\d+(\.\d+){3}$|:/.test(String(h));
-async function pageFetch(u, init) {
-  const host = u.hostname;
-  if (secureDnsHosts.has(host)) return fetchSecureDns(u, { headers: init.headers });
-  try { return await fetch(u, init); }
-  catch (e) {
-    const why = `${e?.cause?.code || ''} ${e?.code || ''} ${e?.cause?.message || ''} ${e?.message || ''}`;
-    if (!publicHostName(host) || !/SSL|TLS|CERT|ENOTFOUND|EAI_|ALTNAME/i.test(why)) throw e;
-    try { const r = await fetchSecureDns(u, { headers: init.headers }); secureDnsHosts.add(host); return r; }
-    catch { throw e; } // Secure DNS did not help either: the first error is the one to explain
-  }
-}
-let ddgPausedUntil = 0;
-async function searchDuckDuckGo(q, max = 5) {
-  if (Date.now() < ddgPausedUntil) throw new Error('paused after a robot check');
-  const page = await httpText(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, 5000);
-  const out = [];
-  if (/anomaly-modal|challenge-form/i.test(page)) {
-    // DuckDuckGo thinks too many searches came from this connection. It is left alone for a while (the check is never
-    // worked around), and the other sources answer in the meantime.
-    ddgPausedUntil = Date.now() + 10 * 60 * 1000;
-    throw new Error('DuckDuckGo asked for a robot check; pausing it for 10 minutes');
-  }
-  // Each result is a title link followed by its snippet; pair them by position, so the page's wrapper markup doesn't matter.
-  const titles = [...page.matchAll(/<a\b[^>]*class="[^"]*\bresult__a\b[^"]*"[^>]*>([\s\S]*?)<\/a>/g)];
-  titles.forEach((h, i) => {
-    if (out.length >= max) return;
-    const href = h[0].match(/href="([^"]+)"/)?.[1];
-    const rest = page.slice(h.index + h[0].length, titles[i + 1]?.index ?? page.length);
-    const s = rest.match(/class="[^"]*\bresult__snippet\b[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div|td)>/);
-    if (!href || !s) return;
-    let link = decodeEnt(href);
-    const u = link.match(/uddg=([^&]+)/);
-    if (u) link = decodeURIComponent(u[1]);
-    if (link.startsWith('//')) link = `https:${link}`;
-    if (/duckduckgo\.com\/y\.js|[?&]ad_domain=/.test(link)) return; // sponsored result
-    out.push({ title: cleanHtml(h[1]), url: link, snippet: cleanHtml(s[1]).slice(0, 420), provider: 'DuckDuckGo' });
-  });
-  return out;
-}
-// Wikipedia's search matches loose keywords, so it is asked for more hits than needed and only the
-// articles that are about the question (focus) are kept, best match first.
-async function searchWikipedia(q, max = 2, focus = q) {
-  const data = JSON.parse(await httpText(`https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=${Math.max(max * 3, 6)}&srsearch=${encodeURIComponent(q)}`));
-  const out = [];
-  const ranked = (data.query?.search || []).filter((hit) => hit.title)
-    .map((hit) => ({ hit, rel: relevance(`${hit.title} ${cleanHtml(hit.snippet)}`, focus, true) }))
-    .filter((x) => x.rel.ok).sort((a, b) => b.rel.score - a.rel.score);
-  const picks = ranked.slice(0, max + 2).map((x) => x.hit);
-  if (!picks.length) return out;
-  // One request for the intros of all candidates (Wikipedia rate-limits bursts of per-article requests).
-  const intros = new Map();
-  try {
-    const ex = JSON.parse(await httpText(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exlimit=${picks.length}&format=json&titles=${encodeURIComponent(picks.map((h) => h.title).join('|'))}`));
-    for (const pg of Object.values(ex.query?.pages || {})) if (pg.title && pg.extract) intros.set(pg.title, pg.extract.replace(/\s+/g, ' ').trim());
-  } catch { /* fall back to the search snippets */ }
-  for (const hit of picks) {
-    if (out.length >= max) break;
-    const intro = intros.get(hit.title);
-    // The article itself has to be about the question: a passing mention deep in the text is not enough.
-    if (intro && !relevance(`${hit.title} ${intro}`, focus, true).ok) continue;
-    const extract = intro || cleanHtml(hit.snippet);
-    if (extract) out.push({ title: `${hit.title} - Wikipedia`, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`, snippet: extract.slice(0, 1000), provider: 'Wikipedia' });
-  }
-  return out;
-}
-const FANDOM_STOP = new Set(['the', 'a', 'an', 'of', 'and', 'in', 'on', 'for', 'info', 'information', 'about', 'what', 'is', 'tell', 'me', 'new', 'latest', 'name', 'list', 'names', 'all', 'some', 'top', 'best', 'who', 'which']);
-async function searchFandom(q, max = 2) {
-  const words = (q.match(/[A-Za-z0-9]+/g) || []).filter((w, i, all) => !(FANDOM_STOP.has(w.toLowerCase()) || /^\d+$/.test(w)) || all.length < 2);
-  const sub = (words[0] || '').toLowerCase();
-  if (words.length < 2 || sub.length < 3 || FANDOM_STOP.has(sub)) return [];
-  const rest = words.slice(1).filter((w) => !FANDOM_STOP.has(w.toLowerCase())).join(' ') || q;
-  const base = `https://${sub}.fandom.com/api.php`;
-  const data = JSON.parse(await httpText(`${base}?action=query&list=search&format=json&srlimit=${max}&srsearch=${encodeURIComponent(rest)}`));
-  const out = [];
-  for (const hit of (data.query?.search || []).slice(0, max)) {
-    if (!hit.title) continue;
-    let extract = '';
-    try {
-      const ex = JSON.parse(await httpText(`${base}?action=query&prop=extracts&exintro=1&explaintext=1&exchars=600&format=json&titles=${encodeURIComponent(hit.title)}`));
-      for (const pg of Object.values(ex.query?.pages || {})) extract = pg.extract || extract;
-    } catch { /* ignore */ }
-    extract = extract.trim() || cleanHtml(hit.snippet);
-    if (extract) out.push({ title: `${hit.title} - ${sub[0].toUpperCase()}${sub.slice(1)} Wiki`, url: `https://${sub}.fandom.com/wiki/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`, snippet: extract.replace(/\s+/g, ' ').slice(0, 520), provider: 'Fandom' });
-  }
-  return out;
-}
-// Optional keyed search APIs, used first when the user saved a key (DuckDuckGo is blocked on some networks).
-// They go through searchFetch like DuckDuckGo, so a blocked lookup of the API's address falls back to Secure DNS.
-async function searchTavily(q, key, max) {
-  const r = await searchFetch('https://api.tavily.com/search', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify({ query: q, max_results: max }), timeout: 12000 });
-  if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
-  const j = JSON.parse(r.text);
-  return (j.results || []).slice(0, max).map((x) => ({ title: cleanHtml(x.title), url: x.url, snippet: String(x.content || '').replace(/\s+/g, ' ').slice(0, 500), provider: 'Tavily' }));
-}
-async function searchBrave(q, key, max) {
-  const r = await searchFetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=${max}`, { headers: { accept: 'application/json', 'x-subscription-token': key }, timeout: 8000 });
-  if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
-  const j = JSON.parse(r.text);
-  return (j.web?.results || []).slice(0, max).map((x) => ({ title: cleanHtml(x.title), url: x.url, snippet: cleanHtml(x.description).slice(0, 420), provider: 'Brave' }));
-}
-// Wikipedia's search wants keywords, not a chatty question.
-const QUERY_FILLER = /\b(what|whats|what's|who|whom|which|when|where|why|how|is|are|was|were|do|does|did|can|could|would|should|will|the|a|an|of|to|for|in|on|at|me|my|you|your|i|it|its|please|tell|show|give|find|search|look|up|about|right now|currently|current|now|today|keep it short|briefly|quickly|ngl|tbh|fr|lol|lmao|imo|pls|plz)\b/gi;
-const keywordQuery = (q) => q.replace(/(^|\s)\/[a-z]{1,5}(?=\s|$)/gi, ' ').replace(QUERY_FILLER, ' ').replace(/[^\p{L}\p{N}.+#\- ]/gu, ' ').replace(/\s+/g, ' ').trim() || q;
-// An encyclopedia intro rarely holds the answer to "name the characters of X" or "when did X come out".
-// When Wikipedia is the only source, the sections of the best article that match the kind of question
-// (plot and characters, release, cast…) are added to its result, so the model has real names to answer from.
-const WIKI_SECTIONS = [
-  [/\b(characters?|cast|protagonists?|villains?|boss(?:es)?|npcs?|plot|story|lore|endings?|who is|who are)\b/i, /^(plot|synopsis|story|characters?|cast|cast and characters|setting|premise|summary|overview|voice cast|main|recurring)/i],
-  [/\b(release|released|came out|comes? out|launch|when|platforms?|version|update|patch|dlc|sequel)\b/i, /^(release|development|development and release|history|post-release|updates?|downloadable content|sequel|legacy)/i],
-  [/\b(members?|line-?up|founders?|band|albums?|songs?|tracks?)\b/i, /^(members?|band members|personnel|line-?up|discography|track listing|history)/i],
-  [/\b(gameplay|mechanics|weapons?|items?|levels?|maps?|modes?)\b/i, /^(gameplay|mechanics|game modes?|weapons?|items?|levels?)/i],
-];
-async function addWikiSections(wiki, q) {
-  const want = WIKI_SECTIONS.filter(([ask]) => ask.test(q)).map(([, heading]) => heading);
-  if (!want.length) return;
-  const title = (r) => r.title.replace(/ - Wikipedia$/, '');
-  const best = [...wiki].sort((a, b) => relevance(title(b), q, true).score - relevance(title(a), q, true).score)[0];
-  const ex = JSON.parse(await httpText(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&format=json&titles=${encodeURIComponent(title(best))}`, 8000));
-  const text = Object.values(ex.query?.pages || {})[0]?.extract || '';
-  const parts = text.split(/\n(?===+ [^=\n]+ ==+\n?)/); // "== Plot ==" starts a section
-  const picked = [];
-  for (const part of parts) {
-    const head = part.match(/^==+ ([^=\n]+?) ==+/)?.[1]?.trim();
-    if (head && want.some((re) => re.test(head))) picked.push(part.replace(/^==+ ([^=\n]+?) ==+\s*/, `${head}: `).replace(/\n==+ ([^=\n]+?) ==+\s*/g, '\n$1: ').replace(/\s+/g, ' ').trim());
-  }
-  if (picked.length) best.snippet = `${best.snippet}\n${picked.join('\n').slice(0, 3500)}`;
-}
 // Each local model's window on this PC (lib/ollamactx.js), with a line saying why, for the app, the CLI and Settings.
 async function ollamaLimits({ force = false } = {}) {
   const r = await readOllamaLimits(settings.ollamaUrl, { force });
   for (const x of Object.values(r.models)) if (x.auto) x.why = windowWhy(x, r.device);
   return r;
 }
-async function webSearch(query, max = 5) {
-  const q = String(query || '').trim();
-  const results = []; const errors = {};
-  if (!q || process.env.COMEDY_SEARCH_BROWSER_ONLY === '1') return { results, errors }; // (tests: only the built-in browser searches)
-  const keys = settings.searchKeys || {};
-  const engines = [
-    ['SearXNG', settings.searxngUrl && ((x) => searchSearXNG(x, settings.searxngUrl, max, { fetch: searchFetch, clean: cleanHtml }))],
-    ['Tavily', keys.tavily && ((x) => searchTavily(x, keys.tavily, max))],
-    ['Brave', keys.brave && ((x) => searchBrave(x, keys.brave, max))],
-    ['Exa', keys.exa && ((x) => searchExa(x, keys.exa, max, { fetch: searchFetch, clean: cleanHtml }))],
-    ['Kagi', keys.kagi && ((x) => searchKagi(x, keys.kagi, max, { fetch: searchFetch, clean: cleanHtml }))],
-    ['Perplexity', keys.perplexity && ((x) => searchPerplexity(x, keys.perplexity, max, { fetch: searchFetch }))],
-    ['DuckDuckGo', (x) => searchDuckDuckGo(x, max)],
-  ];
-  for (const [name, run] of engines) {
-    if (!run || results.length) continue;
-    try { results.push(...keepRelevant(await run(q), q, 3)); } catch (e) { errors[name] = String(e.cause?.code || e.message).slice(0, 120); }
-  }
-  let wiki = [];
-  if (results.length < max) { try { wiki = await searchWikipedia(keywordQuery(q), results.length ? 2 : 3, q); } catch (e) { errors.Wikipedia = String(e.message).slice(0, 120); } }
-  const fiction = /video game|videogame|television series|tv series|web series|animated|anime|manga|franchise|fictional|film series|comic|visual novel|role-playing|webcomic|light novel|streamer|youtuber/i;
-  if (results.length < max && wiki.some((w) => fiction.test(w.snippet))) { try { results.push(...keepRelevant(await searchFandom(keywordQuery(q), 2), q)); } catch (e) { errors.Fandom = String(e.message).slice(0, 120); } }
-  if (wiki.length && !results.length) { try { await addWikiSections(wiki, q); } catch (e) { errors.WikipediaSections = String(e.message).slice(0, 120); } }
-  results.push(...wiki);
-  const seen = new Set();
-  return { results: results.filter((r) => r.url && !seen.has(r.url) && seen.add(r.url)).slice(0, max + 1), errors };
-}
+const { webSearch } = createWebSearch({ getSettings: () => settings });
 
 // ---------------------------------------------------------------- native folder picker
 const PICK_SCRIPT = `
@@ -5516,6 +4801,126 @@ async function discoverModels({ p, key, base, fetch: via }) {
   return out;
 }
 
+// Local Ollama model management (shared by modelCatalog, /api/llm/ollama and the terminal CLI).
+function ollamaBaseUrl() {
+  return String(settings.ollamaUrl || 'http://127.0.0.1:11434').replace(/\/$/, '');
+}
+async function ollamaModels({ timeout = 4000 } = {}) {
+  const url = ollamaBaseUrl();
+  try {
+    const [tagsRes, psRes] = await Promise.all([
+      fetch(`${url}/api/tags`, { signal: AbortSignal.timeout(timeout) }),
+      fetch(`${url}/api/ps`, { signal: AbortSignal.timeout(Math.min(timeout, 2500)) }).catch(() => null),
+    ]);
+    if (!tagsRes.ok) throw new Error(`HTTP ${tagsRes.status}`);
+    const tags = await tagsRes.json();
+    const ps = psRes?.ok ? await psRes.json().catch(() => ({ models: [] })) : { models: [] };
+    const loadedMap = new Map();
+    for (const p of ps.models || []) {
+      if (p?.name) loadedMap.set(p.name, p);
+      if (p?.model) loadedMap.set(p.model, p);
+    }
+    const models = (tags.models || []).filter((x) => x?.name).map((x) => {
+      const run = loadedMap.get(x.name) || loadedMap.get(x.model) || null;
+      return {
+        name: x.name,
+        size: Number(x.size) || 0,
+        params: x.details?.parameter_size || '',
+        quant: x.details?.quantization_level || '',
+        family: x.details?.family || '',
+        loaded: Boolean(run),
+        sizeVram: Number(run?.size_vram) || 0,
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    return { ok: true, url, models };
+  } catch (e) {
+    return { ok: false, url, error: String(e.cause?.code || e.message), models: [] };
+  }
+}
+async function ollamaPull(name, { onProgress, signal } = {}) {
+  const model = String(name || '').trim();
+  if (!model) throw new Error('Model name is required.');
+  const url = ollamaBaseUrl();
+  const watch = watchOllamaPull(model);
+  let status = 0;
+  try {
+    const res = await fetch(`${url}/api/pull`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model, stream: true }),
+      signal,
+    });
+    status = res.status;
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      let msg = txt.trim();
+      try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
+      throw new Error(msg || `HTTP ${res.status}`);
+    }
+    const dec = new TextDecoder();
+    let buf = '';
+    const handleLine = (line) => {
+      const s = line.trim();
+      if (!s) return;
+      let j;
+      try { j = JSON.parse(s); } catch { return; }
+      if (j?.error) throw new Error(String(j.error));
+      onProgress?.(j);
+    };
+    if (res.body) {
+      for await (const chunk of res.body) {
+        watch.chunk(chunk);
+        buf += dec.decode(chunk, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl);
+          buf = buf.slice(nl + 1);
+          handleLine(line);
+        }
+      }
+      buf += dec.decode();
+      if (buf.trim()) handleLine(buf);
+    }
+    watch.end(null, status);
+    return { ok: true, model };
+  } catch (e) {
+    watch.end(signal?.aborted || e?.name === 'AbortError' ? 'stopped' : e, status);
+    throw e;
+  }
+}
+async function ollamaDelete(name) {
+  const model = String(name || '').trim();
+  if (!model) throw new Error('Model name is required.');
+  const res = await fetch(`${ollamaBaseUrl()}/api/delete`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    let msg = txt.trim();
+    try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
+    throw new Error(msg || `HTTP ${res.status}`);
+  }
+  return { ok: true, model };
+}
+async function ollamaUnload(name) {
+  const model = String(name || '').trim();
+  if (!model) throw new Error('Model name is required.');
+  const res = await fetch(`${ollamaBaseUrl()}/api/generate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model, keep_alive: 0 }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    let msg = txt.trim();
+    try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
+    throw new Error(msg || `HTTP ${res.status}`);
+  }
+  return { ok: true, model };
+}
+
 // Every model Comedy Harness can use right now, as one list: the Ollama models on this PC, then each cloud provider
 // that has a key (its own list, or the built-in one when it can't list; plus models typed in by hand), the same as
 // the app's model menu (public/app.js providerModels). For `comedy models` and the ACP agent's model picker, so an
@@ -5524,11 +4929,17 @@ async function modelCatalog({ timeout = 8000 } = {}) {
   const errors = {};
   const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timed out')), ms); })]).finally(() => clearTimeout(t)); };
   const local = (async () => {
-    try {
-      const r = await fetch(`${String(settings.ollamaUrl || '').replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(Math.min(timeout, 4000)) });
-      const j = await r.json();
-      return (j.models || []).filter((x) => x?.name).map((x) => ({ provider: 'ollama', providerName: 'Ollama', name: x.name, label: x.name, info: [x.details?.parameter_size, x.details?.quantization_level].filter(Boolean).join(' · ') })).sort((a, b) => a.name.localeCompare(b.name));
-    } catch (e) { errors.ollama = String(e.cause?.code || e.message); return []; }
+    const r = await ollamaModels({ timeout: Math.min(timeout, 4000) });
+    if (!r.ok) { errors.ollama = r.error; return []; }
+    return r.models.map((x) => ({
+      provider: 'ollama',
+      providerName: 'Ollama',
+      name: x.name,
+      label: x.name,
+      info: [x.params, x.quant].filter(Boolean).join(' · '),
+      size: x.size,
+      loaded: x.loaded,
+    }));
   })();
   // Model servers on this PC besides Ollama (lib/localengines.js).
   const engines = within(localEngines(), Math.min(timeout, 3000)).then((r) => (r.models || []).map((x) => ({ provider: x.provider, providerName: x.providerName, name: x.name, label: x.label, info: x.info, local: true })), () => []);
@@ -5684,7 +5095,7 @@ async function proxy(req, res, target, init, telMeta = null, durable = null) {
     if (r.body) {
       for await (const chunk of r.body) {
         if (!firstTokenMs) firstTokenMs = Date.now();
-        if (telMeta?.sessionId && telMeta.provider === 'ollama') {
+        if (telMeta?.sessionId && isLocalProvider(telMeta.provider)) {
           tailText = (tailText + Buffer.from(chunk).toString('utf8')).slice(-4096);
         }
         watch?.chunk(chunk);
@@ -5700,22 +5111,17 @@ async function proxy(req, res, target, init, telMeta = null, durable = null) {
   if (cut) res.destroy(new Error(netError(cut, target)));
   else if (!res.destroyed) res.end();
   if (telMeta?.sessionId) {
-    let ollamaDone = null;
-    if (telMeta.provider === 'ollama' && tailText) {
-      for (const line of tailText.trim().split(/\r?\n/).reverse()) {
-        try { const j = JSON.parse(line); if (j && j.done) { ollamaDone = j; break; } } catch { /* ignore */ }
-      }
-    }
+    // The server's own numbers when it sends them (Ollama's last line, llama.cpp's timings, LM Studio's stats):
+    // a field it leaves out stays 0, so the span keeps the time measured around the stream instead.
+    const reported = isLocalProvider(telMeta.provider) && tailText
+      ? serverTimingsFromTail(tailText)
+      : { loadDurationNs: 0, promptEvalDurationNs: 0, evalDurationNs: 0, promptTokens: 0, completionTokens: 0 };
     telemetry.recordModelTiming(telMeta.sessionId, {
       ...telMeta,
       startMs,
       firstTokenMs,
       endMs: Date.now(),
-      loadDurationNs: Number(ollamaDone?.load_duration) || 0,
-      promptEvalDurationNs: Number(ollamaDone?.prompt_eval_duration) || 0,
-      evalDurationNs: Number(ollamaDone?.eval_duration) || 0,
-      promptTokens: Number(ollamaDone?.prompt_eval_count) || 0,
-      completionTokens: Number(ollamaDone?.eval_count) || 0,
+      ...reported,
       status: r.ok && !cut ? 'ok' : 'error',
       ...(cut ? { error: netError(cut, target) } : {}),
     });
@@ -5727,6 +5133,85 @@ const soundRoutes = hearingRoutes(DATA); // also keeps attached videos, for the 
 const videoRoutes = videoToolRoutes(); // the hidden video tools' frame compare (lib/videotools.js)
 // The setup guide and the uninstaller's start (lib/setup/index.js), inside the app.
 let handleSetup = null;
+// Open a folder or a file in an editor, or show it in the file manager (the project panel's Open in, /ide in the
+// terminal). COMEDY_NO_REVEAL=1 (tests) reports the choice without launching anything.
+async function openIde({ folder, target = 'auto', file, line, col, editor } = {}) {
+  const dry = process.env.COMEDY_NO_REVEAL === '1';
+  // The project panel's Open in: an editor from the ones found on this PC (editorTargets), by its id.
+  if (editor && typeof folder === 'string' && folder && fs.existsSync(folder)) {
+    const t = (await editorTargets()).find((x) => x.id === editor);
+    if (!t) return { error: 'That editor wasn’t found on this PC.' };
+    const dir = path.resolve(folder);
+    if (!t.cli) { if (!dry) revealLocal(dir, { isDir: true }); return { ok: true, launched: t.name, folder: dir }; }
+    if (dry) return { ok: true, launched: t.name, folder: dir };
+    const ok = await new Promise((resolve) => {
+      try {
+        // A .cmd runs only through cmd.exe: the whole line is quoted for it (paths with spaces, "Epik Project").
+        const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(t.cli);
+        const ch = viaShell ? spawn(`"${t.cli}" "${dir.replace(/"/g, '')}"`, { shell: true, detached: true, windowsHide: true, stdio: 'ignore' })
+          : spawn(t.cli, [dir], { detached: true, windowsHide: true, stdio: 'ignore' });
+        ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
+      } catch { resolve(false); }
+    });
+    if (ok && editor !== settings.openInEditor) { settings.openInEditor = editor; saveSettings().catch(() => {}); }
+    return ok ? { ok: true, launched: t.name, folder: dir } : { error: `${t.name} didn’t start.` };
+  }
+  // A file at a line (a file:line link in an answer, "Open in Editor"): VS Code or Antigravity with --goto, on every
+  // OS the same; with neither, the file is shown in its folder.
+  if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
+    const at = `${path.resolve(file)}${Number(line) > 0 ? `:${Math.floor(Number(line))}${Number(col) > 0 ? `:${Math.floor(Number(col))}` : ''}` : ''}`;
+    const editors = target === 'vscode' ? ['code'] : target === 'antigravity' ? ['antigravity'] : ['code', 'antigravity'];
+    if (dry) {
+      const found = editors.find((c) => !!findOnPath(c));
+      return { ok: true, launched: found || 'explorer', file: at };
+    }
+    const run = (cmd) => new Promise((resolve) => {
+      try {
+        // Windows: the editors are .cmd files, which Node runs only through cmd.exe, so the path is quoted for it
+        // (spaces and all: "Epik Project"); elsewhere it goes as one argument with no shell.
+        const win = process.platform === 'win32';
+        const ch = spawn(cmd, ['--goto', win ? `"${at.replace(/"/g, '')}"` : at], { detached: true, windowsHide: true, stdio: 'ignore', shell: win });
+        ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
+      } catch { resolve(false); }
+    });
+    for (const c of editors) if (await run(c)) return { ok: true, launched: c, file: at };
+    revealLocal(path.resolve(file));
+    return { ok: true, launched: 'explorer', file: at };
+  }
+  // The Comedy Harness folder (lib/workfolders.js) is made the first time Settings opens it.
+  if (!dry && target === 'explorer' && typeof folder === 'string' && folder && path.resolve(folder) === path.resolve(outputRoot())) { try { fs.mkdirSync(outputRoot(), { recursive: true }); } catch { /* opens the fallback below */ } }
+  const dir = folder && fs.existsSync(folder) ? path.resolve(folder) : resolveIn(settings.defaultWorkspace, '.');
+  const candidates = target === 'explorer' ? [] : target === 'vscode' ? ['code']
+    : target === 'antigravity' ? ['antigravity', 'agy']
+    : ['antigravity', 'agy', 'code'];
+  if (dry) {
+    const found = candidates.find((c) => !!findOnPath(c));
+    return { ok: true, launched: found || 'explorer', folder: dir };
+  }
+  const trySpawn = (cmd, args) => new Promise((resolve) => {
+    try {
+      const ch = spawn(cmd, args, { detached: true, windowsHide: true, stdio: 'ignore', shell: process.platform === 'win32' });
+      ch.on('error', () => resolve(false));
+      ch.unref();
+      setTimeout(() => resolve(true), 200);
+    } catch { resolve(false); }
+  });
+  if (target === 'explorer') {
+    if (process.platform === 'win32') revealLocal(dir);
+    else if (process.platform === 'darwin') await trySpawn('open', [dir]);
+    else await trySpawn('xdg-open', [dir]);
+    return { ok: true, launched: 'explorer', folder: dir };
+  }
+  for (const c of candidates) {
+    // (through cmd.exe on Windows, so a folder with a space, "Epik Project", is quoted to stay one argument)
+    if (await trySpawn(c, [process.platform === 'win32' ? `"${dir.replace(/"/g, '')}"` : dir])) return { ok: true, launched: c, folder: dir };
+  }
+  if (process.platform === 'win32') revealLocal(dir);
+  return { ok: true, launched: 'explorer', folder: dir };
+}
+let handleGitRoutes = null;
+let handleEnvironmentRoutes = null;
+let handleObsidianRoutes = null;
 async function handleApi(req, res, url) {
   if (url.pathname.startsWith('/api/setup/')) {
     if (url.pathname === '/api/setup/first' && req.method === 'GET') return send(res, 200, { show: FIRST_RUN && !setupRecord(DATA).seen, desktop: !!process.env.COMEDY_EMBEDDED, packaged: /\.asar([\\/]|$)/i.test(ROOT) });
@@ -5752,6 +5237,12 @@ async function handleApi(req, res, url) {
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
+  handleGitRoutes ||= createGitRoutes({ send, readBody, resolveIn, getSettings: () => settings, github, serverLlm, installGhCli, prWatcher });
+  if (await handleGitRoutes(req, res, url) !== false) return; // Git, GitHub and PR watcher routes (lib/routes/git.js)
+  handleEnvironmentRoutes ||= createEnvironmentRoutes({ send, readBody, getSettings: () => settings, saveSettings, previewMgr });
+  if (await handleEnvironmentRoutes(req, res, url) !== false) return; // Environments and preview dev-server routes (lib/routes/environments.js)
+  handleObsidianRoutes ||= createObsidianRoutes({ dataDir: DATA, send, readBody, resolveIn, isFullPath, NO_FOLDER, projectOf, vaultFor, allVaults, withDownload, mediaKnown });
+  if (await handleObsidianRoutes(req, res, url) !== false) return; // Obsidian, studio, media file and scratchpad routes (lib/routes/obsidian.js)
 
   if (p === '/api/info' && m === 'GET') {
     return send(res, 200, {
@@ -5815,11 +5306,7 @@ async function handleApi(req, res, url) {
       if (!(k in DEFAULT_SETTINGS) || k === 'seenSkills') continue;
       if (k === 'apiKeys') {
         if (!v || typeof v !== 'object') continue;
-        for (const [id, key] of Object.entries(v)) {
-          if (!PROVIDER_MAP[id]) continue;
-          if (typeof key === 'string' && key.trim()) settings.apiKeys[id] = key.trim(); else delete settings.apiKeys[id];
-          unreadableKeys.delete(`apiKeys/${id}`); // entered again or removed: an old unreadable copy is gone
-        }
+        for (const [id, key] of Object.entries(v)) applyApiKey(id, key);
         continue;
       }
       if (k === 'searchKeys') {
@@ -5966,69 +5453,8 @@ async function handleApi(req, res, url) {
 
   // ---- Open IDE / Explorer & Workspace Checkout Mode
   if (p === '/api/open-ide' && m === 'POST') {
-    const { folder, target = 'auto', file, line, col, editor } = await readBody(req);
-    // The project panel's Open in: an editor from the ones found on this PC (editorTargets), by its id.
-    if (editor && typeof folder === 'string' && folder && fs.existsSync(folder)) {
-      const t = (await editorTargets()).find((x) => x.id === editor);
-      if (!t) return send(res, 200, { error: 'That editor wasn’t found on this PC.' });
-      const dir = path.resolve(folder);
-      if (!t.cli) { revealLocal(dir, { isDir: true }); return send(res, 200, { ok: true, launched: t.name, folder: dir }); }
-      const ok = await new Promise((resolve) => {
-        try {
-          // A .cmd runs only through cmd.exe: the whole line is quoted for it (paths with spaces, "Epik Project").
-          const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(t.cli);
-          const ch = viaShell ? spawn(`"${t.cli}" "${dir.replace(/"/g, '')}"`, { shell: true, detached: true, windowsHide: true, stdio: 'ignore' })
-            : spawn(t.cli, [dir], { detached: true, windowsHide: true, stdio: 'ignore' });
-          ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
-        } catch { resolve(false); }
-      });
-      if (ok && editor !== settings.openInEditor) { settings.openInEditor = editor; saveSettings().catch(() => {}); }
-      return send(res, 200, ok ? { ok: true, launched: t.name, folder: dir } : { error: `${t.name} didn’t start.` });
-    }
-    // A file at a line (a file:line link in an answer, "Open in Editor"): VS Code or Antigravity with --goto, on every
-    // OS the same; with neither, the file is shown in its folder.
-    if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
-      const at = `${path.resolve(file)}${Number(line) > 0 ? `:${Math.floor(Number(line))}${Number(col) > 0 ? `:${Math.floor(Number(col))}` : ''}` : ''}`;
-      const run = (cmd) => new Promise((resolve) => {
-        try {
-          // Windows: the editors are .cmd files, which Node runs only through cmd.exe, so the path is quoted for it
-          // (spaces and all: "Epik Project"); elsewhere it goes as one argument with no shell.
-          const win = process.platform === 'win32';
-          const ch = spawn(cmd, ['--goto', win ? `"${at.replace(/"/g, '')}"` : at], { detached: true, windowsHide: true, stdio: 'ignore', shell: win });
-          ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
-        } catch { resolve(false); }
-      });
-      const editors = target === 'vscode' ? ['code'] : target === 'antigravity' ? ['antigravity'] : ['code', 'antigravity'];
-      for (const c of editors) if (await run(c)) return send(res, 200, { ok: true, launched: c, file: at });
-      revealLocal(path.resolve(file));
-      return send(res, 200, { ok: true, launched: 'explorer', file: at });
-    }
-    // The Comedy Harness folder (lib/workfolders.js) is made the first time Settings opens it.
-    if (target === 'explorer' && typeof folder === 'string' && folder && path.resolve(folder) === path.resolve(outputRoot())) { try { fs.mkdirSync(outputRoot(), { recursive: true }); } catch { /* opens the fallback below */ } }
-    const dir = folder && fs.existsSync(folder) ? path.resolve(folder) : resolveIn(settings.defaultWorkspace, '.');
-    const trySpawn = (cmd, args) => new Promise((resolve) => {
-      try {
-        const ch = spawn(cmd, args, { detached: true, windowsHide: true, stdio: 'ignore', shell: process.platform === 'win32' });
-        ch.on('error', () => resolve(false));
-        ch.unref();
-        setTimeout(() => resolve(true), 200);
-      } catch { resolve(false); }
-    });
-    if (target === 'explorer') {
-      if (process.platform === 'win32') revealLocal(dir);
-      else if (process.platform === 'darwin') await trySpawn('open', [dir]);
-      else await trySpawn('xdg-open', [dir]);
-      return send(res, 200, { ok: true, launched: 'explorer', folder: dir });
-    }
-    const candidates = target === 'vscode' ? ['code']
-      : target === 'antigravity' ? ['antigravity', 'agy']
-      : ['antigravity', 'agy', 'code'];
-    for (const c of candidates) {
-      // (through cmd.exe on Windows, so a folder with a space, "Epik Project", is quoted to stay one argument)
-      if (await trySpawn(c, [process.platform === 'win32' ? `"${dir.replace(/"/g, '')}"` : dir])) return send(res, 200, { ok: true, launched: c, folder: dir });
-    }
-    if (process.platform === 'win32') revealLocal(dir);
-    return send(res, 200, { ok: true, launched: 'explorer', folder: dir });
+    const result = await openIde(await readBody(req));
+    return send(res, 200, result);
   }
 
   // ---- The project panel at the top of the Tasks tab (lib/projectpanel.js, public/projectpanel.js)
@@ -6205,109 +5631,6 @@ async function handleApi(req, res, url) {
     return send(res, 400, { error: 'Unknown customizations action' });
   }
 
-  // ---- Git Status
-  // ---- Git in the Files pane (lib/git.js). Throwing changes away and pushing are confirmed in the app first.
-  if (p.startsWith('/api/git/')) {
-    const b = m === 'GET' ? Object.fromEntries(url.searchParams) : await readBody(req);
-    if (!b.workspace) return send(res, 400, { error: 'workspace is required' });
-    const cwd = resolveIn(b.workspace, '.');
-    const op = p.slice('/api/git/'.length);
-    try {
-      if (op === 'status') return send(res, 200, { ...(await gitx.status(cwd)), github: await gitx.githubRepo(cwd) });
-      if (op === 'diff') return send(res, 200, await gitx.fileDiff(cwd, b.file, { staged: b.staged === true || b.staged === 'true', untracked: b.untracked === true || b.untracked === 'true' }));
-      if (op === 'hunk' && m === 'POST') { if (!['stage', 'unstage', 'discard'].includes(b.action)) throw new Error('action: stage, unstage or discard'); await gitx.applyHunk(cwd, b.file, b.index, b.action); return send(res, 200, { ok: true }); }
-      if (op === 'stage' && m === 'POST') { await gitx.stageFile(cwd, b.file); return send(res, 200, { ok: true }); }
-      if (op === 'unstage' && m === 'POST') { await gitx.unstageFile(cwd, b.file); return send(res, 200, { ok: true }); }
-      if (op === 'stage-all' && m === 'POST') { await gitx.stageAll(cwd); return send(res, 200, { ok: true }); }
-      if (op === 'unstage-all' && m === 'POST') { await gitx.unstageAll(cwd); return send(res, 200, { ok: true }); }
-      if (op === 'discard' && m === 'POST') { await gitx.discardFile(cwd, b.file, { untracked: !!b.untracked }); return send(res, 200, { ok: true }); }
-      if (op === 'commit' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commit(cwd, b.message) });
-      if (op === 'commit-files' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.commitFiles(cwd, b.files, b.message) });
-      if (op === 'log') return send(res, 200, { commits: await gitx.log(cwd, b.n) });
-      const ghOpts = { useGhCli: settings.githubUseCli !== false };
-      if (op === 'pull' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.pull(cwd, ghOpts) });
-      if (op === 'push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.push(cwd, ghOpts) });
-      if (op === 'checkout-pr' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.checkoutPr(cwd, b.number, ghOpts) });
-      // Branch, merge-base, conflict & stash operations
-      if (op === 'branches') return send(res, 200, await gitx.branches(cwd));
-      // The branch the AI's work is on (lib/gitflow.js): its style, whether the harness made it, and the suite command.
-      if (op === 'branch-info') return send(res, 200, { ...(await branchInfo(cwd)), suite: await suiteOf(cwd).catch(() => null) });
-      // The user's own rename: a name that only misses the STYLE is allowed with force; invalid or existing never is.
-      if (op === 'rename-branch' && m === 'POST') return send(res, 200, { ok: true, ...(await renameBranch(cwd, { from: b.from || '', to: b.to || '', force: b.force === true })) });
-      if (op === 'switch-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.switchBranch(cwd, b.branch) });
-      if (op === 'create-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.createBranch(cwd, b.branch, b.base || '') });
-      if (op === 'delete-branch' && m === 'POST') return send(res, 200, { ok: true, branch: await gitx.deleteBranch(cwd, b.branch, { force: !!b.force }) });
-      if (op === 'merge-base' && m === 'POST') return send(res, 200, await gitx.mergeBase(cwd, b.base || '', ghOpts));
-      if (op === 'abort-merge' && m === 'POST') return send(res, 200, { ok: await gitx.abortMerge(cwd) });
-      if (op === 'conflicts') return send(res, 200, { conflicts: await gitx.conflicts(cwd) });
-      if (op === 'stashes') return send(res, 200, { stashes: await gitx.stashList(cwd) });
-      if (op === 'stash-push' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashPush(cwd, { message: b.message || '', includeUntracked: b.includeUntracked !== false }) });
-      if (op === 'stash-show') return send(res, 200, await gitx.stashShow(cwd, b.index || 0, { hash: b.hash || '' }));
-      if (op === 'stash-pop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashPop(cwd, b.index || 0, b.hash || '') });
-      if (op === 'stash-apply' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashApply(cwd, b.index || 0, b.hash || '') });
-      if (op === 'stash-drop' && m === 'POST') return send(res, 200, { ok: true, output: await gitx.stashDrop(cwd, b.index || 0, b.hash || '') });
-      if (op === 'clone' && m === 'POST') {
-        const dest = b.dest ? path.resolve(b.dest.startsWith('~') ? path.join(os.homedir(), b.dest.slice(1)) : b.dest) : path.join(os.homedir(), 'Documents', path.basename(String(b.url || 'repo').replace(/\.git$/i, '')));
-        return send(res, 200, { ok: true, ...(await gitx.cloneRepo(b.url, dest, { branch: b.branch || '', ...ghOpts })) });
-      }
-      if (op === 'repos') return send(res, 200, { repos: await github.listRepos({ q: b.q || '', limit: b.limit || 30 }), auth: await github.authStatus() });
-      // A commit message for what is staged, written by the model you used last.
-      if (op === 'message' && m === 'POST') {
-        // (files: the ones the project panel's commit dialog has ticked, staged or not)
-        const diff = (Array.isArray(b.files) ? await filesDiff(cwd, b.files) : await gitx.stagedDiff(cwd)).slice(0, 24000);
-        if (!diff.trim()) throw new Error(Array.isArray(b.files) ? 'Those files have no changes.' : 'Nothing is staged yet.');
-        const text = await serverLlm(b.model || '', [{ role: 'system', content: 'You write git commit messages. Reply with only the message: a subject line of at most 72 characters in the imperative mood, then (only if it helps) a blank line and a few short lines on what changed and why. No quotes, no code fences.' }, { role: 'user', content: diff }], { maxTokens: 400, timeout: 120000 });
-        return send(res, 200, { message: String(text).replace(/^```\w*\n?|\n?```$/g, '').trim() });
-      }
-      // Pull requests, issues & Actions (the origin remote's GitHub repository).
-      const repo = await gitx.githubRepo(cwd);
-      if (op === 'github-status') {
-        const refresh = b.refresh === '1' || b.refresh === 'true';
-        const auth = await github.authStatus(refresh);
-        const st = await gitx.status(cwd);
-        const currentPr = repo && st.branch && !auth.cliRequired ? await github.forBranch(repo, st.branch, await gitx.headSha(cwd)).catch(() => null) : null;
-        return send(res, 200, { auth, repo, branch: st.branch || '', currentPr });
-      }
-      if ((op.startsWith('prs') || op.startsWith('issues') || op.startsWith('actions')) && !repo) throw new Error('This project has no GitHub origin remote.');
-      if (op === 'prs') return send(res, 200, { repo, prs: await github.list(repo, b.state, { filter: b.filter || '', q: b.q || '' }), token: await github.hasToken() });
-      if (op === 'prs/branch') {
-        const st = await gitx.status(cwd);
-        const pr = st.branch ? await github.forBranch(repo, st.branch, await gitx.headSha(cwd)) : null;
-        return send(res, 200, { repo, branch: st.branch || '', pr });
-      }
-      if (op === 'prs/get') return send(res, 200, { repo, pr: await github.get(repo, b.number) });
-      if (op === 'prs/brief') {
-        const nums = [...new Set(String(b.numbers || '').split(',').map(Number).filter((n) => n > 0))].slice(0, 12);
-        const prs = (await Promise.all(nums.map((n) => github.brief(repo, n).catch(() => null)))).filter(Boolean);
-        return send(res, 200, { repo, prs });
-      }
-      if (op === 'prs/comment' && m === 'POST') return send(res, 200, await github.comment(repo, b.number, String(b.body || '').slice(0, 60000)));
-      if (op === 'prs/create' && m === 'POST') {
-        const st = await gitx.status(cwd);
-        const base = b.base || await github.defaultBranch(repo);
-        return send(res, 200, await github.create(repo, { title: b.title, body: b.body, head: b.head || st.branch, base, draft: !!b.draft }));
-      }
-      if (op === 'prs/update' && m === 'POST') return send(res, 200, await github.update(repo, b.number, { title: b.title, body: b.body, state: b.state, base: b.base, draft: typeof b.draft === 'boolean' ? b.draft : undefined }));
-      if (op === 'prs/merge' && m === 'POST') return send(res, 200, await github.merge(repo, b.number, { method: b.method || 'squash', commitTitle: b.commitTitle, commitMessage: b.commitMessage, deleteBranch: !!b.deleteBranch }));
-      if (op === 'prs/auto-merge' && m === 'POST') return send(res, 200, await github.setAutoMerge(repo, b.number, { enabled: b.enabled !== false, method: b.method || 'SQUASH' }));
-      if (op === 'prs/review' && m === 'POST') return send(res, 200, await github.review(repo, b.number, { event: b.event || 'COMMENT', body: b.body || '', comments: Array.isArray(b.comments) ? b.comments : [] }));
-      if (op === 'prs/inline-comment' && m === 'POST') return send(res, 200, await github.inlineComment(repo, b.number, { path: b.path, line: b.line, side: b.side, body: b.body, inReplyTo: b.inReplyTo }));
-      if (op === 'prs/resolve-thread' && m === 'POST') return send(res, 200, await github.resolveThread(b.threadId, b.resolved !== false));
-      if (op === 'issues') return send(res, 200, { repo, issues: await github.listIssues(repo, { state: b.state || 'open', labels: b.labels || '', q: b.q || '', limit: b.limit || 30 }), token: await github.hasToken() });
-      if (op === 'issues/get') return send(res, 200, { repo, issue: await github.getIssue(repo, b.number) });
-      if (op === 'issues/create' && m === 'POST') return send(res, 200, await github.createIssue(repo, { title: b.title, body: b.body, labels: b.labels || [], assignees: b.assignees || [] }));
-      if (op === 'issues/update' && m === 'POST') return send(res, 200, await github.updateIssue(repo, b.number, { title: b.title, body: b.body, state: b.state, labels: b.labels }));
-      if (op === 'issues/comment' && m === 'POST') return send(res, 200, await github.commentIssue(repo, b.number, String(b.body || '').slice(0, 60000)));
-      if (op === 'actions/workflows') return send(res, 200, { repo, workflows: await github.listWorkflows(repo) });
-      if (op === 'actions/runs') return send(res, 200, { repo, runs: await github.listWorkflowRuns(repo, { branch: b.branch || '', status: b.status || '', limit: b.limit || 15 }) });
-      if (op === 'actions/jobs') return send(res, 200, { repo, jobs: await github.getWorkflowJobs(repo, b.runId) });
-      if (op === 'actions/job-logs') return send(res, 200, { repo, logs: await github.getJobLogs(repo, b.jobId) });
-      if (op === 'actions/rerun' && m === 'POST') return send(res, 200, await github.rerunFailedJobs(repo, b.runId));
-      if (op === 'actions/trigger' && m === 'POST') return send(res, 200, await github.triggerWorkflow(repo, b.workflowId, b.ref, b.inputs || {}));
-      return send(res, 404, { error: 'unknown git action' });
-    } catch (e) { return send(res, 200, { error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.ghSetup ? { ghSetup: e.ghSetup } : {}) }); }
-  }
-
   // ---- Update button (lib/selfupdate.js) and the offline notice (lib/netcheck.js, public/offline.js)
   if (p === '/api/self-update' && m === 'GET') {
     try { return send(res, 200, await selfUpdateState({ force: url.searchParams.get('force') === '1' })); }
@@ -6401,169 +5724,6 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 200, { error: e.message }); }
   }
   if (p === '/api/ide/test' && m === 'POST') return send(res, 200, await ideSelfTest());
-
-  // ---- GitHub auth & CLI status (no workspace required — used by Settings & Setup guide)
-  if (p === '/api/github/status' && m === 'GET') {
-    const refresh = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
-    try { return send(res, 200, { auth: await github.authStatus(refresh) }); }
-    catch (e) { return send(res, 200, { error: e.message }); }
-  }
-
-  // Installing GitHub CLI and signing in to it from a chat (public/app.js askGitHubCli). Only the page asks for these,
-  // after the user said yes; models can't reach them. Its own copy, from its GitHub release (lib/codetools.js); the
-  // sign-in is gh's own, with a code the user enters at github.com (lib/ghlogin.js).
-  if (p === '/api/github/cli/install' && m === 'POST') {
-    const r = await installGhCli();
-    return send(res, 200, r);
-  }
-  if (p === '/api/github/cli/login') {
-    if (m === 'GET') return send(res, 200, ghLoginStatus());
-    if (m === 'DELETE') { stopGhLogin(); return send(res, 200, { ok: true }); }
-    if (m === 'POST') {
-      const gh = await probeGhCli(true);
-      if (gh.token) return send(res, 200, { status: 'done', code: '', url: '', error: '' });
-      if (!gh.bin) return send(res, 200, { status: 'failed', code: '', url: '', error: 'GitHub CLI is not installed' });
-      return send(res, 200, await startGhLogin({ bin: gh.bin, onDone: () => clearGhCache() }));
-    }
-  }
-
-  // ---- GitHub PR Watcher API (Auto-Fix CI & Auto-Archive)
-  if (p === '/api/github/watch' && m === 'GET') {
-    const chatId = url.searchParams.get('chat') || '';
-    return send(res, 200, chatId ? { watch: prWatcher.get(chatId) } : { watches: prWatcher.list() });
-  }
-  if (p === '/api/github/watch' && m === 'POST') {
-    const b = await readBody(req);
-    try {
-      const cwd = b.workspace ? resolveIn(b.workspace, '.') : '';
-      const repo = b.repo || (cwd ? await gitx.githubRepo(cwd) : null);
-      if (!repo) return send(res, 400, { error: 'No GitHub repository detected for this folder.' });
-      let num = Number(b.number) || 0;
-      if (!num && cwd) {
-        const st = await gitx.status(cwd);
-        const found = await github.forBranch(repo, st.branch, await gitx.headSha(cwd));
-        num = found?.number || 0;
-      }
-      if (!num) return send(res, 400, { error: 'No pull request number found for this branch.' });
-      const w = await prWatcher.watch({ chatId: b.chatId || 'default', workspace: b.workspace || '', repo, number: num, autoFix: !!b.autoFix, autoArchive: !!b.autoArchive });
-      return send(res, 200, { ok: true, watch: w });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/github/watch/check' && m === 'POST') {
-    const { chatId } = await readBody(req);
-    return send(res, 200, { watch: await prWatcher.checkNow(chatId || 'default') });
-  }
-  if (p === '/api/github/watch/ack' && m === 'POST') {
-    const { chatId, upToId } = await readBody(req);
-    return send(res, 200, prWatcher.ackEvents(chatId || 'default', upToId || ''));
-  }
-  const wm = p.match(/^\/api\/github\/watch\/([^/]+)$/);
-  if (wm && m === 'DELETE') {
-    return send(res, 200, prWatcher.unwatch(decodeURIComponent(wm[1])));
-  }
-
-  // ---- Environments API (Local, Worktree, SSH, WSL)
-  if (p === '/api/environments' && m === 'GET') {
-    // Pinned ones first, the rest in the order they were added.
-    const envs = [...(settings.environments || [])].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-    return send(res, 200, { environments: envs, defaultEnvironmentId: settings.defaultEnvironmentId || '' });
-  }
-  if (p === '/api/environments/discover' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    try { return send(res, 200, await discoverEnvironments(ws)); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/environments/default' && m === 'POST') {
-    const { id } = await readBody(req);
-    settings.defaultEnvironmentId = id ? String(id) : '';
-    await saveSettings();
-    return send(res, 200, { ok: true, defaultEnvironmentId: settings.defaultEnvironmentId });
-  }
-  if (p === '/api/environments/run-setup' && m === 'POST') {
-    const { id, workspace } = await readBody(req);
-    const env = id ? (settings.environments || []).find((e) => e.id === id) : findEnvironmentForWorkspace(settings.environments, workspace || '');
-    try { return send(res, 200, await runSetupScript(env || { type: 'local', workspace: workspace || '' }, workspace || '')); }
-    catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/environments' && m === 'POST') {
-    const body = await readBody(req);
-    const env = normalizeEnvironment(body);
-    settings.environments = [...(settings.environments || []), env];
-    await saveSettings();
-    return send(res, 200, { ok: true, environment: env, environments: settings.environments });
-  }
-  const em = p.match(/^\/api\/environments\/([^/]+)(\/test)?$/);
-  if (em) {
-    const eid = decodeURIComponent(em[1]);
-    const list = settings.environments || [];
-    const idx = list.findIndex((e) => e.id === eid);
-    if (em[2] === '/test' && m === 'POST') {
-      const body = await readBody(req).catch(() => ({}));
-      const target = idx >= 0 ? list[idx] : body;
-      if (!target) return send(res, 404, { error: 'Environment not found.' });
-      return send(res, 200, await testEnvironment(target));
-    }
-    if (idx < 0) return send(res, 404, { error: 'Environment not found.' });
-    if (m === 'PUT') {
-      const patch = await readBody(req);
-      settings.environments[idx] = normalizeEnvironment(patch, list[idx]);
-      await saveSettings();
-      return send(res, 200, { ok: true, environment: settings.environments[idx], environments: settings.environments });
-    }
-    if (m === 'DELETE') {
-      settings.environments.splice(idx, 1);
-      if (settings.defaultEnvironmentId === eid) settings.defaultEnvironmentId = '';
-      await saveSettings();
-      return send(res, 200, { ok: true, environments: settings.environments });
-    }
-  }
-
-  // ---- Preview Dev-Server Manager API
-  if (p === '/api/preview-servers' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    return send(res, 200, { ...previewMgr.list(ws), presets: VIEWPORT_PRESETS });
-  }
-  if (p === '/api/preview-servers/start' && m === 'POST') {
-    const b = await readBody(req);
-    try {
-      const activeEnv = findEnvironmentForWorkspace(settings.environments, b.workspace || '');
-      const envVars = environmentProcessEnv(activeEnv, { sandbox: false, baseEnv: {} });
-      const r = await previewMgr.start({ workspace: b.workspace, chatId: b.chatId || 'default', name: b.name || '', config: b.config || null, envVars });
-      return send(res, 200, { ok: true, ...r });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/preview-servers/stop' && m === 'POST') {
-    const { serverId } = await readBody(req);
-    const r = previewMgr.stop(String(serverId || ''));
-    return send(res, r.ok ? 200 : 404, r);
-  }
-  if (p === '/api/preview-servers/logs' && m === 'GET') {
-    try {
-      return send(res, 200, previewMgr.getLogs(url.searchParams.get('serverId') || '', {
-        level: url.searchParams.get('level') || 'all',
-        search: url.searchParams.get('search') || '',
-        lines: Number(url.searchParams.get('lines')) || 150,
-      }));
-    } catch (e) { return send(res, 404, { error: e.message }); }
-  }
-  if (p === '/api/preview-servers/save-config' && m === 'POST') {
-    const { workspace, configurations } = await readBody(req);
-    try { return send(res, 200, { ok: true, ...(await saveLaunchConfig(workspace, configurations || [])) }); }
-    catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/preview-servers/resize' && m === 'POST') {
-    const b = await readBody(req);
-    const preset = String(b.preset || '').toLowerCase();
-    const spec = VIEWPORT_PRESETS[preset];
-    const width = spec ? spec.width : Number(b.width) || 0;
-    const height = spec ? spec.height : Number(b.height) || 0;
-    const mobile = preset === 'mobile' || !!b.mobile;
-    const reset = preset === 'reset' || !!b.reset;
-    if (!global.electronBrowser?.available?.()) return send(res, 200, { ok: false, error: 'Viewport resize requires the desktop app Browser tab.' });
-    try {
-      const r = await global.electronBrowser.op(b.chatId || 'default', 'resize', { width, height, mobile, reset }, { by: 'user' });
-      return send(res, 200, { ok: true, text: r.text, viewport: reset ? null : { width, height, mobile, preset } });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
 
   // ---- Setup & Environment Diagnostics (/doctor)
   if (p === '/api/doctor' && m === 'GET') {
@@ -6707,11 +5867,9 @@ async function handleApi(req, res, url) {
   if (p === '/api/sessions/archive' && m === 'POST') {
     const { id, archived } = await readBody(req);
     if (!ID_RE.test(String(id || ''))) return send(res, 400, { error: 'bad id' });
-    const s = await readSession(id);
-    if (!s) return send(res, 404, { error: 'not found' });
-    s.archived = !!archived;
-    await writeSession(s);
-    return send(res, 200, { ok: true, archived: s.archived });
+    const out = await setSessionArchived(id, archived);
+    if (!out) return send(res, 404, { error: 'not found' });
+    return send(res, 200, { ok: true, archived: out.archived });
   }
   if (p === '/api/sessions/bulk' && m === 'POST') {
     const { ids, action, tag } = await readBody(req);
@@ -6840,9 +5998,8 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/search' && m === 'GET') {
     // public/chatsearch.js. count=1: how many there are in all, and the words to light up; without it only the list, as ever.
-    const r = searchChats(await allSessions(), url.searchParams.get('q') || '', { limit: Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 50)), textOf: textOfMessage });
-    const results = r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at }));
-    return send(res, 200, url.searchParams.get('count') === '1' ? { total: r.total, words: r.words, results } : results);
+    const r = await searchSessions(url.searchParams.get('q') || '', { limit: url.searchParams.get('limit') });
+    return send(res, 200, url.searchParams.get('count') === '1' ? r : r.results);
   }
 
   if (p === '/api/export' && (m === 'GET' || m === 'POST')) {
@@ -7481,6 +6638,16 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
 
+  // An earlier chat's messages around a search_chats hit (read_chat): the page's tool calls this.
+  if (p === '/api/chat-read' && m === 'GET') {
+    const id = String(url.searchParams.get('id') || '');
+    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
+    const num = (k) => { const v = url.searchParams.get(k); return v == null || v === '' ? undefined : Number(v); };
+    const r = await readChatMessages(id, { at: num('at'), before: num('before'), after: num('after'), offset: num('offset'), limit: num('limit') });
+    if (!r.ok) return send(res, 404, { error: r.output });
+    return send(res, 200, { ok: true, output: r.output });
+  }
+
   // Chat notes: context.md in the chat's scratchpad (lib/workfolders.js), what the chat is about, kept across
   // compaction. The page reads and writes them; the AI reads the other chats' notes when the user refers to earlier work.
   if (p === '/api/chat-notes' && m === 'GET') {
@@ -7542,167 +6709,6 @@ async function handleApi(req, res, url) {
     } catch (e) { return send(res, 500, { error: e.message }); }
   }
 
-  // ---- Obsidian: which vault a chat's folder uses, vaults Obsidian knows, opening a note in Obsidian or Explorer.
-  // ?scan=1 also lists every vault the Obsidian app has on this PC (lib/obsidian.js findVaults: its own vault list).
-  if (p === '/api/obsidian' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    const proj = projectOf(ws);
-    const v = vaultFor(ws);
-    const scan = url.searchParams.get('scan') === '1'; const found = scan ? await findVaults() : [];
-    const here = await obsidianInstalled(url.searchParams.get('fresh') === '1');
-    const plan = scan && !found.length && !here ? await obsidianPlan() : { can: false, via: '', size: '' }; // (only looked up when the card offers it)
-    return send(res, 200, { vault: v ? vaultInfo(v) : null, from: proj?.vault ? 'project' : v ? 'settings' : '', project: proj?.vault ? proj.name : '', known: knownVaults(), found,
-      installed: here, canInstall: plan.can, installVia: plan.via, download: { ...OBSIDIAN_DOWNLOAD, ...(plan.can ? { size: plan.size } : {}) } });
-  }
-  // Installing Obsidian (winget, or its own release: lib/obsidian.js): only the page asks for this, after the user said yes.
-  if (p === '/api/obsidian/install' && m === 'POST') {
-    const r = (await obsidianPlan()).via === 'release' ? await installObsidian({ dataDir: DATA }) // (it has its own row in the download bar)
-      : await withDownload({ name: 'Obsidian', kind: 'obsidian', from: 'winget', step: 'install' }, async (d) => {
-        const x = await installObsidian();
-        if (!x.ok) d.fail(x.output);
-        return x;
-      });
-    return send(res, 200, { ...r, installed: await obsidianInstalled(true) });
-  }
-  // The emergency search when none was found (REA reads the installed Obsidian to learn where it keeps them).
-  if (p === '/api/obsidian/hunt' && m === 'POST') {
-    const { fresh } = await readBody(req);
-    return send(res, 200, await reaVaultHunt({ fresh: !!fresh }));
-  }
-  if (p === '/api/obsidian/launch' && m === 'POST') {
-    try { return send(res, 200, await launchObsidian()); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/obsidian/index' && m === 'GET') { // folders and the newest note names, for the model to pick a folder and links from
-    const v = vaultFor(url.searchParams.get('workspace') || '');
-    if (!v || !vaultInfo(v)?.ok) return send(res, 200, { folders: [], notes: [] });
-    const { notes, folders } = await listNotes(v);
-    return send(res, 200, { folders: folders.map((f) => f.rel).filter(Boolean).slice(0, 60), notes: notes.sort((a, b) => b.mtime - a.mtime).slice(0, 60).map((n) => n.name) });
-  }
-  // Note names for the "@" menu: the ones that match, newest first, and how many there are.
-  if (p === '/api/obsidian/names' && m === 'GET') {
-    const v = vaultFor(url.searchParams.get('workspace') || '');
-    if (!v || !vaultInfo(v)?.ok) return send(res, 200, { vault: '', notes: [], total: 0 });
-    let all = noteNames.vault === v && Date.now() - noteNames.at <= 10000 ? noteNames.list : null;
-    if (!all) { all = (await listNotes(v)).notes.sort((a, b) => b.mtime - a.mtime).map((n) => ({ name: n.name, rel: n.rel, folder: n.folder })); noteNames = { vault: v, at: Date.now(), list: all }; }
-    const words = String(url.searchParams.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = all.filter((n) => words.every((w) => n.rel.toLowerCase().includes(w)));
-    return send(res, 200, { vault: vaultInfo(v).name, notes: hits.slice(0, Math.max(1, Number(url.searchParams.get('limit')) || 5)), total: hits.length });
-  }
-  // Project notes (lib/projectnotes.js): the project a chat works on, found in the connected vault, and its brief for
-  // the prompt; after each job, the log entry, the rules the user stated and the model, written into its notes.
-  if (p === '/api/obsidian/project' && m === 'POST') {
-    const b = await readBody(req);
-    try { return send(res, 200, await projectNotesBrief(vaultFor(b.workspace || ''), b)); } catch (e) { return send(res, 200, { vault: null, project: null, brief: '', error: e.message }); }
-  }
-  if (p === '/api/obsidian/project/log' && m === 'POST') {
-    const b = await readBody(req);
-    try { return send(res, 200, await projectNotesLog(vaultFor(b.workspace || ''), b)); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/obsidian/check' && m === 'POST') {
-    const { path: dir } = await readBody(req);
-    return send(res, 200, { vault: dir ? vaultInfo(dir) : null });
-  }
-  if (p === '/api/obsidian/open' && m === 'POST') {
-    const { path: file, reveal } = await readBody(req);
-    try { return send(res, 200, await openNote(file, !!reveal, allVaults())); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-
-  // ---- studio: open a file the app made, hand an image to the page, read the text in attached images
-  if (p === '/api/studio/guides' && m === 'GET') return send(res, 200, { layouts: LAYOUT_GUIDE, doc: DOC_GUIDE, sheet: SHEET_GUIDE });
-  if (p === '/api/studio/open' && m === 'POST') {
-    const { path: file, reveal } = await readBody(req);
-    try { return send(res, 200, openMade(file, !!reveal)); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/studio/image' && m === 'POST') {
-    const { path: file, workspace } = await readBody(req);
-    try {
-      if (!workspace && !isFullPath(String(file || ''))) throw new Error(`${NO_FOLDER}: use a full path`);
-      return send(res, 200, await imageFile(resolveIn(workspace, String(file || ''))));
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  const pics = (images) => (Array.isArray(images) ? images : []).filter((x) => x && x.data).slice(0, 20).map((x) => ({ name: String(x.name || 'image'), mime: String(x.mime || 'image/png'), data: String(x.data) }));
-  if (p === '/api/studio/ocr' && m === 'POST') {
-    const { images } = await readBody(req);
-    try {
-      const results = await readImageText(pics(images));
-      return send(res, 200, { results, text: ocrText(results) });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // Built-in vision: full pixel report for models that can't see, or compact companion telemetry for native vision models (lib/vision/see.js).
-  if (p === '/api/studio/vision' && m === 'POST') {
-    const { images, path: file, paths, compare, workspace, region, points, show, mode, ocr, findText, find_text } = await readBody(req);
-    try {
-      let list = pics(images);
-      const addPath = (f) => {
-        if (!f) return;
-        if (!workspace && !isFullPath(String(f))) throw new Error(`${NO_FOLDER}: use a full path`);
-        list.push({ name: path.basename(String(f)), path: resolveIn(workspace, String(f)) });
-      };
-      if (!list.length && file) addPath(file);
-      if (Array.isArray(paths)) for (const fp of paths) addPath(fp);
-      if (typeof compare === 'string' && compare.trim()) addPath(compare);
-      if (!list.length) throw new Error('No image to look at.');
-      const wantCompare = compare === true || (typeof compare === 'string' && compare.trim().length > 0) || show === 'diff';
-      return send(res, 200, await seeImages(list, { region, points, show, mode, ocr: ocr !== false, compare: wantCompare, findText: findText || find_text || '' }));
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // The colour picker (hidden plugin, lib/vision/pick.js): exact colours at points, a text's colours, or a picture's
-  // colour roles, cleaned of compression noise. Attached images or a file.
-  if (p === '/api/studio/pick' && m === 'POST') {
-    const { images, path: file, workspace, points, region, findText, find_text, formats, texts } = await readBody(req);
-    try {
-      let list = pics(images);
-      if (!list.length && file) {
-        if (!workspace && !isFullPath(String(file))) throw new Error(`${NO_FOLDER}: use a full path`);
-        list = [{ name: path.basename(String(file)), path: resolveIn(workspace, String(file)) }];
-      }
-      if (!list.length) throw new Error('No image to pick colours from.');
-      return send(res, 200, await pickColors(list, { points, region, findText: findText || find_text || '', formats, texts: texts === true }));
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // Colour palettes (EveryInk's palette from a picture, refined): attached images or a file.
-  if (p === '/api/studio/palette' && m === 'POST') {
-    const { images, path: file, workspace, count, method } = await readBody(req);
-    try {
-      let list = pics(images);
-      if (!list.length && file) {
-        if (!workspace && !isFullPath(String(file))) throw new Error(`${NO_FOLDER}: use a full path`);
-        list = [{ name: path.basename(String(file)), path: resolveIn(workspace, String(file)) }];
-      }
-      if (!list.length) throw new Error('No image to scan.');
-      return send(res, 200, await detectPalette(list, { count, method }));
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-
-  // A picture, sound or video a media tool made, for its card in the chat (shown or played from memory). Only files
-  // the media tools wrote, at most 300 MB.
-  if (p === '/api/media/file' && m === 'POST') {
-    const { path: file } = await readBody(req);
-    const f = String(file || '');
-    if (!mediaKnown().has(f)) return send(res, 404, { error: 'not a file Comedy Harness made' });
-    const mime = MEDIA_MIME[path.extname(f).slice(1).toLowerCase()];
-    let st = null; try { st = fs.statSync(f); } catch { /* gone */ }
-    if (!mime || !st?.isFile()) return send(res, 404, { error: 'the file is gone' });
-    if (st.size > 300 * 1024 * 1024) return send(res, 413, { error: 'larger than 300 MB' });
-    res.writeHead(200, { 'content-type': mime, 'content-length': st.size, 'cache-control': 'no-store' });
-    fs.createReadStream(f).pipe(res);
-    return;
-  }
-  // A chat's scratchpad (lib/workfolders.js): what is in it, keep a file (copied to the project folder or the Comedy
-  // Harness folder), clear it.
-  if (p === '/api/scratch' && m === 'GET') {
-    const dir = scratchDir(DATA, url.searchParams.get('sessionId') || '');
-    return send(res, 200, { dir, files: await listScratch(dir) });
-  }
-  if (p === '/api/scratch/keep' && m === 'POST') {
-    const { sessionId, path: file, workspace } = await readBody(req);
-    try { return send(res, 200, { ok: true, path: await keepScratch(file, { dir: scratchDir(DATA, sessionId), workspace: workspace && fs.existsSync(workspace) ? workspace : '' }) }); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/scratch/clear' && m === 'POST') {
-    const { sessionId } = await readBody(req);
-    await clearScratch(scratchDir(DATA, sessionId)).catch(() => {});
-    return send(res, 200, { ok: true });
-  }
   // Computer use: the page gives the screen back when its turn ends or stops; the state is for the chat's indicator.
   if (p === '/api/computer/release' && m === 'POST') {
     const { sessionId } = await readBody(req);
@@ -8206,10 +7212,19 @@ export {
   PROVIDER_MAP,
   settings,
   saveSettings,
+  openIde,
   publicSettings,
+  setApiKey,
+  apiKeySummary,
   allSessions,
   readSession,
   writeSession,
+  searchSessions,
+  trashSession,
+  restoreSession,
+  listTrash,
+  setSessionPinned,
+  setSessionArchived,
   tools,
   github,
   forge,
@@ -8250,6 +7265,10 @@ export {
   listGuides,
   webSearch,
   ollamaLimits,
+  ollamaModels,
+  ollamaPull,
+  ollamaDelete,
+  ollamaUnload,
   instructionsFor,
   agentsFor,
   createHelperWorktree,
@@ -8262,6 +7281,7 @@ export {
   scratchDirFor,
   running,
   serverApproval,
+  serverApprovalInfo,
   discoverModes,
   modeToolProblem,
   spendToday,
@@ -8293,6 +7313,11 @@ export {
   planEdit,
   memoryStore,
   memoryDream,
+  listMemories,
+  addMemoryItem,
+  deleteMemoryItem,
+  exportMemoriesPayload,
+  importMemoriesText,
   telemetry,
   retention,
   traceFetch,
@@ -8311,6 +7336,12 @@ export {
   foldCommandChanges,
   sqlIndex,
   recallFromIndex,
+  readChatMessages,
+  automationsView,
+  runAutomationNow,
+  setAutomationEnabled,
+  deleteAutomation,
+  findChatNotes, // (the CLI's read_chat_notes: the same notes the /api/chat-notes/find route gives the app)
 };
 
 // The other tools that photograph a page: their pictures are kept too (computer and screen_capture do it themselves).
@@ -8365,7 +7396,7 @@ function automationArgs(a, ws) {
   return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', turns, '-C', ws, ...(model ? ['--model', model] : []), ...think];
 }
 const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
-async function runAutomationNow(id) {
+async function runAutomationNow(id, { wait = false } = {}) {
   const a = (settings.automations || []).find((x) => x.id === id);
   if (!a) return { ok: false, error: 'There is no such automation.' };
   if (autoRuns.has(id)) return { ok: false, error: 'It is running already.' };
@@ -8399,27 +7430,52 @@ async function runAutomationNow(id) {
   child.stderr.on('data', (d) => { err = (err + d).slice(-8000); });
   let overTime = false;
   const limit = setTimeout(() => { overTime = true; killProcessTree(child); }, autoLimitMs(a));
-  child.on('close', async (code) => {
-    clearTimeout(limit);
-    autoRuns.delete(id);
-    publishEvent('automation.finished', { id, code });
-    awake?.();
-    let res = null;
-    try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
-    // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
-    try { const disk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (Array.isArray(disk.memories)) settings.memories = disk.memories; } catch { /* keep ours */ }
-    const cur = (settings.automations || []).find((x) => x.id === id);
-    if (cur) {
-      cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
-        : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
-          : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
-      if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
-      cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
-      await saveSettings().catch(() => {});
-      syncWakeTask().catch(() => {});
-    }
+  const finished = new Promise((resolve) => {
+    child.on('close', async (code) => {
+      clearTimeout(limit);
+      autoRuns.delete(id);
+      publishEvent('automation.finished', { id, code });
+      awake?.();
+      let res = null;
+      try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
+      // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
+      try { const disk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (Array.isArray(disk.memories)) settings.memories = disk.memories; } catch { /* keep ours */ }
+      const cur = (settings.automations || []).find((x) => x.id === id);
+      if (cur) {
+        cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
+          : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
+            : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
+        if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
+        cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
+        await saveSettings().catch(() => {});
+        syncWakeTask().catch(() => {});
+        resolve({ ok: cur.lastResult.status === 'done', result: cur.lastResult, error: cur.lastResult.error || '' });
+      } else {
+        resolve({ ok: code === 0, result: null, error: code === 0 ? '' : `exit code ${code}` });
+      }
+    });
   });
-  return { ok: true };
+  return wait ? finished : { ok: true };
+}
+async function setAutomationEnabled(id, enabled) {
+  const list = settings.automations || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  list[idx] = { ...list[idx], enabled: !!enabled, lastRun: Date.now() };
+  settings.automations = list;
+  await saveSettings();
+  syncWakeTask().catch(() => {});
+  return automationsView().find((x) => x.id === id) || list[idx];
+}
+async function deleteAutomation(id) {
+  const list = settings.automations || [];
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  const [removed] = list.splice(idx, 1);
+  settings.automations = list;
+  await saveSettings();
+  syncWakeTask().catch(() => {});
+  return removed;
 }
 // While an automation runs in the desktop app, Windows is asked not to sleep (powerSaveBlocker).
 async function keepAwake() {

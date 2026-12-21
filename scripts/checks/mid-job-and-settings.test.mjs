@@ -240,7 +240,7 @@ test('a note in the terminal: without Obsidian it asks (no is no), with one vaul
   const run = (o, text) => output(spawn(process.execPath, [path.join(ROOT, 'cli.js'), 'run', text, '--model', 'ollama:fake:1b', '--perm', 'turbo', '-C', o.ws], { env: o.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }));
   const a = await mockOllama(() => 'never asked'); const none = cliEnv('note-none', a.url);
   const out = await run(none, 'create a note about watering tomatoes');
-  assert.match(out, /Obsidian isn't installed on this PC/);
+  assert.match(out, /Obsidian isn’t installed on this PC/);
   assert.match(out, /no note was made/);
   assert.equal(a.seen.length, 0, 'no model call: there is nowhere to put it');
   const b = await mockOllama((m) => (m.some((x) => x.role === 'tool') ? 'Saved.' : [['note_create', { title: 'Watering Tomatoes', content: '## When\n- Mornings.' }]]));

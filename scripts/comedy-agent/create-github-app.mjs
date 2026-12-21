@@ -11,7 +11,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_BOT_EMAIL, saveConfig } from './config.mjs';
+import { DEFAULT_BOT_EMAIL, loadConfig, saveConfig } from './config.mjs';
+import { knownLanguage, translator, uiLanguage } from './language.mjs';
 import { detectRepo } from './setup-runner.mjs';
 
 export const DEFAULT_APP_NAME = 'ComedyAgent';
@@ -78,17 +79,24 @@ export function manifestTargetUrl({ org = '', state = '', githubBase = 'https://
   return `${base}${pathPart}${qs}`;
 }
 
-export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce = '' } = {}) {
+// A text of these pages in the page's language, with its {0}, {1}… filled by markup made here (already escaped).
+const pageText = (t, text, ...parts) => escHtml(t(text)).replace(/\{(\d+)\}/g, (m, i) => parts[i] ?? m);
+// GitHub's own names on its pages, which are in English: kept as GitHub writes them.
+const gh = (name) => `<strong class="notranslate">${escHtml(name)}</strong>`;
+const PERMISSIONS = 'Contents (write), Pull requests (write), Issues (write), Checks (write), Actions (read), Metadata (read)';
+
+export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce = '', lang = 'en' } = {}) {
+  const t = translator(lang);
   const manifestJson = JSON.stringify(manifest);
   const autoSubmit = nonce
     ? `<script nonce="${escHtml(nonce)}">window.addEventListener('DOMContentLoaded',function(){var f=document.getElementById('manifest-form');if(f)f.submit();});</script>`
     : '';
   return `<!doctype html>
-<html lang="en">
+<html lang="${escHtml(knownLanguage(lang) || 'en')}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Create ComedyAgent GitHub App</title>
+  <title>${pageText(t, 'Create the ComedyAgent GitHub App')}</title>
   <style>
     :root { color-scheme: dark; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1f1f1f; color: #e2e2e2; font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
@@ -96,7 +104,7 @@ export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce =
     h1 { margin: 0 0 8px; font-size: 19px; letter-spacing: -.01em; }
     p { margin: 0 0 14px; color: #a3a3a3; }
     code { font: 12.5px Consolas, ui-monospace, monospace; background: #171717; padding: 2px 6px; border: 1px solid rgba(255,255,255,.08); color: #e2e2e2; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border: 0; background: #c3c3c3; color: #1a1a1a; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border: 0; background: #c3c3c3; color: #1a1a1a; font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #dcdcdc; }
     .btn:focus-visible { outline: 2px solid #c3c3c3; outline-offset: 2px; }
     .meta { margin: 14px 0 18px; padding: 12px; background: #171717; border: 1px solid rgba(255,255,255,.08); font-size: 12.5px; color: #a3a3a3; }
@@ -104,14 +112,14 @@ export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce =
 </head>
 <body>
   <div class="card">
-    <h1>Register ${escHtml(manifest.name)}[bot] on GitHub</h1>
-    <p>Redirecting you to GitHub with the pre-filled permissions for <code>${escHtml(repo || manifest.url)}</code>. Click <strong>Create GitHub App</strong> on the next screen and you will return here automatically.</p>
+    <h1>${pageText(t, 'Register {0} on GitHub', `<span class="notranslate">${escHtml(manifest.name)}[bot]</span>`)}</h1>
+    <p>${pageText(t, 'GitHub opens with the permissions for {0} filled in. Click {1} there, and GitHub sends you back here.', `<code class="notranslate">${escHtml(repo || manifest.url)}</code>`, gh('Create GitHub App'))}</p>
     <div class="meta">
-      Permissions: Contents (write), Pull requests (write), Issues (write), Checks (write), Actions (read), Metadata (read). Webhooks disabled. Private app.
+      ${pageText(t, 'Permissions: {0}. No webhooks, and only its owner can install it.', `<span class="notranslate">${escHtml(PERMISSIONS)}</span>`)}
     </div>
     <form id="manifest-form" method="post" action="${escHtml(targetUrl)}">
       <input type="hidden" name="manifest" value="${escHtml(manifestJson)}">
-      <button class="btn" type="submit">Continue to GitHub</button>
+      <button class="btn" type="submit">${pageText(t, 'Continue to GitHub')}</button>
     </form>
   </div>
   ${autoSubmit}
@@ -119,29 +127,35 @@ export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce =
 </html>`;
 }
 
-export function renderResultHtml({ ok, title, message, result = null } = {}) {
+// title and message: already in the page's language (the caller's t), or an error as it came.
+export function renderResultHtml({ ok, title, message, result = null, lang = 'en' } = {}) {
+  const t = translator(lang);
+  const code = (v) => `<code class="notranslate">${escHtml(v)}</code>`;
+  const row = (label, value) => `<div><strong>${pageText(t, label)}:</strong> ${value}</div>`;
   const details = result ? `
     <div class="meta">
-      <div><strong>Bot identity:</strong> <code>${escHtml(result.botLogin)}</code></div>
-      <div><strong>App ID:</strong> <code>${escHtml(result.appId)}</code></div>
-      <div><strong>Commit email:</strong> <code>${escHtml(result.botEmail)}</code></div>
-      <div><strong>Repository secrets:</strong> ${result.secretsSaved ? '<code>COMEDY_AGENT_APP_ID</code> &amp; <code>COMEDY_AGENT_PRIVATE_KEY</code> saved' : 'Not saved automatically (see warnings below)'}</div>
-      ${result.botLoginVarSaved ? '<div><strong>Repository variable:</strong> <code>COMEDY_AGENT_BOT_LOGIN</code> saved</div>' : ''}
-      ${result.configSaved ? `<div><strong>Settings updated:</strong> <code>${escHtml(result.configPath || '~/.comedy-agent/config.json')}</code></div>` : ''}
+      ${row('Bot Account', code(result.botLogin))}
+      ${row('App ID', code(result.appId))}
+      ${row('Commit Email', code(result.botEmail))}
+      ${row('Repository Secrets', result.secretsSaved ? pageText(t, '{0} and {1} are saved', code('COMEDY_AGENT_APP_ID'), code('COMEDY_AGENT_PRIVATE_KEY')) : pageText(t, 'Not saved: see the notes below'))}
+      ${result.botLoginVarSaved ? row('Repository Variable', pageText(t, '{0} is saved', code('COMEDY_AGENT_BOT_LOGIN'))) : ''}
+      ${result.configSaved ? row('Settings', pageText(t, 'Saved in {0}', code(result.configPath || '~/.comedy-agent/config.json'))) : ''}
     </div>` : '';
-  const warnings = result?.warnings?.length ? `
+  // A note made here has its text and values (warningTexts); one from elsewhere is shown as it came.
+  const notes = result?.warningTexts?.length ? result.warningTexts.map((w) => pageText(t, w.text, ...w.values.map(code))) : (result?.warnings || []).map((w) => escHtml(w));
+  const warnings = notes.length ? `
     <div class="warn">
-      <strong>Notes:</strong>
-      <ul>${result.warnings.map((w) => `<li>${escHtml(w)}</li>`).join('')}</ul>
+      <strong>${pageText(t, 'Notes')}:</strong>
+      <ul>${notes.map((w) => `<li>${w}</li>`).join('')}</ul>
     </div>` : '';
   const installBtn = result?.installUrl ? `
     <div class="actions">
-      <a class="btn" href="${escHtml(result.installUrl)}">Step 2: Install ${escHtml(result.appName || result.slug)} on ${escHtml(result.repo || 'your repo')}</a>
+      <a class="btn" href="${escHtml(result.installUrl)}">${pageText(t, 'Step 2: Install {0} on {1}', escHtml(result.appName || result.slug), result.repo ? escHtml(result.repo) : pageText(t, 'your repository'))}</a>
     </div>
-    <p class="hint">On the GitHub install screen, choose <strong>Only select repositories</strong>, pick <code>${escHtml(result.repo || 'your repository')}</code>, and click <strong>Install</strong>. After that, ComedyAgent comments, reviews, commits, and PRs run natively as <code>${escHtml(result.botLogin)}</code>.</p>` : '';
+    <p class="hint">${pageText(t, 'On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, ComedyAgent’s comments, reviews, commits and pull requests come from {3}.', gh('Only select repositories'), result.repo ? code(result.repo) : pageText(t, 'your repository'), gh('Install'), code(result.botLogin))}</p>` : '';
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${escHtml(knownLanguage(lang) || 'en')}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -158,7 +172,7 @@ export function renderResultHtml({ ok, title, message, result = null } = {}) {
     .warn { margin: 12px 0; padding: 10px 14px; background: rgba(195,195,195,.08); border: 1px dashed #c3c3c3; font-size: 12.5px; color: #e2e2e2; }
     .warn ul { margin: 6px 0 0; padding-left: 18px; }
     .actions { margin: 18px 0 12px; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border: 0; background: #c3c3c3; color: #1a1a1a; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border: 0; background: #c3c3c3; color: #1a1a1a; font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
     .btn:hover { background: #dcdcdc; }
     .btn:focus-visible { outline: 2px solid #c3c3c3; outline-offset: 2px; }
     .hint { font-size: 12.5px; }
@@ -166,7 +180,7 @@ export function renderResultHtml({ ok, title, message, result = null } = {}) {
 </head>
 <body>
   <div class="card">
-    <div class="pill">${ok ? 'App Registered' : 'Setup Failed'}</div>
+    <div class="pill">${pageText(t, ok ? 'App Registered' : 'Setup Failed')}</div>
     <h1>${escHtml(title)}</h1>
     <p>${escHtml(message)}</p>
     ${details}
@@ -175,6 +189,11 @@ export function renderResultHtml({ ok, title, message, result = null } = {}) {
   </div>
 </body>
 </html>`;
+}
+
+// What the result page says once the app is made: only what is true (the secrets may not be saved).
+export function resultMessage(t, result) {
+  return [result.secretsSaved && t('The secrets are saved in {0}.', result.repo), t('Install {0} with the button below.', result.botLogin)].filter(Boolean).join(' ');
 }
 
 export async function exchangeManifestCode({
@@ -260,6 +279,9 @@ export async function configureAppSecretsAndConfig({
   const appName = String(appData.name || slug).trim();
   const cleanRepo = String(repo || '').trim();
   const warnings = [];
+  const warningTexts = []; // the same notes as text and values, so the page can show them in its language
+  const warn = (text, ...values) => { warningTexts.push({ text, values }); warnings.push(text.replace(/\{(\d+)\}/g, (m, i) => values[i] ?? m)); };
+  const why = (err) => String(err?.stderr || err?.message || err).trim();
 
   const bot = await lookupBotUser({ slug, apiBase, fetchImpl });
 
@@ -271,16 +293,16 @@ export async function configureAppSecretsAndConfig({
       ghExec(['secret', 'set', 'COMEDY_AGENT_PRIVATE_KEY', '--repo', cleanRepo], { cwd, input: String(appData.pem) });
       secretsSaved = true;
     } catch (err) {
-      warnings.push(`Could not save repository secrets via gh CLI (${String(err?.stderr || err?.message || err).trim()}). Set COMEDY_AGENT_APP_ID=${appId} and COMEDY_AGENT_PRIVATE_KEY manually.`);
+      warn('The repository secrets couldn’t be saved with the GitHub CLI ({0}). Set {1} and {2} yourself.', why(err), `COMEDY_AGENT_APP_ID=${appId}`, 'COMEDY_AGENT_PRIVATE_KEY');
     }
     try {
       ghExec(['variable', 'set', 'COMEDY_AGENT_BOT_LOGIN', '--repo', cleanRepo, '--body', bot.botLogin], { cwd });
       botLoginVarSaved = true;
     } catch (err) {
-      warnings.push(`Could not set COMEDY_AGENT_BOT_LOGIN repo variable (${String(err?.stderr || err?.message || err).trim()}).`);
+      warn('The repository variable {0} couldn’t be set ({1}).', 'COMEDY_AGENT_BOT_LOGIN', why(err));
     }
   } else {
-    warnings.push('No GitHub repository detected; secrets were not uploaded.');
+    warn('No GitHub repository was found, so the secrets weren’t saved on GitHub.');
   }
 
   let configSaved = false;
@@ -291,7 +313,7 @@ export async function configureAppSecretsAndConfig({
       configSaved = true;
       savedConfigPath = saved.path;
     } catch (err) {
-      warnings.push(`The settings file on this PC couldn’t be updated (${err?.message || err}).`);
+      warn('The settings file on this PC couldn’t be updated ({0}).', String(err?.message || err));
     }
   }
 
@@ -310,6 +332,7 @@ export async function configureAppSecretsAndConfig({
     configSaved,
     configPath: savedConfigPath,
     warnings,
+    warningTexts,
   };
 }
 
@@ -420,8 +443,14 @@ export async function runCreateAppServer({
   ghExec = defaultGhExec,
   timeoutMs = 10 * 60 * 1000,
   onReady = null,
+  lang = '',
 } = {}) {
   const targetRepo = String(repo || detectRepo(cwd)).trim();
+  // The pages' language: a code, or 'auto' for the app's (language.mjs uiLanguage: Settings, else Comedy Harness's,
+  // else this PC's). Nothing given: English.
+  let pageLang = knownLanguage(lang) || 'en';
+  if (lang === 'auto') { try { pageLang = uiLanguage(loadConfig({ configPath, env }), { env }).code; } catch { pageLang = 'en'; } }
+  const t = translator(pageLang);
   const store = createManifestFlowStore();
   let finishResolve;
   let finishReject;
@@ -442,7 +471,7 @@ export async function runCreateAppServer({
         const manifest = buildManifest({ name: appName, repo: targetRepo, redirectUrl });
         const targetUrl = manifestTargetUrl({ org, state, githubBase });
         const nonce = crypto.randomBytes(16).toString('base64');
-        const html = renderManifestFormHtml({ manifest, targetUrl, repo: targetRepo, nonce });
+        const html = renderManifestFormHtml({ manifest, targetUrl, repo: targetRepo, nonce, lang: pageLang });
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
@@ -460,8 +489,9 @@ export async function runCreateAppServer({
           res.writeHead(400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
           res.end(renderResultHtml({
             ok: false,
-            title: 'Invalid or expired setup session',
-            message: 'The GitHub callback state did not match an active setup request. Start the setup again.',
+            title: t('This setup isn’t open any more'),
+            message: t('GitHub came back for a setup this PC isn’t waiting for. Start the setup again.'),
+            lang: pageLang,
           }));
           return;
         }
@@ -484,9 +514,10 @@ export async function runCreateAppServer({
           });
           res.end(renderResultHtml({
             ok: true,
-            title: `${result.appName} is registered!`,
-            message: `Secrets saved for ${result.repo || 'your repository'}. Click the button below to install ${result.botLogin} on your repository.`,
+            title: t('{0} is registered', result.appName),
+            message: resultMessage(t, result),
             result,
+            lang: pageLang,
           }));
           if (!settled) {
             settled = true;
@@ -497,8 +528,9 @@ export async function runCreateAppServer({
           res.writeHead(500, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
           res.end(renderResultHtml({
             ok: false,
-            title: 'Could not finish GitHub App registration',
+            title: t('Couldn’t finish making the GitHub App'),
             message: err?.message || String(err),
+            lang: pageLang,
           }));
           if (!settled) {
             settled = true;
@@ -577,6 +609,7 @@ async function runCli(argv = process.argv.slice(2)) {
     org,
     port,
     openBrowser: !noOpen,
+    lang: 'auto', // the pages in the app's language
     onReady: ({ startUrl }) => {
       console.log(`Open in your browser (if it did not open automatically): ${startUrl}`);
       console.log('Waiting for GitHub callback after you click "Create GitHub App"...');

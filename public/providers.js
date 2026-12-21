@@ -580,6 +580,10 @@ export const PROVIDERS = [{"id":"deepseek","name":"DeepSeek","wire":"openai","ba
 
 export const PROVIDER_MAP = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
 
+// A cloud model not in the built-in lists (typed in by hand, or new): its name says whether it takes images. The app
+// guesses with it (providerModels in public/app.js), and the CLI asks the same question (cliWithVision in cli.js).
+export const GUESS_VISION = /vision|-vl\b|vl-|gpt-4o|gpt-4\.1|gpt-5|claude|gemini|pixtral|llava|llama-4|grok-4|kimi-k2\.5|mistral-medium|mistral-small-3/i;
+
 // Virtual router models (resolved to a physical provider/model per user turn by lib/router.js).
 export const VIRTUAL_MODELS = [
   { id: 'auto', provider: 'router', name: 'auto', label: 'Auto Router', virtual: true, caps: ['completion', 'tools', 'vision', 'thinking'], ctx: 200000, description: 'Picks a model per turn by task, vision, tools and offline state' },

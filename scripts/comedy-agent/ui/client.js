@@ -1,6 +1,9 @@
 // Frontend logic for the ComedyAgent Model Switcher & Control App.
 // Strictly DOM-safe (textContent everywhere, zero innerHTML with dynamic data).
 import { screenPixels, centerInk } from '/center.js';
+// Comedy Harness's translator and dictionaries (language.mjs): the page is written in English and shown in the language
+// the server says, like the app.
+import { setLanguage, num, t } from '/i18n.js';
 
 (() => {
   'use strict';
@@ -21,6 +24,20 @@ import { screenPixels, centerInk } from '/center.js';
   };
 
   const $ = (id) => document.getElementById(id);
+  // The names of the roles and review modes, in the page's language when they go into a sentence.
+  const ROLE_NAMES = { default: 'All Roles', reviewer: 'Reviewer', verifier: 'Verifier', fixer: 'Auto-Fix' };
+  const MODE_NAMES = { hybrid: 'Hybrid', deep: 'Deep', automated: 'Automated Only' };
+  const roleName = (r) => t(ROLE_NAMES[r] || r);
+  const modeName = (m) => t(MODE_NAMES[m] || m);
+
+  // The page stays hidden until it is in its language (html.i18n-wait), but never longer than 2.5 seconds.
+  setTimeout(() => document.documentElement.classList.remove('i18n-wait'), 2500);
+  let shownLang = '';
+  async function applyLanguage(code) {
+    const want = code || shownLang || 'en';
+    if (want === shownLang) return;
+    shownLang = await setLanguage(want);
+  }
 
   // Text and icons in the middle of their boxes, as in Comedy Harness (public/center.js).
   screenPixels();
@@ -177,7 +194,7 @@ import { screenPixels, centerInk } from '/center.js';
 
     const roles = ['reviewer', 'verifier', 'fixer'].map(effectiveModelForRole).filter(Boolean);
     const inCloud = roles.filter((m) => m.startsWith('cloud/')).length;
-    $('where-tag').textContent = !inCloud ? 'PC' : inCloud === roles.length ? 'CLOUD' : 'PC + CLOUD';
+    $('where-tag').textContent = !inCloud ? 'PC' : inCloud === roles.length ? 'Cloud' : 'PC + Cloud';
 
     const effRev = effectiveModelForRole('reviewer');
     const uname = effRev ? (d.config.usernames?.[effRev] || '') : '';
@@ -200,12 +217,12 @@ import { screenPixels, centerInk } from '/center.js';
         : (effective ? `Picked by itself: ${formatModelLabel(effective)}. Click a model to keep it.` : 'No models yet');
       clearBtn.classList.add('hidden');
     } else {
-      const label = role === 'reviewer' ? 'Reviewer' : role === 'verifier' ? 'Verifier' : 'Auto-Fix';
+      const label = roleName(role);
       if (explicit) {
         banner.textContent = `${label} uses ${formatModelLabel(explicit)}.`;
         clearBtn.classList.remove('hidden');
       } else {
-        banner.textContent = `${label} uses the model of All Roles (${formatModelLabel(effective) || 'none yet'}). Click a model to set one for it alone.`;
+        banner.textContent = `${label} uses the model of All Roles (${formatModelLabel(effective) || t('none yet')}). Click a model to set one for it alone.`;
         clearBtn.classList.add('hidden');
       }
     }
@@ -251,7 +268,7 @@ import { screenPixels, centerInk } from '/center.js';
     // A model typed by its full name (an Azure deployment, one its provider doesn't list) can be picked too.
     const typed = /^cloud\/([a-z0-9-]+)\/(\S+)$/.exec(state.search.trim());
     if (typed && providers.some((p) => p.id === typed[1]) && !all.some((m) => m.name === typed[0])) {
-      all.push({ name: typed[0], server: 'cloud', provider: providers.find((p) => p.id === typed[1]).name, remoteName: typed[2], label: 'Typed by hand: not in the provider\'s list', capabilities: [] });
+      all.push({ name: typed[0], server: 'cloud', provider: providers.find((p) => p.id === typed[1]).name, remoteName: typed[2], label: 'Typed by hand: not in the provider’s list', capabilities: [] });
     }
     const matches = all.filter((m) => {
       if (!q) return shownByDefault(m);
@@ -342,7 +359,7 @@ import { screenPixels, centerInk } from '/center.js';
       const meta = document.createElement('div');
       meta.className = 'model-meta';
       const parts = m.offline
-        ? [`Profile: ${m.profileId}`, m.profileUrl, 'Click Use Model to select & wake Strata']
+        ? [`Profile: ${m.profileId}`, m.profileUrl, 'Click Use Model to pick it and wake Strata']
         : [m.label, m.parameterSize, m.quantization, fmtBytes(m.size), fmtCtx(m.contextLength), m.family, m.server === 'cloud' && hasKey(m) ? 'Billed to your key' : ''];
       meta.textContent = parts.filter(Boolean).join(' · ');
 
@@ -433,7 +450,7 @@ import { screenPixels, centerInk } from '/center.js';
       if (!open) continue;
       rest.slice(0, MOST).forEach(addCard);
       if (rest.length > MOST) addNote(`${rest.length - MOST} more: search for the one you want.`);
-      addNote(`A model that isn't listed: type cloud/${p.id}/ and its name in the search box.`);
+      addNote(`A model that isn’t listed: type cloud/${p.id}/ and its name in the search box.`);
     }
   }
 
@@ -447,13 +464,15 @@ import { screenPixels, centerInk } from '/center.js';
     $('key-value-label').textContent = p.keyOptional ? 'API Key (empty if the server needs none)' : 'API Key';
     const note = $('key-note');
     note.textContent = '';
-    if (saved) note.append(`${p.name} already has a ${saved.hasKey ? `key${saved.hint ? ` ending in ${saved.hint}` : ''}` : 'saved address'}: saving again replaces it. `);
+    // Each sentence in its own span: the translator takes a sentence whole.
+    const say = (text) => { const s = document.createElement('span'); s.textContent = text; return s; };
+    if (saved) note.append(say(!saved.hasKey ? `${p.name} already has a saved address: saving again replaces it.` : saved.hint ? `${p.name} already has a key ending in ${saved.hint}: saving again replaces it.` : `${p.name} already has a key: saving again replaces it.`), ' ');
     if (/^[\w.-]+\.[a-z]{2,}(?:\/[\w./-]*)?$/i.test(p.keyUrl)) {
       const a = document.createElement('a');
       a.href = `https://${p.keyUrl}`; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.textContent = p.keyUrl;
-      note.append('Get a key at ', a, '.');
-    } else if (p.keyUrl) note.append(`For: ${p.keyUrl}`);
+      note.append(say('Get a key at:'), ' ', a);
+    } else if (p.keyUrl) note.append(say(`For: ${p.keyUrl}`));
   }
   function renderKeys() {
     const saved = state.data?.cloud || [];
@@ -531,7 +550,7 @@ import { screenPixels, centerInk } from '/center.js';
     const revModel = effectiveModelForRole('reviewer') || 'none';
     const verModel = effectiveModelForRole('verifier') || revModel;
     const meta = $('review-active-meta');
-    meta.textContent = `Mode: ${d.config.reviewMode} · Reviewer: ${formatModelLabel(revModel)} · Verifier: ${formatModelLabel(verModel)}`;
+    meta.textContent = `Mode: ${modeName(d.config.reviewMode)} · Reviewer: ${formatModelLabel(revModel)} · Verifier: ${formatModelLabel(verModel)}`;
     const target = $('pr-select').value;
     $('btn-run-post').disabled = target === 'local' || Boolean(d.jobRunning);
   }
@@ -750,7 +769,7 @@ import { screenPixels, centerInk } from '/center.js';
   function renderSettings() {
     const d = state.data;
     if (!d) return;
-    $('settings-config-path').textContent = d.configPath;
+    $('settings-intro').textContent = `Every ComedyAgent setting, saved in ${d.configPath}. The runner on this PC reads it for every review.`;
     $('cfg-ollama-url').value = d.config.ollamaUrl;
     $('cfg-strata-url').value = d.config.strataUrl || '';
     $('cfg-strata-wait').value = String(Math.round((d.config.strataWaitMs || 600000) / 1000));
@@ -766,7 +785,7 @@ import { screenPixels, centerInk } from '/center.js';
     if (![...ctxSel.options].some((o) => o.value === ctxStr)) {
       const opt = document.createElement('option');
       opt.value = ctxStr;
-      opt.textContent = `${Number(ctxStr).toLocaleString()} tokens (custom)`;
+      opt.textContent = `${num(Number(ctxStr))} tokens (custom)`;
       ctxSel.appendChild(opt);
     }
     ctxSel.value = ctxStr;
@@ -777,17 +796,39 @@ import { screenPixels, centerInk } from '/center.js';
     $('cfg-mention').value = d.config.mentionHandle;
     $('cfg-port').value = String(d.config.port || 17420);
     $('cfg-runner-dir').value = d.config.runnerDir || '';
-    $('setup-mention').textContent = d.config.mentionHandle;
+    renderLanguageChoice();
+    $('setup-intro').textContent = `Connect this PC to GitHub as a runner: pull requests are then reviewed here, and ${d.config.mentionHandle} comments answered here, with the models you picked.`;
     renderUsernamesSection();
     renderKeys();
     renderStrataControls();
     renderRolesSummary();
   }
 
+  // Settings → Language: Automatic (the language it uses now, by name) or one of the 10. Names stay in their own language.
+  function renderLanguageChoice() {
+    const d = state.data; const sel = $('cfg-language');
+    if (!d || !sel) return;
+    const langs = d.languages || [];
+    const now = langs.find((l) => l.code === d.language?.code)?.native || 'English';
+    sel.textContent = '';
+    const auto = document.createElement('option');
+    auto.value = '';
+    auto.textContent = `Automatic (${now})`;
+    sel.appendChild(auto);
+    for (const l of langs) {
+      const o = document.createElement('option');
+      o.value = l.code; o.textContent = l.native; o.className = 'notranslate';
+      sel.appendChild(o);
+    }
+    sel.value = d.config.language || '';
+    // The token counts of Context Window, written the way the language writes numbers.
+    for (const o of $('cfg-num-ctx').options) if ([8192, 16384, 32768, 65536, 131072, 262144].includes(Number(o.value))) o.textContent = `${num(Number(o.value))} tokens`;
+  }
+
   function renderSetup() {
     const s = state.setup;
     if (!s) return;
-    $('setup-repo').textContent = s.repo;
+    $('setup-repo').textContent = s.repo ? `Runner and Background Services (${s.repo})` : 'Runner and Background Services';
 
     // GitHub App [bot] status
     const badge = $('app-secret-badge');
@@ -884,6 +925,7 @@ import { screenPixels, centerInk } from '/center.js';
   async function refreshState(fresh = false) {
     try {
       state.data = await api(`/api/state${fresh ? '?refresh=1' : ''}`);
+      await applyLanguage(state.data.language?.code);
       if (state.data.platform === 'darwin') state.osGuide = 'macos';
       else if (state.data.platform === 'linux') state.osGuide = 'linux';
       else state.osGuide = 'windows';
@@ -897,6 +939,7 @@ import { screenPixels, centerInk } from '/center.js';
       renderReviewMeta();
       renderSettings();
     } catch (err) {
+      await applyLanguage(shownLang);
       toast(err.message, true);
     }
   }
@@ -1067,7 +1110,7 @@ import { screenPixels, centerInk } from '/center.js';
     try {
       const res = await api('/api/select-model', { method: 'POST', body: { role: state.role, model: modelName, wake } });
       await refreshAll(false);
-      const label = state.role === 'default' ? 'All roles' : state.role;
+      const label = roleName(state.role);
       toast(modelName ? `${label} uses ${formatModelLabel(modelName)} now` : `${label} picks its model by itself again`);
       if (res.strataStart) {
         const s = res.strataStart;
@@ -1125,6 +1168,7 @@ import { screenPixels, centerInk } from '/center.js';
       mentionHandle: $('cfg-mention').value.trim(),
       port,
       runnerDir: $('cfg-runner-dir').value.trim(),
+      language: $('cfg-language').value,
       syncStrataBackground: true,
     };
   }
@@ -1237,11 +1281,11 @@ import { screenPixels, centerInk } from '/center.js';
   $('btn-models-wake-strata').onclick = () => wakeStrataNow();
 
   document.querySelectorAll('#quick-mode-group .seg').forEach((btn) => {
-    btn.onclick = () => updateConfig({ reviewMode: btn.dataset.mode }, `Review mode: ${btn.dataset.mode}`);
+    btn.onclick = () => updateConfig({ reviewMode: btn.dataset.mode }, `Review Mode: ${modeName(btn.dataset.mode)}`);
   });
   $('quick-autofix').onclick = () => {
     const next = !state.data?.config?.autoFix;
-    updateConfig({ autoFix: next }, `Auto-fix ${next ? 'enabled' : 'disabled'}`);
+    updateConfig({ autoFix: next }, next ? 'Auto-Fix is on' : 'Auto-Fix is off');
   };
 
   // Settings toggles & actions
@@ -1256,16 +1300,16 @@ import { screenPixels, centerInk } from '/center.js';
     const next = !state.data?.config?.strataStartOnBoot;
     updateConfig(
       { strataStartOnBoot: next, syncStrataBackground: true },
-      next ? 'Strata will start automatically in the background after reboot' : 'Strata boot auto-start turned off',
+      next ? 'Strata starts by itself when you sign in' : 'Strata no longer starts when you sign in',
     );
   };
   $('cfg-strata-start').onclick = () => {
     const next = !state.data?.config?.strataAutoStart;
-    updateConfig({ strataAutoStart: next }, next ? 'Reviews will wake Strata when needed' : 'Reviews will not wake Strata');
+    updateConfig({ strataAutoStart: next }, next ? 'Reviews wake Strata when they need it' : 'Reviews don’t wake Strata');
   };
   $('cfg-autofix').onclick = () => {
     const next = !state.data?.config?.autoFix;
-    updateConfig({ autoFix: next }, `Auto-fix ${next ? 'enabled' : 'disabled'}`);
+    updateConfig({ autoFix: next }, next ? 'Auto-Fix is on' : 'Auto-Fix is off');
   };
 
   $('btn-refresh-strata-status').onclick = () => refreshAll(true);

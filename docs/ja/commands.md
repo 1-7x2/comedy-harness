@@ -44,6 +44,9 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/tag` | このチャットにタグを付けます: /tag work（/tag -work で外します） | タグ | ✓ | ✓ |  |
 | `/archive` | このチャットを消さずに一覧から隠します |  | ✓ | ✓ |  |
 | `/unarchive` | アーカイブしたチャットを一覧に戻します |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | このチャットをピン留めまたは解除します |  |  | ✓ |  |
+| `/search` | 語句または #タグでチャットを検索します: /search &lt;query&gt; | 語句または #タグ（必須） |  | ✓ |  |
+| `/delete` | チャットを「最近削除した項目」に移動します: /delete [id] |  |  | ✓ |  |
 | `/fork` | このチャットを新しいチャットにフォーク |  | ✓ | ✓ |  |
 | `/copy` | 最後の回答をコピー |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | このチャットをファイルに保存します: /export json（あとで読み込めます）、/export md、/export html | json、md、html · ターミナル: json、md、html とファイル名 | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/think`, `/effort` | 思考: /think off\|on\|low\|medium\|high | off、on、low、medium、high | ✓ | ✓ | ✓ |
 | `/fast` | 高速モード：設定の高速モデル、なければ思考オフ（もう一度で元に戻す） |  | ✓ | ✓ | ✓ |
 | `/model` | このチャットで使うモデルを選びます: /model &lt;name&gt; | モデルの名前 | ✓ | ✓ | ✓ |
-| `/models` | ローカルの Ollama モデルを管理 |  | ✓ |  |  |
+| `/models` | ローカルの Ollama モデルを管理 |  | ✓ | ✓ |  |
+| `/keys` | 保存済みの API キーを管理します: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | AI が確認なしでしてよいこと: /perm ask、reads、workspace、sandbox、auto、dontask、turbo | ask、reads、workspace、sandbox、auto、dontask、turbo | ✓ | ✓ | ✓ |
 | `/style` | 答えの書き方: /style concise、explanatory、learning、default | concise、explanatory、learning、default | ✓ | ✓ | ✓ |
 
@@ -87,7 +91,7 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/init` | プロジェクト指示ファイルを作成または更新 |  | ✓ | ✓ | ✓ |
 | `/deep-research` | 疑問を深く調査: /deep-research テーマ | 調べたい質問 | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: アプリ、ファイル、ページを調べる (テキストなしなら REA タブ) | アプリ、ファイル、ページ | ✓ | ✓ |  |
-| `/ide` | このプロジェクトをエディターかファイルマネージャーで開く |  | ✓ |  |  |
+| `/ide` | このプロジェクトをエディターかファイルマネージャーで開く |  | ✓ | ✓ |  |
 | `/doctor` | セットアップ確認: ツール、Git、GitHub、環境 |  | ✓ | ✓ |  |
 | `/env`, `/environments` | 環境: フォルダー、ワークツリー、リモートマシン | ターミナル: discover | ✓ | ✓ |  |
 | `/skill-doctor` | すべてのスキルを点検：問題点や知っておくこと |  | ✓ | ✓ |  |
@@ -131,6 +135,7 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian ノート: /note テーマ、/note add "文章" to ノート、/note link A and B、/note search 語句 | トピック | ✓ | ✓ | ✓ |
 | `/vault` | Obsidian の保管庫を選ぶ (設定 → Obsidian) |  | ✓ | ✓ |  |
+| `/memory` | 長期メモリを管理します: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | このセッションで得た再利用できる教訓や SKILL.md を保存 | 見てほしいところ | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
@@ -140,7 +145,7 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | コマンド | 内容 | 後ろに続けられること | アプリ | ターミナル | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | バックグラウンドのエージェントに任せる：自分で作業します（エージェントタブで確認） | タスク（必須） | ✓ | ✓ |  |
-| `/loop` | プロンプトを繰り返す: /loop 5m プロンプト、/loop list、/loop stop [ID\|all] | 5m としてほしいこと | ✓ |  |  |
+| `/loop` | プロンプトを繰り返す: /loop 5m プロンプト、/loop list、/loop stop [ID\|all] | 5m としてほしいこと | ✓ | ✓ |  |
 | `/schedule` | 繰り返しのオートメーションを予約 |  | ✓ | ✓ |  |
 | `/workflow` | 保存したワークフローを実行：/workflow 名前（名前なしで一覧） | ワークフローの名前 | ✓ | ✓ | ✓ |
 

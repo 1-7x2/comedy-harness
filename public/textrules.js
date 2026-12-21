@@ -9,6 +9,7 @@
 // ignored when comparing ("café" = "cafe"), and the question and recall patterns know Indonesian, Spanish,
 // Portuguese, French, German and Italian.
 import { detectLang, isStopword } from './plugins/lang.js';
+import { pathTo } from './sessiontree.js';
 
 const plain = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '');
 const STOP = new Set(('the a an and or but of to in on at for with from by as is are was were be been being am i im me my mine we our us you your '
@@ -130,16 +131,32 @@ const sameFolder = (a, b) => {
 };
 // A message the compaction folded away is still searched (it has `compacted`); one hidden for another reason is not.
 const readable = (m) => !!m.content && (m.role === 'user' || m.role === 'assistant' || m.role === 'summary') && (!m.hidden || !!m.compacted);
-export function recallChats(sessions, query, { exclude, max = 5, workspace } = {}) {
+// The chat's messages as read_chat shows them: the active branch's user and assistant messages (an assistant turn
+// that only called tools counts too), numbered 1..N. search_chats reports a hit's message number in this same list.
+const chatReadable = (m) => !!m && (m.role === 'user' || m.role === 'assistant') && (!!m.content || (m.role === 'assistant' && !!(m.toolCalls || []).length)) && (!m.hidden || !!m.compacted);
+export function chatReadList(s) { return pathTo(s).filter(chatReadable); }
+export function recallChats(sessions, query, { exclude, max = 5, workspace, from, to, project, tag, archived, withScore } = {}) {
   const terms = keyTerms(query, RECALL_FILLER);
-  const list = sessions.filter((s) => s && s.id !== exclude && !s.subagent && !s.automation && Array.isArray(s.messages));
+  // A period (public/recalldates.js, or from/to given): the chat's own time or one of its messages' times is in it.
+  const inRange = (s) => {
+    if (from == null && to == null) return true;
+    const hit = (t) => !!t && (from == null || t >= from) && (to == null || t <= to);
+    return hit(Number(s.updated || s.created || 0)) || (s.messages || []).some((m) => hit(Number(m?.ts || 0)));
+  };
+  const norm = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
+  const projKey = norm(project);
+  const inProject = (s) => !projKey || sameFolder(s.workspace, project) || norm(s.workspace).split('/').pop() === projKey || (!!s.projectId && String(s.projectId) === String(project));
+  const hasTag = (s) => !tag || (s.tags || []).some((t) => String(t).toLowerCase() === String(tag).toLowerCase());
+  const archivedOk = (s) => archived === true ? !!s.archived : archived === false ? !s.archived : true;
+  const list = sessions.filter((s) => s && s.id !== exclude && !s.subagent && !s.automation && Array.isArray(s.messages) && inRange(s) && inProject(s) && hasTag(s) && archivedOk(s));
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   if (!terms.size) { // "what did we talk about last time?", "what's my previous conversation?": the latest chats, newest first
     return list.filter((s) => s.messages.some((m) => m.role === 'user')).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, max)
       .map((s) => {
-        const asked = s.messages.filter((m) => m.role === 'user' && readable(m));
-        const answer = s.messages.find((m) => m.role === 'assistant' && readable(m))?.content;
-        return { id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: 'user', latest: true, count: asked.length, snippet: clean(asked[0]?.content).slice(0, 300), answer: clean(answer).slice(0, 220) };
+        const read = chatReadList(s);
+        const asked = read.filter((m) => m.role === 'user' && m.content);
+        const answer = read.find((m) => m.role === 'assistant' && m.content)?.content;
+        return { id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: 'user', latest: true, count: asked.length, ...(asked.length ? { at: read.indexOf(asked[0]) + 1 } : {}), snippet: clean(asked[0]?.content).slice(0, 300), answer: clean(answer).slice(0, 220) };
       });
   }
   const need = needed(terms.size);
@@ -148,8 +165,9 @@ export function recallChats(sessions, query, { exclude, max = 5, workspace } = {
     let best = null;
     const same = sameFolder(s.workspace, workspace);
     const titleHits = hits(terms, s.title || '');
+    const read = chatReadList(s);
     // The compaction summary is a candidate too: it is what is left of the early part of a long chat.
-    const pool = s.summary ? [...s.messages, { role: 'summary', content: s.summary }] : s.messages;
+    const pool = s.summary ? [...read, { role: 'summary', content: s.summary }] : read;
     for (const m of pool) {
       if (!readable(m)) continue;
       const h = hits(terms, m.content);
@@ -160,19 +178,83 @@ export function recallChats(sessions, query, { exclude, max = 5, workspace } = {
     if (!best) continue;
     const text = clean(best.m.content);
     const lower = text.toLowerCase();
-    let at = -1;
-    for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
-    const start = Math.max(0, at - 160);
-    out.push({ id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: best.m.role, score: best.score, snippet: `${start ? '…' : ''}${text.slice(start, start + 600)}${text.length > start + 600 ? '…' : ''}` });
+    let pos = -1;
+    for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (pos < 0 || i < pos)) pos = i; }
+    const start = Math.max(0, pos - 160);
+    const num = read.indexOf(best.m);
+    out.push({ id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: best.m.role, score: best.score, ...(num >= 0 ? { at: num + 1 } : {}), snippet: `${start ? '…' : ''}${text.slice(start, start + 600)}${text.length > start + 600 ? '…' : ''}` });
   }
-  return out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, max).map(({ score, ...r }) => r);
+  const best = out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, max);
+  return withScore ? best : best.map(({ score, ...r }) => r);
+}
+// Several wordings of the same thing at once (roadmap 97): "car", "automobile", "mobil" — each is searched, the
+// results are merged (a chat found by more than one wording ranks a little higher), duplicates removed, best first.
+export function recallChatsMulti(sessions, queries, opts = {}) {
+  const seen = new Set(); const wordings = [];
+  for (const q of Array.isArray(queries) ? queries : [queries]) {
+    const t = String(q || '').trim(); const k = t.toLowerCase();
+    if (t && !seen.has(k)) { seen.add(k); wordings.push(t); }
+  }
+  if (wordings.length <= 1) return recallChats(sessions, wordings[0] || '', opts);
+  const byId = new Map();
+  for (const w of wordings) {
+    for (const r of recallChats(sessions, w, { ...opts, withScore: true })) {
+      const cur = byId.get(r.id);
+      if (!cur) byId.set(r.id, { ...r, hits: 1 });
+      else { cur.hits++; if (r.score > cur.score) Object.assign(cur, r, { hits: cur.hits }); }
+    }
+  }
+  const out = [...byId.values()].map(({ hits, ...r }) => ({ ...r, score: r.score + (hits - 1) * 2 }))
+    .sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, opts.max || 5);
+  return opts.withScore ? out : out.map(({ score, ...r }) => r);
+}
+
+// ------------------------------------------------------------------ reading an earlier chat (read_chat)
+// The messages around a search_chats hit, like reading a file: `at` centers on a message number, before/after say
+// how far around it; without `at`, offset/limit page through the chat. Long messages are cut with a clear note.
+const clampN = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+export function readChatWindow(s, { at, before = 3, after = 6, offset, limit = 20 } = {}) {
+  const list = chatReadList(s);
+  const total = list.length;
+  let start = 0; let end = 0;
+  if (at != null && at !== '' && total) {
+    const i = clampN(at, 1, total, 1) - 1;
+    start = Math.max(0, i - clampN(before, 0, 50, 3));
+    end = Math.min(total, i + clampN(after, 0, 50, 6) + 1);
+  } else if (total) {
+    start = clampN(offset, 1, total, 1) - 1;
+    end = Math.min(total, start + clampN(limit, 1, 50, 20));
+  }
+  return {
+    total, start, end, moreBefore: start, moreAfter: total - end,
+    messages: list.slice(start, end).map((m, i) => ({ n: start + i + 1, role: m.role, content: String(m.content || ''), toolCalls: (m.toolCalls || []).map((t) => ({ name: t.name, args: t.args })) })),
+  };
+}
+export function formatChatWindow(s, opts = {}) {
+  const w = readChatWindow(s, opts);
+  const day = (t) => (t ? new Date(t).toDateString() : 'unknown date');
+  const clip = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+  const head = `Chat "${s.title || 'Untitled'}" (id ${s.id}${s.workspace ? `, folder ${s.workspace}` : ''}, last changed ${day(s.updated || s.created)}): ${w.total} message${w.total === 1 ? '' : 's'}.`;
+  if (!w.total) return `${head}\nIt has no messages yet.`;
+  const cutMsg = (t) => (t.length > 1200 ? `${t.slice(0, 1200)}… [cut: ${t.length - 1200} more characters in this message]` : t);
+  const lines = w.messages.map((m) => {
+    const calls = m.toolCalls.length ? ` [called: ${m.toolCalls.map((t) => `${t.name}(${clip(JSON.stringify(t.args || {}), 120)})`).join(', ')}]` : '';
+    return `[${m.n}] ${m.role}: ${cutMsg(String(m.content).trim())}${calls}`;
+  });
+  const parts = [head];
+  if (s.summary) parts.push(`Its earlier compacted part, summarized: ${clip(String(s.summary).replace(/\s+/g, ' ').trim(), 600)}`);
+  parts.push(`Messages ${w.start + 1}-${w.end} of ${w.total}${w.moreBefore ? ` (${w.moreBefore} more before)` : ''}${w.moreAfter ? ` (${w.moreAfter} more after)` : ''}.`);
+  parts.push(...lines);
+  if (w.moreBefore || w.moreAfter) parts.push(`Read more with read_chat: chat "${s.id}"${w.moreAfter ? `, offset ${w.end + 1} for the next page` : ''}${w.moreBefore ? `, offset ${Math.max(1, w.start - 19)} for earlier messages` : ''}, or at a message number to read around it.`);
+  return parts.join('\n');
 }
 
 // ------------------------------------------------------------------ prompts
 export const NAMES_RULE = 'Names: spell every name (games, shows, people, products, places, usernames) exactly as the user or your sources spell it. Never split, merge, translate or re-capitalize a name: "Deltarune", not "Delta Rune"; "YouTube", not "You Tube". If you are unsure of a spelling, copy it from the user\'s message.';
 export const SEARCH_RULE = 'Staying on the question: search only for what the user asked, and put their key words (names exactly as they wrote them) in the query. Use only the results that answer the question. If a result is about something else that merely shares a word with it (a TV show, product or person nobody asked about), ignore it completely: do not mention it and do not ask about it. Do not add side topics the user did not ask for.';
-export const RECALL_RULE = 'Earlier conversations: you can look through the user\'s earlier chats with search_chats. Use it only when the user refers to something from before ("last time", "the script we made", "what did I tell you about…") and it is not already in this conversation. Earlier chats can be out of date: what the user says now wins. If the user asks you to remember something you found there, save it with remember.';
-export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier conversations in Comedy Harness and get the matching parts back. Use it only when the user refers to something from a previous chat that is not in this one. Do not use it for ordinary questions or for web lookups.';
+export const RECALL_RULE = 'Earlier conversations: you can look through the user\'s earlier chats with search_chats and read around a hit with read_chat. Use it only when the user refers to something from before ("last time", "the script we made", "what did I tell you about…") and it is not already in this conversation. Earlier chats can be out of date: what the user says now wins. If the user asks you to remember something you found there, save it with remember.';
+export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier chats in Comedy Harness and get the matching parts back, each with its chat id and message number (read around a hit with read_chat). Pass 2-4 wordings in queries, also in the user\'s other languages ("car", "automobile", "mobil"). Words like "yesterday" or "last Tuesday" become a date filter; project, tag, archived, from and to narrow it further. Use it only when the user refers to something from a previous chat that is not in this one, not for ordinary questions or web lookups.';
+export const READ_CHAT_DESCRIPTION = 'Read the messages of an earlier chat, like reading a file: what was said around a search_chats hit. chat: the chat id from search_chats. at: the hit\'s message number, with before/after messages around it (default 3 before, 6 after). Without at: offset (first message number, default 1) and limit (default 20) page through it. Long messages are cut with a note; the result says how many more there are.';
 
 // ------------------------------------------------------------------ questions that need looking up
 // "Name 5 Silksong characters": a factual question about a specific named thing. Small models answer these

@@ -44,6 +44,9 @@
 | `/tag` | 给这个聊天加标签：/tag work（/tag -work 会移除它） | 一个标签 | ✓ | ✓ |  |
 | `/archive` | 把这个聊天从列表中隐藏，但不删除 |  | ✓ | ✓ |  |
 | `/unarchive` | 把已归档的聊天放回列表 |  | ✓ | ✓ |  |
+| `/pin`, `/unpin` | 置顶或取消置顶此聊天 |  |  | ✓ |  |
+| `/search` | 按词语或 #标签搜索聊天：/search &lt;query&gt; | 词语或 #标签（必填） |  | ✓ |  |
+| `/delete` | 把聊天移到“最近删除”：/delete [id] |  |  | ✓ |  |
 | `/fork` | 将此聊天分支为新聊天 |  | ✓ | ✓ |  |
 | `/copy` | 复制最后一条回复 |  | ✓ | ✓ |  |
 | `/export`, `/export-html` | 把这个聊天保存为文件：/export json（可再次导入）、/export md 或 /export html | json、md 或 html · 终端: json、md 或 html，加文件名 | ✓ | ✓ | ✓ |
@@ -69,7 +72,8 @@
 | `/think`, `/effort` | 思考：/think off\|on\|low\|medium\|high | off、on、low、medium 或 high | ✓ | ✓ | ✓ |
 | `/fast` | 快速模式：设置中的快速模型，或关闭思考（再输入一次：恢复） |  | ✓ | ✓ | ✓ |
 | `/model` | 选择这个聊天使用的模型：/model &lt;name&gt; | 模型名称 | ✓ | ✓ | ✓ |
-| `/models` | 管理本地 Ollama 模型 |  | ✓ |  |  |
+| `/models` | 管理本地 Ollama 模型 |  | ✓ | ✓ |  |
+| `/keys` | 管理已保存的 API 密钥：/keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | AI 无需询问就能做什么：/perm ask、reads、workspace、sandbox、auto、dontask 或 turbo | ask、reads、workspace、sandbox、auto、dontask 或 turbo | ✓ | ✓ | ✓ |
 | `/style` | 回答的写法：/style concise、explanatory、learning 或 default | concise、explanatory、learning 或 default | ✓ | ✓ | ✓ |
 
@@ -87,7 +91,7 @@
 | `/init` | 创建或更新项目说明文件 |  | ✓ | ✓ | ✓ |
 | `/deep-research` | 深入研究一个问题：/deep-research 主题 | 要研究的问题 | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything：检查应用、文件或页面（不带文字：打开 REA 标签页） | 应用、文件或网页 | ✓ | ✓ |  |
-| `/ide` | 在编辑器或文件管理器中打开此项目 |  | ✓ |  |  |
+| `/ide` | 在编辑器或文件管理器中打开此项目 |  | ✓ | ✓ |  |
 | `/doctor` | 环境检查：工具、Git、GitHub 和环境 |  | ✓ | ✓ |  |
 | `/env`, `/environments` | 环境：文件夹、worktree 和远程机器 | 终端: discover | ✓ | ✓ |  |
 | `/skill-doctor` | 检查每个技能：哪里有问题或值得注意 |  | ✓ | ✓ |  |
@@ -131,6 +135,7 @@
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian 笔记：/note 主题、/note add "文字" to 笔记、/note link A and B、/note search 关键词 | 主题 | ✓ | ✓ | ✓ |
 | `/vault` | 选择你的 Obsidian 仓库（设置 → Obsidian） |  | ✓ | ✓ |  |
+| `/memory` | 管理长期记忆：/memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
 | `/learn` | 保存本次会话中可复用的经验或 SKILL.md | 要查看什么 | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
@@ -140,7 +145,7 @@
 | 命令 | 用途 | 后面可接 | 应用 | 终端 | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | 把任务交给后台代理：它会独自完成（见“代理”标签） | 任务（必填） | ✓ | ✓ |  |
-| `/loop` | 定时重复提示：/loop 5m 提示内容、/loop list、/loop stop [ID\|all] | 5m 和要做的事 | ✓ |  |  |
+| `/loop` | 定时重复提示：/loop 5m 提示内容、/loop list、/loop stop [ID\|all] | 5m 和要做的事 | ✓ | ✓ |  |
 | `/schedule` | 安排一个重复执行的自动化 |  | ✓ | ✓ |  |
 | `/workflow` | 运行已保存的工作流：/workflow 名称（不带名称则列出） | 工作流名称 | ✓ | ✓ | ✓ |
 
