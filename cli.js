@@ -36,7 +36,7 @@ import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPicture
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { sanitizeSession } from './lib/sanitize.js';
 import { listWorkflows } from './lib/coderun.js';
-import { vaultInfo, knownVaults } from './lib/obsidian.js';
+import { PRIVATE_DIR, vaultInfo, knownVaults } from './lib/obsidian.js';
 import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
 import { plainJoke } from './public/plugins/jokes.js';
 import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
@@ -184,7 +184,7 @@ const { findVaults, obsidianInstalled, obsidianPlan, installObsidian, OBSIDIAN_D
 const { projectNotesBrief, projectNotesLog } = await import('./lib/projectnotes.js'); // the project's notes in Obsidian, as in the app
 const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('./public/projectnotes.js');
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
-const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
+const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, replyRoom, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
 const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
 const { usageCostUsd, spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
@@ -4912,30 +4912,74 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { return sayErr(e.message); }
         }
         case '/context': {
-          const sys = sysPromptFor('');
-          const tools = compactTools(cliModeTools(mode, workspace).filter((t) => CLI_CORE.has(t.name) || cliActive.has(t.name)), schemaProfile(model, srv.settings.schemaProfile));
-          const parts = [
-            ['System prompt (rules, memories, instructions)', estimateTokens(sys) + (cliSummary ? estimateTokens(cliSummary) : 0)],
-            ['Tools ready', estimateTokens(tools)],
-            ['Your Messages', estimateTokens(messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n'))],
-            ['AI replies', estimateTokens(messages.filter((m) => m.role === 'assistant').map((m) => `${m.content || ''}${JSON.stringify(m.tool_calls || [])}`).join('\n'))],
-            ['Tool results', estimateTokens(messages.filter((m) => m.role === 'tool').map((m) => m.content).join('\n'))],
-          ];
-          const limit = model ? cliLimit(model) : 0;
-          const total = parts.reduce((x, [, n]) => x + n, 0);
-          if (!isIde) {
-            if (limit > 0) console.log(`\n  ${renderContextBar(total, limit)}\n`);
-            for (const [k, n] of parts) console.log(`  ${k.padEnd(46)} ${String(n).padStart(8)}`);
-            console.log(`  ${'Total (estimate, about 3 characters a token)'.padEnd(46)} ${String(total).padStart(8)} of ${limit}`);
-            return { handled: true, reply: '' };
+          if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
+          const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+          const lastText = lastUser ? cliMsgText(lastUser.content) : '';
+          const sysBase = sysPromptFor(lastText);
+          const toolList = cliModeTools(mode, workspace);
+          const later = (mode === 'chat' ? [] : toolList).filter((t) => !CLI_CORE.has(t.name) && !cliActive.has(t.name));
+          const loaded = toolList.filter((t) => CLI_CORE.has(t.name) || cliActive.has(t.name));
+          const tools = compactTools(loaded, schemaProfile(model, srv.settings.schemaProfile));
+          const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
+          const memPick = CLI_PROFILE ? { items: [], omitted: 0 } : selectMemoriesForPrompt(cliMemories(workspace), lastText, { workspace });
+          const memBlock = memPick.items.length ? formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }) : '';
+          const kept = compactExtras({ asked: cliKept.asked, rules: cliKept.rules, notes: cliKept.notes });
+          const summaryBlock = cliSummary ? `Summary of the earlier part of this conversation (older messages were compacted):\n${cliSummary}` : '';
+          const sys = [sysBase, summaryBlock, kept].filter(Boolean).join('\n\n');
+          const catalogText = later.length ? cliCatalog(later) : '';
+          const rules = instr.content && sys.includes(instr.content) ? estimateTokens(instr.content) : 0;
+          const custom = !CLI_PROFILE && srv.settings.instructions?.trim() && sys.includes(srv.settings.instructions.trim()) ? estimateTokens(srv.settings.instructions) : 0;
+          const memories = memBlock && sys.includes(memBlock) ? estimateTokens(memBlock) : 0;
+          const summary = cliSummary && sys.includes(cliSummary) ? estimateTokens(cliSummary) : 0;
+          const keptTok = kept && sys.includes(kept) ? estimateTokens(kept) : 0;
+          const catalog = catalogText && sys.includes(catalogText) ? estimateTokens(catalogText) : 0;
+          const sysTok = estimateTokens(sys);
+          const base = Math.max(0, sysTok - (rules + custom + memories + summary + keptTok + catalog));
+          const body = messages.filter((m) => m.role !== 'system');
+          const count = { user: 0, assistant: 0, tool: 0, images: 0 };
+          const sum = { user: 0, assistant: 0, tool: 0, images: 0 };
+          for (const m of body) {
+            const imgs = (Array.isArray(m.content) ? m.content.filter((c) => c.type === 'image_url').length : 0) + (m.images?.length || 0);
+            if (imgs) { count.images += imgs; sum.images += estimateTokens({ images: m.images || [], content: Array.isArray(m.content) ? m.content.filter((c) => c.type === 'image_url') : [] }); }
+            const text = Array.isArray(m.content) ? m.content.filter((c) => c.type !== 'image_url').map((c) => c.text || '').join('\n') : String(m.content || '');
+            const k = m.role === 'tool' ? 'tool' : m.role === 'assistant' ? 'assistant' : 'user';
+            count[k]++; sum[k] += estimateTokens(text) + (m.tool_calls ? estimateTokens(m.tool_calls) : 0);
           }
-          const pct = limit > 0 ? Math.round((total / limit) * 100) : 0;
-          const lines = [
-            `**Context Window:** ${total.toLocaleString()} / ${limit.toLocaleString()} tokens${limit > 0 ? ` (${pct}%)` : ''}`,
-            '',
-            ...parts.map(([k, n]) => `- ${k}: ${n.toLocaleString()} tokens`),
-          ];
-          return sayMd(lines.join('\n'));
+          const toolsTok = estimateTokens(tools);
+          const room = replyRoom(model);
+          const limit = cliLimit(model);
+          const used = sysTok + toolsTok + sum.user + sum.assistant + sum.tool + sum.images + room;
+          const free = Math.max(0, limit - used);
+          const fmt = (n) => Math.round(n).toLocaleString('en-US');
+          const pctOf = (n) => `${(Math.round((n / Math.max(1, limit)) * 1000) / 10).toLocaleString('en-US')}%`;
+          const rows = [
+            ['Base Instructions', base], ['Project Rules and Instructions', rules], ['Your Custom Instructions', custom], [`Memories (${memPick.items.length})`, memories],
+            ['Summary of Compacted Messages', summary], ['Kept Word for Word at Compaction', keptTok], [`Tools Ready (${tools.length})`, toolsTok], [`Tools to Load When Needed (${later.length})`, catalog],
+            [`Your Messages (${count.user})`, sum.user], [`AI Replies (${count.assistant})`, sum.assistant], [`Tool Results (${count.tool})`, sum.tool], [`Pictures (${count.images})`, sum.images],
+            ['Room Kept for the Reply', room],
+          ].filter(([, n], i) => n > 0 || i === 0);
+          const modelName = model.label || model.name;
+          const head = `Context for the next request with ${modelName}: about ${fmt(used)} of ${fmt(limit)} tokens (${pctOf(used)}).`;
+          const footer = `${tokensShort(untilCompact(used, cliCompactLimit(model)))} until auto-compact. Estimates (about 3 characters per token); the provider counts exactly. Older tool results are shortened to one-line notes, and compaction folds the oldest messages into the summary.`;
+          if (isIde) {
+            return sayMd([
+              `**Context for the next request** with ${modelName}: about ${fmt(used)} of ${fmt(limit)} tokens (${pctOf(used)}).`,
+              '',
+              '| Part | Tokens | Share |', '|---|---:|---:|',
+              ...rows.map(([label, n]) => `| ${label} | ${fmt(n)} | ${pctOf(n)} |`),
+              `| **Free** | **${fmt(free)}** | **${pctOf(free)}** |`,
+              '',
+              footer,
+            ].join('\n'));
+          }
+          console.log(`\n  ${renderContextBar(used, limit)}\n`);
+          console.log(`  ${head}`);
+          console.log(`  ${'Part'.padEnd(46)} ${'Tokens'.padStart(10)} ${'Share'.padStart(7)}`);
+          for (const [label, n] of rows) console.log(`  ${label.padEnd(46)} ${fmt(n).padStart(10)} ${pctOf(n).padStart(7)}`);
+          console.log(`  ${'Free'.padEnd(46)} ${fmt(free).padStart(10)} ${pctOf(free).padStart(7)}`);
+          console.log(`  ${'Total (estimate, about 3 characters a token)'.padEnd(46)} ${`${fmt(used)} of ${fmt(limit)}`.padStart(10)}`);
+          console.log(`\n  ${footer}`);
+          return { handled: true, reply: '' };
         }
         case '/cost': {
           const phys = isVirtualModel(model) && cliLastRouted ? cliLastRouted : model;
@@ -5309,6 +5353,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           } catch (e) { out = `Error: ${e.message}`; }
           return say(typeof out === 'string' ? out : out?.text || '');
         }
+        case '/ide': {
+          if (!workspace) return sayErr('This chat has no working folder to open');
+          try {
+            const r = await srv.openIde({ folder: workspace, target: 'auto' });
+            if (r.error) return sayErr(r.error);
+            return say(`Opened in ${r.launched}: ${r.folder}`);
+          } catch (e) { return sayErr(e.message); }
+        }
         case '/folder': {
           if (!arg) return say(`Working Folder: ${workspace || '(none)'}. Change it with: /folder <path>`);
           const raw = arg.replace(/^["']|["']$/g, '').trim();
@@ -5424,17 +5476,37 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return { handled: true, ranTurn: true };
         }
         case '/vault': {
-          const v = srv.vaultFor(workspace);
-          if (v) {
-            const info = vaultInfo(v);
-            const note = info && !info.ok ? ` (${info.error})` : info && !info.linked ? ' (not in Obsidian\'s vault list yet)' : '';
-            return say(`Connected Obsidian vault: ${info?.name || path.basename(v)} (${info?.path || v})${note}. Change it in the app (Settings → Obsidian; open with: comedy serve).`);
+          const raw = String(arg || '').replace(/^["']|["']$/g, '').trim();
+          if (!raw) {
+            const v = srv.vaultFor(workspace);
+            if (v) {
+              const info = vaultInfo(v);
+              const note = info && !info.ok ? ` (${info.error})` : info && !info.linked ? ' (not in Obsidian’s vault list yet)' : '';
+              return say(`Connected Obsidian vault: ${info?.name || path.basename(v)} (${info?.path || v})${note}. Change it in the app (Settings → Obsidian; open with: comedy serve).`);
+            }
+            const found = knownVaults();
+            const lines = ['No Obsidian vault is connected yet.'];
+            if (found.length) lines.push(`Vaults found on this PC: ${found.map((x) => `${x.name} (${x.path})`).join(', ')}.`);
+            lines.push('Set one in the app (Settings → Obsidian; open with: comedy serve), or set "obsidianVault" in settings.json.');
+            return say(lines.join('\n'));
           }
-          const found = knownVaults();
-          const lines = ['No Obsidian vault is connected yet.'];
-          if (found.length) lines.push(`Vaults found on this PC: ${found.map((x) => `${x.name} (${x.path})`).join(', ')}.`);
-          lines.push('Set one in the app (Settings → Obsidian; open with: comedy serve), or set "obsidianVault" in settings.json.');
-          return say(lines.join('\n'));
+          const prev = srv.settings.obsidianVault || '';
+          if (raw.toLowerCase() === 'off') {
+            srv.settings.obsidianVault = '';
+            try { await srv.saveSettings(); } catch (e) { srv.settings.obsidianVault = prev; return sayErr(e.message); }
+            return say('Obsidian vault disconnected');
+          }
+          const plain = !/[\\/]/.test(raw) && !/^[A-Za-z]:/.test(raw) && !raw.startsWith('~');
+          const named = plain ? knownVaults().find((x) => x.name.toLowerCase() === raw.toLowerCase()) : null;
+          const target = named ? named.path : path.resolve(localBase(), expandHome(raw));
+          if (target.split(/[\\/]+/).some((seg) => PRIVATE_DIR.test(seg))) return sayErr('That folder is marked as not to be read. Leave it alone.');
+          const info = vaultInfo(target);
+          if (!info || !info.ok) return sayErr(info?.error || 'That folder no longer exists.');
+          if (!info.isVault) return sayErr(`That folder isn’t an Obsidian vault (no .obsidian folder): ${info.path}`);
+          srv.settings.obsidianVault = info.path;
+          try { await srv.saveSettings(); } catch (e) { srv.settings.obsidianVault = prev; return sayErr(e.message); }
+          const note = info.linked ? '' : ' (not in Obsidian’s vault list yet)';
+          return say(`Connected Obsidian vault: ${info.name} (${info.path})${note}. Change it in the app (Settings → Obsidian; open with: comedy serve).`);
         }
         case '/bg': {
           if (!arg) return say('Usage: /bg <task> (hand a task to a background agent; follow it with: comedy agents).');
