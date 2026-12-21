@@ -33,7 +33,7 @@ export const COMMANDS = [
   { c: '/recap', g: 'chats', in: 'ati', d: 'A short recap of this chat: what was done and what is left', find: 'summary summarize' },
   { c: '/context', g: 'chats', in: 'ati', d: 'What fills the context window, part by part', find: 'tokens full memory size' },
   { c: '/cost', g: 'chats', in: 'ati', d: 'Tokens used in this chat (and the cost, when the provider reports it)', find: 'price money usage spending' },
-  { c: '/status', g: 'chats', in: 'ati', d: 'Model, mode, folder, branch, PR watch and loops', t: 'Model, mode, folder, branch and automations', find: 'info state' },
+  { c: '/status', g: 'chats', in: 'ati', d: 'Model, mode, folder, branch, PR watch and loops', t: 'Model, mode, folder, branch, automations and loops', find: 'info state' },
   { c: '/insights', g: 'chats', in: 'ati', d: 'A report on your chats: activity, tools, models, projects', next: 'days, like 30', find: 'statistics stats usage' },
   { c: '/rename', also: ['/title'], g: 'chats', in: 'ati', d: 'Rename this chat: /rename New name', next: 'the new name', find: 'name' },
   { c: '/tag', g: 'chats', in: 'at', d: 'Tag this chat: /tag work (/tag -work takes it away)', next: 'a tag', find: 'label organize' },
