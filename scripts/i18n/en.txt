@@ -4803,3 +4803,34 @@
 4880	Encrypted with Windows (DPAPI) so it only opens on this PC, in a file only you, SYSTEM (the runner service) and administrators can read.
 4881	Kept in a file only your account can read (like the GitHub CLI without a keychain). It isn’t encrypted.
 4882	words or #tag
+4883	Create the ComedyAgent GitHub App
+4884	Register {0} on GitHub
+4885	GitHub opens with the permissions for {0} filled in. Click {1} there, and GitHub sends you back here.
+4886	Permissions: {0}. No webhooks, and only its owner can install it.
+4887	Continue to GitHub
+4888	Bot Account
+4889	App ID
+4890	Commit Email
+4891	Repository Secrets
+4892	{0} and {1} are saved
+4893	Not saved: see the notes below
+4894	Repository Variable
+4895	{0} is saved
+4896	Saved in {0}
+4897	Notes
+4898	Step 2: Install {0} on {1}
+4899	your repository
+4900	On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, ComedyAgent’s comments, reviews, commits and pull requests come from {3}.
+4901	App Registered
+4902	Setup Failed
+4903	This setup isn’t open any more
+4904	GitHub came back for a setup this PC isn’t waiting for. Start the setup again.
+4905	GitHub came back for a setup this PC isn’t waiting for. Start it again on the GitHub Setup tab.
+4906	{0} is registered
+4907	Couldn’t finish making the GitHub App
+4908	The secrets are saved in {0}.
+4909	Install {0} with the button below.
+4910	The repository secrets couldn’t be saved with the GitHub CLI ({0}). Set {1} and {2} yourself.
+4911	The repository variable {0} couldn’t be set ({1}).
+4912	No GitHub repository was found, so the secrets weren’t saved on GitHub.
+4913	The settings file on this PC couldn’t be updated ({0}).

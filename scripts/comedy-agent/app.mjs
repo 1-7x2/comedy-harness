@@ -52,9 +52,10 @@ import {
   checkGitHubAppSecrets,
   createManifestFlowStore,
   sanitizeAppName,
+  resultMessage,
 } from './create-github-app.mjs';
 import { getServiceStatus, installService } from './install-service.mjs';
-import { uiLanguage, languageChoices, translatorFile } from './language.mjs';
+import { uiLanguage, languageChoices, translatorFile, translator } from './language.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.join(HERE, 'ui');
@@ -248,7 +249,8 @@ export function createAppServer({
         }
       }
 
-      // ---- 1-Click GitHub App Manifest flow routes
+      // ---- 1-Click GitHub App Manifest flow routes (the two pages in the app's language, as the app has it now)
+      const pageLang = () => uiLanguage(loadConfig({ configPath, env }), { env: fullEnv() }).code;
       if (method === 'GET' && pathname === '/github-app/start') {
         const repo = getRepo();
         const appName = sanitizeAppName(url.searchParams.get('name') || DEFAULT_APP_NAME);
@@ -258,7 +260,7 @@ export function createAppServer({
         const manifest = buildManifest({ name: appName, repo, redirectUrl });
         const targetUrl = manifestTargetUrl({ org, state, githubBase });
         const nonce = crypto.randomBytes(16).toString('base64');
-        const html = renderManifestFormHtml({ manifest, targetUrl, repo, nonce });
+        const html = renderManifestFormHtml({ manifest, targetUrl, repo, nonce, lang: pageLang() });
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
@@ -278,10 +280,12 @@ export function createAppServer({
             'cache-control': 'no-store',
             'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
           });
+          const t = translator(pageLang());
           return res.end(renderResultHtml({
             ok: false,
-            title: 'Invalid or expired setup session',
-            message: 'The GitHub callback state did not match an active setup request. Start the setup again from the GitHub Setup tab.',
+            title: t('This setup isn’t open any more'),
+            message: t('GitHub came back for a setup this PC isn’t waiting for. Start it again on the GitHub Setup tab.'),
+            lang: pageLang(),
           }));
         }
         try {
@@ -301,11 +305,13 @@ export function createAppServer({
             'cache-control': 'no-store',
             'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
           });
+          const t = translator(pageLang());
           return res.end(renderResultHtml({
             ok: true,
-            title: `${result.appName} is registered!`,
-            message: `Repository secrets saved for ${result.repo || 'your repository'}. Click below to install ${result.botLogin}.`,
+            title: t('{0} is registered', result.appName),
+            message: resultMessage(t, result),
             result,
+            lang: pageLang(),
           }));
         } catch (err) {
           res.writeHead(500, {
@@ -315,8 +321,9 @@ export function createAppServer({
           });
           return res.end(renderResultHtml({
             ok: false,
-            title: 'Could not finish GitHub App registration',
+            title: translator(pageLang())('Couldn’t finish making the GitHub App'),
             message: err?.message || String(err),
+            lang: pageLang(),
           }));
         }
       }

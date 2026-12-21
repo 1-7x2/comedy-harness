@@ -927,6 +927,7 @@ async function commandCreateApp(flags) {
     org,
     openBrowser: !on(flags, 'no-open'),
     cwd: REPO_ROOT,
+    lang: 'auto', // the two pages in the app's language
     onReady: ({ startUrl }) => {
       out(`  ${dim('Browser URL:')} ${startUrl}`);
       out(`  ${dim('Click "Create GitHub App" in your browser to finish automatically.')}`);

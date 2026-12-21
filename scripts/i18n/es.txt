@@ -4788,3 +4788,34 @@
 4880	Cifrada con Windows (DPAPI) para que solo se abra en este PC, en un archivo que solo pueden leer tú, SYSTEM (el servicio del runner) y los administradores.
 4881	Guardada en un archivo que solo tu cuenta puede leer (como GitHub CLI sin llavero). No está cifrada.
 4882	palabras o #etiqueta
+4883	Crear la App de GitHub de ComedyAgent
+4884	Registrar {0} en GitHub
+4885	GitHub se abre con los permisos para {0} ya completados. Haz clic en {1} allí y GitHub te traerá de vuelta aquí.
+4886	Permisos: {0}. Sin webhooks, y solo su propietario puede instalarla.
+4887	Continuar a GitHub
+4888	Cuenta del Bot
+4889	ID de la App
+4890	Correo para Commits
+4891	Secretos del Repositorio
+4892	{0} y {1} están guardados
+4893	No guardados: mira las notas de abajo
+4894	Variable del Repositorio
+4895	{0} está guardada
+4896	Guardado en {0}
+4897	Notas
+4898	Paso 2: Instalar {0} en {1}
+4899	tu repositorio
+4900	En la página de instalación de GitHub, elige {0}, escoge {1} y haz clic en {2}. Después, los comentarios, revisiones, commits y pull requests de ComedyAgent vendrán de {3}.
+4901	App Registrada
+4902	Configuración Fallida
+4903	Esta configuración ya no está abierta
+4904	GitHub volvió por una configuración que esta PC no está esperando. Empieza la configuración otra vez.
+4905	GitHub volvió por una configuración que esta PC no está esperando. Empiézala otra vez en la pestaña Configuración de GitHub.
+4906	{0} está registrada
+4907	No se pudo terminar de crear la App de GitHub
+4908	Los secretos están guardados en {0}.
+4909	Instala {0} con el botón de abajo.
+4910	Los secretos del repositorio no se pudieron guardar con GitHub CLI ({0}). Configura {1} y {2} tú mismo.
+4911	La variable del repositorio {0} no se pudo configurar ({1}).
+4912	No se encontró ningún repositorio de GitHub, así que los secretos no se guardaron en GitHub.
+4913	El archivo de configuración de esta PC no se pudo actualizar ({0}).

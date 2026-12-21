@@ -4789,3 +4789,34 @@
 4880	Chiffrée avec Windows (DPAPI) pour ne s’ouvrir que sur ce PC, dans un fichier que seuls vous, SYSTEM (le service du runner) et les administrateurs pouvez lire.
 4881	Gardée dans un fichier que seul votre compte peut lire (comme GitHub CLI sans trousseau). Elle n’est pas chiffrée.
 4882	mots ou #étiquette
+4883	Créer l’App GitHub de ComedyAgent
+4884	Enregistrer {0} sur GitHub
+4885	GitHub s’ouvre avec les autorisations pour {0} déjà remplies. Cliquez sur {1} là-bas, et GitHub vous ramène ici.
+4886	Autorisations : {0}. Pas de webhooks, et seul son propriétaire peut l’installer.
+4887	Continuer Vers GitHub
+4888	Compte du Bot
+4889	ID de l’App
+4890	E-Mail des Commits
+4891	Secrets du Dépôt
+4892	{0} et {1} sont enregistrés
+4893	Pas enregistrés : voir les notes ci-dessous
+4894	Variable du Dépôt
+4895	{0} est enregistrée
+4896	Enregistré dans {0}
+4897	Notes
+4898	Étape 2 : Installer {0} sur {1}
+4899	votre dépôt
+4900	Sur la page d’installation de GitHub, choisissez {0}, prenez {1} et cliquez sur {2}. Ensuite, les commentaires, revues, commits et pull requests de ComedyAgent viennent de {3}.
+4901	App Enregistrée
+4902	Configuration Échouée
+4903	Cette configuration n’est plus ouverte
+4904	GitHub est revenu pour une configuration que ce PC n’attend pas. Recommencez la configuration.
+4905	GitHub est revenu pour une configuration que ce PC n’attend pas. Recommencez-la dans l’onglet Configuration GitHub.
+4906	{0} est enregistrée
+4907	Impossible de finir la création de l’App GitHub
+4908	Les secrets sont enregistrés dans {0}.
+4909	Installez {0} avec le bouton ci-dessous.
+4910	Les secrets du dépôt n’ont pas pu être enregistrés avec GitHub CLI ({0}). Définissez {1} et {2} vous-même.
+4911	La variable du dépôt {0} n’a pas pu être définie ({1}).
+4912	Aucun dépôt GitHub n’a été trouvé, donc les secrets n’ont pas été enregistrés sur GitHub.
+4913	Le fichier de paramètres de ce PC n’a pas pu être mis à jour ({0}).

@@ -95,3 +95,19 @@ export function translatorFile(rel) {
   const clean = String(rel || '').replace(/^\/+/, '');
   return files.has(clean) || PACK.test(clean) ? path.join(PUBLIC_DIR, clean) : '';
 }
+
+// The pages this folder makes on its own (the two GitHub App pages): their texts in the app's language, from the same
+// dictionaries the page's translator uses. English, a language without its dictionary (this folder alone on GitHub)
+// and a text not translated yet stay as written. t(text, ...values) fills {0}, {1}…; t(text) leaves them for the page
+// to fill with its own markup.
+const packs = new Map();
+export function translator(code = 'en') {
+  const lang = knownLanguage(code);
+  if (lang && lang !== 'en' && !packs.has(lang)) {
+    let strings = {};
+    try { strings = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'i18n', `${lang}.json`), 'utf8')).strings || {}; } catch { /* not here */ }
+    packs.set(lang, strings);
+  }
+  const strings = (lang && packs.get(lang)) || {};
+  return (text, ...values) => String(strings[text] ?? text).replace(/\{(\d+)\}/g, (m, i) => (values.length ? String(values[i] ?? m) : m));
+}

@@ -4786,3 +4786,34 @@
 4880	Dienkripsi dengan Windows (DPAPI) agar hanya bisa dibuka di PC ini, dalam file yang hanya bisa dibaca kamu, SYSTEM (layanan runner) dan administrator.
 4881	Disimpan dalam file yang hanya bisa dibaca akunmu (seperti GitHub CLI tanpa keychain). Tidak dienkripsi.
 4882	kata atau #tag
+4883	Buat Aplikasi GitHub ComedyAgent
+4884	Daftarkan {0} di GitHub
+4885	GitHub terbuka dengan izin untuk {0} yang sudah terisi. Klik {1} di sana, dan GitHub akan membawamu kembali ke sini.
+4886	Izin: {0}. Tanpa webhook, dan hanya pemiliknya yang bisa memasangnya.
+4887	Lanjut ke GitHub
+4888	Akun Bot
+4889	ID Aplikasi
+4890	Email Commit
+4891	Secret Repositori
+4892	{0} dan {1} sudah disimpan
+4893	Tidak disimpan: lihat catatan di bawah
+4894	Variabel Repositori
+4895	{0} sudah disimpan
+4896	Disimpan di {0}
+4897	Catatan
+4898	Langkah 2: Pasang {0} di {1}
+4899	repositorimu
+4900	Di halaman pemasangan GitHub, pilih {0}, pilih {1} lalu klik {2}. Setelah itu, komentar, review, commit, dan pull request ComedyAgent datang dari {3}.
+4901	Aplikasi Terdaftar
+4902	Penyiapan Gagal
+4903	Penyiapan ini sudah tidak terbuka
+4904	GitHub kembali untuk penyiapan yang tidak sedang ditunggu PC ini. Mulai penyiapan lagi.
+4905	GitHub kembali untuk penyiapan yang tidak sedang ditunggu PC ini. Mulai lagi di tab Penyiapan GitHub.
+4906	{0} sudah terdaftar
+4907	Tidak bisa menyelesaikan pembuatan Aplikasi GitHub
+4908	Secret sudah disimpan di {0}.
+4909	Pasang {0} dengan tombol di bawah.
+4910	Secret repositori tidak bisa disimpan dengan GitHub CLI ({0}). Atur {1} dan {2} sendiri.
+4911	Variabel repositori {0} tidak bisa diatur ({1}).
+4912	Tidak ada repositori GitHub yang ditemukan, jadi secret tidak disimpan di GitHub.
+4913	File pengaturan di PC ini tidak bisa diperbarui ({0}).
