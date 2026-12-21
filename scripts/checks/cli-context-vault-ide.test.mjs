@@ -354,7 +354,7 @@ test('/vault <path|name|off> resolves, refuses and persists the Obsidian vault s
   assert.match(badOut, /Error: That folder no longer exists\./);
   assert.match(badOut, /Error: That is a file, not a folder\./);
   assert.ok(badOut.includes(`Error: That folder isn’t an Obsidian vault (no .obsidian folder): ${notVault}`), badOut.slice(-3000));
-  assert.match(badOut, /Error: That folder is marked as not to be read\. Leave it alone\./);
+  assert.match(badOut, /Error: Comedy Harness never opens a folder called DO NOT READ: pick another one/);
   assert.ok(!badOut.includes('Connected Obsidian vault:'), 'refusals print no success line');
   assert.equal(readSaved(), '', 'refusals must not save the vault setting');
 
@@ -419,4 +419,14 @@ test('/ide opens the working folder in dry-run without launching anything', { ti
   assert.ok(r.plain.includes(`Opened in code: ${path.resolve(fx.ws)}`), r.plain.slice(-2000));
   assert.ok(!fs.existsSync(marker), 'dry-run /ide must not launch the editor');
   assert.equal(ollama.calls.length, 0, '/ide never calls the model');
+});
+
+// The app's own /context counted its memories with a name it never defined (mems), so the report threw.
+test('the app’s context report counts the memories it picked', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  const at = app.indexOf('async function contextReport(');
+  const body = app.slice(at, at + app.slice(at).search(/\r?\n\}\r?\n/) + 3);
+  assert.ok(at > 0 && body.length > 200);
+  assert.match(body, /\[T\('Memories \(\{0\}\)', memPick\.items\.length\), parts\.memories\]/);
+  assert.doesNotMatch(body, /\bmems\b/);
 });

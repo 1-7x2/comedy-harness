@@ -5499,7 +5499,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const plain = !/[\\/]/.test(raw) && !/^[A-Za-z]:/.test(raw) && !raw.startsWith('~');
           const named = plain ? knownVaults().find((x) => x.name.toLowerCase() === raw.toLowerCase()) : null;
           const target = named ? named.path : path.resolve(localBase(), expandHome(raw));
-          if (target.split(/[\\/]+/).some((seg) => PRIVATE_DIR.test(seg))) return sayErr('That folder is marked as not to be read. Leave it alone.');
+          if (target.split(/[\\/]+/).some((seg) => PRIVATE_DIR.test(seg))) return sayErr('Comedy Harness never opens a folder called DO NOT READ: pick another one');
           const info = vaultInfo(target);
           if (!info || !info.ok) return sayErr(info?.error || 'That folder no longer exists.');
           if (!info.isVault) return sayErr(`That folder isn’t an Obsidian vault (no .obsidian folder): ${info.path}`);

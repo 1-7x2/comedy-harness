@@ -9234,7 +9234,7 @@ async function contextReport(s) {
   const fmt = (n) => num(Math.round(n));
   const pct = (n) => `${num(Math.round((n / Math.max(1, limit)) * 1000) / 10)}%`;
   const rows = [
-    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom], [T('Memories ({0})', mems.length), parts.memories],
+    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom], [T('Memories ({0})', memPick.items.length), parts.memories],
     [T('Summary of Compacted Messages'), parts.summary], [T('Kept Word for Word at Compaction'), parts.kept], [T('Tools Ready ({0})', tools.length), toolsTok], [T('Tools to Load When Needed ({0})', later.length), parts.catalog],
     [T('Your Messages ({0})', count.user), sum.user], [T('AI Replies ({0})', count.assistant), sum.assistant], [T('Tool Results ({0})', count.tool), sum.tool], [T('Pictures ({0})', count.images), sum.images],
     [T('Room Kept for the Reply'), room],
