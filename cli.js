@@ -19,6 +19,7 @@ import { chatModeTools } from './public/toolparity.js';
 import { envLine } from './public/os.js';
 import { TONE_GUIDE, toneNote, stripToneTags } from './public/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from './public/datenote.js';
+import { docsBudget, isTalk } from './public/projectdocs.js';
 import { writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
@@ -91,6 +92,7 @@ import {
   renderContextBar,
   termWidth,
 } from './lib/cli-ui.js';
+import { playTetris, MIN_COLS as TETRIS_COLS, MIN_ROWS as TETRIS_ROWS } from './lib/tetris-cli.js';
 
 const rawArgs = process.argv.slice(2);
 const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'schedule', 'automations']);
@@ -142,7 +144,7 @@ const { cleanLeaks } = await import('./public/leaks.js');
 const { searchRule } = await import('./public/searchengines.js');
 const { fixNames, needsFacts } = await import('./public/textrules.js');
 const { coinIntent, diceIntent, studioReply } = await import('./public/studio.js');
-const { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } = await import('./public/calc.js');
+const { solveAll, sumInSearch, readAsNote, CALC_RULE, CALC_RULE_LEAN } = await import('./public/calc.js');
 const { showCalc } = await import('./public/calclang.js');
 const { craftGuidesFor } = await import('./public/toolrepair.js');
 const { reactTools, REACT_MORE, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView, traceOf, traceSummary, renderTrace, traceJsonl, wireToApp } = await import('./public/react.js'); // ReAct + reasoning traces
@@ -1127,7 +1129,7 @@ async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
 function cliLive() {
   const tty = !!process.stdout.isTTY && !JSON_MODE;
   const colored = tty && isColorEnabled();
-  const spinner = createSpinner('Thinking\u2026', { tty: colored });
+  const spinner = createSpinner('Thinking\u2026', { tty: colored, tip: cliInteractive && process.stdin.isTTY ? 'Ctrl+T: Tetris' : '' });
   const mdStream = createMarkdownStream((s) => process.stdout.write(s), { color: colored });
   let buf = ''; let printed = ''; let all = ''; let held = false; let streaming = false; let shown = false; let thinkChars = 0; let timer = null;
   if (tty && !colored) process.stdout.write('Thinking\u2026');
@@ -1200,6 +1202,7 @@ const cliLimit = (model) => {
   if (!m) return 128000;
   return m.provider === 'ollama' ? cliCap(m) : srv.PROVIDER_MAP[m.provider]?.models?.find((x) => x.id === m.name)?.ctx || m.ctx || 128000;
 };
+const cliDocsBudget = (model, o) => docsBudget(model?.provider === 'ollama' ? Math.min(cliLimit(model), 32000) : cliLimit(model), o); // the project's Markdown files (lib/projectdocs.js)
 // Where auto-compaction counts from (public/context.js compactWindow): API models stop at 400k, as in the app.
 const cliCompactLimit = (model) => { const m = isVirtualModel(model) && cliLastRouted?.model ? cliLastRouted.model : model; return compactWindow(cliLimit(model), { api: !!m && m.provider !== 'ollama' && !isLocalProvider(m.provider), on: srv.settings.apiCompact400k !== false }); };
 // This run on the running list (lib/runningjobs.js), and the others in the same folder.
@@ -1382,12 +1385,12 @@ async function cliCompactAll(model, messages, focus = '', { signal = null, rec =
 function askOn(rl) {
   let closed = false;
   const waiting = new Set(); // questions still open when the input ends get no as well
-  rl.on('close', () => { closed = true; for (const r of waiting) r(false); waiting.clear(); });
+  rl.on('close', () => { closed = true; cliAsking -= waiting.size; for (const r of waiting) r(false); waiting.clear(); });
   return (q, signal, info = {}) => new Promise((resolve) => {
     if (closed) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); resolve(false); return; }
     if (signal?.aborted) { resolve(false); return; }
-    waiting.add(resolve);
-    const done = (v) => { waiting.delete(resolve); resolve(v); };
+    waiting.add(resolve); cliAsking++;
+    const done = (v) => { if (waiting.delete(resolve)) cliAsking--; resolve(v); };
     try {
       rl.question(q, signal ? { signal } : {}, (ans) => {
         const t = String(ans).trim();
@@ -1408,7 +1411,8 @@ function askTextOn(rl, { pipe = false } = {}) {
     if (closed || signal?.aborted || (!allowPipe && !process.stdin.isTTY)) { resolve(''); return; }
     const orig = rl._writeToOutput;
     if ((hidden || silent) && typeof orig === 'function') rl._writeToOutput = (t) => orig.call(rl, t.startsWith(q) ? t : silent ? t.replace(/[^\r\n]/g, '') : t.replace(/[^\r\n]/g, '*'));
-    const done = (v) => { if (hidden || silent) rl._writeToOutput = orig; resolve(v); };
+    let open = true; cliAsking++;
+    const done = (v) => { if (open) { open = false; cliAsking--; } if (hidden || silent) rl._writeToOutput = orig; resolve(v); };
     try { rl.question(q, signal ? { signal } : {}, (ans) => done(String(ans || '').trim())); signal?.addEventListener('abort', () => done(''), { once: true }); } catch { done(''); }
   });
 }
@@ -2114,7 +2118,8 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
       if (a.review) only = (only || cliModeTools('agent', workspace, { helper: true }).map((t) => t.name)).filter((n) => CLI_READ_ONLY.has(n) || ['run_command', 'manage_task'].includes(n)); // the teamwork reviewer looks and runs, it never edits
       const RANK = { ask: 0, reads: 1, sandbox: 2, workspace: 3, auto: 3, dontask: 3, all: 4 };
       const subPerm = def?.permissionMode && (RANK[def.permissionMode] ?? 9) <= (RANK[perm] ?? 0) ? def.permissionMode : perm;
-      const sub = [{ role: 'system', content: sys }, { role: 'user', content: task }];
+      const subDocs = CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? '' : (await srv.projectDocsFor(wt ? wt.path : workspace, cliDocsBudget(subModel, { helper: true }))).text; // the project's Markdown files, for a helper too
+      const sub = [{ role: 'system', content: subDocs ? `${sys}\n\n${subDocs}` : sys }, { role: 'user', content: task }];
       const subSummary = { value: '' }; // isolated rolling compaction for this helper (never touches main cliSummary)
       let note = '';
       await cliHooks('SubagentStart', { session_id: rec?.id || 'cli', agent_type: name, task: task.slice(0, 4000), isolated: !!wt }, workspace).catch(() => null);
@@ -2217,6 +2222,14 @@ let cliAskOver = null; // --question-prompt-tool stdio: ask_user goes out as a q
 // The interactive REPL: a person is at the terminal to answer the end-of-job pull-request question (host.askPr).
 // Not --print/json/automation/ACP runs: those never ask it.
 let cliInteractive = false;
+let cliAsking = 0; // questions to the user that wait for an answer
+// Tetris while a reply is being written (lib/tetris-cli.js): Ctrl+T then, or /tetris. Says why when it can't open.
+async function cliTetris(running = () => false) {
+  const file = path.join(srv.DATA, 'tetris.json');
+  let best = 0; try { best = Number(JSON.parse(fs.readFileSync(file, 'utf8')).best) || 0; } catch { /* none yet */ }
+  const r = await playTetris({ best, saveBest: (n) => { try { fs.writeFileSync(file, JSON.stringify({ best: n })); } catch { /* not kept */ } }, status: () => (cliAsking ? 'ask' : running() ? 'running' : 'idle') });
+  return r.ok ? `Tetris: ${r.score.toLocaleString('en-US')} points.` : r.why === 'small' ? `Tetris needs a window of at least ${TETRIS_COLS} × ${TETRIS_ROWS} characters.` : r.why === 'no-terminal' ? 'Tetris needs a terminal window.' : '';
+}
 // Active only while an interactive `comedy chat` REPL is open ({ start, stop, list }); null in one-shot `comedy run`.
 let cliLoopsApi = null;
 // A GitHub step without GitHub CLI: asked here, as in the app (askGitHubCli). Nothing is installed without a yes.
@@ -4021,6 +4034,19 @@ async function main() {
     notes.first ||= text;
     try { const r = await projectNotesBrief(notesVault(), { ...notesFor(text), lean: model?.provider === 'ollama' }); notes.brief = r.brief || ''; if (r.project) notes.known = r.project.rel; } catch { /* no brief */ }
   };
+  // The working folder's Markdown files (lib/projectdocs.js), as in the app: read before the model starts, kept in the
+  // prompt as they are on disk, and named in the terminal the first time.
+  const docs = { text: '', ws: '', read: [] };
+  const loadDocs = async (text) => {
+    if (docs.ws !== workspace) Object.assign(docs, { text: '', ws: workspace, read: [] });
+    if (CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' || mode === 'chat' || !workspace || (!docs.text && (isTalk(text) || sumInSearch(text)))) return;
+    const r = await srv.projectDocsFor(workspace, cliDocsBudget(model));
+    docs.text = r.text;
+    const fresh = r.read.filter((f) => !docs.read.includes(f));
+    if (!fresh.length) return;
+    docs.read.push(...fresh);
+    console.log(`  ${C.accent}●${C.reset} ${C.bold}${C.text}Read First${C.reset} ${C.accentSoft}${fresh.join(', ')}${C.reset}`);
+  };
   const logNotes = async (text, stopped) => {
     if (!notesVault() || !workspace) return;
     const log = cliTurnLogs.flat();
@@ -4092,7 +4118,7 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
     const extraFoldersLine = rec?.session?.addedFolders?.length ? `Extra folders added to this chat (you may read files inside them with full paths): ${rec.session.addedFolders.join(', ')}.` : '';
     const styleLine = OUTPUT_STYLES[cliStyle] || '';
-    const extras = [modeLine, cm?.body, helpersLine, team, memText, notes.brief, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
+    const extras = [modeLine, cm?.body, helpersLine, team, memText, notes.brief, mode === 'chat' ? '' : docs.text, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
     return `You are Comedy Harness CLI, an expert AI coding & research agent.
 Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}${pcEnv}
 ${srv.settings.permissions?.askBeforeDownload !== false
@@ -4499,6 +4525,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     if (hookNotes.length) turn.content = `${turn.content}\n\n[Note from the user's hooks, for this message:\n${hookNotes.join('\n\n').slice(0, 8000)}]`;
     await loadNotes(typed);
+    await loadDocs(typed);
     cliTurnLogs = [];
     cliReact = isJob(mode) && !(await cliCanTools(turnModel)); // this turn's model: native tools, or the ReAct JSON protocol
     const sysPrompt = sysPromptFor(typed, turn.heard, turnModel);
@@ -5813,6 +5840,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           env.vimRef?.set?.(next);
           return say(next ? 'Vim keys on (Esc for normal mode).' : 'Vim keys off.');
         }
+        case '/tetris': {
+          const line = await cliTetris();
+          return say(line);
+        }
         case '/joke':
           return say(plainJoke(srv.settings.language));
       }
@@ -6164,7 +6195,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     vimNormal,
     fast: !!cliNormalModel || cliEffortSet === 'off',
   });
+  const turnRuns = () => !!turnAc && !turnAc.signal.aborted;
   process.stdin.on('keypress', (ch, key) => {
+    if (replTty && !atPrompt && !cliAsking && key?.ctrl && key.name === 't' && turnRuns()) { cliTetris(turnRuns).then((line) => { if (line && !line.startsWith('Tetris:')) console.log(`\n${C.dim}${line}${C.reset}`); }); return; }
     if (atPrompt && replTty && key?.name === 'tab' && key?.shift) {
       mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
       rec.session.mode = mode;
@@ -6220,6 +6253,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (!turnAc || turnAc.signal.aborted) { longText = false; goesOn = false; return; }
     const part = longText || goesOn;
     if (l.trim() === '"""') { longText = !longText; return; }
+    if (!part && replTty && l.trim() === '/tetris') { liveLines.push(l); cliTetris(turnRuns); return; }
     goesOn = !longText && /\\$/.test(l);
     if (part || goesOn) return;
     const d = parseDelivery(l) || (typedLive && joinsJob({ text: l, mode, when: srv.settings.midJobSend }) ? { kind: 'message', text: l.trim() } : null);

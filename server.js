@@ -49,9 +49,11 @@ import { mcpAuthInfo, forgetFailure, mcpPrompts, mcpGetPrompt } from './lib/mcps
 import { createOAuth } from './lib/mcpoauth.js';
 import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, parseEnvText, parseHeaderText, needsPerson, slugOf, mcpNameFromUrl, mcpNameFromCommand, mcpRemoteFromCommand, probeMcpUrl, setSessionMcpServers } from './lib/mcpservers.js';
 import { mcpLinkNote } from './public/lookup.js';
+import { sumInSearch, sumInSearchText } from './public/calc.js';
 import { setNumberLang } from './public/numbers.js';
 import { obsidianTools, useRea } from './lib/obsidian.js';
 import { writeShipFiles, shipState, detectApp } from './lib/ship.js';
+import { projectDocs, folderDocsHint } from './lib/projectdocs.js';
 import { scanTree, skipDirReason, LARGE_FILE, fmtSize } from './lib/scan.js';
 import { findHere } from './lib/findfiles.js';
 import { searchHere } from './lib/searchfiles.js';
@@ -2539,6 +2541,18 @@ function instructionsFor(workspace) {
   const main = files.find((r) => r.scope === 'workspace' && !r.paths);
   return { name: main?.name || 'customizations', content: clip(parts.join('\n\n'), 24000) };
 }
+// The folder's Markdown files for an AI that starts to work on it (lib/projectdocs.js): a hand-off, the README, notes. The
+// rules files are left out, they are in the instructions already.
+async function projectDocsFor(workspace, chars) {
+  const ws = String(workspace || ''); if (!ws) return { text: '', read: [], others: [] };
+  return projectDocs(ws, { chars: Math.min(24000, Math.max(1200, Number(chars) || 9600)), trusted: workspaceTrusted(ws), skip: rulesOf(ws).map((r) => r.path).filter(Boolean) }).catch(() => ({ text: '', read: [], others: [] }));
+}
+const docsNamed = new Map(); // chat -> the sub-folders whose Markdown files it was told about
+function docsHint(sessionId, ws, touched) {
+  if (!sessionId) return '';
+  if (!docsNamed.has(sessionId)) { docsNamed.set(sessionId, new Set()); if (docsNamed.size > 300) docsNamed.delete(docsNamed.keys().next().value); }
+  return folderDocsHint(ws, touched, docsNamed.get(sessionId));
+}
 function discoverCustomizations(workspace) {
   const disabled = new Set(settings.customizations?.disabledSkills || []);
   const mdSkills = [];
@@ -3180,7 +3194,7 @@ function finishToolOutput(toolName, args, raw, ws, sessionId) {
     } catch { text = clip(text); }
   }
   const touched = ['list_dir', 'read_file', 'write_file', 'edit_file', 'multi_edit', 'search_files', 'find_files'].includes(toolName) ? (args?.path || (toolName === 'list_dir' ? '.' : '')) : '';
-  if (touched) text += (workspaceTrusted(ws) ? folderRules(sessionId, ws, touched, rulesOf(ws).filter((r) => r.paths)) : '') + skillPathHints(sessionId, ws, touched);
+  if (touched) text += (workspaceTrusted(ws) ? folderRules(sessionId, ws, touched, rulesOf(ws).filter((r) => r.paths)) : '') + skillPathHints(sessionId, ws, touched) + docsHint(sessionId, ws, touched);
   return text;
 }
 // A guide made for some files ("paths:" in its front matter) is pointed to the first time a chat touches one.
@@ -3939,6 +3953,9 @@ const tools = {
 
   async web_search({ query, type } = {}, _ws, ctx) {
     if (!query) throw new Error('query is required');
+    // A sum ("236x231 equals") is worked out here, not looked up: small models search for one all the same.
+    const sum = type ? null : sumInSearch(query);
+    if (sum) return sumInSearchText(sum);
     // Pictures (references for a design, what something looks like): an image search in the built-in browser, its
     // results page photographed for a model that can see (lib/browsersearch.js).
     if (/^(images?|pictures?|photos?)$/i.test(String(type || '').trim())) {
@@ -6127,6 +6144,7 @@ async function handleApi(req, res, url) {
     const guides = cust.skills.filter((k) => k.enabled && k.autoinvoke !== false).map((k) => ({ name: k.name, description: String(k.description || '').slice(0, 200) }));
     return send(res, 200, { name: instr.name, content: instr.content, guides });
   }
+  if (p === '/api/fs/project-docs' && m === 'POST') { const { workspace, chars } = await readBody(req); return send(res, 200, await projectDocsFor(workspace, chars)); }
   // ---- The preview address of a chat's folder (pages the AI builds are opened there; see startPreviewServer)
   // ---- Automations (run by the server: runAutomationNow)
   if (p === '/api/automations' && m === 'GET') return send(res, 200, { automations: automationsView() });
@@ -7270,6 +7288,7 @@ export {
   ollamaDelete,
   ollamaUnload,
   instructionsFor,
+  projectDocsFor,
   agentsFor,
   createHelperWorktree,
   finishHelperWorktree,

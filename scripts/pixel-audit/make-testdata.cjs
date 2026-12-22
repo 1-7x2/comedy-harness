@@ -41,6 +41,13 @@ const vision = {
   ],
 };
 fs.writeFileSync(path.join(out, 'sessions', vision.id + '.json'), JSON.stringify(vision, null, 2));
+// A finished chess game (Morphy's Opera Game) for the game review.
+const chess = import('../../public/chess/game.js').then((G) => {
+  const g = G.startGame(G.newGame({ color: 'w', time: '0' }));
+  'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#'.split(' ').forEach((m, i) => G.play(g, m, i % 2 ? 'model' : 'user'));
+  const chat = { ...plan, id: 'tchess-0001', title: 'Chess test', todos: [], updated: now - 20e3, messages: [{ role: 'user', content: '/chess', ts: now - 900e3 }, { role: 'event', kind: 'chess', content: 'Chess game', ts: now - 899e3, chess: g }] };
+  fs.writeFileSync(path.join(out, 'sessions', chat.id + '.json'), JSON.stringify(chat, null, 2));
+});
 // settings: copy the user's (minus nothing secret is needed; keys live server-side, so drop them)
 try {
   const st = JSON.parse(fs.readFileSync(path.join(src, 'settings.json'), 'utf8'));
@@ -61,4 +68,4 @@ try {
   ] };
   fs.writeFileSync(path.join(out, 'settings.json'), JSON.stringify(st, null, 2));
 } catch (e) { console.log('settings not copied', e.message); }
-console.log('ok', fs.readdirSync(path.join(out, 'sessions')));
+chess.then(() => console.log('ok', fs.readdirSync(path.join(out, 'sessions'))));

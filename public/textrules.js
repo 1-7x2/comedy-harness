@@ -298,13 +298,15 @@ export function sumOnly(text) {
   if (detectLang(s) === 'de') return true; // (every German noun has a capital letter)
   return !s.split(/(?<=[.!?。])\s+/).some((part) => part.split(/\s+/).slice(1).some((w) => !AMOUNT.test(w) && !CURRENCY_CODE.test(w) && (/^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d/u.test(w))));
 }
+const MATH_TOKEN = /^[(\[]*(?:\d[\d.,]*(?:x\d[\d.,]*)+|0x[\da-f]+|0b[01]+|\d+(?:st|nd|rd|th)|\d*[a-z](?:[²³]|\^\d+)|(?=\S*[-+*/^=÷×])(?:\d*[a-z](?![a-z])|[\d.,()+*/^=÷×²³-])+)[)\].,?!=]*$/i;
 export function needsFacts(text) {
   const s = String(text || '').replace(/[’']/g, '').trim();
   if (!s || s.length > 400 || /```|https?:\/\//.test(s)) return false;
   if (!FACT_ASK.test(s) || sumOnly(s)) return false;
   const words = s.split(/\s+/);
   // A name: a capitalized or mixed-case word that is not the first word, or a word with a digit glued to letters.
-  const named = words.slice(1).some((w) => /^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d|\d\p{L}/u.test(w));
+  // (a sum is no name: "236x231", "2x+3=11", "3x^2", "0xff", "10th", "45°")
+  const named = words.slice(1).filter((w) => !MATH_TOKEN.test(w)).some((w) => /^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d|\d\p{L}/u.test(w));
   if (ABOUT_ME.test(s) && !named) return false;
   return named || FACT_SUBJECT.test(s);
 }

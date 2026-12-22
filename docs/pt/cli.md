@@ -34,6 +34,7 @@ O `comedy` é o mesmo agente em um terminal, e agora bem mais parecido com o app
 - Mais comandos no shell: `comedy trust [list|status|session|restrict|revoke] [path]` (quais pastas podem carregar a própria configuração), `comedy ci-init` (um workflow do GitHub para o `/comedy` em issues e pull requests), `comedy sessions --archived`.
 - Seus próprios agentes auxiliares e o `isolation: "worktree"` também funcionam no `delegate_task` da CLI. `--title "<name>"` dá um nome a uma nova conversa.
 - A Anthropic e a API Responses agora funcionam na CLI (antes, os resultados das ferramentas de uma resposta voltavam como mensagens separadas, o que a Anthropic recusa).
+- **Tetris enquanto espera**: pressione Ctrl+T enquanto uma resposta é escrita, ou digite `/tetris`. O jogo para quando a resposta está pronta ou a IA pergunta algo, e nada da resposta se perde. A janela precisa de 42 colunas e 23 linhas.
 - `comedy upgrade` atualiza o próprio Comedy Harness (só quando o `main` no GitHub é mais novo e está todo verde; a pasta do código-fonte precisa estar no `main` sem nada pendente de commit). `comedy acp` o executa como um agente ACP para uma IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` conecta as IDEs deste PC. `/offline` lista o que não funciona sem internet; o banner diz “offline” quando não há conexão.
 - **Rastro de Raciocínio**: `/trace` mostra o que a IA pensou, fez e viu no último turno; `/trace save [file]` e `comedy run "…" --trace run.jsonl` gravam como JSON Lines.
 
@@ -43,7 +44,7 @@ O `comedy` é o mesmo agente em um terminal, e agora bem mais parecido com o app
 
 Para a tabela completa de cada comando, seus outros nomes e onde cada um funciona (app, terminal ou IDE), veja [Comandos de barra](commands.md).
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, e `!command` (veja [`!command`, tags, branches, handoff e exportação](#command-tags-branches-handoff-and-export))
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/tetris` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, e `!command` (veja [`!command`, tags, branches, handoff e exportação](#command-tags-branches-handoff-and-export))
 
 Também no app:
 

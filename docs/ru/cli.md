@@ -34,6 +34,7 @@
 - Ещё команды из оболочки: `comedy trust [list|status|session|restrict|revoke] [path]` (какие папки могут загружать собственную настройку), `comedy ci-init` (рабочий процесс GitHub для `/comedy` в задачах и пул-реквестах), `comedy sessions --archived`.
 - Ваши собственные агенты-помощники и `isolation: "worktree"` работают и в `delegate_task` CLI. `--title "<name>"` называет новый чат.
 - Anthropic и Responses API теперь работают в CLI (результаты инструментов из одного ответа раньше возвращались отдельными сообщениями, что Anthropic отвергает).
+- **Тетрис, пока вы ждёте**: нажмите Ctrl+T, пока пишется ответ, или введите `/tetris`. Игра останавливается, когда ответ готов или ИИ о чём-то спрашивает, и из ответа ничего не теряется. Окну нужно 42 столбца и 23 строки.
 - `comedy upgrade` обновляет сам Comedy Harness (только когда `main` на GitHub новее и всё зелёное; папка с исходниками должна быть на `main` без незафиксированных изменений). `comedy acp` запускает его как агента ACP для IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` подключает IDE на этом ПК. `/offline` перечисляет то, что не будет работать без интернета; баннер пишет «offline», когда его нет.
 - **Ход Рассуждений**: `/trace` показывает, что ИИ думал, делал и видел в последнем ходе; `/trace save [file]` и `comedy run "…" --trace run.jsonl` записывают его в формате JSON Lines.
 
@@ -43,7 +44,7 @@
 
 Полную таблицу всех команд, их других имён и того, где каждая работает (приложение, терминал или IDE), смотрите на странице [Слэш-команды](commands.md).
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …` и `!command` (см. [`!command`, теги, ветки, передача и экспорт](#command-tags-branches-handoff-and-export))
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/tetris` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …` и `!command` (см. [`!command`, теги, ветки, передача и экспорт](#command-tags-branches-handoff-and-export))
 
 Ещё в приложении:
 

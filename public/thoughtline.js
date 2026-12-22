@@ -8,7 +8,7 @@
 // The tools whose calls are steps of the line; any other tool keeps its card in the chat.
 export const LINE_TOOLS = new Set(['web_search', 'web_fetch']);
 // What the app looks up by itself (events in the chat) that belongs in the line.
-export const LINE_EVENTS = new Set(['search', 'fetch', 'recall', 'pictures', 'notes']);
+export const LINE_EVENTS = new Set(['search', 'fetch', 'recall', 'pictures', 'notes', 'docs']);
 
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // The results of a search, as the models get them: "[1] Title", the address, the text under it.
@@ -75,7 +75,7 @@ export function messageSteps(m, { result = () => null, running = false, thought 
     const state = m.pending ? (running ? 'run' : 'bad') : m.ok === false ? 'bad' : 'done';
     if (m.kind === 'search') return [{ kind: 'search', state, title: m.lookup && !m.pending ? m.content : '', query: m.query || '', sites: sitesIn(m.summary), detail: m.summary }];
     if (m.kind === 'fetch') return [{ kind: 'read', state, title: m.pending ? '' : m.content, arg: m.url, sites: pageRead(m.url, m.summary), detail: m.summary }];
-    return [{ kind: 'look', state, title: m.content, icon: m.kind, detail: m.summary }];
+    return [{ kind: 'look', state, title: m.content, icon: m.kind, detail: m.summary, ...(m.kind === 'docs' ? { docs: true } : {}) }];
   }
   const steps = [];
   const text = thought ?? m.reasoning;
@@ -85,7 +85,7 @@ export function messageSteps(m, { result = () => null, running = false, thought 
     const r = result(tc); const a = tc.args || {};
     const state = !r ? (running ? 'run' : 'bad') : r.ok === false || r.skipped ? 'bad' : 'done';
     const out = String(r?.content || '');
-    if (tc.name === 'web_search') steps.push({ kind: 'search', state, query: String(a.query || ''), sites: sitesIn(out), detail: out, ms: r?.ms });
+    if (tc.name === 'web_search') steps.push({ kind: 'search', state, query: String(a.query || ''), sites: sitesIn(out), detail: out, ms: r?.ms, ...(out.startsWith('Not searched: this is a sum') ? { sum: true } : {}) }); // (public/calc.js sumInSearchText)
     else steps.push({ kind: 'read', state, sites: pageRead(a.url, out), detail: out, ms: r?.ms, arg: String(a.url || '') });
   }
   return steps;
@@ -117,6 +117,7 @@ const STEP_ICON = { thought: 'tick', search: 'search', read: 'globe', look: 'sea
 export function stepTitle(s, T) {
   if (s.title) return { text: s.title, own: s.kind !== 'thought' };
   if (s.kind === 'search' && s.state === 'run') return { text: T('Searching the web for “{0}”', (s.query || '').slice(0, 120)), own: true };
+  if (s.sum) return { text: T('Worked out “{0}” with the calculator', (s.query || '').slice(0, 120)), own: true };
   if (s.kind === 'search') return { text: s.query ? T('Searched the web for “{0}”', s.query.slice(0, 120)) : T('Searched the web'), own: true };
   if (s.kind === 'read') return { text: s.state === 'bad' ? T('Couldn’t open {0}', s.sites?.[0]?.host || s.arg || '') : s.state === 'run' ? T('Opening {0}', s.sites?.[0]?.host || s.arg || '') : T('Sources read'), own: true };
   return { text: '', own: true };
@@ -125,14 +126,14 @@ export function stepHtml(s, id, c) {
   const { esc, T, ic } = c;
   const t = stepTitle(s.pages ? { ...s, title: '' } : s, T);
   const typing = !!s.typing;
-  const mark = s.state === 'run' ? (c.spin?.() || '<span class="spin"></span>') : ic(s.state === 'bad' ? 'x' : s.icon && s.kind === 'action' ? s.icon : STEP_ICON[s.kind] || 'tick');
+  const mark = s.state === 'run' ? (c.spin?.() || '<span class="spin"></span>') : ic(s.state === 'bad' ? 'x' : s.sum ? 'calc' : s.docs ? 'file' : s.icon && s.kind === 'action' ? s.icon : STEP_ICON[s.kind] || 'tick');
   const head = s.tool
     ? `<div class="tl-title"><span class="tl-tool notranslate">${esc(s.tool)}</span> <span class="tl-args notranslate">${esc(s.args || '')}</span></div>`
     : t.text ? `<div class="tl-title${s.kind === 'thought' ? ' notranslate' : ''}${typing && !s.body ? ' typing-live' : ''}">${esc(t.text)}</div>` : '';
   const body = s.body ? `<div class="think-body${s.plain ? ' plain' : ' md'} notranslate${typing ? ' typing-live' : ''}">${s.plain ? esc(s.body) : c.md(s.body)}</div>` : '';
   // What came back, for who wants to read it: closed until it is clicked.
   const pages = s.pages || [s];
-  const detail = s.kind === 'result' || s.state === 'run' ? '' : pages.filter((p) => String(p.detail || '').trim()).map((p) => `<details class="tl-more"><summary>${esc(p.kind === 'read' && p.state !== 'bad' ? T('What It Read') : T('What It Found'))}${s.pages ? ` <span class="notranslate">· ${esc(p.sites?.[0]?.host || '')}</span>` : ''}</summary><div class="think-body plain notranslate">${esc(String(p.detail).length > 6000 ? `${String(p.detail).slice(0, 6000)}\n…` : p.detail)}</div></details>`).join('');
+  const detail = s.kind === 'result' || s.state === 'run' ? '' : pages.filter((p) => String(p.detail || '').trim()).map((p) => `<details class="tl-more"><summary>${esc((p.kind === 'read' || p.docs) && p.state !== 'bad' ? T('What It Read') : T('What It Found'))}${s.pages ? ` <span class="notranslate">· ${esc(p.sites?.[0]?.host || '')}</span>` : ''}</summary><div class="think-body plain notranslate">${esc(String(p.detail).length > 6000 ? `${String(p.detail).slice(0, 6000)}\n…` : p.detail)}</div></details>`).join('');
   const ms = typeof s.ms === 'number' && c.time ? `<span class="tl-ms notranslate">${esc(c.time(s.ms))}</span>` : '';
   return `<div class="tl-step k-${esc(s.kind)} ${esc(s.state)}"><span class="tl-mark">${mark}</span><div class="tl-main">${head}${ms}${body}${sitesHtml(s.sites, id, c)}${detail}${s.flag || ''}</div></div>`;
 }
@@ -144,9 +145,9 @@ export const lineFacts = (steps, T) => {
 export function lineTitle(steps, { live = false, T }) {
   const last = steps.at(-1);
   if (live) return (last?.state === 'run' && last.kind !== 'thought' && stepTitle(last, T).text) || T('Thinking'); // (the shimmer ends it with …)
-  const thought = steps.some((s) => s.kind === 'thought'); const web = steps.some((s) => s.kind !== 'thought');
-  if (steps.length === 1 && web) return stepTitle(last, T).text;
-  return thought && web ? T('Thinking and Search') : thought ? T('Thought Process') : T('Searched the web');
+  const thought = steps.some((s) => s.kind === 'thought'); const web = steps.some((s) => s.kind !== 'thought' && !s.sum && !s.docs);
+  if (steps.length === 1 && !thought) return stepTitle(last, T).text;
+  return thought && web ? T('Thinking and Search') : thought ? T('Thought Process') : web ? T('Searched the web') : stepTitle(last, T).text;
 }
 // cache: a Map the caller keeps. The block is drawn again with every word of the answer under it, and a long search turn
 // has a hundred kilobytes of results in it: a step that is done is drawn once.
@@ -161,5 +162,5 @@ export function lineHtml(steps, { key, open = false, live = false, cache = null,
     return html;
   };
   const web = steps.some((s) => s.kind !== 'thought');
-  return `<details class="tl${live ? ' live' : ''}" data-tl="${esc(key)}"${open ? ' open' : ''}><summary>${ic(steps.some((s) => s.kind === 'thought') || live ? 'bulb' : 'search')}<span class="tl-head${live ? ' shimmer' : ''}">${esc(lineTitle(steps, { live, T }))}</span>${steps.length > 1 || web ? `<span class="tl-facts">${esc(lineFacts(steps, T))}</span>` : ''}${ic('chev', 'tl-chev')}</summary><div class="tl-list">${steps.map(draw).join('')}</div></details>`;
+  return `<details class="tl${live ? ' live' : ''}" data-tl="${esc(key)}"${open ? ' open' : ''}><summary>${ic(steps.some((s) => s.kind === 'thought') || live ? 'bulb' : steps.every((s) => s.docs) ? 'file' : steps.every((s) => s.sum) ? 'calc' : 'search')}<span class="tl-head${live ? ' shimmer' : ''}">${esc(lineTitle(steps, { live, T }))}</span>${steps.length > 1 || web ? `<span class="tl-facts">${esc(lineFacts(steps, T))}</span>` : ''}${ic('chev', 'tl-chev')}</summary><div class="tl-list">${steps.map(draw).join('')}</div></details>`;
 }

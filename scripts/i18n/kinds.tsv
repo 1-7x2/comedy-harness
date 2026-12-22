@@ -61,3 +61,5 @@ typed 4829
 talk 4873 4874 4875 4876 4877
 # The two GitHub App pages of ComedyAgent (roadmap item 100): short texts that talk
 talk 4892 4893 4895 4896 4903 4906
+# Tetris while a reply is written, what was read before starting, and the new chess ratings
+talk 4917 4918 4919 4925 4929 4930 4936

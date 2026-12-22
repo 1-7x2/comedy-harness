@@ -119,12 +119,18 @@ const FUNCS = {
   abs: (c, x) => (cmp(x, ZERO) < 0 ? neg(x) : x),
   sin: (c, x) => clean(Math.sin(rad(c, x))), cos: (c, x) => clean(Math.cos(rad(c, x))),
   tan: (c, x) => { const r = rad(c, x); if (Math.abs(Math.cos(r)) < 1e-15) throw new Error('tan is undefined at that angle'); return clean(Math.tan(r)); },
-  asin: (c, x) => clean(deg(c, Math.asin(toF(x)))), acos: (c, x) => clean(deg(c, Math.acos(toF(x)))), atan: (c, x) => clean(deg(c, Math.atan(toF(x)))),
-  sinh: (c, x) => Math.sinh(toF(x)), cosh: (c, x) => Math.cosh(toF(x)), tanh: (c, x) => Math.tanh(toF(x)),
+  asin: (c, x) => clean(deg(c, inside(Math.asin(toF(x)), 'asin', 'from -1 to 1'))), acos: (c, x) => clean(deg(c, inside(Math.acos(toF(x)), 'acos', 'from -1 to 1'))), atan: (c, x) => clean(deg(c, Math.atan(toF(x)))),
+  sec: (c, x) => { const k = Math.cos(rad(c, x)); if (Math.abs(k) < 1e-15) throw new Error('sec is undefined at that angle'); return clean(1 / k); },
+  csc: (c, x) => { const k = Math.sin(rad(c, x)); if (Math.abs(k) < 1e-15) throw new Error('csc is undefined at that angle'); return clean(1 / k); },
+  cot: (c, x) => { const r = rad(c, x); if (Math.abs(Math.sin(r)) < 1e-15) throw new Error('cot is undefined at that angle'); return clean(Math.cos(r) / Math.sin(r)); },
+  sinh: (c, x) => fromF(Math.sinh(toF(x))), cosh: (c, x) => fromF(Math.cosh(toF(x))), tanh: (c, x) => Math.tanh(toF(x)),
+  asinh: (c, x) => clean(Math.asinh(toF(x))), acosh: (c, x) => clean(inside(Math.acosh(toF(x)), 'acosh', '1 or more')), atanh: (c, x) => clean(inside(Math.atanh(toF(x)), 'atanh', 'between -1 and 1')),
   ln: (c, x) => { if (cmp(x, ZERO) <= 0) throw new Error('ln needs a positive number'); return clean(Math.log(toF(x))); },
   log: (c, x, b) => { if (cmp(x, ZERO) <= 0) throw new Error('log needs a positive number'); return clean(b ? Math.log(toF(x)) / Math.log(toF(b)) : Math.log10(toF(x))); },
   log10: (c, x) => FUNCS.log(c, x), log2: (c, x) => FUNCS.log(c, x, Q(2n)),
-  exp: (c, x) => Math.exp(toF(x)),
+  exp: (c, x) => fromF(Math.exp(toF(x))),
+  sign: (c, x) => Q(BigInt(cmp(x, ZERO))), trunc: (c, x) => (cmp(x, ZERO) < 0 ? FUNCS.ceil(c, x) : FUNCS.floor(c, x)),
+  hypot: (c, ...xs) => pow(xs.reduce((s, x) => add(s, mul(x, x)), ZERO), Q(1n, 2n)),
   floor: (c, x) => (isQ(x) ? Q(x.n / x.d - (x.n < 0n && x.n % x.d !== 0n ? 1n : 0n)) : Math.floor(x)),
   ceil: (c, x) => neg(FUNCS.floor(c, neg(x))),
   round: (c, x, places) => { const p = places ? Number(toF(places)) : 0; const k = pow(Q(10n), Q(BigInt(p))); const y = add(mul(x, k), Q(1n, 2n)); return div(FUNCS.floor(c, y), k); },
@@ -136,8 +142,18 @@ const FUNCS = {
   npr: (c, n, k) => { const N = intArg(n, 'Permutations'); const K = intArg(k, 'Permutations'); if (K < 0n || K > N) return ZERO; let r = 1n; for (let i = 0n; i < K; i++) r *= N - i; return Q(r); },
   factorial: (c, x) => factorial(x),
   mean: (c, ...xs) => div(xs.reduce(add), Q(BigInt(xs.length))), avg: (c, ...xs) => FUNCS.mean(c, ...xs), average: (c, ...xs) => FUNCS.mean(c, ...xs), sum: (c, ...xs) => xs.reduce(add),
+  product: (c, ...xs) => xs.reduce(mul),
+  // (as in a spreadsheet: stdev and var of a sample, stdevp and varp of a whole population)
+  var: (c, ...xs) => { if (xs.length < 2) throw new Error('var needs at least two numbers'); return spread(xs, xs.length - 1); }, varp: (c, ...xs) => spread(xs, xs.length),
+  stdev: (c, ...xs) => pow(FUNCS.var(c, ...xs), Q(1n, 2n)), stdevp: (c, ...xs) => pow(FUNCS.varp(c, ...xs), Q(1n, 2n)),
   median: (c, ...xs) => { const s = [...xs].sort(cmp); const m = s.length >> 1; return s.length % 2 ? s[m] : div(add(s[m - 1], s[m]), Q(2n)); },
 };
+// The other names people write for them.
+Object.assign(FUNCS, { arcsin: FUNCS.asin, arccos: FUNCS.acos, arctan: FUNCS.atan, cosec: FUNCS.csc, arcsinh: FUNCS.asinh, arccosh: FUNCS.acosh, arctanh: FUNCS.atanh });
+const INVERSE = { sin: 'asin', cos: 'acos', tan: 'atan', sinh: 'asinh', cosh: 'acosh', tanh: 'atanh' }; // sin^-1(x)
+function inside(x, name, range) { if (Number.isNaN(x)) throw new Error(`${name} needs a number ${range}`); return fromF(x); }
+// The mean of the squared distances from the mean, over n.
+function spread(xs, n) { const m = div(xs.reduce(add), Q(BigInt(xs.length))); return div(xs.reduce((s, x) => { const d = sub(x, m); return add(s, mul(d, d)); }, ZERO), Q(BigInt(n))); }
 function modulo(a, b) { if (isZero(b)) throw new Error('Division by zero is undefined'); const q = FUNCS.floor(null, div(a, b)); return sub(a, mul(b, q)); }
 const CONSTS = { pi: Math.PI, tau: 2 * Math.PI, e: Math.E, phi: (1 + Math.sqrt(5)) / 2 };
 
@@ -201,13 +217,21 @@ function parse(src, ctx) {
     if (t.t === 'num') return P(parseNumber(t.v));
     if (t.t === 'op' && t.v === '(') { const v = expr(); eat(')'); return v; }
     if (t.t === 'id') {
-      if (FUNCS[t.v]) {
-        let args;
+      if (ctx.values && t.v in ctx.values) return P(ctx.values[t.v]);
+      if (Object.hasOwn(FUNCS, t.v)) {
+        let args; let name = t.v; let power = null;
+        if (isOp('^')) { // "sin^2(30)" is the square of it, "sin^-1(0.5)" the way back
+          i++; const minus = isOp('-'); if (minus) i++;
+          if (peek()?.t !== 'num') throw new Error(`Expected a number after “${t.v}^”`);
+          power = parseNumber(toks[i++].v); if (minus) power = neg(power);
+          if (INVERSE[name] && cmp(power, Q(-1n)) === 0) { name = INVERSE[name]; power = null; }
+        }
         if (isOp('(')) { i++; args = []; if (!isOp(')')) { args.push(expr()); while (isOp(',')) { i++; args.push(expr()); } } eat(')'); }
         else args = [unary()]; // "sqrt 16", "sin 30"
         if (!args.length) throw new Error(`${t.v} needs a value`);
-        if (/^a?(sin|cos|tan)$/.test(t.v)) ctx.trig = true;
-        return P(FUNCS[t.v](ctx, ...args.map((a) => konst(a, t.v))));
+        if (/^(?:a|arc)?(sin|cos|tan)$|^(?:sec|csc|cosec|cot)$/.test(name)) ctx.trig = true;
+        const value = FUNCS[name](ctx, ...args.map((a) => konst(a, t.v)));
+        return P(power ? pow(value, power) : value);
       }
       if (t.v in CONSTS && !(t.v === 'e' && ctx.variable === 'e')) return P(CONSTS[t.v]);
       if (/^[a-z]$/.test(t.v) && ctx.allowVar) { if (ctx.variable && ctx.variable !== t.v) throw new Error('I can only solve for one unknown at a time'); ctx.variable = t.v; return [ZERO, ONE]; }
@@ -248,12 +272,14 @@ function normalize(raw) {
   s = s.replace(/[×⋅·∙✕]/g, '*').replace(/[÷∕]/g, '/').replace(/[−–—]/g, '-').replace(/²/g, '^2').replace(/³/g, '^3').replace(/π/g, ' pi ').replace(/√\s*\(/g, 'sqrt(').replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/°/g, ' degrees ').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≠/g, '!=');
   s = s.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?![\d.]*\d)/g, (m) => m.replace(/\./g, '')) // 1.500.000: two points are never a decimal
     .replace(/(?:[$€£¥₹]|\brp\.?\s*|\busd\s*)(?=\d)/g, '');
+  // 0xff, 0b1010 and 0o17 are numbers in another base ("0x10" stays 0 times 10, unless a letter says it is hexadecimal)
+  s = s.replace(/\b0x(?=[\da-f]*[a-f])[\da-f]+\b|\b0b[01]+\b|\b0o[0-7]+\b/g, (m) => String(BigInt(m))).replace(/\|([^|]+)\|/g, 'abs($1)');
   s = wordsToNumbers(s);
   s = s.replace(/(\d)\s*x\s*(?=\d)/g, '$1 * ').replace(/(\d)\s*:\s*(?=\d)/g, '$1 / ');
   return s.replace(/\s+/g, ' ').trim();
 }
 const LEAD = /^(?:(?:hey|hi|ok|okay|so|please|pls|um|uh|well|and|also|then|now|quick question|quick)[,:]?\s+)*(?:can you |could you |would you |will you |i need to |i want to |help me |let's |lets )?(?:please )?(?:(?:tell me |show me |give me )?(?:what(?:'s| is| are| does| would| will)|whats|how much (?:is|are|does|would)|how many (?:is|are)?)|calculate|calc|compute|evaluate|work out|figure out|find|solve|simplify|determine|tell me|give me|do)\b[: ]*(?:the (?:value|result|answer) (?:of|to|for) )?(?:for me )?/;
-const TAIL = /(?:\s*(?:\?|=|equals?|equal to|is equal to|come to|comes to|make|makes)\s*\??)+$|\s*(?:please|pls|thanks|thank you|ty)\s*[.!?]*$|\.+$|(?<![\d)])!+$/;
+const TAIL = /(?:\s*(?:\?|=|equals? to|equals?|is equal to|come to|comes to|make|makes)\s*\??)+$|\s*(?:please|pls|thanks|thank you|ty)\s*[.!?]*$|\.+$|(?<![\d)])!+$/;
 function strip(s) {
   let t = s; let prev;
   do { prev = t; t = t.replace(LEAD, '').replace(TAIL, '').trim(); } while (t !== prev);
@@ -269,6 +295,8 @@ function wordsToSymbols(text) {
   R(new RegExp(String.raw`\bmultiply ${N} (?:by|and|with|times) ${N}`, 'g'), '($1 * $2)');
   R(new RegExp(String.raw`\bdivide ${N} (?:by|into|with) ${N}`, 'g'), '($1 / $2)');
   R(/\b(?:sum|total) of ((?:-?\d+(?:\.\d+)?(?:\s*(?:,|and|\+|plus)\s*)+)+-?\d+(?:\.\d+)?)/g, (m, l) => `sum(${l.replace(/\s*(?:,\s*and|,|and|\+|plus)\s*/g, ', ')})`);
+  R(/\bproduct of ((?:-?\d+(?:\.\d+)?(?:\s*(?:,\s*and|,|and)\s*)){2,}-?\d+(?:\.\d+)?)/g, (m, l) => `product(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
+  R(new RegExp(String.raw`\bhypotenuse (?:of |for |with )?(?:a (?:right )?triangle )?(?:with )?(?:(?:sides|legs) )?(?:of )?${N} (?:and|by) ${N}`, 'g'), 'hypot($1, $2)');
   R(/\b(average|mean|median|avg) (?:of |for )?((?:-?\d+(?:\.\d+)?(?:\s*(?:,|and)\s*)+)+-?\d+(?:\.\d+)?)/g, (m, f, l) => `${f}(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
   R(/\b(gcd|gcf|hcf|greatest common (?:divisor|factor)|highest common factor|lcm|least common multiple|lowest common multiple) (?:of |for |between )?((?:-?\d+(?:\s*(?:,|and)\s*)+)+-?\d+)/g, (m, f, l) => `${/^l/.test(f) ? 'lcm' : 'gcd'}(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
   R(new RegExp(String.raw`\b(smallest|minimum|min|lowest) (?:of |from |among |between )?((?:${N}(?:\s*(?:,|and)\s*)+)+${N})`, 'g'), (m, f, l) => `min(${l.replace(/\s*(?:,\s*and|,|and)\s*/g, ', ')})`);
@@ -313,14 +341,42 @@ for (const group of [
   U('data', 1 / 8, 'bits', 'bit'), U('data', 1, 'bytes', 'byte', 'b'), U('data', 1024, 'kilobytes', 'kb', 'kilobyte'), U('data', 1024 ** 2, 'megabytes', 'mb', 'megabyte'), U('data', 1024 ** 3, 'gigabytes', 'gb', 'gigabyte'), U('data', 1024 ** 4, 'terabytes', 'tb', 'terabyte'),
   U('speed', 1, 'meters per second', 'm/s', 'mps'), U('speed', 1 / 3.6, 'kilometers per hour', 'km/h', 'kph', 'kmh', 'kmph'), U('speed', 0.44704, 'miles per hour', 'mph'), U('speed', 0.514444444, 'knots', 'knot', 'kn'), U('speed', 0.3048, 'feet per second', 'ft/s', 'fps'),
   U('area', 1, 'square meters', 'sq m', 'm2', 'sqm', 'square meter', 'square metres'), U('area', 0.09290304, 'square feet', 'sq ft', 'ft2', 'sqft', 'square foot'), U('area', 1e6, 'square kilometers', 'sq km', 'km2', 'square kilometer'), U('area', 2589988.110336, 'square miles', 'sq mi', 'square mile'), U('area', 4046.8564224, 'acres', 'acre'), U('area', 10000, 'hectares', 'ha', 'hectare'), U('area', 0.00064516, 'square inches', 'sq in', 'in2', 'square inch'),
+  U('length', 1e-6, 'micrometers', 'um', 'μm', 'µm', 'micrometer', 'micrometre', 'micrometres', 'microns', 'micron'), U('length', 1e-9, 'nanometers', 'nm', 'nanometer', 'nanometre', 'nanometres'), U('length', 149597870700, 'astronomical units', 'au', 'astronomical unit'), U('length', 9460730472580800, 'light years', 'ly', 'light year', 'light-years', 'light-year', 'lightyears', 'lightyear'),
+  U('data', 1024 ** 5, 'petabytes', 'pb', 'petabyte'),
+  U('pressure', 1, 'pascals', 'pa', 'pascal'), U('pressure', 100, 'hectopascals', 'hpa', 'hectopascal', 'millibars', 'mbar', 'millibar'), U('pressure', 1000, 'kilopascals', 'kpa', 'kilopascal'), U('pressure', 1e6, 'megapascals', 'mpa', 'megapascal'), U('pressure', 1e5, 'bars', 'bar'), U('pressure', 6894.757293168, 'psi', 'pounds per square inch'), U('pressure', 101325, 'atmospheres', 'atm', 'atmosphere'), U('pressure', 133.322387415, 'mmHg', 'mmhg', 'millimeters of mercury'),
+  U('power', 1, 'watts', 'w', 'watt'), U('power', 1000, 'kilowatts', 'kw', 'kilowatt'), U('power', 1e6, 'megawatts', 'mw', 'megawatt'), U('power', 745.699871582, 'horsepower', 'hp'),
+  U('force', 1, 'newtons', 'n', 'newton'), U('force', 1000, 'kilonewtons', 'kn force', 'kilonewton'), U('force', 4.4482216152605, 'pounds of force', 'lbf', 'pound of force'),
+  U('frequency', 1, 'hertz', 'hz'), U('frequency', 1000, 'kilohertz', 'khz'), U('frequency', 1e6, 'megahertz', 'mhz'), U('frequency', 1e9, 'gigahertz', 'ghz'),
+  U('energy', 3600, 'watt hours', 'wh', 'watt hour'), U('energy', 1000, 'kilojoules', 'kj', 'kilojoule'), U('energy', 1055.05585262, 'BTU', 'btu', 'btus'), U('energy', 1.602176634e-19, 'electronvolts', 'ev', 'electronvolt'),
   U('energy', 1, 'joules', 'j', 'joule'), U('energy', 4184, 'kilocalories', 'kcal', 'calories', 'cal', 'kilocalorie', 'calorie'), U('energy', 3.6e6, 'kilowatt hours', 'kwh', 'kilowatt hour'),
   U('temp', 1, 'Celsius', 'c', 'celsius', 'centigrade', 'degrees c', 'deg c'), U('temp', 1, 'Fahrenheit', 'f', 'fahrenheit', 'degrees f', 'deg f'), U('temp', 1, 'Kelvin', 'k', 'kelvin'),
 ]) for (const [name, unit] of group) UNITS.set(name, unit);
 const UNIT_RE = [...UNITS.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[/.]/g, '\\$&')).join('|');
+// Angles: "45 degrees in radians", "pi/4 radians to degrees", "how many degrees in 2 radians".
+const ANGLES = { degree: ['degrees', 180], deg: ['degrees', 180], radian: ['radians', Math.PI], rad: ['radians', Math.PI], gradian: ['gradians', 200], gon: ['gradians', 200], turn: ['turns', 1 / 2], revolution: ['turns', 1 / 2] };
+const ANGLE = String.raw`(degree|deg|radian|rad|gradian|gon|turn|revolution)s?`;
+function convertAngle(text) {
+  const s = text.replace(/\s+/g, ' ').trim();
+  let m = new RegExp(`^(?:convert |change |turn )?(.+?) ?${ANGLE} (?:to|in|into|as|=|equals?) (?:how many )?${ANGLE}$`).exec(s);
+  if (!m) { const h = new RegExp(`^how many ${ANGLE} (?:(?:are |is )?(?:there )?(?:in|per|make|makes)|is|are) (.+?) ?${ANGLE}$`).exec(s); if (h) m = [h[0], /^(?:a|an|one)$/.test(h[2]) ? '1' : h[2], h[3], h[1]]; }
+  if (!m) return null;
+  let v; try { v = konst(parse(wordsToSymbols(m[1]), { degrees: false }).left); } catch { return null; }
+  const [from, a] = ANGLES[m[2]]; const [to, b] = ANGLES[m[3]];
+  const x = toF(v); const y = Number(((x / a) * b).toPrecision(12));
+  const inPi = to === 'radians' && isQ(v) && from !== 'radians' ? mul(v, Q(1n, BigInt(a * 2) / 2n || 1n)) : null; // 45° is exactly π × 1/4
+  const how = from === 'turns' || to === 'turns' ? '1 turn = 360 degrees = 2π radians' : from === 'gradians' || to === 'gradians' ? '200 gradians = 180 degrees = π radians' : '180 degrees = π radians';
+  return { kind: 'conversion', input: `${fmtFloat(x)} ${from} to ${to}`, result: `${fmtFloat(y)} ${to}`, steps: [how, ...(inPi && from !== 'turns' ? [`Exactly π × ${fmt(inPi)}`] : []), `${fmtFloat(x)} ${from} = ${fmtFloat(y)} ${to}`], unit: { x, from, y, to } };
+}
 function convert(text) {
-  const s = text.replace(/\bdegrees?\b|°/g, ' ').replace(/\s+/g, ' ');
+  const angle = convertAngle(text); if (angle) return angle;
+  // "5 feet 10 inches to cm", "5'10\" in cm": two amounts of the same kind, added up in the smaller unit
+  const two = text.replace(/(\d)\s*'\s*(\d+(?:\.\d+)?)\s*(?:"|'')?/g, '$1 feet $2 inches ').replace(/\s+/g, ' ').replace(new RegExp(String.raw`(?<![\w.])(\d+(?:\.\d+)?) ?(${UNIT_RE}) (?:and )?(\d+(?:\.\d+)?) ?(${UNIT_RE})(?![\w/])`), (m, a, ua, b, ub) => {
+    const A = UNITS.get(ua); const B = UNITS.get(ub);
+    return A && B && A.dim === B.dim && A.dim !== 'temp' && A.f > B.f ? `${Number(((Number(a) * A.f) / B.f + Number(b)).toPrecision(12))} ${B.name}` : m;
+  });
+  const s = two.replace(/\bdegrees?\b|°/g, ' ').replace(/\s+/g, ' ').trim();
   let m = s.match(new RegExp(String.raw`^(?:convert |change |turn )?${N} ?(${UNIT_RE}) (?:to|in|into|as|=|equals?) (?:how many )?(${UNIT_RE})$`));
-  if (!m) { const h = s.match(new RegExp(String.raw`^how many (${UNIT_RE}) (?:are |is )?(?:there )?(?:in|per|make|makes|equal|equals) (?:a |an |one )?${N}? ?(${UNIT_RE})$`)); if (h) m = [h[0], h[2] ?? '1', h[3], h[1]]; }
+  if (!m) { const h = s.match(new RegExp(String.raw`^how many (${UNIT_RE}) (?:(?:are |is )?(?:there )?(?:in|per|make|makes|equal|equals)|is|are) (?:a |an |one )?${N}? ?(${UNIT_RE})$`)); if (h) m = [h[0], h[2] ?? '1', h[3], h[1]]; }
   if (!m) return null;
   const from = UNITS.get(m[2]); const to = UNITS.get(m[3]); const x = Number(m[1]);
   if (!from || !to || from.dim !== to.dim) return from && to ? { error: `${from.name} and ${to.name} measure different things, so one can't be converted to the other.` } : null;
@@ -336,8 +392,59 @@ function convert(text) {
 
 // ------------------------------------------------------------------ special questions
 function isPrime(n) { if (n < 2n) return false; if (n < 4n) return true; if (n % 2n === 0n || n % 3n === 0n) return false; for (let i = 5n; i * i <= n; i += 6n) if (n % i === 0n || n % (i + 2n) === 0n) return false; return true; }
+// Number bases: "255 in binary", "0xff to decimal", "1010 binary to decimal", "hex of 255", "ff in base 10".
+const BASES = { binary: 2, bin: 2, octal: 8, oct: 8, decimal: 10, dec: 10, denary: 10, hexadecimal: 16, hex: 16 };
+const BASE_WORD = String.raw`(binary|bin|octal|oct|decimal|dec|denary|hexadecimal|hex|base[- ]?\d{1,2})`;
+const BASE_NAMES = { 2: 'binary', 8: 'octal', 10: 'decimal', 16: 'hexadecimal' };
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
+export function convertBase(raw) {
+  const s = strip(String(raw || '').toLowerCase().replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/\s+/g, ' ').trim());
+  const NUMBER = String.raw`(-?(?:0x[\da-f]+|0b[01]+|0o[0-7]+|[\da-z]+))`;
+  let m = new RegExp(`^(?:convert |change |turn )?(?:${BASE_WORD} )?(?:number )?${NUMBER}(?: (?:in |from |as )?${BASE_WORD})?(?: number)? (?:to|in|into|as) ${BASE_WORD}(?: form| number| notation)?$`).exec(s);
+  if (!m) { const h = new RegExp(`^${BASE_WORD}(?: form| value| equivalent| representation| notation)? (?:of|for) ${NUMBER}$`).exec(s); if (h) m = [h[0], undefined, h[2], undefined, h[1]]; }
+  if (!m) return null;
+  const baseOf = (w) => (w ? BASES[w] || Number(/\d+/.exec(w)[0]) : 0);
+  let digits = m[2].replace(/^-/, ''); const minus = m[2].startsWith('-');
+  const to = baseOf(m[4]); let from = baseOf(m[1] || m[3]);
+  const pre = /^0([xbo])(?=[\da-f])/.exec(digits);
+  if (pre && (!from || from === { x: 16, b: 2, o: 8 }[pre[1]])) { from = { x: 16, b: 2, o: 8 }[pre[1]]; digits = digits.slice(2); }
+  if (!from) from = to === 10 && /^[01]{3,}$/.test(digits) ? 2 : /^\d+$/.test(digits) ? 10 : to !== 16 && /^[\da-f]+$/.test(digits) ? 16 : 0; // ("1010 to decimal" is binary)
+  if (from < 2 || from > 36 || to < 2 || to > 36 || digits.length > 200) return null;
+  let n = 0n;
+  for (const d of digits) { const k = DIGITS.indexOf(d); if (k < 0 || k >= from) return null; n = n * BigInt(from) + BigInt(k); }
+  const write = (b) => `${minus && n ? '-' : ''}${n.toString(b).toUpperCase()}`;
+  const named = (b) => BASE_NAMES[b] || `base ${b}`;
+  return { kind: 'number base', input: `${minus ? '-' : ''}${digits.toUpperCase()} (${named(from)}) in ${named(to)}`, result: write(to), steps: [...new Set([from, to, 10, 2, 8, 16])].map((b) => `${named(b)[0].toUpperCase()}${named(b).slice(1)}: ${write(b)}`) };
+}
+const LIST = String.raw`((?:-?\d+(?:\.\d+)?(?:\s*(?:,\s*and|,|and|\s)\s*)+)+-?\d+(?:\.\d+)?)`;
+// How spread out a list is, and the number in it that comes most.
+function listQuestion(s) {
+  const m = new RegExp(`^(standard deviation|std ?dev|stdev|variance|mode|range) (?:of |for )?(?:the (?:numbers|list|set|data) )?${LIST}$`).exec(s);
+  if (!m) return null;
+  const xs = m[2].split(/\s*(?:,\s*and|,|and|\s)\s*/).filter(Boolean).map((x) => (x.startsWith('-') ? neg(parseNumber(x.slice(1))) : parseNumber(x)));
+  const list = xs.map(fmt).join(', ');
+  if (m[1] === 'range') { const lo = FUNCS.min(null, ...xs); const hi = FUNCS.max(null, ...xs); return { kind: 'statistics', input: `range of ${list}`, result: fmt(sub(hi, lo)), steps: [`${fmt(hi)} − ${fmt(lo)} = ${fmt(sub(hi, lo))}`] }; }
+  if (m[1] === 'mode') {
+    const n = new Map(); for (const x of xs) n.set(fmt(x), (n.get(fmt(x)) || 0) + 1);
+    const top = Math.max(...n.values()); const best = [...n].filter(([, k]) => k === top).map(([x]) => x);
+    return { kind: 'statistics', input: `mode of ${list}`, result: top === 1 ? 'No mode' : best.join(', '), steps: [top === 1 ? 'Every number comes once.' : `${best.join(', ')}: ${top} times`] };
+  }
+  const variance = m[1] === 'variance'; const f = (name) => FUNCS[name](null, ...xs);
+  const all = f(variance ? 'varp' : 'stdevp'); const some = f(variance ? 'var' : 'stdev');
+  const num = (v) => fmtFloat(toF(v));
+  return { kind: 'statistics', input: `${variance ? 'variance' : 'standard deviation'} of ${list}`, result: `${num(all)} (population) or ${num(some)} (sample)`, steps: [`Mean: ${fmt(FUNCS.mean(null, ...xs))}`, `Population (÷ ${xs.length}): ${num(all)}`, `Sample (÷ ${xs.length - 1}): ${num(some)}`] };
+}
 function special(s) {
   let m;
+  const spreadOf = listQuestion(s); if (spreadOf) return spreadOf;
+  if ((m = /^(?:the )?(\d{1,5})(?:st|nd|rd|th)? (fibonacci|prime)(?: number)?$|^fib(?:onacci)?(?: number)? ?\(?(\d{1,5})\)?$/.exec(s))) {
+    const n = Number(m[1] || m[3]); const prime = m[2] === 'prime';
+    if (n < 1 || n > 10000) return null;
+    let v;
+    if (prime) { const found = []; for (let k = 2; found.length < n; k++) { let is = true; for (const p of found) { if (p * p > k) break; if (k % p === 0) { is = false; break; } } if (is) found.push(k); } v = BigInt(found.at(-1)); }
+    else { let a = 0n; let b = 1n; for (let i = 0; i < n; i++) [a, b] = [b, a + b]; v = a; }
+    return { kind: 'number', input: `${prime ? 'prime' : 'Fibonacci'} number ${n}`, result: fmt(Q(v)), steps: [prime ? 'Counted from 2, 3, 5, 7…' : 'Each number is the sum of the two before it: 1, 1, 2, 3, 5…'] };
+  }
   const num = (x) => parseNumber(String(x).replace(/^-/, ''));
   const val = (x) => (String(x).startsWith('-') ? neg(num(x)) : num(x));
   if ((m = s.match(new RegExp(String.raw`^(?:what )?(?:percent|percentage|%) (?:of ${N} is ${N}|is ${N} of ${N})$`))) || (m = s.match(new RegExp(String.raw`^${N} is (?:what|how many|how much) (?:percent|percentage|%) of ${N}$`)))) {
@@ -399,7 +506,104 @@ function solveEquation(left, right, v) {
     const [lo, hi] = cmp(x1, x2) < 0 ? [x1, x2] : [x2, x1];
     return { result: `${show(lo)} or ${show(hi)}`, steps: [...steps, `${v} = (−b ± √${fmt(disc)}) ÷ 2a`, `${show(lo)} or ${show(hi)}`] };
   }
-  throw new Error('That equation is beyond what I can solve exactly (I can do linear and quadratic ones)');
+  const { real, complex } = polyRoots(p);
+  const steps = [`Standard form: ${polyText(p, v)} = 0`];
+  if (!real.length) return { result: 'No real solutions', steps: [...steps, 'Every solution is complex.'] };
+  return { result: real.map(show).join(' or '), steps: [...steps, real.map(show).join(' or '), ...(complex ? [complex === 1 ? 'One more solution is complex.' : `${complex} more solutions are complex.`] : [])] };
+}
+// The real solutions of a polynomial of degree 3 to 6 (coefficients from the lowest): the ones that are whole numbers
+// or fractions exactly, by the rational root theorem, the rest by Durand-Kerner to 12 digits. Each once, smallest first.
+function polyRoots(poly) {
+  let p = [...poly]; const found = []; let complex = 0;
+  const at = (c, x) => c.reduceRight((s, k) => add(mul(s, x), k), ZERO);
+  const divisors = (n) => { const a = n < 0n ? -n : n; const out = []; for (let i = 1n; i * i <= a && i < 3000n; i++) if (a % i === 0n) out.push(i, a / i); return out; };
+  const deflate = (c, r) => { const out = []; let k = ZERO; for (let i = c.length - 1; i > 0; i--) { k = add(mul(k, r), c[i]); out.unshift(k); } return out; };
+  while (p.length > 3 && p.every(isQ)) {
+    if (isZero(p[0])) { found.push(ZERO); p = p.slice(1); continue; }
+    const l = p.reduce((s, c) => (s * c.d) / gcdB(s, c.d), 1n); const whole = p.map((c) => (c.n * l) / c.d);
+    const tops = divisors(whole[0]); const bottoms = divisors(whole.at(-1));
+    if (tops.length * bottoms.length > 4000) break;
+    let r = null;
+    search: for (const b of bottoms) for (const t of tops) for (const x of [Q(t, b), Q(-t, b)]) if (isZero(at(p, x))) { r = x; break search; }
+    if (!r) break;
+    found.push(r); p = deflate(p, r);
+  }
+  if (p.length === 3) {
+    const [c, b, a] = p; const disc = sub(mul(b, b), mul(Q(4n), mul(a, c)));
+    if (cmp(disc, ZERO) < 0) complex += 2;
+    else { const root = pow(disc, Q(1n, 2n)); const two = mul(Q(2n), a); found.push(div(add(neg(b), root), two), div(sub(neg(b), root), two)); }
+  } else if (p.length > 3) {
+    const n = p.length - 1; const c = p.map((x) => toF(x) / toF(p[n]));
+    const big = 1 + Math.max(...c.slice(0, -1).map(Math.abs));
+    let z = Array.from({ length: n }, (_, i) => [big * 0.7 * Math.cos((2 * Math.PI * i) / n + 0.4), big * 0.7 * Math.sin((2 * Math.PI * i) / n + 0.4)]);
+    const times = ([a, b], [x, y]) => [a * x - b * y, a * y + b * x];
+    for (let round = 0; round < 800; round++) {
+      let moved = 0;
+      z = z.map((x, i) => {
+        let f = [0, 0]; for (let k = n; k >= 0; k--) { f = times(f, x); f[0] += c[k]; }
+        let d = [1, 0]; z.forEach((y, j) => { if (j !== i) d = times(d, [x[0] - y[0], x[1] - y[1]]); });
+        const m = d[0] * d[0] + d[1] * d[1] || 1e-300; const step = [(f[0] * d[0] + f[1] * d[1]) / m, (f[1] * d[0] - f[0] * d[1]) / m];
+        moved = Math.max(moved, Math.abs(step[0]) + Math.abs(step[1])); return [x[0] - step[0], x[1] - step[1]];
+      });
+      if (moved < 1e-14 * big) break;
+    }
+    for (const [re, im] of z) if (Math.abs(im) < 1e-7 * Math.max(1, Math.abs(re))) found.push(clean(Number(re.toPrecision(12)))); else complex++;
+  }
+  const real = found.sort(cmp).filter((x, i, all) => !i || Math.abs(toF(x) - toF(all[i - 1])) > 1e-6 * Math.max(1, Math.abs(toF(x))));
+  return { real, complex };
+}
+// An equation with the unknown where no formula reaches it ("2^x = 8", "sqrt(x) + 1 = 5", "1/x = 4"): the places
+// between -1,000,000 and 1,000,000 where the two sides cross, closed in on by halving.
+function solveNumerically(expr, v, ctx) {
+  const f = (x) => { try { const { left, right } = parse(expr, { degrees: ctx.degrees, values: { [v]: x } }); return toF(sub(left[0], right[0])); } catch { return NaN; } };
+  const grid = [0]; for (let k = -3; k < 6; k += 1 / 12) grid.push(10 ** k, -(10 ** k)); for (let k = 1; k <= 60; k++) grid.push(k / 2, -k / 2);
+  const xs = [...new Set(grid)].sort((a, b) => a - b); const out = [];
+  const keep = (x) => { const near = Math.round(x * 1e6) / 1e6; const r = Math.abs(x - near) < 1e-9 && Math.abs(f(near)) < 1e-9 ? near : Number(x.toPrecision(12)); if (!out.some((y) => Math.abs(y - r) < 1e-6 * Math.max(1, Math.abs(r)))) out.push(r); };
+  let px = null; let py = NaN;
+  for (const x of xs) {
+    const y = f(x);
+    if (y === 0) keep(x);
+    else if (Number.isFinite(py) && Number.isFinite(y) && py !== 0 && Math.sign(y) !== Math.sign(py)) {
+      let a = px; let b = x; let fa = py;
+      for (let i = 0; i < 200 && b - a > 1e-15 * Math.max(1, Math.abs(a)); i++) { const m = (a + b) / 2; const fm = f(m); if (!Number.isFinite(fm)) { a = NaN; break; } if (fm === 0) { a = m; b = m; break; } if (Math.sign(fm) === Math.sign(fa)) { a = m; fa = fm; } else b = m; }
+      const r = (a + b) / 2;
+      if (Number.isFinite(r) && Math.abs(f(r)) < 1e-6 * Math.max(1, Math.abs(py), Math.abs(y))) keep(r); // (a jump, like 1/x at 0, is no solution)
+    }
+    px = x; py = y;
+  }
+  if (!out.length || out.length > 6) return null;
+  const line = out.sort((a, b) => a - b).map((x) => `${v} = ${fmtFloat(x)}`).join(' or ');
+  return { result: line, steps: ['Looked for where both sides are equal, between −1,000,000 and 1,000,000.', line] };
+}
+// Two or three linear equations with as many unknowns: "x + y = 10, x - y = 2".
+function solveSystem(text) {
+  const parts = text.replace(/^(?:system(?: of equations)?|equations?)[: ]+/, '').replace(/\s+for [a-z](?:\s*(?:,|and)\s*[a-z])*$/, '').split(/\s*(?:,\s*and|,|&|\band\b)\s*/).filter(Boolean);
+  if (parts.length < 2 || parts.length > 3 || !parts.every((p) => (p.match(/=/g) || []).length === 1 && !/[<>!]/.test(p))) return null;
+  const list = parts.map(wordsToSymbols);
+  const names = [...new Set(list.join(' ').match(/(?<![a-z_])[a-z](?![a-z_(])/g) || [])].sort();
+  if (names.length !== parts.length) return null;
+  const at = (expr, xs) => { const { left, right } = parse(expr, { values: Object.fromEntries(names.map((n, i) => [n, Q(BigInt(xs[i]))])) }); return sub(left[0], right[0]); };
+  const none = names.map(() => 0);
+  let rows;
+  try {
+    rows = list.map((e) => {
+      const c = at(e, none); const k = names.map((_, i) => sub(at(e, none.map((z, j) => (i === j ? 1 : 0))), c));
+      for (const probe of [[1, 1, 1], [2, 3, 5], [-4, 7, 2]]) if (cmp(at(e, probe), k.reduce((s, x, i) => add(s, mul(x, Q(BigInt(probe[i])))), c)) !== 0) throw new Error('not linear');
+      return [...k, neg(c)];
+    });
+  } catch { return null; }
+  const n = names.length; let rank = 0;
+  for (let col = 0; col < n; col++) {
+    const at0 = rows.findIndex((r, i) => i >= rank && !isZero(r[col])); if (at0 < 0) continue;
+    [rows[rank], rows[at0]] = [rows[at0], rows[rank]];
+    const lead = rows[rank][col]; rows[rank] = rows[rank].map((x) => div(x, lead));
+    rows = rows.map((r, i) => (i === rank ? r : r.map((x, j) => sub(x, mul(r[col], rows[rank][j])))));
+    rank++;
+  }
+  const input = list.map(pretty).join(', ');
+  if (rank < n) return { kind: 'equation', input, result: rows.some((r) => r.slice(0, n).every(isZero) && !isZero(r[n])) ? 'No solution' : 'Endless solutions', steps: ['The equations don’t pin down one answer for each unknown.'] };
+  const answers = names.map((v, i) => `${v} = ${fmt(rows[i][n])}`).join(', ');
+  return { kind: 'equation', input, result: answers, steps: [`${n} equations, ${n} unknowns: one unknown is taken out at a time.`, answers] };
 }
 function polyText(p, v) {
   const parts = [];
@@ -419,22 +623,30 @@ export function calculate(question) {
   if (!raw || raw.length > 400) return { ok: false, error: 'Give one expression or one short math question.' };
   try {
     const whole = normalize(raw).replace(/(?:[?.]|(?<![\d)])!)+$/, '').trim();
-    const norm = strip(whole);
+    const norm = strip(whole).replace(/^(?:value of )?[a-z] (?:if|when|given(?: that)?|where)\s+(?=[^=]*=)|^for [a-z]\s*(?:[:,]|in\b)\s*(?=[^=]*=)/, ''); // "what is x if 2x + 3 = 11", "solve for y: 3y = 9"
+    const base = convertBase(raw.replace(/[?.!]+$/, ''));
+    if (base) return { ok: true, ...base };
     const conv = convert(whole) || convert(norm);
     if (conv) return conv.error ? { ok: false, error: conv.error } : { ok: true, ...conv };
     const sp = special(norm);
     if (sp) return { ok: true, ...sp };
+    const sys = /=.*=/.test(norm) ? solveSystem(norm) : null;
+    if (sys) return { ok: true, ...sys };
     let expr = wordsToSymbols(norm).replace(/^(?:for|of|is|x where|where)\s+/, '').replace(/^solve\s+/, '').replace(/\s+for [a-z]$/, '');
     if (!/\d|pi\b|\be\b/.test(expr)) return { ok: false, error: 'I could not find any math in that.' };
     const ctx = { degrees: /\bdeg(ree)?s?\b|°/.test(raw.toLowerCase()) || !/\brad(ian)?s?\b|pi|π/.test(raw.toLowerCase()), allowVar: /=/.test(expr) || /\bsolve\b/.test(raw.toLowerCase()) };
     // In an equation a lone "e" is the unknown, not Euler's number.
     if (ctx.allowVar && /(^|[^a-z])e([^a-z]|$)/.test(expr) && !/(^|[^a-z])[a-df-z]([^a-z]|$)/.test(expr.replace(/\b(?:sqrt|cbrt|root|abs|sin|cos|tan|asin|acos|atan|ln|log|exp|mod|pi|min|max)\b/g, ''))) ctx.variable = 'e';
-    let parsed;
+    let parsed; let around = '';
     try { parsed = parse(expr, ctx); } catch (err) {
+      // The unknown is in an exponent, a root or a divisor: no formula, so it is looked for.
+      const names = ctx.allowVar && (expr.match(/=/g) || []).length === 1 && !/[<>!]/.test(expr) ? [...new Set(expr.match(/(?<![a-z_])[a-z](?![a-z_(])/g) || [])].filter((x) => x !== 'e' || ctx.variable === 'e') : [];
+      if (names.length === 1 && !/\b(?:a|arc)?(?:sin|cos|tan)\b|\b(?:sec|csc|cot)\b/.test(expr)) { const r = solveNumerically(expr, names[0], ctx); if (r) return { ok: true, kind: 'equation', input: pretty(expr), ...r }; }
       // A bare expression inside a sentence the rules above could not read ("wat is 17 * 23").
       const cores = (norm.match(/[-(]?\d[\d\s.+\-*/^%!()]*[\d)!%]/g) || []).filter((c) => /[-+*/^%!]/.test(c.slice(1))).sort((a, b) => b.length - a.length);
       const rest = cores[0] ? norm.replace(cores[0], ' ') : '';
       if (!cores[0] || /\d/.test(rest) || MATH_WORDS.test(rest)) throw err;
+      around = rest.replace(/\s+/g, ' ').trim();
       expr = cores[0].trim(); ctx.variable = undefined; ctx.allowVar = false;
       parsed = parse(expr, ctx);
     }
@@ -452,7 +664,7 @@ export function calculate(question) {
       return { ok: true, kind: 'comparison', input: pretty(expr), result: yes ? 'True' : 'False', steps: [`Left side = ${fmt(a)}`, `Right side = ${fmt(b)}`, `${fmt(a)} ${rel} ${fmt(b)} is ${yes ? 'true' : 'false'}`] };
     }
     const result = left.pct ? `${fmt(mul(a, HUNDRED))}%` : fmt(a);
-    return { ok: true, kind: 'arithmetic', input: pretty(expr), result, exact: isQ(a), steps: [...trigNote, `${pretty(expr)} = ${result}`] };
+    return { ok: true, kind: 'arithmetic', input: pretty(expr), result, exact: isQ(a), ...(around ? { around } : {}), steps: [...trigNote, `${pretty(expr)} = ${result}`] };
   } catch (e) {
     return { ok: false, error: e instanceof RangeError ? 'That number is too large to work out.' : e.message };
   }
@@ -470,6 +682,28 @@ const NOT_MATH = /```|https?:\/\/|\b\d{4}-\d{2}-\d{2}\b|\bv?\d+\.\d+\.\d+\b|\b\d
 const RANGE = /(?<![\w.,]|\d[-–—])(\d+(?:\.\d+)?)([-–—])(\d+(?:\.\d+)?)(?![\d_]|[.,]\d|[-–—]\d)/g;
 const MATH_BEFORE = new Set(['is', 'are', 'was', 'were', 'be', 'whats', "what's", 'calculate', 'calc', 'compute', 'evaluate', 'solve', 'simplify', 'out', 'find', 'determine', 'much', 'equals', 'equal', 'plus', 'minus', 'times']);
 const MATH_AFTER = new Set(['is', 'are', 'was', 'equals', 'equal', 'plus', 'minus', 'times', 'divided', 'multiplied', 'over', 'mod', 'modulo', 'squared', 'cubed', 'and', 'then', 'please', 'pls', 'thanks', 'exactly', 'again']);
+// The other ways a message asks for a sum: "what is 236x231 equals", "sin(30)", "what is 5!", "x^2 = 9", "255 in binary".
+const MATH_SHAPES = new RegExp([
+  String.raw`\b(?:a|arc)?(?:sin|cos|tan)h?\b\s*(?:\(|of\s+|\^)?\s*-?\d|\b(?:sec|csc|cot|ln|log|log2|log10|exp|abs|cbrt|hypot|stdevp?|varp?|median|round|floor|ceil|trunc)\s*\(`,
+  String.raw`\b(?:ln|log)\s+(?:of\s+|base\s+)?\d|\blog(?:arithm)? (?:of|base)\b`,
+  String.raw`\b(?:what(?:'s| is)|whats|calculate)\s+\d+!|\b(?:e|pi)\s*[-+*/^]\s*-?\d|\b\d+(?:st|nd|rd|th) (?:fibonacci|prime)\b|\bfib(?:onacci)?(?: number)? ?\(?\d`,
+  String.raw`\b(?:to|in|into|as) (?:binary|octal|decimal|hexadecimal|hex|base[- ]?\d+)\b|\b(?:binary|octal|decimal|hexadecimal|hex) (?:of|for)\b|\b0x[\da-f]+\b|\b0b[01]+\b`,
+  String.raw`\b(?:standard deviation|std ?dev|variance|mode|range|hypotenuse) (?:of|for)\b`,
+  String.raw`\d\s*(?:degrees?|deg|radians?|rad|gradians?|turns?)\s+(?:to|in|into|as)\s`,
+  String.raw`(?<![a-z\d.])\d*[a-z](?![a-z])\s*(?:\^\s*\d+|[²³])?\s*[-+*/=][^=]*=?|=\s*[^=]*(?<![a-z])\d*[a-z](?![a-z])`, // an unknown and "=" (checked below)
+].map((x) => `(?:${x})`).join('|'), 'i');
+const TIMES = /(?<![\w.])\d[\d.,]*(?:\s*x\s*\d[\d.,]*)+(?![\w^])/gi; // 236x231, 3 x 4 x 5
+// "1920x1080" is a screen and "a 512x512 icon" a size, not a sum, unless the message asks what it equals.
+const SCREENS = /^(?:640x(?:360|480)|800x600|854x480|1024x768|1080x1920|1280x(?:720|800|960|1024)|1360x768|1366x768|1440x900|1536x864|1600x(?:900|1200)|1680x1050|1920x(?:1080|1200)|2048x(?:1080|1536)|2160x3840|2560x(?:1080|1440|1600)|2880x1800|3440x1440|3840x(?:1600|2160)|4096x2160|5120x(?:1440|2160|2880)|7680x4320|(\d+)x\1)$/;
+const SIZED = /\b(?:px|pixels?|screens?|resolutions?|monitors?|displays?|images?|pictures?|photos?|wallpapers?|videos?|icons?|logos?|banners?|windows?|canvas|sizes?|sized|ratios?|grids?|matri(?:x|ces)|tiles?|boards?|sheets?|frames?|posters?|rubik'?s?|cubes?)\b/i;
+const EQUALS = /\bequals?\b|=|\btimes\b|\bmultipl/i;
+export function timesAsked(text) {
+  const t = String(text || ''); const all = t.match(TIMES) || [];
+  if (!all.length || SIZED.test(t)) return false;
+  if (EQUALS.test(t)) return true;
+  return /\b(?:what(?:'s|’s| is| does)|whats|wats?|how much|calculate|calc|compute|solve|work out|result of|answer (?:of|to|for))\b/i.test(t) && !all.every((x) => SCREENS.test(x.replace(/[\s,]/g, '').toLowerCase()));
+}
+const isSize = (expr, text) => /^\d{3,5}\s*x\s*\d{3,5}$/i.test(expr) && !timesAsked(text);
 function maskRanges(text) {
   return String(text).replace(RANGE, (m, a, dash, b, at, s) => {
     if (dash !== '-') return `${a} to ${b}`;
@@ -485,7 +719,9 @@ export function mathIntent(text) {
   const m = maskRanges(t);
   if (PURE.test(m) && /[\d)]\s*[-+*/^×÷−–x:%!]|√|²|³/.test(m) && !/^\s*[\d\s().+-]{7,}$/.test(m)) return 'math'; // (not a phone number)
   if (NOT_MATH.test(m)) return 'none';
-  return MATH_WORDS.test(m) ? 'math' : 'none';
+  if (MATH_WORDS.test(m) || timesAsked(m)) return 'math';
+  const shape = MATH_SHAPES.exec(m);
+  return shape && (/^(?:e|pi)\s*[-+*/^]/i.test(shape[0]) || !/^[^a-z]*\d*[a-z](?![a-z])|^=/i.test(shape[0]) || /=/.test(m)) ? 'math' : 'none';
 }
 // One sentence as the calculator reads it: in English, with English numbers. { q, lang, unsure }, q '' when it is more
 // than a sum. lang is the language the sentence is written in (the app's when it has no words: "1.500 + 2.000").
@@ -495,7 +731,7 @@ function inEnglish(p, app) {
   const { text, unsure, style } = readNumbers(p, { lang, app });
   if (lang === 'en') {
     const q = style.comma || style.mixed ? text : p;
-    if (q.length < 60 && /\p{L}/u.test(q)) { const c = convert(normalize(q).replace(/\s*[?.!]+$/, '')); if (c && !c.error) return { q: `convert ${normalize(q).replace(/^(?:convert|change|turn) /, '').replace(/\s*[?.!]+$/, '')}`, lang, unsure }; } // "5 km to miles"
+    if (q.length < 60 && /\p{L}/u.test(q)) { const c = convert(normalize(q).replace(/\s*[?.!]+$/, '')); if (c && !c.error && /^how many /.test(normalize(q))) return { q, lang, unsure }; if (c && !c.error) return { q: `convert ${normalize(q).replace(/^(?:convert|change|turn) /, '').replace(/\s*[?.!]+$/, '')}`, lang, unsure }; } // "5 km to miles"
     return { q, lang, unsure };
   }
   if (/```|https?:\/\//.test(p)) return { q: '', lang, unsure };
@@ -513,7 +749,11 @@ export function solveAll(text, { app = numberLang() } = {}) {
     if (!q || mathIntent(q) !== 'math') continue;
     const r = calculate(maskRanges(q));
     if (r.ok && r.kind === 'arithmetic' && r.input.replace(/\s/g, '') === r.result.replace(/,/g, '')) continue; // a number on its own ("with 11% tax on top" → "11% = 11%") is no sum
-    if (r.ok) out.push({ question: p, lang, ...r, ...(unsure.length ? { unsure } : {}) });
+    if (r.ok && r.kind === 'equation' && r.input.replace(/\s/g, '') === r.result.replace(/[\s,]/g, '')) continue; // ("x = 5" is said, not asked)
+    // Another question beside the sum ("what is 2+2 and who is the president?"): only the sum is answered here.
+    const { around = '', ...found } = r;
+    const only = r.ok && (/\b(?:and|also|then|but)\b\s+\S/.test(around) || around.length > 40) ? /[-(]?\d[\d\s.,+\-*/^%!()x×÷−–]*[\d)!%]/.exec(p)?.[0].trim() : '';
+    if (r.ok) out.push({ question: only || p, lang, ...found, ...(unsure.length ? { unsure } : {}) });
   }
   return out;
 }
@@ -551,7 +791,7 @@ export function findExpressions(text, { app = numberLang() } = {}) {
     const ops = raw.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
     if (!ops.length) continue;
     if (ops.every((o) => o === '-' || o === '/') && !/\s[-/]\s/.test(raw)) continue; // 2026-11-27, 5-10, 11/27
-    if (/^\d{3,5}\s*x\s*\d{3,5}$/.test(raw)) continue; // 1920x1080
+    if (isSize(raw, t)) continue; // 1920x1080
     add(raw, calculate(toCalc(raw)));
   }
   for (const m of t.matchAll(new RegExp(`(?<![\\w.])(${NUM})\\s?%\\s+(?:of|off)\\s+[$€£]?(${NUM})(?![\\w.])`, 'gi'))) add(m[0], calculate(m[0]));
@@ -584,7 +824,7 @@ export function wrongArithmetic(reply, { app = numberLang() } = {}) {
 // One written sum, its numbers read one way: { ok, input, result }, or null when it is not a sum that can be checked.
 function checkSum(expr, answer, lang) {
   const left = unwrap(expr);
-    if (/^\d{3,5}\s*x\s*\d{3,5}$/.test(left)) return null;
+    if (SCREENS.test(left.replace(/[\s,]/g, ''))) return null; // ("1920x1080 = 16:9")
     const ops = left.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
     if (!ops.length || (ops.every((o) => o === '-' || o === '/') && !/\s[-/]\s/.test(left))) return null;
     const r = calculate(toCalc(left));
@@ -604,7 +844,18 @@ export function calculateEach(input) {
   const list = (Array.isArray(input) ? input : String(input ?? '').split(/\n+|;\s*/)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
   return (list.length ? list : ['']).map((q) => ({ question: q, ...calculate(q) }));
 }
-export const CALC_TOOL_DESCRIPTION = 'Smart Calculator: exact math. Use it for ANY arithmetic, percentages, powers, roots, factorials, unit conversions, averages, primes or solving a linear / quadratic equation, instead of working numbers out in your head or searching the web. Give an expression or short question in ENGLISH with digits (translate other languages first; a point for decimals, no thousands marks), several at once on separate lines, e.g. "17 * 23", "15% of 240", "sqrt(2)^3", "2x + 3 = 11", "convert 5 miles to km", "percent change from 80 to 100".';
+export const CALC_TOOL_DESCRIPTION = 'Smart Calculator: exact math. Use it for ANY arithmetic, percentages, powers, roots, logs, trigonometry, factorials, unit and number-base conversions, averages and standard deviation, primes or solving equations (also two or three at once, with a comma between), instead of working numbers out in your head or searching the web. Give an expression or short question in ENGLISH with digits (translate other languages first; a point for decimals, no thousands marks), several at once on separate lines, e.g. "17 * 23", "15% of 240", "sqrt(2)^3", "2x + 3 = 11", "convert 5 miles to km", "percent change from 80 to 100", "255 in binary", "x + y = 10, x - y = 2".';
+// What a failed sum tells the model: the web is for a method it lacks, not for the sum itself.
+export const CALC_FAILED = 'Write it another way (digits and + - * / ^, one expression a line) and call calculate again. Only if the calculator can’t do this kind of math at all, look the formula or method up with web_search, then calculate with the numbers.';
+// A web search that is only a sum the calculator can do ("236x231 equals"), or null. The search tool answers with it
+// instead of going online, for every model (asked for on 2026-12-22: small ones search for a sum all the same).
+export function sumInSearch(query) {
+  const q = String(query || '').trim(); if (!/\d/.test(q) || q.length > 200 || /\b(?:19|20)\d\d\b.*\b(?:news|release|price)/i.test(q)) return null;
+  const solved = solveAll(q); if (!solved.length) return null;
+  const rest = solved.reduce((t, r) => t.replace(r.question, ' '), q).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return rest.length <= 12 ? solved : null;
+}
+export const sumInSearchText = (solved) => `Not searched: this is a sum, so Comedy Harness worked it out exactly with its calculator.\n${solved.map((r) => `${r.input} = ${r.result}`).join('\n')}\n(Answer with this result. Use calculate for sums, never web_search.)`;
 // The rule that goes with it: a sum is never a web search (asked for on 2026-12-16). The lean one is for local models.
-export const CALC_RULE = 'Numbers to work out (a total, tax, a discount, a tip, a percentage, a unit): use calculate, with several sums in one call, and never search the web for a sum. Search only for a number you are missing, like a price or today\'s exchange rate, then calculate with it.';
+export const CALC_RULE = 'Numbers to work out (a total, tax, a discount, a tip, a percentage, a unit): use calculate, with several sums in one call, and never search the web for a sum. Search only for a number you are missing, like a price or today\'s exchange rate, or for a formula calculate can\'t do, then calculate with it.';
 export const CALC_RULE_LEAN = '- A sum you are not sure of (total, tax, discount, percent, units)? Call calculate, never web_search. Search only for a number you are missing, like a price.';

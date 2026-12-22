@@ -34,6 +34,7 @@
 - シェルからのそのほかのコマンド：`comedy trust [list|status|session|restrict|revoke] [path]`（どのフォルダーが自分のセットアップを読み込んでよいか）、`comedy ci-init`（イシューとプルリクエストでの `/comedy` 用の GitHub ワークフロー）、`comedy sessions --archived`。
 - 独自のヘルパーエージェントと `isolation: "worktree"` は、CLI の `delegate_task` でも動作します。`--title "<name>"` は、新しいチャットに名前を付けます。
 - Anthropic と Responses API が CLI で動作するようになりました（以前は、ひとつの返信からのツール結果が別々のメッセージとして返され、Anthropic はそれを拒否していました）。
+- **待っている間にテトリス**：返信が書かれている間に Ctrl+T を押すか、`/tetris` と入力します。返信ができたときや AI が質問したときはゲームが止まり、返信の内容は失われません。ウィンドウには 42 桁と 23 行が必要です。
 - `comedy upgrade` は Comedy Harness 自体を更新します（GitHub の `main` が新しく、かつすべてのチェックが成功しているときだけ。ソースフォルダーは `main` にあり、コミットされていないものがない必要があります）。`comedy acp` は、IDE 向けの ACP エージェントとして実行します。`comedy setup-ide [--dry-run|--uninstall|--doctor]` は、この PC の IDE を接続します。`/offline` は、インターネットがないと動かないものを一覧し、ネットがないときは、バナーに「offline」と表示されます。
 - **推論トレース**: `/trace` は直前のターンで AI が考え、行い、見たことを表示します。`/trace save [file]` と `comedy run "…" --trace run.jsonl` は JSON Lines として書き出します。
 
@@ -43,7 +44,7 @@
 
 すべてのコマンド、別名、動作する場所（アプリ、ターミナル、IDE）の完全な一覧は[スラッシュコマンド](commands.md)をご覧ください。
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`、そして `!command`（[`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)を参照）
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/tetris` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`、そして `!command`（[`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)を参照）
 
 アプリにはさらに：
 

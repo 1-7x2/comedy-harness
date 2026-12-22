@@ -36,6 +36,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 | 模式 | **代理**、**目标模式**（`/goal` 自主验证循环）、**Boost 模式**（`/boost` 深度的架构严谨性）、**计划模式**（只读 + `submit_plan`）和 **聊天模式**（只有对话 + 网页工具） |
 | 提及 | **`@` 提及**：`@file`、`@folder/`、`@image`、`@artifact:<name>`、`@note:<name>`、`@skill:<name>`、`@rule:<name>`、`@terminal` 和 `@chat:<name>`。每一组都显示总数，**显示更多**会列出其余的 |
 | 格式 | 回答可以使用**粗体**、*斜体*、~~删除线~~、下划线、高亮、<small>小字</small>或彩色文字，还有 H<sub>2</sub>O 和 x<sup>2</sup>、表格、任务列表、提示框、公式、图表、脚注、剧透和定义列表。应用和导出的对话中效果相同，终端也尽量做到一样 |
+| 游戏与计算器 | 与聊天的模型下**国际象棋** (`/chess`)，对局复盘会给每一步评级，从绝妙到严重失误，说明原因，并把局势评估画成可以点击的曲线图。等待时玩**俄罗斯方块**（停止按钮旁的**玩俄罗斯方块**，或 `/tetris`）。每个模型都会用的精确**计算器** (`/calc`)：它能算出来的题目不会再去网上搜索。 |
 | 终端 CLI | 内置于应用（`>_` 按钮或 `/cli`），或在终端中输入 `comedy`：交互式 REPL + 非交互式的 `run`、`projects`、`skills`、`fetch`、`rea <file or app folder>`（用 REA 先看一眼）、`mcp`（MCP 服务器；`mcp connect <name>`）、`codegraph [index|rebuild]`（文件夹的代码索引）、`doctor`（检查设置）、`env [list|discover|test <name>]`（环境）、`pr [list|status|<number>]`（拉取请求）和 `serve`——共用同一套下载守卫确认规则 |
 | 网络语气 | 能理解 `/s`（讽刺）、`/j`（开玩笑）、`/hj`、`/srs`、`/lh`、`/gen`、`/nm` 这类语气标签，以及常见俚语（ngl, fr, lowkey, no cap, 💀）。标签会在你的消息中显示为提示；像 `del /s /q` 这样的命令行开关则不受影响。`/j` 和 `/hj` 还会开启笑话和双关助手（见 [隐藏插件](plugins.md#hidden-plugins-wordplay-and-jokes)） |
 | 来自 Ollama 和云端 | 本地模型、上下文长度滑块（`num_ctx`）、思考强度、图片附件、对每个模型都会进行测量的声音附件、PDF / Word / PowerPoint / Excel / 文本提取、拖放和粘贴、本地模型管理，外加 36 个云端提供商 |

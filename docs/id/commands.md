@@ -180,6 +180,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/roll`, `/dice` | Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lempar koin: /flip, /flip 5 | berapa kali | ✓ | ✓ | ✓ |
 | `/chess` | Main catur melawan model obrolan ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ |  |  |
+| `/tetris` | Main Tetris, juga saat balasan sedang ditulis |  | ✓ | ✓ |  |
 | `/joke` | Ceritakan lelucon (tanpa memakai token) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Melawak: pembantu lelucon dan plesetan membaca pesan ini (/j atau /hj di mana saja di dalamnya) | leluconmu (wajib) | ✓ | ✓ | ✓ |
 

@@ -5,6 +5,7 @@
 // the game always goes on to its real end. Only the user ends a game early (End Match), or the rules do.
 import { START_FEN, replay, status, legalMoves, toSan, parseMove, boardText, toPgn, toFen, other, canEverMate, colorOf, sqName, inCheck, PIECE_NAMES } from './rules.js';
 import { positionFacts, material } from './engine.js';
+import { openingAt } from './openings.js';
 
 // Like chess.com's list. [id, minutes, increment seconds]; '0' is no timer.
 export const TIME_CONTROLS = {
@@ -313,37 +314,10 @@ export function chatNote(g, modelName) {
   ].join(' ');
 }
 
-// The opening the moves are in (the longest line below that the game starts with), for the chat model: small models
-// name openings wrongly ("Ruy Lopez" for 1.e4 e5 2.Nf3 Nf6). Transpositions are not followed.
-const OPENINGS = [
-  ['e4', "King's Pawn Opening"], ['e4 e5', "King's Pawn Game"], ['e4 e5 Nf3', "King's Knight Opening"],
-  ['e4 e5 Nf3 Nc6 Bb5', 'Ruy Lopez (Spanish Game)'], ['e4 e5 Nf3 Nc6 Bb5 a6', 'Ruy Lopez, Morphy Defense'], ['e4 e5 Nf3 Nc6 Bb5 Nf6', 'Ruy Lopez, Berlin Defense'],
-  ['e4 e5 Nf3 Nc6 Bc4', 'Italian Game'], ['e4 e5 Nf3 Nc6 Bc4 Bc5', 'Italian Game, Giuoco Piano'], ['e4 e5 Nf3 Nc6 Bc4 Nf6', 'Two Knights Defense'], ['e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 'Evans Gambit'],
-  ['e4 e5 Nf3 Nc6 d4', 'Scotch Game'], ['e4 e5 Nf3 Nc6 Nc3', 'Three Knights Game'], ['e4 e5 Nf3 Nc6 Nc3 Nf6', 'Four Knights Game'],
-  ['e4 e5 Nf3 Nf6', "Petrov's Defense"], ['e4 e5 Nf3 d6', 'Philidor Defense'], ['e4 e5 f4', "King's Gambit"], ['e4 e5 f4 exf4', "King's Gambit Accepted"],
-  ['e4 e5 Nc3', 'Vienna Game'], ['e4 e5 Bc4', "Bishop's Opening"], ['e4 e5 Qh5', 'Wayward Queen Attack'], ['e4 e5 d4 exd4', 'Center Game'],
-  ['e4 c5', 'Sicilian Defense'], ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'Sicilian Defense, Najdorf Variation'], ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6', 'Sicilian Defense, Dragon Variation'],
-  ['e4 c5 Nc3', 'Closed Sicilian'], ['e4 c5 c3', 'Sicilian Defense, Alapin Variation'], ['e4 c5 d4 cxd4 c3', 'Smith-Morra Gambit'],
-  ['e4 e6', 'French Defense'], ['e4 e6 d4 d5 e5', 'French Defense, Advance Variation'], ['e4 e6 d4 d5 exd5', 'French Defense, Exchange Variation'],
-  ['e4 c6', 'Caro-Kann Defense'], ['e4 c6 d4 d5 e5', 'Caro-Kann Defense, Advance Variation'], ['e4 d5', 'Scandinavian Defense'],
-  ['e4 d6', 'Pirc Defense'], ['e4 g6', 'Modern Defense'], ['e4 Nf6', "Alekhine's Defense"], ['e4 Nc6', 'Nimzowitsch Defense'],
-  ['d4', "Queen's Pawn Opening"], ['d4 d5', "Queen's Pawn Game"], ['d4 d5 c4', "Queen's Gambit"], ['d4 d5 c4 dxc4', "Queen's Gambit Accepted"],
-  ['d4 d5 c4 e6', "Queen's Gambit Declined"], ['d4 d5 c4 c6', 'Slav Defense'], ['d4 d5 Bf4', 'London System'], ['d4 Nf6 Bf4', 'London System'], ['d4 d5 Nf3 Nf6 Bf4', 'London System'],
-  ['d4 Nf6', 'Indian Defense'], ['d4 Nf6 c4', 'Indian Defense'], ['d4 Nf6 c4 g6', "King's Indian Defense"], ['d4 Nf6 c4 g6 Nc3 d5', 'Grünfeld Defense'],
-  ['d4 Nf6 c4 e6 Nc3 Bb4', 'Nimzo-Indian Defense'], ['d4 Nf6 c4 e6 Nf3 b6', "Queen's Indian Defense"], ['d4 Nf6 c4 c5', 'Benoni Defense'], ['d4 Nf6 c4 e6 g3', 'Catalan Opening'],
-  ['d4 f5', 'Dutch Defense'], ['c4', 'English Opening'], ['Nf3', 'Réti Opening'], ['g3', "King's Fianchetto Opening"], ['b3', 'Nimzo-Larsen Attack'], ['f4', "Bird's Opening"],
-].map(([line, name]) => [line.split(' '), name]);
-// How many of the first moves are in a known opening line (Book moves in the game review).
-export function bookPlies(sans = []) {
-  let best = 0;
-  for (const [line] of OPENINGS) if (line.length <= sans.length && line.length > best && line.every((m, i) => sans[i].replace(/[+#]$/, '') === m)) best = line.length;
-  return best;
-}
-export function openingName(sans = []) {
-  let best = null;
-  for (const [line, name] of OPENINGS) if (line.length <= sans.length && line.every((m, i) => sans[i].replace(/[+#]$/, '') === m) && (!best || line.length > best[0].length)) best = [line, name];
-  return best ? best[1] : '';
-}
+// The opening the moves are in (public/chess/openings.js), and how many of the first moves are in a known opening line
+// (Book moves in the game review).
+export const openingName = (sans = [], fen0 = '') => openingAt(sans, fen0).name;
+export const bookPlies = (sans = [], fen0 = '') => openingAt(sans, fen0).plies;
 
 // The chat model's rules about chess in the chat itself (app.js systemPrompt).
 export const CHESS_OFFER_RULE = 'The user is talking about chess. Answer them as usual, then end with one short line in their language offering to start a real chess board here so they can play against you (for example: "I can start a chess board here if you want to play, just let me know!"). Offer it only this once, and do not start a game unless they ask.';

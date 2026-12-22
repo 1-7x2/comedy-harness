@@ -1215,6 +1215,24 @@ html.desktop .menu { -webkit-app-region: no-drag; }
 .jump-btn:hover { color: var(--text); border-color: var(--faint); }
 .jump-btn .ic { width: 16px; height: 16px; display: block; }
 #main.is-empty .jump-btns { display: none; }
+/* Tetris while a reply is being written (public/tetrisview.js): its button beside Stop, and the small window it opens. */
+.tetris-btn { color: var(--text); animation: tt-in .2s ease; }
+.tetris-btn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); }
+@keyframes tt-in { from { opacity: 0; } }
+@media (max-width: 760px) { .tetris-btn > span { display: none; } }
+.tetris { position: fixed; z-index: 45; width: max-content; background: var(--panel); border: var(--dp, 1px) solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow); outline: none; user-select: none; -webkit-user-select: none; }
+.tt-head { display: flex; align-items: center; gap: var(--g2, 2px); height: calc(round(38px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0 5.6px 0 12px; cursor: grab; touch-action: none; font-size: 14px; line-height: normal; }
+.tt-head:active { cursor: grabbing; }
+.tt-body { display: flex; gap: 12px; padding: 0 12px; }
+.tt-well { position: relative; border-radius: 4px; background: #171717; touch-action: none; overflow: hidden; }
+.tt-well canvas, .tt-side canvas { display: block; }
+.tt-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: rgba(23, 23, 23, .84); text-align: center; font-size: 14px; line-height: normal; }
+.tt-note b { margin-bottom: 4px; }
+.tt-side { display: flex; flex-direction: column; width: 72px; line-height: normal; }
+.tt-l { font-size: 11px; color: var(--muted); margin-top: 8px; }
+.tt-l:first-child { margin-top: 0; }
+.tt-n { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tt-keys { max-width: 296px; padding: 8px 12px 10.4px; font-size: 11px; line-height: normal; color: var(--muted); text-align: center; }
 
 /* ---- Prompt rail: a dash per message you sent (right edge, vertically centred); hover opens the list.
    Sizes are whole screen pixels (see "Exact centring"): rows 36 px (13.5px text has even rows), dashes 2 px tall,
@@ -1398,11 +1416,12 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .cs-acts.two, .cs-acts.over { grid-template-columns: repeat(2, 1fr); }
 .cs-review { grid-column: 1 / -1; height: 44px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 700 15px var(--font); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .cs-review:hover { background: #f23d67; }
-.cs-review .ic { width: 18px; height: 18px; }
+.cs-review .ic, .cs-review svg { width: 20px; height: 20px; } /* 25 px in 55 */
+.cs-review span { margin-bottom: .8px; } /* its line is 26 px high: one more, so the half pixel never falls on the letters */
 .cs-opening { margin: -4px 12px 0; font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-moves.over .cs-mv { cursor: pointer; }
 .cs-moves.over .cs-mv:hover { background: #3a3a3a; }
-.cs-act { height: 40px; border: 0; border-radius: 8px; background: #353535; color: var(--text); display: grid; place-items: center; cursor: pointer; font: 600 13px var(--font); }
+.cs-act { height: 39.2px; border: 0; border-radius: 8px; background: #353535; color: var(--text); display: grid; place-items: center; cursor: pointer; font: 600 13px var(--font); }
 .cs-act:hover:not([disabled]) { background: #404040; }
 .cs-act[disabled] { opacity: .4; cursor: default; }
 .cs-act .ic { width: 18px; height: 18px; }
@@ -1418,25 +1437,28 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
    whole screen pixels (15 px is 18.75 at 125%): the circle's sides came out flat. overflow: visible keeps it round. */
 .cr-ic svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cr-ic .cr-bg { fill: var(--cr, #3a3a3a); }
-.cr-ic.sm { width: 15px; height: 15px; font-size: 8.5px; }
+.cr-ic.sm { width: 15.2px; height: 15.2px; font-size: 8.5px; }
+.cr-brilliant { --cr: #17a673; } .cr-great { --cr: #4a9c7c; } .cr-miss { --cr: #e0705f; }
 .cr-book { --cr: #a88764; } .cr-forced { --cr: #8e9f84; } .cr-best { --cr: #81b64c; } .cr-excellent { --cr: #5fa35a; }
 .cr-good { --cr: #77a07a; } .cr-inaccuracy { --cr: #e6b93c; } .cr-mistake { --cr: #e58f2a; } .cr-blunder { --cr: #ca3431; }
 .cr-wait { background: #3a3a3a; }
+.cr-t-brilliant { color: #35cf98; } .cr-t-great { color: #72c2a2; } .cr-t-miss { color: #f08d7d; }
 .cr-t-book { color: #c9a37a; } .cr-t-forced { color: #a9b99f; } .cr-t-best { color: #95c95f; } .cr-t-excellent { color: #79bd73; }
 .cr-t-good { color: #93bb95; } .cr-t-inaccuracy { color: #f0c65a; } .cr-t-mistake { color: #f0a04a; } .cr-t-blunder { color: #ee5a56; }
 /* The game review pop-up (public/chessview.js openReview): the replay board with its evaluation bar on the left; the
    accuracy, the classes, the move's comment, the moves and the replay buttons on the right. */
 .crv-back { position: fixed; inset: 0; z-index: 120; background: rgba(8, 6, 4, .55); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
 .crv { background: var(--raise); border: 1px solid var(--line-2); border-radius: 18px; box-shadow: var(--shadow); width: min(924px, 100%); max-height: 94vh; overflow: auto; animation: pop .15s ease; outline: none; user-select: none; -webkit-user-select: none; }
-.crv-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+.crv-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--line); }
 .crv-head > .ic { width: 20px; height: 20px; color: var(--accent); flex: none; }
 .crv-title { font-size: 17px; font-weight: 700; color: var(--text); white-space: nowrap; }
 .crv-result { flex: 1; min-width: 0; color: var(--muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crv-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; flex: none; }
 .crv-x:hover { background: var(--hover); color: var(--text); }
-.crv-x .ic { width: 18px; height: 18px; }
-.crv-body { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 20px 18px; align-items: flex-start; }
-.crv-left { display: flex; flex-direction: column; gap: 6px; width: 476px; max-width: 100%; }
+.crv-x .ic { width: 17.6px; height: 17.6px; } /* 22 px in 40 */
+/* Two columns of the same height: the list of moves takes what is left beside the board, so stepping through a game moves nothing. */
+.crv-body { display: grid; grid-template: "left side" auto "acts side" auto / minmax(0, 476px) minmax(300px, 387.2px); justify-content: space-between; gap: 8px 16px; padding: 12px 20px; }
+.crv-left { grid-area: left; display: flex; flex-direction: column; gap: 6px; width: 476px; max-width: 100%; }
 .crv-boardrow { display: flex; gap: 6px; }
 .crv-boardrow .cb-frame { flex: none; width: 448px; max-width: calc(100% - 28px); }
 .crv-eval { position: relative; flex: none; width: 22px; border-radius: 6px; background: #403d3f; overflow: hidden; }
@@ -1447,7 +1469,7 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .crv-eval > span.for-b { top: 5px; color: #ececec; }
 .crv-eval.flipped > span.for-w { bottom: auto; top: 5px; }
 .crv-eval.flipped > span.for-b { top: auto; bottom: 5px; }
-.crv-side { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+.crv-side { grid-area: side; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .crv-opening { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .crv-players { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; }
 .crv-player { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
@@ -1458,29 +1480,39 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .crv-prog > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); transition: width .25s ease; }
 .crv-prog > span { position: relative; }
 .crv-rows { display: flex; flex-direction: column; }
-.crv-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 20px 44px; align-items: center; height: 23px; font-size: 12.5px; }
+.crv-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 20px 44px; align-items: center; justify-items: center; height: 20px; font-size: 12.5px; line-height: normal; } /* 25 px, its mark 21 */
+.crv-row .crv-rname { justify-self: start; }
+.crv-row .cr-ic { width: 16.8px; height: 16.8px; }
 .crv-rname { color: var(--muted); font-weight: 600; }
 .crv-n { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
-.crv-comment { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; padding: 9px 12px; border-radius: 10px; background: #2b2b2b; color: var(--text); font-size: 13px; line-height: 1.45; }
+.crv-comment { display: flex; align-items: flex-start; gap: 8px; min-height: 56px; padding: 9px 12px; border-radius: 10px; background: #2b2b2b; color: var(--text); font-size: 13px; line-height: 1.45; }
 .crv-comment .cr-ic { margin-top: 0; }
 .crv-c-who { font-weight: 700; }
 .crv-c-text.muted { color: var(--muted); }
-.crv-moves { max-height: 156px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
-.crv-moverow { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; height: 26px; }
+.crv-c-open { color: var(--muted); }
+/* How the game went, under the board: White's winning chance after every move. A click goes to that move. */
+.crv-graph { position: relative; height: 46px; margin-left: 28px; border-radius: 6px; background: #403d3f; cursor: pointer; overflow: hidden; }
+.crv-graph svg { display: block; width: 100%; height: 100%; }
+.crv-area { fill: #ececec; }
+.crv-mid { stroke: rgba(128, 128, 128, .8); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.crv-graph > b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); }
+.crv-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--cr); box-shadow: 0 0 0 1px rgba(32, 32, 32, .7); pointer-events: none; }
+.crv-moves { flex: 1 1 0; min-height: 88px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
+.crv-moverow { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; height: 26.4px; } /* 33 px, a move in it 27 */
 .crv-moverow:nth-child(even) { background: rgba(255, 255, 255, .03); }
-.crv-mv { justify-self: start; display: flex; align-items: center; gap: 5px; padding: 2px 6px; border: 0; border-radius: 4px; background: none; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
+.crv-mv { justify-self: start; display: flex; align-items: center; gap: 5px; height: 21.6px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
 .crv-mv:hover { background: #353535; }
 .crv-mv.now { background: #474747; }
-.crv-nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.crv-nav button { height: 38px; border: 0; border-radius: 8px; background: #353535; color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.crv-nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6.4px; } /* each 74 px wide in the 484 px column */
+.crv-nav button { height: 38.4px; border: 0; border-radius: 8px; background: #353535; color: var(--text); display: grid; place-items: center; cursor: pointer; }
 .crv-nav button:hover:not([disabled]) { background: #404040; }
 .crv-nav button[disabled] { opacity: .4; cursor: default; }
-.crv-nav .ic { width: 18px; height: 18px; }
+.crv-nav .ic, .crv-nav svg { width: 17.6px; height: 17.6px; } /* 22 px in 48 */
 .crv-nav .crv-playbtn { background: var(--accent); color: var(--accent-ink); }
 .crv-nav .crv-playbtn:hover:not([disabled]) { background: #f23d67; }
 .crv-note { font-size: 11.5px; color: var(--faint); }
-.crv-acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-@media (max-width: 860px) { .crv-side { min-width: 0; flex-basis: 100%; } .crv-left { width: 100%; } }
+.crv-acts { grid-area: acts; line-height: normal; margin-left: 28px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+@media (max-width: 860px) { .crv-body { grid-template: "left" auto "side" auto "acts" auto / minmax(0, 1fr); } .crv-left { width: 100%; } .crv-moves { flex: none; max-height: 156px; } .crv-acts { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .crv-eval > i, .crv-prog > i { transition: none; } }
 .studio-more[open] summary::before { content: "− "; }
 .studio-more ol { margin: 4px 0 0; padding-left: 24px; }
@@ -1567,11 +1599,11 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 
 /* Icon-only buttons: --b box size, --i icon size, --bo / --io = 1 for an odd number of screen pixels. */
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site, .m-pin) {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .tt-ib, .br-site, .m-pin) {
   --bs: calc(round(var(--b, 22px) - var(--bo, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--bo, 0) * var(--dp, 1px));
   width: var(--bs); height: var(--bs); padding: 0; justify-content: center; align-items: center; flex: none; }
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .br-site, .m-pin) > .ic {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .tt-ib, .br-site, .m-pin) > .ic {
   --is: calc(round(var(--i, 16px) - var(--io, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--io, 0) * var(--dp, 1px));
   width: var(--is); height: var(--is); display: block; vertical-align: 0; }
 #topbar .icon-btn, #close-sidebar { --b: 28.8px; }                                  /* 36 px, icon 20: top bar is 60 px */
@@ -1587,6 +1619,7 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .round-btn { --b: 32.8px; --bo: 1; --i: 15.2px; --io: 1; }                           /* 41 px, icon 19 */
 .send-btn { --b: 34px; --bo: 1; --i: 15.2px; --io: 1; }                            /* 43 px, icon 19 */
 .m-pin { --b: 23.2px; --bo: 1; --i: 13.6px; --io: 1; }                             /* 29 px, icon 17: in a 45 px row */
+.tt-ib { --b: 28px; --bo: 1; --i: 15.2px; --io: 1; }                               /* 35 px, icon 19 */
 .jump-btn { --b: 34px; }                                                           /* 42 px, icon 20 */
 
 /* Labels: line-height normal (rule 1). */

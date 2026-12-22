@@ -34,6 +34,7 @@
 - 来自 shell 的更多命令：`comedy trust [list|status|session|restrict|revoke] [path]`（哪些文件夹可以加载自己的设置）、`comedy ci-init`（一个用于在议题和拉取请求上使用 `/comedy` 的 GitHub 工作流）、`comedy sessions --archived`。
 - 你自己的助手代理和 `isolation: "worktree"` 在 CLI 的 `delegate_task` 中也能用。`--title "<name>"` 给新聊天命名。
 - Anthropic 和 Responses API 现在可以在 CLI 中使用了（以前，一条回复中的工具结果会作为单独的消息送回去，而 Anthropic 会拒绝这样做）。
+- **等待时玩俄罗斯方块**：在写回复时按 Ctrl+T，或输入 `/tetris`。回复就绪或 AI 提问时游戏会停下，回复的内容不会丢失。窗口需要 42 列、23 行。
 - `comedy upgrade` 更新 Comedy Harness 本身（只有当 GitHub 上的 `main` 更新、并且全部通过检查时；源码文件夹必须在 `main` 上，并且没有未提交的内容）。`comedy acp` 把它作为 ACP 代理运行，供 IDE 使用；`comedy setup-ide [--dry-run|--uninstall|--doctor]` 连接这台电脑上的 IDE。`/offline` 会列出没有互联网就无法使用的内容；没有互联网时，横幅会显示“offline”。
 - **推理轨迹**：`/trace` 显示 AI 在上一轮想了什么、做了什么、看到了什么；`/trace save [file]` 和 `comedy run "…" --trace run.jsonl` 将其写成 JSON Lines。
 
@@ -43,7 +44,7 @@
 
 要查看包含所有命令、其他名称以及各自可用位置（应用、终端或 IDE）的完整表格，请见[斜杠命令](commands.md)。
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`，以及 `!command`（见 [`!command`、标签、分支、交接和导出](#command-tags-branches-handoff-and-export)）
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/tetris` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`，以及 `!command`（见 [`!command`、标签、分支、交接和导出](#command-tags-branches-handoff-and-export)）
 
 应用中还有：
 

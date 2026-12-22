@@ -4837,3 +4837,32 @@
 4914	Picks a model per turn by task, vision, tools and offline state
 4915	Chart
 4916	Table
+4917	Worked out “{0}” with the calculator
+4918	Read {0} before starting
+4919	Read {0} Markdown files before starting
+4920	Kept
+4921	Score
+4922	High Score
+4923	Level
+4924	Lines
+4925	← → ↓ move · ↑ turn · Space drop · C keep · P pause
+4926	Play (P)
+4927	Pause (P)
+4928	Game Over
+4929	The reply is ready
+4930	The AI is waiting for you
+4931	Play Again
+4932	Keep Playing
+4933	Back to the Chat
+4934	Play Tetris
+4935	Play Tetris While You Wait
+4936	Play Tetris, also while a reply is being written
+4937	Brilliant
+4938	Great
+4939	Miss
+4940	{0} is brilliant: it gives up material, and it works.
+4941	{0} is a great move: nothing else came close.
+4942	{0} misses a better chance.
+4943	It missed mate in {0}.
+4944	It allows mate in {0}.
+4945	The strongest answer was {0}.

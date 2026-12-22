@@ -172,3 +172,11 @@ test('cli.js subprocess smoke checks (--help, --version, projects, skills, piped
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the Cloud badge has the same color as the Local badge', () => {
+  setColorEnabled(true);
+  const badge = (model, word) => new RegExp(`((?:\\x1b\\[[\\d;]*m)+) ${word} \\x1b`).exec(renderBanner({ version: '1.0.0', model, workspace: ROOT, mode: 'agent', perm: 'reads', cols: 120 }))?.[1];
+  const local = badge({ provider: 'ollama', name: 'gemma4:e4b' }, 'Local'); const cloud = badge({ provider: 'anthropic', name: 'claude-opus-5-6' }, 'Cloud');
+  assert.ok(local && cloud); assert.equal(cloud, local);
+  setColorEnabled(false);
+});

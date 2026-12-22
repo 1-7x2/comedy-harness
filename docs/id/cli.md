@@ -34,6 +34,7 @@ CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!co
 - Perintah lain dari shell: `comedy trust [list|status|session|restrict|revoke] [path]` (folder mana yang boleh memuat penyiapannya sendiri), `comedy ci-init` (workflow GitHub untuk `/comedy` di isu dan pull request), `comedy sessions --archived`.
 - Agen pembantu buatanmu sendiri dan `isolation: "worktree"` juga berfungsi di `delegate_task` milik CLI. `--title "<name>"` memberi nama obrolan baru.
 - Anthropic dan Responses API kini berfungsi di CLI (hasil alat dari satu balasan dulu dikirim kembali sebagai pesan terpisah, yang ditolak Anthropic).
+- **Tetris sambil menunggu**: tekan Ctrl+T saat balasan sedang ditulis, atau ketik `/tetris`. Permainan berhenti saat balasannya siap atau AI bertanya, dan tidak ada bagian balasan yang hilang. Jendelanya butuh 42 kolom dan 23 baris.
 - `comedy upgrade` memperbarui Comedy Harness sendiri (hanya jika `main` di GitHub lebih baru dan semuanya hijau; folder sumber harus berada di `main` tanpa perubahan yang belum di-commit). `comedy acp` menjalankannya sebagai agen ACP untuk sebuah IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` menghubungkan IDE di PC ini. `/offline` mendaftar apa yang tidak akan berfungsi tanpa internet; banner menampilkan "offline" saat tidak ada internet.
 - **Jejak Penalaran**: `/trace` menampilkan apa yang dipikirkan, dilakukan, dan dilihat AI di giliran terakhir; `/trace save [file]` dan `comedy run "…" --trace run.jsonl` menulisnya sebagai JSON Lines.
 
@@ -43,7 +44,7 @@ CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!co
 
 Untuk tabel lengkap setiap perintah, nama lainnya, dan di mana masing-masing berfungsi (aplikasi, terminal, atau IDE), lihat [Perintah slash](commands.md).
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, dan `!command` (lihat [`!command`, tag, cabang, handoff, dan ekspor](#command-tags-branches-handoff-and-export))
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/tetris` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, dan `!command` (lihat [`!command`, tag, cabang, handoff, dan ekspor](#command-tags-branches-handoff-and-export))
 
 Juga di aplikasi:
 

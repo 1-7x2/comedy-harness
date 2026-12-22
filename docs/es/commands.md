@@ -180,6 +180,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/roll`, `/dice` | Tirar dados: /roll d20, /roll 2d6+3 (sin tipo = pregunta qué dado) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lanzar una moneda: /flip, /flip 5 | cuántas | ✓ | ✓ | ✓ |
 | `/chess` | Juega al ajedrez contra el modelo de este chat: /chess, /chess black 5, /chess 3+2, /chess no timer | black, un nivel, un reloj | ✓ |  |  |
+| `/tetris` | Juega al Tetris, también mientras se escribe una respuesta |  | ✓ | ✓ |  |
 | `/joke` | Contar un chiste (sin gastar tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Bromeando: el ayudante de chistes y juegos de palabras lee este mensaje (/j o /hj en cualquier parte) | tu broma (obligatorio) | ✓ | ✓ | ✓ |
 
