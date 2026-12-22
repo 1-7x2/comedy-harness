@@ -2,6 +2,8 @@
 // (the tool log and the last messages); an optional short model summary rides along when the caller made one.
 // Pure function, shared by the CLI and the app.
 
+import { changedByCall, onlyReads } from './filetools.js';
+
 const cap = (s, n) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n)}…` : t; };
 const oneLine = (s, n) => cap(String(s ?? '').replace(/\s+/g, ' '), n);
 
@@ -21,6 +23,7 @@ export function buildHandoffDraft(session, nextGoal, { summary = '', maxChars = 
     const a = t.args || {};
     if (['write_file', 'edit_file', 'multi_edit', 'notebook_edit'].includes(t.name) && a.path) addFile(a.path);
     if (t.name === 'apply_patch') for (const m of String(a.patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)) addFile(m[1]);
+    if (!onlyReads(t.name, a)) for (const f of changedByCall(t.name, a)) addFile(f.path);
     if (t.name === 'run_command' && a.command) commands.push(oneLine(a.command, 160));
   }
   const failed = toolMsgs.filter((m) => m.ok === false).slice(-5).map((m) => `- ${m.toolName || 'tool'}: ${oneLine(m.content, 160)}`);

@@ -14,6 +14,7 @@
 import { parseLooseJson, TOOL_ALIASES } from './toolrepair.js';
 import { intentText } from './plugins/intents.js';
 import { LINE_TOOLS, sitesIn, pageRead } from './thoughtline.js';
+import { onlyReads } from './filetools.js';
 
 // The small everyday set a model without native tool calling gets (the JSON protocol is one action per reply, so a
 // long catalog only confuses it). The hosts filter their own tool list by these names.
@@ -43,11 +44,11 @@ export const REACT_FINAL_FORM = ' Use this form: {"thought": "...", "final": "yo
 
 // What the turn's log says about files, for that last answer: small models claim an edit that never went through.
 // '' when nothing was to be changed.
-const FILE_WRITES = new Set(['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit']);
+const FILE_WRITES = new Set(['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'move_file', 'copy_file', 'delete_file', 'rename_symbol', 'edit_document']);
 export function fileOutcome(log) {
   const changed = new Set(); const failed = new Set();
   for (const c of log || []) {
-    if (c.harness || c.pending || !FILE_WRITES.has(c.name)) continue;
+    if (c.harness || c.pending || !FILE_WRITES.has(c.name) || onlyReads(c.name, c.args)) continue;
     const p = String(c.args?.path || '').replace(/\\/g, '/').replace(/^\.\//, '') || 'a file';
     (c.ok === false ? failed : changed).add(p);
   }

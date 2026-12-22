@@ -70,7 +70,7 @@ export async function openBranchMenu(anchor, info, ctx) {
   ctx.placePop(el, anchor, 'down', 'left');
 
   const input = el.querySelector('#br-name'); const go = el.querySelector('.br-form .btn'); const note = el.querySelector('#br-note');
-  const first = info.onDefault ? T('This is the main branch: the AI makes a new one before it changes anything here.')
+  const first = info.onDefault ? T(ctx.mainOk ? 'This is the main branch. You told the AI to work here, so it doesn’t make a new one.' : 'This is the main branch: the AI makes a new one before it changes anything here.')
     : info.auto && !info.named ? T('Made from {0}. The AI gives it a fitting name before a pull request, or you do it here.', info.base || 'main')
       : info.base ? T('Made from {0}', info.base) : '';
   let existing = [];

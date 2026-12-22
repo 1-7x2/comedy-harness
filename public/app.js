@@ -18,6 +18,13 @@ import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as 
 import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
 import { docsBudget, isTalk } from '/projectdocs.js';
 import { CHAT_MODE_BASE, CHAT_MODE_DESKTOP, CHAT_MODE_MEDIA } from '/toolparity.js';
+import { FILE_TOOL_NAMES, callFiles } from '/filetools.js';
+import { CORE, REMEMBER_PARAMS } from '/coretools.js';
+import { OLD_TOOLS, heldBack } from '/toolchoice.js';
+import { TOOL_HINTS, foundText, searchTools } from '/findtool.js';
+import { AUTOMATION_READS, howOften, manageAutomations, scheduleOf } from '/automationtool.js';
+import { callDetail, fileToolDoing, shownCommand, toolIcon, wantsTo } from '/toolwords.js';
+import { askSecretCard } from '/secretcard.js';
 import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
 import { readSettings, findSettings } from '/settingsfind.js';
@@ -65,9 +72,9 @@ import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteInte
 import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
 import { showCalc } from '/calclang.js';
 import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, rescueTextCalls, TOOL_ALIASES, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted, mcpName, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
+import { repairToolCall, rescueTextCalls, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
-import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, GIT_RULE, GIT_RULE_LEAN } from '/integrity.js';
+import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, gitRule } from '/integrity.js';
 import { UNDO_RULE } from '/undo.js';
 import { taskGoal, crumb, doneSoFar, anchorNote, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, LOOK_TOOLS } from '/steer.js';
 import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
@@ -90,7 +97,7 @@ import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitTh
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule, badRuleLines } from '/permrules.js';
 import { astIsDownload } from '/shellast.js';
-import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED, isWebAct, asksEachTime } from '/approval.js';
+import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED, isWebAct, asksEachTime, oneCallOnly } from '/approval.js';
 import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, browserSite, leaveBrowserPane, toAddress } from '/browserpane.js';
 import { classifyCall } from '/classify.js';
 import { quickAsk, quickMath } from '/quickask.js';
@@ -3137,15 +3144,16 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'read_database', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', 'manage_automations', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
 const DOWNLOAD_RE = /\b(Invoke-WebRequest|Invoke-RestMethod|iwr|wget|Start-BitsTransfer|aria2c|axel|youtube-dl|yt-dlp)\b|\bcurl(\.exe)?\b[^\n]*(\s-[oO]\s|\s--output|\s--remote-name|\|\s*(sh|bash|pwsh|powershell|iex))|\b(npm|pnpm|yarn|bun)\s+(install|i|add|dlx|create|update|upgrade|up)\b|\bnpx\s|\bpip3?\s+(install|download)\b|\bpython\s+-m\s+pip\s+install\b|\b(winget|choco|scoop)\s+install\b|\bollama\s+pull\b|\bgit\s+(clone|pull|fetch)\b|\bcargo\s+(install|update|fetch|add)\b|\bdotnet\s+(restore|add\s+package|tool\s+install)\b|\bgo\s+(get|install|mod\s+download)\b|\bflutter\s+pub\s+(get|upgrade)\b|\bcomposer\s+(install|update|require)\b|\bgem\s+install\b|\bconda\s+install\b/i;
 function isDownloadToolCall(tc) {
   if (!tc) return false;
+  if (tc.needs) return true; // the program it works with has to be downloaded first (FFmpeg for edit_media)
   const a = tc.args || {};
   if (tc.name === 'run_command' || (tc.name === 'manage_task' && a.action === 'start')) {
     const cmd = String(a.command || '');
@@ -3383,15 +3391,14 @@ const { dataFlagHtml, askPicks, askMany, askManyState, askManyAnswer, askCard, a
   $, $$, esc, ic: (...a) => ic(...a), mdi, getState: () => state,
   toolResult: (...a) => toolResult(...a), touch: (...a) => touch(...a), updateMessageEl: (...a) => updateMessageEl(...a),
 });
-// The icon of a tool, on its card and in the trace.
-const TOOL_ICONS = {
-  list_dir: 'folder', read_file: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
-  lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
-  roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
-  search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat: 'file', read_chat_notes: 'note',
-  inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
-};
-const toolIcon = (name) => TOOL_ICONS[name] || (name.startsWith('rea_') ? 'cpu' : name.startsWith('mcp_') || name === 'manage_mcp' ? 'layers' : 'sliders');
+// What a card for a call that changes something this page keeps says: the memory or automation itself, not its id.
+function keptThing(s, tc) {
+  const a = tc.args || {};
+  if (['remember', 'memory_write', 'memory_forget'].includes(tc.name)) { const old = (state.settings.memories || []).find((x) => x.id === a.id)?.text; return [old && `- ${old}`, tc.name !== 'memory_forget' && `+ ${a.text || ''}`].filter(Boolean).join('\n'); }
+  if (tc.name === 'manage_automations') { const it = (state.settings.automations || []).find((x) => x.id === a.id); const { action: _a, id: _i, ...rest } = a; return [it?.name || a.id, Object.keys(rest).length && JSON.stringify(rest, null, 2)].filter(Boolean).join('\n'); }
+  if (tc.name === 'exit_worktree' && s.worktree) return [s.worktree.branch, s.worktree.path].filter(Boolean).join('\n');
+  return '';
+}
 function toolCard(s, tc) {
   const res = toolResult(s, tc);
   const run = state.running.get(s.id);
@@ -3406,11 +3413,11 @@ function toolCard(s, tc) {
   if (tc.name === 'todo_write') return ''; // the list itself is pinned under the newest answer (turnTasksHtml) and in the side panel
   if (tc.name === VIEW_IMAGE_TOOL) return lookBackCard(s, tc, res);
   if (tc.name === 'ask_user') return askCard(tc, res, pending);
-  if (tc.name === 'remember') {
+  if (tc.name === 'remember' && !pending) {
     return `<div class="tool-line">${ic('bookmark', 'inl')}<span>${res?.ok === false ? 'Couldn’t save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</span></div>`;
   }
   if (tc.name === 'sleep_timer' && !pending) return sleepCard(tc, res);
-  if (tc.name === 'schedule_task') {
+  if (tc.name === 'schedule_task' && !pending) {
     return `<div class="tool-line">${ic('clock', 'inl')}<span>${res?.ok === false ? 'Couldn’t schedule task' : `Scheduled automation: ${esc(String(a.name || ''))}`}</span></div>`;
   }
   if (tc.name === 'delegate_task') {
@@ -3428,6 +3435,7 @@ function toolCard(s, tc) {
     return `<div class="plan-card${actionable ? ' pn-on' : ''}" data-plan="${esc(tc.id)}"><div class="md">${actionable ? planWithNotes(md(a.plan || ''), notes) : md(a.plan || '')}</div>${actionable ? `<div class="pn-hint muted">${esc(T('Click any part of the plan to add a note to it.'))}</div><div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & Build It</button>${notes.length ? `<button class="btn small" data-plan-notes="${esc(tc.id)}">${ic('note', 'inl')} ${esc(T('Send My Notes ({0})', notes.length))}</button>` : ''}<button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest Changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
   }
 
+  if (FILE_TOOL_NAMES.includes(tc.name) && !pending && res?.studio) return studioCard(res.studio); // the file edit_document or create_pdf saved
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name) || NOTE_TOOLS.has(tc.name)) && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
 
   let status = `<span class="t-status wait">${esc(Tl('running…'))}</span>`;
@@ -3443,38 +3451,31 @@ function toolCard(s, tc) {
   let detail = '';
   if (tc.name === 'edit_file') detail = `<pre>${esc(`${a.path}${a.start_line != null && !a.old_string ? `  (lines ${a.start_line}-${a.end_line ?? a.start_line})` : ''}\n${a.old_string ? `${String(a.old_string).split('\n').map((l) => `- ${l}`).join('\n')}\n` : ''}${String(a.new_string || '').split('\n').map((l) => `+ ${l}`).join('\n')}`)}</pre>`;
   else if (tc.name === 'write_file') detail = `<pre>${esc(`${a.path}\n\n${String(a.content || '').slice(0, 4000)}${String(a.content || '').length > 4000 ? '\n…' : ''}`)}</pre>`;
-  else if (tc.name === 'run_command') detail = `<pre>${esc(`> ${a.command}`)}</pre>`;
+  else if (tc.name === 'run_command') detail = `<pre>${esc(shownCommand(a))}</pre>`;
   else if (tc.name === 'manage_mcp' && a.action === 'add') detail = `<pre>${esc(`${a.url ? `URL ${a.url}` : `> ${[a.command, ...(Array.isArray(a.args) ? a.args : [])].filter(Boolean).join(' ')}`}${a.env && typeof a.env === 'object' ? `\nvariables: ${Object.keys(a.env).join(', ')}` : ''}`)}</pre>`;
   else if (tc.name === 'manage_mcp' && a.action === 'connect') { const sv = mcpServersOf(s).find((x) => x.name === a.name); detail = `<pre>${esc(sv ? `${sv.kind === 'stdio' ? '> ' : 'URL '}${sv.command}${sv.source === 'workspace' ? `\n(from ${sv.file})` : ''}` : JSON.stringify(a, null, 2))}</pre>`; }
-  else detail = `<pre>${esc(JSON.stringify(a, null, 2))}</pre>`;
+  else detail = `<pre>${esc(callDetail(tc.name, a) || keptThing(s, tc) || JSON.stringify(a, null, 2))}</pre>`;
 
   if (pending) {
     const dlWarn = isDownloadToolCall(tc);
-    const what = {
-      write_file: 'write a file', edit_file: 'edit a file', multi_edit: 'apply multiple edits', apply_patch: 'apply a patch',
-      run_command: 'run a command', manage_task: 'manage a background task', web_fetch: 'fetch a web page',
-      web_interact: 'interact with a web page', create_skill: 'create a skill', test_copy: 'make a throwaway copy of the project for testing', rename_branch: 'rename the branch', undo_changes: 'undo its changes',
-      read_file: 'read a file', list_dir: 'list a folder', search_files: 'search files', find_files: 'find files',
-      create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file', pick_color: 'pick colors from an image file',
-    }[tc.name] || (tc.name.startsWith('rea_') ? `run REA’s ${tc.name.slice(4)}`
-      : MCP_INFO.has(tc.name) ? `use ${MCP_INFO.get(tc.name).tool} from the MCP server “${MCP_INFO.get(tc.name).label}”`
-      : tc.name === 'manage_mcp' ? `${{ add: 'add and start', connect: 'start', remove: 'remove' }[a.action] || a.action} the MCP server “${a.name || ''}”` : `use ${tc.name}`);
+    const what = wantsTo(tc.name, a, MCP_INFO.get(tc.name));
     // An OK given because of the External files policy covers that reaching outside the folder (see grantKey).
     const grant = grantKey(s, tc);
     const outside = grant.endsWith(':external');
     // The Browser tab acts on a site: asked once per site in this chat (public/approval.js WEB_ACTS).
-    const site = /^web_interact(:js)?@/.test(grant) ? grant.replace(/^[^@]*@/, '') : '';
+    const site = /^(web_interact(:js)?|http_request)@/.test(grant) ? grant.replace(/^[^@]*@/, '') : '';
     const siteName = site && site !== '?' ? site : 'this site';
-    const wants = site ? (grant.startsWith('web_interact:js@') ? `run its own JavaScript on ${siteName}` : `click and type on ${siteName}`)
+    const wants = grant.startsWith('http_request@') ? what : site ? (grant.startsWith('web_interact:js@') ? `run its own JavaScript on ${siteName}` : `click and type on ${siteName}`)
       : grant === 'rea:external' ? `look outside the working folder with REA’s ${tc.name.slice(4)}` : outside ? `${what} outside the working folder` : what;
     const always = site ? T('Allow on {0} in This Chat', siteName) : grant === 'rea:external' ? T('Always Allow REA Outside the Folder in This Chat') : T(outside ? 'Always Allow {0} Outside the Folder in This Chat' : 'Always Allow {0} in This Chat', tc.name);
     return `<div class="approval" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} The agent wants to ${wants}`}</div>
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
+      ${dlWarn && tc.needs ? `<div class="a-why">${ic('download', 'inl')}<span>${esc(T('This needs FFmpeg, a free program for sound and video. It is downloaded once (about {0} MB) and kept in Comedy Harness’s folder.', tc.needs.megabytes))}</span></div>` : ''}
       ${dlWarn && isFileFetch(a.command) ? `<div class="a-why">${ic('folder', 'inl')}<span>${esc(T('What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.'))}</span></div>` : ''}
       ${tc.mustAsk ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form))}</span></div>` : ''}
       ${detail}
       <div class="a-actions"><button class="btn primary small" data-approve="once">Allow Once</button>
-      ${dlWarn || site === '?' || tc.mustAsk || asksEachTime(tc.name, permOf(s)) ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
+      ${dlWarn || site === '?' || tc.mustAsk || oneCallOnly(tc.name, a) || asksEachTime(tc.name, permOf(s)) ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
       <button class="btn small danger" data-approve="deny">Deny</button></div></div>`;
   }
   // A command still running shows what it has printed so far; a finished change shows the real diff of the file
@@ -3831,6 +3832,10 @@ async function pollElicitations() {
   const e = list.find((x) => !elicitSeen.has(x.id));
   if (!e) return;
   elicitSeen.add(e.id); elicitBusy = true;
+  if (e.kind === 'secret') { // ask_secret: a password or a key. No hook sees it, and it is not kept in the page.
+    try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, ...(await askSecretCard(e, { esc, T, ic, openModal, closeModal })) }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
+    return;
+  }
   const s = state.current && state.running.has(state.current.id) ? state.current : null;
   try {
     const h = s ? await runHooksFor(s, 'Elicitation', { mcp_server_name: e.server, message: e.message, requested_schema: e.schema, mode: e.mode, url: e.url }) : null;
@@ -4050,33 +4055,26 @@ function placeCaret(el) {
 
 // ------------------------------------------------------------------ tools & prompts
 const TOOL_DEFS = {
-  list_dir: { description: 'List files and folders in a directory (relative to the working folder unless absolute). depth 2-4 shows a tree. Generated folders (node_modules, dist, .git, caches, anything in .gitignore) are marked, not opened; big files show their size.', parameters: { type: 'object', properties: { path: { type: 'string', description: 'Directory path, default "."' }, depth: { type: 'integer', description: 'How many levels to show, 1 (default) to 4' } } } },
-  read_file: { description: 'Read a text file with line numbers. A file over 1 MB is read in parts (offset and limit). PDF, Word, PowerPoint and Excel files are read as their text, a Jupyter notebook as numbered cells.', parameters: { type: 'object', properties: { path: { type: 'string' }, offset: { type: 'integer', description: '1-based start line' }, limit: { type: 'integer', description: 'Max lines (default 2000)' } }, required: ['path'] } },
+  list_dir: { ...CORE.list_dir },
+  read_file: { ...CORE.read_file },
   find_files: { description: 'Find files by name: a name, a part of one, or a pattern (*.test.js, src/**/*.ts, {a,b}.json), newest first, with size and date. Use it instead of listing folders one by one or running dir/find. Skips generated folders and says which.', parameters: { type: 'object', properties: { pattern: { type: 'string', description: 'A file name, part of one, or a pattern' }, path: { type: 'string', description: 'Folder to look in, default "."' }, type: { type: 'string', enum: ['file', 'folder', 'any'], description: 'Default file' }, sort: { type: 'string', enum: ['newest', 'name', 'size'] }, limit: { type: 'integer', description: 'Default 100' }, offset: { type: 'integer', description: 'Skip this many (the next page)' } }, required: ['pattern'] } },
   search_files: { description: 'Search inside files (regex, like grep), recursively. Returns path:line: text. context shows the lines around each hit; output "files" gives only the file names, "count" the hits per file. Skips generated folders, lockfiles, minified, binary and very large files, and says what it left out and how to go on. To find files by name use find_files. mode "ast": a code-shaped pattern ($NAME for one node, $$$ for any number), like console.log($$$) or function $F($$$) { $$$ }, matched structurally (lang: js, ts, py, go, rust…).', parameters: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string', description: 'Folder or file to search, default "."' }, glob: { type: 'string', description: 'Only these files: *.js, or several like "*.js, !*.test.js"' }, context: { type: 'integer', description: 'Lines to show before and after each hit (0-20)' }, case_sensitive: { type: 'boolean', description: 'Exact capital letters (default false)' }, output: { type: 'string', enum: ['lines', 'files', 'count'], description: 'Default lines' }, multiline: { type: 'boolean', description: 'The pattern may go over several lines' }, limit: { type: 'integer', description: 'Hits to show (default 200)' }, offset: { type: 'integer', description: 'Skip this many hits (the next page)' }, mode: { type: 'string', enum: ['regex', 'ast'], description: 'regex (default) or ast (structural)' }, lang: { type: 'string', description: 'ast mode: the language of the pattern' } }, required: ['pattern'] } },
   repo_map: { description: 'A map of a project you have not seen (when CodeGraph is not set up): its most-used source files, each with the functions, classes and types it defines and their line numbers, in a few thousand characters. focus puts the files about the task first; path maps one subfolder.', parameters: { type: 'object', properties: { path: { type: 'string', description: 'Folder to map, default "."' }, focus: { type: 'string', description: 'Words of the task, like "auth login"' }, budget: { type: 'integer', description: 'Size of the map in characters (default 6000, at most 20000)' } } } },
-  write_file: { description: 'Create a NEW file with the given content (folders are made as needed). An existing file is changed with edit_file instead: overwriting one is refused unless this chat made it or the user asked for a rewrite.', parameters: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] } },
-  edit_file: { description: 'Change part of an existing file (a surgical edit). Either old_string (copied exactly from read_file, without the line numbers; enough lines to match one place) and new_string, or start_line/end_line (from your latest read_file of this file) and new_string. Small slips in spaces, indentation or quote style are forgiven when they still point to one place. Not found: the error shows the closest lines. The result shows the changed lines.', parameters: { type: 'object', properties: {
-    path: { type: 'string' },
-    old_string: { type: 'string', description: 'The exact text to replace' },
-    new_string: { type: 'string', description: 'What replaces it (empty deletes it)' },
-    replace_all: { type: 'boolean', description: 'Change every place old_string appears' },
-    start_line: { type: 'integer', description: 'Instead of old_string: first line to replace' },
-    end_line: { type: 'integer', description: 'Last line to replace (default start_line)' },
-  }, required: ['path', 'new_string'] } },
-  notebook_edit: { description: 'Change one cell of a Jupyter notebook (.ipynb): replace its source, insert a new cell after it, or delete it. read_file shows a notebook as numbered cells.', parameters: { type: 'object', properties: { path: { type: 'string' }, cell: { type: 'integer', description: 'Cell number from read_file (1 = first); 0 with insert puts the new cell first' }, action: { type: 'string', enum: ['replace', 'insert', 'delete'] }, source: { type: 'string', description: 'The cell text (replace and insert)' }, cell_type: { type: 'string', enum: ['code', 'markdown', 'raw'] } }, required: ['path', 'cell'] } },
-  multi_edit: { description: 'Several surgical edits to one file in one call, applied in order; if any does not fit, nothing changes.', parameters: { type: 'object', properties: { path: { type: 'string' }, edits: { type: 'array', items: { type: 'object', properties: { old_string: { type: 'string' }, new_string: { type: 'string' }, replace_all: { type: 'boolean' } }, required: ['old_string', 'new_string'] } } }, required: ['path', 'edits'] } },
-  apply_patch: { description: 'Change several files at once with a patch: *** Begin Patch, then *** Update File: path with @@ hunks (space = context, - = remove, + = add), *** Add File: path with + lines, *** Delete File: path, then *** End Patch (a unified diff works too). Everything is checked before anything is written; a hunk that does not fit changes nothing.', parameters: { type: 'object', properties: { patch: { type: 'string' } }, required: ['patch'] } },
-  batch_tools: { description: 'Run multiple read-only inspection calls (list_dir, read_file, search_files, find_files, web_fetch, find_guide) in parallel (up to 10).', parameters: { type: 'object', properties: { calls: { type: 'array', items: { type: 'object', properties: { tool: { type: 'string' }, args: { type: 'object' } }, required: ['tool', 'args'] } } }, required: ['calls'] } },
+  write_file: { ...CORE.write_file },
+  edit_file: { ...CORE.edit_file },
+  notebook_edit: { ...CORE.notebook_edit },
+  multi_edit: { ...CORE.multi_edit },
+  apply_patch: { ...CORE.apply_patch },
+  batch_tools: { ...CORE.batch_tools },
   manage_mcp: { description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), add one (url alone is enough: the server\'s address, like "https://mcp.context7.com/mcp"; or command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory". name is optional: derived from the url or package when missing. env/headers for its variables), connect (start or restart one; with a url for a server not added yet, it adds it; also allows a project .mcp.json server), or remove one. A server that signs in with OAuth opens the user\'s browser automatically and waits for the sign-in. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'connect', 'remove'] }, name: { type: 'string', description: 'Short server name, like memory or github (optional: derived from the url or command)' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add or connect: the server\'s address (Streamable HTTP or SSE); alone it is enough' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' }, headers: { type: 'object', description: 'add: HTTP headers for a url server, like {"Authorization": "Bearer ..."}; only values the user gave you' } }, required: ['action'] } },
   find_tool: { description: 'Every tool you have, and loading one. With no query (or "all"): the complete list by group, built-in ones and those of REA, MCP servers, plugins and extensions; "all github" or "all <server>" gives one group with what each does. Use that when the user asks what you can do or which tools you have. With words for what you want to do ("apply a patch to several files", "run a server in the background", "make an installer") or exact names separated by commas: the matching tools are added for the rest of this chat, and the result shows how to call them.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'Leave out for the whole list' } } } },
   run_e2e: { description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   user_browser: { description: "Use the user's own browser (Chrome, Edge, Brave or Vivaldi with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
   run_code: { description: "Code mode: JavaScript that does many steps in one go by calling tools; big results stay in the code and only what you console.log or return comes back to you. The app's tools: `await tools.read_file({ path })` (also list_dir, search_files, find_files, write_file, edit_file, multi_edit, apply_patch, run_command, lsp, web_search, web_fetch, look_at_image, github_prs…; they return text). Every MCP and REA tool: `await servers.<server>.<tool>(input)` (JSON answers come back as objects to filter). Find tools without loading them all: `await listServers()`, `await searchTools('spreadsheet', 'name' | 'description' | 'full')`, `await describeTool(name)`, or `await fs.ls('servers/<server>')` and `await fs.read('servers/<server>/<tool>.js')`. Keep files between runs in workspace/ (`fs.write`, `fs.read`, `fs.readJson`, `fs.ls`), small values with `store(key, value)` / `load(key)`, and reusable functions with `saveSkill(name, code, description)` then `const m = await importSkill(name)`. A call that needs the user's OK fails inside code (call that tool directly), but MCP tools the code names are asked once for the whole run. No file, network or program access except through these. The last expression (or what code with await returns) is the result; names stay between runs in this chat; reset: true starts fresh. private: true shows emails, phone and card numbers to you as tokens like [EMAIL_1] (pass a token to a tool as it is). workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, private: { type: 'boolean', description: 'Hide personal data (emails, phone and card numbers) from you as tokens' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
-  lsp: { description: "Code intelligence from a language server (TypeScript/JavaScript, Python, Rust, Go, C/C++, C#, Java, HTML, CSS, JSON, and any set up in Settings, when its server is on this PC): action diagnostics (the file's errors and warnings), definition (where a name is defined), references (every place it is used), hover (its type and docs), symbols (a file's outline, or query for a project-wide search), rename_preview (every place a rename would change; you then make the edits). Point at the name with symbol, or with line and column.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['diagnostics', 'definition', 'references', 'hover', 'symbols', 'rename_preview'] }, path: { type: 'string', description: 'The file' }, symbol: { type: 'string', description: 'The name to look up (its first place in the file)' }, line: { type: 'number' }, column: { type: 'number' }, query: { type: 'string', description: 'symbols without path: search the project' }, new_name: { type: 'string', description: 'rename_preview: the new name' } }, required: ['action'] } },
-  find_guide: { description: 'Load a step-by-step guide (playbook) when your task needs one: give its name or words for the task ("good ui", "installer", "big project", "git"). Returns the guide, or the closest guides to choose from.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
-  run_command: { description: 'Run a shell command in the working folder and return its output. A server or app that keeps running (node server.js, npm start, npm run dev…) is moved to the background once it is up, and the result gives its task id and address: open that address with web_fetch to check it works, and stop it with manage_task kill.', parameters: { type: 'object', properties: { command: { type: 'string' }, timeout_seconds: { type: 'integer', description: 'Default 120, max 600' }, shell: { type: 'string', enum: ['powershell', 'bash', 'cmd', 'wsl'], description: 'Leave out for the default (PowerShell on Windows). bash = Git Bash, wsl = Linux (when installed)' } }, required: ['command'] } },
-  manage_task: { description: 'Start, inspect, send stdin to, or kill background terminal processes (action: start|list|status|send_input|kill).', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'list', 'status', 'send_input', 'kill'] }, command: { type: 'string' }, task_id: { type: 'string' }, input: { type: 'string' }, timeout_seconds: { type: 'integer' } }, required: ['action'] } },
+  lsp: { ...CORE.lsp },
+  find_guide: { ...CORE.find_guide },
+  run_command: { ...CORE.run_command },
+  manage_task: { ...CORE.manage_task },
   package_app: { description: 'Finish an app you built: writes update.bat in its folder (one double-click updates everything: git pull, dependencies, rebuild, installer) and the installer scripts. Then run "update.bat nopause": it makes installer\\<name>-Setup-<version>.exe (Start menu shortcut, uninstaller). Details: find_guide update-and-installer.', parameters: { type: 'object', properties: {
     name: { type: 'string', description: 'The app\'s name as the user sees it' },
     folder: { type: 'string', description: 'The app\'s folder, relative to the working folder (default ".")' },
@@ -4092,30 +4090,30 @@ const TOOL_DEFS = {
   }, required: ['name', 'launch'] } },
   create_artifact: { description: "Save an artifact and show it in the Artifacts pane. type: markdown (a report), html (an interactive page; it can keep data with window.comedy.store.get/set and ask the AI with window.comedy.ask), mermaid (a diagram), chart (content is a Chart.js config in JSON: { \"type\": \"bar\", \"data\": { \"labels\": [...], \"datasets\": [{ \"label\": \"...\", \"data\": [...] }] } }), table (CSV with a header line, or JSON rows; sortable and searchable), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version. placement: inline shows a small widget right in the chat (html, chart, table or mermaid; at most 450 px tall, so design it compact: a slider, a calculator, a small chart); pane (default) opens the Artifacts pane.", parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'] } }, required: ['title', 'content'] } },
   use_skill: { description: 'Older name of find_guide: load a guide by name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
-  create_skill: { description: 'Save a reusable guide (SKILL.md): in the project (.agents/skills, the default) or for every project of this user (scope user, ~/.agents/skills).', parameters: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, content: { type: 'string' }, scope: { type: 'string', enum: ['workspace', 'user'] } }, required: ['name', 'content'] } },
-  web_fetch: { description: 'Fetch a web page and return readable markdown/text plus top indexed links.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-  web_interact: { description: 'Built-in web browser the user also sees and can use (Browser tab). Workflow: snapshot reads the page as an accessibility tree with element refs ([ref=e1]); act with click/type/select/check/press using a ref; the result includes a fresh snapshot, so use its new refs next time. tabs/open/focus/close manage tabs (tab targets one, default the active tab); navigate opens a URL. A legacy target ("[3]" index, CSS selector, or visible text) still works. wait waits for text/selector/ms; screenshot returns a JPEG (a model that sees images gets it); zoom photographs region [x0, y0, x1, y1] of the screenshot up close (small text, icons, colours); drag holds the mouse from ref or x/y to to_ref or to_x/to_y (sliders, drag-and-drop); resize sets the page size (preset mobile, tablet or desktop, or width/height) to see a responsive design; extract reads the main text; evaluate runs JS; console/network show logs; dialog answers alert/confirm/prompt. Never bypass CAPTCHAs or anti-bot checks, and never type passwords the user did not give.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'focus', 'close', 'navigate', 'back', 'forward', 'reload', 'snapshot', 'find', 'click', 'hover', 'type', 'fill', 'press', 'select', 'check', 'scroll', 'drag', 'wait', 'screenshot', 'zoom', 'resize', 'extract', 'links', 'console', 'network', 'evaluate', 'dialog'] }, region: { type: 'array', items: { type: 'number' } }, to_ref: { type: 'string' }, to_x: { type: 'number' }, to_y: { type: 'number' }, preset: { type: 'string', enum: ['mobile', 'tablet', 'desktop'] }, width: { type: 'number' }, height: { type: 'number' }, url: { type: 'string' }, tab: { type: 'string' }, ref: { type: 'string' }, target: { type: 'string' }, text: { type: 'string' }, value: { type: 'string' }, submit: { type: 'boolean' }, key: { type: 'string' }, direction: { type: 'string', enum: ['down', 'up', 'left', 'right'] }, amount: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, query: { type: 'string' }, selector: { type: 'string' }, ms: { type: 'number' }, timeout_ms: { type: 'number' }, full: { type: 'boolean' }, js: { type: 'string' }, accept: { type: 'boolean' }, checked: { type: 'boolean' }, label: { type: 'string' }, button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' }, maxChars: { type: 'number' } }, required: ['action'] } },
+  create_skill: { ...CORE.create_skill },
+  web_fetch: { ...CORE.web_fetch },
+  web_interact: { ...CORE.web_interact },
   todo_write: { ...TODO_TOOL },
   ask_user: { description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS }, // public/turnend.js: details, previews, a recommendation, several picks, several questions
   [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
   [FIND_IMAGES_TOOL]: { description: FIND_IMAGES_DESCRIPTION, parameters: FIND_IMAGES_PARAMS },
-  web_search: { description: 'Search the web (DuckDuckGo, then Wikipedia; when those find nothing it searches Bing, DuckDuckGo or Brave in the built-in browser by itself). Returns titles, links and snippets. type "images" searches pictures for your own reference instead (what something looks like, a design or UI style the user means; to show the user pictures use find_images): image and page addresses, plus a picture of the results for a model that can see. Follow up with web_fetch or web_interact when you need full page interaction.', parameters: { type: 'object', properties: { query: { type: 'string' }, type: { type: 'string', enum: ['web', 'images'] } }, required: ['query'] } },
-  search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
-  read_chat: { description: READ_CHAT_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'Chat id from search_chats' }, at: { type: 'integer', description: 'Message number to read around (from search_chats)' }, before: { type: 'integer', description: 'Messages before it (default 3)' }, after: { type: 'integer', description: 'Messages after it (default 6)' }, offset: { type: 'integer', description: 'Without at: first message number (default 1)' }, limit: { type: 'integer', description: 'Without at: how many messages (default 20)' } }, required: ['chat'] } },
-  read_chat_notes: { description: READ_NOTES_DESCRIPTION, parameters: { type: 'object', properties: { chat: { type: 'string', description: 'A chat id from search_chats or from this tool\'s list: read that chat\'s notes in full.' }, query: { type: 'string', description: 'Without chat: words to find the right chats (the same project comes first).' } } } },
-  remember: { description: REMEMBER_TOOL_DESCRIPTION, parameters: { type: 'object', properties: { text: { type: 'string', description: 'One short sentence' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] }, scope: { type: 'string', enum: ['global', 'project'], description: 'project: only for chats in this working folder. Default: global (project for category project)' } }, required: ['text'] } },
-  memory_list: { description: 'List the long-term memories this chat sees (for every project, and this project\'s own), with their ids.', parameters: { type: 'object', properties: { scope: { type: 'string', enum: ['all', 'global', 'project'] } } } },
-  memory_read: { description: 'Read one long-term memory by id, with when and by whom it was saved.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
-  memory_write: { description: 'Save a long-term memory, or rewrite one (give its id). One short sentence: a lasting fact, preference or rule about the user or this project.', parameters: { type: 'object', properties: { text: { type: 'string' }, id: { type: 'string', description: 'To rewrite this memory' }, category: { type: 'string', enum: ['preference', 'fact', 'project', 'rule', 'note'] }, scope: { type: 'string', enum: ['global', 'project'] } }, required: ['text'] } },
-  memory_forget: { description: 'Delete one long-term memory by id (when it is wrong or out of date).', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
-  schedule_task: { description: 'Schedule an automation: a prompt Comedy Harness runs by itself, in a fresh chat with no one watching (anything that needs approval is answered no).', parameters: { type: 'object', properties: { name: { type: 'string' }, prompt: { type: 'string' }, every: { type: 'string', description: 'Minutes (15, 30, 60, 360), daily, once, or cron' }, time: { type: 'string', description: 'HH:MM when every=daily' }, cron: { type: 'string', description: 'every=cron: 5 fields, minute hour day month weekday, like "0 9 * * MON-FRI"' }, at: { type: 'string', description: 'every=once: the date and time, like 2026-12-01T09:00' } }, required: ['name', 'prompt'] } },
+  web_search: { ...CORE.web_search },
+  search_chats: { ...CORE.search_chats, description: SEARCH_CHATS_DESCRIPTION },
+  read_chat: { ...CORE.read_chat, description: READ_CHAT_DESCRIPTION },
+  read_chat_notes: { ...CORE.read_chat_notes, description: READ_NOTES_DESCRIPTION },
+  remember: { description: REMEMBER_TOOL_DESCRIPTION, parameters: REMEMBER_PARAMS },
+  memory_list: { ...CORE.memory_list },
+  memory_read: { ...CORE.memory_read },
+  memory_write: { description: 'Older name of remember: save a long-term memory, or rewrite one (give its id).', parameters: REMEMBER_PARAMS },
+  memory_forget: { ...CORE.memory_forget },
+  schedule_task: { ...CORE.schedule_task },
   delegate_task: { description: 'Hand a self-contained sub-task to a helper agent with its own fresh context. Give it complete instructions in the task text. agent: one of the project\'s custom helper agents, when one fits. isolation "worktree": the helper works in its own Git copy of the project (on a branch), so helpers working at the same time never touch the same files; its changes come back as a branch to merge.', parameters: { type: 'object', properties: { task: { type: 'string', description: 'Complete instructions for the helper' }, agent: { type: 'string', description: 'Optional: the name of a custom helper agent' }, isolation: { type: 'string', enum: ['none', 'worktree'] }, background: { type: 'boolean', description: 'true: you go on while it works; its report comes back as a note when it is done' } }, required: ['task'] } },
-  monitor: { description: 'Wait until something happens instead of checking by hand: a command\'s output, a file\'s content, or a background task\'s log (task_id) matching "until" (a regular expression). Checks every interval_seconds, for at most timeout_seconds (600).', parameters: { type: 'object', properties: { until: { type: 'string', description: 'A regular expression for what to wait for' }, command: { type: 'string' }, path: { type: 'string' }, task_id: { type: 'string' }, timeout_seconds: { type: 'integer' }, interval_seconds: { type: 'integer' } }, required: ['until'] } },
-  schedule_wakeup: { description: 'Continue this chat later by yourself (a build that takes an hour, a deploy to check tomorrow): Comedy Harness runs your note as the next message at that time, in this chat, with no one watching (anything that needs approval is answered no).', parameters: { type: 'object', properties: { minutes: { type: 'integer', description: 'How long from now (1 to 10080)' }, note: { type: 'string', description: 'What to do then, as a message to yourself' } }, required: ['minutes', 'note'] } },
+  monitor: { ...CORE.monitor },
+  schedule_wakeup: { ...CORE.schedule_wakeup },
   send_message: { description: 'Send a short message to a teammate (a helper working at the same time, by name) or to "lead" (the agent that handed out the work). It arrives on their next step.', parameters: { type: 'object', properties: { to: { type: 'string' }, message: { type: 'string' } }, required: ['to', 'message'] } },
   task_board: { description: 'The team\'s shared task list: list it, add a task, claim one (so nobody else does it), or mark one done with its result.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'claim', 'done'] }, task: { type: 'string', description: 'add: the task' }, id: { type: 'string', description: 'claim / done: the task id' }, result: { type: 'string', description: 'done: what came of it' } }, required: ['action'] } },
-  enter_worktree: { description: 'Move this chat into its own Git worktree of the project (a separate copy on a new branch, from the last commit), to try a change without touching the working folder. Leave it with exit_worktree.', parameters: { type: 'object', properties: { label: { type: 'string', description: 'A short name for the branch' }, symlinkDirectories: { type: 'array', items: { type: 'string' }, description: 'Folders to link from the project instead of copying, like node_modules' }, sparsePaths: { type: 'array', items: { type: 'string' }, description: 'Only check out these paths (big repositories)' } } } },
-  exit_worktree: { description: 'Leave the worktree entered with enter_worktree: its changes are committed on its branch (named in the result, to merge or delete), and the chat goes back to the project folder.', parameters: { type: 'object', properties: { message: { type: 'string', description: 'The commit message' }, discard: { type: 'boolean', description: 'true: throw the changes away instead' } } } },
+  enter_worktree: { ...CORE.enter_worktree },
+  exit_worktree: { ...CORE.exit_worktree },
   submit_plan: { description: 'Present your finished plan (Markdown) to the user for approval. Only in plan mode.', parameters: { type: 'object', properties: { plan: { type: 'string' } }, required: ['plan'] } },
 };
 // Studio tools (dice, coin, calculator, palettes, text in images, Office files). The layout guides come from the server.
@@ -4228,10 +4226,19 @@ async function loadExtensions(ws) {
 const extToolNames = (s) => extByWs.get(wsKey(s?.workspace))?.tools || [];
 const extCommandsOf = (s) => extByWs.get(wsKey(s?.workspace))?.commands || [];
 async function ensureMcp(s) {
+  await ensureCodeHost(s.workspace);
   const have = mcpByWs.get(wsKey(s.workspace));
   if (!have || Date.now() - have.at > 20000) await loadMcpTools(s.workspace, { wait: have ? 3000 : 8000 });
   const extHave = extByWs.get(wsKey(s.workspace));
   if (!extHave || Date.now() - extHave.at > 20000) await loadExtensions(s.workspace);
+}
+// Where a project's repository is hosted ('github', 'gitlab', 'gitea', or '' when there is none or it is another one): the
+// chat gets the tools for that one (public/toolchoice.js).
+const codeHosts = new Map();
+async function ensureCodeHost(ws) {
+  const key = wsKey(ws); const have = codeHosts.get(key); if (have && Date.now() - have.at < 60000) return;
+  const r = ws ? await api(`/api/git/host?workspace=${encodeURIComponent(ws)}`).catch(() => null) : null;
+  codeHosts.set(key, { host: r ? r.host || '' : have?.host || '', at: Date.now() });
 }
 const mcpNames = (s) => mcpByWs.get(wsKey(s.workspace))?.names || [];
 const mcpServersOf = (s) => mcpByWs.get(wsKey(s.workspace))?.servers || [];
@@ -4264,7 +4271,7 @@ function lightTurn(s, model) {
 const screenVisible = () => !!window.comedyDesktop || !!state.info?.screenCapture;
 // Tools that only make sense in a working folder: a chat in No project is not offered them (the server refuses them
 // too: noFolderProblem in server.js).
-const NEEDS_FOLDER = new Set(['run_command', 'manage_task', 'package_app', 'apply_patch', 'create_artifact', 'batch_tools', 'test_copy']);
+const NEEDS_FOLDER = new Set(['run_command', 'manage_task', 'package_app', 'apply_patch', 'create_artifact', 'batch_tools', 'test_copy', 'rename_symbol']);
 // Every tool this chat's mode allows, loaded or not.
 function toolCatalog(s, model, skip, light, notes) {
   if (!hasCap(model, 'tools')) {
@@ -4338,7 +4345,7 @@ function loadedHere(s, model, n) {
 // the order they were loaded (a new one goes at the end). The tool list is the start of every prompt, so a tool
 // slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
 function toolsFor(s, model, skip, light, notes) {
-  const all = toolCatalog(s, model, skip, light, notes);
+  const every = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, every); const all = every.filter((n) => !held.has(n));
   const def = (name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } });
   const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
   if (!lazy) return all.map(def);
@@ -4346,11 +4353,14 @@ function toolsFor(s, model, skip, light, notes) {
   const late = new Set(extra);
   return [...all.filter((n) => !late.has(n) && loadedHere(s, model, n)), ...extra].map(def);
 }
-// The catalog's tools that are not loaded yet.
+// The tools of this chat that are kept back for one that does the same (public/toolchoice.js), each with that one.
+const heldTools = (s, all) => heldBack(all, { host: codeHosts.get(wsKey(s.workspace))?.host || '' });
+// The catalog's tools that are not loaded yet. The older names of a pair come along marked old: a call to one runs, but
+// it is neither listed nor loaded.
 function laterTools(s, model, skip, light, notes) {
-  const all = toolCatalog(s, model, skip, light, notes);
-  if (s.mode === 'chat' || light || !all.includes('find_tool')) return [];
-  return all.filter((n) => !loadedHere(s, model, n)).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } }));
+  const all = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, all);
+  const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
+  return all.filter((n) => held.has(n) || (lazy && !loadedHere(s, model, n))).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name], ...(held.has(name) ? { old: held.get(name) } : {}) } }));
 }
 // The tools a chat's turn has called so far (runToolCall): never dropped from the loaded extras in that turn.
 const turnUsed = new WeakMap();
@@ -4376,28 +4386,6 @@ function activateTools(s, names) {
     act.splice(drop, 1);
   }
 }
-// A few words per tool for the catalog line in the prompt.
-const TOOL_HINTS = {
-  multi_edit: 'many edits, one file', apply_patch: 'patch several files', notebook_edit: 'Jupyter notebook cells', batch_tools: 'parallel reads', manage_task: 'background processes',
-  undo_changes: 'undo or redo what this chat changed (put files back)',
-  package_app: 'update.bat + installer', create_artifact: 'HTML page, diagram or report', create_skill: 'save a guide',
-  schedule_task: 'recurring automation', web_interact: 'click and fill web pages', find_images: 'real pictures from the web, shown in your answer with their source', search_chats: 'earlier chats', read_chat: 'read an earlier chat around a search_chats hit', read_chat_notes: 'notes other chats kept (goal, decisions, state)', remember: 'save a memory',
-  roll_dice: 'dice', flip_coin: 'coin', calculate: 'exact math', detect_palette: 'colors in an image', read_image_text: 'text in an image', look_at_image: 'see an image: built-in vision', view_chat_image: 'see a picture from earlier in this chat again (Image 3, Shot 2)', pick_color: 'exact colors in an image (HEX, RGB, cleaned of compression)', listen_to_sound: 'look closer at an attached sound: a part, a band, or two compared',
-  inspect_frame: 'one frame of an attached video at full size, or a region of it', scrub_clip: 'a short stretch of an attached video, up to 30 frames a second', diff_frames: 'what changed between two frames of an attached video',
-  computer: "use the user's computer (Windows, macOS, Linux): screenshot, click, type, keys, windows; zoom and measure to check UI", create_image: 'make a picture, logo, .svg file or app icon (.ico) from SVG or HTML, or change a part of one', create_sound: 'make a sound effect, alarm, song or spoken line as .wav, or a sound module for an app', create_video: 'make an animation or video (mp4, webm, gif) with a soundtrack', create_3d: 'make 3D with Three.js: a 3D picture or video, or a model file (.glb, .stl, .obj)',
-  create_presentation: 'PowerPoint', create_document: 'Word', create_spreadsheet: 'Excel', manage_mcp: 'add or connect MCP servers', user_browser: "the user's own signed-in browser (tabs, read, click, type)", run_e2e: 'end-to-end tests of a web app (plain-language specs)', lsp: 'errors, definitions, references, renames', repo_map: 'outline of an unfamiliar project: main files and what each defines', run_code: 'many steps in one go (JavaScript), workflows', screen_capture: 'see the screen (asks first)',
-  github_prs: 'GitHub PRs (list, get, create, merge, auto-merge, review, inline comments, resolve)', github_issues: 'GitHub issues (list, get, create, update, comment)', github_checks: 'GitHub CI checks, Actions runs, failed job logs, rerun', github_watch_pr: 'watch PR checks/reviews with auto-fix CI and auto-archive', github_repos: 'list, search, or clone GitHub repos',
-  manage_environment: 'Local/Worktree/SSH/WSL environments, env vars, setup scripts, add_dir',
-  test_copy: 'throwaway copy of the project to test risky things in, uncommitted changes included',
-  start_session: 'start a separate chat for an independent task, running at the same time as you',
-  wrap_up: 'the next-step box under your final answer: recap, and a question with one or two answers',
-  mark_chapter: 'a divider when the work moves to a new phase (Exploration, Fix, Verification)',
-  hand_off_task: 'move your job to its own chat to answer an unrelated question here',
-  preview_list: 'list dev servers & launch.json configs', preview_start: 'start local dev server & open Browser tab', preview_stop: 'stop preview server', preview_logs: 'dev server stdout/stderr logs', preview_inspect: 'inspect DOM element & computed styles', preview_resize: 'emulate mobile/tablet/desktop viewport', preview_snapshot: 'accessibility tree of preview', preview_screenshot: 'screenshot of preview', preview_console_logs: 'browser console logs', preview_network: 'browser network requests', preview_click: 'click in preview', preview_fill: 'fill input in preview', preview_eval: 'run JS in preview',
-  read_clipboard: 'read system clipboard', write_clipboard: 'copy to clipboard', list_windows: 'list open desktop windows', open_application: 'open an app by name (one already open comes to the front), a file or a URL', present_files: 'show clickable files in chat', push_notification: 'desktop notification', mcp_resources: 'list/read MCP server resources',
-  cron_create: 'recurring session loop (/loop)', cron_list: 'list active session loops', cron_delete: 'stop a session loop', list_agents: 'list running helpers & background agents', enter_plan_mode: 'switch to read-only Plan mode', exit_plan_mode: 'submit plan & leave Plan mode',
-  sleep_timer: 'wait for a task or a timer; wakes when it finishes, matches, or the user writes',
-};
 // One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
 const TOOL_GUIDE = {
   wrap_up: WRAP_RULE,
@@ -4414,20 +4402,21 @@ const TOOL_GUIDE = {
   package_app: '- package_app writes update.bat and the installer scripts for an app you built; then run update.bat with run_command, as its result shows.',
   web_interact: '- web_interact drives a real browser tab: snapshot to read the page and get element refs, then click/type/select/check/press by ref (each result returns a fresh snapshot). navigate opens URLs, tabs/open/focus/close manage tabs, wait/screenshot/zoom/drag/resize/extract/evaluate/console/network/dialog do the rest. Never bypass CAPTCHAs or type passwords the user did not give.',
   create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane. placement "inline" puts a small widget (at most 450 px tall) right in the chat instead.',
-  schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule.',
+  schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule, or (this_chat) later in this chat. manage_automations lists and changes them.',
   batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, find_files, web_fetch) at once.',
   remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
   listen_to_sound: '- listen_to_sound measures an attached sound again (you can\'t hear it): one part (start/end in seconds), one band (low_hz/high_hz), or side by side with another sound (compare_with). Use it before you claim anything the Sound Sheet doesn\'t show.',
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
   pick_color: '- pick_color reads exact colours from a picture\'s pixels (never guess a hex by eye): points "x,y; x,y" for the colour at each point (cleaned of JPEG noise: the flat area around it, not one pixel), find_text for a text\'s colour and what it sits on, or neither for the picture\'s colour roles (background, surfaces, accents, text, gradients) with CSS variables. formats "all" for every format (HSL, OKLCH, CMYK, SwiftUI, Flutter…).',
   open_application: '- open_application opens an app by the name the Start menu, Launchpad or app menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
-  computer: '- computer works on the user\'s Windows desktop and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
+  computer: '- computer works on the user\'s own desktop (Windows, macOS or Linux) and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
 // REA's 255 tools are one entry here, not 255 names: find_tool finds the right ones.
 // Other MCP servers' tools are one entry per server too, with a few of the tools' names.
-const catalogLine = (later) => {
+const catalogLine = (every) => {
+  const later = every.filter((t) => !t.function.old);
   const rea = later.filter((t) => t.function.name.startsWith('rea_')).length;
   const mcp = new Map();
   for (const t of later) { const i = MCP_INFO.get(t.function.name); if (t.function.name.startsWith('mcp_') && i) (mcp.get(i.server) || mcp.set(i.server, []).get(i.server)).push(t.function.name); }
@@ -4450,55 +4439,25 @@ function toolsOff(s, model, all) {
   const here = new Set(all); const mode = customMode(s)?.name || MODES[s.mode]?.label || s.mode; const local = model.provider === 'ollama';
   const why = (n) => (WEB_TOOLS.includes(n) && !webOn() ? 'web search is off in Settings' : n === 'user_browser' ? 'your browser is not set up in Settings' : s.noFolder && NEEDS_FOLDER.has(n) ? 'it needs a project folder' : VIDEO_TOOL_SET.has(n) ? 'only while the chat has a video' : n === 'listen_to_sound' ? 'only while the chat has a sound' : n === VIEW_IMAGE_TOOL ? 'only while the chat has pictures'
     : NOTE_TOOLS.has(n) ? (local ? 'the app writes notes itself for models on this PC' : 'only for a message about notes') : (STUDIO_TOOLS.has(n) || n === 'start_chess') && local ? 'the app does these itself for models on this PC, when the message asks' : n === 'screen_capture' ? 'no screen to see from here' : n === 'submit_plan' ? 'only in Plan mode' : ['send_message', 'task_board'].includes(n) ? 'only in a team of helpers' : n === 'hand_off_task' ? 'only when the user asks something else during a job' : ['chat', 'plan'].includes(s.mode) || customMode(s) ? `not in ${mode}` : 'not now');
-  return Object.keys(TOOL_DEFS).filter((n) => !here.has(n) && n !== 'use_skill' && !n.startsWith('rea_') && !MCP_INFO.has(n) && !EXT_TOOL_INFO.has(n)).map((name) => ({ name, why: why(name) }));
+  return Object.keys(TOOL_DEFS).filter((n) => !here.has(n) && !OLD_TOOLS.includes(n) && !n.startsWith('rea_') && !MCP_INFO.has(n) && !EXT_TOOL_INFO.has(n)).map((name) => ({ name, why: why(name) }));
 }
-// find_tool with no words, or "all …": the list. Otherwise by exact names, or by what the model wants to do (words in the name, other harnesses' names for it,
-// the hint and the description).
+// find_tool with no words, or "all …": the list. Otherwise by names, or by what the model wants to do (public/findtool.js).
 function findTool(s, query, run) {
   const model = modelInfo(s.model) || activeModel();
-  const all = toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn);
+  const all = toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn); const held = heldTools(s, all);
   const loaded = new Set(toolsFor(s, model, run?.skipTools, run?.light, run?.noteTurn).map((t) => t.function.name));
   const q = String(query || '').trim();
-  const ask = listAsked(q); const items = toolItems(s, model, all, loaded);
+  const ask = listAsked(q); const items = toolItems(s, model, all, loaded); const listed = items.filter((t) => !held.has(t.name));
   if (ask !== null) {
     const down = s.mode === 'chat' ? [] : mcpServersOf(s).filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error }));
-    const list = toolListing({ tools: items, off: ask ? [] : toolsOff(s, model, all), servers: down, lean: isLocalModel(model), ask });
+    const list = toolListing({ tools: listed, off: ask ? [] : toolsOff(s, model, all), servers: down, lean: isLocalModel(model), ask });
     if (list) return { ok: true, output: list };
   }
-  const asked = q.replace(/^select:/i, '').split(/[\s,]+/).map((x) => TOOL_ALIASES[x.toLowerCase()] || (!TOOL_DEFS[x] && TOOL_DEFS[`rea_${x}`] ? `rea_${x}` : !TOOL_DEFS[x] && mcpName(x, all) ? mcpName(x, all) : x)).filter(Boolean);
-  let picks = asked.filter((n, i) => all.includes(n) && asked.indexOf(n) === i);
-  const elsewhere = asked.filter((n) => TOOL_DEFS[n] && !all.includes(n));
-  if (!picks.length) {
-    const words = q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !['the', 'and', 'for', 'with', 'tool', 'want', 'need', 'some', 'that', 'this'].includes(w));
-    const aliasHits = new Map();
-    for (const [alias, target] of Object.entries(TOOL_ALIASES)) if (words.includes(alias)) aliasHits.set(target, (aliasHits.get(target) || 0) + 3);
-    // "REA" / "reverse engineer": REA's documentation search and its usual first steps come first.
-    if (REA_WORDS.test(q)) for (const [n, re] of TOOL_TRIGGERS) if (n.startsWith('rea_') && re === REA_WORDS) aliasHits.set(n, (aliasHits.get(n) || 0) + 3);
-    // Words count in their plain form too ("screenshots" finds "screenshot", "patching" finds "patch"), and naming an
-    // MCP server ("the github server") counts for its tools.
-    const stem = (w) => (w.length > 4 ? w.replace(/(ings?|ed|es|s)$/, '') : w);
-    const ql = q.toLowerCase();
-    picks = all.map((n) => {
-      const text = `${TOOL_HINTS[n] || ''} ${TOOL_DEFS[n]?.description || ''}`.toLowerCase();
-      const textStems = new Set(text.split(/[^a-z0-9]+/).filter((w) => w.length > 2).map(stem));
-      const server = String(MCP_INFO.get(n)?.server || '').toLowerCase();
-      let score = (aliasHits.get(n) || 0) + (server.length > 2 && ql.includes(server) ? 3 : 0);
-      for (const w of words) {
-        const st = stem(w);
-        if (n.split('_').some((p) => p === w || stem(p) === st || (w.length > 3 && (p.startsWith(w) || w.startsWith(p))))) score += 4;
-        if ((TOOL_HINTS[n] || '').includes(w)) score += 2;
-        if (text.includes(w) || textStems.has(st)) score += 1;
-      }
-      return [n, score];
-    }).filter(([, sc]) => sc >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
-  }
-  if (!picks.length) {
-    const later = all.filter((n) => !loaded.has(n)).map((name) => ({ function: { name } }));
-    return { ok: false, output: `No tool matches "${q}".${elsewhere.length ? ` ${elsewhere.join(', ')} ${elsewhere.length === 1 ? 'is' : 'are'} not available in ${s.mode} mode.` : ''} Tools you can load: ${catalogLine(later) || '(none: everything is loaded)'}.` };
-  }
-  activateTools(s, picks.filter((n) => !loaded.has(n)));
-  const params = (n) => Object.entries(TOOL_DEFS[n]?.parameters?.properties || {}).map(([k, v]) => `${k}${(TOOL_DEFS[n].parameters.required || []).includes(k) ? '' : '?'}: ${v.type || 'any'}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', ');
-  return { ok: true, output: `${picks.map((n) => `${n}${loaded.has(n) ? ' (already loaded)' : ' (loaded now)'}: ${TOOL_DEFS[n]?.description || ''}\n  Call it with: ${n}({${params(n)}})`).join('\n\n')}${elsewhere.length ? `\n\n(${elsewhere.join(', ')}: not available in ${s.mode} mode.)` : ''}${moreLike(picks, items)}` };
+  const found = searchTools(q, items, { held }); const elsewhere = q.split(/[\s,]+/).filter((n) => /_/.test(n) && TOOL_DEFS[n] && !all.includes(n));
+  const output = foundText(q, found, { def: (n) => TOOL_DEFS[n], loaded, elsewhere, mode: s.mode });
+  if (!found.picks.length) return { ok: false, output };
+  activateTools(s, found.picks.filter((n) => !loaded.has(n) && !held.has(n)));
+  return { ok: true, output: `${output}${moreLike(found.picks, listed)}` };
 }
 
 // ------------------------------------------------------------------ automatic web search (models without tools)
@@ -4828,7 +4787,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('write_file')) lines.push('- write_file makes NEW files. Put them where the user asked: for "a folder called my-app", write "my-app/index.html".');
   if (has('edit_file')) lines.push(EDIT_RULE_LEAN);
   if (has('edit_file', 'run_command')) lines.push(TEST_RULE_LEAN);
-  if (has('run_command') && branchOf(s.workspace)) lines.push(GIT_RULE_LEAN); // (only in a Git folder)
+  if (has('run_command') && branchOf(s.workspace)) lines.push(gitRule({ lean: true, main: turnFor(s).allowMain })); // (only in a Git folder)
   if (has('write_file', 'create_image', 'run_command')) lines.push(SWITCH_RULE_LEAN, ...(scratchOf(s) ? [scratchRule(scratchOf(s), true)] : []), ...(notesHere(s, tools) ? [NOTES_RULE_LEAN] : [])); // a different way when one keeps failing; drafts in the scratchpad; the chat's notes
   if (has('run_command')) lines.push(`- run_command runs programs, builds and tests (${win ? 'PowerShell' : 'bash'}) and waits for them to finish. A server keeps running in the background and you get its address${has('web_fetch') ? ': open it with web_fetch' : ''}.`);
   lines.push(...loadedGuidance(tools));
@@ -5003,7 +4962,7 @@ function systemPrompt(s, model, tools, instr, later = []) {
 Environment: ${envLine(win)}. ${folderLine(s, proj)}${outputNote(s)} Checkout mode: ${s.checkoutMode || 'local'}.
 
 How to work:
-- Look before you leap: list_dir / read_file / find_files (by name) / search_files (inside files) before changing files.${has('edit_file') ? `\n${EDIT_RULE}\n${TEST_RULE}` : ''}${has('edit_file') && branchOf(s.workspace) ? `\n${GIT_RULE}` : ''}
+- Look before you leap: list_dir / read_file / find_files (by name) / search_files (inside files) before changing files.${has('edit_file') ? `\n${EDIT_RULE}\n${TEST_RULE}` : ''}${has('edit_file') && branchOf(s.workspace) ? `\n${gitRule({ main: turnFor(s).allowMain })}` : ''}
 - For multi-step jobs, keep a task list with todo_write and update it as you go. A step that is no longer needed can be taken off or skipped with todo_write (give a skip a short reason).${loadedGuidance(tools).map((g) => `\n${g}`).join('')}${has('find_tool') && later.length ? `\n- Only the everyday tools are loaded. Call any of these by name, or search with find_tool, and it loads for the rest of the chat (find_tool with no query lists every tool you have, for when the user asks): ${catalogLine(later)}.` : ''}${guides.length ? `\n${guideLine(more)}` : ''}
 ${downloadRule(s, false)}
 - After changing code, check your work: run the build, tests or the script when the project has them, and fix what breaks. Never say it works without running it.
@@ -5523,7 +5482,7 @@ function withNote(msg, note) {
 // Which tool results the model sees in full: the latest few (4 for a local model, 10 for a cloud one) and any
 // short one. Older long results become breadcrumbs, and a file read before a later edit is marked stale. The chat
 // on screen keeps everything; only what is sent to the model is pruned.
-const WRITES_PATH = new Set(['write_file', 'edit_file', 'multi_edit']);
+const WRITES_PATH = new Set(['write_file', 'edit_file', 'multi_edit', 'edit_document', 'delete_file', 'move_file']);
 function toolResultsShown(s, model, msgs) {
   const local = model?.provider === 'ollama';
   const keep = local ? 4 : 10;
@@ -6404,12 +6363,14 @@ function permRule(s, tc) {
 // server, so nobody is asked about it first.
 function sandboxOutside(s, tc) {
   if (permOf(s) !== 'sandbox') return false;
+  const f = callFiles(tc.name, tc.args); // (public/filetools.js)
+  if (f && tc.name !== 'ask_secret') return f.write.some((p) => !insideWorkspace(s, p)) || f.read.some((p) => !insideWorkspace(s, p) && !inAddedFolder(s, p));
   const p = tc.args?.path || tc.args?.folder;
   if (!p || insideWorkspace(s, p)) return false;
   return !(['list_dir', 'read_file', 'search_files', 'find_files'].includes(tc.name) && inAddedFolder(s, p));
 }
 function needsApproval(s, tc) {
-  if (CLIENT_TOOLS.has(tc.name)) return false;
+  if (CLIENT_TOOLS.has(tc.name) && !RUNS_HERE.has(tc.name)) return false;
   if (sandboxOutside(s, tc) && !isDownloadToolCall(tc)) return false; // the server refuses it, so nobody is asked
   return sharedNeeds({ name: tc.name, args: tc.args || {} }, approvalContext(s, tc));
 }
@@ -6465,7 +6426,8 @@ function turnFor(s) {
   const from = lastUser ? real.messages.indexOf(lastUser) + 1 : 0;
   const answers = real.messages.slice(from).filter((m) => m.role === 'tool' && m.toolName === 'ask_user' && m.ok !== false).map((m) => String(m.content || '').slice(0, 500));
   const typed = lastUser ? userWords(lastUser) : '';
-  return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n')), asked: typed.slice(0, 300), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
+  const before = real.messages.slice(0, Math.max(0, from - 1)).filter((m) => m.role === 'user').map(userWords).reverse(); // ("work on main" stays true in this chat: public/mainbranch.js)
+  return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n'), before), asked: typed.slice(0, 300), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
 }
 let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
@@ -6656,6 +6618,61 @@ function stopSessionLoop(id, chatId = '') {
 function listSessionLoops(chatId = '') {
   return [...chatLoops.values()].filter((v) => !chatId || v.chatId === chatId).map(({ timer: _t, ...rest }) => rest);
 }
+// Asks the user about a call: your PermissionRequest hooks may answer for you (allow or deny), otherwise the card asks.
+// { approval }, or null for a no. (A tool this page runs itself needs no approval of the server's.)
+async function askAboutCall(s, tc, run, asst) {
+  const a = tc.args || {};
+  const approve = async (decision, by) => ({ approval: RUNS_HERE.has(tc.name) ? '' : await approveCall(s, tc, a, decision, by) });
+  const pr = await runHooksFor(s, 'PermissionRequest', { tool_name: tc.name, tool_input: a });
+  if (pr?.decision === 'allow') return approve('hook', 'hook');
+  if (pr?.decision === 'block') return null;
+  const decision = await waitFor(s, tc, run, asst);
+  if (decision === 'always' && !isDownloadToolCall(tc) && !tc.mustAsk) { const key = grantKey(s, tc); (s.allowedTools ||= []).includes(key) || s.allowedTools.push(key); }
+  return decision === 'once' || decision === 'always' ? approve(decision) : null;
+}
+// Tools this page runs itself that change something that stays (memories, automations, the chat's worktree). They follow
+// the same rules as the tools the server runs.
+const RUNS_HERE = new Set(['remember', 'memory_write', 'memory_forget', 'schedule_task', 'schedule_wakeup', 'manage_automations', 'enter_worktree', 'exit_worktree']);
+// May this call run? { refused } is the answer for the model; approval is the OK the server wants to see.
+async function gateCall(s, tc, run, asst) {
+  const a = tc.args || {}; const here = RUNS_HERE.has(tc.name);
+  const no = (output) => ({ refused: { ok: false, denied: true, output } });
+  // A permission rule that denies this call (Settings → Permissions → Rules): it never runs, and nobody is asked.
+  const rule = permRule(s, tc);
+  if (rule?.decision === 'deny') return no(`Error: Blocked by the permission rule ${rule.rule} (Settings → Permissions → Rules), so it never runs, even when approved. Tell the user, or try another way.`);
+  let approval = '';
+  // Acting on a page asks once per site: which site is the tab's page now (browserpane.js asks the engine).
+  if (isWebAct(tc.name, a) && browserEngineOn()) await loadBrowserState((s.subagent ? chatOf(s.id) || s : s).id);
+  // Browser actions judged by what they do (public/safety.js), from the element's label in the page's latest reading:
+  // a password, a card number, trading or a robot check on a real site never happen; sending, deleting for good,
+  // accepting terms, buying, a new account or a form always wait for the user's yes, in every permission.
+  if (isBrowserAct(tc.name, a)) {
+    const owner = s.subagent ? chatOf(s.id) || s : s;
+    const reads = [...(owner !== s ? owner.messages : []), ...s.messages].filter((x) => x.role === 'tool' && BROWSER_TOOLS.has(x.toolName)).slice(-8).map((x) => x.content);
+    let host = '';
+    try { host = tc.name === 'web_interact' ? String(browserSite(owner.id, a) || '') : ''; } catch { /* no page yet */ }
+    const risk = browserActRisk(tc.name, a, refLabel(reads, a), host);
+    if (risk.level === 'never') return no(NEVER_TEXT(risk));
+    if (risk.level === 'ask') { tc.mustAsk = risk.kind; tc.mustAskNote = ASK_NOTE(risk); }
+  }
+  if (needsApproval(s, tc)) {
+    let decision = approvalDecision({ name: tc.name, args: a }, approvalContext(s, tc));
+    if (decision === 'deny') return no(`Error: ${DONTASK_DENIED}`);
+    if (decision === 'check') { // Auto: the safety check first
+      const v = await autoCheck(s, tc, run);
+      tc.check = v;
+      if (v.decision === 'deny') return no(`Error: ${v.reason} Do it another way, or tell the user.`);
+      if (v.decision === 'allow') approval = here ? '' : await approveCall(s, tc, a, 'auto', 'auto');
+      else decision = 'ask';
+    }
+    if (decision === 'ask') {
+      const yes = await askAboutCall(s, tc, run, asst);
+      if (!yes) return no('The user denied this action. Ask what they would prefer, or try a different approach.');
+      approval = yes.approval;
+    }
+  }
+  return { approval };
+}
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
   if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...TOOL_DEFS[tc.name] })}` };
@@ -6677,7 +6694,7 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'enter_plan_mode') {
     s.mode = 'plan'; touch(s);
     if (state.current?.id === s.id) renderHeader?.();
-    return { ok: true, output: `Switched this chat into read-only Plan mode${a.reason ? ` (${a.reason})` : ''}. Explore the codebase and call exit_plan_mode (or submit_plan) when your plan is ready.` };
+    return { ok: true, output: `Switched this chat into read-only Plan mode${a.reason ? ` (${a.reason})` : ''}. Explore the codebase and call submit_plan when your plan is ready.` };
   }
   if (tc.name === 'exit_plan_mode') {
     return { ok: true, output: 'Plan shown to the user for approval. Wait for their go-ahead before making edits.', stop: true };
@@ -6735,13 +6752,6 @@ async function executeToolInner(s, tc, run, asst) {
     } catch (e) { if (e.name === 'AbortError') throw e; return { ok: false, output: `Error: ${e.message}` }; }
   }
   if (tc.name === 'read_chat_notes') return readChatNotesTool(s, a, run);
-  if (tc.name === 'remember') {
-    const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-    const v = vetMemory({ text: a.text, category: a.category }, { userText: userWords(lastUser), source: 'agent' });
-    if (!v.ok) return { ok: false, output: `Not saved: ${v.reason}.` };
-    const r = await addMemory(v.text, v.category, 'agent', null, memoryScope(s, a.scope, v.category));
-    return r ? { ok: true, output: `Memory ${r}.` } : { ok: false, output: 'Error: text is required.' };
-  }
   if (tc.name === 'memory_list') {
     const list = memoriesFor(s, a.scope || 'all');
     return { ok: true, output: list.length ? list.map((x) => `${x.id} [${x.category}${x.project ? ', this project' : ''}] ${x.text}`).join('\n') : 'No memories yet.' };
@@ -6750,36 +6760,45 @@ async function executeToolInner(s, tc, run, asst) {
     const x = (state.settings.memories || []).find((k) => k.id === a.id);
     return x ? { ok: true, output: JSON.stringify({ id: x.id, text: x.text, category: x.category, scope: x.project ? 'project' : 'global', project: x.project || undefined, savedBy: x.source, created: new Date(x.created || 0).toISOString(), updated: x.updated ? new Date(x.updated).toISOString() : undefined, paused: !!x.muted }, null, 2) } : { ok: false, output: `Error: there is no memory with id ${a.id}. memory_list shows them.` };
   }
-  if (tc.name === 'memory_write') {
+  // The tools of RUNS_HERE ask first when the rules say so; the answer for the model when the user said no.
+  const refused = async () => (await gateCall(s, tc, run, asst)).refused;
+  if (tc.name === 'remember' || tc.name === 'memory_write') { // (memory_write: the older name for the same tool)
     const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
     const v = vetMemory({ text: a.text, category: a.category }, { userText: userWords(lastUser), source: 'agent' });
     if (!v.ok) return { ok: false, output: `Not saved: ${v.reason}.` };
-    if (a.id && !(state.settings.memories || []).some((k) => k.id === a.id)) return { ok: false, output: `Error: there is no memory with id ${a.id}.` };
+    if (a.id && !(state.settings.memories || []).some((k) => k.id === a.id)) return { ok: false, output: `Error: there is no memory with id ${a.id}. memory_list shows them.` };
+    const no = await refused(); if (no) return no;
     const r = await addMemory(v.text, v.category, 'agent', a.id || null, memoryScope(s, a.scope, v.category));
     return r ? { ok: true, output: `Memory ${r}.` } : { ok: false, output: 'Error: text is required.' };
   }
   if (tc.name === 'memory_forget') {
     const list = state.settings.memories || [];
-    if (!list.some((k) => k.id === a.id)) return { ok: false, output: `Error: there is no memory with id ${a.id}.` };
-    await putSettings({ memories: list.filter((k) => k.id !== a.id) });
+    if (!list.some((k) => k.id === a.id)) return { ok: false, output: `Error: there is no memory with id ${a.id}. memory_list shows them.` };
+    const no = await refused(); if (no) return no;
+    await putSettings({ memories: (state.settings.memories || []).filter((k) => k.id !== a.id) });
     return { ok: true, output: 'Memory deleted.' };
   }
   if (tc.name === 'schedule_task') {
-    if (!a.name || !a.prompt) return { ok: false, output: 'Error: name and prompt are required.' };
-    const m = activeModel();
-    const every = ['15', '30', '60', '360', 'daily', 'once', 'cron'].includes(String(a.every)) ? String(a.every) : a.cron ? 'cron' : a.at ? 'once' : /^\d+$/.test(String(a.every || '')) ? String(a.every) : '60';
-    if (every === 'cron' && cronProblem(a.cron)) return { ok: false, output: `Error: ${cronProblem(a.cron)}` };
-    if (every === 'once' && (!a.at || Number.isNaN(Date.parse(String(a.at))))) return { ok: false, output: 'Error: every=once needs "at", a date and time like 2026-12-01T09:00.' };
-    const at = every === 'once' ? new Date(String(a.at)).toISOString() : '';
-    const item = { id: uid(), created: Date.now(), lastRun: Date.now(), name: String(a.name).slice(0, 80), prompt: String(a.prompt), every, time: String(a.time || '09:00'), cron: String(a.cron || ''), at, workspace: s.workspace, permission: permOf(s), model: m ? { provider: m.provider, name: m.name } : null, enabled: true };
+    if (!a.prompt) return { ok: false, output: 'Error: prompt is required: what to do then.' };
+    const m = activeModel(); a.name ||= String(a.prompt).replace(/\s+/g, ' ').slice(0, 60);
+    const when = scheduleOf(a); // (public/automationtool.js: "weekly", "weekdays", "every 2 hours"… or what is wrong with it)
+    if (when.error) return { ok: false, output: `Error: ${when.error}` };
+    const no = await refused(); if (no) return no;
+    const item = { id: uid(), created: Date.now(), lastRun: Date.now(), name: String(a.name).slice(0, 80), prompt: String(a.prompt), ...when, workspace: s.workspace, permission: permOf(s), model: m ? { provider: m.provider, name: m.name } : null, enabled: true };
     await putSettings({ automations: [...(state.settings.automations || []), item] });
-    return { ok: true, output: `Scheduled “${item.name}” (${scheduleText(item)}).` };
+    return { ok: true, output: `Scheduled “${item.name}” (${howOften(item)}).` };
+  }
+  if (tc.name === 'manage_automations') {
+    if (['plan', 'chat'].includes(s.mode) && !AUTOMATION_READS(a)) return { ok: false, output: `Error: automations can't be changed in ${s.mode} mode. action list shows them.` };
+    const no = await refused(); if (no) return no;
+    return manageAutomations(a, { list: state.settings.automations || [], save: (list) => putSettings({ automations: list }), run: async (id) => { const r = await api('/api/automations/run', { method: 'POST', body: JSON.stringify({ id }) }).catch((e) => ({ ok: false, error: e.message })); setTimeout(watchAutomations, 1500); return r; } });
   }
   if (tc.name === 'send_message' || tc.name === 'task_board') return teamTool(s, tc);
   if (tc.name === 'schedule_wakeup') {
     const chat = s.subagent ? chatOf(s.id) || s : s;
     const min = Math.min(10080, Math.max(1, Math.round(Number(a.minutes) || 0)));
     if (!a.note) return { ok: false, output: 'Error: note is required: what to do then.' };
+    const no = await refused(); if (no) return no;
     const at = new Date(Date.now() + min * 60000).toISOString();
     const m = modelInfo(chat.model) || activeModel();
     const item = { id: uid(), created: Date.now(), lastRun: Date.now(), name: `Wake-up: ${shownTitle(chat.title)}`.slice(0, 80), prompt: String(a.note).slice(0, 4000), every: 'once', at, time: '09:00', cron: '', workspace: chat.workspace, permission: permOf(chat), model: m ? { provider: m.provider, name: m.name } : null, enabled: true, resumeChat: chat.id };
@@ -6789,6 +6808,7 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'enter_worktree') {
     if (s.worktree) return { ok: false, output: `Error: this chat is in a worktree already (${s.worktree.path}, branch ${s.worktree.branch}). Leave it with exit_worktree first.` };
     if (s.noFolder || !s.workspace) return { ok: false, output: 'Error: this chat has no working folder.' };
+    const no = await refused(); if (no) return no;
     const wt = await api('/api/worktree/helper', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, label: a.label || 'chat', symlinkDirectories: a.symlinkDirectories || [], sparsePaths: a.sparsePaths || [] }) }).catch((e) => ({ ok: false, error: e.message }));
     if (!wt.ok) return { ok: false, output: `Error: ${wt.error}` };
     s.worktree = { path: wt.path, root: wt.root, branch: wt.branch, base: wt.base, repo: wt.repo, from: s.workspace };
@@ -6798,6 +6818,7 @@ async function executeToolInner(s, tc, run, asst) {
   if (tc.name === 'exit_worktree') {
     const w = s.worktree;
     if (!w) return { ok: false, output: 'Error: this chat is not in a worktree.' };
+    const no = await refused(); if (no) return no;
     let note;
     if (a.discard) {
       const r = await api('/api/worktrees/remove', { method: 'POST', body: JSON.stringify({ workspace: w.from, worktree: w.root, branch: w.branch }) }).catch((e) => ({ error: e.message }));
@@ -6855,50 +6876,14 @@ async function executeToolInner(s, tc, run, asst) {
     const b = ans.find((x) => x.value && typeof x.value === 'object' && x.value.block);
     if (b) return { ok: false, denied: true, output: `Error: The mod ${b.mod} stopped this call: ${String(b.value.block).slice(0, 300)}` };
   }
-  // A permission rule that denies this call (Settings → Permissions → Rules): it never runs, and nobody is asked.
-  const rule = permRule(s, tc);
-  if (rule?.decision === 'deny') return { ok: false, denied: true, output: `Error: Blocked by the permission rule ${rule.rule} (Settings → Permissions → Rules), so it never runs, even when approved. Tell the user, or try another way.` };
-  let approval = '';
-  const askUser = async () => {
-    // Your PermissionRequest hooks may answer for you (allow or deny); otherwise the card asks.
-    const pr = await runHooksFor(s, 'PermissionRequest', { tool_name: tc.name, tool_input: a });
-    if (pr?.decision === 'allow') { approval = await approveCall(s, tc, a, 'hook', 'hook'); return true; }
-    if (pr?.decision === 'block') return false;
-    const decision = await waitFor(s, tc, run, asst);
-    if (decision === 'always' && !isDownloadToolCall(tc) && !tc.mustAsk) { const key = grantKey(s, tc); (s.allowedTools ||= []).includes(key) || s.allowedTools.push(key); }
-    if (decision !== 'once' && decision !== 'always') return false;
-    approval = await approveCall(s, tc, a, decision);
-    return true;
-  };
-  // Acting on a page asks once per site: which site is the tab's page now (browserpane.js asks the engine).
-  if (isWebAct(tc.name, a) && browserEngineOn()) await loadBrowserState((s.subagent ? chatOf(s.id) || s : s).id);
-  // Browser actions judged by what they do (public/safety.js), from the element's label in the page's latest reading:
-  // a password, a card number, trading or a robot check on a real site never happen; sending, deleting for good,
-  // accepting terms, buying, a new account or a form always wait for the user's yes, in every permission.
-  if (isBrowserAct(tc.name, a)) {
-    const owner = s.subagent ? chatOf(s.id) || s : s;
-    const reads = [...(owner !== s ? owner.messages : []), ...s.messages].filter((x) => x.role === 'tool' && BROWSER_TOOLS.has(x.toolName)).slice(-8).map((x) => x.content);
-    let host = '';
-    try { host = tc.name === 'web_interact' ? String(browserSite(owner.id, a) || '') : ''; } catch { /* no page yet */ }
-    const risk = browserActRisk(tc.name, a, refLabel(reads, a), host);
-    if (risk.level === 'never') return { ok: false, denied: true, output: NEVER_TEXT(risk) };
-    if (risk.level === 'ask') { tc.mustAsk = risk.kind; tc.mustAskNote = ASK_NOTE(risk); }
-  }
-  if (needsApproval(s, tc)) {
-    let decision = approvalDecision({ name: tc.name, args: a }, approvalContext(s, tc));
-    if (decision === 'deny') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
-    if (decision === 'check') { // Auto: the safety check first
-      const v = await autoCheck(s, tc, run);
-      tc.check = v;
-      if (v.decision === 'deny') return { ok: false, denied: true, output: `Error: ${v.reason} Do it another way, or tell the user.` };
-      if (v.decision === 'allow') approval = await approveCall(s, tc, a, 'auto', 'auto');
-      else decision = 'ask';
-    }
-    if (decision === 'ask' && !(await askUser())) return { ok: false, denied: true, output: 'The user denied this action. Ask what they would prefer, or try a different approach.' };
-  }
+  // edit_media works with FFmpeg: when it isn't here, the card says that it is downloaded first (and asks in every permission).
+  if (tc.name === 'edit_media' && !tc.needs) { const f = await api('/api/ffmpeg').catch(() => null); if (f && !f.ready) tc.needs = { name: 'FFmpeg', megabytes: f.megabytes }; }
+  const gate = await gateCall(s, tc, run, asst);
+  if (gate.refused) return gate.refused;
+  let { approval } = gate;
   scheduleUpdate(s, asst);
   // A command's output shows in its card while it runs (the last few thousand characters).
-  const live = ['run_command', 'manage_mcp'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link)
+  const live = ['run_command', 'manage_mcp', 'edit_media'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link)
   // run_code: each tool call its script makes, listed under its card as it starts and ends (kept with the chat).
   const nestedLive = tc.name === 'run_code' ? (call) => { const list = (tc.nested ||= []); const i = list.findIndex((x) => x.id === call.id); if (i >= 0) list[i] = call; else if (list.length < 200) list.push(call); scheduleUpdate(s, asst); } : null;
   if (nestedLive) tc.nested = [];
@@ -6907,15 +6892,19 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (server.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
+    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
-    if (res.needsConfirmation && !approval) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
+    if (res.needs) tc.needs = res.needs; // (a program the tool works with, to download first)
+    if (res.needsConfirmation && (!approval || res.needs)) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
       if (permOf(s) === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
-      if (!(await askUser())) return { ok: false, denied: true, output: 'The user declined the download/confirmation prompt.' };
-      res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
+      const yes = await askAboutCall(s, tc, run, asst);
+      if (!yes) return { ok: false, denied: true, output: 'The user declined the download/confirmation prompt.' };
+      approval = yes.approval;
+      res = await toolPost(tc.name, { ...base, needs: tc.needs?.name || '', approval }, run.ac.signal, live, nestedLive);
     }
     if (Array.isArray(res.meta?.nestedCalls)) tc.nested = res.meta.nestedCalls; // the run's own final list
     if (res.meta) recordToolMeta(s, res.meta);
+    if (res.meta?.studio) { noteFile(s, res.meta.studio); res.studio = res.meta.studio; } // (edit_document and create_pdf: the file's card)
     const ma = res.meta?.artifact;
     if (ma?.placement === 'inline') res.inlineArt = { title: ma.title, type: ma.type, content: ma.content, slug: ma.slug }; // shown in the chat (Step 29)
     if (res.meta?.skill) res = await useSkill(s, run, asst, res, false);
@@ -7019,6 +7008,7 @@ function lookBackCard(s, tc, res) {
 function noteFile(s, st) {
   if (st?.kind !== 'file') return;
   s.artifacts ||= [];
+  if (st.changed) s.artifacts = s.artifacts.filter((x) => x.type !== 'file' || x.path !== st.path);
   s.artifacts.push({ id: uid(), type: 'file', fileType: st.type, title: st.title || st.name, summary: st.detail, path: st.path, updatedAt: Date.now() });
   if (state.current?.id === s.id) renderAuxPane();
 }
@@ -9224,7 +9214,7 @@ function setMode(mode) {
 
 // ------------------------------------------------------------------ attachments (Ollama-style)
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|yaml|yml|toml|ini|cfg|conf|log|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|c|h|cpp|hpp|cc|cs|php|swift|sh|bash|ps1|bat|cmd|sql|lua|r|m|vue|svelte|tex|env|gitignore|dockerfile)$/i;
-const DOC_EXT = /\.(pdf|docx|pptx|xlsx|odt|odp)$/i;
+const DOC_EXT = /\.(pdf|docx|pptx|xlsx|odt|odp|ods)$/i;
 
 const fileToBase64 = (file) => new Promise((resolve, reject) => {
   const r = new FileReader();
@@ -10605,7 +10595,7 @@ function openCheckoutMenu(anchor) {
   const br = s.noFolder ? null : branchOf(s.workspace);
   if (!br) { popMenu(anchor, items, pick); return; }
   openBranchMenu(anchor, br, {
-    ws: s.workspace, api, T, esc, ic, toast, confirmDialog, closePop, placePop, ago: agoText, items, onItem: pick, changed: () => branchChanged(s),
+    ws: s.workspace, mainOk: turnFor(s).allowMain, api, T, esc, ic, toast, confirmDialog, closePop, placePop, ago: agoText, items, onItem: pick, changed: () => branchChanged(s),
     prOf: async () => (await api(`/api/git/prs/branch?workspace=${encodeURIComponent(s.workspace)}`))?.pr || null,
     allBranches: async (st) => { const now = await api(`/api/git/status?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null); openBranches({ ...gitCtx(s), rerender: () => { branchChanged(s); renderAuxPane(); } }, now?.isRepo ? now : { ...st, files: [] }); },
   });
@@ -10846,10 +10836,10 @@ let toolsQuery = ''; const toolsOpen = new Set(['built-in']);
 function toolsNow() {
   const s = state.current || makeSession({}); const model = modelInfo(s.model) || activeModel(); if (!model) return { sources: [], model: null, s };
   const m = isVirtualModel(model) ? physicalModelFor(s) || physicalModels()[0] || model : model;
-  const all = toolCatalog(s, m, null, false, false); const loaded = new Set(toolsFor(s, m, null, false, false).map((t) => t.function.name));
+  const all = toolCatalog(s, m, null, false, false); const held = heldTools(s, all); const loaded = new Set(toolsFor(s, m, null, false, false).map((t) => t.function.name));
   const servers = s.mode === 'chat' ? [] : mcpServersOf(s).filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error }));
   const about = Object.fromEntries(Object.entries(TOOL_DEFS).map(([n, d]) => [n, { description: d.description, hint: TOOL_HINTS[n] || '' }]));
-  return { s, model: m, sources: toolSources({ items: toolItems(s, m, all, loaded), off: toolsOff(s, m, all), servers, about }) };
+  return { s, model: m, sources: toolSources({ items: toolItems(s, m, all.filter((n) => !held.has(n)), loaded), off: toolsOff(s, m, all), servers, about }) };
 }
 async function openCustomizationsModal(tab = 'skills') {
   const ws = state.current?.workspace || state.settings.defaultWorkspace;
@@ -12108,6 +12098,7 @@ function liveStatus(s, m) {
     if (t.name.startsWith('rea_')) return ['Analyzing', `REA ${t.name.slice(4).replace(/_/g, ' ')}`];
     if (MCP_INFO.has(t.name)) return ['Working', `${MCP_INFO.get(t.name).label}: ${MCP_INFO.get(t.name).tool}`];
     if (t.name === 'manage_mcp') return ['Working', `MCP servers${a.name ? `: ${a.name}` : ''}`];
+    if (FILE_TOOL_NAMES.includes(t.name)) return fileToolDoing(t.name, a) || ['Working', t.name];
     switch (t.name) {
       case 'read_file': return ['Analyzing', `reading ${baseName(a.path)}`];
       case 'list_dir': return ['Analyzing', `looking in ${baseName(a.path) || 'the folder'}`];

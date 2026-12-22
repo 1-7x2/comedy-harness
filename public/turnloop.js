@@ -31,11 +31,12 @@ import { checksResult, injectionSigns, dataNote } from './safety.js';
 import { prFollowUp } from './prflow.js';
 import { factQuery, RECALL_HINT } from './textrules.js';
 import { exactFacts } from './plugins/index.js';
+import { callFiles, changedByCall, onlyReads } from './filetools.js';
 import { reflectNote, logEvents, refusedSinceChange, FORCED_FINAL_NOTE, STUCK_AFTER, STUCK_FINAL_NOTE, REACT_FINAL_FORM, finalFacts, fileOutcome } from './react.js';
 
 export const JOB_MODES = ['agent', 'goal', 'boost'];
 export const isJob = (mode) => JOB_MODES.includes(mode);
-export const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video', 'create_3d'];
+export const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video', 'create_3d', 'move_file', 'copy_file', 'delete_file', 'rename_symbol', 'edit_document', 'create_pdf', 'edit_image', 'edit_media'];
 export const EDIT_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch'];
 export const CODE_WRITES = ['write_file', 'edit_file', 'multi_edit'];
 export const APP_FILE = /\.(html?|css|m?js|cjs|jsx|tsx?|vue|svelte|py|pyw|cs|csproj|go|rs|java|kt|cpp|cc|c|h|rb|php|dart|swift|lua|ps1)$/i;
@@ -119,6 +120,8 @@ export function changedFiles(log) {
   const files = new Set();
   for (const c of log) {
     if (c.media?.length && !c.pending) for (const f of c.media) files.add(String(f));
+    else if (onlyReads(c.name, c.args)) continue; // (a list of what is in a document, info about a video)
+    else if (WRITE_TOOLS.includes(c.name) && callFiles(c.name, c.args)?.write.length && answered(c)) for (const f of callFiles(c.name, c.args).write) files.add(f);
     else if (WRITE_TOOLS.includes(c.name) && answered(c)) files.add(String(c.args?.path || c.args?.file || (c.name === 'package_app' ? `${c.args?.folder || '.'}/update.bat` : '')).trim() || '(a patch)');
     if (!c.isolated) for (const x of c.sub || []) if (WRITE_TOOLS.includes(x.name) && x.ok !== false && x.done) files.add(String(x.preview || '').trim() || '(a file)'); // (a helper in its own Git copy changed its branch, not this folder)
   }
@@ -130,6 +133,7 @@ export function createdFiles(log) {
   for (const c of log) {
     if (c.name === 'write_file' && answered(c) && /^Created /.test(String(c.content || ''))) files.push(String(c.args?.path || ''));
     if (c.name === 'apply_patch' && answered(c)) for (const x of String(c.args?.patch || '').matchAll(/^\*\*\* Add File: *(.+)$/gm)) files.push(x[1].trim());
+    if (c.name === 'copy_file' && answered(c)) files.push(...changedByCall(c.name, c.args).map((x) => x.path));
     if (!c.isolated) for (const x of c.sub || []) if (x.created) files.push(String(x.args?.path || ''));
   }
   return files.filter(Boolean);
@@ -894,6 +898,7 @@ async function runCalls(host, t, reply) {
     // sees it on the card.
     const signs = !r.skipped && checksResult(tc.name, tc.args || {}) ? injectionSigns(r.output) : [];
     if (signs.length) { r.output = `${r.output}\n\n${dataNote(signs, tc.name)}`; r.flagged = signs; }
+    if (tc.ignored && !r.skipped && !r.denied && typeof r.output === 'string') r.output = `${tc.ignored}\n${r.output}`; // a setting the tool doesn't have (public/toolrepair.js)
     await host.toolResult(tc, r, reply);
   };
   for (let i = 0; i < calls.length; i++) {

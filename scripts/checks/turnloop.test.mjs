@@ -224,6 +224,13 @@ test('the loop: tools run, a deny skips the rest of the reply, the Stop hook sen
   assert.deepEqual(host.ev.find((e) => e[0] === 'hook' && e[1] === 'PostToolBatch'), ['hook', 'PostToolBatch']);
 });
 
+test('the loop: settings a tool does not have are said in front of its answer, not when it did not run', async () => {
+  const call = { ...tcall('read_file', { path: 'a.js' }), ignored: '(read_file has no setting "lines")' }; const denied = { ...tcall('run_command', { command: 'x' }), ignored: '(run_command has no setting "in")' };
+  const host = scripted([{ toolCalls: [call, denied] }, { content: 'Done.' }], { results: { run_command: () => ({ ok: false, denied: true, output: 'Denied by user.' }) } });
+  await runTurnLoop(host, { maxSteps: 4, asked: 'x', askedPlain: 'x', nudges: 6 });
+  assert.equal(host.log()[0].content, '(read_file has no setting "lines")\nread_file ok'); assert.doesNotMatch(host.log()[1].content, /no setting/);
+});
+
 test('the loop: a busy provider is waited out, a steer sent during the last reply goes on, the step limit says so', async () => {
   const busy = Object.assign(new Error('429 Too Many Requests'), { status: 429 });
   const host = scripted([busy, { content: 'Done.' }, { content: 'Done with the steer too.' }], { steer: [] });

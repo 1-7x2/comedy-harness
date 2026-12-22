@@ -220,7 +220,7 @@ export function extractJson(text) {
 }
 
 // ------------------------------------------------------------------ result cards
-const FILE_LOOK = { pptx: ['slides', 'PowerPoint'], docx: ['file', 'Word'], xlsx: ['table', 'Excel'] };
+const FILE_LOOK = { pptx: ['slides', 'PowerPoint'], docx: ['file', 'Word'], xlsx: ['table', 'Excel'], pdf: ['file', 'PDF'] };
 export function studioCard(st) {
   if (!st || !st.kind) return '';
   if (String(st.kind).startsWith('note') || st.kind === 'vault-needed') return noteCard(st);

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseCron, nextCron, nextRun, cronProblem } from '../../public/schedule.js';
-import { seal, unseal, isSealed, secretSlots, sealingAvailable } from '../../lib/secrets.js';
+import { seal, unseal, isSealed, secretSlots, sealingAvailable, slotFor } from '../../lib/secrets.js';
 import { parseAgent, discoverAgents } from '../../lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, git } from '../../lib/worktrees.js';
 import { TOOL_ALIASES } from '../../public/toolrepair.js';
@@ -48,6 +48,12 @@ test('keys at rest: sealed with DPAPI, read back, unreadable ones come back as n
   assert.deepEqual(await unseal([a, b, 'plain', 'dpapi:AAAAbm90LXJlYWw=']), ['sk-abc-123', 'ключ-ü', 'plain', null]);
   const slots = secretSlots({ apiKeys: { openai: 'x', gone: '' }, searchKeys: { brave: 'y' }, customizations: { mcpServers: [{ name: 'gh', env: { TOKEN: 'z' }, headers: { Authorization: 'Bearer q' } }] } });
   assert.deepEqual(slots.map((s) => s[2]), ['apiKeys/openai', 'searchKeys/brave', 'mcp/gh/env/TOKEN', 'mcp/gh/headers/Authorization']);
+});
+
+test('the variables of an environment are kept like the other keys, and an unreadable one goes back where it was', () => {
+  const s = { environments: [{ id: 'env-1', envVars: { TOKEN: 'abc', EMPTY: '' } }, { id: 'env-2' }] };
+  assert.deepEqual(secretSlots(s).map(([o, k, p]) => [o[k], p]), [['abc', 'env/env-1/TOKEN']]);
+  const [o, k] = slotFor(s, 'env/env-2/KEY'); o[k] = 'sealed'; assert.equal(s.environments[1].envVars.KEY, 'sealed'); assert.deepEqual(slotFor(s, 'env/gone/KEY'), [null, '']); assert.deepEqual(secretSlots({ environments: null }), []);
 });
 
 test('custom helper agents: front matter, other harnesses\' tool names, project wins over yours', () => {

@@ -6,6 +6,7 @@
 // running them), and it changes existing files with surgical edits instead of rewriting them whole. Both can be
 // lifted only by the user, in their own message ("fix the tests", "rewrite the file from scratch").
 import { undoAsked } from './undo.js';
+import { MAIN_RULE, MAIN_RULE_LEAN, mainAllowed } from './mainbranch.js';
 
 // Folders and files that hold tests, snapshots and test runner settings.
 const TEST_DIR = /(^|[\\/])(tests?|__tests__|__snapshots__|specs?|e2e|cypress|playwright)([\\/]|$)/i;
@@ -67,23 +68,6 @@ const TEST_WORD = String.raw`(?:tests?|specs?|test ?suites?|test ?files?|unit ?t
 const CHANGE_WORD = String.raw`(?:update|change|edit|modify|rewrite|correct|adjust|delete|remove|rename|refactor|skip|disable|replace|regenerate|ubah|ganti|hapus|sesuaikan|cambia|modifie)`;
 const TESTS_OK = new RegExp(String.raw`\b${CHANGE_WORD}\b[^.!?\n]{0,40}\b${TEST_WORD}\b|\b${TEST_WORD}\b[^.!?\n]{0,30}\b(?:is|are|seems?|look|looks)\s+(?:wrong|outdated|out of date|broken|incorrect|stale|obsolete)\b|\b(?:you may|you can|feel free to|allowed to|go ahead and)\b[^.!?\n]{0,20}\b${CHANGE_WORD}\b[^.!?\n]{0,25}\b${TEST_WORD}\b|\bupdate (?:the )?snapshots?\b`, 'i');
 const REWRITE_OK = /\b(?:rewrite|re-write|overwrite|replace|redo|recreate|regenerate)\b[^.!?\n]{0,30}\b(?:whole|entire|all of|complete|full|everything|from scratch)\b|\bfrom scratch\b|\bstart (?:it )?over\b|\brewrite (?:it|this|that|them|the (?:file|code|page|script|app)|everything)\b|\bfull rewrite\b|\btulis ulang\b|\bbikin ulang\b|\bdari awal\b|\breescrib|\bréécri/i;
-// "Commit it to main", "no new branch": the user lets the work stay on the default branch (lib/gitflow.js then
-// makes no branch, and a push or PR from it is allowed). "Fix main.js" is not it: main must stand alone, and a
-// "don't / never" before the verb takes the permission back. English plus Indonesian, Spanish, French, German,
-// Portuguese basics.
-const MAIN_WORD = String.raw`(?:main|master)`;
-const NO_MAIN = String.raw`(?<!\b(?:don't|do not|never|avoid|cannot|can't)\s+(?:\w+\s+){0,2})`;
-const ALLOW_MAIN = new RegExp([
-  // (main as the branch: "to main", "on the main branch". "The main menu", "the main file" are not it.)
-  String.raw`${NO_MAIN}\b(?:commit|push|merge|apply|write|put|work|stay|continue)\b[^.!?\n]{0,30}\b(?:to|on|in|into|onto)\s+(?:(?:the\s+)?${MAIN_WORD}\s+branch\b|${MAIN_WORD}(?=\s*(?:$|[,;:!?)\n]|\.(?:\s|$)|(?:directly|please|too|now|instead|and|then|this|for|with|without)\b)))`,
-  String.raw`${NO_MAIN}\b(?:work|stay|continue|commit)\s+directly\s+on\s+(?:the\s+)?${MAIN_WORD}\b`,
-  String.raw`\bno\s+new\s+branch\b|\b(?:don't|do not|no)\s+(?:create|make|use)\s+(?:a\s+)?new\s+branch\b|\bwithout\s+(?:a\s+)?new\s+branch\b`,
-  String.raw`\blangsung\s+(?:ke|di|pada)\s+${MAIN_WORD}\b|\btanpa\s+branch\s+baru\b|\bcommit\s+(?:saja|langsung)\s+ke\s+${MAIN_WORD}\b`,
-  String.raw`\bdirectamente\s+(?:a|en|sobre)\s+(?:la\s+)?${MAIN_WORD}\b|\bsin\s+(?:una\s+)?nueva\s+rama\b`,
-  String.raw`\bdirectement\s+sur\s+(?:la\s+)?${MAIN_WORD}\b|\bsans\s+nouvelle\s+branche\b`,
-  String.raw`\bdirekt\s+auf\s+(?:dem\s+)?${MAIN_WORD}\b|\bohne\s+neuen?\s+Branch\b`,
-  String.raw`\bdireto\s+(?:na|no|para\s+a)\s+${MAIN_WORD}\b|\bsem\s+(?:um\s+)?novo\s+branch\b|\bsem\s+nova\s+ramifica`,
-].join('|'), 'i');
 // "Commit anyway", "skip the tests", "without running the tests": the test gate (lib/testgate.js) lets the commit
 // or PR through. "Don't skip the tests" is the opposite, so a negation before "skip" never counts.
 const SHIP = String.raw`\b(?:commit|push|merge|ship|pull request|pr)\b[^.!?\n]{0,40}`; // ("find the files without tests" is not it)
@@ -101,12 +85,11 @@ const ALLOW_UNTESTED = new RegExp([
   String.raw`(?:^|\s)überspringe?\s+(?:die\s+)?Tests?\b|\btrotzdem\s+committen\b`,
   String.raw`\b(?:pule|ignore)\s+(?:os\s+)?testes?\b|\bcommit\s+mesmo\s+assim\b`,
 ].join('|'), 'i');
-// "Open a PR to main" names where the work ends up, not where it is done.
-const VIA_PR = /\b(?:pull requests?|merge requests?|PRs?|MRs?)\b/i;
-const NO_BRANCH = /\bno\s+new\s+branch\b|\bwithout\s+(?:a\s+)?new\s+branch\b|\b(?:don't|do not)\s+(?:create|make|use)\s+(?:a\s+)?new\s+branch\b/i;
-export function turnFlags(text) {
+// earlier: what the user wrote before in this chat, the newest first. "Work on main" stays true until they ask for a branch
+// (public/mainbranch.js); everything else counts only in the message that says it.
+export function turnFlags(text, earlier = []) {
   const t = String(text || '');
-  return { allowTests: TESTS_OK.test(t), allowRewrite: REWRITE_OK.test(t), wantsUndo: undoAsked(t), allowMain: ALLOW_MAIN.test(t) && (!VIA_PR.test(t) || NO_BRANCH.test(t)), allowUntested: ALLOW_UNTESTED.test(t), asked: t.slice(0, 300) };
+  return { allowTests: TESTS_OK.test(t), allowRewrite: REWRITE_OK.test(t), wantsUndo: undoAsked(t), allowMain: mainAllowed([t, ...earlier]), allowUntested: ALLOW_UNTESTED.test(t), asked: t.slice(0, 300) };
 }
 
 // Short text for prompts (agent modes): one line each, the full guides are found with find_guide.
@@ -117,3 +100,5 @@ export const TEST_RULE ='- Never weaken tests to make them pass. Existing tests 
 // The branch and test gates every model works under (lib/gitflow.js, lib/testgate.js enforce them in code).
 export const GIT_RULE = '- Git: when you change files in a repository that is on its default branch, Comedy Harness makes a new branch for you and the work goes there. Before a pull request, rename it with rename_branch to match the repo\'s other branches. Run the full test suite and make it pass before any commit or pull request; Comedy Harness refuses them otherwise.';
 export const GIT_RULE_LEAN = '- Git: a new branch is made for you when the repo is on its default branch. Rename it with rename_branch before a pull request. Run the full test suite before committing or opening a PR.';
+// The rule for this turn: its own one once the user said to work on main.
+export const gitRule = ({ lean = false, main = false } = {}) => (main ? (lean ? MAIN_RULE_LEAN : MAIN_RULE) : lean ? GIT_RULE_LEAN : GIT_RULE);

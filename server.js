@@ -18,6 +18,10 @@ import { recentWith } from './lib/recentmodels.js';
 import { studioTools, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
+import { fileAndDataTools } from './lib/tools/index.js'; // move_file, edit_document, create_pdf, http_request…
+import { chatOf, dropSecrets, fillSecrets, hideSecrets, secretEnv, secretEnvWsl } from './lib/chatsecrets.js'; // what the user typed for ask_secret
+import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
+import { addressOf, callFiles, changesFiles, harmlessRequest, onlyReads } from './public/filetools.js';
 import { createOldCopies, sweepOldCopies, BACKUPS_FOLDER, COPY_NOTE } from './lib/oldcopies.js';
 import { makeTestCopy, listTestCopies, removeTestCopy, testCopyText } from './lib/testcopy.js';
 import { createRunning } from './lib/runningjobs.js';
@@ -64,7 +68,7 @@ import { numberedLines } from './lib/readlines.js';
 import { isDocument, readDocumentText } from './lib/docread.js';
 import { notText } from './lib/filekind.js';
 import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
-import { observe, markCreated, freshness, unseen, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
+import { observe, observedInfo, createdHere, markCreated, freshness, unseen, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
 import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './lib/shellfix.js';
 import { unifiedDiff } from './lib/diff.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
@@ -126,7 +130,7 @@ import { parseSkill, doctorSkills } from './lib/skills.js';
 import { createGuides } from './lib/guides.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureDrafts, listDrafts, putDraft, dropDraft as dropDraftFile } from './lib/drafts.js';
-import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
+import { configureCheckpoints, beforeChange, afterChange, createdFolder, movedAway, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
 import { undoList, undoChanges, redoChanges } from './lib/undochanges.js';
 import { mediaTools, MEDIA_TOOLS } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
@@ -840,6 +844,7 @@ async function deleteSession(id) {
 }
 // The chat leaves the list: its file, its place in the search index, and whatever still ran for it.
 async function closeSession(id) {
+  dropSecrets(id);
   await fsp.rm(sessionFile(id), { force: true });
   sessionCache.delete(id);
   await dropDraftFile(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
@@ -1015,6 +1020,8 @@ const github = createGitHub(
   { useCli: () => settings.githubUseCli !== false },
 );
 const forge = createForgeManager({ github, getSettings: () => settings });
+// 'github', 'gitlab' or 'gitea' by the project's origin; '' without one, with another host, or in a remote folder.
+async function codeHost(ws) { if (!ws || !localWs(ws)) return ''; try { const kind = (await forge.detect(resolveIn(ws, '.')))?.kind || ''; return kind === 'forgejo' ? 'gitea' : kind; } catch { return ''; } }
 
 // ---- Update check (lib/selfupdate.js): the Update button left of Focus mode, and "Update Now" in the CLI's status
 // line, only when GitHub has a newer release than this copy and every check on that release is green (changes on the
@@ -1453,7 +1460,7 @@ async function revealPath(target) {
   // this page, Studio and Obsidian goes through it.
   return revealExisting(target);
 }
-const NEEDS_FOLDER = new Set(['run_command', 'package_app', 'apply_patch', 'create_artifact']);
+const NEEDS_FOLDER = new Set(['run_command', 'package_app', 'apply_patch', 'create_artifact', 'rename_symbol']);
 const PATH_ARG = /(^|_)(path|paths|directory|dir|file|files|folder|cwd|image|input|output|snapshot|bundle|database|archive|apk|binary|target)$/i;
 function noFolderProblem(toolName, args = {}) {
   if (toolName.startsWith('note_')) return ''; // Obsidian note paths are inside the vault, not a working folder
@@ -1463,6 +1470,9 @@ function noFolderProblem(toolName, args = {}) {
   // (gemma4:e4b's open_application(Discord) was refused here as "a relative path", and it then told the user apps
   // need a project folder.)
   if (toolName === 'open_application' || toolName === 'computer') return '';
+  if (['http_request', 'manage_automations'].includes(toolName)) return ''; // (a "path" in the data of a request is not a file here)
+  const own = callFiles(toolName, args)?.read.concat(callFiles(toolName, args).write).find((x) => !isFullPath(x));
+  if (own) return `${NO_FOLDER}, so the relative path "${own}" points nowhere. Use a full path (like C:\\Users\\name\\file.txt), or tell the user to pick a project folder in the folder menu.`;
   if (NEEDS_FOLDER.has(toolName) || (toolName === 'manage_task' && args.action === 'start')) {
     return `${NO_FOLDER}, so there is nowhere to ${toolName === 'run_command' || toolName === 'manage_task' ? 'run commands' : 'build or change project files'}. Tell the user this needs a project: they can pick a folder in the folder menu.`;
   }
@@ -1886,13 +1896,17 @@ function commandPolicy(command, ws, ctx = {}) {
 // (or the folders the user added to this chat) is read.
 // A drawing edited as text: how the model can look at what it changed (it said "nothing to check" of a logo it had not seen).
 const svgLook = (p, text) => (/\.svg$/i.test(String(p)) && /<svg[\s>]/i.test(text) ? `\nThis is a drawing, so look at it: create_image with source "${p}" and path "scratchpad/look.png". (create_image with source and changes edits it and shows it in one step.)` : '');
+// (The tools for files and data say themselves which files a call reads and writes: public/filetools.js callFiles.)
 const FILE_WRITE_TOOLS = new Set(['write_file', 'edit_file', 'multi_edit', 'package_app', 'notebook_edit']);
-const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette']);
+const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'monitor']);
 const patchPaths = (patch) => [...String(patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => (m[1] || m[2] || m[3]).trim()).filter((p) => p !== '/dev/null');
 function pathPolicy(toolName, args, ws, ctx = {}) {
   if (policyFor(ws, ctx.preset).preset !== 'sandbox' || !ws) return '';
+  const own = callFiles(toolName, args);
+  const away = (inside, where) => { const p = own && [...own.read, ...own.write].find((x) => !inside(x)); return p ? `Sandbox: ${p} is outside ${where}. This chat uses the Sandbox permission preset, so files there are only read and changed inside it.` : ''; };
   const remote = parseRemote(ws);
   if (remote) {
+    if (own) return away((x) => remoteInside(remote, x), `the SSH project's folder (${remote.root})`);
     const p = args?.path || '.';
     if ((FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !remoteInside(remote, p)) {
       return `Sandbox: ${p} is outside the SSH project's folder (${remote.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.`;
@@ -1907,6 +1921,7 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
   }
   const wsl = parseWsl(ws);
   if (wsl) {
+    if (own) return away((x) => wslInside(wsl, x), `the WSL environment's folder (${wsl.root})`);
     const p = args?.path || '.';
     const outside = toolName === 'apply_patch' ? patchPaths(args?.patch).find((fp) => !wslInside(wsl, fp)) : '';
     if (outside) return `Sandbox: ${outside} is outside the WSL environment's folder (${wsl.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.`;
@@ -1914,6 +1929,7 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
   }
   const docker = parseDocker(ws);
   if (docker) {
+    if (own) return away((x) => dockerInside(docker, x), `the container's workspace folder (${docker.root})`);
     const p = args?.path || '.';
     if ((FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !dockerInside(docker, p)) {
       return `Sandbox: ${p} is outside the container's workspace folder (${docker.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.`;
@@ -1936,6 +1952,7 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
     if (!write && added.some((f) => insideDir(f, full))) return '';
     return `Sandbox: ${full} is outside the working folder (${root}). This chat uses the Sandbox permission preset, so ${write ? 'files are only changed' : 'files are only read'} inside it${write ? '' : ' and in folders the user added to the chat'}. Tell the user if the task needs that file.`;
   };
+  if (own) { for (const [list, write] of [[own.read, false], [own.write, true]]) for (const p of list) { const why = toolName === 'ask_secret' ? '' : check(p, write); if (why) return why; } return ''; } // (ask_secret writes only a .env in the folder, and the user reads its name on the card)
   if (FILE_WRITE_TOOLS.has(toolName)) return check(args?.path || args?.folder || '.', true);
   if (FILE_READ_TOOLS.has(toolName)) return check(args?.path || args?.image || '.', false);
   if (toolName === 'create_image' && args?.source) return check(args.source, !args.path); // the drawing it changes or reads
@@ -1951,11 +1968,13 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
 // The Internet policy for the AI's web tools: Off refuses them; Allowlist lets the listed sites through and asks
 // about the rest (the page asks; a call that was not approved is answered with needsConfirmation).
 function webPolicy(toolName, args, ws, ctx = {}) {
-  if (!['web_fetch', 'web_interact', 'web_search', 'find_images'].includes(toolName)) return null;
+  const address = addressOf(toolName, args); // http_request, and create_pdf of a web page
+  if (!address && !['web_fetch', 'web_interact', 'web_search', 'find_images'].includes(toolName)) return null;
+  if (address && harmlessRequest({ url: address })) return null; // the project's own server on this PC
   const pol = policyFor(ws, ctx.preset);
   if (toolName === 'find_images' && pol.internetAccess === 'allowlist' && !ctx.confirmed) return { ask: 'Pictures are downloaded from the sites they are on, which are not on the allowlisted domains.' };
   if (pol.internetAccess === 'off' || (settings.webSearch === false && ['web_search', 'find_images'].includes(toolName))) return { refuse: 'The internet is turned off for this chat (Settings → Permissions → Internet / Browser Policy), so web tools do not run. Tell the user.' };
-  const url = toolName === 'web_interact' ? (args?.action === 'navigate' ? args?.url : '') : toolName === 'web_fetch' ? args?.url : '';
+  const url = toolName === 'web_interact' ? (args?.action === 'navigate' ? args?.url : '') : toolName === 'web_fetch' ? args?.url : address;
   if (pol.internetAccess === 'allowlist' && url && !ctx.confirmed) {
     let host = '';
     try { host = new URL(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`).hostname.toLowerCase(); } catch { /* checked below */ }
@@ -1967,7 +1986,7 @@ function webPolicy(toolName, args, ws, ctx = {}) {
 // user's OK), or null. Permission rules (Settings → Permissions → Rules) come first.
 function toolLimits(toolName, args, ws, limits = {}) {
   const isCommand = toolName === 'run_command' || (toolName === 'manage_task' && args?.action === 'start') || (toolName === 'monitor' && args?.command);
-  if (ws && trustStore.isRestricted(ws, settings) && (isCommand || FILE_WRITE_TOOLS.has(toolName) || toolName === 'apply_patch')) {
+  if (ws && trustStore.isRestricted(ws, settings) && (isCommand || FILE_WRITE_TOOLS.has(toolName) || toolName === 'apply_patch' || changesFiles(toolName, args))) {
     return { refuse: 'Restricted mode: this project folder is open read-only. Trust the folder to allow edits and commands.' };
   }
   const rule = ruleFor(toolName, args, ws);
@@ -2038,7 +2057,7 @@ function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, m
     preset: pol.preset, externalFiles: pp.externalFiles || gp.externalFiles || 'ask', internetAccess: pol.internetAccess, allowlistDomains: pol.allowlistDomains,
     allowlistCommands: pp.allowlistCommands || gp.allowlistCommands || [], askBeforeDownload: pp.askBeforeDownload ?? gp.askBeforeDownload ?? true,
     rule: ruleFor(toolName, args, ws), grants: Array.isArray(grants) ? grants.map(String) : [], hook: ['allow', 'ask'].includes(hook) ? hook : '', mode: mode || 'agent',
-    download: (isCommand && isDownloadCommand(args?.command, (remote || wsl || docker) ? os.homedir() : args?.cwd ? resolveIn(ws, args.cwd) : ws)) || (toolName === 'manage_mcp' && mcpWouldDownload(args, ws)),
+    download: (isCommand && isDownloadCommand(args?.command, (remote || wsl || docker) ? os.homedir() : args?.cwd ? resolveIn(ws, args.cwd) : ws)) || (toolName === 'manage_mcp' && mcpWouldDownload(args, ws)) || (toolName === 'edit_media' && !findFfmpeg()),
     inside, inAdded, isMcp: (n) => n.startsWith('mcp_') && n !== 'mcp_resources', reaRisky: (n) => REA_RISKY.test(n.replace(/^rea_/, '')), reaOutside: (a) => reaOut(a),
     siteOf: (a) => browserSiteOf(sessionId, a), wantsUndo: wantsUndo === true,
     // rename_branch: a pushed branch needs the user's OK (public/approval.js); a local one runs freely.
@@ -2194,7 +2213,7 @@ function taskLog(t, earlier = 0) {
   const before = from + (t.dropped || 0);
   return `${before ? `[${before.toLocaleString('en-US')} earlier characters${from > 0 ? `: ask with earlier ${page + 1}` : ' are no longer kept'}]\n` : ''}${all.slice(from, end)}${page ? `\n[newer output follows: earlier ${page - 1}]` : ''}`;
 }
-async function runManageTask({ action = 'list', task_id, command, input, cwd: customCwd, earlier, timeout_seconds }, ws, sessionId, { sandbox = false } = {}) {
+async function runManageTask({ action = 'list', task_id, command, input, cwd: customCwd, earlier, timeout_seconds }, ws, sessionId, { sandbox = false, secrets = {} } = {}) {
   if (action === 'start') {
     if (!command) throw new Error('command is required to start a background task');
     const cwd = resolveIn(ws, customCwd || '.');
@@ -2207,7 +2226,7 @@ async function runManageTask({ action = 'list', task_id, command, input, cwd: cu
     const pol = policyFor(ws);
     const pEnv = sandbox && shouldUseNetProxy(pol) ? await sandboxNetProxies.envFor({ mode: pol.internetAccess, allowlist: pol.allowlistDomains, currentSelfPort: PORT }).catch(() => ({})) : {};
     const wrapped = await osSandboxed(cmd, args, cwd, ws, sandbox, Object.keys(pEnv).length ? pEnv : null);
-    const taskEnv = { ...(sandbox ? { ...sandboxEnv(), ...pEnv } : commandEnv(process.env, settings.commandSecrets)), ...(wrapped.env || {}) };
+    const taskEnv = { ...(sandbox ? { ...sandboxEnv(), ...pEnv } : commandEnv(process.env, settings.commandSecrets)), ...(wrapped.env || {}), ...secrets };
     const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: taskEnv, detached: !isWin }), wrapped);
     const entry = adoptTask(child, command, cwd, sessionId, '', task_id);
     const id = entry.id;
@@ -2740,6 +2759,15 @@ async function editorTargets(force = false) {
   return list;
 }
 const elicitations = new Map(); // id -> { id, server, workspace, message, schema, mode, url, at, resolve }
+// ask_secret's card (lib/tools/asksecret.js): the app or the terminal asks, like an MCP server's question.
+function askCard({ signal, ...card }) {
+  return new Promise((resolve) => {
+    const id = newId(); const cancel = () => { if (elicitations.delete(id)) end({ action: 'cancel' }); };
+    const timer = setTimeout(cancel, 10 * 60000); const end = (r) => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); resolve(r); };
+    elicitations.set(id, { ...card, id, server: 'Comedy Harness', workspace: '', message: `${card.name}: ${card.why}`, mode: 'form', at: Date.now(), resolve: end, schema: { type: 'object', properties: { value: { type: 'string', title: card.name, format: 'password' } }, required: ['value'] } });
+    signal?.addEventListener('abort', cancel, { once: true }); if (signal?.aborted) cancel();
+  });
+}
 // SSH projects (lib/remote.js): ssh's questions (a password, a passphrase, trusting a new host) are asked like an
 // MCP server's question (the app's form, the CLI's prompt); the answer goes to ssh only.
 const sshAskpass = createAskpass({
@@ -2755,29 +2783,30 @@ const sshAskpass = createAskpass({
 // A tool as the CLI runs it: on an SSH, WSL, or Docker/DevContainer project, the environment's own tool.
 function envToolFor(name, ws, ctx) {
   const sandboxed = ctx?.preset === 'sandbox';
-  if (isRemote(ws) && REMOTE_TOOLS.has(name)) return remoteFor(ws, sandboxed)?.[name] || null;
-  if (isWsl(ws) && WSL_TOOLS.has(name)) return wslFor(ws, sandboxed)?.[name] || null;
+  if (isRemote(ws) && REMOTE_TOOLS.has(name)) return remoteFor(ws, sandboxed, secretEnv(chatOf(ctx)))?.[name] || null;
+  if (isWsl(ws) && WSL_TOOLS.has(name)) return wslFor(ws, sandboxed, secretEnvWsl(chatOf(ctx)))?.[name] || null;
   if (isDocker(ws) && DOCKER_TOOLS.has(name)) return dockerFor(ws, sandboxed)?.[name] || null;
   return null;
 }
 const toolFor = (name) => ((REMOTE_TOOLS.has(name) || WSL_TOOLS.has(name) || DOCKER_TOOLS.has(name)) ? (a, w, c) => { const ef = envToolFor(name, w, c); return ef ? ef(a, c) : tools[name](a, w, c); } : tools[name]);
-function remoteFor(ws, sandboxed = false) {
+// secrets: what the user typed for this chat (ask_secret); its commands get them, in a container never.
+function remoteFor(ws, sandboxed = false, secrets = {}) {
   const r = parseRemote(ws);
   if (!r) return null;
   const activeEnv = sandboxed ? null : findEnvironmentForWorkspace(settings.environments, ws);
   const envVars = activeEnv?.envVars || {};
-  const run = async (script, opts = {}) => { const env = await sshAskpass.env().catch(() => null); return sshRun(r, script, { ...opts, envVars, askpass: env ? { env } : null }); };
+  const run = async (script, opts = {}) => { const env = await sshAskpass.env().catch(() => null); return sshRun(r, script, { ...opts, envVars: { ...envVars, ...opts.envVars }, askpass: env ? { env } : null }); };
   const worker = settings.sshPersistent !== false
     ? async () => { const env = await sshAskpass.env().catch(() => null); return defaultSshPool.get(r, { envVars, askpass: env ? { env } : null }); }
     : null;
-  return remoteTools(r, { run, worker, sandbox: sandboxed, planEdit, observe, freshness, markCreated, unseen, clip });
+  return remoteTools(r, { run, worker, sandbox: sandboxed, secrets, planEdit, observe, freshness, markCreated, unseen, clip });
 }
-function wslFor(ws, sandboxed = false) {
+function wslFor(ws, sandboxed = false, secrets = {}) {
   const r = parseWsl(ws);
   if (!r) return null;
   const activeEnv = sandboxed ? null : findEnvironmentForWorkspace(settings.environments, ws);
   const run = (script, opts = {}) => wslRun(r, script, { ...opts, envVars: activeEnv?.envVars || {} });
-  return wslTools(r, { run, planEdit, observe, freshness, markCreated, unseen, clip });
+  return wslTools(r, { run, secrets, planEdit, observe, freshness, markCreated, unseen, clip });
 }
 function dockerFor(ws, sandboxed = false) {
   const r = parseDocker(ws);
@@ -3230,7 +3259,7 @@ function toolError(toolName, args, e, ws) {
 const SPILL_AT = 24000;
 const SPILL_TOOLS = new Set(['run_command', 'manage_task', 'search_files', 'find_files', 'web_fetch', 'web_interact', 'batch_tools', 'list_dir']); // and every rea_* and mcp_* tool
 function finishToolOutput(toolName, args, raw, ws, sessionId) {
-  let text = String(raw ?? '');
+  let text = hideSecrets(null, raw); // a program may print the key it was given
   if ((SPILL_TOOLS.has(toolName) || toolName.startsWith('rea_') || toolName.startsWith('mcp_')) && text.length > SPILL_AT && ws && fs.existsSync(ws)) {
     try {
       const dir = path.join(resolveIn(ws, '.'), '.comedy', 'outputs');
@@ -3750,10 +3779,14 @@ const tools = {
     const most = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600); const end = Date.now() + most * 1000; let ended = '';
     const every = Math.min(Math.max(Number(interval_seconds) || 5, 1), 120) * 1000;
     let last = ''; let checks = 0;
+    const away = isRemote(ws) || isWsl(ws) || isDocker(ws);
+    const awayPath = (p) => (String(p).startsWith('~/') ? `~/'${String(p).slice(2).replace(/'/g, "'\\''")}'` : `'${String(p).replace(/'/g, "'\\''")}'`);
     const look = async () => {
       if (task_id) { const t = backgroundTasks.get(task_id); if (!t) throw new Error(`no background task ${task_id} (manage_task list shows them)`); ended = t.status === 'running' ? '' : `${t.status}${t.exitCode === null || t.exitCode === undefined ? '' : `, exit code ${t.exitCode}`}`; return `${t.output || ''}${t.status !== 'running' ? `\n[task ${t.status}]` : ''}`; }
+      // (a folder on another machine: the file and the command are over there)
+      if (file && away) { const t = await toolFor('run_command')({ command: `tail -c 200000 -- ${awayPath(file)} 2>/dev/null` }, ws, { ...ctx, onChunk: null }); return typeof t === 'string' ? t : t?.text || ''; }
       if (file) { try { return fs.readFileSync(resolveIn(ws, file), 'utf8').slice(-200000); } catch { return ''; } }
-      const r = await tools.run_command({ command, timeout_seconds: Math.min(60, Math.ceil((end - Date.now()) / 1000)) }, ws, { ...ctx, onChunk: null });
+      const r = await toolFor('run_command')({ command, timeout_seconds: Math.min(60, Math.ceil((end - Date.now()) / 1000)) }, ws, { ...ctx, onChunk: null });
       return typeof r === 'string' ? r : r?.text || '';
     };
     while (!ctx?.signal?.aborted) {
@@ -3773,7 +3806,7 @@ const tools = {
       const refused = commandPolicy(args.command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command: args.command, cwd: args.cwd ? resolveIn(ws, String(args.cwd)) : '' });
       if (refused) throw new Error(refused);
     }
-    return runManageTask(args || {}, ws, ctx?.sessionId, { sandbox: ctx?.preset === 'sandbox' });
+    return runManageTask(args || {}, ws, ctx?.sessionId, { sandbox: ctx?.preset === 'sandbox', secrets: secretEnv(chatOf(ctx)) });
   },
 
   // Go to sleep while something finishes, instead of polling or running a sleep command: wakes on the timer, the
@@ -3917,6 +3950,7 @@ const tools = {
         throw ghSetupRequiredError(gh, { action: isGit ? 'git' : '' });
       }
     }
+    procEnv = { ...procEnv, ...(sh === 'wsl' ? secretEnvWsl(chatOf(ctx), procEnv) : secretEnv(chatOf(ctx))) }; // (what the user typed for ask_secret)
     return new Promise((resolve) => {
       const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
       // Everything it prints is kept (lib/cmdoutput.js): the end, with the errors, is what the answer is about.
@@ -4051,7 +4085,8 @@ const tools = {
   async manage_mcp(args = {}, ws, ctx) {
     const action = String(args.action || 'list').toLowerCase();
     if (action === 'list') return mcpListText(ws);
-    const cfg = mcpConfigFromArgs(args);
+    const key = (v) => (v ? fillSecrets(chatOf(ctx), v) : v); // {{NAME}}: what the user typed for ask_secret
+    const cfg = mcpConfigFromArgs({ ...args, env: key(args.env), headers: key(args.headers) });
     // Small models call connect with just a url, or add without a name: derive one from the address or the package,
     // and add a server that is not there yet instead of saying "no such server".
     let name = String(args.name || args.server || '').trim();
@@ -4098,6 +4133,19 @@ const tools = {
     throw new Error(`Unknown action "${action}". Use list, add, connect or remove.`);
   },
 };
+// Moving, copying, deleting, renaming in code, documents, PDFs, pictures, sound and video, databases, requests, secrets
+// (lib/tools; what a model reads about them: public/filetools.js).
+Object.assign(tools, fileAndDataTools({
+  resolveIn, beforeChange, afterChange, markCreated, withFileLocks, askCard, keepWebFile, register: (file) => registerMedia(file),
+  record: { createdFolder, movedAway, changeProblem, makeFileChange, observe, observedInfo, createdHere },
+  changing: (files, run, ctx) => withFileLocks(files, () => withOldCopies(files, run, ctx)),
+  appRoot: ROOT, dataDir: DATA, rgPath, lspSettings: () => settings.lspServers, userAgent: `ComedyHarness/${APP_VERSION}`,
+  keepDir: () => path.join(outputRoot(), BACKUPS_FOLDER, new Date().toISOString().slice(0, 10)),
+  allowed: (ws, file, kind) => { const r = ruleFor(kind, { path: file }, ws); return r?.decision === 'deny' ? `Blocked by the permission rule ${r.rule}: ${file} is not to be ${kind === 'read_file' ? 'read' : 'changed'}. Nothing was done. Tell the user.` : ''; },
+  isLocal: localWs, inside: (ws, file) => insideDir(resolveIn(ws, '.'), file), container: (ws) => !!parseDocker(ws),
+  // Which addresses a page or a request may open: never the app's own, and only what the Internet policy lets through.
+  blockedFor: (ws, ctx) => { const off = policyFor(ws, ctx?.preset).internetAccess === 'off'; return (url) => blockedAddress(url) || (off && !harmlessRequest({ url }) && /^https?:/i.test(url) ? 'The internet is turned off for this chat (Settings → Permissions).' : ''); },
+}));
 // One change at a time per file (lib/filelock.js): calls that change the same file (parallel tool calls, run_code, a
 // helper) wait for each other instead of one losing the other's edit. The same file is one queue however its path is
 // written (case, ..\, a link). A patch locks every file it names, in one order, so two patches never wait on each other.
@@ -4121,20 +4169,23 @@ for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
 // with the user's own information (or any file outside Git), the old version goes to Documents\Comedy Harness\Backups
 // and the result ends with "A copy of the old file is at <path> in case you want anything back."
 const oldCopies = createOldCopies({ root: () => outputRoot(), skip: () => [scratchRoot(DATA), DATA, path.join(outputRoot(), BACKUPS_FOLDER)] });
+async function withOldCopies(files, run, ctx) {
+  const turn = ctx?.turn?.id ? `${ctx?.turn?.chat || ''}/${ctx.turn.id}` : '';
+  const pending = files.length ? await oldCopies.before(files, turn) : [];
+  const out = await run();
+  if (!pending.length) return out;
+  const kept = await oldCopies.after(pending, turn);
+  if (!kept.length) return out;
+  const note = kept.map((k) => COPY_NOTE(k.copy)).join('\n');
+  if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n\n${note}`, meta: { ...(out.meta || {}), oldCopies: kept } };
+  return `${out ?? ''}\n\n${note}`;
+}
 for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
   const run = tools[name];
   tools[name] = async (args = {}, ws, ctx) => {
     let files = [];
     try { files = args && ws && localWs(ws) ? filesOf(args, ws) : []; } catch { /* a bad path: the tool says so itself */ }
-    const turn = ctx?.turn?.id ? `${ctx?.turn?.chat || ''}/${ctx.turn.id}` : '';
-    const pending = files.length ? await oldCopies.before(files, turn) : [];
-    const out = await run.call(tools, args, ws, ctx);
-    if (!pending.length) return out;
-    const kept = await oldCopies.after(pending, turn);
-    if (!kept.length) return out;
-    const note = kept.map((k) => COPY_NOTE(k.copy)).join('\n');
-    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n\n${note}`, meta: { ...(out.meta || {}), oldCopies: kept } };
-    return `${out ?? ''}\n\n${note}`;
+    return withOldCopies(files, () => run.call(tools, args, ws, ctx), ctx);
   };
 }
 // After a change (roadmap steps 13 and 14), on a folder on this PC: the project's own formatter, when autoFormat is on
@@ -4179,7 +4230,7 @@ for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
     return `${out ?? ''}\n\n${note}`;
   };
 }
-for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch']) {
+for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'rename_symbol']) {
   const run = tools[name];
   tools[name] = async (args = {}, ws, ctx) => {
     const out = await run.call(tools, args, ws, ctx);
@@ -4404,6 +4455,7 @@ Object.assign(tools, builtinTools({
   mcpCall,
   notifyDesktop: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
   appHelper: process.platform === 'win32' ? async () => (await computerUse()).c.helperCall : null, // open_application finds and focuses app windows with it
+  windowHelper: async () => (await computerUse()).c.helperCall,
   branchGate: (o) => prGateFor(o.ws, o.turn), // github_prs/forge_prs create: the rename, default-branch and test gates
 }));
 // ---------------------------------------------------------------- the branch and test gates (lib/gitflow.js, lib/testgate.js)
@@ -4424,8 +4476,8 @@ async function noteSuiteRun(command, cwd, code, startedAt, via) {
 }
 const BRANCH_NOTE = (b) => `[Comedy Harness: this repo was on ${b.from}, so the work goes on the new branch ${b.name}. Rename it with rename_branch before a pull request.]`;
 const renameFirstMsg = (info) => `This branch (${info.branch}) was made by Comedy Harness and has no proper name yet. Call rename_branch first${info.style?.count ? ` — this repo's other branches look like: ${info.style.examples.join(', ')}` : ''}.${info.suggestion ? ` Suggested name: ${info.suggestion}.` : ''} Then push and open the pull request.`;
-const defaultPrMsg = (info) => `Opening a pull request from the default branch (${info.branch}) is not allowed: the work goes on a branch of its own. Make a branch for the changes, or ask the user to allow working on ${info.branch} directly.`;
-const defaultPushMsg = (info) => `Pushing the default branch (${info.branch}) directly is not allowed unless the user asked for it (their own words, like "commit it to main"). Work on a branch of its own, or ask the user.`;
+const defaultPrMsg = (info) => `Opening a pull request from the default branch (${info.branch}) is not allowed: the work goes on a branch of its own. Make a branch for the changes. (Only when the user wants the work on ${info.branch} itself: they say so, like "work on ${info.branch} directly", and then no pull request is needed: commit and push there.)`;
+const defaultPushMsg = (info) => `Pushing the default branch (${info.branch}) directly is not allowed unless the user asked for it (their own words, like "commit it to ${info.branch}" for this once, or "work on ${info.branch} directly" for the whole chat). Work on a branch of its own, or ask the user with ask_user: their answer counts.`;
 async function prGateFor(ws, turn) {
   if (!ws || !localWs(ws)) return '';
   const root = await repoRootOf(resolveIn(ws, '.'));
@@ -4435,6 +4487,8 @@ async function prGateFor(ws, turn) {
   if (info.onDefault && !turn?.allowMain) return defaultPrMsg(info);
   return gateProblem({ root, cwd: resolveIn(ws, '.'), turn });
 }
+// "git switch main && git merge … && git push": the line itself goes to that branch first.
+const goesTo = (command, branch) => new RegExp(`\\bgit\\s+(?:switch|checkout)\\s+${String(branch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|;|&|$)`).test(String(command || ''));
 // The git acts in a run_command / manage_task start line: make the branch before a commit, and hold commits, pushes
 // and PR creations to the gates. Returns { note, branch } for a branch made here (note '' when none was).
 async function commandBranchGates(command, cwd, turn, chat) {
@@ -4455,7 +4509,10 @@ async function commandBranchGates(command, cwd, turn, chat) {
     }
     if (a.kind === 'push' || a.kind === 'pr' || a.kind === 'mr') {
       const info = await branchInfo(root);
-      if (info.auto && !info.named) throw new Error(renameFirstMsg(info));
+      // The user said to put it on main: a push that goes there (by its name, or after switching to it in the same line)
+      // needs no name for the work branch.
+      const toMain = !!turn?.allowMain && a.kind === 'push' && (a.refs?.includes(info.base) || goesTo(command, info.base));
+      if (info.auto && !info.named && !toMain) throw new Error(renameFirstMsg(info));
       if (info.onDefault && !turn?.allowMain) throw new Error(a.kind === 'push' ? defaultPushMsg(info) : defaultPrMsg(info));
       if (a.refs?.includes(info.base) && !turn?.allowMain) throw new Error(defaultPushMsg({ ...info, branch: info.base })); // git push origin HEAD:main
       if (a.kind !== 'push') { const why = await gateProblem({ root, cwd: dir, turn }); if (why) throw new Error(why); }
@@ -4478,6 +4535,8 @@ const BRANCH_TARGET = {
   create_sound: (a) => a.path || '',
   create_video: (a) => a.path || '',
   create_3d: (a) => a.path || '',
+  move_file: (a) => a.path || '.', copy_file: (a) => a.to || '.', delete_file: (a) => a.path || '.', rename_symbol: (a) => a.path || '.',
+  edit_document: (a) => (onlyReads('edit_document', a) ? '' : a.path || '.'), create_pdf: (a) => a.path || '', edit_image: (a) => a.path || '', edit_media: (a) => a.path || '',
 };
 for (const [name, targetOf] of Object.entries(BRANCH_TARGET)) {
   if (!tools[name]) continue;
@@ -5470,6 +5529,8 @@ async function handleApi(req, res, url) {
   }
 
   // ---- The project panel at the top of the Tasks tab (lib/projectpanel.js, public/projectpanel.js)
+  // Where the project's repository is hosted, for the Git tools a chat is given (public/toolchoice.js).
+  if (p === '/api/git/host' && m === 'GET') return send(res, 200, { host: await codeHost(url.searchParams.get('workspace') || '') });
   if (p === '/api/project/panel' && m === 'GET') {
     const ws = url.searchParams.get('workspace') || '';
     const out = { host: hostLabel(), platform: process.platform, environments: (settings.environments || []).map((e) => ({ id: e.id, name: e.name, type: e.type, workspace: e.workspace, pinned: !!e.pinned })) };
@@ -5681,6 +5742,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/keyring/status' && m === 'GET') {
     return send(res, 200, keyringStatus());
   }
+  if (p === '/api/ffmpeg' && m === 'GET') return send(res, 200, { ready: !!findFfmpeg(), megabytes: ffmpegMegabytes() }); // (the approval card of edit_media says so when it has to be downloaded)
   if (p === '/api/net' && m === 'GET') {
     return send(res, 200, await netWatch.get(url.searchParams.get('force') === '1'));
   }
@@ -6748,7 +6810,7 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? async (a, ws, c) => { const out = await mcpCall(settings, ws, toolName, a, { signal: c?.signal }); return /screen_?shot|screen_?capture/i.test(toolName) ? withShotKept(out, 'Screenshot') : out; } : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, runId } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, runId, needs } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
@@ -6780,6 +6842,8 @@ async function handleApi(req, res, url) {
     const clean = cleanTurn(turn);
     const decision = serverApproval(toolName, args, workspace, { preset: limits.preset, addedFolders, grants, hook, mode, sessionId, wantsUndo: clean.wantsUndo });
     if (decision === 'deny') return send(res, 200, { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` });
+    // edit_media without FFmpeg: a yes counts only when the card said that it is downloaded first.
+    if (decision !== 'run' && approved && toolName === 'edit_media' && needs !== 'FFmpeg' && !findFfmpeg()) return send(res, 200, { ok: false, needsConfirmation: true, needs: { name: 'FFmpeg', megabytes: ffmpegMegabytes() }, output: 'Error: FFmpeg has to be downloaded first. Explicit user confirmation is required before downloading anything.' });
     if ((decision === 'ask' || decision === 'check') && !approved) {
       // The AI is using the computer: Comedy Harness comes back on screen so the user sees what to approve.
       if (computerP) computerUse().then(({ c }) => c.surface(sessionId)).catch(() => {});
@@ -6831,18 +6895,18 @@ async function handleApi(req, res, url) {
     // One run of the tool. A durable run gets the run's own signal (Stop, from any window) and keeps what it prints.
     const runOnce = async (c) => {
       let out;
-      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${toolError(toolName, args, e, workspace)}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
+      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${hideSecrets(null, toolError(toolName, args, e, workspace))}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
       recordToolSpan(out.ok);
       return out;
     };
     const runMeta = { sessionId: sessionId || '', turnId: ctx.turn?.id || '', tool: toolName, toolCallId: ctx.toolCallId };
-    const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, t), onNested: (call) => runtimeTools.nested(run, call) }));
+    const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, hideSecrets(null, t)), onNested: (call) => runtimeTools.nested(run, call) }));
     if (stream) {
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
       res.flushHeaders(); // a tool that prints nothing while it works (sleep_timer) still answers at once, not only at its result
       let buf = ''; let timer = null;
       const flush = () => { timer = null; if (buf && !res.writableEnded) { res.write(`${JSON.stringify({ type: 'chunk', text: buf })}\n`); buf = ''; } };
-      const onChunk = (t) => { buf += t; if (buf.length > 16000) buf = buf.slice(-16000); if (!timer) timer = setTimeout(flush, 120); };
+      const onChunk = (t) => { buf += hideSecrets(null, t); if (buf.length > 16000) buf = buf.slice(-16000); if (!timer) timer = setTimeout(flush, 120); };
       const onNested = (call) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'nested', call })}\n`); }; // run_code's own tool calls, as they start and end
       let out;
       if (durableRun) {
@@ -7298,7 +7362,7 @@ export {
   serverApproval,
   serverApprovalInfo,
   discoverModes,
-  modeToolProblem,
+  modeToolProblem, codeHost,
   spendToday,
   pendingElicitations,
   answerElicitation,

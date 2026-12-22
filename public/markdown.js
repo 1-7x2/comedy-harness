@@ -42,7 +42,8 @@
     return;
   }
   const { Marked, katex, hljs } = R;
-  // For an exported chat: { still: true (a page where nothing can be clicked), code, diagram, image: drawn its own way }
+  // For an exported chat: { still: true (a page where nothing can be clicked), code, diagram, image: drawn its own way,
+  // links: true (a PDF: a link to the web stays one) }
   const OPT = window.MD_OPTIONS || {};
 
   // ------------------------------------------------------------------ caches (a streaming reply is drawn many times a second)
@@ -286,7 +287,7 @@
   const safeHref = (href) => { const h = String(href || '').trim(); return /^(https?:|mailto:)/i.test(h) ? h : ''; };
   // A link's tags: to the web, or to a heading of the same message ("#getting-started"). Anything else is only its words.
   function linkTags(href, title) {
-    const h = safeHref(href); if (h && OPT.still) return ['<span class="md-link">', ` <span class="md-url">${esc(h)}</span></span>`];
+    const h = safeHref(href); if (h && OPT.still && OPT.links) return [`<a href="${esc(h)}">`, '</a>']; if (h && OPT.still) return ['<span class="md-link">', ` <span class="md-url">${esc(h)}</span></span>`];
     if (h) return [`<a href="${esc(h)}"${title ? ` title="${esc(title)}"` : ''} target="_blank" rel="noopener">`, '</a>'];
     const jump = /^#([^\s]+)$/.exec(String(href || '').trim()); return jump && !OPT.still ? [`<button type="button" class="md-jump" data-jump="${esc(jump[1])}">`, '</button>'] : ['', ''];
   }
@@ -520,7 +521,7 @@
       html({ text, block }) { return safeHtml(text, block); },
       link({ href, title, tokens, text }) {
         const [start, end] = linkTags(href, title); const inner = this.parser.parseInline(tokens);
-        return OPT.still && text === href ? `${start}${inner}</span>` : `${start}${inner}${end}`; // (an address is not written twice)
+        return OPT.still && !OPT.links && text === href ? `${start}${inner}</span>` : `${start}${inner}${end}`; // (an address is not written twice)
       },
       text(t) {
         if (!msg.abbr.size || t.tokens) return false;

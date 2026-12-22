@@ -9,6 +9,7 @@
 
 import { wantsPictures } from './webpics.js';
 import { undoAsked } from './undo.js';
+import { realCall } from './toolchoice.js';
 
 // Other harnesses' tool names -> Comedy Harness's tools.
 export const TOOL_ALIASES = {
@@ -47,6 +48,19 @@ export const TOOL_ALIASES = {
   github_issue: 'github_issues', github_ci: 'github_checks', github_actions: 'github_checks',
   watch_pr: 'github_watch_pr', watch_pull_request: 'github_watch_pr',
   environment: 'manage_environment', environments: 'manage_environment',
+  mv: 'move_file', move: 'move_file', rename: 'move_file', rename_file: 'move_file', move_folder: 'move_file', rename_folder: 'move_file', movefile: 'move_file', file_move: 'move_file',
+  cp: 'copy_file', copy: 'copy_file', copyfile: 'copy_file', duplicate_file: 'copy_file', copy_folder: 'copy_file',
+  rm: 'delete_file', rmdir: 'delete_file', del: 'delete_file', unlink: 'delete_file', delete: 'delete_file', remove: 'delete_file', remove_file: 'delete_file', deletefile: 'delete_file', delete_folder: 'delete_file', remove_folder: 'delete_file', delete_directory: 'delete_file', trash: 'delete_file', file_delete: 'delete_file',
+  mkdir: 'write_file', create_folder: 'write_file', create_directory: 'write_file', make_directory: 'write_file', touch: 'write_file',
+  tree: 'list_dir', directory_tree: 'list_dir', list_folder: 'list_dir', read_many_files: 'batch_tools', multi_tool_use: 'batch_tools', parallel: 'batch_tools',
+  rename_refactoring: 'rename_symbol', refactor_rename: 'rename_symbol', find_references: 'lsp', go_to_definition: 'lsp', goto_definition: 'lsp', diagnostics: 'lsp', get_errors: 'lsp', get_diagnostics: 'lsp', read_lints: 'lsp',
+  curl: 'http_request', http: 'http_request', api_request: 'http_request', fetch_api: 'http_request', sqlite: 'read_database', sql: 'read_database', query_database: 'read_database', db_query: 'read_database',
+  pdf: 'create_pdf', export_pdf: 'create_pdf', resize_image: 'edit_image', crop_image: 'edit_image', convert_image: 'edit_image', ffmpeg: 'edit_media', trim_video: 'edit_media', edit_video: 'edit_media', edit_audio: 'edit_media',
+  edit_docx: 'edit_document', edit_excel: 'edit_document', edit_spreadsheet: 'edit_document', edit_presentation: 'edit_document',
+  save_memory: 'remember', update_memory: 'remember', add_memory: 'remember', memory: 'remember', delete_memory: 'memory_forget', forget: 'memory_forget', recall: 'memory_list',
+  list_automations: 'manage_automations', automations: 'manage_automations', schedule: 'schedule_task', reminder: 'schedule_task', set_reminder: 'schedule_task', automation_create: 'schedule_task',
+  finish_plan: 'submit_plan', present_plan: 'submit_plan', plan_exit: 'submit_plan', submit_plan: 'exit_plan_mode', monitor_task: 'sleep_timer', wait_for: 'sleep_timer', await: 'sleep_timer', watch: 'sleep_timer',
+  dev_server: 'preview_server', start_server: 'preview_server', browser: 'web_interact', browser_action: 'web_interact', screenshot: 'web_interact', notify: 'push_notification', clipboard: 'read_clipboard', get_password: 'ask_secret', request_secret: 'ask_secret',
   undo: 'undo_changes', revert: 'undo_changes', revert_changes: 'undo_changes', rollback: 'undo_changes', roll_back: 'undo_changes', rewind: 'undo_changes',
 };
 // Other harnesses' argument names -> ours. Used only when the tool has the target and not the alias itself.
@@ -60,6 +74,8 @@ export const ARG_ALIASES = {
   cmd: 'command', script: 'command', commandLine: 'command', command_line: 'command', shell_command: 'command',
   query: 'pattern', regex: 'pattern', search_term: 'pattern', url_to_fetch: 'url', link: 'url', question_text: 'question',
   name: 'query', skill: 'query', topic: 'query', tool: 'query', keywords: 'query',
+  src: 'path', source_path: 'path', from: 'path', old_path: 'path', destination: 'to', dest: 'to', destination_path: 'to', target_path: 'to', new_path: 'to', dst: 'to',
+  working_directory: 'cwd', workdir: 'cwd', working_dir: 'cwd', timeout: 'timeout_seconds', timeout_s: 'timeout_seconds', old_name: 'symbol', newName: 'new_name', db_path: 'path', database: 'path', statement: 'sql',
   startLine: 'start_line', line_start: 'start_line', from_line: 'start_line',
   endLine: 'end_line', line_end: 'end_line', to_line: 'end_line',
 };
@@ -88,6 +104,7 @@ export const BROWSER_TOOL_ACTIONS = {
   browser_resize: (a) => ({ action: 'resize', width: a.width, height: a.height, preset: a.preset }),
 };
 
+const MAKES_EMPTY = /^(?:mkdir|touch|(?:create|make)_?(?:folder|directory))$/i;
 const snake = (s) => String(s).replace(/^(functions|tools?)[.:]/i, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s.-]+/g, '_').replace(/_tool$/, '');
 
 // tc: { id, name, args }. defs: the tools on offer, each { name, parameters } (a JSON schema). later: tools this
@@ -103,7 +120,7 @@ export function repairToolCall(tc, defs, later = []) {
   let name = String(tc?.name || '').trim();
   if (!known(name)) {
     const n = snake(name);
-    const pick = [n, TOOL_ALIASES[n], TOOL_ALIASES[n.replace(/_/g, '')]].find((x) => x && known(x));
+    const pick = [n, TOOL_ALIASES[n], TOOL_ALIASES[n.replace(/_/g, '')], TOOL_ALIASES[TOOL_ALIASES[n]]].find((x) => x && known(x));
     if (pick) name = pick;
   }
   if (!known(name) && known(`rea_${snake(name)}`)) name = `rea_${snake(name)}`; // REA's own names (open_binary) are rea_open_binary here
@@ -111,10 +128,10 @@ export function repairToolCall(tc, defs, later = []) {
   // A Playwright-MCP browser name (browser_click, browser_type, …) becomes web_interact with the matching action.
   let browserFix = null;
   if (!known(name) && known('web_interact') && BROWSER_TOOL_ACTIONS[snake(name)]) { browserFix = BROWSER_TOOL_ACTIONS[snake(name)]; name = 'web_interact'; }
-  const activate = !byName.has(name) && lazy.has(name) ? name : undefined;
+  const activate = !byName.has(name) && lazy.has(name) && !lazy.get(name).old ? name : undefined; // (an older name of a pair runs, but isn't loaded)
   const def = byName.get(name) || lazy.get(name);
   // Errors are one line with the exact call to make: small models act on a signature, not on an essay.
-  if (!def) return { ...tc, error: `Tool '${tc?.name || ''}' not found. Use one of: ${available()}${lazy.size ? `, ${[...lazy.keys()].join(', ')}` : ''}.` };
+  if (!def) { const more = [...lazy.values()].filter((d) => !d.old).map((d) => d.name); return { ...tc, error: `Tool '${tc?.name || ''}' not found. Use one of: ${available()}${more.length ? `, ${more.join(', ')}` : ''}.` }; }
   if (activate) tc = { ...tc, activate };
   let raw = tc.args;
   if (typeof raw === 'string') raw = { _raw: raw };
@@ -128,11 +145,19 @@ export function repairToolCall(tc, defs, later = []) {
   // A model that wraps everything in one object ({"arguments": {...}} or {"input": {...}}) gets it unwrapped.
   const wrapped = Object.keys(args).length === 1 && ['arguments', 'args', 'input', 'parameters', 'params'].includes(Object.keys(args)[0]) && !props[Object.keys(args)[0]];
   if (wrapped) { const inner = args[Object.keys(args)[0]]; delete args[Object.keys(args)[0]]; Object.assign(args, typeof inner === 'string' ? (parseLooseJson(inner) || {}) : inner || {}); }
+  if (name === 'write_file' && MAKES_EMPTY.test(tc.name) && args.content === undefined) { args.content = ''; const k = ['path', ...Object.keys(args)].find((x) => typeof args[x] === 'string' && args[x]); if (k && !/^touch$/i.test(tc.name)) args[k] = `${args[k].replace(/[\\/]+$/, '')}/`; } // (a folder is made by writing nothing to its name)
   if (browserFix) { const mapped = browserFix(args); for (const k of Object.keys(args)) delete args[k]; Object.assign(args, mapped); }
   for (const k of Object.keys(args)) {
     if (props[k]) continue;
     const to = ARG_ALIASES[k] || ARG_ALIASES[snake(k)] || (props[snake(k)] ? snake(k) : null);
-    if (to && props[to] && args[to] === undefined) { args[to] = args[k]; delete args[k]; }
+    if (to && props[to] && args[to] === undefined) { args[to] = to === 'timeout_seconds' && Number(args[k]) >= 1000 ? Math.round(Number(args[k]) / 1000) : args[k]; delete args[k]; } // (elsewhere a timeout is in milliseconds)
+  }
+  // Lines given as start and end where the tool takes a first line and how many (read_file).
+  if (props.offset && props.limit && !props.start_line && !props.end_line) {
+    const from = Number(args.start_line ?? args.startLine); const to = Number(args.end_line ?? args.endLine);
+    if (from >= 1 && args.offset === undefined) args.offset = from;
+    if (to >= 1 && args.limit === undefined) args.limit = Math.max(1, to - (Number(args.offset) || 1) + 1);
+    if (from >= 1 || to >= 1) for (const k of ['start_line', 'startLine', 'end_line', 'endLine']) delete args[k];
   }
   // One required argument missing, and exactly one argument the tool does not know, holding text: that is it
   // (gemma4:e4b called open_application with {"app_name": "Discord"} and was told it "needs target").
@@ -149,8 +174,25 @@ export function repairToolCall(tc, defs, later = []) {
   }
   const missing = (def.parameters?.required || []).filter((k) => args[k] === undefined || args[k] === null || (args[k] === '' && k !== 'new_string' && k !== 'content'));
   if (missing.length) return { ...tc, name, args, error: `Invalid call: ${name} needs ${missing.map((k) => `"${k}"`).join(' and ')}. Expected: ${signature(def)}` };
-  return { ...tc, name, args };
+  const ignored = MCP_LIKE.test(name) || def.server || def.parameters?.additionalProperties === true ? [] : Object.keys(args).filter((k) => !props[k] && !SAID_ASIDE.test(k) && !TAKES_TOO[name]?.includes(k) && said(args[k]));
+  const real = realCall(name, args, known); // one name of a pair that means the other one's work (public/toolchoice.js)
+  if (real?.error) return { ...tc, name, args, error: `Invalid call: ${real.error}` };
+  return { ...tc, name, args, ...real, ...(ignored.length ? { ignored: ignoredNote(name, ignored, props) } : {}) };
 }
+// Settings a tool doesn't have are not dropped in silence: the answer starts with this, so the model does not believe
+// that its command ran in the folder it named (public/turnloop.js). What models only say beside a call is left alone.
+// Settings a tool takes although its description leaves them out (scripts/checks/toolcalls.test.mjs compares this with the tools).
+export const TAKES_TOO = {
+  roll_dice: ['expression'], calculate: ['expressions', 'question'], look_at_image: ['findText'], pick_color: ['findText'], create_presentation: ['filename'], create_document: ['filename'], create_spreadsheet: ['filename'],
+  github_prs: ['branch', 'commit_title', 'commit_message', 'comments', 'side'], github_issues: ['limit', 'assignees'], github_checks: ['status', 'limit', 'inputs'], github_repos: ['limit'], forge_prs: ['branch', 'commit_title', 'commit_message'], forge_issues: ['limit'], forge_checks: ['status', 'limit'], forge_repos: ['limit'],
+  manage_environment: ['internet_policy', 'default_permission', 'new_name', 'archived', 'path'], preview_stop: ['serverId'], preview_logs: ['serverId'], preview_resize: ['mobile', 'reset'], preview_fill: ['target', 'text'], preview_eval: ['code', 'expression'],
+  read_terminal: ['id'], open_application: ['path', 'app', 'name', 'application'], present_files: ['path'], push_notification: ['message'], find_guide: ['name'],
+  // The editing tools of public/filetools.js know other spellings of theirs (callFiles).
+  move_file: ['destination', 'new_path'], copy_file: ['destination', 'new_path'], edit_document: ['edits', 'change'], create_pdf: ['file', 'url'], edit_image: ['image'], edit_media: ['sources', 'files'],
+};
+const MCP_LIKE = /^(?:mcp|rea)_/; const SAID_ASIDE = /^(?:_.*|description|explanation|reason|reasoning|rationale|thoughts?|thinking|purpose|intent|comment|summary|tool_?(?:action|summary|name|call_id)|requires_?approval|safe_?to_?auto_?run)$/i;
+const said = (v) => v !== undefined && v !== null && v !== '' && v !== false && !(typeof v === 'object' && !Object.keys(v).length);
+const ignoredNote = (name, keys, props) => `(${name} has no setting ${keys.map((k) => `"${k}"`).join(' or ')}: this was done without ${keys.length === 1 ? 'it' : 'them'}. It takes ${Object.keys(props).join(', ') || 'no settings'}.)`;
 
 // The call as one line: edit_file(path, new_string, old_string?, replace_all?: boolean, start_line?: integer).
 export function signature(def) {
@@ -300,6 +342,9 @@ export const TOOL_TRIGGERS = [
   ['sleep_timer', /\b(wait|timer|sleep)\b/i], // "wait for the build", "set a timer", "go to sleep while it runs"
   ['apply_patch', /\b(patch|unified diff|\.diff|\.patch)\b/i],
   ['multi_edit', /\b(rename|replace)\b[^.!?\n]{0,40}\b(everywhere|every (place|occurrence)|all (places|occurrences|uses))\b/i],
+  ['rename_symbol', /\brename\b[^.!?\n]{0,60}\b(everywhere|function|class|method|variable|symbol|every (place|occurrence)|all (places|occurrences|uses))\b/i],
+  ['run_e2e', /\b(e2e|end[- ]to[- ]end|run_e2e)\b|\.test\.md\b/i],
+  ['manage_automations', /\b(my|the|which|what|list|show|pause|stop|delete|change)\b[^.!?\n]{0,20}\bautomations?\b/i],
   ['package_app', /\b(installer|setup\.exe|update\.bat|package (it|the app)|ship it)\b/i],
   ['web_interact', /\b(click|fill( in| out)?|log ?in|sign ?in|submit|scroll)\b[^.!?\n]{0,40}\b(page|site|form|button|website|link)\b/i],
   ['create_artifact', /\b(artifact|mermaid|flowchart|diagram|html (page|prototype|report|mockup))\b/i],
@@ -316,8 +361,8 @@ export const TOOL_TRIGGERS = [
   ['github_watch_pr', /\b(watch (this |the )?pr|autofix[- ]?pr|auto[- ]?fix ci|auto[- ]?archive)\b/i],
   ['github_repos', /\b(clone (a |the )?(github )?repo|list (my )?(github )?repos)\b/i],
   ['manage_environment', /\b(environment(s| vars?| variables?)?|setup script|wsl distro|ssh (host|config|environment)|add[- ]?dir)\b/i],
-  ['preview_start', /\b(launch\.json|dev server|preview server|preview_start|start (the )?preview|responsive (view|layout))\b/i],
-  ['preview_inspect', /\b(inspect element|computed styles?|bounding box|preview_inspect|preview_resize)\b/i],
+  ['preview_server', /\b(launch\.json|dev server|preview server|preview_start|start (the )?preview|responsive (view|layout))\b/i],
+  ['web_interact', /\b(inspect element|computed styles?|bounding box|preview_inspect|preview_resize)\b/i],
   ['read_clipboard', /\b(clipboard|what I copied|paste from clipboard)\b/i],
   ['write_clipboard', /\b(copy (this |that |it )?to (my )?clipboard|put on clipboard)\b/i],
   ['list_windows', /\b(open windows|running windows|list windows)\b/i],

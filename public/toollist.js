@@ -3,14 +3,14 @@
 // chat and why. "all github", "all rea android" or a server's name after "all" gives one part in full. Before this, a
 // model could only search, and got three tools at a time. The app (public/app.js) and the terminal (cli.js) both use it.
 export const TOOL_GROUPS = [
-  ['files', 'Files', ['list_dir', 'read_file', 'find_files', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'undo_changes', 'batch_tools', 'present_files']],
-  ['code', 'Commands and code', ['run_command', 'manage_task', 'monitor', 'sleep_timer', 'read_terminal', 'run_code', 'run_e2e', 'lsp', 'repo_map', 'test_copy', 'package_app', 'enter_worktree', 'exit_worktree', 'rename_branch', 'manage_environment']],
-  ['web', 'Web and browser', ['web_search', 'web_fetch', 'find_images', 'web_interact', 'user_browser', /^preview_/]],
+  ['files', 'Files', ['list_dir', 'read_file', 'find_files', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'apply_patch', 'move_file', 'copy_file', 'delete_file', 'notebook_edit', 'undo_changes', 'batch_tools', 'present_files']],
+  ['code', 'Commands and code', ['run_command', 'manage_task', 'monitor', 'sleep_timer', 'read_terminal', 'run_code', 'run_e2e', 'lsp', 'rename_symbol', 'repo_map', 'read_database', 'test_copy', 'package_app', 'enter_worktree', 'exit_worktree', 'rename_branch', 'manage_environment', 'ask_secret']],
+  ['web', 'Web and browser', ['web_search', 'web_fetch', 'http_request', 'find_images', 'web_interact', 'user_browser', /^preview_/]],
   ['github', 'GitHub and other code hosts', [/^github_/, /^forge_/]],
-  ['media', 'Pictures, sound, video and Office files', ['create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_artifact', 'look_at_image', 'view_chat_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', 'inspect_frame', 'scrub_clip', 'diff_frames']],
+  ['media', 'Pictures, sound, video and Office files', ['create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'edit_document', 'create_pdf', 'edit_image', 'edit_media', 'create_artifact', 'look_at_image', 'view_chat_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', 'inspect_frame', 'scrub_clip', 'diff_frames']],
   ['notes', 'Notes, memory and earlier chats', [/^note_/, 'remember', /^memory_/, 'search_chats', 'read_chat', 'read_chat_notes']],
   ['computer', 'This computer', ['computer', 'screen_capture', 'open_application', 'list_windows', 'read_clipboard', 'write_clipboard', 'push_notification']],
-  ['plan', 'Planning, helpers and timing', ['todo_write', 'ask_user', 'submit_plan', 'enter_plan_mode', 'exit_plan_mode', 'delegate_task', 'send_message', 'task_board', 'list_agents', 'start_session', 'hand_off_task', 'wrap_up', 'mark_chapter', 'schedule_task', 'schedule_wakeup', /^cron_/]],
+  ['plan', 'Planning, helpers and timing', ['todo_write', 'ask_user', 'submit_plan', 'enter_plan_mode', 'exit_plan_mode', 'delegate_task', 'send_message', 'task_board', 'list_agents', 'start_session', 'hand_off_task', 'wrap_up', 'mark_chapter', 'schedule_task', 'manage_automations', 'schedule_wakeup', /^cron_/]],
   ['fun', 'Sums and games', ['calculate', 'roll_dice', 'flip_coin', 'start_chess']],
   ['tools', 'Tools and guides', ['find_tool', 'find_guide', 'use_skill', 'create_skill', 'manage_mcp', 'mcp_resources']],
 ];
