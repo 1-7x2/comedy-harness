@@ -77,7 +77,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 - **プロジェクト**：[ローカル、Git Worktree、SSH、WSL の環境](docs/ja/git.md#environments-local-git-worktree-ssh-and-wsl)、プルリクエスト・イシュー・Actions・PR 監視を備えた [Git と GitHub](docs/ja/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)、そして [Obsidian ノート](docs/ja/features.md#obsidian-notes)
 - **最初から慎重**: [プロジェクトの Markdown ファイルを最初に読む](docs/ja/agents.md#rules-files)、[専用のブランチ、テスト一式、プルリクエスト前の質問](docs/ja/git.md#the-ais-own-branch-tests-and-pull-requests)、[待つ間のタイマー](docs/ja/agents.md#waiting-with-a-timer)、[すべての回答の推論トレース](docs/ja/agents.md#the-reasoning-loop-and-its-trace)。どのモデルでも同じです
 - **安全性**：[権限プリセット、ハードリミット、Sandbox](docs/ja/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[誠実な作業ルール](docs/ja/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（テストでのごまかし禁止）、[AI によるファイル変更の取り消し](docs/ja/agents.md#undo-the-ais-file-changes)
-- **待っている間に**：アプリと[ターミナル](docs/ja/cli.md#terminal-cli)で[テトリス](docs/ja/features.md#what-it-does)、そしてあなたのモデルとの[チェス](docs/ja/features.md#what-it-does)。対局の振り返りも付いています
+- **待っている間に**：アプリと[ターミナル](docs/ja/cli.md#terminal-cli)で [Block Cascade](docs/ja/features.md#what-it-does)、そしてあなたのモデルとの[チェス](docs/ja/features.md#what-it-does)。対局の振り返りも付いています
 - **どこでも**：デスクトップアプリ、ブラウザー版、[ターミナル CLI](docs/ja/cli.md#terminal-cli) で、10 の言語に対応し、Windows・macOS・Linux で動きます
 
 [すべての機能](docs/ja/features.md#what-it-does)をご覧ください。

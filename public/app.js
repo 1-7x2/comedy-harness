@@ -128,7 +128,7 @@ import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
-import { setupTetris, tetrisButton, openTetris } from '/tetrisview.js'; // a game while a reply is being written
+import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
@@ -168,7 +168,7 @@ const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice
 // ------------------------------------------------------------------ fun bits
 const TAGLINES = [
   'Like a real harness, minus the safety certification.',
-  'No sign-in. No cloud account. No idea what it’s doing (it does, mostly).',
+  'No sign-in. No account. No idea what it’s doing (it does, mostly).',
   'Your chats travel by file, like it’s 1999.',
   'Now with 40% more punchlines per token.',
   'Approved by zero safety inspectors.',
@@ -179,7 +179,7 @@ const TAGLINES = [
   'Don’t operate heavy machinery while using this harness.',
   'Warning: may contain traces of sarcasm.',
   'Free hand warmer included (it’s your GPU).',
-  'Works on my machine. Your machine is the cloud now.',
+  'Works on my machine. Now your machine is the cloud.',
   'The rubber duck got promoted.',
   'No airbags. Plenty of punchlines.',
   'Has an undo button. Life doesn’t.',
@@ -259,7 +259,7 @@ setupChess({
   busy: (s) => isRunning(s.id),
   newBoard: (s, game) => { const m = postChessBoard(s); m.chess = game; touch(s, true); if (state.current?.id === s.id) { renderMessages(); showChessBoard(m); } return m; },
 });
-setupTetris({ T, esc, num: (n) => num(n), chat: () => state.current?.id || '', status: (id) => (id && isRunning(id) ? (state.running.get(id)?.pending?.size ? 'ask' : 'running') : 'idle') });
+setupBlockCascade({ T, esc, num: (n) => num(n), chat: () => state.current?.id || '', status: (id) => (id && isRunning(id) ? (state.running.get(id)?.pending?.size ? 'ask' : 'running') : 'idle') });
 setupUiView({
   md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, view: viewPicture, save: (s) => touch(s, false, true),
   send: (s, text) => { if (!s || state.current?.id !== s.id) return false; send({ text, queue: true }); return true; },
@@ -8268,7 +8268,7 @@ function updateComposer() {
   btn.innerHTML = ic(running ? 'stop' : 'up');
   btn.title = running ? 'Stop (Esc)' : 'Send (Enter)';
   btn.classList.toggle('stop', !!running);
-  tetrisButton(!!running);
+  blockCascadeButton(!!running);
   if (state.attachments.length) renderAttachments(); // warnings depend on the chosen model
   renderQueue(); // its rows say whether they send by themselves (a reply is running) or wait
   const queued = s && state.queued?.get(s.id);
@@ -8315,7 +8315,7 @@ async function runSlash(text) {
   switch (cmd) {
     case '/new': newChat(); return true;
     case '/chess': chessSlash(s, arg); return true;
-    case '/tetris': openTetris(); return true;
+    case '/block-cascade': openBlockCascade(); return true;
     case '/cli': openCli(); return true;
     case '/env': openEnvironments(s); return true;
     case '/skills': openSkills(); return true;

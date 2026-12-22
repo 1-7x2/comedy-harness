@@ -60,7 +60,7 @@
 59	Leitura Automática
 60	Solte arquivos ou uma pasta para anexar
 61	Como um arnês de verdade, mas sem a certificação de segurança.
-62	Sem login. Sem conta na nuvem. Sem ideia do que está fazendo (tem, quase sempre).
+62	Sem login. Sem conta. Sem ideia do que está fazendo (tem, quase sempre).
 63	Suas conversas viajam em arquivos, como em 1999.
 64	Agora com 40% mais piadas por token.
 65	Aprovado por zero inspetores de segurança.
@@ -4839,9 +4839,9 @@
 4931	Jogar de Novo
 4932	Continuar Jogando
 4933	Voltar à Conversa
-4934	Jogar Tetris
-4935	Jogar Tetris Enquanto Espera
-4936	Jogue Tetris, também enquanto uma resposta é escrita
+4934	Jogar Block Cascade
+4935	Jogar Block Cascade Enquanto Espera
+4936	Jogue Block Cascade (blocos que caem), também enquanto uma resposta é escrita
 4937	Brilhante
 4938	Ótimo
 4939	Chance Perdida

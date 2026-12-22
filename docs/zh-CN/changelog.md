@@ -24,7 +24,7 @@
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
 - **先读项目的 Markdown** (`lib/projectdocs.js`)。任何模型开始处理一个文件夹之前，Comedy Harness 都会读取交接说明、`CLAUDE.md`、README、计划和笔记并交给它，模型放得下多少就给多少。聊天中会显示读了哪些文件。
-- **等待时玩俄罗斯方块** (`public/tetris/`, `lib/tetris-cli.js`)。写回复时，停止按钮旁会出现**玩俄罗斯方块**；在终端中按 Ctrl+T。回复就绪或 AI 需要你时游戏会暂停，也可以随时用 `/tetris` 开始。
+- **等待时玩 Block Cascade** (`public/blockcascade/`, `lib/blockcascade-cli.js`)。写回复时，停止按钮旁会出现**玩 Block Cascade**；在终端中按 Ctrl+T。回复就绪或 AI 需要你时游戏会暂停，也可以随时用 `/block-cascade` 开始。
 - **更好的国际象棋复盘** (`public/chess/search.js`, `public/chess/openings.js`)。新的评级：绝妙、妙着和错失。更强的引擎不再把制胜的弃子当成严重失误，每个失误都会说明原因，局势曲线图可以点击，还有 650+ 个开局名称，着法顺序不同也能认出来。
 - **算术题不再上网** (`public/calc.js`)。计算器能回答的问题不会再去搜索。计算器新增：进制、反三角函数和双曲函数、高次方程和方程组、方差与标准差、角度，以及更多单位。
 - **终端和应用说一样的话** (`scripts/i18n/terminal.mjs`)。`comedy` 输出的内容遵循和应用相同的文字规则（撇号 ’、“引号”、→、只用 (y/N) 一种问法、简短提示不带句号），并由一项检查守住。彩色终端里出现确认框时，不再中断这一轮。

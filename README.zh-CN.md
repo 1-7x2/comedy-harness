@@ -77,7 +77,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 - **项目**：[Local、Git Worktree、SSH 和 WSL 环境](docs/zh-CN/git.md#environments-local-git-worktree-ssh-and-wsl)、带有拉取请求、议题、Actions 和 PR Watch 的 [Git 与 GitHub](docs/zh-CN/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)，以及 [Obsidian 笔记](docs/zh-CN/features.md#obsidian-notes)
 - **默认谨慎**：[先读项目的 Markdown 文件](docs/zh-CN/agents.md#rules-files)、[自己的分支、完整的测试套件，以及发起拉取请求前的询问](docs/zh-CN/git.md#the-ais-own-branch-tests-and-pull-requests)、[等待时的计时器](docs/zh-CN/agents.md#waiting-with-a-timer)，以及[每个回答的推理轨迹](docs/zh-CN/agents.md#the-reasoning-loop-and-its-trace)，适用于任何模型
 - **安全**：[权限预设、硬性限制和 Sandbox](docs/zh-CN/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[诚实工作规则](docs/zh-CN/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（不在测试上作弊），以及 [撤销 AI 对文件的更改](docs/zh-CN/agents.md#undo-the-ais-file-changes)
-- **等待的时候**：在应用和[终端](docs/zh-CN/cli.md#terminal-cli)中玩[俄罗斯方块](docs/zh-CN/features.md#what-it-does)，或与你的模型下[国际象棋](docs/zh-CN/features.md#what-it-does)，并有完整的对局复盘
+- **等待的时候**：在应用和[终端](docs/zh-CN/cli.md#terminal-cli)中玩 [Block Cascade](docs/zh-CN/features.md#what-it-does)，或与你的模型下[国际象棋](docs/zh-CN/features.md#what-it-does)，并有完整的对局复盘
 - **随处可用**：桌面应用、浏览器版和 [终端 CLI](docs/zh-CN/cli.md#terminal-cli)，支持 10 种语言，可在 Windows、macOS 和 Linux 上使用
 
 查看 [所有功能](docs/zh-CN/features.md#what-it-does)。

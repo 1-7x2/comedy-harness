@@ -59,7 +59,7 @@
 59	Baca Otomatis
 60	Jatuhkan file atau folder untuk melampirkan
 61	Seperti harness sungguhan, minus sertifikat keselamatan.
-62	Tanpa login. Tanpa akun cloud. Tanpa tahu apa yang dikerjakannya (padahal tahu, kebanyakan).
+62	Tanpa login. Tanpa akun. Tanpa tahu apa yang dikerjakannya (padahal tahu, kebanyakan).
 63	Obrolanmu bepergian lewat file, seperti tahun 1999.
 64	Kini dengan 40% lebih banyak lelucon per token.
 65	Disetujui oleh nol inspektur keselamatan.
@@ -4837,9 +4837,9 @@
 4931	Main Lagi
 4932	Lanjut Main
 4933	Kembali ke Obrolan
-4934	Main Tetris
-4935	Main Tetris Sambil Menunggu
-4936	Main Tetris, juga saat balasan sedang ditulis
+4934	Main Block Cascade
+4935	Main Block Cascade Sambil Menunggu
+4936	Main Block Cascade (balok jatuh), juga saat balasan sedang ditulis
 4937	Brilian
 4938	Hebat
 4939	Terlewat

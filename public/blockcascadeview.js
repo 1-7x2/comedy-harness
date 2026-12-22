@@ -1,15 +1,15 @@
-// Tetris in the app, to play while a reply is being written: a button beside Stop, and a small window over the chat that
-// can be moved by its top bar. The rules are in public/tetris/game.js; the terminal has the same game
-// (lib/tetris-cli.js). Its keys work only while it is chosen, and Esc closes the game, never the reply. It pauses by
+// Block Cascade in the app, to play while a reply is being written: a button beside Stop, and a small window over the chat that
+// can be moved by its top bar. The rules are in public/blockcascade/game.js; the terminal has the same game
+// (lib/blockcascade-cli.js). Its keys work only while it is chosen, and Esc closes the game, never the reply. It pauses by
 // itself when you click elsewhere, when the reply is ready and when the AI waits for you; a closed game goes on where
 // it was the next time.
-import { newGame, move, rotate, down, drop, keep, tick, picture, cellsOf, COLS, ROWS } from './tetris/game.js';
+import { newGame, move, rotate, down, drop, keep, tick, picture, cellsOf, COLS, ROWS } from './blockcascade/game.js';
 
 const ic = (n) => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 export const COLORS = { I: '#ffc8d4', O: '#e2e2e2', T: '#ed2553', S: '#3ccf82', Z: '#a01c3c', J: '#8a8a8a', L: '#ff8f70' };
 const CELL = 20; // CSS px: 25 screen px at 125%
 const SHOW_AFTER = 1200; // a reply that is there at once needs no game
-const BEST = 'ch-tetris-best';
+const BEST = 'ch-blockcascade-best';
 const best = () => { try { return Number(localStorage.getItem(BEST)) || 0; } catch { return 0; } };
 
 let host = null; // { T, esc, num, chat: () => the chat on screen, status: (chat) => 'running' | 'ask' | 'idle' }
@@ -17,15 +17,15 @@ let chat = ''; // the chat whose reply the game waits for
 let el = null; let g = null; let note = null; let told = 'idle'; let raf = 0; let last = 0; let showTimer = 0;
 let place = null; // where it was moved to
 const $ = (s) => el?.querySelector(s);
-export const tetrisOpen = () => !!el;
+export const blockCascadeOpen = () => !!el;
 
-export function setupTetris(h) {
+export function setupBlockCascade(h) {
   host = h;
-  document.getElementById('tetris-btn').onclick = () => (el ? closeTetris() : openTetris());
+  document.getElementById('block-cascade-btn').onclick = () => (el ? closeBlockCascade() : openBlockCascade());
 }
 // Called when a reply starts or ends in the chat on screen (updateComposer in app.js).
-export function tetrisButton(running) {
-  const b = document.getElementById('tetris-btn'); if (!b) return;
+export function blockCascadeButton(running) {
+  const b = document.getElementById('block-cascade-btn'); if (!b) return;
   const want = running || !!el;
   if (!want) { clearTimeout(showTimer); showTimer = 0; b.classList.add('hidden'); return; }
   if (!b.classList.contains('hidden') || showTimer) return;
@@ -33,32 +33,32 @@ export function tetrisButton(running) {
   showTimer = setTimeout(() => { showTimer = 0; b.classList.remove('hidden'); }, SHOW_AFTER);
 }
 
-export function openTetris() {
+export function openBlockCascade() {
   if (el) { focus(); return; }
   const { T } = host;
   if (!g || g.over) g = newGame();
   el = document.createElement('section');
-  el.id = 'tetris'; el.className = 'tetris'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Tetris'); el.tabIndex = -1;
-  el.innerHTML = `<header class="tt-head"><b class="notranslate">Tetris</b><span class="spacer"></span>
-      <button class="icon-btn tt-ib" type="button" data-tt="pause"></button><button class="icon-btn tt-ib" type="button" data-tt="close" title="${host.esc(T('Close (Esc)'))}" aria-label="${host.esc(T('Close (Esc)'))}">${ic('x')}</button></header>
-    <div class="tt-body"><div class="tt-well"><canvas class="tt-board" aria-hidden="true"></canvas><div class="tt-note hidden" role="status"></div></div>
-      <div class="tt-side"><span class="tt-l">${host.esc(T('Up Next'))}</span><canvas class="tt-next" aria-hidden="true"></canvas><span class="tt-l">${host.esc(T('Kept'))}</span><canvas class="tt-kept" aria-hidden="true"></canvas>
-        <span class="tt-l">${host.esc(T('Score'))}</span><b class="tt-n notranslate" data-n="score"></b><span class="tt-l">${host.esc(T('High Score'))}</span><b class="tt-n notranslate" data-n="best"></b><span class="tt-l">${host.esc(T('Level'))}</span><b class="tt-n notranslate" data-n="level"></b><span class="tt-l">${host.esc(T('Lines'))}</span><b class="tt-n notranslate" data-n="lines"></b></div></div>
-    <footer class="tt-keys">${host.esc(T('← → ↓ move · ↑ turn · Space drop · C keep · P pause'))}</footer>`;
+  el.id = 'block-cascade'; el.className = 'block-cascade'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Block Cascade'); el.tabIndex = -1;
+  el.innerHTML = `<header class="bc-head"><b class="notranslate">Block Cascade</b><span class="spacer"></span>
+      <button class="icon-btn bc-ib" type="button" data-bc="pause"></button><button class="icon-btn bc-ib" type="button" data-bc="close" title="${host.esc(T('Close (Esc)'))}" aria-label="${host.esc(T('Close (Esc)'))}">${ic('x')}</button></header>
+    <div class="bc-body"><div class="bc-well"><canvas class="bc-board" aria-hidden="true"></canvas><div class="bc-note hidden" role="status"></div></div>
+      <div class="bc-side"><span class="bc-l">${host.esc(T('Up Next'))}</span><canvas class="bc-next" aria-hidden="true"></canvas><span class="bc-l">${host.esc(T('Kept'))}</span><canvas class="bc-kept" aria-hidden="true"></canvas>
+        <span class="bc-l">${host.esc(T('Score'))}</span><b class="bc-n notranslate" data-n="score"></b><span class="bc-l">${host.esc(T('High Score'))}</span><b class="bc-n notranslate" data-n="best"></b><span class="bc-l">${host.esc(T('Level'))}</span><b class="bc-n notranslate" data-n="level"></b><span class="bc-l">${host.esc(T('Lines'))}</span><b class="bc-n notranslate" data-n="lines"></b></div></div>
+    <footer class="bc-keys">${host.esc(T('← → ↓ move · ↑ turn · Space drop · C keep · P pause'))}</footer>`;
   document.body.append(el);
   el.addEventListener('keydown', onKey);
   el.addEventListener('focusout', (e) => { if (el && !note && !el.contains(e.relatedTarget)) pause('paused'); });
-  el.addEventListener('click', (e) => { const b = e.target.closest('[data-tt]'); if (!b) return; if (b.dataset.tt === 'close') closeTetris(); else if (b.dataset.tt === 'new') { g = newGame(); go(); } else if (note) go(); else pause('paused'); });
-  drag(el.querySelector('.tt-head')); touch($('.tt-well'));
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-bc]'); if (!b) return; if (b.dataset.bc === 'close') closeBlockCascade(); else if (b.dataset.bc === 'new') { g = newGame(); go(); } else if (note) go(); else pause('paused'); });
+  drag(el.querySelector('.bc-head')); touch($('.bc-well'));
   document.addEventListener('visibilitychange', onHide); window.addEventListener('resize', onSize);
-  chat = host.chat(); told = host.status(chat); document.getElementById('tetris-btn')?.setAttribute('aria-pressed', 'true');
+  chat = host.chat(); told = host.status(chat); document.getElementById('block-cascade-btn')?.setAttribute('aria-pressed', 'true');
   onSize(); note = null; go(); watch();
 }
-export function closeTetris() {
+export function closeBlockCascade() {
   if (!el) return;
   keepBest(); cancelAnimationFrame(raf); clearInterval(watcher); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('resize', onSize);
   const had = el.contains(document.activeElement); el.remove(); el = null; note = null;
-  document.getElementById('tetris-btn')?.setAttribute('aria-pressed', 'false'); tetrisButton(host.status(host.chat()) !== 'idle');
+  document.getElementById('block-cascade-btn')?.setAttribute('aria-pressed', 'false'); blockCascadeButton(host.status(host.chat()) !== 'idle');
   if (had) document.getElementById('input')?.focus();
 }
 const focus = () => el?.focus({ preventScroll: true });
@@ -90,7 +90,7 @@ function onKey(e) {
   e.stopPropagation(); // Esc stops the reply and the arrows scroll the chat everywhere else
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === 'Escape') { e.preventDefault(); closeTetris(); return; }
+  if (k === 'Escape') { e.preventDefault(); closeBlockCascade(); return; }
   if (e.target.closest('button') && (k === ' ' || k === 'Enter')) return; // the button's own
   if (k === 'p') { e.preventDefault(); if (e.repeat) return; if (g.over) g = newGame(); if (note) go(); else pause('paused'); return; }
   if (note) return;
@@ -144,20 +144,20 @@ function pieceIn(canvas, kinds) {
 function paint() {
   if (!el) return;
   const { T, num, esc } = host;
-  const [c, px] = fit($('.tt-board'), COLS, ROWS, cellSize());
+  const [c, px] = fit($('.bc-board'), COLS, ROWS, cellSize());
   c.fillStyle = 'rgba(255, 255, 255, .045)'; const line = Math.max(1, Math.round(px / 25));
   for (let x = 1; x < COLS; x++) c.fillRect(x * px, 0, line, ROWS * px);
   for (let y = 1; y < ROWS; y++) c.fillRect(0, y * px, COLS * px, line);
   picture(g).forEach((row, y) => row.forEach((x, i) => { if (x) block(c, i * px, y * px, px, x.kind, x.ghost); }));
-  pieceIn($('.tt-next'), g.next.slice(0, 3)); pieceIn($('.tt-kept'), [g.kept]);
-  $('.tt-kept').style.opacity = g.canKeep ? '' : '.45';
+  pieceIn($('.bc-next'), g.next.slice(0, 3)); pieceIn($('.bc-kept'), [g.kept]);
+  $('.bc-kept').style.opacity = g.canKeep ? '' : '.45';
   for (const [k, v] of Object.entries({ score: g.score, best: Math.max(best(), g.score), level: g.level, lines: g.lines })) { const n = $(`[data-n="${k}"]`); const t = num(v); if (n.textContent !== t) n.textContent = t; }
-  const p = $('[data-tt="pause"]'); const label = note ? T('Play (P)') : T('Pause (P)');
+  const p = $('[data-bc="pause"]'); const label = note ? T('Play (P)') : T('Pause (P)');
   if (p.title !== label) { p.title = label; p.setAttribute('aria-label', label); p.innerHTML = ic(note ? 'play' : 'pause'); }
-  const box = $('.tt-note'); if (box.dataset.why === (note || '')) return;
+  const box = $('.bc-note'); if (box.dataset.why === (note || '')) return;
   box.dataset.why = note || ''; box.classList.toggle('hidden', !note);
   const say = { paused: T('Paused'), over: T('Game Over'), ready: T('The reply is ready'), ask: T('The AI is waiting for you') }[note] || '';
-  box.innerHTML = note ? `<b>${esc(say)}</b><button class="btn small primary" type="button" data-tt="${note === 'over' ? 'new' : 'pause'}">${esc(note === 'over' ? T('Play Again') : T('Keep Playing'))}</button>${note === 'ready' || note === 'ask' ? `<button class="btn small" type="button" data-tt="close">${esc(T('Back to the Chat'))}</button>` : ''}` : '';
+  box.innerHTML = note ? `<b>${esc(say)}</b><button class="btn small primary" type="button" data-bc="${note === 'over' ? 'new' : 'pause'}">${esc(note === 'over' ? T('Play Again') : T('Keep Playing'))}</button>${note === 'ready' || note === 'ask' ? `<button class="btn small" type="button" data-bc="close">${esc(T('Back to the Chat'))}</button>` : ''}` : '';
 }
 // Smaller cells in a low window, so the whole board is always there.
 const cellSize = () => Math.max(12, Math.min(CELL, Math.floor((window.innerHeight - 130) / ROWS)));

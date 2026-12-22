@@ -135,7 +135,7 @@ export const COMMANDS = [
   { c: '/roll', also: ['/dice'], g: 'fun', in: 'ati', d: 'Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)', next: 'd20, 2d6+3…', find: 'random game', skill: true },
   { c: '/flip', also: ['/coin'], g: 'fun', in: 'ati', d: 'Flip a coin: /flip, /flip 5', next: 'how many', find: 'random heads tails', skill: true },
   { c: '/chess', g: 'fun', in: 'a', d: 'Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer', next: 'black, a level, a clock', find: 'game' },
-  { c: '/tetris', g: 'fun', in: 'at', d: 'Play Tetris, also while a reply is being written', t: 'Play Tetris, also while a reply is being written (Ctrl+T then)', find: 'game wait bored blocks' },
+  { c: '/block-cascade', g: 'fun', in: 'at', d: 'Play Block Cascade (falling blocks), also while a reply is being written', t: 'Play Block Cascade (falling blocks), also while a reply is being written (Ctrl+T then)', find: 'game wait bored blocks' },
   { c: '/joke', g: 'fun', in: 'ati', d: 'Tell a joke (no tokens spent)', find: 'funny laugh' },
   { c: '/j', also: ['/hj'], g: 'fun', in: 'ati', d: 'Joking: the joke and pun helper reads this message (/j or /hj anywhere in it)', next: 'your joke', need: true, find: 'pun funny tone' },
 ];

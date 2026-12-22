@@ -60,7 +60,7 @@
 59	Lecture Auto
 60	Déposez des fichiers ou un dossier à joindre
 61	Comme un vrai harnais, sans la certification de sécurité.
-62	Pas de connexion. Pas de compte cloud. Aucune idée de ce qu’il fait (si, la plupart du temps).
+62	Pas de connexion. Pas de compte. Aucune idée de ce qu’il fait (si, la plupart du temps).
 63	Vos discussions voyagent par fichier, comme en 1999.
 64	Désormais avec 40 % de chutes en plus par token.
 65	Approuvé par zéro inspecteur de sécurité.
@@ -4840,9 +4840,9 @@
 4931	Rejouer
 4932	Continuer à Jouer
 4933	Retour à la Discussion
-4934	Jouer à Tetris
-4935	Jouer à Tetris en Attendant
-4936	Jouer à Tetris, même pendant qu’une réponse s’écrit
+4934	Jouer à Block Cascade
+4935	Jouer à Block Cascade en Attendant
+4936	Jouer à Block Cascade (blocs qui tombent), même pendant qu’une réponse s’écrit
 4937	Brillant
 4938	Très Bon
 4939	Occasion Manquée

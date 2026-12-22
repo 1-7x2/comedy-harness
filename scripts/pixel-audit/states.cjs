@@ -67,10 +67,10 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     // as boxes too, without their round background.
     S('chess-card', [click('[data-open-id="tchess-0001"]', 900)], '#messages'),
     S('chess-review', [click('[data-open-id="tchess-0001"]', 900), click('[data-chess="review"]', 300), until('.crv-graph', 60000, 500), [`document.querySelectorAll('.crv .cr-ic').forEach((m) => { m.dataset.auBox = '1'; m.style.borderRadius = '0'; m.querySelector('.cr-bg').remove(); })`, 200]], '.crv'),
-    // Tetris: its button beside Stop (shown without waiting for a reply), the game, and the game paused.
-    S('tetris-btn', [plan, [`document.querySelector('#tetris-btn').classList.remove('hidden')`, 300]], '#composer-wrap'),
-    S('tetris', [plan, [`document.querySelector('#tetris-btn').classList.remove('hidden')`, 100], click('#tetris-btn', 500)], '.tetris'),
-    S('tetris-paused', [plan, [`document.querySelector('#tetris-btn').classList.remove('hidden')`, 100], click('#tetris-btn', 500), click('.tetris [data-tt="pause"]', 400)], '.tetris'),
+    // Block Cascade: its button beside Stop (shown without waiting for a reply), the game, and the game paused.
+    S('block-cascade-btn', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 300]], '#composer-wrap'),
+    S('block-cascade', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 100], click('#block-cascade-btn', 500)], '.block-cascade'),
+    S('block-cascade-paused', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 100], click('#block-cascade-btn', 500), click('.block-cascade [data-bc="pause"]', 400)], '.block-cascade'),
   ];
   for (const st of states) {
     if (only.length && !only.includes(st.name)) continue;

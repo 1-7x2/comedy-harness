@@ -60,7 +60,7 @@
 59	Lectura Automática
 60	Suelta archivos o una carpeta para adjuntar
 61	Como un arnés de verdad, pero sin la certificación de seguridad.
-62	Sin inicio de sesión. Sin cuenta en la nube. Sin idea de lo que hace (sí la tiene, casi siempre).
+62	Sin inicio de sesión. Sin cuenta. Sin idea de lo que hace (sí la tiene, casi siempre).
 63	Tus chats viajan en archivos, como en 1999.
 64	Ahora con un 40% más de chistes por token.
 65	Aprobado por cero inspectores de seguridad.
@@ -4839,9 +4839,9 @@
 4931	Jugar Otra Vez
 4932	Seguir Jugando
 4933	Volver al Chat
-4934	Jugar al Tetris
-4935	Jugar al Tetris Mientras Esperas
-4936	Juega al Tetris, también mientras se escribe una respuesta
+4934	Jugar a Block Cascade
+4935	Jugar a Block Cascade Mientras Esperas
+4936	Juega a Block Cascade (bloques que caen), también mientras se escribe una respuesta
 4937	Brillante
 4938	Genial
 4939	Omisión

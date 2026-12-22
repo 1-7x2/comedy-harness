@@ -34,7 +34,7 @@ The terminal CLI, every slash command in the app and the terminal chat, and `!co
 - More commands from the shell: `comedy trust [list|status|session|restrict|revoke] [path]` (which folders may load their own setup), `comedy ci-init` (a GitHub workflow for `/comedy` on issues and pull requests), `comedy sessions --archived`.
 - Your own helper agents and `isolation: "worktree"` work in the CLI's `delegate_task` too. `--title "<name>"` names a new chat.
 - Anthropic and the Responses API now work in the CLI (tool results from one reply used to go back as separate messages, which Anthropic refuses).
-- **Tetris while you wait**: press Ctrl+T while a reply is being written, or type `/tetris`. The game stops when the reply is ready or the AI asks something, and nothing of the reply is lost. The window needs 42 columns and 23 lines.
+- **Block Cascade while you wait**: press Ctrl+T while a reply is being written, or type `/block-cascade`. The game stops when the reply is ready or the AI asks something, and nothing of the reply is lost. The window needs 42 columns and 23 lines.
 - `comedy upgrade` updates Comedy Harness itself (only when `main` on GitHub is newer and all green; the source folder must be on `main` with nothing uncommitted). `comedy acp` runs it as an ACP agent for an IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` connects the IDEs on this PC. `/offline` lists what won't work without the internet; the banner says "offline" when there is none.
 - **Reasoning Trace**: `/trace` shows what the AI thought, did and saw in the last turn; `/trace save [file]` and `comedy run "…" --trace run.jsonl` write it as JSON Lines.
 
@@ -44,7 +44,7 @@ The terminal CLI, every slash command in the app and the terminal chat, and `!co
 
 For the complete table of every command, its other names and where each works (app, terminal or IDE), see [Slash commands](commands.md).
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/tetris` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, and `!command` (see [`!command`, tags, branches, handoff and export](#command-tags-branches-handoff-and-export))
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, and `!command` (see [`!command`, tags, branches, handoff and export](#command-tags-branches-handoff-and-export))
 
 Also in the app:
 

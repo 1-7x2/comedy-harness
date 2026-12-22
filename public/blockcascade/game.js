@@ -1,5 +1,5 @@
-// Tetris, to play while a reply is being written (asked for on 2026-12-22). The rules only: the app draws it in
-// public/tetrisview.js, the terminal in lib/tetris-cli.js. The usual ones: every seven pieces hold each shape once, a
+// Block Cascade, to play while a reply is being written (asked for on 2026-12-22). The rules only: the app draws it in
+// public/blockcascadeview.js, the terminal in lib/blockcascade-cli.js. The usual ones: every seven pieces hold each shape once, a
 // piece turns beside walls and other pieces (the standard kicks), it can be kept for later, and it waits half a second
 // on the ground before it stays there. Pure: no browser or Node APIs, and the time is handed in.
 

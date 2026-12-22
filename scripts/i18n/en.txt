@@ -63,7 +63,7 @@
 59	Auto-Read
 60	Drop files or a folder to attach
 61	Like a real harness, minus the safety certification.
-62	No sign-in. No cloud account. No idea what it’s doing (it does, mostly).
+62	No sign-in. No account. No idea what it’s doing (it does, mostly).
 63	Your chats travel by file, like it’s 1999.
 64	Now with 40% more punchlines per token.
 65	Approved by zero safety inspectors.
@@ -1838,7 +1838,7 @@
 1843	Don’t operate heavy machinery while using this harness.
 1844	Warning: may contain traces of sarcasm.
 1845	Free hand warmer included (it’s your GPU).
-1846	Works on my machine. Your machine is the cloud now.
+1846	Works on my machine. Now your machine is the cloud.
 1847	The rubber duck got promoted.
 1848	No airbags. Plenty of punchlines.
 1849	Has an undo button. Life doesn’t.
@@ -4854,9 +4854,9 @@
 4931	Play Again
 4932	Keep Playing
 4933	Back to the Chat
-4934	Play Tetris
-4935	Play Tetris While You Wait
-4936	Play Tetris, also while a reply is being written
+4934	Play Block Cascade
+4935	Play Block Cascade While You Wait
+4936	Play Block Cascade (falling blocks), also while a reply is being written
 4937	Brilliant
 4938	Great
 4939	Miss

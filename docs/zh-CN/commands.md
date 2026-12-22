@@ -180,7 +180,7 @@
 | `/roll`, `/dice` | 掷骰子：/roll d20、/roll 2d6+3（不写类型 = 询问用哪种骰子） | d20、2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | 抛硬币：/flip、/flip 5 | 多少次 | ✓ | ✓ | ✓ |
 | `/chess` | 与此聊天的模型下国际象棋：/chess、/chess black 5、/chess 3+2、/chess no timer | black、难度、计时 | ✓ |  |  |
-| `/tetris` | 玩俄罗斯方块，正在写回复时也可以 |  | ✓ | ✓ |  |
+| `/block-cascade` | 玩 Block Cascade（下落方块游戏），正在写回复时也可以 |  | ✓ | ✓ |  |
 | `/joke` | 讲个笑话（不消耗 token） |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | 说笑话：笑话和双关语助手会读取这条消息（消息中任意位置写 /j 或 /hj） | 你的笑话（必填） | ✓ | ✓ | ✓ |
 

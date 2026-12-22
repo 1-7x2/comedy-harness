@@ -1,12 +1,12 @@
-// Tetris, to play while a reply is being written: the rules (public/tetris/game.js), the terminal's version
-// (lib/tetris-cli.js) and how the app opens it (public/tetrisview.js).
+// Block Cascade, to play while a reply is being written: the rules (public/blockcascade/game.js), the terminal's version
+// (lib/blockcascade-cli.js) and how the app opens it (public/blockcascadeview.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
-import { newGame, move, rotate, down, drop, keep, tick, picture, ghostY, cellsOf, rowMs, KINDS, COLS, ROWS, HIDDEN } from '../../public/tetris/game.js';
-import { playTetris, screenLines, isPlaying, MIN_COLS } from '../../lib/tetris-cli.js';
+import { newGame, move, rotate, down, drop, keep, tick, picture, ghostY, cellsOf, rowMs, KINDS, COLS, ROWS, HIDDEN } from '../../public/blockcascade/game.js';
+import { playBlockCascade, screenLines, isPlaying, MIN_COLS } from '../../lib/blockcascade-cli.js';
 import { stripAnsi, visLen, setColorEnabled, createSpinner } from '../../lib/cli-ui.js';
 
 const read = (f) => fs.readFileSync(path.join(import.meta.dirname, '..', '..', f), 'utf8');
@@ -61,7 +61,7 @@ function terminal({ cols = 100, rows = 40 } = {}) {
 }
 test('terminal: it holds back what the reply writes and shows it when it closes; the input line rests meanwhile', async () => {
   const t = terminal(); let typed = 0; t.stdin.on('keypress', () => { typed++; });
-  let st = 'running'; const done = playTetris({ ...t, status: () => st, random: seeded() });
+  let st = 'running'; const done = playBlockCascade({ ...t, status: () => st, random: seeded() });
   assert.ok(isPlaying() && t.out[0].startsWith('\x1b[?1049h'));
   t.stdout.write('The reply.'); assert.ok(!t.out.includes('The reply.'));
   const before = t.out.length; t.key('left'); t.key('space'); assert.ok(t.out.length > before); assert.equal(typed, 0);
@@ -73,10 +73,10 @@ test('terminal: it holds back what the reply writes and shows it when it closes;
   t.key('a'); assert.equal(typed, 1); assert.equal(t.stdin.listenerCount('keypress'), 1);
 });
 test('terminal: a question from the AI pauses it, a small window or a pipe says why it can’t open', async () => {
-  const t = terminal(); let st = 'running'; const done = playTetris({ ...t, status: () => st });
+  const t = terminal(); let st = 'running'; const done = playBlockCascade({ ...t, status: () => st });
   st = 'ask'; await new Promise((r) => setTimeout(r, 80)); assert.match(stripAnsi(t.out.at(-1)), /needs an/); t.key('escape'); await done;
-  assert.deepEqual(await playTetris(terminal({ cols: 30 })), { ok: false, why: 'small' });
-  const pipe = terminal(); pipe.stdin.isTTY = false; assert.deepEqual(await playTetris(pipe), { ok: false, why: 'no-terminal' });
+  assert.deepEqual(await playBlockCascade(terminal({ cols: 30 })), { ok: false, why: 'small' });
+  const pipe = terminal(); pipe.stdin.isTTY = false; assert.deepEqual(await playBlockCascade(pipe), { ok: false, why: 'no-terminal' });
 });
 test('terminal: every line fits, with colors and without', () => {
   for (const on of [true, false]) {
@@ -89,19 +89,28 @@ test('terminal: every line fits, with colors and without', () => {
   setColorEnabled(false);
 });
 test('terminal: the waiting line says how to open it, after a few seconds', () => {
-  const said = []; const real = Date.now; const s0 = createSpinner('Thinking…', { tty: true, write: (s) => said.push(s), tip: 'Ctrl+T: Tetris' });
+  const said = []; const real = Date.now; const s0 = createSpinner('Thinking…', { tty: true, write: (s) => said.push(s), tip: 'Ctrl+T: Block Cascade' });
   try { Date.now = () => real() + 6000; s0.set('Thinking…'); } finally { Date.now = real; s0.stop(); }
-  assert.ok(!said[0].includes('Ctrl+T')); assert.ok(said.some((s) => s.includes('Ctrl+T: Tetris')));
+  assert.ok(!said[0].includes('Ctrl+T')); assert.ok(said.some((s) => s.includes('Ctrl+T: Block Cascade')));
 });
 
 // ---- the app
 test('app: a button beside Stop while a reply runs; its keys never reach the chat', () => {
-  const html = read('public/index.html'); const app = read('public/app.js'); const view = read('public/tetrisview.js');
-  assert.ok(html.indexOf('id="tetris-btn"') > 0 && html.indexOf('id="tetris-btn"') < html.indexOf('id="send-btn"'));
-  assert.match(app, /tetrisButton\(!!running\)/); assert.match(app, /case '\/tetris': openTetris\(\); return true;/);
+  const html = read('public/index.html'); const app = read('public/app.js'); const view = read('public/blockcascadeview.js');
+  assert.ok(html.indexOf('id="block-cascade-btn"') > 0 && html.indexOf('id="block-cascade-btn"') < html.indexOf('id="send-btn"'));
+  assert.match(app, /blockCascadeButton\(!!running\)/); assert.match(app, /case '\/block-cascade': openBlockCascade\(\); return true;/);
   assert.match(view, /e\.stopPropagation\(\); \/\/ Esc stops the reply/);
   assert.match(view, /pause\('ready'\)/); assert.match(view, /pause\('ask'\)/);
-  const hex = [...read('public/tetrisview.js').matchAll(/#([0-9a-f]{6})'/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
+  const hex = [...read('public/blockcascadeview.js').matchAll(/#([0-9a-f]{6})'/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
   assert.equal(hex.length, 7);
   for (const [r, g, b] of hex) { assert.ok(!(b > r + 20 && b > g), 'no blue or purple'); assert.ok(!(r > 200 && g > 180 && b < 120), 'no yellow'); }
+});
+
+test('app: the game has a name and styles of its own', () => {
+  const css = read('public/style.css'); const app = read('public/app.js');
+  const own = [...new Set([...css.matchAll(/\.(bc-[a-z]+)/g)].map((m) => m[1]))]; assert.ok(own.length >= 9);
+  for (const c of own) assert.ok(!app.includes(c), `${c} is the game's only`);
+  // "tt-" is the task list inside a reply: a bare .tt-head here once gave its button the game's grab cursor and height.
+  assert.doesNotMatch(css, /^\.tt-(?:head|body|row|list|text)\b/m);
+  for (const f of ['public/index.html', 'public/commands.js', 'public/blockcascadeview.js', 'lib/blockcascade-cli.js', 'cli.js', 'scripts/i18n/en.txt', 'README.md']) assert.doesNotMatch(read(f), /tetris/i, f);
 });

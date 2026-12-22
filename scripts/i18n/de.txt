@@ -60,7 +60,7 @@
 59	Auto-Lesen
 60	Dateien oder einen Ordner hier ablegen
 61	Wie ein echtes Geschirr, nur ohne Sicherheitszertifikat.
-62	Keine Anmeldung. Kein Cloud-Konto. Keine Ahnung, was es tut (meistens schon).
+62	Keine Anmeldung. Kein Konto. Keine Ahnung, was es tut (meistens schon).
 63	Deine Chats reisen per Datei, wie 1999.
 64	Jetzt mit 40 % mehr Pointen pro Token.
 65	Von null Sicherheitsprüfern abgenommen.
@@ -4840,9 +4840,9 @@
 4931	Noch Einmal Spielen
 4932	Weiterspielen
 4933	Zurück zum Chat
-4934	Tetris Spielen
-4935	Tetris Spielen, Während Du Wartest
-4936	Tetris spielen, auch während eine Antwort geschrieben wird
+4934	Block Cascade Spielen
+4935	Block Cascade Spielen, Während Du Wartest
+4936	Block Cascade (fallende Blöcke) spielen, auch während eine Antwort geschrieben wird
 4937	Brillant
 4938	Großartig
 4939	Verpasst

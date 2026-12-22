@@ -92,7 +92,7 @@ import {
   renderContextBar,
   termWidth,
 } from './lib/cli-ui.js';
-import { playTetris, MIN_COLS as TETRIS_COLS, MIN_ROWS as TETRIS_ROWS } from './lib/tetris-cli.js';
+import { playBlockCascade, MIN_COLS as BLOCK_CASCADE_COLS, MIN_ROWS as BLOCK_CASCADE_ROWS } from './lib/blockcascade-cli.js';
 
 const rawArgs = process.argv.slice(2);
 const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'schedule', 'automations']);
@@ -1129,7 +1129,7 @@ async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
 function cliLive() {
   const tty = !!process.stdout.isTTY && !JSON_MODE;
   const colored = tty && isColorEnabled();
-  const spinner = createSpinner('Thinking\u2026', { tty: colored, tip: cliInteractive && process.stdin.isTTY ? 'Ctrl+T: Tetris' : '' });
+  const spinner = createSpinner('Thinking\u2026', { tty: colored, tip: cliInteractive && process.stdin.isTTY ? 'Ctrl+T: Block Cascade' : '' });
   const mdStream = createMarkdownStream((s) => process.stdout.write(s), { color: colored });
   let buf = ''; let printed = ''; let all = ''; let held = false; let streaming = false; let shown = false; let thinkChars = 0; let timer = null;
   if (tty && !colored) process.stdout.write('Thinking\u2026');
@@ -2223,12 +2223,12 @@ let cliAskOver = null; // --question-prompt-tool stdio: ask_user goes out as a q
 // Not --print/json/automation/ACP runs: those never ask it.
 let cliInteractive = false;
 let cliAsking = 0; // questions to the user that wait for an answer
-// Tetris while a reply is being written (lib/tetris-cli.js): Ctrl+T then, or /tetris. Says why when it can't open.
-async function cliTetris(running = () => false) {
-  const file = path.join(srv.DATA, 'tetris.json');
+// Block Cascade while a reply is being written (lib/blockcascade-cli.js): Ctrl+T then, or /block-cascade. Says why when it can't open.
+async function cliBlockCascade(running = () => false) {
+  const file = path.join(srv.DATA, 'blockcascade.json');
   let best = 0; try { best = Number(JSON.parse(fs.readFileSync(file, 'utf8')).best) || 0; } catch { /* none yet */ }
-  const r = await playTetris({ best, saveBest: (n) => { try { fs.writeFileSync(file, JSON.stringify({ best: n })); } catch { /* not kept */ } }, status: () => (cliAsking ? 'ask' : running() ? 'running' : 'idle') });
-  return r.ok ? `Tetris: ${r.score.toLocaleString('en-US')} points.` : r.why === 'small' ? `Tetris needs a window of at least ${TETRIS_COLS} × ${TETRIS_ROWS} characters.` : r.why === 'no-terminal' ? 'Tetris needs a terminal window.' : '';
+  const r = await playBlockCascade({ best, saveBest: (n) => { try { fs.writeFileSync(file, JSON.stringify({ best: n })); } catch { /* not kept */ } }, status: () => (cliAsking ? 'ask' : running() ? 'running' : 'idle') });
+  return r.ok ? `Block Cascade: ${r.score.toLocaleString('en-US')} points.` : r.why === 'small' ? `Block Cascade needs a window of at least ${BLOCK_CASCADE_COLS} × ${BLOCK_CASCADE_ROWS} characters.` : r.why === 'no-terminal' ? 'Block Cascade needs a terminal window.' : '';
 }
 // Active only while an interactive `comedy chat` REPL is open ({ start, stop, list }); null in one-shot `comedy run`.
 let cliLoopsApi = null;
@@ -5840,8 +5840,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           env.vimRef?.set?.(next);
           return say(next ? 'Vim keys on (Esc for normal mode).' : 'Vim keys off.');
         }
-        case '/tetris': {
-          const line = await cliTetris();
+        case '/block-cascade': {
+          const line = await cliBlockCascade();
           return say(line);
         }
         case '/joke':
@@ -6197,7 +6197,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   });
   const turnRuns = () => !!turnAc && !turnAc.signal.aborted;
   process.stdin.on('keypress', (ch, key) => {
-    if (replTty && !atPrompt && !cliAsking && key?.ctrl && key.name === 't' && turnRuns()) { cliTetris(turnRuns).then((line) => { if (line && !line.startsWith('Tetris:')) console.log(`\n${C.dim}${line}${C.reset}`); }); return; }
+    if (replTty && !atPrompt && !cliAsking && key?.ctrl && key.name === 't' && turnRuns()) { cliBlockCascade(turnRuns).then((line) => { if (line && !line.startsWith('Block Cascade:')) console.log(`\n${C.dim}${line}${C.reset}`); }); return; }
     if (atPrompt && replTty && key?.name === 'tab' && key?.shift) {
       mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
       rec.session.mode = mode;
@@ -6253,7 +6253,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (!turnAc || turnAc.signal.aborted) { longText = false; goesOn = false; return; }
     const part = longText || goesOn;
     if (l.trim() === '"""') { longText = !longText; return; }
-    if (!part && replTty && l.trim() === '/tetris') { liveLines.push(l); cliTetris(turnRuns); return; }
+    if (!part && replTty && l.trim() === '/block-cascade') { liveLines.push(l); cliBlockCascade(turnRuns); return; }
     goesOn = !longText && /\\$/.test(l);
     if (part || goesOn) return;
     const d = parseDelivery(l) || (typedLive && joinsJob({ text: l, mode, when: srv.settings.midJobSend }) ? { kind: 'message', text: l.trim() } : null);
