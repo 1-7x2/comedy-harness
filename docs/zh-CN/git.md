@@ -62,7 +62,7 @@ AI 工作的命名场所，每个都有自己的变量和初始化脚本（`lib/
 - **AI 的工具**，对每个模型都可用：
   - `github_prs`：`status`、`list`、`for_branch`、`get`、`create`、`update`、`merge`、`auto_merge`、`comment`、`review`、`inline_comment`、`resolve_thread`、`checkout`。
   - `github_issues`：`list`、`get`、`create`、`update`、`comment`。
-  - `github_checks`：`pr_checks`、`workflows`、`runs`、`jobs`、`job_logs`、`rerun_failed`、`trigger`。
+  - `github_checks`：`pr_checks`、`workflows`、`runs`、`jobs`、`job_logs`、`rerun_failed`、`trigger`、`wait`。
   - `github_watch_pr`：`watch`、`unwatch`、`status`、`check_now`，带有 `auto_fix` 和 `auto_archive`。
   - `github_repos`：`list`、`search`、`clone`。
 
@@ -79,6 +79,7 @@ Comedy Harness 在应用和 CLI 中用代码约束所有模型遵守这些规则
 - **随时可以重命名。** 分支显示在消息框中：点击即可重命名或切换到其他分支。在推送或发起拉取请求之前，AI 必须自己给它起一个合适的名字（`rename_branch`）。
 - **先跑完整测试。** `git commit` 和拉取请求会等到整个测试套件（`npm test`、`pytest`、`cargo test`…）在当前内容上全部通过。只跑一个测试文件，或在最后一次更改之前跑的，都不算。如果因其他原因失败，AI 会询问你，“仍然提交”即可放行。
 - **然后询问你。** 在更改了带远程仓库的项目之后：发起拉取请求、仅提交，或暂不处理。
+- **之后等待 CI。** 推送、发起拉取请求或合并之后，AI 会自动等检查完成再结束，无需你开口，支持 GitHub、GitLab 和 Gitea。消息框上方的一行会显示已完成多少项；点击 **停止等待**、发送一条消息或说“不用等 CI”都会结束等待，满一小时也会结束。失败的检查会附上日志的末尾。如果检查在没有错误的情况下被停止，例如一直没有等到 macOS 机器，AI 会先查看原因，再重新运行一次。如果再次停止，或者是有人停止的，回答会说明为什么没有结果、AI 做了什么，以及你现在可以做什么。没有 CI 的项目不会等待（`lib/ciwait.js`、`public/ciresult.js`）。
 
 你自己的提交和推送从不受限制。
 

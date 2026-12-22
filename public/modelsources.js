@@ -2,7 +2,8 @@
 //   Model servers on this PC  LM Studio, llama.cpp, vLLM and Strata found on their usual ports, plus ones added by hand
 //                             (lib/localengines.js; GET /api/local-engines, POST /api/local-engines/load|unload).
 //                             A saved one can start with Comedy Harness, like Ollama (lib/serverstart.js; POST
-//                             /api/local-engines/autostart|start); Strata's saved profiles can be added before they run
+//                             /api/local-engines/autostart|start), and any of them can be stopped (lib/serverstop.js;
+//                             POST /api/local-engines/stop); Strata's saved profiles can be added before they run
 //                             (GET /api/local-engines/strata).
 //   Sign in to a provider     the user's own OAuth app, device code or browser (lib/provideroauth.js)
 //   Prices & Spending         the models.dev catalog and spend caps
@@ -48,10 +49,11 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
     const core = KIND[eng.core] || KIND[eng.kind] || eng.kind;
     const where = [eng.app && eng.app !== eng.name ? eng.app : '', core !== eng.name ? core : '', hostOf(eng.url)].filter(Boolean).join(' · ');
     const n = (eng.models || []).length;
+    const stop = `<button class="btn small" data-le-stop="${esc(eng.id)}" data-le-url="${esc(eng.url)}">${esc(T('Stop'))}</button>`;
     const remove = idx >= 0 ? `<button class="btn small" data-le-edit="${idx}">${esc(T('Edit'))}</button><button class="btn small danger" data-le-remove="${idx}">${esc(T('Remove'))}</button>` : '';
     return `<div class="model-row le-engine"><div class="grow"><div class="mr-name notranslate">${esc(eng.name)}</div>
       <div class="mr-info">${esc(where)} · ${esc(n === 1 ? T('1 model') : T('{0} models', n))}</div>
-      ${n ? `<div class="sub-list le-models">${eng.models.map((m) => modelLine(eng, m)).join('')}</div>` : ''}${autoLine(eng.id, confOf(eng.url))}</div>${remove}</div>`;
+      ${n ? `<div class="sub-list le-models">${eng.models.map((m) => modelLine(eng, m)).join('')}</div>` : ''}${autoLine(eng.id, confOf(eng.url))}</div>${stop}${remove}</div>`;
   };
   const rows = [];
   for (const eng of r.engines || []) rows.push(engineRow(eng, custom.findIndex((c) => sameHost(c.url, eng.url))));
@@ -66,7 +68,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       : `<span style="color:var(--bad)">${esc(T('not running'))}${reason ? ` (${esc(reason)})` : ''}</span>`;
     const start = conf?.line
       ? (isStarting
-        ? `<button class="btn small" disabled>${esc(T('Starting…'))}</button>`
+        ? `<button class="btn small" data-le-stop="${esc(conf.id)}" data-le-url="${esc(c.url)}">${esc(T('Stop'))}</button>`
         : `<button class="btn small" data-le-start="${esc(conf.id)}" data-le-url="${esc(c.url)}">${esc(T('Start'))}</button>`)
       : '';
     rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small" data-le-edit="${i}">${esc(T('Edit'))}</button><button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
@@ -118,6 +120,19 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       const s = await startNow({ engine: b.dataset.leStart, url: b.dataset.leUrl }, (r.configured || []).find((t) => t.id === b.dataset.leStart)?.name || '');
       if (s?.already && !s.starting) await done();
       openLocalEnginesModal(ctx, { fresh: false });
+    });
+    // Stop one that runs or is starting (lib/serverstop.js). One that Comedy Harness can't start again is asked about first.
+    el.querySelectorAll('[data-le-stop]').forEach((b) => b.onclick = async () => {
+      const at = b.dataset.leUrl; const eng = (r.engines || []).find((x) => x.id === b.dataset.leStop); const conf = confOf(at);
+      const name = eng?.name || conf?.name || hostOf(at);
+      if (!conf?.line && !(await ctx.confirmDialog(T('Stop {0}?', name), T('Its models leave the memory, and chats that use them can’t answer. Comedy Harness doesn’t know how to start this server again, so you start it yourself.'), T('Stop')))) { openLocalEnginesModal(ctx, { fresh: false }); return; }
+      clearTimeout(localEnginePollTimer);
+      b.disabled = true; b.textContent = T('Stopping…');
+      try {
+        const s = await api('/api/local-engines/stop', { method: 'POST', body: JSON.stringify({ engine: b.dataset.leStop, url: at }) });
+        if (s.ok) toast(T('Stopped {0}', name)); else toast(T(s.error, name, s.by), true);
+      } catch (e) { toast(T(e.message), true); }
+      await done(); openLocalEnginesModal(ctx);
     });
     // Strata's saved profiles (its command line answers in a second or more, so they come in after the dialog opens).
     api('/api/local-engines/strata').then((sp) => {

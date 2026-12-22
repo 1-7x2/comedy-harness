@@ -29,6 +29,7 @@ import { isContextOverflowError, isTruncatedResponse } from './context.js';
 import { heartbeatDue, heartbeatAfter, heartbeatAsked, heartbeatSlept, HEARTBEAT_NOTE, HEARTBEAT_ONWARD } from './turnend.js';
 import { checksResult, injectionSigns, dataNote } from './safety.js';
 import { prFollowUp } from './prflow.js';
+import { ciNext, isCiWait } from './ciresult.js';
 import { factQuery, RECALL_HINT } from './textrules.js';
 import { exactFacts } from './plugins/index.js';
 import { callFiles, changedByCall, onlyReads } from './filetools.js';
@@ -419,8 +420,9 @@ export const GUARD_CLEARS = new Set([...WRITE_TOOLS, 'run_command', 'manage_task
 export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
   if (tc.error) return noteFailure(holder, tc, { ok: false, output: tc.error });
   // sleep_timer is called again and again with the same arguments while a task runs: that is its normal wait loop,
-  // not a doom loop, so the repeat guards (same call twice, failed attempts, the DeepSeek reminder) skip it.
-  if (tc.name === 'sleep_timer') return noteFailure(holder, tc, await exec(), false);
+  // not a doom loop, so the repeat guards (same call twice, failed attempts, the DeepSeek reminder) skip it. So is
+  // waiting for CI again after a fix or a rerun.
+  if (tc.name === 'sleep_timer' || isCiWait(tc)) return noteFailure(holder, tc, await exec(), false);
   const key = callKey(tc);
   holder.failed ||= new Map(); holder.attempts ||= new Map();
   if (holder.failed.has(key)) return noteFailure(holder, tc, { ok: false, output: repeatNote(holder.failed.get(key)) }, true);
@@ -593,6 +595,7 @@ export async function runTurnLoop(host, t) {
       if (items.length) {
         host.deliverSteer(items);
         const asked = askedMeanwhile(items);
+        if (asked.length) t.meanwhile = [t.meanwhile, ...asked].filter(Boolean).join('\n');
         if (asked.length) t.also = { asked, at: host.log().length, listed: !!host.openTodos().length }; // (checked before the turn ends: addedDue)
       }
     }
@@ -869,23 +872,36 @@ async function finishChecks(host, t, reply, tools) {
   // missing (a test never written or run, changes never checked) is sent back once with that part named (roadmap
   // item 83); the second time the reply ends with the note, as before. Never sent back when it asked the user
   // something, the reply errored, or the last call was denied (Stop, Chat and Plan mode are already out).
-  if (live() && c.canTools) {
-    const gap = await finishGap(c, host.log(), host.workCheck);
-    if (gap) {
-      if (!t.sentBack && !reply.error && !asksUser(reply.content) && !deniedEnd(host.log())) {
-        t.sentBack = true;
-        host.nudge(gap.nudge, { what: gap.what });
-        host.leave(reply);
-        return 'again';
-      }
-      host.appendNote(reply, `*${gap.note}*`);
-    }
+  const gap = live() && c.canTools ? await finishGap(c, host.log(), host.workCheck) : null;
+  if (gap && !t.sentBack && !reply.error && !asksUser(reply.content) && !deniedEnd(host.log())) {
+    t.sentBack = true;
+    host.nudge(gap.nudge, { what: gap.what });
+    host.leave(reply);
+    return 'again';
   }
+  // Pushed, opened or merged a pull request, or ran CI again: the turn doesn't end before its result is here
+  // (public/ciresult.js), so nobody has to ask for it. The harness waits for it itself when the model did not.
+  if (live() && !reply.error) {
+    const ci = ciNext(host.log(), t, { asked: `${t.asked || ''}\n${t.meanwhile || ''}`, said: reply.content });
+    if (ci?.wait) { t.ciWaits = (t.ciWaits || 0) + 1; host.leave(reply); host.activate([ci.wait.name]); await ownCall(host, t, ci.wait); return 'again'; }
+    if (ci?.nudge) { t.ciAgain = true; host.nudge(ci.nudge, { what: 'CI was stopped without an error, asking it to run it again' }); host.leave(reply); return 'again'; }
+    if (ci?.note) host.appendNote(reply, `*${(host.say || ((text, x) => text.replace('{0}', x)))(...ci.note)}*`);
+  }
+  if (gap) host.appendNote(reply, `*${gap.note}*`);
   // An empty answer (some local models stop like this, often right after a tool call failed) says so.
   if (!String(reply.content || '').trim() && !reply.error && live()) host.appendNote(reply, emptyAnswerNote(host.log()));
   // The end of a job: the report (withReport), the next-step box, the project's notes.
   if (live() && isJob(c.mode)) await host.finishJob(reply);
   return 'done';
+}
+
+// A call the harness makes as a step of the turn: shown, approved and kept like one of the model's.
+async function ownCall(host, t, { name, args }) {
+  const reply = host.newReply(t.step);
+  reply.toolCalls = [{ id: `call_ci_${Date.now().toString(36)}`, name, args }];
+  host.replyEnded(reply);
+  await host.commitReply(reply);
+  await runCalls(host, t, reply);
 }
 
 // One reply's calls (callGroup, SKIP, guardedRun). Returns true when a call ended the turn.
@@ -914,7 +930,7 @@ async function runCalls(host, t, reply) {
     for (let k = 0; k < group.length; k++) {
       const tc = group[k]; const r = results[k];
       await result(tc, r);
-      if (tc.name === 'sleep_timer' && r.meta?.sleep?.sleptMs) heartbeatSlept(t.hb, r.meta.sleep.sleptMs); // asleep is not silent
+      if (r.meta?.sleep?.sleptMs) heartbeatSlept(t.hb, r.meta.sleep.sleptMs); // asleep is not silent
       if (r.stop) { stopLoop = true; skipAll ||= SKIP.stopped(tc.name); }
       if (r.denied) skipAll ||= SKIP.denied(tc.name);
       if (r.ok === false && PATH_WRITES.has(tc.name) && tc.args?.path) failedPaths.add(normPath(tc.args.path));

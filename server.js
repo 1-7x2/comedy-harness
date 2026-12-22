@@ -31,6 +31,8 @@ import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createStreamStore, isStreamId } from './lib/runtime/streams.js';
 import { createToolRuns, isRunId } from './lib/runtime/toolruns.js';
 import { createSleeper, sleepOnlySeconds, sleepPointer } from './lib/sleeper.js';
+import { stopServer } from './lib/serverstop.js';
+import { createCiWaiter, ciAfterCommand, noteFor } from './lib/ciwait.js';
 import { createSessionRunner } from './lib/runtime/session-runner.js';
 import { createRuntimeRoutes } from './lib/routes/runtime.js';
 import { createModelRoutes } from './lib/routes/models.js';
@@ -1816,6 +1818,7 @@ function adoptTask(child, command, cwd, sessionId, initial = '', id) {
     // A full test suite can run longer than run_command's 600 s limit: its background run counts for the test gate
     // too (lib/testgate.js), with the tree at its end.
     noteSuiteRun(entry.command, entry.cwd, code, entry.createdAt, 'task').catch(() => {});
+    ciLineAfter(entry.command, entry.output, code, entry.cwd).then((line) => { if (line) entry.output += `\n${line}`; }); // a push that ran here (a long pre-push hook)
   });
   return entry;
 }
@@ -3974,6 +3977,7 @@ Object.assign(tools, builtinTools({
   github,
   forge,
   prWatcher,
+  ciWaiter: createCiWaiter({ hold: sleeper.hold }), // action "wait" of github_checks and forge_checks
   previewMgr,
   browserInteract,
   termsRecent: (id, opts) => terminals.recent(id, opts), // read_terminal: the Terms pane's scrollback, read-only
@@ -3995,6 +3999,9 @@ const aiBranchesOn = () => settings.aiBranches !== false;
 // A finished command that was the project's full suite, for the test gate. Files the AI changed while it ran (a long
 // suite in the background) make it a test of neither version.
 const aiWrites = []; // { file, at }: the AI's newest file changes
+// The line under a command that pushed, opened or merged a pull request, or ran CI again: how to wait for its result
+// (lib/ciwait.js). '' for every other command, and in a project without CI.
+const ciLineAfter = (command, output, code, cwd) => (/\b(?:push|pr|mr|rerun)\b/.test(command) ? ciAfterCommand({ command, output, ok: code === 0, cwd, gitx, detect: (dir) => forge.detect(dir) }).then(noteFor).catch(() => '') : Promise.resolve(''));
 async function noteSuiteRun(command, cwd, code, startedAt, via) {
   if (!cwd || !localWs(cwd)) return;
   const root = await repoRootOf(cwd) || cwd;
@@ -4092,7 +4099,7 @@ for (const [name, targetOf] of Object.entries(BRANCH_TARGET)) {
     if (!ws || !localWs(ws) || ctx?.structured) return run.call(tools, args, ws, ctx);
     const command = String(args?.command || '');
     const cwd = ctx?.runIn || resolveIn(ws, args?.cwd ? String(args.cwd) : '.');
-    const { note, branch } = await commandBranchGates(command, cwd, ctx?.turn, ctx?.turn?.chat || ctx?.sessionId || '');
+    const { note: branchNote, branch } = await commandBranchGates(command, cwd, ctx?.turn, ctx?.turn?.chat || ctx?.sessionId || '');
     const startedAt = Date.now();
     const out = await run.call(tools, args, ws, ctx);
     for (const a of gitCommandActs(command)) if (a.kind === 'branch' && aiBranchesOn()) await noteAiBranch(a.dir ? path.resolve(cwd, a.dir) : cwd, a.name, ctx?.turn?.chat || '').catch(() => {});
@@ -4101,8 +4108,9 @@ for (const [name, targetOf] of Object.entries(BRANCH_TARGET)) {
     const text = out && typeof out === 'object' ? String(out.text ?? '') : String(out ?? '');
     const m = [...text.matchAll(/^\[exit code (\d+)\]/gm)].at(-1); // (the last one: a test's own output may print such a line)
     if (m && !(out && typeof out === 'object' && out.meta?.task)) await noteSuiteRun(command, cwd, Number(m[1]), startedAt, 'command').catch(() => {}); // the gate's memory never breaks a command
+    const note = [branchNote, m && !(out && typeof out === 'object' && out.meta?.task) ? await ciLineAfter(command, text, Number(m[1]), cwd) : ''].filter(Boolean).join('\n');
     if (!note) return out;
-    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n${note}`, meta: { ...(out.meta || {}), branch } };
+    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n${note}`, meta: { ...(out.meta || {}), ...(branchNote ? { branch } : {}) } };
     return `${out ?? ''}\n${note}`;
   };
 }
@@ -4775,7 +4783,7 @@ async function handleApi(req, res, url) {
   if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
-  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles }, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
+  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles, stopServer, forget: (at) => engineKeeper.forget(at), childOf: (at) => engineKeeper.childOf(at) }, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
@@ -6918,7 +6926,7 @@ if (process.env.COMEDY_NO_LISTEN !== '1' || (process.env.COMEDY_ENGINE_AUTO !== 
   engineKeeper.join();
 }
 watchStarts({
-  start: (e, r) => engineKeeper.started({ url: e.url, name: e.name || '', kind: e.kind || (/(?:^|[\\/"])lms(?:\.exe)?"?\s+server\s+start/i.test(r?.line || '') ? 'lmstudio' : ''), child: r?.child?.pid || 0, strata: cleanStart(e.start)?.strata || '' }),
+  start: (e, r) => engineKeeper.started({ url: e.url, name: e.name || '', kind: e.kind || (/(?:^|[\\/"])lms(?:\.exe)?"?\s+server\s+start/i.test(r?.line || '') ? 'lmstudio' : ''), child: r?.child?.pid || 0, proc: r?.child, strata: cleanStart(e.start)?.strata || '' }),
   ready: (e) => { engineKeeper.ready(e.url).catch(() => {}); },
 });
 let ollamaStarting = null;

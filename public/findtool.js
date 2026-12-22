@@ -69,7 +69,7 @@ const ABOUT = {
   rename_branch: ['name the branch the harness made, in the repo\'s style, before a pull request', 'git'],
   github_prs: ['GitHub pull requests (list, get, create, merge, auto-merge, review, inline comments, resolve)', 'pr open request review merge comment'],
   github_issues: ['GitHub issues (list, get, create, update, comment)', 'bug report ticket label'],
-  github_checks: ['GitHub CI checks, Actions runs, failed job logs, rerun', 'workflow build failing failed ci pipeline'],
+  github_checks: ['GitHub CI checks: wait for the result, Actions runs, failed job logs, rerun', 'workflow build failing failed ci pipeline wait'],
   github_watch_pr: ['watch PR checks and reviews with auto-fix CI and auto-archive', 'monitor'],
   github_repos: ['list, search, or clone GitHub repos', 'repository'],
   forge_prs: ['pull or merge requests on GitLab, Gitea, Forgejo or GitHub', 'mr merge request pr codeberg'], forge_issues: ['issues on GitLab, Gitea, Forgejo or GitHub', 'ticket bug codeberg'], forge_checks: ['pipelines and checks on GitLab, Gitea, Forgejo or GitHub', 'ci pipeline build job codeberg'], forge_repos: ['repositories on GitLab, Gitea, Forgejo or GitHub', 'clone codeberg'],

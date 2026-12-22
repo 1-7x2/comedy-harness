@@ -121,7 +121,7 @@ export function needsApproval(call, ctx) {
   }
   if (name === 'github_checks' || name === 'forge_checks') {
     const a = String(args.action || 'pr_checks').toLowerCase();
-    if (['pr_checks', 'workflows', 'runs', 'jobs', 'job_logs'].includes(a)) return preset === 'ask' && !has(ctx, name);
+    if (['wait', 'pr_checks', 'workflows', 'runs', 'jobs', 'job_logs'].includes(a)) return preset === 'ask' && !has(ctx, name);
     return preset !== 'all' && !has(ctx, name);
   }
   if (name === 'github_watch_pr') {

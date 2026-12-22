@@ -62,7 +62,7 @@ El recuadro Git del panel Archivos y la ventana de GitHub (`public/gitpane.js`, 
 - **Las herramientas de la IA**, para cualquier modelo:
   - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
   - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
-  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`, `wait`.
   - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, con `auto_fix` y `auto_archive`.
   - `github_repos`: `list`, `search`, `clone`.
 
@@ -79,6 +79,7 @@ Comedy Harness hace cumplir estas reglas a todos los modelos por código, en la 
 - **Cámbiale el nombre cuando quieras.** La rama aparece en el cuadro de mensaje: haz clic para cambiarle el nombre o pasar a otra. Antes de un push o un pull request, la IA tiene que ponerle ella misma un nombre adecuado (`rename_branch`).
 - **Primero todas las pruebas.** `git commit` y los pull requests esperan hasta que toda la suite (`npm test`, `pytest`, `cargo test`…) haya pasado con exactamente este contenido. Un solo archivo de pruebas, o una ejecución anterior al último cambio, no cuenta. Si falla por otro motivo, la IA te pregunta, y «haz commit de todos modos» lo deja pasar.
 - **Después te pregunta.** Tras un trabajo que cambió un repositorio con remoto: abrir un pull request, solo hacer commit o ahora no.
+- **Después espera a CI.** Tras un push, un pull request o una fusión, la IA espera a las comprobaciones antes de terminar, sin que se lo pidas, en GitHub, GitLab y Gitea. La fila sobre el cuadro de mensaje dice cuántas están hechas; **Dejar de Esperar**, un mensaje tuyo o «no esperes a CI» terminan la espera, y también una hora. Una comprobación fallida llega con el final de su registro. Si una se detuvo sin error, por ejemplo porque nunca llegó una máquina macOS, la IA mira la causa y la ejecuta otra vez una sola vez. Si se detiene de nuevo, o la detuvo una persona, la respuesta dice por qué no hay resultado, qué hizo la IA y qué puedes hacer ahora. En un proyecto sin CI no se espera (`lib/ciwait.js`, `public/ciresult.js`).
 
 Tus propios commits y pushes nunca se retienen.
 

@@ -62,7 +62,7 @@ AI が作業する名前付きの場所で、それぞれに専用の変数と�
 - **AI のツール**、すべてのモデル向け：
   - `github_prs`：`status`、`list`、`for_branch`、`get`、`create`、`update`、`merge`、`auto_merge`、`comment`、`review`、`inline_comment`、`resolve_thread`、`checkout`。
   - `github_issues`：`list`、`get`、`create`、`update`、`comment`。
-  - `github_checks`：`pr_checks`、`workflows`、`runs`、`jobs`、`job_logs`、`rerun_failed`、`trigger`。
+  - `github_checks`：`pr_checks`、`workflows`、`runs`、`jobs`、`job_logs`、`rerun_failed`、`trigger`、`wait`。
   - `github_watch_pr`：`watch`、`unwatch`、`status`、`check_now`、`auto_fix` と `auto_archive` 付き。
   - `github_repos`：`list`、`search`、`clone`。
 
@@ -79,6 +79,7 @@ Comedy Harness は、アプリでも CLI でも、すべてのモデルにこれ
 - **いつでも名前を変えられます。** ブランチはメッセージ欄に表示され、クリックすると名前の変更や切り替えができます。プッシュやプルリクエストの前には、AI が自分でふさわしい名前を付けなければなりません（`rename_branch`）。
 - **まずテスト一式。** `git commit` とプルリクエストは、テスト一式（`npm test`、`pytest`、`cargo test`…）がちょうど今の内容で合格するまで待ちます。1 つのテストファイルだけの実行や、最後の変更より前の実行は数えません。別の理由で失敗したときは AI が尋ね、「それでもコミットして」で通ります。
 - **そのあと尋ねます。** リモートのあるリポジトリを変更した作業のあとに、プルリクエストを作成するか、コミットだけにするか、今はしないかを聞きます。
+- **そのあと CI を待ちます。** プッシュ、プルリクエスト、マージのあと、AI は頼まれなくてもチェックの結果を待ってから終わります（GitHub、GitLab、Gitea）。メッセージ欄の上の行に、完了した件数が表示されます。**待機をやめる**、あなたのメッセージ、「CI を待たないで」のいずれかで待機は終わり、1 時間たっても終わります。失敗したチェックには、ログの最後の部分が付きます。エラーなしで止まったチェック（たとえば macOS のマシンが来なかった場合）は、AI が原因を見て、1 回だけ再実行します。また止まったとき、または人が止めたときは、結果がない理由、AI がしたこと、あなたにできることを回答で伝えます。CI のないプロジェクトでは待ちません（`lib/ciwait.js`、`public/ciresult.js`）。
 
 あなた自身のコミットやプッシュが止められることはありません。
 

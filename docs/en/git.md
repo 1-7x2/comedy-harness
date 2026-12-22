@@ -62,7 +62,7 @@ The Files pane's Git box and the GitHub window (`public/gitpane.js`, `lib/git.js
 - **The AI's tools**, for every model:
   - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
   - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
-  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`, `wait`.
   - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, with `auto_fix` and `auto_archive`.
   - `github_repos`: `list`, `search`, `clone`.
 
@@ -79,6 +79,7 @@ Comedy Harness holds every model to these rules in code, in the app and the CLI 
 - **Rename it any time.** The branch shows in the message box: click it to rename it or to switch to another one. Before a push or a pull request, the AI has to give it a fitting name itself (`rename_branch`).
 - **The full test suite first.** `git commit` and pull requests wait until the whole suite (`npm test`, `pytest`, `cargo test`…) has passed on exactly this content. A single test file, or a run from before the last change, doesn't count. When it fails for another reason, the AI asks you, and "commit anyway" lets it through.
 - **Then it asks you.** After a job that changed a repository with a remote: open a pull request, only commit, or not now.
+- **Then it waits for CI.** After a push, a pull request or a merge, the AI waits for the checks before it finishes, without being asked, on GitHub, GitLab and Gitea. The row above the message box says how many are done; **Stop Waiting**, a message from you or "don't wait for CI" ends the wait, and so does an hour. A failed check comes with the end of its log. When a check was stopped without an error, for example because no macOS machine ever came, the AI looks at the cause and runs it again once. If it stops again, or a person stopped it, the answer says why there is no result, what the AI did and what you can do now. A project without CI isn't waited for (`lib/ciwait.js`, `public/ciresult.js`).
 
 Your own commits and pushes are never held back.
 

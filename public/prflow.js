@@ -67,7 +67,8 @@ export function prFollowUp(choice, info = {}) {
   if (idx === 0) {
     steps.push(`Push the branch: git push -u origin ${rename ? '<the new branch name>' : branch}.`);
     steps.push('Create the pull request with github_prs action create (or forge_prs); the title and body say what changed, why, and how it was tested.');
-    steps.push('Give the user the pull request link.');
+    steps.push('Wait for the CI result with github_checks action wait (or forge_checks): it says what to do when a check did not pass.');
+    steps.push('Give the user the pull request link and the CI result.');
   }
   const head = idx === 0 ? `SYSTEM: The user chose to open a pull request for the changes on branch ${branch}. Do these steps now, in order:` : `SYSTEM: The user chose to only commit the changes on branch ${branch} (no push, no pull request). Do these steps now, in order:`;
   return `${head}\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`;

@@ -62,7 +62,7 @@ AI가 일하는 이름 붙은 장소로, 각각 자체 변수와 설정 스크�
 - **AI의 도구**, 모든 모델에서 쓸 수 있습니다:
   - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
   - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
-  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`, `wait`.
   - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, 그리고 `auto_fix`와 `auto_archive`.
   - `github_repos`: `list`, `search`, `clone`.
 
@@ -79,6 +79,7 @@ Comedy Harness는 앱과 CLI에서 모든 모델이 이 규칙을 지키도록 �
 - **언제든 이름을 바꾸세요.** 브랜치는 메시지 상자에 표시됩니다. 클릭하면 이름을 바꾸거나 다른 브랜치로 전환할 수 있습니다. 푸시나 풀 리퀘스트 전에는 AI가 직접 알맞은 이름을 붙여야 합니다(`rename_branch`).
 - **전체 테스트가 먼저입니다.** `git commit`과 풀 리퀘스트는 전체 테스트(`npm test`, `pytest`, `cargo test`…)가 정확히 이 내용으로 통과할 때까지 기다립니다. 테스트 파일 하나만 실행했거나 마지막 변경 전에 실행한 것은 인정되지 않습니다. 다른 이유로 실패하면 AI가 물어보며, "그래도 커밋해"라고 하면 통과됩니다.
 - **그다음 물어봅니다.** 원격이 있는 저장소를 바꾼 작업이 끝나면 풀 리퀘스트를 열지, 커밋만 할지, 나중에 할지 묻습니다.
+- **그다음 CI를 기다립니다.** 푸시, 풀 리퀘스트, 병합 뒤에 AI는 시키지 않아도 검사가 끝나기를 기다린 다음 마칩니다(GitHub, GitLab, Gitea). 메시지 상자 위의 줄에 몇 개가 끝났는지 표시됩니다. **그만 기다리기**, 직접 보낸 메시지, "CI를 기다리지 마"라는 말로 기다림이 끝나며, 한 시간이 지나도 끝납니다. 실패한 검사는 로그의 끝부분과 함께 옵니다. 오류 없이 중지된 검사(예: macOS 머신이 끝내 오지 않은 경우)는 AI가 원인을 살펴보고 한 번만 다시 실행합니다. 또 중지되거나 사람이 중지했다면, 결과가 없는 이유와 AI가 한 일, 지금 할 수 있는 일을 답변에서 알려 줍니다. CI가 없는 프로젝트에서는 기다리지 않습니다(`lib/ciwait.js`, `public/ciresult.js`).
 
 직접 하는 커밋과 푸시는 절대 막지 않습니다.
 

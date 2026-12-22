@@ -6,13 +6,15 @@ import { waitLabel } from '/waitplan.js';
 const POLL_MS = 2500;
 // Seconds count down; above two minutes the last part is dropped so the row does not flicker every second for nothing.
 export const leftText = (ms) => waitLabel(Math.max(0, Math.ceil(ms / 1000) * 1000));
+// Waiting for CI (lib/ciwait.js) shows in the same row. It has no end to count down to: how many checks are done.
+const checksText = (T, t) => (t.progress?.total ? T('{0} of {1} checks done', t.progress.done, t.progress.total) : T('no check has started yet'));
 
 // el: the row's place. ctx: { api, T, esc, ic, chat() -> the open chat's id ('' for none), asleep() -> is its turn in a
 // sleep_timer call now, redraw() -> the status line in the chat }.
 export function mountSleepBar(el, ctx) {
   const { T, esc, ic } = ctx;
   const st = { chat: '', timers: [], at: 0, busy: false, shown: '' };
-  const now = () => st.timers.filter((t) => t.until > Date.now() - 1500);
+  const now = () => st.timers.filter((t) => t.kind === 'ci' || t.until > Date.now() - 1500);
 
   async function poll() {
     if (st.busy) return;
@@ -34,12 +36,12 @@ export function mountSleepBar(el, ctx) {
     const shape = list.map((t) => `${t.id}|${t.label}|${t.reason || ''}`).join('\n');
     if (shape !== st.shown) {
       st.shown = shape;
-      el.innerHTML = list.map((t) => `<div class="sl-row" data-sleep="${esc(t.id)}">${ic('clock', 'sl-ico')}<b class="sl-name">${esc(T('{0} timer', t.label || waitLabel(t.ms)))}</b><span class="sl-left"></span>${t.reason ? `<span class="sl-why notranslate" title="${esc(t.reason)}">${esc(t.reason)}</span>` : '<span class="sl-why"></span>'}<span class="sl-done"></span><button type="button" class="btn small" data-wake="${esc(t.id)}">${esc(T('Wake Now'))}</button></div>`).join('');
+      el.innerHTML = list.map((t) => `<div class="sl-row" data-sleep="${esc(t.id)}">${ic('clock', 'sl-ico')}<b class="sl-name">${esc(t.kind === 'ci' ? T('Waiting for CI') : T('{0} timer', t.label || waitLabel(t.ms)))}</b><span class="sl-left"></span>${t.reason ? `<span class="sl-why notranslate" title="${esc(t.reason)}">${esc(t.reason)}</span>` : '<span class="sl-why"></span>'}<span class="sl-done"></span><button type="button" class="btn small" data-wake="${esc(t.id)}">${esc(T(t.kind === 'ci' ? 'Stop Waiting' : 'Wake Now'))}</button></div>`).join('');
     }
     for (const t of list) {
       const row = el.querySelector(`[data-sleep="${CSS.escape(t.id)}"]`); if (!row) continue;
       const left = t.until - Date.now();
-      const text = left > 0 ? T('{0} left', leftText(left)) : T('waking up…');
+      const text = t.kind === 'ci' ? `${checksText(T, t)} · ${waitLabel(Date.now() - t.startedAt)}` : left > 0 ? T('{0} left', leftText(left)) : T('waking up…');
       const l = row.querySelector('.sl-left'); if (l.textContent !== text) l.textContent = text;
       const pct = t.progress?.pct; const d = row.querySelector('.sl-done');
       const done = Number.isFinite(pct) ? T('{0}% done', Math.round(pct)) : '';
@@ -56,6 +58,7 @@ export function mountSleepBar(el, ctx) {
     draw,
     // The label of the timer running now, for the chat's status line ("Waiting for 12m timer").
     label: () => now()[0]?.label || '',
+    checks: () => { const t = now().find((x) => x.kind === 'ci'); return t ? checksText(T, t) : ''; },
     stop: () => clearInterval(timer),
   };
 }

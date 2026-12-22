@@ -65,3 +65,5 @@ talk 4892 4893 4895 4896 4903 4906
 talk 4917 4918 4919 4925 4929 4930 4936
 # The card for a password or a key: its title is a sentence
 talk 4976
+# Waiting for CI, and what the Stop button of a model server says
+talk 4989 4993 4994

@@ -3662,6 +3662,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // json/stream-json the line goes to stderr like every other human-readable line.
   srv.eventBus.subscribe((ev) => {
     if (ev.data?.sessionId !== (rec?.id || 'cli')) return;
+    if (ev.data.kind === 'ci') return void console.log(`${C.dim}Waiting for CI: ${ev.data.reason}. Write a message to go on without it.${C.reset}`);
     console.log(`${C.dim}Waiting for ${ev.data.label} timer: ${ev.data.reason || 'the task'}${C.reset}`);
   }, { types: ['sleep.started'] });
   const messages = [{ role: 'system', content: sysPromptFor('') }];
