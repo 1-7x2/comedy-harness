@@ -90,8 +90,8 @@ test('settings from an older version are brought up to date in one step: who rea
   // Every writing leaves its file empty for a moment: what does another program find in settings.json just then? And with
   // inUse, Windows refuses to replace the file, as it does while another program has it open.
   const spy = (inUse) => `import fs from 'node:fs'; const { writeFileSync: write, renameSync: rename } = fs; const seen = []; const pause = new Int32Array(new SharedArrayBuffer(4));
-fs.writeFileSync = (f, ...a) => { if (/settings\\.json/.test(f)) { write(f, ''); seen.push(fs.readFileSync(${JSON.stringify(file)}, 'utf8')); } return write(f, ...a); };
-fs.renameSync = (a, b) => { for (let i = 0; ; i++) try { if (${inUse} && /settings\\.json$/.test(b)) throw Object.assign(new Error('in use'), { code: 'EPERM' }); return rename(a, b); } catch (e) { if (${inUse} || i > 60) throw e; Atomics.wait(pause, 0, 0, 25); } };
+fs.writeFileSync = (f, ...a) => { if (/settings\\.json/.test(f)) { write(f, '', a[1]); seen.push(fs.readFileSync(${JSON.stringify(file)}, 'utf8')); } return write(f, ...a); };
+fs.renameSync = (a, b) => { const refused = ${inUse} && /settings\\.json$/.test(b); for (let i = 0; ; i++) try { if (refused) throw Object.assign(new Error('in use'), { code: 'EPERM' }); return rename(a, b); } catch (e) { if (refused || i > 60) throw e; Atomics.wait(pause, 0, 0, 25); } };
 process.on('exit', () => write(${JSON.stringify(report)}, JSON.stringify(seen)));`;
   const start = (inUse) => {
     fs.writeFileSync(file, old); const r = ask({ file: process.execPath, args: ['--import', `data:text/javascript,${encodeURIComponent(spy(inUse))}`, path.join(ROOT, 'cli.js'), 'models', '--json'], timeout: 60000, env: { ...process.env, COMEDY_DATA: dir } });
