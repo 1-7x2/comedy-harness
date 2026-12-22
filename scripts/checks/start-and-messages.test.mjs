@@ -84,6 +84,24 @@ test('the page comes first, everything else once the saved keys are read; a page
   const net1 = await (await get('/api/snapshots/net?sessionId=route-1&turn=m1')).json(); assert.deepEqual(net1.files.map((f) => `${f.status} ${f.relPath}`), ['modified first.txt'], 'the copy has the file as it was');
 });
 
+test('settings from an older version are brought up to date in one step: who reads them meanwhile finds them whole', () => {
+  const dir = path.join(tmp, 'data-old'); const file = path.join(dir, 'settings.json'); const report = path.join(tmp, 'seen.json'); fs.mkdirSync(dir);
+  const old = JSON.stringify({ ollamaUrl: 'http://127.0.0.1:9', model: { provider: 'ollama', name: 'mine:latest' } });
+  // Every writing leaves its file empty for a moment: what does another program find in settings.json just then? And with
+  // inUse, Windows refuses to replace the file, as it does while another program has it open.
+  const spy = (inUse) => `import fs from 'node:fs'; const { writeFileSync: write, renameSync: rename } = fs; const seen = []; const pause = new Int32Array(new SharedArrayBuffer(4));
+fs.writeFileSync = (f, ...a) => { if (/settings\\.json/.test(f)) { write(f, ''); seen.push(fs.readFileSync(${JSON.stringify(file)}, 'utf8')); } return write(f, ...a); };
+fs.renameSync = (a, b) => { for (let i = 0; ; i++) try { if (${inUse} && /settings\\.json$/.test(b)) throw Object.assign(new Error('in use'), { code: 'EPERM' }); return rename(a, b); } catch (e) { if (${inUse} || i > 60) throw e; Atomics.wait(pause, 0, 0, 25); } };
+process.on('exit', () => write(${JSON.stringify(report)}, JSON.stringify(seen)));`;
+  const start = (inUse) => {
+    fs.writeFileSync(file, old); const r = ask({ file: process.execPath, args: ['--import', `data:text/javascript,${encodeURIComponent(spy(inUse))}`, path.join(ROOT, 'cli.js'), 'models', '--json'], timeout: 60000, env: { ...process.env, COMEDY_DATA: dir } });
+    assert.equal(r.status, 0, r.stderr); assert.deepEqual(JSON.parse(fs.readFileSync(report, 'utf8')), [old]); assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp')), [], 'nothing is left beside it');
+    return fs.readFileSync(file, 'utf8');
+  };
+  const now = JSON.parse(start(false)); assert.deepEqual([now.model.name, now.projectsSeeded], ['mine:latest', true]); if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'only you can read it');
+  assert.equal(start(true), old, 'it stays as it was');
+});
+
 test('what can change a file waits for the copy at the turn’s start, and doesn’t run when Stop was pressed meanwhile', noGit, async (t) => {
   // A hook of the user's before every tool: an address here (a command starts so slowly that the copy would be done anyway).
   let copied = null; const calls = []; const hook = http.createServer((q, r) => { calls.push(copied); r.end('{}'); }); await new Promise((r) => hook.listen(0, '127.0.0.1', r)); t.after(() => hook.close());

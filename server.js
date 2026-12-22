@@ -504,7 +504,7 @@ function loadSettings() {
     changed = true;
   }
   s.seenSkills = [...seen];
-  if (changed && saved) { try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* saved on the next change */ } }
+  if (changed && saved) { try { atomicWriteSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* saved on the next change */ } }
   return s;
 }
 let settings = loadSettings();
@@ -543,6 +543,13 @@ async function atomicWrite(file, data) {
       await new Promise((r) => setTimeout(r, 40 + i * 25));
     }
   }
+}
+// The same for the start, which can't wait: one try. Written in place, the settings were empty for a moment, and a second
+// start just then (an IDE's chat beside its model list, a terminal beside the app) took that for a first one: it had no
+// model, and its next save would have replaced your settings.
+function atomicWriteSync(file, data) {
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try { fs.writeFileSync(tmp, data, { mode: 0o600 }); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
 }
 // Keys at rest (lib/secrets.js): settings.json holds API keys, search keys and MCP variables/headers encrypted with
 // Windows' DPAPI; in memory they are plain. A key this Windows user cannot read (a settings.json from another PC or

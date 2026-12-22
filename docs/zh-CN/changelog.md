@@ -23,7 +23,7 @@
 
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
-- **Comedy Harness 打开更快**（`lib/ask.js`、`lib/secrets.js`、`electron/main.js`）。页面不再等待其他程序（Python、npm、Git、REA）或你保存的密钥，页面文件只在有变化时才重新发送。在测量用的电脑上，应用就绪所需的时间约为原来的一半。`comedy run` 也启动得更快。
+- **Comedy Harness 打开更快**（`lib/ask.js`、`lib/secrets.js`、`electron/main.js`）。页面不再等待其他程序（Python、npm、Git、REA）或你保存的密钥，页面文件只在有变化时才重新发送。在测量用的电脑上，应用就绪所需的时间约为原来的一半。`comedy run` 也启动得更快。更新改动你的设置时，同一时刻启动的终端或 IDE 不会再读到空的设置。
 - **消息更早发出**（`lib/snapshots.js`、`public/plugins/intents.js`、`lib/gitflow.js`）。`/rewind` 所需的文件夹副本，会在模型已经开始阅读你的消息时制作，没有变化的文件夹不会再次复制。任何可能修改文件的操作（工具、命令、钩子）都会等待这份副本，所以回退仍然会恢复全部内容。回答结束后，你的下一条消息也不再等待向 Git 查询分支。
 - **国际象棋和图片，部分用 Rust 编写**（`rust/`、`public/fast.wasm`、`lib/fast.js`）。国际象棋引擎的搜索和逐像素的循环现在用 Rust 编写：Windows、macOS 和 Linux 共用一个小文件。对局复盘只需约五分之一的时间，页面不再因为提示而停顿，内置视觉读取照片的速度约为原来的四倍。结果完全相同；在无法运行这个文件的地方，仍由 JavaScript 完成。
 - **搜索、项目轮廓和失败的编辑更快**（`lib/searchfiles.js`、`lib/repomap.js`、`lib/edit.js`）。搜索项目、生成项目轮廓（`repo_map`），以及在编辑不匹配后查找最接近的行，只需约三分之一的时间，结果相同。
