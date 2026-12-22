@@ -29,7 +29,7 @@
 - **말하면 main에서 작업**(`public/mainbranch.js`): "main에서 바로 작업해"라고 하면 AI가 이 채팅에서 거기 있는 파일을 바꿀 수 있습니다. 그 전까지는 지금처럼 자기 브랜치를 만듭니다.
 - **둘이던 도구를 하나로**(`public/toolchoice.js`): 거의 같은 일을 하던 여러 도구 대신 AI에게 `preview_server`, `web_interact`, Git 호스팅 도구 한 벌이 보입니다. 이전 이름도 계속 쓸 수 있습니다.
 - **프로젝트의 Markdown을 먼저 읽습니다** (`lib/projectdocs.js`). 어떤 모델이든 폴더에서 일을 시작하기 전에 Comedy Harness가 인수인계 메모, `CLAUDE.md`, README, 계획, 노트를 읽고 모델에 들어가는 만큼 넘겨줍니다. 어떤 파일을 읽었는지 채팅에 표시됩니다.
-- **기다리는 동안 Block Cascade** (`public/blockcascade/`, `lib/blockcascade-cli.js`). 답변이 작성되는 동안 중지 버튼 옆에 **Block Cascade 하기**가 나타나고, 터미널에서는 Ctrl+T입니다. 답변이 준비되거나 AI가 당신을 필요로 하면 일시 정지되고, `/block-cascade`로 언제든지 시작할 수 있습니다.
+- **기다리는 동안 Block Cascade** (`public/blockcascade/`, `lib/blockcascade-cli.js`). 답변이 작성되는 동안 중지 버튼 옆에 **Block Cascade 하기**가 나타나고, 터미널에서는 Ctrl+T입니다. 답변이 준비되거나 AI가 당신을 필요로 하면 일시 정지되고, `/block-cascade`로 언제든지 시작할 수 있습니다. 창은 위쪽 막대를 끌어서 옮길 수 있습니다.
 - **더 나아진 체스 리뷰** (`public/chess/search.js`, `public/chess/openings.js`). 새 평가는 탁월함, 뛰어남, 놓친 기회입니다. 더 강해진 엔진은 이기는 희생을 더는 대실수라고 하지 않고, 실수마다 이유를 말하며, 형세 그래프를 클릭할 수 있고, 이름 있는 오프닝은 650+개로 늘어 수순이 달라도 알아봅니다.
 - **계산은 웹에서 찾지 않습니다** (`public/calc.js`). 계산기가 답할 수 있는 질문은 더는 검색하지 않습니다. 계산기에 새로 생긴 것: 진법, 역함수와 쌍곡선 함수, 고차 방정식과 연립 방정식, 산포도, 각도, 더 많은 단위.
 - **터미널도 앱처럼 말합니다** (`scripts/i18n/terminal.mjs`). `comedy`가 출력하는 내용은 앱과 같은 텍스트 규칙(아포스트로피 ’, “따옴표”, →, 질문은 (y/N) 한 가지, 짧은 안내에는 마침표 없음)을 따르며, 검사가 이를 지킵니다. 색상이 있는 터미널에서 승인 상자가 떠도 더 이상 차례가 끝나지 않습니다.

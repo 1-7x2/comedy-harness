@@ -4908,3 +4908,4 @@
 4985	{0} pages
 4986	1 change
 4987	{0} changes
+4988	Drag to move

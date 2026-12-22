@@ -4894,3 +4894,4 @@
 4985	{0} pages
 4986	1 modification
 4987	{0} modifications
+4988	Glissez pour déplacer

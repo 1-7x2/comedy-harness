@@ -4894,3 +4894,4 @@
 4985	{0} Seiten
 4986	1 Änderung
 4987	{0} Änderungen
+4988	Zum Bewegen ziehen

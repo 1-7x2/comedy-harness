@@ -4893,3 +4893,4 @@
 4985	{0} páginas
 4986	1 cambio
 4987	{0} cambios
+4988	Arrastra para mover

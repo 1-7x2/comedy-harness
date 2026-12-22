@@ -4891,3 +4891,4 @@
 4985	{0} halaman
 4986	1 perubahan
 4987	{0} perubahan
+4988	Seret untuk pindah

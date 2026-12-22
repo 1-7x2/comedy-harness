@@ -114,3 +114,45 @@ test('app: the game has a name and styles of its own', () => {
   assert.doesNotMatch(css, /^\.tt-(?:head|body|row|list|text)\b/m);
   for (const f of ['public/index.html', 'public/commands.js', 'public/blockcascadeview.js', 'lib/blockcascade-cli.js', 'cli.js', 'scripts/i18n/en.txt', 'README.md']) assert.doesNotMatch(read(f), /tetris/i, f);
 });
+
+// The window itself, with a page that has only what it asks for. As in a browser, a button that goes away while it is
+// chosen says so (focusout, to nothing): that is what paused the game again right after Keep Playing.
+test('app: Keep Playing goes on, and nothing else does; the window stays below the top bar and says it can be moved', async () => {
+  const kept = {}; for (const k of ['document', 'window', 'localStorage', 'requestAnimationFrame', 'cancelAnimationFrame']) kept[k] = Object.getOwnPropertyDescriptor(globalThis, k);
+  const set = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  let active = null; let frames = 0; const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
+  class El {
+    constructor(cls = '') { this.cls = new Set(cls.split(' ').filter(Boolean)); this.on = {}; this.dataset = {}; this.style = {}; this.parent = null; this.kids = {}; this.textContent = ''; this.title = ''; this.offsetWidth = 320; this.offsetHeight = 470; this.html = ''; }
+    get classList() { const c = this.cls; return { add: (x) => c.add(x), remove: (x) => c.delete(x), contains: (x) => c.has(x), toggle: (x, on) => (on ? c.add(x) : c.delete(x)) }; }
+    set className(v) { this.cls = new Set(v.split(' ')); }
+    set innerHTML(v) { this.html = v; if (active?.parent === this) { active = null; this.fire('focusout', { relatedTarget: null }); } this.button = /<button/.test(v) ? Object.assign(new El('btn'), { parent: this, dataset: { bc: /data-bc="(\w+)"/.exec(v)?.[1] } }) : null; }
+    get innerHTML() { return this.html; }
+    setAttribute() {} getContext() { return ctx; } append() {} remove() {} setPointerCapture() {}
+    getBoundingClientRect() { return this.rect || { left: 0, top: 0, right: 0, bottom: 0 }; }
+    addEventListener(n, f) { (this.on[n] ||= []).push(f); }
+    fire(n, e = {}) { const ev = { target: this, preventDefault() {}, stopPropagation() {}, ...e }; for (let x = this; x; x = x.parent) for (const f of x.on[n] || []) f(ev); }
+    querySelector(s) { return (this.kids[s] ||= Object.assign(new El(s === '.bc-note' ? 'bc-note hidden' : ''), { parent: this, dataset: s.startsWith('[data-bc') ? { bc: /"(\w+)"/.exec(s)[1] } : {} })); }
+    contains(x) { for (; x; x = x.parent) if (x === this) return true; return false; }
+    closest(s) { return s === 'button' ? (this.dataset.bc ? this : null) : s === '[data-bc]' ? (this.dataset.bc ? this : null) : null; }
+    focus() { const was = active; active = this; if (was && was !== this) was.fire('focusout', { relatedTarget: this }); }
+  }
+  const ids = { 'block-cascade-btn': new El('hidden'), topbar: Object.assign(new El(), { rect: { bottom: 49 } }), 'win-ctl': Object.assign(new El(), { rect: { bottom: 48 } }), 'composer-wrap': Object.assign(new El(), { rect: { top: 374 } }) };
+  let made = null;
+  set('document', { getElementById: (i) => ids[i] || null, createElement: () => (made = new El()), body: new El(), addEventListener() {}, removeEventListener() {}, hidden: false, get activeElement() { return active; } });
+  set('window', { innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1.25, addEventListener() {}, removeEventListener() {} });
+  set('localStorage', { getItem: () => null, setItem() {} }); set('requestAnimationFrame', () => ++frames); set('cancelAnimationFrame', () => {});
+  const view = await import('../../public/blockcascadeview.js');
+  try {
+    view.setupBlockCascade({ T: (s) => s, esc: (s) => s, num: String, chat: () => 'c1', status: () => 'running' }); view.openBlockCascade();
+    const note = made.querySelector('.bc-note'); const paused = () => !note.cls.has('hidden'); const well = made.querySelector('.bc-well'); const top = made.querySelector('[data-bc="pause"]');
+    assert.equal(paused(), false); assert.match(made.html, /class="bc-hint">Drag to move</); assert.equal(parseFloat(made.style.top) >= 49 + 8 - 1, true, `at ${made.style.top}: below the top bar`);
+    top.fire('click'); assert.equal(paused(), true); assert.match(note.html, /Keep Playing/);
+    well.fire('pointerdown', { pointerType: 'mouse' }); assert.equal(paused(), true, 'a click on the board does not go on');
+    note.button.focus(); note.button.fire('click'); assert.equal(paused(), false, 'Keep Playing goes on'); assert.equal(active, made, 'and the keys are the game\'s');
+    well.fire('pointerdown', { pointerType: 'mouse' }); assert.equal(paused(), false, 'a click on the running board changes nothing');
+    made.fire('focusout', { relatedTarget: null }); assert.equal(paused(), true, 'a click elsewhere pauses');
+    top.focus(); top.fire('click'); assert.equal(paused(), false, 'the button at the top goes on too');
+    for (let i = 0; i < 40 && !paused(); i++) made.fire('keydown', { key: ' ' });
+    assert.match(note.html, /Game Over[\s\S]*Play Again/); top.fire('click'); assert.equal(paused(), false, 'after Game Over it starts a new game');
+  } finally { view.closeBlockCascade(); for (const [k, d] of Object.entries(kept)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+});
