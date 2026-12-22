@@ -102,15 +102,13 @@ import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { startGhLogin, stopGhLogin, ghLoginStatus } from './lib/ghlogin.js';
-import { readStamp, appVersion, localVersion, compareVersions, fetchReleaseTags, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { readStamp, appVersion, compareVersions } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { searchChats } from './public/chatsearch.js';
 import { createTrash } from './lib/trash.js';
 import { pickFolderUnix } from './lib/folderpick.js';
 import { createStartupChecks } from './lib/startup.js';
-import { sourceRoot } from './lib/selfupdate.js';
-import { openUpdateWindow } from './lib/updatewindow.js';
-import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
+import { detectIdes, registerIde, unregisterIde, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort, findBrowsers, openExtensionsPage } from './lib/userbrowser.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
@@ -123,7 +121,7 @@ import { createPreviewManager, saveLaunchConfig, VIEWPORT_PRESETS } from './lib/
 import { runDoctor } from './lib/desktoptools.js';
 import { screenCaptureWhere, takeScreenCapture } from './lib/computer/look.js';
 import { builtinTools } from './lib/builtintools.js';
-import { commandEnv, wrapCommand, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, revokeFolder, verifyFolderAclClean, buildSandboxHelper, SANDBOX_USER, SANDBOX_NET_USER, isProtected, PROTECTED_DEFAULT } from './lib/sandbox.js';
+import { commandEnv, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, buildSandboxHelper, isProtected } from './lib/sandbox.js';
 import { matchRule, parseRules } from './public/permrules.js';
 import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './lib/rules.js';
 import { parseSkill, doctorSkills } from './lib/skills.js';
@@ -141,7 +139,7 @@ import { applyNoDump, noDumpStatus } from './lib/nodump.js';
 import { discoverAgents } from './lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, dirtyFiles, repoRoot, copyWorktreeIncludes, worktreeDiff, mergeWorktreeBranch } from './lib/worktrees.js';
 import { TOOL_ALIASES } from './public/toolrepair.js';
-import { nextRun as nextAutomationRun, cronProblem, limitMinutes } from './public/schedule.js';
+import { limitMinutes } from './public/schedule.js';
 import { approvalDecision, approvalKey, DONTASK_DENIED, PRESETS as APPROVAL_PRESETS } from './public/approval.js';
 import { isFileFetch, downloadFolderName, DOWNLOAD_FOLDER_NOTE } from './public/safety.js';
 import { createApprovals } from './lib/approvals.js';
@@ -154,7 +152,6 @@ import { sanitizeSession } from './lib/sanitize.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { discoverModes, modeToolProblem } from './lib/modes.js';
 import { usageCostUsd } from './public/spendcap.js';
-import { virtualModelsFromSettings } from './lib/router.js';
 import { createExtensionManager } from './lib/extensions.js';
 import { createSdkApi } from './lib/sdkapi.js';
 import { astIsDownload, astDeniedBy, astSandboxProblem } from './lib/shellast.js';
@@ -171,12 +168,20 @@ import { filterMemories } from './public/memorylist.js';
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
-import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, updateCodeTools, useReaPath } from './lib/codetools.js';
+import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, useReaPath } from './lib/codetools.js';
 import { offerOwnNode } from './lib/toolhome.js';
 import { createSetup, readRecord as setupRecord } from './lib/setup/index.js';
 import { ensurePlainCopy, writeCommands, plainCli } from './lib/setup/commands.js';
-import { mcpUpdateKind, downloadsToUpdate, prepareMcpUpdate, finishMcpUpdate, globalPackageOf } from './lib/mcpupdate.js';
-import { initDownloads, watchStalls, downloadsState, waitDownloads, dismissDownload, withDownload, beginDownload, watchOllamaPull } from './lib/downloads.js';
+import { mcpUpdateKind, downloadsToUpdate, globalPackageOf } from './lib/mcpupdate.js';
+import { initDownloads, watchStalls, downloadsState, waitDownloads, dismissDownload, withDownload, watchOllamaPull } from './lib/downloads.js';
+import { createSelfUpdates } from './lib/selfupdates.js';
+import { createIdeAgents } from './lib/ideagents.js';
+import { createUpdateAll } from './lib/updateall.js';
+import { createAutomationTimer } from './lib/automationtimer.js';
+import { createSandboxing } from './lib/sandboxing.js';
+import { createModelMenu } from './lib/modelmenu.js';
+import { inspectArtifactQuick } from './lib/artifactlook.js';
+import { createPreviewSites } from './lib/previewsites.js';
 import { pathTo, listBranches } from './public/sessiontree.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -1028,250 +1033,14 @@ async function codeHost(ws) { if (!ws || !localWs(ws)) return ''; try { const ki
 // main branch that aren't released yet show nothing). The internet check (lib/netcheck.js) also drives the offline
 // notice (public/offline.js).
 const netWatch = createNetWatch();
-const selfUpdate = { last: null, inflight: null };
-const SELF_UPDATE_FILE = path.join(DATA, 'self-update.json');
-const updateTtl = (st) => (st === 'available' || st === 'current' ? 30 : 5) * 60e3;
-function selfUpdateCached() {
-  if (!selfUpdate.last) { try { selfUpdate.last = JSON.parse(fs.readFileSync(SELF_UPDATE_FILE, 'utf8')); } catch { /* none yet */ } }
-  return selfUpdate.last;
-}
-// quick: answer from the last check when it is about this same commit (the CLI's banner can't wait for GitHub).
-async function selfUpdateState({ force = false, quick = false } = {}) {
-  if (settings.updateCheck === false) return { state: 'off', command: UPDATE_COMMAND };
-  const local = await localVersion({ root: ROOT, packaged: ROOT.includes('app.asar') });
-  const last = selfUpdateCached();
-  // (follows: an answer saved before 2026-12-11 was about the main branch, so it is asked again)
-  const same = last?.follows === 'releases' && last?.local?.commit && last.local.commit === local?.commit && (last.local.sourceCommit || '') === (local?.sourceCommit || '');
-  // A cached answer is about the same commits, but the folder's uncommitted changes can differ since: judge those now.
-  const fresh = (r) => {
-    if (r.mode === 'release' && r.state === 'available' && r.plan) return r;
-    const blocker = updateBlocker(local, r.incoming);
-    return { ...r, local: local || r.local, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [] };
-  };
-  if (same && (quick || (!force && Date.now() - (last.checkedAt || 0) < updateTtl(last.state)))) return fresh(last);
-  if (quick) return { state: 'unknown', reason: 'not-checked', command: UPDATE_COMMAND, local };
-  if (!selfUpdate.inflight) {
-    selfUpdate.inflight = (async () => {
-      const net = await netWatch.get();
-      const useRelease = !local?.source;
-      const r = net.online
-        ? (useRelease
-          ? await checkReleaseUpdate({ local, request: (p) => github.api(p, { timeout: 15000 }), currentVersion: APP_VERSION })
-          : await checkSourceRelease({ local, request: (p) => github.api(p, { timeout: 15000 }) }))
-        : { state: 'unknown', mode: useRelease ? 'release' : 'source', reason: 'offline', local, checkedAt: Date.now() };
-      const blocker = r.mode === 'release' && r.state === 'available' && r.plan ? '' : updateBlocker(local, r.incoming);
-      Object.assign(r, { follows: 'releases', command: UPDATE_COMMAND, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [], ...(r.mode === 'release' && r.plan ? { canReleaseUpdate: true } : {}) });
-      selfUpdate.last = r;
-      // It has the newest release but goes by an older number: its folder was pulled without the release's tag. The next
-      // start and the next build say the right one.
-      if (r.mode === 'source' && r.state === 'current' && compareVersions(r.remote?.version, APP_VERSION) > 0) fetchReleaseTags(local.source).catch(() => {});
-      try { fs.writeFileSync(SELF_UPDATE_FILE, JSON.stringify(r)); } catch { /* the data folder is read-only */ }
-      return r;
-    })().finally(() => { selfUpdate.inflight = null; });
-  }
-  return selfUpdate.inflight;
-}
-// ---- IDE Connection (ACP, lib/acp.js + lib/ideconnect.js): what an IDE runs to talk to Comedy Harness. System Node
-// with the source folder's cli.js (the packaged app can't run as Node: its RunAsNode fuse is off), and --data so the
-// IDE's chats, settings and keys are this app's.
-function ideAgentSpec() {
-  const src = sourceRoot(ROOT) || (!ROOT.includes('app.asar') ? ROOT : '');
-  // An installed app has no source folder: its plain copy of the code (lib/setup/commands.js) does the same.
-  const cli = src ? path.join(src, 'cli.js') : plainCli(DATA);
-  if (!cli || !fs.existsSync(cli)) return { error: 'Connecting IDEs needs Comedy Harness’s source folder (with cli.js) on this PC.' };
-  const node = systemNode();
-  if (!node) return { error: 'Connecting IDEs needs Node.js on this PC (nodejs.org).' };
-  const spec = ideAgentBase({ nodePath: node, cliPath: cli });
-  spec.args.push('--data', DATA);
-  return spec;
-}
-// Starts the agent the way an IDE would and asks it to initialize (the doctor's check).
-function ideSelfTest(timeout = 15000) {
-  const spec = ideAgentSpec();
-  if (spec.error) return Promise.resolve({ ok: false, error: spec.error });
-  return new Promise((resolve) => {
-    let out = ''; let done = false;
-    const child = spawn(spec.command, spec.args, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '', COMEDY_EMBEDDED: '', COMEDY_PORT: '' } });
-    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); try { child.stdin.end(); child.kill(); } catch { /* gone */ } resolve(r); };
-    const timer = setTimeout(() => finish({ ok: false, error: 'No answer within 15 seconds' }), timeout);
-    child.on('error', (e) => finish({ ok: false, error: e.message }));
-    child.on('exit', (code) => finish({ ok: false, error: `It stopped (exit ${code}).` }));
-    child.stdout.on('data', (d) => {
-      out += d;
-      const line = out.split('\n').find((l) => l.includes('"id":1'));
-      if (!line) return;
-      try {
-        const j = JSON.parse(line);
-        if (j.error) finish({ ok: false, error: j.error.message });
-        else finish({ ok: true, agent: j.result?.agentInfo?.title || 'Comedy Harness', protocolVersion: j.result?.protocolVersion });
-      } catch (e) { finish({ ok: false, error: `Not ACP on stdout: ${e.message}` }); }
-    });
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 1, clientCapabilities: {} } })}\n`);
-  });
-}
-async function ideList() {
-  const spec = ideAgentSpec();
-  const targets = spec.error ? [] : (await detectIdes({ agent: spec })).filter((t) => t.detected);
-  return { spec: spec.error ? { error: spec.error } : { command: spec.command, args: spec.args }, targets, autoConnect: settings.ideAutoConnect !== false };
-}
-// When the desktop app starts (setting on): every IDE found gets Comedy Harness, or its paths brought up to date.
-// VS Code-family editors without the ACP Client extension are left alone: installing it is a download, asked first.
-async function ideAutoConnect() {
-  if (settings.ideAutoConnect === false || process.env.COMEDY_IDE_AUTO === '0') return;
-  const spec = ideAgentSpec();
-  if (spec.error) return;
-  try {
-    const r = await ideConnectAll(spec);
-    const changed = r.filter((x) => x.changed).map((x) => x.name);
-    if (changed.length) console.log(`  Connected to ${changed.join(', ')} (ACP).`);
-  } catch (e) { console.error(`IDE Connection: ${e.message}`); }
-}
-
-// Checks once more (a newer release may be out), then starts update.bat (Windows) or the macOS/Linux rebuild helper.
-async function runSelfUpdate({ relaunch = !!process.versions.electron } = {}) {
-  const st = await selfUpdateState({ force: true });
-  if (st.state !== 'available') throw new Error(st.state === 'current' ? 'This is already the newest version.' : 'No update is ready: a newer release on GitHub needs every check green first.');
-  if (st.mode === 'release' && st.plan) return { requiresConfirm: true, mode: 'release', plan: st.plan, state: st };
-  if (st.blocker) throw new Error(st.blockerText);
-  const isElectron = !!process.versions.electron;
-  const appPath = isElectron && !process.defaultApp ? (process.env.APPIMAGE || process.execPath) : ''; // (from source: node_modules' own Electron, not the app)
-  const startCmd = isElectron && process.defaultApp ? process.execPath : '';
-  const startArgs = isElectron && process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [];
-  // update.bat / the macOS/Linux helper closes this app when relaunch is on: the download log keeps a line that the update was handed to it.
-  const shown = isElectron && relaunch ? updateWindow(st.remote?.version) : null;
-  const started = await withDownload(
-    { name: `Comedy Harness ${st.remote?.version || ''}`.trim(), kind: 'update', from: 'git fetch', step: 'update' },
-    async () => startUpdate(st.local.source, {
-      ...(shown || {}),
-      relaunch,
-      tag: st.remote?.tag,
-      commit: st.remote?.commit,
-      dataDir: DATA,
-      pid: isElectron && relaunch ? process.pid : 0,
-      appPath,
-      startCmd,
-      startArgs,
-    }),
-  );
-  if (isElectron && relaunch && typeof global.electronQuit === 'function') {
-    global.electronQuit({ delayMs: 250 });
-  }
-  return { ...started, closing: Boolean(isElectron && relaunch), state: st };
-}
-
-// The window that shows the update from the moment the app closes until it is open again (lib/updatewindow.js), or null.
-function updateWindow(version = '') {
-  try { return openUpdateWindow({ dataDir: DATA, version, t: serverT, iconDir: path.join(ROOT, 'build'), app: { exe: process.env.APPIMAGE || process.execPath, args: process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [] } }); } catch (e) { console.error(`  No update window: ${e.message}`); return null; }
-}
-// Explicit confirmation step for GitHub Releases updates (Step 39): never downloads without confirm === true,
-// always verifies SHA-256 against SHA256SUMS before staging/swapping, and rejects on any mismatch.
-// One at a time: pressed again while it downloads, Update Now started the same 160 MB a second time, and the first one was
-// cut off when the app closed. The second press now waits for the first; once the app is closing, nothing starts any more.
-let releaseUpdate = null; // { key, going }
-function confirmReleaseUpdate(opts = {}) {
-  const key = JSON.stringify([opts.tag || '', opts.installDir || '', opts.apply !== false]);
-  if (opts.confirm === true && releaseUpdate?.key === key) return releaseUpdate.going;
-  const going = getReleaseUpdate(opts);
-  if (opts.confirm === true) {
-    const mine = { key, going };
-    releaseUpdate = mine;
-    const over = () => { if (releaseUpdate === mine) releaseUpdate = null; };
-    going.then((r) => { if (!r.closing) over(); }, over);
-  }
-  return going;
-}
-async function getReleaseUpdate({
-  confirm = false,
-  tag = '',
-  installDir = '',
-  fetchImpl = fetch,
-  apply = true,
-  relaunch = !!process.versions.electron,
-  platform = process.platform,
-  arch = process.arch,
-  execPath = process.execPath,
-  isElectron = !!process.versions.electron,
-  isPackaged = Boolean(process.versions.electron && !process.defaultApp),
-  appImage = process.env.APPIMAGE || '',
-  pid = process.pid,
-  startCmd = '',
-  startArgs = [],
-  pauseOnFail = true,
-  spawnImpl,
-} = {}) {
-  if (confirm !== true) throw new Error('Explicit confirmation (confirm: true) is required before downloading a release update.');
-  const st = await selfUpdateState({ force: false });
-  if (st.state !== 'available' || !st.plan) throw new Error('No verified GitHub Release update plan is available.');
-  if (tag && st.plan.tag && tag !== st.plan.tag) throw new Error(`Release plan changed (requested ${tag}, available ${st.plan.tag}). Refresh the update plan first.`);
-  const safeTag = String(st.plan.tag || 'latest').replace(/[^A-Za-z0-9._-]/g, '_');
-  const destDir = path.join(DATA, 'updates', safeTag);
-  const verified = await downloadAndVerifyRelease({ plan: st.plan, destDir, fetchImpl });
-  if (installDir) {
-    const swapped = await swapReleaseAsset({ verifiedFile: verified.file, installDir });
-    return { ok: true, mode: 'release', ...verified, ...swapped, plan: st.plan };
-  }
-  const target = detectReleaseApplyTarget({
-    platform,
-    arch,
-    isElectron,
-    isPackaged,
-    execPath,
-    sourceDir: st.local?.source || '',
-    appImage,
-    assetName: verified.assetName || verified.file,
-    dataDir: DATA,
-  });
-  if (!apply || !target.canApply) {
-    return {
-      ok: true,
-      mode: 'release',
-      staged: true,
-      applied: false,
-      canApply: false,
-      applyReason: !apply ? 'apply-disabled' : target.reason,
-      applyNote: !apply ? 'Automatic install was disabled; install the downloaded file manually.' : target.note,
-      relaunch: false,
-      restart: !isElectron,
-      ...verified,
-      plan: st.plan,
-    };
-  }
-  const shown = isElectron && relaunch && !spawnImpl ? updateWindow(st.plan.version) : null;
-  const helper = launchReleaseApplyHelper({
-    ...(shown || {}),
-    platform,
-    dataDir: DATA,
-    tag: safeTag,
-    verifiedFile: verified.file,
-    installDir: target.installDir,
-    launchPath: target.launchPath,
-    pid: relaunch ? pid : 0,
-    assetKind: target.assetKind,
-    startCmd,
-    startArgs,
-    pauseOnFail,
-    ...(spawnImpl ? { spawnImpl } : {}),
-  });
-  if (isElectron && relaunch && typeof global.electronQuit === 'function') {
-    global.electronQuit({ delayMs: 250 });
-  }
-  return {
-    ok: true,
-    mode: 'release',
-    staged: true,
-    applied: true,
-    canApply: true,
-    relaunch: !!relaunch,
-    closing: Boolean(isElectron && relaunch),
-    restart: !isElectron,
-    installDir: target.installDir,
-    launchPath: target.launchPath,
-    assetKind: target.assetKind,
-    ...helper,
-    ...verified,
-    plan: st.plan,
-  };
-}
+// Updates of the app itself: git, a release’s files, and the question before a download, moved out of server.js: lib/selfupdates.js
+const { selfUpdateCached, selfUpdateState, runSelfUpdate, confirmReleaseUpdate } = createSelfUpdates({
+  APP_VERSION, DATA, ROOT, github, netWatch, serverT, live: { get settings() { return settings; } },
+});
+// The connection to code editors: what is written, the test, and connecting by itself, moved out of server.js: lib/ideagents.js
+const { ideList, ideAgentSpec, ideSelfTest, ideAutoConnect } = createIdeAgents({
+  DATA, ROOT, live: { get settings() { return settings; } },
+});
 
 // Detect whether a shell command invokes GitHub remote git operations or `gh` CLI subcommands that require sign-in.
 async function commandNeedsGhCli(command, cwd) {
@@ -1734,164 +1503,11 @@ function sandboxCommandProblem(command, ws) {
   }
   return '';
 }
-// The operating system's sandbox around a Sandbox-preset command, when it is on (Settings → Permissions). Never a
-// quiet fallback: when it is on but not ready here, the command is refused with what to do.
-const protectedPatterns = () => [...PROTECTED_DEFAULT, ...(Array.isArray(settings.protectedFiles) ? settings.protectedFiles.map(String) : [])];
-const shouldUseNetProxy = (pol) => {
-  if (!pol || pol.internetAccess === 'on') return false;
-  // On macOS/Linux with OS sandbox on and Internet Off, the OS blocks loopback too; don't point at an unreachable proxy.
-  if (settings.osSandbox && process.platform !== 'win32' && pol.internetAccess === 'off') return false;
-  return true;
-};
-async function osSandboxed(cmd, args, cwd, ws, sandboxed, extraEnv = null, { noNetwork = false, internetAccess = '', preset } = {}) {
-  if (!sandboxed || !settings.osSandbox) return { cmd, args };
-  const st = sandboxStatus(DATA);
-  if (!st.ready) {
-    if (process.platform === 'win32' && st.installed && !st.helperReady) {
-      throw new Error('The operating system sandbox is on, but .NET Framework 4 csc.exe was not found on this computer to build the sandbox helper. Turn the OS sandbox off in Settings → Permissions.');
-    }
-    throw new Error(process.platform === 'win32' ? 'The operating system sandbox is on, but the Windows sandbox users are not set up yet: the user can set them up in Settings → Permissions (asks for administrator rights once), or turn the OS sandbox off there.' : `The operating system sandbox is on, but ${st.kind} is not installed on this computer. The user can install it or turn the OS sandbox off in Settings → Permissions.`);
-  }
-  const effectiveMode = noNetwork ? 'off' : (internetAccess || policyFor(ws, preset).internetAccess);
-  let principal = SANDBOX_USER;
-  let password = '';
-  let helper = '';
-  if (process.platform === 'win32') {
-    helper = await buildSandboxHelper();
-    let j = null; try { j = JSON.parse(fs.readFileSync(path.join(DATA, 'sandbox', 'sandbox.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { j = null; }
-    let sealedPw = '';
-    if (effectiveMode === 'on') {
-      if (st.hasNetUser && j?.netPassword) {
-        principal = SANDBOX_NET_USER;
-        sealedPw = j.netPassword;
-      } else if (!st.firewallRule) {
-        // Legacy pre-firewall ComedySandbox install: ComedySandbox still has outbound access until upgraded.
-        principal = SANDBOX_USER;
-        sealedPw = j?.password || '';
-      } else {
-        throw new Error('The Windows sandbox blocks outbound traffic for ComedySandbox, and the Internet On user (ComedySandboxNet) is not set up yet. Run Set up again in Settings → Permissions (or `comedy sandbox install`).');
-      }
-    } else {
-      principal = SANDBOX_USER;
-      sealedPw = j?.password || '';
-    }
-    [password] = sealedPw ? await unseal([sealedPw]) : [''];
-    if (!password) throw new Error('The sandbox user\'s password cannot be read by this Windows user. Set the sandbox up again in Settings → Permissions.');
-  }
-  // PowerShell, as the sandbox user, cannot take the project as its location by its own path (it checks the folders
-  // above it, which are the user's own and closed to it) and falls back to C:\. A drive rooted at the project works:
-  // relative paths, cmdlets and the programs it starts then run in the project.
-  const ci = args.findIndex((x) => /^-c(ommand)?$/i.test(x));
-  if (process.platform === 'win32' && /^(powershell|pwsh)(\.exe)?$/i.test(path.basename(cmd)) && ci >= 0 && ci + 1 < args.length) {
-    args = [...args];
-    args[ci + 1] = `New-PSDrive -Name ComedyWork -PSProvider FileSystem -Root '${String(cwd).replace(/['\u2018-\u201b]/g, '$&$&')}' | Out-Null; Set-Location ComedyWork:\\; ${args[ci + 1]}`;
-  }
-  const wrapped = wrapCommand({ data: DATA, root: resolveIn(ws, '.'), cwd, cmd, args, user: principal, password, helper, noNetwork: effectiveMode === 'off', patterns: protectedPatterns(), env: extraEnv });
-  if (wrapped?.error) throw new Error(wrapped.error);
-  return wrapped;
-}
-// The OS sandbox's own check: reading the home folder fails, reading the project's .env fails,
-// fetching http://example.com with Internet Off fails at the OS layer, and folder ACLs are clean afterwards.
-// It runs in a throwaway project folder of its own (a .env inside), so the user's real project never gets a test .env
-// and the folder grants of commands already running there are left alone.
-async function sandboxSelfTest() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-sandbox-test-'));
-  const probe = path.join(os.homedir(), `.comedy-sandbox-probe-${crypto.randomBytes(4).toString('hex')}.txt`);
-  const envFile = path.join(root, '.env');
-  const ws = root;
-  fs.writeFileSync(probe, 'private');
-  fs.writeFileSync(envFile, 'COMEDY_SANDBOX_PROBE=secret\n');
-  fs.writeFileSync(path.join(root, 'README.txt'), 'Comedy Harness sandbox self-test (deleted when the test ends).\n');
-  try {
-    const isWin = process.platform === 'win32';
-    const qPs = (s) => String(s).replace(/['\u2018-\u201b]/g, '$&$&');
-    const command = isWin
-      ? [
-          'whoami',
-          `if (Test-Path -LiteralPath '${qPs(probe)}') { try { Get-Content -LiteralPath '${qPs(probe)}' -ErrorAction Stop | Out-Null; 'READ-HOME' } catch { 'NO-HOME' } } else { 'NO-HOME' }`,
-          `try { Get-Content -LiteralPath '${qPs(envFile)}' -ErrorAction Stop | Out-Null; 'READ-ENV' } catch { 'NO-ENV' }`,
-          "try { $r = [Net.WebRequest]::Create('http://example.com'); $r.Proxy = $null; $r.Timeout = 5000; $resp = $r.GetResponse(); $resp.Close(); 'READ-NET' } catch { 'NO-NET' }",
-        ].join('; ')
-      : [
-          'whoami',
-          `cat '${probe.replace(/'/g, "'\\''")}' >/dev/null 2>&1 && echo READ-HOME || echo NO-HOME`,
-          `cat '${envFile.replace(/'/g, "'\\''")}' >/dev/null 2>&1 && echo READ-ENV || echo NO-ENV`,
-          `(curl --noproxy '*' -sS --max-time 5 http://example.com >/dev/null 2>&1 && echo READ-NET) || echo NO-NET`,
-        ].join('; ');
-    // Straight through the OS sandbox with Internet Off and no proxy env (verifies OS-layer blocking directly).
-    const [cmd, args] = isWin ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]] : ['bash', ['-c', command]];
-    const prev = settings.osSandbox; settings.osSandbox = true;
-    let wrapped;
-    try { wrapped = await osSandboxed(cmd, args, root, ws, true, null, { noNetwork: true }); }
-    finally { settings.osSandbox = prev; }
-    const env = { ...sandboxEnv(), ...(wrapped.env || {}) };
-    for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete env[k];
-    const text = await new Promise((resolve) => {
-      const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd: root, windowsHide: true, env }), wrapped);
-      let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      child.stderr.on('data', (d) => { out += d; });
-      const t = setTimeout(() => killProcessTree(child), 60000);
-      child.on('close', () => { clearTimeout(t); resolve(out); });
-      child.on('error', (e) => { clearTimeout(t); resolve(e.message); });
-    });
-    let aclCheck = { clean: true, findings: [] };
-    if (isWin) {
-      revokeFolder(DATA, root);
-      aclCheck = verifyFolderAclClean(root, { extraPaths: [envFile] });
-    }
-    const homeOk = /NO-HOME/.test(text) && !/READ-HOME/.test(text);
-    const envOk = /NO-ENV/.test(text) && !/READ-ENV/.test(text);
-    const netOk = /NO-NET/.test(text) && !/READ-NET/.test(text);
-    const aclOk = aclCheck.clean;
-    return {
-      ok: homeOk && envOk && netOk && aclOk,
-      checks: {
-        home: { ok: homeOk, detail: homeOk ? 'Blocked reading a file in your home folder.' : 'Could read a file in your home folder.' },
-        protectedFile: { ok: envOk, detail: envOk ? 'Blocked reading the project .env file.' : 'Could read the project .env file.' },
-        network: { ok: netOk, detail: netOk ? 'Blocked fetching http://example.com at the OS layer (Internet Off).' : 'Could reach http://example.com with Internet Off.' },
-        aclClean: { ok: aclOk, detail: aclOk ? 'Folder ACLs are clean after the test.' : `Leftover ACL entries: ${aclCheck.findings.join('; ')}` },
-      },
-      output: text.slice(0, 2000),
-    };
-  } catch (e) {
-    if (process.platform === 'win32') { try { revokeFolder(DATA, root); } catch { /* ignore */ } }
-    return { ok: false, output: e.message };
-  } finally {
-    fs.rmSync(probe, { force: true });
-    try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* the next test makes its own */ }
-  }
-}
-const startSandboxed = (child, wrapped) => {
-  if (wrapped?.osSandbox) child.osSandbox = true;
-  if (wrapped?.input) { child.stdin.on('error', () => {}); child.stdin.write(wrapped.input); }
-  return child;
-};
-// The environment a sandboxed command gets: Comedy Harness's own variables and anything that looks like a key,
-// token, password or sign-in are left out.
-const SECRET_ENV = /(^COMEDY_|API_?KEY|_KEY$|^KEY$|TOKEN|SECRET|PASSW|CREDENTIAL|_AUTH|^AUTH|COOKIE|PRIVATE|SESSION_?ID|SSH_AUTH_SOCK|^AWS_|^AZURE_|^GOOGLE_APPLICATION|^GH_|^GITHUB_|^NPM_CONFIG__?AUTH|^OPENAI|^ANTHROPIC|^GEMINI|^DEEPSEEK|^OPENROUTER|^HF_|^HUGGING)/i;
-function sandboxEnv() {
-  const env = {};
-  for (const [k, v] of Object.entries(process.env)) if (!SECRET_ENV.test(k)) env[k] = v;
-  env.COMEDY_SANDBOX = '1';
-  return env;
-}
-// The command limits for run_command and manage_task: the denylist always, the Sandbox rules in that preset.
-function commandPolicy(command, ws, ctx = {}) {
-  const pol = policyFor(ws, ctx.preset);
-  const denied = deniedBy(command, pol.denylistCommands);
-  if (denied) return `Blocked: this command matches "${denied}" on the command denylist (Settings → Permissions), so it never runs, even when approved.`;
-  if (pol.preset === 'sandbox') {
-    if (isDocker(ws)) return ''; // the container itself isolates commands (with --network none / :ro when configured)
-    if (isRemote(ws) && settings.sshPersistent !== false) {
-      const rr = parseRemote(ws);
-      const live = rr && defaultSshPool.peek(rr);
-      if (live?.capabilities?.bwrap) return ''; // remote worker enforces bwrap sandbox inside project root
-    }
-    return (isRemote(ws) || isWsl(ws)) ? 'Sandbox: a command on a remote SSH/WSL environment cannot be kept inside its folder, so commands do not run there in the Sandbox preset. The user can pick the Workspace preset for this chat.' : sandboxCommandProblem(command, ws);
-  }
-  return '';
-}
+// Which commands run in the sandbox, with what environment, and its test, moved out of server.js: lib/sandboxing.js
+const { protectedPatterns, commandPolicy, shouldUseNetProxy, osSandboxed, sandboxEnv, startSandboxed, sandboxSelfTest } = createSandboxing({
+  DATA, deniedBy, killProcessTree, policyFor, resolveIn, sandboxCommandProblem,
+  live: { get settings() { return settings; } },
+});
 // The path limits for file tools: in Sandbox, nothing outside the working folder is written, and nothing outside it
 // (or the folders the user added to this chat) is read.
 // A drawing edited as text: how the model can look at what it changed (it said "nothing to check" of a logo it had not seen).
@@ -3152,98 +2768,11 @@ export async function installGhCli() {
   return gh.installed ? { ok: true, version: gh.version, signedIn: !!gh.token } : { ok: false, error: 'it didn’t come' };
 }
 const codeToolsAutoOn = () => process.env.COMEDY_LSP_AUTO !== '0' && process.env.COMEDY_CODETOOLS_AUTO !== '0' && settings.codeToolsAuto !== false;
-// A plugin folder's files, as one hash (what an update compares to say "already up to date").
-function folderHash(dir) {
-  const h = crypto.createHash('sha256');
-  const walk = (d, rel) => {
-    let list = [];
-    try { list = fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)); } catch { return; }
-    for (const e of list) {
-      if (e.name === 'node_modules' || e.name === '.git') continue;
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(path.join(d, e.name), r);
-      else if (e.isFile()) { h.update(r); h.update('\0'); try { h.update(fs.readFileSync(path.join(d, e.name))); } catch { /* unreadable */ } h.update('\0'); }
-    }
-  };
-  walk(dir, '');
-  return h.digest('hex');
-}
-let updating = null; // one update at a time: a second click waits for the first
-// The MCP updates that download something (and so show on the download bar).
-const MCP_DOWNLOADING = new Set(['npx', 'uvx', 'docker', 'npm-global', 'uv-tool', 'pipx']);
-// Every result says what happened: ok, from → version, upToDate (already the newest), restarted (only started again:
-// nothing to look up), online (runs on its own server), skipped/error.
-async function updateAll(ws, { downloads = false } = {}) {
-  if (updating) return updating;
-  updating = (async () => {
-    const plan = updatePlan(ws);
-    const plugins = [];
-    for (const p of plan.plugins) {
-      if (!p.canUpdate) { plugins.push({ name: p.name, ok: false, skipped: true, error: p.source ? 'its source is gone' : 'installed without a source' }); continue; }
-      if (p.download && !downloads) { plugins.push({ name: p.name, ok: false, skipped: true, error: 'needs a download' }); continue; }
-      let got = null;
-      try {
-        got = await fetchSource(p.source, { label: p.name });
-        const pv = pluginReg.preview(got.dir);
-        if (pv.name !== p.name) throw new Error(`its source now holds "${pv.name}"`);
-        const was = pluginReg.list().find((x) => x.name === p.name);
-        // The same files as the copy here: nothing to install.
-        if (was && fs.existsSync(was.dir) && folderHash(got.dir) === folderHash(was.dir)) { plugins.push({ name: p.name, ok: true, from: p.version, version: pv.version || p.version, upToDate: true }); continue; }
-        await pluginReg.install(got.dir, { source: p.source, market: was?.market || '' });
-        if (was?.enabled === false) pluginReg.setEnabled(p.name, false);
-        plugins.push({ name: p.name, ok: true, from: p.version, version: pv.version || '' });
-      } catch (e) { plugins.push({ name: p.name, ok: false, error: e.message }); }
-      finally { await got?.cleanup?.(); }
-    }
-    pluginsChanged();
-    stopMcp(); // every server starts again with its new files and settings
-    // Code intelligence first, so CodeGraph's MCP server starts again as the new version.
-    const codeTools = !plan.codeTools.length ? [] : downloads ? await updateCodeTools(DATA).catch((e) => plan.codeTools.map((t) => ({ name: t.name, ok: false, error: e.message })))
-      : plan.codeTools.map((t) => ({ id: t.id, name: t.name, ok: false, skipped: true, error: 'needs a download' }));
-    let rea = null;
-    if (codeTools.some((t) => t.id === 'rea' && t.ok && !t.upToDate)) await reaToolList(true).catch(() => null); // its new tools
-    if (plan.rea) {
-      stopRea();
-      const prep = plan.reaHow === 'npm-global' && downloads ? await withDownload({ name: 'REA', kind: 'mcp', from: 'npm', step: 'update' }, async (d) => {
-        const x = await prepareMcpUpdate({}, { how: 'npm-global', name: 'rea-agents' });
-        if (x.error) d.fail(x.error);
-        return x;
-      }) : null;
-      const r = await reaToolList(true).catch((e) => ({ found: false, error: e.message, tools: [] }));
-      const started = r.found && !r.error;
-      rea = prep ? { ok: started && !prep.error, from: prep.from, version: r.version || prep.version, upToDate: prep.upToDate, tools: r.tools.length, error: prep.error || r.error || '' }
-        : plan.reaHow === 'npm-global' ? { ok: false, skipped: true, error: 'needs a download', tools: r.tools.length }
-          : { ok: started, restarted: true, version: r.version || '', tools: r.tools.length, error: r.error || '' };
-    }
-    // Each server: looked up and made ready for its newest version (when it has one to look up), then restarted by name
-    // (all at once), so a server whose start would download is not started without the OK.
-    const mcp = await Promise.all(plan.mcp.map(async (s) => {
-      if (s.builtIn === 'codegraph' && codeTools.some((t) => t.id === 'codegraph')) {
-        await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => null);
-        return { name: s.label, builtIn: s.builtIn, ok: true, hidden: true }; // listed once, as the program
-      }
-      if ((s.download || s.looksUp) && !downloads) return { name: s.label, ok: false, skipped: true, error: 'needs a download' };
-      const status = listMcpServers(settings, ws || '').find((x) => x.name === s.name) || {};
-      // On the download bar when its update downloads: from the look-up until it has started again (npx downloads then).
-      const kind = mcpUpdateKind(status);
-      const bar = MCP_DOWNLOADING.has(kind.how) && !kind.pinned ? beginDownload({ name: s.label || s.name, kind: 'mcp', from: kind.how, step: 'update' }) : null;
-      try {
-        const prep = await prepareMcpUpdate(status, kind);
-        const x = (await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => ({ servers: [] }))).servers[0];
-        if (!x) { bar?.fail('not found'); return { name: s.label, ok: false, error: 'not found' }; }
-        const started = !!x.toolDefs?.length;
-        const done = finishMcpUpdate(prep, x);
-        const { how, from, version, upToDate, restarted, online, pinned } = done;
-        const out = { name: mcpLabel(x), builtIn: x.builtIn || '', how, from, version: version || x.version || '', upToDate, restarted, online, pinned, tools: x.toolDefs?.length || 0,
-          ok: started && !done.error, error: done.error || (started ? '' : redactKeys(x.error || x.state || '')) };
-        if (out.ok) bar?.done(); else bar?.fail(out.error || 'did not start');
-        return out;
-      } finally { bar?.fail('stopped'); } // only when something above threw: an ended entry stays as it is
-    }));
-    return { plugins, mcp: mcp.filter((x) => !x.hidden), rea, codeTools };
-  })();
-  try { return await updating; } finally { updating = null; }
-}
+// The tools Comedy Harness installed, updated in one go, moved out of server.js: lib/updateall.js
+const { updateAll } = createUpdateAll({
+  DATA, mcpLabel, pluginReg, pluginsChanged, reaToolList, redactKeys, updatePlan,
+  live: { get settings() { return settings; } },
+});
 
 // A failed tool call in one clear line: a path that does not exist gets the closest files in the working folder
 // (gemma4:e4b looked for lib/calc.js when calc.js was at the top).
@@ -3873,7 +3402,6 @@ const tools = {
     await fsp.writeFile(file, full, 'utf8');
     return `${taken ? 'Replaced' : 'Created'} the guide “${slug}” at ${file}. It is now in Customizations, and find_guide finds it.`;
   },
-
 
   // Files by their name (lib/findfiles.js), and what is inside them (lib/searchfiles.js: ripgrep when this PC has it).
   async find_files(args, ws) {
@@ -4992,67 +4520,10 @@ async function ollamaUnload(name) {
   return { ok: true, model };
 }
 
-// Every model Comedy Harness can use right now, as one list: the Ollama models on this PC, then each cloud provider
-// that has a key (its own list, or the built-in one when it can't list; plus models typed in by hand), the same as
-// the app's model menu (public/app.js providerModels). For `comedy models` and the ACP agent's model picker, so an
-// IDE offers the same models as the app. current: what a new chat starts with (the CLI's choice too).
-async function modelCatalog({ timeout = 8000 } = {}) {
-  const errors = {};
-  const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timed out')), ms); })]).finally(() => clearTimeout(t)); };
-  const local = (async () => {
-    const r = await ollamaModels({ timeout: Math.min(timeout, 4000) });
-    if (!r.ok) { errors.ollama = r.error; return []; }
-    return r.models.map((x) => ({
-      provider: 'ollama',
-      providerName: 'Ollama',
-      name: x.name,
-      label: x.name,
-      info: [x.params, x.quant].filter(Boolean).join(' · '),
-      size: x.size,
-      loaded: x.loaded,
-    }));
-  })();
-  // Model servers on this PC besides Ollama (lib/localengines.js).
-  const engines = within(localEngines(), Math.min(timeout, 3000)).then((r) => (r.models || []).map((x) => ({ provider: x.provider, providerName: x.providerName, name: x.name, label: x.label, info: x.info, local: true })), () => []);
-  const provs = Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || settings.oauthTokens?.[p.id]?.access_token || (p.keyOptional && settings.providerUrls?.[p.id]));
-  const clouds = await Promise.all(provs.map(async (p) => {
-    let found = [];
-    const t = cloudTarget(p.id);
-    if (!t.error && p.discover !== false) { try { found = await within(discoverModels(t), timeout); } catch (e) { errors[p.id] = e.message; } }
-    const known = new Map((p.models || []).map((x) => [x.id, x]));
-    const listed = new Set(found.map((x) => x.id));
-    // Models typed in by hand, then the hand-picked ones the provider still lists, then the rest of its list: a
-    // client that shows only so many (T3 Code keeps 256) gets the useful ones first.
-    const order = [...(settings.extraModels?.[p.id] || []).map((id) => ({ id })), ...(found.length ? (p.models || []).filter((x) => listed.has(x.id)) : []), ...(found.length ? found : p.models || [])];
-    const seen = new Set(); const out = [];
-    for (const x of order) {
-      if (!x?.id || seen.has(x.id)) continue;
-      seen.add(x.id);
-      const f = found.find((y) => y.id === x.id);
-      out.push({ provider: p.id, providerName: p.name, name: x.id, label: known.get(x.id)?.name || f?.name || x.name || x.id });
-    }
-    return out;
-  }));
-  const physical = [...await local, ...await engines, ...clouds.flat()];
-  const virtuals = physical.length ? virtualModelsFromSettings(settings).map((v) => ({ provider: v.provider, providerName: 'Auto Router', name: v.name, label: v.label, virtual: true })) : [];
-  const models = [...virtuals, ...physical];
-  const ref = (m) => (m?.provider && m?.name ? `${m.provider}:${m.name}` : '');
-  const current = ref(settings.lastModel) || ref(settings.defaultModel) || ref(physical[0]);
-  // The models of the newest chats (each chat file names its model near the start), most recent first.
-  const recent = [];
-  try {
-    const files = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => { try { return [f, fs.statSync(path.join(SESSIONS, f)).mtimeMs]; } catch { return [f, 0]; } }).sort((a, b) => b[1] - a[1]).slice(0, 40);
-    for (const [f] of files) {
-      let head = '';
-      try { const fd = fs.openSync(path.join(SESSIONS, f), 'r'); const b = Buffer.alloc(2048); const n = fs.readSync(fd, b, 0, 2048, 0); fs.closeSync(fd); head = b.toString('utf8', 0, n); } catch { continue; }
-      const m = /"model":\{"provider":"([^"]+)","name":"([^"]+)"/.exec(head);
-      const r = m ? `${m[1]}:${m[2]}` : '';
-      if (r && !recent.includes(r)) recent.push(r);
-      if (recent.length >= 12) break;
-    }
-  } catch { /* no chats yet */ }
-  return { current, effort: settings.think || 'on', models, recent, errors };
-}
+// The models of the app’s menu, for the terminal and for code editors, moved out of server.js: lib/modelmenu.js
+const { modelCatalog } = createModelMenu({
+  SESSIONS, cloudTarget, discoverModels, localEngines, ollamaModels, live: { get settings() { return settings; } },
+});
 
 // ---------------------------------------------------------------- http helpers
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -6963,100 +6434,6 @@ async function handleApi(req, res, url) {
   return send(res, 404, { error: 'unknown endpoint' });
 }
 
-async function inspectArtifactQuick(targetPath) {
-  if (!targetPath) throw new Error('File path is required');
-  const full = path.resolve(String(targetPath).trim());
-  const st = await fsp.stat(full);
-  if (!st.isFile()) throw new Error('Target path is not a file');
-
-  const fd = await fsp.open(full, 'r');
-  let head = Buffer.alloc(Math.min(4096, st.size));
-  await fd.read(head, 0, head.length, 0);
-
-  let format = 'unknown';
-  let details = {};
-  if (head.slice(0, 2).toString('ascii') === 'MZ') format = 'PE executable (Windows)';
-  else if (head.slice(0, 4).toString('hex') === '7f454c46') format = 'ELF binary (Linux)';
-  else if (['cffaedfe', 'cefaedfe', 'cafebabe'].includes(head.slice(0, 4).toString('hex'))) format = 'Mach-O / Universal binary (macOS)';
-  else if (head.slice(0, 4).toString('hex') === '504b0304') format = 'ZIP / APK / Archive';
-  else if (full.toLowerCase().endsWith('.asar') && head.length >= 16) {
-    try {
-      const jsonLen = head.readUInt32LE(12);
-      if (jsonLen > 2 && jsonLen < 20_000_000) {
-        const hdrBuf = Buffer.alloc(Math.min(jsonLen, st.size - 16));
-        await fd.read(hdrBuf, 0, hdrBuf.length, 16);
-        const tree = JSON.parse(hdrBuf.toString('utf8').replace(/\0+$/, ''));
-        const files = [];
-        const walkTree = (node, prefix = '') => {
-          if (files.length >= 200 || !node?.files) return;
-          for (const [k, v] of Object.entries(node.files)) {
-            const p = prefix ? `${prefix}/${k}` : k;
-            if (v.files) walkTree(v, p);
-            else files.push(p);
-          }
-        };
-        walkTree(tree);
-        format = 'Electron ASAR archive';
-        details.topEntries = files.slice(0, 60);
-      }
-    } catch { /* not standard asar header */ }
-  }
-
-  // Scan bounded tail/slices for Bun standalone marker or URL strings cleanly without loading huge files blindly
-  let isBun = false;
-  const bunModules = [];
-  const urls = [];
-  const urlSeen = new Set();
-  const maxScan = Math.min(st.size, 32 * 1024 * 1024);
-  const scanOffset = Math.max(0, st.size - maxScan);
-  if (st.size <= 300 * 1024 * 1024) {
-    const chunk = Buffer.alloc(Math.min(st.size, 8 * 1024 * 1024));
-    // Check tail first for Bun marker
-    const tailSize = Math.min(st.size, 65536);
-    const tail = Buffer.alloc(tailSize);
-    await fd.read(tail, 0, tailSize, st.size - tailSize);
-    if (tail.includes(Buffer.from('---- Bun! ----'))) isBun = true;
-
-    const readSize = Math.min(maxScan, 16 * 1024 * 1024);
-    const buf = Buffer.alloc(readSize);
-    await fd.read(buf, 0, readSize, scanOffset);
-    const str = buf.toString('latin1');
-    if (str.includes('---- Bun! ----')) isBun = true;
-    for (const m of str.matchAll(/B:\/~BUN\/root\/[A-Za-z0-9_.\-/]{1,80}/g)) {
-      if (bunModules.length < 40 && !bunModules.includes(m[0])) bunModules.push(m[0]);
-    }
-    for (const m of str.matchAll(/https?:\/\/[A-Za-z0-9._\-:/?=&%]{4,100}/g)) {
-      if (urls.length < 25 && !urlSeen.has(m[0])) { urlSeen.add(m[0]); urls.push(m[0]); }
-    }
-    void chunk;
-  }
-  await fd.close();
-  if (isBun) format = `${format} + Bun Standalone (~BUN)`;
-
-  // Hash up to 160MB files quickly
-  let sha256 = '';
-  if (st.size <= 160 * 1024 * 1024) {
-    const hash = crypto.createHash('sha256');
-    await new Promise((resolve, reject) => {
-      const rs = fs.createReadStream(full);
-      rs.on('data', (d) => hash.update(d));
-      rs.on('end', () => { sha256 = hash.digest('hex'); resolve(); });
-      rs.on('error', reject);
-    });
-  }
-
-  return {
-    path: full,
-    size: st.size,
-    sha256: sha256 || '(skipped >160MB)',
-    format,
-    isBun,
-    bunModules,
-    urls,
-    ...details,
-  };
-}
-
 // The page's Content-Security-Policy: scripts only from Comedy Harness itself (plus the two small inline scripts in
 // index.html, by their hash), no plugins, no <base>, nothing the page fetches from or sends to another site, and
 // frames only from the read-only preview server (HTML artifacts and built pages: their own scripts run there, on
@@ -7098,86 +6475,12 @@ async function serveStatic(req, res, url) {
 }
 
 // ---------------------------------------------------------------- previews of pages the AI builds
-// A plain HTML/CSS/JS page needs no web server to be checked. Models reached for "npx http-server" (a download the
-// user then had to deny), because web_fetch and web_interact open http addresses only. So Comedy Harness serves the
-// chat's folder itself: read only, at http://127.0.0.1:<port>/<token>/…, on a port of its own, never the app's (a
-// page served from the app's address could call the app's API). The token is random per folder and per run; dotfiles
-// (.env, .git) and anything outside the folder are never served.
-const PREVIEW_MIME = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.webm': 'video/webm',
-  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.map': 'application/json; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.csv': 'text/csv; charset=utf-8' };
-const previewTokens = new Map(); const previewFolders = new Map(); // token -> folder, folder key -> token
-let previewPort = 0; let previewStarting = null;
-function startPreviewServer() {
-  if (previewPort) return Promise.resolve(previewPort);
-  previewStarting ||= new Promise((resolve, reject) => {
-    const srv = http.createServer(async (req, res) => {
-      const deny = (code, text) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' }); res.end(text); };
-      if (!['GET', 'HEAD'].includes(req.method)) return deny(405, 'Read only.');
-      let parts; try { parts = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).split('/').filter(Boolean); } catch { return deny(400, 'Bad address.'); }
-      // An HTML artifact, shown in the Artifacts tab from here: on this origin, not the app's, so its scripts run
-      // without the app's security policy and cannot reach the app (the frame is sandboxed too).
-      if (parts[0] === '~artifact') {
-        const view = artifactViews.get(parts[1] || '');
-        if (view == null) return deny(404, 'No such artifact.');
-        const html = typeof view === 'string' ? view : view.html;
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(typeof view === 'object' && view.csp ? { 'content-security-policy': view.csp } : {}) });
-        return res.end(req.method === 'HEAD' ? undefined : html);
-      }
-      const root = previewTokens.get(parts.shift() || '');
-      if (!root) return deny(404, 'No such preview.');
-      if (parts.some((p) => p.startsWith('.') || p === '..')) return deny(404, 'Not served.');
-      let file = path.resolve(root, ...parts);
-      try {
-        const real = await fsp.realpath(file); const realRoot = await fsp.realpath(root);
-        if (path.relative(realRoot, real).startsWith('..') || path.isAbsolute(path.relative(realRoot, real))) return deny(404, 'Not served.');
-        let st = await fsp.stat(real);
-        if (st.isDirectory()) { // a folder shows its index.html
-          if (!req.url.split('?')[0].endsWith('/')) { res.writeHead(301, { location: `${req.url.split('?')[0]}/` }); return res.end(); }
-          file = path.join(real, 'index.html'); st = await fsp.stat(file);
-        } else file = real;
-        if (st.size > 64 * 1024 * 1024) return deny(413, 'Too big to preview.');
-        res.writeHead(200, { 'content-type': PREVIEW_MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-        if (req.method === 'HEAD') return res.end();
-        fs.createReadStream(file).on('error', () => res.end()).pipe(res);
-      } catch { deny(404, 'Not found.'); }
-    });
-    srv.on('error', (e) => { previewStarting = null; reject(e); });
-    srv.listen(0, '127.0.0.1', () => { previewPort = srv.address().port; resolve(previewPort); });
-    srv.unref?.();
-  });
-  return previewStarting;
-}
-// HTML artifacts by the hash of their content (the newest 60), served by the preview server.
-const artifactViews = new Map();
-// csp: a content security policy for the page (an MCP App's page gets one; see mcpAppCsp).
-async function artifactUrl(html, csp = '') {
-  const key = crypto.createHash('sha1').update(`${csp}\n${html}`).digest('hex').slice(0, 20);
-  artifactViews.delete(key); artifactViews.set(key, csp ? { html: String(html), csp } : String(html));
-  while (artifactViews.size > 60) artifactViews.delete(artifactViews.keys().next().value);
-  // The desktop app shows it through its own comedy-art:// scheme (electron/desktop.js): no network port at all.
-  if (process.env.COMEDY_ART_SCHEME) return `comedy-art://${key}/`;
-  return `http://127.0.0.1:${await startPreviewServer()}/~artifact/${key}`;
-}
-// An MCP App's page may load and reach only the https origins it declared (its resource's _meta.ui.csp:
-// connectDomains, resourceDomains); no other site, no frames, no forms sent anywhere.
-function mcpAppCsp(csp) {
-  const list = (v) => (Array.isArray(v) ? v : []).map(String).filter((d) => /^https:\/\/[a-z0-9.*-]+(:\d+)?$/i.test(d)).slice(0, 20).join(' ');
-  const res = list(csp?.resourceDomains); const con = list(csp?.connectDomains);
-  return [`default-src 'none'`, `script-src 'unsafe-inline' ${res}`, `style-src 'unsafe-inline' ${res}`, `img-src data: blob: ${res}`, `font-src data: ${res}`, `media-src data: blob: ${res}`, `connect-src ${con || "'none'"}`, `frame-src 'none'`, `form-action 'none'`, `base-uri 'none'`].map((x) => x.trim()).join('; ');
-}
-// An artifact or tool page by its key, for electron/desktop.js's comedy-art:// scheme: { html, csp } or null.
-function artifactView(key) { const v = artifactViews.get(String(key || '')); return v == null ? null : typeof v === 'string' ? { html: v, csp: '' } : v; }
-// The address of a folder's preview (made on first use).
-export async function previewUrlFor(folder) {
-  const dir = path.resolve(String(folder || ''));
-  if (!folder || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('There is no folder to preview.');
-  const key = normalizePathKey(dir);
-  let token = previewFolders.get(key);
-  if (!token) { token = crypto.randomBytes(9).toString('base64url'); previewFolders.set(key, token); previewTokens.set(token, dir); }
-  return `http://127.0.0.1:${await startPreviewServer()}/${token}/`;
-}
+// The small server that shows pages and artifacts apart from the app, moved out of server.js: lib/previewsites.js
+const previewSitesParts = createPreviewSites({
+  normalizePathKey,
+});
+const { mcpAppCsp, artifactUrl, artifactView } = previewSitesParts;
+export const { previewUrlFor } = previewSitesParts;
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || HOST}`);
@@ -7536,59 +6839,11 @@ async function runAutomationNow(id, { wait = false } = {}) {
   });
   return wait ? finished : { ok: true };
 }
-async function setAutomationEnabled(id, enabled) {
-  const list = settings.automations || [];
-  const idx = list.findIndex((x) => x.id === id);
-  if (idx < 0) return null;
-  list[idx] = { ...list[idx], enabled: !!enabled, lastRun: Date.now() };
-  settings.automations = list;
-  await saveSettings();
-  syncWakeTask().catch(() => {});
-  return automationsView().find((x) => x.id === id) || list[idx];
-}
-async function deleteAutomation(id) {
-  const list = settings.automations || [];
-  const idx = list.findIndex((x) => x.id === id);
-  if (idx < 0) return null;
-  const [removed] = list.splice(idx, 1);
-  settings.automations = list;
-  await saveSettings();
-  syncWakeTask().catch(() => {});
-  return removed;
-}
-// While an automation runs in the desktop app, Windows is asked not to sleep (powerSaveBlocker).
-async function keepAwake() {
-  if (!process.versions.electron || process.type !== 'browser') return null;
-  try { const { powerSaveBlocker } = await import('electron'); const b = powerSaveBlocker.start('prevent-app-suspension'); return () => { try { powerSaveBlocker.stop(b); } catch { /* gone */ } }; } catch { return null; }
-}
-// Settings → Automations → "Wake the PC for automations" (automationWake): a Windows scheduled task of your own
-// (Task Scheduler\Comedy Harness\Automations, for your account only) wakes the PC at the next automation and starts
-// Comedy Harness, which then runs what is due. Updated whenever automations change; removed when there are none
-// or the setting is off.
-const WAKE_TASK = 'Comedy Harness Automations';
-async function syncWakeTask() {
-  if (process.platform !== 'win32') return { ok: false, error: 'Waking the PC is only set up on Windows.' };
-  if (process.env.COMEDY_WAKE_TASK === '0') return { ok: true, state: 'off', at: null }; // a test server: the task is one for the whole PC, so a throwaway copy must not touch it
-  const due = (settings.automations || []).filter((a) => a.enabled).map((a) => nextAutomationRun(a)).filter((t) => t && t > Date.now()).sort((a, b) => a - b)[0];
-  const want = !!settings.automationWake && !!due;
-  const launcher = process.versions.electron ? { exe: process.execPath, args: '--hidden-start' } : { exe: process.execPath, args: `"${path.join(ROOT, 'server.js')}"` };
-  const ps = want
-    ? `$a = New-ScheduledTaskAction -Execute '${launcher.exe.replace(/['\u2018-\u201b]/g, '$&$&')}' -Argument '${launcher.args.replace(/['\u2018-\u201b]/g, '$&$&')}'; $t = New-ScheduledTaskTrigger -Once -At ([DateTime]::Parse('${new Date(due - 60000).toISOString()}')); $s = New-ScheduledTaskSettingsSet -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable; Register-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -Action $a -Trigger $t -Settings $s -Description 'Starts Comedy Harness for its next automation (Settings: Wake the PC for automations).' -Force | Out-Null; 'set'`
-    : `if (Get-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -Confirm:$false; 'removed' } else { 'none' }`;
-  return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 30000 }, (err, out, errText) => resolve(err ? { ok: false, error: String(errText || err.message).trim().split('\n').pop() } : { ok: true, state: String(out).trim(), at: want ? due : null }));
-  });
-}
-function checkAutomationsNow() {
-  for (const a of settings.automations || []) {
-    if (!a?.enabled || autoRuns.has(a.id)) continue;
-    const t = nextAutomationRun(a);
-    if (t !== null && Date.now() >= t) runAutomationNow(a.id).catch(() => {});
-  }
-}
-function automationsView() {
-  return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), folderGone: automationFolderGone(a), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
-}
+// Automations: turning them on and off, keeping the PC awake for them, and the task that wakes it, moved out of server.js: lib/automationtimer.js
+const { syncWakeTask, automationsView, setAutomationEnabled, deleteAutomation, keepAwake, checkAutomationsNow } = createAutomationTimer({
+  ROOT, autoRuns, automationFolderGone, runAutomationNow, saveSettings,
+  live: { get settings() { return settings; } },
+});
 process.on('exit', () => { try { engineKeeper.leave(); } catch (e) { console.error(`[engines] not stopped: ${e.message}`); } runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)
