@@ -12155,7 +12155,7 @@ function renderLiveHint(s) {
   const run = state.running.get(s.id);
   const m = run && s.messages.find((x) => x.id === run.active);
   const live = m && liveStatus(s, m);
-  if (live) $('#hint-text').textContent = `${live[0]}${live[1] ? ` ${live[1]}` : ''}… · Esc to stop`;
+  if (live) $('#hint-text').textContent = `${trUi(live[0])}${live[1] ? ` ${trUi(live[1])}` : ''}… · Esc to stop`;
 }
 
 // Copy picture, Save picture and Copy link address: the same in the picture viewer and the right-click menu.
