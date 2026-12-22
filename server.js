@@ -57,8 +57,14 @@ import { projectDocs, folderDocsHint } from './lib/projectdocs.js';
 import { scanTree, skipDirReason, LARGE_FILE, fmtSize } from './lib/scan.js';
 import { findHere } from './lib/findfiles.js';
 import { searchHere } from './lib/searchfiles.js';
-import { planEdit, editedSnippet, rewriteShare, applyHunks, droppedUses, droppedNote } from './lib/edit.js';
-import { observe, markCreated, freshness, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
+import { planEdit, editedSnippet, rewriteShare, droppedUses, droppedNote } from './lib/edit.js';
+import { planPatch, runSteps } from './lib/patch.js';
+import { decodeText, encodeLike, formatNote } from './lib/textfile.js'; // text files in the format they are saved in
+import { numberedLines } from './lib/readlines.js';
+import { isDocument, readDocumentText } from './lib/docread.js';
+import { notText } from './lib/filekind.js';
+import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
+import { observe, markCreated, freshness, unseen, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
 import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './lib/shellfix.js';
 import { unifiedDiff } from './lib/diff.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
@@ -77,7 +83,8 @@ import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.j
 import { keepRelevant, recallChats, recallChatsMulti, recallTerms, relevance, formatChatWindow } from './public/textrules.js';
 import { parseRecallDates, dateBound } from './public/recalldates.js';
 import { createRecallEmbed } from './lib/recallembed.js';
-import { SEARCH_UA, pageFetch, createWebSearch } from './lib/websearch.js';
+import { SEARCH_UA, createWebSearch } from './lib/websearch.js';
+import { openAddress, readAnswer } from './lib/webread.js'; // what an address answers: web_fetch and http_request
 import { htmlToRichPage, createBrowserEngine, wordsIn } from './lib/browserengine.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp, findOnPath } from './lib/lsp.js';
@@ -176,6 +183,13 @@ offerOwnNode(); // its own Node.js, npm and npx for what it starts, on a PC that
 useReaPath(() => settings?.reaPath || '');
 const SESSIONS = path.join(DATA, 'sessions');
 const scratchDirFor = (id) => scratchDir(DATA, id); // a chat's scratchpad (lib/workfolders.js)
+// A picture or a database from the web, kept in the chat's scratchpad: the tools for those take a file.
+async function keepWebFile(got, r, ctx) {
+  if (!got.keep || r.cut || r.status >= 400) return '';
+  const dir = path.join(scratchDirFor(ctx?.sessionId || 'cli'), 'downloads'); await fsp.mkdir(dir, { recursive: true });
+  const file = path.join(dir, got.name.replace(/[<>:"|?*\x00-\x1f]/g, '_').slice(-120)); await fsp.writeFile(file, r.buf);
+  return `\nIt is saved for this chat as ${file}: give that as path.`;
+}
 const running = createRunning(path.join(DATA, 'running')); // which models run where right now (lib/runningjobs.js)
 // sleep_timer (lib/sleeper.js): the model sleeps while a background task finishes; how long each command usually
 // takes is remembered in <data>/waits.json, so the next first timer is about right.
@@ -1476,10 +1490,21 @@ function resolveIn(ws, p) {
   if (p.startsWith('~')) p = path.join(os.homedir(), p.slice(1));
   return path.resolve(base, p);
 }
-function isBinary(buf) {
-  const n = Math.min(buf.length, 8000);
-  for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
-  return false;
+// A text file's text and format, for the tools that change part of it.
+async function textOf(file, p) { const buf = await fsp.readFile(file); const d = decodeText(buf); if (!d) throw new Error(notText(p, buf)); return d; }
+// A file that is not UTF-8 says so on its change: the project's formatter reads and writes UTF-8 only.
+const sameFormat = (change, like) => (like?.enc && like.enc !== 'utf8' ? { ...change, encoding: like.enc } : change);
+// One file under two names (Readme.md and README.md on Windows and macOS).
+async function sameFile(a, b) {
+  if (a.toLowerCase() !== b.toLowerCase()) return false;
+  try { const [x, y] = await Promise.all([a, b].map((f) => fsp.stat(f, { bigint: true }))); return x.ino === y.ino && x.dev === y.dev; } catch { return false; }
+}
+// Moved as it is: its bytes, date and rights stay. To another drive: copied, then the old one goes.
+async function moveFile(from, to) {
+  try { await fsp.rename(from, to); } catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    await fsp.cp(from, to, { recursive: true, preserveTimestamps: true, errorOnExist: true, force: false }); await fsp.rm(from, { recursive: true, force: true });
+  }
 }
 // A path written with nothing in it that names a folder, not a file: it ends in a slash, or it has no extension and
 // is not a dotfile or a well-known extensionless file (Makefile, Dockerfile, LICENSE…).
@@ -1863,6 +1888,7 @@ function commandPolicy(command, ws, ctx = {}) {
 const svgLook = (p, text) => (/\.svg$/i.test(String(p)) && /<svg[\s>]/i.test(text) ? `\nThis is a drawing, so look at it: create_image with source "${p}" and path "scratchpad/look.png". (create_image with source and changes edits it and shows it in one step.)` : '');
 const FILE_WRITE_TOOLS = new Set(['write_file', 'edit_file', 'multi_edit', 'package_app', 'notebook_edit']);
 const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette']);
+const patchPaths = (patch) => [...String(patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => (m[1] || m[2] || m[3]).trim()).filter((p) => p !== '/dev/null');
 function pathPolicy(toolName, args, ws, ctx = {}) {
   if (policyFor(ws, ctx.preset).preset !== 'sandbox' || !ws) return '';
   const remote = parseRemote(ws);
@@ -1882,6 +1908,8 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
   const wsl = parseWsl(ws);
   if (wsl) {
     const p = args?.path || '.';
+    const outside = toolName === 'apply_patch' ? patchPaths(args?.patch).find((fp) => !wslInside(wsl, fp)) : '';
+    if (outside) return `Sandbox: ${outside} is outside the WSL environment's folder (${wsl.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.`;
     return (FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !wslInside(wsl, p) ? `Sandbox: ${p} is outside the WSL environment's folder (${wsl.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.` : '';
   }
   const docker = parseDocker(ws);
@@ -2103,6 +2131,15 @@ function killProcessTree(child, { wait = false } = {}) {
   } catch { /* ignore */ }
 }
 
+const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g; // terminal colour codes
+// The folder a command runs in: the working folder, or the one it asks for. In the Sandbox preset only inside the project.
+function commandFolder(ws, folder, sandboxed) {
+  if (!folder) return resolveIn(ws, '.');
+  const dir = resolveIn(ws, String(folder)); let st = null; try { st = fs.statSync(dir); } catch { /* below */ }
+  if (!st?.isDirectory()) throw new Error(`cwd "${folder}" is ${st ? 'a file, not a folder' : 'not there'}. The command was not run.`);
+  if (sandboxed && !insideDir(resolveIn(ws, '.'), dir)) throw new Error(`Sandbox: ${dir} is outside the working folder, and commands in this chat run inside it.`);
+  return dir;
+}
 // Programs that keep running: a server-looking command, or output that says one is up (see run_command).
 const SERVER_CMD = /^\s*(?:(?:node|nodemon|bun|deno(?:\s+run)?)\s+(?!-e\b|-p\b|--eval|--print|-v\b|--version|--check|-c\b|--test)\S+|(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:start|dev|serve|preview|watch)\b|npx\s+(?:serve|http-server|live-server|vite|next\s+dev|nodemon)\b|(?:vite|next\s+dev|http-server|live-server|serve)\b|python3?\s+(?:-m\s+(?:http\.server|flask|uvicorn)|\S+\.py\b)|py\s+\S+\.py\b|(?:flask\s+run|uvicorn|gunicorn|php\s+-S|dotnet\s+run|go\s+run|cargo\s+run)\b|(?:Start-Process|start)\s)/i;
 const SERVER_UP = /\b(listening|listen(?:ing)? on|running (?:at|on)|server (?:started|running|is running|ready|listening)|started (?:server|on)|ready in|ready on|compiled successfully|serving (?:at|on|http)|available on|press ctrl\+c)\b/i;
@@ -2124,12 +2161,12 @@ function adoptTask(child, command, cwd, sessionId, initial = '', id) {
   };
   backgroundTasks.set(entry.id, entry);
   publishEvent('task.started', { sessionId: entry.sessionId || '', id: entry.id, command: String(command).slice(0, 200) });
-  const appendOut = (chunk) => {
-    entry.output += chunk.toString('utf8');
-    if (entry.output.length > 100_000) entry.output = entry.output.slice(-90_000);
-  };
-  child.stdout?.on('data', appendOut);
-  child.stderr?.on('data', appendOut);
+  const appendOut = () => { const read = textDecoder(); return (chunk) => { // (one decoder per stream: a letter can arrive in two pieces)
+    entry.output += read(chunk);
+    if (entry.output.length > 100_000) { entry.dropped = (entry.dropped || 0) + entry.output.length - 90_000; entry.output = entry.output.slice(-90_000); }
+  }; };
+  child.stdout?.on('data', appendOut());
+  child.stderr?.on('data', appendOut());
   child.on('error', (err) => {
     entry.output += `\n[error: ${err.message}]`;
     entry.status = 'error';
@@ -2148,7 +2185,16 @@ function adoptTask(child, command, cwd, sessionId, initial = '', id) {
   return entry;
 }
 
-async function runManageTask({ action = 'list', task_id, command, input, cwd: customCwd }, ws, sessionId, { sandbox = false } = {}) {
+// The newest part of a task's log; earlier: 1, 2, … go back from there. Cut where a line starts.
+const TASK_PAGE = 8000;
+function taskLog(t, earlier = 0) {
+  const all = t.output || ''; const page = Math.max(0, Math.round(Number(earlier)) || 0); if (!all) return '(no output yet)';
+  const end = all.length - page * TASK_PAGE; if (end <= 0) return `(There is nothing that early: the log kept here has ${Math.ceil(all.length / TASK_PAGE)} part${all.length > TASK_PAGE ? 's' : ''}, 0 is the newest.)`;
+  let from = Math.max(0, end - TASK_PAGE); if (from > 0) { const nl = all.indexOf('\n', from); if (nl >= 0 && nl < from + 500) from = nl + 1; }
+  const before = from + (t.dropped || 0);
+  return `${before ? `[${before.toLocaleString('en-US')} earlier characters${from > 0 ? `: ask with earlier ${page + 1}` : ' are no longer kept'}]\n` : ''}${all.slice(from, end)}${page ? `\n[newer output follows: earlier ${page - 1}]` : ''}`;
+}
+async function runManageTask({ action = 'list', task_id, command, input, cwd: customCwd, earlier, timeout_seconds }, ws, sessionId, { sandbox = false } = {}) {
   if (action === 'start') {
     if (!command) throw new Error('command is required to start a background task');
     const cwd = resolveIn(ws, customCwd || '.');
@@ -2165,10 +2211,12 @@ async function runManageTask({ action = 'list', task_id, command, input, cwd: cu
     const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: taskEnv, detached: !isWin }), wrapped);
     const entry = adoptTask(child, command, cwd, sessionId, '', task_id);
     const id = entry.id;
+    const limit = Math.min(Number(timeout_seconds) || 0, 7 * 86400);
+    if (limit > 0) { const timer = setTimeout(() => { if (entry.status !== 'running') return; entry.output += `\n[stopped: its time limit of ${limit} s was reached]`; entry.status = 'killed'; entry.completedAt = Date.now(); killProcessTree(child); }, limit * 1000); timer.unref?.(); child.once('close', () => clearTimeout(timer)); }
     // Wait briefly so immediate startup output or syntax errors appear right away.
     await new Promise((r) => setTimeout(r, 450));
     return {
-      text: `Started background task ${id} (pid=${entry.pid || '?'}, status=${entry.status})\nCWD: ${cwd}\n${entry.output ? `Initial output:\n${clip(entry.output, 2000)}` : '(no immediate output yet)'}`,
+      text: `Started background task ${id} (pid=${entry.pid || '?'}, status=${entry.status})\nCWD: ${cwd}\n${limit > 0 ? `Stops by itself after ${limit} s.\n` : ''}${entry.output ? `Initial output:\n${clipEnds(entry.output, 2000)}` : '(no immediate output yet)'}`,
       meta: { task: sanitizeTask(entry), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
     };
   }
@@ -2183,7 +2231,7 @@ async function runManageTask({ action = 'list', task_id, command, input, cwd: cu
   if (!t) throw new Error(`Task "${task_id}" not found`);
   if (action === 'status') {
     return {
-      text: `Task ${t.id} [${t.status}] exit=${t.exitCode ?? '-'}\nCommand: ${t.command}\n\n${clip(t.output || '(no output yet)', 8000)}`,
+      text: `Task ${t.id} [${t.status}] exit=${t.exitCode ?? '-'}\nCommand: ${t.command}\n\n${taskLog(t, earlier)}`,
       meta: { task: sanitizeTask(t), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
     };
   }
@@ -2722,14 +2770,14 @@ function remoteFor(ws, sandboxed = false) {
   const worker = settings.sshPersistent !== false
     ? async () => { const env = await sshAskpass.env().catch(() => null); return defaultSshPool.get(r, { envVars, askpass: env ? { env } : null }); }
     : null;
-  return remoteTools(r, { run, worker, sandbox: sandboxed, planEdit, applyHunks, observe, freshness, markCreated, clip });
+  return remoteTools(r, { run, worker, sandbox: sandboxed, planEdit, observe, freshness, markCreated, unseen, clip });
 }
 function wslFor(ws, sandboxed = false) {
   const r = parseWsl(ws);
   if (!r) return null;
   const activeEnv = sandboxed ? null : findEnvironmentForWorkspace(settings.environments, ws);
   const run = (script, opts = {}) => wslRun(r, script, { ...opts, envVars: activeEnv?.envVars || {} });
-  return wslTools(r, { run, planEdit, observe, freshness, markCreated, clip });
+  return wslTools(r, { run, planEdit, observe, freshness, markCreated, unseen, clip });
 }
 function dockerFor(ws, sandboxed = false) {
   const r = parseDocker(ws);
@@ -2748,7 +2796,7 @@ function dockerFor(ws, sandboxed = false) {
   };
   const envVars = sandboxed ? {} : safeContainerEnv(activeEnv?.envVars || {});
   const run = (script, opts = {}) => dockerRun(spec, script, { ...opts, envVars: { ...envVars, ...(opts.envVars || {}) }, autoEnsure: !!spec.image });
-  return dockerTools(spec, { run, planEdit, applyHunks, observe, freshness, markCreated, clip });
+  return dockerTools(spec, { run, planEdit, observe, freshness, markCreated, unseen, clip });
 }
 const channelNotes = new Map(); // folder -> [notes]
 // What the model is told about the built-in CodeGraph in an indexed project (its own instructions are ~6.7k chars).
@@ -3190,9 +3238,11 @@ function finishToolOutput(toolName, args, raw, ws, sessionId) {
       const file = path.join(dir, `${toolName}-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`);
       fs.writeFileSync(file, text, 'utf8');
       const lines = text.split('\n').length;
-      text = `${text.slice(0, 12000)}\n\n…[${(text.length - 16000).toLocaleString('en-US')} characters not shown. The full output (${lines.toLocaleString('en-US')} lines) is saved in ${file}. Read parts of it with read_file (offset and limit) or find what you need with search_files on that file.]…\n\n${text.slice(-4000)}`;
-    } catch { text = clip(text); }
+      const [head, tail] = toolName === 'run_command' || toolName === 'manage_task' ? [8000, 8000] : [12000, 4000]; // a command's end counts as much as its start
+      text = `${text.slice(0, head)}\n\n…[${(text.length - head - tail).toLocaleString('en-US')} characters not shown. The full output (${lines.toLocaleString('en-US')} lines) is saved in ${file}. Read parts of it with read_file (offset and limit) or find what you need with search_files on that file.]…\n\n${text.slice(-tail)}`;
+    } catch { /* below */ }
   }
+  if (toolName === 'run_command') text = clipEnds(text, MAX_OUT); // no folder to save it in
   const touched = ['list_dir', 'read_file', 'write_file', 'edit_file', 'multi_edit', 'search_files', 'find_files'].includes(toolName) ? (args?.path || (toolName === 'list_dir' ? '.' : '')) : '';
   if (touched) text += (workspaceTrusted(ws) ? folderRules(sessionId, ws, touched, rulesOf(ws).filter((r) => r.paths)) : '') + skillPathHints(sessionId, ws, touched) + docsHint(sessionId, ws, touched);
   return text;
@@ -3254,7 +3304,6 @@ function namedFiles(ws, text) {
 const namedFilesNote = (list) => (list.length ? `[In the working folder: ${list.map((f) => (f.paths.length === 1 && f.paths[0] === f.name ? f.name : `${f.name} (${f.paths.join(', ')})`)).join('; ')}. When the user names ${list.length === 1 ? 'this file' : 'these files'}, they mean ${list.length === 1 ? 'it' : 'them'}, not a library, package or website with the same name: read ${list.length === 1 ? 'it' : 'them'} with read_file instead of searching the web.]` : '');
 
 // ---------------------------------------------------------------- documents and notebooks for the file tools
-const DOC_EXT = new Set(['.pdf', '.docx', '.pptx', '.xlsx', '.odt', '.odp', '.ods']);
 // A Jupyter notebook as numbered cells (code with its language, Markdown, the text of each output), so a model can
 // read it and change one cell with notebook_edit instead of rewriting the JSON.
 const cellSource = (c) => (Array.isArray(c?.source) ? c.source.join('') : String(c?.source ?? ''));
@@ -3289,36 +3338,31 @@ const tools = {
   },
 
   // A big file is read in parts: without a limit, a file over 1 MB shows its first 300 lines and how to read on.
-  async read_file({ path: p, offset = 1, limit }, ws, ctx) {
+  // Documents are read as their text (lib/docread.js: some pages, slides or one sheet too), a notebook as its cells.
+  async read_file(args = {}, ws, ctx) {
+    const { path: p, offset, limit } = args;
     const file = resolveIn(ws, p);
     const st = await fsp.stat(file);
     if (st.isDirectory()) throw new Error(`${file} is a folder. Use list_dir to see what is in it.`);
     if (st.size > 50_000_000) throw new Error(`File is ${fmtSize(st.size)}: too large to read. Search it with search_files instead.`);
     const buf = await fsp.readFile(file);
-    // Documents are read as their text (lib/extract.js, the same reader as attachments), a notebook as its cells.
     const ext = path.extname(file).toLowerCase();
-    if (DOC_EXT.has(ext)) {
-      const { text } = await readDocument(path.basename(file), buf, { pictures: 0 });
-      if (!String(text || '').trim()) throw new Error(`No text could be read from ${path.basename(file)} (it may be scanned pictures; read_image_text reads text in images).`);
-      return clip(`(${fmtSize(st.size)} ${ext.slice(1).toUpperCase()} file, its text:)\n${text}`);
+    if (isDocument(file)) {
+      const d = await readDocumentText(path.basename(file), buf, args);
+      return `(${fmtSize(st.size)} ${ext.slice(1).toUpperCase()} file${d.head ? `, ${d.head}` : ''}, its text:)\n${d.text}`;
     }
+    const got = decodeText(buf); // UTF-8, UTF-16, or an older Windows format (lib/textfile.js)
+    if (!got) throw new Error(notText(p, buf, st.size));
     if (ext === '.ipynb') {
-      const shown = notebookText(buf.toString('utf8'));
-      if (shown) { observe(ctx?.sessionId, file, buf.toString('utf8')); return clip(shown); }
+      const shown = notebookText(got.text);
+      if (shown) { observe(ctx?.sessionId, file, got.text); return clip(shown); }
     }
-    if (isBinary(buf)) throw new Error('File looks binary; not shown.');
-    const whole = buf.toString('utf8');
-    observe(ctx?.sessionId, file, whole); // seen: it may now be overwritten or changed by line number (lib/guard.js)
-    const lines = whole.split(/\r?\n/);
     const big = st.size > LARGE_FILE;
-    const want = Number(limit) || (big ? 300 : 2000);
-    const start = Math.max(1, Number(offset) || 1);
-    const slice = lines.slice(start - 1, start - 1 + want);
-    const body = slice.map((l, i) => `${String(start + i).padStart(5)}  ${l.length > 2000 ? `${l.slice(0, 2000)} …[line cut at 2000 characters]` : l}`).join('\n');
-    const end = start - 1 + slice.length;
-    const head = big ? `(${fmtSize(st.size)}, ${lines.length.toLocaleString('en-US')} line${lines.length === 1 ? '' : 's'}: a big file, so this is lines ${start}-${end}. Read on with offset and limit, or find the part you need with search_files.)\n` : '';
-    const more = end < lines.length ? `\n…(${lines.length} lines total; use offset to read more)` : '';
-    return clip(head + body + more);
+    const v = numberedLines(got.text, { offset, limit, want: big ? 300 : 2000 });
+    // Seen: it may now be changed by line number, and replaced once all of it was seen (lib/guard.js).
+    observe(ctx?.sessionId, file, got.text, v.all ? null : { from: v.from, to: v.to, total: v.total });
+    const head = big ? `(${fmtSize(st.size)}, ${v.total.toLocaleString('en-US')} line${v.total === 1 ? '' : 's'}: a big file, so this is lines ${v.from}-${v.to}. Read on with offset and limit, or find the part you need with search_files.)\n` : '';
+    return `${got.enc === 'utf8' ? '' : `(${formatNote(got.enc).slice(2, -1)})\n`}${head}${v.text}`;
   },
 
   // Ready to ship: update.bat (one double-click updates everything) and a Windows installer, from a tested template.
@@ -3347,23 +3391,26 @@ const tools = {
     }
     await mkdirFor(file);
     const existed = fs.existsSync(file);
-    let before = '';
-    if (existed) { try { before = await fsp.readFile(file, 'utf8'); } catch {} }
+    let before = ''; let old = null;
+    if (existed) { const raw = await fsp.readFile(file).catch(() => null); old = raw && decodeText(raw); before = old?.text ?? raw?.toString('utf8') ?? ''; }
     content = forDisk(file, content);
     if (existed) {
       const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'write', existed, before, after: content });
       if (why) throw new Error(why);
       if (before.trim() && freshness(ctx?.sessionId, file, before) === 'unread') throw new Error(`${file} already exists. Read it with read_file before replacing it, so nothing in it is lost by accident.`);
       if (before.trim() && freshness(ctx?.sessionId, file, before) === 'stale') throw new Error(staleReadError(file));
+      const rest = before.trim() ? unseen(ctx?.sessionId, file) : '';
+      if (rest) throw new Error(`${file} was read only in part (${rest} not seen). Read the rest before replacing it, or change just the part you mean with edit_file.`);
       if (before === content) return `${file} already has exactly this content; nothing changed.`;
     }
+    const bytes = encodeLike(content, old); // in the format it had
     await beforeChange(ctx, file); // a copy of what was there, for rewind (lib/checkpoints.js)
-    await fsp.writeFile(file, content, 'utf8');
+    await fsp.writeFile(file, bytes);
     await afterChange(ctx, file);
     observe(ctx?.sessionId, file, content);
     if (!existed) markCreated(ctx?.sessionId, file);
     const fileChange = makeFileChange(file, ws, existed ? 'modified' : 'added', before, content, content.slice(0, 1200));
-    return { text: `${existed ? 'Overwrote' : 'Created'} ${file} (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)${svgLook(p, content)}`, meta: { fileChanges: [fileChange] } };
+    return { text: `${existed ? 'Overwrote' : 'Created'} ${file} (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)${formatNote(old?.enc)}${svgLook(p, content)}`, meta: { fileChanges: [sameFormat(fileChange, old)] } };
   },
 
   // Surgical edits (lib/edit.js): exact match first, then forgiving passes that must still find exactly one place;
@@ -3374,7 +3421,7 @@ const tools = {
     if (!p) throw new Error('path is required');
     const file = resolveIn(ws, p);
     if (!fs.existsSync(file)) { const near = suggestPaths(ws, p); throw new Error(`${p} does not exist.${near.length ? ` Did you mean ${near.join(' or ')}?` : ''} Use write_file only to make a new file.`); }
-    const text = await fsp.readFile(file, 'utf8');
+    const old = await textOf(file, p); const text = old.text;
     const byLine = args.start_line != null && args.start_line !== '';
     if (byLine) {
       const seen = freshness(ctx?.sessionId, file, text);
@@ -3388,22 +3435,23 @@ const tools = {
     const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before: text, after: next })
       || rewriteProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, share: rewriteShare(text, next) });
     if (why) throw new Error(why);
+    const bytes = encodeLike(next, old);
     await beforeChange(ctx, file);
-    await fsp.writeFile(file, next, 'utf8');
+    await fsp.writeFile(file, bytes);
     await afterChange(ctx, file);
     observe(ctx?.sessionId, file, next);
     const preview = byLine ? `@@ lines ${args.start_line}-${args.end_line ?? args.start_line} @@\n${String(args.new_string ?? '').split('\n').map((l) => `+ ${l}`).join('\n')}`
       : `${String(args.old_string).split('\n').map((l) => `- ${l}`).join('\n')}\n${String(args.new_string ?? '').split('\n').map((l) => `+ ${l}`).join('\n')}`;
     const fileChange = makeFileChange(file, ws, 'modified', text, next, preview);
     const how = r.how === 'exact' ? '' : ` (${r.how})`;
-    return { text: `Edited ${file}: ${r.count} change${r.count === 1 ? '' : 's'}${how}. Now around line ${r.line}:\n${editedSnippet(next, r.line, r.endLine)}${droppedNote(droppedUses(text, next))}${outside}${svgLook(p, next)}`, meta: { fileChanges: [fileChange] } };
+    return { text: `Edited ${file}: ${r.count} change${r.count === 1 ? '' : 's'}${how}${formatNote(old.enc)}. Now around line ${r.line}:\n${editedSnippet(next, r.line, r.endLine)}${droppedNote(droppedUses(text, next))}${outside}${svgLook(p, next)}`, meta: { fileChanges: [sameFormat(fileChange, old)] } };
   },
 
   async multi_edit({ path: p, edits = [] }, ws, ctx) {
     if (!p) throw new Error('path is required');
     if (!Array.isArray(edits) || !edits.length) throw new Error('edits array is required');
     const file = resolveIn(ws, p);
-    const orig = await fsp.readFile(file, 'utf8');
+    const old = await textOf(file, p); const orig = old.text;
     let cur = orig;
     let total = 0;
     const previews = [];
@@ -3422,84 +3470,42 @@ const tools = {
     const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before: orig, after: cur })
       || rewriteProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, share: rewriteShare(orig, cur) });
     if (why) throw new Error(why);
+    const bytes = encodeLike(cur, old);
     await beforeChange(ctx, file);
-    await fsp.writeFile(file, cur, 'utf8');
+    await fsp.writeFile(file, bytes);
     await afterChange(ctx, file);
     observe(ctx?.sessionId, file, cur);
     const fileChange = makeFileChange(file, ws, 'modified', orig, cur, previews.join('\n\n'));
-    return { text: `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} (${total} change${total === 1 ? '' : 's'}) to ${file}, near line${lines.length === 1 ? '' : 's'} ${[...new Set(lines)].join(', ')}.${droppedNote(droppedUses(orig, cur))}${svgLook(p, cur)}`, meta: { fileChanges: [fileChange] } };
+    return { text: `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} (${total} change${total === 1 ? '' : 's'}) to ${file}, near line${lines.length === 1 ? '' : 's'} ${[...new Set(lines)].join(', ')}${formatNote(old.enc)}.${droppedNote(droppedUses(orig, cur))}${svgLook(p, cur)}`, meta: { fileChanges: [sameFormat(fileChange, old)] } };
   },
 
-  // Every file in the patch is worked out first (lib/edit.js applyHunks, with forgiving matching), and the integrity
-  // checks run on all of it; only then is anything written. A patch that does not fit changes nothing.
-  async apply_patch({ patch }, ws, ctx) {
-    if (!patch || typeof patch !== 'string') throw new Error('patch string is required');
-    const lines = patch.replace(/\r\n/g, '\n').split('\n');
-    const plan = []; // { file, rel, status, before, after, preview }
-    let i = 0;
-    while (i < lines.length) {
-      if (lines[i].startsWith('*** Add File: ')) {
-        const rel = lines[i].slice(14).trim();
-        i++;
-        const buf = [];
-        while (i < lines.length && !lines[i].startsWith('*** ')) { buf.push(lines[i].startsWith('+') ? lines[i].slice(1) : lines[i]); i++; }
-        const file = resolveIn(ws, rel);
-        const existed = fs.existsSync(file);
-        const before = existed ? await fsp.readFile(file, 'utf8').catch(() => '') : '';
-        const after = forDisk(file, buf.join('\n'));
-        const why = existed && changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'patch-add', existed, before, after });
-        if (why) throw new Error(`${why}\n(Nothing in the patch was applied.)`);
-        plan.push({ file, rel, status: existed ? 'modified' : 'added', before, after, preview: after.slice(0, 1200) });
-        continue;
-      }
-      if (lines[i].startsWith('*** Delete File: ')) {
-        const rel = lines[i].slice(17).trim();
-        const file = resolveIn(ws, rel);
-        if (!fs.existsSync(file)) throw new Error(`Patch deletes ${rel}, which does not exist. Nothing in the patch was applied.`);
-        const before = await fsp.readFile(file, 'utf8').catch(() => '');
-        const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'delete', existed: true, before, after: '' });
-        if (why) throw new Error(`${why}\n(Nothing in the patch was applied.)`);
-        plan.push({ file, rel, status: 'deleted', before, after: null, preview: `Deleted ${rel}` });
-        i++;
-        continue;
-      }
-      if (lines[i].startsWith('*** Update File: ') || lines[i].startsWith('--- ')) {
-        let rel = '';
-        let moveTo = '';
-        if (lines[i].startsWith('*** Update File: ')) { rel = lines[i].slice(17).trim(); i++; }
-        else { i++; if (lines[i]?.startsWith('+++ ')) { rel = lines[i].slice(4).trim().replace(/^[ab]\//, ''); i++; } }
-        if (lines[i]?.startsWith('*** Move to: ')) { moveTo = lines[i].slice(13).trim(); i++; }
-        const hunks = [];
-        while (i < lines.length && !lines[i].startsWith('*** ') && !lines[i].startsWith('--- ')) { hunks.push(lines[i]); i++; }
-        if (!rel || rel === '/dev/null') continue;
-        const file = resolveIn(ws, rel);
-        if (!fs.existsSync(file)) throw new Error(`Patch updates ${rel}, which does not exist (use *** Add File: for a new file). Nothing in the patch was applied.`);
-        const before = await fsp.readFile(file, 'utf8');
-        let after;
-        try { after = forDisk(file, applyHunks(before, hunks, rel)); } catch (e) { throw new Error(`${e.message}\n(Nothing in the patch was applied.)`); }
-        const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before, after })
-          || rewriteProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, share: rewriteShare(before, after) });
-        if (why) throw new Error(`${why}\n(Nothing in the patch was applied.)`);
-        if (moveTo) {
-          const dest = resolveIn(ws, moveTo);
-          const gone = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'delete', existed: true, before, after: '' });
-          if (gone) throw new Error(`${gone}\n(Nothing in the patch was applied.)`);
-          plan.push({ file, rel, status: 'deleted', before, after: null, preview: `Moved to ${moveTo}` });
-          plan.push({ file: dest, rel: moveTo, status: 'added', before: '', after, preview: hunks.join('\n') });
-        } else plan.push({ file, rel, status: 'modified', before, after, preview: hunks.join('\n') });
-        continue;
-      }
-      i++;
-    }
-    if (!plan.length) throw new Error('No valid patch sections found. Use *** Begin Patch with *** Update File / *** Add File / *** Delete File sections, or a unified diff (---/+++/@@).');
+  // Every file in the patch is worked out first (lib/patch.js, with forgiving matching), and the integrity checks run
+  // on all of it; only then is anything written. A patch that does not fit changes nothing. A move keeps the file as
+  // it is (a picture too) and never lands on a file that is already there.
+  async apply_patch({ patch } = {}, ws, ctx) {
+    const turn = { id: ctx?.sessionId, ws, turn: ctx?.turn };
+    const steps = await planPatch(patch, {
+      at: (rel) => resolveIn(ws, rel), exists: (f) => fs.existsSync(f), read: async (f) => decodeText(await fsp.readFile(f)), same: sameFile, finish: forDisk,
+      check: (o) => changeProblem({ ...turn, file: o.path, kind: o.kind, existed: o.existed, before: o.before, after: o.after })
+        || (o.kind === 'edit' ? rewriteProblem({ ...turn, file: o.path, share: rewriteShare(o.before, o.after) }) : null),
+    });
+    const bytes = new Map(steps.filter((s) => s.do === 'write').map((s) => [s, encodeLike(s.after, s.like)])); // a letter the file's format lacks is found before anything is written
     const changes = [];
-    for (const c of plan) {
-      await beforeChange(ctx, c.file);
-      if (c.after === null) await fsp.rm(c.file, { force: true });
-      else { await mkdirFor(c.file); await fsp.writeFile(c.file, c.after, 'utf8'); observe(ctx?.sessionId, c.file, c.after); if (c.status === 'added') markCreated(ctx?.sessionId, c.file); }
-      await afterChange(ctx, c.file);
-      changes.push(makeFileChange(c.file, ws, c.status, c.before, c.after ?? '', c.preview));
-    }
+    await runSteps(steps, async (s) => {
+      await beforeChange(ctx, s.path); if (s.from) await beforeChange(ctx, s.from);
+      if (s.do === 'delete') await fsp.rm(s.path, { force: true });
+      else {
+        await mkdirFor(s.path);
+        if (s.do === 'rename') await moveFile(s.from, s.path); else await fsp.writeFile(s.path, bytes.get(s));
+        observe(ctx?.sessionId, s.path, s.after); if (s.do === 'rename' || s.status === 'added') markCreated(ctx?.sessionId, s.path);
+      }
+      await afterChange(ctx, s.path); if (s.from) await afterChange(ctx, s.from);
+      if (s.do === 'rename') {
+        changes.push(makeFileChange(s.from, ws, 'deleted', s.before, '', s.preview));
+        if (steps.some((x) => x.status === 'moved' && x.path === s.path)) return; // its changes come with the next step
+      }
+      changes.push(sameFormat(makeFileChange(s.path, ws, s.do === 'delete' ? 'deleted' : s.do === 'rename' || s.status === 'moved' ? 'added' : s.status, s.do === 'rename' || s.status === 'moved' ? '' : s.before, s.after ?? '', s.preview), s.like));
+    });
     return {
       text: `Applied patch to ${changes.length} file(s):\n${changes.map((c) => `- ${c.status} ${c.relPath} (+${c.additions}/-${c.deletions})`).join('\n')}`,
       meta: { fileChanges: changes },
@@ -3652,8 +3658,10 @@ const tools = {
     if (!ws) throw new Error('lsp needs a working folder.');
     return lspTool(DATA, resolveIn(ws, '.'), args || {}, { settingsLsp: settings.lspServers });
   },
-  async notebook_edit({ path: p, cell, action = 'replace', source = '', cell_type }, ws, ctx) {
+  async notebook_edit({ path: p, cell, action, mode, source, cell_type }, ws, ctx) {
     if (!p) throw new Error('path is required');
+    action = action || mode || 'replace'; // ("mode" is what other harnesses call it)
+    if (source === undefined && /^(replace|insert)$/i.test(String(action))) throw new Error(`source is required to ${action} a cell (an empty text empties it).`);
     const file = resolveIn(ws, p);
     if (path.extname(file).toLowerCase() !== '.ipynb') throw new Error(`${p} is not a notebook (.ipynb). Use edit_file for other files.`);
     const raw = await fsp.readFile(file, 'utf8');
@@ -3661,7 +3669,7 @@ const tools = {
     if (!Array.isArray(nb.cells)) throw new Error(`${p} has no cells.`);
     if (freshness(ctx?.sessionId, file, raw) !== 'fresh') throw new Error(`Read ${p} with read_file first (cell numbers come from the notebook as it is now).`);
     const n = Math.round(Number(cell));
-    const act = String(action || 'replace').toLowerCase();
+    const act = String(action).toLowerCase();
     const lines = (t) => { const ls = String(t).split('\n'); return ls.map((l, i) => (i < ls.length - 1 ? `${l}\n` : l)).filter((l, i) => l || i < ls.length - 1); };
     if (act === 'insert') {
       if (!(n >= 0 && n <= nb.cells.length)) throw new Error(`cell must be 0 to ${nb.cells.length} to insert (0 puts it first).`);
@@ -3689,19 +3697,21 @@ const tools = {
   async batch_tools({ calls = [] }, ws, ctx) {
     if (!Array.isArray(calls) || !calls.length) throw new Error('calls array is required');
     const ALLOWED = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'use_skill', 'find_guide']);
-    const slice = calls.slice(0, 10);
-    const results = await Promise.all(slice.map(async (c, idx) => {
+    const MOST = 40; const now = calls.slice(0, MOST); const share = Math.max(1500, Math.floor(48000 / now.length)); // (each answer's part of the whole)
+    const one = async (c, idx) => {
       const name = c?.tool || c?.name;
       if (!ALLOWED.has(name)) return `[#${idx + 1} ${name}] Rejected: batch_tools only runs read-only inspection tools (${[...ALLOWED].join(', ')}).`;
       try {
-        const res = await tools[name](c.args || c.arguments || {}, ws, ctx);
+        const res = await toolFor(name)(c.args || c.arguments || {}, ws, ctx);
         const out = typeof res === 'string' ? res : res.text;
-        return `[#${idx + 1} ${name}]\n${clip(out, 6000)}`;
+        return `[#${idx + 1} ${name}]\n${clip(out, Math.min(6000, share))}`;
       } catch (e) {
         return `[#${idx + 1} ${name}] Error: ${e.message}`;
       }
-    }));
-    return clip(results.join('\n\n---\n\n'), 50000);
+    };
+    const results = []; for (let i = 0; i < now.length; i += 10) results.push(...await Promise.all(now.slice(i, i + 10).map((c, k) => one(c, i + k)))); // ten at a time
+    const left = calls.length - now.length;
+    return `${results.join('\n\n---\n\n')}${left ? `\n\n---\n\n(${left} call${left === 1 ? ' was' : 's were'} not run: ${MOST} is the most in one call. Ask for #${MOST + 1} to #${calls.length} in another one.)` : ''}`;
   },
 
   // Undo or redo what this chat changed (lib/undochanges.js): the same per-turn file checkpoints /rewind uses, plus
@@ -3737,11 +3747,11 @@ const tools = {
     if (!until) throw new Error('until is required: a regular expression for what to wait for');
     if (!command && !file && !task_id) throw new Error('give command, path or task_id: what to watch');
     let re; try { re = new RegExp(until, 'im'); } catch (e) { throw new Error(`until is not a regular expression: ${e.message}`); }
-    const end = Date.now() + Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
+    const most = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600); const end = Date.now() + most * 1000; let ended = '';
     const every = Math.min(Math.max(Number(interval_seconds) || 5, 1), 120) * 1000;
     let last = ''; let checks = 0;
     const look = async () => {
-      if (task_id) { const t = backgroundTasks.get(task_id); if (!t) throw new Error(`no background task ${task_id} (manage_task list shows them)`); return `${t.output || ''}${t.status !== 'running' ? `\n[task ${t.status}]` : ''}`; }
+      if (task_id) { const t = backgroundTasks.get(task_id); if (!t) throw new Error(`no background task ${task_id} (manage_task list shows them)`); ended = t.status === 'running' ? '' : `${t.status}${t.exitCode === null || t.exitCode === undefined ? '' : `, exit code ${t.exitCode}`}`; return `${t.output || ''}${t.status !== 'running' ? `\n[task ${t.status}]` : ''}`; }
       if (file) { try { return fs.readFileSync(resolveIn(ws, file), 'utf8').slice(-200000); } catch { return ''; } }
       const r = await tools.run_command({ command, timeout_seconds: Math.min(60, Math.ceil((end - Date.now()) / 1000)) }, ws, { ...ctx, onChunk: null });
       return typeof r === 'string' ? r : r?.text || '';
@@ -3751,15 +3761,16 @@ const tools = {
       last = await look();
       const m = re.exec(last);
       if (m) return `Matched after ${checks} check${checks === 1 ? '' : 's'}: "${m[0].slice(0, 200)}"\n${clip(last.slice(Math.max(0, m.index - 1500), m.index + 1500), 4000)}`;
+      if (ended) return `Not matched: the task has ended (${ended}), so /${until}/ will not appear any more. Its last output:\n${clipEnds(last, 3000, 0.1)}`;
       if (Date.now() + every > end) break;
       await new Promise((r) => setTimeout(r, every));
     }
-    return `Not matched: /${until}/ did not appear within ${Math.round(timeout_seconds)} s (${checks} checks). The last look:\n${clip(last, 3000)}`;
+    return `Not matched: /${until}/ did not appear within ${most} s${Number(timeout_seconds) > most ? ' (the longest monitor waits)' : ''} (${checks} check${checks === 1 ? '' : 's'}). The last look:\n${clipEnds(last, 3000, 0.1)}`;
   },
 
   async manage_task(args, ws, ctx) {
     if (args?.action === 'start' && args.command) {
-      const refused = commandPolicy(args.command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command: args.command });
+      const refused = commandPolicy(args.command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command: args.command, cwd: args.cwd ? resolveIn(ws, String(args.cwd)) : '' });
       if (refused) throw new Error(refused);
     }
     return runManageTask(args || {}, ws, ctx?.sessionId, { sandbox: ctx?.preset === 'sandbox' });
@@ -3814,18 +3825,20 @@ const tools = {
   // A new guide goes in the project (.agents/skills) when there is one, otherwise in the user's own guides
   // (~/.agents/skills). Never into Comedy Harness's own folder: in the desktop app that is inside app.asar, which
   // cannot be written, and an update would replace it.
-  async create_skill({ name, description = '', content = '', scope }, ws) {
+  async create_skill({ name, description = '', content = '', scope, replace = false }, ws) {
     const slug = String(name || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
     if (!slug) throw new Error('Valid skill name (letters, numbers, dashes) is required');
     if (!content) throw new Error('content is required');
     const inProject = scope !== 'user' && ws && fs.existsSync(ws);
     const base = inProject ? path.join(resolveIn(ws, '.'), '.agents', 'skills') : path.join(os.homedir(), '.agents', 'skills');
     const dir = path.join(base, slug);
-    await fsp.mkdir(dir, { recursive: true });
     const file = path.join(dir, 'SKILL.md');
+    const taken = fs.existsSync(file);
+    if (taken && replace !== true) throw new Error(`A guide named “${slug}” is already there (${file}), and nothing was changed. Read it first: to add to it, change it with edit_file; for another guide, use another name; only when the user wants it replaced, call create_skill again with replace true.`);
+    await fsp.mkdir(dir, { recursive: true });
     const full = `---\nname: ${slug}\ndescription: ${description || slug}\nautoinvoke: false\n---\n\n${content.trim()}\n`;
     await fsp.writeFile(file, full, 'utf8');
-    return `Created skill “${slug}” at ${file}. It is now available in Customizations and via use_skill.`;
+    return `${taken ? 'Replaced' : 'Created'} the guide “${slug}” at ${file}. It is now in Customizations, and find_guide finds it.`;
   },
 
 
@@ -3853,7 +3866,7 @@ const tools = {
   // "Running…" until the timeout killed it, and the app it built was never checked. Once such a program is up (it
   // printed a local address or "listening", or a server-looking command is still going after 10 s), it is moved to
   // the background tasks (Terms tab) and the agent gets its address to open with web_fetch.
-  async run_command({ command, timeout_seconds = 120, shell = '' }, ws, ctx) {
+  async run_command({ command, timeout_seconds = 120, shell = '', cwd: folder = '' }, ws, ctx) {
     if (!command) throw new Error('command is required');
     const sh = String(shell || '').toLowerCase().replace(/^git[- ]?bash$/, 'bash').replace(/^(pwsh|ps)$/, 'powershell');
     if (sh && !['powershell', 'bash', 'cmd', 'wsl'].includes(sh)) throw new Error('shell is one of: powershell (the default on Windows), bash, cmd, wsl.');
@@ -3864,11 +3877,11 @@ const tools = {
     if (sleepOnly !== null && sleepOnly > 5 && !ctx?.structured) return { text: sleepPointer(sleepOnly), meta: { sleepPointer: true } };
     // The same honesty rules as the file tools: no deleting or overwriting existing tests, no rewriting existing
     // code files through a shell redirect (lib/guard.js).
-    const refused = commandPolicy(command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command });
+    const refused = commandPolicy(command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command, cwd: folder ? resolveIn(ws, String(folder)) : '' });
     if (refused) throw new Error(refused);
     const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
     const structured = !!ctx?.structured; // the !command shell escape: raw stdout/stderr/exit code, no model-facing text
-    const cwd = ctx?.runIn || resolveIn(ws, '.'); // (runIn: a download's own folder, set by the wrapper below)
+    const cwd = ctx?.runIn || commandFolder(ws, folder, sandboxed); // (runIn: a download's own folder, set by the wrapper below)
     const timeout = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
     const isWin = process.platform === 'win32';
     // Windows PowerShell 5.1 has no &&, ls -la, rm -rf, mkdir -p...: bash habits are rewritten (lib/shellfix.js).
@@ -3906,47 +3919,51 @@ const tools = {
     }
     return new Promise((resolve) => {
       const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
-      let out = ''; let errOut = ''; let settled = false; let killedByTimeout = false;
+      // Everything it prints is kept (lib/cmdoutput.js): the end, with the errors, is what the answer is about.
+      const out = createOutput(); const errOut = createOutput(); let settled = false; let killedByTimeout = false; let upSoon = false;
+      const shown = () => out.text().replace(ANSI, '').trim(); const errShown = () => errOut.text().replace(ANSI, '').trim();
       const startedAt = Date.now();
       const timers = [];
       const finish = (v) => { if (settled) return; settled = true; timers.forEach(clearTimeout); resolve(v); };
       // The kill's own 'close' (exit 1 on Windows) can arrive before the delayed finish below: the flag keeps the
       // timeout honest whichever wins the race.
-      const structuredResult = (code, timedOut = false) => { const t = timedOut || killedByTimeout; return { stdout: clip(out.trim(), MAX_OUT), stderr: clip(errOut.trim(), MAX_OUT), code: t ? null : code, ms: Date.now() - startedAt, ...(t ? { timedOut: true } : {}) }; };
+      const structuredResult = (code, timedOut = false) => { const t = timedOut || killedByTimeout; return { stdout: clipEnds(shown(), MAX_OUT), stderr: clipEnds(errShown(), MAX_OUT), code: t ? null : code, ms: Date.now() - startedAt, ...(t ? { timedOut: true } : {}) }; };
       const toBackground = () => {
         if (settled || child.exitCode !== null) return;
-        const entry = adoptTask(child, command, cwd, ctx?.sessionId, out);
-        const url = (out.match(LOCAL_URL) || [])[0]?.replace(/[).,;'"]+$/, '').replace('0.0.0.0', 'localhost').replace('[::]', 'localhost');
+        const entry = adoptTask(child, command, cwd, ctx?.sessionId, shown().slice(-90_000));
+        const url = (shown().match(LOCAL_URL) || [])[0]?.replace(/[).,;'"]+$/, '').replace('0.0.0.0', 'localhost').replace('[::]', 'localhost');
         finish({
-          text: `${clip(out.trim() || '(no output yet)', 6000)}\n[still running: moved to the background as task ${entry.id} (pid ${entry.pid ?? '?'}), see the Terms tab]\n${url ? `It is serving at ${url}. Check it with web_fetch on that address (or a route like ${url.replace(/\/$/, '')}/api/...) before saying it works.` : 'It is still going after 10 seconds: a server, a watcher, a program waiting for typed input, or just a slow script. Check its log with manage_task status: if it serves a page, open the address it printed with web_fetch; if it waits for input, use manage_task send_input; if it is a slow script, check status again until it says done.'}\nRead its log: manage_task {"action": "status", "task_id": "${entry.id}"}. Stop it: manage_task {"action": "kill", "task_id": "${entry.id}"}.`,
+          text: `${clipEnds(shown() || '(no output yet)', 6000)}\n[still running: moved to the background as task ${entry.id} (pid ${entry.pid ?? '?'}), see the Terms tab]\n${url ? `It is serving at ${url}. Check it with web_fetch on that address (or a route like ${url.replace(/\/$/, '')}/api/...) before saying it works.` : 'It is still going after 10 seconds: a server, a watcher, a program waiting for typed input, or just a slow script. Check its log with manage_task status: if it serves a page, open the address it printed with web_fetch; if it waits for input, use manage_task send_input; if it is a slow script, check status again until it says done.'}\nRead its log: manage_task {"action": "status", "task_id": "${entry.id}"}. Stop it: manage_task {"action": "kill", "task_id": "${entry.id}"}.`,
           meta: { task: sanitizeTask(entry), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
         });
       };
-      const add = (d, isErr) => {
-        const text = d.toString('utf8').replace(/\u001b\[[0-9;?]*[A-Za-z]/g, ''); // no terminal colour codes in what the model reads
-        if (structured) { if (isErr) { if (errOut.length < MAX_OUT) errOut += text; } else if (out.length < MAX_OUT) out += text; return; }
-        if (out.length < MAX_OUT * 2) out += text;
-        if (!settled) ctx?.onChunk?.(text); // live output for the tool card / the terminal while it runs
-        if (!settled && (SERVER_UP.test(out) || LOCAL_URL.test(out))) timers.push(setTimeout(toBackground, 1500)); // let it finish printing its banner
+      const add = (text, isErr) => {
+        text = text.replace(ANSI, ''); if (!text || settled) return; // no terminal colour codes in what the model reads
+        if (structured) { (isErr ? errOut : out).add(text); return; }
+        out.add(text);
+        ctx?.onChunk?.(text); // live output for the tool card / the terminal while it runs
+        if (!upSoon) { const now = out.recent(); if (SERVER_UP.test(now) || LOCAL_URL.test(now)) { upSoon = true; timers.push(setTimeout(toBackground, 1500)); } } // let it finish printing its banner
       };
-      child.stdout.on('data', (d) => add(d, false));
-      child.stderr.on('data', (d) => add(d, true));
+      const outLetters = textDecoder(); const errLetters = textDecoder(); // (a letter can arrive in two pieces)
+      child.stdout.on('data', (d) => add(outLetters(d), false));
+      child.stderr.on('data', (d) => add(errLetters(d), true));
       // Stop pressed (the app's request went away): the command and everything it started are stopped too, instead of
       // running on until the timeout. A program already moved to the background is left alone (settled).
       if (ctx?.signal) {
-        const stop = () => { if (settled) return; if (!structured) out += '\n[stopped by the user before it finished]'; killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null) : clip(out.trim())), 500); };
+        const stop = () => { if (settled) return; if (!structured) out.add('\n[stopped by the user before it finished]'); killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null) : shown()), 500); };
         if (ctx.signal.aborted) stop(); else ctx.signal.addEventListener('abort', stop, { once: true });
       }
       if (serverCmd && !structured) timers.push(setTimeout(toBackground, 10000));
-      timers.push(setTimeout(() => { killedByTimeout = true; if (!structured) out += `\n[timed out after ${timeout / 1000}s, process stopped]\n(Something that takes this long: start it with manage_task start, then wait for it with sleep_timer and its task_id.)`; killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null, true) : `${clip(out.trim())}\n[exit code timeout]`), 1500); }, timeout));
+      timers.push(setTimeout(() => { killedByTimeout = true; if (!structured) out.add(`\n[timed out after ${timeout / 1000}s, process stopped]\n(Something that takes this long: start it with manage_task start, then wait for it with sleep_timer and its task_id.)`); killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null, true) : `${shown()}\n[exit code timeout]`), 1500); }, timeout));
       child.on('error', (e) => finish(structured ? { stdout: '', stderr: `Failed to start: ${e.message}`, code: null, ms: Date.now() - startedAt } : `Failed to start: ${e.message}`));
       child.on('close', (code) => {
         // How long it took, for the first timer when the same command runs in the background next time (lib/sleeper.js).
         if (!settled && !killedByTimeout && !ctx?.signal?.aborted && Date.now() - startedAt > 5000) sleeper.recordTask({ id: `run-${startedAt}-${child.pid}`, command, cwd, createdAt: startedAt, completedAt: Date.now(), exitCode: code });
         if (structured) return finish(structuredResult(code));
-        const busy = /EADDRINUSE|address already in use/i.test(out) ? '\n(The port is already taken, most likely by an earlier run that is still going: manage_task {"action": "list"} shows background tasks; kill the old one, or use another port.)' : '';
-        const advice = code !== 0 ? commandAdvice(out, cwd) : ''; // missing package, missing file, no Python, not a PowerShell command
-        finish(`${ranAs}${clip(out.trim() || '(no output)')}${busy}\n[exit code ${code}]${advice ? `\n${advice}` : ''}`);
+        const all = shown(); const near = all.length > 200_000 ? `${all.slice(0, 100_000)}\n${all.slice(-100_000)}` : all;
+        const busy = /EADDRINUSE|address already in use/i.test(near) ? '\n(The port is already taken, most likely by an earlier run that is still going: manage_task {"action": "list"} shows background tasks; kill the old one, or use another port.)' : '';
+        const advice = code !== 0 ? commandAdvice(near, cwd) : ''; // missing package, missing file, no Python, not a PowerShell command
+        finish(`${ranAs}${cwd === resolveIn(ws, '.') || ctx?.runIn ? '' : `(In ${cwd})\n`}${all || '(no output)'}${busy}\n[exit code ${code}]${advice ? `\n${advice}` : ''}`);
       });
     });
   },
@@ -3981,53 +3998,31 @@ const tools = {
     return { text: formatFoundImages(r), meta: { webImages: { query: r.query, count: r.count, images: r.images } } };
   },
 
-  async web_fetch({ url }, _ws, ctx) {
+  // pages, sheet, offset and limit: for a PDF or an Office file at that address, like read_file.
+  async web_fetch({ url, pages, sheet, offset, limit }, _ws, ctx) {
     const rawUrl = String(url || '').trim();
     if (!rawUrl) throw new Error('url is required');
-    let u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
     if (!/^https?:$/.test(u.protocol)) throw new Error('Only http(s) URLs are allowed.');
-    let r;
-    try {
-      // Redirects are followed one at a time, so a page cannot send the AI to an address it never opens.
-      for (let hop = 0; ; hop++) {
-        const blocked = blockedAddress(u.href);
-        if (blocked) throw Object.assign(new Error(blocked), { blocked: true });
-        r = await pageFetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': SEARCH_UA }, redirect: 'manual' }); // Secure DNS when the lookup was blocked
-        const loc = [301, 302, 303, 307, 308].includes(r.status) && r.headers.get('location');
-        if (!loc || hop >= 8) break;
-        u = new URL(loc, u);
-        if (!/^https?:$/.test(u.protocol)) throw Object.assign(new Error(`The page redirected to ${u.protocol} address, which is not opened.`), { blocked: true });
-      }
-    } catch (e) {
-      if (e.blocked) throw e;
-      // Turn Node's bare "fetch failed" into something the model (and the user) can act on.
-      const code = String(e?.cause?.code || e?.code || '');
-      if (/ENOTFOUND|EAI_AGAIN|EAI_NONAME/.test(code)) throw new Error(`${u.hostname} does not exist or can't be found (DNS lookup failed). The link may be mistyped, or the site isn't real.`);
-      if (/ECONNREFUSED/.test(code)) throw new Error(`${u.hostname} refused the connection.`);
-      if (e?.name === 'TimeoutError' || /ETIMEDOUT|CONNECT_TIMEOUT/.test(code)) throw new Error(`${u.hostname} took too long to answer (timed out).`);
-      if (/CERT|SSL|TLS/i.test(code)) throw new Error(`${u.hostname} has a broken or untrusted HTTPS certificate (${code}).`);
-      throw new Error(`Could not open ${u.href}: ${e?.cause?.message || e.message}`);
-    }
-    const type = r.headers.get('content-type') || '';
-    // An event stream stays open for as long as the server lives: read only its first chunk, not to the end.
-    let raw = '';
-    if (type.includes('text/event-stream') && r.body) {
-      const reader = r.body.getReader();
-      try { const { value } = await reader.read(); raw = new TextDecoder().decode(value || new Uint8Array()); }
-      finally { try { await reader.cancel(); } catch { /* closed */ } }
-    } else raw = await r.text();
+    const r = await openAddress(u.href, { blocked: blockedAddress, request: { headers: { 'user-agent': SEARCH_UA } }, signal: ctx?.signal }); // Secure DNS when the lookup was blocked
+    const got = await readAnswer(r, { pages, sheet, offset, limit });
+    const raw = got.kind === 'text' ? got.text : '';
     // An MCP server's address is not a web page: its GET answer is an error (405, 401…) or an event stream. Probe
     // it, and tell the model to connect it instead of reading it. No browserState: the Browser tab stays as it was.
-    if (([400, 401, 405, 406].includes(r.status) || type.includes('text/event-stream'))
-      && (/\/(mcp|sse)\/?$/i.test(u.pathname) || /"jsonrpc"\s*:\s*"2\.0"/.test(raw))) {
-      const probe = await probeMcpUrl(u.href).catch(() => null);
-      if (probe && probe.kind !== 'none') return { text: mcpLinkNote(u.href, probe) };
+    if (([400, 401, 405, 406].includes(r.status) || r.stream)
+      && (/\/(mcp|sse)\/?$/i.test(new URL(r.url).pathname) || /"jsonrpc"\s*:\s*"2\.0"/.test(raw))) {
+      const probe = await probeMcpUrl(r.url).catch(() => null);
+      if (probe && probe.kind !== 'none') return { text: mcpLinkNote(r.url, probe) };
     }
-    if (type.includes('html') || /^\s*<!doctype|^\s*<html/i.test(raw)) {
+    const top = `HTTP ${r.status} ${r.url}`;
+    const cutNote = r.cut ? `\n\n…(the page is bigger than ${Math.round(r.buf.length / 1e6)} MB; only this much was downloaded)` : '';
+    if (got.kind === 'document') return { text: `${top}\n${got.name}${got.head ? ` (${got.head})` : ''}\n\n${got.text}` };
+    if (got.kind === 'other') return { text: `${top}\n${got.note}${await keepWebFile(got, r, ctx)}` };
+    if (r.type.includes('html') || /^\s*<!doctype|^\s*<html/i.test(raw)) {
       const parsed = htmlToRichPage(raw, r.url);
       const meta = { browserState: showFetched(ctx?.sessionId, r.url, r.status, parsed) };
       if (parsed.captchaBlocked) {
-        return { text: `HTTP ${r.status} ${r.url}\nTitle: ${parsed.title}\n\n[BLOCKED BY ANTI-BOT / CAPTCHA CHALLENGE] Stop and tell the user this URL is gated.`, meta };
+        return { text: `${top}\nTitle: ${parsed.title}\n\n[BLOCKED BY ANTI-BOT / CAPTCHA CHALLENGE] Stop and tell the user this URL is gated.`, meta };
       }
       // A page that builds its text with JavaScript (almost nothing in the download), or one that refused a plain
       // download (403, 429, 503): read it in the built-in browser instead, where showFetched is loading it already.
@@ -4036,13 +4031,13 @@ const tools = {
         const rendered = await renderedPageText(ctx?.sessionId, r.url, ctx?.signal).catch(() => null);
         if (rendered && rendered.words > before + 20) {
           const st = getBrowserState(ctx?.sessionId || 'default');
-          return { text: clip(`HTTP ${r.status} ${r.url}\nTitle: ${rendered.title || parsed.title}\n\n(Read in the built-in browser: ${before < 60 ? 'the page builds its text with JavaScript' : `the site refused a plain download (HTTP ${r.status})`}.)\n\n${rendered.text}`, 40000), meta: { browserState: { ...browserView(st, 'electron'), chatId: ctx?.sessionId || 'default' } } };
+          return { text: clip(`${top}\nTitle: ${rendered.title || parsed.title}\n\n(Read in the built-in browser: ${before < 60 ? 'the page builds its text with JavaScript' : `the site refused a plain download (HTTP ${r.status})`}.)\n\n${rendered.text}`, 40000), meta: { browserState: { ...browserView(st, 'electron'), chatId: ctx?.sessionId || 'default' } } };
         }
       }
       const topLinks = parsed.links.slice(0, 15).map((l) => `[${l.index}] ${l.text} -> ${l.href}`).join('\n');
-      return { text: clip(`HTTP ${r.status} ${r.url}\nTitle: ${parsed.title}\n\n${parsed.text}${topLinks ? `\n\n=== TOP LINKS ===\n${topLinks}` : ''}`, 40000), meta };
+      return { text: clip(`${top}\nTitle: ${parsed.title}\n\n${parsed.text}${topLinks ? `\n\n=== TOP LINKS ===\n${topLinks}` : ''}`, 40000) + cutNote, meta };
     }
-    return { text: clip(`HTTP ${r.status} ${r.url}\n\n${raw}`, 40000), meta: { browserState: showFetched(ctx?.sessionId, r.url, r.status, null, raw) } };
+    return { text: clip(`${top}\n\n${raw}`, 40000) + cutNote, meta: { browserState: showFetched(ctx?.sessionId, r.url, r.status, null, raw) } };
   },
 
   async web_interact(args, _ws, ctx) {
@@ -4194,7 +4189,7 @@ for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch']) {
     const notes = [];
     if (isAutoFormatEnabled(settings, root)) {
       const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
-      for (const f of changes.slice(0, 8)) {
+      for (const f of changes.filter((x) => !x.encoding).slice(0, 8)) {
         const r = await withFileLocks([f.path], () => formatAndRefresh(root, f.path, { ctx, afterChange, observe: (id, file, text) => observe(id, file, text), sandboxed, wrapExec: (cmd, a, cwd) => osSandboxed(cmd, a, cwd, ws, true, null, { noNetwork: true }), env: sandboxed ? sandboxEnv() : undefined })).catch(() => null);
         if (r?.changed) { notes.push(`${f.relPath || path.basename(f.path)}: formatted with ${r.formatter}`); f.formatted = r.formatter; }
         else if (r?.error) notes.push(`${f.relPath || path.basename(f.path)}: the formatter (${r.formatter}) failed: ${String(r.error).split(/\r?\n/)[0].slice(0, 160)}`);
@@ -4509,7 +4504,7 @@ for (const [name, targetOf] of Object.entries(BRANCH_TARGET)) {
   tools.run_command = async (args = {}, ws, ctx) => {
     if (!ws || !localWs(ws) || ctx?.structured) return run.call(tools, args, ws, ctx);
     const command = String(args?.command || '');
-    const cwd = ctx?.runIn || resolveIn(ws, '.');
+    const cwd = ctx?.runIn || resolveIn(ws, args?.cwd ? String(args.cwd) : '.');
     const { note, branch } = await commandBranchGates(command, cwd, ctx?.turn, ctx?.turn?.chat || ctx?.sessionId || '');
     const startedAt = Date.now();
     const out = await run.call(tools, args, ws, ctx);
@@ -6651,8 +6646,9 @@ async function handleApi(req, res, url) {
       const st = await fsp.stat(file);
       if (st.size > 2_000_000) throw new Error('file is larger than 2 MB');
       const buf = await fsp.readFile(file);
-      if (isBinary(buf)) throw new Error('looks like a binary file');
-      return send(res, 200, { text: buf.toString('utf8') });
+      const got = decodeText(buf);
+      if (!got) throw new Error('looks like a binary file');
+      return send(res, 200, { text: got.text });
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
 

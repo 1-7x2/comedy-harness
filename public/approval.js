@@ -72,7 +72,9 @@ export function needsApproval(call, ctx) {
   if (ctx.hook === 'allow') return false; // a hook allowed it (downloads still ask, above)
   // Permission rules: "ask" asks even in Turbo, "allow" runs without asking (downloads still ask, above).
   if (ctx.rule?.decision === 'ask') return !has(ctx, name);
-  if (ctx.rule?.decision === 'allow') return false;
+  // A command that runs in a folder outside the project: an allowed command ("npm test") was allowed for the project.
+  const awayCommand = (name === 'run_command' || (name === 'manage_task' && args.action === 'start')) && !!args.cwd && outside(ctx, args.cwd) && external === 'ask';
+  if (ctx.rule?.decision === 'allow' && !awayCommand) return false;
   // CodeGraph's explore only reads the project's index: a read like READ_TOOLS, so it asks only in the ask preset.
   if (name === 'mcp_codegraph_explore') return preset === 'ask' && !has(ctx, name);
   // A throwaway copy for testing (lib/testcopy.js) reads the project and writes only in the chat's own scratchpad.
@@ -150,7 +152,7 @@ export function needsApproval(call, ctx) {
     if (isLocalSite(host) && preset !== 'ask') return false;
     return !has(ctx, webGrant(args, host));
   }
-  if (name === 'run_command' && !ctx.download && preset !== 'ask') {
+  if (name === 'run_command' && !ctx.download && preset !== 'ask' && !awayCommand) {
     const cmd = String(args.command || '').trim().toLowerCase();
     if ((ctx.allowlistCommands || []).some((p) => p && cmd.startsWith(String(p).toLowerCase()))) return false;
   }
