@@ -18,7 +18,7 @@ import { decodePng as screenPng } from '../../lib/computer/imaging.js';
 import { pngPixels, resized, countColors, cutColors, paletteLoops } from '../../lib/fast.js';
 import { analyse as plainAnalyse } from '../../public/chess/search.js';
 import * as fastChess from '../../public/chess/fast.js';
-import { parseFen, START_FEN, legalMoves, makeMove, status } from '../../public/chess/rules.js';
+import { parseFen, START_FEN, legalMoves, makeMove, replay, status } from '../../public/chess/rules.js';
 import { gamePositions, reviewStep, startEval } from '../../public/chess/review.js';
 
 const ROOT = path.join(import.meta.dirname, '..', '..'); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-fast-')); const children = [];
@@ -105,6 +105,30 @@ test('the chess search gives the same moves, scores and lines, and so the same r
     }
   }
   assert.ok(looks > 50, `${looks} looks`); assert.equal(review(), before, 'the whole review of a game');
+});
+
+// The search remembers what it saw. The line it shows after a move once went on with moves left over from an earlier look.
+test('the line after a move has nothing left over from an earlier look', async () => {
+  const wasm = fs.readFileSync(path.join(ROOT, 'public', 'fast.wasm')); await fastChess.loadFast(wasm);
+  const sans = 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6'.split(' '); const at = (n) => replay('', sans.slice(0, n)).pos; const look = (engine, n, depth) => engine.analyse(at(n), { depth, count: 30000, ms: 60000 });
+  for (const [file, used] of [['search.js', { analyse: plainAnalyse }], ['fast.js', fastChess]]) for (let n = 2; n + 3 <= sans.length; n += 2) {
+    for (const later of [2, 3]) look(used, n + later, 5); // deeper, and further on in the same game
+    const fresh = await import(`${pathToFileURL(path.join(ROOT, 'public', 'chess', file)).href}?fresh=${n}`); if (fresh.loadFast) assert.equal(await fresh.loadFast(wasm), true); // (one that has looked at nothing yet)
+    assert.equal(JSON.stringify(look(used, n, 2)), JSON.stringify(look(fresh, n, 2)), `${file}, after ${n} half-moves`);
+  }
+});
+
+test('the Hint is answered by the worker, also while a review runs there, and the page gives each Hint a worker of its own', async () => {
+  const said = []; const was = globalThis.self; globalThis.self = { postMessage: (m) => said.push(m) };
+  try {
+    await import(pathToFileURL(path.join(ROOT, 'public', 'chess', 'review-worker.js')).href);
+    const sans = 'e4 e5 Bc4 Nc6 Qh5 Nf6'.split(' '); const review = self.onmessage({ data: { id: 1, fen0: '', sans, book: 2 } }); // White can end it: Qxf7
+    await self.onmessage({ data: { hint: true, fen0: '', sans } }); const mate = legalMoves(replay('', sans).pos).find((m) => status(makeMove(replay('', sans).pos, m), []).over);
+    const hint = said.find((m) => 'move' in m)?.move; assert.deepEqual([hint?.from, hint?.to], [mate.from, mate.to]); assert.ok(!said.some((m) => m.done), 'it did not wait for the review');
+    await review; assert.deepEqual(said.filter((m) => m.ply).map((m) => m.i), [0, 1, 2, 3, 4, 5]); assert.equal(said.at(-1).done, true, 'the review went on');
+    await self.onmessage({ data: { hint: true, fen0: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', sans: [] } }); assert.equal(said.at(-1).move, null, 'no move left: said so, not left waiting');
+  } finally { if (was === undefined) delete globalThis.self; else globalThis.self = was; }
+  const view = fs.readFileSync(path.join(ROOT, 'public', 'chessview.js'), 'utf8'); assert.match(view, /w = newWorker\(\); w\.onmessage = \(ev\) => end\(ev\.data\.move\); w\.onerror = \(\) => end\(here\(\)\);/); assert.match(view, /w\?\.terminate\(\); resolve\(move\);/, 'and it is closed again');
 });
 
 test('without WebAssembly everything still works: the JavaScript does it', () => {
