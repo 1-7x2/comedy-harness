@@ -1,0 +1,43 @@
+# The parts written in Rust (rust/README.md). public/fast.wasm, the file they are built into, is in the repository. Here it is
+# built again from the sources, with the version of Rust that rust/built.json names, and it has to be the same file, byte for
+# byte: so nobody has to take a built file on trust. Also Rust's own format and lint. Only when one of them changes (and by
+# hand). GitHub's machines have rustup, which gets that version from Rust's own server.
+name: Rust parts
+
+on:
+  pull_request:
+    paths: ['rust/**', 'scripts/rust/**', 'public/fast.wasm', '.github/workflows/rust.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  same-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - name: Get the version of Rust the file was built with
+        run: |
+          version=$(node -p "JSON.parse(fs.readFileSync('rust/built.json', 'utf8')).rustc")
+          rustup toolchain install "$version" --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default "$version"
+      - name: Format and lint
+        working-directory: rust
+        run: |
+          cargo fmt --check
+          cargo clippy --offline -- -D warnings
+          cargo clippy --offline --target wasm32-unknown-unknown -- -D warnings
+      - name: Is the file in the repository the one these sources give
+        run: |
+          node scripts/rust/build.mjs --check
+          node scripts/rust/build.mjs --again
+      - name: Does it give the same as the JavaScript
+        run: node --test scripts/checks/fast.test.mjs

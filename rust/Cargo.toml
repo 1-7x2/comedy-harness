@@ -1,0 +1,13 @@
+# The parts of Comedy Harness written in Rust: where the time really goes (the chess search, the loops over every pixel
+# of a picture). No crates from outside. rust/README.md says how it is built and what it must keep to.
+[package]
+name = "comedy-fast"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+# Only for cargo fmt, cargo clippy and editors: scripts/rust/build.mjs builds the file with rustc itself, and says why.
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib"]

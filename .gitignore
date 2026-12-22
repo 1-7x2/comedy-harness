@@ -4,6 +4,8 @@ data/
 dist/
 build/version.json
 node_modules/
+# What cargo clippy leaves behind (rust/README.md)
+rust/target/
 # Code index (rebuilt by `codegraph index`)
 .codegraph/
 # Local tool settings

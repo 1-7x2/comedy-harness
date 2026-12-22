@@ -13,7 +13,7 @@
 //     nearly let a bug through. The largest small fix touches only 13 core lines (#112, public/app.js), so 25 splits them.
 //   * more than 15 app-code files. A wide change is risky even when each file barely moves; the big pull requests touch
 //     19-38 app-code files, the small ones 4-14.
-// App code is what ships and runs: server.js, cli.js, lib/, electron/ and public/ (minus public/i18n/). Tests, docs,
+// App code is what ships and runs: server.js, cli.js, lib/, electron/, public/ (minus public/i18n/) and rust/*.rs. Tests, docs,
 // translations, ComedyAgent and workflow files are not app code, so a docs-only, translation-only, ComedyAgent-only or
 // one-small-fix pull request trips none of the rules and keeps skipping the slow job.
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ export const LIMITS = { appLines: 350, coreLines: 25, appFiles: 15 };
 export function isAppCode(file) {
   const f = String(file || '').replace(/\\/g, '/');
   if (f.startsWith('public/i18n/')) return false;
-  return f === 'server.js' || f === 'cli.js' || f.startsWith('lib/') || f.startsWith('electron/') || f.startsWith('public/');
+  return f === 'server.js' || f === 'cli.js' || f.startsWith('lib/') || f.startsWith('electron/') || f.startsWith('public/') || /^rust\/.*\.rs$/.test(f);
 }
 
 // numstat writes the new name for a rename: "old => new" or "dir/{old => new}/file.js". Count it under its new name.

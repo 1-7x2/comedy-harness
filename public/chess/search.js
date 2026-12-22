@@ -275,10 +275,10 @@ function deepen(moves, { depth, count, ms }) {
 const same = (m, x) => small(FROM(m)) === x.from && small(TO(m)) === x.to && (PROMO(m) || 0) === (x.promo ? LETTERS[x.promo.toLowerCase()] : 0);
 const plain = (m) => ({ from: small(FROM(m)), to: small(TO(m)), promo: PROMO(m) ? 'pnbrqk'[PROMO(m) - 1] : '' });
 function legalList() { const end = generate(0, false); const out = []; for (let i = 0; i < end; i++) { const m = list[i]; if (make(m)) { unmake(); out.push(m); } } return out; }
-// How the game would go on after a move, from the table: [{ from, to, promo }...]
+// How the game would go on after a move, from the table (only what this look found): [{ from, to, promo }...]
 function lineAfter(m, max) {
   const out = []; let n = 0; if (!make(m)) return out; n++;
-  while (out.length < max) { const slot = lo & (SIZE - 1); const x = tMove[slot]; if (tLo[slot] !== lo || tHi[slot] !== hi || !x || !legalList().includes(x)) break; out.push(plain(x)); make(x); n++; }
+  while (out.length < max) { const slot = lo & (SIZE - 1); const x = tMove[slot]; if (tLo[slot] !== lo || tHi[slot] !== hi || !tKind[slot] || !x || !legalList().includes(x)) break; out.push(plain(x)); make(x); n++; }
   while (n--) unmake();
   return out;
 }

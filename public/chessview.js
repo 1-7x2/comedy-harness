@@ -416,8 +416,8 @@ async function act(mid, what) {
   if (what === 'takeback') { stopThinking(g); if (G.takeback(g)) { u.sel = -1; u.hint = null; u.promo = null; u.error = ''; changed(mid, c); } return; }
   if (what === 'hint') {
     if (!G.isUserTurn(g)) return;
-    const b = analyse(replay(g.fen0, g.sans).pos, { ms: 1200 }).best;
-    if (b) { u.hint = { from: b.move.from, to: b.move.to }; g.hints = (g.hints || 0) + 1; changed(mid, c); }
+    const n = g.sans.length; const b = await bestMove(g);
+    if (b && g.sans.length === n && G.isUserTurn(g)) { u.hint = { from: b.from, to: b.to }; g.hints = (g.hints || 0) + 1; changed(mid, c); }
     return;
   }
   if (what === 'flip') { u.flipped = !(u.flipped ?? (g.user || 'w') === 'b'); refresh(mid); return; }
@@ -518,6 +518,17 @@ function onUp(e) {
 // arrow, and the evaluation bar. The arrow keys, Home/End and Space step through it; Esc closes it.
 let rv = null; // { mid, g, name, at, steps, last, plies, e0, done, id, flipped, timer }
 let worker = null; let reviewSeq = 0;
+// From the site root, like the imports at the top: a relative address resolves against the page, not this file.
+const newWorker = () => new Worker('/chess/review-worker.js', { type: 'module' });
+// The best move now, for the Hint: from a worker of its own, so neither the page waits for it nor it for a review; without
+// one, worked out here.
+function bestMove(g) {
+  const here = () => analyse(replay(g.fen0, g.sans).pos, { ms: 1200 }).best?.move || null;
+  return new Promise((resolve) => {
+    let w = null; const end = (move) => { w?.terminate(); resolve(move); };
+    try { w = newWorker(); w.onmessage = (ev) => end(ev.data.move); w.onerror = () => end(here()); w.postMessage({ hint: true, fen0: g.fen0, sans: g.sans }); } catch { end(here()); }
+  });
+}
 const kept = new Map(); // game id -> { plies, e0, done } (a review closed half way goes on from there)
 function openReview(mid, at) {
   const c = host?.chatOf(mid); const g = c?.m.chess;
@@ -554,8 +565,7 @@ function startAnalysis() {
   const from = Math.max(0, rv.plies.findIndex((p) => !p));
   const msg = { id: (rv.id = ++reviewSeq), fen0: g.fen0, sans: g.sans, book: G.bookPlies(g.sans, g.fen0), from, plies: rv.plies.slice(0, from) };
   try {
-    // From the site root, like the imports at the top: a relative address resolves against the page, not this file.
-    worker ||= new Worker('/chess/review-worker.js', { type: 'module' });
+    worker ||= newWorker();
     worker.onmessage = (ev) => reviewResult(ev.data);
     worker.onerror = () => { worker?.terminate(); worker = null; reviewHere(msg); };
     worker.postMessage(msg);
