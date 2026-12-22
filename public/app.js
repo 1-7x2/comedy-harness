@@ -30,7 +30,6 @@ import { fold } from '/chatsearch.js';
 import { readSettings, findSettings } from '/settingsfind.js';
 import { modelSelect, modelList, mountModelLists } from '/modelpick.js';
 import { filterMemories, memoryProjects, alwaysIncluded, toggleAlways } from '/memorylist.js';
-import { toolSources, toolTotal, toolsHtml } from '/toolsview.js';
 import { byDate } from '/chatgroups.js';
 import { moreList, earlierList, nameList } from '/morelist.js';
 import { openTrash, trashCall } from '/trashview.js';
@@ -38,8 +37,6 @@ import { plainJoke } from '/plugins/jokes.js';
 import { toolListing, listAsked, moreLike } from '/toollist.js';
 import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf, isToneTag } from '/commands.js';
 import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } from '/mentions.js';
-import { buildHandoffDraft } from '/handoff.js';
-import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { deliverablesOf, deliverablesHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
 import { bootPart, bootGone } from '/boot.js';
@@ -51,7 +48,7 @@ import { traceHtml, traceTime } from '/traceview.js';
 import { cleanLeaks, splitThink } from '/leaks.js';
 import { searchRule } from '/searchengines.js';
 import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
-import { fromTree, toTree, treeOf, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote } from '/sessiontree.js';
+import { fromTree, toTree } from '/sessiontree.js';
 import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canReplace, canForget, MEMORY_PROMPT, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } from '/memory.js';
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
@@ -72,7 +69,7 @@ import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteInte
 import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
 import { showCalc } from '/calclang.js';
 import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, rescueTextCalls, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted, SHOT_WORDS, MCP_URL_RE } from '/toolrepair.js';
+import { repairToolCall, rescueTextCalls, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted } from '/toolrepair.js';
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, gitRule } from '/integrity.js';
 import { UNDO_RULE } from '/undo.js';
@@ -90,12 +87,11 @@ import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow,
 import { hearFile, hearPcm, hearPair, keptSound, keepSound } from '/hearing/page.js';
 import { intentText, intentLang } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
-import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine, mcpLinkNote } from '/lookup.js';
+import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
-import { nextRun as nextRunAt, cronProblem, weeklyCron, weeklyOf, cronMeaning, TIME_LIMITS, limitMinutes } from '/schedule.js';
 import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
-import { matchRule, badRuleLines } from '/permrules.js';
+import { matchRule } from '/permrules.js';
 import { astIsDownload } from '/shellast.js';
 import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED, isWebAct, asksEachTime, oneCallOnly } from '/approval.js';
 import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, browserSite, leaveBrowserPane, toAddress } from '/browserpane.js';
@@ -110,7 +106,7 @@ import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
 import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
-import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, MAX_AUTO_LINKS, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
+import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
 import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
 import { steerNote, hasSteer, parseDelivery, joinsJob } from '/steering.js';
@@ -138,6 +134,16 @@ import * as CG from '/chess/game.js';
 import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
+import { createAutomationsUi } from '/automationsui.js';
+import { createConfidence } from '/confidence.js';
+import { createPhoneUi } from '/phoneui.js';
+import { createTrustGate } from '/trustgate.js';
+import { createPermMenu } from '/permmenu.js';
+import { createTreeUi } from '/treeui.js';
+import { createElicitationUi } from '/elicitationui.js';
+import { createPluginsUi } from '/pluginsui.js';
+import { createCustomizationsUi } from '/customizationsui.js';
+import { createOpenLinks } from '/openlinks.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -469,7 +475,6 @@ function keepBootChoice() { try { if (state.settings.loadingScreen === false) lo
 function applyTheme() {
   document.documentElement.dataset.theme = 'dark';
 }
-
 
 screenPixels(); // --g2, --dp and --dp2 for the styles (public/center.js)
 
@@ -1072,90 +1077,13 @@ function branchNav(s, m) {
   const owner = j < 0 ? 'root' : s.messages[j].id;
   return `<span class="branch-nav" title="${esc(T('Earlier versions kept by Edit and Retry'))}"><button data-branch="${esc(owner)}" data-to="${b.cur - 1}" ${b.cur === 0 ? 'disabled' : ''}>‹</button><span class="notranslate">${b.cur + 1}/${b.tails.length}</span><button data-branch="${esc(owner)}" data-to="${b.cur + 1}" ${b.cur === b.tails.length - 1 ? 'disabled' : ''}>›</button></span>`;
 }
+// The chat’s tree and handing a chat over, moved out of public/app.js: public/treeui.js
+const { openHandoff, openTree } = createTreeUi({
+  $, activeModel, autosize, closeModal, complete, esc, isRunning, modelInfo, newChat, openModal, rel, renderMessages,
+  send, state, toast, touch, live: { get shownTitle() { return shownTitle; } },
+});
 // Fork: a new chat with this chat's messages (all of them, up to a message index, or to the end of the turn a
 // message id belongs to) and its setup (folder, environment, checkout, model, mode, extra folders); the original stays.
-// /handoff (public/handoff.js): a new chat in the same folder that starts from a brief of this one (what was asked,
-// the files changed, the commands run, the decisions, what is still open), edited here before it is sent.
-function openHandoff(s, goal = '') {
-  if (!s.messages.some((m) => m.role === 'user')) { toast(T('Nothing to hand off yet')); return; }
-  openModal(`<h2>${esc(T('Handoff to a New Chat'))}</h2>
-    <p class="sub">${esc(T('A new chat in the same folder starts from a short brief of this one. Edit it before it is sent.'))}</p>
-    <div class="field"><label for="ho-goal">${esc(T('Next Goal'))}</label><input type="text" id="ho-goal" value="${esc(goal)}" placeholder="${esc(T('What the new chat should do next'))}"></div>
-    <label class="check"><input type="checkbox" id="ho-sum" checked> <span>${esc(T('Add a summary written by the model'))} <span class="muted">${esc(T('One more model call'))}</span></span></label>
-    <div class="field"><label for="ho-draft">${esc(T('First Message'))}</label><textarea id="ho-draft" rows="11" class="notranslate" spellcheck="false"></textarea></div>
-    <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Cancel'))}</button><button class="btn primary" data-x="go">${esc(T('Start New Chat'))}</button></div>`, (el) => {
-    const draft = $('#ho-draft', el);
-    let summary = '';
-    let edited = false;
-    const fill = () => { if (!edited) draft.value = buildHandoffDraft(s, $('#ho-goal', el).value, { summary }); };
-    fill();
-    draft.oninput = () => { edited = true; };
-    $('#ho-goal', el).oninput = fill;
-    $('#ho-sum', el).onchange = async (e) => {
-      if (!e.target.checked) { summary = ''; fill(); return; }
-      const model = modelInfo(s.model) || activeModel();
-      const said = s.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden).slice(-24).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${String(m.content).slice(0, 1500)}`).join('\n\n');
-      e.target.disabled = true;
-      try { summary = String(await complete(model, [{ role: 'system', content: 'Summarize this chat for whoever continues the work in a new chat: the goal, what was done, the decisions and what is still open. At most 8 short bullet points. No preamble.' }, { role: 'user', content: said.slice(-24000) }]) || '').trim(); }
-      catch (err) { toast(err.message, true); e.target.checked = false; summary = ''; }
-      e.target.disabled = false;
-      fill();
-    };
-    $('#ho-sum', el).dispatchEvent(new Event('change'));
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelector('[data-x=go]').onclick = async () => {
-      const text = draft.value.trim();
-      if (!text) { toast(T('Write the first message.'), true); return; }
-      closeModal();
-      newChat({ ...(s.noFolder ? { noFolder: true } : { workspace: s.workspace }), ...(s.model ? { model: { ...s.model } } : {}), ...(s.mode ? { mode: s.mode } : {}), ...(s.permission ? { permission: s.permission } : {}), title: `${shownTitle(s.title)} (${T('handoff')})`, handoffFrom: s.id });
-      $('#input').value = text; autosize();
-      await send();
-    };
-  });
-}
-// /tree (public/sessiontree.js): every branch of this chat (Edit and Retry keep the earlier versions), to switch to
-// one, or to carry a short summary of another one into this one.
-function openTree(s) {
-  if (isRunning(s.id)) { toast('Wait for the current run to finish.'); return; }
-  const t = treeOf(s);
-  const branches = listBranches(t);
-  const rows = branches.map((b) => `<div class="model-row" data-leaf="${esc(b.leafId)}"><div class="grow"><div class="mr-name notranslate" style="white-space:normal">#${b.index} ${esc(b.label)}</div>
-      <div class="mr-info">${esc([many(b.turns, '1 turn', '{0} turns'), b.updated ? rel(b.updated) : '', b.active ? T('the one shown') : ''].filter(Boolean).join(' · '))}</div></div>
-      ${b.active ? '' : `<button class="btn small" data-k="sum">${esc(T('Summarize into This Branch'))}</button><button class="btn small primary" data-k="go">${esc(T('Switch to Branch'))}</button>`}</div>`).join('');
-  openModal(`<h2>${esc(T('Branches'))}</h2><p class="sub">${esc(T('Edit and retry keep earlier versions as branches.'))}</p>
-    ${branches.length > 1 ? rows : `<p class="empty-note">${esc(T('This chat has one branch. Edit a message or retry an answer to start another.'))}</p>`}
-    <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelectorAll('[data-leaf]').forEach((row) => {
-      const leaf = row.dataset.leaf;
-      const b = branches.find((x) => x.leafId === leaf);
-      const go = row.querySelector('[data-k=go]');
-      if (go) go.onclick = () => {
-        const r = switchTo(t, leaf, { toLatestLeaf: true });
-        if (!r.ok) { toast(r.error, true); return; }
-        const onPath = new Set(r.path.map((m) => m.id));
-        s.messages = r.path; // (the copy's messages: the kept versions are tree nodes now, not keepBranch tails)
-        const rest = t.messages.filter((m) => !onPath.has(m.id));
-        if (rest.length) s.treeRest = rest; else delete s.treeRest;
-        delete s.rootBranch;
-        closeModal(); touch(s, true); renderMessages();
-      };
-      const sum = row.querySelector('[data-k=sum]');
-      if (sum) sum.onclick = async () => {
-        const r = summarizeBranch(t, leaf);
-        if (!r.ok) { toast(T('Nothing on that branch to summarize')); return; }
-        sum.disabled = true; sum.textContent = T('Summarizing…');
-        let text = '';
-        try { text = String(await complete(modelInfo(s.model) || activeModel(), r.messages) || '').trim(); } catch (e) { toast(e.message, true); }
-        const note = formatBranchSummaryNote(text, { branchLabel: b?.label || '' });
-        if (!note) { openTree(s); return; }
-        // It goes with your next message, like /inject (the AI reads it as context).
-        (state.injected ||= new Map()).set(s.id, [...(state.injected.get(s.id) || []), { kind: 'inject', text: note }]);
-        closeModal(); toast(T('The summary goes with your next message.'));
-      };
-    });
-  });
-}
 function forkChat(s, upTo = null) {
   if (!s) return;
   let end = s.messages.length;
@@ -3845,40 +3773,10 @@ async function pollElicitations() {
   } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
 }
 setInterval(pollElicitations, 1500);
-function askElicitation(e) {
-  return new Promise((resolve) => {
-    const props = Object.entries(e.schema?.properties || {}).slice(0, 20);
-    const req = new Set(e.schema?.required || []);
-    const isUrl = e.mode === 'url';
-    const field = ([k, p], i) => {
-      const opts = Array.isArray(p.enum) ? p.enum.map((v, j) => [String(v), String(p.enumNames?.[j] ?? v)]) : Array.isArray(p.oneOf) ? p.oneOf.map((o) => [String(o.const), String(o.title ?? o.const)]) : p.type === 'boolean' ? [['true', T('Yes')], ['false', T('No')]] : null;
-      const val = p.default != null ? String(p.default) : '';
-      const input = opts ? `<select id="el-${i}">${req.has(k) || p.type === 'boolean' ? '' : '<option value=""></option>'}${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''} class="notranslate">${esc(l)}</option>`).join('')}</select>`
-        : `<input type="${p.type === 'number' || p.type === 'integer' ? 'number' : p.format === 'password' ? 'password' : 'text'}" id="el-${i}" class="notranslate" value="${esc(val)}" spellcheck="false"${p.format === 'password' ? ' autocomplete="off"' : ''}>`;
-      return `<div class="field" style="margin-top:12px"><label for="el-${i}" class="notranslate">${esc(`${e.server === 'SSH' ? T(p.title || k) : p.title || k}${req.has(k) ? ' *' : ''}`)}</label>${input}${p.description ? `<div class="muted notranslate" style="font-size:12px;margin-top:3px">${esc(p.description)}</div>` : ''}</div>`;
-    };
-    openModal(`<h2>${esc(T('{0} asks you', e.server))}</h2>
-      <p class="sub notranslate" style="white-space:pre-wrap">${esc(e.message)}</p>
-      ${isUrl ? `<p class="mono notranslate" style="word-break:break-all">${esc(e.url)}</p><p class="muted" style="font-size:12px">${esc(T('Opening it shows the page in your browser. Only go on if you trust this server.'))}</p>` : props.map(field).join('')}
-      <div class="modal-actions"><button class="btn" data-x="cancel">Cancel</button><button class="btn" data-x="decline">Decline</button><button class="btn primary" data-x="ok">${esc(T(isUrl ? 'Open the Page' : 'Send'))}</button></div>`, (el) => {
-      const done = (a) => { closeModal(); resolve(a); };
-      el.querySelector('[data-x=cancel]').onclick = () => done({ action: 'cancel' });
-      el.querySelector('[data-x=decline]').onclick = () => done({ action: 'decline' });
-      el.querySelector('[data-x=ok]').onclick = () => {
-        if (isUrl) { if (/^https?:\/\//i.test(e.url)) window.open(e.url, '_blank', 'noopener'); return done({ action: 'accept', content: {} }); }
-        const content = {};
-        for (const [i, [k, p]] of props.entries()) {
-          const box = $(`#el-${i}`, el); const raw = box.value.trim();
-          if (!raw) { if (req.has(k)) { box.focus(); toast(T('Fill in “{0}” first.', p.title || k)); return; } continue; }
-          content[k] = p.type === 'boolean' ? raw === 'true' : p.type === 'integer' ? parseInt(raw, 10) : p.type === 'number' ? Number(raw) : raw;
-          if ((p.type === 'number' || p.type === 'integer') && !Number.isFinite(content[k])) { box.focus(); return; }
-        }
-        done({ action: 'accept', content });
-      };
-    });
-    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve({ action: 'cancel' }); });
-  });
-}
+// The questions of MCP servers, moved out of public/app.js: public/elicitationui.js
+const { askElicitation } = createElicitationUi({
+  $, closeModal, esc, openModal, toast, live: { get onOutside() { return onOutside; } },
+});
 // A unified diff, line by line: added, removed, hunk headers and file names in their colours.
 const diffHtml = (t) => String(t || '').split('\n').map((l) => {
   const c = /^(\+\+\+|---) /.test(l) ? 'd-meta' : l.startsWith('@@') || l.startsWith('… (diff cut off') ? 'd-meta' : l.startsWith('+') ? 'diff-add' : l.startsWith('-') ? 'diff-del' : '';
@@ -4098,7 +3996,7 @@ const TOOL_DEFS = {
   [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
   [FIND_IMAGES_TOOL]: { description: FIND_IMAGES_DESCRIPTION, parameters: FIND_IMAGES_PARAMS },
   web_search: { ...CORE.web_search },
-  search_chats: { ...CORE.search_chats, description: SEARCH_CHATS_DESCRIPTION },
+  search_chats: { description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
   read_chat: { ...CORE.read_chat, description: READ_CHAT_DESCRIPTION },
   read_chat_notes: { ...CORE.read_chat_notes, description: READ_NOTES_DESCRIPTION },
   remember: { description: REMEMBER_TOOL_DESCRIPTION, parameters: REMEMBER_PARAMS },
@@ -4645,79 +4543,12 @@ function domainAllowed(eff, href) {
     return (eff.allowlistDomains || []).some((d) => host === d.toLowerCase() || host.endsWith(`.${d.toLowerCase()}`));
   } catch { return false; }
 }
-async function autoOpenLinks(s, run) {
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  if (!lastUser || s.messages.at(-1) !== lastUser) return false;
-  const seen = new Set();
-  const links = findLinks(lastUser.content).filter((l) => !seen.has(l.href) && seen.add(l.href)).slice(0, MAX_AUTO_LINKS);
-  if (!links.length) return false;
-  const eff = effectivePerm(s);
-  let opened = false;
-  let shotTaken = false;
-  for (const l of links) {
-    if (run.ac.signal.aborted) break;
-    const host = hostOf(l.href);
-    const ev = { id: uid(), role: 'event', kind: 'fetch', pending: true, url: l.href, host, content: `Opening ${host}`, summary: '', ts: Date.now() };
-    if (!webOn()) {
-      Object.assign(ev, { pending: false, ok: false, content: `Didn’t open ${host}`, summary: 'Internet access is turned off (Permissions → Internet & Browser, or Web Search in the model menu).' });
-    } else if (!domainAllowed(eff, l.href)) {
-      Object.assign(ev, { pending: false, ok: false, content: `Didn’t open ${host}`, summary: `${host} isn’t on the allowlist (Permissions → Allowlists).` });
-    }
-    s.messages.push(ev);
-    if (state.current?.id === s.id) appendMessageEl(s, ev);
-    if (ev.pending) {
-      try {
-        // An MCP server's address is not a web page: probe it and tell the model to connect it (a fetch would only
-        // show an error page, here and in the Browser tab). A link that is not MCP after all is fetched as usual.
-        const pr = MCP_URL_RE.test(l.href)
-          ? await api('/api/mcp/probe', { method: 'POST', body: JSON.stringify({ url: l.href }), signal: run.ac.signal }).catch((e) => { if (e.name === 'AbortError') throw e; return null; })
-          : null;
-        if (pr && pr.kind && pr.kind !== 'none') {
-          ev.ok = true;
-          ev.summary = mcpLinkNote(l.href, pr);
-          ev.content = `MCP server link: ${host}`;
-          linkState.set(l.href, true);
-          delete ev.pending;
-          paintLinks();
-          opened = true;
-          scheduleUpdate(s, ev);
-          continue;
-        }
-        const r = await api('/api/tools/web_fetch', { method: 'POST', body: JSON.stringify({ args: { url: l.href }, workspace: s.workspace, sessionId: s.id }), signal: run.ac.signal });
-        ev.ok = r.ok !== false;
-        ev.summary = String(r.output || '');
-        if (r.meta?.browserState) recordToolMeta(s, r.meta); // the page shows in the Browser tab too
-        // "Take a screenshot of …", "what does it look like": small models never call web_interact for it, so the
-        // harness takes the picture (Browser tab; models that can see images get it with the message).
-        if (ev.ok && !shotTaken && (SHOT_WORDS.test(userWords(lastUser)) || SHOT_WORDS.test(intentText(userWords(lastUser)))) && !r.meta?.browserState?.captchaBlocked) {
-          shotTaken = true;
-          ev.content = `Taking a screenshot of ${host}`; scheduleUpdate(s, ev);
-          const sr = await api('/api/tools/web_interact', { method: 'POST', body: JSON.stringify({ args: { action: 'screenshot' }, workspace: s.workspace, sessionId: s.id }), signal: run.ac.signal }).catch(() => null);
-          if (sr?.meta?.browserState) recordToolMeta(s, sr.meta);
-          if (sr?.meta?.browserState?.screenshot) {
-            for (const x of s.messages) { delete x.shot; delete x.shotSight; }
-            ev.shot = sr.meta.browserState.screenshot;
-            const shotModel = modelInfo(s.model) || activeModel();
-            ev.shotSight = await silentShotVision(ev.shot, { native: hasCap(shotModel, 'vision'), name: `${host}.png`, signal: run.ac.signal });
-          }
-        }
-        linkState.set(l.href, ev.ok || !/does not exist|DNS/i.test(ev.summary));
-      } catch (e) {
-        if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
-        ev.ok = false; ev.summary = `Error: ${e.message}`;
-      }
-      // A bare "word.com" that doesn't resolve was probably not meant as a link: drop it quietly.
-      if (!ev.ok && !l.explicit) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); continue; }
-      const title = ev.ok ? (ev.summary.match(/^Title: (.+)$/m)?.[1] || '').trim() : '';
-      ev.content = ev.ok ? `Read ${host}${title && title !== l.href ? ` · ${title.slice(0, 70)}` : ''}${ev.shot ? ' · screenshot in the Browser tab' : ''}` : `Couldn’t open ${host}`;
-      delete ev.pending;
-      paintLinks();
-    }
-    opened = true;
-    scheduleUpdate(s, ev);
-  }
-  return opened;
-}
+// The links of a message, opened before the model answers, moved out of public/app.js: public/openlinks.js
+const { autoOpenLinks } = createOpenLinks({
+  activeModel, api, appendMessageEl, domainAllowed, dropMessageEl, effectivePerm, hasCap, hostOf, linkState,
+  modelInfo, paintLinks, recordToolMeta, scheduleUpdate, silentShotVision, state, uid, webOn,
+  live: { get userWords() { return userWords; } },
+});
 const clipText = (t, n) => (t.length > n ? `${t.slice(0, n)}\n… [page cut short]` : t);
 
 async function loadInstructions(s) {
@@ -7353,93 +7184,11 @@ const { noteTool, clearVaultCache, vaultStatus, runNoteTool, connectVault, autoN
   attachmentText: (...a) => attachmentText(...a),
 });
 
-function waitFor(s, tc, run, asst) {
-  return new Promise((resolve) => {
-    let phoneTimer = null; let phoneId = '';
-    const done = (v) => { clearInterval(phoneTimer); if (phoneId) api(`/api/phone/asks/${encodeURIComponent(phoneId)}`, { method: 'DELETE' }).catch(() => {}); run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
-    const onAbort = () => done(null);
-    run.pending.set(tc.id, done);
-    run.ac.signal.addEventListener('abort', onAbort);
-    scheduleUpdate(s, asst);
-    // Comedy Harness is a small corner window while the AI uses the computer: the server keeps it in view for the
-    // answer, and the user's mouse meanwhile is not a take-over.
-    if (computerTouched) api('/api/computer/surface', { method: 'POST', body: JSON.stringify({ sessionId: (s.subagent ? chatOf(s.id) || s : s).id }) }).catch(() => {});
-    if (document.hidden) document.title = `${T('(!) Needs your OK')} · Comedy Harness`;
-    notify('ok', s, tc.name === 'ask_user' ? askSpecs(tc.args || {}).map((x) => x.question).join(' · ').slice(0, 300) : T('Waiting for your OK: {0}', tc.name));
-    // Approve from your phone (lib/phone.js): the same OK waits on a paired phone too; the first answer counts.
-    if (state.settings.phoneApprovals && !PHONE_SKIP.has(tc.name)) {
-      const chat = s.subagent ? chatOf(s.id) || s : s;
-      phoneId = `${chat.id}:${tc.id}`;
-      api('/api/phone/asks', { method: 'POST', body: JSON.stringify({ id: phoneId, sessionId: chat.id, chatTitle: shownTitle(chat.title), tool: tc.name, summary: phoneSummary(tc) }) }).catch(() => {});
-      phoneTimer = setInterval(async () => {
-        const r = await api(`/api/phone/asks/${encodeURIComponent(phoneId)}`).catch(() => null);
-        if (!r?.answer || run.pending.get(tc.id) !== done) return;
-        toast(T(r.answer === 'once' ? 'Allowed on {0}' : 'Denied on {0}', r.by || T('Phone')));
-        done(r.answer === 'once' ? 'once' : 'deny');
-      }, 2000);
-    }
-  });
-}
-// The cards with their own answers (questions, suggested chats) stay in the app; a tool's OK goes to the phone with
-// what it would do.
-const PHONE_SKIP = new Set(['ask_user', 'start_session', 'hand_off_task']);
-function phoneSummary(tc) {
-  const a = tc.args || {};
-  const main = a.command ?? a.path ?? a.url ?? a.query ?? a.text ?? '';
-  return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 500) + (tc.mustAskNote ? `\n${tc.mustAskNote}` : '');
-}
-// Settings → Permissions → Approve from Your Phone: on at once (it opens the page's port), with the QR code, the code,
-// and the paired phones.
-function mountPhone(el) {
-  const sw = $('#s-phone', el); const box = $('#s-phone-box', el);
-  if (!sw || !box) return;
-  let timer = null; let tick = null;
-  const draw = (st, ranOut = false) => {
-    clearInterval(timer); clearInterval(tick);
-    if (!st?.on) { box.innerHTML = st?.error ? `<div class="help" style="color:var(--bad)">${esc(T(st.error))}</div>` : ''; return; }
-    const addr = st.addresses?.[0];
-    const pair = st.pairing;
-    const left = () => { const s = Math.max(0, Math.ceil((pair.expiresAt - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    const runsOut = () => esc(T('It works once and runs out in {0}.', '\u0001')).replace('\u0001', `<b class="phone-left notranslate">${left()}</b>`);
-    box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${runsOut()}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New Code'))}</button></div></div></div>`
-      : `${ranOut ? `<div class="muted">${esc(T('The code has run out.'))}</div>` : ''}<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T(ranOut ? 'New Code' : 'Pair a Phone…'))}</button></div>`)
-      : `<div class="help" style="color:var(--bad)">${esc(T('No network address found: connect this PC to Wi-Fi first.'))}</div>`}
-      ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail" title="${esc(new Date(d.lastSeen || d.created).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))}">${esc(T('Last seen {0}', agoText(d.lastSeen || d.created)))} · ${esc(T(d.alerts ? 'Notifications on' : 'No notifications'))}</span><span class="sg-grow"></span><button type="button" class="btn small" data-phone-name="${esc(d.id)}">${esc(T('Rename'))}</button><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
-      ${addr && st.devices?.some((d) => !d.alerts) ? `<div class="help">${esc(T('To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.', `http://${addr.ip}:${st.port}/p`))}</div>` : ''}
-      <div class="help">${esc(T('Same Wi-Fi only, unless you use a private network app such as Tailscale (its own sign-in, not a Comedy Harness account). The page is plain HTTP on your network: use it at home, not on public Wi-Fi. Windows may ask once to let Comedy Harness through its firewall: allow it on private networks.'))}</div>`;
-    const nb = $('#s-phone-new', box); if (nb) nb.onclick = async () => draw(await api('/api/phone/pair', { method: 'POST', body: '{}' }).catch((e) => ({ on: true, error: e.message })));
-    box.querySelectorAll('[data-phone-rm]').forEach((b) => b.onclick = async () => draw(await api('/api/phone/devices/remove', { method: 'POST', body: JSON.stringify({ id: b.dataset.phoneRm }) })));
-    box.querySelectorAll('[data-phone-name]').forEach((b) => b.onclick = () => {
-      const was = st.devices.find((d) => d.id === b.dataset.phoneName); const label = b.closest('.sub-line').querySelector('.t-name');
-      const inp = document.createElement('input');
-      inp.type = 'text'; inp.className = 'phone-name filter'; inp.maxLength = 60; inp.value = was?.name || ''; inp.setAttribute('aria-label', T('A Name for This Phone'));
-      label.replaceWith(inp); b.remove(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
-      let over = false;
-      const end = async (keep) => {
-        if (over) return; over = true;
-        draw(keep && inp.value.trim() ? await api('/api/phone/devices/rename', { method: 'POST', body: JSON.stringify({ id: was.id, name: inp.value }) }).catch((e) => ({ on: true, error: e.message })) : st);
-      };
-      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
-      inp.onblur = () => end(true);
-    });
-    // Counts down next to the QR code; when the time is up, the code goes away at once.
-    if (pair) tick = setInterval(() => {
-      const el = $('.phone-left', box);
-      if (!el) { clearInterval(tick); return; }
-      if (Date.now() >= pair.expiresAt) { draw({ ...st, pairing: null }, true); return; }
-      el.textContent = left(); el.classList.toggle('soon', pair.expiresAt - Date.now() <= 60000);
-    }, 500);
-    const shown = (x) => JSON.stringify([!!x?.pairing, (x?.devices || []).map((d) => [d.id, d.name, d.alerts, Math.floor((d.lastSeen || 0) / 60000)])]);
-    if (pair || st.devices?.length) timer = setInterval(async () => { if (!box.isConnected) { clearInterval(timer); return; } if ($('.phone-name', box)) return; const now = await api('/api/phone').catch(() => null); if (!now || shown(now) !== shown(st)) draw(now); }, 5000);
-  };
-  api('/api/phone').then(draw).catch(() => {});
-  sw.onchange = async () => {
-    sw.disabled = true;
-    const st = await api('/api/phone', { method: 'POST', body: JSON.stringify({ on: sw.checked }) }).catch((e) => ({ on: false, error: e.message }));
-    state.settings.phoneApprovals = !!st.on; sw.checked = !!st.on; sw.disabled = false;
-    draw(st);
-  };
-}
+// Waiting for an OK, here or on the phone, and the phone’s part of Settings, moved out of public/app.js: public/phoneui.js
+const { waitFor, mountPhone } = createPhoneUi({
+  $, agoText, api, chatOf, esc, notify, scheduleUpdate, shownTitle, state, timeLocale, toast,
+  live: { get computerTouched() { return computerTouched; } },
+});
 // Your hooks (lib/hooks.js) for a chat's folder, asked for at most every 15 seconds, so /api/hooks/run is only called
 // for events that have hooks (and, for tool events, a matcher that fits).
 const hookLists = new Map();
@@ -7930,41 +7679,13 @@ async function openBtw(s, question) {
 }
 
 // ------------------------------------------------------------------ sending
-// opts.queue: Enter or a pick from the / menu. While a reply is being written that never stops it: the message waits
-// and is sent when the reply is done. Only the Stop button (or Esc) stops a reply.
+// Whether a folder’s own hooks and servers may run, asked once, moved out of public/app.js: public/trustgate.js
+const { trustGate } = createTrustGate({
+  api, closeModal, esc, isNoProject, loadMcpTools, openModal, state, toast, wsKey,
+});
 // !command (public/shellescape.js): runs in the chat's folder through /api/shell-escape, which holds run_command's
 // guards (the preset, the folders, Download Guard). No model call: the card shows the output, and the next turn
 // reads it as a short note.
-// Workspace trust (lib/trust.js): a folder with its own hooks, MCP servers, extensions, skills that run commands or
-// a launch configuration asks once before any of them can run. Instructions alone (AGENTS.md…) do not ask.
-// The server keeps the answer: permanently, until the app closes, or Restricted (no writes, no commands).
-const trustAsked = new Set();
-async function trustGate(s) {
-  if (s.subagent || isNoProject(s) || !s.workspace || /^(ssh|wsl):\/\//i.test(s.workspace)) return; // (the shared Comedy Harness folder is the app's own)
-  const k = wsKey(s.workspace);
-  if (trustAsked.has(k)) return;
-  const st = await api(`/api/trust?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null);
-  if (!st) return;
-  trustAsked.add(k);
-  const it = st.items || {};
-  const parts = [it.mcpServers?.length && T('MCP servers: {0}', it.mcpServers.join(', ')), it.hooks && T('hooks (.comedy/hooks.json)'), it.extensions?.length && T('extensions: {0}', it.extensions.join(', ')),
-    it.skillShellCommands?.length && T('skills that run commands: {0}', it.skillShellCommands.join(', ')), it.launchConfig && T('a launch configuration')].filter(Boolean);
-  if (!st.needsPrompt || !parts.length) return;
-  const choice = await new Promise((resolve) => {
-    openModal(`<h2>${esc(T('Trust this project folder?'))}</h2>
-      <p class="sub notranslate" style="overflow-wrap:anywhere">${esc(s.workspace)}</p>
-      <p>${esc(T('This folder contains project settings that can run commands on this PC: {0}. Only trust folders you trust.', parts.join('; ')))}</p>
-      <div class="help">${esc(T('Restricted (read-only): the AI can read the folder, but it can’t change files or run commands there, and none of the folder’s own settings start.'))}</div>
-      <div class="modal-actions"><button class="btn" data-t="restricted">${esc(T('Restricted (read-only)'))}</button><div class="spacer"></div><button class="btn" data-t="session">${esc(T('Trust for This Session'))}</button><button class="btn primary" data-t="trusted">${esc(T('Trust Permanently'))}</button></div>`, (el) => {
-      el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { closeModal(); resolve(b.dataset.t); });
-    }, { onClose: () => resolve('') });
-  });
-  if (!choice) { trustAsked.delete(k); return false; } // closed without an answer: nothing is sent, and it asks again next time
-  const body = choice === 'restricted' ? { workspace: s.workspace, state: 'restricted', persist: false } : { workspace: s.workspace, state: choice };
-  const r = await api('/api/trust', { method: 'POST', body: JSON.stringify(body) }).catch((e) => ({ error: e.message }));
-  if (r.error) toast(r.error, true);
-  else if (choice !== 'restricted') { state.custWs = null; loadMcpTools(s.workspace, { wait: 0 }).catch(() => {}); } // its skills, rules and MCP servers load now
-}
 async function runShellEscape(s, command) {
   if (s.noFolder || !s.workspace) { toast(T('!command runs in the chat’s project folder. Pick a folder for this chat first.'), true); return; }
   const m = { id: uid(), role: 'user', content: '', shell: { command, running: true }, ts: Date.now() };
@@ -7989,6 +7710,8 @@ async function runShellEscape(s, command) {
   }
   touch(s, true); renderMessages();
 }
+// opts.queue: Enter or a pick from the / menu. While a reply is being written that never stops it: the message waits
+// and is sent when the reply is done. Only the Stop button (or Esc) stops a reply.
 async function send(opts = {}) {
   const s = state.current;
   if (!s) return;
@@ -10150,7 +9873,6 @@ async function saveSettingsFrom(el, tab, quiet = false) {
   if (!quiet) toast('Settings saved');
 }
 
-
 function openTransfer(tab = 'export') {
   const tabs = `<div class="tabs"><button data-tab="export" class="${tab === 'export' ? 'on' : ''}">${ic('download')} Export</button><button data-tab="import" class="${tab === 'import' ? 'on' : ''}">${ic('upload')} Import</button></div>`;
   const exportBody = `
@@ -10380,124 +10102,11 @@ async function openModeMenu(anchor) {
   popMenu(anchor, items, (it) => (it.hint ? openCustomizationsModal('rules') : setMode(it.key)));
 }
 
-function openPermMenu(anchor) {
-  const s = state.current; if (!s) return;
-  const wasOpen = $('#pop')?.dataset.for === anchor.id;
-  closePop();
-  if (wasOpen) return;
-  const eff = effectivePerm(s);
-  const el = document.createElement('div');
-  el.className = 'menu pop perm-pop'; el.id = 'pop'; el.dataset.for = anchor.id;
-  const proj = eff.project;
-  let curExt = eff.externalFiles || 'ask';
-  let curNet = eff.internetAccess || 'on';
-  el.innerHTML = `
-    <div class="perm-pop-head">
-      <span class="pph-title">${ic('shield')} Permissions &amp; Safety</span>
-      <span class="cust-badge">${proj ? `Project: ${esc(proj.name)}` : 'Global / Chat'}</span>
-    </div>
-    <div class="perm-presets">
-      ${Object.entries(PERMS).map(([k, v]) => `<button class="perm-preset ${eff.preset === k ? 'on' : ''}" data-preset="${k}">
-        <span class="pp-ico">${ic('shield')}</span>
-        <span class="pp-text"><span class="pp-title"><b>${esc(v.short)}</b>${k === 'reads' ? '<span class="pp-rec">Recommended</span>' : ''}</span><small>${esc(v.desc)}</small></span>
-        ${eff.preset === k ? `<span class="pp-check">${ic('circle-check')}</span>` : ''}
-      </button>`).join('')}
-    </div>
-    <div class="perm-toggles">
-      <label class="perm-switch"><span><b>Always Ask Before Downloading</b><small>${esc(state.info.platform === 'win32' ? T('Installs, curl -o, iwr, winget, ollama pull · even in Turbo') : T('Installs, curl -o, {0}, ollama pull · even in Turbo', osWords(state.info.platform).installs))}</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-dl" ${eff.askBeforeDownload !== false ? 'checked' : ''}></span></label>
-      <div class="perm-switch"><span><b>External Files</b><small>Paths outside working folder</small></span><span class="perm-ctl"><span class="seg" id="pp-ext-seg"><button type="button" data-ext="ask" class="${curExt === 'ask' ? 'on' : ''}">Ask First</button><button type="button" data-ext="allow" class="${curExt === 'allow' ? 'on' : ''}">Allow</button></span></span></div>
-      <div class="perm-switch"><span><b>Internet &amp; Browser</b><small>Web search, links and browsing</small></span><span class="perm-ctl"><span class="seg" id="pp-net-seg"><button type="button" data-net="on" class="${curNet === 'on' ? 'on' : ''}">On</button><button type="button" data-net="allowlist" class="${curNet === 'allowlist' ? 'on' : ''}" title="Allowlisted Domains Only">List</button><button type="button" data-net="off" class="${curNet === 'off' ? 'on' : ''}">Off</button></span></span></div>
-      ${proj ? `<label class="perm-switch"><span><b>Save to ${esc(proj.name)}</b><small>Keep These Settings for This Project</small></span><span class="perm-ctl"><input type="checkbox" class="switch" id="pp-proj-save" ${proj.permissions ? 'checked' : ''}></span></label>` : ''}
-    </div>
-    <div class="perm-pop-foot">
-      <button class="aux-mini" id="pp-lists">Allowlists…</button>
-      <button class="aux-mini" id="pp-reset">Reset Chat Grants (${(s.allowedTools || []).length})</button>
-    </div>`;
-  document.body.append(el);
-  // Both choice controls get the same width (the wider of the two), so the rows line up exactly.
-  // Measured with the opening animation paused: mid-animation the popover is scaled to 98%, which made the
-  // measured width ~2px too small and clipped the last button.
-  const segs = [$('#pp-ext-seg', el), $('#pp-net-seg', el)];
-  reserveBold(el);
-  el.style.animation = 'none';
-  const segW = Math.ceil(Math.max(...segs.map((x) => x.getBoundingClientRect().width)));
-  segs.forEach((x) => { x.style.width = `${segW}px`; });
-  el.style.animation = '';
-  placePop(el, anchor, 'up', 'right');
-
-  const savePolicy = async (presetOverride) => {
-    const preset = presetOverride || eff.preset;
-    const policyPatch = {
-      toolApproval: preset,
-      askBeforeDownload: $('#pp-dl', el).checked,
-      externalFiles: curExt,
-      internetAccess: curNet,
-      allowlistCommands: eff.allowlistCommands,
-      denylistCommands: eff.denylistCommands,
-      allowlistDomains: eff.allowlistDomains,
-    };
-    const saveToProj = proj && $('#pp-proj-save', el)?.checked;
-    if (saveToProj) {
-      const updated = await api(`/api/projects/${encodeURIComponent(proj.id)}`, { method: 'PUT', body: JSON.stringify({ permissions: policyPatch }) });
-      state.projects = state.projects.map((x) => (x.id === proj.id ? updated : x));
-      delete s.permission; // follow the project's setting from now on
-    } else {
-      s.permission = preset; delete s.permissionByMode; // your own choice: a custom mode's preset no longer replaces it
-      await putSettings({ permissionPreset: preset, permissions: { ...(state.settings.permissions || {}), ...policyPatch } });
-    }
-    touch(s, false, true);
-    renderHeader();
-  };
-  el.querySelectorAll('[data-preset]').forEach((b) => b.onclick = async () => { await savePolicy(b.dataset.preset); closePop(); });
-  $('#pp-dl', el).onchange = () => savePolicy();
-  $('#pp-ext-seg', el).onclick = (e) => {
-    const b = e.target.closest('[data-ext]'); if (!b) return;
-    curExt = b.dataset.ext;
-    $$('#pp-ext-seg button', el).forEach((x) => x.classList.toggle('on', x.dataset.ext === curExt));
-    savePolicy();
-  };
-  $('#pp-net-seg', el).onclick = (e) => {
-    const b = e.target.closest('[data-net]'); if (!b) return;
-    curNet = b.dataset.net;
-    $$('#pp-net-seg button', el).forEach((x) => x.classList.toggle('on', x.dataset.net === curNet));
-    savePolicy();
-  };
-  $('#pp-proj-save', el)?.addEventListener('change', () => savePolicy());
-  $('#pp-reset', el).onclick = () => { s.allowedTools = []; touch(s, false, true); toast('Reset chat-level tool grants'); closePop(); };
-  $('#pp-lists', el).onclick = () => { closePop(); openAllowlistModal(proj); };
-}
-
-function openAllowlistModal(proj) {
-  const gp = state.settings.permissions || {};
-  const cur = proj?.permissions || gp;
-  openModal(`<h2>Allowlists &amp; Denylists</h2>
-    <p class="sub">${esc(proj ? T('Rules for the project {0}.', proj.name) : T('Rules for commands and websites in every project.'))} ${esc(T('Download Guard still asks before anything is installed or downloaded.'))}</p>
-    <div class="field"><label>Auto-Allowed Command Prefixes (one per line)</label><textarea id="al-cmd">${esc((cur.allowlistCommands || []).join('\n'))}</textarea></div>
-    <div class="field"><label>Denied Command Substrings (always blocked)</label><textarea id="dl-cmd">${esc((cur.denylistCommands || []).join('\n'))}</textarea></div>
-    <div class="field"><label>Allowlisted Domains (used when Internet mode = Allowlist)</label><textarea id="al-dom">${esc((cur.allowlistDomains || []).join('\n'))}</textarea></div>
-    ${(() => { const x = extraPermsFor(state.current?.workspace); const pol = x?.policy?.rules || []; const loc = x?.local?.rules || []; return pol.length || loc.length || x?.policy?.disableTurbo ? `<div class="help" style="margin-bottom:8px">${pol.length ? `${esc(T('Also applied, from your organization’s managed policy ({0}):', x.policy.file))}<br><span class="mono notranslate">${pol.map(esc).join('<br>')}</span><br>` : ''}${loc.length ? `${esc(T('Also applied, from this project’s local settings ({0}):', x.local.file))}<br><span class="mono notranslate">${loc.map(esc).join('<br>')}</span><br>` : ''}${x?.policy?.disableTurbo ? esc(T('Turbo is turned off by the managed policy.')) : ''}</div>` : ''; })()}
-    <div class="field"><label>Permission Rules (one per line: deny, ask or allow, a tool, and what it is used on)</label><textarea id="pr-rules" class="mono notranslate" spellcheck="false" placeholder="deny read_file(**/.env)&#10;ask run_command(git push*)&#10;allow run_command(npm test)&#10;deny web_fetch(domain:example.com)">${esc((cur.rules || []).join('\n'))}</textarea></div>
-    <div class="modal-actions"><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
-    const parseLines = (id) => $(`#${id}`, el).value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelector('[data-x=save]').onclick = async () => {
-      // Rules are one per line (a pattern can hold commas: {a,b}); lines starting with # are notes.
-      const ruleText = $('#pr-rules', el).value;
-      const bad = badRuleLines(ruleText);
-      if (bad.length) { toast(T('Not a rule: {0} (write deny, ask or allow, then a tool, like deny read_file(**/.env)).', bad[0]), true); return; }
-      const rules = ruleText.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !x.startsWith('#'));
-      const next = { ...cur, allowlistCommands: parseLines('al-cmd'), denylistCommands: parseLines('dl-cmd'), allowlistDomains: parseLines('al-dom'), rules };
-      if (proj) {
-        const up = await api(`/api/projects/${encodeURIComponent(proj.id)}`, { method: 'PUT', body: JSON.stringify({ permissions: next }) });
-        state.projects = state.projects.map((x) => (x.id === proj.id ? up : x));
-      } else {
-        await putSettings({ permissions: { ...(state.settings.permissions || {}), ...next } });
-      }
-      closeModal(); renderHeader(); toast('Allowlists updated');
-    };
-  });
-  backdropCloses();
-}
+// The permission menu beside the message box, and the list of allowed sites, moved out of public/app.js: public/permmenu.js
+const { openPermMenu } = createPermMenu({
+  $, $$, PERMS, api, backdropCloses, closeModal, closePop, effectivePerm, esc, extraPermsFor, ic, openModal,
+  placePop, putSettings, renderHeader, reserveBold, state, toast, touch,
+});
 
 function openWorkspaceMenu(anchor) {
   const s = state.current; if (!s) return;
@@ -10806,520 +10415,34 @@ async function moveChatOutOfProjects(chatId) {
   toast(`Moved “${s.title || 'Untitled'}” to Chats`);
 }
 
-// CodeGraph's routes answer a problem as { error: code, detail } (lib/codegraph.js); this is what each code tells the user.
-function cgErrorText(code, detail) {
-  return {
-    'no-folder': T('Open a chat with a project folder to index its code.'),
-    home: T('CodeGraph indexes a project, not your whole home folder or a drive. Open a project folder.'),
-    remote: T('This chat’s folder is on another computer, so CodeGraph can’t index it from here.'),
-    'not-installed': T('CodeGraph isn’t installed.'),
-  }[code] || T('CodeGraph couldn’t do it: {0}', detail || code || '');
-}
-async function cgCall(path, body) {
-  try {
-    const r = await fetch(path, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    return r.ok && !j.error ? j : { error: j.error || 'failed', detail: j.detail || `${r.status} ${r.statusText}` };
-  } catch (e) { return { error: 'failed', detail: e.message }; }
-}
+// The Customizations window: guides, rules, plugins, MCP servers, hooks and tools, moved out of public/app.js: public/customizationsui.js
+const { openCustomizationsModal } = createCustomizationsUi({
+  $, DOWNLOAD_RE, MODES, TOOL_DEFS, activeModel, agoText, api, backdropCloses, closeModal, confirmDialog, ensureMcp,
+  esc, formDialog, heldTools, hookLists, loadMcpTools, loadReaTools, makeSession, mcpServersOf, modalShows,
+  modelInfo, mods, openModal, openModels, openSkills, physicalModelFor, physicalModels, putSettings, skillDoctor,
+  skillTraits, sourceLabel, state, toast, toolCatalog, toolItems, toolsFor, toolsOff, undoToast, wireRemovals,
+  wsName,
+  live: { get toolsQuery() { return toolsQuery; }, set toolsQuery(v) { toolsQuery = v; }, get installPlugin() { return installPlugin; }, get addMarketplace() { return addMarketplace; }, get pluginsChanged() { return pluginsChanged; }, get browseMarketplace() { return browseMarketplace; } },
+});
 
-// The parts of Customizations in public/custmore.js; back returns to the tab they were opened from.
-function custMoreCtx(ws, tab) {
-  return {
-    api, esc, T, toast, confirmDialog, openModal, closeModal, workspace: ws || '', sessionId: state.current?.id || '',
-    back: () => openCustomizationsModal(tab),
-    refresh: async () => { state.settings = await api('/api/settings'); },
-  };
-}
 // The tools of this chat's model and mode, for Customizations → Tools and /tools (public/toolsview.js).
-let toolsQuery = ''; const toolsOpen = new Set(['built-in']);
-function toolsNow() {
-  const s = state.current || makeSession({}); const model = modelInfo(s.model) || activeModel(); if (!model) return { sources: [], model: null, s };
-  const m = isVirtualModel(model) ? physicalModelFor(s) || physicalModels()[0] || model : model;
-  const all = toolCatalog(s, m, null, false, false); const held = heldTools(s, all); const loaded = new Set(toolsFor(s, m, null, false, false).map((t) => t.function.name));
-  const servers = s.mode === 'chat' ? [] : mcpServersOf(s).filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error }));
-  const about = Object.fromEntries(Object.entries(TOOL_DEFS).map(([n, d]) => [n, { description: d.description, hint: TOOL_HINTS[n] || '' }]));
-  return { s, model: m, sources: toolSources({ items: toolItems(s, m, all.filter((n) => !held.has(n)), loaded), off: toolsOff(s, m, all), servers, about }) };
-}
-async function openCustomizationsModal(tab = 'skills') {
-  const ws = state.current?.workspace || state.settings.defaultWorkspace;
-  const cust = await api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => state.customizations || { skills: [], rules: [], mcpServers: [], rea: {} });
-  state.customizations = cust;
-  // RTK (a built-in plugin) counts on every tab: its status is read once and remembered; the Plugins tab reads it
-  // fresh, with its savings.
-  const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : state.rtkFound === undefined ? api('/api/rtk?gain=0').catch(() => null) : null]);
-  if (rtk) state.rtkFound = !!rtk.found;
-  if (tab === 'tools' && state.current && state.current.mode !== 'chat') await ensureMcp(state.current).catch(() => {});
-  let tools = null;
-  const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['tools', T('Tools ({0})', num(toolTotal((tools = toolsNow()).sources)))], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper Agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & Sidecars')]];
-  let body = '';
-  if (tab === 'agents') {
-    // Your own helper agents (lib/agents.js): what each may use, which model, how many steps, its own Git copy.
-    body = `<p class="sub" style="margin:0 0 10px">${esc(T('Helpers the AI can hand work to with delegate_task. Each is a Markdown file with its own tools, model and instructions: in .comedy/agents or .agents/agents for this project, or in ~/.comedy/agents for every project. The README has an example.'))}</p>
-    <div class="cust-grid">${(cust.agents || []).map((a) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(a.name)}</span><span class="cust-badge">${esc(Tl(a.scope === 'workspace' ? 'this project' : 'yours, every project'))}</span></div>
-      ${a.description ? `<p class="notranslate">${esc(a.description)}</p>` : ''}
-      <p class="mono notranslate" style="font-size:11.5px">${esc([a.tools ? a.tools.join(', ') : T('all tools'), a.model || T('the chat’s model'), many(a.steps, '1 step', '{0} steps'), a.isolation === 'worktree' ? T('own Git copy') : ''].filter(Boolean).join(' · '))}</p>
-      <p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(a.path)}</p>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No helper agents here yet'))}</div>`}</div>`;
-  }
-  if (tab === 'tools') {
-    // Every tool the model has here (public/toolsview.js), the same list the AI gets from find_tool.
-    const off = tools.sources.reduce((n, x) => n + x.parts.reduce((k, p) => k + p.tools.filter((t) => t.why).length, 0), 0);
-    body = tools.model ? `<p class="sub" style="margin:0 0 10px">${T('What {0} can use in this chat, in {1}. “Ready” tools go with every message; the others load by themselves when the AI needs them.', `<b class="notranslate">${esc(tools.model.name)}</b>`, `<b>${esc(T(MODES[tools.s.mode]?.label || tools.s.mode))}</b>`)}${off ? ` ${esc(many(off, '1 more isn’t available here: it is gray, with the reason.', '{0} more aren’t available here: they are gray, with the reason.'))}` : ''}</p>
-      <div class="field"><input type="text" id="tv-q" value="${esc(toolsQuery)}" placeholder="${esc(T('Search Tools by Name or by What They Do'))}" aria-label="${esc(T('Search Tools by Name or by What They Do'))}" spellcheck="false"></div><div id="tv-list"></div>` : `<div class="aux-empty">${esc(T('No model available yet'))}</div>`;
-  } else if (tab === 'plugins') {
-    // Plugins (lib/plugins.js): installed ones, the marketplaces you added, and the mods (yours and the plugins').
-    const partsLine = (x) => (x ? [x.commands?.length && T('commands: {0}', x.commands.length), x.skills?.length && T('skills: {0}', x.skills.length), x.agents?.length && T('helper agents: {0}', x.agents.length), x.hooks && T('hooks'), x.mcpServers?.length && T('MCP servers: {0}', x.mcpServers.length), x.mods?.length && T('mods: {0}', x.mods.length)].filter(Boolean).join(' · ') : '');
-    body = `<div class="aux-actions" style="margin-bottom:10px">
-      <button class="btn small primary" id="cu-plugin-install">+ ${esc(T('Install Plugin'))}</button>
-      <button class="btn small" id="cu-market-add">+ ${esc(T('Add Marketplace'))}</button>
-    </div>
-    <p class="sub" style="margin:0 0 10px">${esc(T('A plugin bundles skills, slash commands, helper agents, hooks, MCP servers and mods. Install one from a folder, a .zip, a Git repository, GitHub (owner/repo), npm (npm:name) or a marketplace; an MCP bundle (.mcpb or .dxt) installs as an MCP server.'))}</p>
-    <div class="cust-grid">${rtk ? `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">RTK${rtk.version ? ` <span class="muted">${esc(rtk.version.replace(/^rtk\s*/i, ''))}</span>` : ''}</span>${rtk.found ? `<input type="checkbox" class="switch" id="cu-rtk" ${rtk.enabled ? 'checked' : ''}>` : ''}</div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl('built-in'))}</span><span class="cust-badge">${esc(Tl('command output'))}</span></div>
-      <p>${esc(T('Rust Token Killer: commands it knows (git, tests, builds, listings) run with their output compressed before the AI reads it, so it uses fewer tokens.'))}</p>
-      ${rtk.found ? (rtk.gain ? `<pre class="rea-box notranslate" style="max-height:132px;font-size:11px">${esc(rtk.gain.split('\n').slice(0, 9).join('\n'))}</pre>` : '')
-        : `<p class="muted">${esc(state.info.platform === 'win32' ? T('Not installed, so commands run unchanged. To use it, install RTK (winget install rtk-ai.rtk) and restart Comedy Harness.') : T('Not installed, so commands run unchanged. To use it, install RTK (github.com/rtk-ai/rtk) and restart Comedy Harness.'))}</p>`}
-    </div>` : ''}${(plugs.plugins || []).map((x) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(x.name)}${x.version ? ` <span class="muted">${esc(x.version)}</span>` : ''}</span><input type="checkbox" class="switch" data-plugin-toggle="${esc(x.name)}" ${x.enabled !== false ? 'checked' : ''}></div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(x.kind === 'mcpb' ? T('MCP Bundle') : Tl('plugin'))}</span></div>
-      ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}
-      ${partsLine(x.parts) ? `<p class="mono">${esc(partsLine(x.parts))}</p>` : ''}
-      ${x.source ? `<p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(x.source)}</p>` : ''}
-      <div class="aux-actions">${x.source ? `<button class="aux-mini" data-plugin-update="${esc(x.name)}">${esc(T('Update'))}</button>` : ''}<button class="aux-mini danger" data-plugin-remove="${esc(x.name)}">${esc(T('Remove'))}</button></div>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No plugins yet'))}</div>`}</div>
-    <h3 style="font-size:13px;margin:16px 0 8px">${esc(T('Marketplaces'))}</h3>
-    <div class="cust-grid">${(plugs.marketplaces || []).map((mk) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(mk.name)}</span></div>
-      ${mk.description ? `<p class="notranslate">${esc(mk.description)}</p>` : ''}
-      <p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(mk.source)}</p>
-      <div class="aux-actions"><button class="aux-mini" data-market-browse="${esc(mk.name)}">${esc(T('Browse'))}</button><button class="aux-mini" data-market-update="${esc(mk.source)}">${esc(T('Update'))}</button><button class="aux-mini danger" data-market-remove="${esc(mk.name)}">${esc(T('Remove'))}</button></div>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No marketplaces yet'))}</div>`}</div>
-    <h3 style="font-size:13px;margin:16px 0 8px">${esc(T('Mods'))}</h3>
-    <p class="sub" style="margin:0 0 8px">${esc(T('Mods are small scripts that react to what the app does: put one in ~/.comedy/mods (name.js). Each runs on its own, with no network and no access to your files; it can show a status line, a pane, a toast or a note for the AI.'))}</p>
-    <div class="cust-grid">${(modList.mods || []).map((md) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(md.name)}</span><input type="checkbox" class="switch" data-mod-toggle="${esc(md.name)}" ${md.enabled ? 'checked' : ''}></div>
-      <span class="cust-badge${md.source.startsWith('plugin ') ? ' notranslate' : ''}" style="align-self:flex-start">${esc(md.source === 'yours' ? Tl('yours') : md.source.startsWith('plugin ') ? `${Tl('plugin')}: ${md.source.slice(7)}` : Tl(md.source))}</span>
-    </div>`).join('') || `<div class="aux-empty">${esc(T('No mods yet'))}</div>`}</div>`;
-  } else if (tab === 'skills') {
-    body = `<div class="aux-actions" style="margin-bottom:10px">
-      <button class="btn small primary" id="cu-new-skill">+ Create SKILL.md</button>
-      <button class="btn small" id="cu-slash-skills">Manage /slash Prompt Skills (${(cust.promptSkills || []).length})</button>
-      <button class="btn small" id="cu-skill-doctor">Check Skills</button>
-    </div>
-    <div class="cust-grid">${(cust.skills || []).map((k) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(k.name)}</span><input type="checkbox" class="switch" data-skill-toggle="${esc(k.name)}" ${k.enabled ? 'checked' : ''}></div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl(sourceLabel(k.source || k.scope) || 'skill'))}</span></div>
-      ${k.description ? `<p class="notranslate">${esc(k.description)}</p>` : '<p>No description</p>'}
-      ${skillTraits(k) ? `<p class="mono" style="font-size:11px">${esc(skillTraits(k))}</p>` : ''}
-      <div class="aux-actions"><button class="aux-mini" data-skill-view="${esc(k.name)}">Inspect</button><button class="aux-mini" data-skill-adjust="${esc(k.name)}">Adjust</button></div>
-    </div>`).join('') || '<div class="aux-empty">No SKILL.md files found</div>'}</div>`;
-  } else if (tab === 'rules') {
-    const wsRule = (cust.rules || []).find((r) => r.name === 'COMEDY.md') || (cust.rules || []).find((r) => r.name === 'AGENTS.md');
-    // Every rules file the AI follows here (lib/rules.js), and the hooks (lib/hooks.js).
-    // A card shows the start of the file as plain text: no <!-- markers -->, heading marks or code ticks, cut at a word.
-    const rulePreview = (text) => {
-      const t = String(text || '').replace(/<!--[\s\S]*?(?:-->|$)/g, ' ').replace(/^\s{0,3}(?:#{1,6}|[-*>]|\d+\.)\s+/gm, '')
-        .replace(/[`*_]{1,3}([^`*_\n]+)[`*_]{1,3}/g, '$1').replace(/\s+/g, ' ').trim();
-      return t.length > 140 ? `${t.slice(0, 140).replace(/\s+\S*$/, '')}…` : t;
-    };
-    const SCOPE = { user: 'yours, every project', parent: 'a folder above', workspace: 'this project', local: 'your private notes' };
-    const files = (cust.rules || []).filter((r) => !r.isCustom);
-    const hooks = cust.hooks || [];
-    const pendingFiles = [...new Map(hooks.filter((h) => h.source === 'project' && !h.trusted).map((h) => [h.key, h])).values()];
-    const allowedFiles = [...new Map(hooks.filter((h) => h.source === 'project' && h.trusted).map((h) => [h.key, h])).values()];
-    body = `<div class="aux-actions" style="margin-bottom:10px"><button class="btn small primary" id="cu-new-rule">+ New Global Rule</button></div>
-      <div class="field"><label>Workspace Rule File (<code>${esc(wsRule?.name || 'COMEDY.md')}</code> in ${esc(wsName(ws))})</label>
-        <textarea id="cu-ws-rule" placeholder="Write workspace rules read automatically on every run…">${esc(wsRule?.content || '')}</textarea>
-        <div class="aux-actions"><button class="btn small" id="cu-save-ws-rule">${esc(T('Save {0}', wsRule?.name || 'COMEDY.md'))}</button></div>
-      </div>
-      ${files.length ? `<div class="group-label">Rules Files the AI Follows Here</div><div class="cust-grid">${files.map((r) => `<div class="cust-card">
-        <div class="cust-card-head"><span class="notranslate mono" title="${esc(r.path)}" data-keep="title">${esc(r.name)}</span><span class="cust-badge">${esc(Tl(SCOPE[r.scope] || r.scope))}</span></div>
-        ${r.paths ? `<p class="muted">${esc(T('Only for: {0}', r.paths.join(', ')))}</p>` : ''}<p class="notranslate">${esc(rulePreview(r.content))}</p>
-      </div>`).join('')}</div>` : ''}
-      <div class="cust-grid">${(cust.rules || []).filter((r) => r.isCustom).map((r) => `<div class="cust-card">
-        <div class="cust-card-head"><span class="notranslate" title="${esc(r.name)}" data-keep="title">${esc(r.name)}</span><button class="aux-mini" data-rule-edit="${esc(r.id)}">${esc(T('Edit'))}</button><button class="aux-mini danger" data-rule-del="${esc(r.id)}">Delete</button></div>
-        <p class="notranslate">${esc(rulePreview(r.content))}</p>
-      </div>`).join('')}</div>
-      <div class="group-label">Hooks</div>
-      <p class="muted" style="font-size:12px;margin:0 0 8px">Your own commands that run at points of the AI’s work, from ~/.comedy/hooks.json (yours) and a project’s .comedy/hooks.json (only once you allow it). The README explains the format.</p>
-      ${hooks.length ? `<div class="cust-grid">${hooks.map((h) => `<div class="cust-card">
-        <div class="cust-card-head"><span class="mono notranslate">${esc(h.event)}${h.matcher ? ` · ${esc(h.matcher)}` : ''}</span><span class="cust-badge">${h.source === 'user' ? esc(Tl('yours')) : h.trusted ? esc(Tl('project')) : esc(Tl('waiting for your OK'))}</span></div>
-        <p class="notranslate mono" style="font-size:11.5px">${esc(h.command || h.url)}</p>
-      </div>`).join('')}</div>` : '<p class="muted" style="font-size:12px">No hooks here</p>'}
-      ${pendingFiles.map((h) => `<div class="aux-actions"><button class="btn small primary" data-hook-trust="${esc(h.key)}">${esc(T('Allow the Hooks in {0}', h.file))}</button></div>`).join('')}
-      ${allowedFiles.map((h) => `<div class="aux-actions"><button class="btn small" data-hook-untrust="${esc(h.key)}">${esc(T('Stop Allowing {0}', h.file))}</button></div>`).join('')}`;
-  } else if (tab === 'rea') {
-    const rea = cust.rea || {};
-    const count = state.reaTools?.length || rea.tools || 0;
-    body = `<div class="cust-card">
-        <div class="cust-card-head"><span>Reverse Engineer Anything (REA)</span><span class="cust-badge">${rea.found ? `Installed · ${esc(rea.version)}` : 'Not Installed'}</span></div>
-        <p>${rea.found ? `Built in. Every AI finds REA’s ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install Missing.'))}</p>
-        ${rea.found ? `<p class="mono">${esc(rea.dir)}</p>` : ''}
-        <div class="aux-actions"><button class="btn small" id="rea-refresh">Reload REA’s Tools</button></div>
-        <div id="rea-out" class="rea-box hidden" style="margin-top:6px"></div>
-      </div>`;
-  } else if (tab === 'mcp') {
-    // Each server with what it is doing (lib/mcpservers.js statusOf) and what can be done with it here.
-    const badge = (m) => ({ 'built-in': 'built-in', workspace: 'project .mcp.json', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
-    const n = (m) => (m.tools || []).length;
-    const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? T('Built in: {0} tools as rea_*. See the REA tab.', num(state.reaTools?.length || 0)) : {
-      running: `Connected · ${n(m)} tools`, ready: `Ready · ${n(m)} tools (starts when an AI uses it)`, starting: 'Starting…',
-      'not-started': 'Not started yet. Connect starts it and reads its tools.', 'not-connected': 'Not connected yet. Its first start may download it, so it waits for Connect.',
-      failed: `Failed: ${m.error || 'couldn’t start'}`, off: 'Turned Off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
-      'needs-ok': 'Listed in this project’s .mcp.json. Allow it to let Comedy Harness start it.',
-    }[m.state] || '');
-    const actions = (m) => {
-      if (m.source === 'built-in') return '';
-      const b = [];
-      if (m.state === 'needs-ok') b.push(`<button class="aux-mini" data-mcp-trust="${esc(m.name)}">Allow and Connect</button>`);
-      else if (m.state === 'needs-auth') b.push(`<button class="aux-mini" data-mcp-signin="${esc(m.name)}">Sign In</button>`);
-      else if (!m.disabled) b.push(`<button class="aux-mini" data-mcp-connect="${esc(m.name)}">${m.tools ? 'Reload Tools' : 'Connect'}</button>`);
-      if (m.signedIn) b.push(`<button class="aux-mini" data-mcp-signout="${esc(m.name)}">Sign Out</button>`);
-      if (m.source === 'comedy') {
-        b.push(`<button class="aux-mini" data-mcp-edit="${esc(m.name)}">Edit</button>`, `<button class="aux-mini" data-mcp-toggle="${esc(m.name)}" data-on="${m.disabled ? '1' : ''}">${m.disabled ? 'Turn On' : 'Turn Off'}</button>`, `<button class="aux-mini danger" data-mcp-del="${esc(m.name)}">Remove</button>`);
-      } else if (m.trusted) b.push(`<button class="aux-mini danger" data-mcp-untrust="${esc(m.name)}">Stop Allowing</button>`);
-      return `<div class="aux-actions">${b.join('')}</div>`;
-    };
-    // CodeGraph, the built-in code map (lib/codegraph.js): its own card with the project's index and what can be done
-    // with it; the generic list below leaves its server entry out.
-    const cg = await api(`/api/codegraph?workspace=${encodeURIComponent(ws || '')}`).catch(() => null);
-    const cgCard = cg ? (() => {
-      const p = cg.project;
-      const pend = typeof p?.pending === 'number' ? p.pending : (p?.pending?.added || 0) + (p?.pending?.modified || 0) + (p?.pending?.removed || 0);
-      let info;
-      let btns = '';
-      if (!cg.found) info = T('Not installed, so the AI searches code the usual way. To use it, install CodeGraph (npm install -g @colbymchenry/codegraph), then open this tab again.');
-      else if (!p) info = cgErrorText(/^ssh:\/\//i.test(String(ws || '')) ? 'remote' : 'no-folder');
-      else if (p.blocked) info = cgErrorText(p.blocked);
-      else if (p.rebuilding) info = T('Indexing this project…');
-      else if (p?.indexed) {
-        info = (p.lastIndexed ? T('Indexed: {0}, {1}. Updated {2}.', many(p.files ?? 0, '1 file', '{0} files'), many(p.nodes ?? 0, '1 symbol', '{0} symbols'), agoText(new Date(p.lastIndexed).getTime())) : T('Indexed: {0}, {1}.', many(p.files ?? 0, '1 file', '{0} files'), many(p.nodes ?? 0, '1 symbol', '{0} symbols')))
-          + (pend ? ` ${many(pend, '1 file changed since then.', '{0} files changed since then.')}` : '')
-          + (p.reindexRecommended ? ` ${T('It was made by an older CodeGraph, so rebuild it for the best results.')}` : '');
-        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Update Index'))}</button><button class="aux-mini" data-cg-index="rebuild">${esc(T('Rebuild Index'))}</button><button class="aux-mini danger" data-cg-remove>${esc(T('Remove Index'))}</button>`;
-      } else {
-        info = T('This project isn’t indexed yet. Indexing reads its code once and keeps the map in a .codegraph folder inside it.');
-        btns = `<button class="aux-mini" data-cg-index="">${esc(T('Index This Project'))}</button>`;
-      }
-      return `<div class="cust-card" id="cg-card" data-root="${esc(p?.root || '')}">
-        <div class="cust-card-head"><span class="notranslate">CodeGraph${cg.version ? ` <span class="muted">${esc(cg.version)}</span>` : ''}</span><span class="cust-badge">${esc(Tl('built-in'))}</span></div>
-        <p>${esc(T('A map of this project’s code: its functions, classes and what calls what. With it the AI finds the code it needs in one step (mcp_codegraph_explore) instead of searching file by file. It only reads, so it never asks.'))}</p>
-        ${p?.root ? `<p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(p.root)}${p.languages?.length ? esc(`  ·  ${p.languages.join(', ')}`) : ''}</p>` : ''}
-        <p data-cg-state>${esc(info)}</p>
-        ${btns ? `<div class="aux-actions">${btns}</div>` : ''}
-      </div>`;
-    })() : '';
-    const listed = (cust.mcpServers || []).filter((m) => !(cg && m.builtIn === 'codegraph'));
-    body = `<div class="aux-actions" style="margin-bottom:10px">
-      <button class="btn small primary" id="cu-new-mcp">+ Add MCP Server</button>
-      <button class="btn small" id="cu-open-models">Manage Local Ollama &amp; Cloud Keys</button>
-    </div>
-    <p class="sub" style="margin:0 0 10px">MCP (Model Context Protocol) servers give every AI more tools. Add one with the command line from its README (like <code>npx -y @modelcontextprotocol/server-memory</code>) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_&lt;server&gt;_&lt;tool&gt; and ask before they run, except in Turbo.</p>
-    <label class="check" style="margin:0 0 10px"><input type="checkbox" id="cu-mcp-sampling" ${state.settings.mcpSampling !== false ? 'checked' : ''}> <span>Let MCP servers ask the AI for an answer (sampling), with the model you used last.</span></label>
-    <div class="cust-grid">${cgCard}${listed.map((m) => `<div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(m.title || m.label || m.name)}</span><span class="cust-badge">${esc(Tl(badge(m)))}</span></div>
-      <p class="${m.source === 'built-in' ? '' : 'mono'}">${esc((m.source === 'built-in' ? trUi(m.command) : m.command) || m.url || '(configured)')}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  headers: ${m.headerKeys.join(', ')}`) : ''}</p>
-      <p>${esc(stateText(m))}${m.signedIn ? ` · ${esc(T('signed in'))}` : ''}</p>
-      ${n(m) ? `<p class="mono">${moreList(m.tools.map((t, i) => `${i ? ', ' : ''}${esc(t.tool)}`), 12, `mcp:${m.name}`)}</p>` : ''}
-      ${actions(m)}
-    </div>`).join('') || '<div class="aux-empty">No MCP servers yet. Click + Add MCP Server to add one.</div>'}</div>`;
-  }
+let toolsQuery = '';
 
-  if (tab === 'extensions') body = extensionsTabHtml(custMoreCtx(ws, tab)); // public/custmore.js fills it in
-  openModal(`<h2>Customizations</h2>
-    <div class="cust-tabs">${tabs.map(([k, l]) => `<button data-ctab="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
-    <div class="cust-body">${body}</div>
-    <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">Close</button></div>`, (el) => {
-    $('#modal').classList.add('wide');
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelectorAll('[data-ctab]').forEach((b) => b.onclick = () => { if (b.dataset.ctab !== 'tools') toolsQuery = ''; openCustomizationsModal(b.dataset.ctab); });
-    if (tab === 'tools' && $('#tv-list', el)) {
-      const q = $('#tv-q', el); const list = $('#tv-list', el);
-      const draw = () => { list.innerHTML = toolsHtml(tools.sources, { esc, T, Tl, many, moreList, open: toolsOpen, query: q.value.trim() }); };
-      q.oninput = () => { toolsQuery = q.value; draw(); };
-      list.onclick = (e) => { const b = e.target.closest('[data-tv-open]'); if (!b || q.value.trim()) return; const id = b.dataset.tvOpen; if (toolsOpen.has(id)) toolsOpen.delete(id); else toolsOpen.add(id); draw(); };
-      draw(); cursorLater(() => q.focus(), 40);
-    }
-    if (tab === 'extensions') mountExtensionsTab(el, custMoreCtx(ws, tab));
-    if (tab === 'plugins') {
-      $('#cu-plugin-install', el).onclick = async () => {
-        const v = await formDialog(T('Install Plugin'), [{ key: 'source', label: 'A folder, .zip / .mcpb file, Git URL, GitHub owner/repo, or npm:package', required: true, placeholder: 'owner/repo' }], T('Next'));
-        if (v) await installPlugin(v.source.trim(), ws); else openCustomizationsModal('plugins');
-      };
-      $('#cu-market-add', el).onclick = async () => {
-        const v = await formDialog(T('Add Marketplace'), [{ key: 'source', label: 'Where its marketplace.json is: a folder, Git URL or GitHub owner/repo', required: true, placeholder: 'owner/repo' }], T('Add'));
-        if (v) await addMarketplace(v.source.trim()); openCustomizationsModal('plugins');
-      };
-      el.querySelectorAll('[data-plugin-toggle]').forEach((sw) => sw.onchange = async () => { await api('/api/plugins/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.pluginToggle, enabled: sw.checked }) }); await pluginsChanged(ws); });
-      const rtkSw = $('#cu-rtk', el);
-      if (rtkSw) rtkSw.onchange = async () => {
-        try { await api('/api/rtk', { method: 'POST', body: JSON.stringify({ enabled: rtkSw.checked }) }); toast(T(rtkSw.checked ? 'RTK on: command output is compressed for the AI.' : 'RTK off: commands run unchanged.')); }
-        catch (e) { rtkSw.checked = !rtkSw.checked; toast(e.message, true); }
-      };
-      el.querySelectorAll('[data-plugin-remove]').forEach((b) => b.onclick = async () => {
-        if (!(await confirmDialog(T('Remove {0}?', b.dataset.pluginRemove), T('Its files and settings are deleted. You can install it again later.'), T('Remove')))) { openCustomizationsModal('plugins'); return; }
-        await api('/api/plugins/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.pluginRemove }) }); await pluginsChanged(ws); openCustomizationsModal('plugins');
-      });
-      el.querySelectorAll('[data-plugin-update]').forEach((b) => b.onclick = async () => { const x = plugs.plugins.find((y) => y.name === b.dataset.pluginUpdate); if (x?.source) await installPlugin(x.source, ws); });
-      el.querySelectorAll('[data-market-browse]').forEach((b) => b.onclick = () => browseMarketplace(b.dataset.marketBrowse, ws));
-      el.querySelectorAll('[data-market-update]').forEach((b) => b.onclick = async () => { await addMarketplace(b.dataset.marketUpdate); openCustomizationsModal('plugins'); });
-      el.querySelectorAll('[data-market-remove]').forEach((b) => b.onclick = async () => { if (await confirmDialog(T('Remove {0}?', b.dataset.marketRemove), T('Its plugins are no longer listed. Plugins you installed from it stay.'), T('Remove'))) await api('/api/plugins/market/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.marketRemove }) }); openCustomizationsModal('plugins'); });
-      el.querySelectorAll('[data-mod-toggle]').forEach((sw) => sw.onchange = async () => { await api('/api/mods/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.modToggle, enabled: sw.checked }) }); await mods.start(); });
-    }
-    if (tab === 'skills') {
-      $('#cu-slash-skills', el).onclick = () => { closeModal(); openSkills(); };
-      $('#cu-new-skill', el).onclick = async () => {
-        const v = await formDialog('New Skill', [
-          { key: 'name', label: 'New SKILL.md slug (e.g. code-review)', required: true },
-          { key: 'description', label: 'Short Description' },
-          { key: 'content', label: 'Skill Instructions (Markdown)', multiline: true, mono: true, value: '# Instructions\n1. Inspect files first.\n', required: true },
-          ...(ws ? [{ key: 'scope', label: 'Saved For', value: 'workspace', options: [['workspace', 'This Project (.agents/skills)'], ['user', 'All My Projects (~/.agents/skills)']] }] : []),
-        ]);
-        if (!v) { openCustomizationsModal('skills'); return; }
-        try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'create_md_skill', name: v.name.trim(), description: v.description.trim() || v.name.trim(), content: v.content, scope: v.scope || 'user', workspace: ws }) }); }
-        catch (e) { toast(e.message, true); }
-        openCustomizationsModal('skills');
-      };
-      $('#cu-skill-doctor', el).onclick = async () => { closeModal(); if (state.current) await skillDoctor(state.current); };
-      // Adjust: your own description, whether the AI may pick it, its model and thinking level (kept in your settings).
-      el.querySelectorAll('[data-skill-adjust]').forEach((b) => b.onclick = async () => {
-        const k = cust.skills.find((x) => x.name === b.dataset.skillAdjust); if (!k) return;
-        const v = await formDialog(T('Adjust {0}', k.name), [
-          { key: 'description', label: 'Description (the AI picks skills by it)', value: k.description || '', multiline: true },
-          { key: 'auto', label: 'The AI may use it by itself', value: k.autoinvoke === false ? 'no' : 'yes', options: [['yes', T('Yes')], ['no', T('No, Only When I Name It')]] },
-          { key: 'model', label: 'Model When You Name It (provider:model, empty: the chat’s)', value: k.model || '', placeholder: 'ollama:qwen2.5-coder:7b' },
-          { key: 'effort', label: 'Thinking When You Name It', value: k.effort || '', options: [['', T('The Chat’s')], ['off', T('Off')], ['on', T('On')], ['low', T('Low')], ['medium', T('Medium')], ['high', T('High')]] },
-          ...(k.overridden ? [{ key: 'reset', label: 'Your Adjustments', value: 'keep', options: [['keep', T('Keep')], ['reset', T('Remove Them (back to the file)')]] }] : []),
-        ]);
-        if (!v) { openCustomizationsModal('skills'); return; }
-        const override = v.reset === 'reset' ? null : { description: v.description.trim(), autoinvoke: v.auto !== 'no', model: v.model.trim(), ...(v.effort ? { effort: v.effort } : {}) };
-        state.customizations = await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'skill_override', name: k.name, override, workspace: ws }) });
-        openCustomizationsModal('skills');
-      });
-      el.querySelectorAll('[data-skill-toggle]').forEach((sw) => sw.onchange = async () => {
-        state.customizations = await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'toggle_skill', name: sw.dataset.skillToggle, enabled: sw.checked, workspace: ws }) });
-      });
-      el.querySelectorAll('[data-skill-view]').forEach((b) => b.onclick = () => {
-        const k = cust.skills.find((x) => x.name === b.dataset.skillView); if (!k) return;
-        openModal(`<h2>Skill: ${esc(k.name)}</h2><p class="sub mono">${esc(k.path)}</p><div class="rea-box" style="max-height:55vh">${esc(k.content)}</div><div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn" data-x="close">Close</button></div>`, (mEl) => {
-          mEl.querySelector('[data-x=back]').onclick = () => openCustomizationsModal('skills');
-          mEl.querySelector('[data-x=close]').onclick = closeModal;
-        });
-      });
-    }
-    if (tab === 'rules') {
-      // The file shown is the one saved (an AGENTS.md was shown but saved as a new COMEDY.md before).
-      const wsFile = (cust.rules || []).some((r) => r.name === 'COMEDY.md') ? 'COMEDY.md' : (cust.rules || []).some((r) => r.name === 'AGENTS.md') ? 'AGENTS.md' : 'COMEDY.md';
-      $('#cu-save-ws-rule', el).onclick = async () => {
-        await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_workspace_rule', fileName: wsFile, content: $('#cu-ws-rule', el).value, workspace: ws }) });
-        toast(T('Saved {0}', wsFile)); openCustomizationsModal('rules');
-      };
-      el.querySelectorAll('[data-hook-trust]').forEach((b) => b.onclick = async () => {
-        const h = (cust.hooks || []).find((x) => x.key === b.dataset.hookTrust); if (!h) return;
-        const cmds = (cust.hooks || []).filter((x) => x.key === h.key).map((x) => x.command || x.url).join('; ');
-        if (!(await confirmDialog('Allow these hooks?', T('This project wants Comedy Harness to run these commands while the AI works: {0}. Only allow them if you trust this project. If the file changes, you are asked again.', cmds), 'Allow'))) { openCustomizationsModal('rules'); return; }
-        await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'trust_hooks', key: h.key, trust: true, workspace: ws }) });
-        hookLists.clear(); openCustomizationsModal('rules');
-      });
-      el.querySelectorAll('[data-hook-untrust]').forEach((b) => b.onclick = async () => {
-        await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'trust_hooks', key: b.dataset.hookUntrust, trust: false, workspace: ws }) });
-        hookLists.clear(); openCustomizationsModal('rules');
-      });
-      $('#cu-new-rule', el).onclick = async () => {
-        const v = await formDialog('New Rule', [
-          { key: 'name', label: 'Rule Name', value: 'My Coding Rule', required: true },
-          { key: 'content', label: 'Rule Text', multiline: true, required: true },
-        ]);
-        if (!v) { openCustomizationsModal('rules'); return; }
-        await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: v.name.trim(), content: v.content, workspace: ws }) });
-        openCustomizationsModal('rules');
-      };
-      el.querySelectorAll('[data-rule-edit]').forEach((b) => b.onclick = async () => {
-        const r = (cust.rules || []).find((x) => x.id === b.dataset.ruleEdit); if (!r) return;
-        const v = await formDialog(T('Edit Rule'), [{ key: 'name', label: 'Rule Name', value: r.name, required: true }, { key: 'content', label: 'Rule Text', value: r.content, multiline: true, required: true }]);
-        if (v) await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', id: r.id, name: v.name.trim(), content: v.content, workspace: ws }) });
-        openCustomizationsModal('rules');
-      });
-      el.querySelectorAll('[data-rule-del]').forEach((b) => b.onclick = async () => {
-        const r = (cust.rules || []).find((x) => x.id === b.dataset.ruleDel);
-        await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'delete_rule', id: b.dataset.ruleDel, workspace: ws }) });
-        if (r) undoToast(T('Deleted “{0}”', r.name), async () => {
-          await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: r.name, content: r.content, scope: r.scope, workspace: ws }) });
-          if (modalShows('customizations:rules')) openCustomizationsModal('rules');
-        });
-        openCustomizationsModal('rules');
-      });
-    }
-    if (tab === 'rea') {
-      $('#rea-refresh', el).onclick = async () => {
-        const out = $('#rea-out', el); out.classList.remove('hidden'); out.textContent = 'Starting REA and reading its tools…';
-        const r = await loadReaTools(true);
-        out.textContent = r?.found ? (r.error ? `REA ${r.version}: ${r.error}` : `REA ${r.version}: ${r.tools.length} tools ready.`) : 'REA isn’t installed on this computer.';
-      };
-    }
-    if (tab === 'mcp') {
-      $('#cu-open-models', el).onclick = () => { closeModal(); openModels(); };
-      // CodeGraph: index, update or rebuild this project's map, or remove it. Indexing a large project takes a while,
-      // so the card says so and the tab reopens when it is done (if it is still open).
-      const cgBox = el.querySelector('#cg-card');
-      const cgDo = async (path, body, busy, done) => { // done: the toast text when it worked
-        cgBox.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-        cgBox.querySelector('[data-cg-state]').textContent = busy;
-        const r = await cgCall(path, body);
-        toast(r.error ? cgErrorText(r.error, r.detail) : done(r), !!r.error);
-        await loadMcpTools(ws, { wait: 1000 });
-        if (document.querySelector('#modal [data-ctab="mcp"].on')) openCustomizationsModal('mcp');
-      };
-      cgBox?.querySelectorAll('[data-cg-index]').forEach((b) => b.onclick = () => cgDo('/api/codegraph/index', { workspace: ws, rebuild: b.dataset.cgIndex === 'rebuild' },
-        T('Indexing this project… A large one can take a few minutes.'), () => T('CodeGraph indexed this project.')));
-      const cgRemove = cgBox?.querySelector('[data-cg-remove]');
-      // The confirm replaces this window, so the tab comes back afterwards either way.
-      if (cgRemove) cgRemove.onclick = async () => {
-        if (await confirmDialog(T('Remove the CodeGraph index?'), T('The .codegraph folder in {0} is deleted. Your code isn’t touched, and you can index it again later.', wsName(cgBox.dataset.root || ws)), T('Remove'))) {
-          toast(T('Removing the index…'));
-          const r = await cgCall('/api/codegraph/remove', { workspace: ws });
-          toast(r.error ? cgErrorText(r.error, r.detail) : T('The CodeGraph index was removed.'), !!r.error);
-          await loadMcpTools(ws, { wait: 1000 });
-        }
-        openCustomizationsModal('mcp');
-      };
-      const post = (body) => api('/api/customizations', { method: 'POST', body: JSON.stringify({ ...body, workspace: ws }) });
-      // Start a server now and read its tools. A command that downloads on its first start (npx, uvx…) asks first.
-      const connect = async (name, command = '') => {
-        if (command && (astIsDownload(command) || DOWNLOAD_RE.test(command)) && !(await confirmDialog('Download first?', `Starting “${name}” runs ${command}, which may download it the first time. Connect now?`, 'Connect'))) { openCustomizationsModal('mcp'); return; }
-        toast(`Starting ${name}…`);
-        const r = await api('/api/mcp/connect', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ ok: false, error: e.message }));
-        toast(r.ok ? `${name}: ${(r.server.tools || []).length} tools ready` : `${name} didn’t start: ${r.error}${r.hint ? ` ${r.hint}` : ''}`);
-        await loadMcpTools(ws, { wait: 1000 });
-        openCustomizationsModal('mcp');
-      };
-      // One form: the name (when adding), the command line or URL, and its variables or headers.
-      const ask = async (name, cmd = '', keys = []) => {
-        const v = await formDialog(name ? T('Edit {0}', name) : 'Add MCP Server', [
-          ...(name ? [] : [{ key: 'name', label: 'MCP Server Name (short, like memory or github)', required: true }]),
-          { key: 'command', label: 'Command line that starts it, or its URL (like npx -y @modelcontextprotocol/server-memory)', value: cmd, required: true },
-          { key: 'extra', label: keys.length ? T('Variables (KEY=value) or headers (Authorization: Bearer …) it needs, optional; separate with “; ”. Empty keeps {0}', keys.join(', ')) : 'Variables (KEY=value) or headers (Authorization: Bearer …) it needs, optional; separate with “; ”', placeholder: 'API_KEY=…' },
-        ]);
-        if (!v) return null;
-        const command = v.command.trim();
-        const isUrl = /^(https?|wss?):\/\//i.test(command);
-        return { name: (v.name || name || '').trim(), command, ...(v.extra.trim() ? { [isUrl ? 'headers' : 'env']: v.extra } : {}) };
-      };
-      $('#cu-new-mcp', el).onclick = async () => {
-        const cfg = await ask(''); if (!cfg) { openCustomizationsModal('mcp'); return; }
-        const { name, ...rest } = cfg;
-        await post({ action: 'save_mcp', name, ...rest });
-        await connect(name, /^(https?|wss?):/i.test(rest.command) ? '' : rest.command);
-      };
-      $('#cu-mcp-sampling', el).onchange = (e) => putSettings({ mcpSampling: e.target.checked });
-      // Sign in: the server's sign-in page opens in your browser; once it comes back the server connects.
-      el.querySelectorAll('[data-mcp-signin]').forEach((b) => b.onclick = async () => {
-        const name = b.dataset.mcpSignin;
-        const r = await api('/api/mcp/oauth/start', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ error: e.message }));
-        if (!r.url) { toast(T('Couldn’t start signing in: {0}', r.error || ''), true); return; }
-        window.open(r.url, '_blank', 'noopener');
-        toast(T('Sign in to {0} in your browser. It connects when you are done.', name));
-        for (let i = 0; i < 100; i++) {
-          await new Promise((res) => setTimeout(res, 3000));
-          const st = ((await api(`/api/mcp/servers?workspace=${encodeURIComponent(ws || '')}`).catch(() => ({}))).servers || []).find((x) => x.name === name);
-          if (!st?.signedIn) continue;
-          const c = await api('/api/mcp/connect', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ ok: false, error: e.message }));
-          toast(c.ok ? `${name}: ${many((c.server?.tools || []).length, '1 tool ready', '{0} tools ready')}` : T('{0} didn’t start: {1}', name, c.error || ''));
-          await loadMcpTools(ws, { wait: 1000 });
-          if (document.querySelector('#modal [data-ctab="mcp"].on')) openCustomizationsModal('mcp');
-          return;
-        }
-      });
-      el.querySelectorAll('[data-mcp-signout]').forEach((b) => b.onclick = async () => {
-        await api('/api/mcp/oauth/signout', { method: 'POST', body: JSON.stringify({ name: b.dataset.mcpSignout, workspace: ws }) }).catch(() => {});
-        await loadMcpTools(ws, { wait: 1000 }); openCustomizationsModal('mcp');
-      });
-      el.querySelectorAll('[data-mcp-connect]').forEach((b) => b.onclick = () => { const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpConnect); connect(m.name, m.downloads && !m.tools ? m.command : ''); });
-      el.querySelectorAll('[data-mcp-trust]').forEach((b) => b.onclick = async () => {
-        const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpTrust);
-        if (!(await confirmDialog('Allow this server?', `This project’s settings want Comedy Harness to start “${m.name}” with: ${m.command}. Only allow it if you trust this project.`, 'Allow'))) { openCustomizationsModal('mcp'); return; }
-        await post({ action: 'trust_mcp', name: m.name, trust: true });
-        await connect(m.name, m.downloads ? m.command : '');
-      });
-      el.querySelectorAll('[data-mcp-untrust]').forEach((b) => b.onclick = async () => { await post({ action: 'trust_mcp', name: b.dataset.mcpUntrust, trust: false }); await loadMcpTools(ws, { wait: 1000 }); openCustomizationsModal('mcp'); });
-      el.querySelectorAll('[data-mcp-toggle]').forEach((b) => b.onclick = async () => { await post({ action: 'toggle_mcp', name: b.dataset.mcpToggle, enabled: !!b.dataset.on }); await loadMcpTools(ws, { wait: 1000 }); openCustomizationsModal('mcp'); });
-      el.querySelectorAll('[data-mcp-edit]').forEach((b) => b.onclick = async () => {
-        const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpEdit);
-        const cfg = await ask(m.name, m.command, [...(m.envKeys || []), ...(m.headerKeys || [])]); if (!cfg) { openCustomizationsModal('mcp'); return; }
-        const { name: _n, ...rest } = cfg;
-        await post({ action: 'save_mcp', name: m.name, ...rest, disabled: m.disabled });
-        await connect(m.name, /^(https?|wss?):/i.test(cfg.command) ? '' : cfg.command);
-      });
-      el.querySelectorAll('[data-mcp-del]').forEach((b) => b.onclick = async () => {
-        if (!(await confirmDialog(T('Remove {0}?', b.dataset.mcpDel), T('Its settings and the keys saved for it are deleted. You can add it again later.'), T('Remove')))) { openCustomizationsModal('mcp'); return; }
-        await post({ action: 'save_mcp', name: b.dataset.mcpDel, remove: true });
-        await loadMcpTools(ws, { wait: 1000 });
-        openCustomizationsModal('mcp');
-      });
-    }
+// The removals of the Customizations window (a marketplace, an MCP server): each asks first.
+function wireRemovals(el, ws, post) {
+  el.querySelectorAll('[data-market-remove]').forEach((b) => b.onclick = async () => { if (await confirmDialog(T('Remove {0}?', b.dataset.marketRemove), T('Its plugins are no longer listed. Plugins you installed from it stay.'), T('Remove'))) await api('/api/plugins/market/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.marketRemove }) }); openCustomizationsModal('plugins'); });
+  el.querySelectorAll('[data-mcp-del]').forEach((b) => b.onclick = async () => {
+    if (!(await confirmDialog(T('Remove {0}?', b.dataset.mcpDel), T('Its settings and the keys saved for it are deleted. You can add it again later.'), T('Remove')))) { openCustomizationsModal('mcp'); return; }
+    await post({ action: 'save_mcp', name: b.dataset.mcpDel, remove: true });
+    await loadMcpTools(ws, { wait: 1000 });
+    openCustomizationsModal('mcp');
   });
-  $('#modal').dataset.page = `customizations:${tab}`;
-  backdropCloses();
 }
 
-// ---- Plugins: get one (a download asks first), show what it holds and what it asks for, then install it.
-async function installPlugin(source, ws) {
-  const k = await api('/api/plugins/source', { method: 'POST', body: JSON.stringify({ source }) }).catch(() => ({ download: true, kind: '?' }));
-  if (k.download && !(await confirmDialog(T('Download this plugin?'), T('Getting {0} downloads it. Nothing is installed until you have seen what it holds.', source), T('Download')))) { openCustomizationsModal('plugins'); return; }
-  toast(T('Getting {0}…', source));
-  const r = await api('/api/plugins/preview', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
-  if (r.error) { toast(T('Couldn’t get the plugin: {0}', r.error), true); openCustomizationsModal('plugins'); return; }
-  const pv = r.preview; const x = pv.parts;
-  const row = (label, items) => (items?.length ? `<li><b>${esc(label)}</b> <span class="mono notranslate">${esc(items.join(', '))}</span></li>` : '');
-  const fields = Object.entries(pv.userConfig || {}).slice(0, 20);
-  const runs = [...(x?.hooks || []), ...(x?.mcpServers || []), ...(pv.server ? [[pv.server.command, ...(pv.server.args || [])].join(' ')] : [])];
-  openModal(`<h2>${esc(r.installed ? T('Update {0}', pv.name) : T('Install {0}', pv.name))} <span class="muted notranslate" style="font-size:13px">${esc(pv.version || '')}${r.installed ? ` (${esc(T('now {0}', r.installed))})` : ''}</span></h2>
-    ${pv.description ? `<p class="sub notranslate">${esc(pv.description)}</p>` : ''}
-    <ul style="font-size:13px;line-height:1.6;margin:8px 0 0 18px;padding:0">${pv.kind === 'mcpb' ? row(T('MCP Server:'), [[pv.server.command, ...(pv.server.args || [])].join(' ')]) : [row(T('Commands:'), x.commands), row(T('Skills:'), x.skills), row(T('Helper Agents:'), x.agents), row(T('Hooks (commands they run):'), x.hooks), row(T('MCP Servers:'), x.mcpServers), row(T('Mods:'), x.mods)].join('')}</ul>
-    ${runs.length ? `<p class="muted" style="font-size:12px;margin-top:10px">${esc(T('Its hooks and MCP servers run commands on this PC whenever it is on. Install only what you trust.'))}</p>` : ''}
-    ${fields.map(([key, c], i) => `<div class="field" style="margin-top:12px"><label for="pc-${i}" class="notranslate">${esc(`${c.title || key}${c.required ? ' *' : ''}`)}</label><input type="${c.sensitive ? 'password' : 'text'}" id="pc-${i}" class="notranslate" value="${esc(c.default != null ? String(c.default) : '')}" spellcheck="false">${c.description ? `<div class="muted notranslate" style="font-size:12px;margin-top:3px">${esc(c.description)}</div>` : ''}</div>`).join('')}
-    <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(r.installed ? T('Update') : T('Install'))}</button></div>`, (el) => {
-    el.querySelector('[data-x=no]').onclick = () => openCustomizationsModal('plugins');
-    el.querySelector('[data-x=yes]').onclick = async () => {
-      const config = {};
-      for (const [i, [key, c]] of fields.entries()) { const val = $(`#pc-${i}`, el).value; if (c.required && !val.trim()) { $(`#pc-${i}`, el).focus(); toast(T('Fill in “{0}” first.', c.title || key)); return; } config[key] = val; }
-      const done = await api('/api/plugins/install', { method: 'POST', body: JSON.stringify({ token: r.token, config: fields.length ? config : undefined }) }).catch((e) => ({ error: e.message }));
-      if (done.error) { toast(done.error, true); return; }
-      toast(T('Installed {0}', done.name));
-      await pluginsChanged(ws);
-      openCustomizationsModal('plugins');
-    };
-  });
-}
-// A plugin turned on, off, installed or removed: its commands, skills, MCP servers and mods change.
-async function pluginsChanged(ws) {
-  state.custWs = null;
-  await loadSkillsFor(state.current, true).catch(() => {});
-  await loadMcpTools(ws, { wait: 1000 });
-  await mods.start();
-}
-async function addMarketplace(source) {
-  const k = await api('/api/plugins/source', { method: 'POST', body: JSON.stringify({ source }) }).catch(() => ({ download: true }));
-  if (k.download && !(await confirmDialog(T('Download this marketplace?'), T('Getting {0} downloads its list of plugins (no plugin is installed yet).', source), T('Download')))) return;
-  const r = await api('/api/plugins/market/add', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
-  toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)}: ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
-}
-async function browseMarketplace(name, ws) {
-  const r = await api(`/api/plugins/market?name=${encodeURIComponent(name)}`).catch((e) => ({ error: e.message }));
-  if (r.error) { toast(r.error, true); return; }
-  openModal(`<h2 class="notranslate">${esc(r.name)}</h2>${r.description ? `<p class="sub notranslate">${esc(r.description)}</p>` : ''}
-    <div class="cust-grid">${r.plugins.map((x, i) => `<div class="cust-card"><div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span>${r.installed.includes(x.name) ? `<span class="cust-badge">${esc(Tl('installed'))}</span>` : ''}</div>
-      ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}
-      <div class="aux-actions"><button class="aux-mini" data-mk-install="${i}">${esc(r.installed.includes(x.name) ? T('Update') : T('Install'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(T('No plugins listed'))}</div>`}</div>
-    <div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el) => {
-    $('#modal').classList.add('wide');
-    el.querySelector('[data-x=back]').onclick = () => openCustomizationsModal('plugins');
-    el.querySelectorAll('[data-mk-install]').forEach((b) => b.onclick = () => installPlugin(r.plugins[+b.dataset.mkInstall].source, ws));
-  });
-}
+// Plugins: get one, show what it holds and asks for, install it, and the marketplaces, moved out of public/app.js: public/pluginsui.js
+const { installPlugin, addMarketplace, pluginsChanged, browseMarketplace } = createPluginsUi({
+  $, api, confirmDialog, esc, loadMcpTools, loadSkillsFor, mods, openCustomizationsModal, openModal, state, toast,
+});
 
 // What Settings → Models & Keys' extra dialogs need from the app (public/modelsources.js).
 // The dialogs in public/settingsmore.js; back returns to the Settings tab they were opened from.
@@ -11440,28 +10563,13 @@ function openSkills(edit) {
 }
 
 // ------------------------------------------------------------------ automations (scheduled prompts)
-// The server runs them (server.js runAutomationNow): on its own timer, with the CLI's agent and no window, so a
-// reload or a closed page does not stop them, and nothing waits on an approval card (with nobody to ask, the answer
-// is no). The page edits the list, starts one with Run now, and refreshes the chat list when a run is done.
-// "weekly" is only in the form: it is kept as the cron line that says the same (public/schedule.js weeklyCron).
-const SCHEDULES = [['15', 'Every 15 Minutes'], ['30', 'Every 30 Minutes'], ['60', 'Every Hour'], ['360', 'Every 6 Hours'], ['daily', 'Every Day at a Set Time'], ['weekly', 'On Some Days of the Week'], ['once', 'Once, at a Set Date and Time'], ['cron', 'Custom (cron)']];
-// Monday first: [1, "Mon"] … [0, "Sun"], in the app's language. (5 January 2026 was a Monday.)
-const weekDays = (width = 'short') => [1, 2, 3, 4, 5, 6, 0].map((d, i) => [d, new Date(2026, 0, 5 + i).toLocaleDateString(uiLang() === 'en' ? 'en' : htmlLang(), { weekday: width })]);
-// A cron line in words, or the line itself when it says more than words would.
-function cronWords(cron) {
-  const c = cronMeaning(cron); if (!c) return T('Cron: {0}', cron || '');
-  if (c.kind === 'daily') return T('Daily at {0}', c.time);
-  if (c.kind === 'weekly') { const key = c.days.join(','); return key === '1,2,3,4,5' ? T('Monday to Friday at {0}', c.time) : key === '0,6' ? T('Weekends at {0}', c.time) : T('{0} at {1}', weekDays(c.days.length === 1 ? 'long' : 'short').filter(([d]) => c.days.includes(d)).map(([, n]) => n).join(', '), c.time); }
-  if (c.kind === 'monthly') return T('Day {0} of every month at {1}', c.dates.join(', '), c.time);
-  return c.kind === 'minutes' ? T('Every {0} minutes', c.n) : c.n === 1 ? T('Every hour') : T('Every {0} hours', c.n);
-}
-const scheduleText = (a) => (a.every === 'daily' ? T('Daily at {0}', a.time || '09:00')
-  : a.every === 'cron' ? cronWords(a.cron)
-    : a.every === 'once' ? T('Once: {0}', a.at ? new Date(a.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '?')
-      : T((SCHEDULES.find(([k]) => k === String(a.every)) || [0, 'Every Hour'])[1]));
+// The Automations page, when one runs in words, and running one now, moved out of public/app.js: public/automationsui.js
+const { openAutomations, autoWhy } = createAutomationsUi({
+  $, $$, EFFORTS, PERMS, activeModel, agoText, api, askNotifications, backdropCloses, closeModal, confirmDialog, esc,
+  ic, modelFromRef, openModal, openSession, pickFolderNative, pickModels, pickOpts, putSettings, refreshSessions,
+  state, timeLocale, toast, uid, watchAutomations, wsName,
+});
 let autoSeen = '';
-const limitText = (min) => (min % 60 ? many(min, '1 minute', '{0} minutes') : many(min / 60, '1 hour', '{0} hours'));
-const autoWhy = (x) => (x.lastResult?.code === 'folder-gone' ? T('The folder is gone: {0}', x.workspace) : x.lastResult?.code === 'time-limit' ? T('stopped after {0}, its time limit', limitText(x.lastResult.minutes || 30)) : String(x.lastResult?.error || ''));
 async function watchAutomations() {
   let list;
   try { list = (await api('/api/automations')).automations || []; } catch { return; }
@@ -11485,128 +10593,6 @@ async function watchAutomations() {
   if (list.some((x) => x.running) && !autoSoon) autoSoon = setTimeout(() => { autoSoon = null; watchAutomations(); }, 5000);
 }
 let autoSoon = null;
-async function runAutomation(id) {
-  const r = await api('/api/automations/run', { method: 'POST', body: JSON.stringify({ id }) }).catch((e) => ({ ok: false, error: e.message }));
-  const a = (state.settings.automations || []).find((x) => x.id === id);
-  toast(r.ok ? T('Automation “{0}” is running.', a?.name || '') : r.code === 'folder-gone' ? T('The folder is gone: {0}', a?.workspace || '') : r.error, !r.ok);
-  setTimeout(watchAutomations, 1500);
-}
-// from: one to start the new automation from (Duplicate).
-async function openAutomations(edit, from = null) {
-  let full = [];
-  try { full = (await api('/api/automations')).automations || []; } catch { full = state.settings.automations || []; }
-  const list = full.map(({ nextRun: _n, running: _r, cronError: _c, folderGone: _g, ...x }) => x);
-  if (edit !== undefined) {
-    const cur = state.current;
-    const chatModel = activeModel() ? { provider: activeModel().provider, name: activeModel().name } : null;
-    const a = list[edit] || from || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', model: chatModel, enabled: true };
-    const week = a.every === 'cron' ? weeklyOf(a.cron) : null; const everyNow = week ? 'weekly' : String(a.every);
-    const weekTime = week?.time || a.time || '09:00'; const days = week?.days || [1, 2, 3, 4, 5];
-    const atLocal = a.at ? new Date(new Date(a.at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-    openModal(`<h2>${list[edit] ? 'Edit Automation' : 'New Automation'}</h2><p class="sub">Runs a prompt on a schedule in a fresh chat. Comedy Harness’s server runs it, so it keeps going while the page is closed or reloaded.</p>
-      <div class="field"><label>Name</label><input type="text" id="a-name" value="${esc(a.name)}" placeholder="Morning repo check"></div>
-      <div class="field"><label>Prompt</label><textarea id="a-prompt" placeholder="What should the agent do each time?">${esc(a.prompt)}</textarea></div>
-      <div class="field-row"><div class="field"><label>Schedule</label><select id="a-every">${SCHEDULES.map(([k, l]) => `<option value="${k}" ${everyNow === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></div>
-      <div class="field" data-for="daily weekly"><label>${esc(T('Time'))}</label><input type="time" id="a-time" value="${esc(weekTime)}"></div>
-      <div class="field" data-for="once"><label>Date and Time</label><input type="datetime-local" id="a-at" value="${esc(atLocal)}"></div>
-      <div class="field" data-for="cron"><label>Cron (minute hour day month weekday)</label><input type="text" id="a-cron" class="mono notranslate" value="${esc(a.cron || '0 9 * * 1-5')}" placeholder="*/30 9-17 * * MON-FRI" spellcheck="false"></div></div>
-      <div class="field" data-for="weekly"><label>${esc(T('Days'))}</label><div class="day-row" id="a-days">${weekDays().map(([d, n]) => `<label><input type="checkbox" value="${d}" ${days.includes(d) ? 'checked' : ''}><span class="notranslate">${esc(n)}</span></label>`).join('')}</div></div>
-      <div class="help" id="a-next"></div>
-      <div class="field-row"><div class="field"><label>${esc(T('Model'))}</label>${modelSelect('a-model', pickModels(), a.model?.name ? `${a.model.provider}:${a.model.name}` : '', pickOpts(T('The Default Model')))}</div>
-        <div class="field"><label>${esc(T('Thinking Level'))}</label><select id="a-think"><option value="">${esc(T('As in a New Chat'))}</option>${EFFORTS.map(([k, l]) => `<option value="${k}" ${a.think === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></div>
-        <div class="field"><label>${esc(T('Time Limit'))}</label><select id="a-limit">${[...new Set([...TIME_LIMITS, limitMinutes(a)])].sort((x, y) => x - y).map((n) => `<option value="${n}" ${limitMinutes(a) === n ? 'selected' : ''}>${esc(limitText(n))}</option>`).join('')}</select></div></div>
-      <div class="help">${esc(T('A run that takes longer than its time limit is stopped.'))}</div>
-      <div class="field"><label>Working Folder</label><div style="display:flex;gap:8px"><input type="text" id="a-ws" value="${esc(a.workspace || '')}"><button class="btn" data-browse="#a-ws">Browse…</button></div></div>
-      <div class="field"><label>Permissions</label><select id="a-perm">${['reads', 'workspace', 'sandbox', 'dontask', 'auto', 'all'].map((k) => `<option value="${k}" ${a.permission === k ? 'selected' : ''}>${PERMS[k].label}</option>`).join('')}</select>
-        <div class="help">Nobody is watching when it runs: anything that would need approval is answered no, so pick the permission it needs. Downloads never run.</div></div>
-      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save Automation</button></div>`, (el) => {
-      const every = $('#a-every', el);
-      const readNext = () => {
-        const item = { every: every.value, time: $('#a-time', el).value, cron: $('#a-cron', el).value.trim(), at: $('#a-at', el).value ? new Date($('#a-at', el).value).toISOString() : '', created: Date.now(), lastRun: Date.now() };
-        el.querySelectorAll('[data-for]').forEach((f) => { f.hidden = !f.dataset.for.split(' ').includes(item.every); });
-        const picked = $$('#a-days input:checked', el).map((x) => +x.value); const noDay = item.every === 'weekly' && !picked.length;
-        if (item.every === 'weekly' && !noDay) Object.assign(item, { every: 'cron', cron: weeklyCron(picked, item.time) });
-        const bad = item.every === 'cron' ? cronProblem(item.cron) : '';
-        const t = bad || noDay ? null : nextRunAt(item);
-        const next = t ? T('Next run: {0}', new Date(t).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' })) : '';
-        // The schedule in words, then when it runs next.
-        $('#a-next', el).textContent = noDay ? T('Pick at least one day.') : bad ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : t ? (item.every === 'once' ? next : `${scheduleText(item)} · ${next}`) : item.every === 'once' ? T('Pick a date and time.') : '';
-        return { item, bad, noDay };
-      };
-      for (const id of ['#a-every', '#a-time', '#a-cron', '#a-at', '#a-days']) $(id, el).addEventListener('input', readNext);
-      every.addEventListener('change', readNext);
-      readNext();
-      el.querySelector('[data-x=back]').onclick = () => openAutomations();
-      el.querySelector('[data-x=save]').onclick = async () => {
-        const name = $('#a-name', el).value.trim();
-        const prompt = $('#a-prompt', el).value.trim();
-        if (!name || !prompt) { toast('Give it a name and a prompt.', true); return; }
-        const { item: sched, bad, noDay } = readNext();
-        if (noDay) { toast(T('Pick at least one day.'), true); return; }
-        if (bad) { toast(T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.'), true); return; }
-        if (sched.every === 'once' && !sched.at) { toast(T('Pick a date and time.'), true); return; }
-        const ref = modelFromRef($('#a-model', el).value); const think = $('#a-think', el).value;
-        const item = { ...a, id: a.id || uid(), created: a.created || Date.now(), name, prompt, every: sched.every, time: $('#a-time', el).value || '09:00', cron: sched.cron, at: sched.at, workspace: $('#a-ws', el).value.trim(), permission: $('#a-perm', el).value, model: ref ? { provider: ref.provider, name: ref.name } : null, think: think || undefined, limitMin: +$('#a-limit', el).value, enabled: true };
-        askNotifications(); // (the browser version, once: so it can say when a run is done)
-        if (!list[edit] || a.every !== item.every || a.cron !== item.cron || a.at !== item.at || a.time !== item.time) item.lastRun = Date.now(); // the next run counts from now
-        const next = [...list];
-        if (list[edit]) next[edit] = item; else next.push(item);
-        await putSettings({ automations: next });
-        openAutomations();
-      };
-    });
-    backdropCloses();
-    return;
-  }
-  const fmt = (t) => new Date(t).toLocaleString(timeLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  const last = (x) => (x.running ? T('running now') : x.folderGone ? '' : x.lastResult?.status === 'done' ? T('last run done {0}', agoText(x.lastResult.at)) : x.lastResult?.status === 'failed' ? T('last run failed: {0}', autoWhy(x).slice(0, 80)) : '');
-  const rows = full.map((x, i) => `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
-      <div class="mr-info">${esc(scheduleText(x))} · ${x.enabled ? (x.nextRun ? esc(T('next {0}', fmt(x.nextRun))) : esc(x.cronError ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : T('done'))) : esc(T('paused'))}${last(x) ? ` · ${esc(last(x))}` : ''} · <span class="notranslate">${esc(wsName(x.workspace))}${x.model ? ` · ${esc(x.model.name)}` : ''}</span></div>
-      ${x.folderGone ? `<div class="auto-gone">${ic('alert', 'inl')}<span>${esc(T('The folder is gone, so it doesn’t run:'))} <span class="notranslate">${esc(x.workspace)}</span></span><button class="btn small" data-k="folder">${esc(T('Pick a Folder…'))}</button></div>` : ''}</div>
-    <input type="checkbox" class="switch" data-k="on" ${x.enabled ? 'checked' : ''} title="Enabled">
-    <button class="btn small" data-k="run" ${x.running ? 'disabled' : ''}>Run Now</button>${x.lastResult?.sessionId ? '<button class="btn small" data-k="open">Open Chat</button>' : ''}${(x.history || []).length > 1 ? '<button class="btn small" data-k="hist">History</button>' : ''}<button class="btn small" data-k="edit">Edit</button><button class="btn small" data-k="copy">${esc(T('Duplicate'))}</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
-  const win = state.info.platform === 'win32';
-  openModal(`<h2>Automations</h2><p class="sub">Scheduled prompts. Each run opens its own chat in the sidebar. Comedy Harness’s server runs them: they keep going while the page is closed or reloaded, as long as Comedy Harness itself runs.</p>
-    ${win ? `<label class="mm-row" style="border:0;padding:0 0 12px"><span>${esc(T('Wake the PC for automations'))}<small>${esc(T('A Windows scheduled task of yours wakes the PC (and starts Comedy Harness) for the next automation, even when Comedy Harness is closed. It follows the automations and is removed when this is off.'))}</small></span><input type="checkbox" class="switch" id="auto-wake" ${state.settings.automationWake ? 'checked' : ''}></label>` : ''}
-    ${rows || '<p class="empty-note">No automations yet</p>'}
-    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New Automation</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    $('#auto-wake', el)?.addEventListener('change', async (e) => {
-      const r = await api('/api/automations/wake', { method: 'POST', body: JSON.stringify({ on: e.target.checked }) }).catch((er) => ({ ok: false, error: er.message }));
-      state.settings.automationWake = e.target.checked;
-      toast(r.ok ? (r.at ? T('The PC wakes for the next automation: {0}', new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' })) : T('Waking the PC is off.')) : r.error, !r.ok);
-    });
-    el.querySelector('[data-x=new]').onclick = () => openAutomations(-1);
-    el.querySelectorAll('.model-row').forEach((row) => {
-      const i = +row.dataset.i;
-      row.querySelector('[data-k=on]').onchange = async (e) => { await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, enabled: e.target.checked, lastRun: Date.now() } : x)) }); openAutomations(); };
-      row.querySelector('[data-k=run]').onclick = () => { closeModal(); runAutomation(list[i].id); };
-      row.querySelector('[data-k=open]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(full[i].lastResult.sessionId); });
-      row.querySelector('[data-k=edit]').onclick = () => openAutomations(i);
-      // A copy opens in the form; it is only there once you save it (two of the same would both run).
-      row.querySelector('[data-k=copy]').onclick = () => { const { id: _i, created: _c, lastRun: _l, lastResult: _r, history: _h, resumeChat: _s, ...rest } = list[i]; openAutomations(-1, { ...rest, name: T('{0} (copy)', rest.name), ...(rest.every === 'once' ? { at: '' } : {}) }); };
-      row.querySelector('[data-k=hist]')?.addEventListener('click', () => {
-        const h = full[i].history || [];
-        openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(r.status))}</span></div><div class="mr-info notranslate">${esc(String(r.summary || r.error || '').slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open Chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
-          el2.querySelector('[data-x=back]').onclick = () => openAutomations();
-          el2.querySelectorAll('[data-h]').forEach((r) => r.querySelector('[data-k=openh]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(h[+r.dataset.h].sessionId); }));
-        });
-      });
-      row.querySelector('[data-k=folder]')?.addEventListener('click', async () => {
-        const picked = await pickFolderNative('', 'folder');
-        if (picked === undefined) { openAutomations(i); return; } // no folder window here: the form has the path to type
-        if (!picked) return;
-        await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, workspace: picked, lastResult: undefined } : x)) });
-        openAutomations();
-      });
-      row.querySelector('[data-k=del]').onclick = async () => {
-        if (await confirmDialog(T('Delete {0}?', list[i].name), T('It won’t run anymore. The chats from its earlier runs stay.'), T('Delete'))) await putSettings({ automations: list.filter((_, j) => j !== i) });
-        openAutomations();
-      };
-    });
-  });
-  backdropCloses();
-}
 
 // ------------------------------------------------------------------ teamwork: helper agents
 // ---- teamwork review (see runTurn)
@@ -12507,43 +11493,10 @@ function openMemory(edit) {
 }
 
 // ------------------------------------------------------------------ confidence estimate
-// An estimate of how sure the model is, not a guarantee of correctness.
-const HEDGES = /\b(i think|i believe|probably|possibly|might|maybe|perhaps|not sure|unsure|i'm not certain|i am not certain|as far as i know|may be|could be|it seems|i guess|approximately|roughly)\b/gi;
-const NO_KNOWLEDGE = /\b(i don'?t know|i do not know|i don'?t have (?:any |access|information|real-?time)|i cannot (?:access|browse|verify)|i can'?t (?:access|browse|verify)|no information|unable to (?:find|verify|access)|knowledge cutoff|as of my last update)\b/i;
-const confLabel = (p) => (p >= 85 ? 'High' : p >= 65 ? 'Medium' : p >= 40 ? 'Low' : 'Very low');
-function scoreAnswer(s, text, lps) {
-  const factors = [];
-  const mean = lps.reduce((a, b) => a + b, 0) / lps.length;
-  const geo = Math.exp(mean);
-  const uncertain = lps.filter((v) => v < Math.log(0.5)).length / lps.length;
-  let base = 100 * geo - 25 * uncertain;
-  factors.push(T('Model token certainty {0}%', Math.round(geo * 100)));
-  if (uncertain > 0.15) factors.push(T('{0}% of words were low-certainty', Math.round(uncertain * 100)));
-  const hedges = (text.match(HEDGES) || []).length;
-  if (hedges) { base -= Math.min(15, 4 * hedges); factors.push(T('Uses hedging language ({0}x)', hedges)); }
-  if (NO_KNOWLEDGE.test(text)) { base -= 15; factors.push(T('The AI says it lacks information')); }
-  // Grounding: do the named things in the answer appear in this turn's web search results?
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const searches = s.messages.slice(lastUser + 1).filter((m) => m.role === 'tool' && (m.toolName === 'web_search' || m.toolName === 'web_fetch'));
-  const corpus = searches.filter((m) => m.ok !== false && !/^No results/.test(m.content || '')).map((m) => m.content).join(' ').toLowerCase();
-  if (corpus) {
-    const nouns = [...new Set((text.match(/\b[A-Z][a-zA-Z0-9]{3,}\b/g) || []).map((n) => n.toLowerCase()))];
-    if (nouns.length) {
-      const supported = nouns.filter((n) => corpus.includes(n)).length / nouns.length;
-      if (supported >= 0.5) { base += 8; factors.push(`${Math.round(supported * 100)}% of named things appear in web sources`); }
-      else if (supported < 0.2) { base -= 8; factors.push('Few claims match the web sources'); }
-    } else { base += 3; factors.push('Web sources attached'); }
-  } else if (searches.length) { base -= 12; factors.push('Web search was needed but returned nothing'); }
-  else if ((text.match(/\b\d{2,}(?:[.,]\d+)?\b/g) || []).length >= 4) { base -= 6; factors.push('Specific numbers or dates without a source'); }
-  const percent = Math.max(5, Math.min(97, Math.round(base)));
-  return { percent, label: confLabel(percent), factors: factors.slice(0, 5) };
-}
-function confBadge(m) {
-  const c = m.confidence;
-  if (!c || state.settings.showConfidence === false) return '';
-  const tone = c.percent >= 85 ? 'ok' : c.percent >= 65 ? 'mid' : 'low';
-  return `<span class="conf ${tone}" title="${esc(`${c.factors.join('\n')}\n\n${T('This estimates how sure the model is, not whether it is right. The AI may make mistakes.')}`)}">Confidence ${c.percent}% · ${c.label}</span>`;
-}
+// How sure an answer was: the score and its badge, moved out of public/app.js: public/confidence.js
+const { confBadge, scoreAnswer } = createConfidence({
+  esc, state,
+});
 
 // ------------------------------------------------------------------ events
 // The height is rounded up to whole screen pixels, so the buttons below the box stay on the pixel grid (crisp, centred icons).

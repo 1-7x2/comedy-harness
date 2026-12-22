@@ -74,11 +74,13 @@ test('one tool of a pair does the work of the other, and the rules see what real
 
 test('one description of each tool, for the app, the terminal and code mode', async () => {
   const cli = read('cli.js'); const appJs = read('public/app.js');
+  const written = ['find_files', 'search_files', 'find_tool', 'search_chats']; // other checks read these by their text
   for (const n of Object.keys(CORE)) {
-    if (new RegExp(`^ {2}\\{ name: '${n}'`, 'm').test(cli)) assert.match(cli, new RegExp(`\\{ name: '${n}', \\.\\.\\.CORE\\.${n}\\b`), `cli.js: ${n}`);
-    const row = new RegExp(`^ {2}${n}: \\{(.*)$`, 'm').exec(appJs); if (row && !['find_files', 'search_files', 'find_tool'].includes(n)) assert.match(row[1], new RegExp(`\\.\\.\\.CORE\\.${n}\\b`), `public/app.js: ${n}`);
+    if (n !== 'search_chats' && new RegExp(`^ {2}\\{ name: '${n}'`, 'm').test(cli)) assert.match(cli, new RegExp(`\\{ name: '${n}', \\.\\.\\.CORE\\.${n}\\b`), `cli.js: ${n}`);
+    const row = new RegExp(`^ {2}${n}: \\{(.*)$`, 'm').exec(appJs); if (row && !written.includes(n)) assert.match(row[1], new RegExp(`\\.\\.\\.CORE\\.${n}\\b`), `public/app.js: ${n}`);
   }
   for (const n of ['find_files', 'search_files']) { assert.deepEqual(defs[n].parameters, CORE[n].parameters, n); assert.equal(defs[n].description, CORE[n].description, n); }
+  const chats = JSON.stringify(CORE.search_chats.parameters); for (const [src, at] of [[appJs, '  search_chats: {'], [cli, "  { name: 'search_chats',"]]) { const line = src.split('\n').find((l) => l.startsWith(at)); assert.equal(JSON.stringify(new Function(`return ${/parameters: (.*) \},$/.exec(line)[1]}`)()), chats, 'search_chats'); }
   assert.ok(PICTURE_FILES && REMEMBER_PARAMS.properties.id);
   assert.match(CORE.apply_patch.description, /move/i); assert.ok(CORE.run_command.parameters.properties.cwd); assert.ok(CORE.manage_task.parameters.properties.timeout_seconds); assert.match(signature({ name: 'x', parameters: CORE.manage_task.parameters }), /action.*\(.*status/);
   const { buildCatalog, BUILTIN_SIGS } = await import('../../lib/codemode.js'); assert.equal(typeof buildCatalog, 'function');

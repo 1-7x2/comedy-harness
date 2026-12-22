@@ -1,6 +1,6 @@
 // The everyday tools as every model sees them: what each is for and takes. The app (TOOL_DEFS in public/app.js), the
 // terminal (CLI_TOOL_DEFS in cli.js) and code mode (lib/codemode.js) all read them here, so none of them can promise
-// something the others don't. (find_files and search_files are also written out in app.js, word for word the same.)
+// something the others don't. (find_files and search_files are also written out in app.js, and search_chats there and in cli.js, word for word the same.)
 import { EVERY_HELP } from './automationtool.js';
 
 const text = (description) => (description ? { type: 'string', description } : { type: 'string' }); const whole = (description) => ({ type: 'integer', description }); const yes = (description) => ({ type: 'boolean', description });
