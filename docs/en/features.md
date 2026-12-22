@@ -78,7 +78,7 @@ Then ask in your own words, for example *Make a note about sourdough starters*, 
 - **Safe**: every path is checked to stay inside the vault (no `..`, no `.obsidian`, no links leading out), names are cleaned of characters Windows or Obsidian links can't take, and an existing note (same name anywhere in the vault) is never replaced: you're asked to add to it, keep both (`Name 2`) or replace it.
 - **Every model**: small local models don't have to call tools. The harness spots the request, the model writes only the text (one JSON reply), and the app builds and saves the note. Linking, searching and listing folders need no model at all. Cloud models with tools get the `note_*` tools plus a short guide, only for messages about notes.
 - **Cards**: each result shows a card with **Open in Obsidian** (`obsidian://` link) and **Show in Folder**.
-- Code: `lib/obsidian.js` (server), `public/notes.js` (intent rules, guide, cards), `autoNotes` in `public/app.js`, `skills/obsidian-notes/SKILL.md`.
+- Code: `lib/obsidian.js` (server), `public/notes.js` (intent rules, guide, cards), `autoNotes` in `public/notesflow.js`, `skills/obsidian-notes/SKILL.md`.
 - **Private folders**: a vault folder named **DO NOT READ** (or *Don't read*, *Never open*, *Do not touch*…) is never listed, searched, read or written by any AI.
 
 <a id="project-notes-automatic"></a>
@@ -92,7 +92,7 @@ With a vault connected, every AI that works on a project knows it, a bit like Ja
 - **No folder yet?** It is made at the end of the first job, next to the other project folders already in the vault (else at the top). It's named after the name you gave, the project's name in Comedy Harness or its folder, or the plainest name for what was asked (*Calculator Project* for a calculator app, *Timer Project* for a timer app). It gets **`<Name> - Project Context`** (what it is, from the README and your first request; where it lives; links to the logs) and **Working With Me**.
 - **Sort it if you like.** A project’s folder can have a subfolder `important` (what to read first: those two notes, a done list, your rules) and a subfolder `Logs` (the history). Comedy Harness finds its notes in both, tells the AI where the important ones are, and writes the day’s log to `Logs`.
 - Notes that are already there (written by you or another AI) are only added to, never rewritten. Works in the app, for every model and mode, and in the terminal CLI.
-- Code: `lib/projectnotes.js` (the vault side), `public/projectnotes.js` (rules, names, log entries), `loadProjectBrief` / `autoProjectLog` in `public/app.js`.
+- Code: `lib/projectnotes.js` (the vault side), `public/projectnotes.js` (rules, names, log entries), `loadProjectBrief` / `autoProjectLog` in `public/projectinfo.js`.
 
 <a id="shortcuts"></a>
 

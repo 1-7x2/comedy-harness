@@ -78,7 +78,7 @@ Lalu minta dengan kata-katamu sendiri, misalnya *Buat catatan tentang biang roti
 - **Aman**: setiap path diperiksa agar tetap di dalam vault (tanpa `..`, tanpa `.obsidian`, tanpa tautan yang mengarah keluar), nama dibersihkan dari karakter yang tidak bisa diterima Windows atau tautan Obsidian, dan catatan yang sudah ada (nama yang sama di mana pun dalam vault) tidak pernah diganti: kamu akan ditanya apakah ingin menambahkannya, menyimpan keduanya (`Name 2`), atau menggantinya.
 - **Setiap model**: model lokal kecil tidak perlu memanggil alat. Harness mengenali permintaannya, model hanya menulis teksnya (satu balasan JSON), dan aplikasi membangun serta menyimpan catatannya. Menghubungkan, mencari, dan menampilkan daftar folder sama sekali tidak butuh model. Model cloud yang punya alat mendapat alat `note_*` plus panduan singkat, hanya untuk pesan tentang catatan.
 - **Kartu**: setiap hasil menampilkan kartu dengan **Buka di Obsidian** (tautan `obsidian://`) dan **Tampilkan di Folder**.
-- Kode: `lib/obsidian.js` (server), `public/notes.js` (aturan maksud, panduan, kartu), `autoNotes` di `public/app.js`, `skills/obsidian-notes/SKILL.md`.
+- Kode: `lib/obsidian.js` (server), `public/notes.js` (aturan maksud, panduan, kartu), `autoNotes` di `public/notesflow.js`, `skills/obsidian-notes/SKILL.md`.
 - **Folder pribadi**: folder vault bernama **DO NOT READ** (atau *Don't read*, *Never open*, *Do not touch*…) tidak pernah ditampilkan, dicari, dibaca, atau ditulis oleh AI mana pun.
 
 <a id="project-notes-automatic"></a>
@@ -92,7 +92,7 @@ Dengan vault terhubung, setiap AI yang mengerjakan sebuah proyek mengenalnya, mi
 - **Belum ada folder?** Folder dibuat di akhir pekerjaan pertama, di sebelah folder proyek lain yang sudah ada di vault (jika tidak ada, di tingkat teratas). Namanya diambil dari nama yang kamu berikan, nama proyek di Comedy Harness atau foldernya, atau nama paling sederhana untuk apa yang diminta (*Calculator Project* untuk aplikasi kalkulator, *Timer Project* untuk aplikasi timer). Folder itu mendapat **`<Name> - Project Context`** (apa proyek itu, dari README dan permintaan pertamamu; di mana letaknya; tautan ke log) dan **Working With Me**.
 - **Rapikan kalau mau.** Folder proyek bisa punya subfolder `important` (yang dibaca lebih dulu: dua catatan tadi, daftar yang sudah selesai, aturanmu) dan subfolder `Logs` (riwayatnya). Comedy Harness menemukan catatannya di keduanya, memberi tahu AI di mana yang penting, dan menulis log hari itu ke `Logs`.
 - Catatan yang sudah ada (ditulis olehmu atau AI lain) hanya ditambahi, tidak pernah ditulis ulang. Berfungsi di aplikasi, untuk setiap model dan mode, dan di CLI terminal.
-- Kode: `lib/projectnotes.js` (sisi vault), `public/projectnotes.js` (aturan, nama, entri log), `loadProjectBrief` / `autoProjectLog` di `public/app.js`.
+- Kode: `lib/projectnotes.js` (sisi vault), `public/projectnotes.js` (aturan, nama, entri log), `loadProjectBrief` / `autoProjectLog` di `public/projectinfo.js`.
 
 <a id="shortcuts"></a>
 

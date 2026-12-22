@@ -78,7 +78,7 @@ Dann fragst du in deinen eigenen Worten, zum Beispiel *Mach eine Notiz über Sau
 - **Sicher**: Jeder Pfad wird geprüft, damit er im Vault bleibt (kein `..`, kein `.obsidian`, keine Links nach draußen), Namen werden von Zeichen befreit, die Windows oder Obsidian-Links nicht vertragen, und eine vorhandene Notiz (gleicher Name irgendwo im Vault) wird nie ersetzt: Du wirst gefragt, ob du ergänzen, beide behalten (`Name 2`) oder sie ersetzen willst.
 - **Jedes Modell**: Kleine lokale Modelle müssen keine Werkzeuge aufrufen. Das Harness erkennt die Anfrage, das Modell schreibt nur den Text (eine JSON-Antwort), und die App baut die Notiz und speichert sie. Verknüpfen, Suchen und Ordner auflisten brauchen gar kein Modell. Cloud-Modelle mit Werkzeugen bekommen die `note_*`-Werkzeuge plus eine kurze Anleitung, nur bei Nachrichten über Notizen.
 - **Karten**: Jedes Ergebnis zeigt eine Karte mit **In Obsidian Öffnen** (`obsidian://`-Link) und **Im Ordner Zeigen**.
-- Code: `lib/obsidian.js` (Server), `public/notes.js` (Absichtsregeln, Anleitung, Karten), `autoNotes` in `public/app.js`, `skills/obsidian-notes/SKILL.md`.
+- Code: `lib/obsidian.js` (Server), `public/notes.js` (Absichtsregeln, Anleitung, Karten), `autoNotes` in `public/notesflow.js`, `skills/obsidian-notes/SKILL.md`.
 - **Private Ordner**: Ein Vault-Ordner namens **DO NOT READ** (oder *Don't read*, *Never open*, *Do not touch* …) wird von keiner KI je aufgelistet, durchsucht, gelesen oder beschrieben.
 
 <a id="project-notes-automatic"></a>
@@ -92,7 +92,7 @@ Ist ein Vault verbunden, kennt jede KI, die an einem Projekt arbeitet, es ein bi
 - **Noch kein Ordner?** Er wird am Ende der ersten Aufgabe angelegt, neben den anderen Projektordnern, die schon im Vault liegen (sonst ganz oben). Er trägt den Namen, den du genannt hast, den Namen des Projekts in Comedy Harness oder seines Ordners oder den schlichtesten Namen für das, was verlangt wurde (*Calculator Project* für eine Taschenrechner-App, *Timer Project* für eine Timer-App). Er bekommt **`<Name> - Project Context`** (was es ist, aus der README und deiner ersten Anfrage; wo es liegt; Links zu den Protokollen) und **Working With Me**.
 - **Sortiere ihn, wenn du magst.** Der Ordner eines Projekts kann einen Unterordner `important` haben (was zuerst zu lesen ist: diese beiden Notizen, eine Erledigt-Liste, deine Regeln) und einen Unterordner `Logs` (der Verlauf). Comedy Harness findet seine Notizen in beiden, sagt der KI, wo die wichtigen liegen, und schreibt das Protokoll des Tages nach `Logs`.
 - Notizen, die schon da sind (von dir oder einer anderen KI geschrieben), werden nur ergänzt, nie umgeschrieben. Funktioniert in der App, für jedes Modell und jeden Modus, und in der Terminal-CLI.
-- Code: `lib/projectnotes.js` (die Vault-Seite), `public/projectnotes.js` (Regeln, Namen, Protokolleinträge), `loadProjectBrief` / `autoProjectLog` in `public/app.js`.
+- Code: `lib/projectnotes.js` (die Vault-Seite), `public/projectnotes.js` (Regeln, Namen, Protokolleinträge), `loadProjectBrief` / `autoProjectLog` in `public/projectinfo.js`.
 
 <a id="shortcuts"></a>
 
