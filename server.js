@@ -166,6 +166,11 @@ import { createPreviewSites } from './lib/previewsites.js';
 import { pathTo } from './public/sessiontree.js';
 import { createChatStore } from './lib/chatstore.js';
 import { createMemories } from './lib/memories.js';
+import { createMemoryHistory, createMemoryKeeper } from './lib/memoryhistory.js';
+import { createProjectMemory } from './lib/projectmemory.js';
+import { createChatLearner } from './lib/learnmemory.js';
+import { createMemoryCenter } from './lib/memorycenter.js';
+import { memoryOn, normalizeSaved, splitMemories } from './public/memorykinds.js';
 import { createOllamaCalls } from './lib/ollamacalls.js';
 import { createOpenIde } from './lib/openide.js';
 import { createFolderWindow } from './lib/folderwindow.js';
@@ -302,7 +307,12 @@ const DEFAULT_SETTINGS = {
   seenSkills: [],                // built-in skill names already offered to this install
   automations: [],               // scheduled prompts, run while the app is open
   automationWake: true,          // wake the PC (Windows scheduled task) for the next automation by default
-  memories: [],                  // long-term memory: { id, text, category, source, created, muted, project? (a folder: only its chats) }
+  // The three kinds of memory (public/memorykinds.js), each with its own switch. Project Memory is files: <data>/project-memory.
+  savedInfo: [],                 // Saved Info, the user's own words for every chat: { id, text, created, updated?, muted? }
+  memSaved: true,
+  memories: [],                  // From Chats, what was learned: { id, text, category, source, created, muted, chats? (the chats it came from) }
+  memChats: true,
+  memProject: true,
   memoryTidy: true,              // tidy memories once a day by themselves (merge duplicates, drop outdated ones)
   memoryConsolidation: true,     // idle-time Auto-Dream memory consolidation (lib/memorystore.js)
   otlpEndpoint: '',              // opt-in OTLP/HTTP JSON trace collector URL (lib/telemetry.js)
@@ -338,7 +348,7 @@ const DEFAULT_SETTINGS = {
   aiBranches: true,              // the AI's work in a repo on its default branch goes on a new branch (lib/gitflow.js); rename_branch names it before a PR
   protectedFiles: [],            // more file patterns (besides lib/sandbox.js PROTECTED_DEFAULT) kept from the Sandbox preset
   desktop: {},                   // the desktop app: { tray, closeToTray, hotkey, openAtLogin, links, updateFeed } (electron/desktop.js)
-  autoMemory: false,             // let the model decide what to remember after each message
+  autoMemory: true,              // learn from chats by itself: after a message (public/app.js), and now and then from several chats (lib/learnmemory.js)
   showConfidence: true,          // confidence estimate under local-model answers
   phoneApprovals: false,        // Approve from your phone (lib/phone.js, roadmap Later 1): a page on this PC's Wi-Fi address, off by default
   phonePort: 7780,              // (the port of that page; the next free one is taken when it is busy)
@@ -480,7 +490,17 @@ function loadSettings() {
     for (const k of ['memoryConsolidation', 'autoFormat', 'modelsCatalogSync']) if (s[k] === false) s[k] = true;
     changed = true;
   }
-  s.newDefaultsOn = 1;
+  // 2026-12-23: and learning from chats, with the three kinds of memory.
+  if (saved && Number(saved.newDefaultsOn || 0) < 2) { if (s.autoMemory === false) s.autoMemory = true; changed = true; }
+  s.newDefaultsOn = 2;
+  // One list of memories became three kinds: what the user had typed is Saved Info now, word for word. A folder's own
+  // become its project's notes once the server runs (moveProjectMemories). A copy of the list as it was stays.
+  if (saved && !saved.memoryKinds) {
+    const list = Array.isArray(s.memories) ? s.memories : [];
+    if (list.length) { try { fs.mkdirSync(path.join(DATA, 'memory'), { recursive: true }); fs.writeFileSync(path.join(DATA, 'memory', 'before-kinds.json'), JSON.stringify({ format: 'comedy-harness-memory', version: 1, exported: new Date().toISOString(), memories: list }, null, 2), { flag: 'wx' }); } catch { /* there already, or a full disk */ } }
+    const parts = splitMemories(list, s.savedInfo); s.savedInfo = parts.savedInfo; s.memories = parts.memories; changed = true;
+  } else s.savedInfo = normalizeSaved(s.savedInfo);
+  s.memoryKinds = 1;
   // Suggest projects once (first run, or an install from before projects existed). After that an empty list is
   // the user's choice: removing every project must not bring them all back on the next launch.
   if (!s.projectsSeeded && (!Array.isArray(saved?.projects) || saved.projects.length === 0)) {
@@ -528,6 +548,9 @@ const setWorkspaceTrust = (ws, state, opts) => {
 };
 const sandboxNetProxies = createNetProxyPool({ selfPort: PORT });
 const memoryStore = createMemoryStore(DATA);
+const memoryHistory = createMemoryHistory({ dataDir: DATA });
+const memoryKeeper = createMemoryKeeper({ file: SETTINGS_FILE, getSettings: () => settings, history: memoryHistory });
+const projectMemory = createProjectMemory({ dataDir: DATA, history: memoryHistory });
 const telemetry = createTelemetryStore(DATA, { getOtlpEndpoint: () => settings?.otlpEndpoint || '', serviceVersion: APP_VERSION });
 migrateMemoryStore(memoryStore, settings.memories || []).catch(() => {});
 
@@ -572,8 +595,10 @@ async function unsealSettings() {
   }
 }
 let savedLang = settings.language;
-async function saveSettings() {
+// memoryBy: who changed the memories, for their history (HISTORY_BY in lib/memoryhistory.js); the user unless said.
+async function saveSettings(opts) {
   setNumberLang(settings.language);
+  memoryKeeper.beforeSave(opts?.memoryBy || 'you');
   if (settings.language !== savedLang) { savedLang = settings.language; setTimeout(() => { try { global.electronLanguageChanged?.(); } catch { /* the tray is gone */ } }, 0); }
   let out = settings;
   if (sealingAvailable()) {
@@ -590,6 +615,7 @@ async function saveSettings() {
   }
   await atomicWrite(SETTINGS_FILE, JSON.stringify(out, null, 2));
   if (process.platform !== 'win32') { try { fs.chmodSync(SETTINGS_FILE, 0o600); } catch { /* ignore */ } }
+  memoryKeeper.saved();
   memoryStore.syncFromList(settings.memories || []).catch(() => {});
 }
 
@@ -639,13 +665,13 @@ function portableSettings() {
 // ---------------------------------------------------------------- sessions
 // the saved chats: read, write, search, trash, tags, export: lib/chatstore.js
 const {
-  allSessions, cleanTags, deleteSession, exportBundle, fileIndex, findChatNotes, ID_RE, importBundle, listTrash,
+  allSessions, cleanTags, deleteSession, exportBundle, fileIndex, findChatNotes, ID_RE, importBundle, importFile, listTrash,
   newId, readChatMessages, readSession, recallFromIndex, restoreSession, searchSessions, sessionCache, sessionFile,
   setSessionArchived, setSessionPinned, sqlIndex, sqlPending, summarize, trash, trashSession, writeSession,
 } = createChatStore({
   APP_VERSION, atomicWrite, closeSession, dataDir: DATA, DEFAULT_SETTINGS, dropShots: (...a) => dropShots(...a),
   EXPORT_FORMAT, getSettings: () => settings, getTools: () => tools, portableSettings, saveSettings, scratchDirFor,
-  SESSIONS, telemetry,
+  SESSIONS, telemetry, memoryOf: { back: (id) => chatLearner.chatBack(id), gone: (id) => chatLearner.chatGone(id), take: (lists) => memoryCenter.mergeLists(lists) },
 });
 
 // The chat leaves the list: its file, its place in the search index, and whatever still ran for it.
@@ -653,6 +679,7 @@ async function closeSession(id) {
   dropSecrets(id);
   await fsp.rm(sessionFile(id), { force: true });
   sessionCache.delete(id);
+  await chatLearner.forgetChat(id).catch(() => {}); // what was learned from this chat alone (lib/learnmemory.js)
   await dropDraftFile(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
 }
 
@@ -840,7 +867,7 @@ async function supportBundle() {
     made: new Date().toISOString(), app: APP_VERSION, node: process.version, electron: process.versions.electron || '', platform: process.platform, arch: process.arch, os: `${os.type()} ${os.release()}`,
     memoryMB: Math.round(os.totalmem() / 1048576), freeMB: Math.round(os.freemem() / 1048576), cpus: os.cpus().length, uptimeMin: Math.round(process.uptime() / 60),
     embedded: !!process.env.COMEDY_EMBEDDED, tools: pcTools(), ripgrep: !!rgPath(), rea: reaStatus(settings),
-    counts: { chats: sessions.length, memories: (settings.memories || []).length, skills: (settings.skills || []).length, automations: (settings.automations || []).length, plugins: pluginReg.list().length, projects: (settings.projects || []).length },
+    counts: { chats: sessions.length, memories: (settings.memories || []).length, savedInfo: (settings.savedInfo || []).length, skills: (settings.skills || []).length, automations: (settings.automations || []).length, plugins: pluginReg.list().length, projects: (settings.projects || []).length },
     models: { last: pub.lastModel ? `${pub.lastModel.provider}:${pub.lastModel.name}` : '', keysFor: Object.keys(pub.keys || {}), ollama: pub.ollamaUrl || 'default' },
     permissions: { preset: pub.permissionPreset, rules: (settings.permissions?.rules || []).length, policy: managedPolicy().file ? 'yes' : 'no' },
     mcp, plugins: pluginReg.list().map((p) => ({ name: p.name, version: p.version, enabled: p.enabled !== false, kind: p.kind })),
@@ -848,8 +875,8 @@ async function supportBundle() {
     crashDumps: (() => { try { return fs.readdirSync(process.env.COMEDY_CRASH_DUMPS || path.join(LOG_DIR, 'none')).slice(-20); } catch { return []; } })(),
   };
   // Settings with the personal parts left out: memories, instructions, names, folders, MCP command lines.
-  const { memories, instructions, userName, projects, keys, searchKeyHints, customizations, skills, automations, ...rest } = pub;
-  const safeSettings = { ...rest, defaultWorkspace: base(rest.defaultWorkspace), obsidianVault: base(rest.obsidianVault), memories: `(${(memories || []).length} left out)`, instructions: instructions ? `(${String(instructions).length} characters left out)` : '', projects: (projects || []).map((p) => base(p.path)), skills: (skills || []).map((k) => k.name), automations: (automations || []).length };
+  const { memories, savedInfo, instructions, userName, projects, keys, searchKeyHints, customizations, skills, automations, ...rest } = pub;
+  const safeSettings = { ...rest, defaultWorkspace: base(rest.defaultWorkspace), obsidianVault: base(rest.obsidianVault), memories: `(${(memories || []).length} left out)`, savedInfo: `(${(savedInfo || []).length} left out)`, instructions: instructions ? `(${String(instructions).length} characters left out)` : '', projects: (projects || []).map((p) => base(p.path)), skills: (skills || []).map((k) => k.name), automations: (automations || []).length };
   const approvalsTail = tail(path.join(DATA, 'approvals.jsonl'), 60000).split('\n').filter(Boolean).map((l) => { try { const j = JSON.parse(l); return JSON.stringify({ at: j.at, tool: j.tool, decision: j.decision, by: j.by }); } catch { return ''; } }).filter(Boolean).join('\n');
   const files = [
     { name: 'README.txt', data: 'Comedy Harness support bundle. It holds versions, settings without personal parts, the MCP servers and plugins with their state, and the error logs (with keys taken out). It has no chats, memories, keys or file contents. Nothing was sent anywhere: share it only if you want to.\n' },
@@ -1331,7 +1358,7 @@ async function canRunBackgroundLlm(ref = settings.lastModel) {
 }
 if (process.env.COMEDY_NO_LISTEN !== '1') {
   setInterval(() => {
-    if (!settings.memoryTidy || Date.now() - (settings.memoryTidyAt || 0) <= 24 * 3600 * 1000 || (settings.memories || []).length < 6) return;
+    if (!settings.memoryTidy || !memoryOn(settings, 'chats') || Date.now() - (settings.memoryTidyAt || 0) <= 24 * 3600 * 1000 || (settings.memories || []).length < 6) return;
     canRunBackgroundLlm().then((ok) => {
       if (!ok) return;
       settings.memoryTidyAt = Date.now();
@@ -1422,6 +1449,15 @@ const serverLlm = (model, messages, opts) => llmComplete({ settings, cloudTarget
 const {
   addMemoryItem, applyTidy, deleteMemoryItem, exportMemoriesPayload, importMemoriesText, listMemories, tidyMemories,
 } = createMemories({ getSettings: () => settings, newId, saveSettings, serverLlm });
+// Learning from the chats in the background, and all three kinds of memory in one place: lib/learnmemory.js, lib/memorycenter.js
+const chatLearner = createChatLearner({ dataDir: DATA, getSettings: () => settings, saveSettings, keeper: memoryKeeper, history: memoryHistory, allChats: () => allSessions(), pathOf: pathTo, complete: (model, messages) => serverLlm(model, messages, { timeout: 180000 }) /* (no JSON mode: that allows one object only, and this asks for a list) */, canRun: () => canRunBackgroundLlm(), newId });
+const memoryCenter = createMemoryCenter({ getSettings: () => settings, saveSettings, newId, keeper: memoryKeeper, history: memoryHistory, project: projectMemory, learner: chatLearner, addMemoryItem, exportMemoriesPayload, importMemoriesText });
+// (once, after the update that made three kinds of the one list)
+async function moveProjectMemories() {
+  const list = (settings.memories || []).filter((x) => x?.project); if (!list.length) return;
+  const done = new Set(await projectMemory.adopt(list, { by: 'move' })); if (!done.size) return;
+  memoryKeeper.fresh(); settings.memories = (settings.memories || []).filter((x) => !done.has(x.id)); await saveSettings({ memoryBy: 'move' });
+}
 // The CLI's agent with no window, to the end (lib/nodeproc.js): agent hooks, background work. Returns its result.
 function cliEnv() { return { ...process.env, COMEDY_DATA: DATA, COMEDY_LEGACY_DATA: '', COMEDY_EMBEDDED: '', COMEDY_PORT: '', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1' }; }
 async function cliHelper(prompt, ws, { perm = 'reads', timeout = 300000, model = '', save = false, title = '' } = {}) {
@@ -1583,7 +1619,7 @@ function discoverCustomizations(workspace) {
 
   // REA is built in: listed with the MCP servers it is one of, and described in its own tab.
   const rea = reaStatus(settings);
-  if (rea.found) mcpServers.unshift({ name: 'rea', title: 'REA', command: `Reverse Engineer Anything ${rea.version}, built in`, source: 'built-in', builtIn: 'rea', state: rea.running ? 'running' : 'ready', kind: 'stdio' });
+  if (rea.found) mcpServers.unshift({ name: 'rea', title: 'REA', command: `Reverse Engineer Anything ${rea.version}, built-in`, source: 'built-in', builtIn: 'rea', state: rea.running ? 'running' : 'ready', kind: 'stdio' });
   return {
     skills: fileSkills,
     promptSkills: settings.skills || [],
@@ -1899,6 +1935,7 @@ const loadRoutes = () => routeFiles ||= Promise.all([
   import('./lib/routes/phone.js'), import('./lib/routes/models.js'), import('./lib/routes/turn.js'), import('./lib/routes/git.js'),
   import('./lib/routes/environments.js'), import('./lib/routes/obsidian.js'), import('./lib/routes/files.js'), import('./lib/routes/addons.js'),
   import('./lib/routes/chats.js'), import('./lib/routes/running.js'), import('./lib/routes/upkeep.js'), import('./lib/routes/project.js'),
+  import('./lib/routes/memory.js'),
 ]).then((files) => Object.assign({}, ...files));
 let handleModelRoutes = null; // lib/routes/models.js (made on the first request, once everything it uses exists)
 // Approve from your phone (lib/phone.js): off by default; only the app's own server opens its port (not a CLI).
@@ -1912,7 +1949,7 @@ let handleTurnRoutes = null; // lib/routes/turn.js
 const memoryDream = createMemoryConsolidator({
   store: memoryStore,
   getSettings: () => settings,
-  saveSettings,
+  saveSettings: () => saveSettings({ memoryBy: 'dream' }),
   complete: (msgs, model) => serverLlm(model || lastModelRef(), msgs, { json: true, timeout: 120000 }),
   getRecentUserStatements: async () => {
     const chats = (await allSessions().catch(() => [])).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 6);
@@ -3534,7 +3571,7 @@ async function joinToolRun(res, run, stream) {
 }
 
 async function proxy(req, res, target, init, telMeta = null, durable = null) {
-  memoryDream.noteActivity();
+  memoryDream.noteActivity(); chatLearner.noteActivity();
   const ac = new AbortController();
   // A durable reply is kept on the server as it arrives (lib/runtime/streams.js): the page going away (a reload, a
   // crash) does not stop it; Stop does (POST /api/runtime/turns/stop).
@@ -3609,6 +3646,7 @@ let handleProjectRoutes = null;
 let handleUpkeepRoutes = null;
 let handleRunningRoutes = null;
 let handleChatRoutes = null;
+let handleMemoryRoutes = null;
 let handleAddonRoutes = null;
 let handleFileRoutes = null;
 async function handleApi(req, res, url) {
@@ -3633,6 +3671,7 @@ async function handleApi(req, res, url) {
   const {
     createPhoneRoutes, createModelRoutes, createTurnRoutes, createGitRoutes, createEnvironmentRoutes, createObsidianRoutes,
     createFileRoutes, createAddonRoutes, createChatRoutes, createRunningRoutes, createUpkeepRoutes, createProjectRoutes,
+    createMemoryRoutes,
   } = await loadRoutes();
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
@@ -3662,11 +3701,13 @@ async function handleApi(req, res, url) {
   if (await handleAddonRoutes(req, res, url) !== false) return; // customizations, plugins, mods, hooks and MCP servers (lib/routes/addons.js)
   handleChatRoutes ||= createChatRoutes({
     allSessions, applyTidy, approvals, chatInsights, cleanDiagrams, cleanTags, deleteSession, exportBundle,
-    exportResponse, findChatNotes, foldCommandChanges, getSettings: () => settings, ID_RE, importBundle, readBody,
+    exportResponse, findChatNotes, foldCommandChanges, getSettings: () => settings, ID_RE, importBundle, importFile, readBody,
     readChatMessages, readSession, resolveIn, restoreSession, scratchDirFor, searchSessions, send, setSessionArchived,
     snapshotsOn, summarize, tidyMemories, trash, trashSession, writeSession,
   });
   if (await handleChatRoutes(req, res, url) !== false) return; // the saved chats: lists, trash, drafts, checkpoints, search, export, notes (lib/routes/chats.js)
+  handleMemoryRoutes ||= createMemoryRoutes({ center: memoryCenter, learner: chatLearner, project: projectMemory, send, readBody });
+  if (await handleMemoryRoutes(req, res, url) !== false) return; // the three kinds of memory: the window, the tools, history, import and export (lib/routes/memory.js)
   handleRunningRoutes ||= createRunningRoutes({
     agentsFor, APP_LAUNCH, automationsView, backgroundTasks, browserInteract, browserView, cleanTurn, cliEnv,
     commandPolicy, computerUse, dataDir: DATA, getBrowserState, getComputerP: () => computerP, getPORT: () => PORT,
@@ -3807,9 +3848,9 @@ async function handleApi(req, res, url) {
         if (v && typeof v === 'object') settings.customizations = { ...settings.customizations, ...v, mcpServers: settings.customizations.mcpServers, mcpTrusted: settings.customizations.mcpTrusted, mcpOauth: settings.customizations.mcpOauth, pluginConfig: settings.customizations.pluginConfig, modStorage: settings.customizations.modStorage };
         continue;
       }
-      settings[k] = v;
+      settings[k] = k === 'savedInfo' ? normalizeSaved(v) : v;
     }
-    await saveSettings();
+    await saveSettings({ memoryBy: String(body.memoryBy || 'you') });
     if ('phoneApprovals' in body || 'phonePort' in body) await syncPhone().catch(() => {}); // (a reset turns the phone page off too)
     return send(res, 200, publicSettings());
   }
@@ -4005,7 +4046,7 @@ async function handleApi(req, res, url) {
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
     const runArgs = priv ? priv.untokenize(args) : args;
     const finishVal = (resVal) => ({ ok: true, output: finishToolOutput(toolName, args, resVal && typeof resVal === 'object' && 'text' in resVal ? resVal.text : resVal, workspace, sessionId), meta: (resVal && typeof resVal === 'object' && resVal.meta) || null });
-    memoryDream.noteActivity();
+    memoryDream.noteActivity(); chatLearner.noteActivity();
     // Live events (GET /api/events) and the project folder's watcher (lib/watcher.js), started by the first tool call
     // there, so a file changed outside the chat is marked stale for the agent and the Files tab refreshes.
     publishEvent('tool.start', { sessionId: sessionId || '', tool: toolName, turn: ctx.turn?.id || '' });
@@ -4292,7 +4333,7 @@ export {
   writeSession,
   searchSessions,
   trashSession,
-  restoreSession,
+  restoreSession, importFile,
   listTrash,
   setSessionPinned,
   setSessionArchived,
@@ -4390,6 +4431,9 @@ export {
   deleteMemoryItem,
   exportMemoriesPayload,
   importMemoriesText,
+  memoryCenter,
+  projectMemory,
+  memoryKeeper,
   telemetry,
   retention,
   traceFetch,
@@ -4440,7 +4484,7 @@ export function stopBackgroundTasks() {
   sdkApi.stopAll();
   sidecars.stopAll({ wait: true });
   webhooks.stop().catch(() => {});
-  memoryDream.stop();
+  memoryDream.stop(); chatLearner.stop();
   retention.stop();
   stopAllWatchers();
   sleeper.stopAll();
@@ -4511,7 +4555,7 @@ async function runAutomationNow(id, { wait = false } = {}) {
       let res = null;
       try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
       // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
-      try { const disk = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (Array.isArray(disk.memories)) settings.memories = disk.memories; } catch { /* keep ours */ }
+      memoryKeeper.fresh();
       const cur = (settings.automations || []).find((x) => x.id === id);
       if (cur) {
         cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
@@ -4586,7 +4630,7 @@ function startWithKeys() {
   if (settings.webhooks?.enabled) webhooks.start().catch((e) => console.error(`[webhooks] ${e.message}`));
   syncPhone().catch((e) => console.error(`[phone] ${e.message}`)); // Approve from your phone, when it is on (lib/phone.js)
   sidecars.startApprovedAutoStart();
-  memoryDream.start();
+  memoryDream.start(); chatLearner.start();
   retention.start();
   console.log(`\n  Comedy Harness ${APP_VERSION} is live at http://${HOST}:${PORT}`);
   console.log(`     Conversations are stored in ${SESSIONS}`);
@@ -4597,6 +4641,7 @@ function startWithKeys() {
 // The saved keys are read at the start (a moment of PowerShell, only when there are any). No request sees them sealed:
 // what could use one waits for this.
 const keysReady = unsealSettings().catch((e) => console.error(e.message));
+keysReady.then(moveProjectMemories).catch((e) => console.error(`[memory] ${e.message}`)); // (saving the settings needs the keys read first)
 if (process.env.COMEDY_NO_LISTEN === '1') keysReady.then(() => resolveReady(0));
 else server.listen(PORT, HOST);
 

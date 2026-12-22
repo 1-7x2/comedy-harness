@@ -3,7 +3,7 @@
 // rules (rules.js) decide what is legal. The model never moves on the user's turn, and only a legal move counts:
 // anything else is refused and asked again, and after three misses the harness plays a move for it (engine.js) so
 // the game always goes on to its real end. Only the user ends a game early (End Match), or the rules do.
-import { START_FEN, replay, status, legalMoves, toSan, parseMove, boardText, toPgn, toFen, other, canEverMate, colorOf, sqName, inCheck, PIECE_NAMES } from './rules.js';
+import { START_FEN, replay, status, legalMoves, toSan, parseMove, boardText, toPgn, toFen, other, canEverMate, colorOf, sqName, inCheck, PIECE_NAMES, parseFen, makeMove, positionKey } from './rules.js';
 import { positionFacts, material } from './engine.js';
 import { openingAt } from './openings.js';
 
@@ -133,7 +133,42 @@ export function resultLine(g, modelName) {
 export const resultScore = (g) => (!g.result ? '*' : !g.result.winner ? '1/2-1/2' : g.result.winner === 'w' ? '1-0' : '0-1');
 export function pgn(g, modelName = 'Comedy Harness') {
   const you = 'Player';
-  return toPgn({ white: g.user === 'w' ? you : modelName, black: g.user === 'b' ? you : modelName, result: resultScore(g), date: new Date(g.started || Date.now()), sans: g.sans, fen0: g.fen0 });
+  return toPgn({ white: g.user === 'w' ? you : modelName, black: g.user === 'b' ? you : modelName, result: resultScore(g), date: new Date(g.started || Date.now()), sans: g.sans, fen0: g.fen0, onTime: /^timeout/.test(g.result?.reason || '') });
+}
+// The other way: a game from a PGN file, this app's or any other's (comments, side lines and marks are left out; of
+// several games, the first). A finished one can be looked through and reviewed; one without a result goes on from its
+// last move, against the chat's model. You are the side called Player, else White.
+export function pgnTags(text) {
+  const tags = {};
+  for (const line of String(text || '').replace(/^\uFEFF/, '').trimStart().split(/\r?\n/)) {
+    const m = /^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/.exec(line);
+    if (m) tags[m[1]] = m[2].replace(/\\(.)/g, '$1').trim(); else if (line.trim()) break;
+  }
+  return tags;
+}
+export function readPgn(text) {
+  const src = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trimStart();
+  const tags = pgnTags(src); const fen0 = tags.FEN || START_FEN;
+  let body = src.replace(/^(?:[ \t]*\[\w+\s+"(?:[^"\\]|\\.)*"\][ \t]*\n*)+/, '').split(/\n[ \t]*\[Event /)[0].replace(/^%.*$/gm, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
+  for (let was = ''; was !== body;) { was = body; body = body.replace(/\([^()]*\)/g, ' '); }
+  let pos; try { pos = parseFen(fen0); } catch { throw new Error('This file has no chess game that can be read.'); }
+  const sans = []; const keys = [positionKey(pos)]; let score = '';
+  for (const word of body.split(/\s+/)) {
+    if (/^(?:1-0|0-1|1\/2-1\/2|\*)$/.test(word)) { score = word; break; }
+    const san = word.replace(/^\d+\.+/, ''); if (!san || /^(?:\$\d+|\.+|e\.p\.|[!?]+)$/.test(san)) continue;
+    const legal = legalMoves(pos); const mv = parseMove(pos, san, legal);
+    if (!mv) throw new Error(sans.length ? 'The game in this file has a move that isn’t legal, so it can’t be opened.' : 'This file has no chess game that can be read.');
+    if (sans.length >= 1200) throw new Error('The game in this file is too long to open.');
+    sans.push(toSan(pos, mv, legal)); pos = makeMove(pos, mv); keys.push(positionKey(pos));
+  }
+  if (!sans.length) throw new Error('This file has no chess game that can be read.');
+  const user = /^player$/i.test(tags.Black || '') ? 'b' : 'w'; const first = parseFen(fen0).turn;
+  const day = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(tags.Date || ''); const started = day ? new Date(+day[1], +day[2] - 1, +day[3], 12).getTime() : 0;
+  const g = { ...newGame({ color: user, time: '0' }), phase: 'play', user, fen0, sans, by: sans.map((_, i) => ((i % 2 === 0 ? first : other(first)) === user ? 'user' : 'model')), created: started, started, paused: true };
+  const st = status(pos, keys); if (!score || score === '*') score = tags.Result || '*'; const onTime = /time/i.test(tags.Termination || '');
+  const result = st.over ? { winner: st.winner, reason: st.reason } : score === '1-0' || score === '0-1' ? { winner: score === '1-0' ? 'w' : 'b', reason: onTime ? 'timeout' : 'resign' } : score === '1/2-1/2' ? { winner: null, reason: onTime ? 'timeout-material' : 'agreed' } : null;
+  if (result) Object.assign(g, { phase: 'over', paused: false, result, ended: started, against: String((user === 'w' ? tags.Black : tags.White) || '').slice(0, 60) }); // (who played the other side: shown instead of the chat's model)
+  return g;
 }
 // "1. e4 c5 2. c4 Nc6"
 export function moveList(sans) {

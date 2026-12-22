@@ -7,7 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/zh-CN/tools.md"><img alt="内置工具：115" src="https://img.shields.io/badge/built--in_tools-115-ED2553?style=flat-square"></a>
+  <a href="docs/zh-CN/tools.md"><img alt="内置工具：116" src="https://img.shields.io/badge/built--in_tools-116-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -74,6 +74,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 
 - **内置工具**：[REA](docs/zh-CN/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/zh-CN/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP 服务器](docs/zh-CN/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、与 AI 共享的 [浏览器标签页](docs/zh-CN/tools.md#the-browser-tab-shared-with-the-ai)、[电脑操作](docs/zh-CN/tools.md#computer-use-the-ai-works-on-your-windows-desktop)，以及用于图片、声音、视频和 3D 的 [媒体工作室](docs/zh-CN/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
 - **隐藏插件**，对每个模型都有效：[内置视觉](docs/zh-CN/plugins.md#hidden-plugin-built-in-vision)、[取色器](docs/zh-CN/plugins.md#hidden-plugin-the-colour-picker)、[视频帧](docs/zh-CN/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[听觉](docs/zh-CN/plugins.md#hidden-plugin-hearing)，以及 [文字游戏和笑话](docs/zh-CN/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **记忆** 分为三部分，每部分都有自己的开关：[已保存的信息、来自聊天和项目记忆](docs/zh-CN/features.md#memory)
 - **项目**：[Local、Git Worktree、SSH 和 WSL 环境](docs/zh-CN/git.md#environments-local-git-worktree-ssh-and-wsl)、带有拉取请求、议题、Actions 和 PR Watch 的 [Git 与 GitHub](docs/zh-CN/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)，以及 [Obsidian 笔记](docs/zh-CN/features.md#obsidian-notes)
 - **默认谨慎**：[先读项目的 Markdown 文件](docs/zh-CN/agents.md#rules-files)、[自己的分支、完整的测试套件、发起拉取请求前的询问，以及之后的 CI 结果](docs/zh-CN/git.md#the-ais-own-branch-tests-and-pull-requests)、[等待时的计时器](docs/zh-CN/agents.md#waiting-with-a-timer)，以及[每个回答的推理轨迹](docs/zh-CN/agents.md#the-reasoning-loop-and-its-trace)，适用于任何模型
 - **安全**：[权限预设、硬性限制和 Sandbox](docs/zh-CN/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[诚实工作规则](docs/zh-CN/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（不在测试上作弊），以及 [撤销 AI 对文件的更改](docs/zh-CN/agents.md#undo-the-ais-file-changes)

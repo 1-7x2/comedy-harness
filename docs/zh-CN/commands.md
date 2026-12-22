@@ -49,8 +49,9 @@
 | `/delete` | 把聊天移到“最近删除”：/delete [id] |  |  | ✓ |  |
 | `/fork` | 将此聊天分支为新聊天 |  | ✓ | ✓ |  |
 | `/copy` | 复制最后一条回复 |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | 把这个聊天保存为文件：/export json（可再次导入）、/export md 或 /export html | json、md 或 html · 终端: json、md 或 html，加文件名 | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | 把这个聊天保存为文件：/export json（全部内容）、/export md 或 /export html | json、md 或 html · 终端: json、md 或 html，加文件名 | ✓ | ✓ | ✓ |
 | `/md` | 以 Markdown 下载此聊天 | 终端: 文件名 | ✓ | ✓ |  |
+| `/import` | 恢复保存为文件的聊天：JSON、HTML、Markdown、推理记录或国际象棋棋谱 | 终端: 文件 | ✓ | ✓ | ✓ |
 | `/trace` | 最后一个回答是怎样一步步得出的 | 终端: save 加文件名 | ✓ | ✓ |  |
 | `/sessions` | 列出这个文件夹中的聊天 | all 显示所有聊天 |  | ✓ |  |
 | `/resume` | 继续另一个聊天：/resume &lt;id&gt; | 聊天的 id（必填） |  | ✓ |  |
@@ -135,7 +136,7 @@
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian 笔记：/note 主题、/note add "文字" to 笔记、/note link A and B、/note search 关键词 | 主题 | ✓ | ✓ | ✓ |
 | `/vault` | 选择你的 Obsidian 仓库（设置 → Obsidian） |  | ✓ | ✓ |  |
-| `/memory` | 管理长期记忆：/memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | 从一个聊天保留到下一个聊天的内容：/memory [saved\|chats\|project\|history]，或 /memory add &lt;text&gt; | add，以及要记住的内容 | ✓ | ✓ |  |
 | `/learn` | 保存本次会话中可复用的经验或 SKILL.md | 要查看什么 | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

@@ -49,8 +49,9 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/delete` | 채팅을 최근 삭제된 항목으로 옮깁니다: /delete [id] |  |  | ✓ |  |
 | `/fork` | 이 채팅을 새 채팅으로 포크 |  | ✓ | ✓ |  |
 | `/copy` | 마지막 답변 복사 |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | 이 채팅을 파일로 저장: /export json(다시 가져올 수 있음), /export md, /export html | json, md 또는 html · 터미널: json, md 또는 html과 파일 이름 | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | 이 채팅을 파일로 저장: /export json(전체), /export md, /export html | json, md 또는 html · 터미널: json, md 또는 html과 파일 이름 | ✓ | ✓ | ✓ |
 | `/md` | 이 채팅을 Markdown으로 다운로드 | 터미널: 파일 이름 | ✓ | ✓ |  |
+| `/import` | 파일로 저장한 채팅 되살리기: JSON, HTML, Markdown, 추론 기록, 체스 기보 | 터미널: 파일 | ✓ | ✓ | ✓ |
 | `/trace` | 마지막 답변이 나온 과정을 단계별로 봅니다 | 터미널: save와 파일 이름 | ✓ | ✓ |  |
 | `/sessions` | 이 폴더의 채팅 목록 | all 입력 시 모든 채팅 |  | ✓ |  |
 | `/resume` | 다른 채팅 이어가기: /resume &lt;id&gt; | 채팅의 id (필수) |  | ✓ |  |
@@ -135,7 +136,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian 노트: /note 주제, /note add "내용" to 노트, /note link A and B, /note search 단어 | 주제 | ✓ | ✓ | ✓ |
 | `/vault` | Obsidian 보관소 선택 (설정 → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | 장기 메모리를 관리합니다: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | 채팅이 바뀌어도 남는 것: /memory [saved\|chats\|project\|history] 또는 /memory add &lt;text&gt; | add와 기억할 내용 | ✓ | ✓ |  |
 | `/learn` | 이번 세션에서 재사용할 교훈이나 SKILL.md 저장 | 살펴볼 곳 | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

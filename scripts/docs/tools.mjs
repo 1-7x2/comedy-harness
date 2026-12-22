@@ -2,7 +2,7 @@
 //   node scripts/docs/tools.mjs          count them and write the number into every README
 //   node scripts/docs/tools.mjs --check  write nothing; exit 1 when a README shows another number
 //
-// The same tools as Customizations → Tools → Built In: not those of REA, MCP servers and extensions (they depend on what
+// The same tools as the Tools window → Built-In: not those of REA, MCP servers and extensions (they depend on what
 // is set up), and not the older names that still work (public/toolchoice.js: use_skill is find_guide, monitor is sleep_timer).
 import fs from 'node:fs';
 import path from 'node:path';

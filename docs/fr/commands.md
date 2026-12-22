@@ -49,8 +49,9 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/delete` | Déplacer une discussion dans Supprimés Récemment : /delete [id] |  |  | ✓ |  |
 | `/fork` | Dupliquer cette discussion dans une nouvelle |  | ✓ | ✓ |  |
 | `/copy` | Copier la dernière réponse |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Enregistrer cette discussion dans un fichier : /export json (peut être réimporté), /export md ou /export html | json, md ou html · Terminal: json, md ou html, et un nom de fichier | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Enregistrer cette discussion dans un fichier : /export json (en entier), /export md ou /export html | json, md ou html · Terminal: json, md ou html, et un nom de fichier | ✓ | ✓ | ✓ |
 | `/md` | Télécharger cette discussion en Markdown | Terminal: un nom de fichier | ✓ | ✓ |  |
+| `/import` | Récupérer une discussion enregistrée dans un fichier : JSON, HTML, Markdown, une trace ou une partie d’échecs | Terminal: le fichier | ✓ | ✓ | ✓ |
 | `/trace` | Comment la dernière réponse a été obtenue, étape par étape | Terminal: save et un nom de fichier | ✓ | ✓ |  |
 | `/sessions` | Lister les discussions de ce dossier | all, pour toutes les discussions |  | ✓ |  |
 | `/resume` | Reprendre une autre discussion : /resume &lt;id&gt; | l’id de la discussion (obligatoire) |  | ✓ |  |
@@ -135,7 +136,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Note Obsidian : /note sujet, /note add "texte" to Note, /note link A and B, /note search mot | le sujet | ✓ | ✓ | ✓ |
 | `/vault` | Choisir votre coffre Obsidian (Paramètres → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Gérer les souvenirs à long terme : /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | Ce qui est gardé d’une discussion à l’autre : /memory [saved\|chats\|project\|history], ou /memory add &lt;text&gt; | add, et ce qu’il faut retenir | ✓ | ✓ |  |
 | `/learn` | Enregistrer des leçons réutilisables ou un SKILL.md de cette session | ce qu’il faut regarder | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

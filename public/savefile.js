@@ -13,6 +13,13 @@ function answersOf(desktop) {
   return waiting.get(desktop);
 }
 
+// The other way: the system's own window to pick files with. [] when it was closed without one.
+export const openFiles = (accept = '', { multiple = false, doc = globalThis.document } = {}) => new Promise((resolve) => {
+  const input = doc.createElement('input'); input.type = 'file'; input.accept = accept; input.multiple = multiple;
+  input.onchange = () => resolve([...input.files]); input.oncancel = () => resolve([]);
+  input.click();
+});
+
 export async function saveFile(blob, name, { desktop = globalThis.window?.comedyDesktop, doc = globalThis.document, urls = URL } = {}) {
   const url = urls.createObjectURL(blob);
   const ended = typeof desktop?.onSaved === 'function' ? new Promise((resolve) => { answersOf(desktop).set(url, resolve); }) : null;

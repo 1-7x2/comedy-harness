@@ -7,7 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="빌드 상태" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT 라이선스" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/ko/tools.md"><img alt="내장 도구: 115" src="https://img.shields.io/badge/built--in_tools-115-ED2553?style=flat-square"></a>
+  <a href="docs/ko/tools.md"><img alt="내장 도구: 116" src="https://img.shields.io/badge/built--in_tools-116-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -74,6 +74,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 
 - **내장 도구**: [REA](docs/ko/tools.md#rea-reverse-engineer-anything-built-in)(Reverse Engineer Anything), [CodeGraph](docs/ko/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP 서버](docs/ko/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), AI와 함께 쓰는 [브라우저 탭](docs/ko/tools.md#the-browser-tab-shared-with-the-ai), [컴퓨터 사용](docs/ko/tools.md#computer-use-the-ai-works-on-your-windows-desktop), 그리고 그림, 소리, 동영상, 3D를 위한 [미디어 스튜디오](docs/ko/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
 - 모든 모델에서 작동하는 **숨은 플러그인**: [내장 비전](docs/ko/plugins.md#hidden-plugin-built-in-vision), [색 선택기](docs/ko/plugins.md#hidden-plugin-the-colour-picker), [동영상 프레임](docs/ko/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [듣기](docs/ko/plugins.md#hidden-plugin-hearing), [말장난과 농담](docs/ko/plugins.md#hidden-plugins-wordplay-and-jokes)
+- 각각 스위치가 있는 세 부분의 **메모리**: [저장된 정보, 채팅에서, 프로젝트 메모리](docs/ko/features.md#memory)
 - **프로젝트**: [로컬, Git Worktree, SSH, WSL 환경](docs/ko/git.md#environments-local-git-worktree-ssh-and-wsl), 풀 리퀘스트, 이슈, Actions, PR 지켜보기를 갖춘 [Git과 GitHub](docs/ko/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch), 그리고 [Obsidian 노트](docs/ko/features.md#obsidian-notes)
 - **기본적으로 신중함**: [프로젝트의 Markdown 파일을 먼저 읽기](docs/ko/agents.md#rules-files), [전용 브랜치, 전체 테스트, 풀 리퀘스트 전 질문과 그 뒤의 CI 결과](docs/ko/git.md#the-ais-own-branch-tests-and-pull-requests), [기다리는 동안의 타이머](docs/ko/agents.md#waiting-with-a-timer), [모든 답변의 추론 추적](docs/ko/agents.md#the-reasoning-loop-and-its-trace). 어떤 모델이든 같습니다
 - **안전**: [권한 프리셋, 하드 제한, Sandbox](docs/ko/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [정직한 작업 규칙](docs/ko/agents.md#honest-work-no-cheating-on-tests-no-rewrites)(테스트 속이기 금지), [AI의 파일 변경 되돌리기](docs/ko/agents.md#undo-the-ais-file-changes)

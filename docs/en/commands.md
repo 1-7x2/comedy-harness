@@ -49,8 +49,9 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/delete` | Move a chat to Recently Deleted: /delete [id] |  |  | ✓ |  |
 | `/fork` | Fork this chat into a new one |  | ✓ | ✓ |  |
 | `/copy` | Copy the last reply |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Save this chat as a file: /export json (can be imported again), /export md or /export html | json, md or html · Terminal: json, md or html, and a file name | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Save this chat as a file: /export json (all of it), /export md or /export html | json, md or html · Terminal: json, md or html, and a file name | ✓ | ✓ | ✓ |
 | `/md` | Download this chat as Markdown | Terminal: a file name | ✓ | ✓ |  |
+| `/import` | Bring back a chat saved as a file: JSON, HTML, Markdown, a trace or a chess game | Terminal: the file | ✓ | ✓ | ✓ |
 | `/trace` | How the last answer was worked out, step by step | Terminal: save, and a file name | ✓ | ✓ |  |
 | `/sessions` | List the chats in this folder | all, for every chat |  | ✓ |  |
 | `/resume` | Go on with another chat: /resume &lt;id&gt; | the chat’s id (required) |  | ✓ |  |
@@ -135,7 +136,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word | the topic | ✓ | ✓ | ✓ |
 | `/vault` | Choose your Obsidian vault (Settings → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Manage long-term memories: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | What is kept from one chat to the next: /memory [saved\|chats\|project\|history], or /memory add &lt;text&gt; | add, and what to remember | ✓ | ✓ |  |
 | `/learn` | Save reusable lessons or SKILL.md from this session | what to look at | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

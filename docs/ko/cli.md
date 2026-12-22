@@ -44,7 +44,7 @@
 
 모든 명령과 다른 이름, 어디에서 작동하는지(앱, 터미널, IDE)를 정리한 전체 표는 [슬래시 명령](commands.md)에서 볼 수 있습니다.
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, 그리고 `!command`([`!command`, 태그, 분기, 인계, 내보내기](#command-tags-branches-handoff-and-export) 참고)
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/memory …` `/import …` `/tools …` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, 그리고 `!command`([`!command`, 태그, 분기, 인계, 내보내기](#command-tags-branches-handoff-and-export) 참고)
 
 앱에는 이런 명령도 있습니다:
 
@@ -66,7 +66,7 @@
 - **분기.** `/edit <prompt>`는 마지막 메시지를 바꾸고 `/retry`는 마지막 답변을 다시 요청합니다. 이전 버전은 버려지지 않고 분기로 남습니다. `/tree`는 분기를 나열하고, `/tree <n>`은 하나로 전환하며, `/tree summarize <n>`은 모델이 분기를 요약하게 해서 그 요약을 지금 있는 분기로 가져옵니다(`public/sessiontree.js`). 앱에서는 `/tree`가 분기를 열어 **브랜치로 전환**과 **이 브랜치로 요약**을 제공하고, 편집과 다시 시도는 이전 버전을 분기로 남깁니다(메시지의 ‹ ›). 터미널에서 만든 분기가 있는 채팅은 현재 분기로 열리고 나머지는 그대로 남아 있습니다.
 - **`/handoff <next goal>`**은 이 채팅에서 새 채팅을 시작합니다. 초점을 맞춘 초안(요청한 내용, 주요 결정, 건드린 파일, 실행한 명령, 실패한 단계, 어디까지 했는지, 그리고 모델이 켜져 있으면 짧은 모델 요약)이 표시되고, 내가 승인하면 옛 채팅과 연결된 새 채팅의 첫 메시지가 됩니다(`handoffFrom`). 앱에서는 초안이 편집용 창에 열리고 모델 요약이 함께 나오며(기본으로 켜져 있고, 체크를 풀면 모델 호출을 건너뜁니다), **새 채팅 시작**으로 보냅니다.
 - **`/compact <focus>`**는 대화를 접으면서 무엇을 남길지 알려 줍니다: `/compact keep the API decisions`. 앱과 CLI에서 쓸 수 있습니다.
-- **내보내기.** `GET /api/export?format=json|html|md`(일부 채팅만 내보내려면 `&ids=<chat>,<chat>`, 먼저 비밀 정보와 개인 경로를 가리려면 `&sanitize=1`을 덧붙임)는 가져올 수 있는 JSON, 오프라인용 HTML 페이지 하나, 또는 Markdown을 만듭니다. 터미널에서는 `/export-html [file] [--sanitize]`가 현재 채팅을 그 HTML 페이지로 저장합니다(`lib/exporthtml.js`). 앱에서는 **⇅ 가져오기 / 내보내기 → 내보내기**에 **형식**(JSON, HTML, Markdown)과 **비밀 정보 및 개인 경로 가리기**(기본으로 체크됨)가 있고, `/export html redact`(또는 `md`, `json`)는 열려 있는 채팅에 대해 같은 일을 합니다.
+- **내보내기.** `GET /api/export?format=json|html|md`(일부 채팅만 내보내려면 `&ids=<chat>,<chat>`, 먼저 비밀 정보와 개인 경로를 가리려면 `&sanitize=1`을 덧붙임)는 가져올 수 있는 JSON, 오프라인용 HTML 페이지 하나, 또는 Markdown을 만듭니다. 터미널에서는 `/export-html [file] [--sanitize]`가 현재 채팅을 그 HTML 페이지로 저장합니다(`lib/exporthtml.js`). 앱에서는 **⇅ 가져오기 / 내보내기 → 내보내기**에 **형식**(JSON, HTML, Markdown)과 **비밀 정보 및 개인 경로 가리기**(기본으로 체크됨)가 있고, `/export html redact`(또는 `md`, `json`)는 열려 있는 채팅에 대해 같은 일을 합니다. **가져오기**는 이 파일들을 모두 다시 읽어 옵니다: **⇅ 가져오기 / 내보내기 → 가져오기**, 터미널의 `/import <file>`, 또는 `comedy sessions import <file>`(`lib/chatimport.js`). 추론 추적(`.jsonl`)과 체스 대국(`.pgn`)도 됩니다. 채팅의 모든 내용은 JSON에만 있으며, 다른 파일에서는 그 파일이 보여 주는 내용이 돌아옵니다.
 
 ---
 

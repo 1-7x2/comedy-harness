@@ -44,7 +44,7 @@
 
 すべてのコマンド、別名、動作する場所（アプリ、ターミナル、IDE）の完全な一覧は[スラッシュコマンド](commands.md)をご覧ください。
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`、そして `!command`（[`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)を参照）
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/memory …` `/import …` `/tools …` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`、そして `!command`（[`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)を参照）
 
 アプリにはさらに：
 
@@ -66,7 +66,7 @@
 - **ブランチ。** `/edit <prompt>` は最後のメッセージを置き換え、`/retry` は最後の返信をもう一度求めます。以前のバージョンは、捨てられずに、ブランチとして保持されます。`/tree` はブランチを一覧し、`/tree <n>` はひとつに切り替え、`/tree summarize <n>` は、モデルにブランチを要約させ、その要約を、いま開いているブランチに持ち込みます（`public/sessiontree.js`）。アプリでは、`/tree` がブランチを、**ブランチに切り替え**と**このブランチに要約する**とともに開き、編集と再試行は、以前のバージョンをブランチとして保持します（メッセージの ‹ ›）。ターミナルで作られたブランチを持つチャットは、現在のブランチで開き、ほかのブランチも保持されます。
 - **`/handoff <next goal>`** は、このチャットから新しいチャットを始めます：焦点を絞った下書き（依頼されたこと、主要な決定、触れたファイル、実行したコマンド、失敗した手順、どこまで進んだか、そしてモデルがオンなら短いモデルの要約）が表示され、あなたが「はい」と答えると、古いチャットにリンクされた（`handoffFrom`）新しいチャットの最初のメッセージになります。アプリでは、下書きが、編集できるウィンドウで開き、モデルの要約が付きます（既定でオン。チェックを外すと、モデルの呼び出しをスキップします）。**新しいチャットを開始**で送信されます。
 - **`/compact <focus>`** は、会話を畳み、何を残すかを伝えます：`/compact keep the API decisions`。アプリと CLI が対象です。
-- **エクスポート。** `GET /api/export?format=json|html|md`（一部のチャットには `&ids=<chat>,<chat>` を、先にシークレットと個人のパスを伏せるには `&sanitize=1` を追加）は、インポートできる JSON、オフラインで開ける HTML ページ 1 枚、または Markdown を返します。ターミナルでは、`/export-html [file] [--sanitize]` が、現在のチャットをその HTML ページとして保存します（`lib/exporthtml.js`）。アプリでは、**⇅ インポート / エクスポート → エクスポート**に**形式**（JSON、HTML、Markdown）と**秘密情報と個人のパスを伏せる**（既定でオン）があり、`/export html redact`（または `md`、`json`）は、開いているチャットに対して同じことをします。
+- **エクスポート。** `GET /api/export?format=json|html|md`（一部のチャットには `&ids=<chat>,<chat>` を、先にシークレットと個人のパスを伏せるには `&sanitize=1` を追加）は、インポートできる JSON、オフラインで開ける HTML ページ 1 枚、または Markdown を返します。ターミナルでは、`/export-html [file] [--sanitize]` が、現在のチャットをその HTML ページとして保存します（`lib/exporthtml.js`）。アプリでは、**⇅ インポート / エクスポート → エクスポート**に**形式**（JSON、HTML、Markdown）と**秘密情報と個人のパスを伏せる**（既定でオン）があり、`/export html redact`（または `md`、`json`）は、開いているチャットに対して同じことをします。**インポート**は、これらのファイルをすべて読み戻します：**⇅ インポート / エクスポート → インポート**、ターミナルの `/import <file>`、または `comedy sessions import <file>`（`lib/chatimport.js`）。推論トレース（`.jsonl`）とチェスの対局（`.pgn`）も使えます。チャットのすべてが入っているのは JSON だけで、ほかのファイルからは、そこに表示されている内容が戻ります。
 
 ---
 

@@ -27,7 +27,9 @@ import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.j
 import { fold } from '/chatsearch.js';
 import { readSettings, findSettings } from '/settingsfind.js';
 import { modelSelect, modelList, mountModelLists } from '/modelpick.js';
-import { filterMemories, memoryProjects, alwaysIncluded, toggleAlways } from '/memorylist.js';
+import { MEMORY_TOOLS, createMemoryTurn } from '/memoryturn.js';
+import { changesProjectMemory } from '/memorykinds.js';
+import { createMemoryWindow } from '/memorywindow.js';
 import { byDate } from '/chatgroups.js';
 import { moreList, earlierList, nameList } from '/morelist.js';
 import { openTrash, trashCall } from '/trashview.js';
@@ -47,7 +49,7 @@ import { cleanLeaks, splitThink } from '/leaks.js';
 import { searchRule } from '/searchengines.js';
 import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
 import { fromTree, toTree } from '/sessiontree.js';
-import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canReplace, canForget, MEMORY_PROMPT, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } from '/memory.js';
+import { REMEMBER_TOOL_DESCRIPTION } from '/memory.js';
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
@@ -55,6 +57,7 @@ import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lan
 import { openImageViewer, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
 import { saveFile } from '/savefile.js';
+import { markdownMark } from '/chatfile.js';
 import { createNotices, recentHtml } from '/notices.js';
 import { MAX_TEXT, cutText } from '/cuttext.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
@@ -96,6 +99,7 @@ import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
 import { Term, ansiToHtml } from '/term.js';
 import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
+import { createToolsWindow } from '/toolswindow.js';
 import { projectPanelBox, renderProjectPanel, forgetProjectPanel, worktreeScripts } from '/projectpanel.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
@@ -127,6 +131,7 @@ import { screenPixels, centerInk } from '/center.js'; // text and icons in the m
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
 import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
+import { keepFitting } from '/fitrow.js';
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
 import { createAutomationsUi } from '/automationsui.js';
@@ -279,6 +284,7 @@ setupChess({
   newBoard: (s, game) => { const m = postChessBoard(s); m.chess = game; touch(s, true); if (state.current?.id === s.id) { renderMessages(); showChessBoard(m); } return m; },
 });
 setupBlockCascade({ T, esc, num: (n) => num(n), chat: () => state.current?.id || '', status: (id) => (id && isRunning(id) ? (state.running.get(id)?.pending?.size ? 'ask' : 'running') : 'idle') });
+keepFitting($('.composer-bar'), $('.composer'), $('#model-label'), () => autosize()); // Send and Stop stay inside the message box, however narrow it is
 setupUiView({
   md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, view: viewPicture, save: (s) => touch(s, false, true),
   send: (s, text) => { if (!s || state.current?.id !== s.id) return false; send({ text, queue: true }); return true; },
@@ -360,13 +366,14 @@ function openRecentNotices() {
     const c = el.querySelector('[data-x=copy]'); if (c) c.onclick = async () => { const ok = await copyPlain([...el.querySelectorAll('.notice-row')].map((r) => [...r.children].map((x) => x.textContent).join('  ')).join('\n')); toast(ok ? 'Copied' : T('Couldn’t copy'), !ok); };
   });
 }
-// Takes item i out of a list in the settings (a saved prompt, a memory) and offers to put it back where it was.
+// Takes item i out of a list in the settings (a saved prompt, a memory) and offers to put it back where it was. (Memories
+// are added on the server too, so the list is read again first, and the item found by its id.)
 async function deleteWithUndo(key, i, name, page, draw) {
-  const item = state.settings[key][i];
-  await putSettings({ [key]: state.settings[key].filter((_, j) => j !== i) });
+  const item = state.settings[key][i]; const fresh = async () => { if (item.id) state.settings = await api('/api/settings'); };
+  await fresh(); await putSettings({ [key]: state.settings[key].filter((x, j) => (item.id ? x.id !== item.id : j !== i)) });
   draw();
   undoToast(T('Deleted “{0}”', String(name || '').replace(/\s+/g, ' ').slice(0, 60)), async () => {
-    const now = [...(state.settings[key] || [])];
+    await fresh(); const now = [...(state.settings[key] || [])];
     now.splice(Math.min(i, now.length), 0, item);
     await putSettings({ [key]: now });
     if (modalShows(page)) draw();
@@ -1729,12 +1736,11 @@ function openChatPicker(preselect = []) {
     ${pickTools()}
     <div class="cp-list">${rows || `<p class="empty-note">${esc(T('No chats yet'))}</p>`}</div>
     <div class="modal-actions cp-actions"><span class="muted" id="cp-count"></span><div class="spacer"></div>
-      <button class="btn" data-b="archive">${esc(T('Archive Selected'))}</button><button class="btn" data-b="unarchive">${esc(T('Unarchive Selected'))}</button><button class="btn" data-b="tag">${esc(T('Tag Selected…'))}</button><button class="btn" data-b="untag">${esc(T('Remove Tag…'))}</button><button class="btn" data-b="export">${esc(T('Export Selected'))}</button><button class="btn danger" data-b="delete">${esc(T('Delete Selected'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+      <button class="btn" data-b="archive">${esc(T('Archive Selected'))}</button><button class="btn danger" data-b="delete">${esc(T('Delete Selected'))}</button><button class="btn" id="cp-more" data-pop aria-haspopup="menu">${esc(T('More'))} ${ic('chev')}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     const ids = wirePicker(el, (n) => el.querySelectorAll('[data-b]').forEach((b) => { b.disabled = !n; }));
     el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelectorAll('[data-b]').forEach((b) => b.onclick = async () => {
+    const run = async (act) => {
       const list = ids(); if (!list.length) return;
-      const act = b.dataset.b;
       if (act === 'archive' || act === 'unarchive') { if (await setArchived(list, act === 'archive')) openChatPicker(list); return; }
       if (act === 'export') { await exportSessions(list, false); return; }
       if (act === 'tag') {
@@ -1759,7 +1765,13 @@ function openChatPicker(preselect = []) {
         closeModal(); const { gone, error } = await trashChats(list); if (error) toast(error, true); if (!gone.size) return;
         undoToast(many(gone.size, 'Deleted 1 chat', 'Deleted {0} chats'), () => restoreChats([...gone]));
       }
-    });
+    };
+    el.querySelectorAll('[data-b]').forEach((b) => b.onclick = () => run(b.dataset.b));
+    el.querySelector('#cp-more').onclick = (e) => {
+      const disabled = !ids().length;
+      popMenu(e.currentTarget, [{ key: 'unarchive', label: T('Unarchive Selected'), disabled }, { key: 'tag', label: T('Tag Selected…'), disabled }, { key: 'untag', label: T('Remove Tag…'), disabled }, { sep: true },
+        { key: 'export', label: T('Export Selected'), disabled }, { key: 'import', label: T('Import Chats…') }], (it) => (it.key === 'import' ? openTransfer('import') : run(it.key)));
+    };
   });
 }
 async function renameSession(id) {
@@ -2159,10 +2171,10 @@ function tasksPaneHtml(s, icon) {
     h += `<div class="task-sum${allDone ? ' all-done' : ''}">
       <div class="task-ring" style="--p:${pct}"><span>${pct}%</span></div>
       <div class="task-sum-text"><b>${allDone ? 'All steps done' : now && running ? 'Working On' : now ? 'Stopped At' : running ? 'In Progress' : 'Up Next'}</b>
-        <small>${allDone ? doneLine : mdi((now || todos.find((t) => t.status === 'pending') || {}).content || '')}</small></div>
+        ${allDone ? `<small>${doneLine}</small>` : `<small class="notranslate">${mdi((now || todos.find((t) => t.status === 'pending') || {}).content || '')}</small>`}</div>
     </div>
     <ol class="task-list">${todos.map((t, i) => `<li class="task ${esc(t.status)}">
-      <span class="task-ico">${t.status === 'in_progress' && running ? '<span class="task-spin"></span>' : t.status === 'completed' ? ic('circle-check') : t.status === 'skipped' ? '<span class="task-num"><i class="dash"></i></span>' : `<span class="task-num">${i + 1}</span>`}</span>
+      <span class="task-ico">${t.status === 'in_progress' && running ? `<span class="task-spin"${spinOn()}></span>` : t.status === 'completed' ? ic('circle-check') : t.status === 'skipped' ? ic('circle-x') : `<span class="task-num">${i + 1}</span>`}</span>
       <span class="task-text">${mdi(t.content)}${t.status === 'skipped' && t.reason ? `<small class="task-reason">${esc(t.reason)}</small>` : ''}</span></li>`).join('')}</ol>`;
   } else {
     h += `<div class="aux-empty">${ic('check', 'big')}<b>No plan yet</b><span>When a job takes several steps, the agent lists them here and checks them off as it goes.</span></div>`;
@@ -2668,7 +2680,8 @@ function answerParts(m) {
   const { think, text } = splitThink(shownText(m));
   return { think, text: cleanLeaks(text, leakNames(), { hold: typing }) };
 }
-const spinNow = () => `<span class="spin" style="animation-delay:-${Math.round(performance.now() % 800)}ms"></span>`;
+const spinOn = () => ` style="animation-delay:-${Math.round(performance.now() % 800)}ms"`; // (drawn anew in the middle of a turn, it goes on from where it was)
+const spinNow = () => `<span class="spin"${spinOn()}></span>`;
 // A web call that is a step of the line: not one that waits for your OK, or that brought files or a page of its own.
 function inLine(s, tc) {
   if (!LINE_TOOLS.has(tc.name) || tc.harness || state.running.get(s.id)?.pending.has(tc.id)) return false;
@@ -2817,7 +2830,7 @@ function messageInner(s, m) {
 
 const READ_TOOLS = new Set(['lsp', 'repo_map', 'read_database', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'send_message', 'task_board', 'schedule_wakeup', 'manage_automations', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', ...MEMORY_TOOLS, 'send_message', 'task_board', 'schedule_wakeup', 'manage_automations', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -3044,7 +3057,8 @@ function turnTasksHtml(s, m) {
   const cur = todos.find((t) => t.status === 'in_progress') || todos.find((t) => isOpen(t));
   const auto = todos.length <= 6 && String(m.content || '').length < 1500 && state.running.has(s.id);
   const open = tasksOpen.has(s.id) ? tasksOpen.get(s.id) : auto;
-  const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark">${t.status === 'completed' ? ic('tick') : t.status === 'skipped' ? '<i class="dash"></i>' : ''}</span><span class="tt-text notranslate">${esc(t.content)}${t.status === 'skipped' && t.reason ? ` <small class="tt-reason">· ${esc(t.reason)}</small>` : ''}</span></div>`;
+  const running = state.running.has(s.id); // (a stopped turn's step keeps its ring, but doesn't turn)
+  const row = (t) => `<div class="tt-row st-${esc(t.status || 'pending')}"><span class="tt-mark${t.status === 'in_progress' && running ? ` task-spin"${spinOn()}>` : '">'}${t.status === 'completed' ? ic('tick') : t.status === 'skipped' ? ic('x') : ''}</span><span class="tt-text notranslate">${esc(t.content)}${t.status === 'skipped' && t.reason ? ` <small class="tt-reason">· ${esc(t.reason)}</small>` : ''}</span></div>`;
   const rows = open ? todos.map(row).join('') : cur ? row(cur) : '';
   const skippedNote = counts.skipped ? ` · ${T('{0} skipped', counts.skipped)}` : '';
   return `<div class="turn-tasks${open ? ' open' : ''}"><button type="button" class="tt-head" data-tasks-toggle><b>${esc(T('Tasks'))}</b><span class="tt-count">${esc(T('{0} of {1} done', counts.done, counts.total) + skippedNote)}</span>${ic('chev', 'tt-chev')}</button>${rows ? `<div class="tt-list">${rows}</div>` : ''}</div>`;
@@ -3065,7 +3079,7 @@ const { dataFlagHtml, askPicks, askMany, askManyState, askManyAnswer, askCard, a
 // What a card for a call that changes something this page keeps says: the memory or automation itself, not its id.
 function keptThing(s, tc) {
   const a = tc.args || {};
-  if (['remember', 'memory_write', 'memory_forget'].includes(tc.name)) { const old = (state.settings.memories || []).find((x) => x.id === a.id)?.text; return [old && `- ${old}`, tc.name !== 'memory_forget' && `+ ${a.text || ''}`].filter(Boolean).join('\n'); }
+  if (MEMORY_TOOLS.has(tc.name)) return memoryThing(s, tc);
   if (tc.name === 'manage_automations') { const it = (state.settings.automations || []).find((x) => x.id === a.id); const { action: _a, id: _i, ...rest } = a; return [it?.name || a.id, Object.keys(rest).length && JSON.stringify(rest, null, 2)].filter(Boolean).join('\n'); }
   if (tc.name === 'exit_worktree' && s.worktree) return [s.worktree.branch, s.worktree.path].filter(Boolean).join('\n');
   return '';
@@ -3084,9 +3098,7 @@ function toolCard(s, tc) {
   if (tc.name === 'todo_write') return ''; // the list itself is pinned under the newest answer (turnTasksHtml) and in the side panel
   if (tc.name === VIEW_IMAGE_TOOL) return lookBackCard(s, tc, res);
   if (tc.name === 'ask_user') return askCard(tc, res, pending);
-  if (tc.name === 'remember' && !pending) {
-    return `<div class="tool-line">${ic('bookmark', 'inl')}<span>${res?.ok === false ? 'Couldn’t save a memory' : `Remembered: ${mdi(String(a.text || '').slice(0, 160))}`}</span></div>`;
-  }
+  if ((tc.name === 'remember' || tc.name === 'project_memory') && !pending) { const line = memoryLine(tc, res); if (line) return line; }
   if (tc.name === 'sleep_timer' && !pending) return sleepCard(tc, res);
   if (tc.name === 'schedule_task' && !pending) {
     return `<div class="tool-line">${ic('clock', 'inl')}<span>${res?.ok === false ? 'Couldn’t schedule task' : `Scheduled automation: ${esc(String(a.name || ''))}`}</span></div>`;
@@ -3712,6 +3724,7 @@ const TOOL_DEFS = {
   memory_read: { ...CORE.memory_read },
   memory_write: { description: 'Older name of remember: save a long-term memory, or rewrite one (give its id).', parameters: REMEMBER_PARAMS },
   memory_forget: { ...CORE.memory_forget },
+  project_memory: { ...CORE.project_memory },
   schedule_task: { ...CORE.schedule_task },
   delegate_task: { description: 'Hand a self-contained sub-task to a helper agent with its own fresh context. Give it complete instructions in the task text. agent: one of the project\'s custom helper agents, when one fits. isolation "worktree": the helper works in its own Git copy of the project (on a branch), so helpers working at the same time never touch the same files; its changes come back as a branch to merge.', parameters: { type: 'object', properties: { task: { type: 'string', description: 'Complete instructions for the helper' }, agent: { type: 'string', description: 'Optional: the name of a custom helper agent' }, isolation: { type: 'string', enum: ['none', 'worktree'] }, background: { type: 'boolean', description: 'true: you go on while it works; its report comes back as a note when it is done' } }, required: ['task'] } },
   monitor: { ...CORE.monitor },
@@ -3884,7 +3897,7 @@ function toolCatalog(s, model, skip, light, notes) {
     // ReAct (public/react.js): a model that cannot call tools natively still works in the agent modes, with the small
     // everyday set driven by one JSON decision per reply (the request builders send no tools array; streamReact parses).
     if (!['agent', 'goal', 'boost'].includes(s.mode) || light) return []; // (a "hello" is answered in plain words)
-    let names = [...reactTools(s.mode), ...REACT_MORE.filter((n) => (s.activeTools || []).includes(n))].filter((n) => TOOL_DEFS[n]);
+    let names = [...reactTools(s.mode), ...REACT_MORE.filter((n) => (s.activeTools || []).includes(n)), ...(hasNotes(s) ? ['project_memory'] : [])].filter((n) => TOOL_DEFS[n]);
     if (!webOn()) names = names.filter((n) => !WEB_TOOLS.includes(n));
     if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n));
     const cmode = customMode(s);
@@ -3895,10 +3908,10 @@ function toolCatalog(s, model, skip, light, notes) {
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
   const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
-  let names = s.mode === 'chat' ? [...web, ...CHAT_MODE_BASE, ...(chatHasImages(s) ? VISION_TOOLS : []), ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]
+  let names = s.mode === 'chat' ? [...web, ...CHAT_MODE_BASE, ...memoryNames(s), ...(chatHasImages(s) ? VISION_TOOLS : []), ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]
     : s.mode === 'plan'
-      ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
-      : ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, 'remember', 'memory_list', 'memory_read', 'memory_write', 'memory_forget', 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
+      ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...memoryNames(s), ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
+      : ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'todo_write', 'ask_user', 'multi_edit', 'apply_patch', 'notebook_edit', 'lsp', 'repo_map', 'run_code', 'run_e2e', ...(state.settings.userBrowser ? ['user_browser'] : []), 'batch_tools', 'manage_task', 'package_app', 'create_artifact', 'create_skill', 'schedule_task', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, ...VISION_TOOLS, ...memoryNames(s), 'enter_worktree', 'exit_worktree', 'monitor', 'schedule_wakeup', ...EXTRA_TOOL_NAMES];
 
   // The hidden video tools, in every mode, while the chat has a video (a chat from before videos were kept too: the
   // tools then say the original is gone). A sheet of frames is no use to a model that can't see.
@@ -3922,7 +3935,8 @@ function toolCatalog(s, model, skip, light, notes) {
   // always does: a sum inside a story ("a $40 shirt at 25% off") is not worked out beforehand, and it was searched on the web.
   if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || n === 'calculate' || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (chessLive(s)?.chess.phase === 'play') names = names.filter((n) => n !== 'start_chess'); // one game at a time
-  if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || n === 'remember' || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
+  if (!canSaveAny()) names = names.filter((n) => n !== 'remember'); // (Saved Info and From Chats both turned off)
+  const kept = light ? memoryNames(s, { light }) : []; if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || kept.includes(n) || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   if (!screenVisible()) names = names.filter((n) => n !== 'screen_capture'); // (no screen to see from here: Linux with no display, another OS)
   const cmode = customMode(s);
@@ -3943,6 +3957,7 @@ function loadedHere(s, model, n) {
   if (n === 'sleep_timer' && (state.tasks || []).some((t) => t.sessionId === s.id && t.status === 'running')) return true; // a background task runs here: waiting is everyday
   if (n === FIND_IMAGES_TOOL) return !isLocalModel(model) || (s.activeTools || []).includes(n); // local models: when the message asks to see something (TOOL_TRIGGERS)
   if (n === 'wrap_up' || n === 'mark_chapter') return !isLocalModel(model) || (s.activeTools || []).includes(n); // small local models: found by name (the harness writes their recap)
+  if (n === 'project_memory' && (!isLocalModel(model) || hasNotes(s))) return true; // (a small model gets it once the project has notes, or when the words ask for it)
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n) || EXT_TOOL_INFO.has(n)) return true;
   if (HARNESS_ACTIONS.includes(n)) return true; // (a local model has them only when the chat is about them: toolCatalog)
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
@@ -4019,7 +4034,7 @@ const TOOL_GUIDE = {
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
-// REA's 255 tools are one entry here, not 255 names: find_tool finds the right ones.
+// REA's tools (288 in REA 7.2.0) are one entry here, not a name each: find_tool finds the right ones.
 // Other MCP servers' tools are one entry per server too, with a few of the tools' names.
 const catalogLine = (every) => {
   const later = every.filter((t) => !t.function.old);
@@ -4141,7 +4156,7 @@ const plainReply = (m) => plainPictures(withoutUi(m?.content || '', (i) => m.ui?
 // Where correct spellings of names come from: what the user wrote, what is remembered about them, and this chat's search results.
 function nameSources(s) {
   const found = s.messages.filter((m) => (m.role === 'tool' && m.toolName === 'web_search') || (m.role === 'event' && m.kind === 'search')).map((m) => String(m.role === 'tool' ? m.content : m.summary || '').slice(0, 3000));
-  return [...s.messages.filter((m) => m.role === 'user').map(userWords), ...(state.settings.memories || []).map((x) => x.text), ...found.slice(-4)].join('\n');
+  return [...s.messages.filter((m) => m.role === 'user').map(userWords), ...memoryWords(), ...found.slice(-4)].join('\n');
 }
 // The latest chats (a question about "the previous conversation" with nothing more to match) come newest first, [1]
 // marked as the previous one, each with what the user asked and how the answer began. qwen2.5-coder:7b was handed
@@ -4484,7 +4499,7 @@ function systemPrompt(s, model, tools, instr, later = []) {
   const p = [];
   const hasWebTool = tools.some((t) => t.function.name === 'web_search');
   const proj = projectForWs(s.workspace);
-  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat', 'read_chat_notes', 'remember'].includes(t.function.name));
+  const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat', 'read_chat_notes'].includes(t.function.name) && !MEMORY_TOOLS.has(t.function.name));
   const lean = model?.provider === 'ollama' && s.mode !== 'chat' && agentTools;
   const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
   const asked = lastUser ? userWords(lastUser) : '';
@@ -4579,8 +4594,7 @@ ${CRAFT}`);
   if (turnRecallLatest(s)) p.push('The user\'s latest earlier chats are attached to their latest message, newest first: [1] is their previous conversation. You can see them, so answer from them: say what [1] was about first (its title and what they asked), then the others if useful. Do not say you cannot see or find earlier chats. Never make up what was said.');
   else if (turnRecall(s)) p.push('Parts of the user\'s earlier chats are attached to their latest message. Answer what they are asking about from those parts. If the parts do not cover it, say you could not find it in earlier chats. Never make up what was said before.');
   else if (tools.some((t) => t.function.name === 'search_chats')) p.push(RECALL_RULE);
-  const memPick = selectMemoriesForPrompt(memoriesFor(s), lastUser ? userWords(lastUser) : '', { workspace: s.noFolder ? '' : s.workspace });
-  if (memPick.items.length) p.push(formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }));
+  p.push(...memoryPrompt(s, { lean, tools })); // Saved Info, From Chats and Project Memory, each under its own name (public/memoryturn.js)
   if (!s.subagent && vaultBriefs.get(s.id)) p.push(vaultBriefs.get(s.id)); // the project's notes in Obsidian (loadProjectBrief)
   if (agentTools && !s.noFolder && projectDocs.get(s.id)) p.push(projectDocs.get(s.id)); // the folder's Markdown files (loadProjectDocs)
   // The project's own rules (COMEDY.md / AGENTS.md, project and custom rules). Skills are not listed here: the guide
@@ -5463,6 +5477,7 @@ async function runTurn(s, opts = {}) {
   }
   state.running.set(s.id, run);
   turnUsed.set(s, new Set());
+  if (state.current?.id === s.id && s.todos?.length) renderAuxPane(); // (a plan from before: the step it goes on with turns from now on)
   // The server runtime (public/ui/turnhost.js, roadmap Step 19): this window drives the turn and the server keeps what
   // it has in flight, so a reload or a crash of the window does not end it. Another window already driving this chat
   // keeps it.
@@ -5487,7 +5502,8 @@ async function runTurn(s, opts = {}) {
   updateComposer(); renderSidebar();
   const instr = await loadInstructions(s);
   instrSeen.set(s.id, instr);
-  await loadProjectBrief(s, model); // the project's notes in Obsidian: what it is, how the user likes to work, the latest work
+  // The project's notes in Obsidian (what it is, how the user likes to work, the latest work), and the memories as they are now.
+  await Promise.all([loadProjectBrief(s, model), loadMemory(s)]);
   // A local model's window on this PC (ollamaLimits) is usually in by now; the first turn after a start waits for it a little.
   if (model.provider === 'ollama' && state.models.limitsReady) await Promise.race([state.models.limitsReady, new Promise((r) => setTimeout(r, 3000))]);
   if (model.provider === 'ollama') await refreshOllamaLoaded(); // what is loaded now, so a request that fits reuses it (ollamaCtx)
@@ -6175,7 +6191,7 @@ async function askAboutCall(s, tc, run, asst) {
 }
 // Tools this page runs itself that change something that stays (memories, automations, the chat's worktree). They follow
 // the same rules as the tools the server runs.
-const RUNS_HERE = new Set(['remember', 'memory_write', 'memory_forget', 'schedule_task', 'schedule_wakeup', 'manage_automations', 'enter_worktree', 'exit_worktree']);
+const RUNS_HERE = new Set(['remember', 'memory_write', 'memory_forget', 'project_memory', 'schedule_task', 'schedule_wakeup', 'manage_automations', 'enter_worktree', 'exit_worktree']);
 // May this call run? { refused } is the answer for the model; approval is the OK the server wants to see.
 async function gateCall(s, tc, run, asst) {
   const a = tc.args || {}; const here = RUNS_HERE.has(tc.name);
@@ -6295,32 +6311,9 @@ async function executeToolInner(s, tc, run, asst) {
     } catch (e) { if (e.name === 'AbortError') throw e; return { ok: false, output: `Error: ${e.message}` }; }
   }
   if (tc.name === 'read_chat_notes') return readChatNotesTool(s, a, run);
-  if (tc.name === 'memory_list') {
-    const list = memoriesFor(s, a.scope || 'all');
-    return { ok: true, output: list.length ? list.map((x) => `${x.id} [${x.category}${x.project ? ', this project' : ''}] ${x.text}`).join('\n') : 'No memories yet.' };
-  }
-  if (tc.name === 'memory_read') {
-    const x = (state.settings.memories || []).find((k) => k.id === a.id);
-    return x ? { ok: true, output: JSON.stringify({ id: x.id, text: x.text, category: x.category, scope: x.project ? 'project' : 'global', project: x.project || undefined, savedBy: x.source, created: new Date(x.created || 0).toISOString(), updated: x.updated ? new Date(x.updated).toISOString() : undefined, paused: !!x.muted }, null, 2) } : { ok: false, output: `Error: there is no memory with id ${a.id}. memory_list shows them.` };
-  }
   // The tools of RUNS_HERE ask first when the rules say so; the answer for the model when the user said no.
   const refused = async () => (await gateCall(s, tc, run, asst)).refused;
-  if (tc.name === 'remember' || tc.name === 'memory_write') { // (memory_write: the older name for the same tool)
-    const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-    const v = vetMemory({ text: a.text, category: a.category }, { userText: userWords(lastUser), source: 'agent' });
-    if (!v.ok) return { ok: false, output: `Not saved: ${v.reason}.` };
-    if (a.id && !(state.settings.memories || []).some((k) => k.id === a.id)) return { ok: false, output: `Error: there is no memory with id ${a.id}. memory_list shows them.` };
-    const no = await refused(); if (no) return no;
-    const r = await addMemory(v.text, v.category, 'agent', a.id || null, memoryScope(s, a.scope, v.category));
-    return r ? { ok: true, output: `Memory ${r}.` } : { ok: false, output: 'Error: text is required.' };
-  }
-  if (tc.name === 'memory_forget') {
-    const list = state.settings.memories || [];
-    if (!list.some((k) => k.id === a.id)) return { ok: false, output: `Error: there is no memory with id ${a.id}. memory_list shows them.` };
-    const no = await refused(); if (no) return no;
-    await putSettings({ memories: (state.settings.memories || []).filter((k) => k.id !== a.id) });
-    return { ok: true, output: 'Memory deleted.' };
-  }
+  if (MEMORY_TOOLS.has(tc.name)) return runMemoryTool(s, tc, { signal: run.ac.signal, refused }); // (public/memoryturn.js)
   if (tc.name === 'schedule_task') {
     if (!a.prompt) return { ok: false, output: 'Error: prompt is required: what to do then.' };
     const m = activeModel(); a.name ||= String(a.prompt).replace(/\s+/g, ' ').slice(0, 60);
@@ -6526,7 +6519,8 @@ async function chessReady(model, messages, { signal } = {}) {
     ollamaLoaded.set(model.name, num_ctx);
   } else if (model?.local && model.loaded === false) { await chessAsk(model, [{ role: 'user', content: 'Answer with: ok' }], { signal }); model.loaded = true; }
 }
-function chessName(s, g) { const m = chessModel(s, g); return m?.label || m?.name || g?.opponent?.name || 'AI'; }
+function chessName(s, g) { if (g?.against) return g.against; const m = chessModel(s, g); // (against: a game opened from a file)
+  return m?.label || m?.name || g?.opponent?.name || 'AI'; }
 // The time and colour asked for ("/chess black 5", "3+2", "no timer"; start_chess { color, minutes }), when said.
 // loose: a bare number is the minutes (the slash command); in a sentence only "5 min" is.
 function chessPick(words = '', args = {}, loose = false) {
@@ -6880,7 +6874,7 @@ const filesCtx = (s) => ({
 async function contextReport(s) {
   const model = modelInfo(s.model) || activeModel();
   if (!model) return T('No model available yet');
-  const instr = s.mode === 'chat' ? null : await loadInstructions(s);
+  const instr = s.mode === 'chat' ? null : await loadInstructions(s); await loadMemory(s);
   await pcKnown;
   const tools = toolsFor(s, model);
   const later = laterTools(s, model);
@@ -6889,13 +6883,11 @@ async function contextReport(s) {
   const messages = buildMessages(s, model, sys);
   const wire = tools.length ? wireTools(tools, model) : [];
   const tok = (x) => (x ? estimateTokens(x) : 0);
-  const lastUserForMem = [...(s.messages || [])].reverse().find((m) => m.role === 'user');
-  const memPick = selectMemoriesForPrompt(memoriesFor(s), lastUserForMem ? userWords(lastUserForMem) : '', { workspace: s.noFolder ? '' : s.workspace });
-  const memBlock = formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted });
+  const { pick: memPick, saved: savedText, savedCount, chats: memBlock, project: notesText, notesCount } = lastMemory(s); const inSys = (t) => (t && sys.includes(t) ? tok(t) : 0); // (what systemPrompt just put in)
   const parts = {
     rules: sys.includes(instr?.content || '\u0000') ? tok(instr.content) : 0,
     custom: state.settings.instructions?.trim() && sys.includes(state.settings.instructions.trim()) ? tok(state.settings.instructions) : 0,
-    memories: memBlock && sys.includes(memBlock) ? tok(memBlock) : 0,
+    saved: inSys(savedText), memories: inSys(memBlock), notes: notesCount ? inSys(notesText) : 0, // (an empty notebook's one paragraph counts as instructions)
     summary: s.summary && sys.includes(s.summary) ? tok(s.summary) : 0,
     kept: (() => { const k = compactExtras({ asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null }); return k && sys.includes(k) ? tok(k) : 0; })(), // public/chatnotes.js
     catalog: later.length && sys.includes(catalogLine(later)) ? tok(catalogLine(later)) : 0,
@@ -6919,7 +6911,8 @@ async function contextReport(s) {
   const fmt = (n) => num(Math.round(n));
   const pct = (n) => `${num(Math.round((n / Math.max(1, limit)) * 1000) / 10)}%`;
   const rows = [
-    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom], [T('Memories ({0})', memPick.items.length), parts.memories],
+    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom],
+    [T('Saved Info ({0})', savedCount), parts.saved], [T('Memories ({0})', memPick.items.length), parts.memories], [T('Project Memory ({0})', notesCount), parts.notes],
     [T('Summary of Compacted Messages'), parts.summary], [T('Kept Word for Word at Compaction'), parts.kept], [T('Tools Ready ({0})', tools.length), toolsTok], [T('Tools to Load When Needed ({0})', later.length), parts.catalog],
     [T('Your Messages ({0})', count.user), sum.user], [T('AI Replies ({0})', count.assistant), sum.assistant], [T('Tool Results ({0})', count.tool), sum.tool], [T('Pictures ({0})', count.images), sum.images],
     [T('Room Kept for the Reply'), room],
@@ -7543,7 +7536,7 @@ async function runSlash(text) {
     case '/learn':
       return `Look back at this chat${arg ? ` (${arg})` : ''} and pick out what is worth keeping for next time: what worked, what went wrong and why, and the conventions of this project. Save short facts with remember and a reusable way of working with create_skill (ask me first before creating files in the project). Skip what is already saved, and tell me what you kept.`;
     case '/schedule': openAutomations(arg ? -1 : undefined); return true;
-    case '/customizations': openCustomizationsModal(arg || 'skills'); return true;
+    case '/customizations': if (arg === 'tools') openTools(); else openCustomizationsModal(arg || 'skills'); return true;
     case '/projects': openProjectModal(); return true;
     case '/rea':
       if (!arg) { openCustomizationsModal('rea'); return true; }
@@ -7560,7 +7553,13 @@ async function runSlash(text) {
       if (!arg) { toast('Ask it like this: /btw what does this function return?'); return true; }
       openBtw(s, arg); return true;
     case '/fast': toggleFast(s); return true;
-    case '/tools': toolsQuery = arg; openCustomizationsModal('tools'); return true;
+    case '/tools': openTools(arg); return true;
+    case '/memory': {
+      const text = /^add\s+([\s\S]+)$/i.exec(arg)?.[1]; if (!text) { await openMemory({ tab: ['saved', 'chats', 'project', 'history'].find((x) => x === arg.toLowerCase()) }); return true; }
+      const r = await api('/api/memory/saved', { method: 'POST', body: JSON.stringify({ action: 'add', text }) });
+      if (r.ok) toast(T('Added to Saved Info: {0}', r.entry.text.replace(/\s+/g, ' ').slice(0, 80))); else toast(T('That didn’t work: {0}', r.error), true);
+      return true;
+    }
     case '/recap': openBtw(s, RECAP_QUESTION); return true;
     case '/bg': {
       if (!arg) { toast(T('Say what it should do: /bg run the tests and fix what fails')); return true; }
@@ -7604,6 +7603,7 @@ async function runSlash(text) {
       return true;
     }
     case '/md': exportMarkdown(s); return true;
+    case '/import': openTransfer('import'); return true;
     case '/folder': chooseFolder(s); return true;
     case '/models': openModels(); return true;
     case '/joke': s.messages.push({ id: uid(), role: 'assistant', content: plainJoke(uiLang()), toolCalls: [], model: { name: 'the warm-up act' }, ts: Date.now() }); touch(s); renderMessages(); return true;
@@ -8415,21 +8415,24 @@ function exportMarkdown(s) {
     } else if (m.role === 'event' && m.kind === 'chess' && m.chess) lines.push('```pgn', CG.pgn(m.chess, chessName(s, m.chess)), '```', '');
     else if (m.role === 'event') lines.push(`> ${m.content}`, '');
   }
+  lines.push(markdownMark({ you: T('You'), messages: s.messages, at: new Date(s.updated || Date.now()).toISOString() }));
   download(new Blob([lines.join('\n')], { type: 'text/markdown' }), `${fileTitle(shownTitle(s.title), 'chat')}.md`);
 }
+// Every kind of file a chat can be saved as here (lib/chatimport.js reads them). chats: the ones in the files.
+const CHAT_FILES = '.json,.html,.htm,.md,.markdown,.jsonl,.pgn';
 async function importFiles(files, applySettings) {
-  const totals = { added: 0, updated: 0, skipped: 0, invalid: 0 };
+  const totals = { added: 0, updated: 0, skipped: 0, invalid: 0 }; const chats = []; const failed = [];
   for (const f of files) {
     try {
-      const bundle = JSON.parse(await f.text());
-      const r = await api('/api/import', { method: 'POST', body: JSON.stringify({ bundle, applySettings }) });
+      const r = await api('/api/import', { method: 'POST', body: JSON.stringify({ name: f.name, text: await f.text(), applySettings }) });
       for (const k of Object.keys(totals)) totals[k] += r[k] || 0;
-    } catch (e) { toast(`${f.name}: ${e.message}`, true); }
+      chats.push(...(r.chats || []));
+    } catch (e) { failed.push({ name: f.name, why: T(e.message) }); }
   }
   state.loaded.clear(); if (state.current?.messages.length) state.loaded.set(state.current.id, state.current);
   if (applySettings) { state.settings = await api('/api/settings'); applyTheme(); await loadModels(true); }
   await refreshSessions();
-  return totals;
+  return { ...totals, chats, failed };
 }
 
 // ------------------------------------------------------------------ dialogs
@@ -8473,6 +8476,8 @@ const onOutside = (leave) => (e) => {
   bar.scrollIntoView({ block: 'nearest' });
   bar.querySelector('[data-ask=stay]').focus();
 };
+// The same question inside a dialog that stays open (another entry, another tab): go runs at once when nothing was typed.
+function leaveTyped(go) { const gone = () => { $('#modal .modal-ask')?.remove(); return go(); }; $('#modal .modal-ask')?.remove(); return onOutside(gone)({ target: { id: 'modal-backdrop' } }); }
 function openModal(html, onMount, { onClose = null } = {}) {
   const was = $('#modal').querySelector('h2')?.textContent || '';
   typedIn.clear(); delete $('#modal').dataset.page;
@@ -8485,7 +8490,7 @@ function openModal(html, onMount, { onClose = null } = {}) {
   if ($('#modal-backdrop').classList.contains('hidden')) $('#find-q')?.blur(); // a dialog that opens takes the cursor from Find; after that Find keeps it (cursorLater)
   $('#modal-backdrop').classList.remove('hidden');
   onMount?.($('#modal'));
-  cursorLater(() => $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary')?.focus({ preventScroll: true }), 30);
+  cursorLater(() => ($('#modal [data-cursor]') || $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary'))?.focus({ preventScroll: true }), 30); // data-cursor: what the dialog itself starts on
 }
 function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal-backdrop').onclick = null; typedIn.clear(); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; }
 // Which list a dialog shows (set by the page that drew it), so Undo can draw it again while it is still open.
@@ -8959,12 +8964,12 @@ function openTransfer(tab = 'export') {
     <label class="check"><input type="checkbox" id="x-redact" checked> <span><b>${esc(T('Redact secrets & personal paths'))}</b> ${esc(T('Keys, tokens, passwords, emails and your user folder are replaced before the file is saved.'))}</span></label>
     <div class="modal-actions"><button class="btn" data-x="md" ${state.current?.messages.length ? '' : 'disabled'}>Current Chat as Markdown</button><button class="btn primary" data-x="export">Export</button></div>`;
   const importBody = `
-    <p class="sub">Import a Comedy Harness export file. Chats you already have are kept; if both versions exist, the newer one wins.</p>
-    <div class="drop-zone" id="drop-zone">Drop <b>.json</b> export files here, or click to choose</div>
-    <input type="file" id="import-input" accept=".json,application/json" multiple hidden>
+    <p class="sub">${esc(T('Brings back what Comedy Harness saved: chats as JSON, HTML or Markdown, a reasoning trace, or a chess game (PGN). Chats you already have are kept; if both versions exist, the newer one wins.'))}</p>
+    <div class="drop-zone" id="drop-zone">${esc(T('Drop the files here, or click to choose'))}</div>
+    <input type="file" id="import-input" accept="${CHAT_FILES}" multiple hidden>
     <label class="check"><input type="checkbox" id="i-settings"> <span>Also apply settings from the file (if it has them)</span></label>
     <div id="import-result"></div>
-    <div class="modal-actions"><button class="btn" data-x="close">Close</button></div>`;
+    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary hidden" data-x="open">${esc(T('Open Chat'))}</button></div>`;
   openModal(`<h2>Import / Export</h2>${tabs}${tab === 'export' ? exportBody : importBody}`, (el) => {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => openTransfer(b.dataset.tab));
     if (tab === 'export') {
@@ -8984,7 +8989,9 @@ function openTransfer(tab = 'export') {
       const go = async (files) => {
         $('#import-result', el).innerHTML = '<p class="muted">Importing…</p>';
         const r = await importFiles([...files], $('#i-settings', el).checked);
-        $('#import-result', el).innerHTML = `<p>${ic('circle-check', 'inl')} ${esc(T('{0} new, {1} updated, {2} already up to date.', num(r.added), num(r.updated), num(r.skipped)))}${r.invalid ? ` ${esc(T('Not valid: {0}.', num(r.invalid)))}` : ''}</p>`;
+        $('#import-result', el).innerHTML = r.failed.map((f) => `<p>${ic('alert', 'inl')} <span class="notranslate">${esc(f.name)}</span>: ${esc(f.why)}</p>`).join('') + (r.failed.length === files.length ? '' : `<p>${ic('circle-check', 'inl')} ${esc(T('{0} new, {1} updated, {2} already up to date.', num(r.added), num(r.updated), num(r.skipped)))}${r.invalid ? ` ${esc(T('Not valid: {0}.', num(r.invalid)))}` : ''}</p>`);
+        const open = $('[data-x=open]', el); open.classList.toggle('hidden', r.chats.length !== 1); open.onclick = () => { closeModal(); openSession(r.chats[0].id); }; // (one chat: a click away)
+        inp.value = ''; // (so the same file can be picked again)
       };
       zone.onclick = () => inp.click();
       inp.onchange = () => inp.files.length && go(inp.files);
@@ -9118,7 +9125,7 @@ function popMenu(anchor, items, onPick, { cls = '' } = {}) {
   el.className = `menu pop${cls ? ` ${cls}` : ''}`; el.id = 'pop'; el.dataset.for = anchor.id;
   el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>'
     : it.head ? `<div class="m-head">${esc(it.head)}</div>` // a group's name (the project panel's Run on, Workspace…)
-    : `<div class="m-item${it.disabled ? ' dis' : ''}${it.danger ? ' danger' : ''}" data-i="${i}">${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.side ? `<button type="button" class="mi-side" data-side title="${esc(it.side.title || '')}" aria-label="${esc(it.side.title || '')}">${it.side.icon}</button>` : ''}${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
+    : `<div class="m-item${it.disabled ? ' dis' : ''}${it.danger ? ' danger' : ''}" data-i="${i}"${it.title ? ` title="${esc(it.title)}"` : ''}>${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.side ? `<button type="button" class="mi-side" data-side title="${esc(it.side.title || '')}" aria-label="${esc(it.side.title || '')}">${it.side.icon}</button>` : ''}${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
   document.body.append(el);
   placePop(el, anchor, 'down', 'left');
   // (side: the small button on the right of an item, like a script's Edit)
@@ -9201,14 +9208,19 @@ async function applyCheckout(s, key) {
   }
 }
 
-// The Customizations window: guides, rules, plugins, MCP servers, hooks and tools, moved out of public/app.js: public/customizationsui.js
+// The Tools window, from the project panel and /tools: public/toolswindow.js
+const { openTools, toolCount } = createToolsWindow({
+  $, MODES, TOOL_DEFS, activeModel, closeModal, ensureMcp, esc, heldTools, makeSession, mcpServersOf, modelInfo, openModal, physicalModelFor,
+  physicalModels, renderAuxPane: () => renderAuxPane(), state, toolCatalog, toolItems, toolsFor, toolsKnown: (s) => s.mode === 'chat' || mcpByWs.has(wsKey(s.workspace)), toolsOff,
+});
+// The Customizations window: guides, rules, plugins, MCP servers and hooks, moved out of public/app.js: public/customizationsui.js
 const { openCustomizationsModal } = createCustomizationsUi({
-  $, DOWNLOAD_RE, MODES, TOOL_DEFS, activeModel, agoText, api, backdropCloses, closeModal, confirmDialog, ensureMcp,
-  esc, formDialog, heldTools, hookLists, loadMcpTools, loadReaTools, makeSession, mcpServersOf, modalShows,
-  modelInfo, mods, openModal, openModels, openSkills, physicalModelFor, physicalModels, putSettings, skillDoctor,
-  skillTraits, sourceLabel, state, toast, toolCatalog, toolItems, toolsFor, toolsOff, undoToast, wireRemovals,
+  $, DOWNLOAD_RE, agoText, api, backdropCloses, closeModal, confirmDialog,
+  esc, formDialog, hookLists, loadMcpTools, loadReaTools, modalShows,
+  mods, openModal, openModels, openSkills, putSettings, skillDoctor,
+  skillTraits, sourceLabel, state, toast, undoToast, wireRemovals,
   wsName,
-  live: { get toolsQuery() { return toolsQuery; }, set toolsQuery(v) { toolsQuery = v; }, get installPlugin() { return installPlugin; }, get addMarketplace() { return addMarketplace; }, get pluginsChanged() { return pluginsChanged; }, get browseMarketplace() { return browseMarketplace; } },
+  live: { get installPlugin() { return installPlugin; }, get addMarketplace() { return addMarketplace; }, get pluginsChanged() { return pluginsChanged; }, get browseMarketplace() { return browseMarketplace; } },
 });
 // a chat's folder, checkout and project: public/projectmenus.js
 const {
@@ -9217,14 +9229,11 @@ const {
   removeProject, reorderProject,
 } = createProjectMenus({
   $, agoText, api, applyCheckout, applyEnvironmentToChat, backdropCloses, chatProject, CHECKOUT_MODES, chooseFolder,
-  clearVaultCache, closeModal, closePop, confirmDialog, copyPlain, esc, exportMarkdown, forkChat, gitCtx, ic,
+  clearVaultCache, closeModal, closePop, confirmDialog, copyPlain, esc, exportMarkdown, openTransfer, forkChat, gitCtx, ic,
   isNoProject, isRunning, noProjectDir, normWs, openCustomizationsModal, openDoctor, openEnvironments, openModal,
   openRewind, openTerminal, placePop, popAt, popMenu, projectForWs, putSettings, renderAuxPane, renderHeader,
-  renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName,
+  renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName, openMemory: (o) => openMemory(o), openTools, toolCount,
 });
-
-// The tools of this chat's model and mode, for Customizations → Tools and /tools (public/toolsview.js).
-let toolsQuery = '';
 
 // The removals of the Customizations window (a marketplace, an MCP server): each asks first.
 function wireRemovals(el, ws, post) {
@@ -9561,12 +9570,12 @@ async function runSubagentCore(s, tc, run, asst, { def = null, model = modelInfo
   const pick = (list) => list.filter((t) => !['todo_write', 'ask_user'].includes(t.function.name) && allowedByDef(t.function.name) && (!review || READ_TOOLS.has(t.function.name) || ['run_command', 'manage_task'].includes(t.function.name)));
   const later0 = pick(laterTools(sub, model));
   const where = wt ? `Your working folder is ${wt.path}: your own Git copy of the project, on the branch ${wt.branch}, made from its last commit${wt.dirty ? ' (the project has uncommitted changes that are not in your copy)' : ''}. Change files only there; when you finish, your changes are committed on that branch for the other agent to merge.` : folderLine(s);
-  const helperMems = def?.memory && def.memory !== 'none' ? selectMemoriesForPrompt(memoriesFor(s, def.memory === 'user' ? 'global' : 'all'), task, { workspace: s.noFolder ? '' : s.workspace }).items : [];
+  const helperMems = helperMemory(s, def?.memory, task, { canRead: allowedByDef('project_memory') });
   const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} inside Comedy Harness. Another agent gave you one task. ${where} ${state.info.platform === 'win32' ? 'run_command uses PowerShell.' : 'run_command uses bash.'}
 Do exactly that task with your tools, then reply with a short, factual report of what you found or did, including file paths. You cannot ask questions; make sensible choices and say what you assumed.
 ${review ? '' : `${model.provider === 'ollama' ? EDIT_RULE_LEAN : EDIT_RULE}\n${model.provider === 'ollama' ? TEST_RULE_LEAN : TEST_RULE}\n${OPTIMIZE_RULE_LEAN}\n${BUGFIX_RULE_LEAN}\n${REPORT_RULE_LEAN}\n`}${webOn() ? `${LOOKUP_RULE_LEAN}\n` : ''}${allowedByDef('calculate') ? `${CALC_RULE_LEAN}\n` : ''}${weakFor(s, model) ? `${brainRule({ lean: true })}\n` : ''}${later0.length ? `More tools load when you call them by name (or search with find_tool): ${catalogLine(later0)}.\n` : ''}If your task is to build a whole app, finish it with package_app (update.bat, which updates everything in one double-click, and a setup installer) and run "update.bat nopause" to check it.
 ${mcpLine({ servers: mcpSummary(s) })}
-${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.body}` : ''}${tc.team ? `\n\nYou are "${tc.team.name}" on a team working at the same time: ${tc.team.mates.map((m) => `"${m.name}" (${m.task})`).join('; ')}. Message a teammate (or "lead", the agent that sent you) with send_message when your work affects theirs, and use task_board for shared to-dos.` : ''}${helperMems.length ? `\n\nWhat is remembered about the user${def.memory === 'project' ? ' and this project' : ''}:\n${helperMems.map((x) => `- ${x.text}`).join('\n')}` : ''}`; // a helper's task comes from the agent, so local models skip the joke guides and keep their prompt short
+${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.body}` : ''}${tc.team ? `\n\nYou are "${tc.team.name}" on a team working at the same time: ${tc.team.mates.map((m) => `"${m.name}" (${m.task})`).join('; ')}. Message a teammate (or "lead", the agent that sent you) with send_message when your work affects theirs, and use task_board for shared to-dos.` : ''}${helperMems ? `\n\n${helperMems}` : ''}`; // a helper's task comes from the agent, so local models skip the joke guides and keep their prompt short
   tc.subCalls = [];
   const stepSys = () => (sub.summary ? `${sys}\n\nSummary of earlier steps in this helper task (older messages were compacted):\n${sub.summary}` : sys);
   const live = () => { if (state.current?.id === s.id) renderAuxPane(); };
@@ -9738,6 +9747,7 @@ function liveStatus(s, m) {
       case 'web_search': return ['Searching', `the web for “${String(a.query || '').slice(0, 50)}”`];
       case FIND_IMAGES_TOOL: return ['Looking for pictures', `“${String(a.query || '').slice(0, 50)}”`];
       case 'remember': return ['Remembering', ''];
+      case 'project_memory': return changesProjectMemory(a) ? ['Writing', 'a note about this project'] : ['Reading', 'its notes about this project'];
       case 'search_chats': return ['Looking', `through earlier chats for “${String(a.query || '').slice(0, 50)}”`];
       case 'read_chat': return ['Reading', a.at ? `an earlier chat around message ${a.at}` : 'an earlier chat'];
       case 'read_chat_notes': return a.chat ? ['Reading', 'the notes another chat kept'] : ['Looking', a.query ? `through the notes other chats kept for “${String(a.query).slice(0, 50)}”` : 'through the notes other chats kept'];
@@ -9802,7 +9812,7 @@ function popAt(x, y, items, onPick) {
   closePop();
   const el = document.createElement('div');
   el.className = 'menu pop ctx'; el.id = 'pop';
-  el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>' : `<div class="m-item ${it.dis ? 'dis' : ''}" data-i="${i}"><div class="mi-text"><b>${esc(it.label)}</b></div>${it.key ? `<small>${esc(MAC ? macKeys(it.key) : it.key)}</small>` : ''}</div>`)).join('');
+  el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>' : `<div class="m-item ${it.dis ? 'dis' : ''}" data-i="${i}"${it.title ? ` title="${esc(it.title)}"` : ''}><div class="mi-text"><b>${esc(it.label)}</b></div>${it.key ? `<small>${esc(MAC ? macKeys(it.key) : it.key)}</small>` : ''}</div>`)).join('');
   document.body.append(el);
   el.style.left = `${Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8))}px`;
   el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`;
@@ -9835,7 +9845,7 @@ document.addEventListener('contextmenu', (e) => {
       ...(inProject ? [{ label: 'Move to Chats', run: () => moveChatOutOfProjects(id) }] : []),
       { label: state.sessions.find((x) => x.id === id)?.archived ? 'Unarchive' : 'Archive', run: () => setArchived([id], !state.sessions.find((x) => x.id === id)?.archived) },
       { label: 'Fork', run: () => forkById(id) }, { label: 'Tags…', run: () => editTags(id) }, ...tagItems, { label: 'Select Several Chats…', run: () => openChatPicker([id]) },
-      { label: 'Export This Chat', run: () => exportSessions([id], false) }, { sep: true }, { label: 'Delete…', run: () => deleteSession(id) });
+      { label: 'Export This Chat', run: () => exportSessions([id], false) }, { label: 'Import Chats…', run: () => openTransfer('import') }, { sep: true }, { label: 'Delete…', run: () => deleteSession(id) });
   } else if (projHead && state.projects.some((x) => x.id === projHead.parentElement.dataset.proj)) {
     const pid = projHead.parentElement.dataset.proj;
     const i = state.projects.findIndex((x) => x.id === pid); const proj = state.projects[i];
@@ -9864,7 +9874,7 @@ document.addEventListener('contextmenu', (e) => {
       if (m && m.role !== 'event') items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
     }
     if (items.at(-1)?.sep) items.pop();
-    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) });
+    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) }, { label: 'Import Chats…', run: () => openTransfer('import') });
   }
   if (items.length) popAt(e.clientX, e.clientY, items, (it) => it.run());
   else closePop();
@@ -9925,7 +9935,7 @@ document.addEventListener('click', async (e) => {
 });
 
 // ------------------------------------------------------------------ long-term memory
-// What gets remembered is decided in memory.js (rules modeled on Gemini's agent memory).
+// Three kinds, kept apart: Saved Info, From Chats and Project Memory (public/memorykinds.js).
 const userWords = (m) => String(m?.memText ?? m?.content ?? '');
 // a project's own docs, its notes in Obsidian and its preview: public/projectinfo.js
 const {
@@ -9959,213 +9969,28 @@ const {
   api, attachmentText, compactLimit, complete, contextLimit, extByWs, isRunning, physicalModelFor, scratchOf, state,
   touch, userWords, wsKey,
 });
-// Adds a memory, or updates the one it replaces (by id) or the existing one that says the same thing.
-// The memories a chat sees: every project's, and the ones saved for its own folder.
-const sameFolder = (a, b) => String(a || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === String(b || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-function memoriesFor(s, scope = 'all') {
-  return (state.settings.memories || []).filter((x) => !x.muted && (x.project ? sameFolder(x.project, s?.workspace) && scope !== 'global' : scope !== 'project'));
-}
-// Where a new memory belongs: this folder ("project", or a project-kind memory), else every chat.
-const memoryScope = (s, scope, category) => (s?.workspace && !s.noFolder && (scope === 'project' || (!scope && category === 'project')) ? s.workspace : '');
-async function addMemory(text, category, source, replaceId, project = '') {
-  text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
-  if (text.length < 4) return null;
-  const list = [...(state.settings.memories || [])];
-  let at = replaceId ? list.findIndex((x) => x.id === replaceId) : -1;
-  if (at < 0) at = list.findIndex((x) => memSimilar(x.text, text) >= 0.75 && sameFolder(x.project, project));
-  const item = { id: uid(), text, category: MEM_CATS.includes(category) ? category : 'note', source: source || 'you', created: Date.now(), muted: false, ...(project ? { project } : {}) };
-  item.topic = topicForMemory(item);
-  if (at >= 0) list[at] = { ...list[at], text, category: item.category, topic: item.topic, updated: Date.now() }; else list.push(item);
-  await putSettings({ memories: list.slice(-200) });
-  return at >= 0 ? 'updated' : 'added';
-}
-// After a reply: save what the user's latest message says about them, if anything.
-// Questions, searches and one-off tasks are dropped by memoryGate() before any model call.
-async function autoMemory(s, model) {
-  if (!state.settings.autoMemory || s.subagent || s.automation || String(s.title).startsWith('\u23F1')) return; // \u23F1 = automation chats from older versions
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  if (!lastUser || lastUser.memChecked) return;
-  lastUser.memChecked = true;
-  const userText = userWords(lastUser).slice(0, 2000);
-  const gate = memoryGate(userText);
-  if (!gate.ok) return;
-  try {
-    const list = state.settings.memories || [];
-    const known = list.map((x, i) => `${i + 1}. ${x.text}`).join('\n') || '(none)';
-    const out = await complete(model, [
-      { role: 'system', content: MEMORY_PROMPT },
-      { role: 'user', content: `Known memories:\n${known}\n\nThe user's latest message:\n"""\n${userText}\n"""` },
-    ]);
-    for (const it of parseMemoryReply(out).slice(0, 2)) {
-      const forget = list[Math.trunc(Number(it.forget)) - 1];
-      if (it.forget !== undefined) {
-        if (forget && canForget(forget.text, gate)) {
-          await putSettings({ memories: (state.settings.memories || []).filter((x) => x.id !== forget.id) });
-          toast(T('Forgot: {0}', forget.text.slice(0, 80)));
-        }
-        continue;
-      }
-      const v = vetMemory(it, { userText, gate, source: 'auto' });
-      if (!v.ok) continue;
-      const old = list[Math.trunc(Number(it.replaces)) - 1];
-      const r = await addMemory(v.text, v.category, 'auto', old && canReplace(old.text, v.text) ? old.id : undefined);
-      if (r) toast(T(r === 'added' ? 'Remembered: {0}' : 'Updated memory: {0}', v.text.slice(0, 80)));
-    }
-  } catch { /* memory is best-effort */ }
-}
-// Memory files: a small JSON file with just the memories, so they can move between devices or be backed up
-// without exporting chats or settings.
+// what a chat does with the memories, and their window: public/memoryturn.js, public/memorywindow.js
+const {
+  autoMemory, canSaveAny, hasNotes, helperMemory, lastMemory, loadMemory, memoryLine, memoryNames, memoryPrompt,
+  memoryThing, memoryWords, placeOf, runMemoryTool,
+} = createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUserMsg, mdi, state, toast, userWords, onChange: () => memoryChanged() });
+const { memoryChanged, openMemory } = createMemoryWindow({
+  $, activeModel, agoText, api, closeModal, confirmDialog, download, esc, exportMemories, ic, leaveTyped, md, modalShows,
+  openModal, openSession, placeOf, popMenu, putSettings, reserveBold, revealPath, shownTitle, state, timeLocale, toast,
+  uiLang, undoToast, forgetLearned: (i, name, draw) => deleteWithUndo('memories', i, name, 'memory', draw),
+});
+const openLine = (e) => { const b = e.target.closest?.('[data-memory]'); if (!b || (e.type === 'keydown' && e.key !== 'Enter')) return; openMemory({ tab: b.dataset.memory, id: b.dataset.memoryId }); };
+document.addEventListener('click', openLine); document.addEventListener('keydown', openLine);
+// Memory files: a small JSON file with Saved Info and From Chats, so they can move between devices or be backed up without
+// exporting chats or settings. (A project's notes have a file of their own: exportNow in public/memorywindow.js.)
 const MEMORY_FORMAT = 'comedy-harness-memory';
 async function exportMemories() {
   const memories = (state.settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({ text, category, source, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}), ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) }));
+  const savedInfo = (state.settings.savedInfo || []).map(({ text, created, updated, muted }) => ({ text, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}) }));
   const name = `comedy-harness-memory-${new Date().toISOString().slice(0, 10)}.json`;
-  const r = await download(new Blob([JSON.stringify({ format: MEMORY_FORMAT, version: 1, exported: new Date().toISOString(), memories }, null, 2)], { type: 'application/json' }), name);
-  if (r.saved) toast(many(memories.length, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', r.name));
+  const r = await download(new Blob([JSON.stringify({ format: MEMORY_FORMAT, version: 1, exported: new Date().toISOString(), savedInfo, memories }, null, 2)], { type: 'application/json' }), name);
+  if (r.saved) toast(many(memories.length + savedInfo.length, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', r.name));
 }
-// Accepts a memory file, a full Comedy Harness export that includes settings, a JSON list, or plain text (one memory per line).
-// Merges: nothing is removed, and a memory that says the same as an existing one is skipped.
-async function importMemories(raw) {
-  let items;
-  try {
-    const j = JSON.parse(raw);
-    items = Array.isArray(j) ? j : Array.isArray(j?.memories) ? j.memories : Array.isArray(j?.settings?.memories) ? j.settings.memories : null;
-    if (!items) throw new Error('this file has no memories in it');
-  } catch (e) {
-    if (/^\s*[[{]/.test(raw)) throw e.message.includes('no memories') ? e : new Error('the file isn’t valid JSON');
-    items = raw.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter((l) => l && !l.startsWith('#'));
-  }
-  const list = [...(state.settings.memories || [])];
-  const totals = { added: 0, updated: 0, skipped: 0 };
-  for (const it of items.slice(0, 500)) {
-    const text = String(typeof it === 'string' ? it : it?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
-    if (text.length < 4 || !vetMemory({ text }, { source: 'you', gate: { explicit: true } }).ok) { totals.skipped++; continue; } // vetMemory here only refuses secrets
-    const project = typeof it === 'object' && it?.project ? String(it.project) : '';
-    const at = list.findIndex((x) => memSimilar(x.text, text) >= 0.75 && sameFolder(x.project, project));
-    const category = MEM_CATS.includes(it?.category) ? it.category : 'note';
-    const topic = typeof it === 'object' && it?.topic ? it.topic : undefined;
-    const core = typeof it === 'object' && typeof it?.core === 'boolean' ? it.core : undefined;
-    if (at < 0) { const entry = { id: uid(), text, category, source: ['you', 'agent', 'auto'].includes(it?.source) ? it.source : 'you', created: Number(it?.created) || Date.now(), muted: !!it?.muted, ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) }; entry.topic = topicForMemory(entry); list.push(entry); totals.added++; }
-    else if (list[at].text !== text && Number(it?.updated || it?.created) > Number(list[at].updated || list[at].created)) { list[at] = { ...list[at], text, category, ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}), updated: Number(it.updated || it.created) }; list[at].topic = topicForMemory(list[at]); totals.updated++; }
-    else totals.skipped++;
-  }
-  if (totals.added || totals.updated) await putSettings({ memories: list.slice(-200) });
-  return totals;
-}
-const memView = { q: '', kind: '', where: '' }; // what the memory window is narrowed down to (kept while it redraws)
-function openMemory(edit) {
-  const list = state.settings.memories || [];
-  if (edit !== undefined) {
-    const k = list[edit] || { text: '', category: 'preference' };
-    openModal(`<h2>${list[edit] ? 'Edit Memory' : 'New Memory'}</h2><p class="sub">One fact, preference or rule per memory works best.</p>
-      <div class="field"><label>What should be remembered?</label><textarea id="mem-text" placeholder="${esc(T('I use {0} and prefer short answers.', osWords(state.info.platform).name))}">${esc(k.text)}</textarea></div>
-      <div class="field-row"><div class="field"><label>Kind</label><select id="mem-cat">${MEM_CATS.map((c) => `<option ${k.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-        <div class="field"><label>For</label><select id="mem-scope"><option value="">${esc(T('Every Chat'))}</option>${[...new Set([k.project, state.current?.workspace].filter(Boolean))].map((w) => `<option value="${esc(w)}" ${sameFolder(k.project, w) ? 'selected' : ''} class="notranslate">${esc(T('Only {0}', wsName(w)))}</option>`).join('')}</select></div></div>
-      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
-      el.querySelector('[data-x=back]').onclick = () => openMemory();
-      el.querySelector('[data-x=save]').onclick = async () => {
-        const text = $('#mem-text', el).value.replace(/\s+/g, ' ').trim();
-        if (!text) { toast('Write something to remember.', true); return; }
-        const project = $('#mem-scope', el).value;
-        if (list[edit]) await putSettings({ memories: list.map((x, i) => { if (i !== edit) return x; const y = { ...x, text, category: $('#mem-cat', el).value, updated: Date.now() }; if (project) y.project = project; else delete y.project; return y; }) });
-        else await addMemory(text, $('#mem-cat', el).value, 'you', null, project);
-        openMemory();
-      };
-    });
-    backdropCloses();
-    return;
-  }
-  const day = (k) => { const at = Number(k.updated || k.created); return at ? new Date(at).toLocaleDateString(timeLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
-  const rowHtml = (i) => { const k = list[i]; const always = alwaysIncluded(k); return `<div class="model-row" data-i="${i}" style="${k.muted ? 'opacity:.55' : ''}"><button type="button" class="icon-btn mem-pin" data-k="core" aria-pressed="${always}" title="${esc(always ? T('Always included. Click: only when it fits the chat.') : T('Included when it fits the chat. Click: always include it.'))}">${ic(always ? 'pin-fill' : 'pin', always ? 'pin' : '')}</button><div class="grow"><div class="mr-name notranslate" style="font-weight:500;white-space:normal">${esc(k.text)}</div>
-      <div class="mr-info">${esc([day(k), T(k.category), T(k.source === 'auto' ? 'saved by auto-memory' : k.source === 'agent' ? 'saved by the agent' : 'saved by you'), k.muted ? T('paused') : ''].filter(Boolean).join(' · '))}${k.project ? ` · <span class="notranslate">${esc(T('only {0}', wsName(k.project)))}</span>` : ''}</div></div>
-    <input type="checkbox" class="switch" data-k="on" ${k.muted ? '' : 'checked'} title="Use This Memory">
-    <button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`; };
-  const projects = memoryProjects(list); const kinds = [...new Set([...MEM_CATS, ...list.map((k) => k.category)])].filter((c) => c && list.some((k) => k.category === c));
-  if (memView.kind && !kinds.includes(memView.kind)) memView.kind = '';
-  if (memView.where && memView.where !== 'every' && !projects.some((w) => sameFolder(w, memView.where))) memView.where = '';
-  // Searching and filtering once there is something to look through.
-  const tools = list.length > 4 ? `<div class="field mem-tools"><input type="text" id="mem-q" value="${esc(memView.q)}" placeholder="${esc(T('Search Memories'))}" aria-label="${esc(T('Search Memories'))}" spellcheck="false">
-      <select id="mem-kind" aria-label="${esc(T('Kind'))}"><option value="">${esc(T('Every Kind'))}</option>${kinds.map((c) => `<option value="${c}" ${memView.kind === c ? 'selected' : ''}>${esc(Tl(c))}</option>`).join('')}</select>
-      <select id="mem-where" aria-label="${esc(T('For'))}"><option value="">${esc(T('Every Project'))}</option><option value="every" ${memView.where === 'every' ? 'selected' : ''}>${esc(T('Every Chat'))}</option>${projects.map((w) => `<option value="${esc(w)}" ${sameFolder(w, memView.where) ? 'selected' : ''} class="notranslate">${esc(wsName(w))}</option>`).join('')}</select></div><div class="mem-count muted" id="mem-count"></div>` : '';
-  const rows = list.length ? `${tools}<div id="mem-rows"></div>` : '';
-  openModal(`<h2>Memory</h2><p class="sub">Things Comedy Harness remembers about you across chats. They are added to every chat and travel with your settings when you export.</p>
-    <label class="mm-row" style="border:0;padding:0 0 12px"><span>Tidy by themselves once a day<small>A model merges memories that say the same thing and drops ones that are out of date. Tidy up shows what it would change first.</small></span><input type="checkbox" class="switch" id="mem-tidy" ${state.settings.memoryTidy ? 'checked' : ''}></label>
-    <label class="mm-row" style="border:0;padding:0 0 12px"><span>${esc(T('Consolidate memories while idle (Auto-Dream)'))}<small>${esc(T('After 15 minutes with nothing running, at most every 6 hours: merges memories that say the same thing, keeps the newer of two that disagree and drops expired ones. No model call.'))}</small></span><input type="checkbox" class="switch" id="mem-dream" ${state.settings.memoryConsolidation ? 'checked' : ''}></label>
-    <label class="mm-row" style="border:0;padding:0 0 12px"><span>Auto-Memory<small>Saves lasting things you tell it about yourself: facts, preferences and standing rules (“always…”, “from now on…”). Questions, searches and one-off tasks are never saved and don’t cost an extra model call.</small></span><input type="checkbox" class="switch" id="mem-auto" ${state.settings.autoMemory ? 'checked' : ''}></label>
-    ${rows || '<p class="empty-note">Nothing remembered yet. Add something, turn on auto-memory, or just tell the agent “remember that…”.</p>'}
-    <input type="file" id="mem-file" accept=".json,.txt,.md,application/json,text/plain" hidden>
-    <div class="modal-actions"><button class="btn" id="mem-more" data-x="more" data-pop aria-haspopup="menu">${esc(T('More'))} ${ic('chev')}</button><span class="spacer"></span><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">Add Memory</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    const file = $('#mem-file', el);
-    const more = el.querySelector('[data-x=more]');
-    more.onclick = () => popMenu(more, [
-      ...(list.length >= 3 ? [{ key: 'tidy', icon: ic('sparkles'), label: T('Tidy Up…'), desc: T('A model merges what says the same thing. You see it first.') }] : []),
-      ...(list.length >= 2 ? [{ key: 'dream', icon: ic('layers'), label: T('Consolidate Now'), desc: T('The same without a model: repeats, disagreements, expired ones.') }] : []),
-      ...(list.length >= 2 ? [{ sep: true }] : []),
-      { key: 'import', icon: ic('upload'), label: T('Import…'), desc: T('Add memories from a memory file. Nothing you have is removed.') },
-      ...(list.length ? [{ key: 'export', icon: ic('download'), label: T('Export…'), desc: T('Save your memories to a file.') }, { sep: true }, { key: 'clear', icon: ic('trash'), label: T('Forget Everything'), danger: true }] : []),
-    ], (it) => ({ import: () => file.click(), export: () => exportMemories(), dream, tidy, clear }[it.key]()), { cls: 'mem-menu' });
-    file.onchange = async () => {
-      if (!file.files.length) return;
-      try {
-        const r = await importMemories(await file.files[0].text());
-        toast(r.added || r.updated ? T('Imported memories: {0} new, {1} updated, {2} skipped', num(r.added), num(r.updated), num(r.skipped || 0)) : 'No new memories in that file');
-      } catch (e) { toast(`Couldn’t import: ${e.message}`, true); }
-      openMemory();
-    };
-    el.querySelector('[data-x=new]').onclick = () => openMemory(-1);
-    $('#mem-auto', el).onchange = (e) => putSettings({ autoMemory: e.target.checked });
-    $('#mem-tidy', el).onchange = (e) => putSettings({ memoryTidy: e.target.checked });
-    $('#mem-dream', el).onchange = (e) => putSettings({ memoryConsolidation: e.target.checked });
-    const dream = async () => {
-      more.disabled = true;
-      // First what it would change (nothing is written), then the same pass for real.
-      const r = await api('/api/memories/consolidate', { method: 'POST', body: JSON.stringify({ dryRun: true }) }).catch((e) => ({ ok: false, error: e.message }));
-      if (!r.ok) { toast(r.skipped === 'already_running' ? T('Consolidation is already running.') : r.error || T('It didn’t work.'), true); openMemory(); return; }
-      if (!r.changed) { toast(T('Nothing to consolidate: no repeats, disagreements or expired memories.')); openMemory(); return; }
-      const lines = [...(r.merges || []).map((g) => `${T('Merge')}: ${g.from.map((t) => `“${t}”`).join(' + ')} → “${g.text}”`),
-        ...(r.contradictions || []).map((c) => `${T('Keep the newer')}: “${c.keptText}” · ${T('Delete')}: “${c.droppedText}”`),
-        ...(r.pruned || []).map((d) => `${T('Delete')}: “${d.text}”${d.why ? ` (${d.why})` : ''}`)];
-      if (await confirmDialog(T('Consolidate memories?'), lines.join('\n\n'), T('Apply'))) {
-        const a = await api('/api/memories/consolidate', { method: 'POST', body: JSON.stringify({ apply: true }) }).catch((e) => ({ ok: false, error: e.message }));
-        if (!a.ok) toast(a.error || T('It didn’t work.'), true);
-        state.settings = await api('/api/settings');
-      }
-      openMemory();
-    };
-    const tidy = async () => {
-      more.disabled = true; more.textContent = T('Tidying…');
-      const r = await api('/api/memories/tidy', { method: 'POST', body: JSON.stringify({ model: activeModel() ? `${activeModel().provider}:${activeModel().name}` : '' }) }).catch((e) => ({ ok: false, error: e.message }));
-      if (!r.ok) { toast(r.error, true); openMemory(); return; }
-      if (!r.merges.length && !r.drops.length) { toast(T('Nothing to tidy: no repeats or outdated memories found.')); openMemory(); return; }
-      const body = [...r.merges.map((g) => `${T('Merge')}: ${g.from.map((t) => `“${t}”`).join(' + ')} → “${g.text}”`), ...r.drops.map((d) => `${T('Delete')}: “${d.text}”${d.why ? ` (${d.why})` : ''}`)].join('\n\n');
-      if (await confirmDialog(T('Tidy memories?'), body, T('Apply'))) { await api('/api/memories/tidy', { method: 'POST', body: JSON.stringify({ apply: true, merges: r.merges, drops: r.drops }) }); state.settings = await api('/api/settings'); }
-      openMemory();
-    };
-    const clear = async () => { if (await confirmDialog('Forget everything?', `All ${list.length} memories will be deleted. This can’t be undone.`, 'Forget Everything')) await putSettings({ memories: [] }); openMemory(); };
-    const box = $('#mem-rows', el);
-    const drawRows = () => {
-      if (!box) return;
-      const show = filterMemories(list, list.length > 4 ? memView : {});
-      box.innerHTML = moreList(show.map(rowHtml), 40, 'memories') || `<p class="empty-note">${esc(T('No matching memories'))}</p>`;
-      const n = $('#mem-count', el); if (n) n.textContent = show.length === list.length ? many(list.length, '1 memory', '{0} memories') : T('{0} of {1} memories', num(show.length), num(list.length));
-    };
-    drawRows();
-    for (const [id, key] of [['#mem-q', 'q'], ['#mem-kind', 'kind'], ['#mem-where', 'where']]) $(id, el)?.addEventListener('input', (e) => { memView[key] = e.target.value; drawRows(); });
-    if (box) {
-      const at = (e) => +e.target.closest('[data-i]').dataset.i;
-      box.onchange = async (e) => { if (!e.target.matches('[data-k=on]')) return; const i = at(e); await putSettings({ memories: list.map((x, j) => (j === i ? { ...x, muted: !e.target.checked } : x)) }); openMemory(); };
-      box.onclick = async (e) => {
-        const act = e.target.closest('button[data-k]')?.dataset.k; if (!act) return; const i = at(e);
-        if (act === 'edit') openMemory(i);
-        else if (act === 'del') deleteWithUndo('memories', i, list[i].text, 'memory', () => openMemory());
-        else if (act === 'core') { await putSettings({ memories: list.map((x, j) => (j === i ? toggleAlways(x) : x)) }); openMemory(); }
-      };
-    }
-  });
-  $('#modal').dataset.page = 'memory';
-  backdropCloses();
-}
-
 // ------------------------------------------------------------------ confidence estimate
 // How sure an answer was: the score and its badge, moved out of public/app.js: public/confidence.js
 const { confBadge, scoreAnswer } = createConfidence({
@@ -10329,7 +10154,7 @@ function bindEvents() {
     // Node.js, Go, the .NET SDK and Java last: the npm tools and REA, gopls, csharp-ls and jdtls run on them (and gofmt and dotnet format come with them).
     const GROUPS = [['server', 'Language Servers'], ['formatter', 'Formatters'], ['other', 'CodeGraph, RTK and REA'], ['toolchain', 'What They Run On', 'Downloaded only when something above needs it and this PC has none.']];
     const stateText = (t) => {
-      if (t.state === 'ready') return T('{0} ({1})', [t.program, t.version].filter(Boolean).join(' ') || T('found'), T(t.where));
+      if (t.state === 'ready') return T('{0} ({1})', [t.program, t.version].filter(Boolean).join(' ') || T('found'), T(t.where === 'built in' ? 'built-in' : t.where));
       if (t.state === 'installing') return T('Installing');
       if (t.state === 'queued') return T('Waiting to Install');
       if (t.state === 'needs') return T('Needs {0}', T(t.needs));

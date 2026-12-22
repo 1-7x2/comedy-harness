@@ -49,8 +49,9 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/delete` | チャットを「最近削除した項目」に移動します: /delete [id] |  |  | ✓ |  |
 | `/fork` | このチャットを新しいチャットにフォーク |  | ✓ | ✓ |  |
 | `/copy` | 最後の回答をコピー |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | このチャットをファイルに保存します: /export json（あとで読み込めます）、/export md、/export html | json、md、html · ターミナル: json、md、html とファイル名 | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | このチャットをファイルに保存します: /export json（すべて）、/export md、/export html | json、md、html · ターミナル: json、md、html とファイル名 | ✓ | ✓ | ✓ |
 | `/md` | このチャットを Markdown でダウンロード | ターミナル: ファイル名 | ✓ | ✓ |  |
+| `/import` | ファイルに保存したチャットを戻します: JSON、HTML、Markdown、思考の記録、チェスの棋譜 | ターミナル: ファイル | ✓ | ✓ | ✓ |
 | `/trace` | 最後の答えがどう出たかを順に見ます | ターミナル: save とファイル名 | ✓ | ✓ |  |
 | `/sessions` | このフォルダーのチャットを一覧にします | all ですべてのチャット |  | ✓ |  |
 | `/resume` | 別のチャットを続けます: /resume &lt;id&gt; | チャットの id（必須） |  | ✓ |  |
@@ -135,7 +136,7 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian ノート: /note テーマ、/note add "文章" to ノート、/note link A and B、/note search 語句 | トピック | ✓ | ✓ | ✓ |
 | `/vault` | Obsidian の保管庫を選ぶ (設定 → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | 長期メモリを管理します: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | チャットをまたいで残るもの: /memory [saved\|chats\|project\|history]、または /memory add &lt;text&gt; | add と、覚えること | ✓ | ✓ |  |
 | `/learn` | このセッションで得た再利用できる教訓や SKILL.md を保存 | 見てほしいところ | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

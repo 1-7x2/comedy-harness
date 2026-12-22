@@ -22,6 +22,7 @@ const plan = {
   todos: [
     { content: 'Read the README and list outdated parts', status: 'completed' },
     { content: 'Rewrite the install section', status: 'completed' },
+    { content: 'Translate it', status: 'skipped', reason: 'Not asked for' },
     { content: 'Add a CHANGELOG.md with the last three versions', status: 'in_progress' },
     { content: 'Check every link in the README', status: 'pending' },
     { content: 'Summarize the changes', status: 'pending' },
@@ -66,6 +67,16 @@ try {
     { name: 'pantry', command: 'node', args: ['scripts/checks/fixtures/mcp-pantry.mjs'], disabled: true },
     { name: 'notes-http', url: 'http://127.0.0.1:7799/mcp', disabled: true },
   ] };
+  // Made-up memories of every kind (never the user's own), so each tab of the Memory window has rows and a page.
+  Object.assign(st, { memoryKinds: 1, memSaved: true, memChats: true, memProject: true, autoMemory: true,
+    savedInfo: [{ id: 'sa', text: 'Short answers, please.', created: now - 864e5 }, { id: 'sb', text: 'When you write code for me:\n- plain JavaScript\n- tests next to the file', created: now - 9 * 864e5 }],
+    memories: [{ id: 'ma', text: 'Teaches biology at a school in Utrecht', category: 'fact', source: 'auto', created: now - 2 * 864e5, chats: ['tplan-0001'] }, { id: 'mb', text: 'Prefers one example instead of three', category: 'preference', source: 'auto', core: true, created: now - 3 * 864e5 }] });
   fs.writeFileSync(path.join(out, 'settings.json'), JSON.stringify(st, null, 2));
 } catch (e) { console.log('settings not copied', e.message); }
-chess.then(() => console.log('ok', fs.readdirSync(path.join(out, 'sessions'))));
+const notes = Promise.all([import('../../lib/projectmemory.js'), import('../../lib/memoryhistory.js')]).then(async ([{ createProjectMemory }, { createMemoryHistory }]) => {
+  const pm = createProjectMemory({ dataDir: out, history: createMemoryHistory({ dataDir: out }) }); const at = { workspace: plan.workspace };
+  await pm.save(at, { name: 'stock-file', kind: 'place', description: 'The stock list is in data/stock.json', text: 'Only `store.js` writes it.' }, { by: 'agent' });
+  await pm.save(at, { name: 'stock-file', kind: 'place', description: 'The stock list is in data/stock.json', text: 'Only `store.js` writes it. It keeps a copy first.' }, { by: 'agent' });
+  await pm.save(at, { name: 'no-build', kind: 'decision', description: 'No build step', text: 'On purpose. See [[stock-file]].' }, { by: 'you' });
+});
+Promise.all([chess, notes]).then(() => console.log('ok', fs.readdirSync(path.join(out, 'sessions'))));

@@ -1,5 +1,6 @@
 // The project panel at the top of the Tasks tab, after T3 Code's thread details panel (MIT; written anew here):
 //   - where the chat runs (this PC's name or the environment) and its workspace (the folder, a worktree, a branch);
+//   - Tools: how many the model has in this chat, opening the list of them (public/toolswindow.js);
 //   - Open In <editor>, with the editors found on this PC;
 //   - project scripts: Run <script>, Add project script, scripts from package.json to import;
 //   - the branch, the chat's pull requests (the branch's own first, "Show N more"), Commit & push and its menu;
@@ -15,7 +16,7 @@ const expanded = new Map(); // chat id -> the pull request list shows them all
 let editors = null; // { at, list, preferred }
 
 export const PANEL_ITEMS = [
-  ['environment', 'Environment'], ['openIn', 'Open In'], ['scripts', 'Project Scripts'],
+  ['environment', 'Environment'], ['tools', 'Tools'], ['openIn', 'Open In'], ['scripts', 'Project Scripts'],
   ['branch', 'Branch'], ['pullRequests', 'Pull Requests'], ['gitActions', 'Git Actions'], ['changes', 'Changes'],
 ];
 const SCRIPT_ICON = { play: 'play', test: 'flask', lint: 'list-check', build: 'hammer', debug: 'bug', configure: 'gear' };
@@ -96,6 +97,11 @@ function draw(ctx, data, prs) {
     const wsIcon = !ws ? 'folder-off' : mode === 'worktree' ? 'folder-git' : 'folder';
     const wsTip = !ws ? T('No Project Folder') : mode === 'worktree' ? T('Git Worktree: {0}', ws) : ws;
     b1.push(row('pp-env', `${ic('server')}${label(name || T('This PC'), !!name, esc)}<span class="pp-trail" title="${esc(wsTip)}" data-keep="title">${ic(wsIcon)}</span>`, { tip: T('Where This Chat Runs'), attrs: ' aria-haspopup="menu" data-pop' }, esc));
+  }
+  // The tools the model has in this chat.
+  if (!hide.has('tools') && ctx.openTools) {
+    const n = ctx.toolCount();
+    b1.push(row('pp-tools', `${ic('hammer')}${label(T('Tools'), false, esc)}${n ? `<span class="pp-n notranslate">${esc(ctx.num(n))}</span>` : ''}`, { tip: T('What the AI can use in this chat'), attrs: ' aria-haspopup="dialog"' }, esc));
   }
   // Open in <editor>.
   const eds = editors?.list || [];
@@ -240,6 +246,7 @@ function wire(box, ctx, data, prs) {
     e.preventDefault(); e.stopPropagation();
     popAtPoint(ctx, e.clientX, e.clientY, [{ key: 'copy', icon: ic('copy'), label: T('Copy Full Path') }], async () => { try { await navigator.clipboard.writeText(ws); toast(T('Copied path')); } catch { toast(T('Couldn’t copy'), true); } });
   });
+  if ($('#pp-tools')) $('#pp-tools').onclick = () => ctx.openTools();
   // Open in
   if ($('#pp-open')) {
     $('#pp-open').onclick = () => openIn(ctx, data, pickEditor(ctx));

@@ -12,7 +12,7 @@ const jobFile = path.resolve(process.argv[process.argv.length - 1]);
 const BG = [0, 90, 140];
 
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ width: 1280, height: Number(process.env.AU_H || 820), x: 40, y: 40, show: false, paintWhenInitiallyHidden: true, webPreferences: { backgroundThrottling: false } });
+  const win = new BrowserWindow({ width: Number(process.env.AU_W || 1280), height: Number(process.env.AU_H || 820), x: 40, y: 40, show: false, paintWhenInitiallyHidden: true, webPreferences: { backgroundThrottling: false } });
   const exec = (js) => win.webContents.executeJavaScript(js, true);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const load = async (url) => { await win.loadURL(url); await win.webContents.insertCSS(STYLE); /* (a page with a strict policy refuses the style element below) */ await win.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }'); await sleep(1500); };

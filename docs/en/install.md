@@ -88,7 +88,7 @@ Each OS has an optional standalone installer script under `scripts/installer/` t
 2. Copy that file to the other device (USB, email, cloud drive…).
 3. On the other device: **⇅ Import / Export → Import**, then drop the file in.
 
-Importing never deletes anything. If a chat exists on both devices, the newer copy wins. If a chat's working folder doesn't exist on the new device, the folder chip turns yellow; click it to choose another folder.
+Importing never deletes anything. If a chat exists on both devices, the newer copy wins. If a chat's working folder doesn't exist on the new device, the folder chip turns yellow; click it to choose another folder. A chat saved as HTML or Markdown can be imported the same way.
 
 <a id="where-things-live"></a>
 

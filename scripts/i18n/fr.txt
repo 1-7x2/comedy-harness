@@ -330,7 +330,7 @@
 334	Recherche web : « {0} »
 335	Aucun résultat.{0}
 336	Échec de la recherche : {0}
-337	Votre discussion précédente était **{0}** ({1}) : vous demandiez « {2} ».{3}\n\nElles sont dans la barre latérale, sous Discussions, si vous voulez en ouvrir une.
+337	Votre discussion précédente était **{0}** ({1}) : vous demandiez « {2} ».
 338	Recherche dans les discussions précédentes
 339	Oui : Comedy Harness me permet de consulter vos discussions précédentes.
 340	Je ne connaissais pas « {0} », j’ai donc cherché « {1} » sur le web
@@ -3900,7 +3900,7 @@
 3985	une étiquette
 3986	Masquer cette discussion dans les listes sans la supprimer
 3987	Remettre une discussion archivée dans les listes
-3988	Enregistrer cette discussion dans un fichier : /export json (peut être réimporté), /export md ou /export html
+3988	Enregistrer cette discussion dans un fichier : /export json (en entier), /export md ou /export html
 3989	json, md ou html
 3990	Comment la dernière réponse a été obtenue, étape par étape
 3991	Lister les discussions de ce dossier
@@ -4362,7 +4362,7 @@
 4452	Fait partie de Comedy Harness
 4453	1 outil
 4454	{0} outils
-4455	Ce serveur ne tourne pas, ses outils ne peuvent donc pas être listés. L’onglet MCP le connecte.
+4455	Ce serveur ne tourne pas, ses outils ne peuvent donc pas être listés. Connectez-le dans Personnalisations, sous l’onglet MCP.
 4456	Intégrés
 4457	pas ici
 4458	chargé au besoin
@@ -4783,7 +4783,7 @@
 4874	Chercher des discussions par mots ou #étiquette : /search <query>
 4875	Déplacer une discussion dans Supprimés Récemment : /delete [id]
 4876	Gérer les clés d’API enregistrées : /keys, /keys add <provider>, /keys remove <provider>
-4877	Gérer les souvenirs à long terme : /memory [search|add|delete|export|import]
+4877	Ce qui est gardé d’une discussion à l’autre : /memory [saved|chats|project|history], ou /memory add <text>
 4878	une discussion précédente autour du message {0}
 4879	une discussion précédente
 4880	Chiffrée avec Windows (DPAPI) pour ne s’ouvrir que sur ce PC, dans un fichier que seuls vous, SYSTEM (le service du runner) et les administrateurs pouvez lire.
@@ -4910,3 +4910,130 @@
 5001	{0} répond encore. Un autre programme l’a peut-être redémarré : arrêtez-le là-bas.
 5002	Ce serveur de modèles ne tourne plus.
 5003	Impossible d’arrêter {0}. Arrêtez-le dans sa propre fenêtre.
+5004	Infos Enregistrées
+5005	Tiré des Discussions
+5006	Mémoire du Projet
+5007	Infos Enregistrées ({0})
+5008	Tiré des Discussions ({0})
+5009	Mémoire du Projet ({0})
+5010	Ce qui est gardé d’une discussion à l’autre. Ce que vous dites dans une discussion reste dans son propre contexte, qui fonctionne même si tout ceci est désactivé.
+5011	Ce que chaque discussion doit savoir, mot pour mot comme vous l’avez écrit. L’IA n’ajoute quelque chose que si vous lui demandez de le retenir.
+5012	Ce qui a été appris sur vous dans vos discussions. Utilisé quand c’est utile, et supprimé avec ses discussions sauf si vous l’avez modifié ou épinglé.
+5013	Des notes que l’IA garde quand elle travaille dans un dossier ou un dépôt Git, pour les prochaines discussions au même endroit. Le terminal et vos éditeurs utilisent les mêmes.
+5014	Désactivé : aucune discussion n’en reçoit quoi que ce soit, et rien n’y est ajouté.
+5015	Ce qui a été ajouté, modifié et supprimé ces {0} derniers jours. Ce qui a été modifié ou supprimé peut être rétabli.
+5016	À Propos de Vous
+5017	Préférences
+5018	Sujets Récurrents
+5019	Façons de Travailler
+5020	Décisions et Faits
+5021	Où Tout Se Trouve
+5022	Leçons
+5023	par vous
+5024	par l’IA
+5025	vous avez demandé à l’IA de le garder
+5026	tiré de vos discussions
+5027	d’après ce que vous avez dit dans une discussion
+5028	appris dans vos discussions
+5029	par le rangement quotidien
+5030	par Auto-Dream
+5031	sa discussion a été supprimée
+5032	depuis un fichier
+5033	par une mise à jour de Comedy Harness
+5034	rétabli
+5035	Écrivez d’abord quelque chose.
+5036	Cela fait {0} caractères, et une entrée en contient {1}.
+5037	C’est déjà dedans.
+5038	C’est plein : il y a de la place pour {0} entrées.
+5039	Infos Enregistrées est plein : ses entrées contiennent ensemble {0} caractères.
+5040	Cela ressemble à un mot de passe, une clé ou un jeton. La mémoire n’en garde jamais.
+5041	Ce n’est plus là.
+5042	Donnez un nom à la note.
+5043	Il y a déjà une note avec ce nom.
+5044	Ouvrez d’abord une discussion dans un dossier de projet.
+5045	Ça n’a pas marché : {0}
+5046	{0} caractères utilisés sur {1}
+5047	{0} caractères sur {1}
+5048	L’apprentissage à partir des discussions est activé.
+5049	L’apprentissage à partir des discussions est désactivé.
+5050	Gardées sous forme de fichiers sur ce PC.
+5051	Tiré de :
+5052	Rien ici pour l’instant. Ajoutez ce que chaque discussion doit savoir, ou dites à l’IA « souviens-toi que… ».
+5053	Rien d’appris pour l’instant. Cela se remplit au fil de vos discussions, tant que l’apprentissage est activé.
+5054	Pas encore de notes sur {0}. L’IA les écrit en travaillant, et vous pouvez ajouter les vôtres.
+5055	Cette discussion n’a pas de dossier de projet. Les notes sont gardées pour les discussions d’un dossier ou d’un dépôt Git.
+5056	Rien n’a changé ces {0} derniers jours
+5057	Utiliser dans les Discussions
+5058	Désactivé, cela reste ici et aucune discussion ne le reçoit.
+5059	Toujours Inclure
+5060	Dans chaque discussion, pas seulement quand cela correspond à votre demande. Cela reste aussi quand ses discussions sont supprimées.
+5061	Rétablir
+5062	Rétabli : {0}
+5063	Avant
+5064	Après
+5065	Comment Elle Apprend
+5066	Apprendre des Discussions
+5067	Garde ce que vous dites de durable sur vous : juste après une réponse, puis toutes les quelques heures à partir des discussions modifiées, quand rien ne tourne. Les questions et les tâches ponctuelles ne sont jamais gardées. C’est le modèle de votre discussion qui est interrogé, et un modèle de ce PC seulement tant qu’il est chargé.
+5068	Ranger une Fois par Jour
+5069	Un modèle fusionne ce qui dit la même chose et retire ce qui est périmé.
+5070	Consolider en Veille (Auto-Dream)
+5071	Dernière lecture de vos discussions : {0}.
+5072	1 discussion contient du nouveau à lire.
+5073	{0} discussions contiennent du nouveau à lire.
+5074	Apprendre Maintenant
+5075	Lit ce qu’il y a de nouveau dans vos discussions, avec le modèle que vous utilisez.
+5076	Lecture…
+5077	Discussions lues : {0} nouveaux, {1} mis à jour
+5078	Rien de nouveau sur vous dans vos discussions.
+5079	Vos discussions sont déjà en cours de lecture.
+5080	Que doit savoir chaque discussion ?
+5081	J’enseigne. Fais des réponses courtes et utilise les unités métriques.
+5082	En une Ligne
+5083	Ce qu’elle contient, et quand c’est utile
+5084	Ajouter…
+5085	Rechercher
+5086	Ajouter des notes depuis un fichier ou des fichiers Markdown. Rien de ce que vous avez n’est supprimé.
+5087	Enregistrer les notes de ce projet dans un fichier.
+5088	Enregistrer Infos Enregistrées et Tiré des Discussions dans un seul fichier.
+5089	Effacer l’Historique…
+5090	Effacer l’Historique
+5091	Effacer l’historique ?
+5092	Vos souvenirs restent, mais plus rien des {0} derniers jours ne pourra être rétabli.
+5093	Supprimer Toutes les Notes…
+5094	Supprimer Toutes les Notes
+5095	Supprimer toutes les notes ?
+5096	Toutes les notes sur {0} ({1}) seront supprimées, ainsi que leur historique. C’est irréversible.
+5097	Tout Oublier…
+5098	Tout ce qui est dans Infos Enregistrées ({0}) sera supprimé, ainsi que son historique. C’est irréversible.
+5099	Tout ce qui a été appris dans vos discussions ({0}) sera supprimé, ainsi que son historique. C’est irréversible.
+5100	1 note exportée → {1}
+5101	{0} notes exportées → {1}
+5102	Rien de nouveau dans ce fichier
+5103	{0} n’est pas un JSON valide.
+5104	{0} ne contient aucun souvenir.
+5105	Impossible d’importer {0} : {1}
+5106	Ajouté à Infos Enregistrées : {0}
+5107	Déjà dans Infos Enregistrées : {0}
+5108	Enregistré dans Mémoire du Projet : {0}
+5109	Lu dans Mémoire du Projet : {0}
+5110	Supprimé de Mémoire du Projet : {0}
+5111	Ouvrir la Mémoire
+5112	Mémoire…
+5113	Les notes que l’IA garde en travaillant ici
+5114	supprimer une note sur ce projet
+5115	Avant celle-ci :\n{0}
+5116	Elles sont dans la barre latérale, si vous voulez en ouvrir une.
+5117	Ce que l’IA peut utiliser dans cette discussion
+5118	Importer des Discussions…
+5119	Récupère ce que Comedy Harness a enregistré : des discussions en JSON, HTML ou Markdown, une trace de raisonnement ou une partie d’échecs (PGN). Les discussions que vous avez déjà sont gardées ; si les deux versions existent, la plus récente l’emporte.
+5120	Déposez les fichiers ici, ou cliquez pour les choisir
+5121	Ouvrir une Partie (PGN)…
+5122	Ce fichier n’est pas un export de Comedy Harness (aucune discussion trouvée).
+5123	Ce fichier est illisible : il est incomplet ou a été modifié.
+5124	Ce fichier contient des souvenirs, pas des discussions. Importez-le dans Mémoire.
+5125	Ce fichier ne contient aucune partie d’échecs lisible.
+5126	La partie de ce fichier contient un coup illégal, elle ne peut donc pas être ouverte.
+5127	La partie de ce fichier est trop longue pour être ouverte.
+5128	Récupérer une discussion enregistrée dans un fichier : JSON, HTML, Markdown, une trace ou une partie d’échecs
+5129	add, et ce qu’il faut retenir
+5130	le fichier

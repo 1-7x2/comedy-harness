@@ -9,7 +9,7 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
   // Waits until something is on screen (up to max ms), for dialogs that load slowly (Customizations reads RTK's
   // savings first, about 4 s). Then the usual short wait for it to settle.
   const until = (sel, max = 12000, wait = 400) => [`new Promise((done) => { const t0 = Date.now(); const tick = () => (document.querySelector(${JSON.stringify(sel)}) || Date.now() - t0 > ${max} ? done() : setTimeout(tick, 100)); tick(); })`, wait];
-  const plan = click('[data-open-id="tplan-0001"]', 700);
+  const plan = click('[data-open-id="tplan-0001"], .session-item[data-id="tplan-0001"]', 700);
   // A picture pasted into the message box (the test chat's model can't see, so the built-in vision offer shows).
   const pastePic = [`(() => new Promise((done) => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#ed2553'; g.fillRect(110, 80, 100, 40);
     c.toBlob((b) => { const dt = new DataTransfer(); dt.items.add(new File([b], 'screen.png', { type: 'image/png' })); document.querySelector('#input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); done(); }, 'image/png'); }))()`, 1500];
@@ -48,6 +48,13 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     })(),
     S('customizations', [click('#open-customizations', 100), until('#modal [data-ctab]')], '#modal'),
     S('memory', [click('#open-memory', 700)], '#modal'),
+    ...(() => {
+      const tab = (t) => click(`.mw-tabs [data-tab="${t}"]`, 700); const at = (...steps) => [plan, click('#open-memory', 700), ...steps]; const add = click('.mw-add button, button.mw-add', 500);
+      return [S('memory-form', at(add), '#modal'), S('memory-chats', at(tab('chats')), '#modal'), S('memory-chats-form', at(tab('chats'), add), '#modal'), S('memory-learn', at(tab('chats'), click('.mw-foot [data-do="options"]', 500)), '#modal'),
+        S('memory-project', at(tab('project')), '#modal'), S('memory-project-form', at(tab('project'), add), '#modal'), S('memory-history', at(tab('history')), '#modal'), S('memory-more', at([`[...document.querySelectorAll('#modal button')].find((b) => b.offsetParent && /^More/.test(b.textContent.trim()))?.click()`, 500]), '#pop')];
+    })(),
+    S('tools', [plan, click('#toggle-panel', 700), click('#pp-tools', 100), until('#tv-list > *', 15000, 900)], '#modal'),
+    S('transfer-import', [click('#open-transfer', 700), click('#modal [data-tab="import"]', 500)], '#modal'),
     S('automations', [click('#open-automations', 700)], '#modal'),
     S('models', [click('#open-models', 900)], '#modal'),
     S('transfer', [click('#open-transfer', 700)], '#modal'),
@@ -56,7 +63,7 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     // Roadmap Step 12: the screens the earlier sweeps never reached.
     S('env-modal', [plan, click('#env-btn', 1500)], '#modal'),
     S('cust-mcp', [click('#open-customizations', 100), until('#modal [data-ctab]'), click('#modal [data-ctab="mcp"]', 100), until('#modal [data-ctab="mcp"].on', 12000, 1500)], '#modal'),
-    S('vision-card', [click('[data-open-id="tvision-0001"]', 900), reveal], '#messages'),
+    S('vision-card', [click('[data-open-id="tvision-0001"], .session-item[data-id="tvision-0001"]', 900), reveal], '#messages'),
     // The chip holds the vision note above its row: the row is the one-line box (the chip as a whole is two lines).
     S('vision-chip', [plan, pastePic, [`document.querySelectorAll('.attach-chip').forEach((c) => { c.dataset.auSkip = '1'; c.querySelectorAll('.attach-row').forEach((r) => { r.dataset.auBox = '1'; }); })`, 200]], '#composer-wrap'),
     S('image-editor', [plan, pastePic, click('.attach-chip img', 900), click('#img-viewer [data-do="annotate"]', 700)], '#img-viewer'),
@@ -65,8 +72,8 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     S('compact-meter', [plan, [`(() => { const m = document.querySelector('#token-meter'); m.dataset.auBox = '1'; m.style.alignSelf = 'stretch'; })()`, 300]], '#topbar'),
     // A finished chess game in the chat, and its review (about 8 s of work the first time): there the marks are measured
     // as boxes too, without their round background.
-    S('chess-card', [click('[data-open-id="tchess-0001"]', 900)], '#messages'),
-    S('chess-review', [click('[data-open-id="tchess-0001"]', 900), click('[data-chess="review"]', 300), until('.crv-graph', 60000, 500), [`document.querySelectorAll('.crv .cr-ic').forEach((m) => { m.dataset.auBox = '1'; m.style.borderRadius = '0'; m.querySelector('.cr-bg').remove(); })`, 200]], '.crv'),
+    S('chess-card', [click('[data-open-id="tchess-0001"], .session-item[data-id="tchess-0001"]', 900)], '#messages'),
+    S('chess-review', [click('[data-open-id="tchess-0001"], .session-item[data-id="tchess-0001"]', 900), click('[data-chess="review"]', 300), until('.crv-graph', 60000, 500), [`document.querySelectorAll('.crv .cr-ic').forEach((m) => { m.dataset.auBox = '1'; m.style.borderRadius = '0'; m.querySelector('.cr-bg').remove(); })`, 200]], '.crv'),
     // Block Cascade: its button beside Stop (shown without waiting for a reply), the game (its name and the words beside it are
     // measured on the whole height of its top bar), and the game paused.
     S('block-cascade-btn', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 300]], '#composer-wrap'),

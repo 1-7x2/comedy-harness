@@ -23,6 +23,10 @@
 
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
+- **记忆分为三部分**（`public/memorykinds.js`、`lib/memorycenter.js`、`lib/projectmemory.js`）。已保存的信息逐字保留你写下的内容；来自聊天是从你的聊天中学到的；项目记忆是 AI 关于一个文件夹或仓库的笔记。每一种都有自己的标签页、开关和提示中的位置，所以 AI 知道哪个是哪个。关于某一个项目的记忆已移到该项目的笔记中。过去 30 天的历史可以恢复一次更改，你也可以在任何聊天中询问记住了什么。见 [记忆](features.md#memory)。
+- **导出的内容可以再导入**（`lib/chatimport.js`）：保存为 JSON、HTML 或 Markdown 的聊天、推理轨迹、国际象棋对局、记忆和项目笔记。见 [`!command`、标签、分支、交接和导出](cli.md#command-tags-branches-handoff-and-export)。
+- **计划显示得更多**（`public/projectpanel.js`）：AI 正在处理的步骤会一直转动，直到完成，跳过的步骤显示叉号。
+- **工具有了自己的窗口**（`public/toolswindow.js`）：AI 在此聊天中能用的一切不再放在自定义中，而是在 **此聊天的运行位置** 下方的 **工具** 一行。`/tools` 也能打开它。
 - **Comedy Harness 打开更快**（`lib/ask.js`、`lib/secrets.js`、`electron/main.js`）。页面不再等待其他程序（Python、npm、Git、REA）或你保存的密钥，页面文件只在有变化时才重新发送。在测量用的电脑上，应用就绪所需的时间约为原来的一半。`comedy run` 也启动得更快。更新改动你的设置时，同一时刻启动的终端或 IDE 不会再读到空的设置。
 - **消息更早发出**（`lib/snapshots.js`、`public/plugins/intents.js`、`lib/gitflow.js`）。`/rewind` 所需的文件夹副本，会在模型已经开始阅读你的消息时制作，没有变化的文件夹不会再次复制。任何可能修改文件的操作（工具、命令、钩子）都会等待这份副本，所以回退仍然会恢复全部内容。回答结束后，你的下一条消息也不再等待向 Git 查询分支。
 - **国际象棋和图片，部分用 Rust 编写**（`rust/`、`public/fast.wasm`、`lib/fast.js`）。国际象棋引擎的搜索和逐像素的循环现在用 Rust 编写：Windows、macOS 和 Linux 共用一个小文件。对局复盘只需约五分之一的时间，页面不再因为提示而停顿，内置视觉读取照片的速度约为原来的四倍。结果完全相同；在无法运行这个文件的地方，仍由 JavaScript 完成。

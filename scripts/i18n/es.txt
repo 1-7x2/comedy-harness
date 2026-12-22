@@ -329,7 +329,7 @@
 334	Buscó en la web “{0}”
 335	Sin resultados.{0}
 336	La búsqueda falló: {0}
-337	Tu chat anterior fue **{0}** ({1}): preguntaste “{2}”.{3}\n\nEstán en la barra lateral, en Chats, si quieres abrir alguno.
+337	Tu chat anterior fue **{0}** ({1}): preguntaste “{2}”.
 338	Revisé los chats anteriores
 339	Sí: Comedy Harness me deja revisar tus chats anteriores.
 340	No sabía qué es “{0}”, así que busqué en la web “{1}”
@@ -3899,7 +3899,7 @@
 3985	una etiqueta
 3986	Ocultar este chat de las listas sin borrarlo
 3987	Devolver un chat archivado a las listas
-3988	Guardar este chat como archivo: /export json (se puede volver a importar), /export md o /export html
+3988	Guardar este chat como archivo: /export json (completo), /export md o /export html
 3989	json, md o html
 3990	Cómo se llegó a la última respuesta, paso a paso
 3991	Ver los chats de esta carpeta
@@ -4361,7 +4361,7 @@
 4452	Parte de Comedy Harness
 4453	1 herramienta
 4454	{0} herramientas
-4455	Este servidor no está en marcha, así que no se pueden listar sus herramientas. La pestaña MCP lo conecta.
+4455	Este servidor no está en marcha, así que no se pueden listar sus herramientas. Conéctalo en Personalizaciones, en la pestaña MCP.
 4456	Integradas
 4457	aquí no
 4458	se carga cuando hace falta
@@ -4782,7 +4782,7 @@
 4874	Buscar chats por palabras o #etiqueta: /search <query>
 4875	Mover un chat a Eliminados Recientemente: /delete [id]
 4876	Gestionar las claves de API guardadas: /keys, /keys add <provider>, /keys remove <provider>
-4877	Gestionar los recuerdos a largo plazo: /memory [search|add|delete|export|import]
+4877	Lo que se guarda de un chat al siguiente: /memory [saved|chats|project|history], o /memory add <text>
 4878	un chat anterior alrededor del mensaje {0}
 4879	un chat anterior
 4880	Cifrada con Windows (DPAPI) para que solo se abra en este PC, en un archivo que solo pueden leer tú, SYSTEM (el servicio del runner) y los administradores.
@@ -4909,3 +4909,130 @@
 5001	{0} sigue respondiendo. Puede que otro programa lo haya iniciado de nuevo: detenlo allí.
 5002	Este servidor de modelos ya no está en marcha.
 5003	No se pudo detener {0}. Detenlo en su propia ventana.
+5004	Información Guardada
+5005	De los Chats
+5006	Memoria del Proyecto
+5007	Información Guardada ({0})
+5008	De los Chats ({0})
+5009	Memoria del Proyecto ({0})
+5010	Lo que se guarda de un chat al siguiente. Lo que dices en un chat queda en el contexto de ese chat, que funciona aunque todo esto esté desactivado.
+5011	Lo que todos los chats deben saber, palabra por palabra como lo escribiste. La IA solo agrega algo cuando le pides que lo recuerde.
+5012	Lo que se aprendió de ti en tus chats. Se usa cuando viene al caso y se borra con sus chats, salvo que lo hayas cambiado o fijado.
+5013	Notas que la IA guarda mientras trabaja en una carpeta o un repositorio de Git, para los próximos chats de allí. La terminal y tus editores usan las mismas.
+5014	Desactivado: ningún chat recibe nada de aquí y no se agrega nada.
+5015	Lo que se agregó, cambió y borró en los últimos {0} días. Lo cambiado o borrado se puede recuperar.
+5016	Sobre Ti
+5017	Preferencias
+5018	Temas a los Que Vuelves
+5019	Formas de Trabajar
+5020	Decisiones y Datos
+5021	Dónde Está Cada Cosa
+5022	Lecciones
+5023	por ti
+5024	por la IA
+5025	le pediste a la IA que lo guardara
+5026	de tus chats
+5027	de lo que dijiste en un chat
+5028	aprendido de tus chats
+5029	por la limpieza diaria
+5030	por Auto-Dream
+5031	se borró su chat
+5032	de un archivo
+5033	por una actualización de Comedy Harness
+5034	recuperado
+5035	Escribe algo primero.
+5036	Son {0} caracteres y en una entrada caben {1}.
+5037	Eso ya está ahí.
+5038	Está lleno: caben {0} entradas.
+5039	Información Guardada está llena: entre todas las entradas caben {0} caracteres.
+5040	Eso parece una contraseña, una clave o un token. La memoria nunca guarda eso.
+5041	Ya no está ahí.
+5042	Ponle un nombre a la nota.
+5043	Ya hay una nota con ese nombre.
+5044	Primero abre un chat en una carpeta de proyecto.
+5045	Eso no funcionó: {0}
+5046	{0} de {1} caracteres usados
+5047	{0} de {1} caracteres
+5048	Aprender de los chats está activado.
+5049	Aprender de los chats está desactivado.
+5050	Se guardan como archivos en este PC.
+5051	De:
+5052	Aquí todavía no hay nada. Agrega lo que todos los chats deben saber, o dile a la IA “recuerda que…”.
+5053	Todavía no se ha aprendido nada. Se va llenando mientras chateas, si el aprendizaje está activado.
+5054	Todavía no hay notas sobre {0}. La IA las escribe mientras trabaja, y tú puedes agregar las tuyas.
+5055	Este chat no tiene carpeta de proyecto. Las notas se guardan para los chats de una carpeta o un repositorio de Git.
+5056	No cambió nada en los últimos {0} días
+5057	Usar en los Chats
+5058	Si lo desactivas, se queda aquí y ningún chat lo recibe.
+5059	Incluir Siempre
+5060	En todos los chats, no solo cuando encaja con lo que preguntas. También se conserva aunque se borren sus chats.
+5061	Recuperar
+5062	Recuperado: {0}
+5063	Antes
+5064	Después
+5065	Cómo Aprende
+5066	Aprender de los Chats
+5067	Guarda lo duradero que dices sobre ti: justo después de una respuesta y cada pocas horas de los chats que cambiaron, mientras no hay nada en marcha. Las preguntas y las tareas puntuales nunca se guardan. Pregunta al modelo de tu chat, y a uno de este PC solo mientras está cargado.
+5068	Ordenar una Vez al Día
+5069	Un modelo une lo que dice lo mismo y quita lo que está desactualizado.
+5070	Consolidar en Reposo (Auto-Dream)
+5071	Última lectura de tus chats: {0}.
+5072	1 chat tiene algo nuevo que leer.
+5073	{0} chats tienen algo nuevo que leer.
+5074	Aprender Ahora
+5075	Lee lo nuevo de tus chats con el modelo que usas ahora.
+5076	Leyendo…
+5077	Chats leídos: {0} nuevos, {1} actualizados
+5078	Nada nuevo sobre ti en tus chats.
+5079	Ya se están leyendo tus chats.
+5080	¿Qué deben saber todos los chats?
+5081	Soy docente. Da respuestas cortas y usa unidades métricas.
+5082	En una Línea
+5083	Qué contiene y cuándo importa
+5084	Agregar…
+5085	Buscar
+5086	Agregar notas desde un archivo o desde archivos Markdown. No se borra nada de lo que tienes.
+5087	Guardar las notas de este proyecto en un archivo.
+5088	Guardar Información Guardada y De los Chats en un solo archivo.
+5089	Borrar el Historial…
+5090	Borrar el Historial
+5091	¿Borrar el historial?
+5092	Tus recuerdos se quedan, pero ya no se podrá recuperar nada de los últimos {0} días.
+5093	Borrar Todas las Notas…
+5094	Borrar Todas las Notas
+5095	¿Borrar todas las notas?
+5096	Se borrarán todas las notas sobre {0} ({1}), y también su historial. Esto no se puede deshacer.
+5097	Olvidar Todo…
+5098	Se borrará todo lo que hay en Información Guardada ({0}), y también su historial. Esto no se puede deshacer.
+5099	Se borrará todo lo aprendido de tus chats ({0}), y también su historial. Esto no se puede deshacer.
+5100	1 nota exportada → {1}
+5101	{0} notas exportadas → {1}
+5102	No hay nada nuevo en ese archivo
+5103	{0} no es un JSON válido.
+5104	{0} no contiene recuerdos.
+5105	No se pudo importar {0}: {1}
+5106	Agregado a Información Guardada: {0}
+5107	Ya está en Información Guardada: {0}
+5108	Guardado en Memoria del Proyecto: {0}
+5109	Leído de Memoria del Proyecto: {0}
+5110	Borrado de Memoria del Proyecto: {0}
+5111	Abrir Memoria
+5112	Memoria…
+5113	Notas que la IA guarda mientras trabaja aquí
+5114	borrar una nota sobre este proyecto
+5115	Antes de ese:\n{0}
+5116	Están en la barra lateral, si quieres abrir alguno.
+5117	Lo que la IA puede usar en este chat
+5118	Importar Chats…
+5119	Recupera lo que guardó Comedy Harness: chats en JSON, HTML o Markdown, un registro de razonamiento o una partida de ajedrez (PGN). Los chats que ya tienes se conservan; si existen ambas versiones, gana la más nueva.
+5120	Suelta los archivos aquí, o haz clic para elegirlos
+5121	Abrir una Partida (PGN)…
+5122	Este archivo no es una exportación de Comedy Harness (no se encontraron chats).
+5123	No se puede leer este archivo: está incompleto o fue modificado.
+5124	Este archivo contiene recuerdos, no chats. Impórtalo en Memoria.
+5125	Este archivo no tiene ninguna partida de ajedrez que se pueda leer.
+5126	La partida de este archivo tiene una jugada ilegal, así que no se puede abrir.
+5127	La partida de este archivo es demasiado larga para abrirla.
+5128	Recuperar un chat guardado como archivo: JSON, HTML, Markdown, un registro de razonamiento o una partida de ajedrez
+5129	add, y lo que hay que recordar
+5130	el archivo

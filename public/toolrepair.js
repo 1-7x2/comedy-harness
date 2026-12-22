@@ -10,6 +10,7 @@
 import { wantsPictures } from './webpics.js';
 import { undoAsked } from './undo.js';
 import { realCall } from './toolchoice.js';
+import { asksAboutMemory } from './memorykinds.js';
 
 // Other harnesses' tool names -> Comedy Harness's tools.
 export const TOOL_ALIASES = {
@@ -57,7 +58,8 @@ export const TOOL_ALIASES = {
   curl: 'http_request', http: 'http_request', api_request: 'http_request', fetch_api: 'http_request', sqlite: 'read_database', sql: 'read_database', query_database: 'read_database', db_query: 'read_database',
   pdf: 'create_pdf', export_pdf: 'create_pdf', resize_image: 'edit_image', crop_image: 'edit_image', convert_image: 'edit_image', ffmpeg: 'edit_media', trim_video: 'edit_media', edit_video: 'edit_media', edit_audio: 'edit_media',
   edit_docx: 'edit_document', edit_excel: 'edit_document', edit_spreadsheet: 'edit_document', edit_presentation: 'edit_document',
-  save_memory: 'remember', update_memory: 'remember', add_memory: 'remember', memory: 'remember', delete_memory: 'memory_forget', forget: 'memory_forget', recall: 'memory_list',
+  save_memory: 'remember', update_memory: 'remember', add_memory: 'remember', memory: 'remember', delete_memory: 'memory_forget', forget: 'memory_forget', recall: 'memory_list', list_memories: 'memory_list', read_memory: 'memory_read',
+  project_notes: 'project_memory', save_note: 'project_memory', write_memory: 'project_memory', update_project_memory: 'project_memory', save_project_memory: 'project_memory', read_project_memory: 'project_memory',
   list_automations: 'manage_automations', automations: 'manage_automations', schedule: 'schedule_task', reminder: 'schedule_task', set_reminder: 'schedule_task', automation_create: 'schedule_task',
   finish_plan: 'submit_plan', present_plan: 'submit_plan', plan_exit: 'submit_plan', submit_plan: 'exit_plan_mode', monitor_task: 'sleep_timer', wait_for: 'sleep_timer', await: 'sleep_timer', watch: 'sleep_timer',
   dev_server: 'preview_server', start_server: 'preview_server', browser: 'web_interact', browser_action: 'web_interact', screenshot: 'web_interact', notify: 'push_notification', clipboard: 'read_clipboard', get_password: 'ask_secret', request_secret: 'ask_secret',
@@ -70,7 +72,7 @@ export const ARG_ALIASES = {
   oldString: 'old_string', old_str: 'old_string', old: 'old_string', old_text: 'old_string', search: 'old_string', find: 'old_string',
   newString: 'new_string', new_str: 'new_string', new: 'new_string', new_text: 'new_string', replace: 'new_string', replacement: 'new_string',
   '-A': 'context', '-B': 'context', '-C': 'context', context_lines: 'context', lines_around: 'context', caseSensitive: 'case_sensitive', case: 'case_sensitive', output_mode: 'output', head_limit: 'limit', max_results: 'limit', name_pattern: 'pattern', include: 'glob',
-  replaceAll: 'replace_all', contents: 'content', text: 'content', data: 'content', body: 'content', code: 'content', file_text: 'content',
+  replaceAll: 'replace_all', contents: 'content', text: 'content', data: 'content', body: 'content', code: 'content', file_text: 'content', content: 'text', memory_name: 'name',
   cmd: 'command', script: 'command', commandLine: 'command', command_line: 'command', shell_command: 'command',
   query: 'pattern', regex: 'pattern', search_term: 'pattern', url_to_fetch: 'url', link: 'url', question_text: 'question',
   name: 'query', skill: 'query', topic: 'query', tool: 'query', keywords: 'query',
@@ -350,6 +352,8 @@ export const TOOL_TRIGGERS = [
   ['create_artifact', /\b(artifact|mermaid|flowchart|diagram|html (page|prototype|report|mockup))\b/i],
   ['schedule_task', /\b(every (day|morning|evening|hour|week|\d+ ?min(ute)?s?)|on a schedule|recurring|daily at)\b/i],
   ['remember', /\bremember (that|this|me|my)\b/i],
+  ['project_memory', /\bproject(?:'s)? (?:memory|memories|notes?)\b|\b(?:remember|note|keep in mind)\b[^.!?\n]{0,80}\b(?:for|in|about) this (?:project|repo(?:sitory)?|codebase|folder)\b/i],
+  ...['memory_list', 'memory_forget'].map((n) => [n, { test: asksAboutMemory }]), // "what do you know about me?", "forget that I moved" (public/memorykinds.js, in every app language)
   ['find_tool', /\b(?:what|which|list|show|all|how many)\b[^.!?\n]{0,40}\btools?\b|\btools?\b[^.!?\n]{0,20}\b(?:do you have|available|can you use)\b/i], // "what tools do you have?": the whole list (public/toollist.js)
   ['undo_changes', { test: undoAsked }], // "undo that", "put it back the way it was" (public/undo.js, every language)
   ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
@@ -388,7 +392,7 @@ export const TOOL_TRIGGERS = [
 // Short small talk on a local model gets only the web tools, so its first word comes fast (app.js lightTurn). Words that
 // clearly call for another tool keep the full set: "draw a red balloon" got no create_image, and the model pasted the
 // svg into the chat instead. said is the text in English (intentText).
-const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember']);
+const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember', 'memory_list', 'memory_forget']);
 export const wordsNeedTool = (text, said = '') => TOOL_TRIGGERS.some(([n, re]) => !LIGHT_HAS.has(n) && (re.test(text) || (!!said && re.test(said))));
 
 // A picture, a video or 3D asked for: the guides that teach how to make it look good (skills/picture-craft,

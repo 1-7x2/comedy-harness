@@ -44,10 +44,11 @@ export const COMMANDS = [
   { c: '/delete', g: 'chats', in: 't', d: 'Move a chat to Recently Deleted: /delete [id]', find: 'trash remove' },
   { c: '/fork', g: 'chats', in: 'at', d: 'Fork this chat into a new one', find: 'copy duplicate branch' },
   { c: '/copy', g: 'chats', in: 'at', d: 'Copy the last reply', find: 'clipboard' },
-  { c: '/export', also: ['/export-html'], g: 'chats', in: 'ati', d: 'Save this chat as a file: /export json (can be imported again), /export md or /export html', next: 'json, md or html', nextT: 'json, md or html, and a file name', find: 'download backup share' },
+  { c: '/export', also: ['/export-html'], g: 'chats', in: 'ati', d: 'Save this chat as a file: /export json (all of it), /export md or /export html', next: 'json, md or html', nextT: 'json, md or html, and a file name', find: 'download backup share' },
   { c: '/md', g: 'chats', in: 'at', d: 'Download this chat as Markdown', nextT: 'a file name', find: 'export save text' },
+  { c: '/import', g: 'chats', in: 'ati', d: 'Bring back a chat saved as a file: JSON, HTML, Markdown, a trace or a chess game', nextT: 'the file', find: 'open load restore backup export' },
   { c: '/trace', g: 'chats', in: 'at', d: 'How the last answer was worked out, step by step', nextT: 'save, and a file name', find: 'reasoning thinking steps debug' },
-  { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', t: 'Manage chats: /sessions [all|archived|search <query>|delete <id>|trash|restore <id>|pin <id>|unpin <id>]', next: 'all, for every chat', find: 'history previous' },
+  { c: '/sessions', g: 'chats', in: 't', d: 'List the chats in this folder', t: 'Manage chats: /sessions [all|archived|search <query>|delete <id>|trash|restore <id>|pin <id>|unpin <id>|import <file>]', next: 'all, for every chat', find: 'history previous' },
   { c: '/resume', g: 'chats', in: 't', d: 'Go on with another chat: /resume <id>', next: 'the chat’s id', need: true, find: 'continue open' },
   { c: '/help', g: 'chats', in: 'ati', d: 'Show commands', find: 'list how' },
 
@@ -105,7 +106,7 @@ export const COMMANDS = [
   // Notes and memory
   { c: '/note', also: ['/notes', '/obsidian'], g: 'notes', in: 'ati', d: 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word', next: 'the topic', find: 'write save vault', skill: true },
   { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show or choose the Obsidian vault: /vault <path|name|off>', find: 'notes folder', skill: true },
-  { c: '/memory', g: 'notes', in: 't', d: 'Manage long-term memories: /memory [search|add|delete|export|import]', find: 'remember forget export import' },
+  { c: '/memory', g: 'notes', in: 'at', d: 'What is kept from one chat to the next: /memory [saved|chats|project|history], or /memory add <text>', t: 'What is kept from one chat to the next: /memory [saved|chats|project|history], /memory add <text>, /memory help', next: 'add, and what to remember', find: 'remember forget saved info notes export import' },
   { c: '/learn', g: 'notes', in: 'ati', d: 'Save reusable lessons or SKILL.md from this session', next: 'what to look at', find: 'remember memory' },
 
   // Works by itself

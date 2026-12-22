@@ -7,7 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Versão mais recente" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Status do build" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/pt/tools.md"><img alt="Ferramentas integradas: 115" src="https://img.shields.io/badge/built--in_tools-115-ED2553?style=flat-square"></a>
+  <a href="docs/pt/tools.md"><img alt="Ferramentas integradas: 116" src="https://img.shields.io/badge/built--in_tools-116-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -74,6 +74,7 @@ O trabalho em equipe está sempre ativo: subagentes auxiliares trabalham ao mesm
 
 - **Ferramentas integradas**: [REA](docs/pt/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/pt/tools.md#codegraph-built-in-a-map-of-the-projects-code), [servidores MCP](docs/pt/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), uma [aba Navegador](docs/pt/tools.md#the-browser-tab-shared-with-the-ai) que você compartilha com a IA, [uso do computador](docs/pt/tools.md#computer-use-the-ai-works-on-your-windows-desktop) e um [estúdio de mídia](docs/pt/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) para imagens, sons, vídeos e 3D
 - **Plugins ocultos** para todos os modelos: [visão integrada](docs/pt/plugins.md#hidden-plugin-built-in-vision), [o seletor de cores](docs/pt/plugins.md#hidden-plugin-the-colour-picker), [quadros de vídeo](docs/pt/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [audição](docs/pt/plugins.md#hidden-plugin-hearing) e [trocadilhos e piadas](docs/pt/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Memória** em três partes, cada uma com seu interruptor: [Informações Salvas, Das Conversas e Memória do Projeto](docs/pt/features.md#memory)
 - **Projetos**: [ambientes Local, Git Worktree, SSH e WSL](docs/pt/git.md#environments-local-git-worktree-ssh-and-wsl), [Git e GitHub](docs/pt/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) com pull requests, issues, Actions e Acompanhamento de PR, e [notas do Obsidian](docs/pt/features.md#obsidian-notes)
 - **Cuidadosa por padrão**: [os arquivos Markdown do projeto lidos primeiro](docs/pt/agents.md#rules-files), [sua própria branch, todos os testes, uma pergunta antes de um pull request e o resultado da CI depois](docs/pt/git.md#the-ais-own-branch-tests-and-pull-requests), [um temporizador enquanto espera](docs/pt/agents.md#waiting-with-a-timer) e [um rastro de raciocínio em cada resposta](docs/pt/agents.md#the-reasoning-loop-and-its-trace), com qualquer modelo
 - **Segurança**: [presets de permissão, limites rígidos e o Sandbox](docs/pt/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [regras de trabalho honesto](docs/pt/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (sem trapacear nos testes) e [desfazer as alterações de arquivos da IA](docs/pt/agents.md#undo-the-ais-file-changes)

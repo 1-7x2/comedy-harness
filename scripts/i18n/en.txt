@@ -337,7 +337,7 @@
 334	Searched the web for “{0}”
 335	No results.{0}
 336	Search failed: {0}
-337	Your previous chat was **{0}** ({1}): you asked “{2}”.{3}\n\nThey’re in the sidebar under Chats if you want to open one.
+337	Your previous chat was **{0}** ({1}): you asked “{2}”.
 338	Looked through earlier chats
 339	Yes: Comedy Harness lets me look through your earlier chats.
 340	Didn’t know “{0}”, so searched the web for “{1}”
@@ -781,7 +781,7 @@
 779	Save COMEDY.md
 780	Installed · {0}
 781	Not Installed
-782	Built in. Every AI finds REA’s {0} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.
+782	Built-in. Every AI finds REA’s {0} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.
 783	Install REA to give every AI its reverse-engineering tools: run
 784	in a terminal, then reload its tools here.
 785	Reverse Engineer Anything (REA)
@@ -790,7 +790,7 @@
 788	project .mcp.json
 789	added by an AI
 790	added here
-791	Built in: {0} tools as rea_*. See the REA tab.
+791	Built-in: {0} tools as rea_*. See the REA tab.
 792	Connected · {0} tools
 793	Ready · {0} tools (starts when an AI uses it)
 794	Starting…
@@ -1239,7 +1239,7 @@
 1239	Edits stay inside the project; external paths, downloads & commands ask.
 1240	Effort
 1241	) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_<server>_<tool> and ask before they run, except in Turbo.
-1242	Reverse Engineer Anything {0}, built in
+1242	Reverse Engineer Anything {0}, built-in
 1243	**Heads.**
 1244	**Tails.**
 1245	Tails
@@ -3914,7 +3914,7 @@
 3985	a tag
 3986	Hide this chat from the lists without deleting it
 3987	Bring an archived chat back into the lists
-3988	Save this chat as a file: /export json (can be imported again), /export md or /export html
+3988	Save this chat as a file: /export json (all of it), /export md or /export html
 3989	json, md or html
 3990	How the last answer was worked out, step by step
 3991	List the chats in this folder
@@ -4376,8 +4376,8 @@
 4452	Part of Comedy Harness
 4453	1 tool
 4454	{0} tools
-4455	This server isn’t running, so its tools can’t be listed. The MCP tab connects it.
-4456	Built In
+4455	This server isn’t running, so its tools can’t be listed. Connect it in Customizations, in the MCP tab.
+4456	Built-In
 4457	not here
 4458	loads when needed
 4459	Commands and Code
@@ -4797,7 +4797,7 @@
 4874	Search chats by words or #tag: /search <query>
 4875	Move a chat to Recently Deleted: /delete [id]
 4876	Manage saved API keys: /keys, /keys add <provider>, /keys remove <provider>
-4877	Manage long-term memories: /memory [search|add|delete|export|import]
+4877	What is kept from one chat to the next: /memory [saved|chats|project|history], or /memory add <text>
 4878	an earlier chat around message {0}
 4879	an earlier chat
 4880	Encrypted with Windows (DPAPI) so it only opens on this PC, in a file only you, SYSTEM (the runner service) and administrators can read.
@@ -4924,3 +4924,130 @@
 5001	{0} still answers. Another program may have started it again: stop it there.
 5002	This model server isn’t running any more.
 5003	Couldn’t stop {0}. Stop it in its own window.
+5004	Saved Info
+5005	From Chats
+5006	Project Memory
+5007	Saved Info ({0})
+5008	From Chats ({0})
+5009	Project Memory ({0})
+5010	What is kept from one chat to the next. What you say in a chat stays in that chat’s own context, which works with all of this turned off.
+5011	What every chat should know, word for word as you wrote it. The AI adds something only when you ask it to remember it.
+5012	What was learned about you in your chats. Used when it fits, and deleted with its chats unless you changed or pinned it.
+5013	Notes the AI keeps while it works in a folder or Git repository, for later chats there. The terminal and your editors use the same ones.
+5014	Turned off: no chat gets anything from it, and nothing is added.
+5015	What was added, changed and deleted in the last {0} days. What was changed or deleted can be put back.
+5016	About You
+5017	Preferences
+5018	Topics You Come Back To
+5019	Ways of Working
+5020	Decisions and Facts
+5021	Where Things Are
+5022	Lessons
+5023	by you
+5024	by the AI
+5025	you asked the AI to keep it
+5026	from your chats
+5027	from what you said in a chat
+5028	learned from your chats
+5029	by the daily tidying
+5030	by Auto-Dream
+5031	its chat was deleted
+5032	from a file
+5033	by an update of Comedy Harness
+5034	put back
+5035	Write something first.
+5036	That is {0} characters long, and one entry holds {1}.
+5037	That is in there already.
+5038	It is full: it holds {0} entries.
+5039	Saved Info is full: together its entries hold {0} characters.
+5040	That looks like a password, a key or a token. Memory never holds those.
+5041	It isn’t there any more.
+5042	Give the note a name.
+5043	There is a note with that name already.
+5044	Open a chat in a project folder first.
+5045	That didn’t work: {0}
+5046	{0} of {1} characters used
+5047	{0} of {1} characters
+5048	Learning from chats is on.
+5049	Learning from chats is off.
+5050	Kept as files on this PC.
+5051	From:
+5052	Nothing here yet. Add what every chat should know, or tell the AI “remember that…”.
+5053	Nothing learned yet. This fills up as you chat, while learning is on.
+5054	No notes about {0} yet. The AI writes them as it works, and you can add your own.
+5055	This chat has no project folder. Notes are kept for chats in a folder or Git repository.
+5056	Nothing changed in the last {0} days
+5057	Use in Chats
+5058	Turned off, it stays here and no chat gets it.
+5059	Always Include
+5060	In every chat, not only when it fits what you ask. It also stays when its chats are deleted.
+5061	Put Back
+5062	Put back: {0}
+5063	Before
+5064	After
+5065	How It Learns
+5066	Learn from Chats
+5067	Keeps lasting things you say about yourself: right after a reply, and every few hours from the chats that changed, while nothing runs. Questions and one-off tasks are never kept. It asks your chat’s own model, and one on this PC only while it is loaded.
+5068	Tidy Once a Day
+5069	A model merges what says the same thing and drops what is out of date.
+5070	Consolidate While Idle (Auto-Dream)
+5071	Last read your chats {0}.
+5072	1 chat has something new to read.
+5073	{0} chats have something new to read.
+5074	Learn Now
+5075	Reads what is new in your chats, with the model you use now.
+5076	Reading…
+5077	Read your chats: {0} new, {1} updated
+5078	Nothing new about you in your chats.
+5079	It is reading your chats already.
+5080	What should every chat know?
+5081	I’m a teacher. Keep answers short and use metric units.
+5082	In One Line
+5083	What is in it, and when it matters
+5084	Add…
+5085	Search
+5086	Add notes from a file or Markdown files. Nothing you have is removed.
+5087	Save this project’s notes to a file.
+5088	Save Saved Info and From Chats to one file.
+5089	Clear History…
+5090	Clear History
+5091	Clear the history?
+5092	Your memories stay, but nothing from the last {0} days can be put back any more.
+5093	Delete All Notes…
+5094	Delete All Notes
+5095	Delete all notes?
+5096	All notes about {0} ({1}) will be deleted, and their history too. This can’t be undone.
+5097	Forget Everything…
+5098	Everything in Saved Info ({0}) will be deleted, and its history too. This can’t be undone.
+5099	Everything learned from your chats ({0}) will be deleted, and its history too. This can’t be undone.
+5100	Exported 1 note → {1}
+5101	Exported {0} notes → {1}
+5102	Nothing new in that file
+5103	{0} isn’t valid JSON.
+5104	{0} has no memories in it.
+5105	Couldn’t import {0}: {1}
+5106	Added to Saved Info: {0}
+5107	In Saved Info already: {0}
+5108	Saved to Project Memory: {0}
+5109	Read from Project Memory: {0}
+5110	Deleted from Project Memory: {0}
+5111	Open Memory
+5112	Memory…
+5113	Notes the AI saves while working here
+5114	delete a note about this project
+5115	Before that:\n{0}
+5116	They’re in the sidebar if you want to open one.
+5117	What the AI can use in this chat
+5118	Import Chats…
+5119	Brings back what Comedy Harness saved: chats as JSON, HTML or Markdown, a reasoning trace, or a chess game (PGN). Chats you already have are kept; if both versions exist, the newer one wins.
+5120	Drop the files here, or click to choose
+5121	Open a Game (PGN)…
+5122	This file isn’t a Comedy Harness export (no chats found).
+5123	This file can’t be read: it isn’t whole, or it was changed.
+5124	This file has memories in it, not chats. Import it in Memory.
+5125	This file has no chess game that can be read.
+5126	The game in this file has a move that isn’t legal, so it can’t be opened.
+5127	The game in this file is too long to open.
+5128	Bring back a chat saved as a file: JSON, HTML, Markdown, a trace or a chess game
+5129	add, and what to remember
+5130	the file

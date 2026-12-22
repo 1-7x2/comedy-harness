@@ -10,6 +10,7 @@ const TOOL_ICONS = {
   search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat: 'file', read_chat_notes: 'note',
   inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
   move_file: 'arrow-right', copy_file: 'copy', delete_file: 'trash', rename_symbol: 'pencil', edit_document: 'file', create_pdf: 'file', edit_image: 'image', edit_media: 'film', read_database: 'table', http_request: 'globe', ask_secret: 'lock', manage_automations: 'clock',
+  remember: 'brain', memory_write: 'brain', memory_list: 'brain', memory_read: 'brain', memory_forget: 'brain', project_memory: 'brain',
 };
 export const toolIcon = (name) => TOOL_ICONS[name] || (name.startsWith('rea_') ? 'cpu' : name.startsWith('mcp_') || name === 'manage_mcp' ? 'layers' : 'sliders');
 
@@ -22,7 +23,7 @@ const WANTS = {
   create_presentation: 'save a PowerPoint file', create_document: 'save a Word file', create_spreadsheet: 'save an Excel file', read_image_text: 'read an image file', detect_palette: 'read an image file', look_at_image: 'look at an image file', pick_color: 'pick colors from an image file',
   move_file: 'move a file or folder', copy_file: 'copy a file or folder', delete_file: 'delete a file or folder', rename_symbol: 'rename something everywhere in the code',
   create_pdf: 'save a PDF', edit_image: 'change a picture', read_database: 'look into a database file',
-  remember: 'change a memory', memory_write: 'change a memory', memory_forget: 'delete a memory', enter_worktree: 'work in a separate Git worktree',
+  remember: 'change a memory', memory_write: 'change a memory', memory_forget: 'delete a memory', project_memory: 'delete a note about this project', enter_worktree: 'work in a separate Git worktree',
 };
 const AUTOMATION_WANTS = { change: 'change an automation', pause: 'pause an automation', resume: 'turn an automation back on', run: 'run an automation now', delete: 'delete an automation', remove: 'delete an automation' };
 export function wantsTo(name, args = {}, mcp = null) {

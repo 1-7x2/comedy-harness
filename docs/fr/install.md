@@ -88,7 +88,7 @@ Chaque OS dispose d’un script facultatif de programme d’installation autonom
 2. Copiez ce fichier sur l’autre appareil (clé USB, e-mail, stockage cloud…).
 3. Sur l’autre appareil : **⇅ Importer / Exporter → Importer**, puis déposez-y le fichier.
 
-L’importation ne supprime jamais rien. Si une discussion existe sur les deux appareils, la copie la plus récente l’emporte. Si le dossier de travail d’une discussion n’existe pas sur le nouvel appareil, la pastille du dossier devient jaune ; cliquez dessus pour choisir un autre dossier.
+L’importation ne supprime jamais rien. Si une discussion existe sur les deux appareils, la copie la plus récente l’emporte. Si le dossier de travail d’une discussion n’existe pas sur le nouvel appareil, la pastille du dossier devient jaune ; cliquez dessus pour choisir un autre dossier. Une discussion enregistrée en HTML ou en Markdown s’importe de la même façon.
 
 <a id="where-things-live"></a>
 

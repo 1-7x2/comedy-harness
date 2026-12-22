@@ -2,6 +2,7 @@
 // terminal (CLI_TOOL_DEFS in cli.js) and code mode (lib/codemode.js) all read them here, so none of them can promise
 // something the others don't. (find_files and search_files are also written out in app.js, and search_chats there and in cli.js, word for word the same.)
 import { EVERY_HELP } from './automationtool.js';
+import { PROJECT_MEMORY_DESCRIPTION, PROJECT_MEMORY_PARAMS } from './memorykinds.js';
 
 const text = (description) => (description ? { type: 'string', description } : { type: 'string' }); const whole = (description) => ({ type: 'integer', description }); const yes = (description) => ({ type: 'boolean', description });
 const pick = (list, description) => ({ type: 'string', enum: list, ...(description ? { description } : {}) }); const many = (items, description) => ({ type: 'array', items, ...(description ? { description } : {}) });
@@ -57,9 +58,10 @@ export const CORE = {
     until: text('A regular expression for what to wait for'), command: text(), path: text(), task_id: text(), timeout_seconds: { type: 'integer' }, interval_seconds: { type: 'integer' } }, ['until']),
   schedule_wakeup: tool('Older name: schedule_task with this_chat does this. Continue this chat later by yourself: Comedy Harness runs your note as the next message at that time, in this chat, with no one watching (anything that needs approval is answered no).', {
     minutes: whole('How long from now (1 to 10080)'), note: text('What to do then, as a message to yourself') }, ['minutes', 'note']),
-  memory_list: tool("List the long-term memories this chat sees (for every project, and this project's own), with their ids.", { scope: pick(['all', 'global', 'project']) }),
-  memory_read: tool('Read one long-term memory by id, with when and by whom it was saved.', { id: text() }, ['id']),
-  memory_forget: tool('Delete one long-term memory by id (when it is wrong or out of date).', { id: text() }, ['id']),
+  memory_list: tool("List what is remembered, each kind under its own heading, with ids: Saved Info (the user's own words), what was learned from their chats, and this project's notes.", { scope: pick(['all', 'saved', 'global', 'project'], 'global: Saved Info and from chats. Default: all') }),
+  memory_read: tool('Read one memory by id (or one of this project\'s notes by name), with when and by whom it was saved.', { id: text() }, ['id']),
+  memory_forget: tool('Delete one memory by id (or one of this project\'s notes by name): when it is wrong or out of date, or the user asks. Saved Info goes only when their latest message asks for it.', { id: text() }, ['id']),
+  project_memory: { description: PROJECT_MEMORY_DESCRIPTION, parameters: PROJECT_MEMORY_PARAMS },
   // (what these three say of themselves is in public/turnend.js and where they are made)
   search_chats: { description: '', parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
   read_chat: { description: '', parameters: { type: 'object', properties: { chat: { type: 'string', description: 'Chat id from search_chats' }, at: { type: 'integer', description: 'Message number to read around (from search_chats)' }, before: { type: 'integer', description: 'Messages before it (default 3)' }, after: { type: 'integer', description: 'Messages after it (default 6)' }, offset: { type: 'integer', description: 'Without at: first message number (default 1)' }, limit: { type: 'integer', description: 'Without at: how many messages (default 20)' } }, required: ['chat'] } },
@@ -75,7 +77,7 @@ export const PICTURE_FILES = {
 };
 // remember saves a memory or, with an id, rewrites one; what it says of itself is in public/memory.js. (memory_write: its
 // older name.)
-export const REMEMBER_PARAMS = { type: 'object', properties: { text: text('One short sentence'), id: text('To rewrite this memory instead of adding one (ids: memory_list)'), category: pick(MEMORY_KINDS), scope: pick(['global', 'project'], 'project: only for chats in this working folder. Default: global (project for category project)') }, required: ['text'] };
+export const REMEMBER_PARAMS = { type: 'object', properties: { text: text('One short sentence'), id: text('To rewrite this memory instead of adding one (ids: memory_list)'), category: pick(MEMORY_KINDS), scope: pick(['saved', 'global', 'project'], 'saved: Saved Info, when the user asks you to remember something: text is their own words, copied from their latest message. global: what you learned about them yourself. project: a note about this project. Leave it out when unsure') }, required: ['text'] };
 
 // A tool's settings in one line, for find_tool and code mode: name: type (choices), with ? for what may be left out.
 export const paramList = (def) => { const p = def?.parameters || {}; const must = new Set(p.required || []); return Object.entries(p.properties || {}).map(([k, v]) => `${k}${must.has(k) ? '' : '?'}: ${[].concat(v.type || 'any').join(' or ')}${v.enum ? ` (${v.enum.join('|')})` : ''}`).join(', '); };

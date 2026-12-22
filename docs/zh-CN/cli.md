@@ -44,7 +44,7 @@
 
 要查看包含所有命令、其他名称以及各自可用位置（应用、终端或 IDE）的完整表格，请见[斜杠命令](commands.md)。
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`，以及 `!command`（见 [`!command`、标签、分支、交接和导出](#command-tags-branches-handoff-and-export)）
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/memory …` `/import …` `/tools …` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`，以及 `!command`（见 [`!command`、标签、分支、交接和导出](#command-tags-branches-handoff-and-export)）
 
 应用中还有：
 
@@ -66,7 +66,7 @@
 - **分支。** `/edit <prompt>` 替换你最后一条消息，`/retry` 把最后一条回复再问一遍；较早的版本会保留为一个分支，而不是被丢弃。`/tree` 列出分支，`/tree <n>` 切换到某一个，`/tree summarize <n>` 让模型总结一个分支，并把摘要带入你所在的那一个（`public/sessiontree.js`）。在应用中，`/tree` 打开这些分支，带有 **切换到分支** 和 **总结到此分支**，编辑和重试会把较早的版本保留为分支（消息上的 ‹ ›）。在终端里创建了分支的聊天，会在它当前的分支上打开，并保留其他分支。
 - **`/handoff <next goal>`** 从这个聊天开始一个新聊天：会显示一份重点突出的草稿（被要求做什么、关键决定、触及的文件、运行过的命令、失败的步骤、停在哪里，以及有模型时附上一段简短的模型摘要），你说是之后，它就成为与旧聊天关联的新聊天的第一条消息（`handoffFrom`）。在应用中，这份草稿会在一个窗口中打开供你编辑，带有模型摘要（默认开启；取消勾选可以跳过模型调用），**开始新聊天** 会把它发出去。
 - **`/compact <focus>`** 折叠对话并说明要保留什么：`/compact keep the API decisions`。应用和 CLI 都适用。
-- **导出。** `GET /api/export?format=json|html|md`（用 `&ids=<chat>,<chat>` 导出部分聊天，用 `&sanitize=1` 先遮盖密钥和个人路径）给出可导入的 JSON、一个离线的 HTML 页面，或者 Markdown。在终端中，`/export-html [file] [--sanitize]` 把当前聊天保存为那个 HTML 页面（`lib/exporthtml.js`）。在应用中，**⇅ 导入 / 导出 → 导出** 有一个 **格式**（JSON、HTML 或 Markdown）和 **遮盖密钥和个人路径**（默认勾选），`/export html redact`（或 `md`、`json`）会对当前打开的聊天执行它。
+- **导出。** `GET /api/export?format=json|html|md`（用 `&ids=<chat>,<chat>` 导出部分聊天，用 `&sanitize=1` 先遮盖密钥和个人路径）给出可导入的 JSON、一个离线的 HTML 页面，或者 Markdown。在终端中，`/export-html [file] [--sanitize]` 把当前聊天保存为那个 HTML 页面（`lib/exporthtml.js`）。在应用中，**⇅ 导入 / 导出 → 导出** 有一个 **格式**（JSON、HTML 或 Markdown）和 **遮盖密钥和个人路径**（默认勾选），`/export html redact`（或 `md`、`json`）会对当前打开的聊天执行它。**导入** 会把这些文件都读回来：**⇅ 导入 / 导出 → 导入**、终端中的 `/import <file>`，或 `comedy sessions import <file>`（`lib/chatimport.js`）。推理轨迹（`.jsonl`）和国际象棋对局（`.pgn`）也可以。只有 JSON 包含聊天的全部内容；从其他文件中恢复的是它们所显示的内容。
 
 ---
 
