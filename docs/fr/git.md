@@ -62,7 +62,7 @@ L’encadré Git du panneau Fichiers et la fenêtre GitHub (`public/gitpane.js`,
 - **Les outils de l’IA**, pour tous les modèles :
   - `github_prs` : `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
   - `github_issues` : `list`, `get`, `create`, `update`, `comment`.
-  - `github_checks` : `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_checks` : `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`, `wait`.
   - `github_watch_pr` : `watch`, `unwatch`, `status`, `check_now`, avec `auto_fix` et `auto_archive`.
   - `github_repos` : `list`, `search`, `clone`.
 
@@ -79,6 +79,7 @@ Comedy Harness impose ces règles à tous les modèles dans le code, dans l’ap
 - **Renommez-la quand vous voulez.** La branche s’affiche dans la zone de message : cliquez dessus pour la renommer ou passer à une autre. Avant un push ou une pull request, l’IA doit elle-même lui donner un nom adapté (`rename_branch`).
 - **Toute la suite de tests d’abord.** `git commit` et les pull requests attendent que toute la suite (`npm test`, `pytest`, `cargo test`…) soit passée sur exactement ce contenu. Un seul fichier de test, ou une exécution d’avant la dernière modification, ne compte pas. Si elle échoue pour une autre raison, l’IA vous demande, et « commit quand même » laisse passer.
 - **Ensuite elle vous demande.** Après un travail qui a modifié un dépôt avec un distant : ouvrir une pull request, commiter seulement, ou pas maintenant.
+- **Puis elle attend la CI.** Après un push, une pull request ou une fusion, l’IA attend les vérifications avant de terminer, sans qu’on le lui demande, sur GitHub, GitLab et Gitea. La ligne au-dessus de la zone de message indique combien sont terminées ; **Ne Plus Attendre**, un message de votre part ou « n’attends pas la CI » met fin à l’attente, tout comme une heure écoulée. Une vérification échouée arrive avec la fin de son journal. Si une vérification a été arrêtée sans erreur, par exemple parce qu’aucune machine macOS n’est jamais venue, l’IA regarde la cause et la relance une fois. Si elle s’arrête encore, ou si une personne l’a arrêtée, la réponse dit pourquoi il n’y a pas de résultat, ce que l’IA a fait et ce que vous pouvez faire. Un projet sans CI n’est pas attendu (`lib/ciwait.js`, `public/ciresult.js`).
 
 Vos propres commits et pushs ne sont jamais retenus.
 

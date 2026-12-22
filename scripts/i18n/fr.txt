@@ -4894,3 +4894,19 @@
 4985	{0} pages
 4986	1 modification
 4987	{0} modifications
+4988	Glissez pour déplacer
+4989	En attente de la CI
+4990	{0} vérifications sur {1} terminées
+4991	aucune vérification n’a encore démarré
+4992	Ne Plus Attendre
+4993	La CI a échoué. Voir {0}
+4994	La CI est encore en cours. Voir {0}
+4995	Il n’y a pas de résultat de CI : elle a été arrêtée, et pas à cause d’une erreur dans le code. Voir {0}
+4996	Arrêter {0} ?
+4997	Ses modèles quittent la mémoire, et les discussions qui les utilisent ne peuvent plus répondre. Comedy Harness ne sait pas comment redémarrer ce serveur : vous le démarrez vous-même.
+4998	Arrêt…
+4999	{1} exécute {0}. Arrêtez-le là-bas.
+5000	Impossible de savoir quel programme exécute {0}. Arrêtez-le dans sa propre fenêtre.
+5001	{0} répond encore. Un autre programme l’a peut-être redémarré : arrêtez-le là-bas.
+5002	Ce serveur de modèles ne tourne plus.
+5003	Impossible d’arrêter {0}. Arrêtez-le dans sa propre fenêtre.

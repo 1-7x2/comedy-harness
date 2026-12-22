@@ -39,7 +39,7 @@ export function openBlockCascade() {
   if (!g || g.over) g = newGame();
   el = document.createElement('section');
   el.id = 'block-cascade'; el.className = 'block-cascade'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Block Cascade'); el.tabIndex = -1;
-  el.innerHTML = `<header class="bc-head"><b class="notranslate">Block Cascade</b><span class="spacer"></span>
+  el.innerHTML = `<header class="bc-head"><b class="notranslate">Block Cascade</b><span class="bc-hint">${host.esc(T('Drag to move'))}</span><span class="spacer"></span>
       <button class="icon-btn bc-ib" type="button" data-bc="pause"></button><button class="icon-btn bc-ib" type="button" data-bc="close" title="${host.esc(T('Close (Esc)'))}" aria-label="${host.esc(T('Close (Esc)'))}">${ic('x')}</button></header>
     <div class="bc-body"><div class="bc-well"><canvas class="bc-board" aria-hidden="true"></canvas><div class="bc-note hidden" role="status"></div></div>
       <div class="bc-side"><span class="bc-l">${host.esc(T('Up Next'))}</span><canvas class="bc-next" aria-hidden="true"></canvas><span class="bc-l">${host.esc(T('Kept'))}</span><canvas class="bc-kept" aria-hidden="true"></canvas>
@@ -48,7 +48,7 @@ export function openBlockCascade() {
   document.body.append(el);
   el.addEventListener('keydown', onKey);
   el.addEventListener('focusout', (e) => { if (el && !note && !el.contains(e.relatedTarget)) pause('paused'); });
-  el.addEventListener('click', (e) => { const b = e.target.closest('[data-bc]'); if (!b) return; if (b.dataset.bc === 'close') closeBlockCascade(); else if (b.dataset.bc === 'new') { g = newGame(); go(); } else if (note) go(); else pause('paused'); });
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-bc]'); if (!b) return; if (b.dataset.bc === 'close') closeBlockCascade(); else if (note) go(); else pause('paused'); });
   drag(el.querySelector('.bc-head')); touch($('.bc-well'));
   document.addEventListener('visibilitychange', onHide); window.addEventListener('resize', onSize);
   chat = host.chat(); told = host.status(chat); document.getElementById('block-cascade-btn')?.setAttribute('aria-pressed', 'true');
@@ -76,7 +76,9 @@ function watch() { // the reply is ready, or the AI asks something: the game wai
     if (st === 'ask') pause('ask'); else if (st === 'idle' && was !== 'idle') pause('ready');
   }, 300);
 }
-function go() { note = null; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); paint(); focus(); }
+// The window is chosen first, while the game still counts as paused: the button that was clicked goes away with the note, and
+// a button that goes away while it is chosen looks like a click elsewhere, which pauses (Keep Playing did, 2026-12-22).
+function go() { if (g.over) g = newGame(); focus(); note = null; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); paint(); }
 function pause(why) { note = why; cancelAnimationFrame(raf); paint(); }
 function frame(t) {
   if (!el || note) return;
@@ -92,7 +94,7 @@ function onKey(e) {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === 'Escape') { e.preventDefault(); closeBlockCascade(); return; }
   if (e.target.closest('button') && (k === ' ' || k === 'Enter')) return; // the button's own
-  if (k === 'p') { e.preventDefault(); if (e.repeat) return; if (g.over) g = newGame(); if (note) go(); else pause('paused'); return; }
+  if (k === 'p') { e.preventDefault(); if (e.repeat) return; if (note) go(); else pause('paused'); return; }
   if (note) return;
   const once = { ' ': () => drop(g), ArrowUp: () => rotate(g, 1), x: () => rotate(g, 1), z: () => rotate(g, -1), c: () => keep(g), Shift: () => keep(g) }[k];
   const often = { ArrowLeft: () => move(g, -1), ArrowRight: () => move(g, 1), ArrowDown: () => down(g) }[k];
@@ -101,10 +103,11 @@ function onKey(e) {
   (once || often)();
   if (g.over) { keepBest(); pause('over'); } else paint();
 }
-// By touch: a tap turns it, a finger to the side or down moves it, a quick one down drops it.
+// By touch: a tap turns it, a finger to the side or down moves it, a quick one down drops it. A paused game stays paused:
+// only its button (or P) goes on.
 function touch(well) {
   let at = null;
-  well.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; e.preventDefault(); if (note) { if (note !== 'over') go(); return; } focus(); if (e.pointerType !== 'mouse') { at = { x: e.clientX, y: e.clientY, t: e.timeStamp, y0: e.clientY, moved: false }; well.setPointerCapture(e.pointerId); } });
+  well.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; e.preventDefault(); if (note) return; focus(); if (e.pointerType !== 'mouse') { at = { x: e.clientX, y: e.clientY, t: e.timeStamp, y0: e.clientY, moved: false }; well.setPointerCapture(e.pointerId); } });
   well.addEventListener('pointermove', (e) => {
     if (!at || note) return;
     while (Math.abs(e.clientX - at.x) >= CELL) { const d = Math.sign(e.clientX - at.x); move(g, d); at.x += d * CELL; at.moved = true; }
@@ -157,18 +160,20 @@ function paint() {
   const box = $('.bc-note'); if (box.dataset.why === (note || '')) return;
   box.dataset.why = note || ''; box.classList.toggle('hidden', !note);
   const say = { paused: T('Paused'), over: T('Game Over'), ready: T('The reply is ready'), ask: T('The AI is waiting for you') }[note] || '';
-  box.innerHTML = note ? `<b>${esc(say)}</b><button class="btn small primary" type="button" data-bc="${note === 'over' ? 'new' : 'pause'}">${esc(note === 'over' ? T('Play Again') : T('Keep Playing'))}</button>${note === 'ready' || note === 'ask' ? `<button class="btn small" type="button" data-bc="close">${esc(T('Back to the Chat'))}</button>` : ''}` : '';
+  box.innerHTML = note ? `<b>${esc(say)}</b><button class="btn small primary" type="button" data-bc="pause">${esc(note === 'over' ? T('Play Again') : T('Keep Playing'))}</button>${note === 'ready' || note === 'ask' ? `<button class="btn small" type="button" data-bc="close">${esc(T('Back to the Chat'))}</button>` : ''}` : '';
 }
+// It stays below the top bar: in the desktop app that is the window's title bar, with its own buttons at the right.
+const roof = () => Math.max(0, ...['topbar', 'win-ctl'].map((id) => document.getElementById(id)?.getBoundingClientRect().bottom || 0)) + 8;
 // Smaller cells in a low window, so the whole board is always there.
-const cellSize = () => Math.max(12, Math.min(CELL, Math.floor((window.innerHeight - 130) / ROWS)));
+const cellSize = () => Math.max(12, Math.min(CELL, Math.floor((window.innerHeight - roof() - 98) / ROWS)));
 
 // ---- where it is: at the bottom right over the chat, or where it was moved to
 function onSize() {
   if (!el) return; paint();
   const w = el.offsetWidth; const h = el.offsetHeight; const d = dpr(); const snap = (v) => Math.round(v * d) / d;
   const bar = document.getElementById('composer-wrap')?.getBoundingClientRect(); const col = document.getElementById('chat-col')?.getBoundingClientRect();
-  const x = place ? place.x : (col ? col.right : window.innerWidth) - w - 16; const y = place ? place.y : Math.max(8, (bar ? bar.top : window.innerHeight) - h - 8);
-  el.style.left = `${snap(Math.max(8, Math.min(x, window.innerWidth - w - 8)))}px`; el.style.top = `${snap(Math.max(8, Math.min(y, window.innerHeight - h - 8)))}px`;
+  const x = place ? place.x : (col ? col.right : window.innerWidth) - w - 16; const y = place ? place.y : (bar ? bar.top : window.innerHeight) - h - 8;
+  el.style.left = `${snap(Math.max(8, Math.min(x, window.innerWidth - w - 8)))}px`; el.style.top = `${snap(Math.max(roof(), Math.min(y, window.innerHeight - h - 8)))}px`;
 }
 function drag(head) {
   let at = null;

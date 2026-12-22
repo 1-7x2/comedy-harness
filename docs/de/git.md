@@ -62,7 +62,7 @@ Die Git-Box im Dateibereich und das GitHub-Fenster (`public/gitpane.js`, `lib/gi
 - **Die Werkzeuge der KI**, für jedes Modell:
   - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
   - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
-  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`, `wait`.
   - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, mit `auto_fix` und `auto_archive`.
   - `github_repos`: `list`, `search`, `clone`.
 
@@ -79,6 +79,7 @@ Comedy Harness setzt diese Regeln für jedes Modell im Code durch, in der App un
 - **Jederzeit umbenennen.** Der Branch steht im Nachrichtenfeld: Klick darauf, um ihn umzubenennen oder zu einem anderen zu wechseln. Vor einem Push oder Pull Request muss die KI ihm selbst einen passenden Namen geben (`rename_branch`).
 - **Erst die ganze Testsuite.** `git commit` und Pull Requests warten, bis die gesamte Suite (`npm test`, `pytest`, `cargo test`…) mit genau diesem Inhalt bestanden hat. Eine einzelne Testdatei oder ein Lauf vor der letzten Änderung zählt nicht. Schlägt sie aus einem anderen Grund fehl, fragt die KI dich, und „trotzdem committen“ lässt es durch.
 - **Dann fragt sie dich.** Nach einer Arbeit, die ein Repository mit Remote geändert hat: Pull Request öffnen, nur committen oder nicht jetzt.
+- **Dann wartet sie auf CI.** Nach einem Push, einem Pull Request oder einem Merge wartet die KI von selbst auf die Prüfungen, bevor sie fertig ist, bei GitHub, GitLab und Gitea. Die Zeile über dem Nachrichtenfeld zeigt, wie viele erledigt sind; **Nicht Mehr Warten**, eine Nachricht von dir oder „warte nicht auf CI“ beendet das Warten, ebenso eine Stunde. Eine fehlgeschlagene Prüfung kommt mit dem Ende ihres Logs. Wurde eine Prüfung ohne Fehler gestoppt, zum Beispiel weil nie ein macOS-Rechner kam, sieht sich die KI die Ursache an und startet sie einmal neu. Stoppt sie wieder oder hat ein Mensch sie gestoppt, steht in der Antwort, warum es kein Ergebnis gibt, was die KI getan hat und was du jetzt tun kannst. Bei einem Projekt ohne CI wird nicht gewartet (`lib/ciwait.js`, `public/ciresult.js`).
 
 Deine eigenen Commits und Pushes werden nie aufgehalten.
 

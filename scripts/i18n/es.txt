@@ -4893,3 +4893,19 @@
 4985	{0} páginas
 4986	1 cambio
 4987	{0} cambios
+4988	Arrastra para mover
+4989	Esperando a CI
+4990	{0} de {1} comprobaciones hechas
+4991	aún no ha empezado ninguna comprobación
+4992	Dejar de Esperar
+4993	CI falló. Consulta {0}
+4994	CI sigue en marcha. Consulta {0}
+4995	No hay resultado de CI: se detuvo, y no por un error en el código. Consulta {0}
+4996	¿Detener {0}?
+4997	Sus modelos salen de la memoria y los chats que los usan no pueden responder. Comedy Harness no sabe cómo volver a iniciar este servidor, así que tendrás que iniciarlo tú.
+4998	Deteniendo…
+4999	{1} ejecuta {0}. Detenlo allí.
+5000	No se pudo saber qué programa ejecuta {0}. Detenlo en su propia ventana.
+5001	{0} sigue respondiendo. Puede que otro programa lo haya iniciado de nuevo: detenlo allí.
+5002	Este servidor de modelos ya no está en marcha.
+5003	No se pudo detener {0}. Detenlo en su propia ventana.

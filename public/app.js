@@ -43,6 +43,7 @@ import { bootPart, bootGone } from '/boot.js';
 import { branchOf, refreshBranch, forgetBranch, chipTitle, openBranchMenu } from '/branchchip.js';
 import { mountSleepBar, wake } from '/sleepbar.js';
 import { prAskDue, prQuestion } from '/prflow.js';
+import { isCiWait } from '/ciresult.js';
 import { traceOf, traceSummary, renderTrace, traceJsonl } from '/react.js';
 import { traceHtml, traceTime } from '/traceview.js';
 import { cleanLeaks, splitThink } from '/leaks.js';
@@ -369,8 +370,8 @@ async function deleteWithUndo(key, i, name, page, draw) {
 
 // ------------------------------------------------------------------ boot
 let downloadsBar = { poke() {} }; // the download bar, once it is on the page (public/downloads.js)
-let sleepBar = { label: () => '', draw() {} }; // the timer row (public/sleepbar.js)
-const isAsleep = (id) => state.running.get(id)?.tool?.name === 'sleep_timer';
+let sleepBar = { label: () => '', checks: () => '', draw() {} }; // the timer row (public/sleepbar.js)
+const isAsleep = (id) => { const tc = state.running.get(id)?.tool; return tc?.name === 'sleep_timer' || isCiWait(tc); }; // (waiting for CI: public/ciresult.js)
 async function init() {
   [state.info, state.settings] = await Promise.all([api('/api/info'), api('/api/settings')]);
   state.projects = state.settings.projects || [];
@@ -11112,6 +11113,7 @@ function liveStatus(s, m) {
 
       case 'manage_task': return ['Terminal', `${a.action || 'task'} ${a.task_id || a.command || ''}`.slice(0, 55)];
       case 'run_command': return ['Running', String(a.command || '').split('\n')[0].slice(0, 70)];
+      case 'github_checks': case 'forge_checks': return isCiWait(t) ? [T('Waiting for CI'), sleepBar.checks()] : ['Working', t.name];
       case 'sleep_timer': { const l = sleepBar.label(); return l ? [T('Waiting for {0} timer', l), ''] : ['Waiting', 'for a timer']; }
       case 'rename_branch': return ['Working', 'naming the branch'];
       case 'undo_changes': return ['Working', 'undoing changes'];

@@ -68,18 +68,18 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'github_checks',
-    description: 'Inspect GitHub PR CI checks and Actions workflow runs, fetch failed job logs, rerun failed jobs, or trigger a workflow.',
+    description: 'GitHub CI: wait for the result, look at PR checks and Actions runs, read failed job logs, rerun failed jobs, or trigger a workflow. After a push, a new pull request, a merge or a rerun, use action wait: it ends when every check is done and says why one did not pass (an error, or stopped because no machine came, a person stopped it, its time was up). Never poll with pr_checks or sleep_timer instead.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['pr_checks', 'workflows', 'runs', 'jobs', 'job_logs', 'rerun_failed', 'trigger'], description: 'CI action.' },
-        number: { type: 'integer', description: 'PR number for pr_checks (defaults to current branch PR).' },
+        action: { type: 'string', enum: ['wait', 'pr_checks', 'workflows', 'runs', 'jobs', 'job_logs', 'rerun_failed', 'trigger'], description: 'CI action.' },
+        number: { type: 'integer', description: 'PR number for wait and pr_checks (defaults to the current branch).' },
         repository: { type: 'string', description: 'Optional "owner/repo" override.' },
         branch: { type: 'string', description: 'Branch filter for runs.' },
-        run_id: { type: 'integer', description: 'Workflow run ID for jobs/rerun_failed.' },
+        run_id: { type: 'integer', description: 'Workflow run ID for jobs/rerun_failed, or the run to wait for.' },
         job_id: { type: 'integer', description: 'Job ID for job_logs.' },
         workflow_id: { type: 'string', description: 'Workflow ID or filename for trigger.' },
-        ref: { type: 'string', description: 'Branch/tag ref for trigger.' },
+        ref: { type: 'string', description: 'Branch/tag ref for trigger; a commit or branch for wait.' },
       },
       required: ['action'],
     },
@@ -175,11 +175,14 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'forge_checks',
-    description: 'Inspect PR/MR CI checks and pipeline runs on GitHub, GitLab, or Gitea/Forgejo.',
+    description: 'CI on GitHub, GitLab, or Gitea/Forgejo: wait for the result (after a push, a new PR/MR, a merge or a rerun), look at PR/MR checks and pipeline runs, read job logs, or rerun failed jobs (GitHub, GitLab).',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['pr_checks', 'runs'] },
+        action: { type: 'string', enum: ['wait', 'pr_checks', 'runs', 'job_logs', 'rerun_failed'] },
+        ref: { type: 'string', description: 'A commit to wait for.' },
+        run_id: { type: 'integer', description: 'Run or pipeline ID for rerun_failed.' },
+        job_id: { type: 'integer', description: 'Job ID for job_logs.' },
         number: { type: 'integer' },
         repository: { type: 'string' },
         forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },

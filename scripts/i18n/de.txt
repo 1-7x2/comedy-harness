@@ -4894,3 +4894,19 @@
 4985	{0} Seiten
 4986	1 Änderung
 4987	{0} Änderungen
+4988	Zum Bewegen ziehen
+4989	Wartet auf CI
+4990	{0} von {1} Prüfungen erledigt
+4991	noch keine Prüfung gestartet
+4992	Nicht Mehr Warten
+4993	CI ist fehlgeschlagen. Siehe {0}
+4994	CI läuft noch. Siehe {0}
+4995	Es gibt kein CI-Ergebnis: Es wurde gestoppt, und nicht wegen eines Fehlers im Code. Siehe {0}
+4996	{0} stoppen?
+4997	Seine Modelle verlassen den Speicher, und Chats, die sie verwenden, können nicht antworten. Comedy Harness weiß nicht, wie dieser Server wieder gestartet wird, also startest du ihn selbst.
+4998	Wird gestoppt…
+4999	{0} läuft in {1}. Stopp ihn dort.
+5000	Konnte nicht feststellen, welches Programm {0} ausführt. Stopp ihn in seinem eigenen Fenster.
+5001	{0} antwortet noch. Vielleicht hat ein anderes Programm ihn wieder gestartet: Stopp ihn dort.
+5002	Dieser Modellserver läuft nicht mehr.
+5003	{0} konnte nicht gestoppt werden. Stopp ihn in seinem eigenen Fenster.

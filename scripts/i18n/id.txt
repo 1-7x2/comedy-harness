@@ -4891,3 +4891,19 @@
 4985	{0} halaman
 4986	1 perubahan
 4987	{0} perubahan
+4988	Seret untuk pindah
+4989	Menunggu CI
+4990	{0} dari {1} pemeriksaan selesai
+4991	belum ada pemeriksaan yang dimulai
+4992	Berhenti Menunggu
+4993	CI gagal. Lihat {0}
+4994	CI masih berjalan. Lihat {0}
+4995	Tidak ada hasil CI: CI dihentikan, dan bukan karena kesalahan di kode. Lihat {0}
+4996	Hentikan {0}?
+4997	Modelnya keluar dari memori, dan obrolan yang memakainya tidak bisa menjawab. Comedy Harness tidak tahu cara menjalankan server ini lagi, jadi kamu yang menjalankannya sendiri.
+4998	Menghentikan…
+4999	{1} menjalankan {0}. Hentikan di sana.
+5000	Tidak bisa mengetahui program mana yang menjalankan {0}. Hentikan di jendelanya sendiri.
+5001	{0} masih menjawab. Mungkin program lain menjalankannya lagi: hentikan di sana.
+5002	Server model ini sudah tidak berjalan.
+5003	Tidak bisa menghentikan {0}. Hentikan di jendelanya sendiri.

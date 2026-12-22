@@ -62,7 +62,7 @@ Kotak Git di panel File dan jendela GitHub (`public/gitpane.js`, `lib/git.js`, `
 - **Alat AI**, untuk setiap model:
   - `github_prs`: `status`, `list`, `for_branch`, `get`, `create`, `update`, `merge`, `auto_merge`, `comment`, `review`, `inline_comment`, `resolve_thread`, `checkout`.
   - `github_issues`: `list`, `get`, `create`, `update`, `comment`.
-  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`.
+  - `github_checks`: `pr_checks`, `workflows`, `runs`, `jobs`, `job_logs`, `rerun_failed`, `trigger`, `wait`.
   - `github_watch_pr`: `watch`, `unwatch`, `status`, `check_now`, dengan `auto_fix` dan `auto_archive`.
   - `github_repos`: `list`, `search`, `clone`.
 
@@ -79,6 +79,7 @@ Comedy Harness menegakkan aturan ini untuk setiap model lewat kode, di aplikasi 
 - **Ganti namanya kapan saja.** Branch terlihat di kotak pesan: klik untuk mengganti namanya atau berpindah ke branch lain. Sebelum push atau pull request, AI sendiri harus memberinya nama yang cocok (`rename_branch`).
 - **Semua tes dulu.** `git commit` dan pull request menunggu sampai seluruh rangkaian tes (`npm test`, `pytest`, `cargo test`…) lulus dengan isi yang persis ini. Satu berkas tes saja, atau tes yang dijalankan sebelum perubahan terakhir, tidak dihitung. Jika gagal karena sebab lain, AI bertanya kepadamu, dan “tetap commit” meloloskannya.
 - **Lalu AI bertanya.** Setelah pekerjaan yang mengubah repositori dengan remote: buka pull request, commit saja, atau nanti.
+- **Lalu AI menunggu CI.** Setelah push, pull request, atau merge, AI menunggu pemeriksaannya sebelum selesai, tanpa diminta, di GitHub, GitLab, dan Gitea. Baris di atas kotak pesan menunjukkan berapa yang selesai; **Berhenti Menunggu**, pesan darimu, atau "jangan tunggu CI" mengakhiri penantian, begitu juga satu jam. Pemeriksaan yang gagal datang bersama akhir log-nya. Kalau pemeriksaan dihentikan tanpa kesalahan, misalnya karena mesin macOS tidak pernah datang, AI melihat penyebabnya dan menjalankannya lagi satu kali. Kalau berhenti lagi, atau dihentikan oleh seseorang, jawabannya mengatakan mengapa tidak ada hasil, apa yang sudah dilakukan AI, dan apa yang bisa kamu lakukan. Proyek tanpa CI tidak ditunggu (`lib/ciwait.js`, `public/ciresult.js`).
 
 Commit dan push milikmu sendiri tidak pernah ditahan.
 

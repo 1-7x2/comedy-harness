@@ -4908,3 +4908,19 @@
 4985	{0} pages
 4986	1 change
 4987	{0} changes
+4988	Drag to move
+4989	Waiting for CI
+4990	{0} of {1} checks done
+4991	no check has started yet
+4992	Stop Waiting
+4993	CI failed. See {0}
+4994	CI is still running. See {0}
+4995	There is no CI result: it was stopped, and not by an error in the code. See {0}
+4996	Stop {0}?
+4997	Its models leave the memory, and chats that use them can’t answer. Comedy Harness doesn’t know how to start this server again, so you start it yourself.
+4998	Stopping…
+4999	{1} runs {0}. Stop it there.
+5000	Couldn’t tell which program runs {0}. Stop it in its own window.
+5001	{0} still answers. Another program may have started it again: stop it there.
+5002	This model server isn’t running any more.
+5003	Couldn’t stop {0}. Stop it in its own window.
