@@ -89,7 +89,7 @@ test('sound and video: the words for a time, what FFmpeg says about a file, and 
   const was = process.env.COMEDY_FFMPEG; process.env.COMEDY_FFMPEG = ''; try { for (const preset of ['ask', 'sandbox', 'reads', 'all']) assert.equal(srv.serverApproval('edit_media', { action: 'info', source: 'a.mp3' }, ws, { preset }), 'ask', `${preset}: a download always asks`); } finally { process.env.COMEDY_FFMPEG = was; }
 });
 test('sound and video with a stand-in FFmpeg: a new file next to the old one', { skip: process.platform === 'win32' && 'needs a shell script as a program' }, async () => {
-  const bin = path.join(tmp, 'ffmpeg'); fs.writeFileSync(bin, '#!/bin/sh\necho "  Duration: 00:00:10.00, bitrate: 100 kb/s" >&2\necho "  Stream #0:0: Audio: mp3, 44100 Hz, stereo, fltp, 128 kb/s" >&2\nfor a in "$@"; do last="$a"; done\ncase "$last" in *.mp3|*.wav) case "$*" in *-y*|*-n*|*-c:a*) echo new > "$last";; esac;; esac\nexit 0\n', { mode: 0o755 });
+  const bin = path.join(tmp, 'ffmpeg'); fs.writeFileSync(bin, '#!/bin/sh\necho "  Duration: 00:00:10.00, bitrate: 100 kb/s" >&2\necho "  Stream #0:0: Audio: mp3, 44100 Hz, stereo, fltp, 128 kb/s" >&2\nfor a in "$@"; do before="$last"; last="$a"; done\n[ "$before" = "-i" ] || echo new > "$last" # (after -i it is the file to read)\nexit 0\n', { mode: 0o755 });
   file('song.mp3', 'x'); const was = process.env.COMEDY_FFMPEG; process.env.COMEDY_FFMPEG = bin; try { await run('edit_media', { action: 'cut', source: 'song.mp3', start: 2, end: 5 }); } finally { process.env.COMEDY_FFMPEG = was; } assert.equal(R('song.mp3'), 'x'); assert.ok(has('song-cut.mp3'));
 });
 
