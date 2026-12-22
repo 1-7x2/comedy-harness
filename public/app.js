@@ -1,6 +1,6 @@
 // Comedy Harness — browser app.
 import { PROVIDERS, PROVIDER_MAP, GUESS_VISION, providerDisplayName } from '/providers.js';
-import { turnLog, turnReads, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
+import { turnLog, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
 import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
 import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
 import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
@@ -8,15 +8,13 @@ import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmo
 import { parseShellEscape, shellContextNote } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
 import { fileTitle } from '/filename.js';
-import { osWords, hasWsl, joinIn, envLine as formatEnvLine } from '/os.js';
-import { forVision } from '/topng.js';
+import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
 import { initByKeys, sayAloud, cursorLater } from '/bykeys.js';
 import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
-import { docsBudget, isTalk } from '/projectdocs.js';
 import { CHAT_MODE_BASE, CHAT_MODE_DESKTOP, CHAT_MODE_MEDIA } from '/toolparity.js';
 import { FILE_TOOL_NAMES, callFiles } from '/filetools.js';
 import { CORE, REMEMBER_PARAMS } from '/coretools.js';
@@ -40,9 +38,8 @@ import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } f
 import { deliverablesOf, deliverablesHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
 import { bootPart, bootGone } from '/boot.js';
-import { branchOf, refreshBranch, forgetBranch, chipTitle, openBranchMenu } from '/branchchip.js';
+import { branchOf, refreshBranch, forgetBranch, chipTitle } from '/branchchip.js';
 import { mountSleepBar, wake } from '/sleepbar.js';
-import { prAskDue, prQuestion } from '/prflow.js';
 import { isCiWait } from '/ciresult.js';
 import { traceOf, traceSummary, renderTrace, traceJsonl } from '/react.js';
 import { traceHtml, traceTime } from '/traceview.js';
@@ -51,22 +48,20 @@ import { searchRule } from '/searchengines.js';
 import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
 import { fromTree, toTree } from '/sessiontree.js';
 import { MEM_CATS, memSimilar, memoryGate, vetMemory, parseMemoryReply, canReplace, canForget, MEMORY_PROMPT, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } from '/memory.js';
-import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioReply, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
+import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang, ensureLang, localize } from '/i18n.js';
-import { detectLang, isStopword } from '/plugins/lang.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang } from '/i18n.js';
 import { openImageViewer, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
 import { saveFile } from '/savefile.js';
 import { createNotices, recentHtml } from '/notices.js';
-import { MAX_TEXT, cutText, cutNote } from '/cuttext.js';
+import { MAX_TEXT, cutText } from '/cuttext.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
 import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, pictureSheet } from '/genuiview.js';
 import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES_RULE, PICTURES_RULE_LEAN, WITH_PICTURES_NOTE, picturesForEach, wantsPictures, pictureQuery, finishPictures, pictureNames, plainPictures, picturesNote } from '/webpics.js';
 import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackName, NAME_PROMPT } from '/projects.js';
-import { userRules, plainFacts, logEntry, replyGist, loggable } from '/projectnotes.js';
-import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ERRORS, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
+import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
 import { showCalc } from '/calclang.js';
 import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
@@ -74,19 +69,19 @@ import { repairToolCall, rescueTextCalls, TOOL_TRIGGERS, craftGuidesFor, parseLo
 import { openModelView, keepModelViews } from '/modelview.js';
 import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, gitRule } from '/integrity.js';
 import { UNDO_RULE } from '/undo.js';
-import { taskGoal, crumb, doneSoFar, anchorNote, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN, LOOK_TOOLS } from '/steer.js';
+import { taskGoal, crumb, doneSoFar, anchorNote, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } from '/steer.js';
 import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
-import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';
+import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, compactExtras, notesHaveContent } from '/chatnotes.js';
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
 import { hiddenRules, readMessage, redoNote, weakModel, brainRule } from '/plugins/index.js';
-import { VISION_TEXT, visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
+import { visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
 import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
 import { numberImages, pictureRefs, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
 import { colorPickIntent, colorPartAsk, colorPickRule, colorPickNote } from '/plugins/colorpick.js'; // the hidden colour picker
 import { VIDEO_TOOLS, VIDEO_TOOL_DEFS, chatVideos, findVideo, momentOf, zoomPlan, boxText, scrubPlan, scrubGrid, scrubLabel, scrubTime, secs, goneText, NO_VIDEO, videoList, videoToolsRule, shotNoteFor, pictureNext, ZOOM_SIDE, DIFF_SIDE, SCRUB_TILE_SIDE } from '/plugins/videotools.js';
-import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, findSound, listenWindow, listenHeading, compareText, soundSheet } from '/plugins/hearing.js';
-import { hearFile, hearPcm, hearPair, keptSound, keepSound } from '/hearing/page.js';
-import { intentText, intentLang } from '/plugins/intents.js';
+import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, soundSheet } from '/plugins/hearing.js';
+import { hearFile, keepSound } from '/hearing/page.js';
+import { intentText } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
@@ -100,7 +95,7 @@ import { classifyCall } from '/classify.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
 import { Term, ansiToHtml } from '/term.js';
-import { renderGit, openGitHubModal, openGhSetupModal, openBranches, openNewPr, unifiedHtml, sideBySideHtml } from '/gitpane.js';
+import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
 import { projectPanelBox, renderProjectPanel, forgetProjectPanel, worktreeScripts } from '/projectpanel.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
@@ -108,14 +103,14 @@ import { mountDownloads } from '/downloads.js';
 import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
 import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
-import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, pageAt, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
+import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
 import { steerNote, hasSteer, parseDelivery, joinsJob } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
 import { DATA_RULE, DATA_RULE_LEAN, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
-import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, chapterSummary, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE } from '/turnend.js';
+import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE } from '/turnend.js';
 import { createChatLinks } from '/chatlinks.js';
 import { CHAT_PICTURES, createViewers } from '/viewers.js';
 import { createPrWatch } from '/prwatch.js';
@@ -124,16 +119,15 @@ import { createNotesFlow } from '/notesflow.js';
 import { createStudioFlow } from '/studioflow.js';
 import { createSettingsPanes } from '/settingspanes.js';
 import { createRewind } from '/rewind.js';
-import { MAX_QUOTES, cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
-import { railSpot } from '/railspot.js';
-import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from '/lookback.js';
+import { cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
+import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, viewedNote } from '/lookback.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from '/mcpprompts.js'; // MCP prompts as "/" commands, read as the terminal reads them
 import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
 import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
-import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
+import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
 import { createAutomationsUi } from '/automationsui.js';
 import { createConfidence } from '/confidence.js';
@@ -145,6 +139,17 @@ import { createElicitationUi } from '/elicitationui.js';
 import { createPluginsUi } from '/pluginsui.js';
 import { createCustomizationsUi } from '/customizationsui.js';
 import { createOpenLinks } from '/openlinks.js';
+import { createChatFind } from '/chatfind.js';
+import { createDraftBox } from '/draftbox.js';
+import { createCompaction } from '/compaction.js';
+import { createAttachments } from '/attachments.js';
+import { createProjectMenus } from '/projectmenus.js';
+import { createPromptRail } from '/promptrail.js';
+import { createStudioTools } from '/studiotools.js';
+import { createQuotes } from '/quotes.js';
+import { createProjectInfo } from '/projectinfo.js';
+import { createFinishCards } from '/finishcards.js';
+import { createCaret } from '/caret.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -373,7 +378,8 @@ let downloadsBar = { poke() {} }; // the download bar, once it is on the page (p
 let sleepBar = { label: () => '', checks: () => '', draw() {} }; // the timer row (public/sleepbar.js)
 const isAsleep = (id) => { const tc = state.running.get(id)?.tool; return tc?.name === 'sleep_timer' || isCiWait(tc); }; // (waiting for CI: public/ciresult.js)
 async function init() {
-  [state.info, state.settings] = await Promise.all([api('/api/info'), api('/api/settings')]);
+  [state.info, state.settings] = await Promise.all([api('/api/info?pc=0'), api('/api/settings')]);
+  if (!state.info.pc) pcKnown = bootGone.then(() => api('/api/info')).then((r) => { state.info.pc = r.pc; }, () => {});
   state.projects = state.settings.projects || [];
   keepBootChoice();
   if (MAC) useMacKeys(); // "Ctrl+N" in a text is ⌘N
@@ -1483,84 +1489,13 @@ async function openSession(id) {
   }).catch(() => {});
 }
 
-// ---- drafts: what you type, attach, quote and queue in a conversation stays in that conversation, and on disk
-// (server.js /api/drafts, lib/drafts.js), so it survives closing the app, a crash, a restart or the computer
-// shutting down, like Claude's and T3 Code's message boxes. Switching chats puts each chat's own back in the box.
-// The text also goes to this browser's storage right away, so a crash between two saves loses nothing typed. A chat
-// that was never sent (a new one) keeps its folder, model and mode with its draft: the next new chat in the same
-// folder, and the app's next start, open it again as it was.
-const DRAFTS_KEY = 'comedy-drafts';
-const draftSent = new Map(); // chat id -> the attachments last written to disk (they are big: sent only when changed)
-const attSig = (atts) => (atts || []).map((a) => `${a.id}:${a.loading ? 1 : 0}:${a.vision ? 1 : 0}:${a.frames?.length || 0}`).join(',');
-const draftEmpty = (d) => !d || (!String(d.text || '').trim() && !d.attachments?.length && !d.quotes?.length && !d.queued?.length);
-async function loadDrafts() {
-  let saved = [];
-  try { saved = (await api('/api/drafts')).drafts || []; } catch { /* server too old or down: this browser's copy below */ }
-  for (const d of saved) {
-    if (!d?.id) continue;
-    state.drafts.set(d.id, { text: d.text || '', attachments: d.attachments || [], quotes: d.quotes || [], queued: d.queued || [], at: d.at || 0, chat: d.chat || null });
-    draftSent.set(d.id, attSig(d.attachments));
-  }
-  try {
-    const local = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}');
-    for (const [id, v] of Object.entries(local)) {
-      const text = typeof v === 'string' ? v : v?.text; const at = typeof v === 'string' ? 0 : Number(v?.at) || 0;
-      if (typeof text !== 'string') continue;
-      const d = state.drafts.get(id);
-      if (!d) { if (text.trim()) state.drafts.set(id, { text, attachments: [], quotes: [], queued: [], at }); } // (older builds kept only the text here)
-      else if (at > (d.at || 0)) { d.text = text; d.at = at; } // typed after the last save reached the disk
-    }
-  } catch { /* no storage here */ }
-  // Messages that were queued when the app closed: they wait for you in their chat (nothing runs after a start).
-  for (const [id, d] of state.drafts) if (d.queued?.length) (state.queuedLater ||= new Map()).set(id, [...d.queued]);
-}
-function writeLocalDrafts() {
-  try {
-    const out = {};
-    for (const [id, d] of [...state.drafts].slice(-100)) if (String(d.text || '').trim()) out[id] = { text: d.text.slice(0, 20000), at: d.at || 0 };
-    localStorage.setItem(DRAFTS_KEY, JSON.stringify(out));
-  } catch { /* storage full or blocked */ }
-}
-let draftsTimer = null;
-const draftDirty = new Set();
-function saveDrafts(id) {
-  if (id) draftDirty.add(id);
-  if (!draftsTimer) draftsTimer = setTimeout(() => flushDrafts(), 400);
-}
-// Writes the changed drafts now (the window hiding or closing calls it through flushSaves).
-function flushDrafts({ keepalive = false } = {}) {
-  clearTimeout(draftsTimer); draftsTimer = null;
-  writeLocalDrafts();
-  const ids = [...draftDirty]; draftDirty.clear();
-  return Promise.all(ids.map((id) => {
-    const d = state.drafts.get(id);
-    const url = `/api/drafts/${encodeURIComponent(id)}`;
-    if (draftEmpty(d)) { draftSent.delete(id); return api(url, { method: 'DELETE', keepalive }).catch(() => {}); }
-    const sig = attSig(d.attachments);
-    const body = { text: d.text || '', quotes: d.quotes || [], queued: d.queued || [], at: d.at || Date.now(), chat: d.chat || null };
-    if (sig !== draftSent.get(id)) body.attachments = (d.attachments || []).filter((a) => !a.loading).map(({ loading, progress, ...a }) => a);
-    const json = JSON.stringify(body);
-    return api(url, { method: 'PUT', body: json, keepalive: keepalive && json.length < 60000 })
-      .then((r) => { if (body.attachments) draftSent.set(id, sig); if (r?.dropped) toast(T('Your attachments are too big to keep if the app closes; the text is kept.'), true); })
-      .catch(() => { draftDirty.add(id); }); // tried again with the next save
-  }));
-}
-// A chat not sent yet keeps how it was set up, so it can be opened again after a restart.
-const chatSetup = (s) => (s.messages.length ? null : { workspace: s.workspace || '', noFolder: !!s.noFolder, noProject: !!s.noProject, model: s.model || null, mode: s.mode || 'agent' });
-// Remembers what is in the box for the current chat (call it whenever the text, the attachments or the quotes change).
-function keepDraft() {
-  const s = state.current;
-  if (!s || state.editing) return; // the text of an old message being edited is not a draft
-  putDraftOf(s, { text: $('#input').value, attachments: state.attachments, quotes: state.quotes });
-}
-function putDraftOf(s, { text, attachments, quotes }) {
-  const queued = [...(state.queuedLater?.get(s.id) || []), ...(state.queued?.get(s.id) || [])];
-  const had = state.drafts.has(s.id);
-  const d = { text: text || '', attachments: attachments || [], quotes: quotes || [], queued, at: Date.now(), chat: chatSetup(s) };
-  if (draftEmpty(d)) state.drafts.delete(s.id); else state.drafts.set(s.id, d);
-  saveDrafts(s.id);
-  if (had !== state.drafts.has(s.id)) renderSidebar(); // its Draft tag
-}
+// what was typed and not sent yet, kept for each chat: public/draftbox.js
+const {
+  draftTag, dropDraft, flushDrafts, keepDraft, loadDrafts, orphanDraft, putDraftOf, restoreDraft, stashDraft,
+} = createDraftBox({
+  $, api, esc, noProjectDir, renderAttachments: (...a) => renderAttachments(...a), renderQueue,
+  renderQuotes: (...a) => renderQuotes(...a), renderSidebar, state, toast,
+});
 // The queue of a chat changed (queued, sent, edited, removed): kept with its draft, and shown above the box.
 function queueChanged(id) {
   const s = state.loaded.get(id) || (state.current?.id === id ? state.current : null);
@@ -1570,122 +1505,11 @@ function queueChanged(id) {
   else putDraftOf(s, { text: d?.text || '', attachments: d?.attachments || [], quotes: d?.quotes || [] });
   if (state.current?.id === id) renderQueue();
 }
-const stashDraft = keepDraft; // before leaving a chat
-function restoreDraft(s) {
-  const d = state.drafts.get(s.id);
-  state.attachments = d?.attachments || [];
-  state.quotes = d?.quotes || [];
-  $('#input').value = d?.text || '';
-  renderAttachments(); renderQuotes(); renderQueue();
-}
-// The chat was sent or deleted: what is left of its box (queued messages stay) is kept.
-function dropDraft(id) {
-  const d = state.drafts.get(id);
-  if (!d) return;
-  const queued = [...(state.queuedLater?.get(id) || []), ...(state.queued?.get(id) || [])];
-  if (queued.length && state.loaded.has(id)) state.drafts.set(id, { text: '', attachments: [], quotes: [], queued, at: Date.now(), chat: null });
-  else state.drafts.delete(id);
-  saveDrafts(id); flushDrafts(); // at once: a sent message must not come back in the box after a crash
-  renderSidebar();
-}
-const hasDraft = (id) => !draftEmpty(state.drafts.get(id));
-// "Draft" in the sidebar: a chat with unsent text, files, quotes or queued messages in its box (not the open one).
-const draftTag = (id) => (id !== state.current?.id && hasDraft(id) ? `<span class="s-draft">${esc(T('Draft'))}</span>` : '');
-// A new chat in the same folder takes back the newest draft of a chat that was never sent (one you left, or the one
-// open when the app closed), instead of starting empty.
-function orphanDraft(ws, noFolder) {
-  const key = (x) => String(x || '').replace(/[\\/]+$/, '').toLowerCase();
-  let best = null;
-  for (const [id, d] of state.drafts) {
-    if (!d.chat || draftEmpty(d) || state.sessions.some((x) => x.id === id) || state.loaded.get(id)?.messages?.length) continue;
-    const dNone = !!d.chat.noFolder && !noProjectDir(); const dWs = d.chat.noFolder ? noProjectDir() : d.chat.workspace; // (an old no-folder draft belongs to the shared folder now)
-    if (ws !== undefined && (dNone !== !!noFolder || (!noFolder && key(dWs) !== key(ws)))) continue;
-    if (!best || (d.at || 0) > (best.d.at || 0)) best = { id, d };
-  }
-  return best;
-}
 
-// ---- quotes ("Ask About This", public/messagebox.js): select text in a message and press the button that comes up,
-// or press Quote under a message. The quote waits above the box as a chip, goes with your next message (shown above
-// it, like a reply: click it to see where it came from), and the AI reads it right before your words.
-function renderQuotes() {
-  const box = $('#quotes'); if (!box) return;
-  box.innerHTML = (state.quotes || []).map((q, i) => `<div class="quote-chip">${ic('reply')}<span class="qc-text notranslate" title="${esc(q.text)}" data-keep="title">${esc(quoteLabel(q))}</span><button class="icon-btn" data-quote-x="${i}" title="Remove">${ic('x')}</button></div>`).join('');
-}
-function addQuote(q) {
-  if (!state.current || !String(q?.text || '').trim()) return;
-  state.quotes = [...(state.quotes || []).filter((x) => x.text !== q.text), q].slice(-MAX_QUOTES);
-  renderQuotes(); keepDraft();
-  const input = $('#input'); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
-}
-// The plain text of a whole message, for Quote under it.
-const messageQuoteText = (m) => (m.role === 'user' ? userWords(m) : String(m.content || '')).trim();
-// The button over a selection: only for text inside one message's words (your bubble or an answer's text).
-const selBtn = { el: null, q: null };
-function hideSelQuote() { selBtn.el?.remove(); selBtn.el = null; selBtn.q = null; }
-function selectionQuote() {
-  const sel = getSelection();
-  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
-  const r = sel.getRangeAt(0);
-  const host = (n) => (n?.nodeType === 1 ? n : n?.parentElement)?.closest?.('.msg.user .bubble, .msg.assistant .md.body');
-  const a = host(r.startContainer); const b = host(r.endContainer);
-  if (!a || a !== b) return null;
-  const msgEl = a.closest('.msg'); const id = msgEl?.id?.replace(/^m-/, '');
-  const text = cleanQuote(sel.toString());
-  if (!id || !text) return null;
-  return { q: { text, msg: id, role: msgEl.classList.contains('user') ? 'user' : 'assistant' }, rect: r.getBoundingClientRect() };
-}
-function showSelQuote() {
-  const got = selectionQuote();
-  if (!got) { hideSelQuote(); return; }
-  if (!selBtn.el) {
-    selBtn.el = document.createElement('button');
-    selBtn.el.type = 'button'; selBtn.el.className = 'sel-quote';
-    selBtn.el.innerHTML = `${ic('reply')}<span>${esc(T('Ask About This'))}</span>`;
-    selBtn.el.addEventListener('mousedown', (e) => e.preventDefault()); // the selection stays while the button is pressed
-    selBtn.el.addEventListener('click', () => { const q = selBtn.q; hideSelQuote(); getSelection()?.removeAllRanges(); addQuote(q); });
-    document.body.append(selBtn.el);
-  }
-  selBtn.q = got.q;
-  const w = selBtn.el.offsetWidth || 140; const h = selBtn.el.offsetHeight || 34;
-  const x = Math.max(8, Math.min(innerWidth - w - 8, got.rect.left));
-  const below = got.rect.bottom + 8 + h < innerHeight - 8;
-  selBtn.el.style.left = `${Math.round(x)}px`;
-  selBtn.el.style.top = `${Math.round(below ? got.rect.bottom + 8 : Math.max(8, got.rect.top - h - 8))}px`;
-}
 let selTimer = 0;
 document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(() => { if (!document.querySelector('#messages')?.matches(':active')) showSelQuote(); }, 120); });
 document.addEventListener('mouseup', (e) => { if (!e.target.closest?.('.sel-quote')) setTimeout(showSelQuote, 0); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selBtn.el) hideSelQuote(); });
-// A quote above a sent message: back to where it came from, the quoted words lit for a moment.
-function goToQuote(msgId, i) {
-  const m = state.current?.messages.find((x) => x.id === msgId); const q = m?.quotes?.[i]; if (!q) return;
-  const el = q.msg && document.getElementById(`m-${q.msg}`);
-  if (!el) { toast(T('That message isn’t in this chat any more.')); return; }
-  follow.on = false;
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  const range = !q.whole && findTextRange(el.querySelector('.bubble, .md.body') || el, q.text);
-  if (range && window.CSS?.highlights) {
-    CSS.highlights.set('quote-flash', new Highlight(range));
-    setTimeout(() => CSS.highlights.delete('quote-flash'), 2200);
-  } else { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); }
-}
-// The first place inside root where text (whitespace ignored) shows, as a Range, or null.
-function findTextRange(root, text) {
-  const want = String(text || '').replace(/\s+/g, '').replace(/…$/, '');
-  if (!root || !want) return null;
-  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes = []; let flat = ''; const at = [];
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    const v = n.nodeValue; nodes.push(n);
-    for (let k = 0; k < v.length; k++) if (!/\s/.test(v[k])) { flat += v[k]; at.push([nodes.length - 1, k]); }
-  }
-  const i = flat.indexOf(want.slice(0, 400));
-  if (i < 0) return null;
-  const [sn, so] = at[i]; const [en, eo] = at[Math.min(at.length - 1, i + Math.min(want.length, 400) - 1)];
-  const r = document.createRange(); r.setStart(nodes[sn], so); r.setEnd(nodes[en], eo + 1);
-  return r;
-}
 
 // ---- the queue (public/messagebox.js queueRowsHtml): what you typed while the AI works, above the box.
 function renderQueue() {
@@ -2388,6 +2212,12 @@ async function refreshBrowser(s = state.current) {
 const chatTasks = (s) => (state.tasks || []).filter((t) => s && t.sessionId === s.id);
 // A side panel tab the person asked for: it stays open, in a chat with no messages yet too.
 function openAux(tab) { state.auxTab = tab; state.auxPinned = true; $('#side-panel').classList.remove('hidden'); renderAuxPane(); }
+// What the Files tab shows from Git: the changed files and the helpers' branches, both asked at once.
+async function askFilesTab(s) {
+  const of = `?workspace=${encodeURIComponent(s?.workspace || '')}`;
+  const [git, branches] = s?.noFolder ? [null, null] : await Promise.all([api(`/api/git-status${of}`).catch(() => null), api(`/api/worktrees${of}`).catch(() => null)]);
+  state.gitStatus = git; state.helperBranches = git?.isRepo ? branches : null;
+}
 async function renderAuxPane() {
   try { return await renderAuxPaneInner(); } finally { setTimeout(syncBrowserView, 0); } // the live page follows the pane (browserpane.js)
 }
@@ -2599,11 +2429,7 @@ async function renderAuxPaneInner() {
     if (gitBox && s?.workspace) renderGit(gitBox, gitCtx(s))
       .then((st) => { if (st?.isRepo) notePrBranch(s.workspace, st.branch); })
       .catch((e) => { gitBox.innerHTML = `<div class="err">${esc(e.message)}</div>`; });
-    $('#files-git-refresh', body).onclick = async () => {
-      state.gitStatus = s?.noFolder ? null : await api(`/api/git-status?workspace=${encodeURIComponent(s?.workspace || '')}`).catch(() => null);
-      state.helperBranches = state.gitStatus?.isRepo ? await api(`/api/worktrees?workspace=${encodeURIComponent(s?.workspace || '')}`).catch(() => null) : null;
-      renderAuxPane();
-    };
+    $('#files-git-refresh', body).onclick = async () => { await askFilesTab(s); renderAuxPane(); };
     // Helpers that worked in their own Git copy leave a branch each (lib/worktrees.js): its changes (View Diff), merged
     // into the current branch (Merge; conflicts go to the AI or stay open), or deleted (public/filesmore.js).
     const fctx = filesCtx(s);
@@ -2759,92 +2585,8 @@ function updateJumpButtons() {
 }
 
 // ------------------------------------------------------------------ prompt rail (after Qwen Chat's)
-// One dash per message you sent, down the right edge of the chat; the one you're reading is lit. Hovering the dashes
-// opens the list of your messages beside them, and a click scrolls the chat to that message. Rows are the same
-// height open or closed, so the dashes never move when the list opens.
-const rail = { key: '', active: '', pick: '' }; // pick: the row you clicked (railActive)
-function railLabel(m) {
-  const text = String(m.content || '').replace(/\s+/g, ' ').trim();
-  if (text) return text.slice(0, 160);
-  return [...(m.attachments || []).map((a) => a.name), ...(m.quotes || []).map((q) => `↪ ${quoteLabel(q, 60)}`)].filter(Boolean).join(', ').slice(0, 160);
-}
-// Chapters (mark_chapter, public/turnend.js) are rows of their own among your messages: a small square instead of a
-// dash, the chapter's title in the open list. Each row holds the id of the element it jumps to.
-function railItems() {
-  const out = [];
-  for (const m of state.current?.messages || []) {
-    if (m.role === 'user' && !m.wake && document.getElementById(`m-${m.id}`)) out.push({ el: `m-${m.id}`, label: railLabel(m), ch: false });
-    else if (m.role === 'assistant') for (const tc of m.toolCalls || []) if (tc.name === 'mark_chapter' && document.getElementById(`ch-${tc.id}`)) out.push({ el: `ch-${tc.id}`, label: chapterTitle(tc.args || {}), ch: true, sum: chapterSummary(tc.args || {}) });
-  }
-  return out;
-}
-function renderRail() {
-  const nav = $('#prompt-rail'); const list = $('#pr-list'); if (!nav || !list) return;
-  const items = railItems();
-  const key = items.map((x) => `${x.el}\u0001${x.label}`).join('\u0002');
-  if (key !== rail.key) {
-    rail.key = key; rail.active = ''; rail.pick = '';
-    list.innerHTML = items.map((x) => `<button class="pr-row${x.ch ? ' pr-ch' : ''}" data-pr="${esc(x.el)}"${x.sum ? ` title="${esc(x.sum)}" data-keep="title"` : ''}><span class="pr-text notranslate">${esc(x.label)}</span><i class="pr-dash"></i></button>`).join('');
-  }
-  nav.classList.toggle('hidden', items.length < 2); // one dash has nowhere to jump
-}
-// Where an element starts inside the scrolled chat (a chapter's divider sits inside its message).
-const topIn = (box, el) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-// Which row is lit. Each message lights once its top passes the upper third of the view. Messages near the end can
-// never get that far (the chat stops scrolling), and short ones used to be skipped or lit wrongly: those light one
-// after another over the last stretch of scrolling instead, so every row is reached and the last one at the very
-// end (public/railspot.js). A row you clicked stays lit until you scroll yourself.
-function railActive(box, rows) {
-  const pickEl = rail.pick && document.getElementById(rail.pick);
-  if (pickEl && rows.some((r) => r.dataset.pr === rail.pick)) return rail.pick;
-  const tops = rows.map((r) => { const el = document.getElementById(r.dataset.pr); return el ? topIn(box, el) : null; });
-  const i = railSpot(tops, { scrollTop: box.scrollTop, view: box.clientHeight, max: box.scrollHeight - box.clientHeight });
-  return rows[Math.max(0, i)].dataset.pr;
-}
-function updateRail() {
-  const nav = $('#prompt-rail'); const box = $('#messages');
-  if (!nav || !box || nav.classList.contains('hidden')) return;
-  const rows = $$('.pr-row', nav); if (!rows.length) return;
-  const active = railActive(box, rows);
-  if (active !== rail.active) {
-    rail.active = active;
-    rows.forEach((r) => r.classList.toggle('on', r.dataset.pr === active));
-  }
-  // A long list scrolls inside the rail: keep the lit dash in sight, unless you're browsing the open list.
-  const list = $('#pr-list'); const on = rows.find((r) => r.dataset.pr === active);
-  if (on && list.scrollHeight > list.clientHeight && !list.matches(':hover, :focus-within')) {
-    if (on.offsetTop < list.scrollTop) list.scrollTop = on.offsetTop;
-    else if (on.offsetTop + on.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = on.offsetTop + on.offsetHeight - list.clientHeight;
-  }
-  // Narrow chats: the dashes would sit on top of your messages, so they step aside.
-  const msg = $('.msg', box);
-  if (msg) {
-    const right = msg.getBoundingClientRect().right - parseFloat(getComputedStyle(msg).paddingRight || '0');
-    const dash = $('.pr-dash', list);
-    if (dash) nav.classList.toggle('cramped', right > dash.getBoundingClientRect().left - 10);
-  }
-}
-// Same feel as the jump buttons: straight to near it, then a short glide, landing with the message near the top.
-function jumpToPrompt(id) {
-  const box = $('#messages'); const el = document.getElementById(id); if (!box || !el) return;
-  const target = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, topIn(box, el) - 16));
-  const glide = Math.min(600, box.clientHeight);
-  follow.on = false;
-  rail.pick = id; // lit until you scroll yourself, even when the chat can't bring it to the top
-  updateRail();
-  if (Math.abs(box.scrollTop - target) > glide * 2) box.scrollTo({ top: target + (target > box.scrollTop ? -glide : glide), behavior: 'instant' });
-  box.scrollTo({ top: target, behavior: 'smooth' });
-}
-// Long chats: jump straight to near the target, then glide the last bit, so it's quick but you can see where you landed.
-function jumpTo(where) {
-  const box = $('#messages');
-  rail.pick = '';
-  const target = where === 'first' ? 0 : box.scrollHeight - box.clientHeight;
-  const glide = Math.min(600, box.clientHeight);
-  follow.on = where !== 'first';
-  if (Math.abs(box.scrollTop - target) > glide * 2) box.scrollTo({ top: where === 'first' ? target + glide : target - glide, behavior: 'instant' });
-  box.scrollTo({ top: target, behavior: 'smooth' });
-}
+// the rail of prompts beside a chat: public/promptrail.js
+const { jumpTo, jumpToPrompt, rail, renderRail, updateRail } = createPromptRail({ $, $$, esc, follow, state });
 
 const HEROES = ['What are we breaking today?', 'Ready when you are', 'Tell me the bit', 'What’s the plan, boss?', 'Let’s make something'];
 function emptyState() {
@@ -3899,43 +3641,8 @@ function updateMessageEl(s, m) {
   paintLinks(el); paintPaths(el);
   renderLiveHint(s);
 }
-// A message is redrawn many times a second while it is being written, which would wipe out any text the user
-// has highlighted in it (the highlight flickers or vanishes). The selection is remembered as character
-// positions inside the message before the redraw and put back after it.
-function textOffset(root, node, offset) {
-  const r = document.createRange();
-  r.selectNodeContents(root);
-  try { r.setEnd(node, offset); } catch { return null; }
-  return r.toString().length;
-}
-function nodeAtOffset(root, chars) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let left = chars; let last = null;
-  while (walker.nextNode()) {
-    const n = walker.currentNode; last = n;
-    if (left <= n.nodeValue.length) return [n, left];
-    left -= n.nodeValue.length;
-  }
-  return last ? [last, last.nodeValue.length] : [root, 0];
-}
-function saveSelection(el) {
-  const sel = document.getSelection();
-  if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
-  const inA = el.contains(sel.anchorNode); const inF = el.contains(sel.focusNode);
-  if (!inA && !inF) return null;
-  return {
-    anchor: inA ? textOffset(el, sel.anchorNode, sel.anchorOffset) : null, anchorNode: sel.anchorNode, anchorOffset: sel.anchorOffset,
-    focus: inF ? textOffset(el, sel.focusNode, sel.focusOffset) : null, focusNode: sel.focusNode, focusOffset: sel.focusOffset,
-  };
-}
-function restoreSelection(el, p) {
-  if (!p) return;
-  try {
-    const [an, ao] = p.anchor != null ? nodeAtOffset(el, p.anchor) : [p.anchorNode, p.anchorOffset];
-    const [fn, fo] = p.focus != null ? nodeAtOffset(el, p.focus) : [p.focusNode, p.focusOffset];
-    if (an?.isConnected && fn?.isConnected) document.getSelection().setBaseAndExtent(an, ao, fn, fo);
-  } catch { /* the text changed too much to put the selection back */ }
-}
+// selected text kept while a reply is still being written: public/caret.js
+const { restoreSelection, saveSelection } = createCaret();
 // The caret goes right after the last character written, inside whatever block it is in (paragraph, list, code).
 function placeCaret(el) {
   const body = $('.md.body.typing-live', el) || $('.tl .typing-live', el);
@@ -4675,7 +4382,9 @@ function folderLine(s, proj) {
   if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
   return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
 }
-// What this PC really has (server: lib/shellfix.js pcTools; formatted in public/os.js, shared with cli.js).
+// What this PC really has (server: lib/shellfix.js pcTools; formatted in public/os.js, shared with cli.js). Other programs
+// have to say it, so the page opens without waiting for it; a request to the model waits (pcKnown).
+let pcKnown = null;
 function envLine(win) {
   return formatEnvLine(win ? 'win32' : state.info.platform, state.info.pc || {});
 }
@@ -5769,10 +5478,11 @@ async function runTurn(s, opts = {}) {
     const waiting = state.injected?.get(s.id); // /inject while nothing ran: read at this turn's first step
     if (waiting?.length) { state.injected.delete(s.id); run.steer = [...waiting]; }
     if (resume?.steer?.length) run.steer = [...(run.steer || []), ...resume.steer]; // sent while the turn worked in the window before
-    // The whole folder at the turn's start (lib/snapshots.js), so /rewind also undoes what commands change. In parallel
-    // with the instructions and the notes; awaited before anything in the turn can change a file.
+    // The whole folder at the turn's start (lib/snapshots.js), so /rewind also undoes what commands change. Only asked
+    // for here (wait: false): the server takes it while the model reads the message, and everything that can change a
+    // file waits for it there (afterTurnStart in server.js).
     run.snapTurn = [...s.messages].reverse().find((x) => x.role === 'user')?.id || '';
-    run.snapStart = !resume && s.workspace && run.snapTurn ? api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn: run.snapTurn, phase: 'start' }) }).catch(() => null) : null;
+    run.snapStart = !resume && s.workspace && run.snapTurn ? api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn: run.snapTurn, phase: 'start', wait: false }) }).catch(() => null) : null;
   }
   updateComposer(); renderSidebar();
   const instr = await loadInstructions(s);
@@ -5872,6 +5582,7 @@ async function runTurn(s, opts = {}) {
         // Channels: what MCP servers set up with "channel": true pushed for this folder's chats since the last step.
         if (!s.subagent && mcpServersOf(s).some((x) => x.channel)) { try { const ch = await api(`/api/mcp/channel?workspace=${encodeURIComponent(s.workspace || '')}`); if (ch.notes?.length) harnessNudge(s, ch.notes.join('\n\n')); } catch { /* none */ } }
         await prepareVideoSheets(s, model); // the video frames plugin's contact sheets for this model (drawn once, then kept)
+        await pcKnown; // (envLine)
       },
       request: ({ tools, later, step }) => {
         // Resumed (adopted from the server runtime): the reply that was coming in, and the tool results after it, are
@@ -6777,285 +6488,6 @@ async function silentShotVision(dataUrl, { native = true, name = 'screenshot.png
     } finally { clearTimeout(timer); signal?.removeEventListener?.('abort', onParent); }
   } catch { return ''; }
 }
-// All image attachments in a chat, in chronological order.
-function allChatImages(s) {
-  return s.messages.filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'image').map((a) => ({ name: a.name, mime: a.mime, data: a.data, msg: m.id })));
-}
-// Images a studio tool should look at: the named attachment, or the newest attached images in this chat.
-function chatImages(s, wanted) {
-  const all = allChatImages(s);
-  const name = String(wanted || '').trim().toLowerCase().replace(/^.*[\\/]/, '');
-  if (name) { const hit = all.filter((a) => a.name.toLowerCase() === name || a.name.toLowerCase().replace(/\.[a-z0-9]+$/, '') === name.replace(/\.[a-z0-9]+$/, '')); if (hit.length) return hit; }
-  if (wanted && /[\\/]|\.(png|jpe?g|gif|bmp|webp|tiff?)$/i.test(String(wanted)) && !all.some((a) => a.name.toLowerCase() === name)) return null; // a file on disk
-  const last = all.at(-1)?.msg;
-  return all.filter((a) => a.msg === last);
-}
-// ---- view_chat_image (public/lookback.js): a picture from earlier in the chat, again. Attached pictures come from the
-// chat itself (also folded or compacted messages); a tool's picture from the file it saved, read once and kept here
-// while the app is open. A model that sees gets the picture right after the result, in that turn only; one that does
-// not gets built-in vision's report of it.
-const viewCache = new Map(); // tool result message id -> { mime, data }
-const picturesOf = (s) => chatPictures(s?.messages || [], numberImages(s?.messages || []));
-function viewedPicture(s, r) {
-  const v = r.viewImage; if (!v) return null;
-  if (viewCache.has(r.id)) return viewCache.get(r.id);
-  const p = v.kind === 'attached' ? picturesOf(s).find((x) => x.kind === 'attached' && x.n === v.n) : null;
-  return p?.data ? { mime: p.mime || 'image/png', data: p.data } : null;
-}
-async function viewChatImage(s, tc, run) {
-  const a = tc.args || {};
-  const list = picturesOf(s);
-  if (!String(a.image ?? '').trim()) return { ok: true, output: pictureListText(list) };
-  const p = findPicture(list, a.image);
-  if (!p) return { ok: false, output: `There is no picture "${a.image}" in this chat. ${pictureListText(list)}` };
-  let pic = p.data ? { mime: p.mime || 'image/png', data: p.data } : null;
-  if (!pic && p.path) {
-    const read = async (file) => { const r = await api('/api/studio/image', { method: 'POST', body: JSON.stringify({ path: file }), signal: run?.ac?.signal }); return { mime: r.mime, data: r.data }; };
-    try { pic = await read(p.path).catch((e) => { if (p.copy) return read(p.copy); throw e; }); } // (moved or deleted by the user: the chat's own copy)
-    catch (e) { return { ok: false, output: `${p.ref} (${p.name}) could not be read again: ${e.message}. It may have been moved or deleted.` }; }
-  }
-  if (!pic?.data) return { ok: false, output: `${p.ref} (${p.name}) is no longer kept.` };
-  const model = modelInfo(s.model) || activeModel();
-  const view = { ref: p.ref, kind: p.kind, n: p.n, name: p.name, tool: p.tool || '', said: p.said || '', ...(p.path ? { path: p.path } : {}), msg: p.msg };
-  const head = p.kind === 'attached' ? `${p.ref} (${p.name}), attached by the user${p.said ? ` with "${p.said}"` : ''}.` : `${p.ref} (${p.name}), from ${p.tool}.`;
-  if (hasCap(model, 'vision')) return { ok: true, output: `${head} It is shown to you right after this result.`, viewImage: view, viewData: pic };
-  // A model that can't see: built-in vision's report (measured when it was attached, or now).
-  let sight = p.a?.sight || '';
-  if (!sight) {
-    try { const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: [{ name: p.name, mime: pic.mime, data: pic.data }] }), signal: run?.ac?.signal }); sight = r.text || r.report || ''; } catch { /* no report */ }
-  }
-  return { ok: true, output: `${head} This model can't see pictures, so here is Comedy Harness's built-in vision report of it (not 100% accurate). For a closer look, call look_at_image with image "${p.path || p.name}".\n\n${sight || '(built-in vision could not read it)'}`, viewImage: view };
-}
-// The card: "Looked again at" and the picture as a chip (its thumbnail and name); a click opens it.
-function lookBackCard(s, tc, res) {
-  const v = res?.viewImage;
-  if (!v) {
-    const st = !res ? '<span class="t-status"><span class="spin"></span></span>' : res.ok === false ? `<span class="t-status bad">${esc(Tl('not found'))}</span>` : '';
-    return `<div class="look-back">${ic('image', 'inl')}<span>${esc(T(tc.args?.image ? 'Looking again at a picture' : 'Listed the pictures in this chat'))}</span>${st}</div>`;
-  }
-  const att = v.kind === 'attached' ? picturesOf(s).find((x) => x.kind === 'attached' && x.n === v.n) : null;
-  const thumb = att?.data ? `<img src="data:${esc(att.mime)};base64,${att.data}" alt="">` : v.path ? `<img alt="" data-md-src="${esc(v.path)}">` : ic('image');
-  return `<div class="look-back">${ic('eye', 'inl')}<span>${esc(T('Looked again at'))}</span><button type="button" class="lb-chip" data-lookback="${esc(v.msg || '')}" title="${esc(v.path || v.name)}" data-keep="title">${thumb}<span class="notranslate">${esc(v.kind === 'attached' ? `${T('Image {0}', v.n)} · ${v.name}` : v.name)}</span></button></div>`;
-}
-function noteFile(s, st) {
-  if (st?.kind !== 'file') return;
-  s.artifacts ||= [];
-  if (st.changed) s.artifacts = s.artifacts.filter((x) => x.type !== 'file' || x.path !== st.path);
-  s.artifacts.push({ id: uid(), type: 'file', fileType: st.type, title: st.title || st.name, summary: st.detail, path: st.path, updatedAt: Date.now() });
-  if (state.current?.id === s.id) renderAuxPane();
-}
-// listen_to_sound (the hidden hearing plugin): an attached sound decoded again from what the server kept, one part or
-// band of it measured, or two sounds side by side. Its picture goes to a vision model with the next message.
-async function listenToSound(s, tc) {
-  const a = tc.args || {};
-  const sounds = chatSounds(s);
-  if (!sounds.length) return { ok: false, output: 'There is no measured sound in this chat. Ask the user to attach one.' };
-  const pick = findSound(sounds, a.sound);
-  if (!pick) return { ok: false, output: `No sound "${a.sound}" in this chat. The sounds here: ${sounds.map((x, i) => `${i + 1}. ${x.name}`).join('; ')}.` };
-  const other = a.compare_with != null && String(a.compare_with).trim() ? findSound(sounds, a.compare_with) : null;
-  if (a.compare_with != null && String(a.compare_with).trim() && !other) return { ok: false, output: `No sound "${a.compare_with}" to compare with. The sounds here: ${sounds.map((x, i) => `${i + 1}. ${x.name}`).join('; ')}.` };
-  const model = modelInfo(s.model) || activeModel();
-  const vision = hasCap(model, 'vision');
-  const load = async (x) => {
-    if (!x.a.soundId) throw new Error(`${x.name} was not kept, so it can't be measured again (attach it again)`);
-    return keptSound(x.a.soundId, { seconds: x.a.hearing?.duration });
-  };
-  try {
-    const pcm = await load(pick);
-    const w = listenWindow(a, pcm.channels[0].length / pcm.sampleRate);
-    if (other) {
-      const pcm2 = await load(other);
-      const w2 = listenWindow(a, pcm2.channels[0].length / pcm2.sampleRate);
-      const r = await hearPair({ pcm, w }, { pcm: pcm2, w: w2 }, { picture: vision, names: [pick.name, other.name] });
-      const [ha, hb] = r.hearings;
-      const text = [listenHeading(pick.name, w, pick.kind), listenHeading(other.name, w2, other.kind), compareText({ name: pick.name, h: ha }, { name: other.name, h: hb }), soundSheet(pick.name, ha, { kind: pick.kind, picture: !!r.picture }), soundSheet(other.name, hb, { kind: other.kind, picture: !!r.picture })].join('\n\n');
-      return { ok: true, output: text, ...(r.picture ? { shot: r.picture, soundShot: true } : {}) };
-    }
-    const title = w.lo || w.hi ? `SPECTROGRAM (LOG Hz): ${w.lo ? `ABOVE ${Math.round(w.lo)} Hz` : ''}${w.lo && w.hi ? ', ' : ''}${w.hi ? `BELOW ${Math.round(w.hi)} Hz` : ''}` : undefined;
-    const r = await hearPcm(pcm, { ...w, picture: vision, title, keep: true });
-    return { ok: true, output: `${listenHeading(pick.name, w, pick.kind)}\n\n${soundSheet(pick.name, r.hearing, { kind: pick.kind, picture: !!r.picture })}`, ...(r.picture ? { shot: r.picture, soundShot: true } : {}) };
-  } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
-}
-async function runStudioTool(s, tc, run, asst) {
-  const a = tc.args || {};
-  if (run.skipTools?.has(tc.name)) return { ok: false, output: 'Comedy Harness already did this for the latest message; the result is attached to it. Do not do it again: answer with that result.' };
-  const eff = effectivePerm(s);
-  const ask = async (as) => {
-    if (!needsApproval(s, as)) return true;
-    const decision = await waitFor(s, tc, run, asst);
-    if (decision === 'always') { (s.allowedTools ||= []).includes(tc.name) || s.allowedTools.push(tc.name); }
-    return decision === 'once' || decision === 'always';
-  };
-  try {
-    if (tc.name === 'detect_palette' || tc.name === 'read_image_text' || tc.name === 'look_at_image') {
-      let want = tc.name === 'look_at_image' ? (a.image ?? a.path ?? a.file) : (a.image ?? a.path);
-      // A small model often calls these with no image at all: with none in the chat, the one image file the user's
-      // message names is the one meant (qwen2.5:3b called look_at_image {} for "Look at settings-screen.png").
-      if (!want && !chatImages(s).length) {
-        const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-        const named = [...new Set(String(lastUser ? userWords(lastUser) : '').match(/(?:[A-Za-z]:[\\/][^\n"'<>|?*]*?|[\w.\\/-]*?)[\w-]+\.(?:png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/gi) || [])].map((x) => x.trim());
-        if (named.length === 1) { want = named[0]; tc.args = { ...a, image: want }; }
-      }
-      let imgs = chatImages(s, want);
-      const post = (url, body) => api(url, { method: 'POST', body: JSON.stringify(body), signal: run.ac.signal });
-      const seeArgs = { region: a.region, points: a.points, show: a.show, findText: a.find_text || a.findText || '' };
-      if (tc.name === 'look_at_image' && (a.compare || a.show === 'diff')) {
-        // Comparing two images: each side can be a chat attachment or a file path on disk (or latest two chat images).
-        const wantB = a.compare ? String(a.compare) : '';
-        const aImgs = want ? chatImages(s, want) : null;
-        const bImgs = wantB ? chatImages(s, wantB) : null;
-        const payload = { ...seeArgs, compare: true };
-        const baseList = [];
-        const pathList = [];
-        if (want) {
-          if (aImgs === null) {
-            if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: String(want) } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
-            pathList.push(String(want));
-          } else if (aImgs.length) baseList.push(aImgs[0]);
-        }
-        if (wantB) {
-          if (bImgs === null) {
-            if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: wantB } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
-            pathList.push(wantB);
-          } else if (bImgs.length) baseList.push(bImgs[0]);
-        }
-        if (!want && !wantB) {
-          const two = allChatImages(s).slice(-2);
-          baseList.push(...two);
-        } else if (baseList.length === 1 && !pathList.length) {
-          const other = allChatImages(s).filter((x) => x.name !== baseList[0].name).at(-1);
-          if (other) baseList.push(other);
-        }
-        if (baseList.length + pathList.length < 2) return { ok: false, output: 'Need two images to compare: attach two images, or pass image and compare file paths.' };
-        if (baseList.length) payload.images = await forVision(baseList, state.info.platform);
-        if (pathList.length) { payload.paths = pathList; payload.workspace = s.workspace; }
-        const r = await post('/api/studio/vision', payload);
-        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
-      }
-      if (imgs === null) { // an image file on disk: the same rules as reading any other file
-        if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: String(want) } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
-        if (tc.name === 'read_image_text') { const res = await post('/api/tools/read_image_text', { args: { path: String(want) }, workspace: s.workspace, sessionId: s.id }); return { ...res, studio: res.meta?.studio }; }
-        if (tc.name === 'detect_palette') { const r = await post('/api/studio/palette', { path: String(want), workspace: s.workspace, count: a.count, method: a.method }); return { ok: true, output: r.text, studio: r.studio }; }
-        const r = await post('/api/studio/vision', { path: String(want), workspace: s.workspace, ...seeArgs });
-        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
-      }
-      if (!imgs.length) return { ok: false, output: 'There is no image in this chat to look at. Ask the user to attach one, or give a file path.' };
-      const pics = await forVision(imgs, state.info.platform);
-      if (tc.name === 'detect_palette') { const r = await post('/api/studio/palette', { images: pics, count: a.count, method: a.method }); return { ok: true, output: r.text, studio: r.studio }; }
-      if (tc.name === 'look_at_image') {
-        const r = await post('/api/studio/vision', { images: pics.slice(-4), ...seeArgs, compare: pics.length >= 2 });
-        return { ok: true, output: r.text, studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) } };
-      }
-      const r = await post('/api/studio/ocr', { images: pics });
-      return { ok: true, output: r.text, studio: { kind: 'ocr', images: r.results } };
-    }
-    if (tc.name === 'pick_color') {
-      // The colour picker (hidden plugin): a chat picture ("image 2", its name, or the newest) or an image file.
-      let want = a.image ?? a.path ?? a.file;
-      if (!want && !chatImages(s).length) {
-        const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-        const named = [...new Set(String(lastUser ? userWords(lastUser) : '').match(/(?:[A-Za-z]:[\\/][^\n"'<>|?*]*?|[\w.\\/-]*?)[\w-]+\.(?:png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/gi) || [])].map((x) => x.trim());
-        if (named.length === 1) { want = named[0]; tc.args = { ...a, image: want }; }
-      }
-      const imgs = chatImages(s, want);
-      const args = { points: a.points, region: a.region, findText: a.find_text || a.findText || '', formats: a.formats };
-      let r;
-      if (imgs === null) {
-        if (!s.allowedTools?.includes(tc.name) && !(await ask({ name: 'read_file', args: { path: String(want) } }))) return { ok: false, denied: true, output: 'The user denied reading that file.' };
-        r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ path: String(want), workspace: s.workspace, ...args }), signal: run.ac.signal });
-      } else {
-        if (!imgs.length) return { ok: false, output: 'There is no image in this chat to pick colours from. Ask the user to attach one, or give a file path.' };
-        r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: await forVision(imgs.slice(want ? 0 : -1).slice(-4), state.info.platform), ...args }), signal: run.ac.signal });
-      }
-      return { ok: true, output: r.text, studio: { kind: 'pick', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) } };
-    }
-    if (STUDIO_MAKE.includes(tc.name)) {
-      // Saving to the app's own Documents folder needs no OK (except in Ask mode); a chosen path follows the file-writing rules.
-      const asWrite = a.path ? { name: 'write_file', args: { path: String(a.path) } } : null;
-      if (!s.allowedTools?.includes(tc.name) && (asWrite ? !(await ask(asWrite)) : eff.preset === 'ask' && !(await ask({ name: tc.name, args: {} })))) return { ok: false, denied: true, output: 'The user denied saving that file. Ask what they would prefer.' };
-    }
-    scheduleUpdate(s, asst);
-    const res = await api(`/api/tools/${tc.name}`, { method: 'POST', body: JSON.stringify({ args: a, workspace: s.workspace, sessionId: s.id, confirmed: true }), signal: run.ac.signal });
-    if (res.meta?.studio) noteFile(s, res.meta.studio);
-    // A roll or a flip a small model asked for ("again"): the harness says the result itself, exactly, and the
-    // model's turn ends there (small models misread them: "Heads" under a card showing Tails).
-    if (['roll_dice', 'flip_coin'].includes(tc.name) && res.ok !== false && res.meta?.studio && weakFor(s, physicalModelFor(s))) { run.sayAfter = studioReply(res.meta.studio); return { ...res, studio: res.meta.studio, stop: true }; }
-    return { ...res, studio: res.meta?.studio };
-  } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
-}
-// One studio step the harness runs itself, shown as a card in the chat.
-async function studioStep(s, run, what, detail, work) {
-  const ev = { id: uid(), role: 'event', kind: 'studio', what, detail, pending: true, ts: Date.now() };
-  s.messages.push(ev);
-  if (state.current?.id === s.id) appendMessageEl(s, ev);
-  try {
-    const r = await work();
-    ev.studio = r.studio; ev.note = r.note; ev.ok = true;
-    if (r.spec) ev.spec = r.spec;
-    noteFile(s, r.studio);
-  } catch (e) {
-    if (run.ac.signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
-    ev.ok = false;
-    ev.studio = { kind: 'error', title: { pptx: 'Couldn’t build the presentation', docx: 'Couldn’t build the document', xlsx: 'Couldn’t build the spreadsheet', ocr: 'Couldn’t read the image', palette: 'Couldn’t scan the colors', vision: 'Built-in vision couldn’t look at the image', ...NOTE_ERRORS }[what] || 'That didn’t work.', message: e.message };
-    ev.note = `${ev.studio.title}: ${e.message}. Tell the user plainly that it failed and why; do not pretend it worked.`;
-  }
-  delete ev.pending;
-  scheduleUpdate(s, ev);
-  return ev;
-}
-const studioTool = (name, args, s, run) => api(`/api/tools/${name}`, { method: 'POST', body: JSON.stringify({ args, workspace: s.workspace, sessionId: s.id, confirmed: true }), signal: run.ac.signal });
-// A reply written by the harness itself: exact, instant, and nothing for a small model to get wrong.
-function studioSay(s, text, extra = {}) {
-  const m = { id: uid(), role: 'assistant', content: localize(text, sayLangs.get(s.id)), reasoning: '', toolCalls: [], model: { provider: 'studio', name: 'Comedy Harness' }, ts: Date.now(), streaming: false, direct: true, ...extra };
-  s.messages.push(m);
-  if (state.current?.id === s.id) appendMessageEl(s, m);
-  return m;
-}
-// The language the harness writes its own replies in (studioSay: dice, notes, "which die?"): the one the user wrote
-// in when the app has a dictionary for it ("lempar dadu" → Indonesian, "サイコロを振って" → Japanese), English for an
-// English message, and the app's language (Settings → Language) when the message doesn't show one ("d20").
-const sayLangs = new Map(); // chat id -> language code for this turn
-async function sayLangFor(text) {
-  const t = String(text || '');
-  const ui = uiLang();
-  const l = intentLang(t) || detectLang(t);
-  let want = ui;
-  if (l === 'en') { if ((t.toLowerCase().match(/[a-z']+/g) || []).some((w) => isStopword(w, 'en'))) want = 'en'; }
-  else if (l === 'zh') want = 'zh-CN';
-  else if (l) want = l;
-  return want === 'en' || (await ensureLang(want)) ? want : ui;
-}
-// ---- the harness's own actions a model calls itself (public/studio.js HARNESS_ACTIONS: dice, coin, chess board)
-// A local model's prompt is kept small, so it gets one only when the chat is about it: a roll or a flip in the last
-// few messages ("again", "one more", "the same with two dice"), or chess in the message (or "yes" to the offer).
-function harnessWanted(s, n) {
-  if (n === 'start_chess') { const lu = lastUserMsg(s); const w = lu ? userWords(lu) : ''; return CG.chessTalk(w, intentText(w)) || chessOfferedLast(s); }
-  const kind = n === 'roll_dice' ? 'dice' : 'coin';
-  return s.messages.slice(-10).some((m) => (m.role === 'event' && m.kind === 'studio' && m.what === kind && !m.pending) || (m.role === 'tool' && m.toolName === n));
-}
-// "Again" right after a roll or a flip, for a model that can't call roll_dice / flip_coin (or a small one): the same roll or flip.
-const AGAIN = /^\s*(again|one more( time)?|once more|do it again|(roll|flip|throw|toss)( it| them| that)? again|another( one| roll| flip)?|re-?roll|re-?flip|same again|lagi|sekali lagi|ulangi?|encore( une fois)?|otra vez|de nuevo|nochmal|noch einmal|de novo|outra vez|ещё( раз)?|еще( раз)?|もう一回|もう一度|다시|한 번 더|再来一次|再来|再一次)(?=$|[\s,.!?！。、~])/i;
-function againStudio(s, text, said) {
-  if (text.length > 40 || !(AGAIN.test(text) || AGAIN.test(said))) return null;
-  const at = s.messages.findLastIndex((m) => m.role === 'user');
-  for (let i = at - 1; i >= Math.max(0, at - 8); i--) {
-    const m = s.messages[i];
-    if (m.role === 'user') break;
-    const st = (m.role === 'event' && m.kind === 'studio') || (m.role === 'tool' && ['roll_dice', 'flip_coin'].includes(m.toolName)) ? m.studio : null;
-    if (st?.kind === 'dice' && st.expression) return { dice: st.expression };
-    if (st?.kind === 'coin' && st.flips?.length) return { coins: st.flips.length };
-  }
-  return null;
-}
-// What the harness adds after the model's steps: the result of a roll or flip a small model asked for (said exactly),
-// and under the reply that offered a chess game (once per chat), a /chess button.
-function afterHarnessTurn(s, run) {
-  if (run.sayAfter) studioSay(s, run.sayAfter);
-  if (run.chessOffer && !chessLive(s)) {
-    const reply = s.messages.at(-1);
-    if (reply?.role === 'assistant' && reply.content) { reply.chessOffer = true; reply.quick = [...(reply.quick || []), '/chess']; }
-  }
-}
 
 // ---- chess (the board: public/chessview.js; the rules, the game and what the model is asked: public/chess/)
 // A board is a message of its own ({ role: 'event', kind: 'chess', chess: game }). The newest is the chat's game; one
@@ -7270,157 +6702,9 @@ function setupDesktopPage() {
   }, 1500);
   // (The live page in the Browser tab follows the pane by itself: browserpane.js.)
 }
-// ---- Find in this chat & Find in page (Ctrl+F): every match is lit with CSS Highlights (never webContents.findInPage
-// or window.find, which steal focus from the search box on the first character and match inside the input itself).
-// In a chat, Ctrl+F searches the open chat (and follows redraws); anywhere else (empty home, a modal or the side panel)
-// it searches the visible page (or open modal). Enter / Shift+Enter / ↑ / ↓ step between matches,
-// opening a folded <details> block when a match is inside it.
-const chatFind = { scope: 'chat', q: '', ranges: [], at: -1, timer: 0 };
-const CHAT_FIND_SKIP = '.meta, .copy-code, .jump-btns, svg, script, style';
 const PAGE_FIND_SKIP = '#find-bar, #boot, svg, script, style, noscript, template, textarea, input, select, option, [hidden], .hidden';
-function findRootFor(scope) {
-  if (scope === 'chat') return $('#messages');
-  const modalOpen = !$('#modal-backdrop')?.classList.contains('hidden');
-  return modalOpen ? ($('#modal') || document.body) : document.body;
-}
-function findNodeVisible(el) {
-  if (!el) return false;
-  const det = el.closest('details:not([open])');
-  const target = det || el;
-  if (typeof target.checkVisibility === 'function') return target.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true });
-  return target.getClientRects().length > 0 && getComputedStyle(target).visibility !== 'hidden';
-}
-function scrollFindMatch(r, scope, root) {
-  if (scope === 'chat') {
-    const box = $('#messages'); const rect = r.getBoundingClientRect(); const b = box.getBoundingClientRect();
-    follow.on = false;
-    box.scrollTo({ top: box.scrollTop + rect.top - b.top - box.clientHeight / 2, behavior: 'smooth' });
-    return;
-  }
-  const el = r.startContainer.parentElement;
-  for (let sc = el; sc && sc !== document.documentElement; sc = sc.parentElement) {
-    const oy = getComputedStyle(sc).overflowY;
-    if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && sc.scrollHeight > sc.clientHeight + 1) {
-      const rect = r.getBoundingClientRect(); const b = sc.getBoundingClientRect();
-      sc.scrollTo({ top: sc.scrollTop + rect.top - b.top - sc.clientHeight / 2, behavior: 'smooth' });
-      return;
-    }
-    if (sc === root) break;
-  }
-  el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-}
-function chatFindRun(keepAt = false) {
-  const scope = chatFind.scope === 'page' ? 'page' : 'chat';
-  const root = findRootFor(scope);
-  const q = chatFind.q.toLowerCase();
-  const prevAt = chatFind.at;
-  const was = chatFind.ranges[chatFind.at];
-  chatFind.ranges = [];
-  if (q && root) {
-    const skip = scope === 'chat' ? CHAT_FIND_SKIP : PAGE_FIND_SKIP;
-    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => {
-        const el = n.parentElement;
-        if (!el || el.closest(skip)) return NodeFilter.FILTER_REJECT;
-        if (scope === 'page' && !findNodeVisible(el)) return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
-      },
-    });
-    for (let n = walk.nextNode(); n && chatFind.ranges.length < 3000; n = walk.nextNode()) {
-      const t = n.nodeValue.toLowerCase();
-      for (let i = t.indexOf(q); i >= 0 && chatFind.ranges.length < 3000; i = t.indexOf(q, i + q.length)) {
-        const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + q.length); chatFind.ranges.push(r);
-      }
-    }
-  }
-  const n = chatFind.ranges.length;
-  if (!n) chatFind.at = -1;
-  else if (keepAt && was) {
-    let i = -1;
-    if (was.startContainer?.isConnected) {
-      try { i = chatFind.ranges.findIndex((r) => r.compareBoundaryPoints(Range.START_TO_START, was) >= 0); } catch { i = -1; }
-    } else if (prevAt >= 0) {
-      i = Math.min(prevAt, n - 1);
-    }
-    chatFind.at = i >= 0 ? i : n - 1;
-  } else { // the first match from where you are reading
-    const top = scope === 'chat' ? root.getBoundingClientRect().top : 0;
-    const i = chatFind.ranges.findIndex((r) => r.getBoundingClientRect().top >= top);
-    chatFind.at = i >= 0 ? i : 0;
-  }
-  paintChatFind();
-}
-function paintChatFind() {
-  const hl = window.CSS?.highlights;
-  if (hl) {
-    if (chatFind.ranges.length) hl.set('chat-find', new Highlight(...chatFind.ranges)); else hl.delete('chat-find');
-    const on = chatFind.ranges[chatFind.at];
-    if (on) hl.set('chat-find-on', new Highlight(on)); else hl.delete('chat-find-on');
-  }
-  const cnt = $('#find-n');
-  if (cnt) cnt.textContent = !chatFind.q ? '' : chatFind.ranges.length ? `${chatFind.at + 1}/${chatFind.ranges.length}` : T('No results');
-}
-function chatFindStep(dir) {
-  if (!chatFind.ranges.length && chatFind.q) chatFindRun(true);
-  let n = chatFind.ranges.length; if (!n) return;
-  let nextAt = (chatFind.at + dir + n) % n;
-  if (!chatFind.ranges[nextAt]?.startContainer?.isConnected) {
-    chatFindRun(true);
-    n = chatFind.ranges.length; if (!n) return;
-    nextAt = (chatFind.at + dir + n) % n;
-  }
-  chatFind.at = nextAt;
-  const r = chatFind.ranges[chatFind.at];
-  const scope = chatFind.scope === 'page' ? 'page' : 'chat';
-  const root = findRootFor(scope);
-  // a match inside a folded block (thinking, a tool's output, a details section): open it first
-  for (let el = r.startContainer.parentElement; el && el !== root; el = el.parentElement) if (el.tagName === 'DETAILS' && !el.open && !r.startContainer.parentElement.closest('summary')) el.open = true;
-  scrollFindMatch(r, scope, root);
-  paintChatFind();
-}
-function closeChatFind() {
-  clearTimeout(chatFind.timer);
-  chatFind.q = ''; chatFind.ranges = []; chatFind.at = -1;
-  window.CSS?.highlights?.delete('chat-find'); window.CSS?.highlights?.delete('chat-find-on');
-  window.comedyDesktop?.stopFind?.();
-}
-// After the chat redraws, the matches are found again (the old ones pointed at the old text).
-function refreshChatFind() { if ($('#find-bar.chat') && chatFind.q) { clearTimeout(chatFind.timer); chatFind.timer = setTimeout(() => chatFindRun(true), 120); } }
-function openFindBar(scope) {
-  const isChat = scope === 'chat';
-  const other = $(isChat ? '#find-bar:not(.chat)' : '#find-bar.chat');
-  if (other) other.querySelector('[data-find=close]')?.click();
-  chatFind.scope = isChat ? 'chat' : 'page';
-  let bar = $('#find-bar');
-  if (!bar) {
-    bar = document.createElement('div'); bar.id = 'find-bar';
-    if (isChat) bar.className = 'chat';
-    bar.innerHTML = `${isChat ? ic('search', 'inl') : ''}<input type="text" id="find-q" spellcheck="false" placeholder="${esc(isChat ? T('Find in This Chat') : T('Find in Page'))}"><span class="find-count" id="find-n"></span><button class="aux-mini" data-find="prev" title="${esc(T('Previous (Shift+Enter)'))}">↑</button><button class="aux-mini" data-find="next" title="${esc(T('Next (Enter)'))}">↓</button><button class="aux-mini" data-find="close" title="${esc(T('Close (Esc)'))}">✕</button>`;
-    document.body.appendChild(bar);
-    const q = $('#find-q', bar);
-    const close = () => { closeChatFind(); bar.remove(); };
-    q.addEventListener('input', () => { chatFind.q = q.value; chatFindRun(); if (chatFind.ranges.length) chatFindStep(0); });
-    q.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); chatFindStep(e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1); }
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-    });
-    bar.addEventListener('click', (e) => { const b = e.target.closest('[data-find]'); if (!b) return; if (b.dataset.find === 'close') close(); else chatFindStep(b.dataset.find === 'next' ? 1 : -1); });
-  }
-  const q = $('#find-q', bar); q.focus(); q.select();
-  if (q.value) { chatFind.q = q.value; chatFindRun(true); }
-}
-function openChatFind() { openFindBar('chat'); }
-// ---- find in page / chat (Ctrl+F)
-function openFind() {
-  const existing = $('#find-bar');
-  if (existing && document.activeElement?.closest?.('#find-bar')) {
-    openFindBar(existing.classList.contains('chat') ? 'chat' : 'page');
-    return;
-  }
-  const modalOpen = !$('#modal-backdrop')?.classList.contains('hidden');
-  const inChat = !modalOpen && !!state.current?.messages?.some((m) => m.role !== 'tool') && !document.activeElement?.closest?.('#side-panel, #modal-backdrop, .modal');
-  openFindBar(inChat ? 'chat' : 'page');
-}
+// finding text in the chat or on a page: public/chatfind.js
+const { openFind, refreshChatFind, scrollFindMatch } = createChatFind({ $, esc, follow, ic, PAGE_FIND_SKIP, state });
 window.comedyFind = openFind;
 
 // ---- terminals (lib/terms.js on the server, public/term.js here)
@@ -7584,11 +6868,7 @@ const filesCtx = (s) => ({
   branch: state.gitStatus?.branch || '',
   busy: () => isRunning(s.id),
   revealFolder: (dir) => api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder: dir, target: 'explorer' }) }).catch((e) => toast(e.message, true)),
-  rerender: async () => {
-    state.gitStatus = s.noFolder ? null : await api(`/api/git-status?workspace=${encodeURIComponent(s.workspace || '')}`).catch(() => null);
-    state.helperBranches = state.gitStatus?.isRepo ? await api(`/api/worktrees?workspace=${encodeURIComponent(s.workspace || '')}`).catch(() => null) : null;
-    renderAuxPane();
-  },
+  rerender: async () => { await askFilesTab(s); renderAuxPane(); },
   // The AI gets the merge conflicts as your next message (sent at once when this chat is open and idle).
   askAi: (text) => { if (state.current?.id !== s.id) return toast(text); setComposerText(text); if (!isRunning(s.id)) send(); },
 });
@@ -7601,6 +6881,7 @@ async function contextReport(s) {
   const model = modelInfo(s.model) || activeModel();
   if (!model) return T('No model available yet');
   const instr = s.mode === 'chat' ? null : await loadInstructions(s);
+  await pcKnown;
   const tools = toolsFor(s, model);
   const later = laterTools(s, model);
   tools.later = later;
@@ -8711,86 +7992,6 @@ async function pickMention(el) {
     renderAttachments();
   } catch (e) { toast(`Couldn’t attach ${mval}: ${e.message}`, true); }
 }
-// ---- compaction (public/context.js). /compact folds everything so far; during a turn, the agent loop folds the
-// oldest part by itself once a request would pass 80% of the model's window. Folded messages stay on screen (dimmed)
-// and in the chat file; only what is sent to the model changes.
-// The chat's notes (scratchpad/context.md, public/chatnotes.js) at a compaction: { text, files, has, mine } or null.
-// has: real content beyond the headings; mine: still exactly what Comedy Harness wrote (no model kept them since).
-async function notesAt(s) {
-  if (s.subagent || !scratchOf(s)) return null;
-  try {
-    const r = await api(`/api/chat-notes?id=${encodeURIComponent(s.id)}`);
-    const text = String(r?.text || '');
-    return { text, files: (r?.files || []).slice(0, 12), has: notesHaveContent(text), mine: !!s.notesHash && textHash(text) === s.notesHash };
-  } catch { return { text: '', files: [], has: false, mine: false }; } // no notes yet (or the chat is not saved yet)
-}
-// What a compaction keeps besides the summary, word for word: what the user wrote in the folded part, the rules
-// handed over in its tool results (a sub-folder's AGENTS.md comes only once: folded, it was gone for good), and the
-// notes the model kept, as they are now. A local model gets smaller shares (keepLimits).
-function keepFromFolded(s, folded, model, notes) {
-  const lim = keepLimits(model?.provider === 'ollama');
-  s.asked = keepAsked(s.asked || [], folded.filter((m) => m.role === 'user' && !m.harness && !m.shell).map((m) => userWords(m)), lim.asked);
-  const found = folded.filter((m) => m.role === 'tool').flatMap((m) => ruleBlocks(m.content));
-  if (found.length || s.keptRules?.length) s.keptRules = keepRules(s.keptRules || [], found, lim.rules);
-  if (!notes) return;
-  if (notes.has && !notes.mine) s.compactNotes = { text: fitNotes(notes.text, lim.notes), files: notes.files.filter((f) => f !== 'context.md'), at: Date.now() };
-  else s.compactNotes = notes.files.length ? { text: '', files: notes.files.filter((f) => f !== 'context.md'), at: Date.now() } : null;
-}
-// Notes the model never kept are written by Comedy Harness after a compaction (the goal, the user's words, the
-// summary) and after a job that changed files (jobNotes), so the next compaction and other chats (read_chat_notes)
-// have them; rewritten each time for as long as nobody has changed them. Notes the model keeps itself are never touched.
-async function draftNotes(s, notes, { after = 'compaction', state = '' } = {}) {
-  if (!notes || (notes.has && !notes.mine)) return;
-  const said = s.messages.filter((m) => m.role === 'user' && !m.harness && !m.shell).map((m) => userWords(m)).filter(Boolean);
-  const goal = [said[0], said.length > 1 && taskGoal(said) !== said[0] ? `Latest: ${taskGoal(said)}` : ''].filter(Boolean).join(' | ');
-  const asked = after === 'job' ? keepAsked([], said, keepLimits(false).asked) : s.asked || []; // after a job: everything the user said (nothing is folded yet)
-  const text = notesDraft({ goal, asked, summary: s.summary || '', files: s.notesFiles || [], state, after });
-  try {
-    const r = await api('/api/chat-notes', { method: 'POST', body: JSON.stringify({ id: s.id, text, onlyIfMissing: !notes.mine }) });
-    if (r?.written) { s.notesHash = textHash(text); touch(s); }
-  } catch { /* the summary still has it */ }
-}
-// A job that changed files ends: its files go on the chat's list, and the notes are written when the model kept none
-// (small models seldom do), so another chat finds this work (read_chat_notes) even if this one is never compacted.
-async function jobNotes(s, current) {
-  if (s.subagent || s.automation || !scratchOf(s)) return;
-  const facts = turnReportFacts(s);
-  const files = notesFiles(facts, s.notesFiles || []);
-  if (!facts.added.size && !facts.changed.size) return;
-  if (files.length) s.notesFiles = files;
-  await draftNotes(s, await notesAt(s), { after: 'job', state: notesState(current?.content) });
-}
-// Messages as turns for the summarizer: { role, text, tools: [{ name, args, content, ok }] }.
-function foldTurns(s, msgs, model) {
-  const byId = new Map(s.messages.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  return msgs.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => (m.role === 'user'
-    ? { role: 'user', text: attachmentText(m, model) }
-    : { role: 'assistant', text: m.content || '', tools: (m.toolCalls || []).map((t) => { const r = byId.get(t.id); return { name: t.name, args: t.args || {}, content: String(r?.content || ''), ok: r?.ok }; }) }));
-}
-// A summary written by the model, merged with the one from before; if that fails or comes back useless, the same
-// turns in brief without a model (digestText), so compaction never loses the thread.
-async function summarizeTurns(model, turns, previous, signal, focus = '', notes = null) {
-  const text = transcriptText(turns, summaryBudget(contextLimit(model)));
-  const kept = notes?.has && !notes.mine ? notesForSummary({ text: fitNotes(notes.text, keepLimits(model?.provider === 'ollama').notes) }) : ''; // the notes the model kept: their goal carries over
-  const ws = state.current?.workspace || '';
-  if (extByWs.get(wsKey(ws))?.compactorsCount > 0) {
-    try {
-      const extComp = await api('/api/extensions/compact', { method: 'POST', body: JSON.stringify({ workspace: ws, sessionId: state.current?.id || '', messages: turns, summary: previous || '', focus: focus || '' }), signal });
-      if (extComp?.handled && typeof extComp.summary === 'string' && extComp.summary.trim()) {
-        return { text: extComp.summary.trim(), by: `extension:${extComp.extension || 'custom'}` };
-      }
-    } catch (e) { if (e.name === 'AbortError') throw e; }
-  }
-  try {
-    const out = await complete(model, [
-      { role: 'system', content: summaryPrompt(focus) },
-      { role: 'user', content: `${kept}${previous ? `Summary of what came before (merge it in):\n${previous}\n\n` : ''}The conversation:\n${text}` },
-    ], { signal });
-    const clean = cleanSummary(out, text.length + String(previous || '').length + kept.length);
-    if (clean) return { text: clean, by: 'model' };
-  } catch (e) { if (e.name === 'AbortError') throw e; }
-  return { text: mergeSummary(previous, digestText(turns)), by: 'digest' };
-}
 async function compact(s, focus = '') {
   const model = physicalModelFor(s);
   const msgs = s.messages.filter((m) => !m.hidden && m.role !== 'event');
@@ -8878,32 +8079,6 @@ async function autoCompact(s, model, run, messages, tools, { force = false, logE
   runHooksFor(s, 'PostCompact', { trigger: force ? 'overflow' : 'auto', summary: String(summary || '').slice(0, 8000) }); // (not waited for)
   scheduleUpdate(s, ev); touch(s);
   return true;
-}
-
-// Compaction written in advance: once a turn ends and the chat fills more than 60% of the model's window, the
-// summary of the older turns is written while nothing else runs (and again when more turns pile up), so the
-// compaction at 80% uses it at once instead of stopping the next turn to write it.
-const precomputing = new Set();
-async function precomputeCompaction(s) {
-  if (!s || s.subagent || s.automation || precomputing.has(s.id) || isRunning(s.id)) return;
-  const model = physicalModelFor(s);
-  if (!model) return;
-  const vis = s.messages.filter((m) => !m.hidden && m.role !== 'event' && !(m.role === 'assistant' && m.streaming));
-  const lastUser = vis.map((m) => m.role).lastIndexOf('user');
-  const earlier = vis.slice(0, lastUser);
-  if (earlier.filter((m) => m.role === 'user').length < 2) return;
-  const budget = resultBudget(model, contextLimit(model));
-  const used = vis.reduce((n, m) => n + estimateTokens(m.role === 'user' ? attachmentText(m, model) : m.role === 'tool' ? String(m.content || '').slice(0, budget) : `${m.content || ''}${JSON.stringify(m.toolCalls || [])}`), 4000);
-  if (used < compactLimit(model) * 0.6) return;
-  const ids = earlier.map((m) => m.id);
-  if (s.precompact && s.precompact.ids.length === ids.length && s.precompact.ids.at(-1) === ids.at(-1)) return; // done already
-  precomputing.add(s.id);
-  try {
-    const base = s.summary || '';
-    const { text, by } = await summarizeTurns(model, foldTurns(s, earlier, model), base, undefined, '', await notesAt(s));
-    if (!isRunning(s.id) && (s.summary || '') === base) { s.precompact = { ids, text, by, base, at: Date.now() }; touch(s); }
-  } catch { /* it is only a head start: the compaction writes its own */ }
-  finally { precomputing.delete(s.id); }
 }
 
 // Custom modes (lib/modes.js): Markdown files in a project's .comedy/modes or ~/.comedy/modes. The server enforces
@@ -9153,116 +8328,14 @@ async function addFiles(files) {
     shown();
   }
 }
-// "Add Folder" in the + menu: the folder goes with your message as a list of what is in it (big generated folders
-// such as node_modules left out), and the AI may read the files in it for the rest of this chat without asking.
-async function addFolder() {
-  const s = state.current; if (!s) return;
-  const picked = await pickFolderNative(s.workspace, 'attach');
-  if (picked === undefined) { toast('The folder picker isn’t available here. Type @ and pick a folder instead.', true); return; }
-  if (!picked) return;
-  await attachFolder(picked);
-}
-// What was dropped or pasted: files go along as files, a folder the way Add folder does it. (The list has to be read
-// before anything waits: the browser empties it.)
-function takeFiles(dt) {
-  const files = []; const folders = [];
-  for (const it of [...(dt?.items || [])]) {
-    if (it.kind !== 'file') continue;
-    const entry = it.webkitGetAsEntry?.(); const file = it.getAsFile();
-    if (entry?.isDirectory) folders.push({ name: entry.name, entry, file }); else if (file) files.push(file);
-  }
-  if (!files.length && !folders.length) files.push(...(dt?.files || []));
-  if (files.length) addFiles(files);
-  (async () => { for (const f of folders) await addDroppedFolder(f); })();
-  return files.length + folders.length > 0;
-}
-// The desktop app knows where the folder is. A browser doesn't say, so the server looks for it on this PC by its name and
-// what is in it (lib/findfolder.js); not found, or more than one: you pick it.
-async function addDroppedFolder({ name, entry, file }) {
-  const at = file ? window.comedyDesktop?.pathOf?.(file) : '';
-  if (at) { await attachFolder(at); return; }
-  const names = await new Promise((ok) => { const all = []; const r = entry.createReader(); const more = () => r.readEntries((l) => { if (!l.length || all.length >= 200) ok(all); else { all.push(...l.map((x) => x.name)); more(); } }, () => ok(all)); more(); });
-  const found = await api('/api/fs/find-folder', { method: 'POST', body: JSON.stringify({ name, names, workspace: state.current?.workspace || '' }) }).catch(() => null);
-  if (found?.paths?.length === 1) { await attachFolder(found.paths[0]); return; }
-  toast(T('A browser doesn’t say where “{0}” is. Pick it in the window that opens.', name));
-  await addFolder();
-}
-// A folder goes with the message as its listing (the + menu's Add folder, and @folder/ in the box).
-async function attachFolder(picked) {
-  const list = state.attachments;
-  if (list.some((x) => x.kind === 'folder' && x.path === picked)) return;
-  const a = { id: uid(), kind: 'folder', name: picked.split(/[\\/]/).filter(Boolean).pop() || picked, path: picked, loading: true };
-  list.push(a); if (list === state.attachments) renderAttachments(); keepDraft();
-  try {
-    const r = await api('/api/fs/tree', { method: 'POST', body: JSON.stringify({ path: picked }) });
-    Object.assign(a, { text: r.text, files: r.files, skipped: r.skipped, loading: false });
-  } catch (e) {
-    if (list.includes(a)) list.splice(list.indexOf(a), 1);
-    toast(`Couldn’t add ${a.name}: ${e.message}`, true);
-  }
-  if (list === state.attachments) renderAttachments();
-}
-// The measured sounds of this chat, in order (sound files and videos' sound tracks; the hidden hearing plugin), for
-// listen_to_sound: { name, kind, a }.
-const chatSounds = (s) => (s?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.hearing && (a.kind === 'audio' || a.kind === 'video')).map((a) => ({ name: a.name, kind: a.kind === 'video' ? 'video' : 'sound', a })));
-// Pictures anywhere in this chat (attached ones, and ones waiting in the message box).
-const chatHasImages = (s) => !!s && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image')) || (s === state.current && state.attachments.some((a) => a.kind === 'image')));
-// Folders added to this chat with "Add Folder", /add-dir or its environment's other folders: the AI can read inside
-// them without being asked each time. (/add-dir and environment folders used to be counted on the chip but never
-// sent with the tool calls, so they didn't actually open anything.)
-const addedFolders = (s) => [...new Set([...(s.addedFolders || []), ...(scratchOf(s) ? [scratchOf(s)] : []), ...s.messages.filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path))])];
-function inAddedFolder(s, p) {
-  if (!p || typeof p !== 'string' || !/^([a-zA-Z]:[\\/]|[\\/])/.test(p) || /(^|[\\/])\.\.([\\/]|$)/.test(p)) return false;
-  const norm = (x) => `${String(x).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()}/`;
-  return addedFolders(s).some((f) => norm(p).startsWith(norm(f)));
-}
-// Why the chosen model can't make full use of an attachment, or '' when it can.
-function attachmentWarning(a, model) {
-  if (!model || a.loading) return '';
-  if (a.kind === 'image') return hasCap(model, 'vision') ? '' : 'This model doesn’t support images.';
-  if (a.kind === 'audio') return a.hearingError ? T('Not measured ({0}): the AI gets only its name', trUi(a.hearingError)) : '';
-  if (a.kind === 'video') {
-    if (hasCap(model, 'vision')) return '';
-    return a.frames?.length ? 'This model doesn’t support images.' : '';
-  }
-  if (a.kind === 'text') {
-    const tokens = Math.ceil((a.text || '').length / 3.5); // rough: a token is 3 to 4 characters
-    const limit = contextLimit(model);
-    if (a.scan && !a.scan.found && !hasCap(model, 'vision')) return T('No text was found in this scan, and this model can’t see pictures');
-    if (tokens > limit) return T('Too long for this model (about {0}k of {1}k tokens); the end will be cut off', num(Math.round(tokens / 1000)), num(Math.round(limit / 1000)));
-    if (tokens > limit * 0.7) return 'Nearly fills this model’s context; answers may miss parts of it';
-  }
-  return '';
-}
-// A picture for a model that can't see: the warning, then the offer of the built-in vision (hidden plugin, plugins/vision.js).
-function visionChipNote(a) {
-  const on = visionOn(a, state.current);
-  return on
-    ? `<div class="attach-warn seen">${esc(VISION_TEXT.cant)}. ${esc(VISION_TEXT.on)} <button class="attach-act" data-vision-off="${a.id}">${esc(VISION_TEXT.off)}</button></div>`
-    : `<div class="attach-warn">${esc(VISION_TEXT.cant)}. <button class="attach-act" data-vision="${a.id}">${esc(VISION_TEXT.offer)}</button> ${esc(VISION_TEXT.caution)}</div>`;
-}
-function renderAttachments() {
-  const model = activeModel();
-  const nums = numberImages(state.current?.messages || [], state.attachments); // the number each picture will be sent with
-  $('#attachments').innerHTML = state.attachments.map((a) => {
-    const warn = attachmentWarning(a, model); const blind = warn && (a.kind === 'image' || a.kind === 'video');
-    return `<div class="attach-chip ${a.loading ? 'loading' : ''}${warn ? (blind && visionOn(a, state.current) ? ' warn seen' : ' warn') : ''}" data-id="${a.id}"${warn && !blind ? ` title="${esc(warn)}"` : ''}>`
-    + (blind ? visionChipNote(a) : warn ? `<div class="attach-warn">${esc(warn)}</div>` : '') + `<div class="attach-row">` + attachChipInner(a, nums.get(a)) + '</div></div>'; }).join('');
-  keepDraft(); // whatever added or removed an attachment, the chat's draft follows
-}
-// A sound's length and loudness, as measured (the hearing plugin): " · 3:12 · -9.1 LUFS".
-const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtClock(mediaLen(a.hearing.duration))}` : ''}${a.hearing.loud?.integrated != null ? ` · ${a.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : '');
-// A video's frames, as the AI gets them (the video frames plugin): "62 frames".
-const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${many(numberedFrames(a).length, '1 frame', '{0} frames')}` : '');
-// What a text attachment says about itself: its size, or how much of it fits; and how many pages a scan has.
-const textInfo = (a) => `${a.scan ? ` · ${esc(many(a.scan.pages, '1 scanned page', '{0} scanned pages'))}${a.scan.read < a.scan.pages ? ` (${esc(T('the first {0} are read', num(a.scan.read)))})` : ''}` : ''}${a.cut ? ` · <b class="cut-note">${esc(cutNote(a, T))}</b>` : ''}`;
-function attachChipInner(a, no = 0) {
-  const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? textInfo(a) || ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
-  return `
-    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
-    ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
-    <button class="icon-btn" data-remove="${a.id}" title="Remove">${ic('x')}</button>`;
-}
+// folders added to a message, and the chips above the message box: public/attachments.js
+const {
+  addedFolders, addFolder, attachFolder, chatHasImages, chatSounds, inAddedFolder, renderAttachments, soundInfo,
+  takeFiles, textInfo,
+} = createAttachments({
+  $, activeModel, addFiles, api, contextLimit, esc, fmtClock, hasCap, ic, keepDraft, mediaLen, pickFolderNative,
+  scratchOf, state, toast, uid,
+});
 
 // ------------------------------------------------------------------ import / export
 // ```mermaid sources in a message. The offline HTML export draws them in the page first and posts the SVGs, so the
@@ -10109,110 +9182,6 @@ const { openPermMenu } = createPermMenu({
   placePop, putSettings, renderHeader, reserveBold, state, toast, touch,
 });
 
-function openWorkspaceMenu(anchor) {
-  const s = state.current; if (!s) return;
-  const projItems = (state.projects || []).map((p) => ({ ws: p.path, label: p.name, desc: p.path, sel: !s.noProject && !s.noFolder && normWs(s.workspace) === normWs(p.path), icon: ic('folder') }));
-  const projPaths = new Set(projItems.map((x) => normWs(x.ws)));
-  const noProjDir = state.info.noProjectDir || '';
-  const recent = [...new Set([state.settings.defaultWorkspace, ...state.sessions.map((x) => x.workspace)].filter((w) => w && !projPaths.has(normWs(w)) && normWs(w) !== normWs(s.workspace) && normWs(w) !== normWs(noProjDir)))].slice(0, 4);
-  const items = [
-    ...projItems,
-    ...recent.map((w) => ({ ws: w, label: wsName(w), desc: w, icon: ic('folder') })),
-    // Last in the list: No project. Really none: no folder, no path. The chat moves to Conversations and the agent has
-    // no project files to read or change (the server refuses relative paths and commands for it: noFolderProblem).
-    { none: true, label: 'No Project', sel: isNoProject(s), icon: ic('folder-off') }, // (the shared Comedy Harness folder)
-    { sep: true },
-    { browse: true, label: 'Choose Folder…', icon: ic('plus') },
-    { ssh: true, label: 'SSH Folder…', icon: ic('globe') },
-    { addProj: true, label: 'Add / Manage Projects…', icon: ic('box') },
-    { sep: true },
-    { env: true, label: 'Environments…', icon: ic('server') },
-    { doctor: true, label: 'Setup Check…', icon: ic('pulse') },
-  ];
-  popMenu(anchor, items, async (it) => {
-    if (it.env) { openEnvironments(s); return; }
-    if (it.doctor) { openDoctor(s); return; }
-    if (it.addProj) { openProjectModal(); return; }
-    if (it.ssh) { openSshFolder(s); return; }
-    if (it.browse) { chooseFolder(s); return; }
-    if (it.none) {
-      if (noProjectDir()) { s.workspace = noProjectDir(); delete s.noFolder; } else { s.workspace = ''; s.noFolder = true; }
-      s.noProject = true; state.activeProjectId = null;
-      touch(s, false, true); renderHeader(); renderSidebar();
-      if (!s.messages.length) $('#starters').innerHTML = startersHtml(); // no project to tour
-      return;
-    }
-    const wasNone = isNoProject(s);
-    s.workspace = it.ws; delete s.noFolder;
-    const proj = projectForWs(it.ws);
-    if (proj) { delete s.noProject; state.activeProjectId = proj.id; state.expandedProjects.add(proj.id); } // picking a project puts the chat in it
-    touch(s, false, true); renderHeader(); renderSidebar();
-    if (wasNone && !s.messages.length) $('#starters').innerHTML = startersHtml();
-  });
-}
-
-// A folder on another computer over SSH (lib/remote.js): added as a project ssh://user@host/path. The file and
-// command tools work there; ssh's questions (password, passphrase, a new host) come up as a form in the app.
-function openSshFolder(s) {
-  openModal(`<h2>${esc(T('SSH Folder'))}</h2>
-    <p class="sub">${esc(T('Work on a folder on another computer over SSH, with this PC’s own ssh and your keys. The AI can read, search and change files there and run commands there. When ssh needs a password or passphrase, it is asked here and not kept.'))}</p>
-    <div class="field"><label for="ssh-path">${esc(T('Where (user@host:/path/to/project)'))}</label><input id="ssh-path" type="text" class="mono notranslate" placeholder="ada@devbox:/home/ada/app" spellcheck="false"></div>
-    <p class="muted" id="ssh-res" style="font-size:12px;min-height:18px;margin:6px 0 0"></p>
-    <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn" data-x="check">${esc(T('Check'))}</button><button class="btn primary" data-x="add">${esc(T('Add'))}</button></div>`, (el) => {
-    const input = $('#ssh-path', el); const res = $('#ssh-res', el);
-    input.focus();
-    el.querySelector('[data-x=no]').onclick = closeModal;
-    el.querySelector('[data-x=check]').onclick = async () => {
-      if (!input.value.trim()) { input.focus(); return; }
-      res.textContent = T('Connecting…');
-      const r = await api('/api/ssh/check', { method: 'POST', body: JSON.stringify({ path: input.value.trim() }) }).catch((e) => ({ error: e.message }));
-      res.textContent = r.ok ? T('It answers: {0}', r.info) : (r.error || T('It didn’t answer.'));
-    };
-    el.querySelector('[data-x=add]').onclick = async () => {
-      if (!input.value.trim()) { input.focus(); return; }
-      const proj = await api('/api/projects', { method: 'POST', body: JSON.stringify({ path: input.value.trim(), ssh: true }) }).catch((e) => ({ error: e.message }));
-      if (proj.error) { res.textContent = proj.error; return; }
-      state.projects = await api('/api/projects').catch(() => [...(state.projects || []), proj]);
-      s.workspace = proj.path; delete s.noFolder; delete s.noProject;
-      state.activeProjectId = proj.id; state.expandedProjects.add(proj.id);
-      closeModal(); touch(s, false, true); renderHeader(); renderSidebar();
-      toast(T('Added {0}', proj.name));
-    };
-  });
-}
-
-// The folder's branch changed (the AI made one, a rename, a switch): the chip, the Files tab and the PR pill follow.
-async function branchChanged(s) {
-  if (!s?.workspace) return;
-  await refreshBranch(s.workspace, api, { force: true });
-  if (state.current?.id !== s.id) return;
-  if (state.auxTab === 'files') state.gitStatus = await api(`/api/git-status?workspace=${encodeURIComponent(s.workspace)}`).catch(() => state.gitStatus);
-  renderHeader(); schedulePrPill(true);
-}
-function openCheckoutMenu(anchor) {
-  const s = state.current; if (!s) return;
-  const items = [
-    { key: 'local', label: 'Local Checkout', desc: 'Work directly in the selected project folder', sel: (s.checkoutMode || 'local') === 'local' },
-    { key: 'worktree', label: 'Git Worktree (isolated)', desc: 'Creates a dedicated git worktree + branch in temp for parallel isolation', sel: s.checkoutMode === 'worktree' },
-    { key: 'branch', label: 'New Git Branch', desc: 'Creates and switches to a new git branch inside this workspace', sel: s.checkoutMode === 'branch' },
-    { sep: true },
-    { env: true, label: 'Environments…', desc: hasWsl(state.info.platform) ? 'Saved setups: local folder, worktree, SSH or WSL' : 'Saved setups: local folder, worktree or SSH' },
-  ];
-  const pick = async (it) => {
-    if (it.env) { openEnvironments(s); return; }
-    try { await applyCheckout(s, it.key); await branchChanged(s); } catch (e) { toast(e.message, true); }
-  };
-  const br = s.noFolder ? null : branchOf(s.workspace);
-  if (!br) { popMenu(anchor, items, pick); return; }
-  openBranchMenu(anchor, br, {
-    ws: s.workspace, mainOk: turnFor(s).allowMain, api, T, esc, ic, toast, confirmDialog, closePop, placePop, ago: agoText, items, onItem: pick, changed: () => branchChanged(s),
-    prOf: async () => (await api(`/api/git/prs/branch?workspace=${encodeURIComponent(s.workspace)}`))?.pr || null,
-    allBranches: async (st) => { const now = await api(`/api/git/status?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null); openBranches({ ...gitCtx(s), rerender: () => { branchChanged(s); renderAuxPane(); } }, now?.isRepo ? now : { ...st, files: [] }); },
-  });
-}
-// Local Checkout, Git Worktree or New Git Branch for a chat (the checkout menu, and the project panel's Workspace).
-// A new worktree then runs the project scripts marked "Run it in every new worktree", each in a terminal there.
-const CHECKOUT_LABEL = { local: 'Local Checkout', worktree: 'Git Worktree (isolated)', branch: 'New Git Branch' };
 async function applyCheckout(s, key) {
   const label = CHECKOUT_LABEL[key] || key;
   if (key === 'local') { s.checkoutMode = 'local'; touch(s, false, true); renderHeader(); return; }
@@ -10231,190 +9200,6 @@ async function applyCheckout(s, key) {
     for (const sc of setup.slice(0, 4)) await openTerminal(s, { cwd: r.workspace, command: sc.command, title: sc.name });
   }
 }
-// The project panel's context (public/projectpanel.js): what it reads and the app's own actions it uses.
-function projectCtx(s) {
-  return {
-    s, api, esc, T, ic, toast, popMenu, openModal, closeModal, confirmDialog, putSettings, unifiedHtml, sideBySideHtml,
-    settings: () => state.settings || {},
-    host: () => state.info?.host || '',
-    redraw: (force = false) => { if (state.auxTab === 'todo' && state.current?.id === s.id) renderProjectPanel(projectCtx(s), { force }); },
-    prLinks: (repo) => chatPrNumbers(s, repo),
-    openBranches: (st) => openBranches(gitCtx(s), st),
-    openPr: (n) => openGitHubModal(gitCtx(s), 'prs', n),
-    openNewPr: () => openNewPr(gitCtx(s)),
-    openEnvironments: () => openEnvironments(s),
-    applyEnvironment: (env) => applyEnvironmentToChat(s, env),
-    useThisPc: () => useThisPc(s),
-    checkout: (key) => applyCheckout(s, key),
-    runInTerminal: (o) => openTerminal(s, o),
-    openFilesTab: () => { state.auxTab = 'files'; $('#side-panel')?.classList.remove('hidden'); renderAuxPane(); },
-  };
-}
-// The pull requests a chat linked to or opened: their GitHub addresses in its messages and tool results, for this
-// repository ("owner/repo"), the newest first.
-function chatPrNumbers(s, repo) {
-  const re = new RegExp(`github\\.com/${String(repo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/pull/(\\d+)`, 'gi');
-  const seen = new Set(); const out = [];
-  for (const m of [...(s?.messages || [])].slice(-400).reverse()) {
-    const text = typeof m.content === 'string' ? m.content : '';
-    const found = [...text.matchAll(re)].map((x) => Number(x[1])).reverse();
-    for (const n of found) if (n > 0 && !seen.has(n)) { seen.add(n); out.push(n); }
-    if (out.length >= 20) break;
-  }
-  return out;
-}
-// "This PC" in the project panel's Run on: the chat leaves its saved environment and works on this computer again,
-// in the project's folder (or the default folder when the environment's was on another machine).
-async function useThisPc(s) {
-  if (!s) return;
-  if (isRunning(s.id)) throw new Error(T('Wait for the current run to finish.'));
-  if (!s.environmentId && !/^(ssh|wsl):/i.test(String(s.workspace || ''))) return;
-  delete s.environmentId; delete s.environmentName; delete s.environmentWs;
-  if (/^(ssh|wsl):/i.test(String(s.workspace || ''))) s.workspace = state.settings?.defaultWorkspace || state.info?.home || '';
-  s.checkoutMode = 'local';
-  touch(s, false, true);
-  renderHeader(); renderSidebar(); renderAuxPane(); schedulePrPill(true);
-}
-
-async function launchIde(folder, target = 'auto') {
-  if (!folder) { toast('No Project: this chat has no folder to open. Pick one in the folder menu first.'); return; }
-  try {
-    const r = await api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder, target }) });
-    toast(`Opened in ${r.launched}: ${wsName(r.folder)}`);
-  } catch (e) { toast(`Open IDE failed: ${e.message}`, true); }
-}
-
-// The chat's folder menu: a right-click on the chat title or the folder chip (contextmenu below).
-function openTopbarMenu(anchor, at = null) {
-  const items = topbarItems();
-  if (at) popAt(at.x, at.y, items, (it) => it.run()); else popMenu(anchor, items, (it) => it.run());
-}
-function topbarItems() {
-  const s = state.current;
-  const ws = s?.noFolder ? '' : s?.workspace || state.info.home; // No project: no folder to open or copy
-  return [
-    { label: 'Open in Antigravity IDE', run: () => launchIde(ws, 'antigravity') },
-    { label: 'Open in VS Code', run: () => launchIde(ws, 'vscode') },
-    { label: state.info.platform === 'win32' ? T('Open Folder in Explorer') : T('Open Folder in {0}', T(osWords(state.info.platform).files)), run: () => launchIde(ws, 'explorer') },
-    { sep: true },
-    { label: 'Copy Working Folder Path', run: async () => { if (!ws) { toast('No Project: this chat has no working folder.'); return; } if (await copyPlain(ws)) toast(T('Copied path')); else toast(T('Couldn’t copy'), true); } },
-    { label: 'Open Customizations…', run: () => openCustomizationsModal() },
-    { label: 'Add Project…', run: () => openProjectModal() },
-    { label: 'Environments…', run: () => openEnvironments(s) },
-    ...(ws && !/^(ssh|wsl):/i.test(ws) ? [{ label: 'GitHub…', run: () => openGitHubModal(gitCtx(s), 'prs') }] : []),
-    { label: 'Setup Check…', run: () => openDoctor(s) },
-    ...(s?.messages.length ? [{ sep: true }, { label: 'Export Chat as Markdown', run: () => exportMarkdown(s) }, { label: 'Fork Chat', run: () => forkChat(s) }, { label: 'Rewind…', run: () => openRewind(s) }] : []),
-  ];
-}
-
-function openProjectModal(prefillPath = '') {
-  openModal(`<h2>Add Project</h2><p class="sub">Pin a folder under <b>Projects</b> with nested chats, rules, and per-project permissions.</p>
-    <div class="field"><label>Folder Path</label><div style="display:flex;gap:8px"><input type="text" id="pr-path" value="${esc(prefillPath || state.current?.workspace || '')}" placeholder="${esc(osWords(state.info.platform).path)}"><button class="btn" data-browse="#pr-path">Browse…</button></div></div>
-    <div class="field"><label>Project Name (optional)</label><input type="text" id="pr-name" placeholder="Defaults to folder name"></div>
-    <div class="modal-actions"><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Add Project</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelector('[data-x=save]').onclick = async () => {
-      const p = $('#pr-path', el).value.trim();
-      if (!p) { toast('Enter or browse to a folder first.', true); return; }
-      try {
-        const proj = await api('/api/projects', { method: 'POST', body: JSON.stringify({ path: p, name: $('#pr-name', el).value.trim() }) });
-        state.projects = await api('/api/projects');
-        state.activeProjectId = proj.id;
-        state.expandedProjects.add(proj.id);
-        closeModal(); renderSidebar(); renderHeader();
-        toast(`Project “${proj.name}” added`);
-      } catch (e) { toast(e.message, true); }
-    };
-  });
-  backdropCloses();
-}
-
-function openProjectSettings(projId) {
-  const p = state.projects.find((x) => x.id === projId); if (!p) return;
-  openModal(`<h2>Project Settings · ${esc(p.name)}</h2>
-    <div class="field-row"><div class="field"><label>Name</label><input type="text" id="ps-name" value="${esc(p.name)}"></div>
-    <div class="field"><label>Default Checkout Mode</label><select id="ps-co">${Object.entries(CHECKOUT_MODES).map(([k, l]) => `<option value="${k}" ${(p.checkoutMode || 'local') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-    <div class="field"><label>Folder Path</label><div style="display:flex;gap:8px"><input type="text" id="ps-path" value="${esc(p.path)}"><button class="btn" data-browse="#ps-path">Browse…</button></div></div>
-    <div class="field"><label>Project Rules (injected automatically in chats for this project)</label><textarea id="ps-rules" placeholder="e.g. Never touch prod configs. Always run tests before finishing.">${esc(p.rules || '')}</textarea></div>
-    <div class="field"><label>Startup / Test Command</label><input type="text" id="ps-cmd" value="${esc(p.startupCommand || '')}" placeholder="npm test"></div>
-    <div class="field"><label>Obsidian Vault for This Project (optional)</label><div style="display:flex;gap:8px"><input type="text" id="ps-vault" value="${esc(p.vault || '')}" placeholder="${esc(state.settings.obsidianVault ? `Uses the one in Settings: ${state.settings.obsidianVault}` : 'Uses the one in Settings → Obsidian')}"><button class="btn" data-browse="#ps-vault" data-purpose="vault">Browse…</button></div>
-      <div class="help">Notes asked for in this project’s chats go here instead of the vault in Settings.</div></div>
-    <div class="modal-actions"><button class="btn danger" data-x="del">Remove Project</button><div class="spacer"></div><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelector('[data-x=del]').onclick = async () => { if (!(await removeProject(projId))) openProjectSettings(projId); };
-    el.querySelector('[data-x=save]').onclick = async () => {
-      let updated;
-      try {
-        updated = await api(`/api/projects/${encodeURIComponent(p.id)}`, {
-          method: 'PUT',
-          body: JSON.stringify({ name: $('#ps-name', el).value.trim(), path: $('#ps-path', el).value.trim(), checkoutMode: $('#ps-co', el).value, rules: $('#ps-rules', el).value, startupCommand: $('#ps-cmd', el).value.trim(), vault: $('#ps-vault', el).value.trim() }),
-        });
-        clearVaultCache();
-      } catch (e) { toast(e.message, true); return; }
-      state.projects = state.projects.map((x) => (x.id === p.id ? updated : x));
-      closeModal(); renderSidebar(); renderHeader();
-      toast(`Saved ${updated.name}`);
-    };
-  });
-  backdropCloses();
-}
-
-// Takes a project off the sidebar. Resolves true once it's gone. The folder and its conversations stay.
-async function removeProject(pid) {
-  const p = state.projects.find((x) => x.id === pid); if (!p) return false;
-  if (!(await confirmDialog(`Remove “${p.name}” from Projects?`, 'Nothing is deleted. Its chats move back to Chats.', 'Remove'))) return false;
-  try { await api(`/api/projects/${encodeURIComponent(pid)}`, { method: 'DELETE' }); }
-  catch (e) { toast(`Couldn’t remove the project: ${e.message}`, true); return false; }
-  state.projects = state.projects.filter((x) => x.id !== pid);
-  state.expandedProjects.delete(pid);
-  if (state.activeProjectId === pid) state.activeProjectId = null;
-  renderSidebar(); renderHeader();
-  toast(`Removed “${p.name}” from Projects`);
-  return true;
-}
-// Moves a project in the sidebar list, in front of the project `beforeId` (null: to the end).
-async function reorderProject(pid, beforeId) {
-  const moved = state.projects.find((x) => x.id === pid); if (!moved) return;
-  const list = state.projects.filter((x) => x.id !== pid);
-  const at = beforeId ? list.findIndex((x) => x.id === beforeId) : -1;
-  list.splice(at < 0 ? list.length : at, 0, moved);
-  if (list.every((x, i) => x === state.projects[i])) return;
-  state.projects = list; renderProjects();
-  try { state.projects = await api('/api/projects', { method: 'PUT', body: JSON.stringify({ order: list.map((x) => x.id) }) }); }
-  catch (e) { toast(`Couldn’t save the new order: ${e.message}`, true); state.projects = await api('/api/projects').catch(() => state.projects); }
-  renderProjects();
-}
-function moveProjectBy(pid, delta) {
-  const i = state.projects.findIndex((x) => x.id === pid); const j = i + delta;
-  if (i < 0 || j < 0 || j >= state.projects.length) return;
-  reorderProject(pid, delta < 0 ? state.projects[j].id : (state.projects[j + 1]?.id ?? null));
-}
-async function chatForMove(chatId) {
-  if (state.running.has(chatId)) { toast('Wait for this chat to finish before moving it.', true); return null; }
-  const s = state.loaded.get(chatId);
-  if (s) return s;
-  try { return await api(`/api/sessions/${encodeURIComponent(chatId)}`); }
-  catch (e) { toast(`Couldn’t move the chat: ${e.message}`, true); return null; }
-}
-// Into a project: the chat now works in the project's folder.
-async function moveChatToProject(chatId, pid) {
-  const proj = state.projects.find((x) => x.id === pid); if (!proj) return;
-  const s = await chatForMove(chatId); if (!s || chatProject(s)?.id === pid) return;
-  s.workspace = proj.path; delete s.noProject; delete s.noFolder;
-  const sum = state.sessions.find((x) => x.id === chatId); if (sum) sum.workspaceExists = true;
-  state.expandedProjects.add(pid);
-  if (state.current?.id === chatId) state.activeProjectId = pid;
-  touch(s, true, true); renderHeader();
-  toast(`Moved “${s.title || 'Untitled'}” to ${proj.name}`);
-}
-// Out of its project, into Conversations. It keeps its working folder; only where it's listed changes.
-async function moveChatOutOfProjects(chatId) {
-  const s = await chatForMove(chatId); if (!s || !chatProject(s)) return;
-  s.noProject = true;
-  if (state.current?.id === chatId) state.activeProjectId = null;
-  touch(s, true, true); renderHeader();
-  toast(`Moved “${s.title || 'Untitled'}” to Chats`);
-}
 
 // The Customizations window: guides, rules, plugins, MCP servers, hooks and tools, moved out of public/app.js: public/customizationsui.js
 const { openCustomizationsModal } = createCustomizationsUi({
@@ -10424,6 +9209,18 @@ const { openCustomizationsModal } = createCustomizationsUi({
   skillTraits, sourceLabel, state, toast, toolCatalog, toolItems, toolsFor, toolsOff, undoToast, wireRemovals,
   wsName,
   live: { get toolsQuery() { return toolsQuery; }, set toolsQuery(v) { toolsQuery = v; }, get installPlugin() { return installPlugin; }, get addMarketplace() { return addMarketplace; }, get pluginsChanged() { return pluginsChanged; }, get browseMarketplace() { return browseMarketplace; } },
+});
+// a chat's folder, checkout and project: public/projectmenus.js
+const {
+  branchChanged, CHECKOUT_LABEL, launchIde, moveChatOutOfProjects, moveChatToProject, moveProjectBy,
+  openCheckoutMenu, openProjectModal, openProjectSettings, openTopbarMenu, openWorkspaceMenu, projectCtx,
+  removeProject, reorderProject,
+} = createProjectMenus({
+  $, agoText, api, applyCheckout, applyEnvironmentToChat, backdropCloses, chatProject, CHECKOUT_MODES, chooseFolder,
+  clearVaultCache, closeModal, closePop, confirmDialog, copyPlain, esc, exportMarkdown, forkChat, gitCtx, ic,
+  isNoProject, isRunning, noProjectDir, normWs, openCustomizationsModal, openDoctor, openEnvironments, openModal,
+  openRewind, openTerminal, placePop, popAt, popMenu, projectForWs, putSettings, renderAuxPane, renderHeader,
+  renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName,
 });
 
 // The tools of this chat's model and mode, for Customizations → Tools and /tools (public/toolsview.js).
@@ -10636,125 +9433,6 @@ async function autoProjectFolder(s, model, run) {
   if (state.current?.id === s.id) { appendMessageEl(s, ev); renderHeader(); $('#starters').innerHTML = ''; }
   touch(s, false, true); renderSidebar();
 }
-// ---- project notes in Obsidian (lib/projectnotes.js, public/projectnotes.js). Every AI knows the project it works
-// on, the way Jarvis knows the suit: before the model starts, the harness finds the project's folder in the connected
-// vault (by the working folder, a name the user gives, or, with no folder or the home folder, the project the
-// message names or describes) and puts a short brief in the prompt. After each job that used tools on the project,
-// it writes the log entry, adds the rules the user stated to "Working With Me" and makes the notes when there were
-// none. All in code, so small local models get it too. No vault connected: nothing happens.
-// The working folder's Markdown files (lib/projectdocs.js): read before the model starts, for every model, and kept in the
-// prompt for the whole chat, as they are on disk at the start of each turn. The chat shows which ones were read.
-const projectDocs = new Map(); // chat id -> the text for the prompt
-async function loadProjectDocs(s, model) {
-  if (s.noFolder || !s.workspace || (!projectDocs.has(s.id) && isTalk(stripToneTags(userWords(lastUserMsg(s) || {}))))) return;
-  try {
-    const r = await api('/api/fs/project-docs', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, chars: docsBudget(isLocalModel(model) ? Math.min(contextLimit(model), 32000) : contextLimit(model), { helper: !!s.subagent }) }) });
-    projectDocs.set(s.id, r.text || '');
-    const at = normWs(s.workspace); const before = s.docsRead?.ws === at ? s.docsRead.files : [];
-    const fresh = (r.read || []).filter((f) => !before.includes(f));
-    if (!fresh.length) return;
-    s.docsRead = { ws: at, files: [...before, ...fresh] };
-    const ev = { id: uid(), role: 'event', kind: 'docs', ok: true, ts: Date.now(), summary: fresh.join('\n'), content: fresh.length === 1 ? T('Read {0} before starting', fresh[0]) : T('Read {0} Markdown files before starting', fresh.length) };
-    s.messages.push(ev);
-    if (state.current?.id === s.id) appendMessageEl(s, ev);
-  } catch { /* the model can still read them itself */ }
-}
-const vaultBriefs = new Map(); // chat id -> this turn's brief (not saved with the chat)
-const vaultOn = () => !!(state.settings.obsidianVault || (state.projects || []).some((p) => p.vault));
-const projectHint = (s) => { const users = s.messages.filter((m) => m.role === 'user'); return [...new Set([users[0], users.at(-1)].filter(Boolean))].map((m) => stripToneTags(userWords(m))).join('\n').slice(0, 2000); };
-const projectNames = (s) => [projectForWs(s.workspace)?.name, s.newProject?.name].filter(Boolean);
-const knownProject = (s) => (s.vaultProject && s.vaultProject.ws === (isNoProject(s) ? '' : normWs(s.workspace)) ? s.vaultProject.rel : '');
-async function loadProjectBrief(s, model) {
-  vaultBriefs.delete(s.id);
-  if (s.subagent || !vaultOn() || !lastUserMsg(s)) return;
-  try {
-    const ws = isNoProject(s) ? '' : s.workspace || ''; // (No Project: the message says which project, if any)
-    const r = await api('/api/obsidian/project', { method: 'POST', body: JSON.stringify({ workspace: ws, hint: projectHint(s), names: projectNames(s), known: knownProject(s), lean: model?.provider === 'ollama' }) });
-    if (r.brief) vaultBriefs.set(s.id, r.brief);
-    if (r.project) s.vaultProject = { rel: r.project.rel, ws: ws ? normWs(ws) : '' };
-  } catch { /* no brief this turn */ }
-}
-async function autoProjectLog(s, model, run) {
-  if (s.subagent || isNoProject(s) || !s.workspace || !vaultOn()) return;
-  const at = s.messages.map((m) => m.role).lastIndexOf('user');
-  if (at < 0) return;
-  const facts = plainFacts(turnReportFacts(s)); const reads = turnReads(s);
-  const asked = stripToneTags(userWords(s.messages[at])).trim();
-  const rules = userRules(asked); // a rule said in passing counts even when the reply used no tools
-  const worked = loggable(facts, reads);
-  if (!worked && !rules.length) return;
-  const reply = s.messages.slice(at + 1).filter((m) => m.role === 'assistant' && m.content).at(-1)?.content || '';
-  const d = new Date(); const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const first = s.messages.find((m) => m.role === 'user');
-  const entry = worked ? logEntry({ time, asked, done: replyGist(reply), facts, reads, model: model?.name || s.model?.name || '', mode: s.mode, chat: s.title && !/^New (chat|conversation)$/i.test(s.title) ? s.title : '', stopped: !!run?.ac.signal.aborted }) : '';
-  try {
-    const r = await api('/api/obsidian/project/log', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, hint: projectHint(s), names: projectNames(s), known: knownProject(s), firstAsk: first ? stripToneTags(userWords(first)).slice(0, 600) : '', entry, rules, model: model?.name || '' }) });
-    if (r.project) { s.vaultProject = { rel: r.project.rel, ws: normWs(s.workspace) }; touch(s); }
-    if (r.created) toast(T('Started notes for {0} in Obsidian.', r.project.name));
-  } catch { /* best-effort: the job itself is done */ }
-}
-// ---- previews (public/preview.js, server.js startPreviewServer): the address where Comedy Harness serves a chat's
-// folder, so a plain page is checked with web_interact / web_fetch and no model downloads a web server for it.
-const previewBases = new Map(); // folder -> its preview address (for this run of the server; asked each turn)
-async function loadPreview(s) {
-  if (s.noFolder || !s.workspace) return '';
-  try { const r = await api('/api/preview', { method: 'POST', body: JSON.stringify({ workspace: s.workspace }) }); previewBases.set(normWs(s.workspace), r.url); return r.url; } catch { return ''; }
-}
-const previewOf = (s) => (s?.workspace && !s.noFolder ? previewBases.get(normWs(s.workspace)) || '' : '');
-// The first job that writes files in that folder ends with its full path (red and clickable: paintPaths).
-function addProjectPath(s, current) {
-  const np = s.newProject;
-  if (!current || !np || np.shown || normWs(s.workspace) !== normWs(np.path)) return;
-  const f = turnReportFacts(s);
-  if (!f.added.size && !f.changed.size) return; // nothing made yet (a question back, say): the next job shows it
-  np.shown = true;
-  if (!String(current.content || '').replace(/\//g, '\\').toLowerCase().includes(np.path.toLowerCase())) current.content = `${String(current.content || '').trimEnd()}\n\n**${T('Project Folder:')}** \`${np.path}\``;
-  scheduleUpdate(s, current); touch(s);
-}
-function addReport(s, current) {
-  if (!current) return;
-  const text = withReport(current.content, turnReportFacts(s));
-  if (text === String(current.content || '')) return;
-  current.content = text;
-  scheduleUpdate(s, current); touch(s);
-}
-// The end of a job (public/turnend.js): the next-step box under its last answer (the model's wrap_up, or a recap the
-// harness writes from the tool log when it gave none) and, as proof, the newest screenshot the job took of what it
-// built. Only the last few answers keep their screenshot, so long chats stay small.
-const PROOFS_KEPT = 4;
-function finishBox(s, run, current) {
-  if (!current || s.subagent) return;
-  const box = run.wrap || harnessRecap(turnReportFacts(s));
-  if (box) current.nextStep = box;
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const shot = s.messages.slice(lastUser + 1).reverse().find((m) => m.role === 'tool' && m.shot && LOOK_TOOLS.has(m.toolName));
-  if (shot) {
-    const call = s.messages.flatMap((m) => m.toolCalls || []).find((t) => t.id === shot.toolCallId);
-    current.proof = { shot: shot.shot, tool: shot.toolName, where: String(call?.args?.url || state.browserState?.url || '').slice(0, 300), ts: Date.now() };
-    const withProof = s.messages.filter((m) => m.proof);
-    for (const m of withProof.slice(0, Math.max(0, withProof.length - PROOFS_KEPT))) delete m.proof;
-  }
-  if (box || shot) { scheduleUpdate(s, current); touch(s); }
-}
-// The box: the recap (the model's words, or the harness's sentences in the app's language), then the question and its
-// answers. The answers are buttons only under the chat's latest answer while nothing runs; a click sends one as your
-// next message.
-function nextStepHtml(s, m) {
-  const b = m.nextStep; if (!b) return '';
-  const recap = b.by === 'harness' ? recapSentences(b, T).join(' ') : b.recap;
-  if (!recap && !b.ask) return '';
-  const latest = cardAnchor(s)?.id === m.id;
-  const live = latest && !state.running.has(s.id);
-  const acts = live && b.ask ? (b.actions || []).map((a, i) => `<button class="btn small${i === 0 ? ' primary' : ''} notranslate" data-quick-send="${esc(a)}">${esc(a)}</button>`).join('') : '';
-  return `<div class="next-box${b.by === 'harness' ? ' by-harness' : ''}">${recap ? `<div class="nb-recap${b.by === 'harness' ? '' : ' notranslate'}">${esc(recap)}</div>` : ''}${b.ask ? `<div class="nb-ask${latest ? '' : ' past'}"><span class="nb-q notranslate">${esc(b.ask)}</span>${acts ? `<span class="nb-acts">${acts}</span>` : ''}</div>` : ''}</div>`;
-}
-// The screenshot under the answer: what the job looked at last, to click open.
-function proofHtml(m) {
-  const p = m.proof; if (!p?.shot) return '';
-  return `<figure class="proof-card"><figcaption>${ic('eye', 'inl')}<span>${esc(T('What It Looks Like Now'))}</span>${p.where ? `<span class="pf-where notranslate">${esc(p.where)}</span>` : ''}</figcaption><img class="tool-shot" src="${esc(p.shot)}" alt="${esc(T('What It Looks Like Now'))}"></figure>`;
-}
-// A page in the chat's folder at its preview address (Comedy Harness serves the folder: public/preview.js), or ''.
-const pageAddress = (s, file) => pageAt(previewOf(s), s.workspace, file);
 
 // What the user sent while the AI worked (/steer, /inject, Ctrl+Enter): shown in the chat where it was read, and read
 // by the model as a harness note in the tool flow (so the turn, its report and its checks stay one turn).
@@ -10795,44 +9473,6 @@ const appRequest = (s) => sharedAppRequest(lastAsk(s));
 const buildRequest = (s) => shipRequest(lastAsk(s));
 // What /api/fs/ship sees in a folder (the build and ship checks in public/turnloop.js).
 const shipInfoFor = (s, run) => (folder) => api('/api/fs/ship', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, folder }), signal: run.ac.signal });
-// The build and ship checks' extra pass, the same way the teamwork reviewer works: a look at the folder, and what is missing.
-function shipCard(s, folder, content) {
-  const tc = { id: uid(), name: 'list_dir', args: { path: folder } };
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), ship: true };
-  s.messages.push(asst);
-  if (state.current?.id === s.id) appendMessageEl(s, asst);
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content, ok: true, ts: Date.now() });
-  scheduleUpdate(s, asst); touch(s);
-}
-
-// The question at the end of a job that changed a repository: a pull request, only a commit, or nothing for now
-// (public/prflow.js says when and what). The harness asks it itself, so it comes with every model, as the same card
-// ask_user draws. Returns null when it is not due, else { choice, info, note }: the picked option's index (-1: the
-// user typed something else, in note). A message sent meanwhile answers "Not Now" and goes out as usual (send).
-async function askAboutPr(s, run, log) {
-  if (s.noFolder || !s.workspace) return null;
-  const lu = lastUserMsg(s); const asked = lu ? `${userWords(lu)}\n${intentText(userWords(lu))}` : '';
-  const c = { mode: s.mode, helper: !!s.subagent, automation: !!s.automation, canTools: true, asked };
-  const info = await refreshBranch(s.workspace, api, { force: true });
-  if (!prAskDue(c, log, info, asked) || run.ac.signal.aborted) return null;
-  const pr = info.pushed ? (await api(`/api/git/prs/branch?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null))?.pr || null : null;
-  const about = { ...info, pr: pr && !pr.merged && pr.state !== 'closed' ? pr : null };
-  const q = prQuestion(about);
-  const labels = q.options.map((o) => T(o.label));
-  const tc = { id: uid(), name: 'ask_user', harness: 'pr', args: { question: about.pr ? T('Push these changes to pull request #{0}?', about.pr.number) : T(q.question), options: labels, descriptions: q.options.map((o) => T(o.description)), recommended: labels[0] } };
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), prAsk: true };
-  s.messages.push(asst);
-  if (state.current?.id === s.id) appendMessageEl(s, asst);
-  const was = run.tool; run.tool = tc; run.active = asst.id;
-  const answer = await waitFor(s, tc, run, asst);
-  run.tool = was;
-  const said = answer == null ? '' : String(answer);
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'ask_user', content: said || T(q.options[2].label), ok: true, ts: Date.now() });
-  scheduleUpdate(s, asst); touch(s);
-  const [first, ...more] = said.split('\nAlso: ');
-  const choice = said ? labels.indexOf(first) : 2;
-  return { choice, info: about, note: (choice < 0 ? said : more.join('\n')).trim() };
-}
 
 // The teamwork reviewer (the task and its verdict: public/turnloop.js), as a helper card in the chat.
 async function teamReview(s, run, task) {
@@ -11287,6 +9927,38 @@ document.addEventListener('click', async (e) => {
 // ------------------------------------------------------------------ long-term memory
 // What gets remembered is decided in memory.js (rules modeled on Gemini's agent memory).
 const userWords = (m) => String(m?.memText ?? m?.content ?? '');
+// a project's own docs, its notes in Obsidian and its preview: public/projectinfo.js
+const {
+  addProjectPath, autoProjectLog, loadPreview, loadProjectBrief, loadProjectDocs, previewOf, projectDocs,
+  vaultBriefs,
+} = createProjectInfo({
+  api, appendMessageEl, contextLimit, isLocalModel, isNoProject, lastUserMsg, normWs, projectForWs, scheduleUpdate,
+  state, stripToneTags, toast, touch, uid, userWords,
+});
+// the cards at the end of a job: public/finishcards.js
+const { addReport, askAboutPr, finishBox, nextStepHtml, pageAddress, proofHtml, shipCard } = createFinishCards({
+  api, appendMessageEl, cardAnchor, esc, ic, lastUserMsg, previewOf, renderHeader, scheduleUpdate, state, touch, uid,
+  userWords, waitFor,
+});
+// parts of a reply quoted in the next message: public/quotes.js
+const { addQuote, goToQuote, hideSelQuote, messageQuoteText, renderQuotes, selBtn, showSelQuote } = createQuotes({ $, esc, follow, ic, keepDraft, state, toast, userWords });
+// the studio's tools and pictures looked at again: public/studiotools.js
+const {
+  afterHarnessTurn, againStudio, allChatImages, chatImages, harnessWanted, listenToSound, lookBackCard, noteFile,
+  picturesOf, runStudioTool, sayLangFor, sayLangs, studioSay, studioStep, studioTool, viewCache, viewChatImage,
+  viewedPicture,
+} = createStudioTools({
+  activeModel, api, appendMessageEl, chatSounds, chessLive: (...a) => chessLive(...a),
+  chessOfferedLast: (...a) => chessOfferedLast(...a), dropMessageEl, effectivePerm, esc, hasCap, ic, lastUserMsg,
+  modelInfo, needsApproval, physicalModelFor, renderAuxPane, scheduleUpdate, state, uid, userWords, waitFor, weakFor,
+});
+// a long chat made shorter: older turns become a summary: public/compaction.js
+const {
+  draftNotes, foldTurns, jobNotes, keepFromFolded, notesAt, precomputeCompaction, summarizeTurns,
+} = createCompaction({
+  api, attachmentText, compactLimit, complete, contextLimit, extByWs, isRunning, physicalModelFor, scratchOf, state,
+  touch, userWords, wsKey,
+});
 // Adds a memory, or updates the one it replaces (by id) or the existing one that says the same thing.
 // The memories a chat sees: every project's, and the ones saved for its own folder.
 const sameFolder = (a, b) => String(a || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === String(b || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -11829,8 +10501,7 @@ function bindEvents() {
     state.auxTab = b.dataset.aux; state.auxPinned = true;
     $('#side-panel').classList.remove('hidden');
     if (state.auxTab === 'tasks') state.tasks = (await api('/api/tasks').catch(() => ({ tasks: [] }))).tasks || [];
-    if (state.auxTab === 'files') state.gitStatus = state.current?.noFolder ? null : await api(`/api/git-status?workspace=${encodeURIComponent(state.current?.workspace || '')}`).catch(() => null);
-    if (state.auxTab === 'files') state.helperBranches = state.gitStatus?.isRepo ? await api(`/api/worktrees?workspace=${encodeURIComponent(state.current?.workspace || '')}`).catch(() => null) : null;
+    if (state.auxTab === 'files') await askFilesTab(state.current);
     if (state.auxTab === 'browser') await refreshBrowser();
     renderAuxPane();
   };

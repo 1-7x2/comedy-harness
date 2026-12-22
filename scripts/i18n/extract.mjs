@@ -15,7 +15,7 @@ const SOURCES = [
   ['public/app.js', [
     ['const TONE_TAGS', 'const TONE_RE'], ['const CMD_LINE', 'function findToneTags'],
     ['const TOOL_DEFS', 'async function autoSearch'], ['const CRAFT', 'async function postStream'], ['async function postStream', 'function friendlyError'],
-    ['function insideWorkspace', 'function chatImages'], ['async function maybeTitle', 'async function send'], ['async function summarizeTurns', 'async function compact'],
+    ['function insideWorkspace', 'const chessMsgOf'], ['async function maybeTitle', 'async function send'],
     ['function changedThisTurn', 'const baseName'], ['async function autoMemory', 'function exportMemories'], ['const HEDGES', 'function scoreAnswer'],
   ]],
   ['public/studio.js', [['const LANG_PARAM', 'export const DICE_TYPES'], ['const LANG_ASK', 'export const OFFICE_ASK'], ['export const STUDIO_RESULT_RULE', 'export function coinIntent'], ['export function specPrompt', 'export function studioCard']]],
@@ -27,6 +27,16 @@ const SOURCES = [
   ['public/settingsmore.js', []],
   ['public/custmore.js', []],
   ['public/filesmore.js', []],
+  // (moved out of public/app.js)
+  ['public/attachments.js', []],
+  ['public/chatfind.js', []],
+  ['public/compaction.js', [['  async function draftNotes', '*']]],
+  ['public/finishcards.js', []],
+  ['public/projectinfo.js', []],
+  ['public/projectmenus.js', []],
+  ['public/promptrail.js', []],
+  ['public/quotes.js', []],
+  ['public/studiotools.js', [['  async function viewChatImage', '  function noteFile'], ['  async function listenToSound', '  const studioTool']]],
 ];
 
 // Strings in a JS file: quotes and templates; ${…} becomes {0}, {1}… A small tokenizer: comments, regular
