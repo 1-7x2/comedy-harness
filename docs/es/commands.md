@@ -49,8 +49,9 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/delete` | Mover un chat a Eliminados Recientemente: /delete [id] |  |  | ✓ |  |
 | `/fork` | Bifurcar este chat en uno nuevo |  | ✓ | ✓ |  |
 | `/copy` | Copiar la última respuesta |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Guardar este chat como archivo: /export json (se puede volver a importar), /export md o /export html | json, md o html · Terminal: json, md o html, y un nombre de archivo | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Guardar este chat como archivo: /export json (completo), /export md o /export html | json, md o html · Terminal: json, md o html, y un nombre de archivo | ✓ | ✓ | ✓ |
 | `/md` | Descargar este chat como Markdown | Terminal: un nombre de archivo | ✓ | ✓ |  |
+| `/import` | Recuperar un chat guardado como archivo: JSON, HTML, Markdown, un registro de razonamiento o una partida de ajedrez | Terminal: el archivo | ✓ | ✓ | ✓ |
 | `/trace` | Cómo se llegó a la última respuesta, paso a paso | Terminal: save y un nombre de archivo | ✓ | ✓ |  |
 | `/sessions` | Ver los chats de esta carpeta | all, para ver todos los chats |  | ✓ |  |
 | `/resume` | Seguir con otro chat: /resume &lt;id&gt; | el id del chat (obligatorio) |  | ✓ |  |
@@ -135,7 +136,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Nota de Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palabra | el tema | ✓ | ✓ | ✓ |
 | `/vault` | Elegir tu bóveda de Obsidian (Configuración → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Gestionar los recuerdos a largo plazo: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | Lo que se guarda de un chat al siguiente: /memory [saved\|chats\|project\|history], o /memory add &lt;text&gt; | add, y lo que hay que recordar | ✓ | ✓ |  |
 | `/learn` | Guardar lecciones reutilizables o un SKILL.md de esta sesión | qué mirar | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

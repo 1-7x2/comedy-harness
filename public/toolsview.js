@@ -1,4 +1,4 @@
-// Customizations → Tools: every tool the model has in this chat's mode, by where it comes from (built in, REA, each MCP
+// The Tools window's list (public/toolswindow.js): every tool the model has in this chat's mode, by where it comes from (built in, REA, each MCP
 // server, each plugin and extension), ready or loaded when needed, and the ones it can't use here with the reason. The
 // list is the one the AI itself gets from find_tool (public/toollist.js), so the two never disagree. /tools opens it.
 import { TOOL_GROUPS, groupOf } from './toollist.js';
@@ -42,7 +42,7 @@ export function searchTools(sources, query) {
   return sources.map((s) => ({ ...s, parts: s.parts.map((p) => ({ ...p, tools: p.tools.filter((t) => { const all = fold(`${t.name} ${t.name.replace(/_/g, ' ')} ${t.about} ${t.full}`); return words.every((w) => all.includes(w)); }) })).filter((p) => p.tools.length) })).filter((s) => s.parts.length);
 }
 
-const SOURCE_NAME = { 'built-in': 'Built In', rea: 'REA' };
+const SOURCE_NAME = { 'built-in': 'Built-In', rea: 'REA' };
 export function toolsHtml(sources, { esc, T, Tl, many, moreList, open = new Set(), query = '' }) {
   const row = (t) => `<div class="tv-row${t.why ? ' off' : ''}"><code class="notranslate">${esc(t.name)}</code><span class="cust-badge${t.ready ? ' on' : ''}">${esc(t.why ? Tl('not here') : t.ready ? Tl('ready') : Tl('loads when needed'))}</span>${t.why ? `<span class="tv-why">${esc(whyText(t.why, T))}</span>` : ''}<p class="notranslate" title="${esc(t.full.slice(0, 600))}" data-keep="title">${esc(t.about)}</p></div>`;
   const found = searchTools(sources, query);
@@ -50,6 +50,6 @@ export function toolsHtml(sources, { esc, T, Tl, many, moreList, open = new Set(
   return found.map((s) => {
     const name = SOURCE_NAME[s.kind] ? T(SOURCE_NAME[s.kind]) : s.name; const isOpen = !!query || open.has(s.id);
     const what = s.kind === 'mcp' ? (s.plugin ? T('MCP server, from the plugin {0}', s.plugin) : T('MCP server')) : s.kind === 'extension' ? T('Extension') : s.kind === 'rea' ? T('Reverse Engineer Anything: apps, binaries, packages and web pages') : T('Part of Comedy Harness');
-    return `<section class="tv-src${isOpen ? ' open' : ''}" data-tv="${esc(s.id)}"><button type="button" class="tv-head" data-tv-open="${esc(s.id)}" aria-expanded="${isOpen}"><svg class="ic tv-chev"><use href="#i-chev"/></svg><b${SOURCE_NAME[s.kind] ? '' : ' class="notranslate"'}>${esc(name)}</b><small>${esc(what)}</small><span class="tv-n">${s.down ? esc(T('not connected')) : esc(many(s.total, '1 tool', '{0} tools'))}</span></button>${isOpen ? `<div class="tv-body">${s.down ? `<p class="muted">${esc(T('This server isn’t running, so its tools can’t be listed. The MCP tab connects it.'))}</p>` : ''}${s.parts.map((p) => `${p.title ? `<div class="group-label">${esc(T(p.title))}</div>` : ''}${moreList(p.tools.map(row), p.key ? 60 : 40, `tv:${s.id}:${p.key}`)}`).join('')}</div>` : ''}</section>`;
+    return `<section class="tv-src${isOpen ? ' open' : ''}" data-tv="${esc(s.id)}"><button type="button" class="tv-head" data-tv-open="${esc(s.id)}" aria-expanded="${isOpen}"><svg class="ic tv-chev"><use href="#i-chev"/></svg><b${SOURCE_NAME[s.kind] ? '' : ' class="notranslate"'}>${esc(name)}</b><small>${esc(what)}</small><span class="tv-n">${s.down ? esc(T('not connected')) : esc(many(s.total, '1 tool', '{0} tools'))}</span></button>${isOpen ? `<div class="tv-body">${s.down ? `<p class="muted">${esc(T('This server isn’t running, so its tools can’t be listed. Connect it in Customizations, in the MCP tab.'))}</p>` : ''}${s.parts.map((p) => `${p.title ? `<div class="group-label">${esc(T(p.title))}</div>` : ''}${moreList(p.tools.map(row), p.key ? 60 : 40, `tv:${s.id}:${p.key}`)}`).join('')}</div>` : ''}</section>`;
   }).join('');
 }

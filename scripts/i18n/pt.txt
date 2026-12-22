@@ -329,7 +329,7 @@
 334	Pesquisou na web por “{0}”
 335	Sem resultados.{0}
 336	A pesquisa falhou: {0}
-337	Sua conversa anterior foi **{0}** ({1}): você perguntou “{2}”.{3}\n\nElas estão na barra lateral, em Conversas, se quiser abrir alguma.
+337	Sua conversa anterior foi **{0}** ({1}): você perguntou “{2}”.
 338	Olhei as conversas anteriores
 339	Sim: o Comedy Harness me deixa olhar suas conversas anteriores.
 340	Não sabia o que é “{0}”, então pesquisei na web por “{1}”
@@ -3297,7 +3297,7 @@
 3377	Sem Pasta de Projeto
 3378	Git Worktree: {0}
 3379	Este PC
-3380	Onde Esta Conversa É Executado
+3380	Onde Esta Conversa É Executada
 3381	Abrir no {0}
 3382	Escolher um Editor
 3383	Executar {0}
@@ -3899,7 +3899,7 @@
 3985	uma etiqueta
 3986	Esconder esta conversa das listas sem apagá-la
 3987	Trazer uma conversa arquivada de volta para as listas
-3988	Salvar esta conversa como arquivo: /export json (pode ser importado de novo), /export md ou /export html
+3988	Salvar esta conversa como arquivo: /export json (completa), /export md ou /export html
 3989	json, md ou html
 3990	Como a última resposta foi feita, passo a passo
 3991	Listar as conversas desta pasta
@@ -4361,7 +4361,7 @@
 4452	Parte do Comedy Harness
 4453	1 ferramenta
 4454	{0} ferramentas
-4455	Este servidor não está rodando, então suas ferramentas não podem ser listadas. A aba MCP o conecta.
+4455	Este servidor não está rodando, então suas ferramentas não podem ser listadas. Conecte-o em Personalizações, na aba MCP.
 4456	Integradas
 4457	aqui não
 4458	carrega quando precisa
@@ -4782,7 +4782,7 @@
 4874	Buscar conversas por palavras ou #tag: /search <query>
 4875	Mover uma conversa para Excluídos Recentemente: /delete [id]
 4876	Gerenciar as chaves de API salvas: /keys, /keys add <provider>, /keys remove <provider>
-4877	Gerenciar as memórias de longo prazo: /memory [search|add|delete|export|import]
+4877	O que fica de uma conversa para a outra: /memory [saved|chats|project|history], ou /memory add <text>
 4878	uma conversa anterior perto da mensagem {0}
 4879	uma conversa anterior
 4880	Criptografada com o Windows (DPAPI) para só abrir neste PC, num arquivo que só você, o SYSTEM (o serviço do runner) e os administradores podem ler.
@@ -4909,3 +4909,130 @@
 5001	{0} ainda responde. Outro programa pode tê-lo iniciado de novo: pare-o por lá.
 5002	Este servidor de modelos não está mais em execução.
 5003	Não foi possível parar {0}. Pare-o na janela dele.
+5004	Informações Salvas
+5005	Das Conversas
+5006	Memória do Projeto
+5007	Informações Salvas ({0})
+5008	Das Conversas ({0})
+5009	Memória do Projeto ({0})
+5010	O que fica de uma conversa para a outra. O que você diz em uma conversa fica no contexto dela, que funciona mesmo com tudo isto desligado.
+5011	O que toda conversa deve saber, palavra por palavra como você escreveu. A IA só adiciona algo quando você pede para ela lembrar.
+5012	O que foi aprendido sobre você nas suas conversas. É usado quando faz sentido e apagado junto com as conversas, a não ser que você tenha mudado ou fixado.
+5013	Notas que a IA guarda enquanto trabalha em uma pasta ou repositório Git, para as próximas conversas ali. O terminal e seus editores usam as mesmas.
+5014	Desligado: nenhuma conversa recebe nada daqui, e nada é adicionado.
+5015	O que foi adicionado, alterado e apagado nos últimos {0} dias. O que foi alterado ou apagado pode ser recuperado.
+5016	Sobre Você
+5017	Preferências
+5018	Temas Recorrentes
+5019	Formas de Trabalhar
+5020	Decisões e Fatos
+5021	Onde Fica Cada Coisa
+5022	Lições
+5023	por você
+5024	pela IA
+5025	você pediu para a IA guardar
+5026	das suas conversas
+5027	do que você disse em uma conversa
+5028	aprendido nas suas conversas
+5029	pela arrumação diária
+5030	pelo Auto-Dream
+5031	a conversa dela foi apagada
+5032	de um arquivo
+5033	por uma atualização do Comedy Harness
+5034	recuperado
+5035	Escreva algo primeiro.
+5036	São {0} caracteres, e uma entrada comporta {1}.
+5037	Isso já está lá.
+5038	Está cheio: cabem {0} entradas.
+5039	Informações Salvas está cheio: juntas, as entradas comportam {0} caracteres.
+5040	Isso parece uma senha, uma chave ou um token. A memória nunca guarda isso.
+5041	Não está mais lá.
+5042	Dê um nome à nota.
+5043	Já existe uma nota com esse nome.
+5044	Primeiro abra uma conversa em uma pasta de projeto.
+5045	Isso não funcionou: {0}
+5046	{0} de {1} caracteres usados
+5047	{0} de {1} caracteres
+5048	Aprender com as conversas está ligado.
+5049	Aprender com as conversas está desligado.
+5050	Guardadas como arquivos neste PC.
+5051	De:
+5052	Ainda não há nada aqui. Adicione o que toda conversa deve saber, ou diga à IA “lembre que…”.
+5053	Nada aprendido ainda. Isto vai se enchendo enquanto você conversa, com o aprendizado ligado.
+5054	Ainda não há notas sobre {0}. A IA as escreve enquanto trabalha, e você pode adicionar as suas.
+5055	Esta conversa não tem pasta de projeto. As notas são guardadas para conversas em uma pasta ou repositório Git.
+5056	Nada mudou nos últimos {0} dias
+5057	Usar nas Conversas
+5058	Desligado, fica aqui e nenhuma conversa o recebe.
+5059	Sempre Incluir
+5060	Em toda conversa, não só quando combina com o que você pergunta. Também fica quando as conversas dele são apagadas.
+5061	Recuperar
+5062	Recuperado: {0}
+5063	Antes
+5064	Depois
+5065	Como Aprende
+5066	Aprender com as Conversas
+5067	Guarda o que você diz de duradouro sobre si: logo após uma resposta e, a cada poucas horas, das conversas que mudaram, enquanto nada está rodando. Perguntas e tarefas pontuais nunca são guardadas. Quem responde é o modelo da sua conversa, e um deste PC só enquanto está carregado.
+5068	Arrumar uma Vez por Dia
+5069	Um modelo junta o que diz a mesma coisa e remove o que está desatualizado.
+5070	Consolidar Quando Ocioso (Auto-Dream)
+5071	Última leitura das suas conversas: {0}.
+5072	1 conversa tem algo novo para ler.
+5073	{0} conversas têm algo novo para ler.
+5074	Aprender Agora
+5075	Lê o que há de novo nas suas conversas, com o modelo que você usa agora.
+5076	Lendo…
+5077	Conversas lidas: {0} novas, {1} atualizadas
+5078	Nada de novo sobre você nas suas conversas.
+5079	Suas conversas já estão sendo lidas.
+5080	O que toda conversa deve saber?
+5081	Eu dou aulas. Responda de forma curta e use unidades métricas.
+5082	Em uma Linha
+5083	O que tem nela e quando importa
+5084	Adicionar…
+5085	Buscar
+5086	Adicionar notas de um arquivo ou de arquivos Markdown. Nada do que você tem é removido.
+5087	Salvar as notas deste projeto em um arquivo.
+5088	Salvar Informações Salvas e Das Conversas em um só arquivo.
+5089	Limpar Histórico…
+5090	Limpar Histórico
+5091	Limpar o histórico?
+5092	Suas memórias ficam, mas nada dos últimos {0} dias poderá mais ser recuperado.
+5093	Apagar Todas as Notas…
+5094	Apagar Todas as Notas
+5095	Apagar todas as notas?
+5096	Todas as notas sobre {0} ({1}) serão apagadas, e o histórico delas também. Isso não pode ser desfeito.
+5097	Esquecer Tudo…
+5098	Tudo em Informações Salvas ({0}) será apagado, e o histórico também. Isso não pode ser desfeito.
+5099	Tudo o que foi aprendido nas suas conversas ({0}) será apagado, e o histórico também. Isso não pode ser desfeito.
+5100	1 nota exportada → {1}
+5101	{0} notas exportadas → {1}
+5102	Nada de novo nesse arquivo
+5103	{0} não é um JSON válido.
+5104	{0} não contém memórias.
+5105	Não foi possível importar {0}: {1}
+5106	Adicionado a Informações Salvas: {0}
+5107	Já está em Informações Salvas: {0}
+5108	Salvo em Memória do Projeto: {0}
+5109	Lido de Memória do Projeto: {0}
+5110	Apagado de Memória do Projeto: {0}
+5111	Abrir Memória
+5112	Memória…
+5113	Notas que a IA guarda enquanto trabalha aqui
+5114	apagar uma nota sobre este projeto
+5115	Antes dessa:\n{0}
+5116	Elas estão na barra lateral, se quiser abrir alguma.
+5117	O que a IA pode usar nesta conversa
+5118	Importar Conversas…
+5119	Traz de volta o que o Comedy Harness salvou: conversas em JSON, HTML ou Markdown, um registro de raciocínio ou uma partida de xadrez (PGN). As conversas que você já tem ficam; se houver as duas versões, vale a mais nova.
+5120	Solte os arquivos aqui, ou clique para escolher
+5121	Abrir uma Partida (PGN)…
+5122	Este arquivo não é uma exportação do Comedy Harness (nenhuma conversa encontrada).
+5123	Não dá para ler este arquivo: ele está incompleto ou foi alterado.
+5124	Este arquivo contém memórias, não conversas. Importe-o em Memória.
+5125	Este arquivo não tem uma partida de xadrez que possa ser lida.
+5126	A partida deste arquivo tem um lance ilegal, então não pode ser aberta.
+5127	A partida deste arquivo é longa demais para abrir.
+5128	Trazer de volta uma conversa salva como arquivo: JSON, HTML, Markdown, um registro de raciocínio ou uma partida de xadrez
+5129	add, e o que lembrar
+5130	o arquivo

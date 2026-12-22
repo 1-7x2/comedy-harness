@@ -49,8 +49,9 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/delete` | Einen Chat in Zuletzt Gelöscht verschieben: /delete [id] |  |  | ✓ |  |
 | `/fork` | Diesen Chat in einen neuen abzweigen |  | ✓ | ✓ |  |
 | `/copy` | Die letzte Antwort kopieren |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html | json, md oder html · Terminal: json, md oder html und ein Dateiname | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Diesen Chat als Datei speichern: /export json (alles davon), /export md oder /export html | json, md oder html · Terminal: json, md oder html und ein Dateiname | ✓ | ✓ | ✓ |
 | `/md` | Diesen Chat als Markdown herunterladen | Terminal: ein Dateiname | ✓ | ✓ |  |
+| `/import` | Einen als Datei gespeicherten Chat zurückholen: JSON, HTML, Markdown, eine Denkspur oder eine Schachpartie | Terminal: die Datei | ✓ | ✓ | ✓ |
 | `/trace` | Wie die letzte Antwort zustande kam, Schritt für Schritt | Terminal: save und ein Dateiname | ✓ | ✓ |  |
 | `/sessions` | Die Chats in diesem Ordner auflisten | all, für alle Chats |  | ✓ |  |
 | `/resume` | Mit einem anderen Chat weitermachen: /resume &lt;id&gt; | die id des Chats (erforderlich) |  | ✓ |  |
@@ -135,7 +136,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort | das Thema | ✓ | ✓ | ✓ |
 | `/vault` | Deinen Obsidian-Vault wählen (Einstellungen → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Langzeit-Erinnerungen verwalten: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | Was von einem Chat zum nächsten bleibt: /memory [saved\|chats\|project\|history] oder /memory add &lt;text&gt; | add und was gemerkt werden soll | ✓ | ✓ |  |
 | `/learn` | Wiederverwendbare Erkenntnisse oder eine SKILL.md aus dieser Sitzung speichern | was angesehen werden soll | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

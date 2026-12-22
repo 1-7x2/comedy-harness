@@ -17,7 +17,7 @@
 
 Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidian 笔记是如何运作的。详细内容见其他页面。
 
-**本页内容：** [它能做什么](#what-it-does) · [每个对话都是独立的](#every-conversation-is-its-own) · [创建对话分支与专注模式](#fork-a-chat-and-focus-mode) · [阅读文档和笔记本](#reading-documents-and-notebooks) · [Obsidian 笔记](#obsidian-notes) · [快捷键](#shortcuts)
+**本页内容：** [它能做什么](#what-it-does) · [每个对话都是独立的](#every-conversation-is-its-own) · [创建对话分支与专注模式](#fork-a-chat-and-focus-mode) · [记忆](#memory) · [阅读文档和笔记本](#reading-documents-and-notebooks) · [Obsidian 笔记](#obsidian-notes) · [快捷键](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -29,7 +29,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 | Git 与 GitHub | 文件面板中的 Git 区域：**分支切换器**（切换、创建、删除分支，以及把默认分支合并进来）、**储藏**、**合并冲突栏**（让 AI 解决、中止合并）、**差异行上的审查备注**（作为一次审查发给 AI）。**GitHub 窗口，4 个标签页**：拉取请求（检查、审查、审查讨论串、合并、自动合并、草稿/就绪）、议题、操作（作业日志、重新运行失败的作业）、仓库（搜索、克隆）。GitHub 工具和 `git push`/`pull` **默认都使用 GitHub CLI（`gh`）**（`gh` 尚未设置时有内置的分步设置教程；也可以在 **设置 → 模型和密钥** 中选择回退到设置里的令牌、`GITHUB_TOKEN` 或 Git 自己的凭据）。顶栏中实时显示的 **PR 标签**（当前分支的拉取请求，带状态点和监视/自动修复标记；点击它即可在 GitHub 窗口中查看该 PR）。**PR 监视**，带 **自动修复 CI**（包含失败日志的修复提示会自动进入聊天）和 **自动归档** 开关（见 [Git 与 GitHub](git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)） |
 | 聊天旁的权限 | **聊天输入栏上就有盾牌 🛡️ 弹出面板**（无需深入设置）：切换预设（`Turbo`、`Workspace`、`Auto-Read`、`Ask`、`Sandbox`），开关 **下载守卫（下载前始终询问）**，外部文件策略，互联网/浏览器域名允许列表，以及按项目的覆盖设置 |
 | 自定义与 REA | 统一的 **自定义** 窗口，包括 **Markdown 技能**（`SKILL.md`，来自 `skills/`、`.agents/skills`、`.comedy/skills` 和 `~/.agents/skills`）、**斜杠提示技能**、**工作区与自定义规则**、**MCP 服务器**（会被启动并连接：可在这里添加，可由 AI 在你同意后添加，也可在你允许后从项目的 `.mcp.json` 添加；见下文），内置 **REA**（Reverse Engineer Anything）：它的全部工具，每个 AI 都能用；以及内置 **CodeGraph**：AI 一步就能搜索的项目代码地图，在你要求时建立索引（见下文） |
-| 辅助面板（6 个标签页） | **任务**（代理的计划，带进度环和步骤时间线，以及 AI 可以使用的所有指南和它正在使用的指南；AI 会自己加载它们）、**产物**（Markdown / HTML 沙盒预览 / Mermaid）、**代理**（助手子代理的实时活动）、**终端**（可交互的后台进程会话，支持 stdin/结束进程）、**文件**（`+add/-del` 已跟踪的更改 + 实时 `git status`），以及 **浏览器**（一个带标签页的真实浏览器，由你和 AI 共享，在桌面应用中直接显示在面板里：地址栏、后退/前进/重新加载、按网站设置的 AI 权限、阅读视图，以及地址栏下方的开发服务器和视口条；见 [浏览器标签页](tools.md#the-browser-tab-shared-with-the-ai)） |
+| 辅助面板（6 个标签页） | **任务**（代理的计划，带进度环和步骤时间线：正在进行的步骤会一直转动，直到完成，跳过的步骤显示叉号；还有 **工具**，即 AI 在此聊天中能用的一切，以及 AI 可以使用的所有指南和它正在使用的指南；AI 会自己加载它们）、**产物**（Markdown / HTML 沙盒预览 / Mermaid）、**代理**（助手子代理的实时活动）、**终端**（可交互的后台进程会话，支持 stdin/结束进程）、**文件**（`+add/-del` 已跟踪的更改 + 实时 `git status`），以及 **浏览器**（一个带标签页的真实浏览器，由你和 AI 共享，在桌面应用中直接显示在面板里：地址栏、后退/前进/重新加载、按网站设置的 AI 权限、阅读视图，以及地址栏下方的开发服务器和视口条；见 [浏览器标签页](tools.md#the-browser-tab-shared-with-the-ai)） |
 | 代理工具与浏览器 | `list_dir`、`read_file`、`search_files`、`find_files`、`write_file`、`edit_file`、`multi_edit`、`apply_patch`、`move_file`、`copy_file`、`delete_file`、`rename_symbol`、`batch_tools`、`run_command`（启动后会持续运行的服务器或应用，一旦就绪就会转到后台，并给出它的地址，方便代理打开并检查）、`manage_task`、`package_app`（为它构建的应用生成 `update.bat` 和安装程序，见下文）、`create_artifact`、`edit_document`、`create_pdf`、`edit_image`、`edit_media`、`read_database`、`http_request`、`ask_secret`、`find_tool` 和 `find_guide`（需要时加载更多工具和指南；`use_skill` 是旧名称）、`create_skill`、REA 的 `rea_*` 工具、CodeGraph 的 `mcp_codegraph_explore`、其他 MCP 服务器的 `mcp_<server>_*` 工具和 `manage_mcp`（添加并连接 MCP 服务器）、`schedule_task`、`manage_automations`、`web_search`、`web_fetch`、**`web_interact`**（标签页、带元素引用的页面快照、按引用点击/输入/选择/勾选/按键、等待、截图、页面文本、控制台和网络日志、对话框：都在你能看到的浏览器标签页中进行，截图会发给能看图的模型）、GitHub 的 `github_prs`、`github_issues`、`github_checks`、`github_watch_pr`、`github_repos`、`manage_environment`、项目的开发服务器工具 `preview_server`，会话循环 `cron_create` / `cron_list` / `cron_delete`，以及 `read_clipboard`、`write_clipboard`、`list_windows`、`open_application`、`present_files`、`push_notification`、`mcp_resources`、`list_agents`、`enter_plan_mode` / `exit_plan_mode`（见 [开发服务器预览](tools.md#dev-server-preview-desktop-helpers-session-loops-and-new-guides)） |
 | 可以直接使用的回复 | 任何模型都能在消息里放入真正的界面：带图片和徽章的排名、标签页、分栏、卡片、轮播、可排序的表格、图表、实时出结果的滑块、测验，以及会回传答案的选项和表单。想看什么就说（“给我看一只戴帽子的青蛙”），它会在网上找到相符的真实图片，每张都附上来源页面（见[带界面的回复和网络图片](tools.md#replies-with-interface-and-web-pictures)） |
 | 电脑操作与媒体 | 每个 AI 都能使用 **电脑操作**：`computer` 能看到你的 Windows 屏幕，可以点击、输入和切换窗口，屏幕上会有一条带 **暂停**、**接管** 和 **停止**（Esc）的栏；它用像素级精确的 `zoom` 和 `measure` 检查界面，遇到密码和验证码（CAPTCHA）时会请你来处理。**媒体工作室**：`create_image`（SVG 或 HTML 转 PNG，生成真正的 `.svg` 或 Windows `.ico`）、`create_sound`（48 种音效，约 190 种按物理原理建模的乐器，32 种材质上的脚步声和撞击声，真实的房间和扬声器，歌曲，说出的台词，或者为应用生成的声音模块）和 `create_video`（canvas 或 HTML 转 MP4、WebM 或 GIF，可配音轨；由 2D 和 3D 镜头组成的影片，有 75 种转场、24 种特效，以及会抖动、环绕和跟随的摄像机），还有 `create_3d`（Three.js 场景，可输出为图片、视频或 `.glb`/`.stl`/`.obj` 模型），都可以在聊天中展示、播放和旋转查看。见 [电脑操作](tools.md#computer-use-the-ai-works-on-your-windows-desktop) 和 [媒体工作室](tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)。 |
@@ -40,9 +40,9 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 | 终端 CLI | 内置于应用（`>_` 按钮或 `/cli`），或在终端中输入 `comedy`：交互式 REPL + 非交互式的 `run`、`projects`、`skills`、`fetch`、`rea <file or app folder>`（用 REA 先看一眼）、`mcp`（MCP 服务器；`mcp connect <name>`）、`codegraph [index|rebuild]`（文件夹的代码索引）、`doctor`（检查设置）、`env [list|discover|test <name>]`（环境）、`pr [list|status|<number>]`（拉取请求）和 `serve`——共用同一套下载守卫确认规则 |
 | 网络语气 | 能理解 `/s`（讽刺）、`/j`（开玩笑）、`/hj`、`/srs`、`/lh`、`/gen`、`/nm` 这类语气标签，以及常见俚语（ngl, fr, lowkey, no cap, 💀）。标签会在你的消息中显示为提示；像 `del /s /q` 这样的命令行开关则不受影响。`/j` 和 `/hj` 还会开启笑话和双关助手（见 [隐藏插件](plugins.md#hidden-plugins-wordplay-and-jokes)） |
 | 来自 Ollama 和云端 | 本地模型、上下文长度滑块（`num_ctx`）、思考强度、图片附件、对每个模型都会进行测量的声音附件、PDF / Word / PowerPoint / Excel / 文本提取、拖放和粘贴、本地模型管理，外加 36 个云端提供商 |
-| 团队协作与自动化 | 在代理、目标和 Boost 模式中，团队协作始终开启：助手子代理（`delegate_task`；一起分派出去的助手会同时工作）、**你自己的助手代理**（带有自己的工具、模型和说明的 Markdown 文件）、助手可以在某个分支上的 **自己的 Git 副本** 中工作，审查助手会在代理完成之前阅读并运行已更改的文件。无需开启任何东西。**自动化**（`Automations` + `schedule_task`）：每隔几分钟、每天、在某个日期和时间运行一次，或者按 cron 计划运行，由 Comedy Harness 的服务器执行，所以页面关闭后也会继续（见下文）。**会话循环**（`/loop` 或 `cron_create`）：在应用打开期间，每隔几分钟在当前聊天中再次发送同一个提示。还有长期记忆和可信度徽章 |
+| 团队协作与自动化 | 在代理、目标和 Boost 模式中，团队协作始终开启：助手子代理（`delegate_task`；一起分派出去的助手会同时工作）、**你自己的助手代理**（带有自己的工具、模型和说明的 Markdown 文件）、助手可以在某个分支上的 **自己的 Git 副本** 中工作，审查助手会在代理完成之前阅读并运行已更改的文件。无需开启任何东西。**自动化**（`Automations` + `schedule_task`）：每隔几分钟、每天、在某个日期和时间运行一次，或者按 cron 计划运行，由 Comedy Harness 的服务器执行，所以页面关闭后也会继续（见下文）。**会话循环**（`/loop` 或 `cron_create`）：在应用打开期间，每隔几分钟在当前聊天中再次发送同一个提示。还有从一个聊天延续到下一个聊天的 [记忆](#memory) 和可信度徽章 |
 | Obsidian 笔记 | 只需连接一次你的仓库（**设置 → Obsidian**，或按项目设置）。之后用日常语言或 `/note` 提出请求：创建、追加、阅读、搜索、列出文件夹和链接笔记，使用真正的 Obsidian Markdown。小型本地模型也能用（见下文） |
-| 无需登录 | **⇅ 导入 / 导出**：把单个/所有聊天导出为 `.json`（从不导出 API 密钥），导入时合并，单个聊天可导出为 Markdown |
+| 无需登录 | **⇅ 导入 / 导出**：把单个/所有聊天导出为 `.json`（从不导出 API 密钥），导入时合并，单个聊天可导出为 Markdown。导出为 HTML 或 Markdown 的内容、推理轨迹和国际象棋对局也可以导入 |
 
 <a id="every-conversation-is-its-own"></a>
 
@@ -59,6 +59,26 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 
 - **创建聊天分支**：`/fork`（整个聊天）、你的消息上的 **创建分支** 按钮、右键单击消息 → **从这里创建聊天分支**，或标题菜单中的 **创建聊天分支**（右键单击聊天标题或文件夹标签）。随后会打开一个以原聊天命名、带有“(fork)”字样的新聊天，其中包含到该位置为止的消息（从某条消息创建时：到这条消息所在轮次的结尾为止）以及聊天的设置：文件夹、环境、检出模式、模型、模式、思考、权限和额外文件夹。原聊天保持不变。
 - **专注模式**：`/focus`、顶栏中的按钮，或 `Alt+Shift+F`。只保留对话和消息框：侧边栏、侧面板、后退、前进、搜索和面板按钮、上下文用量表以及 PR 标签都会让开；聊天标题和专注按钮保留。应用重启后仍会记住这个状态。
+
+<a id="memory"></a>
+
+## 记忆
+
+从一个聊天保留到下一个聊天的内容放在三个分开的地方，这样你和 AI 总能分清哪些是你自己说的话，哪些是它自己记下的。侧边栏的 **记忆** 为每一种提供一个标签页，各有自己的 **在聊天中使用** 开关：关闭后，内容仍留在你的电脑上，但没有聊天会得到它，也不会再添加任何内容。
+
+| 记忆 | 里面有什么 | 由谁写 |
+| --- | --- | --- |
+| **已保存的信息** | 每个聊天都应该知道的事：关于你的事实、你喜欢的语气、长期规则 | 你，或者在你说“记住……”时由 AI 写。它会原样保留，不会被合并或改写。 |
+| **来自聊天** | 你的偏好、你的项目，以及你常回到的话题 | 从你在聊天中说的话里学到，并自动整理。删除一个聊天后，只从它学到的内容也会消失。 |
+| **项目记忆** | 关于一个文件夹或 Git 仓库的笔记：决定、工作方式、东西在哪里、经验教训 | 在那里工作的 AI（`project_memory`），以及你。同一仓库的所有工作树共用它们。它们是数据文件夹中的 Markdown 文件，不在你的仓库里。 |
+
+在聊天中说的话留在该聊天自己的上下文里，即使三种都关闭，它也照常工作。
+
+- **直接问就行。** “你记得关于我的什么？”、“你用了其他聊天里的内容吗？”或“忘掉我用 yarn 这件事”，在任何聊天中都可以。
+- **历史** 列出过去 30 天内添加、更改和删除了什么，以及是谁做的。**恢复** 可以撤销一次更改或删除。
+- **从聊天中学习**（`lib/learnmemory.js`）只在没有任何内容运行时，用你聊天的模型读取你自己说的话。看起来像密码、密钥或令牌的内容绝不会保留。
+- **导出和导入。** 记忆窗口中的菜单把已保存的信息和来自聊天存为一个文件，把项目的笔记存为另一个文件，也能把两者读回来。
+- **在终端中**，`comedy memory` 和 `/memory` 也能做同样的事（`comedy memory help` 会列出全部）。
 
 <a id="reading-documents-and-notebooks"></a>
 

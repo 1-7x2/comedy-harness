@@ -328,7 +328,7 @@
 334	Mencari di web “{0}”
 335	Tidak ada hasil.{0}
 336	Pencarian gagal: {0}
-337	Obrolanmu sebelumnya adalah **{0}** ({1}): kamu bertanya “{2}”.{3}\n\nSemuanya ada di bilah samping di bawah Obrolan kalau kamu ingin membukanya.
+337	Obrolanmu sebelumnya adalah **{0}** ({1}): kamu bertanya “{2}”.
 338	Melihat obrolan-obrolan sebelumnya
 339	Ya: Comedy Harness membuatku bisa melihat obrolan-obrolanmu sebelumnya.
 340	Tidak tahu “{0}”, jadi mencari di web “{1}”
@@ -3897,7 +3897,7 @@
 3985	sebuah tag
 3986	Sembunyikan obrolan ini dari daftar tanpa menghapusnya
 3987	Kembalikan obrolan yang diarsipkan ke daftar
-3988	Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html
+3988	Simpan obrolan ini sebagai berkas: /export json (seluruhnya), /export md, atau /export html
 3989	json, md, atau html
 3990	Bagaimana jawaban terakhir didapat, langkah demi langkah
 3991	Tampilkan daftar obrolan di folder ini
@@ -4359,7 +4359,7 @@
 4452	Bagian dari Comedy Harness
 4453	1 alat
 4454	{0} alat
-4455	Server ini tidak berjalan, jadi alatnya tidak bisa ditampilkan. Tab MCP menyambungkannya.
+4455	Server ini tidak berjalan, jadi alatnya tidak bisa ditampilkan. Sambungkan di Kustomisasi, di tab MCP.
 4456	Bawaan
 4457	tidak di sini
 4458	dimuat saat diperlukan
@@ -4780,7 +4780,7 @@
 4874	Cari obrolan dengan kata atau #tag: /search <query>
 4875	Pindahkan obrolan ke Baru Dihapus: /delete [id]
 4876	Kelola kunci API yang tersimpan: /keys, /keys add <provider>, /keys remove <provider>
-4877	Kelola memori jangka panjang: /memory [search|add|delete|export|import]
+4877	Yang disimpan dari satu obrolan ke obrolan berikutnya: /memory [saved|chats|project|history], atau /memory add <text>
 4878	obrolan sebelumnya di sekitar pesan {0}
 4879	obrolan sebelumnya
 4880	Dienkripsi dengan Windows (DPAPI) agar hanya bisa dibuka di PC ini, dalam file yang hanya bisa dibaca kamu, SYSTEM (layanan runner) dan administrator.
@@ -4907,3 +4907,130 @@
 5001	{0} masih menjawab. Mungkin program lain menjalankannya lagi: hentikan di sana.
 5002	Server model ini sudah tidak berjalan.
 5003	Tidak bisa menghentikan {0}. Hentikan di jendelanya sendiri.
+5004	Info Tersimpan
+5005	Dari Obrolan
+5006	Memori Proyek
+5007	Info Tersimpan ({0})
+5008	Dari Obrolan ({0})
+5009	Memori Proyek ({0})
+5010	Yang disimpan dari satu obrolan ke obrolan berikutnya. Yang kamu katakan di sebuah obrolan tetap ada di konteks obrolan itu, yang berfungsi meski semua ini dimatikan.
+5011	Yang harus diketahui setiap obrolan, kata demi kata seperti yang kamu tulis. AI hanya menambahkan sesuatu kalau kamu memintanya mengingat.
+5012	Yang dipelajari tentangmu dari obrolanmu. Dipakai saat cocok, dan dihapus bersama obrolannya kecuali kamu mengubah atau menyematkannya.
+5013	Catatan yang disimpan AI saat bekerja di sebuah folder atau repositori Git, untuk obrolan berikutnya di sana. Terminal dan editormu memakai catatan yang sama.
+5014	Dimatikan: tidak ada obrolan yang mendapat apa pun dari sini, dan tidak ada yang ditambahkan.
+5015	Yang ditambahkan, diubah, dan dihapus dalam {0} hari terakhir. Yang diubah atau dihapus bisa dikembalikan.
+5016	Tentang Kamu
+5017	Preferensi
+5018	Topik yang Sering Kembali
+5019	Cara Bekerja
+5020	Keputusan dan Fakta
+5021	Letak Berbagai Hal
+5022	Pelajaran
+5023	olehmu
+5024	oleh AI
+5025	kamu meminta AI menyimpannya
+5026	dari obrolanmu
+5027	dari yang kamu katakan di obrolan
+5028	dipelajari dari obrolanmu
+5029	oleh perapian harian
+5030	oleh Auto-Dream
+5031	obrolannya dihapus
+5032	dari file
+5033	oleh pembaruan Comedy Harness
+5034	dikembalikan
+5035	Tulis sesuatu dulu.
+5036	Panjangnya {0} karakter, sedangkan satu entri memuat {1}.
+5037	Itu sudah ada di sana.
+5038	Sudah penuh: muat {0} entri.
+5039	Info Tersimpan sudah penuh: semua entrinya bersama-sama memuat {0} karakter.
+5040	Itu terlihat seperti kata sandi, kunci, atau token. Memori tidak pernah menyimpannya.
+5041	Sudah tidak ada di sana.
+5042	Beri nama catatannya.
+5043	Sudah ada catatan dengan nama itu.
+5044	Buka dulu obrolan di folder proyek.
+5045	Itu tidak berhasil: {0}
+5046	{0} dari {1} karakter terpakai
+5047	{0} dari {1} karakter
+5048	Belajar dari obrolan menyala.
+5049	Belajar dari obrolan mati.
+5050	Disimpan sebagai file di PC ini.
+5051	Dari:
+5052	Belum ada apa-apa di sini. Tambahkan yang harus diketahui setiap obrolan, atau bilang ke AI “ingat bahwa…”.
+5053	Belum ada yang dipelajari. Ini terisi seiring kamu mengobrol, selama belajar menyala.
+5054	Belum ada catatan tentang {0}. AI menulisnya saat bekerja, dan kamu bisa menambahkan catatanmu sendiri.
+5055	Obrolan ini tidak punya folder proyek. Catatan disimpan untuk obrolan di sebuah folder atau repositori Git.
+5056	Tidak ada yang berubah dalam {0} hari terakhir
+5057	Pakai di Obrolan
+5058	Kalau dimatikan, ini tetap ada di sini dan tidak ada obrolan yang mendapatkannya.
+5059	Selalu Sertakan
+5060	Di setiap obrolan, bukan hanya saat cocok dengan yang kamu tanyakan. Ini juga tetap ada saat obrolannya dihapus.
+5061	Kembalikan
+5062	Dikembalikan: {0}
+5063	Sebelum
+5064	Sesudah
+5065	Cara Belajarnya
+5066	Belajar dari Obrolan
+5067	Menyimpan hal-hal tetap yang kamu katakan tentang dirimu: tepat setelah balasan, dan tiap beberapa jam dari obrolan yang berubah saat tidak ada yang berjalan. Pertanyaan dan tugas sekali jalan tidak pernah disimpan. Yang ditanya adalah model obrolanmu sendiri, dan model di PC ini hanya selama sudah dimuat.
+5068	Rapikan Sekali Sehari
+5069	Sebuah model menggabungkan yang isinya sama dan membuang yang sudah usang.
+5070	Gabungkan Saat Menganggur (Auto-Dream)
+5071	Terakhir membaca obrolanmu: {0}.
+5072	1 obrolan punya hal baru untuk dibaca.
+5073	{0} obrolan punya hal baru untuk dibaca.
+5074	Belajar Sekarang
+5075	Membaca yang baru di obrolanmu, dengan model yang kamu pakai sekarang.
+5076	Membaca…
+5077	Obrolanmu dibaca: {0} baru, {1} diperbarui
+5078	Tidak ada hal baru tentangmu di obrolanmu.
+5079	Obrolanmu sudah sedang dibaca.
+5080	Apa yang harus diketahui setiap obrolan?
+5081	Aku guru. Jawab singkat dan pakai satuan metrik.
+5082	Dalam Satu Baris
+5083	Isinya apa, dan kapan ini penting
+5084	Tambah…
+5085	Cari
+5086	Tambahkan catatan dari sebuah file atau file Markdown. Tidak ada yang kamu punya akan dihapus.
+5087	Simpan catatan proyek ini ke file.
+5088	Simpan Info Tersimpan dan Dari Obrolan ke satu file.
+5089	Hapus Riwayat…
+5090	Hapus Riwayat
+5091	Hapus riwayat?
+5092	Memorimu tetap ada, tetapi tidak ada lagi dari {0} hari terakhir yang bisa dikembalikan.
+5093	Hapus Semua Catatan…
+5094	Hapus Semua Catatan
+5095	Hapus semua catatan?
+5096	Semua catatan tentang {0} ({1}) akan dihapus, begitu juga riwayatnya. Ini tidak bisa dibatalkan.
+5097	Lupakan Semuanya…
+5098	Semua yang ada di Info Tersimpan ({0}) akan dihapus, begitu juga riwayatnya. Ini tidak bisa dibatalkan.
+5099	Semua yang dipelajari dari obrolanmu ({0}) akan dihapus, begitu juga riwayatnya. Ini tidak bisa dibatalkan.
+5100	1 catatan diekspor → {1}
+5101	{0} catatan diekspor → {1}
+5102	Tidak ada yang baru di file itu
+5103	{0} bukan JSON yang valid.
+5104	{0} tidak berisi memori.
+5105	Gagal mengimpor {0}: {1}
+5106	Ditambahkan ke Info Tersimpan: {0}
+5107	Sudah ada di Info Tersimpan: {0}
+5108	Disimpan ke Memori Proyek: {0}
+5109	Dibaca dari Memori Proyek: {0}
+5110	Dihapus dari Memori Proyek: {0}
+5111	Buka Memori
+5112	Memori…
+5113	Catatan yang disimpan AI saat bekerja di sini
+5114	menghapus catatan tentang proyek ini
+5115	Sebelum itu:\n{0}
+5116	Semuanya ada di bilah samping kalau kamu ingin membukanya.
+5117	Yang bisa dipakai AI di obrolan ini
+5118	Impor Obrolan…
+5119	Mengembalikan yang disimpan Comedy Harness: obrolan sebagai JSON, HTML, atau Markdown, jejak penalaran, atau permainan catur (PGN). Obrolan yang sudah ada tetap disimpan; kalau ada dua versi, yang lebih baru dipakai.
+5120	Lepas file di sini, atau klik untuk memilih
+5121	Buka Permainan (PGN)…
+5122	File ini bukan ekspor Comedy Harness (tidak ada obrolan).
+5123	File ini tidak bisa dibaca: tidak utuh atau sudah diubah.
+5124	File ini berisi memori, bukan obrolan. Impor di Memori.
+5125	File ini tidak berisi permainan catur yang bisa dibaca.
+5126	Permainan di file ini punya langkah yang tidak sah, jadi tidak bisa dibuka.
+5127	Permainan di file ini terlalu panjang untuk dibuka.
+5128	Kembalikan obrolan yang disimpan sebagai berkas: JSON, HTML, Markdown, jejak penalaran, atau permainan catur
+5129	add, dan apa yang harus diingat
+5130	berkasnya

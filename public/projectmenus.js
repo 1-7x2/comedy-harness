@@ -2,16 +2,16 @@
 // its settings.
 import { osWords, hasWsl } from '/os.js';
 import { branchOf, refreshBranch, openBranchMenu } from '/branchchip.js';
-import { t as T } from '/i18n.js';
+import { num, t as T } from '/i18n.js';
 import { openGitHubModal, openBranches, openNewPr, unifiedHtml, sideBySideHtml } from '/gitpane.js';
 import { renderProjectPanel } from '/projectpanel.js';
 
 export function createProjectMenus({
   $, agoText, api, applyCheckout, applyEnvironmentToChat, backdropCloses, chatProject, CHECKOUT_MODES, chooseFolder,
-  clearVaultCache, closeModal, closePop, confirmDialog, copyPlain, esc, exportMarkdown, forkChat, gitCtx, ic,
+  clearVaultCache, closeModal, closePop, confirmDialog, copyPlain, esc, exportMarkdown, openTransfer, forkChat, gitCtx, ic,
   isNoProject, isRunning, noProjectDir, normWs, openCustomizationsModal, openDoctor, openEnvironments, openModal,
   openRewind, openTerminal, placePop, popAt, popMenu, projectForWs, putSettings, renderAuxPane, renderHeader,
-  renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName,
+  renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName, openMemory, openTools, toolCount,
 }) {
   function openWorkspaceMenu(anchor) {
     const s = state.current; if (!s) return;
@@ -129,7 +129,7 @@ export function createProjectMenus({
       openBranches: (st) => openBranches(gitCtx(s), st),
       openPr: (n) => openGitHubModal(gitCtx(s), 'prs', n),
       openNewPr: () => openNewPr(gitCtx(s)),
-      openEnvironments: () => openEnvironments(s),
+      openEnvironments: () => openEnvironments(s), toolCount, openTools, num,
       applyEnvironment: (env) => applyEnvironmentToChat(s, env),
       useThisPc: () => useThisPc(s),
       checkout: (key) => applyCheckout(s, key),
@@ -186,11 +186,13 @@ export function createProjectMenus({
       { sep: true },
       { label: 'Copy Working Folder Path', run: async () => { if (!ws) { toast('No Project: this chat has no working folder.'); return; } if (await copyPlain(ws)) toast(T('Copied path')); else toast(T('Couldn’t copy'), true); } },
       { label: 'Open Customizations…', run: () => openCustomizationsModal() },
+      { label: 'Memory…', title: T('Notes the AI saves while working here'), run: () => openMemory({ tab: s && !isNoProject(s) ? 'project' : '' }) },
       { label: 'Add Project…', run: () => openProjectModal() },
       { label: 'Environments…', run: () => openEnvironments(s) },
       ...(ws && !/^(ssh|wsl):/i.test(ws) ? [{ label: 'GitHub…', run: () => openGitHubModal(gitCtx(s), 'prs') }] : []),
       { label: 'Setup Check…', run: () => openDoctor(s) },
-      ...(s?.messages.length ? [{ sep: true }, { label: 'Export Chat as Markdown', run: () => exportMarkdown(s) }, { label: 'Fork Chat', run: () => forkChat(s) }, { label: 'Rewind…', run: () => openRewind(s) }] : []),
+      { sep: true }, ...(s?.messages.length ? [{ label: 'Export Chat as Markdown', run: () => exportMarkdown(s) }] : []), { label: 'Import Chats…', run: () => openTransfer('import') },
+      ...(s?.messages.length ? [{ label: 'Fork Chat', run: () => forkChat(s) }, { label: 'Rewind…', run: () => openRewind(s) }] : []),
     ];
   }
 

@@ -7,7 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Статус сборки" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 115" src="https://img.shields.io/badge/built--in_tools-115-ED2553?style=flat-square"></a>
+  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 116" src="https://img.shields.io/badge/built--in_tools-116-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -74,6 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 - **Встроенные Инструменты**: [REA](docs/ru/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/ru/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP-серверы](docs/ru/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [вкладка «Браузер»](docs/ru/tools.md#the-browser-tab-shared-with-the-ai), общая с ИИ, [управление компьютером](docs/ru/tools.md#computer-use-the-ai-works-on-your-windows-desktop) и [медиастудия](docs/ru/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) для картинок, звуков, видео и 3D
 - **Скрытые плагины** для любой модели: [встроенное зрение](docs/ru/plugins.md#hidden-plugin-built-in-vision), [пипетка цвета](docs/ru/plugins.md#hidden-plugin-the-colour-picker), [кадры видео](docs/ru/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [слух](docs/ru/plugins.md#hidden-plugin-hearing) и [игра слов и шутки](docs/ru/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Память** из трёх частей, у каждой свой переключатель: [«Сохранённые Сведения», «Из Чатов» и «Память Проекта»](docs/ru/features.md#memory)
 - **Проекты**: [окружения Local, Git Worktree, SSH и WSL](docs/ru/git.md#environments-local-git-worktree-ssh-and-wsl), [Git и GitHub](docs/ru/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) с пул-реквестами, задачами, Actions и отслеживанием PR, а также [заметки Obsidian](docs/ru/features.md#obsidian-notes)
 - **Осторожность по умолчанию**: [сначала читаются файлы Markdown проекта](docs/ru/agents.md#rules-files), [своя ветка, весь набор тестов, вопрос перед пул-реквестом и результат CI после него](docs/ru/git.md#the-ais-own-branch-tests-and-pull-requests), [таймер на время ожидания](docs/ru/agents.md#waiting-with-a-timer) и [ход рассуждений у каждого ответа](docs/ru/agents.md#the-reasoning-loop-and-its-trace), с любой моделью
 - **Безопасность**: [пресеты разрешений, жёсткие ограничения и Sandbox](docs/ru/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [правила честной работы](docs/ru/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (никакого жульничества с тестами) и [отмена изменений файлов, сделанных ИИ](docs/ru/agents.md#undo-the-ais-file-changes)

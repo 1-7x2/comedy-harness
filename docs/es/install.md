@@ -88,7 +88,7 @@ Cada sistema operativo tiene un script instalador independiente y opcional en `s
 2. Copia ese archivo al otro dispositivo (USB, correo, nube…).
 3. En el otro dispositivo: **⇅ Importar / Exportar → Importar** y suelta el archivo.
 
-Importar nunca borra nada. Si un chat existe en los dos dispositivos, gana la copia más reciente. Si la carpeta de trabajo de un chat no existe en el dispositivo nuevo, el chip de la carpeta se pone amarillo; haz clic en él para elegir otra carpeta.
+Importar nunca borra nada. Si un chat existe en los dos dispositivos, gana la copia más reciente. Si la carpeta de trabajo de un chat no existe en el dispositivo nuevo, el chip de la carpeta se pone amarillo; haz clic en él para elegir otra carpeta. Un chat guardado como HTML o Markdown se puede importar igual.
 
 <a id="where-things-live"></a>
 

@@ -12,6 +12,7 @@ Not part of the app: `npm run package` skips `scripts/`.
 2. Start the test server on port 7790: `node scripts/pixel-audit/test-server.mjs` (or a `.claude/launch.json` entry).
 3. `sh scripts/pixel-audit/runall.sh`: every screen, menu and dialog (about 5 minutes).
    `STATES="chat settings" sh scripts/pixel-audit/runall.sh` for some. Screen names are in `states.cjs`.
+   `AU_W=760` measures in a narrower window, `ELECTRON=<path>` uses another copy of Electron.
 
 Output per box: `text t12 b12` = pixel rows above / below the capitals (letters are swapped for "H" for this pass),
 `l14 r14` = columns left / right of the real label, `icon t7 b7 l7 r7` = the icon alone,

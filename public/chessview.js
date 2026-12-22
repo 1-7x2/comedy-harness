@@ -8,7 +8,7 @@
 //   say(text) (to a screen reader), readyModel(s, messages, { signal, game }) (loads the model first),
 // modelName(s, game), model(s), langLine(s), toast(text, bad), confirm(title, body, ok), busy(s), newBoard(s, game) }.
 import { t as T, dec } from '/i18n.js';
-import { saveFile } from '/savefile.js';
+import { saveFile, openFiles } from '/savefile.js';
 import { pieceSvg } from '/chess/pieces.js';
 import { replay, legalMoves, colorOf, other, inCheck, kingSquare, parseMove, PIECE_VALUES } from '/chess/rules.js';
 import { analyse } from '/chess/search.js';
@@ -187,7 +187,8 @@ function sidePanel(g, u, name) {
         <div class="cs-cat">${esc(T('Your Color'))}</div>
         <div class="cs-colors">${cbtn('w', pieceSvg('K'), T('White'))}${cbtn('random', RANDOM, T('Random'))}${cbtn('b', pieceSvg('k'), T('Black'))}</div>
       </div>
-      <button class="cs-play" data-chess="play">${esc(T('Start Game'))}</button></div>`;
+      <button class="cs-play" data-chess="play">${esc(T('Start Game'))}</button>
+      <button class="cs-act cs-open" data-chess="open">${ic('upload')}<span>${esc(T('Open a Game (PGN)…'))}</span></button></div>`;
   }
   const said = u.thinking ? `<span class="cb-dots"><i></i><i></i><i></i></span><span class="cb-left">${esc(leftText(u))}</span>`
     : u.error ? `${esc(u.error)}<br><button class="btn small" data-chess="retry">${esc(T('Try Again'))}</button>`
@@ -206,7 +207,7 @@ function sidePanel(g, u, name) {
   const sound = soundOn();
   return `<div class="chess-side">${head}${bubble(said, u.thinking ? 'wait' : '')}
     ${status}${opening ? `<div class="cs-opening notranslate" title="${esc(T('Chess Opening'))}">${esc(opening)}</div>` : ''}<div class="cs-moves${g.phase === 'over' ? ' over' : ''}">${rows.join('') || `<div class="cs-empty">${esc(T('No moves yet'))}</div>`}</div>
-    ${acts}<div class="cs-tools"><button class="cs-tool" data-chess="copy" title="${esc(T('Copy the Game (PGN)'))}">${ic('copy')}</button><button class="cs-tool" data-chess="save" title="${esc(T('Download the Game (PGN)'))}">${ic('download')}</button><button class="cs-tool" data-chess="flip" title="${esc(T('Flip the Board'))}">${FLIP}</button><button class="cs-tool" data-chess="sound" title="${esc(T(sound ? 'Turn the Sounds Off' : 'Turn the Sounds On'))}" aria-pressed="${sound}">${sound ? SPEAKER : MUTED}</button></div></div>`;
+    ${acts}<div class="cs-tools"><button class="cs-tool" data-chess="copy" title="${esc(T('Copy the Game (PGN)'))}">${ic('copy')}</button><button class="cs-tool" data-chess="save" title="${esc(T('Download the Game (PGN)'))}">${ic('download')}</button><button class="cs-tool" data-chess="open" title="${esc(T('Open a Game (PGN)…'))}">${ic('upload')}</button><button class="cs-tool" data-chess="flip" title="${esc(T('Flip the Board'))}">${FLIP}</button><button class="cs-tool" data-chess="sound" title="${esc(T(sound ? 'Turn the Sounds Off' : 'Turn the Sounds On'))}" aria-pressed="${sound}">${sound ? SPEAKER : MUTED}</button></div></div>`;
 }
 function resultText(g, name) {
   const line = G.resultLine(g, '{0}');
@@ -427,6 +428,14 @@ async function act(mid, what) {
   if (what === 'save') {
     const r = await saveFile(new Blob([G.pgn(g, name)], { type: 'application/x-chess-pgn' }), `chess-${new Date(g.started || Date.now()).toISOString().slice(0, 10)}.pgn`);
     if (r.failed) host.toast(T('It couldn’t be saved'), true);
+    return;
+  }
+  if (what === 'open') { // a saved game: on this board when nothing is on it yet, else on a new one
+    const [file] = await openFiles('.pgn'); if (!file) return;
+    let game; try { game = G.readPgn(await file.text()); } catch (e) { host.toast(T(e.message), true); return; }
+    if (g.phase === 'setup') { c.m.chess = game; changed(mid, c); return; }
+    if (g.phase === 'play') { stopThinking(g); G.pause(g); changed(mid, c); }
+    host.newBoard(c.s, game);
     return;
   }
   if (what === 'rematch' || what === 'new') {

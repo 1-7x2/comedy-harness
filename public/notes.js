@@ -62,11 +62,13 @@ export function linkPair(t) {
   if (!m) return [];
   return [cleanNoteName(m[1]), cleanNoteName(m[2])].filter(Boolean);
 }
+// "Add a note to project memory", "save this in Saved Info": the AI's own memory (public/memorykinds.js), not the vault.
+const OF_MEMORY = /\b(?:project|repo|your|long[- ]term)(?:['’]s)? memory\b|\bsaved info\b/i;
 // { kind: 'create' | 'append' | 'link' | 'search' | 'read' | 'folders', ... } or null when the message is not about notes.
 export function noteIntent(text, { vault = false } = {}) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
   if (!t || t.length > 6000 || /```/.test(t)) return null;
-  const strong = STRONG.test(t); const noun = /\bnotes?\b/i.test(t);
+  const strong = STRONG.test(t); const noun = /\bnotes?\b/i.test(t); if (!strong && OF_MEMORY.test(t)) return null;
   // "Link Tomato Care and Garden Plan": no word "note", so it only counts when both names turn out to be notes (soft).
   if (!strong && !noun) { const pair = vault && /^(link|connect|interlink|cross-?link)\b/i.test(t) && t.length < 160 ? linkPair(t) : []; return pair.length === 2 ? { kind: 'link', pair, soft: true } : null; }
   // Questions about Obsidian itself ("how do callouts work?") are plain chat.
@@ -117,7 +119,7 @@ const NOTE_VERB = /\b(make|create|write|start|take|save|jot|draft|add|turn|put|k
 const NOT_A_VAULT_NOTE = /\b(readme|changelog|code|function|comment|docstring|commit|pull request|ticket|slide|email|e-mail|spreadsheet|word|excel|powerpoint|pdf)\b|\.(md|txt|js|ts|py|json|html|css|docx?|pdf)\b/i;
 export const asksForNote = (text) => {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
-  if (STRONG.test(t)) return true;
+  if (STRONG.test(t)) return true; if (OF_MEMORY.test(t)) return false;
   return NOTE_NOUN.test(t) && (NOTE_VERB.test(t) || /^(?:new\s+)?note\s*:/i.test(t)) && !NOT_A_VAULT_NOTE.test(t);
 };
 // A folder path written in the message ("…in my vault at C:\Users\me\Notes"), or ''.

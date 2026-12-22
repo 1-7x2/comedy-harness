@@ -88,7 +88,7 @@ Setiap OS punya skrip installer mandiri opsional di `scripts/installer/` yang ha
 2. Salin file itu ke perangkat lain (USB, email, cloud drive…).
 3. Di perangkat lain: **⇅ Impor / Ekspor → Impor**, lalu jatuhkan file itu ke sana.
 
-Mengimpor tidak pernah menghapus apa pun. Jika sebuah obrolan ada di kedua perangkat, salinan yang lebih baru yang menang. Jika folder kerja sebuah obrolan tidak ada di perangkat baru, chip folder berubah kuning; klik untuk memilih folder lain.
+Mengimpor tidak pernah menghapus apa pun. Jika sebuah obrolan ada di kedua perangkat, salinan yang lebih baru yang menang. Jika folder kerja sebuah obrolan tidak ada di perangkat baru, chip folder berubah kuning; klik untuk memilih folder lain. Obrolan yang disimpan sebagai HTML atau Markdown bisa diimpor dengan cara yang sama.
 
 <a id="where-things-live"></a>
 

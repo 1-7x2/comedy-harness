@@ -30,7 +30,8 @@ import { heartbeatDue, heartbeatAfter, heartbeatAsked, heartbeatSlept, HEARTBEAT
 import { checksResult, injectionSigns, dataNote } from './safety.js';
 import { prFollowUp } from './prflow.js';
 import { ciNext, isCiWait } from './ciresult.js';
-import { factQuery, RECALL_HINT } from './textrules.js';
+import { factQuery, recallTerms, RECALL_HINT } from './textrules.js';
+import { asksAboutMemory } from './memorykinds.js';
 import { exactFacts } from './plugins/index.js';
 import { callFiles, changedByCall, onlyReads } from './filetools.js';
 import { reflectNote, logEvents, refusedSinceChange, FORCED_FINAL_NOTE, STUCK_AFTER, STUCK_FINAL_NOTE, REACT_FINAL_FORM, finalFacts, fileOutcome } from './react.js';
@@ -551,11 +552,16 @@ export const resultsText = (results) => results.map((x, i) => `[${i + 1}] ${x.ti
 export const searchNote = (found) => `[Web search results fetched just now by Comedy Harness for this message (newer than your training data):\n${found}\n]`;
 // Earlier chats: a message that refers to a previous conversation gets them looked up by the harness (small models
 // rarely call search_chats and make up an answer instead).
-export const recallWanted = (text) => String(text || '').length <= 1000 && (RECALL_HINT.test(String(text || '').replace(/’/g, "'")) || RECALL_HINT.test(intentText(text)));
+export const recallWanted = (text) => String(text || '').length <= 1000 && (RECALL_HINT.test(String(text || '').replace(/’/g, "'")) || RECALL_HINT.test(intentText(text))) && !onlyMemory(text);
+// "What do you remember about me?" is answered by what is saved (Saved Info, From Chats, Project Memory), not by a list of
+// the latest chats. With chats, a time or a topic in it ("do you remember what we said about Rome?") they are looked up.
+const OF_CHATS = /chat|conversation|session|\b(?:talk|spoke|discuss|said|told|asked|last time|yesterday|before|earlier|previous|obrolan|percakapan|ngobrol|bahas|bicara|kemarin|sebelumnya|terakhir|tadi|habl|platic|convers|anterior|[úu]ltim|falam|derni[èe]r|parl|discut|pr[ée]c[ée]dent|l'autre jour|gespr[äa]ch|geredet|gesprochen|besprochen|unterhalt|letzte|neulich)|(?:говорил|обсужда|разговор|переписк|прошл)|(?:聊|对话|對話|上次|昨天|之前)|(?:会話|チャット|話した|前回|昨日)|(?:대화|채팅|얘기|이야기|지난|어제)/i;
+const NO_TOPIC = /^(?:still|te|se|me|mi|mim|moi|du|dich|mich|noch|ainda|encore|aun|todavia|masih|aku|saya)$/;
+const onlyMemory = (text) => asksAboutMemory(text) && !OF_CHATS.test(String(text)) && [...recallTerms(text)].every((w) => NO_TOPIC.test(w));
 // "What's my previous conversation?": the list IS the answer, given by the harness; a question with more in it
 // ("…and what did you say about the palette?") still goes to the model.
 export const recallIsAnswer = (text) => String(text || '').length < 160 && !/\b(?:and|then|also|dan|terus)\b.{3,}\?/i.test(text);
-export const recallYes = (text) => (/\b(?:can|could|do|are|will)\s+(?:you|u)\b|\bbisa\b/i.test(text) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : '');
+export const recallYes = (text) => (/\b(?:can|could|do|are|will)\s+(?:you|u)\b|\bbisa\b/i.test(text) ? 'Yes: Comedy Harness lets me look through your earlier chats.\n\n' : '');
 const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.id}" for all of them): ${r.notes}` : '');
 // The latest chats come newest first, [1] marked as the previous one, each with what the user asked and how the
 // answer began; other matches with who wrote them.
@@ -565,7 +571,8 @@ export const formatRecall = (list) => list.map((r, i) => (r.latest
 export const recallAnswer = (list) => {
   const [first, ...rest] = list;
   const when = (r) => new Date(r.updated).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-  return `Your previous conversation was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey're in the sidebar under Conversations if you want to open one.`;
+  // (each paragraph is a text of its own in scripts/i18n, so the app can say it in the chat's language)
+  return `Your previous chat was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey’re in the sidebar if you want to open one.`;
 };
 export const recallNote = (recalled, latest) => (latest
   ? `[The user's latest earlier chats, newest first, looked up by Comedy Harness just now. [1] is their previous conversation. Read one in full with read_chat (its chat id is given):\n${recalled}\n]`
@@ -632,7 +639,7 @@ export async function runTurnLoop(host, t) {
       // "I could not find it" / "I can't see earlier chats" with the latest chats in front of it: the harness answers.
       const latest = host.recallLatest();
       if (latest?.answer && DENIES_RECALL.test(reply.content)) {
-        reply.content = `${/\b(?:can|could|do|are|will)\s+you\b|\bbisa\b/i.test(asked) ? 'Yes: Comedy Harness lets me look through your earlier chats. ' : ''}${latest.answer}`;
+        reply.content = `${recallYes(asked)}${latest.answer}`;
         reply.harnessAnswer = true;
       }
       if (t.joke) reply.content = tidyReply(t.joke, reply.content); // no "/s" after a punchline

@@ -88,7 +88,7 @@ Cada sistema operacional tem um script de instalador independente e opcional em 
 2. Copie esse arquivo para o outro dispositivo (USB, e-mail, armazenamento na nuvem…).
 3. No outro dispositivo: **⇅ Importar / Exportar → Importar**, depois solte o arquivo ali.
 
-Importar nunca apaga nada. Se uma conversa existe nos dois dispositivos, a cópia mais nova prevalece. Se a pasta de trabalho de uma conversa não existe no novo dispositivo, o chip da pasta fica amarelo; clique nele para escolher outra pasta.
+Importar nunca apaga nada. Se uma conversa existe nos dois dispositivos, a cópia mais nova prevalece. Se a pasta de trabalho de uma conversa não existe no novo dispositivo, o chip da pasta fica amarelo; clique nele para escolher outra pasta. Uma conversa salva como HTML ou Markdown pode ser importada do mesmo jeito.
 
 <a id="where-things-live"></a>
 

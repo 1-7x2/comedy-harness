@@ -49,8 +49,9 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/delete` | Pindahkan obrolan ke Baru Dihapus: /delete [id] |  |  | ✓ |  |
 | `/fork` | Cabangkan obrolan ini menjadi obrolan baru |  | ✓ | ✓ |  |
 | `/copy` | Salin balasan terakhir |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (bisa diimpor lagi), /export md, atau /export html | json, md, atau html · Terminal: json, md, atau html, dan nama berkas | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Simpan obrolan ini sebagai berkas: /export json (seluruhnya), /export md, atau /export html | json, md, atau html · Terminal: json, md, atau html, dan nama berkas | ✓ | ✓ | ✓ |
 | `/md` | Unduh obrolan ini sebagai Markdown | Terminal: nama berkas | ✓ | ✓ |  |
+| `/import` | Kembalikan obrolan yang disimpan sebagai berkas: JSON, HTML, Markdown, jejak penalaran, atau permainan catur | Terminal: berkasnya | ✓ | ✓ | ✓ |
 | `/trace` | Bagaimana jawaban terakhir didapat, langkah demi langkah | Terminal: save dan nama berkas | ✓ | ✓ |  |
 | `/sessions` | Tampilkan daftar obrolan di folder ini | all, untuk semua obrolan |  | ✓ |  |
 | `/resume` | Lanjutkan obrolan lain: /resume &lt;id&gt; | id obrolannya (wajib) |  | ✓ |  |
@@ -135,7 +136,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Catatan Obsidian: /note topik, /note add "teks" to Catatan, /note link A and B, /note search kata | topiknya | ✓ | ✓ | ✓ |
 | `/vault` | Pilih vault Obsidian-mu (Pengaturan → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Kelola memori jangka panjang: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | Yang disimpan dari satu obrolan ke obrolan berikutnya: /memory [saved\|chats\|project\|history], atau /memory add &lt;text&gt; | add, dan apa yang harus diingat | ✓ | ✓ |  |
 | `/learn` | Simpan pelajaran yang bisa dipakai ulang atau SKILL.md dari sesi ini | apa yang dilihat | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

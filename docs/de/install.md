@@ -88,7 +88,7 @@ Jedes Betriebssystem hat unter `scripts/installer/` ein optionales eigenständig
 2. Kopiere diese Datei auf das andere Gerät (USB, E-Mail, Cloud-Speicher…).
 3. Auf dem anderen Gerät: **⇅ Importieren / Exportieren → Importieren**, dann die Datei hineinziehen.
 
-Importieren löscht nie etwas. Gibt es einen Chat auf beiden Geräten, gewinnt die neuere Kopie. Gibt es den Arbeitsordner eines Chats auf dem neuen Gerät nicht, wird der Ordner-Chip gelb; klicke darauf, um einen anderen Ordner zu wählen.
+Importieren löscht nie etwas. Gibt es einen Chat auf beiden Geräten, gewinnt die neuere Kopie. Gibt es den Arbeitsordner eines Chats auf dem neuen Gerät nicht, wird der Ordner-Chip gelb; klicke darauf, um einen anderen Ordner zu wählen. Ein als HTML oder Markdown gespeicherter Chat lässt sich genauso importieren.
 
 <a id="where-things-live"></a>
 

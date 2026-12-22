@@ -7,7 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Neueste Version" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build-Status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT-Lizenz" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/de/tools.md"><img alt="Eingebaute Werkzeuge: 115" src="https://img.shields.io/badge/built--in_tools-115-ED2553?style=flat-square"></a>
+  <a href="docs/de/tools.md"><img alt="Eingebaute Werkzeuge: 116" src="https://img.shields.io/badge/built--in_tools-116-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -74,6 +74,7 @@ Teamarbeit ist immer an: Helfer-Subagenten arbeiten gleichzeitig, du kannst eige
 
 - **Eingebaute Werkzeuge**: [REA](docs/de/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/de/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP-Server](docs/de/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), ein [Browser-Tab](docs/de/tools.md#the-browser-tab-shared-with-the-ai), den du mit der KI teilst, [Computersteuerung](docs/de/tools.md#computer-use-the-ai-works-on-your-windows-desktop) und ein [Medienstudio](docs/de/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) für Bilder, Klänge, Videos und 3D
 - **Versteckte Plugins** für jedes Modell: [eingebaute Bilderkennung](docs/de/plugins.md#hidden-plugin-built-in-vision), [der Farbwähler](docs/de/plugins.md#hidden-plugin-the-colour-picker), [Videoframes](docs/de/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [Hören](docs/de/plugins.md#hidden-plugin-hearing) sowie [Wortspiele und Witze](docs/de/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Gedächtnis** in drei Teilen, jeder mit eigenem Schalter: [Gespeicherte Infos, Aus Chats und Projektgedächtnis](docs/de/features.md#memory)
 - **Projekte**: [lokale, Git-Worktree-, SSH- und WSL-Umgebungen](docs/de/git.md#environments-local-git-worktree-ssh-and-wsl), [Git und GitHub](docs/de/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) mit Pull Requests, Issues, Actions und PR-Beobachtung sowie [Obsidian-Notizen](docs/de/features.md#obsidian-notes)
 - **Von Haus aus vorsichtig**: [zuerst die Markdown-Dateien des Projekts lesen](docs/de/agents.md#rules-files), [ein eigener Branch, die ganze Testsuite, eine Frage vor einem Pull Request und danach das CI-Ergebnis](docs/de/git.md#the-ais-own-branch-tests-and-pull-requests), [ein Timer, während sie wartet](docs/de/agents.md#waiting-with-a-timer) und [ein Denkverlauf zu jeder Antwort](docs/de/agents.md#the-reasoning-loop-and-its-trace), mit jedem Modell
 - **Sicherheit**: [Berechtigungsvoreinstellungen, harte Grenzen und die Sandbox](docs/de/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [Regeln für ehrliche Arbeit](docs/de/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (kein Schummeln bei Tests) und [Rückgängigmachen der Dateiänderungen der KI](docs/de/agents.md#undo-the-ais-file-changes)

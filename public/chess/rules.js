@@ -332,10 +332,11 @@ export function status(pos, keys = []) {
 }
 
 // PGN for the game, for copying or saving.
-export function toPgn({ white = 'White', black = 'Black', result = '*', date = new Date(), sans = [], fen0 = '' } = {}) {
+export function toPgn({ white = 'White', black = 'Black', result = '*', date = new Date(), sans = [], fen0 = '', onTime = false } = {}) {
   const d = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
   const tags = [['Event', 'Comedy Harness game'], ['Site', 'Comedy Harness'], ['Date', d], ['White', white], ['Black', black], ['Result', result]];
   if (fen0 && fen0 !== START_FEN) tags.push(['SetUp', '1'], ['FEN', fen0]);
+  if (onTime) tags.push(['Termination', 'time forfeit']);
   const blackFirst = fen0 && fen0.split(' ')[1] === 'b';
   const startNo = fen0 ? Number(fen0.split(' ')[5]) || 1 : 1;
   let body = '';

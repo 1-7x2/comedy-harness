@@ -41,6 +41,7 @@ const ABOUT = {
   memory_list: ['the saved memories', 'what do you know about me remember list show'],
   memory_read: ['one saved memory', 'when saved'],
   memory_forget: ['delete a memory', 'forget remove memories'],
+  project_memory: ['your notes about this project, kept for later chats here', 'project notes notebook knowledge decisions lessons conventions why how repository'],
   roll_dice: ['dice', 'roll die d20 random number'], flip_coin: ['coin', 'heads tails toss random'], start_chess: ['play chess', 'game board'],
   calculate: ['exact math', 'sum percent percentage convert calculator equation add multiply'],
   detect_palette: ['the main colors of a picture', 'palette colour scheme'], read_image_text: ['text in a picture', 'ocr read scan extract words screenshot'],

@@ -8,7 +8,7 @@ export const TOOL_GROUPS = [
   ['web', 'Web and browser', ['web_search', 'web_fetch', 'http_request', 'find_images', 'web_interact', 'user_browser', /^preview_/]],
   ['github', 'GitHub and other code hosts', [/^github_/, /^forge_/]],
   ['media', 'Pictures, sound, video and Office files', ['create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'edit_document', 'create_pdf', 'edit_image', 'edit_media', 'create_artifact', 'look_at_image', 'view_chat_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', 'inspect_frame', 'scrub_clip', 'diff_frames']],
-  ['notes', 'Notes, memory and earlier chats', [/^note_/, 'remember', /^memory_/, 'search_chats', 'read_chat', 'read_chat_notes']],
+  ['notes', 'Notes, memory and earlier chats', [/^note_/, 'remember', /^memory_/, 'project_memory', 'search_chats', 'read_chat', 'read_chat_notes']],
   ['computer', 'This computer', ['computer', 'screen_capture', 'open_application', 'list_windows', 'read_clipboard', 'write_clipboard', 'push_notification']],
   ['plan', 'Planning, helpers and timing', ['todo_write', 'ask_user', 'submit_plan', 'enter_plan_mode', 'exit_plan_mode', 'delegate_task', 'send_message', 'task_board', 'list_agents', 'start_session', 'hand_off_task', 'wrap_up', 'mark_chapter', 'schedule_task', 'manage_automations', 'schedule_wakeup', /^cron_/]],
   ['fun', 'Sums and games', ['calculate', 'roll_dice', 'flip_coin', 'start_chess']],

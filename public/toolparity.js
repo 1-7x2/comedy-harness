@@ -32,13 +32,18 @@ export const CHAT_MODE_BASE = [
   ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, // the studio's tools (public/studio.js), the same lists the app spreads
 ];
 export const CHAT_MODE_VISION = ['look_at_image', 'pick_color'];
+// Only when the message is about what is remembered (asksAboutMemory), and the notes only where a project has some: they
+// would make every "hello" longer.
+export const CHAT_MODE_MEMORY = ['memory_list', 'memory_read', 'memory_forget'];
 export const CHAT_MODE_DESKTOP = ['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification'];
 export const CHAT_MODE_MEDIA = ['create_image', 'create_sound', 'create_video', 'create_3d'];
 
-export function chatModeTools({ web = true, hasImages = false, hasSounds = false, hasPictures = false, screen = true, terminal = false } = {}) {
+export function chatModeTools({ web = true, hasImages = false, hasSounds = false, hasPictures = false, screen = true, terminal = false, memory = false, notes = false } = {}) {
   const list = [
     ...(web ? CHAT_MODE_WEB : []),
     ...CHAT_MODE_BASE,
+    ...(memory ? CHAT_MODE_MEMORY : []),
+    ...(notes ? ['project_memory'] : []),
     ...(hasImages ? CHAT_MODE_VISION : []),
     ...CHAT_MODE_DESKTOP,
     'computer',

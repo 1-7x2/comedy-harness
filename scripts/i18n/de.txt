@@ -330,7 +330,7 @@
 334	Im Web gesucht nach „{0}“
 335	Keine Ergebnisse.{0}
 336	Suche fehlgeschlagen: {0}
-337	Dein letzter Chat war **{0}** ({1}): Du hast gefragt: „{2}“.{3}\n\nSie stehen in der Seitenleiste unter Chats, falls du einen öffnen willst.
+337	Dein letzter Chat war **{0}** ({1}): Du hast gefragt: „{2}“.
 338	Frühere Chats durchgesehen
 339	Ja: Comedy Harness lässt mich deine früheren Chats durchsehen.
 340	„{0}“ war mir unbekannt, also habe ich im Web nach „{1}“ gesucht
@@ -3900,7 +3900,7 @@
 3985	ein Tag
 3986	Diesen Chat aus den Listen ausblenden, ohne ihn zu löschen
 3987	Einen archivierten Chat zurück in die Listen holen
-3988	Diesen Chat als Datei speichern: /export json (kann wieder importiert werden), /export md oder /export html
+3988	Diesen Chat als Datei speichern: /export json (alles davon), /export md oder /export html
 3989	json, md oder html
 3990	Wie die letzte Antwort zustande kam, Schritt für Schritt
 3991	Die Chats in diesem Ordner auflisten
@@ -4362,7 +4362,7 @@
 4452	Teil von Comedy Harness
 4453	1 Werkzeug
 4454	{0} Werkzeuge
-4455	Dieser Server läuft nicht, daher lassen sich seine Werkzeuge nicht auflisten. Der Tab MCP verbindet ihn.
+4455	Dieser Server läuft nicht, daher lassen sich seine Werkzeuge nicht auflisten. Verbinde ihn in den Anpassungen im Tab MCP.
 4456	Eingebaut
 4457	hier nicht
 4458	lädt bei Bedarf
@@ -4783,7 +4783,7 @@
 4874	Chats nach Wörtern oder #Tag durchsuchen: /search <query>
 4875	Einen Chat in Zuletzt Gelöscht verschieben: /delete [id]
 4876	Gespeicherte API-Schlüssel verwalten: /keys, /keys add <provider>, /keys remove <provider>
-4877	Langzeit-Erinnerungen verwalten: /memory [search|add|delete|export|import]
+4877	Was von einem Chat zum nächsten bleibt: /memory [saved|chats|project|history] oder /memory add <text>
 4878	einen früheren Chat um Nachricht {0}
 4879	einen früheren Chat
 4880	Mit Windows (DPAPI) verschlüsselt, sodass er sich nur auf diesem PC öffnen lässt, in einer Datei, die nur du, SYSTEM (der Runner-Dienst) und Administratoren lesen können.
@@ -4910,3 +4910,130 @@
 5001	{0} antwortet noch. Vielleicht hat ein anderes Programm ihn wieder gestartet: Stopp ihn dort.
 5002	Dieser Modellserver läuft nicht mehr.
 5003	{0} konnte nicht gestoppt werden. Stopp ihn in seinem eigenen Fenster.
+5004	Gespeicherte Infos
+5005	Aus Chats
+5006	Projektgedächtnis
+5007	Gespeicherte Infos ({0})
+5008	Aus Chats ({0})
+5009	Projektgedächtnis ({0})
+5010	Was von einem Chat zum nächsten bleibt. Was du in einem Chat sagst, bleibt im Kontext dieses Chats, und der funktioniert auch, wenn hier alles ausgeschaltet ist.
+5011	Was jeder Chat wissen soll, Wort für Wort so, wie du es geschrieben hast. Die KI fügt nur etwas hinzu, wenn du sie bittest, es sich zu merken.
+5012	Was in deinen Chats über dich gelernt wurde. Es wird genutzt, wenn es passt, und mit seinen Chats gelöscht, außer du hast es geändert oder angeheftet.
+5013	Notizen, die die KI bei der Arbeit in einem Ordner oder Git-Repository macht, für spätere Chats dort. Das Terminal und deine Editoren nutzen dieselben.
+5014	Ausgeschaltet: Kein Chat bekommt etwas daraus, und nichts kommt hinzu.
+5015	Was in den letzten {0} Tagen hinzugefügt, geändert und gelöscht wurde. Geändertes und Gelöschtes lässt sich zurückholen.
+5016	Über Dich
+5017	Vorlieben
+5018	Wiederkehrende Themen
+5019	Arbeitsweisen
+5020	Entscheidungen und Fakten
+5021	Wo Was Ist
+5022	Lehren
+5023	von dir
+5024	von der KI
+5025	du hast die KI darum gebeten
+5026	aus deinen Chats
+5027	aus dem, was du in einem Chat gesagt hast
+5028	aus deinen Chats gelernt
+5029	beim täglichen Aufräumen
+5030	durch Auto-Dream
+5031	sein Chat wurde gelöscht
+5032	aus einer Datei
+5033	durch ein Update von Comedy Harness
+5034	zurückgeholt
+5035	Schreib zuerst etwas.
+5036	Das sind {0} Zeichen, und ein Eintrag fasst {1}.
+5037	Das steht schon drin.
+5038	Es ist voll: Es fasst {0} Einträge.
+5039	Gespeicherte Infos sind voll: Zusammen fassen die Einträge {0} Zeichen.
+5040	Das sieht nach einem Passwort, Schlüssel oder Token aus. So etwas kommt nie ins Gedächtnis.
+5041	Es ist nicht mehr da.
+5042	Gib der Notiz einen Namen.
+5043	Es gibt schon eine Notiz mit diesem Namen.
+5044	Öffne zuerst einen Chat in einem Projektordner.
+5045	Das hat nicht geklappt: {0}
+5046	{0} von {1} Zeichen belegt
+5047	{0} von {1} Zeichen
+5048	Das Lernen aus Chats ist an.
+5049	Das Lernen aus Chats ist aus.
+5050	Als Dateien auf diesem PC gespeichert.
+5051	Aus:
+5052	Hier ist noch nichts. Füge hinzu, was jeder Chat wissen soll, oder sag der KI „merk dir, dass…“.
+5053	Noch nichts gelernt. Das füllt sich beim Chatten, solange das Lernen an ist.
+5054	Noch keine Notizen zu {0}. Die KI schreibt sie bei der Arbeit, und du kannst eigene hinzufügen.
+5055	Dieser Chat hat keinen Projektordner. Notizen gibt es für Chats in einem Ordner oder Git-Repository.
+5056	In den letzten {0} Tagen hat sich nichts geändert
+5057	In Chats Nutzen
+5058	Ausgeschaltet bleibt es hier, und kein Chat bekommt es.
+5059	Immer Mitgeben
+5060	In jedem Chat, nicht nur, wenn es zu deiner Frage passt. Es bleibt auch, wenn seine Chats gelöscht werden.
+5061	Zurückholen
+5062	Zurückgeholt: {0}
+5063	Vorher
+5064	Nachher
+5065	Wie Es Lernt
+5066	Aus Chats Lernen
+5067	Behält, was du Dauerhaftes über dich sagst: gleich nach einer Antwort und alle paar Stunden aus geänderten Chats, während nichts läuft. Fragen und einmalige Aufgaben werden nie behalten. Gefragt wird das Modell deines Chats, eines auf diesem PC nur, solange es geladen ist.
+5068	Einmal am Tag Aufräumen
+5069	Ein Modell fasst zusammen, was dasselbe sagt, und entfernt Veraltetes.
+5070	Im Leerlauf Konsolidieren (Auto-Dream)
+5071	Deine Chats zuletzt gelesen: {0}.
+5072	1 Chat hat Neues zu lesen.
+5073	{0} Chats haben Neues zu lesen.
+5074	Jetzt Lernen
+5075	Liest das Neue in deinen Chats, mit dem Modell, das du gerade nutzt.
+5076	Liest…
+5077	Deine Chats gelesen: {0} neu, {1} aktualisiert
+5078	Nichts Neues über dich in deinen Chats.
+5079	Deine Chats werden schon gelesen.
+5080	Was soll jeder Chat wissen?
+5081	Ich bin Lehrkraft. Halte Antworten kurz und nutze metrische Einheiten.
+5082	In einer Zeile
+5083	Was drinsteht und wann es wichtig ist
+5084	Hinzufügen…
+5085	Suchen
+5086	Notizen aus einer Datei oder aus Markdown-Dateien hinzufügen. Nichts, was du hast, wird entfernt.
+5087	Die Notizen dieses Projekts in einer Datei speichern.
+5088	Gespeicherte Infos und Aus Chats in einer Datei speichern.
+5089	Verlauf Leeren…
+5090	Verlauf Leeren
+5091	Verlauf leeren?
+5092	Deine Erinnerungen bleiben, aber aus den letzten {0} Tagen lässt sich dann nichts mehr zurückholen.
+5093	Alle Notizen Löschen…
+5094	Alle Notizen Löschen
+5095	Alle Notizen löschen?
+5096	Alle Notizen zu {0} ({1}) werden gelöscht, auch ihr Verlauf. Das lässt sich nicht rückgängig machen.
+5097	Alles Vergessen…
+5098	Alles in Gespeicherte Infos ({0}) wird gelöscht, auch der Verlauf dazu. Das lässt sich nicht rückgängig machen.
+5099	Alles aus deinen Chats Gelernte ({0}) wird gelöscht, auch der Verlauf dazu. Das lässt sich nicht rückgängig machen.
+5100	1 Notiz exportiert → {1}
+5101	{0} Notizen exportiert → {1}
+5102	Nichts Neues in dieser Datei
+5103	{0} ist kein gültiges JSON.
+5104	{0} enthält keine Erinnerungen.
+5105	{0} ließ sich nicht importieren: {1}
+5106	Zu Gespeicherte Infos hinzugefügt: {0}
+5107	Schon in Gespeicherte Infos: {0}
+5108	Im Projektgedächtnis gespeichert: {0}
+5109	Aus dem Projektgedächtnis gelesen: {0}
+5110	Aus dem Projektgedächtnis gelöscht: {0}
+5111	Gedächtnis Öffnen
+5112	Gedächtnis…
+5113	Notizen, die die KI bei der Arbeit hier speichert
+5114	eine Notiz zu diesem Projekt löschen
+5115	Davor:\n{0}
+5116	Sie stehen in der Seitenleiste, falls du einen öffnen willst.
+5117	Was die KI in diesem Chat nutzen kann
+5118	Chats Importieren…
+5119	Holt zurück, was Comedy Harness gespeichert hat: Chats als JSON, HTML oder Markdown, eine Denkspur oder eine Schachpartie (PGN). Vorhandene Chats bleiben; gibt es beide Versionen, gewinnt die neuere.
+5120	Lege die Dateien hier ab, oder klicke zum Auswählen
+5121	Partie Öffnen (PGN)…
+5122	Diese Datei ist kein Export von Comedy Harness (keine Chats gefunden).
+5123	Diese Datei lässt sich nicht lesen: Sie ist unvollständig oder wurde geändert.
+5124	Diese Datei enthält Erinnerungen, keine Chats. Importiere sie im Gedächtnis.
+5125	In dieser Datei ist keine lesbare Schachpartie.
+5126	Die Partie in dieser Datei enthält einen unerlaubten Zug und lässt sich daher nicht öffnen.
+5127	Die Partie in dieser Datei ist zu lang zum Öffnen.
+5128	Einen als Datei gespeicherten Chat zurückholen: JSON, HTML, Markdown, eine Denkspur oder eine Schachpartie
+5129	add und was gemerkt werden soll
+5130	die Datei

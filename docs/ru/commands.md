@@ -49,8 +49,9 @@
 | `/delete` | Переместить чат в Недавно Удалённые: /delete [id] |  |  | ✓ |  |
 | `/fork` | Ответвить этот чат в новый |  | ✓ | ✓ |  |
 | `/copy` | Скопировать последний ответ |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Сохранить этот чат в файл: /export json (можно снова импортировать), /export md или /export html | json, md или html · Терминал: json, md или html и имя файла | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Сохранить этот чат в файл: /export json (целиком), /export md или /export html | json, md или html · Терминал: json, md или html и имя файла | ✓ | ✓ | ✓ |
 | `/md` | Скачать этот чат в формате Markdown | Терминал: имя файла | ✓ | ✓ |  |
+| `/import` | Вернуть чат, сохранённый в файл: JSON, HTML, Markdown, запись рассуждений или шахматная партия | Терминал: файл | ✓ | ✓ | ✓ |
 | `/trace` | Как получился последний ответ, шаг за шагом | Терминал: save и имя файла | ✓ | ✓ |  |
 | `/sessions` | Показать чаты этой папки | all — все чаты |  | ✓ |  |
 | `/resume` | Продолжить другой чат: /resume &lt;id&gt; | id чата (обязательно) |  | ✓ |  |
@@ -135,7 +136,7 @@
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Заметка Obsidian: /note тема, /note add "текст" to Заметка, /note link A and B, /note search слово | тема | ✓ | ✓ | ✓ |
 | `/vault` | Выбрать хранилище Obsidian (Настройки → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Управлять долговременной памятью: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | Что сохраняется от чата к чату: /memory [saved\|chats\|project\|history] или /memory add &lt;text&gt; | add и что запомнить | ✓ | ✓ |  |
 | `/learn` | Сохранить полезные уроки или SKILL.md из этой сессии | на что посмотреть | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

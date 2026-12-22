@@ -1,18 +1,15 @@
-// The Customizations window: guides, rules, plugins, MCP servers, hooks and tools, moved out of public/app.js.
+// The Customizations window: guides, rules, plugins, MCP servers and hooks, moved out of public/app.js. (The tools have a
+// window of their own: public/toolswindow.js.)
 import { many, num, t as T, tl as Tl, tr as trUi } from '/i18n.js';
-import { isVirtualModel } from '/lib/router.js';
-import { TOOL_HINTS } from '/findtool.js';
-import { toolSources, toolTotal, toolsHtml } from '/toolsview.js';
 import { moreList } from '/morelist.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
-import { cursorLater } from '/bykeys.js';
 import { astIsDownload } from '/shellast.js';
 
 export function createCustomizationsUi({
-  $, DOWNLOAD_RE, MODES, TOOL_DEFS, activeModel, agoText, api, backdropCloses, closeModal, confirmDialog, ensureMcp,
-  esc, formDialog, heldTools, hookLists, loadMcpTools, loadReaTools, makeSession, mcpServersOf, modalShows,
-  modelInfo, mods, openModal, openModels, openSkills, physicalModelFor, physicalModels, putSettings, skillDoctor,
-  skillTraits, sourceLabel, state, toast, toolCatalog, toolItems, toolsFor, toolsOff, undoToast, wireRemovals,
+  $, DOWNLOAD_RE, agoText, api, backdropCloses, closeModal, confirmDialog,
+  esc, formDialog, hookLists, loadMcpTools, loadReaTools, modalShows,
+  mods, openModal, openModels, openSkills, putSettings, skillDoctor,
+  skillTraits, sourceLabel, state, toast, undoToast, wireRemovals,
   wsName, live,
 }) {
   // CodeGraph's routes answer a problem as { error: code, detail } (lib/codegraph.js); this is what each code tells the user.
@@ -41,15 +38,6 @@ export function createCustomizationsUi({
     };
   }
 
-  const toolsOpen = new Set(['built-in']);
-  function toolsNow() {
-    const s = state.current || makeSession({}); const model = modelInfo(s.model) || activeModel(); if (!model) return { sources: [], model: null, s };
-    const m = isVirtualModel(model) ? physicalModelFor(s) || physicalModels()[0] || model : model;
-    const all = toolCatalog(s, m, null, false, false); const held = heldTools(s, all); const loaded = new Set(toolsFor(s, m, null, false, false).map((t) => t.function.name));
-    const servers = s.mode === 'chat' ? [] : mcpServersOf(s).filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error }));
-    const about = Object.fromEntries(Object.entries(TOOL_DEFS).map(([n, d]) => [n, { description: d.description, hint: TOOL_HINTS[n] || '' }]));
-    return { s, model: m, sources: toolSources({ items: toolItems(s, m, all.filter((n) => !held.has(n)), loaded), off: toolsOff(s, m, all), servers, about }) };
-  }
   async function openCustomizationsModal(tab = 'skills') {
     const ws = state.current?.workspace || state.settings.defaultWorkspace;
     const cust = await api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => state.customizations || { skills: [], rules: [], mcpServers: [], rea: {} });
@@ -58,9 +46,7 @@ export function createCustomizationsUi({
     // fresh, with its savings.
     const [plugs, modList, rtk] = await Promise.all([api('/api/plugins').catch(() => ({ plugins: [], marketplaces: [] })), api('/api/mods').catch(() => ({ mods: [] })), tab === 'plugins' ? api('/api/rtk').catch(() => null) : state.rtkFound === undefined ? api('/api/rtk?gain=0').catch(() => null) : null]);
     if (rtk) state.rtkFound = !!rtk.found;
-    if (tab === 'tools' && state.current && state.current.mode !== 'chat') await ensureMcp(state.current).catch(() => {});
-    let tools = null;
-    const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['tools', T('Tools ({0})', num(toolTotal((tools = toolsNow()).sources)))], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper Agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & Sidecars')]];
+    const tabs = [['plugins', T('Plugins ({0})', (plugs?.plugins?.length || 0) + (state.rtkFound ? 1 : 0))], ['skills', `Skills (${cust.skills?.length || 0})`], ['rules', `Rules (${cust.rules?.length || 0})`], ['agents', T('Helper Agents ({0})', cust.agents?.length || 0)], ['rea', 'REA'], ['mcp', 'MCP & Local Models'], ['extensions', T('Extensions & Sidecars')]];
     let body = '';
     if (tab === 'agents') {
       // Your own helper agents (lib/agents.js): what each may use, which model, how many steps, its own Git copy.
@@ -72,12 +58,7 @@ export function createCustomizationsUi({
       <p class="mono notranslate muted" style="font-size:11px;overflow-wrap:anywhere">${esc(a.path)}</p>
     </div>`).join('') || `<div class="aux-empty">${esc(T('No helper agents here yet'))}</div>`}</div>`;
     }
-    if (tab === 'tools') {
-      // Every tool the model has here (public/toolsview.js), the same list the AI gets from find_tool.
-      const off = tools.sources.reduce((n, x) => n + x.parts.reduce((k, p) => k + p.tools.filter((t) => t.why).length, 0), 0);
-      body = tools.model ? `<p class="sub" style="margin:0 0 10px">${T('What {0} can use in this chat, in {1}. “Ready” tools go with every message; the others load by themselves when the AI needs them.', `<b class="notranslate">${esc(tools.model.name)}</b>`, `<b>${esc(T(MODES[tools.s.mode]?.label || tools.s.mode))}</b>`)}${off ? ` ${esc(many(off, '1 more isn’t available here: it is gray, with the reason.', '{0} more aren’t available here: they are gray, with the reason.'))}` : ''}</p>
-      <div class="field"><input type="text" id="tv-q" value="${esc(live.toolsQuery)}" placeholder="${esc(T('Search Tools by Name or by What They Do'))}" aria-label="${esc(T('Search Tools by Name or by What They Do'))}" spellcheck="false"></div><div id="tv-list"></div>` : `<div class="aux-empty">${esc(T('No model available yet'))}</div>`;
-    } else if (tab === 'plugins') {
+    if (tab === 'plugins') {
       // Plugins (lib/plugins.js): installed ones, the marketplaces you added, and the mods (yours and the plugins').
       const partsLine = (x) => (x ? [x.commands?.length && T('commands: {0}', x.commands.length), x.skills?.length && T('skills: {0}', x.skills.length), x.agents?.length && T('helper agents: {0}', x.agents.length), x.hooks && T('hooks'), x.mcpServers?.length && T('MCP servers: {0}', x.mcpServers.length), x.mods?.length && T('mods: {0}', x.mods.length)].filter(Boolean).join(' · ') : '');
       body = `<div class="aux-actions" style="margin-bottom:10px">
@@ -165,7 +146,7 @@ export function createCustomizationsUi({
       const count = state.reaTools?.length || rea.tools || 0;
       body = `<div class="cust-card">
         <div class="cust-card-head"><span>Reverse Engineer Anything (REA)</span><span class="cust-badge">${rea.found ? `Installed · ${esc(rea.version)}` : 'Not Installed'}</span></div>
-        <p>${rea.found ? `Built in. Every AI finds REA’s ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install Missing.'))}</p>
+        <p>${rea.found ? `Built-in. Every AI finds REA’s ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install Missing.'))}</p>
         ${rea.found ? `<p class="mono">${esc(rea.dir)}</p>` : ''}
         <div class="aux-actions"><button class="btn small" id="rea-refresh">Reload REA’s Tools</button></div>
         <div id="rea-out" class="rea-box hidden" style="margin-top:6px"></div>
@@ -174,7 +155,7 @@ export function createCustomizationsUi({
       // Each server with what it is doing (lib/mcpservers.js statusOf) and what can be done with it here.
       const badge = (m) => ({ 'built-in': 'built-in', workspace: 'project .mcp.json', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
       const n = (m) => (m.tools || []).length;
-      const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? T('Built in: {0} tools as rea_*. See the REA tab.', num(state.reaTools?.length || 0)) : {
+      const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? T('Built-in: {0} tools as rea_*. See the REA tab.', num(state.reaTools?.length || 0)) : {
         running: `Connected · ${n(m)} tools`, ready: `Ready · ${n(m)} tools (starts when an AI uses it)`, starting: 'Starting…',
         'not-started': 'Not started yet. Connect starts it and reads its tools.', 'not-connected': 'Not connected yet. Its first start may download it, so it waits for Connect.',
         failed: `Failed: ${m.error || 'couldn’t start'}`, off: 'Turned Off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
@@ -244,14 +225,7 @@ export function createCustomizationsUi({
     <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="close">Close</button></div>`, (el) => {
       $('#modal').classList.add('wide');
       el.querySelector('[data-x=close]').onclick = closeModal;
-      el.querySelectorAll('[data-ctab]').forEach((b) => b.onclick = () => { if (b.dataset.ctab !== 'tools') live.toolsQuery = ''; openCustomizationsModal(b.dataset.ctab); });
-      if (tab === 'tools' && $('#tv-list', el)) {
-        const q = $('#tv-q', el); const list = $('#tv-list', el);
-        const draw = () => { list.innerHTML = toolsHtml(tools.sources, { esc, T, Tl, many, moreList, open: toolsOpen, query: q.value.trim() }); };
-        q.oninput = () => { live.toolsQuery = q.value; draw(); };
-        list.onclick = (e) => { const b = e.target.closest('[data-tv-open]'); if (!b || q.value.trim()) return; const id = b.dataset.tvOpen; if (toolsOpen.has(id)) toolsOpen.delete(id); else toolsOpen.add(id); draw(); };
-        draw(); cursorLater(() => q.focus(), 40);
-      }
+      el.querySelectorAll('[data-ctab]').forEach((b) => b.onclick = () => openCustomizationsModal(b.dataset.ctab));
       if (tab === 'extensions') mountExtensionsTab(el, custMoreCtx(ws, tab));
       if (tab === 'plugins') {
         $('#cu-plugin-install', el).onclick = async () => {

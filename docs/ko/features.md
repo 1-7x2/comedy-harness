@@ -17,7 +17,7 @@
 
 Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 글, 문서, Obsidian 노트가 어떻게 작동하는지 알아봅니다. 자세한 내용은 다른 페이지에 있습니다.
 
-**이 페이지의 내용:** [기능 한눈에 보기](#what-it-does) · [대화마다 따로](#every-conversation-is-its-own) · [채팅 포크와 집중 모드](#fork-a-chat-and-focus-mode) · [문서와 노트북 읽기](#reading-documents-and-notebooks) · [Obsidian 노트](#obsidian-notes) · [단축키](#shortcuts)
+**이 페이지의 내용:** [기능 한눈에 보기](#what-it-does) · [대화마다 따로](#every-conversation-is-its-own) · [채팅 포크와 집중 모드](#fork-a-chat-and-focus-mode) · [메모리](#memory) · [문서와 노트북 읽기](#reading-documents-and-notebooks) · [Obsidian 노트](#obsidian-notes) · [단축키](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -29,7 +29,7 @@ Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 �
 | Git과 GitHub | 파일 창의 Git 상자: **브랜치 전환기**(전환, 생성, 삭제, 기본 브랜치 병합해 오기), **스태시**, **병합 충돌 표시줄**(AI에게 해결 요청, 병합 중단), AI에게 하나의 리뷰로 보내지는 **diff 줄 리뷰 메모**. **GitHub 창, 탭 4개**: 풀 리퀘스트(검사, 리뷰, 리뷰 스레드, 병합, 자동 병합, 초안/준비 완료), 이슈, 액션(작업 로그, 실패한 작업 다시 실행), 저장소(검색, 복제). GitHub 도구와 `git push`/`pull` 모두에 **기본적으로 GitHub CLI(`gh`)를 사용**합니다(`gh`가 아직 설정되지 않았으면 내장된 단계별 설정 안내가 나옵니다. **설정 → 모델 및 키**에서 설정 토큰, `GITHUB_TOKEN`, 또는 Git 자체 자격 증명으로 대신 쓰도록 선택할 수 있습니다). 상단 표시줄의 실시간 **PR 배지**(현재 브랜치의 풀 리퀘스트를 상태 점과 지켜보기 / 자동 수정 표시와 함께 보여 주며, 클릭하면 GitHub 창에서 그 PR이 열립니다). **CI 자동 수정**(실패한 로그가 담긴 수정 프롬프트가 알아서 채팅에 들어감)과 **자동 보관** 스위치가 있는 **PR 지켜보기**([Git과 GitHub](git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) 참고) |
 | 채팅 옆의 권한 | **채팅 입력 표시줄 바로 위의 방패 🛡️ 팝오버**(설정을 뒤질 필요 없음): 프리셋 전환(`Turbo`, `Workspace`, `Auto-Read`, `Ask`, `Sandbox`), **다운로드 가드(다운로드 전에 항상 확인)** 켜기/끄기, 외부 파일 정책, 인터넷/브라우저 도메인 허용 목록, 프로젝트별 재정의 |
 | 사용자 지정과 REA | 하나로 합친 **사용자 지정** 창: **Markdown 스킬**(`skills/`, `.agents/skills`, `.comedy/skills`, `~/.agents/skills`에 있는 `SKILL.md`), **슬래시 프롬프트 스킬**, **작업 공간 및 사용자 규칙**, **MCP 서버**(시작되고 연결됨: 여기서 추가하거나, 내가 허락하면 AI가 추가하거나, 허용하면 프로젝트의 `.mcp.json`에서 추가. 아래 참고), 내장 **REA**(Reverse Engineer Anything): 모든 AI가 모든 도구를 사용, 그리고 내장 **CodeGraph**: AI가 한 번에 검색하는 프로젝트 코드 지도로, 요청할 때 색인됩니다(아래 참고) |
-| 보조 창(탭 6개) | **작업**(진행 링과 단계 타임라인이 있는 에이전트의 계획, 그리고 AI가 쓸 수 있는 모든 가이드와 지금 쓰고 있는 가이드. AI가 알아서 불러옵니다), **결과물**(Markdown / HTML 샌드박스 미리보기 / Mermaid), **에이전트**(도우미 하위 에이전트의 실시간 활동), **터미널**(stdin/강제 종료가 가능한 대화형 백그라운드 프로세스 세션), **파일**(`+add/-del` 변경 추적 + 실시간 `git status`), **브라우저**(나와 AI가 함께 쓰는 탭 달린 실제 브라우저로, 데스크톱 앱에서는 창 안에서 바로 보입니다: 주소 표시줄, 뒤로/앞으로/새로 고침, 사이트별 AI 권한, 읽기 보기, 주소 표시줄 아래의 개발 서버 및 뷰포트 줄. [브라우저 탭](tools.md#the-browser-tab-shared-with-the-ai) 참고) |
+| 보조 창(탭 6개) | **작업**(진행 링과 단계 타임라인이 있는 에이전트의 계획: 작업 중인 단계는 끝날 때까지 돌고, 건너뛴 단계에는 X가 표시됩니다. 이 채팅에서 AI가 쓸 수 있는 모든 것을 보여 주는 **도구**, 그리고 AI가 쓸 수 있는 모든 가이드와 지금 쓰고 있는 가이드. AI가 알아서 불러옵니다), **결과물**(Markdown / HTML 샌드박스 미리보기 / Mermaid), **에이전트**(도우미 하위 에이전트의 실시간 활동), **터미널**(stdin/강제 종료가 가능한 대화형 백그라운드 프로세스 세션), **파일**(`+add/-del` 변경 추적 + 실시간 `git status`), **브라우저**(나와 AI가 함께 쓰는 탭 달린 실제 브라우저로, 데스크톱 앱에서는 창 안에서 바로 보입니다: 주소 표시줄, 뒤로/앞으로/새로 고침, 사이트별 AI 권한, 읽기 보기, 주소 표시줄 아래의 개발 서버 및 뷰포트 줄. [브라우저 탭](tools.md#the-browser-tab-shared-with-the-ai) 참고) |
 | 에이전트 도구와 브라우저 | `list_dir`, `read_file`, `search_files`, `find_files`, `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `move_file`, `copy_file`, `delete_file`, `rename_symbol`, `batch_tools`, `run_command`(계속 실행되는 서버나 앱은 일단 뜨면 주소와 함께 백그라운드로 옮겨지므로, 에이전트가 열어서 확인할 수 있습니다), `manage_task`, `package_app`(만든 앱의 `update.bat`과 설치 프로그램, 아래 참고), `create_artifact`, `edit_document`, `create_pdf`, `edit_image`, `edit_media`, `read_database`, `http_request`, `ask_secret`, `find_tool`과 `find_guide`(필요할 때 도구와 가이드를 더 불러옴. `use_skill`은 예전 이름), `create_skill`, REA의 `rea_*` 도구, CodeGraph의 `mcp_codegraph_explore`, 다른 MCP 서버의 `mcp_<server>_*` 도구와 `manage_mcp`(MCP 서버 추가 및 연결), `schedule_task`, `manage_automations`, `web_search`, `web_fetch`, **`web_interact`**(탭, 요소 참조가 담긴 페이지 스냅숏, 참조로 클릭/입력/선택/체크/키 누르기, 기다리기, 스크린숏, 페이지 텍스트, 콘솔 및 네트워크 로그, 대화 상자: 내가 보는 브라우저 탭에서 작동하며, 스크린숏은 이미지를 볼 수 있는 모델에 전달됩니다), GitHub의 `github_prs`, `github_issues`, `github_checks`, `github_watch_pr`, `github_repos`, `manage_environment`, 프로젝트의 개발 서버용 `preview_server`, 세션 루프 `cron_create` / `cron_list` / `cron_delete`, 그리고 `read_clipboard`, `write_clipboard`, `list_windows`, `open_application`, `present_files`, `push_notification`, `mcp_resources`, `list_agents`, `enter_plan_mode` / `exit_plan_mode`([개발 서버 미리보기](tools.md#dev-server-preview-desktop-helpers-session-loops-and-new-guides) 참고) |
 | 직접 써 보는 답변 | 모든 모델이 메시지 안에 진짜 인터페이스를 넣을 수 있습니다: 사진과 배지가 있는 순위, 탭, 열, 카드, 캐러셀, 정렬되는 표, 차트, 결과가 바로 바뀌는 슬라이더, 퀴즈, 답을 돌려주는 선택지와 양식. 무언가를 보여 달라고 하면("모자 쓴 개구리 보여줘") 웹에서 맞는 실제 사진을 찾아 각각 원래 페이지와 함께 보여 줍니다([인터페이스가 있는 답변과 웹 사진](tools.md#replies-with-interface-and-web-pictures) 참고) |
 | 컴퓨터 사용과 미디어 | 모든 AI를 위한 **컴퓨터 사용**: `computer`가 Windows 화면을 보고, 클릭하고, 입력하고, 창을 전환하며, 이때 **일시 정지**, **직접 조작**, **중지**(Esc)가 있는 표시줄이 뜹니다. 픽셀 단위로 정확한 `zoom`과 `measure`로 UI를 확인하고, 비밀번호와 CAPTCHA는 나에게 요청합니다. **미디어 스튜디오**: `create_image`(SVG나 HTML을 PNG로, 진짜 `.svg`로, 또는 Windows `.ico`로), `create_sound`(효과음 48가지, 물리 법칙으로 모델링한 악기 약 190가지, 32가지 재질 위의 발소리와 충격음, 실제 방과 스피커, 노래, 말하는 대사, 또는 앱용 사운드 모듈), `create_video`(캔버스나 HTML을 사운드트랙이 있는 MP4, WebM, GIF로; 전환 효과 75가지, 효과 24가지, 흔들고 궤도를 돌고 따라가는 카메라로 2D와 3D 장면 영상 제작), 그리고 `create_3d`(Three.js 장면을 그림, 동영상, 또는 `.glb`/`.stl`/`.obj` 모델로)가 있으며, 결과는 채팅 안에서 보여 주고, 재생하고, 돌려 볼 수 있습니다. [컴퓨터 사용](tools.md#computer-use-the-ai-works-on-your-windows-desktop)과 [미디어 스튜디오](tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)를 보세요. |
@@ -40,9 +40,9 @@ Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 �
 | 터미널 CLI | 앱(`>_` 버튼 또는 `/cli`)에 내장, 터미널에서는 `comedy`: 대화형 REPL + 비대화형 `run`, `projects`, `skills`, `fetch`, `rea <file or app folder>`(REA로 처음 살펴보기), `mcp`(MCP 서버; `mcp connect <name>`), `codegraph [index|rebuild]`(폴더의 코드 색인), `doctor`(설정 점검), `env [list|discover|test <name>]`(환경), `pr [list|status|<number>]`(풀 리퀘스트), `serve` — 모두 같은 다운로드 가드 확인 규칙을 따릅니다 |
 | 인터넷 말투 | `/s`(비꼼), `/j`(농담), `/hj`, `/srs`, `/lh`, `/gen`, `/nm` 같은 톤 태그와 흔한 슬랭(ngl, fr, lowkey, no cap, 💀)을 이해합니다. 태그는 내 메시지에 힌트로 표시되고, `del /s /q` 같은 셸 스위치는 건드리지 않습니다. `/j`와 `/hj`는 농담·말장난 도우미도 켭니다([숨은 플러그인](plugins.md#hidden-plugins-wordplay-and-jokes) 참고) |
 | Ollama와 클라우드에서 | 로컬 모델, 컨텍스트 길이 슬라이더(`num_ctx`), 생각 노력 수준, 이미지 첨부, 모든 모델에서 측정되는 소리 첨부, PDF / Word / PowerPoint / Excel / 텍스트 추출, 끌어다 놓기와 붙여넣기, 로컬 모델 관리, 그리고 36개 클라우드 제공업체 |
-| 팀워크와 자동화 | 에이전트, 목표, Boost 모드에서는 팀워크가 항상 켜져 있습니다: 도우미 하위 에이전트(`delegate_task`; 함께 맡긴 도우미들은 동시에 일합니다), **나만의 도우미 에이전트**(자체 도구, 모델, 지침이 담긴 Markdown 파일), 브랜치 위의 **자기만의 Git 사본**에서 작업하는 도우미, 그리고 에이전트가 끝나기 전에 변경된 파일을 읽고 실행해 보는 검토자 도우미. 켤 것이 없습니다. **자동화**(`Automations` + `schedule_task`): 몇 분마다, 매일, 특정 날짜와 시각에 한 번, 또는 cron 일정으로 실행되며, Comedy Harness 서버가 실행하므로 페이지가 닫혀 있어도 계속 돌아갑니다(아래 참고). **세션 루프**(`/loop` 또는 `cron_create`): 앱이 열려 있는 동안 이 채팅에서 몇 분마다 같은 프롬프트를 다시 보냅니다. 장기 메모리와 확신도 배지 |
+| 팀워크와 자동화 | 에이전트, 목표, Boost 모드에서는 팀워크가 항상 켜져 있습니다: 도우미 하위 에이전트(`delegate_task`; 함께 맡긴 도우미들은 동시에 일합니다), **나만의 도우미 에이전트**(자체 도구, 모델, 지침이 담긴 Markdown 파일), 브랜치 위의 **자기만의 Git 사본**에서 작업하는 도우미, 그리고 에이전트가 끝나기 전에 변경된 파일을 읽고 실행해 보는 검토자 도우미. 켤 것이 없습니다. **자동화**(`Automations` + `schedule_task`): 몇 분마다, 매일, 특정 날짜와 시각에 한 번, 또는 cron 일정으로 실행되며, Comedy Harness 서버가 실행하므로 페이지가 닫혀 있어도 계속 돌아갑니다(아래 참고). **세션 루프**(`/loop` 또는 `cron_create`): 앱이 열려 있는 동안 이 채팅에서 몇 분마다 같은 프롬프트를 다시 보냅니다. 한 채팅에서 다음 채팅으로 이어지는 [메모리](#memory)와 확신도 배지 |
 | Obsidian 노트 | 보관함을 한 번만 연결하세요(**설정 → Obsidian**, 또는 프로젝트별로). 그다음 평범한 말이나 `/note`로 요청하면 됩니다: 실제 Obsidian Markdown으로 노트를 만들고, 내용을 덧붙이고, 읽고, 검색하고, 폴더를 나열하고, 노트를 연결합니다. 작은 로컬 모델에서도 작동합니다(아래 참고) |
-| 로그인 없음 | **⇅ 가져오기 / 내보내기**: 채팅 하나 또는 전체를 `.json`으로(API 키는 절대 내보내지 않음), 가져올 때 병합, 채팅 하나를 Markdown으로 내보내기 |
+| 로그인 없음 | **⇅ 가져오기 / 내보내기**: 채팅 하나 또는 전체를 `.json`으로(API 키는 절대 내보내지 않음), 가져올 때 병합, 채팅 하나를 Markdown으로 내보내기. HTML이나 Markdown으로 내보낸 것, 추론 추적, 체스 대국도 가져올 수 있습니다 |
 
 <a id="every-conversation-is-its-own"></a>
 
@@ -59,6 +59,26 @@ Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 �
 
 - **채팅 포크**: `/fork`(채팅 전체), 내 메시지의 **포크** 버튼, 메시지를 오른쪽 클릭 → **여기서 채팅 포크**, 또는 제목 메뉴의 **채팅 포크**(채팅 제목이나 폴더 칩을 오른쪽 클릭). 원래 채팅 이름에 "(fork)"가 붙은 새 채팅이 열리며, 그 지점까지의 메시지(메시지에서 포크하면 그 턴의 끝까지)와 채팅 설정이 함께 옵니다: 폴더, 환경, 체크아웃 모드, 모델, 모드, 생각, 권한, 추가 폴더. 원본은 그대로 남습니다.
 - **집중 모드**: `/focus`, 상단 표시줄의 버튼, 또는 `Alt+Shift+F`. 대화와 메시지 입력란만 남습니다: 사이드바, 사이드 창, 뒤로·앞으로·검색·패널 버튼, 컨텍스트 미터, PR 배지가 비켜나고, 채팅 제목과 집중 버튼은 남습니다. 앱을 다시 시작해도 이 상태를 기억합니다.
+
+<a id="memory"></a>
+
+## 메모리
+
+한 채팅에서 다음 채팅으로 이어지는 내용은 서로 떨어진 세 곳에 있어서, 직접 쓴 말과 AI가 알아낸 것을 언제나 구분할 수 있습니다. 사이드바의 **메모리**에는 각각의 탭이 있고, 탭마다 **채팅에서 사용** 스위치가 있습니다. 끄면 내용은 PC에 그대로 남지만, 어떤 채팅에도 전달되지 않고 아무것도 추가되지 않습니다.
+
+| 메모리 | 들어 있는 것 | 쓰는 쪽 |
+| --- | --- | --- |
+| **저장된 정보** | 모든 채팅이 알아야 할 것: 나에 대한 사실, 좋아하는 말투, 늘 지킬 규칙 | 직접 쓰거나, "…을 기억해 줘"라고 하면 AI가 씁니다. 쓴 그대로 남으며, 합쳐지거나 고쳐 쓰이지 않습니다. |
+| **채팅에서** | 취향, 프로젝트, 자주 다시 찾는 주제 | 채팅에서 한 말에서 배우고, 저절로 정리됩니다. 채팅을 삭제하면 그 채팅에서만 배운 것도 사라집니다. |
+| **프로젝트 메모리** | 폴더 하나 또는 Git 저장소 하나에 대한 메모: 결정, 일하는 방식, 무엇이 어디에 있는지, 교훈 | 그곳에서 일하는 AI(`project_memory`)와 나. 저장소의 모든 워크트리가 함께 씁니다. 저장소가 아니라 데이터 폴더에 있는 Markdown 파일입니다. |
+
+채팅에서 한 말은 그 채팅 자체의 컨텍스트에 남으며, 셋을 모두 꺼도 작동합니다.
+
+- **그냥 물어보세요.** "나에 대해 뭘 기억하고 있어?", "다른 채팅의 내용을 썼어?", "내가 yarn을 쓴다는 건 잊어 줘"는 어떤 채팅에서나 됩니다.
+- **기록**은 지난 30일 동안 추가, 변경, 삭제된 것과 누가 했는지를 보여 줍니다. **되돌리기**로 변경이나 삭제를 취소할 수 있습니다.
+- **채팅에서 배우기**(`lib/learnmemory.js`)는 아무것도 실행되지 않을 때, 채팅의 모델로, 직접 쓴 말만 읽습니다. 비밀번호, 키, 토큰처럼 보이는 것은 절대 남기지 않습니다.
+- **내보내기와 가져오기.** 메모리 창의 메뉴는 저장된 정보와 채팅에서를 한 파일로, 프로젝트의 메모를 다른 파일로 저장하고, 둘 다 다시 읽어 옵니다.
+- **터미널에서는** `comedy memory`와 `/memory`가 같은 일을 합니다(`comedy memory help`가 모두 보여 줍니다).
 
 <a id="reading-documents-and-notebooks"></a>
 

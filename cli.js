@@ -17,6 +17,8 @@ import { bridgeInfo } from './lib/userbrowser.js';
 import { rtkStatus } from './lib/rtk.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from './public/extra-tools.js';
 import { chatModeTools } from './public/toolparity.js';
+import { MEMORY_TOOLS } from './lib/memorycenter.js';
+import { createCliMemory } from './lib/cli/memory.js';
 import { envLine } from './public/os.js';
 import { TONE_GUIDE, toneNote, stripToneTags } from './public/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from './public/datenote.js';
@@ -193,7 +195,7 @@ const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await
 const { readDocument } = await import('./lib/pdfpages.js');
 const { cutText, cutNote, MAX_TEXT } = await import('./public/cuttext.js');
 const { matchRule } = await import('./public/permrules.js');
-const { vetMemory, REMEMBER_TOOL_DESCRIPTION, selectMemoriesForPrompt, formatMemoriesPrompt, topicForMemory } = await import('./public/memory.js');
+const { REMEMBER_TOOL_DESCRIPTION } = await import('./public/memory.js');
 const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
 const { traceFetch, formatTelemetryWaterfall, flushTraceRecorders } = await import('./lib/telemetry.js');
 const { SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION } = await import('./public/textrules.js');
@@ -505,6 +507,7 @@ const CLI_TOOL_DEFS = [
   { name: 'memory_write', description: 'Older name of remember: save a long-term memory, or rewrite one (give its id).', parameters: REMEMBER_PARAMS },
   { name: 'memory_forget', ...CORE.memory_forget },
   { name: 'remember', description: REMEMBER_TOOL_DESCRIPTION, parameters: REMEMBER_PARAMS },
+  { name: 'project_memory', ...CORE.project_memory },
   { name: 'search_chats', description: SEARCH_CHATS_DESCRIPTION, parameters: { type: 'object', properties: { query: { type: 'string', description: 'Key words of what the user is referring to, e.g. "Lua inventory script"' }, queries: { type: 'array', items: { type: 'string' }, description: '2-4 wordings of the same thing, also in the user\'s other languages' }, project: { type: 'string', description: 'Only this project (its folder or name)' }, tag: { type: 'string', description: 'Only chats with this tag' }, archived: { type: 'boolean', description: 'true: only archived chats; false: only chats not archived' }, from: { type: 'string', description: 'Only chats from this date (YYYY-MM-DD)' }, to: { type: 'string', description: 'Only chats up to this date (YYYY-MM-DD)' } }, required: ['query'] } },
   { name: 'read_chat', ...CORE.read_chat, description: READ_CHAT_DESCRIPTION },
   { name: 'read_chat_notes', ...CORE.read_chat_notes, description: READ_NOTES_DESCRIPTION },
@@ -528,7 +531,7 @@ const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'sear
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
 const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'search_chats', 'read_chat', 'delegate_task', 'memory_list', 'memory_read', 'cron_create', 'cron_list', 'cron_delete', 'read_chat_notes', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', ...VIDEO_TOOLS]);
 // These run here too, but change something that stays (memories, automations): the rules decide whether they ask.
-const CLI_KEEPS = new Set(['remember', 'memory_write', 'memory_forget', 'schedule_task', 'schedule_wakeup', 'manage_automations']);
+const CLI_KEEPS = new Set(['remember', 'memory_write', 'memory_forget', 'project_memory', 'schedule_task', 'schedule_wakeup', 'manage_automations']);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
@@ -666,7 +669,7 @@ let cliHookCtx = { sessionId: 'cli', workspace: '', skills: [] };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
 const cliModeTools = (mode, ws, { helper = false, rec = null } = {}) => {
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && (t.name !== 'user_browser' || srv.settings.userBrowser || bridgeInfo({ data: srv.DATA }).setup) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && cliMem.offers(t.name, mode, ws) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && (t.name !== 'user_browser' || srv.settings.userBrowser || bridgeInfo({ data: srv.DATA }).setup) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
   if (mode === 'chat') {
     const msgs = rec?.session?.messages || [];
     const hasImages = msgs.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image'));
@@ -674,10 +677,10 @@ const cliModeTools = (mode, ws, { helper = false, rec = null } = {}) => {
     const hasPictures = hasImages || chatPictures(msgs, numberImages(msgs)).length > 0;
     // Shared with the app (public/toolparity.js chatModeTools), minus APP_ONLY tools the terminal truly can't run
     // (start_chess needs the app's chess board; inspect_frame / scrub_clip / diff_frames need the app's video player).
-    const chatSet = new Set(chatModeTools({ web: cliWebOn(), hasImages, hasSounds, hasPictures, screen: srv.screenCaptureOk(), terminal: true }));
+    const chatSet = new Set(chatModeTools({ web: cliWebOn(), hasImages, hasSounds, hasPictures, screen: srv.screenCaptureOk(), terminal: true, memory: true, notes: true })); // (those two: when cliMem offers them, above)
     return usable.filter((t) => chatSet.has(t.name));
   }
-  return mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
+  return mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || MEMORY_TOOLS.includes(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
     : usable;
 };
 const CLI_REA_NOTE = '[REA means Reverse Engineer Anything: the reverse-engineering toolkit built into Comedy Harness (its tools are rea_*, found with find_tool, and its guide is reverse-engineer-anything).]';
@@ -1448,9 +1451,15 @@ function readSecretLine(promptText) {
   });
 }
 
-// The terminal’s own screens for keys, local models, chats, memories and automations (/keys, /models, /sessions, /memory,: lib/cli/managers.js
-const { cliManageAutomations, cliManageMemory, cliManageSessions, cliManageOllama, cliManageKeys } = createCliManagers({
-  askOn, cliFindSession, cliFmtBytes, cliListChats, readSecretLine, realStdout, srv,
+// The three kinds of memory in the terminal, and /memory: lib/cli/memory.js
+let cliHeard = ''; // the user's words of this turn ('' when a schedule, a loop or a second model wrote it)
+const cliMem = createCliMemory({ srv, askOn: (rl) => askOn(rl), realStdout: (t) => realStdout(t), off: () => !!CLI_PROFILE, said: () => [cliHeard, ...cliSaid].filter(Boolean).join('\n\n') });
+// After a reply: what the message plainly asked to have kept and the AI didn't save is kept in the user's words.
+const cliKeepAsked = async (workspace, rec) => { for (const k of await cliMem.keepAsked({ ws: workspace, chat: rec?.id || '', log: cliTurnLogs.flat() })) { console.log(`${C.dim}(${k.line})${C.reset}`); emit({ type: 'system', subtype: 'memory', kind: k.kind, text: k.text }); } };
+const cliHear = async (typed, workspace) => { cliSaid = []; cliTurnLogs = []; cliHeard = /^\[/.test(typed) || process.env.COMEDY_RUN_BY === 'automation' ? '' : String(typed || ''); await cliMem.load(workspace); };
+// The terminal’s own screens for keys, local models, chats and automations (/keys, /models, /sessions, /schedule): lib/cli/managers.js
+const { cliManageAutomations, cliManageSessions, cliManageOllama, cliManageKeys } = createCliManagers({
+  askOn, cliFindSession, cliFmtBytes, cliListChats, readSecretLine, srv,
   live: { get cliAgo() { return cliAgo; } },
 });
 
@@ -1470,10 +1479,6 @@ const OUTPUT_STYLES = {
   explanatory: 'Output style: explanatory. As you work, briefly explain why you chose each approach and what the code you write does, so the user learns the codebase. Keep explanations short and next to the work.',
   learning: 'Output style: learning. Help the user learn by doing: for small, meaningful pieces (a few lines of logic), leave a clearly marked TODO(user) with a hint instead of writing it, and explain what they will learn. Do the rest yourself.',
 };
-// The memories a chat in this folder sees: every project's, and the folder's own.
-const cliSameFolder = (a, b) => String(a || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === String(b || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-const cliMemories = (ws, scope = 'all') => (srv.settings.memories || []).filter((x) => !x.muted && (x.project ? cliSameFolder(x.project, ws) && scope !== 'global' : scope !== 'project'));
-const cliMemScope = (ws, scope, category) => (ws && (scope === 'project' || (!scope && category === 'project')) ? ws : '');
 // --json-schema: a file or the JSON itself.
 function readSchema(v) {
   const text = fs.existsSync(v) ? fs.readFileSync(v, 'utf8') : v;
@@ -1672,41 +1677,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     await srv.saveSettings();
     return { ok: true, output: `This chat continues by itself at ${new Date(at).toLocaleString()} with your note as the next message. Comedy Harness (the app or node server.js) has to be running then.` };
   }
-  if (tc.name === 'memory_list') {
-    const list = cliMemories(workspace, a.scope || 'all');
-    return { ok: true, output: list.length ? list.map((x) => `${x.id} [${x.topic || topicForMemory(x)}, ${x.category}${x.project ? ', this project' : ''}] ${x.text}`).join('\n') : 'No memories yet.' };
-  }
-  if (tc.name === 'memory_read') {
-    const x = (srv.settings.memories || []).find((k) => k.id === a.id);
-    return x ? { ok: true, output: JSON.stringify({ id: x.id, text: x.text, topic: x.topic || topicForMemory(x), category: x.category, scope: x.project ? 'project' : 'global', project: x.project || undefined, savedBy: x.source, created: new Date(x.created || 0).toISOString(), paused: !!x.muted }, null, 2) } : { ok: false, output: `Error: there is no memory with id ${a.id}.` };
-  }
-  if (tc.name === 'remember' || tc.name === 'memory_write') { // (memory_write: the older name for the same tool)
-    const v = vetMemory({ text: a.text, category: a.category }, { userText: cliGoals.at(-1) || '', source: 'agent' });
-    if (!v.ok) return { ok: false, output: `Not saved: ${v.reason}.` };
-    const list = [...(srv.settings.memories || [])];
-    const at = a.id ? list.findIndex((k) => k.id === a.id) : -1;
-    if (a.id && at < 0) return { ok: false, output: `Error: there is no memory with id ${a.id}.` };
-    const project = cliMemScope(workspace, a.scope, v.category);
-    if (at >= 0) {
-      const updated = { ...list[at], text: v.text, category: v.category, updated: Date.now(), ...(project ? { project } : {}) };
-      updated.topic = topicForMemory(updated);
-      list[at] = updated;
-    } else {
-      const entry = { id: cliId(), text: v.text, category: v.category, source: 'agent', created: Date.now(), ...(project ? { project } : {}) };
-      entry.topic = topicForMemory(entry);
-      list.push(entry);
-    }
-    srv.settings.memories = list.slice(-200);
-    await srv.saveSettings();
-    return { ok: true, output: at >= 0 ? 'Memory updated.' : 'Memory saved.' };
-  }
-  if (tc.name === 'memory_forget') {
-    const list = srv.settings.memories || [];
-    if (!list.some((k) => k.id === a.id)) return { ok: false, output: `Error: there is no memory with id ${a.id}.` };
-    srv.settings.memories = list.filter((k) => k.id !== a.id);
-    await srv.saveSettings();
-    return { ok: true, output: 'Memory deleted.' };
-  }
+  if (MEMORY_TOOLS.includes(tc.name)) return cliMem.run(tc, { ws: workspace, chat: rec?.id || '', mode, user: !helper });
   if (tc.name === 'search_chats') {
     // The same pipeline as the app's (server.js recallFromIndex): period words become a date range, filters narrow it.
     const found = await srv.recallFromIndex(String(a.query || '').slice(0, 500), rec?.id, workspace, { queries: Array.isArray(a.queries) ? a.queries.map(String) : undefined, project: a.project, tag: a.tag, archived: a.archived, from: a.from, to: a.to });
@@ -1806,9 +1777,8 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
       }
       const where = wt ? `${wt.path} (your own Git copy of the project, on the branch ${wt.branch}, from its last commit; change files only there)` : workspace;
       if (!isBg) console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}delegate_task${C.reset}${def ? ` ${C.accentSoft}${def.name}${C.reset}` : ''} ${C.muted}${task.split('\n')[0].slice(0, 120)}${C.reset}${wt ? ` ${C.faint}(worktree: ${wt.branch})${C.reset}` : ''}`);
-      const memsAll = def?.memory === 'user' ? cliMemories(workspace, 'global') : def?.memory === 'project' ? cliMemories(workspace) : [];
-      const mems = memsAll.length ? selectMemoriesForPrompt(memsAll, task, { workspace }).items : [];
-      const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} of Comedy Harness CLI with your own fresh context. Working folder: ${where}. Do this one task completely with your tools, check it, then end with a short report of what you did and found (the agent that sent you reads it).\n${aiLanguageLine(srv.settings.language) || ''}${def?.body ? `\n\nYour own instructions:\n${def.body}` : ''}${mems.length ? `\n\nWhat is remembered about the user:\n${mems.map((x) => `- ${x.text}`).join('\n')}` : ''}`;
+      const mems = cliMem.helperPrompt(def?.memory, task, workspace);
+      const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} of Comedy Harness CLI with your own fresh context. Working folder: ${where}. Do this one task completely with your tools, check it, then end with a short report of what you did and found (the agent that sent you reads it).\n${aiLanguageLine(srv.settings.language) || ''}${def?.body ? `\n\nYour own instructions:\n${def.body}` : ''}${mems ? `\n\n${mems}` : ''}`;
       // Its tools: the file's list, less the ones it may not use and other MCP servers' tools; its preset never above ours.
       const slug = (x) => String(x).toLowerCase().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
       let only = def?.tools || null;
@@ -2080,7 +2050,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // with the small everyday set (no find_tool: the protocol is one action per reply, a long catalog only confuses it).
   let react = reactOpt ?? (isJob(mode) && !(await cliCanTools(model)));
   let allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }))).filter((t) => !turnSkill.skip.has(t.name));
-  if (react) allowed = allowed.filter((t) => reactTools(mode).includes(t.name) || (REACT_MORE.includes(t.name) && (cliActive.has(t.name) || TOOL_TRIGGERS.some(([n, re]) => n === t.name && re.test(typed || '')))));
+  if (react) allowed = allowed.filter((t) => reactTools(mode).includes(t.name) || (t.name === 'project_memory' && cliMem.hasNotes(workspace)) || (REACT_MORE.includes(t.name) && (cliActive.has(t.name) || TOOL_TRIGGERS.some(([n, re]) => n === t.name && re.test(typed || '')))));
   let lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   // What the user wrote before, the newest first: "work on main" stays true in this chat (public/mainbranch.js).
   const saidBefore = helper ? [...cliGoals].reverse() : [...(rec?.session?.messages || [])].reverse().filter((m) => m.role === 'user').map((m) => String(m.memText ?? m.content ?? ''));
@@ -2377,6 +2347,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // A custom mode's own limits (lib/modes.js): its tool allow-list and editPaths, the same check the server makes.
     const modeWhy = srv.modeToolProblem(tc.name, tc.args || {}, workspace, mode);
     if (modeWhy) return { ok: false, output: `Error: ${modeWhy}` };
+    if (cliMem.changes(tc)) { const can = await cliMem.run(tc, { ws: workspace, chat: rec?.id || '', mode, user: !helper, check: true }); if (!can.ok) return can; } // (what is refused anyway isn't asked about)
     // Your hooks (lib/hooks.js): one can stop this call, let it run without asking, or always ask.
     const pre = await cliHooks('PreToolUse', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace);
     if (pre.decision === 'block') return { ok: false, output: `Error: The user's hook stopped this call: ${pre.reason}` };
@@ -3036,7 +3007,7 @@ async function main() {
     process.exit(r.ok ? 0 : 1);
   }
   if (cmd === 'memory') {
-    const r = await cliManageMemory(opts.rest, { workspace, category: opts.category || '', project: !!opts.project, yes: !!opts.yes, useStdin: !!opts.stdin });
+    const r = await cliMem.manage(opts.rest, { workspace, category: opts.category || '', project: !!opts.project, yes: !!opts.yes, useStdin: !!opts.stdin });
     process.exit(r.ok ? 0 : 1);
   }
   if (cmd === 'sessions') {
@@ -3328,8 +3299,7 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     // exist (the app lists them in modeNotes, public/app.js).
     const helpers = !CLI_PROFILE && agent && (!cm || modeAllowsTool(cm, 'delegate_task')) ? srv.agentsFor(workspace) : [];
     const helpersLine = helpers.length ? `Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.` : '';
-    const memPick = CLI_PROFILE ? { items: [], omitted: 0 } : selectMemoriesForPrompt(cliMemories(workspace), text, { workspace });
-    const memText = memPick.items.length ? formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }) : '';
+    const memText = cliMem.prompt(text, { ws: workspace, mode, lean, tools: cliModeTools(mode, workspace, { rec }).map((t) => t.name).filter((n) => !cliReact || (n === 'project_memory' && cliMem.hasNotes(workspace))) }).join('\n\n');
     const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
     const rulesText = instr.content ? `Project & Customizations instructions (${instr.name}):\n${instr.content}` : '';
     const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
@@ -3742,6 +3712,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       try { const pr = await srv.pickColors(imgAtts.slice(-4), { texts: true }); if (pr?.text) turn.content += colorPickNote(pr.text.replace(/^[^\n]*\n\n/, ''), { question: typed }); } catch { /* never stops a turn */ }
     }
     if (hookNotes.length) turn.content = `${turn.content}\n\n[Note from the user's hooks, for this message:\n${hookNotes.join('\n\n').slice(0, 8000)}]`;
+    await cliHear(typed, workspace); // Saved Info, From Chats and Project Memory as they are now
+    if (cliMem.hasNotes(workspace) || turnModel.provider !== 'ollama') cliActivate('project_memory'); // (a small model gets it once the project has notes, or when the words ask for it)
     await loadNotes(typed);
     await loadDocs(typed);
     cliTurnLogs = [];
@@ -3789,6 +3761,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     });
     try {
       await runCliTurn(turnArgs()); // (your Stop hooks run inside the turn, public/turnloop.js, as in the app)
+      if (!turnAc.signal.aborted) await cliKeepAsked(workspace, rec);
       await logNotes(typed, !!turnAc.signal.aborted); // the job goes into the project's log in Obsidian
     } catch (e) {
       turnErr = e;
@@ -4099,6 +4072,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           await rec.save();
           return say(`Forked into new chat ${rec.id} (“${copy.title}”). Original ${origId} is unchanged.`);
         }
+        case '/import': {
+          const r = await cliManageSessions(['import', ...[...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3])], { workspace: localBase(), current: rec.id, say, sayErr });
+          return r.out;
+        }
         case '/export':
         case '/md': {
           const isExportHtml = typedCmd.toLowerCase() === '/export-html';
@@ -4289,11 +4266,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           let retryErr = null;
           try {
             model = await cliWithVision(model);
+            await cliHear(lastUser.content, workspace);
             messages[0].content = sysPromptFor(String(lastUser.content || ''), false);
             await runCliTurn({
               model, messages, workspace, mode, perm, askFn: env.askConfirm, typed: String(lastUser.content || ''), hasAttachments: !!(lastUser.attachments?.length), signal: turnAc.signal, rec, turnId: lastUser.id, maxTurns: opts.maxTurns || 25, sessionId: rec.id,
               setMode: async (next) => { await setCliMode(next); messages[0].content = sysPromptFor(String(lastUser.content || ''), false); },
             });
+            if (!turnAc.signal.aborted) await cliKeepAsked(workspace, rec);
           } catch (e) { retryErr = e; }
           finally {
             retrySpan?.end({ status: retryErr ? 'error' : 'ok' });
@@ -4330,26 +4309,24 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const lastUser = [...messages].reverse().find((m) => m.role === 'user');
           const lastText = lastUser ? cliMsgText(lastUser.content) : '';
-          const sysBase = sysPromptFor(lastText);
+          await cliMem.load(workspace); const sysBase = sysPromptFor(lastText); const mem = cliMem.lastPrompt(); // (what sysPromptFor just put in)
           const toolList = cliModeTools(mode, workspace, { rec });
           const later = mode === 'chat' ? [] : cliLater(toolList);
           const loaded = mode === 'chat' ? toolList : toolList.filter((t) => CLI_CORE.has(t.name) || cliActive.has(t.name)); // Chat mode sends its whole short list
           const tools = compactTools(loaded, schemaProfile(model, srv.settings.schemaProfile));
           const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
-          const memPick = CLI_PROFILE ? { items: [], omitted: 0 } : selectMemoriesForPrompt(cliMemories(workspace), lastText, { workspace });
-          const memBlock = memPick.items.length ? formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }) : '';
           const kept = compactExtras({ asked: cliKept.asked, rules: cliKept.rules, notes: cliKept.notes });
           const summaryBlock = cliSummary ? `Summary of the earlier part of this conversation (older messages were compacted):\n${cliSummary}` : '';
           const sys = [sysBase, summaryBlock, kept].filter(Boolean).join('\n\n');
           const catalogText = later.length ? cliCatalog(later) : '';
           const rules = instr.content && sys.includes(instr.content) ? estimateTokens(instr.content) : 0;
           const custom = !CLI_PROFILE && srv.settings.instructions?.trim() && sys.includes(srv.settings.instructions.trim()) ? estimateTokens(srv.settings.instructions) : 0;
-          const memories = memBlock && sys.includes(memBlock) ? estimateTokens(memBlock) : 0;
+          const inSys = (t) => (t && sys.includes(t) ? estimateTokens(t) : 0); const [saved, memories, projectNotes] = [inSys(mem.saved), inSys(mem.chats), mem.notesCount ? inSys(mem.project) : 0]; // (an empty notebook's one paragraph counts as instructions)
           const summary = cliSummary && sys.includes(cliSummary) ? estimateTokens(cliSummary) : 0;
           const keptTok = kept && sys.includes(kept) ? estimateTokens(kept) : 0;
           const catalog = catalogText && sys.includes(catalogText) ? estimateTokens(catalogText) : 0;
           const sysTok = estimateTokens(sys);
-          const base = Math.max(0, sysTok - (rules + custom + memories + summary + keptTok + catalog));
+          const base = Math.max(0, sysTok - (rules + custom + saved + memories + projectNotes + summary + keptTok + catalog));
           const body = messages.filter((m) => m.role !== 'system');
           const count = { user: 0, assistant: 0, tool: 0, images: 0 };
           const sum = { user: 0, assistant: 0, tool: 0, images: 0 };
@@ -4368,7 +4345,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const fmt = (n) => Math.round(n).toLocaleString('en-US');
           const pctOf = (n) => `${(Math.round((n / Math.max(1, limit)) * 1000) / 10).toLocaleString('en-US')}%`;
           const rows = [
-            ['Base Instructions', base], ['Project Rules and Instructions', rules], ['Your Custom Instructions', custom], [`Memories (${memPick.items.length})`, memories],
+            ['Base Instructions', base], ['Project Rules and Instructions', rules], ['Your Custom Instructions', custom],
+            [`Saved Info (${mem.savedCount})`, saved], [`Memories (${mem.pick.items.length})`, memories], [`Project Memory (${mem.notesCount})`, projectNotes],
             ['Summary of Compacted Messages', summary], ['Kept Word for Word at Compaction', keptTok], [`Tools Ready (${tools.length})`, toolsTok], [`Tools to Load When Needed (${later.length})`, catalog],
             [`Your Messages (${count.user})`, sum.user], [`AI Replies (${count.assistant})`, sum.assistant], [`Tool Results (${count.tool})`, sum.tool], [`Pictures (${count.images})`, sum.images],
             ['Room Kept for the Reply', room],
@@ -4865,7 +4843,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/memory': {
           const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['list'];
-          const r = await cliManageMemory(parts, { workspace: localBase(), yes: false, askConfirm: env.askConfirm, say, sayErr });
+          const r = await cliMem.manage(parts, { workspace: localBase(), yes: false, askConfirm: env.askConfirm, say, sayErr });
           return r.out || { handled: true, reply: '' };
         }
         case '/note': {

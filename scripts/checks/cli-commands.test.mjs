@@ -520,6 +520,10 @@ async function runTerminalReplTest() {
     '/export-html out-san.html --sanitize',
     '/export-html "my redact report.html"',
     track('/md out-md.md'),
+    // What was saved comes back: Markdown as a chat of its own, a page of the same chat is that one again, and the JSON is this chat.
+    track('/import out-md.md "my redact report.html" missing.json'),
+    '/import out.json',
+    '/import',
     track('/recap'),
     '/btw what did I say?',
     '/inject extra context line',
@@ -635,6 +639,9 @@ async function runTerminalReplTest() {
   assert.doesNotMatch(quotedExport, /sanitized: secrets and personal paths redacted/i, 'quoted filename containing "redact" must not trigger sanitize');
   assert.match(fs.readFileSync(path.join(ws, 'out-md.md'), 'utf8'), /^# Title Alias/m);
   assert.ok(plain.includes(`Working Folder → ${homeSub}`), '/folder expands leading ~ to home folder');
+  const [, imported] = /Imported “Title Alias \(fork\)” \((imported-[0-9a-f]+)\)\. Open it with \/resume \1/.exec(plain) || assert.fail('/import opens Markdown again');
+  assert.ok(plain.includes(`Already here: “Title Alias (fork)” (${imported})`), 'the page of the same chat is the same chat'); assert.match(plain, /Couldn’t import missing\.json: there is no such file/);
+  assert.equal(plain.split('Already here: “Title Alias (fork)”').length - 1, 2, 'the JSON of a chat that is here changes nothing'); assert.match(plain, /Usage: \/import <file>/);
 
   // Saved prompt expanded and playbook / grill-me / learn / e2e / workflow prompts reached the stand-in model
   const allUserPrompts = ollama.calls.flatMap((c) => (c.messages || []).filter((m) => m.role === 'user').map((m) => String(m.content || '')));
@@ -902,6 +909,7 @@ async function runIdeStreamJsonTest() {
 
     // Export with real messages in stream-json: safe overwrite refusal without --force, succeeds with --force
     const expR = await runNoModel('/export md ide-export.md');
+    assert.match((await runNoModel('/import ide-export.md')).assistant, /Imported “.*” \(imported-[0-9a-f]+\)\. Open it with \/resume/);
     assert.match(expR.assistant, /Exported this chat \(md\)/);
     assert.ok(fs.existsSync(path.join(ws, 'ide-export.md')));
     const expRefuse = await runNoModel('/export md ide-export.md', '/export');

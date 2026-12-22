@@ -49,8 +49,9 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/delete` | Mover uma conversa para Excluídos Recentemente: /delete [id] |  |  | ✓ |  |
 | `/fork` | Ramificar esta conversa em uma nova |  | ✓ | ✓ |  |
 | `/copy` | Copiar a última resposta |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | Salvar esta conversa como arquivo: /export json (pode ser importado de novo), /export md ou /export html | json, md ou html · Terminal: json, md ou html, e um nome de arquivo | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | Salvar esta conversa como arquivo: /export json (completa), /export md ou /export html | json, md ou html · Terminal: json, md ou html, e um nome de arquivo | ✓ | ✓ | ✓ |
 | `/md` | Baixar esta conversa como Markdown | Terminal: um nome de arquivo | ✓ | ✓ |  |
+| `/import` | Trazer de volta uma conversa salva como arquivo: JSON, HTML, Markdown, um registro de raciocínio ou uma partida de xadrez | Terminal: o arquivo | ✓ | ✓ | ✓ |
 | `/trace` | Como a última resposta foi feita, passo a passo | Terminal: save e um nome de arquivo | ✓ | ✓ |  |
 | `/sessions` | Listar as conversas desta pasta | all, para ver todas as conversas |  | ✓ |  |
 | `/resume` | Continuar outra conversa: /resume &lt;id&gt; | o id da conversa (obrigatório) |  | ✓ |  |
@@ -135,7 +136,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Nota do Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palavra | o tema | ✓ | ✓ | ✓ |
 | `/vault` | Escolher seu cofre do Obsidian (Configurações → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Gerenciar as memórias de longo prazo: /memory [search\|add\|delete\|export\|import] |  |  | ✓ |  |
+| `/memory` | O que fica de uma conversa para a outra: /memory [saved\|chats\|project\|history], ou /memory add &lt;text&gt; | add, e o que lembrar | ✓ | ✓ |  |
 | `/learn` | Salvar lições reutilizáveis ou um SKILL.md desta sessão | o que olhar | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
