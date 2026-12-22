@@ -75,7 +75,7 @@ A caixa Git do painel Arquivos e a janela do GitHub (`public/gitpane.js`, `lib/g
 
 O Comedy Harness faz todos os modelos cumprirem estas regras por código, no app e na CLI (`lib/gitflow.js`, `lib/testgate.js`):
 
-- **Nunca na main.** Antes da primeira alteração da IA em um repositório que está na branch principal, ela recebe uma branch nova, com nome tirado do seu pedido e no estilo das suas outras branches. Alterações sem commit vão junto. Se outra branch estiver ativa, ela fica nela. Diga “trabalhe direto na main” para permitir em uma mensagem, ou desligue a regra em **Configurações → Geral**.
+- **Nunca na main.** Antes da primeira alteração da IA em um repositório que está na branch principal, ela recebe uma branch nova, com nome tirado do seu pedido e no estilo das suas outras branches. Alterações sem commit vão junto. Se outra branch estiver ativa, ela fica nela. Diga “trabalhe direto na main” e ela altera arquivos lá nesta conversa até você pedir uma branch; “faça commit na main” vale só para aquela mensagem. Ou desligue a regra em **Configurações → Geral**.
 - **Renomeie quando quiser.** A branch aparece na caixa de mensagem: clique para renomeá-la ou trocar por outra. Antes de um push ou de um pull request, a própria IA precisa dar um nome adequado (`rename_branch`).
 - **Primeiro todos os testes.** `git commit` e pull requests esperam até a suíte inteira (`npm test`, `pytest`, `cargo test`…) passar com exatamente este conteúdo. Um único arquivo de teste, ou uma execução anterior à última alteração, não conta. Se falhar por outro motivo, a IA pergunta a você, e “faça o commit mesmo assim” libera.
 - **Depois ela pergunta.** Após um trabalho que mudou um repositório com remoto: abrir um pull request, só fazer commit ou agora não.

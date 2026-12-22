@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 사진](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 사진](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -80,7 +80,7 @@ OpenCode의 브라우저 플러그인(MIT)과 Claude의 브라우저를 본뜬 �
 - **개발 서버 및 뷰포트 줄**은 주소 표시줄 아래의 얇은 막대입니다:
   - **개발 서버**(이 PC의 폴더. SSH나 WSL 폴더는 제외): `.comedy/launch.json`(또는 `package.json`에서 찾은 스크립트. [개발 서버 미리 보기](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) 참고)에 있는 폴더의 서버 중 하나를 골라 시작하거나(그 페이지가 채팅의 탭에 열림) 중지합니다. 실행 중인 서버는 이름과 포트가 있는 점으로 표시됩니다.
   - **로그**(오류 수 표시)는 서버의 출력을 실시간으로 따라가는 창에서 보여 줍니다: **전체**, **오류**, **경고**, 검색 상자, 복사.
-  - **뷰포트**(데스크톱 앱만): **데스크톱** 1280×800, **태블릿** 768×1024, **모바일** 375×812, 그리고 **초기화**. `preview_resize`와 같은 크기입니다.
+  - **뷰포트**(데스크톱 앱만): **데스크톱** 1280×800, **태블릿** 768×1024, **모바일** 375×812, 그리고 **초기화**. AI가 설정할 수 있는 크기와 같습니다.
 - **AI가 읽는 모든 페이지가 거기에도 보입니다**: 내 메시지에 들어 있는 링크(AI가 답하기 전에 열림)와 `web_fetch` 페이지는 채팅의 탭에 불러옵니다. 브라우저 버전(데스크톱 앱 없음)은 한 페이지짜리 보기를 유지합니다. 이 PC에 이미 있는 Edge(또는 Chrome)의 텍스트, 링크, 스크린숏이며, 임시 프로필로 헤드리스 실행하므로(`lib/shot.js`) 다운로드하는 것이 없습니다.
 - **"스크린숏 찍어 줘", "그 사이트 어떻게 생겼어"**(인도네시아어, 스페인어, 독일어, 프랑스어, 일본어, 중국어도 가능): 작은 모델은 도구를 거의 호출하지 않으므로 하네스가 직접 스크린숏을 찍으며, 이미지를 볼 수 있는 모델은 내 메시지와 함께 그림을 받습니다. 볼 수 없는 모델에게는 그렇다고 알려 주고, 아는 척하는 대신 페이지 텍스트로 답하게 합니다. AI가 요청하면 `action: "screenshot"`인 `web_interact`가 같은 일을 하며, 채팅에는 가장 최근 스크린숏만 남습니다.
 - CAPTCHA나 로봇 확인 뒤에 있는 페이지는 촬영하거나 우회하지 않습니다. AI가 그 페이지는 사람이 필요하다고 알려 줍니다.
@@ -145,9 +145,9 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 ```
 
 - 파일이 없으면 `package.json`의 `dev`, `start`, `serve`, `preview` 스크립트(Vite는 5173, Next와 Nuxt는 3000, Astro는 4321), 또는 `index.html`용 작은 정적 서버를 제안합니다.
-- `preview_start`는 이름으로(또는 AI가 주는 `command`로. `save: true`이면 `.comedy/launch.json`에 보관) 하나를 시작합니다. 포트를 최대 25초 기다리고, 이미 실행 중인 서버는 재사용하며, 채팅의 브라우저 탭에서 엽니다. `autoPort`는 빈 포트를 골라 `PORT`로 전달하고, 환경의 변수도 함께 전달됩니다.
-- `preview_logs`는 서버의 출력을 읽습니다(마지막 800줄 보관. `level: "error"`나 `search`로 거르기). `preview_list`는 실행 중인 서버와 구성을 보여 주고, `preview_stop`은 하나를 멈춥니다.
-- **브라우저 탭에서:** `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect`(요소의 상자와 계산된 스타일), 그리고 `preview_resize`(데스크톱 앱만): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, 사용자 지정 크기, 또는 `reset`.
+- `preview_server`는 이름으로(또는 AI가 주는 `command`로. `save: true`이면 `.comedy/launch.json`에 보관) 하나를 시작합니다. 포트를 최대 25초 기다리고, 이미 실행 중인 서버는 재사용하며, 채팅의 브라우저 탭에서 엽니다. `autoPort`는 빈 포트를 골라 `PORT`로 전달하고, 환경의 변수도 함께 전달됩니다.
+- 서버의 출력도 읽고(마지막 800줄 보관. `level: "error"`나 `search`로 거르기), 실행 중인 서버와 구성을 보여 주며, 하나를 멈출 수도 있습니다.
+- **브라우저 탭에서** AI는 `web_interact`로 페이지를 봅니다. 페이지 스냅샷, 요소별 클릭과 입력, JavaScript, 스크린샷, 콘솔과 네트워크 로그, 요소의 상자와 계산된 스타일, 그리고 `resize`(데스크톱 앱만): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, 사용자 지정 크기, 또는 `reset`. 이전 `preview_*` 이름도 계속 쓸 수 있습니다.
 - 읽기 도구는 묻지 않습니다. 미리 보기에서 클릭, 입력, JavaScript 실행은 매번 묻기일 때만 묻습니다.
 - 서버는 채팅을 삭제하거나 Comedy Harness를 닫으면 멈춥니다. 작업 순서는 `preview-dev` 가이드에 있습니다.
 - **직접:** 브라우저 탭의 주소 표시줄 아래 줄에서 이 서버들을 시작하고 멈추고, 로그를 보고, 뷰포트를 정할 수 있습니다([브라우저 탭](#the-browser-tab-shared-with-the-ai) 참고).
@@ -180,11 +180,28 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 - `simplify`: 바뀐 코드를 작고 안전하게 정리한 뒤 테스트를 다시 실행합니다.
 - `verify`: 변경이 처음부터 끝까지 작동하는지 증명하고 증거를 보고합니다.
 - `init-project`: 빌드, 테스트, 찾는 방법을 담은 `COMEDY.md`(또는 이미 있는 `AGENTS.md`)를 쓰거나 업데이트합니다.
-- `preview-dev`: `preview_*` 도구와 모바일, 태블릿, 데스크톱 크기에서의 점검.
+- `preview-dev`: 개발 서버와 모바일, 태블릿, 데스크톱 크기에서의 점검.
 - `autofix-pr`: 풀 리퀘스트를 통과시킵니다. 실패한 검사는 로그를 보고, 충돌과 리뷰 댓글은 고치고 로컬에서 확인합니다.
 - `deep-research`: 여러 출처를 가로지르는 질문을 교차 검증하고 인용과 함께 정리합니다.
 
 `git-github`는 이제 내장 GitHub 도구와 `manage_environment`도 다룹니다. CLI REPL에서는 새 가이드마다 명령이 있습니다(슬래시 명령 참고).
+
+<a id="files-documents-and-data"></a>
+
+## 파일, 문서, 데이터
+
+이 도구들은 앱과 터미널 CLI에서 똑같이 작동합니다. 파일을 바꾸는 도구는 파일 쓰기와 같은 규칙(채팅의 권한, 샌드박스, 경로 규칙)을 따르며, `undo_changes`로 변경을 되돌릴 수 있습니다.
+
+- **이동, 복사, 삭제**(`move_file`, `copy_file`, `delete_file`): 모든 종류의 파일과 폴더 전체. 덮어쓰는 일은 없고, 삭제한 것은 휴지통으로 갑니다.
+- **코드에서 이름 바꾸기**(`rename_symbol`): 함수, 클래스, 변수를 실제로 쓰이는 모든 곳에서 프로젝트의 언어 서버로 바꿉니다.
+- **문서 변경**(`edit_document`): Word, PowerPoint, Excel 파일의 글, 단락, 표의 행, 슬라이드, 셀. 파일의 나머지는 그대로 남습니다.
+- **PDF 만들기**(`create_pdf`): Markdown 파일, 웹 페이지, 아티팩트, 그림, 또는 AI가 쓴 글로 만듭니다.
+- **그림 변경**(`edit_image`): 자르기, 회전, 뒤집기, 크기 조절, PNG, JPEG, WebP로 변환, 파일 용량 줄이기. 새 파일로 저장됩니다.
+- **소리와 동영상 변경**(`edit_media`): 자르기, 이어 붙이기, 변환, 용량 줄이기, 소리나 한 프레임 꺼내기. FFmpeg이 필요하며, 컴퓨터에 없으면 다운로드하기 전에 물어봅니다.
+- **데이터베이스 살펴보기**(`read_database`): SQLite 파일의 테이블, 또는 `SELECT` 하나의 결과. 절대 쓰지 않습니다.
+- **API 시험하기**(`http_request`): 모든 메서드, 헤더, JSON과 응답 전체. Turbo이거나 내 컴퓨터의 서버에서 읽을 때를 빼고는 웹사이트마다 한 번 물어봅니다.
+- **비밀번호나 키 요청**(`ask_secret`): 가려진 칸에 입력하므로 AI는 절대 볼 수 없습니다. 앱을 닫을 때까지 채팅의 명령이 변수로 받으며, 동의하면 프로젝트의 `.env` 파일에도 저장됩니다.
+- **자동화 관리**(`manage_automations`): 채팅에서 부탁해 보고, 바꾸고, 멈추고, 실행하고, 삭제합니다.
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 

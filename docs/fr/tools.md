@@ -17,7 +17,7 @@
 
 Les outils plus conséquents que toute IA de Comedy Harness peut utiliser : REA, CodeGraph, les serveurs MCP, l’onglet Navigateur partagé, l’utilisation de l’ordinateur, le studio multimédia, les aperçus de serveur de développement, les serveurs de langage, la recherche web et RTK.
 
-**Sur cette page :** [REA (Reverse Engineer Anything), intégré](#rea-reverse-engineer-anything-built-in) · [CodeGraph, intégré : une carte du code du projet](#codegraph-built-in-a-map-of-the-projects-code) · [Serveurs MCP : les vôtres, ceux de votre projet, et ceux qu’une IA connecte](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [L’onglet Navigateur, partagé avec l’IA](#the-browser-tab-shared-with-the-ai) · [Utilisation de l’ordinateur : l’IA travaille sur votre bureau Windows](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio multimédia : images, icônes, sons, vidéos et 3D créés avec du code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Aperçu du serveur de développement, assistants de bureau, boucles de session et nouveaux guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Serveurs de langage, mise en forme automatique et carte du projet](#language-servers-auto-format-and-a-map-of-the-project) · [Recherche web : plus de fournisseurs](#web-search-more-providers) · [Réponses avec interface et images du Web](#replies-with-interface-and-web-pictures) · [RTK : une sortie de commande plus courte pour l’IA](#rtk-shorter-command-output-for-the-ai)
+**Sur cette page :** [REA (Reverse Engineer Anything), intégré](#rea-reverse-engineer-anything-built-in) · [CodeGraph, intégré : une carte du code du projet](#codegraph-built-in-a-map-of-the-projects-code) · [Serveurs MCP : les vôtres, ceux de votre projet, et ceux qu’une IA connecte](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [L’onglet Navigateur, partagé avec l’IA](#the-browser-tab-shared-with-the-ai) · [Utilisation de l’ordinateur : l’IA travaille sur votre bureau Windows](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio multimédia : images, icônes, sons, vidéos et 3D créés avec du code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Aperçu du serveur de développement, assistants de bureau, boucles de session et nouveaux guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Fichiers, documents et données](#files-documents-and-data) · [Serveurs de langage, mise en forme automatique et carte du projet](#language-servers-auto-format-and-a-map-of-the-project) · [Recherche web : plus de fournisseurs](#web-search-more-providers) · [Réponses avec interface et images du Web](#replies-with-interface-and-web-pictures) · [RTK : une sortie de commande plus courte pour l’IA](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -80,7 +80,7 @@ Inspiré du plugin de navigateur d’OpenCode (MIT) et du navigateur de Claude :
 - **Bandeau Serveur de développement et Zone d’affichage**, une barre fine sous la barre d’adresse :
   - **Serveur de Développement** (dossiers de ce PC ; pas les dossiers SSH ou WSL) : choisissez l’un des serveurs du dossier d’après `.comedy/launch.json` (ou les scripts trouvés dans `package.json`, voir [Aperçu du serveur de développement](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)), démarrez-le (sa page s’ouvre dans l’onglet de la discussion) ou arrêtez-le. Un serveur en marche affiche un point avec son nom et son port.
   - **Journaux** (avec le nombre d’erreurs) ouvre la sortie du serveur dans une fenêtre qui la suit en direct : **Tous**, **Erreurs** ou **Avertissements**, une zone de recherche, et Copier.
-  - **Zone d’Affichage** (application de bureau uniquement) : **Bureau** 1280×800, **Tablette** 768×1024, **Mobile** 375×812 et **Réinitialiser**, les mêmes tailles que `preview_resize`.
+  - **Zone d’Affichage** (application de bureau uniquement) : **Bureau** 1280×800, **Tablette** 768×1024, **Mobile** 375×812 et **Réinitialiser**, les mêmes tailles que l’IA peut régler.
 - **Chaque page que lit l’IA s’y affiche aussi** : les liens de votre message (ouverts avant que l’IA réponde) et les pages de `web_fetch` se chargent dans l’onglet de la discussion. La version navigateur (sans application de bureau) garde la vue d’une seule page : texte, liens et capture d’écran depuis l’Edge (ou le Chrome) déjà présent sur ce PC, sans interface avec un profil jetable (`lib/shot.js`), si bien que rien n’est téléchargé.
 - **« Fais une capture d’écran », « à quoi ressemble le site »** (aussi en indonésien, espagnol, allemand, français, japonais et chinois) : le harnais fait lui-même la capture d’écran, car les petits modèles appellent rarement l’outil, et un modèle qui voit les images reçoit l’image avec votre message. Un modèle qui n’en voit pas en est informé et répond d’après le texte de la page au lieu de faire semblant. `web_interact` avec `action: "screenshot"` fait de même quand une IA en demande une ; seule la capture la plus récente est conservée dans une discussion.
 - Les pages derrière un CAPTCHA ou un contrôle anti-robot ne sont ni photographiées ni contournées : l’IA vous dit que la page demande une personne.
@@ -145,9 +145,9 @@ Quatre outils créent des médias à partir de code, sans rien télécharger, en
 ```
 
 - Sans ce fichier, les scripts `dev`, `start`, `serve` et `preview` de `package.json` sont proposés (Vite sur 5173, Next et Nuxt sur 3000, Astro sur 4321), ou un petit serveur statique pour un `index.html`.
-- `preview_start` en démarre un par son nom (ou une `command` donnée par l’IA, conservée dans `.comedy/launch.json` avec `save: true`). Il attend jusqu’à 25 secondes le port, réutilise un serveur déjà en marche et l’ouvre dans l’onglet Navigateur de la discussion. `autoPort` choisit un port libre et le transmet comme `PORT` ; les variables de l’environnement l’accompagnent.
-- `preview_logs` lit la sortie du serveur (les 800 dernières lignes sont conservées ; `level: "error"` ou `search` pour filtrer). `preview_list` montre les serveurs en marche et les configurations ; `preview_stop` en arrête un.
-- **Dans l’onglet Navigateur :** `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect` (la boîte d’un élément et ses styles calculés), et `preview_resize` (application de bureau uniquement) : `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, une taille personnalisée, ou `reset`.
+- `preview_server` en démarre un par son nom (ou une `command` donnée par l’IA, conservée dans `.comedy/launch.json` avec `save: true`). Il attend jusqu’à 25 secondes le port, réutilise un serveur déjà en marche et l’ouvre dans l’onglet Navigateur de la discussion. `autoPort` choisit un port libre et le transmet comme `PORT` ; les variables de l’environnement l’accompagnent.
+- Il lit aussi la sortie du serveur (les 800 dernières lignes sont conservées ; `level: "error"` ou `search` pour filtrer), montre les serveurs en marche et les configurations, et en arrête un.
+- **Dans l’onglet Navigateur**, l’IA regarde la page avec `web_interact` : un relevé de la page, des clics et des saisies par élément, du JavaScript, des captures d’écran, les journaux de la console et du réseau, la boîte d’un élément et ses styles calculés, et `resize` (application de bureau uniquement) : `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, une taille personnalisée, ou `reset`. Les anciens noms `preview_*` fonctionnent toujours.
 - Les outils de lecture ne demandent jamais. Cliquer, remplir et exécuter du JavaScript sur l’aperçu ne demandent qu’en Toujours demander.
 - Les serveurs s’arrêtent quand leur discussion est supprimée ou que Comedy Harness se ferme. Le guide `preview-dev` décrit la marche à suivre.
 - **À la main :** le bandeau sous la barre d’adresse de l’onglet Navigateur démarre et arrête ces serveurs, montre leurs journaux et règle la zone d’affichage (voir [l’onglet Navigateur](#the-browser-tab-shared-with-the-ai)).
@@ -180,11 +180,28 @@ Quatre outils créent des médias à partir de code, sans rien télécharger, en
 - `simplify` : de petits nettoyages sûrs du code modifié, puis les tests de nouveau.
 - `verify` : prouve qu’une modification fonctionne de bout en bout et rapporte les preuves.
 - `init-project` : écrit ou met à jour `COMEDY.md` (ou l’`AGENTS.md` déjà présent) avec la façon de compiler, tester et trouver les choses.
-- `preview-dev` : les outils `preview_*` et les vérifications aux tailles mobile, tablette et bureau.
+- `preview-dev` : le serveur de développement et les vérifications aux tailles mobile, tablette et bureau.
 - `autofix-pr` : fait passer une pull request au vert : vérifications en échec d’après leurs journaux, conflits et commentaires de relecture, corrigés et vérifiés en local.
 - `deep-research` : une question sur plusieurs sources, recoupées, avec citations.
 
 `git-github` couvre désormais les outils GitHub intégrés et `manage_environment`. Dans le REPL de la CLI, chaque nouveau guide a une commande (voir Commandes slash).
+
+<a id="files-documents-and-data"></a>
+
+## Fichiers, documents et données
+
+Ces outils fonctionnent de la même façon dans l’application et dans la CLI du terminal. Ceux qui modifient des fichiers suivent les mêmes règles que l’écriture d’un fichier (l’autorisation de la discussion, le Sandbox, les règles de chemins), et `undo_changes` annule leurs modifications.
+
+- **Déplacer, copier et supprimer** (`move_file`, `copy_file`, `delete_file`) : des fichiers et des dossiers entiers de tout type. Rien n’est jamais écrasé, et ce qui est supprimé va à la corbeille.
+- **Renommer dans le code** (`rename_symbol`) : une fonction, une classe ou une variable partout où elle est vraiment utilisée, avec le serveur de langage du projet.
+- **Modifier un document** (`edit_document`) : le texte, les paragraphes, les lignes de tableau, les diapositives et les cellules d’un fichier Word, PowerPoint ou Excel. Tout le reste du fichier reste comme il était.
+- **Créer un PDF** (`create_pdf`) : à partir d’un fichier Markdown, d’une page web, d’un artefact, d’une image ou d’un texte écrit par l’IA.
+- **Modifier une image** (`edit_image`) : recadrer, tourner, retourner, redimensionner, convertir en PNG, JPEG ou WebP, ou alléger le fichier. Elle est enregistrée dans un nouveau fichier.
+- **Modifier du son et de la vidéo** (`edit_media`) : couper, assembler, convertir, alléger, extraire le son ou une image. Il faut FFmpeg : s’il n’est pas sur l’ordinateur, on vous demande avant de le télécharger.
+- **Regarder dans une base de données** (`read_database`) : les tables d’un fichier SQLite, ou la réponse à un `SELECT`. Il n’écrit jamais.
+- **Essayer une API** (`http_request`) : toute méthode, des en-têtes et du JSON, et la réponse entière. Il demande une fois par site, sauf en Turbo et pour lire depuis un serveur sur votre propre ordinateur.
+- **Demander un mot de passe ou une clé** (`ask_secret`) : vous le saisissez dans un champ masqué et l’IA ne le voit jamais. Les commandes de la discussion le reçoivent comme variable jusqu’à la fermeture de l’application ; si vous êtes d’accord, il est aussi écrit dans le fichier `.env` du projet.
+- **Gérer les automatisations** (`manage_automations`) : les voir, les modifier, les mettre en pause, les exécuter ou les supprimer en le demandant dans la discussion.
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 

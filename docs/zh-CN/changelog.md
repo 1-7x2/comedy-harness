@@ -23,6 +23,11 @@
 
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
+- **用于文件、文档和数据的新工具**（`public/filetools.js`、`lib/tools/`）：移动、复制和删除（进入回收站），在整个代码中重命名，修改 Word、Excel 和 PowerPoint 文件，制作 PDF，修改图片、音频和视频，查看 SQLite 文件，试用 API，在看不到内容的情况下索取密码，以及管理自动化。参见 [文件、文档和数据](tools.md#files-documents-and-data)。
+- **正确读取文件和响应**：长文件和长命令输出分段读取，旧版 Word 和 Excel 文件、LibreOffice 文件、PDF 的各页，以及各种编码的网页都能读取。即使行的位置变了，补丁也能应用，并会准确说明哪里不匹配。
+- **在 SSH、WSL 和 Docker 中也一样**：读取、搜索、监视和停止命令，与在这台电脑上一样可用。
+- **你说了就在 main 上工作**（`public/mainbranch.js`）：说“直接在 main 上工作”，AI 就能在这个聊天里更改那里的文件；在此之前，它仍会像以前一样新建自己的分支。
+- **两个工具合为一个**（`public/toolchoice.js`）：AI 看到的是 `preview_server`、`web_interact` 和一套 Git 托管工具，而不是好几个几乎相同的工具。旧名称仍然可用。
 - **先读项目的 Markdown** (`lib/projectdocs.js`)。任何模型开始处理一个文件夹之前，Comedy Harness 都会读取交接说明、`CLAUDE.md`、README、计划和笔记并交给它，模型放得下多少就给多少。聊天中会显示读了哪些文件。
 - **等待时玩 Block Cascade** (`public/blockcascade/`, `lib/blockcascade-cli.js`)。写回复时，停止按钮旁会出现**玩 Block Cascade**；在终端中按 Ctrl+T。回复就绪或 AI 需要你时游戏会暂停，也可以随时用 `/block-cascade` 开始。
 - **更好的国际象棋复盘** (`public/chess/search.js`, `public/chess/openings.js`)。新的评级：绝妙、妙着和错失。更强的引擎不再把制胜的弃子当成严重失误，每个失误都会说明原因，局势曲线图可以点击，还有 650+ 个开局名称，着法顺序不同也能认出来。

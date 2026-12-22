@@ -75,7 +75,7 @@ The Files pane's Git box and the GitHub window (`public/gitpane.js`, `lib/git.js
 
 Comedy Harness holds every model to these rules in code, in the app and the CLI (`lib/gitflow.js`, `lib/testgate.js`):
 
-- **Never on main.** Before the AI's first change in a repository that is on its main branch, it gets a new branch, named from your request in the style of your other branches. Uncommitted changes come along. If another branch is checked out, it stays there. Say "work directly on main" to allow it for one message, or turn the rule off in **Settings → General**.
+- **Never on main.** Before the AI's first change in a repository that is on its main branch, it gets a new branch, named from your request in the style of your other branches. Uncommitted changes come along. If another branch is checked out, it stays there. Say "work directly on main" and it changes files there in this chat until you ask for a branch; "commit it to main" counts for that message only. Or turn the rule off in **Settings → General**.
 - **Rename it any time.** The branch shows in the message box: click it to rename it or to switch to another one. Before a push or a pull request, the AI has to give it a fitting name itself (`rename_branch`).
 - **The full test suite first.** `git commit` and pull requests wait until the whole suite (`npm test`, `pytest`, `cargo test`…) has passed on exactly this content. A single test file, or a run from before the last change, doesn't count. When it fails for another reason, the AI asks you, and "commit anyway" lets it through.
 - **Then it asks you.** After a job that changed a repository with a remote: open a pull request, only commit, or not now.

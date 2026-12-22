@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [电脑操控：AI 在你的 Windows 桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [电脑操控：AI 在你的 Windows 桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -80,7 +80,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **开发服务器和视口条**，地址栏下方的一条细长的栏：
   - **开发服务器**（这台电脑上的文件夹；不含 SSH 或 WSL 文件夹）：从 `.comedy/launch.json` 中选取文件夹的一个服务器（或者在 `package.json` 里找到的脚本，见 [开发服务器预览](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)），启动它（它的页面会在聊天的标签页中打开）或停止它。正在运行的服务器会显示一个圆点，带着它的名称和端口。
   - **日志**（带错误数量）会在一个实时跟随的窗口中打开服务器的输出：**全部**、**错误** 或 **警告**，一个搜索框，以及复制。
-  - **视口**（仅桌面应用）：**桌面** 1280×800、**平板** 768×1024、**手机** 375×812 和 **重置**，尺寸与 `preview_resize` 相同。
+  - **视口**（仅桌面应用）：**桌面** 1280×800、**平板** 768×1024、**手机** 375×812 和 **重置**，与 AI 能设置的尺寸相同。
 - **AI 读取的每个页面也会显示在那里**：你消息中的链接（在 AI 回答之前打开）和 `web_fetch` 的页面都会在聊天的标签页中加载。浏览器版（没有桌面应用）保持单页视图：文本、链接和来自这台电脑上已有的 Edge（或 Chrome）的截图，无头模式，使用一次性的配置文件（`lib/shot.js`），所以不会下载任何东西。
 - **“Take a screenshot”“what does the site look like”**（印尼语、西班牙语、德语、法语、日语和中文也一样）：框架会自己截图，因为小型模型很少会调用这个工具，能看图的模型会随你的消息得到这张图片。看不了图的模型会被告知这一点，并根据页面文本回答，而不是假装能看。当 AI 要求截图时，`action: "screenshot"` 的 `web_interact` 也是这样做的；一个聊天中只保留最新的一张截图。
 - 有验证码或机器人检查的页面不会被拍照，也不会被绕过：AI 会告诉你这个页面需要真人来处理。
@@ -145,9 +145,9 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 ```
 
 - 没有这个文件时，会提供 `package.json` 中的 `dev`、`start`、`serve` 和 `preview` 脚本（Vite 在 5173，Next 和 Nuxt 在 3000，Astro 在 4321），或者为 `index.html` 提供一个小型静态服务器。
-- `preview_start` 按名称启动一个（或者 AI 给出的 `command`，用 `save: true` 保存在 `.comedy/launch.json` 中）。它最多等待端口 25 秒，复用已经在运行的服务器，并在聊天的浏览器标签页中打开它。`autoPort` 会选一个空闲端口并以 `PORT` 传入；环境的变量也会一并带上。
-- `preview_logs` 读取服务器的输出（保留最后 800 行；用 `level: "error"` 或 `search` 来筛选）。`preview_list` 显示正在运行的服务器和配置；`preview_stop` 停止一个。
-- **在浏览器标签页中：** `preview_snapshot`、`preview_click`、`preview_fill`、`preview_eval`、`preview_screenshot`、`preview_console_logs`、`preview_network`、`preview_inspect`（元素的盒模型和计算样式），以及 `preview_resize`（仅桌面应用）：`mobile` 375×812、`tablet` 768×1024、`desktop` 1280×800、自定义尺寸，或者 `reset`。
+- `preview_server` 按名称启动一个（或者 AI 给出的 `command`，用 `save: true` 保存在 `.comedy/launch.json` 中）。它最多等待端口 25 秒，复用已经在运行的服务器，并在聊天的浏览器标签页中打开它。`autoPort` 会选一个空闲端口并以 `PORT` 传入；环境的变量也会一并带上。
+- 它还会读取服务器的输出（保留最后 800 行；用 `level: "error"` 或 `search` 来筛选），列出正在运行的服务器和配置，并可停止其中一个。
+- **在浏览器标签页中**，AI 用 `web_interact` 查看页面：页面快照、按元素点击和输入、JavaScript、截图、控制台和网络日志、元素的盒模型和计算样式，以及 `resize`（仅桌面应用）：`mobile` 375×812、`tablet` 768×1024、`desktop` 1280×800、自定义尺寸，或者 `reset`。旧的 `preview_*` 名称仍然可用。
 - 读取类工具从不询问。在预览上点击、填写和运行 JavaScript，只有在“每次都询问”下才会询问。
 - 服务器会在它们的聊天被删除或 Comedy Harness 关闭时停止。`preview-dev` 指南有完整的工作流程。
 - **手动操作：** 浏览器标签页地址栏下方的那一条可以启动和停止这些服务器、显示它们的日志并设置视口（见 [浏览器标签页](#the-browser-tab-shared-with-the-ai)）。
@@ -180,11 +180,28 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 - `simplify`：对已更改代码做小而安全的清理，然后再次运行测试。
 - `verify`：证明一项更改端到端地有效，并报告证据。
 - `init-project`：写出或更新 `COMEDY.md`（或者已有的 `AGENTS.md`），说明如何构建、测试和查找东西。
-- `preview-dev`：`preview_*` 工具，以及在手机、平板和桌面尺寸下的检查。
+- `preview-dev`：开发服务器，以及在手机、平板和桌面尺寸下的检查。
 - `autofix-pr`：让拉取请求变绿：根据日志处理失败的检查、冲突和审查评论，修复并在本地检查。
 - `deep-research`：跨多个来源的问题，经过交叉核对，带引用。
 
 `git-github` 现在涵盖了内置的 GitHub 工具和 `manage_environment`。在 CLI REPL 中，每份新指南都有一个命令（见斜杠命令）。
+
+<a id="files-documents-and-data"></a>
+
+## 文件、文档和数据
+
+这些工具在应用和终端 CLI 中的用法相同。会更改文件的工具遵循与写入文件相同的规则（聊天的权限、沙盒、路径规则），`undo_changes` 可以撤销它们的更改。
+
+- **移动、复制和删除**（`move_file`、`copy_file`、`delete_file`）：任何类型的文件和整个文件夹。绝不会覆盖任何内容，删除的内容会进入回收站。
+- **在代码中重命名**（`rename_symbol`）：用项目的语言服务器，在真正用到的每一处重命名函数、类或变量。
+- **修改文档**（`edit_document`）：Word、PowerPoint 或 Excel 文件的文字、段落、表格行、幻灯片和单元格。文件中的其他内容保持不变。
+- **制作 PDF**（`create_pdf`）：来自 Markdown 文件、网页、制品、图片，或 AI 写的文字。
+- **修改图片**（`edit_image`）：裁剪、旋转、翻转、调整大小、转换为 PNG、JPEG 或 WebP，或缩小文件。会另存为新文件。
+- **修改音频和视频**（`edit_media`）：剪切、合并、转换、缩小、提取声音或某一帧。这需要 FFmpeg：如果电脑上没有，下载前会先问你。
+- **查看数据库**（`read_database`）：SQLite 文件的表，或一条 `SELECT` 的结果。它从不写入。
+- **试用 API**（`http_request`）：任何方法、请求头和 JSON，以及完整的响应。每个网站询问一次；Turbo 模式下，以及从你自己电脑上的服务器读取时，不会询问。
+- **索取密码或密钥**（`ask_secret`）：你在隐藏的输入框中输入，AI 永远看不到。在你关闭应用之前，聊天的命令会以变量形式得到它；如果你同意，它也会写入项目的 `.env` 文件。
+- **管理自动化**（`manage_automations`）：在聊天中提出要求，即可查看、修改、暂停、运行或删除。
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 

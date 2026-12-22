@@ -23,6 +23,11 @@ Putaran fitur terbaru, bagaimana Comedy Harness dibangun, dan apa yang berasal d
 
 ## Baru di Desember 2026: Code Mode, IDE lewat ACP, catatan offline, tombol Perbarui, sematan lingkungan
 
+- **Alat baru untuk file, dokumen, dan data** (`public/filetools.js`, `lib/tools/`): pindahkan, salin, dan hapus (ke Recycle Bin), ganti nama di seluruh kode, ubah file Word, Excel, dan PowerPoint, buat PDF, ubah gambar, suara, dan video, lihat isi file SQLite, coba API, minta kata sandi tanpa melihatnya, dan kelola otomatisasi. Lihat [File, dokumen, dan data](tools.md#files-documents-and-data).
+- **File dan jawaban dibaca dengan benar**: file panjang dan output perintah yang panjang per bagian, file Word dan Excel lama, file LibreOffice, halaman PDF, dan halaman web dalam semua encoding. Patch tetap terpasang walau barisnya bergeser, dan menyebut persis apa yang tidak cocok.
+- **Sama di SSH, WSL, dan Docker**: membaca, mencari, memantau, dan menghentikan perintah bekerja di sana seperti di komputer ini.
+- **Bekerja di main kalau kamu menyuruh** (`public/mainbranch.js`): “kerjakan langsung di main” membolehkan AI mengubah file di sana dalam obrolan ini; sebelum itu AI membuat branch sendiri seperti biasa.
+- **Satu alat untuk yang tadinya dua** (`public/toolchoice.js`): AI melihat `preview_server`, `web_interact`, dan satu set alat hosting Git, bukan beberapa alat yang hampir sama. Nama lama tetap berfungsi.
 - **Markdown proyek dibaca lebih dulu** (`lib/projectdocs.js`). Sebelum model apa pun bekerja di sebuah folder, Comedy Harness membaca catatan serah terima, `CLAUDE.md`, README, rencana, dan catatannya lalu menyerahkannya, sebanyak yang muat di model. Obrolan menunjukkan file mana yang dibaca.
 - **Block Cascade sambil menunggu** (`public/blockcascade/`, `lib/blockcascade-cli.js`). **Main Block Cascade** muncul di samping Hentikan saat balasan sedang ditulis; di terminal pakai Ctrl+T. Permainan dijeda saat balasannya siap atau AI membutuhkanmu, dan `/block-cascade` membukanya kapan saja.
 - **Ulasan catur yang lebih baik** (`public/chess/search.js`, `public/chess/openings.js`). Penilaian baru: Brilian, Hebat, dan Terlewat. Mesin yang lebih kuat dan tidak lagi menyebut pengorbanan yang menang sebagai blunder, alasan di balik setiap kesalahan, grafik evaluasi yang bisa diklik, dan 650+ pembukaan bernama, juga saat urutan langkahnya berbeda.
