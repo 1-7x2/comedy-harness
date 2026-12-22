@@ -7,6 +7,7 @@
 // misses a file it changed gets that file named. Both come from what the tools really did, never from the model.
 import { exitCodeOf, failed } from './steer.js';
 import { testCounts, checksLine } from './checks.js';
+import { changedByCall, onlyReads } from './filetools.js';
 
 export const REPORT_RULE = `Your report: when you finish a job in which you used tools (changed files, ran commands, checked something), end your reply with a short report. Use only the headings that have something under them:
 **Changed**: the files you edited, and what changed in each.
@@ -91,6 +92,8 @@ export function reportFacts(calls) {
         else if (m[1] === 'Delete') { removed.add(p); added.delete(p); changed.delete(p); }
         else if (!added.has(p)) bump(changed, p, null);
       }
+    } else if (ok && !onlyReads(c.name, a) && changedByCall(c.name, a).length) {
+      for (const { path: p, how } of changedByCall(c.name, a)) { if (how === 'deleted') { removed.add(p); added.delete(p); changed.delete(p); } else if (how === 'added') bump(added, p, null); else if (!added.has(p)) bump(changed, p, null); }
     } else if (c.name === 'package_app' && ok) {
       bump(added, `${a.folder && a.folder !== '.' ? `${String(a.folder).replace(/[\\/]+$/, '')}/` : ''}update.bat`, null);
     } else if (c.name === 'helper_write' && ok) {

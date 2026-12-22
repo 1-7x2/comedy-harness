@@ -17,7 +17,7 @@
 
 Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
 
-**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [コンピューター操作：AI があなたの Windows デスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [ウェブ検索：さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
+**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [コンピューター操作：AI があなたの Windows デスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [ウェブ検索：さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -80,7 +80,7 @@ OpenCode のブラウザープラグイン（MIT）と Claude のブラウザー
 - **開発サーバーとビューポートのストリップ**：アドレスバーの下の細いバーです：
   - **開発サーバー**（この PC のフォルダー。SSH や WSL のフォルダーは対象外）：`.comedy/launch.json` にあるそのフォルダーのサーバー（または `package.json` で見つかったスクリプト。[開発サーバーのプレビュー](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)を参照）からひとつを選んで、起動する（そのページがチャットのタブで開きます）か、停止します。実行中のサーバーは、名前とポートのついたドットで表示されます。
   - **ログ**（エラーの数付き）は、サーバーの出力を、それをライブで追いかけるウィンドウで開きます：**すべて**、**エラー**、**警告**、検索ボックス、コピー。
-  - **ビューポート**（デスクトップアプリのみ）：**デスクトップ** 1280×800、**タブレット** 768×1024、**モバイル** 375×812、そして**リセット**。`preview_resize` と同じサイズです。
+  - **ビューポート**（デスクトップアプリのみ）：**デスクトップ** 1280×800、**タブレット** 768×1024、**モバイル** 375×812、そして**リセット**。AI が設定できるサイズと同じです。
 - **AI が読むすべてのページも、そこに表示されます**：メッセージ内のリンク（AI が答える前に開かれます）と `web_fetch` のページは、チャットのタブで読み込まれます。ブラウザー版（デスクトップアプリなし）は、1 ページのビューのままです：この PC にすでにある Edge（または Chrome）から取得した、テキスト、リンク、スクリーンショットで、使い捨てのプロファイルを使ったヘッドレスなので（`lib/shot.js`）、何もダウンロードされません。
 - **「スクリーンショットを撮って」、「そのサイトはどんな見た目？」**（インドネシア語、スペイン語、ドイツ語、フランス語、日本語、中国語でも）：小さなモデルはツールをほとんど呼び出さないので、ハーネス自身がスクリーンショットを撮り、画像を見られるモデルには、あなたのメッセージとともにその画像が渡されます。見られないモデルには、そう伝えられ、ふりをせずにページのテキストから答えます。AI が求めたときの `action: "screenshot"` 付きの `web_interact` も同じことをします。チャットには、最新のスクリーンショットだけが保持されます。
 - CAPTCHA やロボットチェックの向こうにあるページは、撮影も回避もされません：AI は、そのページには人が必要だとあなたに伝えます。
@@ -145,9 +145,9 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 ```
 
 - このファイルがない場合は、`package.json` の `dev`、`start`、`serve`、`preview` スクリプトが提示されます（Vite は 5173、Next と Nuxt は 3000、Astro は 4321）。`index.html` なら、小さな静的サーバーが使われます。
-- `preview_start` は、名前で（または AI が渡す `command` で。`save: true` なら `.comedy/launch.json` に保存されます）サーバーを起動します。ポートを最大 25 秒待ち、すでに動いているサーバーは再利用し、チャットのブラウザータブで開きます。`autoPort` は空いているポートを選んで `PORT` として渡し、環境の変数も一緒に渡されます。
-- `preview_logs` は、サーバーの出力を読みます（直近 800 行が保持されます。`level: "error"` や `search` で絞り込めます）。`preview_list` は実行中のサーバーと設定を表示し、`preview_stop` はひとつを停止します。
-- **ブラウザータブでは：**`preview_snapshot`、`preview_click`、`preview_fill`、`preview_eval`、`preview_screenshot`、`preview_console_logs`、`preview_network`、`preview_inspect`（要素のボックスと計算済みスタイル）、そして `preview_resize`（デスクトップアプリのみ）：`mobile` 375×812、`tablet` 768×1024、`desktop` 1280×800、カスタムサイズ、または `reset`。
+- `preview_server` は、名前で（または AI が渡す `command` で。`save: true` なら `.comedy/launch.json` に保存されます）サーバーを起動します。ポートを最大 25 秒待ち、すでに動いているサーバーは再利用し、チャットのブラウザータブで開きます。`autoPort` は空いているポートを選んで `PORT` として渡し、環境の変数も一緒に渡されます。
+- サーバーの出力も読み（直近 800 行が保持されます。`level: "error"` や `search` で絞り込めます）、実行中のサーバーと設定を一覧にし、ひとつを停止できます。
+- **ブラウザータブでは**、AI は `web_interact` でページを確認します。ページのスナップショット、要素を指定したクリックと入力、JavaScript、スクリーンショット、コンソールとネットワークのログ、要素のボックスと計算済みスタイル、そして `resize`（デスクトップアプリのみ）：`mobile` 375×812、`tablet` 768×1024、`desktop` 1280×800、カスタムサイズ、または `reset`。以前の `preview_*` の名前も引き続き使えます。
 - 読み取りのツールは、確認しません。プレビューでのクリック、入力、JavaScript の実行は、「毎回確認」のときだけ確認します。
 - サーバーは、そのチャットが削除されるか Comedy Harness が閉じると停止します。`preview-dev` ガイドにワークフローがあります。
 - **手動では：**ブラウザータブのアドレスバーの下のストリップが、これらのサーバーを起動、停止し、ログを表示し、ビューポートを設定します（[ブラウザータブ](#the-browser-tab-shared-with-the-ai)を参照）。
@@ -180,11 +180,28 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 - `simplify`：変更したコードの、小さく安全な整理のあとに、もう一度テスト。
 - `verify`：変更がエンドツーエンドで動くことを証明し、その証拠を報告します。
 - `init-project`：ビルド、テスト、ものの見つけ方を書いた `COMEDY.md`（またはすでにある `AGENTS.md`）を作成または更新します。
-- `preview-dev`：`preview_*` ツールと、モバイル、タブレット、デスクトップのサイズでの確認。
+- `preview-dev`：開発サーバーと、モバイル、タブレット、デスクトップのサイズでの確認。
 - `autofix-pr`：プルリクエストをグリーンにします：失敗したチェックをログから、コンフリクトとレビューコメントを、修正してローカルで確認します。
 - `deep-research`：複数の情報源にまたがる質問を、相互に確認し、出典付きで。
 
 `git-github` は、組み込みの GitHub ツールと `manage_environment` も扱うようになりました。CLI REPL では、各新ガイドにコマンドがあります（スラッシュコマンドを参照）。
+
+<a id="files-documents-and-data"></a>
+
+## ファイル、ドキュメント、データ
+
+これらのツールは、アプリでもターミナルの CLI でも同じように動きます。ファイルを変えるツールは、ファイルの書き込みと同じルール（チャットの権限、サンドボックス、パスのルール）に従い、`undo_changes` で変更を元に戻せます。
+
+- **移動、コピー、削除**（`move_file`、`copy_file`、`delete_file`）：あらゆる種類のファイルとフォルダー全体。上書きは決してせず、削除したものはごみ箱に入ります。
+- **コード内の名前の変更**（`rename_symbol`）：関数、クラス、変数を、実際に使われているすべての場所で、プロジェクトの言語サーバーを使って変更します。
+- **ドキュメントの変更**（`edit_document`）：Word、PowerPoint、Excel のファイルの文章、段落、表の行、スライド、セル。ファイルのほかの部分は元のままです。
+- **PDF の作成**（`create_pdf`）：Markdown ファイル、ウェブページ、アーティファクト、画像、または AI が書いた文章から作ります。
+- **画像の変更**（`edit_image`）：切り抜き、回転、反転、サイズ変更、PNG、JPEG、WebP への変換、ファイルサイズの縮小。新しいファイルとして保存されます。
+- **音声と動画の変更**（`edit_media`）：カット、結合、変換、縮小、音声や 1 フレームの取り出し。FFmpeg が必要です。コンピューターにないときは、ダウンロードの前に確認します。
+- **データベースの中を見る**（`read_database`）：SQLite ファイルのテーブル、または 1 つの `SELECT` の結果。書き込みは決してしません。
+- **API を試す**（`http_request`）：あらゆるメソッド、ヘッダー、JSON と、応答の全体。Turbo のときと、自分のコンピューターのサーバーから読むとき以外は、サイトごとに 1 回確認します。
+- **パスワードやキーをたずねる**（`ask_secret`）：隠された欄に入力するので、AI には決して見えません。アプリを閉じるまで、チャットのコマンドが変数として受け取ります。同意すれば、プロジェクトの `.env` ファイルにも書き込まれます。
+- **オートメーションの管理**（`manage_automations`）：チャットで頼むだけで、確認、変更、一時停止、実行、削除ができます。
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 

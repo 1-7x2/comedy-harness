@@ -3,6 +3,8 @@
 // Imported by both public/app.js (desktop/browser UI) and cli.js (terminal CLI) so every AI
 // gets identical schemas across both surfaces.
 import { RATIOS } from './mediaratio.js';
+import { FILE_TOOLS } from './filetools.js';
+import { PREVIEW_SERVER } from './toolchoice.js';
 
 // The shape of a picture or video (public/mediaratio.js): the model picks it from the subject when the user did not.
 const RATIO_PARAM = {
@@ -56,7 +58,7 @@ export const EXTRA_TOOL_DEFS = [
         number: { type: 'integer', description: 'Issue number.' },
         repository: { type: 'string', description: 'Optional "owner/repo" override.' },
         state: { type: 'string', enum: ['open', 'closed', 'all'] },
-        labels: { type: 'string', description: 'Comma-separated labels.' },
+        labels: { type: 'string', description: 'Comma-separated labels. update: these replace the ones it has ("none" takes all off).' },
         q: { type: 'string', description: 'Search query for list.' },
         title: { type: 'string', description: 'Issue title.' },
         body: { type: 'string', description: 'Markdown body or comment.' },
@@ -163,7 +165,7 @@ export const EXTRA_TOOL_DEFS = [
         forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },
         remote_url: { type: 'string' },
         state: { type: 'string', enum: ['open', 'closed', 'all'] },
-        labels: { type: 'string' },
+        labels: { type: 'string', description: 'Comma-separated labels. update: these replace the ones it has ("none" takes all off).' },
         q: { type: 'string' },
         title: { type: 'string' },
         body: { type: 'string' },
@@ -235,7 +237,7 @@ export const EXTRA_TOOL_DEFS = [
   // ---- Throwaway copies for testing (lib/testcopy.js)
   {
     name: 'test_copy',
-    description: 'A throwaway copy of the project (or one folder of it) for testing, in this chat\'s scratchpad, with a throwaway data folder next to it: try what could break things (deleting data, a migration, a reset, a risky command, a test that writes files) there instead of in the user\'s real project. It copies the files as they are now, uncommitted changes included; big dependency folders (node_modules, .venv) are linked, caches and .git left out. The result gives both paths and how to use them. action: make (default), list, remove.',
+    description: 'To try something and THROW IT AWAY (for work you want to keep, use enter_worktree): a copy of the project (or one folder of it) for testing, in this chat\'s scratchpad, with a throwaway data folder next to it: try what could break things (deleting data, a migration, a reset, a risky command, a test that writes files) there instead of in the user\'s real project. It copies the files as they are now, uncommitted changes included; big dependency folders (node_modules, .venv) are linked, caches and .git left out. The result gives both paths and how to use them. action: make (default), list, remove.',
     parameters: {
       type: 'object',
       properties: {
@@ -248,7 +250,9 @@ export const EXTRA_TOOL_DEFS = [
     },
   },
 
-  // ---- Preview Dev-Server tools (preview_*)
+  // ---- The project's dev server. preview_server is the one models are shown (public/toolchoice.js); the preview_* tools
+  // below are what it runs, and older names that still work.
+  PREVIEW_SERVER,
   {
     name: 'preview_list',
     description: 'List running preview dev servers and available configurations from .comedy/launch.json or auto-detected project scripts.',
@@ -638,14 +642,17 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'sleep_timer',
-    description: 'Go to sleep while something finishes, instead of polling or running a sleep command. Use it for any wait: it wakes on the FIRST of the timer being up, the watched task ending, "until" (a regular expression) matching that task\'s output, or the user sending a message. For anything that can take longer than about two minutes, start it with manage_task start, then sleep_timer with its task_id. Leave seconds out to let Comedy Harness estimate from the task\'s progress and past runs of the same command; when it wakes and the work is not done, call it again with the suggested time. reason: what you wait for, short, shown to the user.',
+    description: 'Go to sleep while something finishes, instead of polling or running a sleep command. Use it for any wait: it wakes on the FIRST of the timer being up, the watched task ending, "until" (a regular expression) matching that task\'s output, or the user sending a message. With command or path it watches that instead: it runs the command (or reads the file) again and again until "until" matches. For anything that can take longer than about two minutes, start it with manage_task start, then sleep_timer with its task_id. Leave seconds out to let Comedy Harness estimate from the task\'s progress and past runs of the same command; when it wakes and the work is not done, call it again with the suggested time. reason: what you wait for, short, shown to the user.',
     parameters: {
       type: 'object',
       properties: {
         seconds: { type: 'number', description: 'How long to sleep (optional: Comedy Harness estimates from progress and history when a task_id is given).' },
         reason: { type: 'string', description: 'What you wait for, short (shown to the user).' },
         task_id: { type: 'string', description: 'A background task from manage_task start / run_command to wait for.' },
-        until: { type: 'string', description: 'A regular expression looked for in that task\'s output: wake as soon as it matches.' },
+        until: { type: 'string', description: 'A regular expression looked for in that task\'s output (or the command\'s, or the file): wake as soon as it matches.' },
+        command: { type: 'string', description: 'Watch the output of this command (needs until).' },
+        path: { type: 'string', description: 'Watch this file (needs until).' },
+        every_seconds: { type: 'integer', description: 'With command or path: how often to look (default 5).' },
       },
     },
   },
@@ -714,6 +721,9 @@ export const EXTRA_TOOL_DEFS = [
       },
     },
   },
+  // Moving, copying and deleting files, renaming in code, documents, PDFs, pictures, sound and video, databases, requests,
+  // secrets and automations (public/filetools.js).
+  ...FILE_TOOLS.map(({ hint, ...t }) => t),
 ];
 
 // Tools safe to expose in read-only Plan mode (in addition to core read tools).
@@ -721,7 +731,7 @@ export const EXTRA_PLAN_TOOLS = new Set([
   'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
   'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources', 'computer', 'screen_capture',
-  'list_agents', 'cron_list', 'exit_plan_mode',
+  'list_agents', 'cron_list', 'exit_plan_mode', 'read_database',
 ]);
 
 // Parse a human interval string ("30s", "5m", "1h", "1m30s") into milliseconds (clamped 15s .. 24h).

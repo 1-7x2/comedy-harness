@@ -12,15 +12,17 @@
 // ctx: { preset, externalFiles ('ask'|'allow'), internetAccess, allowlistDomains, allowlistCommands, askBeforeDownload,
 //        rule (permrules.js matchRule result or null), grants (the chat's "always allow" keys), hook ('allow'|'ask'|''),
 //        mode, download (is it a download), inside(path), inAdded(path), isMcp(name), reaRisky(name), reaOutside(args) }
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources']);
-export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'view_chat_image', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
+import { FILE_TOOL_NAMES, addressOf, callFiles, harmlessRequest, hostOf, onlyReads } from './filetools.js';
+
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources', 'read_database']);
+export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
 const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
 const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map'];
 // (run_code: its own code can reach nothing; each tool it calls is checked by these same rules on the server.)
 // (run_e2e: opens the project's own pages in a throwaway headless browser whose network is fenced to this PC, and
 // saves screenshots in .comedy/tests/results.)
-const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d', 'undo_changes'];
+const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'remember', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d', 'undo_changes'];
 const WEB = ['web_fetch', 'web_interact'];
 // The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch. Acting on
 // a page (clicking, typing, keys, choices, answering its dialogs, uploading) asks once per site in each chat, and
@@ -45,6 +47,11 @@ const outside = (ctx, p) => !!p && !ctx.inside(p);
 const editTargets = (name, args) => [args.path || args.folder || (name === 'undo_changes' && args.file) || (name === 'create_image' && args.source) || '.', ...(name === 'create_image' && args.source ? [args.source] : [])];
 const patchFiles = (patch) => [...String(patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => (m[1] || m[2] || m[3]).trim());
 
+// move_file, edit_document, create_pdf and the like (public/filetools.js): a file of the call outside the working folder.
+const filesOutside = (ctx, name, args) => { const f = callFiles(name, args); return !!f && (f.write.some((p) => outside(ctx, p)) || f.read.some((p) => outside(ctx, p) && !ctx.inAdded?.(p))); };
+// "Always allow" for a request covers the one site it goes to.
+const requestGrant = (args) => `http_request@${hostOf(args?.url) || '?'}`;
+
 // What "Always allow in this chat" remembers: the tool, or the tool reaching outside the working folder (when the OK
 // was given because of the External files policy), which is what needsApproval checks for.
 export function approvalKey(call, ctx) {
@@ -52,15 +59,17 @@ export function approvalKey(call, ctx) {
   const preset = base(ctx.preset);
   if (name.startsWith('rea_')) return preset === 'ask' || ctx.reaRisky?.(name) ? name : 'rea:external';
   if (isWebAct(name, args)) return webGrant(args, webSite(args, ctx));
+  if (name === 'http_request') return requestGrant(args);
   if ((ctx.externalFiles || 'ask') !== 'ask') return name;
   if (PATH_TOOLS.includes(name) && args.path && outside(ctx, args.path) && !(READ_PATH_TOOLS.includes(name) && ctx.inAdded?.(args.path))) return `${name}:external`;
   if (name === 'package_app' && args.folder && outside(ctx, args.folder)) return 'package_app:external';
+  if (filesOutside(ctx, name, args)) return `${name}:external`;
   return name;
 }
 
 export function needsApproval(call, ctx) {
   const { name, args = {} } = call;
-  if (NO_ASK_TOOLS.has(name)) return false; // looking things up or keeping notes changes nothing outside the chat
+  if (NO_ASK_TOOLS.has(name) && !(name === 'remember' && args.id)) return false; // looking things up or keeping notes changes nothing outside the chat
   // A browser action that always needs a yes (public/safety.js browserActRisk: sending, deleting for good, accepting
   // terms, buying, a new account, a form): it asks in every preset, Turbo too, and no "allow on this site" covers it.
   if (ctx.webRisk === 'ask') return true;
@@ -72,7 +81,13 @@ export function needsApproval(call, ctx) {
   if (ctx.hook === 'allow') return false; // a hook allowed it (downloads still ask, above)
   // Permission rules: "ask" asks even in Turbo, "allow" runs without asking (downloads still ask, above).
   if (ctx.rule?.decision === 'ask') return !has(ctx, name);
-  if (ctx.rule?.decision === 'allow') return false;
+  // A command that runs in a folder outside the project: an allowed command ("npm test") was allowed for the project.
+  const awayCommand = (name === 'run_command' || (name === 'manage_task' && args.action === 'start')) && !!args.cwd && outside(ctx, args.cwd) && external === 'ask';
+  if (ctx.rule?.decision === 'allow' && !awayCommand) return false;
+  // A new memory is a note the chat shows; rewriting or deleting one changes what was kept, so it follows the edits' rules.
+  if (name === 'memory_write' && !args.id) return false;
+  // Throwing a worktree away deletes all the work in it: asked about every time, in every permission but Turbo.
+  if (name === 'exit_worktree' && args.discard) return preset !== 'all';
   // CodeGraph's explore only reads the project's index: a read like READ_TOOLS, so it asks only in the ask preset.
   if (name === 'mcp_codegraph_explore') return preset === 'ask' && !has(ctx, name);
   // A throwaway copy for testing (lib/testcopy.js) reads the project and writes only in the chat's own scratchpad.
@@ -137,9 +152,11 @@ export function needsApproval(call, ctx) {
   }
   if (PATH_TOOLS.includes(name) && args.path && outside(ctx, args.path) && external === 'ask' && !(READ_PATH_TOOLS.includes(name) && ctx.inAdded?.(args.path))) return !has(ctx, `${name}:external`);
   if (name === 'package_app' && args.folder && outside(ctx, args.folder) && external === 'ask') return !has(ctx, 'package_app:external');
-  if (WEB.includes(name) && ctx.internetAccess === 'allowlist' && args.url) {
+  if (external === 'ask' && filesOutside(ctx, name, args)) return !has(ctx, `${name}:external`);
+  const address = WEB.includes(name) ? args.url : addressOf(name, args);
+  if (address && ctx.internetAccess === 'allowlist') {
     try {
-      const host = new URL(args.url).hostname.toLowerCase();
+      const host = new URL(address).hostname.toLowerCase();
       if (!(ctx.allowlistDomains || []).some((d) => host === String(d).toLowerCase() || host.endsWith(`.${String(d).toLowerCase()}`))) return true;
     } catch { return true; }
   }
@@ -150,7 +167,11 @@ export function needsApproval(call, ctx) {
     if (isLocalSite(host) && preset !== 'ask') return false;
     return !has(ctx, webGrant(args, host));
   }
-  if (name === 'run_command' && !ctx.download && preset !== 'ask') {
+  // A request to a server on this PC that only looks runs like reading; every other one can change something on the
+  // other side, so it asks, once per site in each chat.
+  if (name === 'http_request') return harmlessRequest(args) ? preset === 'ask' && !has(ctx, requestGrant(args)) : preset !== 'all' && !has(ctx, requestGrant(args));
+  if (name === 'manage_automations') return onlyReads(name, args) ? preset === 'ask' && !has(ctx, name) : preset !== 'all' && !has(ctx, name);
+  if (name === 'run_command' && !ctx.download && preset !== 'ask' && !awayCommand) {
     const cmd = String(args.command || '').trim().toLowerCase();
     if ((ctx.allowlistCommands || []).some((p) => p && cmd.startsWith(String(p).toLowerCase()))) return false;
   }
@@ -169,10 +190,11 @@ export function needsApproval(call, ctx) {
   if (has(ctx, name)) return false;
   if (ctx.mode === 'chat' && ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(name)) return false;
   if (preset === 'all') return false;
-  if (READ_TOOLS.has(name)) return preset === 'ask';
+  if (READ_TOOLS.has(name) || onlyReads(name, args)) return preset === 'ask';
   if ((preset === 'workspace' || preset === 'sandbox') && EDIT_IN_FOLDER.includes(name)) return editTargets(name, args).some((p) => outside(ctx, p));
   // A patch inside the working folder is an edit like any other there.
   if ((preset === 'workspace' || preset === 'sandbox') && name === 'apply_patch') { const files = patchFiles(args.patch); return !files.length || files.some((f) => outside(ctx, f)); }
+  if ((preset === 'workspace' || preset === 'sandbox') && FILE_TOOL_NAMES.includes(name)) return filesOutside(ctx, name, args);
   if (name === 'manage_task' && ['list', 'status', 'logs', 'read'].includes(String(args.action || 'list'))) return preset === 'ask';
   return true;
 }
@@ -189,4 +211,6 @@ export function approvalDecision(call, ctx) {
 // A yes that covers only this one call: the screen and the user's own browser ask every time outside Turbo, so "Always
 // allow" is not offered for them there, in the app or in an IDE (lib/acp.js).
 export const asksEachTime = (name, preset) => ['screen_capture', 'user_browser'].includes(name) && base(preset) !== 'all';
+// Throwing a worktree away: a yes for one says nothing about the next.
+export const oneCallOnly = (name, args) => name === 'exit_worktree' && !!args?.discard;
 export const DONTASK_DENIED = 'Not run: this chat uses the "Don’t Ask" permission preset, so anything that would need the user\'s OK is refused instead of asked. Do it another way that needs no approval, or tell the user what needs their OK.';

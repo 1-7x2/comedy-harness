@@ -17,7 +17,7 @@
 
 The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, computer use, the media studio, dev-server previews, language servers, web search and RTK.
 
-**On this page:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Computer use: the AI works on your Windows desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Web search: more providers](#web-search-more-providers) · [Replies with interface and web pictures](#replies-with-interface-and-web-pictures) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
+**On this page:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Computer use: the AI works on your Windows desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Files, documents and data](#files-documents-and-data) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Web search: more providers](#web-search-more-providers) · [Replies with interface and web pictures](#replies-with-interface-and-web-pictures) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -80,7 +80,7 @@ Approach after OpenCode's browser plugin (MIT) and Claude's browser: one browser
 - **Dev Server & Viewport strip**, a slim bar under the address bar:
   - **Dev Server** (folders on this PC; not SSH or WSL folders): pick one of the folder's servers from `.comedy/launch.json` (or the scripts found in `package.json`, see [Dev-server preview](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)), start it (its page opens in the chat's tab) or stop it. A running server shows a dot with its name and port.
   - **Logs** (with the number of errors) opens the server's output in a window that follows it live: **All**, **Errors** or **Warnings**, a search box, and Copy.
-  - **Viewport** (desktop app only): **Desktop** 1280×800, **Tablet** 768×1024, **Mobile** 375×812 and **Reset**, the same sizes as `preview_resize`.
+  - **Viewport** (desktop app only): **Desktop** 1280×800, **Tablet** 768×1024, **Mobile** 375×812 and **Reset**, the same sizes the AI can set.
 - **Every page the AI reads shows there too**: links in your message (opened before the AI answers) and `web_fetch` pages load in the chat's tab. The browser version (no desktop app) keeps the one-page view: text, links and a screenshot from the Edge (or Chrome) already on this PC, headless with a throwaway profile (`lib/shot.js`), so nothing is downloaded.
 - **"Take a screenshot", "what does the site look like"** (also in Indonesian, Spanish, German, French, Japanese and Chinese): the harness takes the screenshot itself, since small models seldom call the tool, and a model that can see images gets the picture with your message. A model that can't is told so, and answers from the page text instead of pretending. `web_interact` with `action: "screenshot"` does the same when an AI asks for one; only the newest screenshot is kept in a chat.
 - Pages behind a CAPTCHA or robot check are not photographed or worked around: the AI tells you the page needs a person.
@@ -145,9 +145,9 @@ Four tools make media from code, with nothing downloaded, recorded or generated 
 ```
 
 - Without the file, the `dev`, `start`, `serve` and `preview` scripts in `package.json` are offered (Vite on 5173, Next and Nuxt on 3000, Astro on 4321), or a small static server for an `index.html`.
-- `preview_start` starts one by name (or a `command` the AI gives, kept in `.comedy/launch.json` with `save: true`). It waits up to 25 seconds for the port, reuses a server that is already running, and opens it in the chat's Browser tab. `autoPort` picks a free port and passes it as `PORT`; the environment's variables go along.
-- `preview_logs` reads the server's output (the last 800 lines are kept; `level: "error"` or `search` to filter). `preview_list` shows running servers and configurations; `preview_stop` stops one.
-- **In the Browser tab:** `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect` (an element's box and computed styles), and `preview_resize` (desktop app only): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, a custom size, or `reset`.
+- `preview_server` starts one by name (or a `command` the AI gives, kept in `.comedy/launch.json` with `save: true`). It waits up to 25 seconds for the port, reuses a server that is already running, and opens it in the chat's Browser tab. `autoPort` picks a free port and passes it as `PORT`; the environment's variables go along.
+- It also reads the server's output (the last 800 lines are kept; `level: "error"` or `search` to filter), lists the running servers and configurations, and stops one.
+- **In the Browser tab** the AI looks at the page with `web_interact`: a snapshot of the page, clicks and typing by element, JavaScript, screenshots, the console and network logs, an element's box and computed styles, and `resize` (desktop app only): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, a custom size, or `reset`. The older `preview_*` names still work.
 - Reading tools never ask. Clicking, filling and running JavaScript on the preview ask only in Ask every time.
 - Servers stop when their chat is deleted or Comedy Harness closes. The `preview-dev` guide has the workflow.
 - **By hand:** the strip under the Browser tab's address bar starts and stops these servers, shows their logs and sets the viewport (see [the Browser tab](#the-browser-tab-shared-with-the-ai)).
@@ -180,11 +180,28 @@ Four tools make media from code, with nothing downloaded, recorded or generated 
 - `simplify`: small, safe cleanups of changed code, then the tests again.
 - `verify`: proves a change works end to end and reports the evidence.
 - `init-project`: writes or updates `COMEDY.md` (or the `AGENTS.md` already there) with how to build, test and find things.
-- `preview-dev`: the `preview_*` tools and checks at mobile, tablet and desktop sizes.
+- `preview-dev`: the dev server and checks at mobile, tablet and desktop sizes.
 - `autofix-pr`: gets a pull request green: failing checks from their logs, conflicts and review comments, fixed and checked locally.
 - `deep-research`: a question across several sources, cross-checked, with citations.
 
 `git-github` now covers the built-in GitHub tools and `manage_environment`. In the CLI REPL each new guide has a command (see Slash commands).
+
+<a id="files-documents-and-data"></a>
+
+## Files, documents and data
+
+These tools work the same in the app and the terminal CLI. The tools that change files follow the same rules as writing a file (the permission of the chat, the Sandbox, rules for paths), and `undo_changes` takes their changes back.
+
+- **Move, copy and delete** (`move_file`, `copy_file`, `delete_file`): files and whole folders of any kind. Nothing is ever written over, and what is deleted goes to the Recycle Bin (the Trash on macOS and Linux).
+- **Rename in the code** (`rename_symbol`): a function, class or variable everywhere it is really used, with the project's language server.
+- **Change a document** (`edit_document`): text, paragraphs, table rows, slides and cells of a Word, PowerPoint or Excel file. Everything else in the file stays as it was.
+- **Make a PDF** (`create_pdf`): of a Markdown file, a web page, an artifact, a picture, or a text the AI writes.
+- **Change a picture** (`edit_image`): crop, rotate, flip, resize, convert to PNG, JPEG or WebP, or make the file smaller. It is saved as a new file.
+- **Change sound and video** (`edit_media`): cut, join, convert, make smaller, take out the sound or one frame. It needs FFmpeg: when it isn't on the computer, you are asked before it is downloaded.
+- **Look into a database** (`read_database`): the tables of an SQLite file, or the answer to one `SELECT`. It never writes.
+- **Try an API** (`http_request`): any method, headers and JSON, and the whole answer. It asks once per website, except in Turbo and for reading from a server on your own computer.
+- **Ask for a password or a key** (`ask_secret`): you type it into a hidden field and the AI never sees it. The commands of the chat get it as a variable until you close the app; if you agree, it is also written into the project's `.env` file.
+- **Manage automations** (`manage_automations`): see, change, pause, run or delete them by asking in the chat.
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 

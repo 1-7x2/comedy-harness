@@ -12,6 +12,7 @@
 // allow rule never lifts the Sandbox or the denylist.
 
 import { parseShell, subcommandStrings } from './shellast.js';
+import { addressOf, callFiles } from './filetools.js';
 
 const FILE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'package_app']);
 const RULE_RE = /^\s*(deny|ask|allow)\s+([A-Za-z0-9_*]+)\s*(?:\((.*)\))?\s*$/i;
@@ -52,15 +53,14 @@ const toolRe = (name) => new RegExp(`^${escRe(name).replace(/\*/g, '.*')}$`, 'i'
 const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 
 // What a call's pattern is checked against: [values]. (More than one: apply_patch touches several files.)
+const inside = (p, ws) => { const full = norm(p); const root = norm(ws).toLowerCase(); return root && full.toLowerCase().startsWith(`${root}/`) ? full.slice(root.length + 1) : full; };
 function subjects(toolName, args = {}, ws = '') {
   if (toolName === 'run_command' || toolName === 'manage_task') return [String(args.command || '')];
   if (toolName === 'web_fetch' || toolName === 'web_interact') return [String(args.url || '')];
   if (toolName === 'web_search' || toolName === 'find_images') return [String(args.query || '')];
-  const rel = (p) => {
-    const full = norm(p);
-    const root = norm(ws).toLowerCase();
-    return root && full.toLowerCase().startsWith(`${root}/`) ? full.slice(root.length + 1) : full;
-  };
+  if (toolName === 'http_request') return [String(args.url || '')];
+  const rel = (p) => inside(p, ws);
+  const files = callFiles(toolName, args); if (files) return [...new Set([...files.read, ...files.write])].map(rel).concat(addressOf(toolName, args) || []);
   if (FILE_TOOLS.has(toolName)) return [rel(args.path || args.folder || args.image || '.')];
   if (toolName === 'apply_patch') return [...String(args.patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => rel((m[1] || m[2]).trim()));
   return [''];
@@ -80,7 +80,7 @@ function subHits(pattern, sub) {
 function patternHits(toolName, pattern, value) {
   if (!pattern) return true;
   if (toolName === 'run_command' || toolName === 'manage_task') return singleCommandHits(pattern, value);
-  if (toolName === 'web_fetch' || toolName === 'web_interact') {
+  if (toolName === 'web_fetch' || toolName === 'web_interact' || toolName === 'http_request' || (toolName === 'create_pdf' && /^https?:/i.test(value))) {
     let host = '';
     try { host = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`).hostname.toLowerCase(); } catch { /* not an address */ }
     const d = /^domain:(.+)$/i.exec(pattern);
@@ -97,6 +97,13 @@ const RANK = { deny: 3, ask: 2, allow: 1 };
 //   - allow hits only if EVERY parsed subcommand is allowed (and has no unmentioned output redirection).
 export function matchRule(rules, toolName, args, ws) {
   const parsedList = parseRules(rules).filter((r) => toolRe(r.tool).test(toolName));
+  // A rule that forbids reading or changing a file holds for every tool that does: a copy of .env could be read, too.
+  const files = callFiles(toolName, args);
+  if (files) {
+    const denies = parseRules(rules).filter((r) => r.decision === 'deny');
+    const hit = (tools, list) => denies.find((r) => tools.some((t) => toolRe(r.tool).test(t)) && list.some((p) => !r.pattern || globRe(r.pattern).test(norm(inside(p, ws)))));
+    const no = hit(['read_file'], [...files.read, ...(toolName === 'move_file' ? files.write : [])]) || hit(['write_file', 'edit_file'], files.write); if (no) return no;
+  }
   if (!parsedList.length) return null;
   if (toolName === 'run_command' || (toolName === 'manage_task' && args?.command)) {
     const rawCmd = String(args?.command || '');

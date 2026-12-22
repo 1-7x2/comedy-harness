@@ -4851,3 +4851,45 @@
 4943	Deixou passar um mate em {0}.
 4944	Permite um mate em {0}.
 4945	A resposta mais forte era {0}.
+4946	mover um arquivo ou uma pasta
+4947	copiar um arquivo ou uma pasta
+4948	excluir um arquivo ou uma pasta
+4949	renomear algo em todo o código
+4950	salvar um PDF
+4951	alterar uma imagem
+4952	olhar dentro de um arquivo de banco de dados
+4953	alterar uma memória
+4954	excluir uma memória
+4955	trabalhar em um worktree separado do Git
+4956	alterar um documento
+4957	alterar um arquivo de som ou vídeo
+4958	enviar uma solicitação para {0}
+4959	um site
+4960	alterar uma automação
+4961	pausar uma automação
+4962	reativar uma automação
+4963	executar uma automação agora
+4964	excluir uma automação
+4965	ver suas automações
+4966	excluir seu worktree e tudo o que alterou nele
+4967	sair do seu worktree do Git
+4968	movendo {0}
+4969	copiando {0}
+4970	excluindo {0}
+4971	renomeando {0}
+4972	lendo {0}
+4973	editando {0}
+4974	um PDF
+4975	nas suas automações
+4976	A IA precisa de {0}
+4977	Senha ou Chave
+4978	A IA nunca vê isso. Os comandos e as solicitações desta conversa podem usar até você fechar o Comedy Harness.
+4979	Também fica salvo no seu projeto, no arquivo {0}.
+4980	O Git não ignora este arquivo. Não faça commit dele, ou outras pessoas poderão ler a chave.
+4981	Usar
+4982	Isso precisa do FFmpeg, um programa gratuito para som e vídeo. Ele é baixado uma vez (cerca de {0} MB) e fica na pasta do Comedy Harness.
+4983	Esta é a branch principal. Você disse à IA para trabalhar aqui, então ela não cria uma nova.
+4984	1 página
+4985	{0} páginas
+4986	1 alteração
+4987	{0} alterações

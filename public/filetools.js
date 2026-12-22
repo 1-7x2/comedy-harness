@@ -1,0 +1,83 @@
+// The tools for files and data that belong together, for the app, the terminal and the server alike: what they are called
+// and take, the few words about each for find_tool, and which files a call reads and writes. The permission rules, the
+// Sandbox, custom modes and the lists of changed files all ask callFiles, so a new tool of this kind is described once.
+import { MANAGE_AUTOMATIONS } from './automationtool.js';
+
+const text = (description) => ({ type: 'string', description }); const whole = (description) => ({ type: 'integer', description }); const num = (description) => ({ type: 'number', description });
+const tool = (name, hint, description, properties, required = []) => ({ name, hint, description, parameters: { type: 'object', properties, required } });
+
+export const FILE_TOOLS = [
+  tool('move_file', 'move or rename a file or a folder', 'Move or rename a file or a whole folder, of any kind (pictures and programs too). Nothing is written over. undo_changes puts it back.', {
+    path: text('The file or folder'), to: text('The new path or name, or the folder it goes into') }, ['path', 'to']),
+  tool('copy_file', 'copy a file or a folder', 'Copy a file or a whole folder, of any kind. Nothing is written over.', {
+    path: text('The file or folder'), to: text('The path of the copy, or the folder it goes into') }, ['path', 'to']),
+  tool('delete_file', 'delete a file or a folder (it goes to the Recycle Bin)', 'Delete a file or a whole folder. It goes to the Recycle Bin (Trash on macOS and Linux), and undo_changes brings it back. Use this, not a command.', {
+    path: text('One file or folder') }, ['path']),
+  tool('rename_symbol', 'rename a function, class or variable everywhere in the code', 'Rename a function, class, variable or property everywhere it is used in the project, in one go, with the language server: only real uses, not other things with the same name. undo_changes takes it back.', {
+    path: text('A file where the name is written'), symbol: text('The name as it is now'), new_name: text('The new name'), line: whole('Instead of symbol, or when several things have that name: the line it is on (1 = first)'), column: whole('With line: the column') }, ['path', 'new_name']),
+  tool('edit_document', 'change a Word, Excel or PowerPoint file (cells, paragraphs, slides)', 'Change an existing Word, Excel or PowerPoint file (.docx, .xlsx, .pptx); everything else in it stays as it was. Without changes it lists the numbered paragraphs, slides or sheets: do that first. changes is a list, all made or none:\n- any file: { "find": "old text", "replace": "new text" } (every place; add paragraph, slide or sheet for only there)\n- Word: { "paragraph": 4, "text": "…" }, { "after": 4, "text": "…" } (a new paragraph), { "paragraph": 4, "delete": true }, { "table": 1, "row": ["a", "b"] } (a new row)\n- PowerPoint: the same with "slide": 2, and { "slide": 2, "copy": true }, { "slide": 2, "move_to": 1 }, { "slide": 2, "delete": true }\n- Excel: { "sheet": "Name", "cell": "B2", "value": 5 } (a formula starts with =; a list of lists fills several cells), { "sheet": "Name", "row": ["a", 1] } (a new row under the last one). read_file with sheet shows the cells.', {
+    path: text('The .docx, .xlsx or .pptx file'), changes: { type: 'array', items: { type: 'object' }, description: 'The changes, in order. Leave out to list what is in the file' }, slide: whole('List: only this slide'), offset: whole('List: go on from this number'), limit: whole('List: how many') }, ['path']),
+  tool('create_pdf', 'make a PDF of a page, a Markdown file, an artifact or a text', 'Make a PDF: of a file (Markdown, a web page, text, a picture), an artifact, a web address, or of Markdown or HTML you write here. Give one of source, markdown or html.', {
+    source: text('A file, an https address, or the title of an artifact'), markdown: text('Or: the text, in Markdown'), html: text('Or: a whole HTML page'), path: text('Where to save it. Default: named after the source, in the working folder'), title: text('The title'),
+    page_size: { type: 'string', enum: ['A4', 'A3', 'A5', 'Letter', 'Legal', 'Tabloid'], description: 'Default A4' }, landscape: { type: 'boolean' }, margin_mm: num('Default 15') }),
+  tool('edit_image', 'crop, resize, rotate, convert or shrink a photo or picture', 'Change a picture the user has (a photo, a screenshot): crop, rotate, flip, resize, convert (PNG, JPEG, WebP) or make the file smaller. Always saved as a new file. To draw something new use create_image.', {
+    source: text('The picture'), path: text('The new file. Default: next to the source'), format: { type: 'string', enum: ['png', 'jpg', 'webp'] },
+    crop: text('"x,y,width,height" in pixels or percent ("10%,0,80%,100%"), or a shape cut from the middle: "square", "16:9"'), rotate: num('Degrees, clockwise'), flip: { type: 'string', enum: ['horizontal', 'vertical', 'both'] }, width: whole('Pixels; with only one of width and height the other follows'), height: whole('Pixels'),
+    fit: { type: 'string', enum: ['contain', 'cover', 'stretch'], description: 'With width and height: contain (all of it, default), cover (fill and cut), stretch' }, quality: whole('1 to 100, for jpg and webp'), max_kb: whole('No larger than this many kilobytes'), background: text('A color behind see-through parts') }, ['source']),
+  tool('edit_media', 'cut, join, convert or shrink sound and video files', 'Change a sound or video file the user has: cut a part out, join files, convert, make smaller, take the sound out of a video (audio) or off it (mute), save one frame (picture), or info about it. Always saved as a new file. Needs FFmpeg: when it is missing, the user is asked before it is downloaded.', {
+    action: { type: 'string', enum: ['info', 'cut', 'join', 'convert', 'compress', 'audio', 'mute', 'picture'] }, source: { type: ['string', 'array'], items: { type: 'string' }, description: 'The file; for join a list of files in their order' }, path: text('The new file. Default: next to the source'), format: text('mp4, webm, mov, mkv, gif, mp3, wav, m4a, ogg, flac; png or jpg for picture'),
+    start: text('From here: seconds or 1:30'), end: text('Up to here: seconds or 1:30'), duration: text('Or how long the part is'), width: whole('Pixels'), height: whole('Pixels, like 720'), fps: whole('Frames per second'), quality: whole('1 to 100'), max_mb: num('compress: no larger than this many megabytes') }, ['action', 'source']),
+  tool('read_database', 'look into an SQLite database file: its tables, or a SELECT', 'Look into an SQLite database file (.db, .sqlite). With only path: its tables, columns and how many rows. With sql: the answer to one SELECT. It only reads.', {
+    path: text('The database file'), sql: text('One SELECT'), table: text('Or: just show this table'), limit: whole('Rows, default 50, at most 500'), offset: whole('Skip this many rows') }, ['path']),
+  tool('http_request', 'send a request to an API (POST, PUT, headers, JSON)', 'Send one HTTP request and see the whole answer: status, headers and body. For trying out an API; to read a web page use web_fetch. A key the user gave with ask_secret is written as {{NAME}}.', {
+    url: text('The address'), method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'], description: 'Default GET, or POST when data is sent' }, headers: { type: 'object', description: 'Like { "Authorization": "Bearer {{API_KEY}}" }' }, query: { type: 'object', description: 'Added to the address after ?' },
+    json: { type: ['object', 'array'], description: 'Data to send as JSON', items: {} }, form: { type: 'object', description: 'Or as a form' }, body: text('Or as plain text'), all_headers: { type: 'boolean', description: 'Show every header of the answer' }, timeout_seconds: whole('Default 30') }, ['url']),
+  tool('ask_secret', 'ask the user for a password or API key without seeing it', 'Ask the user for a password, API key or token. They type it into a hidden field and you never see it; you only hear that it is there. Commands of this chat then have it as an environment variable, and http_request and manage_mcp take it as {{NAME}}. Never ask for one in the chat.', {
+    name: text('The variable, like OPENAI_API_KEY'), why: text('One sentence for the user: what it is for'), url: text('The page where they can get one'), save_to: text('Also write it into this .env file of the project') }, ['name', 'why']),
+  { ...MANAGE_AUTOMATIONS, hint: 'list, change, pause, run or delete the user\'s automations' },
+];
+export const FILE_TOOL_NAMES = FILE_TOOLS.map((t) => t.name);
+export const FILE_TOOL_HINTS = Object.fromEntries(FILE_TOOLS.map((t) => [t.name, t.hint]));
+
+const list = (v) => { let x = v; if (typeof x === 'string' && /^\s*\[/.test(x)) { try { x = JSON.parse(x); } catch { /* one name */ } } return (Array.isArray(x) ? x : [x]).map((p) => String(p ?? '').trim()).filter(Boolean); };
+const local = (p) => !/^(https?|data):/i.test(p);
+// The files one call reads and the files it makes, changes or takes away, as the model wrote them. null: not one of these
+// tools. Every name an argument may have is looked at here, so another spelling never slips past a rule.
+export function callFiles(name, a) {
+  const args = a && typeof a === 'object' ? a : {}; const path = list(args.path); const to = list(args.to ?? args.destination ?? args.new_path);
+  switch (name) {
+    case 'move_file': return { read: [], write: [...path, ...to] };
+    case 'copy_file': return { read: path, write: to };
+    case 'delete_file': case 'rename_symbol': return { read: [], write: path };
+    case 'edit_document': { const c = args.changes ?? args.edits ?? args.change; const none = c === undefined || c === null || c === '' || (Array.isArray(c) && !c.length); return none ? { read: path, write: [] } : { read: [], write: path }; }
+    case 'read_database': return { read: path, write: [] };
+    case 'create_pdf': return { read: list(args.source ?? args.file ?? args.url).filter(local), write: path };
+    case 'edit_image': { const from = list(args.source ?? args.image).filter(local); return { read: from, write: path.length ? path : from }; } // (without path: next to the source)
+    case 'edit_media': { const from = list(args.sources ?? args.source ?? args.files); return { read: from, write: String(args.action || '').toLowerCase() === 'info' ? [] : path.length ? path : from.slice(0, 1) }; }
+    case 'ask_secret': return { read: [], write: list(args.save_to) };
+    default: return null;
+  }
+}
+// The files in a finished call that are new, changed or gone, for the lists the user sees: [{ path, how }].
+export function changedByCall(name, args) {
+  const f = callFiles(name, args); if (!f) return [];
+  const say = (how) => (p) => ({ path: p, how }); const to = (x) => x.map(say('added'));
+  if (name === 'move_file') { const [from, ...rest] = f.write; return [...(from ? [say('deleted')(from)] : []), ...to(rest)]; }
+  if (name === 'copy_file') return to(f.write);
+  if (name === 'delete_file') return f.write.map(say('deleted'));
+  if (name === 'rename_symbol' || name === 'edit_document') return f.write.map(say('modified'));
+  return [];
+}
+// A call of one of these that only looks: it runs like reading a file.
+export const onlyReads = (name, args) => {
+  if (name === 'read_database') return true;
+  if (name === 'manage_automations') return ['', 'list'].includes(String(args?.action || '').toLowerCase());
+  const f = ['edit_document', 'edit_media'].includes(name) ? callFiles(name, args) : null; return !!f && !f.write.length;
+};
+// A request that changes nothing, to a server on this PC (the project's own, usually).
+export const harmlessRequest = (args) => /^(GET|HEAD|OPTIONS)$/i.test(String(args?.method || (args?.json || args?.form || args?.body ? 'POST' : 'GET'))) && /^(https?:\/\/)?(localhost|127\.\d+\.\d+\.\d+|\[::1\])([:/?#]|$)/i.test(String(args?.url || '').trim());
+// A call that changes files here (a folder opened for reading only refuses it).
+export const changesFiles = (name, args) => { const f = callFiles(name, args); return !!f && !onlyReads(name, args) && (name !== 'ask_secret' || !!f.write.length); };
+// The web address a call opens, for the Internet policy and the rules about sites.
+export const addressOf = (name, args) => (name === 'http_request' ? String(args?.url || '') : name === 'create_pdf' ? list(args?.source ?? args?.file ?? args?.url).find((x) => /^https?:/i.test(x)) || '' : '');
+export const hostOf = (url) => { try { return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase(); } catch { return ''; } };

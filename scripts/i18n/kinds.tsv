@@ -63,3 +63,5 @@ talk 4873 4874 4875 4876 4877
 talk 4892 4893 4895 4896 4903 4906
 # Block Cascade while a reply is written, what was read before starting, and the new chess ratings
 talk 4917 4918 4919 4925 4929 4930 4936
+# The card for a password or a key: its title is a sentence
+talk 4976

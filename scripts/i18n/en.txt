@@ -4866,3 +4866,45 @@
 4943	It missed mate in {0}.
 4944	It allows mate in {0}.
 4945	The strongest answer was {0}.
+4946	move a file or folder
+4947	copy a file or folder
+4948	delete a file or folder
+4949	rename something everywhere in the code
+4950	save a PDF
+4951	change a picture
+4952	look into a database file
+4953	change a memory
+4954	delete a memory
+4955	work in a separate Git worktree
+4956	change a document
+4957	change a sound or video file
+4958	send a request to {0:t}
+4959	a website
+4960	change an automation
+4961	pause an automation
+4962	turn an automation back on
+4963	run an automation now
+4964	delete an automation
+4965	look at your automations
+4966	delete its worktree and everything it changed there
+4967	leave its Git worktree
+4968	moving {0}
+4969	copying {0}
+4970	deleting {0}
+4971	renaming {0}
+4972	reading {0}
+4973	editing {0}
+4974	a PDF
+4975	on your automations
+4976	The AI needs {0}
+4977	Password or Key
+4978	The AI never sees it. The commands and requests of this chat can use it until you close Comedy Harness.
+4979	It is also saved in your project, in the file {0}.
+4980	Git doesn’t ignore this file. Don’t commit it, or other people can read the key.
+4981	Use It
+4982	This needs FFmpeg, a free program for sound and video. It is downloaded once (about {0} MB) and kept in Comedy Harness’s folder.
+4983	This is the main branch. You told the AI to work here, so it doesn’t make a new one.
+4984	1 page
+4985	{0} pages
+4986	1 change
+4987	{0} changes

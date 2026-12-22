@@ -71,6 +71,8 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     S('block-cascade-btn', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 300]], '#composer-wrap'),
     S('block-cascade', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 100], click('#block-cascade-btn', 500)], '.block-cascade'),
     S('block-cascade-paused', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 100], click('#block-cascade-btn', 500), click('.block-cascade [data-bc="pause"]', 400)], '.block-cascade'),
+    // The card for a password or a key (public/secretcard.js), with every line it can have.
+    S('secret-card', [plan, [`Promise.all([import('/secretcard.js'), import('/i18n.js')]).then(([{ askSecretCard }, { t }]) => { const m = document.querySelector('#modal'); askSecretCard({ name: 'MY_API_KEY', why: 'To send the test request to the shop.', url: 'https://example.com/keys', file: '.env', shared: true }, { esc: String, T: t, ic: (n, c = '') => '<svg class="ic ' + c + '"><use href="#i-' + n + '"/></svg>', closeModal: () => {}, openModal: (html, then) => { m.innerHTML = html; document.querySelector('#modal-backdrop').classList.remove('hidden'); then(m); } }); })`, 600]], '#modal'),
   ];
   for (const st of states) {
     if (only.length && !only.includes(st.name)) continue;

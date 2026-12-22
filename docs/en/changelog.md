@@ -23,6 +23,11 @@ The newest rounds of features, how Comedy Harness was built, and what came over 
 
 ## New in December 2026: Code Mode, IDEs over ACP, the offline note, the Update button, environment pins
 
+- **New tools for files, documents and data** (`public/filetools.js`, `lib/tools/`): move, copy and delete (into the Recycle Bin), rename in the whole code, change Word, Excel and PowerPoint files, make PDFs, change pictures, sound and video, look into SQLite files, try an API, ask for a password without seeing it, and manage automations. See [Files, documents and data](tools.md#files-documents-and-data).
+- **Files and answers are read right**: long files and long command output in parts, old Word and Excel files, LibreOffice files, pages of a PDF, and web pages in every encoding. Patches apply when lines have moved, and say exactly what doesn't fit.
+- **The same on SSH, WSL and in Docker**: reading, searching, watching and stopping commands work there as they do on this computer.
+- **Work on main when you say so** (`public/mainbranch.js`): "work directly on main" lets the AI change files there in this chat; until then it makes its own branch as before.
+- **One tool where there were two** (`public/toolchoice.js`): the AI sees `preview_server`, `web_interact` and one set of Git hosting tools instead of several that did nearly the same. The older names still work.
 - **The project's Markdown is read first** (`lib/projectdocs.js`). Before any model works on a folder, Comedy Harness reads its hand-off, `CLAUDE.md`, README, plan and notes and hands them over, as much as fits the model. The chat shows which files were read.
 - **Block Cascade while you wait** (`public/blockcascade/`, `lib/blockcascade-cli.js`). **Play Block Cascade** appears beside Stop while a reply is being written; in the terminal it is Ctrl+T. It pauses when the reply is ready or the AI needs you, and `/block-cascade` starts it any time.
 - **A better chess review** (`public/chess/search.js`, `public/chess/openings.js`). New ratings: Brilliant, Great and Miss. A stronger engine that no longer calls a winning sacrifice a blunder, the reason behind each mistake, an evaluation graph you can click, and 650+ named openings, also when the moves come in another order.

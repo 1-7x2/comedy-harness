@@ -4849,3 +4849,45 @@
 4943	Melewatkan skakmat dalam {0} langkah.
 4944	Membuka skakmat dalam {0} langkah.
 4945	Jawaban terkuat adalah {0}.
+4946	memindahkan file atau folder
+4947	menyalin file atau folder
+4948	menghapus file atau folder
+4949	mengganti sebuah nama di seluruh kode
+4950	menyimpan PDF
+4951	mengubah gambar
+4952	melihat isi file database
+4953	mengubah ingatan
+4954	menghapus ingatan
+4955	bekerja di worktree Git terpisah
+4956	mengubah dokumen
+4957	mengubah file suara atau video
+4958	mengirim permintaan ke {0}
+4959	sebuah situs web
+4960	mengubah otomatisasi
+4961	menjeda otomatisasi
+4962	menyalakan lagi otomatisasi
+4963	menjalankan otomatisasi sekarang
+4964	menghapus otomatisasi
+4965	melihat otomatisasimu
+4966	menghapus worktree-nya beserta semua yang diubahnya di sana
+4967	keluar dari worktree Git-nya
+4968	memindahkan {0}
+4969	menyalin {0}
+4970	menghapus {0}
+4971	mengganti nama {0}
+4972	membaca {0}
+4973	mengedit {0}
+4974	PDF
+4975	pada otomatisasimu
+4976	AI membutuhkan {0}
+4977	Kata Sandi atau Kunci
+4978	AI tidak pernah melihatnya. Perintah dan permintaan di obrolan ini bisa memakainya sampai kamu menutup Comedy Harness.
+4979	Ini juga disimpan di proyekmu, di file {0}.
+4980	Git tidak mengabaikan file ini. Jangan commit file ini, atau orang lain bisa membaca kuncinya.
+4981	Pakai
+4982	Ini membutuhkan FFmpeg, program gratis untuk suara dan video. Program ini diunduh sekali (sekitar {0} MB) dan disimpan di folder Comedy Harness.
+4983	Ini branch utama. Kamu menyuruh AI bekerja di sini, jadi AI tidak membuat branch baru.
+4984	1 halaman
+4985	{0} halaman
+4986	1 perubahan
+4987	{0} perubahan

@@ -23,6 +23,11 @@
 
 ## 2026년 12월의 새 기능: 코드 모드, ACP로 연결하는 IDE, 오프라인 안내, 업데이트 버튼, 환경 고정
 
+- **파일, 문서, 데이터를 위한 새 도구**(`public/filetools.js`, `lib/tools/`): 이동, 복사, 삭제(휴지통으로), 코드 전체에서 이름 바꾸기, Word, Excel, PowerPoint 파일 변경, PDF 만들기, 그림, 소리, 동영상 변경, SQLite 파일 살펴보기, API 시험하기, 보지 않고 비밀번호 요청하기, 자동화 관리. [파일, 문서, 데이터](tools.md#files-documents-and-data)를 참고하세요.
+- **파일과 응답을 제대로 읽습니다**: 긴 파일과 긴 명령 출력은 나눠서, 오래된 Word와 Excel 파일, LibreOffice 파일, PDF의 페이지, 모든 인코딩의 웹 페이지까지 읽습니다. 패치는 줄이 밀려도 적용되고, 맞지 않는 곳을 정확히 알려 줍니다.
+- **SSH, WSL, Docker에서도 똑같이**: 읽기, 검색, 지켜보기, 명령 중지가 이 컴퓨터에서처럼 작동합니다.
+- **말하면 main에서 작업**(`public/mainbranch.js`): "main에서 바로 작업해"라고 하면 AI가 이 채팅에서 거기 있는 파일을 바꿀 수 있습니다. 그 전까지는 지금처럼 자기 브랜치를 만듭니다.
+- **둘이던 도구를 하나로**(`public/toolchoice.js`): 거의 같은 일을 하던 여러 도구 대신 AI에게 `preview_server`, `web_interact`, Git 호스팅 도구 한 벌이 보입니다. 이전 이름도 계속 쓸 수 있습니다.
 - **프로젝트의 Markdown을 먼저 읽습니다** (`lib/projectdocs.js`). 어떤 모델이든 폴더에서 일을 시작하기 전에 Comedy Harness가 인수인계 메모, `CLAUDE.md`, README, 계획, 노트를 읽고 모델에 들어가는 만큼 넘겨줍니다. 어떤 파일을 읽었는지 채팅에 표시됩니다.
 - **기다리는 동안 Block Cascade** (`public/blockcascade/`, `lib/blockcascade-cli.js`). 답변이 작성되는 동안 중지 버튼 옆에 **Block Cascade 하기**가 나타나고, 터미널에서는 Ctrl+T입니다. 답변이 준비되거나 AI가 당신을 필요로 하면 일시 정지되고, `/block-cascade`로 언제든지 시작할 수 있습니다.
 - **더 나아진 체스 리뷰** (`public/chess/search.js`, `public/chess/openings.js`). 새 평가는 탁월함, 뛰어남, 놓친 기회입니다. 더 강해진 엔진은 이기는 희생을 더는 대실수라고 하지 않고, 실수마다 이유를 말하며, 형세 그래프를 클릭할 수 있고, 이름 있는 오프닝은 650+개로 늘어 수순이 달라도 알아봅니다.

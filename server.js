@@ -18,6 +18,10 @@ import { recentWith } from './lib/recentmodels.js';
 import { studioTools, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
+import { fileAndDataTools } from './lib/tools/index.js'; // move_file, edit_document, create_pdf, http_request…
+import { chatOf, dropSecrets, fillSecrets, hideSecrets, secretEnv, secretEnvWsl } from './lib/chatsecrets.js'; // what the user typed for ask_secret
+import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
+import { addressOf, callFiles, changesFiles, harmlessRequest, onlyReads } from './public/filetools.js';
 import { createOldCopies, sweepOldCopies, BACKUPS_FOLDER, COPY_NOTE } from './lib/oldcopies.js';
 import { makeTestCopy, listTestCopies, removeTestCopy, testCopyText } from './lib/testcopy.js';
 import { createRunning } from './lib/runningjobs.js';
@@ -57,8 +61,14 @@ import { projectDocs, folderDocsHint } from './lib/projectdocs.js';
 import { scanTree, skipDirReason, LARGE_FILE, fmtSize } from './lib/scan.js';
 import { findHere } from './lib/findfiles.js';
 import { searchHere } from './lib/searchfiles.js';
-import { planEdit, editedSnippet, rewriteShare, applyHunks, droppedUses, droppedNote } from './lib/edit.js';
-import { observe, markCreated, freshness, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
+import { planEdit, editedSnippet, rewriteShare, droppedUses, droppedNote } from './lib/edit.js';
+import { planPatch, runSteps } from './lib/patch.js';
+import { decodeText, encodeLike, formatNote } from './lib/textfile.js'; // text files in the format they are saved in
+import { numberedLines } from './lib/readlines.js';
+import { isDocument, readDocumentText } from './lib/docread.js';
+import { notText } from './lib/filekind.js';
+import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
+import { observe, observedInfo, createdHere, markCreated, freshness, unseen, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
 import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './lib/shellfix.js';
 import { unifiedDiff } from './lib/diff.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
@@ -77,7 +87,8 @@ import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.j
 import { keepRelevant, recallChats, recallChatsMulti, recallTerms, relevance, formatChatWindow } from './public/textrules.js';
 import { parseRecallDates, dateBound } from './public/recalldates.js';
 import { createRecallEmbed } from './lib/recallembed.js';
-import { SEARCH_UA, pageFetch, createWebSearch } from './lib/websearch.js';
+import { SEARCH_UA, createWebSearch } from './lib/websearch.js';
+import { openAddress, readAnswer } from './lib/webread.js'; // what an address answers: web_fetch and http_request
 import { htmlToRichPage, createBrowserEngine, wordsIn } from './lib/browserengine.js';
 import { createChatIndex, createFileIndex } from './lib/indexes.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp, findOnPath } from './lib/lsp.js';
@@ -91,15 +102,13 @@ import * as gitx from './lib/git.js';
 import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { startGhLogin, stopGhLogin, ghLoginStatus } from './lib/ghlogin.js';
-import { readStamp, appVersion, localVersion, compareVersions, fetchReleaseTags, checkSourceRelease, checkReleaseUpdate, downloadAndVerifyRelease, swapReleaseAsset, updateBlocker, blockerText, dirtyConflicts, startUpdate, detectReleaseApplyTarget, launchReleaseApplyHelper, UPDATE_COMMAND } from './lib/selfupdate.js';
+import { readStamp, appVersion, compareVersions } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { searchChats } from './public/chatsearch.js';
 import { createTrash } from './lib/trash.js';
 import { pickFolderUnix } from './lib/folderpick.js';
 import { createStartupChecks } from './lib/startup.js';
-import { sourceRoot } from './lib/selfupdate.js';
-import { openUpdateWindow } from './lib/updatewindow.js';
-import { agentSpec as ideAgentBase, detectIdes, registerIde, unregisterIde, connectAll as ideConnectAll, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
+import { detectIdes, registerIde, unregisterIde, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
 import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort, findBrowsers, openExtensionsPage } from './lib/userbrowser.js';
 import { revealLocal, revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
@@ -112,14 +121,14 @@ import { createPreviewManager, saveLaunchConfig, VIEWPORT_PRESETS } from './lib/
 import { runDoctor } from './lib/desktoptools.js';
 import { screenCaptureWhere, takeScreenCapture } from './lib/computer/look.js';
 import { builtinTools } from './lib/builtintools.js';
-import { commandEnv, wrapCommand, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, revokeFolder, verifyFolderAclClean, buildSandboxHelper, SANDBOX_USER, SANDBOX_NET_USER, isProtected, PROTECTED_DEFAULT } from './lib/sandbox.js';
+import { commandEnv, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, buildSandboxHelper, isProtected } from './lib/sandbox.js';
 import { matchRule, parseRules } from './public/permrules.js';
 import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './lib/rules.js';
 import { parseSkill, doctorSkills } from './lib/skills.js';
 import { createGuides } from './lib/guides.js';
 import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureDrafts, listDrafts, putDraft, dropDraft as dropDraftFile } from './lib/drafts.js';
-import { configureCheckpoints, beforeChange, afterChange, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
+import { configureCheckpoints, beforeChange, afterChange, createdFolder, movedAway, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
 import { undoList, undoChanges, redoChanges } from './lib/undochanges.js';
 import { mediaTools, MEDIA_TOOLS } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
@@ -130,7 +139,7 @@ import { applyNoDump, noDumpStatus } from './lib/nodump.js';
 import { discoverAgents } from './lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, dirtyFiles, repoRoot, copyWorktreeIncludes, worktreeDiff, mergeWorktreeBranch } from './lib/worktrees.js';
 import { TOOL_ALIASES } from './public/toolrepair.js';
-import { nextRun as nextAutomationRun, cronProblem, limitMinutes } from './public/schedule.js';
+import { limitMinutes } from './public/schedule.js';
 import { approvalDecision, approvalKey, DONTASK_DENIED, PRESETS as APPROVAL_PRESETS } from './public/approval.js';
 import { isFileFetch, downloadFolderName, DOWNLOAD_FOLDER_NOTE } from './public/safety.js';
 import { createApprovals } from './lib/approvals.js';
@@ -143,7 +152,6 @@ import { sanitizeSession } from './lib/sanitize.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { discoverModes, modeToolProblem } from './lib/modes.js';
 import { usageCostUsd } from './public/spendcap.js';
-import { virtualModelsFromSettings } from './lib/router.js';
 import { createExtensionManager } from './lib/extensions.js';
 import { createSdkApi } from './lib/sdkapi.js';
 import { astIsDownload, astDeniedBy, astSandboxProblem } from './lib/shellast.js';
@@ -160,12 +168,20 @@ import { filterMemories } from './public/memorylist.js';
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
-import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, updateCodeTools, useReaPath } from './lib/codetools.js';
+import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, useReaPath } from './lib/codetools.js';
 import { offerOwnNode } from './lib/toolhome.js';
 import { createSetup, readRecord as setupRecord } from './lib/setup/index.js';
 import { ensurePlainCopy, writeCommands, plainCli } from './lib/setup/commands.js';
-import { mcpUpdateKind, downloadsToUpdate, prepareMcpUpdate, finishMcpUpdate, globalPackageOf } from './lib/mcpupdate.js';
-import { initDownloads, watchStalls, downloadsState, waitDownloads, dismissDownload, withDownload, beginDownload, watchOllamaPull } from './lib/downloads.js';
+import { mcpUpdateKind, downloadsToUpdate, globalPackageOf } from './lib/mcpupdate.js';
+import { initDownloads, watchStalls, downloadsState, waitDownloads, dismissDownload, withDownload, watchOllamaPull } from './lib/downloads.js';
+import { createSelfUpdates } from './lib/selfupdates.js';
+import { createIdeAgents } from './lib/ideagents.js';
+import { createUpdateAll } from './lib/updateall.js';
+import { createAutomationTimer } from './lib/automationtimer.js';
+import { createSandboxing } from './lib/sandboxing.js';
+import { createModelMenu } from './lib/modelmenu.js';
+import { inspectArtifactQuick } from './lib/artifactlook.js';
+import { createPreviewSites } from './lib/previewsites.js';
 import { pathTo, listBranches } from './public/sessiontree.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -176,6 +192,13 @@ offerOwnNode(); // its own Node.js, npm and npx for what it starts, on a PC that
 useReaPath(() => settings?.reaPath || '');
 const SESSIONS = path.join(DATA, 'sessions');
 const scratchDirFor = (id) => scratchDir(DATA, id); // a chat's scratchpad (lib/workfolders.js)
+// A picture or a database from the web, kept in the chat's scratchpad: the tools for those take a file.
+async function keepWebFile(got, r, ctx) {
+  if (!got.keep || r.cut || r.status >= 400) return '';
+  const dir = path.join(scratchDirFor(ctx?.sessionId || 'cli'), 'downloads'); await fsp.mkdir(dir, { recursive: true });
+  const file = path.join(dir, got.name.replace(/[<>:"|?*\x00-\x1f]/g, '_').slice(-120)); await fsp.writeFile(file, r.buf);
+  return `\nIt is saved for this chat as ${file}: give that as path.`;
+}
 const running = createRunning(path.join(DATA, 'running')); // which models run where right now (lib/runningjobs.js)
 // sleep_timer (lib/sleeper.js): the model sleeps while a background task finishes; how long each command usually
 // takes is remembered in <data>/waits.json, so the next first timer is about right.
@@ -826,6 +849,7 @@ async function deleteSession(id) {
 }
 // The chat leaves the list: its file, its place in the search index, and whatever still ran for it.
 async function closeSession(id) {
+  dropSecrets(id);
   await fsp.rm(sessionFile(id), { force: true });
   sessionCache.delete(id);
   await dropDraftFile(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
@@ -1001,256 +1025,22 @@ const github = createGitHub(
   { useCli: () => settings.githubUseCli !== false },
 );
 const forge = createForgeManager({ github, getSettings: () => settings });
+// 'github', 'gitlab' or 'gitea' by the project's origin; '' without one, with another host, or in a remote folder.
+async function codeHost(ws) { if (!ws || !localWs(ws)) return ''; try { const kind = (await forge.detect(resolveIn(ws, '.')))?.kind || ''; return kind === 'forgejo' ? 'gitea' : kind; } catch { return ''; } }
 
 // ---- Update check (lib/selfupdate.js): the Update button left of Focus mode, and "Update Now" in the CLI's status
 // line, only when GitHub has a newer release than this copy and every check on that release is green (changes on the
 // main branch that aren't released yet show nothing). The internet check (lib/netcheck.js) also drives the offline
 // notice (public/offline.js).
 const netWatch = createNetWatch();
-const selfUpdate = { last: null, inflight: null };
-const SELF_UPDATE_FILE = path.join(DATA, 'self-update.json');
-const updateTtl = (st) => (st === 'available' || st === 'current' ? 30 : 5) * 60e3;
-function selfUpdateCached() {
-  if (!selfUpdate.last) { try { selfUpdate.last = JSON.parse(fs.readFileSync(SELF_UPDATE_FILE, 'utf8')); } catch { /* none yet */ } }
-  return selfUpdate.last;
-}
-// quick: answer from the last check when it is about this same commit (the CLI's banner can't wait for GitHub).
-async function selfUpdateState({ force = false, quick = false } = {}) {
-  if (settings.updateCheck === false) return { state: 'off', command: UPDATE_COMMAND };
-  const local = await localVersion({ root: ROOT, packaged: ROOT.includes('app.asar') });
-  const last = selfUpdateCached();
-  // (follows: an answer saved before 2026-12-11 was about the main branch, so it is asked again)
-  const same = last?.follows === 'releases' && last?.local?.commit && last.local.commit === local?.commit && (last.local.sourceCommit || '') === (local?.sourceCommit || '');
-  // A cached answer is about the same commits, but the folder's uncommitted changes can differ since: judge those now.
-  const fresh = (r) => {
-    if (r.mode === 'release' && r.state === 'available' && r.plan) return r;
-    const blocker = updateBlocker(local, r.incoming);
-    return { ...r, local: local || r.local, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [] };
-  };
-  if (same && (quick || (!force && Date.now() - (last.checkedAt || 0) < updateTtl(last.state)))) return fresh(last);
-  if (quick) return { state: 'unknown', reason: 'not-checked', command: UPDATE_COMMAND, local };
-  if (!selfUpdate.inflight) {
-    selfUpdate.inflight = (async () => {
-      const net = await netWatch.get();
-      const useRelease = !local?.source;
-      const r = net.online
-        ? (useRelease
-          ? await checkReleaseUpdate({ local, request: (p) => github.api(p, { timeout: 15000 }), currentVersion: APP_VERSION })
-          : await checkSourceRelease({ local, request: (p) => github.api(p, { timeout: 15000 }) }))
-        : { state: 'unknown', mode: useRelease ? 'release' : 'source', reason: 'offline', local, checkedAt: Date.now() };
-      const blocker = r.mode === 'release' && r.state === 'available' && r.plan ? '' : updateBlocker(local, r.incoming);
-      Object.assign(r, { follows: 'releases', command: UPDATE_COMMAND, blocker, blockerText: blockerText(blocker, local, r.incoming), blockerFiles: blocker === 'dirty' ? dirtyConflicts(local, r.incoming) : [], ...(r.mode === 'release' && r.plan ? { canReleaseUpdate: true } : {}) });
-      selfUpdate.last = r;
-      // It has the newest release but goes by an older number: its folder was pulled without the release's tag. The next
-      // start and the next build say the right one.
-      if (r.mode === 'source' && r.state === 'current' && compareVersions(r.remote?.version, APP_VERSION) > 0) fetchReleaseTags(local.source).catch(() => {});
-      try { fs.writeFileSync(SELF_UPDATE_FILE, JSON.stringify(r)); } catch { /* the data folder is read-only */ }
-      return r;
-    })().finally(() => { selfUpdate.inflight = null; });
-  }
-  return selfUpdate.inflight;
-}
-// ---- IDE Connection (ACP, lib/acp.js + lib/ideconnect.js): what an IDE runs to talk to Comedy Harness. System Node
-// with the source folder's cli.js (the packaged app can't run as Node: its RunAsNode fuse is off), and --data so the
-// IDE's chats, settings and keys are this app's.
-function ideAgentSpec() {
-  const src = sourceRoot(ROOT) || (!ROOT.includes('app.asar') ? ROOT : '');
-  // An installed app has no source folder: its plain copy of the code (lib/setup/commands.js) does the same.
-  const cli = src ? path.join(src, 'cli.js') : plainCli(DATA);
-  if (!cli || !fs.existsSync(cli)) return { error: 'Connecting IDEs needs Comedy Harness’s source folder (with cli.js) on this PC.' };
-  const node = systemNode();
-  if (!node) return { error: 'Connecting IDEs needs Node.js on this PC (nodejs.org).' };
-  const spec = ideAgentBase({ nodePath: node, cliPath: cli });
-  spec.args.push('--data', DATA);
-  return spec;
-}
-// Starts the agent the way an IDE would and asks it to initialize (the doctor's check).
-function ideSelfTest(timeout = 15000) {
-  const spec = ideAgentSpec();
-  if (spec.error) return Promise.resolve({ ok: false, error: spec.error });
-  return new Promise((resolve) => {
-    let out = ''; let done = false;
-    const child = spawn(spec.command, spec.args, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '', COMEDY_EMBEDDED: '', COMEDY_PORT: '' } });
-    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); try { child.stdin.end(); child.kill(); } catch { /* gone */ } resolve(r); };
-    const timer = setTimeout(() => finish({ ok: false, error: 'No answer within 15 seconds' }), timeout);
-    child.on('error', (e) => finish({ ok: false, error: e.message }));
-    child.on('exit', (code) => finish({ ok: false, error: `It stopped (exit ${code}).` }));
-    child.stdout.on('data', (d) => {
-      out += d;
-      const line = out.split('\n').find((l) => l.includes('"id":1'));
-      if (!line) return;
-      try {
-        const j = JSON.parse(line);
-        if (j.error) finish({ ok: false, error: j.error.message });
-        else finish({ ok: true, agent: j.result?.agentInfo?.title || 'Comedy Harness', protocolVersion: j.result?.protocolVersion });
-      } catch (e) { finish({ ok: false, error: `Not ACP on stdout: ${e.message}` }); }
-    });
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 1, clientCapabilities: {} } })}\n`);
-  });
-}
-async function ideList() {
-  const spec = ideAgentSpec();
-  const targets = spec.error ? [] : (await detectIdes({ agent: spec })).filter((t) => t.detected);
-  return { spec: spec.error ? { error: spec.error } : { command: spec.command, args: spec.args }, targets, autoConnect: settings.ideAutoConnect !== false };
-}
-// When the desktop app starts (setting on): every IDE found gets Comedy Harness, or its paths brought up to date.
-// VS Code-family editors without the ACP Client extension are left alone: installing it is a download, asked first.
-async function ideAutoConnect() {
-  if (settings.ideAutoConnect === false || process.env.COMEDY_IDE_AUTO === '0') return;
-  const spec = ideAgentSpec();
-  if (spec.error) return;
-  try {
-    const r = await ideConnectAll(spec);
-    const changed = r.filter((x) => x.changed).map((x) => x.name);
-    if (changed.length) console.log(`  Connected to ${changed.join(', ')} (ACP).`);
-  } catch (e) { console.error(`IDE Connection: ${e.message}`); }
-}
-
-// Checks once more (a newer release may be out), then starts update.bat (Windows) or the macOS/Linux rebuild helper.
-async function runSelfUpdate({ relaunch = !!process.versions.electron } = {}) {
-  const st = await selfUpdateState({ force: true });
-  if (st.state !== 'available') throw new Error(st.state === 'current' ? 'This is already the newest version.' : 'No update is ready: a newer release on GitHub needs every check green first.');
-  if (st.mode === 'release' && st.plan) return { requiresConfirm: true, mode: 'release', plan: st.plan, state: st };
-  if (st.blocker) throw new Error(st.blockerText);
-  const isElectron = !!process.versions.electron;
-  const appPath = isElectron && !process.defaultApp ? (process.env.APPIMAGE || process.execPath) : ''; // (from source: node_modules' own Electron, not the app)
-  const startCmd = isElectron && process.defaultApp ? process.execPath : '';
-  const startArgs = isElectron && process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [];
-  // update.bat / the macOS/Linux helper closes this app when relaunch is on: the download log keeps a line that the update was handed to it.
-  const shown = isElectron && relaunch ? updateWindow(st.remote?.version) : null;
-  const started = await withDownload(
-    { name: `Comedy Harness ${st.remote?.version || ''}`.trim(), kind: 'update', from: 'git fetch', step: 'update' },
-    async () => startUpdate(st.local.source, {
-      ...(shown || {}),
-      relaunch,
-      tag: st.remote?.tag,
-      commit: st.remote?.commit,
-      dataDir: DATA,
-      pid: isElectron && relaunch ? process.pid : 0,
-      appPath,
-      startCmd,
-      startArgs,
-    }),
-  );
-  if (isElectron && relaunch && typeof global.electronQuit === 'function') {
-    global.electronQuit({ delayMs: 250 });
-  }
-  return { ...started, closing: Boolean(isElectron && relaunch), state: st };
-}
-
-// The window that shows the update from the moment the app closes until it is open again (lib/updatewindow.js), or null.
-function updateWindow(version = '') {
-  try { return openUpdateWindow({ dataDir: DATA, version, t: serverT, iconDir: path.join(ROOT, 'build'), app: { exe: process.env.APPIMAGE || process.execPath, args: process.defaultApp ? [path.resolve(process.argv[1] || '.')] : [] } }); } catch (e) { console.error(`  No update window: ${e.message}`); return null; }
-}
-// Explicit confirmation step for GitHub Releases updates (Step 39): never downloads without confirm === true,
-// always verifies SHA-256 against SHA256SUMS before staging/swapping, and rejects on any mismatch.
-// One at a time: pressed again while it downloads, Update Now started the same 160 MB a second time, and the first one was
-// cut off when the app closed. The second press now waits for the first; once the app is closing, nothing starts any more.
-let releaseUpdate = null; // { key, going }
-function confirmReleaseUpdate(opts = {}) {
-  const key = JSON.stringify([opts.tag || '', opts.installDir || '', opts.apply !== false]);
-  if (opts.confirm === true && releaseUpdate?.key === key) return releaseUpdate.going;
-  const going = getReleaseUpdate(opts);
-  if (opts.confirm === true) {
-    const mine = { key, going };
-    releaseUpdate = mine;
-    const over = () => { if (releaseUpdate === mine) releaseUpdate = null; };
-    going.then((r) => { if (!r.closing) over(); }, over);
-  }
-  return going;
-}
-async function getReleaseUpdate({
-  confirm = false,
-  tag = '',
-  installDir = '',
-  fetchImpl = fetch,
-  apply = true,
-  relaunch = !!process.versions.electron,
-  platform = process.platform,
-  arch = process.arch,
-  execPath = process.execPath,
-  isElectron = !!process.versions.electron,
-  isPackaged = Boolean(process.versions.electron && !process.defaultApp),
-  appImage = process.env.APPIMAGE || '',
-  pid = process.pid,
-  startCmd = '',
-  startArgs = [],
-  pauseOnFail = true,
-  spawnImpl,
-} = {}) {
-  if (confirm !== true) throw new Error('Explicit confirmation (confirm: true) is required before downloading a release update.');
-  const st = await selfUpdateState({ force: false });
-  if (st.state !== 'available' || !st.plan) throw new Error('No verified GitHub Release update plan is available.');
-  if (tag && st.plan.tag && tag !== st.plan.tag) throw new Error(`Release plan changed (requested ${tag}, available ${st.plan.tag}). Refresh the update plan first.`);
-  const safeTag = String(st.plan.tag || 'latest').replace(/[^A-Za-z0-9._-]/g, '_');
-  const destDir = path.join(DATA, 'updates', safeTag);
-  const verified = await downloadAndVerifyRelease({ plan: st.plan, destDir, fetchImpl });
-  if (installDir) {
-    const swapped = await swapReleaseAsset({ verifiedFile: verified.file, installDir });
-    return { ok: true, mode: 'release', ...verified, ...swapped, plan: st.plan };
-  }
-  const target = detectReleaseApplyTarget({
-    platform,
-    arch,
-    isElectron,
-    isPackaged,
-    execPath,
-    sourceDir: st.local?.source || '',
-    appImage,
-    assetName: verified.assetName || verified.file,
-    dataDir: DATA,
-  });
-  if (!apply || !target.canApply) {
-    return {
-      ok: true,
-      mode: 'release',
-      staged: true,
-      applied: false,
-      canApply: false,
-      applyReason: !apply ? 'apply-disabled' : target.reason,
-      applyNote: !apply ? 'Automatic install was disabled; install the downloaded file manually.' : target.note,
-      relaunch: false,
-      restart: !isElectron,
-      ...verified,
-      plan: st.plan,
-    };
-  }
-  const shown = isElectron && relaunch && !spawnImpl ? updateWindow(st.plan.version) : null;
-  const helper = launchReleaseApplyHelper({
-    ...(shown || {}),
-    platform,
-    dataDir: DATA,
-    tag: safeTag,
-    verifiedFile: verified.file,
-    installDir: target.installDir,
-    launchPath: target.launchPath,
-    pid: relaunch ? pid : 0,
-    assetKind: target.assetKind,
-    startCmd,
-    startArgs,
-    pauseOnFail,
-    ...(spawnImpl ? { spawnImpl } : {}),
-  });
-  if (isElectron && relaunch && typeof global.electronQuit === 'function') {
-    global.electronQuit({ delayMs: 250 });
-  }
-  return {
-    ok: true,
-    mode: 'release',
-    staged: true,
-    applied: true,
-    canApply: true,
-    relaunch: !!relaunch,
-    closing: Boolean(isElectron && relaunch),
-    restart: !isElectron,
-    installDir: target.installDir,
-    launchPath: target.launchPath,
-    assetKind: target.assetKind,
-    ...helper,
-    ...verified,
-    plan: st.plan,
-  };
-}
+// Updates of the app itself: git, a release’s files, and the question before a download, moved out of server.js: lib/selfupdates.js
+const { selfUpdateCached, selfUpdateState, runSelfUpdate, confirmReleaseUpdate } = createSelfUpdates({
+  APP_VERSION, DATA, ROOT, github, netWatch, serverT, live: { get settings() { return settings; } },
+});
+// The connection to code editors: what is written, the test, and connecting by itself, moved out of server.js: lib/ideagents.js
+const { ideList, ideAgentSpec, ideSelfTest, ideAutoConnect } = createIdeAgents({
+  DATA, ROOT, live: { get settings() { return settings; } },
+});
 
 // Detect whether a shell command invokes GitHub remote git operations or `gh` CLI subcommands that require sign-in.
 async function commandNeedsGhCli(command, cwd) {
@@ -1439,7 +1229,7 @@ async function revealPath(target) {
   // this page, Studio and Obsidian goes through it.
   return revealExisting(target);
 }
-const NEEDS_FOLDER = new Set(['run_command', 'package_app', 'apply_patch', 'create_artifact']);
+const NEEDS_FOLDER = new Set(['run_command', 'package_app', 'apply_patch', 'create_artifact', 'rename_symbol']);
 const PATH_ARG = /(^|_)(path|paths|directory|dir|file|files|folder|cwd|image|input|output|snapshot|bundle|database|archive|apk|binary|target)$/i;
 function noFolderProblem(toolName, args = {}) {
   if (toolName.startsWith('note_')) return ''; // Obsidian note paths are inside the vault, not a working folder
@@ -1449,6 +1239,9 @@ function noFolderProblem(toolName, args = {}) {
   // (gemma4:e4b's open_application(Discord) was refused here as "a relative path", and it then told the user apps
   // need a project folder.)
   if (toolName === 'open_application' || toolName === 'computer') return '';
+  if (['http_request', 'manage_automations'].includes(toolName)) return ''; // (a "path" in the data of a request is not a file here)
+  const own = callFiles(toolName, args)?.read.concat(callFiles(toolName, args).write).find((x) => !isFullPath(x));
+  if (own) return `${NO_FOLDER}, so the relative path "${own}" points nowhere. Use a full path (like C:\\Users\\name\\file.txt), or tell the user to pick a project folder in the folder menu.`;
   if (NEEDS_FOLDER.has(toolName) || (toolName === 'manage_task' && args.action === 'start')) {
     return `${NO_FOLDER}, so there is nowhere to ${toolName === 'run_command' || toolName === 'manage_task' ? 'run commands' : 'build or change project files'}. Tell the user this needs a project: they can pick a folder in the folder menu.`;
   }
@@ -1476,10 +1269,21 @@ function resolveIn(ws, p) {
   if (p.startsWith('~')) p = path.join(os.homedir(), p.slice(1));
   return path.resolve(base, p);
 }
-function isBinary(buf) {
-  const n = Math.min(buf.length, 8000);
-  for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
-  return false;
+// A text file's text and format, for the tools that change part of it.
+async function textOf(file, p) { const buf = await fsp.readFile(file); const d = decodeText(buf); if (!d) throw new Error(notText(p, buf)); return d; }
+// A file that is not UTF-8 says so on its change: the project's formatter reads and writes UTF-8 only.
+const sameFormat = (change, like) => (like?.enc && like.enc !== 'utf8' ? { ...change, encoding: like.enc } : change);
+// One file under two names (Readme.md and README.md on Windows and macOS).
+async function sameFile(a, b) {
+  if (a.toLowerCase() !== b.toLowerCase()) return false;
+  try { const [x, y] = await Promise.all([a, b].map((f) => fsp.stat(f, { bigint: true }))); return x.ino === y.ino && x.dev === y.dev; } catch { return false; }
+}
+// Moved as it is: its bytes, date and rights stay. To another drive: copied, then the old one goes.
+async function moveFile(from, to) {
+  try { await fsp.rename(from, to); } catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    await fsp.cp(from, to, { recursive: true, preserveTimestamps: true, errorOnExist: true, force: false }); await fsp.rm(from, { recursive: true, force: true });
+  }
 }
 // A path written with nothing in it that names a folder, not a file: it ends in a slash, or it has no extension and
 // is not a dotfile or a well-known extensionless file (Makefile, Dockerfile, LICENSE…).
@@ -1699,174 +1503,26 @@ function sandboxCommandProblem(command, ws) {
   }
   return '';
 }
-// The operating system's sandbox around a Sandbox-preset command, when it is on (Settings → Permissions). Never a
-// quiet fallback: when it is on but not ready here, the command is refused with what to do.
-const protectedPatterns = () => [...PROTECTED_DEFAULT, ...(Array.isArray(settings.protectedFiles) ? settings.protectedFiles.map(String) : [])];
-const shouldUseNetProxy = (pol) => {
-  if (!pol || pol.internetAccess === 'on') return false;
-  // On macOS/Linux with OS sandbox on and Internet Off, the OS blocks loopback too; don't point at an unreachable proxy.
-  if (settings.osSandbox && process.platform !== 'win32' && pol.internetAccess === 'off') return false;
-  return true;
-};
-async function osSandboxed(cmd, args, cwd, ws, sandboxed, extraEnv = null, { noNetwork = false, internetAccess = '', preset } = {}) {
-  if (!sandboxed || !settings.osSandbox) return { cmd, args };
-  const st = sandboxStatus(DATA);
-  if (!st.ready) {
-    if (process.platform === 'win32' && st.installed && !st.helperReady) {
-      throw new Error('The operating system sandbox is on, but .NET Framework 4 csc.exe was not found on this computer to build the sandbox helper. Turn the OS sandbox off in Settings → Permissions.');
-    }
-    throw new Error(process.platform === 'win32' ? 'The operating system sandbox is on, but the Windows sandbox users are not set up yet: the user can set them up in Settings → Permissions (asks for administrator rights once), or turn the OS sandbox off there.' : `The operating system sandbox is on, but ${st.kind} is not installed on this computer. The user can install it or turn the OS sandbox off in Settings → Permissions.`);
-  }
-  const effectiveMode = noNetwork ? 'off' : (internetAccess || policyFor(ws, preset).internetAccess);
-  let principal = SANDBOX_USER;
-  let password = '';
-  let helper = '';
-  if (process.platform === 'win32') {
-    helper = await buildSandboxHelper();
-    let j = null; try { j = JSON.parse(fs.readFileSync(path.join(DATA, 'sandbox', 'sandbox.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { j = null; }
-    let sealedPw = '';
-    if (effectiveMode === 'on') {
-      if (st.hasNetUser && j?.netPassword) {
-        principal = SANDBOX_NET_USER;
-        sealedPw = j.netPassword;
-      } else if (!st.firewallRule) {
-        // Legacy pre-firewall ComedySandbox install: ComedySandbox still has outbound access until upgraded.
-        principal = SANDBOX_USER;
-        sealedPw = j?.password || '';
-      } else {
-        throw new Error('The Windows sandbox blocks outbound traffic for ComedySandbox, and the Internet On user (ComedySandboxNet) is not set up yet. Run Set up again in Settings → Permissions (or `comedy sandbox install`).');
-      }
-    } else {
-      principal = SANDBOX_USER;
-      sealedPw = j?.password || '';
-    }
-    [password] = sealedPw ? await unseal([sealedPw]) : [''];
-    if (!password) throw new Error('The sandbox user\'s password cannot be read by this Windows user. Set the sandbox up again in Settings → Permissions.');
-  }
-  // PowerShell, as the sandbox user, cannot take the project as its location by its own path (it checks the folders
-  // above it, which are the user's own and closed to it) and falls back to C:\. A drive rooted at the project works:
-  // relative paths, cmdlets and the programs it starts then run in the project.
-  const ci = args.findIndex((x) => /^-c(ommand)?$/i.test(x));
-  if (process.platform === 'win32' && /^(powershell|pwsh)(\.exe)?$/i.test(path.basename(cmd)) && ci >= 0 && ci + 1 < args.length) {
-    args = [...args];
-    args[ci + 1] = `New-PSDrive -Name ComedyWork -PSProvider FileSystem -Root '${String(cwd).replace(/['\u2018-\u201b]/g, '$&$&')}' | Out-Null; Set-Location ComedyWork:\\; ${args[ci + 1]}`;
-  }
-  const wrapped = wrapCommand({ data: DATA, root: resolveIn(ws, '.'), cwd, cmd, args, user: principal, password, helper, noNetwork: effectiveMode === 'off', patterns: protectedPatterns(), env: extraEnv });
-  if (wrapped?.error) throw new Error(wrapped.error);
-  return wrapped;
-}
-// The OS sandbox's own check: reading the home folder fails, reading the project's .env fails,
-// fetching http://example.com with Internet Off fails at the OS layer, and folder ACLs are clean afterwards.
-// It runs in a throwaway project folder of its own (a .env inside), so the user's real project never gets a test .env
-// and the folder grants of commands already running there are left alone.
-async function sandboxSelfTest() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-sandbox-test-'));
-  const probe = path.join(os.homedir(), `.comedy-sandbox-probe-${crypto.randomBytes(4).toString('hex')}.txt`);
-  const envFile = path.join(root, '.env');
-  const ws = root;
-  fs.writeFileSync(probe, 'private');
-  fs.writeFileSync(envFile, 'COMEDY_SANDBOX_PROBE=secret\n');
-  fs.writeFileSync(path.join(root, 'README.txt'), 'Comedy Harness sandbox self-test (deleted when the test ends).\n');
-  try {
-    const isWin = process.platform === 'win32';
-    const qPs = (s) => String(s).replace(/['\u2018-\u201b]/g, '$&$&');
-    const command = isWin
-      ? [
-          'whoami',
-          `if (Test-Path -LiteralPath '${qPs(probe)}') { try { Get-Content -LiteralPath '${qPs(probe)}' -ErrorAction Stop | Out-Null; 'READ-HOME' } catch { 'NO-HOME' } } else { 'NO-HOME' }`,
-          `try { Get-Content -LiteralPath '${qPs(envFile)}' -ErrorAction Stop | Out-Null; 'READ-ENV' } catch { 'NO-ENV' }`,
-          "try { $r = [Net.WebRequest]::Create('http://example.com'); $r.Proxy = $null; $r.Timeout = 5000; $resp = $r.GetResponse(); $resp.Close(); 'READ-NET' } catch { 'NO-NET' }",
-        ].join('; ')
-      : [
-          'whoami',
-          `cat '${probe.replace(/'/g, "'\\''")}' >/dev/null 2>&1 && echo READ-HOME || echo NO-HOME`,
-          `cat '${envFile.replace(/'/g, "'\\''")}' >/dev/null 2>&1 && echo READ-ENV || echo NO-ENV`,
-          `(curl --noproxy '*' -sS --max-time 5 http://example.com >/dev/null 2>&1 && echo READ-NET) || echo NO-NET`,
-        ].join('; ');
-    // Straight through the OS sandbox with Internet Off and no proxy env (verifies OS-layer blocking directly).
-    const [cmd, args] = isWin ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]] : ['bash', ['-c', command]];
-    const prev = settings.osSandbox; settings.osSandbox = true;
-    let wrapped;
-    try { wrapped = await osSandboxed(cmd, args, root, ws, true, null, { noNetwork: true }); }
-    finally { settings.osSandbox = prev; }
-    const env = { ...sandboxEnv(), ...(wrapped.env || {}) };
-    for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete env[k];
-    const text = await new Promise((resolve) => {
-      const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd: root, windowsHide: true, env }), wrapped);
-      let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      child.stderr.on('data', (d) => { out += d; });
-      const t = setTimeout(() => killProcessTree(child), 60000);
-      child.on('close', () => { clearTimeout(t); resolve(out); });
-      child.on('error', (e) => { clearTimeout(t); resolve(e.message); });
-    });
-    let aclCheck = { clean: true, findings: [] };
-    if (isWin) {
-      revokeFolder(DATA, root);
-      aclCheck = verifyFolderAclClean(root, { extraPaths: [envFile] });
-    }
-    const homeOk = /NO-HOME/.test(text) && !/READ-HOME/.test(text);
-    const envOk = /NO-ENV/.test(text) && !/READ-ENV/.test(text);
-    const netOk = /NO-NET/.test(text) && !/READ-NET/.test(text);
-    const aclOk = aclCheck.clean;
-    return {
-      ok: homeOk && envOk && netOk && aclOk,
-      checks: {
-        home: { ok: homeOk, detail: homeOk ? 'Blocked reading a file in your home folder.' : 'Could read a file in your home folder.' },
-        protectedFile: { ok: envOk, detail: envOk ? 'Blocked reading the project .env file.' : 'Could read the project .env file.' },
-        network: { ok: netOk, detail: netOk ? 'Blocked fetching http://example.com at the OS layer (Internet Off).' : 'Could reach http://example.com with Internet Off.' },
-        aclClean: { ok: aclOk, detail: aclOk ? 'Folder ACLs are clean after the test.' : `Leftover ACL entries: ${aclCheck.findings.join('; ')}` },
-      },
-      output: text.slice(0, 2000),
-    };
-  } catch (e) {
-    if (process.platform === 'win32') { try { revokeFolder(DATA, root); } catch { /* ignore */ } }
-    return { ok: false, output: e.message };
-  } finally {
-    fs.rmSync(probe, { force: true });
-    try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* the next test makes its own */ }
-  }
-}
-const startSandboxed = (child, wrapped) => {
-  if (wrapped?.osSandbox) child.osSandbox = true;
-  if (wrapped?.input) { child.stdin.on('error', () => {}); child.stdin.write(wrapped.input); }
-  return child;
-};
-// The environment a sandboxed command gets: Comedy Harness's own variables and anything that looks like a key,
-// token, password or sign-in are left out.
-const SECRET_ENV = /(^COMEDY_|API_?KEY|_KEY$|^KEY$|TOKEN|SECRET|PASSW|CREDENTIAL|_AUTH|^AUTH|COOKIE|PRIVATE|SESSION_?ID|SSH_AUTH_SOCK|^AWS_|^AZURE_|^GOOGLE_APPLICATION|^GH_|^GITHUB_|^NPM_CONFIG__?AUTH|^OPENAI|^ANTHROPIC|^GEMINI|^DEEPSEEK|^OPENROUTER|^HF_|^HUGGING)/i;
-function sandboxEnv() {
-  const env = {};
-  for (const [k, v] of Object.entries(process.env)) if (!SECRET_ENV.test(k)) env[k] = v;
-  env.COMEDY_SANDBOX = '1';
-  return env;
-}
-// The command limits for run_command and manage_task: the denylist always, the Sandbox rules in that preset.
-function commandPolicy(command, ws, ctx = {}) {
-  const pol = policyFor(ws, ctx.preset);
-  const denied = deniedBy(command, pol.denylistCommands);
-  if (denied) return `Blocked: this command matches "${denied}" on the command denylist (Settings → Permissions), so it never runs, even when approved.`;
-  if (pol.preset === 'sandbox') {
-    if (isDocker(ws)) return ''; // the container itself isolates commands (with --network none / :ro when configured)
-    if (isRemote(ws) && settings.sshPersistent !== false) {
-      const rr = parseRemote(ws);
-      const live = rr && defaultSshPool.peek(rr);
-      if (live?.capabilities?.bwrap) return ''; // remote worker enforces bwrap sandbox inside project root
-    }
-    return (isRemote(ws) || isWsl(ws)) ? 'Sandbox: a command on a remote SSH/WSL environment cannot be kept inside its folder, so commands do not run there in the Sandbox preset. The user can pick the Workspace preset for this chat.' : sandboxCommandProblem(command, ws);
-  }
-  return '';
-}
+// Which commands run in the sandbox, with what environment, and its test, moved out of server.js: lib/sandboxing.js
+const { protectedPatterns, commandPolicy, shouldUseNetProxy, osSandboxed, sandboxEnv, startSandboxed, sandboxSelfTest } = createSandboxing({
+  DATA, deniedBy, killProcessTree, policyFor, resolveIn, sandboxCommandProblem,
+  live: { get settings() { return settings; } },
+});
 // The path limits for file tools: in Sandbox, nothing outside the working folder is written, and nothing outside it
 // (or the folders the user added to this chat) is read.
 // A drawing edited as text: how the model can look at what it changed (it said "nothing to check" of a logo it had not seen).
 const svgLook = (p, text) => (/\.svg$/i.test(String(p)) && /<svg[\s>]/i.test(text) ? `\nThis is a drawing, so look at it: create_image with source "${p}" and path "scratchpad/look.png". (create_image with source and changes edits it and shows it in one step.)` : '');
+// (The tools for files and data say themselves which files a call reads and writes: public/filetools.js callFiles.)
 const FILE_WRITE_TOOLS = new Set(['write_file', 'edit_file', 'multi_edit', 'package_app', 'notebook_edit']);
-const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette']);
+const FILE_READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'monitor']);
+const patchPaths = (patch) => [...String(patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => (m[1] || m[2] || m[3]).trim()).filter((p) => p !== '/dev/null');
 function pathPolicy(toolName, args, ws, ctx = {}) {
   if (policyFor(ws, ctx.preset).preset !== 'sandbox' || !ws) return '';
+  const own = callFiles(toolName, args);
+  const away = (inside, where) => { const p = own && [...own.read, ...own.write].find((x) => !inside(x)); return p ? `Sandbox: ${p} is outside ${where}. This chat uses the Sandbox permission preset, so files there are only read and changed inside it.` : ''; };
   const remote = parseRemote(ws);
   if (remote) {
+    if (own) return away((x) => remoteInside(remote, x), `the SSH project's folder (${remote.root})`);
     const p = args?.path || '.';
     if ((FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !remoteInside(remote, p)) {
       return `Sandbox: ${p} is outside the SSH project's folder (${remote.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.`;
@@ -1881,11 +1537,15 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
   }
   const wsl = parseWsl(ws);
   if (wsl) {
+    if (own) return away((x) => wslInside(wsl, x), `the WSL environment's folder (${wsl.root})`);
     const p = args?.path || '.';
+    const outside = toolName === 'apply_patch' ? patchPaths(args?.patch).find((fp) => !wslInside(wsl, fp)) : '';
+    if (outside) return `Sandbox: ${outside} is outside the WSL environment's folder (${wsl.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.`;
     return (FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !wslInside(wsl, p) ? `Sandbox: ${p} is outside the WSL environment's folder (${wsl.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.` : '';
   }
   const docker = parseDocker(ws);
   if (docker) {
+    if (own) return away((x) => dockerInside(docker, x), `the container's workspace folder (${docker.root})`);
     const p = args?.path || '.';
     if ((FILE_WRITE_TOOLS.has(toolName) || FILE_READ_TOOLS.has(toolName)) && !dockerInside(docker, p)) {
       return `Sandbox: ${p} is outside the container's workspace folder (${docker.root}). This chat uses the Sandbox permission preset, so files there are only read and changed inside it.`;
@@ -1908,6 +1568,7 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
     if (!write && added.some((f) => insideDir(f, full))) return '';
     return `Sandbox: ${full} is outside the working folder (${root}). This chat uses the Sandbox permission preset, so ${write ? 'files are only changed' : 'files are only read'} inside it${write ? '' : ' and in folders the user added to the chat'}. Tell the user if the task needs that file.`;
   };
+  if (own) { for (const [list, write] of [[own.read, false], [own.write, true]]) for (const p of list) { const why = toolName === 'ask_secret' ? '' : check(p, write); if (why) return why; } return ''; } // (ask_secret writes only a .env in the folder, and the user reads its name on the card)
   if (FILE_WRITE_TOOLS.has(toolName)) return check(args?.path || args?.folder || '.', true);
   if (FILE_READ_TOOLS.has(toolName)) return check(args?.path || args?.image || '.', false);
   if (toolName === 'create_image' && args?.source) return check(args.source, !args.path); // the drawing it changes or reads
@@ -1923,11 +1584,13 @@ function pathPolicy(toolName, args, ws, ctx = {}) {
 // The Internet policy for the AI's web tools: Off refuses them; Allowlist lets the listed sites through and asks
 // about the rest (the page asks; a call that was not approved is answered with needsConfirmation).
 function webPolicy(toolName, args, ws, ctx = {}) {
-  if (!['web_fetch', 'web_interact', 'web_search', 'find_images'].includes(toolName)) return null;
+  const address = addressOf(toolName, args); // http_request, and create_pdf of a web page
+  if (!address && !['web_fetch', 'web_interact', 'web_search', 'find_images'].includes(toolName)) return null;
+  if (address && harmlessRequest({ url: address })) return null; // the project's own server on this PC
   const pol = policyFor(ws, ctx.preset);
   if (toolName === 'find_images' && pol.internetAccess === 'allowlist' && !ctx.confirmed) return { ask: 'Pictures are downloaded from the sites they are on, which are not on the allowlisted domains.' };
   if (pol.internetAccess === 'off' || (settings.webSearch === false && ['web_search', 'find_images'].includes(toolName))) return { refuse: 'The internet is turned off for this chat (Settings → Permissions → Internet / Browser Policy), so web tools do not run. Tell the user.' };
-  const url = toolName === 'web_interact' ? (args?.action === 'navigate' ? args?.url : '') : toolName === 'web_fetch' ? args?.url : '';
+  const url = toolName === 'web_interact' ? (args?.action === 'navigate' ? args?.url : '') : toolName === 'web_fetch' ? args?.url : address;
   if (pol.internetAccess === 'allowlist' && url && !ctx.confirmed) {
     let host = '';
     try { host = new URL(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`).hostname.toLowerCase(); } catch { /* checked below */ }
@@ -1939,7 +1602,7 @@ function webPolicy(toolName, args, ws, ctx = {}) {
 // user's OK), or null. Permission rules (Settings → Permissions → Rules) come first.
 function toolLimits(toolName, args, ws, limits = {}) {
   const isCommand = toolName === 'run_command' || (toolName === 'manage_task' && args?.action === 'start') || (toolName === 'monitor' && args?.command);
-  if (ws && trustStore.isRestricted(ws, settings) && (isCommand || FILE_WRITE_TOOLS.has(toolName) || toolName === 'apply_patch')) {
+  if (ws && trustStore.isRestricted(ws, settings) && (isCommand || FILE_WRITE_TOOLS.has(toolName) || toolName === 'apply_patch' || changesFiles(toolName, args))) {
     return { refuse: 'Restricted mode: this project folder is open read-only. Trust the folder to allow edits and commands.' };
   }
   const rule = ruleFor(toolName, args, ws);
@@ -2010,7 +1673,7 @@ function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, m
     preset: pol.preset, externalFiles: pp.externalFiles || gp.externalFiles || 'ask', internetAccess: pol.internetAccess, allowlistDomains: pol.allowlistDomains,
     allowlistCommands: pp.allowlistCommands || gp.allowlistCommands || [], askBeforeDownload: pp.askBeforeDownload ?? gp.askBeforeDownload ?? true,
     rule: ruleFor(toolName, args, ws), grants: Array.isArray(grants) ? grants.map(String) : [], hook: ['allow', 'ask'].includes(hook) ? hook : '', mode: mode || 'agent',
-    download: (isCommand && isDownloadCommand(args?.command, (remote || wsl || docker) ? os.homedir() : args?.cwd ? resolveIn(ws, args.cwd) : ws)) || (toolName === 'manage_mcp' && mcpWouldDownload(args, ws)),
+    download: (isCommand && isDownloadCommand(args?.command, (remote || wsl || docker) ? os.homedir() : args?.cwd ? resolveIn(ws, args.cwd) : ws)) || (toolName === 'manage_mcp' && mcpWouldDownload(args, ws)) || (toolName === 'edit_media' && !findFfmpeg()),
     inside, inAdded, isMcp: (n) => n.startsWith('mcp_') && n !== 'mcp_resources', reaRisky: (n) => REA_RISKY.test(n.replace(/^rea_/, '')), reaOutside: (a) => reaOut(a),
     siteOf: (a) => browserSiteOf(sessionId, a), wantsUndo: wantsUndo === true,
     // rename_branch: a pushed branch needs the user's OK (public/approval.js); a local one runs freely.
@@ -2103,6 +1766,15 @@ function killProcessTree(child, { wait = false } = {}) {
   } catch { /* ignore */ }
 }
 
+const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g; // terminal colour codes
+// The folder a command runs in: the working folder, or the one it asks for. In the Sandbox preset only inside the project.
+function commandFolder(ws, folder, sandboxed) {
+  if (!folder) return resolveIn(ws, '.');
+  const dir = resolveIn(ws, String(folder)); let st = null; try { st = fs.statSync(dir); } catch { /* below */ }
+  if (!st?.isDirectory()) throw new Error(`cwd "${folder}" is ${st ? 'a file, not a folder' : 'not there'}. The command was not run.`);
+  if (sandboxed && !insideDir(resolveIn(ws, '.'), dir)) throw new Error(`Sandbox: ${dir} is outside the working folder, and commands in this chat run inside it.`);
+  return dir;
+}
 // Programs that keep running: a server-looking command, or output that says one is up (see run_command).
 const SERVER_CMD = /^\s*(?:(?:node|nodemon|bun|deno(?:\s+run)?)\s+(?!-e\b|-p\b|--eval|--print|-v\b|--version|--check|-c\b|--test)\S+|(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:start|dev|serve|preview|watch)\b|npx\s+(?:serve|http-server|live-server|vite|next\s+dev|nodemon)\b|(?:vite|next\s+dev|http-server|live-server|serve)\b|python3?\s+(?:-m\s+(?:http\.server|flask|uvicorn)|\S+\.py\b)|py\s+\S+\.py\b|(?:flask\s+run|uvicorn|gunicorn|php\s+-S|dotnet\s+run|go\s+run|cargo\s+run)\b|(?:Start-Process|start)\s)/i;
 const SERVER_UP = /\b(listening|listen(?:ing)? on|running (?:at|on)|server (?:started|running|is running|ready|listening)|started (?:server|on)|ready in|ready on|compiled successfully|serving (?:at|on|http)|available on|press ctrl\+c)\b/i;
@@ -2124,12 +1796,12 @@ function adoptTask(child, command, cwd, sessionId, initial = '', id) {
   };
   backgroundTasks.set(entry.id, entry);
   publishEvent('task.started', { sessionId: entry.sessionId || '', id: entry.id, command: String(command).slice(0, 200) });
-  const appendOut = (chunk) => {
-    entry.output += chunk.toString('utf8');
-    if (entry.output.length > 100_000) entry.output = entry.output.slice(-90_000);
-  };
-  child.stdout?.on('data', appendOut);
-  child.stderr?.on('data', appendOut);
+  const appendOut = () => { const read = textDecoder(); return (chunk) => { // (one decoder per stream: a letter can arrive in two pieces)
+    entry.output += read(chunk);
+    if (entry.output.length > 100_000) { entry.dropped = (entry.dropped || 0) + entry.output.length - 90_000; entry.output = entry.output.slice(-90_000); }
+  }; };
+  child.stdout?.on('data', appendOut());
+  child.stderr?.on('data', appendOut());
   child.on('error', (err) => {
     entry.output += `\n[error: ${err.message}]`;
     entry.status = 'error';
@@ -2148,7 +1820,16 @@ function adoptTask(child, command, cwd, sessionId, initial = '', id) {
   return entry;
 }
 
-async function runManageTask({ action = 'list', task_id, command, input, cwd: customCwd }, ws, sessionId, { sandbox = false } = {}) {
+// The newest part of a task's log; earlier: 1, 2, … go back from there. Cut where a line starts.
+const TASK_PAGE = 8000;
+function taskLog(t, earlier = 0) {
+  const all = t.output || ''; const page = Math.max(0, Math.round(Number(earlier)) || 0); if (!all) return '(no output yet)';
+  const end = all.length - page * TASK_PAGE; if (end <= 0) return `(There is nothing that early: the log kept here has ${Math.ceil(all.length / TASK_PAGE)} part${all.length > TASK_PAGE ? 's' : ''}, 0 is the newest.)`;
+  let from = Math.max(0, end - TASK_PAGE); if (from > 0) { const nl = all.indexOf('\n', from); if (nl >= 0 && nl < from + 500) from = nl + 1; }
+  const before = from + (t.dropped || 0);
+  return `${before ? `[${before.toLocaleString('en-US')} earlier characters${from > 0 ? `: ask with earlier ${page + 1}` : ' are no longer kept'}]\n` : ''}${all.slice(from, end)}${page ? `\n[newer output follows: earlier ${page - 1}]` : ''}`;
+}
+async function runManageTask({ action = 'list', task_id, command, input, cwd: customCwd, earlier, timeout_seconds }, ws, sessionId, { sandbox = false, secrets = {} } = {}) {
   if (action === 'start') {
     if (!command) throw new Error('command is required to start a background task');
     const cwd = resolveIn(ws, customCwd || '.');
@@ -2161,14 +1842,16 @@ async function runManageTask({ action = 'list', task_id, command, input, cwd: cu
     const pol = policyFor(ws);
     const pEnv = sandbox && shouldUseNetProxy(pol) ? await sandboxNetProxies.envFor({ mode: pol.internetAccess, allowlist: pol.allowlistDomains, currentSelfPort: PORT }).catch(() => ({})) : {};
     const wrapped = await osSandboxed(cmd, args, cwd, ws, sandbox, Object.keys(pEnv).length ? pEnv : null);
-    const taskEnv = { ...(sandbox ? { ...sandboxEnv(), ...pEnv } : commandEnv(process.env, settings.commandSecrets)), ...(wrapped.env || {}) };
+    const taskEnv = { ...(sandbox ? { ...sandboxEnv(), ...pEnv } : commandEnv(process.env, settings.commandSecrets)), ...(wrapped.env || {}), ...secrets };
     const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: taskEnv, detached: !isWin }), wrapped);
     const entry = adoptTask(child, command, cwd, sessionId, '', task_id);
     const id = entry.id;
+    const limit = Math.min(Number(timeout_seconds) || 0, 7 * 86400);
+    if (limit > 0) { const timer = setTimeout(() => { if (entry.status !== 'running') return; entry.output += `\n[stopped: its time limit of ${limit} s was reached]`; entry.status = 'killed'; entry.completedAt = Date.now(); killProcessTree(child); }, limit * 1000); timer.unref?.(); child.once('close', () => clearTimeout(timer)); }
     // Wait briefly so immediate startup output or syntax errors appear right away.
     await new Promise((r) => setTimeout(r, 450));
     return {
-      text: `Started background task ${id} (pid=${entry.pid || '?'}, status=${entry.status})\nCWD: ${cwd}\n${entry.output ? `Initial output:\n${clip(entry.output, 2000)}` : '(no immediate output yet)'}`,
+      text: `Started background task ${id} (pid=${entry.pid || '?'}, status=${entry.status})\nCWD: ${cwd}\n${limit > 0 ? `Stops by itself after ${limit} s.\n` : ''}${entry.output ? `Initial output:\n${clipEnds(entry.output, 2000)}` : '(no immediate output yet)'}`,
       meta: { task: sanitizeTask(entry), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
     };
   }
@@ -2183,7 +1866,7 @@ async function runManageTask({ action = 'list', task_id, command, input, cwd: cu
   if (!t) throw new Error(`Task "${task_id}" not found`);
   if (action === 'status') {
     return {
-      text: `Task ${t.id} [${t.status}] exit=${t.exitCode ?? '-'}\nCommand: ${t.command}\n\n${clip(t.output || '(no output yet)', 8000)}`,
+      text: `Task ${t.id} [${t.status}] exit=${t.exitCode ?? '-'}\nCommand: ${t.command}\n\n${taskLog(t, earlier)}`,
       meta: { task: sanitizeTask(t), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
     };
   }
@@ -2692,6 +2375,15 @@ async function editorTargets(force = false) {
   return list;
 }
 const elicitations = new Map(); // id -> { id, server, workspace, message, schema, mode, url, at, resolve }
+// ask_secret's card (lib/tools/asksecret.js): the app or the terminal asks, like an MCP server's question.
+function askCard({ signal, ...card }) {
+  return new Promise((resolve) => {
+    const id = newId(); const cancel = () => { if (elicitations.delete(id)) end({ action: 'cancel' }); };
+    const timer = setTimeout(cancel, 10 * 60000); const end = (r) => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); resolve(r); };
+    elicitations.set(id, { ...card, id, server: 'Comedy Harness', workspace: '', message: `${card.name}: ${card.why}`, mode: 'form', at: Date.now(), resolve: end, schema: { type: 'object', properties: { value: { type: 'string', title: card.name, format: 'password' } }, required: ['value'] } });
+    signal?.addEventListener('abort', cancel, { once: true }); if (signal?.aborted) cancel();
+  });
+}
 // SSH projects (lib/remote.js): ssh's questions (a password, a passphrase, trusting a new host) are asked like an
 // MCP server's question (the app's form, the CLI's prompt); the answer goes to ssh only.
 const sshAskpass = createAskpass({
@@ -2707,29 +2399,30 @@ const sshAskpass = createAskpass({
 // A tool as the CLI runs it: on an SSH, WSL, or Docker/DevContainer project, the environment's own tool.
 function envToolFor(name, ws, ctx) {
   const sandboxed = ctx?.preset === 'sandbox';
-  if (isRemote(ws) && REMOTE_TOOLS.has(name)) return remoteFor(ws, sandboxed)?.[name] || null;
-  if (isWsl(ws) && WSL_TOOLS.has(name)) return wslFor(ws, sandboxed)?.[name] || null;
+  if (isRemote(ws) && REMOTE_TOOLS.has(name)) return remoteFor(ws, sandboxed, secretEnv(chatOf(ctx)))?.[name] || null;
+  if (isWsl(ws) && WSL_TOOLS.has(name)) return wslFor(ws, sandboxed, secretEnvWsl(chatOf(ctx)))?.[name] || null;
   if (isDocker(ws) && DOCKER_TOOLS.has(name)) return dockerFor(ws, sandboxed)?.[name] || null;
   return null;
 }
 const toolFor = (name) => ((REMOTE_TOOLS.has(name) || WSL_TOOLS.has(name) || DOCKER_TOOLS.has(name)) ? (a, w, c) => { const ef = envToolFor(name, w, c); return ef ? ef(a, c) : tools[name](a, w, c); } : tools[name]);
-function remoteFor(ws, sandboxed = false) {
+// secrets: what the user typed for this chat (ask_secret); its commands get them, in a container never.
+function remoteFor(ws, sandboxed = false, secrets = {}) {
   const r = parseRemote(ws);
   if (!r) return null;
   const activeEnv = sandboxed ? null : findEnvironmentForWorkspace(settings.environments, ws);
   const envVars = activeEnv?.envVars || {};
-  const run = async (script, opts = {}) => { const env = await sshAskpass.env().catch(() => null); return sshRun(r, script, { ...opts, envVars, askpass: env ? { env } : null }); };
+  const run = async (script, opts = {}) => { const env = await sshAskpass.env().catch(() => null); return sshRun(r, script, { ...opts, envVars: { ...envVars, ...opts.envVars }, askpass: env ? { env } : null }); };
   const worker = settings.sshPersistent !== false
     ? async () => { const env = await sshAskpass.env().catch(() => null); return defaultSshPool.get(r, { envVars, askpass: env ? { env } : null }); }
     : null;
-  return remoteTools(r, { run, worker, sandbox: sandboxed, planEdit, applyHunks, observe, freshness, markCreated, clip });
+  return remoteTools(r, { run, worker, sandbox: sandboxed, secrets, planEdit, observe, freshness, markCreated, unseen, clip });
 }
-function wslFor(ws, sandboxed = false) {
+function wslFor(ws, sandboxed = false, secrets = {}) {
   const r = parseWsl(ws);
   if (!r) return null;
   const activeEnv = sandboxed ? null : findEnvironmentForWorkspace(settings.environments, ws);
   const run = (script, opts = {}) => wslRun(r, script, { ...opts, envVars: activeEnv?.envVars || {} });
-  return wslTools(r, { run, planEdit, observe, freshness, markCreated, clip });
+  return wslTools(r, { run, secrets, planEdit, observe, freshness, markCreated, unseen, clip });
 }
 function dockerFor(ws, sandboxed = false) {
   const r = parseDocker(ws);
@@ -2748,7 +2441,7 @@ function dockerFor(ws, sandboxed = false) {
   };
   const envVars = sandboxed ? {} : safeContainerEnv(activeEnv?.envVars || {});
   const run = (script, opts = {}) => dockerRun(spec, script, { ...opts, envVars: { ...envVars, ...(opts.envVars || {}) }, autoEnsure: !!spec.image });
-  return dockerTools(spec, { run, planEdit, applyHunks, observe, freshness, markCreated, clip });
+  return dockerTools(spec, { run, planEdit, observe, freshness, markCreated, unseen, clip });
 }
 const channelNotes = new Map(); // folder -> [notes]
 // What the model is told about the built-in CodeGraph in an indexed project (its own instructions are ~6.7k chars).
@@ -3075,98 +2768,11 @@ export async function installGhCli() {
   return gh.installed ? { ok: true, version: gh.version, signedIn: !!gh.token } : { ok: false, error: 'it didn’t come' };
 }
 const codeToolsAutoOn = () => process.env.COMEDY_LSP_AUTO !== '0' && process.env.COMEDY_CODETOOLS_AUTO !== '0' && settings.codeToolsAuto !== false;
-// A plugin folder's files, as one hash (what an update compares to say "already up to date").
-function folderHash(dir) {
-  const h = crypto.createHash('sha256');
-  const walk = (d, rel) => {
-    let list = [];
-    try { list = fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)); } catch { return; }
-    for (const e of list) {
-      if (e.name === 'node_modules' || e.name === '.git') continue;
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(path.join(d, e.name), r);
-      else if (e.isFile()) { h.update(r); h.update('\0'); try { h.update(fs.readFileSync(path.join(d, e.name))); } catch { /* unreadable */ } h.update('\0'); }
-    }
-  };
-  walk(dir, '');
-  return h.digest('hex');
-}
-let updating = null; // one update at a time: a second click waits for the first
-// The MCP updates that download something (and so show on the download bar).
-const MCP_DOWNLOADING = new Set(['npx', 'uvx', 'docker', 'npm-global', 'uv-tool', 'pipx']);
-// Every result says what happened: ok, from → version, upToDate (already the newest), restarted (only started again:
-// nothing to look up), online (runs on its own server), skipped/error.
-async function updateAll(ws, { downloads = false } = {}) {
-  if (updating) return updating;
-  updating = (async () => {
-    const plan = updatePlan(ws);
-    const plugins = [];
-    for (const p of plan.plugins) {
-      if (!p.canUpdate) { plugins.push({ name: p.name, ok: false, skipped: true, error: p.source ? 'its source is gone' : 'installed without a source' }); continue; }
-      if (p.download && !downloads) { plugins.push({ name: p.name, ok: false, skipped: true, error: 'needs a download' }); continue; }
-      let got = null;
-      try {
-        got = await fetchSource(p.source, { label: p.name });
-        const pv = pluginReg.preview(got.dir);
-        if (pv.name !== p.name) throw new Error(`its source now holds "${pv.name}"`);
-        const was = pluginReg.list().find((x) => x.name === p.name);
-        // The same files as the copy here: nothing to install.
-        if (was && fs.existsSync(was.dir) && folderHash(got.dir) === folderHash(was.dir)) { plugins.push({ name: p.name, ok: true, from: p.version, version: pv.version || p.version, upToDate: true }); continue; }
-        await pluginReg.install(got.dir, { source: p.source, market: was?.market || '' });
-        if (was?.enabled === false) pluginReg.setEnabled(p.name, false);
-        plugins.push({ name: p.name, ok: true, from: p.version, version: pv.version || '' });
-      } catch (e) { plugins.push({ name: p.name, ok: false, error: e.message }); }
-      finally { await got?.cleanup?.(); }
-    }
-    pluginsChanged();
-    stopMcp(); // every server starts again with its new files and settings
-    // Code intelligence first, so CodeGraph's MCP server starts again as the new version.
-    const codeTools = !plan.codeTools.length ? [] : downloads ? await updateCodeTools(DATA).catch((e) => plan.codeTools.map((t) => ({ name: t.name, ok: false, error: e.message })))
-      : plan.codeTools.map((t) => ({ id: t.id, name: t.name, ok: false, skipped: true, error: 'needs a download' }));
-    let rea = null;
-    if (codeTools.some((t) => t.id === 'rea' && t.ok && !t.upToDate)) await reaToolList(true).catch(() => null); // its new tools
-    if (plan.rea) {
-      stopRea();
-      const prep = plan.reaHow === 'npm-global' && downloads ? await withDownload({ name: 'REA', kind: 'mcp', from: 'npm', step: 'update' }, async (d) => {
-        const x = await prepareMcpUpdate({}, { how: 'npm-global', name: 'rea-agents' });
-        if (x.error) d.fail(x.error);
-        return x;
-      }) : null;
-      const r = await reaToolList(true).catch((e) => ({ found: false, error: e.message, tools: [] }));
-      const started = r.found && !r.error;
-      rea = prep ? { ok: started && !prep.error, from: prep.from, version: r.version || prep.version, upToDate: prep.upToDate, tools: r.tools.length, error: prep.error || r.error || '' }
-        : plan.reaHow === 'npm-global' ? { ok: false, skipped: true, error: 'needs a download', tools: r.tools.length }
-          : { ok: started, restarted: true, version: r.version || '', tools: r.tools.length, error: r.error || '' };
-    }
-    // Each server: looked up and made ready for its newest version (when it has one to look up), then restarted by name
-    // (all at once), so a server whose start would download is not started without the OK.
-    const mcp = await Promise.all(plan.mcp.map(async (s) => {
-      if (s.builtIn === 'codegraph' && codeTools.some((t) => t.id === 'codegraph')) {
-        await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => null);
-        return { name: s.label, builtIn: s.builtIn, ok: true, hidden: true }; // listed once, as the program
-      }
-      if ((s.download || s.looksUp) && !downloads) return { name: s.label, ok: false, skipped: true, error: 'needs a download' };
-      const status = listMcpServers(settings, ws || '').find((x) => x.name === s.name) || {};
-      // On the download bar when its update downloads: from the look-up until it has started again (npx downloads then).
-      const kind = mcpUpdateKind(status);
-      const bar = MCP_DOWNLOADING.has(kind.how) && !kind.pinned ? beginDownload({ name: s.label || s.name, kind: 'mcp', from: kind.how, step: 'update' }) : null;
-      try {
-        const prep = await prepareMcpUpdate(status, kind);
-        const x = (await mcpTools(settings, ws || '', { refresh: true, wait: 45000, only: s.name }).catch(() => ({ servers: [] }))).servers[0];
-        if (!x) { bar?.fail('not found'); return { name: s.label, ok: false, error: 'not found' }; }
-        const started = !!x.toolDefs?.length;
-        const done = finishMcpUpdate(prep, x);
-        const { how, from, version, upToDate, restarted, online, pinned } = done;
-        const out = { name: mcpLabel(x), builtIn: x.builtIn || '', how, from, version: version || x.version || '', upToDate, restarted, online, pinned, tools: x.toolDefs?.length || 0,
-          ok: started && !done.error, error: done.error || (started ? '' : redactKeys(x.error || x.state || '')) };
-        if (out.ok) bar?.done(); else bar?.fail(out.error || 'did not start');
-        return out;
-      } finally { bar?.fail('stopped'); } // only when something above threw: an ended entry stays as it is
-    }));
-    return { plugins, mcp: mcp.filter((x) => !x.hidden), rea, codeTools };
-  })();
-  try { return await updating; } finally { updating = null; }
-}
+// The tools Comedy Harness installed, updated in one go, moved out of server.js: lib/updateall.js
+const { updateAll } = createUpdateAll({
+  DATA, mcpLabel, pluginReg, pluginsChanged, reaToolList, redactKeys, updatePlan,
+  live: { get settings() { return settings; } },
+});
 
 // A failed tool call in one clear line: a path that does not exist gets the closest files in the working folder
 // (gemma4:e4b looked for lib/calc.js when calc.js was at the top).
@@ -3182,7 +2788,7 @@ function toolError(toolName, args, e, ws) {
 const SPILL_AT = 24000;
 const SPILL_TOOLS = new Set(['run_command', 'manage_task', 'search_files', 'find_files', 'web_fetch', 'web_interact', 'batch_tools', 'list_dir']); // and every rea_* and mcp_* tool
 function finishToolOutput(toolName, args, raw, ws, sessionId) {
-  let text = String(raw ?? '');
+  let text = hideSecrets(null, raw); // a program may print the key it was given
   if ((SPILL_TOOLS.has(toolName) || toolName.startsWith('rea_') || toolName.startsWith('mcp_')) && text.length > SPILL_AT && ws && fs.existsSync(ws)) {
     try {
       const dir = path.join(resolveIn(ws, '.'), '.comedy', 'outputs');
@@ -3190,9 +2796,11 @@ function finishToolOutput(toolName, args, raw, ws, sessionId) {
       const file = path.join(dir, `${toolName}-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`);
       fs.writeFileSync(file, text, 'utf8');
       const lines = text.split('\n').length;
-      text = `${text.slice(0, 12000)}\n\n…[${(text.length - 16000).toLocaleString('en-US')} characters not shown. The full output (${lines.toLocaleString('en-US')} lines) is saved in ${file}. Read parts of it with read_file (offset and limit) or find what you need with search_files on that file.]…\n\n${text.slice(-4000)}`;
-    } catch { text = clip(text); }
+      const [head, tail] = toolName === 'run_command' || toolName === 'manage_task' ? [8000, 8000] : [12000, 4000]; // a command's end counts as much as its start
+      text = `${text.slice(0, head)}\n\n…[${(text.length - head - tail).toLocaleString('en-US')} characters not shown. The full output (${lines.toLocaleString('en-US')} lines) is saved in ${file}. Read parts of it with read_file (offset and limit) or find what you need with search_files on that file.]…\n\n${text.slice(-tail)}`;
+    } catch { /* below */ }
   }
+  if (toolName === 'run_command') text = clipEnds(text, MAX_OUT); // no folder to save it in
   const touched = ['list_dir', 'read_file', 'write_file', 'edit_file', 'multi_edit', 'search_files', 'find_files'].includes(toolName) ? (args?.path || (toolName === 'list_dir' ? '.' : '')) : '';
   if (touched) text += (workspaceTrusted(ws) ? folderRules(sessionId, ws, touched, rulesOf(ws).filter((r) => r.paths)) : '') + skillPathHints(sessionId, ws, touched) + docsHint(sessionId, ws, touched);
   return text;
@@ -3254,7 +2862,6 @@ function namedFiles(ws, text) {
 const namedFilesNote = (list) => (list.length ? `[In the working folder: ${list.map((f) => (f.paths.length === 1 && f.paths[0] === f.name ? f.name : `${f.name} (${f.paths.join(', ')})`)).join('; ')}. When the user names ${list.length === 1 ? 'this file' : 'these files'}, they mean ${list.length === 1 ? 'it' : 'them'}, not a library, package or website with the same name: read ${list.length === 1 ? 'it' : 'them'} with read_file instead of searching the web.]` : '');
 
 // ---------------------------------------------------------------- documents and notebooks for the file tools
-const DOC_EXT = new Set(['.pdf', '.docx', '.pptx', '.xlsx', '.odt', '.odp', '.ods']);
 // A Jupyter notebook as numbered cells (code with its language, Markdown, the text of each output), so a model can
 // read it and change one cell with notebook_edit instead of rewriting the JSON.
 const cellSource = (c) => (Array.isArray(c?.source) ? c.source.join('') : String(c?.source ?? ''));
@@ -3289,36 +2896,31 @@ const tools = {
   },
 
   // A big file is read in parts: without a limit, a file over 1 MB shows its first 300 lines and how to read on.
-  async read_file({ path: p, offset = 1, limit }, ws, ctx) {
+  // Documents are read as their text (lib/docread.js: some pages, slides or one sheet too), a notebook as its cells.
+  async read_file(args = {}, ws, ctx) {
+    const { path: p, offset, limit } = args;
     const file = resolveIn(ws, p);
     const st = await fsp.stat(file);
     if (st.isDirectory()) throw new Error(`${file} is a folder. Use list_dir to see what is in it.`);
     if (st.size > 50_000_000) throw new Error(`File is ${fmtSize(st.size)}: too large to read. Search it with search_files instead.`);
     const buf = await fsp.readFile(file);
-    // Documents are read as their text (lib/extract.js, the same reader as attachments), a notebook as its cells.
     const ext = path.extname(file).toLowerCase();
-    if (DOC_EXT.has(ext)) {
-      const { text } = await readDocument(path.basename(file), buf, { pictures: 0 });
-      if (!String(text || '').trim()) throw new Error(`No text could be read from ${path.basename(file)} (it may be scanned pictures; read_image_text reads text in images).`);
-      return clip(`(${fmtSize(st.size)} ${ext.slice(1).toUpperCase()} file, its text:)\n${text}`);
+    if (isDocument(file)) {
+      const d = await readDocumentText(path.basename(file), buf, args);
+      return `(${fmtSize(st.size)} ${ext.slice(1).toUpperCase()} file${d.head ? `, ${d.head}` : ''}, its text:)\n${d.text}`;
     }
+    const got = decodeText(buf); // UTF-8, UTF-16, or an older Windows format (lib/textfile.js)
+    if (!got) throw new Error(notText(p, buf, st.size));
     if (ext === '.ipynb') {
-      const shown = notebookText(buf.toString('utf8'));
-      if (shown) { observe(ctx?.sessionId, file, buf.toString('utf8')); return clip(shown); }
+      const shown = notebookText(got.text);
+      if (shown) { observe(ctx?.sessionId, file, got.text); return clip(shown); }
     }
-    if (isBinary(buf)) throw new Error('File looks binary; not shown.');
-    const whole = buf.toString('utf8');
-    observe(ctx?.sessionId, file, whole); // seen: it may now be overwritten or changed by line number (lib/guard.js)
-    const lines = whole.split(/\r?\n/);
     const big = st.size > LARGE_FILE;
-    const want = Number(limit) || (big ? 300 : 2000);
-    const start = Math.max(1, Number(offset) || 1);
-    const slice = lines.slice(start - 1, start - 1 + want);
-    const body = slice.map((l, i) => `${String(start + i).padStart(5)}  ${l.length > 2000 ? `${l.slice(0, 2000)} …[line cut at 2000 characters]` : l}`).join('\n');
-    const end = start - 1 + slice.length;
-    const head = big ? `(${fmtSize(st.size)}, ${lines.length.toLocaleString('en-US')} line${lines.length === 1 ? '' : 's'}: a big file, so this is lines ${start}-${end}. Read on with offset and limit, or find the part you need with search_files.)\n` : '';
-    const more = end < lines.length ? `\n…(${lines.length} lines total; use offset to read more)` : '';
-    return clip(head + body + more);
+    const v = numberedLines(got.text, { offset, limit, want: big ? 300 : 2000 });
+    // Seen: it may now be changed by line number, and replaced once all of it was seen (lib/guard.js).
+    observe(ctx?.sessionId, file, got.text, v.all ? null : { from: v.from, to: v.to, total: v.total });
+    const head = big ? `(${fmtSize(st.size)}, ${v.total.toLocaleString('en-US')} line${v.total === 1 ? '' : 's'}: a big file, so this is lines ${v.from}-${v.to}. Read on with offset and limit, or find the part you need with search_files.)\n` : '';
+    return `${got.enc === 'utf8' ? '' : `(${formatNote(got.enc).slice(2, -1)})\n`}${head}${v.text}`;
   },
 
   // Ready to ship: update.bat (one double-click updates everything) and a Windows installer, from a tested template.
@@ -3347,23 +2949,26 @@ const tools = {
     }
     await mkdirFor(file);
     const existed = fs.existsSync(file);
-    let before = '';
-    if (existed) { try { before = await fsp.readFile(file, 'utf8'); } catch {} }
+    let before = ''; let old = null;
+    if (existed) { const raw = await fsp.readFile(file).catch(() => null); old = raw && decodeText(raw); before = old?.text ?? raw?.toString('utf8') ?? ''; }
     content = forDisk(file, content);
     if (existed) {
       const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'write', existed, before, after: content });
       if (why) throw new Error(why);
       if (before.trim() && freshness(ctx?.sessionId, file, before) === 'unread') throw new Error(`${file} already exists. Read it with read_file before replacing it, so nothing in it is lost by accident.`);
       if (before.trim() && freshness(ctx?.sessionId, file, before) === 'stale') throw new Error(staleReadError(file));
+      const rest = before.trim() ? unseen(ctx?.sessionId, file) : '';
+      if (rest) throw new Error(`${file} was read only in part (${rest} not seen). Read the rest before replacing it, or change just the part you mean with edit_file.`);
       if (before === content) return `${file} already has exactly this content; nothing changed.`;
     }
+    const bytes = encodeLike(content, old); // in the format it had
     await beforeChange(ctx, file); // a copy of what was there, for rewind (lib/checkpoints.js)
-    await fsp.writeFile(file, content, 'utf8');
+    await fsp.writeFile(file, bytes);
     await afterChange(ctx, file);
     observe(ctx?.sessionId, file, content);
     if (!existed) markCreated(ctx?.sessionId, file);
     const fileChange = makeFileChange(file, ws, existed ? 'modified' : 'added', before, content, content.slice(0, 1200));
-    return { text: `${existed ? 'Overwrote' : 'Created'} ${file} (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)${svgLook(p, content)}`, meta: { fileChanges: [fileChange] } };
+    return { text: `${existed ? 'Overwrote' : 'Created'} ${file} (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)${formatNote(old?.enc)}${svgLook(p, content)}`, meta: { fileChanges: [sameFormat(fileChange, old)] } };
   },
 
   // Surgical edits (lib/edit.js): exact match first, then forgiving passes that must still find exactly one place;
@@ -3374,7 +2979,7 @@ const tools = {
     if (!p) throw new Error('path is required');
     const file = resolveIn(ws, p);
     if (!fs.existsSync(file)) { const near = suggestPaths(ws, p); throw new Error(`${p} does not exist.${near.length ? ` Did you mean ${near.join(' or ')}?` : ''} Use write_file only to make a new file.`); }
-    const text = await fsp.readFile(file, 'utf8');
+    const old = await textOf(file, p); const text = old.text;
     const byLine = args.start_line != null && args.start_line !== '';
     if (byLine) {
       const seen = freshness(ctx?.sessionId, file, text);
@@ -3388,22 +2993,23 @@ const tools = {
     const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before: text, after: next })
       || rewriteProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, share: rewriteShare(text, next) });
     if (why) throw new Error(why);
+    const bytes = encodeLike(next, old);
     await beforeChange(ctx, file);
-    await fsp.writeFile(file, next, 'utf8');
+    await fsp.writeFile(file, bytes);
     await afterChange(ctx, file);
     observe(ctx?.sessionId, file, next);
     const preview = byLine ? `@@ lines ${args.start_line}-${args.end_line ?? args.start_line} @@\n${String(args.new_string ?? '').split('\n').map((l) => `+ ${l}`).join('\n')}`
       : `${String(args.old_string).split('\n').map((l) => `- ${l}`).join('\n')}\n${String(args.new_string ?? '').split('\n').map((l) => `+ ${l}`).join('\n')}`;
     const fileChange = makeFileChange(file, ws, 'modified', text, next, preview);
     const how = r.how === 'exact' ? '' : ` (${r.how})`;
-    return { text: `Edited ${file}: ${r.count} change${r.count === 1 ? '' : 's'}${how}. Now around line ${r.line}:\n${editedSnippet(next, r.line, r.endLine)}${droppedNote(droppedUses(text, next))}${outside}${svgLook(p, next)}`, meta: { fileChanges: [fileChange] } };
+    return { text: `Edited ${file}: ${r.count} change${r.count === 1 ? '' : 's'}${how}${formatNote(old.enc)}. Now around line ${r.line}:\n${editedSnippet(next, r.line, r.endLine)}${droppedNote(droppedUses(text, next))}${outside}${svgLook(p, next)}`, meta: { fileChanges: [sameFormat(fileChange, old)] } };
   },
 
   async multi_edit({ path: p, edits = [] }, ws, ctx) {
     if (!p) throw new Error('path is required');
     if (!Array.isArray(edits) || !edits.length) throw new Error('edits array is required');
     const file = resolveIn(ws, p);
-    const orig = await fsp.readFile(file, 'utf8');
+    const old = await textOf(file, p); const orig = old.text;
     let cur = orig;
     let total = 0;
     const previews = [];
@@ -3422,84 +3028,42 @@ const tools = {
     const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before: orig, after: cur })
       || rewriteProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, share: rewriteShare(orig, cur) });
     if (why) throw new Error(why);
+    const bytes = encodeLike(cur, old);
     await beforeChange(ctx, file);
-    await fsp.writeFile(file, cur, 'utf8');
+    await fsp.writeFile(file, bytes);
     await afterChange(ctx, file);
     observe(ctx?.sessionId, file, cur);
     const fileChange = makeFileChange(file, ws, 'modified', orig, cur, previews.join('\n\n'));
-    return { text: `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} (${total} change${total === 1 ? '' : 's'}) to ${file}, near line${lines.length === 1 ? '' : 's'} ${[...new Set(lines)].join(', ')}.${droppedNote(droppedUses(orig, cur))}${svgLook(p, cur)}`, meta: { fileChanges: [fileChange] } };
+    return { text: `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} (${total} change${total === 1 ? '' : 's'}) to ${file}, near line${lines.length === 1 ? '' : 's'} ${[...new Set(lines)].join(', ')}${formatNote(old.enc)}.${droppedNote(droppedUses(orig, cur))}${svgLook(p, cur)}`, meta: { fileChanges: [sameFormat(fileChange, old)] } };
   },
 
-  // Every file in the patch is worked out first (lib/edit.js applyHunks, with forgiving matching), and the integrity
-  // checks run on all of it; only then is anything written. A patch that does not fit changes nothing.
-  async apply_patch({ patch }, ws, ctx) {
-    if (!patch || typeof patch !== 'string') throw new Error('patch string is required');
-    const lines = patch.replace(/\r\n/g, '\n').split('\n');
-    const plan = []; // { file, rel, status, before, after, preview }
-    let i = 0;
-    while (i < lines.length) {
-      if (lines[i].startsWith('*** Add File: ')) {
-        const rel = lines[i].slice(14).trim();
-        i++;
-        const buf = [];
-        while (i < lines.length && !lines[i].startsWith('*** ')) { buf.push(lines[i].startsWith('+') ? lines[i].slice(1) : lines[i]); i++; }
-        const file = resolveIn(ws, rel);
-        const existed = fs.existsSync(file);
-        const before = existed ? await fsp.readFile(file, 'utf8').catch(() => '') : '';
-        const after = forDisk(file, buf.join('\n'));
-        const why = existed && changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'patch-add', existed, before, after });
-        if (why) throw new Error(`${why}\n(Nothing in the patch was applied.)`);
-        plan.push({ file, rel, status: existed ? 'modified' : 'added', before, after, preview: after.slice(0, 1200) });
-        continue;
-      }
-      if (lines[i].startsWith('*** Delete File: ')) {
-        const rel = lines[i].slice(17).trim();
-        const file = resolveIn(ws, rel);
-        if (!fs.existsSync(file)) throw new Error(`Patch deletes ${rel}, which does not exist. Nothing in the patch was applied.`);
-        const before = await fsp.readFile(file, 'utf8').catch(() => '');
-        const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'delete', existed: true, before, after: '' });
-        if (why) throw new Error(`${why}\n(Nothing in the patch was applied.)`);
-        plan.push({ file, rel, status: 'deleted', before, after: null, preview: `Deleted ${rel}` });
-        i++;
-        continue;
-      }
-      if (lines[i].startsWith('*** Update File: ') || lines[i].startsWith('--- ')) {
-        let rel = '';
-        let moveTo = '';
-        if (lines[i].startsWith('*** Update File: ')) { rel = lines[i].slice(17).trim(); i++; }
-        else { i++; if (lines[i]?.startsWith('+++ ')) { rel = lines[i].slice(4).trim().replace(/^[ab]\//, ''); i++; } }
-        if (lines[i]?.startsWith('*** Move to: ')) { moveTo = lines[i].slice(13).trim(); i++; }
-        const hunks = [];
-        while (i < lines.length && !lines[i].startsWith('*** ') && !lines[i].startsWith('--- ')) { hunks.push(lines[i]); i++; }
-        if (!rel || rel === '/dev/null') continue;
-        const file = resolveIn(ws, rel);
-        if (!fs.existsSync(file)) throw new Error(`Patch updates ${rel}, which does not exist (use *** Add File: for a new file). Nothing in the patch was applied.`);
-        const before = await fsp.readFile(file, 'utf8');
-        let after;
-        try { after = forDisk(file, applyHunks(before, hunks, rel)); } catch (e) { throw new Error(`${e.message}\n(Nothing in the patch was applied.)`); }
-        const why = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before, after })
-          || rewriteProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, share: rewriteShare(before, after) });
-        if (why) throw new Error(`${why}\n(Nothing in the patch was applied.)`);
-        if (moveTo) {
-          const dest = resolveIn(ws, moveTo);
-          const gone = changeProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'delete', existed: true, before, after: '' });
-          if (gone) throw new Error(`${gone}\n(Nothing in the patch was applied.)`);
-          plan.push({ file, rel, status: 'deleted', before, after: null, preview: `Moved to ${moveTo}` });
-          plan.push({ file: dest, rel: moveTo, status: 'added', before: '', after, preview: hunks.join('\n') });
-        } else plan.push({ file, rel, status: 'modified', before, after, preview: hunks.join('\n') });
-        continue;
-      }
-      i++;
-    }
-    if (!plan.length) throw new Error('No valid patch sections found. Use *** Begin Patch with *** Update File / *** Add File / *** Delete File sections, or a unified diff (---/+++/@@).');
+  // Every file in the patch is worked out first (lib/patch.js, with forgiving matching), and the integrity checks run
+  // on all of it; only then is anything written. A patch that does not fit changes nothing. A move keeps the file as
+  // it is (a picture too) and never lands on a file that is already there.
+  async apply_patch({ patch } = {}, ws, ctx) {
+    const turn = { id: ctx?.sessionId, ws, turn: ctx?.turn };
+    const steps = await planPatch(patch, {
+      at: (rel) => resolveIn(ws, rel), exists: (f) => fs.existsSync(f), read: async (f) => decodeText(await fsp.readFile(f)), same: sameFile, finish: forDisk,
+      check: (o) => changeProblem({ ...turn, file: o.path, kind: o.kind, existed: o.existed, before: o.before, after: o.after })
+        || (o.kind === 'edit' ? rewriteProblem({ ...turn, file: o.path, share: rewriteShare(o.before, o.after) }) : null),
+    });
+    const bytes = new Map(steps.filter((s) => s.do === 'write').map((s) => [s, encodeLike(s.after, s.like)])); // a letter the file's format lacks is found before anything is written
     const changes = [];
-    for (const c of plan) {
-      await beforeChange(ctx, c.file);
-      if (c.after === null) await fsp.rm(c.file, { force: true });
-      else { await mkdirFor(c.file); await fsp.writeFile(c.file, c.after, 'utf8'); observe(ctx?.sessionId, c.file, c.after); if (c.status === 'added') markCreated(ctx?.sessionId, c.file); }
-      await afterChange(ctx, c.file);
-      changes.push(makeFileChange(c.file, ws, c.status, c.before, c.after ?? '', c.preview));
-    }
+    await runSteps(steps, async (s) => {
+      await beforeChange(ctx, s.path); if (s.from) await beforeChange(ctx, s.from);
+      if (s.do === 'delete') await fsp.rm(s.path, { force: true });
+      else {
+        await mkdirFor(s.path);
+        if (s.do === 'rename') await moveFile(s.from, s.path); else await fsp.writeFile(s.path, bytes.get(s));
+        observe(ctx?.sessionId, s.path, s.after); if (s.do === 'rename' || s.status === 'added') markCreated(ctx?.sessionId, s.path);
+      }
+      await afterChange(ctx, s.path); if (s.from) await afterChange(ctx, s.from);
+      if (s.do === 'rename') {
+        changes.push(makeFileChange(s.from, ws, 'deleted', s.before, '', s.preview));
+        if (steps.some((x) => x.status === 'moved' && x.path === s.path)) return; // its changes come with the next step
+      }
+      changes.push(sameFormat(makeFileChange(s.path, ws, s.do === 'delete' ? 'deleted' : s.do === 'rename' || s.status === 'moved' ? 'added' : s.status, s.do === 'rename' || s.status === 'moved' ? '' : s.before, s.after ?? '', s.preview), s.like));
+    });
     return {
       text: `Applied patch to ${changes.length} file(s):\n${changes.map((c) => `- ${c.status} ${c.relPath} (+${c.additions}/-${c.deletions})`).join('\n')}`,
       meta: { fileChanges: changes },
@@ -3652,8 +3216,10 @@ const tools = {
     if (!ws) throw new Error('lsp needs a working folder.');
     return lspTool(DATA, resolveIn(ws, '.'), args || {}, { settingsLsp: settings.lspServers });
   },
-  async notebook_edit({ path: p, cell, action = 'replace', source = '', cell_type }, ws, ctx) {
+  async notebook_edit({ path: p, cell, action, mode, source, cell_type }, ws, ctx) {
     if (!p) throw new Error('path is required');
+    action = action || mode || 'replace'; // ("mode" is what other harnesses call it)
+    if (source === undefined && /^(replace|insert)$/i.test(String(action))) throw new Error(`source is required to ${action} a cell (an empty text empties it).`);
     const file = resolveIn(ws, p);
     if (path.extname(file).toLowerCase() !== '.ipynb') throw new Error(`${p} is not a notebook (.ipynb). Use edit_file for other files.`);
     const raw = await fsp.readFile(file, 'utf8');
@@ -3661,7 +3227,7 @@ const tools = {
     if (!Array.isArray(nb.cells)) throw new Error(`${p} has no cells.`);
     if (freshness(ctx?.sessionId, file, raw) !== 'fresh') throw new Error(`Read ${p} with read_file first (cell numbers come from the notebook as it is now).`);
     const n = Math.round(Number(cell));
-    const act = String(action || 'replace').toLowerCase();
+    const act = String(action).toLowerCase();
     const lines = (t) => { const ls = String(t).split('\n'); return ls.map((l, i) => (i < ls.length - 1 ? `${l}\n` : l)).filter((l, i) => l || i < ls.length - 1); };
     if (act === 'insert') {
       if (!(n >= 0 && n <= nb.cells.length)) throw new Error(`cell must be 0 to ${nb.cells.length} to insert (0 puts it first).`);
@@ -3689,19 +3255,21 @@ const tools = {
   async batch_tools({ calls = [] }, ws, ctx) {
     if (!Array.isArray(calls) || !calls.length) throw new Error('calls array is required');
     const ALLOWED = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'use_skill', 'find_guide']);
-    const slice = calls.slice(0, 10);
-    const results = await Promise.all(slice.map(async (c, idx) => {
+    const MOST = 40; const now = calls.slice(0, MOST); const share = Math.max(1500, Math.floor(48000 / now.length)); // (each answer's part of the whole)
+    const one = async (c, idx) => {
       const name = c?.tool || c?.name;
       if (!ALLOWED.has(name)) return `[#${idx + 1} ${name}] Rejected: batch_tools only runs read-only inspection tools (${[...ALLOWED].join(', ')}).`;
       try {
-        const res = await tools[name](c.args || c.arguments || {}, ws, ctx);
+        const res = await toolFor(name)(c.args || c.arguments || {}, ws, ctx);
         const out = typeof res === 'string' ? res : res.text;
-        return `[#${idx + 1} ${name}]\n${clip(out, 6000)}`;
+        return `[#${idx + 1} ${name}]\n${clip(out, Math.min(6000, share))}`;
       } catch (e) {
         return `[#${idx + 1} ${name}] Error: ${e.message}`;
       }
-    }));
-    return clip(results.join('\n\n---\n\n'), 50000);
+    };
+    const results = []; for (let i = 0; i < now.length; i += 10) results.push(...await Promise.all(now.slice(i, i + 10).map((c, k) => one(c, i + k)))); // ten at a time
+    const left = calls.length - now.length;
+    return `${results.join('\n\n---\n\n')}${left ? `\n\n---\n\n(${left} call${left === 1 ? ' was' : 's were'} not run: ${MOST} is the most in one call. Ask for #${MOST + 1} to #${calls.length} in another one.)` : ''}`;
   },
 
   // Undo or redo what this chat changed (lib/undochanges.js): the same per-turn file checkpoints /rewind uses, plus
@@ -3737,13 +3305,17 @@ const tools = {
     if (!until) throw new Error('until is required: a regular expression for what to wait for');
     if (!command && !file && !task_id) throw new Error('give command, path or task_id: what to watch');
     let re; try { re = new RegExp(until, 'im'); } catch (e) { throw new Error(`until is not a regular expression: ${e.message}`); }
-    const end = Date.now() + Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
+    const most = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600); const end = Date.now() + most * 1000; let ended = '';
     const every = Math.min(Math.max(Number(interval_seconds) || 5, 1), 120) * 1000;
     let last = ''; let checks = 0;
+    const away = isRemote(ws) || isWsl(ws) || isDocker(ws);
+    const awayPath = (p) => (String(p).startsWith('~/') ? `~/'${String(p).slice(2).replace(/'/g, "'\\''")}'` : `'${String(p).replace(/'/g, "'\\''")}'`);
     const look = async () => {
-      if (task_id) { const t = backgroundTasks.get(task_id); if (!t) throw new Error(`no background task ${task_id} (manage_task list shows them)`); return `${t.output || ''}${t.status !== 'running' ? `\n[task ${t.status}]` : ''}`; }
+      if (task_id) { const t = backgroundTasks.get(task_id); if (!t) throw new Error(`no background task ${task_id} (manage_task list shows them)`); ended = t.status === 'running' ? '' : `${t.status}${t.exitCode === null || t.exitCode === undefined ? '' : `, exit code ${t.exitCode}`}`; return `${t.output || ''}${t.status !== 'running' ? `\n[task ${t.status}]` : ''}`; }
+      // (a folder on another machine: the file and the command are over there)
+      if (file && away) { const t = await toolFor('run_command')({ command: `tail -c 200000 -- ${awayPath(file)} 2>/dev/null` }, ws, { ...ctx, onChunk: null }); return typeof t === 'string' ? t : t?.text || ''; }
       if (file) { try { return fs.readFileSync(resolveIn(ws, file), 'utf8').slice(-200000); } catch { return ''; } }
-      const r = await tools.run_command({ command, timeout_seconds: Math.min(60, Math.ceil((end - Date.now()) / 1000)) }, ws, { ...ctx, onChunk: null });
+      const r = await toolFor('run_command')({ command, timeout_seconds: Math.min(60, Math.ceil((end - Date.now()) / 1000)) }, ws, { ...ctx, onChunk: null });
       return typeof r === 'string' ? r : r?.text || '';
     };
     while (!ctx?.signal?.aborted) {
@@ -3751,18 +3323,19 @@ const tools = {
       last = await look();
       const m = re.exec(last);
       if (m) return `Matched after ${checks} check${checks === 1 ? '' : 's'}: "${m[0].slice(0, 200)}"\n${clip(last.slice(Math.max(0, m.index - 1500), m.index + 1500), 4000)}`;
+      if (ended) return `Not matched: the task has ended (${ended}), so /${until}/ will not appear any more. Its last output:\n${clipEnds(last, 3000, 0.1)}`;
       if (Date.now() + every > end) break;
       await new Promise((r) => setTimeout(r, every));
     }
-    return `Not matched: /${until}/ did not appear within ${Math.round(timeout_seconds)} s (${checks} checks). The last look:\n${clip(last, 3000)}`;
+    return `Not matched: /${until}/ did not appear within ${most} s${Number(timeout_seconds) > most ? ' (the longest monitor waits)' : ''} (${checks} check${checks === 1 ? '' : 's'}). The last look:\n${clipEnds(last, 3000, 0.1)}`;
   },
 
   async manage_task(args, ws, ctx) {
     if (args?.action === 'start' && args.command) {
-      const refused = commandPolicy(args.command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command: args.command });
+      const refused = commandPolicy(args.command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command: args.command, cwd: args.cwd ? resolveIn(ws, String(args.cwd)) : '' });
       if (refused) throw new Error(refused);
     }
-    return runManageTask(args || {}, ws, ctx?.sessionId, { sandbox: ctx?.preset === 'sandbox' });
+    return runManageTask(args || {}, ws, ctx?.sessionId, { sandbox: ctx?.preset === 'sandbox', secrets: secretEnv(chatOf(ctx)) });
   },
 
   // Go to sleep while something finishes, instead of polling or running a sleep command: wakes on the timer, the
@@ -3814,20 +3387,21 @@ const tools = {
   // A new guide goes in the project (.agents/skills) when there is one, otherwise in the user's own guides
   // (~/.agents/skills). Never into Comedy Harness's own folder: in the desktop app that is inside app.asar, which
   // cannot be written, and an update would replace it.
-  async create_skill({ name, description = '', content = '', scope }, ws) {
+  async create_skill({ name, description = '', content = '', scope, replace = false }, ws) {
     const slug = String(name || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
     if (!slug) throw new Error('Valid skill name (letters, numbers, dashes) is required');
     if (!content) throw new Error('content is required');
     const inProject = scope !== 'user' && ws && fs.existsSync(ws);
     const base = inProject ? path.join(resolveIn(ws, '.'), '.agents', 'skills') : path.join(os.homedir(), '.agents', 'skills');
     const dir = path.join(base, slug);
-    await fsp.mkdir(dir, { recursive: true });
     const file = path.join(dir, 'SKILL.md');
+    const taken = fs.existsSync(file);
+    if (taken && replace !== true) throw new Error(`A guide named “${slug}” is already there (${file}), and nothing was changed. Read it first: to add to it, change it with edit_file; for another guide, use another name; only when the user wants it replaced, call create_skill again with replace true.`);
+    await fsp.mkdir(dir, { recursive: true });
     const full = `---\nname: ${slug}\ndescription: ${description || slug}\nautoinvoke: false\n---\n\n${content.trim()}\n`;
     await fsp.writeFile(file, full, 'utf8');
-    return `Created skill “${slug}” at ${file}. It is now available in Customizations and via use_skill.`;
+    return `${taken ? 'Replaced' : 'Created'} the guide “${slug}” at ${file}. It is now in Customizations, and find_guide finds it.`;
   },
-
 
   // Files by their name (lib/findfiles.js), and what is inside them (lib/searchfiles.js: ripgrep when this PC has it).
   async find_files(args, ws) {
@@ -3853,7 +3427,7 @@ const tools = {
   // "Running…" until the timeout killed it, and the app it built was never checked. Once such a program is up (it
   // printed a local address or "listening", or a server-looking command is still going after 10 s), it is moved to
   // the background tasks (Terms tab) and the agent gets its address to open with web_fetch.
-  async run_command({ command, timeout_seconds = 120, shell = '' }, ws, ctx) {
+  async run_command({ command, timeout_seconds = 120, shell = '', cwd: folder = '' }, ws, ctx) {
     if (!command) throw new Error('command is required');
     const sh = String(shell || '').toLowerCase().replace(/^git[- ]?bash$/, 'bash').replace(/^(pwsh|ps)$/, 'powershell');
     if (sh && !['powershell', 'bash', 'cmd', 'wsl'].includes(sh)) throw new Error('shell is one of: powershell (the default on Windows), bash, cmd, wsl.');
@@ -3864,11 +3438,11 @@ const tools = {
     if (sleepOnly !== null && sleepOnly > 5 && !ctx?.structured) return { text: sleepPointer(sleepOnly), meta: { sleepPointer: true } };
     // The same honesty rules as the file tools: no deleting or overwriting existing tests, no rewriting existing
     // code files through a shell redirect (lib/guard.js).
-    const refused = commandPolicy(command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command });
+    const refused = commandPolicy(command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command, cwd: folder ? resolveIn(ws, String(folder)) : '' });
     if (refused) throw new Error(refused);
     const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
     const structured = !!ctx?.structured; // the !command shell escape: raw stdout/stderr/exit code, no model-facing text
-    const cwd = ctx?.runIn || resolveIn(ws, '.'); // (runIn: a download's own folder, set by the wrapper below)
+    const cwd = ctx?.runIn || commandFolder(ws, folder, sandboxed); // (runIn: a download's own folder, set by the wrapper below)
     const timeout = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
     const isWin = process.platform === 'win32';
     // Windows PowerShell 5.1 has no &&, ls -la, rm -rf, mkdir -p...: bash habits are rewritten (lib/shellfix.js).
@@ -3904,49 +3478,54 @@ const tools = {
         throw ghSetupRequiredError(gh, { action: isGit ? 'git' : '' });
       }
     }
+    procEnv = { ...procEnv, ...(sh === 'wsl' ? secretEnvWsl(chatOf(ctx), procEnv) : secretEnv(chatOf(ctx))) }; // (what the user typed for ask_secret)
     return new Promise((resolve) => {
       const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
-      let out = ''; let errOut = ''; let settled = false; let killedByTimeout = false;
+      // Everything it prints is kept (lib/cmdoutput.js): the end, with the errors, is what the answer is about.
+      const out = createOutput(); const errOut = createOutput(); let settled = false; let killedByTimeout = false; let upSoon = false;
+      const shown = () => out.text().replace(ANSI, '').trim(); const errShown = () => errOut.text().replace(ANSI, '').trim();
       const startedAt = Date.now();
       const timers = [];
       const finish = (v) => { if (settled) return; settled = true; timers.forEach(clearTimeout); resolve(v); };
       // The kill's own 'close' (exit 1 on Windows) can arrive before the delayed finish below: the flag keeps the
       // timeout honest whichever wins the race.
-      const structuredResult = (code, timedOut = false) => { const t = timedOut || killedByTimeout; return { stdout: clip(out.trim(), MAX_OUT), stderr: clip(errOut.trim(), MAX_OUT), code: t ? null : code, ms: Date.now() - startedAt, ...(t ? { timedOut: true } : {}) }; };
+      const structuredResult = (code, timedOut = false) => { const t = timedOut || killedByTimeout; return { stdout: clipEnds(shown(), MAX_OUT), stderr: clipEnds(errShown(), MAX_OUT), code: t ? null : code, ms: Date.now() - startedAt, ...(t ? { timedOut: true } : {}) }; };
       const toBackground = () => {
         if (settled || child.exitCode !== null) return;
-        const entry = adoptTask(child, command, cwd, ctx?.sessionId, out);
-        const url = (out.match(LOCAL_URL) || [])[0]?.replace(/[).,;'"]+$/, '').replace('0.0.0.0', 'localhost').replace('[::]', 'localhost');
+        const entry = adoptTask(child, command, cwd, ctx?.sessionId, shown().slice(-90_000));
+        const url = (shown().match(LOCAL_URL) || [])[0]?.replace(/[).,;'"]+$/, '').replace('0.0.0.0', 'localhost').replace('[::]', 'localhost');
         finish({
-          text: `${clip(out.trim() || '(no output yet)', 6000)}\n[still running: moved to the background as task ${entry.id} (pid ${entry.pid ?? '?'}), see the Terms tab]\n${url ? `It is serving at ${url}. Check it with web_fetch on that address (or a route like ${url.replace(/\/$/, '')}/api/...) before saying it works.` : 'It is still going after 10 seconds: a server, a watcher, a program waiting for typed input, or just a slow script. Check its log with manage_task status: if it serves a page, open the address it printed with web_fetch; if it waits for input, use manage_task send_input; if it is a slow script, check status again until it says done.'}\nRead its log: manage_task {"action": "status", "task_id": "${entry.id}"}. Stop it: manage_task {"action": "kill", "task_id": "${entry.id}"}.`,
+          text: `${clipEnds(shown() || '(no output yet)', 6000)}\n[still running: moved to the background as task ${entry.id} (pid ${entry.pid ?? '?'}), see the Terms tab]\n${url ? `It is serving at ${url}. Check it with web_fetch on that address (or a route like ${url.replace(/\/$/, '')}/api/...) before saying it works.` : 'It is still going after 10 seconds: a server, a watcher, a program waiting for typed input, or just a slow script. Check its log with manage_task status: if it serves a page, open the address it printed with web_fetch; if it waits for input, use manage_task send_input; if it is a slow script, check status again until it says done.'}\nRead its log: manage_task {"action": "status", "task_id": "${entry.id}"}. Stop it: manage_task {"action": "kill", "task_id": "${entry.id}"}.`,
           meta: { task: sanitizeTask(entry), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
         });
       };
-      const add = (d, isErr) => {
-        const text = d.toString('utf8').replace(/\u001b\[[0-9;?]*[A-Za-z]/g, ''); // no terminal colour codes in what the model reads
-        if (structured) { if (isErr) { if (errOut.length < MAX_OUT) errOut += text; } else if (out.length < MAX_OUT) out += text; return; }
-        if (out.length < MAX_OUT * 2) out += text;
-        if (!settled) ctx?.onChunk?.(text); // live output for the tool card / the terminal while it runs
-        if (!settled && (SERVER_UP.test(out) || LOCAL_URL.test(out))) timers.push(setTimeout(toBackground, 1500)); // let it finish printing its banner
+      const add = (text, isErr) => {
+        text = text.replace(ANSI, ''); if (!text || settled) return; // no terminal colour codes in what the model reads
+        if (structured) { (isErr ? errOut : out).add(text); return; }
+        out.add(text);
+        ctx?.onChunk?.(text); // live output for the tool card / the terminal while it runs
+        if (!upSoon) { const now = out.recent(); if (SERVER_UP.test(now) || LOCAL_URL.test(now)) { upSoon = true; timers.push(setTimeout(toBackground, 1500)); } } // let it finish printing its banner
       };
-      child.stdout.on('data', (d) => add(d, false));
-      child.stderr.on('data', (d) => add(d, true));
+      const outLetters = textDecoder(); const errLetters = textDecoder(); // (a letter can arrive in two pieces)
+      child.stdout.on('data', (d) => add(outLetters(d), false));
+      child.stderr.on('data', (d) => add(errLetters(d), true));
       // Stop pressed (the app's request went away): the command and everything it started are stopped too, instead of
       // running on until the timeout. A program already moved to the background is left alone (settled).
       if (ctx?.signal) {
-        const stop = () => { if (settled) return; if (!structured) out += '\n[stopped by the user before it finished]'; killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null) : clip(out.trim())), 500); };
+        const stop = () => { if (settled) return; if (!structured) out.add('\n[stopped by the user before it finished]'); killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null) : shown()), 500); };
         if (ctx.signal.aborted) stop(); else ctx.signal.addEventListener('abort', stop, { once: true });
       }
       if (serverCmd && !structured) timers.push(setTimeout(toBackground, 10000));
-      timers.push(setTimeout(() => { killedByTimeout = true; if (!structured) out += `\n[timed out after ${timeout / 1000}s, process stopped]\n(Something that takes this long: start it with manage_task start, then wait for it with sleep_timer and its task_id.)`; killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null, true) : `${clip(out.trim())}\n[exit code timeout]`), 1500); }, timeout));
+      timers.push(setTimeout(() => { killedByTimeout = true; if (!structured) out.add(`\n[timed out after ${timeout / 1000}s, process stopped]\n(Something that takes this long: start it with manage_task start, then wait for it with sleep_timer and its task_id.)`); killProcessTree(child); setTimeout(() => finish(structured ? structuredResult(null, true) : `${shown()}\n[exit code timeout]`), 1500); }, timeout));
       child.on('error', (e) => finish(structured ? { stdout: '', stderr: `Failed to start: ${e.message}`, code: null, ms: Date.now() - startedAt } : `Failed to start: ${e.message}`));
       child.on('close', (code) => {
         // How long it took, for the first timer when the same command runs in the background next time (lib/sleeper.js).
         if (!settled && !killedByTimeout && !ctx?.signal?.aborted && Date.now() - startedAt > 5000) sleeper.recordTask({ id: `run-${startedAt}-${child.pid}`, command, cwd, createdAt: startedAt, completedAt: Date.now(), exitCode: code });
         if (structured) return finish(structuredResult(code));
-        const busy = /EADDRINUSE|address already in use/i.test(out) ? '\n(The port is already taken, most likely by an earlier run that is still going: manage_task {"action": "list"} shows background tasks; kill the old one, or use another port.)' : '';
-        const advice = code !== 0 ? commandAdvice(out, cwd) : ''; // missing package, missing file, no Python, not a PowerShell command
-        finish(`${ranAs}${clip(out.trim() || '(no output)')}${busy}\n[exit code ${code}]${advice ? `\n${advice}` : ''}`);
+        const all = shown(); const near = all.length > 200_000 ? `${all.slice(0, 100_000)}\n${all.slice(-100_000)}` : all;
+        const busy = /EADDRINUSE|address already in use/i.test(near) ? '\n(The port is already taken, most likely by an earlier run that is still going: manage_task {"action": "list"} shows background tasks; kill the old one, or use another port.)' : '';
+        const advice = code !== 0 ? commandAdvice(near, cwd) : ''; // missing package, missing file, no Python, not a PowerShell command
+        finish(`${ranAs}${cwd === resolveIn(ws, '.') || ctx?.runIn ? '' : `(In ${cwd})\n`}${all || '(no output)'}${busy}\n[exit code ${code}]${advice ? `\n${advice}` : ''}`);
       });
     });
   },
@@ -3981,53 +3560,31 @@ const tools = {
     return { text: formatFoundImages(r), meta: { webImages: { query: r.query, count: r.count, images: r.images } } };
   },
 
-  async web_fetch({ url }, _ws, ctx) {
+  // pages, sheet, offset and limit: for a PDF or an Office file at that address, like read_file.
+  async web_fetch({ url, pages, sheet, offset, limit }, _ws, ctx) {
     const rawUrl = String(url || '').trim();
     if (!rawUrl) throw new Error('url is required');
-    let u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
     if (!/^https?:$/.test(u.protocol)) throw new Error('Only http(s) URLs are allowed.');
-    let r;
-    try {
-      // Redirects are followed one at a time, so a page cannot send the AI to an address it never opens.
-      for (let hop = 0; ; hop++) {
-        const blocked = blockedAddress(u.href);
-        if (blocked) throw Object.assign(new Error(blocked), { blocked: true });
-        r = await pageFetch(u, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': SEARCH_UA }, redirect: 'manual' }); // Secure DNS when the lookup was blocked
-        const loc = [301, 302, 303, 307, 308].includes(r.status) && r.headers.get('location');
-        if (!loc || hop >= 8) break;
-        u = new URL(loc, u);
-        if (!/^https?:$/.test(u.protocol)) throw Object.assign(new Error(`The page redirected to ${u.protocol} address, which is not opened.`), { blocked: true });
-      }
-    } catch (e) {
-      if (e.blocked) throw e;
-      // Turn Node's bare "fetch failed" into something the model (and the user) can act on.
-      const code = String(e?.cause?.code || e?.code || '');
-      if (/ENOTFOUND|EAI_AGAIN|EAI_NONAME/.test(code)) throw new Error(`${u.hostname} does not exist or can't be found (DNS lookup failed). The link may be mistyped, or the site isn't real.`);
-      if (/ECONNREFUSED/.test(code)) throw new Error(`${u.hostname} refused the connection.`);
-      if (e?.name === 'TimeoutError' || /ETIMEDOUT|CONNECT_TIMEOUT/.test(code)) throw new Error(`${u.hostname} took too long to answer (timed out).`);
-      if (/CERT|SSL|TLS/i.test(code)) throw new Error(`${u.hostname} has a broken or untrusted HTTPS certificate (${code}).`);
-      throw new Error(`Could not open ${u.href}: ${e?.cause?.message || e.message}`);
-    }
-    const type = r.headers.get('content-type') || '';
-    // An event stream stays open for as long as the server lives: read only its first chunk, not to the end.
-    let raw = '';
-    if (type.includes('text/event-stream') && r.body) {
-      const reader = r.body.getReader();
-      try { const { value } = await reader.read(); raw = new TextDecoder().decode(value || new Uint8Array()); }
-      finally { try { await reader.cancel(); } catch { /* closed */ } }
-    } else raw = await r.text();
+    const r = await openAddress(u.href, { blocked: blockedAddress, request: { headers: { 'user-agent': SEARCH_UA } }, signal: ctx?.signal }); // Secure DNS when the lookup was blocked
+    const got = await readAnswer(r, { pages, sheet, offset, limit });
+    const raw = got.kind === 'text' ? got.text : '';
     // An MCP server's address is not a web page: its GET answer is an error (405, 401…) or an event stream. Probe
     // it, and tell the model to connect it instead of reading it. No browserState: the Browser tab stays as it was.
-    if (([400, 401, 405, 406].includes(r.status) || type.includes('text/event-stream'))
-      && (/\/(mcp|sse)\/?$/i.test(u.pathname) || /"jsonrpc"\s*:\s*"2\.0"/.test(raw))) {
-      const probe = await probeMcpUrl(u.href).catch(() => null);
-      if (probe && probe.kind !== 'none') return { text: mcpLinkNote(u.href, probe) };
+    if (([400, 401, 405, 406].includes(r.status) || r.stream)
+      && (/\/(mcp|sse)\/?$/i.test(new URL(r.url).pathname) || /"jsonrpc"\s*:\s*"2\.0"/.test(raw))) {
+      const probe = await probeMcpUrl(r.url).catch(() => null);
+      if (probe && probe.kind !== 'none') return { text: mcpLinkNote(r.url, probe) };
     }
-    if (type.includes('html') || /^\s*<!doctype|^\s*<html/i.test(raw)) {
+    const top = `HTTP ${r.status} ${r.url}`;
+    const cutNote = r.cut ? `\n\n…(the page is bigger than ${Math.round(r.buf.length / 1e6)} MB; only this much was downloaded)` : '';
+    if (got.kind === 'document') return { text: `${top}\n${got.name}${got.head ? ` (${got.head})` : ''}\n\n${got.text}` };
+    if (got.kind === 'other') return { text: `${top}\n${got.note}${await keepWebFile(got, r, ctx)}` };
+    if (r.type.includes('html') || /^\s*<!doctype|^\s*<html/i.test(raw)) {
       const parsed = htmlToRichPage(raw, r.url);
       const meta = { browserState: showFetched(ctx?.sessionId, r.url, r.status, parsed) };
       if (parsed.captchaBlocked) {
-        return { text: `HTTP ${r.status} ${r.url}\nTitle: ${parsed.title}\n\n[BLOCKED BY ANTI-BOT / CAPTCHA CHALLENGE] Stop and tell the user this URL is gated.`, meta };
+        return { text: `${top}\nTitle: ${parsed.title}\n\n[BLOCKED BY ANTI-BOT / CAPTCHA CHALLENGE] Stop and tell the user this URL is gated.`, meta };
       }
       // A page that builds its text with JavaScript (almost nothing in the download), or one that refused a plain
       // download (403, 429, 503): read it in the built-in browser instead, where showFetched is loading it already.
@@ -4036,13 +3593,13 @@ const tools = {
         const rendered = await renderedPageText(ctx?.sessionId, r.url, ctx?.signal).catch(() => null);
         if (rendered && rendered.words > before + 20) {
           const st = getBrowserState(ctx?.sessionId || 'default');
-          return { text: clip(`HTTP ${r.status} ${r.url}\nTitle: ${rendered.title || parsed.title}\n\n(Read in the built-in browser: ${before < 60 ? 'the page builds its text with JavaScript' : `the site refused a plain download (HTTP ${r.status})`}.)\n\n${rendered.text}`, 40000), meta: { browserState: { ...browserView(st, 'electron'), chatId: ctx?.sessionId || 'default' } } };
+          return { text: clip(`${top}\nTitle: ${rendered.title || parsed.title}\n\n(Read in the built-in browser: ${before < 60 ? 'the page builds its text with JavaScript' : `the site refused a plain download (HTTP ${r.status})`}.)\n\n${rendered.text}`, 40000), meta: { browserState: { ...browserView(st, 'electron'), chatId: ctx?.sessionId || 'default' } } };
         }
       }
       const topLinks = parsed.links.slice(0, 15).map((l) => `[${l.index}] ${l.text} -> ${l.href}`).join('\n');
-      return { text: clip(`HTTP ${r.status} ${r.url}\nTitle: ${parsed.title}\n\n${parsed.text}${topLinks ? `\n\n=== TOP LINKS ===\n${topLinks}` : ''}`, 40000), meta };
+      return { text: clip(`${top}\nTitle: ${parsed.title}\n\n${parsed.text}${topLinks ? `\n\n=== TOP LINKS ===\n${topLinks}` : ''}`, 40000) + cutNote, meta };
     }
-    return { text: clip(`HTTP ${r.status} ${r.url}\n\n${raw}`, 40000), meta: { browserState: showFetched(ctx?.sessionId, r.url, r.status, null, raw) } };
+    return { text: clip(`${top}\n\n${raw}`, 40000) + cutNote, meta: { browserState: showFetched(ctx?.sessionId, r.url, r.status, null, raw) } };
   },
 
   async web_interact(args, _ws, ctx) {
@@ -4056,7 +3613,8 @@ const tools = {
   async manage_mcp(args = {}, ws, ctx) {
     const action = String(args.action || 'list').toLowerCase();
     if (action === 'list') return mcpListText(ws);
-    const cfg = mcpConfigFromArgs(args);
+    const key = (v) => (v ? fillSecrets(chatOf(ctx), v) : v); // {{NAME}}: what the user typed for ask_secret
+    const cfg = mcpConfigFromArgs({ ...args, env: key(args.env), headers: key(args.headers) });
     // Small models call connect with just a url, or add without a name: derive one from the address or the package,
     // and add a server that is not there yet instead of saying "no such server".
     let name = String(args.name || args.server || '').trim();
@@ -4103,6 +3661,19 @@ const tools = {
     throw new Error(`Unknown action "${action}". Use list, add, connect or remove.`);
   },
 };
+// Moving, copying, deleting, renaming in code, documents, PDFs, pictures, sound and video, databases, requests, secrets
+// (lib/tools; what a model reads about them: public/filetools.js).
+Object.assign(tools, fileAndDataTools({
+  resolveIn, beforeChange, afterChange, markCreated, withFileLocks, askCard, keepWebFile, register: (file) => registerMedia(file),
+  record: { createdFolder, movedAway, changeProblem, makeFileChange, observe, observedInfo, createdHere },
+  changing: (files, run, ctx) => withFileLocks(files, () => withOldCopies(files, run, ctx)),
+  appRoot: ROOT, dataDir: DATA, rgPath, lspSettings: () => settings.lspServers, userAgent: `ComedyHarness/${APP_VERSION}`,
+  keepDir: () => path.join(outputRoot(), BACKUPS_FOLDER, new Date().toISOString().slice(0, 10)),
+  allowed: (ws, file, kind) => { const r = ruleFor(kind, { path: file }, ws); return r?.decision === 'deny' ? `Blocked by the permission rule ${r.rule}: ${file} is not to be ${kind === 'read_file' ? 'read' : 'changed'}. Nothing was done. Tell the user.` : ''; },
+  isLocal: localWs, inside: (ws, file) => insideDir(resolveIn(ws, '.'), file), container: (ws) => !!parseDocker(ws),
+  // Which addresses a page or a request may open: never the app's own, and only what the Internet policy lets through.
+  blockedFor: (ws, ctx) => { const off = policyFor(ws, ctx?.preset).internetAccess === 'off'; return (url) => blockedAddress(url) || (off && !harmlessRequest({ url }) && /^https?:/i.test(url) ? 'The internet is turned off for this chat (Settings → Permissions).' : ''); },
+}));
 // One change at a time per file (lib/filelock.js): calls that change the same file (parallel tool calls, run_code, a
 // helper) wait for each other instead of one losing the other's edit. The same file is one queue however its path is
 // written (case, ..\, a link). A patch locks every file it names, in one order, so two patches never wait on each other.
@@ -4126,20 +3697,23 @@ for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
 // with the user's own information (or any file outside Git), the old version goes to Documents\Comedy Harness\Backups
 // and the result ends with "A copy of the old file is at <path> in case you want anything back."
 const oldCopies = createOldCopies({ root: () => outputRoot(), skip: () => [scratchRoot(DATA), DATA, path.join(outputRoot(), BACKUPS_FOLDER)] });
+async function withOldCopies(files, run, ctx) {
+  const turn = ctx?.turn?.id ? `${ctx?.turn?.chat || ''}/${ctx.turn.id}` : '';
+  const pending = files.length ? await oldCopies.before(files, turn) : [];
+  const out = await run();
+  if (!pending.length) return out;
+  const kept = await oldCopies.after(pending, turn);
+  if (!kept.length) return out;
+  const note = kept.map((k) => COPY_NOTE(k.copy)).join('\n');
+  if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n\n${note}`, meta: { ...(out.meta || {}), oldCopies: kept } };
+  return `${out ?? ''}\n\n${note}`;
+}
 for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
   const run = tools[name];
   tools[name] = async (args = {}, ws, ctx) => {
     let files = [];
     try { files = args && ws && localWs(ws) ? filesOf(args, ws) : []; } catch { /* a bad path: the tool says so itself */ }
-    const turn = ctx?.turn?.id ? `${ctx?.turn?.chat || ''}/${ctx.turn.id}` : '';
-    const pending = files.length ? await oldCopies.before(files, turn) : [];
-    const out = await run.call(tools, args, ws, ctx);
-    if (!pending.length) return out;
-    const kept = await oldCopies.after(pending, turn);
-    if (!kept.length) return out;
-    const note = kept.map((k) => COPY_NOTE(k.copy)).join('\n');
-    if (out && typeof out === 'object') return { ...out, text: `${out.text ?? ''}\n\n${note}`, meta: { ...(out.meta || {}), oldCopies: kept } };
-    return `${out ?? ''}\n\n${note}`;
+    return withOldCopies(files, () => run.call(tools, args, ws, ctx), ctx);
   };
 }
 // After a change (roadmap steps 13 and 14), on a folder on this PC: the project's own formatter, when autoFormat is on
@@ -4184,7 +3758,7 @@ for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
     return `${out ?? ''}\n\n${note}`;
   };
 }
-for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch']) {
+for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'rename_symbol']) {
   const run = tools[name];
   tools[name] = async (args = {}, ws, ctx) => {
     const out = await run.call(tools, args, ws, ctx);
@@ -4194,7 +3768,7 @@ for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch']) {
     const notes = [];
     if (isAutoFormatEnabled(settings, root)) {
       const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
-      for (const f of changes.slice(0, 8)) {
+      for (const f of changes.filter((x) => !x.encoding).slice(0, 8)) {
         const r = await withFileLocks([f.path], () => formatAndRefresh(root, f.path, { ctx, afterChange, observe: (id, file, text) => observe(id, file, text), sandboxed, wrapExec: (cmd, a, cwd) => osSandboxed(cmd, a, cwd, ws, true, null, { noNetwork: true }), env: sandboxed ? sandboxEnv() : undefined })).catch(() => null);
         if (r?.changed) { notes.push(`${f.relPath || path.basename(f.path)}: formatted with ${r.formatter}`); f.formatted = r.formatter; }
         else if (r?.error) notes.push(`${f.relPath || path.basename(f.path)}: the formatter (${r.formatter}) failed: ${String(r.error).split(/\r?\n/)[0].slice(0, 160)}`);
@@ -4409,6 +3983,7 @@ Object.assign(tools, builtinTools({
   mcpCall,
   notifyDesktop: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
   appHelper: process.platform === 'win32' ? async () => (await computerUse()).c.helperCall : null, // open_application finds and focuses app windows with it
+  windowHelper: async () => (await computerUse()).c.helperCall,
   branchGate: (o) => prGateFor(o.ws, o.turn), // github_prs/forge_prs create: the rename, default-branch and test gates
 }));
 // ---------------------------------------------------------------- the branch and test gates (lib/gitflow.js, lib/testgate.js)
@@ -4429,8 +4004,8 @@ async function noteSuiteRun(command, cwd, code, startedAt, via) {
 }
 const BRANCH_NOTE = (b) => `[Comedy Harness: this repo was on ${b.from}, so the work goes on the new branch ${b.name}. Rename it with rename_branch before a pull request.]`;
 const renameFirstMsg = (info) => `This branch (${info.branch}) was made by Comedy Harness and has no proper name yet. Call rename_branch first${info.style?.count ? ` — this repo's other branches look like: ${info.style.examples.join(', ')}` : ''}.${info.suggestion ? ` Suggested name: ${info.suggestion}.` : ''} Then push and open the pull request.`;
-const defaultPrMsg = (info) => `Opening a pull request from the default branch (${info.branch}) is not allowed: the work goes on a branch of its own. Make a branch for the changes, or ask the user to allow working on ${info.branch} directly.`;
-const defaultPushMsg = (info) => `Pushing the default branch (${info.branch}) directly is not allowed unless the user asked for it (their own words, like "commit it to main"). Work on a branch of its own, or ask the user.`;
+const defaultPrMsg = (info) => `Opening a pull request from the default branch (${info.branch}) is not allowed: the work goes on a branch of its own. Make a branch for the changes. (Only when the user wants the work on ${info.branch} itself: they say so, like "work on ${info.branch} directly", and then no pull request is needed: commit and push there.)`;
+const defaultPushMsg = (info) => `Pushing the default branch (${info.branch}) directly is not allowed unless the user asked for it (their own words, like "commit it to ${info.branch}" for this once, or "work on ${info.branch} directly" for the whole chat). Work on a branch of its own, or ask the user with ask_user: their answer counts.`;
 async function prGateFor(ws, turn) {
   if (!ws || !localWs(ws)) return '';
   const root = await repoRootOf(resolveIn(ws, '.'));
@@ -4440,6 +4015,8 @@ async function prGateFor(ws, turn) {
   if (info.onDefault && !turn?.allowMain) return defaultPrMsg(info);
   return gateProblem({ root, cwd: resolveIn(ws, '.'), turn });
 }
+// "git switch main && git merge … && git push": the line itself goes to that branch first.
+const goesTo = (command, branch) => new RegExp(`\\bgit\\s+(?:switch|checkout)\\s+${String(branch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|;|&|$)`).test(String(command || ''));
 // The git acts in a run_command / manage_task start line: make the branch before a commit, and hold commits, pushes
 // and PR creations to the gates. Returns { note, branch } for a branch made here (note '' when none was).
 async function commandBranchGates(command, cwd, turn, chat) {
@@ -4460,7 +4037,10 @@ async function commandBranchGates(command, cwd, turn, chat) {
     }
     if (a.kind === 'push' || a.kind === 'pr' || a.kind === 'mr') {
       const info = await branchInfo(root);
-      if (info.auto && !info.named) throw new Error(renameFirstMsg(info));
+      // The user said to put it on main: a push that goes there (by its name, or after switching to it in the same line)
+      // needs no name for the work branch.
+      const toMain = !!turn?.allowMain && a.kind === 'push' && (a.refs?.includes(info.base) || goesTo(command, info.base));
+      if (info.auto && !info.named && !toMain) throw new Error(renameFirstMsg(info));
       if (info.onDefault && !turn?.allowMain) throw new Error(a.kind === 'push' ? defaultPushMsg(info) : defaultPrMsg(info));
       if (a.refs?.includes(info.base) && !turn?.allowMain) throw new Error(defaultPushMsg({ ...info, branch: info.base })); // git push origin HEAD:main
       if (a.kind !== 'push') { const why = await gateProblem({ root, cwd: dir, turn }); if (why) throw new Error(why); }
@@ -4483,6 +4063,8 @@ const BRANCH_TARGET = {
   create_sound: (a) => a.path || '',
   create_video: (a) => a.path || '',
   create_3d: (a) => a.path || '',
+  move_file: (a) => a.path || '.', copy_file: (a) => a.to || '.', delete_file: (a) => a.path || '.', rename_symbol: (a) => a.path || '.',
+  edit_document: (a) => (onlyReads('edit_document', a) ? '' : a.path || '.'), create_pdf: (a) => a.path || '', edit_image: (a) => a.path || '', edit_media: (a) => a.path || '',
 };
 for (const [name, targetOf] of Object.entries(BRANCH_TARGET)) {
   if (!tools[name]) continue;
@@ -4509,7 +4091,7 @@ for (const [name, targetOf] of Object.entries(BRANCH_TARGET)) {
   tools.run_command = async (args = {}, ws, ctx) => {
     if (!ws || !localWs(ws) || ctx?.structured) return run.call(tools, args, ws, ctx);
     const command = String(args?.command || '');
-    const cwd = ctx?.runIn || resolveIn(ws, '.');
+    const cwd = ctx?.runIn || resolveIn(ws, args?.cwd ? String(args.cwd) : '.');
     const { note, branch } = await commandBranchGates(command, cwd, ctx?.turn, ctx?.turn?.chat || ctx?.sessionId || '');
     const startedAt = Date.now();
     const out = await run.call(tools, args, ws, ctx);
@@ -4938,67 +4520,10 @@ async function ollamaUnload(name) {
   return { ok: true, model };
 }
 
-// Every model Comedy Harness can use right now, as one list: the Ollama models on this PC, then each cloud provider
-// that has a key (its own list, or the built-in one when it can't list; plus models typed in by hand), the same as
-// the app's model menu (public/app.js providerModels). For `comedy models` and the ACP agent's model picker, so an
-// IDE offers the same models as the app. current: what a new chat starts with (the CLI's choice too).
-async function modelCatalog({ timeout = 8000 } = {}) {
-  const errors = {};
-  const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timed out')), ms); })]).finally(() => clearTimeout(t)); };
-  const local = (async () => {
-    const r = await ollamaModels({ timeout: Math.min(timeout, 4000) });
-    if (!r.ok) { errors.ollama = r.error; return []; }
-    return r.models.map((x) => ({
-      provider: 'ollama',
-      providerName: 'Ollama',
-      name: x.name,
-      label: x.name,
-      info: [x.params, x.quant].filter(Boolean).join(' · '),
-      size: x.size,
-      loaded: x.loaded,
-    }));
-  })();
-  // Model servers on this PC besides Ollama (lib/localengines.js).
-  const engines = within(localEngines(), Math.min(timeout, 3000)).then((r) => (r.models || []).map((x) => ({ provider: x.provider, providerName: x.providerName, name: x.name, label: x.label, info: x.info, local: true })), () => []);
-  const provs = Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || settings.oauthTokens?.[p.id]?.access_token || (p.keyOptional && settings.providerUrls?.[p.id]));
-  const clouds = await Promise.all(provs.map(async (p) => {
-    let found = [];
-    const t = cloudTarget(p.id);
-    if (!t.error && p.discover !== false) { try { found = await within(discoverModels(t), timeout); } catch (e) { errors[p.id] = e.message; } }
-    const known = new Map((p.models || []).map((x) => [x.id, x]));
-    const listed = new Set(found.map((x) => x.id));
-    // Models typed in by hand, then the hand-picked ones the provider still lists, then the rest of its list: a
-    // client that shows only so many (T3 Code keeps 256) gets the useful ones first.
-    const order = [...(settings.extraModels?.[p.id] || []).map((id) => ({ id })), ...(found.length ? (p.models || []).filter((x) => listed.has(x.id)) : []), ...(found.length ? found : p.models || [])];
-    const seen = new Set(); const out = [];
-    for (const x of order) {
-      if (!x?.id || seen.has(x.id)) continue;
-      seen.add(x.id);
-      const f = found.find((y) => y.id === x.id);
-      out.push({ provider: p.id, providerName: p.name, name: x.id, label: known.get(x.id)?.name || f?.name || x.name || x.id });
-    }
-    return out;
-  }));
-  const physical = [...await local, ...await engines, ...clouds.flat()];
-  const virtuals = physical.length ? virtualModelsFromSettings(settings).map((v) => ({ provider: v.provider, providerName: 'Auto Router', name: v.name, label: v.label, virtual: true })) : [];
-  const models = [...virtuals, ...physical];
-  const ref = (m) => (m?.provider && m?.name ? `${m.provider}:${m.name}` : '');
-  const current = ref(settings.lastModel) || ref(settings.defaultModel) || ref(physical[0]);
-  // The models of the newest chats (each chat file names its model near the start), most recent first.
-  const recent = [];
-  try {
-    const files = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => { try { return [f, fs.statSync(path.join(SESSIONS, f)).mtimeMs]; } catch { return [f, 0]; } }).sort((a, b) => b[1] - a[1]).slice(0, 40);
-    for (const [f] of files) {
-      let head = '';
-      try { const fd = fs.openSync(path.join(SESSIONS, f), 'r'); const b = Buffer.alloc(2048); const n = fs.readSync(fd, b, 0, 2048, 0); fs.closeSync(fd); head = b.toString('utf8', 0, n); } catch { continue; }
-      const m = /"model":\{"provider":"([^"]+)","name":"([^"]+)"/.exec(head);
-      const r = m ? `${m[1]}:${m[2]}` : '';
-      if (r && !recent.includes(r)) recent.push(r);
-      if (recent.length >= 12) break;
-    }
-  } catch { /* no chats yet */ }
-  return { current, effort: settings.think || 'on', models, recent, errors };
-}
+// The models of the app’s menu, for the terminal and for code editors, moved out of server.js: lib/modelmenu.js
+const { modelCatalog } = createModelMenu({
+  SESSIONS, cloudTarget, discoverModels, localEngines, ollamaModels, live: { get settings() { return settings; } },
+});
 
 // ---------------------------------------------------------------- http helpers
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -5475,6 +5000,8 @@ async function handleApi(req, res, url) {
   }
 
   // ---- The project panel at the top of the Tasks tab (lib/projectpanel.js, public/projectpanel.js)
+  // Where the project's repository is hosted, for the Git tools a chat is given (public/toolchoice.js).
+  if (p === '/api/git/host' && m === 'GET') return send(res, 200, { host: await codeHost(url.searchParams.get('workspace') || '') });
   if (p === '/api/project/panel' && m === 'GET') {
     const ws = url.searchParams.get('workspace') || '';
     const out = { host: hostLabel(), platform: process.platform, environments: (settings.environments || []).map((e) => ({ id: e.id, name: e.name, type: e.type, workspace: e.workspace, pinned: !!e.pinned })) };
@@ -5686,6 +5213,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/keyring/status' && m === 'GET') {
     return send(res, 200, keyringStatus());
   }
+  if (p === '/api/ffmpeg' && m === 'GET') return send(res, 200, { ready: !!findFfmpeg(), megabytes: ffmpegMegabytes() }); // (the approval card of edit_media says so when it has to be downloaded)
   if (p === '/api/net' && m === 'GET') {
     return send(res, 200, await netWatch.get(url.searchParams.get('force') === '1'));
   }
@@ -6651,8 +6179,9 @@ async function handleApi(req, res, url) {
       const st = await fsp.stat(file);
       if (st.size > 2_000_000) throw new Error('file is larger than 2 MB');
       const buf = await fsp.readFile(file);
-      if (isBinary(buf)) throw new Error('looks like a binary file');
-      return send(res, 200, { text: buf.toString('utf8') });
+      const got = decodeText(buf);
+      if (!got) throw new Error('looks like a binary file');
+      return send(res, 200, { text: got.text });
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
 
@@ -6752,7 +6281,7 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? async (a, ws, c) => { const out = await mcpCall(settings, ws, toolName, a, { signal: c?.signal }); return /screen_?shot|screen_?capture/i.test(toolName) ? withShotKept(out, 'Screenshot') : out; } : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, runId } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, runId, needs } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
@@ -6784,6 +6313,8 @@ async function handleApi(req, res, url) {
     const clean = cleanTurn(turn);
     const decision = serverApproval(toolName, args, workspace, { preset: limits.preset, addedFolders, grants, hook, mode, sessionId, wantsUndo: clean.wantsUndo });
     if (decision === 'deny') return send(res, 200, { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` });
+    // edit_media without FFmpeg: a yes counts only when the card said that it is downloaded first.
+    if (decision !== 'run' && approved && toolName === 'edit_media' && needs !== 'FFmpeg' && !findFfmpeg()) return send(res, 200, { ok: false, needsConfirmation: true, needs: { name: 'FFmpeg', megabytes: ffmpegMegabytes() }, output: 'Error: FFmpeg has to be downloaded first. Explicit user confirmation is required before downloading anything.' });
     if ((decision === 'ask' || decision === 'check') && !approved) {
       // The AI is using the computer: Comedy Harness comes back on screen so the user sees what to approve.
       if (computerP) computerUse().then(({ c }) => c.surface(sessionId)).catch(() => {});
@@ -6835,18 +6366,18 @@ async function handleApi(req, res, url) {
     // One run of the tool. A durable run gets the run's own signal (Stop, from any window) and keeps what it prints.
     const runOnce = async (c) => {
       let out;
-      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${toolError(toolName, args, e, workspace)}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
+      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${hideSecrets(null, toolError(toolName, args, e, workspace))}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
       recordToolSpan(out.ok);
       return out;
     };
     const runMeta = { sessionId: sessionId || '', turnId: ctx.turn?.id || '', tool: toolName, toolCallId: ctx.toolCallId };
-    const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, t), onNested: (call) => runtimeTools.nested(run, call) }));
+    const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, hideSecrets(null, t)), onNested: (call) => runtimeTools.nested(run, call) }));
     if (stream) {
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
       res.flushHeaders(); // a tool that prints nothing while it works (sleep_timer) still answers at once, not only at its result
       let buf = ''; let timer = null;
       const flush = () => { timer = null; if (buf && !res.writableEnded) { res.write(`${JSON.stringify({ type: 'chunk', text: buf })}\n`); buf = ''; } };
-      const onChunk = (t) => { buf += t; if (buf.length > 16000) buf = buf.slice(-16000); if (!timer) timer = setTimeout(flush, 120); };
+      const onChunk = (t) => { buf += hideSecrets(null, t); if (buf.length > 16000) buf = buf.slice(-16000); if (!timer) timer = setTimeout(flush, 120); };
       const onNested = (call) => { if (!res.writableEnded) res.write(`${JSON.stringify({ type: 'nested', call })}\n`); }; // run_code's own tool calls, as they start and end
       let out;
       if (durableRun) {
@@ -6903,100 +6434,6 @@ async function handleApi(req, res, url) {
   return send(res, 404, { error: 'unknown endpoint' });
 }
 
-async function inspectArtifactQuick(targetPath) {
-  if (!targetPath) throw new Error('File path is required');
-  const full = path.resolve(String(targetPath).trim());
-  const st = await fsp.stat(full);
-  if (!st.isFile()) throw new Error('Target path is not a file');
-
-  const fd = await fsp.open(full, 'r');
-  let head = Buffer.alloc(Math.min(4096, st.size));
-  await fd.read(head, 0, head.length, 0);
-
-  let format = 'unknown';
-  let details = {};
-  if (head.slice(0, 2).toString('ascii') === 'MZ') format = 'PE executable (Windows)';
-  else if (head.slice(0, 4).toString('hex') === '7f454c46') format = 'ELF binary (Linux)';
-  else if (['cffaedfe', 'cefaedfe', 'cafebabe'].includes(head.slice(0, 4).toString('hex'))) format = 'Mach-O / Universal binary (macOS)';
-  else if (head.slice(0, 4).toString('hex') === '504b0304') format = 'ZIP / APK / Archive';
-  else if (full.toLowerCase().endsWith('.asar') && head.length >= 16) {
-    try {
-      const jsonLen = head.readUInt32LE(12);
-      if (jsonLen > 2 && jsonLen < 20_000_000) {
-        const hdrBuf = Buffer.alloc(Math.min(jsonLen, st.size - 16));
-        await fd.read(hdrBuf, 0, hdrBuf.length, 16);
-        const tree = JSON.parse(hdrBuf.toString('utf8').replace(/\0+$/, ''));
-        const files = [];
-        const walkTree = (node, prefix = '') => {
-          if (files.length >= 200 || !node?.files) return;
-          for (const [k, v] of Object.entries(node.files)) {
-            const p = prefix ? `${prefix}/${k}` : k;
-            if (v.files) walkTree(v, p);
-            else files.push(p);
-          }
-        };
-        walkTree(tree);
-        format = 'Electron ASAR archive';
-        details.topEntries = files.slice(0, 60);
-      }
-    } catch { /* not standard asar header */ }
-  }
-
-  // Scan bounded tail/slices for Bun standalone marker or URL strings cleanly without loading huge files blindly
-  let isBun = false;
-  const bunModules = [];
-  const urls = [];
-  const urlSeen = new Set();
-  const maxScan = Math.min(st.size, 32 * 1024 * 1024);
-  const scanOffset = Math.max(0, st.size - maxScan);
-  if (st.size <= 300 * 1024 * 1024) {
-    const chunk = Buffer.alloc(Math.min(st.size, 8 * 1024 * 1024));
-    // Check tail first for Bun marker
-    const tailSize = Math.min(st.size, 65536);
-    const tail = Buffer.alloc(tailSize);
-    await fd.read(tail, 0, tailSize, st.size - tailSize);
-    if (tail.includes(Buffer.from('---- Bun! ----'))) isBun = true;
-
-    const readSize = Math.min(maxScan, 16 * 1024 * 1024);
-    const buf = Buffer.alloc(readSize);
-    await fd.read(buf, 0, readSize, scanOffset);
-    const str = buf.toString('latin1');
-    if (str.includes('---- Bun! ----')) isBun = true;
-    for (const m of str.matchAll(/B:\/~BUN\/root\/[A-Za-z0-9_.\-/]{1,80}/g)) {
-      if (bunModules.length < 40 && !bunModules.includes(m[0])) bunModules.push(m[0]);
-    }
-    for (const m of str.matchAll(/https?:\/\/[A-Za-z0-9._\-:/?=&%]{4,100}/g)) {
-      if (urls.length < 25 && !urlSeen.has(m[0])) { urlSeen.add(m[0]); urls.push(m[0]); }
-    }
-    void chunk;
-  }
-  await fd.close();
-  if (isBun) format = `${format} + Bun Standalone (~BUN)`;
-
-  // Hash up to 160MB files quickly
-  let sha256 = '';
-  if (st.size <= 160 * 1024 * 1024) {
-    const hash = crypto.createHash('sha256');
-    await new Promise((resolve, reject) => {
-      const rs = fs.createReadStream(full);
-      rs.on('data', (d) => hash.update(d));
-      rs.on('end', () => { sha256 = hash.digest('hex'); resolve(); });
-      rs.on('error', reject);
-    });
-  }
-
-  return {
-    path: full,
-    size: st.size,
-    sha256: sha256 || '(skipped >160MB)',
-    format,
-    isBun,
-    bunModules,
-    urls,
-    ...details,
-  };
-}
-
 // The page's Content-Security-Policy: scripts only from Comedy Harness itself (plus the two small inline scripts in
 // index.html, by their hash), no plugins, no <base>, nothing the page fetches from or sends to another site, and
 // frames only from the read-only preview server (HTML artifacts and built pages: their own scripts run there, on
@@ -7038,86 +6475,12 @@ async function serveStatic(req, res, url) {
 }
 
 // ---------------------------------------------------------------- previews of pages the AI builds
-// A plain HTML/CSS/JS page needs no web server to be checked. Models reached for "npx http-server" (a download the
-// user then had to deny), because web_fetch and web_interact open http addresses only. So Comedy Harness serves the
-// chat's folder itself: read only, at http://127.0.0.1:<port>/<token>/…, on a port of its own, never the app's (a
-// page served from the app's address could call the app's API). The token is random per folder and per run; dotfiles
-// (.env, .git) and anything outside the folder are never served.
-const PREVIEW_MIME = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.webm': 'video/webm',
-  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.map': 'application/json; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.csv': 'text/csv; charset=utf-8' };
-const previewTokens = new Map(); const previewFolders = new Map(); // token -> folder, folder key -> token
-let previewPort = 0; let previewStarting = null;
-function startPreviewServer() {
-  if (previewPort) return Promise.resolve(previewPort);
-  previewStarting ||= new Promise((resolve, reject) => {
-    const srv = http.createServer(async (req, res) => {
-      const deny = (code, text) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' }); res.end(text); };
-      if (!['GET', 'HEAD'].includes(req.method)) return deny(405, 'Read only.');
-      let parts; try { parts = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname).split('/').filter(Boolean); } catch { return deny(400, 'Bad address.'); }
-      // An HTML artifact, shown in the Artifacts tab from here: on this origin, not the app's, so its scripts run
-      // without the app's security policy and cannot reach the app (the frame is sandboxed too).
-      if (parts[0] === '~artifact') {
-        const view = artifactViews.get(parts[1] || '');
-        if (view == null) return deny(404, 'No such artifact.');
-        const html = typeof view === 'string' ? view : view.html;
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(typeof view === 'object' && view.csp ? { 'content-security-policy': view.csp } : {}) });
-        return res.end(req.method === 'HEAD' ? undefined : html);
-      }
-      const root = previewTokens.get(parts.shift() || '');
-      if (!root) return deny(404, 'No such preview.');
-      if (parts.some((p) => p.startsWith('.') || p === '..')) return deny(404, 'Not served.');
-      let file = path.resolve(root, ...parts);
-      try {
-        const real = await fsp.realpath(file); const realRoot = await fsp.realpath(root);
-        if (path.relative(realRoot, real).startsWith('..') || path.isAbsolute(path.relative(realRoot, real))) return deny(404, 'Not served.');
-        let st = await fsp.stat(real);
-        if (st.isDirectory()) { // a folder shows its index.html
-          if (!req.url.split('?')[0].endsWith('/')) { res.writeHead(301, { location: `${req.url.split('?')[0]}/` }); return res.end(); }
-          file = path.join(real, 'index.html'); st = await fsp.stat(file);
-        } else file = real;
-        if (st.size > 64 * 1024 * 1024) return deny(413, 'Too big to preview.');
-        res.writeHead(200, { 'content-type': PREVIEW_MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-        if (req.method === 'HEAD') return res.end();
-        fs.createReadStream(file).on('error', () => res.end()).pipe(res);
-      } catch { deny(404, 'Not found.'); }
-    });
-    srv.on('error', (e) => { previewStarting = null; reject(e); });
-    srv.listen(0, '127.0.0.1', () => { previewPort = srv.address().port; resolve(previewPort); });
-    srv.unref?.();
-  });
-  return previewStarting;
-}
-// HTML artifacts by the hash of their content (the newest 60), served by the preview server.
-const artifactViews = new Map();
-// csp: a content security policy for the page (an MCP App's page gets one; see mcpAppCsp).
-async function artifactUrl(html, csp = '') {
-  const key = crypto.createHash('sha1').update(`${csp}\n${html}`).digest('hex').slice(0, 20);
-  artifactViews.delete(key); artifactViews.set(key, csp ? { html: String(html), csp } : String(html));
-  while (artifactViews.size > 60) artifactViews.delete(artifactViews.keys().next().value);
-  // The desktop app shows it through its own comedy-art:// scheme (electron/desktop.js): no network port at all.
-  if (process.env.COMEDY_ART_SCHEME) return `comedy-art://${key}/`;
-  return `http://127.0.0.1:${await startPreviewServer()}/~artifact/${key}`;
-}
-// An MCP App's page may load and reach only the https origins it declared (its resource's _meta.ui.csp:
-// connectDomains, resourceDomains); no other site, no frames, no forms sent anywhere.
-function mcpAppCsp(csp) {
-  const list = (v) => (Array.isArray(v) ? v : []).map(String).filter((d) => /^https:\/\/[a-z0-9.*-]+(:\d+)?$/i.test(d)).slice(0, 20).join(' ');
-  const res = list(csp?.resourceDomains); const con = list(csp?.connectDomains);
-  return [`default-src 'none'`, `script-src 'unsafe-inline' ${res}`, `style-src 'unsafe-inline' ${res}`, `img-src data: blob: ${res}`, `font-src data: ${res}`, `media-src data: blob: ${res}`, `connect-src ${con || "'none'"}`, `frame-src 'none'`, `form-action 'none'`, `base-uri 'none'`].map((x) => x.trim()).join('; ');
-}
-// An artifact or tool page by its key, for electron/desktop.js's comedy-art:// scheme: { html, csp } or null.
-function artifactView(key) { const v = artifactViews.get(String(key || '')); return v == null ? null : typeof v === 'string' ? { html: v, csp: '' } : v; }
-// The address of a folder's preview (made on first use).
-export async function previewUrlFor(folder) {
-  const dir = path.resolve(String(folder || ''));
-  if (!folder || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('There is no folder to preview.');
-  const key = normalizePathKey(dir);
-  let token = previewFolders.get(key);
-  if (!token) { token = crypto.randomBytes(9).toString('base64url'); previewFolders.set(key, token); previewTokens.set(token, dir); }
-  return `http://127.0.0.1:${await startPreviewServer()}/${token}/`;
-}
+// The small server that shows pages and artifacts apart from the app, moved out of server.js: lib/previewsites.js
+const previewSitesParts = createPreviewSites({
+  normalizePathKey,
+});
+const { mcpAppCsp, artifactUrl, artifactView } = previewSitesParts;
+export const { previewUrlFor } = previewSitesParts;
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || HOST}`);
@@ -7302,7 +6665,7 @@ export {
   serverApproval,
   serverApprovalInfo,
   discoverModes,
-  modeToolProblem,
+  modeToolProblem, codeHost,
   spendToday,
   pendingElicitations,
   answerElicitation,
@@ -7476,59 +6839,11 @@ async function runAutomationNow(id, { wait = false } = {}) {
   });
   return wait ? finished : { ok: true };
 }
-async function setAutomationEnabled(id, enabled) {
-  const list = settings.automations || [];
-  const idx = list.findIndex((x) => x.id === id);
-  if (idx < 0) return null;
-  list[idx] = { ...list[idx], enabled: !!enabled, lastRun: Date.now() };
-  settings.automations = list;
-  await saveSettings();
-  syncWakeTask().catch(() => {});
-  return automationsView().find((x) => x.id === id) || list[idx];
-}
-async function deleteAutomation(id) {
-  const list = settings.automations || [];
-  const idx = list.findIndex((x) => x.id === id);
-  if (idx < 0) return null;
-  const [removed] = list.splice(idx, 1);
-  settings.automations = list;
-  await saveSettings();
-  syncWakeTask().catch(() => {});
-  return removed;
-}
-// While an automation runs in the desktop app, Windows is asked not to sleep (powerSaveBlocker).
-async function keepAwake() {
-  if (!process.versions.electron || process.type !== 'browser') return null;
-  try { const { powerSaveBlocker } = await import('electron'); const b = powerSaveBlocker.start('prevent-app-suspension'); return () => { try { powerSaveBlocker.stop(b); } catch { /* gone */ } }; } catch { return null; }
-}
-// Settings → Automations → "Wake the PC for automations" (automationWake): a Windows scheduled task of your own
-// (Task Scheduler\Comedy Harness\Automations, for your account only) wakes the PC at the next automation and starts
-// Comedy Harness, which then runs what is due. Updated whenever automations change; removed when there are none
-// or the setting is off.
-const WAKE_TASK = 'Comedy Harness Automations';
-async function syncWakeTask() {
-  if (process.platform !== 'win32') return { ok: false, error: 'Waking the PC is only set up on Windows.' };
-  if (process.env.COMEDY_WAKE_TASK === '0') return { ok: true, state: 'off', at: null }; // a test server: the task is one for the whole PC, so a throwaway copy must not touch it
-  const due = (settings.automations || []).filter((a) => a.enabled).map((a) => nextAutomationRun(a)).filter((t) => t && t > Date.now()).sort((a, b) => a - b)[0];
-  const want = !!settings.automationWake && !!due;
-  const launcher = process.versions.electron ? { exe: process.execPath, args: '--hidden-start' } : { exe: process.execPath, args: `"${path.join(ROOT, 'server.js')}"` };
-  const ps = want
-    ? `$a = New-ScheduledTaskAction -Execute '${launcher.exe.replace(/['\u2018-\u201b]/g, '$&$&')}' -Argument '${launcher.args.replace(/['\u2018-\u201b]/g, '$&$&')}'; $t = New-ScheduledTaskTrigger -Once -At ([DateTime]::Parse('${new Date(due - 60000).toISOString()}')); $s = New-ScheduledTaskSettingsSet -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable; Register-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -Action $a -Trigger $t -Settings $s -Description 'Starts Comedy Harness for its next automation (Settings: Wake the PC for automations).' -Force | Out-Null; 'set'`
-    : `if (Get-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName '${WAKE_TASK}' -TaskPath '\\Comedy Harness\\' -Confirm:$false; 'removed' } else { 'none' }`;
-  return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 30000 }, (err, out, errText) => resolve(err ? { ok: false, error: String(errText || err.message).trim().split('\n').pop() } : { ok: true, state: String(out).trim(), at: want ? due : null }));
-  });
-}
-function checkAutomationsNow() {
-  for (const a of settings.automations || []) {
-    if (!a?.enabled || autoRuns.has(a.id)) continue;
-    const t = nextAutomationRun(a);
-    if (t !== null && Date.now() >= t) runAutomationNow(a.id).catch(() => {});
-  }
-}
-function automationsView() {
-  return (settings.automations || []).map((a) => ({ ...a, nextRun: a.enabled ? nextAutomationRun(a) : null, running: autoRuns.has(a.id), folderGone: automationFolderGone(a), cronError: a.every === 'cron' ? cronProblem(a.cron) : '' }));
-}
+// Automations: turning them on and off, keeping the PC awake for them, and the task that wakes it, moved out of server.js: lib/automationtimer.js
+const { syncWakeTask, automationsView, setAutomationEnabled, deleteAutomation, keepAwake, checkAutomationsNow } = createAutomationTimer({
+  ROOT, autoRuns, automationFolderGone, runAutomationNow, saveSettings,
+  live: { get settings() { return settings; } },
+});
 process.on('exit', () => { try { engineKeeper.leave(); } catch (e) { console.error(`[engines] not stopped: ${e.message}`); } runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)

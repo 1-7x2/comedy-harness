@@ -4852,3 +4852,45 @@
 4943	Verpasst wurde ein Matt in {0}.
 4944	Erlaubt ein Matt in {0}.
 4945	Die stärkste Antwort war {0}.
+4946	eine Datei oder einen Ordner verschieben
+4947	eine Datei oder einen Ordner kopieren
+4948	eine Datei oder einen Ordner löschen
+4949	etwas überall im Code umbenennen
+4950	ein PDF speichern
+4951	ein Bild ändern
+4952	in eine Datenbankdatei sehen
+4953	eine Erinnerung ändern
+4954	eine Erinnerung löschen
+4955	in einem eigenen Git-Worktree arbeiten
+4956	ein Dokument ändern
+4957	eine Ton- oder Videodatei ändern
+4958	eine Anfrage an {0} senden
+4959	eine Website
+4960	eine Automatisierung ändern
+4961	eine Automatisierung pausieren
+4962	eine Automatisierung wieder einschalten
+4963	eine Automatisierung jetzt ausführen
+4964	eine Automatisierung löschen
+4965	deine Automatisierungen ansehen
+4966	seinen Worktree und alles, was er dort geändert hat, löschen
+4967	seinen Git-Worktree verlassen
+4968	verschiebt {0}
+4969	kopiert {0}
+4970	löscht {0}
+4971	benennt {0} um
+4972	liest {0}
+4973	bearbeitet {0}
+4974	ein PDF
+4975	an deinen Automatisierungen
+4976	Die KI braucht {0}
+4977	Passwort oder Schlüssel
+4978	Die KI sieht es nie. Die Befehle und Anfragen dieses Chats können es verwenden, bis du Comedy Harness schließt.
+4979	Es wird auch in deinem Projekt gespeichert, in der Datei {0}.
+4980	Git ignoriert diese Datei nicht. Committe sie nicht, sonst können andere den Schlüssel lesen.
+4981	Verwenden
+4982	Dafür wird FFmpeg gebraucht, ein kostenloses Programm für Ton und Video. Es wird einmal heruntergeladen (etwa {0} MB) und im Ordner von Comedy Harness aufbewahrt.
+4983	Das ist der Haupt-Branch. Du hast der KI gesagt, dass sie hier arbeiten soll, also erstellt sie keinen neuen.
+4984	1 Seite
+4985	{0} Seiten
+4986	1 Änderung
+4987	{0} Änderungen

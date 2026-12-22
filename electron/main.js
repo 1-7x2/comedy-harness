@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { registerSchemes, setupDesktop } from './desktop.js';
 import { macMenu } from './macmenu.js';
 import { setupBrowser } from './browser.js';
+import { pagePdf } from './pagepdf.js';
 import { spawn } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,10 @@ registerSchemes();
 
 // A link the server wants opened in the user's own browser (an MCP server's OAuth sign-in page).
 global.electronOpenExternal = (u) => shell.openExternal(u);
+// A file the AI deletes goes to the Recycle Bin or the Trash (lib/recyclebin.js).
+global.electronTrashItem = (p) => shell.trashItem(p);
+// A page as a PDF, for create_pdf (lib/pagepdf.js).
+global.electronPagePdf = pagePdf;
 
 app.setAppUserModelId('Comedy Harness'); // Windows shows the app's notifications under this name
 // The setup and the uninstaller (electron/setupmode.js): --setup / --uninstall, and the macOS app's first start from its
@@ -288,7 +293,7 @@ if (updateStatus) {
       try {
         await w.loadURL(url);
         await new Promise((r) => setTimeout(r, 900)); // charts and diagrams draw after loading
-        const pdf = await w.webContents.printToPDF({ printBackground: true, pageSize: 'A4', margins: { marginType: 'default' } });
+        const pdf = await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: 'A4', margins: { marginType: 'default' } });
         const r = await dialog.showSaveDialog(senderWin(e), { defaultPath: path.join(app.getPath('documents'), `${String(name || 'document').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)}.pdf`), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
         if (r.canceled || !r.filePath) return '';
         fs.writeFileSync(r.filePath, pdf);

@@ -17,7 +17,7 @@
 
 Alat-alat besar yang bisa dipakai setiap AI di Comedy Harness: REA, CodeGraph, server MCP, tab Browser bersama, computer use, studio media, pratinjau dev-server, language server, pencarian web, dan RTK.
 
-**Di halaman ini:** [REA (Reverse Engineer Anything), bawaan](#rea-reverse-engineer-anything-built-in) · [CodeGraph, bawaan: peta kode proyek](#codegraph-built-in-a-map-of-the-projects-code) · [Server MCP: milikmu, milik proyekmu, dan yang dihubungkan AI](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Tab Browser, dibagikan dengan AI](#the-browser-tab-shared-with-the-ai) · [Computer use: AI bekerja di desktop Windows-mu](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio media: gambar, ikon, suara, video, dan 3D yang dibuat dengan kode](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Pratinjau dev-server, helper desktop, loop sesi, dan panduan baru](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Language server, format otomatis, dan peta proyek](#language-servers-auto-format-and-a-map-of-the-project) · [Pencarian web: lebih banyak penyedia](#web-search-more-providers) · [Balasan dengan antarmuka dan gambar dari web](#replies-with-interface-and-web-pictures) · [RTK: output perintah yang lebih pendek untuk AI](#rtk-shorter-command-output-for-the-ai)
+**Di halaman ini:** [REA (Reverse Engineer Anything), bawaan](#rea-reverse-engineer-anything-built-in) · [CodeGraph, bawaan: peta kode proyek](#codegraph-built-in-a-map-of-the-projects-code) · [Server MCP: milikmu, milik proyekmu, dan yang dihubungkan AI](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Tab Browser, dibagikan dengan AI](#the-browser-tab-shared-with-the-ai) · [Computer use: AI bekerja di desktop Windows-mu](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio media: gambar, ikon, suara, video, dan 3D yang dibuat dengan kode](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Pratinjau dev-server, helper desktop, loop sesi, dan panduan baru](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [File, dokumen, dan data](#files-documents-and-data) · [Language server, format otomatis, dan peta proyek](#language-servers-auto-format-and-a-map-of-the-project) · [Pencarian web: lebih banyak penyedia](#web-search-more-providers) · [Balasan dengan antarmuka dan gambar dari web](#replies-with-interface-and-web-pictures) · [RTK: output perintah yang lebih pendek untuk AI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -80,7 +80,7 @@ Pendekatannya mengikuti plugin browser OpenCode (MIT) dan browser Claude: satu b
 - **Strip Server pengembangan & Area pandang**, bilah tipis di bawah bilah alamat:
   - **Server Pengembangan** (folder di PC ini; bukan folder SSH atau WSL): pilih salah satu server folder itu dari `.comedy/launch.json` (atau skrip yang ditemukan di `package.json`, lihat [Pratinjau dev-server](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)), mulai (halamannya terbuka di tab obrolan) atau hentikan. Server yang berjalan menampilkan titik dengan nama dan port-nya.
   - **Log** (dengan jumlah error) membuka output server di jendela yang mengikutinya secara langsung: **Semua**, **Galat**, atau **Peringatan**, kotak pencarian, dan Salin.
-  - **Area Pandang** (hanya aplikasi desktop): **Desktop** 1280×800, **Tablet** 768×1024, **Ponsel** 375×812 dan **Atur ulang**, ukuran yang sama dengan `preview_resize`.
+  - **Area Pandang** (hanya aplikasi desktop): **Desktop** 1280×800, **Tablet** 768×1024, **Ponsel** 375×812 dan **Atur ulang**, ukuran yang sama dengan yang bisa diatur AI.
 - **Setiap halaman yang dibaca AI juga tampil di sana**: tautan di pesanmu (dibuka sebelum AI menjawab) dan halaman `web_fetch` dimuat di tab obrolan. Versi browser (tanpa aplikasi desktop) mempertahankan tampilan satu halaman: teks, tautan, dan tangkapan layar dari Edge (atau Chrome) yang sudah ada di PC ini, headless dengan profil sekali pakai (`lib/shot.js`), jadi tidak ada yang diunduh.
 - **"Ambil tangkapan layar", "seperti apa tampilan situsnya"** (juga dalam bahasa Inggris, Spanyol, Jerman, Prancis, Jepang, dan Mandarin): harness mengambil tangkapan layar sendiri, karena model kecil jarang memanggil alatnya, dan model yang bisa melihat gambar mendapat gambarnya bersama pesanmu. Model yang tidak bisa diberi tahu begitu, dan menjawab dari teks halaman alih-alih berpura-pura. `web_interact` dengan `action: "screenshot"` melakukan hal yang sama saat AI memintanya; hanya tangkapan layar terbaru yang disimpan di obrolan.
 - Halaman di balik CAPTCHA atau pemeriksaan robot tidak difoto atau disiasati: AI memberi tahu kamu bahwa halaman itu butuh manusia.
@@ -145,9 +145,9 @@ Empat alat membuat media dari kode, tanpa apa pun yang diunduh, direkam, atau di
 ```
 
 - Tanpa file itu, skrip `dev`, `start`, `serve`, dan `preview` di `package.json` ditawarkan (Vite di 5173, Next dan Nuxt di 3000, Astro di 4321), atau server statis kecil untuk `index.html`.
-- `preview_start` memulai satu berdasarkan nama (atau `command` yang diberikan AI, disimpan di `.comedy/launch.json` dengan `save: true`). Ia menunggu hingga 25 detik untuk port, memakai ulang server yang sudah berjalan, dan membukanya di tab Browser obrolan. `autoPort` memilih port bebas dan meneruskannya sebagai `PORT`; variabel lingkungan ikut serta.
-- `preview_logs` membaca output server (800 baris terakhir disimpan; `level: "error"` atau `search` untuk menyaring). `preview_list` menampilkan server yang berjalan dan konfigurasinya; `preview_stop` menghentikan satu.
-- **Di tab Browser:** `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect` (kotak dan gaya terhitung sebuah elemen), dan `preview_resize` (hanya aplikasi desktop): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, ukuran kustom, atau `reset`.
+- `preview_server` memulai satu berdasarkan nama (atau `command` yang diberikan AI, disimpan di `.comedy/launch.json` dengan `save: true`). Ia menunggu hingga 25 detik untuk port, memakai ulang server yang sudah berjalan, dan membukanya di tab Browser obrolan. `autoPort` memilih port bebas dan meneruskannya sebagai `PORT`; variabel lingkungan ikut serta.
+- Alat ini juga membaca output server (800 baris terakhir disimpan; `level: "error"` atau `search` untuk menyaring), menampilkan server yang berjalan dan konfigurasinya, dan menghentikan satu.
+- **Di tab Browser** AI melihat halaman dengan `web_interact`: cuplikan halaman, klik dan ketikan per elemen, JavaScript, tangkapan layar, log konsol dan jaringan, kotak dan gaya terhitung sebuah elemen, dan `resize` (hanya aplikasi desktop): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, ukuran kustom, atau `reset`. Nama lama `preview_*` tetap berfungsi.
 - Alat membaca tidak pernah bertanya. Mengklik, mengisi, dan menjalankan JavaScript pada pratinjau bertanya hanya di Selalu tanya.
 - Server berhenti saat obrolannya dihapus atau Comedy Harness ditutup. Panduan `preview-dev` berisi alur kerjanya.
 - **Secara manual:** strip di bawah bilah alamat tab Browser memulai dan menghentikan server ini, menampilkan lognya, dan mengatur area pandang (lihat [tab Browser](#the-browser-tab-shared-with-the-ai)).
@@ -180,11 +180,28 @@ Empat alat membuat media dari kode, tanpa apa pun yang diunduh, direkam, atau di
 - `simplify`: pembersihan kecil yang aman pada kode yang berubah, lalu tes lagi.
 - `verify`: membuktikan perubahan bekerja dari ujung ke ujung dan melaporkan buktinya.
 - `init-project`: menulis atau memperbarui `COMEDY.md` (atau `AGENTS.md` yang sudah ada) berisi cara membangun, menguji, dan menemukan hal-hal.
-- `preview-dev`: alat `preview_*` dan pemeriksaan pada ukuran ponsel, tablet, dan desktop.
+- `preview-dev`: dev server dan pemeriksaan pada ukuran ponsel, tablet, dan desktop.
 - `autofix-pr`: membuat pull request hijau: pemeriksaan yang gagal dari lognya, konflik, dan komentar tinjauan, diperbaiki dan diperiksa secara lokal.
 - `deep-research`: pertanyaan lintas beberapa sumber, diperiksa silang, dengan kutipan.
 
 `git-github` kini mencakup alat GitHub bawaan dan `manage_environment`. Di REPL CLI setiap panduan baru punya perintah (lihat Perintah slash).
+
+<a id="files-documents-and-data"></a>
+
+## File, dokumen, dan data
+
+Alat-alat ini bekerja sama di aplikasi dan di CLI terminal. Alat yang mengubah file mengikuti aturan yang sama dengan menulis file (izin obrolan, Sandbox, aturan jalur), dan `undo_changes` membatalkan perubahannya.
+
+- **Pindahkan, salin, dan hapus** (`move_file`, `copy_file`, `delete_file`): file dan seluruh folder jenis apa pun. Tidak ada yang pernah ditimpa, dan yang dihapus masuk ke Recycle Bin (Trash di macOS dan Linux).
+- **Ganti nama di kode** (`rename_symbol`): fungsi, kelas, atau variabel di semua tempat yang benar-benar memakainya, dengan language server proyek.
+- **Ubah dokumen** (`edit_document`): teks, paragraf, baris tabel, slide, dan sel dari file Word, PowerPoint, atau Excel. Sisanya di file tetap seperti semula.
+- **Buat PDF** (`create_pdf`): dari file Markdown, halaman web, artefak, gambar, atau teks yang ditulis AI.
+- **Ubah gambar** (`edit_image`): potong, putar, balik, ubah ukuran, ubah ke PNG, JPEG, atau WebP, atau perkecil filenya. Disimpan sebagai file baru.
+- **Ubah suara dan video** (`edit_media`): potong, gabung, konversi, perkecil, ambil suaranya atau satu frame. Ini membutuhkan FFmpeg: kalau tidak ada di komputer, kamu ditanya sebelum diunduh.
+- **Lihat isi database** (`read_database`): tabel sebuah file SQLite, atau jawaban satu `SELECT`. Alat ini tidak pernah menulis.
+- **Coba API** (`http_request`): metode apa pun, header dan JSON, dan jawaban lengkapnya. Alat ini bertanya sekali per situs web, kecuali di Turbo dan saat membaca dari server di komputermu sendiri.
+- **Minta kata sandi atau kunci** (`ask_secret`): kamu mengetiknya di kolom tersembunyi dan AI tidak pernah melihatnya. Perintah di obrolan mendapatkannya sebagai variabel sampai kamu menutup aplikasi; kalau kamu setuju, itu juga ditulis ke file `.env` proyek.
+- **Kelola otomatisasi** (`manage_automations`): lihat, ubah, jeda, jalankan, atau hapus dengan memintanya di obrolan.
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 

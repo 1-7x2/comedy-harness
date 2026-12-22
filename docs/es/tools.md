@@ -17,7 +17,7 @@
 
 Las herramientas más grandes que puede usar cualquier IA en Comedy Harness: REA, CodeGraph, servidores MCP, la pestaña Navegador compartida, el uso del ordenador, el estudio multimedia, las vistas previas de servidores de desarrollo, los servidores de lenguaje, la búsqueda web y RTK.
 
-**En esta página:** [REA (Reverse Engineer Anything), integrado](#rea-reverse-engineer-anything-built-in) · [CodeGraph, integrado: un mapa del código del proyecto](#codegraph-built-in-a-map-of-the-projects-code) · [Servidores MCP: los tuyos, los de tu proyecto y los que conecta una IA](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [La pestaña Navegador, compartida con la IA](#the-browser-tab-shared-with-the-ai) · [Uso del ordenador: la IA trabaja en tu escritorio de Windows](#computer-use-the-ai-works-on-your-windows-desktop) · [Estudio multimedia: imágenes, iconos, sonidos, videos y 3D hechos con código](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Vista previa del servidor de desarrollo, ayudantes de escritorio, bucles de sesión y guías nuevas](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Servidores de lenguaje, formato automático y un mapa del proyecto](#language-servers-auto-format-and-a-map-of-the-project) · [Búsqueda web: más proveedores](#web-search-more-providers) · [Respuestas con interfaz e imágenes de la web](#replies-with-interface-and-web-pictures) · [RTK: una salida de comandos más corta para la IA](#rtk-shorter-command-output-for-the-ai)
+**En esta página:** [REA (Reverse Engineer Anything), integrado](#rea-reverse-engineer-anything-built-in) · [CodeGraph, integrado: un mapa del código del proyecto](#codegraph-built-in-a-map-of-the-projects-code) · [Servidores MCP: los tuyos, los de tu proyecto y los que conecta una IA](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [La pestaña Navegador, compartida con la IA](#the-browser-tab-shared-with-the-ai) · [Uso del ordenador: la IA trabaja en tu escritorio de Windows](#computer-use-the-ai-works-on-your-windows-desktop) · [Estudio multimedia: imágenes, iconos, sonidos, videos y 3D hechos con código](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Vista previa del servidor de desarrollo, ayudantes de escritorio, bucles de sesión y guías nuevas](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Archivos, documentos y datos](#files-documents-and-data) · [Servidores de lenguaje, formato automático y un mapa del proyecto](#language-servers-auto-format-and-a-map-of-the-project) · [Búsqueda web: más proveedores](#web-search-more-providers) · [Respuestas con interfaz e imágenes de la web](#replies-with-interface-and-web-pictures) · [RTK: una salida de comandos más corta para la IA](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -80,7 +80,7 @@ Planteamiento tomado del plugin de navegador de OpenCode (MIT) y del navegador d
 - **Franja de servidor de desarrollo y viewport**, una barra delgada bajo la barra de direcciones:
   - **Servidor de Desarrollo** (carpetas de esta PC; no carpetas SSH ni WSL): elige uno de los servidores de la carpeta de `.comedy/launch.json` (o los scripts encontrados en `package.json`, ver [Vista previa del servidor de desarrollo](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)), inícialo (su página se abre en la pestaña del chat) o deténlo. Un servidor en marcha muestra un punto con su nombre y su puerto.
   - **Registros** (con el número de errores) abre la salida del servidor en una ventana que la sigue en vivo: **Todos**, **Errores** o **Advertencias**, un cuadro de búsqueda y Copiar.
-  - **Viewport** (solo app de escritorio): **Escritorio** 1280×800, **Tableta** 768×1024, **Móvil** 375×812 y **Restablecer**, los mismos tamaños que `preview_resize`.
+  - **Viewport** (solo app de escritorio): **Escritorio** 1280×800, **Tableta** 768×1024, **Móvil** 375×812 y **Restablecer**, los mismos tamaños que puede poner la IA.
 - **Toda página que lee la IA se muestra también allí**: los enlaces de tu mensaje (se abren antes de que la IA responda) y las páginas de `web_fetch` se cargan en la pestaña del chat. La versión para navegador (sin la app de escritorio) mantiene la vista de una página: texto, enlaces y una captura de pantalla del Edge (o Chrome) que ya hay en esta PC, sin interfaz y con un perfil desechable (`lib/shot.js`), así que no se descarga nada.
 - **«Haz una captura de pantalla», «cómo se ve el sitio»** (también en indonesio, español, alemán, francés, japonés y chino): el sistema hace él mismo la captura, ya que los modelos pequeños rara vez llaman a la herramienta, y un modelo que puede ver imágenes recibe la imagen con tu mensaje. A un modelo que no puede se le dice, y responde a partir del texto de la página en vez de fingir. `web_interact` con `action: "screenshot"` hace lo mismo cuando una IA pide una; en un chat solo se conserva la captura más reciente.
 - Las páginas tras un CAPTCHA o una comprobación de robot no se fotografían ni se sortean: la IA te dice que la página necesita a una persona.
@@ -145,9 +145,9 @@ Cuatro herramientas crean contenido multimedia a partir de código, sin descarga
 ```
 
 - Sin el archivo, se ofrecen los scripts `dev`, `start`, `serve` y `preview` de `package.json` (Vite en 5173, Next y Nuxt en 3000, Astro en 4321), o un pequeño servidor estático para un `index.html`.
-- `preview_start` inicia uno por su nombre (o un `command` que da la IA, guardado en `.comedy/launch.json` con `save: true`). Espera hasta 25 segundos al puerto, reutiliza un servidor que ya está en marcha y lo abre en la pestaña Navegador del chat. `autoPort` elige un puerto libre y lo pasa como `PORT`; las variables del entorno acompañan.
-- `preview_logs` lee la salida del servidor (se conservan las últimas 800 líneas; `level: "error"` o `search` para filtrar). `preview_list` muestra los servidores en marcha y las configuraciones; `preview_stop` detiene uno.
-- **En la pestaña Navegador:** `preview_snapshot`, `preview_click`, `preview_fill`, `preview_eval`, `preview_screenshot`, `preview_console_logs`, `preview_network`, `preview_inspect` (la caja de un elemento y sus estilos calculados) y `preview_resize` (solo app de escritorio): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, un tamaño personalizado o `reset`.
+- `preview_server` inicia uno por su nombre (o un `command` que da la IA, guardado en `.comedy/launch.json` con `save: true`). Espera hasta 25 segundos al puerto, reutiliza un servidor que ya está en marcha y lo abre en la pestaña Navegador del chat. `autoPort` elige un puerto libre y lo pasa como `PORT`; las variables del entorno acompañan.
+- También lee la salida del servidor (se conservan las últimas 800 líneas; `level: "error"` o `search` para filtrar), muestra los servidores en marcha y las configuraciones, y detiene uno.
+- **En la pestaña Navegador** la IA mira la página con `web_interact`: un resumen de la página, clics y escritura por elemento, JavaScript, capturas de pantalla, los registros de consola y de red, la caja de un elemento y sus estilos calculados, y `resize` (solo app de escritorio): `mobile` 375×812, `tablet` 768×1024, `desktop` 1280×800, un tamaño personalizado o `reset`. Los nombres antiguos `preview_*` siguen funcionando.
 - Las herramientas de lectura nunca preguntan. Hacer clic, rellenar y ejecutar JavaScript en la vista previa solo preguntan en Preguntar siempre.
 - Los servidores se detienen cuando se elimina su chat o se cierra Comedy Harness. La guía `preview-dev` tiene el flujo de trabajo.
 - **A mano:** la franja bajo la barra de direcciones de la pestaña Navegador inicia y detiene estos servidores, muestra sus registros y fija el viewport (ver [la pestaña Navegador](#the-browser-tab-shared-with-the-ai)).
@@ -180,11 +180,28 @@ Cuatro herramientas crean contenido multimedia a partir de código, sin descarga
 - `simplify`: limpiezas pequeñas y seguras del código modificado, y luego las pruebas otra vez.
 - `verify`: demuestra que un cambio funciona de extremo a extremo e informa de las pruebas.
 - `init-project`: escribe o actualiza `COMEDY.md` (o el `AGENTS.md` que ya exista) con cómo compilar, probar y encontrar las cosas.
-- `preview-dev`: las herramientas `preview_*` y comprobaciones en tamaños de móvil, tableta y escritorio.
+- `preview-dev`: el servidor de desarrollo y comprobaciones en tamaños de móvil, tableta y escritorio.
 - `autofix-pr`: deja un pull request en verde: comprobaciones fallidas a partir de sus registros, conflictos y comentarios de revisión, corregidos y comprobados en local.
 - `deep-research`: una pregunta a través de varias fuentes, contrastadas, con citas.
 
 `git-github` ahora cubre las herramientas de GitHub integradas y `manage_environment`. En el REPL de la CLI cada guía nueva tiene un comando (ver Comandos de barra).
+
+<a id="files-documents-and-data"></a>
+
+## Archivos, documentos y datos
+
+Estas herramientas funcionan igual en la app y en la CLI de la terminal. Las que cambian archivos siguen las mismas reglas que escribir un archivo (el permiso del chat, el Sandbox, las reglas de rutas), y `undo_changes` deshace sus cambios.
+
+- **Mover, copiar y eliminar** (`move_file`, `copy_file`, `delete_file`): archivos y carpetas enteras de cualquier tipo. Nunca se sobrescribe nada, y lo eliminado va a la papelera.
+- **Cambiar nombres en el código** (`rename_symbol`): una función, clase o variable en todos los lugares donde de verdad se usa, con el servidor de lenguaje del proyecto.
+- **Cambiar un documento** (`edit_document`): texto, párrafos, filas de tablas, diapositivas y celdas de un archivo de Word, PowerPoint o Excel. Todo lo demás del archivo queda como estaba.
+- **Crear un PDF** (`create_pdf`): de un archivo Markdown, una página web, un artefacto, una imagen o un texto que escribe la IA.
+- **Cambiar una imagen** (`edit_image`): recortar, girar, voltear, cambiar el tamaño, convertir a PNG, JPEG o WebP, o reducir el archivo. Se guarda como archivo nuevo.
+- **Cambiar sonido y video** (`edit_media`): cortar, unir, convertir, reducir, sacar el sonido o un fotograma. Necesita FFmpeg: si no está en la computadora, se te pregunta antes de descargarlo.
+- **Mirar dentro de una base de datos** (`read_database`): las tablas de un archivo SQLite o la respuesta a un `SELECT`. Nunca escribe.
+- **Probar una API** (`http_request`): cualquier método, encabezados y JSON, y la respuesta completa. Pregunta una vez por sitio web, salvo en Turbo y al leer de un servidor en tu propia computadora.
+- **Pedir una contraseña o una clave** (`ask_secret`): la escribes en un campo oculto y la IA nunca la ve. Los comandos del chat la reciben como variable hasta que cierres la app; si estás de acuerdo, también se escribe en el archivo `.env` del proyecto.
+- **Administrar automatizaciones** (`manage_automations`): verlas, cambiarlas, pausarlas, ejecutarlas o eliminarlas pidiéndolo en el chat.
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 

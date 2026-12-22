@@ -44,7 +44,7 @@ Mention that GitHub CLI is **optional**: if the user prefers a Personal Access T
 Do these freely: status, diff, log, show, blame, branch listing, reading PRs, issues, checks and job logs (`github_*` read actions, `gh issue list/view`, `gh pr list/view/diff`, `gh run list/view`), and `github_watch_pr`.
 
 **Ask the user first** (with `ask_user`) before anything that changes history or a remote, and say exactly what will happen:
-- `git push` (any kind), and never `--force` unless they say the word;
+- `git push` (any kind; when the user's own message asked for this push, that is the yes: don't ask again), and never `--force` unless they say the word;
 - `git commit --amend`, `git rebase`, `git reset --hard`, `git clean`, deleting branches;
 - creating, merging or closing PRs and issues, posting comments or reviews, re-running workflows (`github_*` write actions, `gh pr create/merge/close`, `gh issue create/close/comment`, `gh release`).
 
@@ -62,6 +62,11 @@ Do these freely: status, diff, log, show, blame, branch listing, reading PRs, is
   open PR for it closes on GitHub).
 - Opening a PR from the default branch, and pushing the default branch, are refused unless the user's own words
   allowed it ("commit it to main", "no new branch").
+- **When the user tells you to work on main, do it.** "Make the changes on main directly", "work on main" or "no new
+  branch" (in any language) holds for the whole chat, until they ask for a branch: change files, commit and push on
+  main itself, make no branch and no pull request, and don't ask again whether main is fine. "Commit it to main" or
+  "push it to main" is a yes for that message. If a work branch was made before, `git switch main` first, and merge
+  it in when its work belongs on main. The tests still have to pass before a commit, and main is never force-pushed.
 - At the end of a job that changed a repo with a remote, the user is asked whether to open a pull request; their
   choice comes back as the next instruction. Follow it exactly.
 
