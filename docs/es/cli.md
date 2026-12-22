@@ -34,6 +34,7 @@ La CLI de terminal, todos los comandos de barra de la app y del chat de terminal
 - Más comandos desde el shell: `comedy trust [list|status|session|restrict|revoke] [path]` (qué carpetas pueden cargar su propia configuración), `comedy ci-init` (un flujo de trabajo de GitHub para `/comedy` en incidencias y pull requests), `comedy sessions --archived`.
 - Tus propios agentes ayudantes y `isolation: "worktree"` funcionan también en el `delegate_task` de la CLI. `--title "<name>"` pone nombre a un chat nuevo.
 - Anthropic y la API Responses ahora funcionan en la CLI (los resultados de herramientas de una respuesta antes volvían como mensajes separados, algo que Anthropic rechaza).
+- **Block Cascade mientras esperas**: pulsa Ctrl+T mientras se escribe una respuesta, o escribe `/block-cascade`. El juego se detiene cuando la respuesta está lista o la IA pregunta algo, y no se pierde nada de la respuesta. La ventana necesita 42 columnas y 23 líneas.
 - `comedy upgrade` actualiza el propio Comedy Harness (solo cuando `main` en GitHub es más reciente y todo está en verde; la carpeta del código fuente debe estar en `main` sin nada sin confirmar). `comedy acp` lo ejecuta como un agente ACP para un IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` conecta los IDE de esta PC. `/offline` enumera lo que no funcionará sin internet; el banner dice «offline» cuando no hay conexión.
 - **Traza de Razonamiento**: `/trace` muestra lo que la IA pensó, hizo y vio en el último turno; `/trace save [file]` y `comedy run "…" --trace run.jsonl` la escriben como JSON Lines.
 
@@ -43,7 +44,7 @@ La CLI de terminal, todos los comandos de barra de la app y del chat de terminal
 
 Para ver la tabla completa de cada comando, sus otros nombres y dónde funciona cada uno (app, terminal o IDE), consulta [Comandos de barra](commands.md).
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, y `!command` (ver [`!command`, etiquetas, ramas, traspaso y exportación](#command-tags-branches-handoff-and-export))
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, y `!command` (ver [`!command`, etiquetas, ramas, traspaso y exportación](#command-tags-branches-handoff-and-export))
 
 También en la app:
 

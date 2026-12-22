@@ -63,6 +63,14 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     // The context meter in the top bar with "… until auto-compact": stretched to the bar's height, so "centred in
     // its box" means centred on the top bar's row, like the buttons beside it.
     S('compact-meter', [plan, [`(() => { const m = document.querySelector('#token-meter'); m.dataset.auBox = '1'; m.style.alignSelf = 'stretch'; })()`, 300]], '#topbar'),
+    // A finished chess game in the chat, and its review (about 8 s of work the first time): there the marks are measured
+    // as boxes too, without their round background.
+    S('chess-card', [click('[data-open-id="tchess-0001"]', 900)], '#messages'),
+    S('chess-review', [click('[data-open-id="tchess-0001"]', 900), click('[data-chess="review"]', 300), until('.crv-graph', 60000, 500), [`document.querySelectorAll('.crv .cr-ic').forEach((m) => { m.dataset.auBox = '1'; m.style.borderRadius = '0'; m.querySelector('.cr-bg').remove(); })`, 200]], '.crv'),
+    // Block Cascade: its button beside Stop (shown without waiting for a reply), the game, and the game paused.
+    S('block-cascade-btn', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 300]], '#composer-wrap'),
+    S('block-cascade', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 100], click('#block-cascade-btn', 500)], '.block-cascade'),
+    S('block-cascade-paused', [plan, [`document.querySelector('#block-cascade-btn').classList.remove('hidden')`, 100], click('#block-cascade-btn', 500), click('.block-cascade [data-bc="pause"]', 400)], '.block-cascade'),
   ];
   for (const st of states) {
     if (only.length && !only.includes(st.name)) continue;

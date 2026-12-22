@@ -180,6 +180,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/roll`, `/dice` | Lancer des dés : /roll d20, /roll 2d6+3 (sans type = demande quel dé) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lancer une pièce : /flip, /flip 5 | combien | ✓ | ✓ | ✓ |
 | `/chess` | Jouer aux échecs contre le modèle de cette discussion : /chess, /chess black 5, /chess 3+2, /chess no timer | black, un niveau, une pendule | ✓ |  |  |
+| `/block-cascade` | Jouer à Block Cascade (blocs qui tombent), même pendant qu’une réponse s’écrit |  | ✓ | ✓ |  |
 | `/joke` | Raconter une blague (sans dépenser de tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Blague : l’assistant blagues et jeux de mots lit ce message (/j ou /hj n’importe où dedans) | votre blague (obligatoire) | ✓ | ✓ | ✓ |
 

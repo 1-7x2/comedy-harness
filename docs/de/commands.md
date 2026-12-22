@@ -180,6 +180,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/roll`, `/dice` | Würfeln: /roll d20, /roll 2d6+3 (ohne Typ = fragt, welcher Würfel) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Eine Münze werfen: /flip, /flip 5 | wie viele | ✓ | ✓ | ✓ |
 | `/chess` | Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer | black, eine Stufe, eine Uhr | ✓ |  |  |
+| `/block-cascade` | Block Cascade (fallende Blöcke) spielen, auch während eine Antwort geschrieben wird |  | ✓ | ✓ |  |
 | `/joke` | Einen Witz erzählen (kostet keine Tokens) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Witzeln: Der Witz- und Wortspiel-Helfer liest diese Nachricht (/j oder /hj irgendwo darin) | dein Witz (erforderlich) | ✓ | ✓ | ✓ |
 

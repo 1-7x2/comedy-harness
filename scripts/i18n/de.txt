@@ -60,7 +60,7 @@
 59	Auto-Lesen
 60	Dateien oder einen Ordner hier ablegen
 61	Wie ein echtes Geschirr, nur ohne Sicherheitszertifikat.
-62	Keine Anmeldung. Kein Cloud-Konto. Keine Ahnung, was es tut (meistens schon).
+62	Keine Anmeldung. Kein Konto. Keine Ahnung, was es tut (meistens schon).
 63	Deine Chats reisen per Datei, wie 1999.
 64	Jetzt mit 40 % mehr Pointen pro Token.
 65	Von null Sicherheitsprüfern abgenommen.
@@ -4823,3 +4823,32 @@
 4914	Wählt je Runde ein Modell nach Aufgabe, Bildern, Werkzeugen und Offline-Status
 4915	Diagramm
 4916	Tabelle
+4917	„{0}“ mit dem Rechner ausgerechnet
+4918	{0} vor dem Start gelesen
+4919	{0} Markdown-Dateien vor dem Start gelesen
+4920	Behalten
+4921	Punkte
+4922	Rekord
+4923	Level
+4924	Reihen
+4925	← → ↓ bewegen · ↑ drehen · Leertaste fallen lassen · C behalten · P Pause
+4926	Spielen (P)
+4927	Pause (P)
+4928	Spiel Vorbei
+4929	Die Antwort ist fertig
+4930	Die KI wartet auf dich
+4931	Noch Einmal Spielen
+4932	Weiterspielen
+4933	Zurück zum Chat
+4934	Block Cascade Spielen
+4935	Block Cascade Spielen, Während Du Wartest
+4936	Block Cascade (fallende Blöcke) spielen, auch während eine Antwort geschrieben wird
+4937	Brillant
+4938	Großartig
+4939	Verpasst
+4940	{0} ist brillant: Der Zug gibt Material her, und es funktioniert.
+4941	{0} ist ein großartiger Zug: Kein anderer kam ihm nahe.
+4942	{0} verpasst eine bessere Chance.
+4943	Verpasst wurde ein Matt in {0}.
+4944	Erlaubt ein Matt in {0}.
+4945	Die stärkste Antwort war {0}.

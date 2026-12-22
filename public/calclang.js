@@ -89,7 +89,7 @@ const WORDS = {
     conv: '는|은|를|을|으?로|몇|변환|해\\s?줘|에|이|가|인가요|야',
   },
 };
-const ENGLISH = /(?<![\p{L}])(?:what|whats|how|many|much|is|are|of|off|plus|minus|times|divided|by|to|the|and|calculate|convert|square|root|percent|per|each|with|from|tip)(?![\p{L}])/giu;
+const ENGLISH = /(?<![\p{L}])(?:what|whats|how|many|much|is|are|of|off|plus|minus|times|divided|by|to|the|and|calculate|convert|square|root|percent|per|each|with|from|tip|binary|octal|hexadecimal|hex|base|degrees|radians|feet|inches|solve|for)(?![\p{L}])/giu;
 // What is left of a message that was only a sum.
 const KNOWN = new Set(['of', 'off', 'sqrt', 'cbrt', 'average', 'sum', 'and', 'mod', 'pi', 'sin', 'cos', 'tan', 'log', 'ln', 'x']);
 
@@ -119,7 +119,7 @@ const INTL_UNITS = {
   acres: 'acre', hectares: 'hectare', Celsius: 'celsius', Fahrenheit: 'fahrenheit',
 };
 // The ones Intl has no name for: their symbol, the same everywhere.
-const SYMBOLS = { 'nautical miles': 'nmi', milligrams: 'mg', tonnes: 't', tons: 'short tn', quarts: 'qt', pints: 'pt', cups: 'cup', tablespoons: 'tbsp', teaspoons: 'tsp', 'cubic meters': 'm³', knots: 'kn', 'square meters': 'm²', 'square feet': 'ft²', 'square kilometers': 'km²', 'square miles': 'mi²', 'square inches': 'in²', joules: 'J', kilocalories: 'kcal', 'kilowatt hours': 'kWh', Kelvin: 'K' };
+const SYMBOLS = { degrees: '°', radians: 'rad', gradians: 'gon', turns: 'tr', micrometers: 'µm', nanometers: 'nm', 'astronomical units': 'au', 'light years': 'ly', petabytes: 'PB', pascals: 'Pa', hectopascals: 'hPa', kilopascals: 'kPa', megapascals: 'MPa', bars: 'bar', atmospheres: 'atm', watts: 'W', kilowatts: 'kW', megawatts: 'MW', horsepower: 'hp', newtons: 'N', kilonewtons: 'kN', 'pounds of force': 'lbf', hertz: 'Hz', kilohertz: 'kHz', megahertz: 'MHz', gigahertz: 'GHz', 'watt hours': 'Wh', kilojoules: 'kJ', electronvolts: 'eV', 'nautical miles': 'nmi', milligrams: 'mg', tonnes: 't', tons: 'short tn', quarts: 'qt', pints: 'pt', cups: 'cup', tablespoons: 'tbsp', teaspoons: 'tsp', 'cubic meters': 'm³', knots: 'kn', 'square meters': 'm²', 'square feet': 'ft²', 'square kilometers': 'km²', 'square miles': 'mi²', 'square inches': 'in²', joules: 'J', kilocalories: 'kcal', 'kilowatt hours': 'kWh', Kelvin: 'K' };
 const LATIN = { mm: 'millimeters', cm: 'centimeters', m: 'meters', km: 'kilometers', in: 'inches', ft: 'feet', mg: 'milligrams', g: 'grams', kg: 'kilograms', lb: 'pounds', lbs: 'pounds', oz: 'ounces', ml: 'milliliters', l: 'liters', mph: 'miles per hour', kph: 'kilometers per hour', 'km/h': 'kilometers per hour', 'km/jam': 'kilometers per hour', 'm/s': 'meters per second', kb: 'kilobytes', mb: 'megabytes', gb: 'gigabytes', tb: 'terabytes', kwh: 'kilowatt hours', kcal: 'kilocalories', m2: 'square meters', 'm²': 'square meters', ha: 'hectares', '°c': 'Celsius', '°f': 'Fahrenheit', c: 'Celsius', f: 'Fahrenheit' };
 // Forms the system doesn't give (cases, everyday words).
 const EVERYWHERE = { celsius: 'Celsius', fahrenheit: 'Fahrenheit', kelvin: 'Kelvin' };
@@ -225,7 +225,7 @@ export function showCalc(r, lang, say = (x) => x) {
     .replace(/% of /g, '% × ').replace(/^average\((.+)\)$/, (m, x) => `(${x.split(/,\s+/).join(' + ')}) ÷ ${x.split(/,\s+/).length}`).replace(/^sum\((.+)\)$/, (m, x) => x.split(/,\s+/).join(' + '))
     .replace(/\bsqrt ?\(?(\d+(?:\.\d+)?)\)?/g, '√$1').replace(/\bcbrt ?\(?(\d+(?:\.\d+)?)\)?/g, '∛$1').replace(/ \^ ?/g, '^');
   input = input.replace(/(?<![\d.,])\d{4,}(?![\d,])/g, (d) => d.replace(/\B(?=(\d{3})+$)/g, ',')); // long numbers get their thousands marks back
-  const result = String(r.result).replace(/^(.+) \(about (.+)\)$/, '$1 ≈ $2');
+  const result = String(r.result).replace(/^(.+) \(about (.+)\)$/, '$1 ≈ $2').replace(/ or (?=[a-z] = )/g, '; ');
   return { input: num(input), result: num(/\p{L}{2}/u.test(result) ? say(result) : result) };
 }
 function unitText(x, unit, lang) {

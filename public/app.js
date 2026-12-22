@@ -16,6 +16,7 @@ import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
+import { docsBudget, isTalk } from '/projectdocs.js';
 import { CHAT_MODE_BASE, CHAT_MODE_DESKTOP, CHAT_MODE_MEDIA } from '/toolparity.js';
 import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
@@ -127,6 +128,7 @@ import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
 import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
+import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
 import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
@@ -166,7 +168,7 @@ const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice
 // ------------------------------------------------------------------ fun bits
 const TAGLINES = [
   'Like a real harness, minus the safety certification.',
-  'No sign-in. No cloud account. No idea what it’s doing (it does, mostly).',
+  'No sign-in. No account. No idea what it’s doing (it does, mostly).',
   'Your chats travel by file, like it’s 1999.',
   'Now with 40% more punchlines per token.',
   'Approved by zero safety inspectors.',
@@ -177,7 +179,7 @@ const TAGLINES = [
   'Don’t operate heavy machinery while using this harness.',
   'Warning: may contain traces of sarcasm.',
   'Free hand warmer included (it’s your GPU).',
-  'Works on my machine. Your machine is the cloud now.',
+  'Works on my machine. Now your machine is the cloud.',
   'The rubber duck got promoted.',
   'No airbags. Plenty of punchlines.',
   'Has an undo button. Life doesn’t.',
@@ -257,6 +259,7 @@ setupChess({
   busy: (s) => isRunning(s.id),
   newBoard: (s, game) => { const m = postChessBoard(s); m.chess = game; touch(s, true); if (state.current?.id === s.id) { renderMessages(); showChessBoard(m); } return m; },
 });
+setupBlockCascade({ T, esc, num: (n) => num(n), chat: () => state.current?.id || '', status: (id) => (id && isRunning(id) ? (state.running.get(id)?.pending?.size ? 'ask' : 'running') : 'idle') });
 setupUiView({
   md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, view: viewPicture, save: (s) => touch(s, false, true),
   send: (s, text) => { if (!s || state.current?.id !== s.id) return false; send({ text, queue: true }); return true; },
@@ -521,7 +524,7 @@ addEventListener('blur', hideTip);
 // icon's drawing doesn't fill its box, so "Retry" or "Back" sat a pixel off to one side. For every centred button,
 // tab and pill the ink is measured (canvas text metrics, icon drawing bounds) and the padding is shifted so the ink
 // itself is in the middle. The box keeps its size. Runs for new and changed elements.
-const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .count, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal';
+const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .count, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal, .cs-review';
 centerInk(OPTICAL);
 
 // Range sliders: color the part of the track left of the thumb. --p is how far along the thumb is (0 to 1); the CSS
@@ -5079,6 +5082,7 @@ ${CRAFT}`);
   const memPick = selectMemoriesForPrompt(memoriesFor(s), lastUser ? userWords(lastUser) : '', { workspace: s.noFolder ? '' : s.workspace });
   if (memPick.items.length) p.push(formatMemoriesPrompt(memPick.items, { omitted: memPick.omitted }));
   if (!s.subagent && vaultBriefs.get(s.id)) p.push(vaultBriefs.get(s.id)); // the project's notes in Obsidian (loadProjectBrief)
+  if (agentTools && !s.noFolder && projectDocs.get(s.id)) p.push(projectDocs.get(s.id)); // the folder's Markdown files (loadProjectDocs)
   // The project's own rules (COMEDY.md / AGENTS.md, project and custom rules). Skills are not listed here: the guide
   // line above names them, and a sub-folder's own AGENTS.md arrives with the first tool result inside that folder.
   const instrText = instr?.content;
@@ -6021,6 +6025,7 @@ async function runTurn(s, opts = {}) {
       triggerTools: () => { const lu = lastUserMsg(s); const want = triggeredTools(s, model, lu ? userWords(lu) : '', run); if (want.length) activateTools(s, want); },
       guides: () => autoGuides(s, run),
       craftGuide: () => autoCraftGuide(s, run),
+      docs: () => loadProjectDocs(s, model),
     }, run);
     const quiet = run.quiet;
     if (run.skillModel && hasCap(run.skillModel, 'tools')) model = run.skillModel; // a guide the user named asks for its own model
@@ -8263,6 +8268,7 @@ function updateComposer() {
   btn.innerHTML = ic(running ? 'stop' : 'up');
   btn.title = running ? 'Stop (Esc)' : 'Send (Enter)';
   btn.classList.toggle('stop', !!running);
+  blockCascadeButton(!!running);
   if (state.attachments.length) renderAttachments(); // warnings depend on the chosen model
   renderQueue(); // its rows say whether they send by themselves (a reply is running) or wait
   const queued = s && state.queued?.get(s.id);
@@ -8309,6 +8315,7 @@ async function runSlash(text) {
   switch (cmd) {
     case '/new': newChat(); return true;
     case '/chess': chessSlash(s, arg); return true;
+    case '/block-cascade': openBlockCascade(); return true;
     case '/cli': openCli(); return true;
     case '/env': openEnvironments(s); return true;
     case '/skills': openSkills(); return true;
@@ -11658,6 +11665,23 @@ async function autoProjectFolder(s, model, run) {
 // message names or describes) and puts a short brief in the prompt. After each job that used tools on the project,
 // it writes the log entry, adds the rules the user stated to "Working With Me" and makes the notes when there were
 // none. All in code, so small local models get it too. No vault connected: nothing happens.
+// The working folder's Markdown files (lib/projectdocs.js): read before the model starts, for every model, and kept in the
+// prompt for the whole chat, as they are on disk at the start of each turn. The chat shows which ones were read.
+const projectDocs = new Map(); // chat id -> the text for the prompt
+async function loadProjectDocs(s, model) {
+  if (s.noFolder || !s.workspace || (!projectDocs.has(s.id) && isTalk(stripToneTags(userWords(lastUserMsg(s) || {}))))) return;
+  try {
+    const r = await api('/api/fs/project-docs', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, chars: docsBudget(isLocalModel(model) ? Math.min(contextLimit(model), 32000) : contextLimit(model), { helper: !!s.subagent }) }) });
+    projectDocs.set(s.id, r.text || '');
+    const at = normWs(s.workspace); const before = s.docsRead?.ws === at ? s.docsRead.files : [];
+    const fresh = (r.read || []).filter((f) => !before.includes(f));
+    if (!fresh.length) return;
+    s.docsRead = { ws: at, files: [...before, ...fresh] };
+    const ev = { id: uid(), role: 'event', kind: 'docs', ok: true, ts: Date.now(), summary: fresh.join('\n'), content: fresh.length === 1 ? T('Read {0} before starting', fresh[0]) : T('Read {0} Markdown files before starting', fresh.length) };
+    s.messages.push(ev);
+    if (state.current?.id === s.id) appendMessageEl(s, ev);
+  } catch { /* the model can still read them itself */ }
+}
 const vaultBriefs = new Map(); // chat id -> this turn's brief (not saved with the chat)
 const vaultOn = () => !!(state.settings.obsidianVault || (state.projects || []).some((p) => p.vault));
 const projectHint = (s) => { const users = s.messages.filter((m) => m.role === 'user'); return [...new Set([users[0], users.at(-1)].filter(Boolean))].map((m) => stripToneTags(userWords(m))).join('\n').slice(0, 2000); };

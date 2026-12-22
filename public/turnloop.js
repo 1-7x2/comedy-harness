@@ -499,6 +499,8 @@ export async function prepareTurn(host, t) {
   // to make it look good.
   if (!t.final && !t.quiet && !t.resume && !t.light && t.mode !== 'chat' && host.canTools()) await host.guides();
   if (!t.final && !t.quiet && !t.resume && t.mode !== 'chat' && host.canTools()) await host.craftGuide();
+  // The folder's Markdown files (a hand-off, the README, notes), read before the work starts (lib/projectdocs.js).
+  if (!t.final && !t.quiet && !t.noteTurn && !t.light && t.mode !== 'chat' && host.canTools()) await host.docs?.();
 }
 
 // Links the user types: full links (https://…, www.…) and bare domains with a common ending (example.com,

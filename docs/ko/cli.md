@@ -34,6 +34,7 @@
 - 셸에서 쓸 수 있는 명령이 더 있습니다: `comedy trust [list|status|session|restrict|revoke] [path]`(어느 폴더가 자체 설정을 불러올 수 있는지), `comedy ci-init`(이슈와 풀 리퀘스트에서 `/comedy`를 쓰기 위한 GitHub 워크플로), `comedy sessions --archived`.
 - 나만의 도우미 에이전트와 `isolation: "worktree"`는 CLI의 `delegate_task`에서도 작동합니다. `--title "<name>"`은 새 채팅의 이름을 정합니다.
 - Anthropic과 Responses API가 이제 CLI에서도 작동합니다(한 답변의 도구 결과가 예전에는 별도 메시지로 돌아갔는데, Anthropic은 이를 거부합니다).
+- **기다리는 동안 Block Cascade**: 답변이 작성되는 동안 Ctrl+T를 누르거나 `/block-cascade`를 입력하세요. 답변이 준비되거나 AI가 질문하면 게임이 멈추고, 답변 내용은 사라지지 않습니다. 창은 42열, 23줄이 필요합니다.
 - `comedy upgrade`는 Comedy Harness 자체를 업데이트합니다(GitHub의 `main`이 더 새롭고 모두 통과일 때만이며, 소스 폴더는 `main`에 있고 커밋하지 않은 변경이 없어야 합니다). `comedy acp`는 IDE용 ACP 에이전트로 실행하고, `comedy setup-ide [--dry-run|--uninstall|--doctor]`는 이 PC의 IDE를 연결합니다. `/offline`은 인터넷이 없으면 작동하지 않는 것을 나열하며, 인터넷이 없으면 배너에 "offline"이라고 표시됩니다.
 - **추론 추적**: `/trace`는 마지막 차례에 AI가 생각하고, 실행하고, 확인한 내용을 보여 줍니다. `/trace save [file]`와 `comedy run "…" --trace run.jsonl`은 이를 JSON Lines로 저장합니다.
 
@@ -43,7 +44,7 @@
 
 모든 명령과 다른 이름, 어디에서 작동하는지(앱, 터미널, IDE)를 정리한 전체 표는 [슬래시 명령](commands.md)에서 볼 수 있습니다.
 
-`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, 그리고 `!command`([`!command`, 태그, 분기, 인계, 내보내기](#command-tags-branches-handoff-and-export) 참고)
+`/new` `/compact` `/rewind` `/context` `/btw …` `/cost` `/plan` `/agent` `/goal` `/boost` `/grill-me` `/browser` `/learn` `/schedule` `/customizations` `/projects` `/rea` `/ide` `/chat` `/think on|off|low|medium|high` `/title …` `/export` `/md` `/folder` `/models` `/note …` `/vault` `/block-cascade` `/joke` `/help` `/tree` `/handoff …` `/mode …` `/steer …` `/inject …`, 그리고 `!command`([`!command`, 태그, 분기, 인계, 내보내기](#command-tags-branches-handoff-and-export) 참고)
 
 앱에는 이런 명령도 있습니다:
 

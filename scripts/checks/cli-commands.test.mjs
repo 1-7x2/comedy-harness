@@ -428,6 +428,7 @@ async function runTerminalReplTest() {
     '/vim',
     track('/copy'),
     track('/rewind'),
+    track('/block-cascade'), // (needs a terminal window: it says so here)
     track('/retry'),
     track('/compact'),
     // Usage hints for commands that need words (must NOT say "Unknown command")

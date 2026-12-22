@@ -130,7 +130,8 @@ Reverse Engineer Anything で DeepSeek Harness のエディターとパッチの
 - **プロジェクトの上のフォルダー**：ホームフォルダーまでの各親フォルダーの `COMEDY.md` または `AGENTS.md`。
 - **プロジェクト**：`COMEDY.md`、`AGENTS.md`、`.comedy/COMEDY.md`、およびルールフォルダー `.agents/rules/` と `.comedy/rules/`。
 - **あなたの個人メモ**：`COMEDY.local.md`、`AGENTS.local.md`。
-- ほかの AI ツール自身のルールファイル（`CLAUDE.md`、`GEMINI.md`、`.cursorrules`、`.windsurfrules`、`.github/copilot-instructions.md`、`.cursor/rules/`）は読まれません。すべての AI に従ってほしい内容は、`AGENTS.md` か `COMEDY.md` に書いてください。
+- ほかの AI ツール自身のルールファイル（`CLAUDE.md`、`GEMINI.md`、`.cursorrules`、`.windsurfrules`、`.github/copilot-instructions.md`、`.cursor/rules/`）は、ここではルールになりません。すべての AI に従ってほしい内容は、`AGENTS.md` か `COMEDY.md` に書いてください。そのうち Markdown のものは、次の項目のとおり背景情報として読まれます。
+- **プロジェクトの Markdown ファイルを最初に読みます** (`lib/projectdocs.js`)。AI がフォルダーで作業を始める前に、Comedy Harness が自分で Markdown ファイルを読み、いちばん役に立つものを渡します。引き継ぎメモ、`CLAUDE.md`、README、計画、ノートなどです。どれだけ入るかはモデルによります。残りは名前だけを伝え、作業に必要なときに AI が開きます。これは背景情報で、命令ではありません。まだ信頼していないフォルダーでは名前だけを伝え、`DO NOT READ` という名前のフォルダーは決して開きません。
 - `@docs/style.md` という行は、そのファイルを取り込みます（最大 4 階層）。同じテキストのファイルは一度だけ一覧されるので、`@AGENTS.md` とだけ書かれた `COMEDY.md` は何も追加しません。
 - フロントマターに `src/**/*.ts` のようなパターンの `paths:`（または `globs:`）を持つルールファイルは、プロンプトには入りません。サブフォルダー自身の `AGENTS.md` と同じように、一致するファイルに触れる最初のツール結果とともに届きます。
 - カスタマイズ → ルールには、見つかったすべてのファイルと、それが対象とする範囲が一覧されます。ターミナル CLI でも、あなたのメモリーとカスタム指示とともに、これらが使われるようになりました。

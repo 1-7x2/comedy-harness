@@ -60,7 +60,7 @@
 59	Lecture Auto
 60	Déposez des fichiers ou un dossier à joindre
 61	Comme un vrai harnais, sans la certification de sécurité.
-62	Pas de connexion. Pas de compte cloud. Aucune idée de ce qu’il fait (si, la plupart du temps).
+62	Pas de connexion. Pas de compte. Aucune idée de ce qu’il fait (si, la plupart du temps).
 63	Vos discussions voyagent par fichier, comme en 1999.
 64	Désormais avec 40 % de chutes en plus par token.
 65	Approuvé par zéro inspecteur de sécurité.
@@ -4823,3 +4823,32 @@
 4914	Choisit un modèle par tour selon la tâche, la vision, les outils et l’état hors ligne
 4915	Graphique
 4916	Tableau
+4917	« {0} » calculé avec la calculatrice
+4918	{0} lu avant de commencer
+4919	{0} fichiers Markdown lus avant de commencer
+4920	En Réserve
+4921	Score
+4922	Record
+4923	Niveau
+4924	Lignes
+4925	← → ↓ déplacer · ↑ tourner · Espace lâcher · C réserver · P pause
+4926	Jouer (P)
+4927	Pause (P)
+4928	Partie Terminée
+4929	La réponse est prête
+4930	L’IA vous attend
+4931	Rejouer
+4932	Continuer à Jouer
+4933	Retour à la Discussion
+4934	Jouer à Block Cascade
+4935	Jouer à Block Cascade en Attendant
+4936	Jouer à Block Cascade (blocs qui tombent), même pendant qu’une réponse s’écrit
+4937	Brillant
+4938	Très Bon
+4939	Occasion Manquée
+4940	{0} est brillant : il donne du matériel, et ça marche.
+4941	{0} est un très bon coup : aucun autre ne s’en approchait.
+4942	{0} laisse passer une meilleure occasion.
+4943	Il a manqué un mat en {0}.
+4944	Il permet un mat en {0}.
+4945	La réponse la plus forte était {0}.

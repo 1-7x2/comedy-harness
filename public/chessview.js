@@ -11,12 +11,12 @@ import { t as T, dec } from '/i18n.js';
 import { saveFile } from '/savefile.js';
 import { pieceSvg } from '/chess/pieces.js';
 import { replay, legalMoves, colorOf, other, inCheck, kingSquare, parseMove, PIECE_VALUES } from '/chess/rules.js';
-import { bestMove } from '/chess/engine.js';
+import { analyse } from '/chess/search.js';
 import { figures, withPawn } from '/chess/figures.js';
 import * as G from '/chess/game.js';
 import { modelTurn, MOVE_MS } from '/chess/turn.js';
 import { playSound, moveSound, soundOn, setSoundOn } from '/chess/sound.js';
-import { CLASSES, CLASS_NAMES, gamePositions, reviewMove, startEval, accuracy, classCounts, winChance } from '/chess/review.js';
+import { CLASSES, CLASS_NAMES, gamePositions, reviewStep, startEval, accuracy, classCounts, winChance } from '/chess/review.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
@@ -26,7 +26,7 @@ const BULB = svgIc('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.
 const FLIP = svgIc('<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>');
 const SPEAKER = svgIc('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>');
 const MUTED = svgIc('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>');
-const REVIEW = svgIc('<path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>');
+const REVIEW = svgIc('<path d="M12 4.2l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>');
 const FIRST = svgIc('<path d="M6 5v14M18 6l-7 6 7 6"/>');
 const PREV = svgIc('<path d="M15 6l-6 6 6 6"/>');
 const NEXT = svgIc('<path d="M9 6l6 6-6 6"/>');
@@ -40,13 +40,16 @@ const RANDOM = '<svg class="cc-q" viewBox="0 0 45 45" aria-hidden="true"><rect x
 // (0, 0), drawn at 87.5% from the middle, two side by side at 80% of that.
 const QUESTION = '<path d="M-2.4 -2.3C-2.4 -3.8 -1.3 -4.8 0 -4.8C1.4 -4.8 2.4 -3.9 2.4 -2.6C2.4 -1.5 1.7 -.9 1 -.4C.4 0 0 .5 0 1.3V1.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cy="4.5" r="1.3" fill="currentColor"/>';
 const BANG = '<path d="M0 -4.8V1.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cy="4.5" r="1.3" fill="currentColor"/>';
+const ALONE = '<path d="M0 -5V.9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cy="4.8" r="1.4" fill="currentColor"/>'; // ! without a ? beside it: more room above its dot, which closes up at 15 px
 const qMark = (parts) => `<g transform="translate(10 10) scale(.875)">${parts.map(([shape, x, k = 0.8]) => `<g transform="translate(${x} 0) scale(${k})">${shape}</g>`).join('')}</g>`;
 const icon16 = (d) => `<g transform="translate(4 4) scale(.75)">${d}</g>`;
 const GLYPH = {
+  brilliant: qMark([[ALONE, -2.2, 0.95], [ALONE, 2.2, 0.95]]), great: qMark([[ALONE, 0, 1]]),
+  miss: icon16('<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   book: icon16('<path d="M2.5 3.4C4.6 2.8 6.4 3.1 7.6 4.2v9.1c-1.2-1-3-1.3-5.1-.8zM13.5 3.4c-2.1-.6-3.9-.3-5.1.8v9.1c1.2-1 3-1.3 5.1-.8z" fill="currentColor"/>'),
-  forced: icon16('<path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
-  best: icon16('<path d="M8 1.8l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.4l-3.9 2.3.9-4.4-3.3-3 4.4-.5z" fill="currentColor"/>'),
-  excellent: icon16('<path d="M2 7.2h2.4V14H2zM5.6 14V7.3l2.5-4.5c.4-.6 1.7-.4 1.7.8V6h3c.8 0 1.4.8 1.2 1.6L12.8 13c-.2.6-.8 1-1.4 1z" fill="currentColor"/>'),
+  forced: icon16('<path d="M3.5 8h9M9 4.5L12.5 8 9 11.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  best: icon16('<path d="M8 2l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.4l-3.9 2.3.9-4.4-3.3-3 4.4-.5z" fill="currentColor"/>'),
+  excellent: icon16('<path transform="translate(-.24 -.42) scale(1.03)" d="M2 6.95h2.4v6.8H2zM5.6 13.75v-6.7l2.5-4.5c.4-.6 1.7-.4 1.7.8v2.4h3c.8 0 1.4.8 1.2 1.6l-1.2 5.4c-.2.6-.8 1-1.4 1z" fill="currentColor"/>'),
   good: icon16('<path d="M3.4 8.4l3 3 6.2-6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
   inaccuracy: qMark([[QUESTION, -1.75], [BANG, 3.45]]), mistake: qMark([[QUESTION, 0, 1]]), blunder: qMark([[QUESTION, -3.3], [QUESTION, 3.3]]),
 };
@@ -413,7 +416,7 @@ async function act(mid, what) {
   if (what === 'takeback') { stopThinking(g); if (G.takeback(g)) { u.sel = -1; u.hint = null; u.promo = null; u.error = ''; changed(mid, c); } return; }
   if (what === 'hint') {
     if (!G.isUserTurn(g)) return;
-    const b = bestMove(replay(g.fen0, g.sans).pos, { depth: 3, ms: 900 });
+    const b = analyse(replay(g.fen0, g.sans).pos, { ms: 1200 }).best;
     if (b) { u.hint = { from: b.move.from, to: b.move.to }; g.hints = (g.hints || 0) + 1; changed(mid, c); }
     return;
   }
@@ -544,12 +547,12 @@ function closeReview() {
 }
 function startAnalysis() {
   const g = rv.g; const n = rv.steps.length;
-  const saved = g.review?.v === 1 && g.review.done && g.review.plies?.length === n ? g.review : kept.get(g.id);
+  const saved = g.review?.v === 2 && g.review.done && g.review.plies?.length === n ? g.review : kept.get(g.id);
   rv.plies = saved?.plies?.length === n ? [...saved.plies] : new Array(n).fill(null);
   rv.e0 = saved?.e0 || null;
   if (saved?.done && rv.plies.every(Boolean)) { rv.done = true; return; }
   const from = Math.max(0, rv.plies.findIndex((p) => !p));
-  const msg = { id: (rv.id = ++reviewSeq), fen0: g.fen0, sans: g.sans, book: G.bookPlies(g.sans), from };
+  const msg = { id: (rv.id = ++reviewSeq), fen0: g.fen0, sans: g.sans, book: G.bookPlies(g.sans, g.fen0), from, plies: rv.plies.slice(0, from) };
   try {
     // From the site root, like the imports at the top: a relative address resolves against the page, not this file.
     worker ||= new Worker('/chess/review-worker.js', { type: 'module' });
@@ -565,7 +568,7 @@ async function reviewHere(msg) {
   for (let i = msg.from; i < steps.length; i++) {
     await new Promise((r) => setTimeout(r, 15));
     if (!rv || rv.id !== msg.id) return;
-    reviewResult({ id: msg.id, i, ply: reviewMove(steps[i].pos, steps[i].move, { legal: steps[i].legal, book: i < msg.book }) });
+    reviewResult({ id: msg.id, i, ply: reviewStep(steps, i, rv.plies, { book: msg.book }) });
   }
   reviewResult({ id: msg.id, done: true, e0 });
 }
@@ -574,7 +577,7 @@ function reviewResult(d) {
   const g = rv.g;
   if (d.done) {
     rv.done = true; rv.e0 = d.e0;
-    g.review = { v: 1, plies: rv.plies, e0: d.e0, done: true };
+    g.review = { v: 2, plies: rv.plies, e0: d.e0, done: true };
     kept.delete(g.id);
     const c = host.chatOf(rv.mid); if (c) host.save(c.s);
   } else {
@@ -591,13 +594,32 @@ function evalBar(e, flipped) {
   return `<div class="crv-eval${flipped ? ' flipped' : ''}" title="${esc(T('Evaluation'))}"><i style="height:${pct.toFixed(1)}%"></i><span class="${pct >= 50 ? 'for-w' : 'for-b'}">${esc(label)}</span></div>`;
 }
 const sideOf = (i) => (rv.steps[i]?.pos.turn || '');
+// How the game went, as White's winning chance after every move: a click goes to that move, a dot is a move to look at.
+const DOTS = ['brilliant', 'great', 'mistake', 'miss', 'blunder'];
+const chance = (e) => (!e ? null : e.mate === 0 ? (e.won === 'w' ? 100 : 0) : e.mate ? (e.mate > 0 ? 100 : 0) : e.draw ? 50 : winChance(e.cp));
+function graphHtml() {
+  const n = rv.steps.length; if (!n) return ''; const at = (i) => ((i / n) * 100).toFixed(2);
+  const pts = [[0, chance(rv.e0) ?? 50]]; for (let i = 1; i <= n && rv.plies[i - 1]; i++) pts.push([i, chance(rv.plies[i - 1].e)]);
+  const line = pts.map(([i, v]) => `${at(i)} ${(100 - v).toFixed(1)}`).join('L');
+  const dots = pts.slice(1).filter(([i]) => DOTS.includes(rv.plies[i - 1].c)).map(([i, v]) => `<i class="crv-dot cr-${rv.plies[i - 1].c}" style="left:${at(i)}%;top:${Math.max(12, Math.min(88, 100 - v)).toFixed(1)}%"></i>`).join('');
+  return `<div class="crv-graph" data-crv="graph" title="${esc(T('Evaluation'))}" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="crv-area" d="M0 100L${line}L${at(pts.length - 1)} 100Z"/><path class="crv-mid" d="M0 50H100"/></svg><b style="left:${at(rv.at)}%"></b>${dots}</div>`;
+}
+// Why a move was not the best: the mate it missed or allows, else what the other side answers best.
+function reasonFor(p) {
+  const move = (san) => withPawn(figures(san)); const out = [];
+  if (p.b) out.push(T('The best move was {0}.', move(p.b)));
+  if (p.mm) out.push(T('It missed mate in {0}.', p.mm));
+  if (p.ml) out.push(T('It allows mate in {0}.', p.ml)); else if (p.r && !p.mm) out.push(T('The strongest answer was {0}.', move(p.r)));
+  return out.join(' ');
+}
 function commentFor(i) {
   if (i === 0) return `<span class="crv-c-text">${esc(T('The starting position. Step through the game with the arrows or press Play.'))}</span>`;
   const p = rv.plies[i - 1]; const san = rv.steps[i - 1].san;
   if (!p) return `<span class="crv-c-text muted">${esc(T('Reviewing this move…'))}</span>`;
-  const say = { book: '{0} is a book move.', forced: '{0} was the only legal move.', best: '{0} is the best move.', excellent: '{0} is excellent.', good: '{0} is good.', inaccuracy: '{0} is an inaccuracy.', mistake: '{0} is a mistake.', blunder: '{0} is a blunder.' }[p.c];
+  const say = { brilliant: '{0} is brilliant: it gives up material, and it works.', great: '{0} is a great move: nothing else came close.', miss: '{0} misses a better chance.', book: '{0} is a book move.', forced: '{0} was the only legal move.', best: '{0} is the best move.', excellent: '{0} is excellent.', good: '{0} is good.', inaccuracy: '{0} is an inaccuracy.', mistake: '{0} is a mistake.', blunder: '{0} is a blunder.' }[p.c];
   const who = sideOf(i - 1) === rv.g.user ? T('You') : rv.name;
-  return `${classMark(p.c)}<span class="crv-c-text"><span class="crv-c-who${sideOf(i - 1) === rv.g.user ? '' : ' notranslate'}">${esc(who)}</span> ${esc(T(say, withPawn(figures(san))))}${p.b ? ` ${esc(T('The best move was {0}.', withPawn(figures(p.b))))}` : ''}</span>`;
+  const named = p.c === 'book' ? G.openingName(rv.g.sans.slice(0, i), rv.g.fen0) : ''; // the opening as far as this move
+  return `${classMark(p.c)}<span class="crv-c-text"><span class="crv-c-who${sideOf(i - 1) === rv.g.user ? '' : ' notranslate'}">${esc(who)}</span> ${esc(T(say, withPawn(figures(san))))}${p.b ? ` ${esc(reasonFor(p))}` : ''}${named ? ` <span class="crv-c-open notranslate">${esc(named)}</span>` : ''}</span>`;
 }
 function reviewBoard() {
   const i = rv.at; const pos = posAt(i); const flipped = rv.flipped;
@@ -609,7 +631,7 @@ function reviewBoard() {
   const g = rv.g; const top = flipped ? 'w' : 'b';
   const moves = rv.steps.slice(0, i).map((s) => s.move);
   const bar = (side) => playerBar({ ...g, phase: 'over' }, side, side === g.user ? T('You') : rv.name, side !== g.user, moves, false);
-  return `${bar(top)}<div class="crv-boardrow">${evalBar(evalOf(i), flipped)}<div class="cb-frame">${frameHtml(order)}<div class="cb-board" style="grid-area:2/2">${squares}${arrow}</div></div></div>${bar(other(top))}`;
+  return `${bar(top)}<div class="crv-boardrow">${evalBar(evalOf(i), flipped)}<div class="cb-frame">${frameHtml(order)}<div class="cb-board" style="grid-area:2/2">${squares}${arrow}</div></div></div>${bar(other(top))}${graphHtml()}`;
 }
 function statsHtml() {
   const g = rv.g; const first = rv.steps[0]?.pos.turn || 'w';
@@ -618,7 +640,7 @@ function statsHtml() {
   const you = g.user; const bot = other(you);
   const head = (side, label, isBot) => `<div class="crv-player"><span class="cb-av">${pieceSvg(isBot ? (side === 'w' ? 'N' : 'n') : (side === 'w' ? 'P' : 'p'))}</span><span class="crv-pname${isBot ? ' notranslate' : ''}">${esc(label)}</span><b class="crv-acc">${acc[side] == null ? '–' : dec(acc[side])}</b></div>`;
   const yc = classCounts(rv.plies, you, first); const bc = classCounts(rv.plies, bot, first);
-  const rows = ['best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'blunder'].filter((c) => CLASSES.includes(c)).map((c) => `<div class="crv-row"><span class="crv-rname">${esc(T(CLASS_NAMES[c]))}</span><b class="crv-n cr-t-${c}">${yc[c]}</b>${classMark(c)}<b class="crv-n cr-t-${c}">${bc[c]}</b></div>`).join('');
+  const rows = CLASSES.map((c) => `<div class="crv-row"><span class="crv-rname">${esc(T(CLASS_NAMES[c]))}</span><b class="crv-n cr-t-${c}">${yc[c]}</b>${classMark(c)}<b class="crv-n cr-t-${c}">${bc[c]}</b></div>`).join('');
   const prog = rv.done || !n ? '' : `<div class="crv-prog"><span>${esc(T('Reviewing the moves… {0} of {1}', done, n))}</span><i style="width:${((done / n) * 100).toFixed(1)}%"></i></div>`;
   return `<div class="crv-players">${head(you, T('You'), false)}<span class="crv-acc-label">${esc(T('Accuracy'))}</span>${head(bot, rv.name, true)}</div>${prog}<div class="crv-rows">${rows}</div>`;
 }
@@ -644,8 +666,8 @@ function paintReview(whole) {
         <div class="crv-moves">${movesHtml()}</div>
         <div class="crv-nav"><button data-crv="first" title="${esc(T('First Move'))}"${rv.at ? '' : ' disabled'}>${FIRST}</button><button data-crv="prev" title="${esc(T('Previous Move'))}"${rv.at ? '' : ' disabled'}>${PREV}</button><button class="crv-playbtn" data-crv="play" title="${esc(T(rv.timer ? 'Pause' : 'Play'))}"${n ? '' : ' disabled'}>${ic(rv.timer ? 'pause' : 'play')}</button><button data-crv="next" title="${esc(T('Next Move'))}"${rv.at < n ? '' : ' disabled'}>${NEXT}</button><button data-crv="last" title="${esc(T('Last Move'))}"${rv.at < n ? '' : ' disabled'}>${LAST}</button><button data-crv="flip" title="${esc(T('Flip the Board'))}">${FLIP}</button></div>
         <div class="crv-note">${esc(T('Graded by Comedy Harness’s small built-in engine, which looks a few moves ahead.'))}</div>
-        <div class="crv-acts"><button class="cs-act wide" data-crv="rematch">${esc(T('Rematch'))}</button><button class="cs-act wide" data-crv="new">${esc(T('New Game'))}</button></div>
-      </div></div>`;
+      </div>
+      <div class="crv-acts"><button class="cs-act wide" data-crv="rematch">${esc(T('Rematch'))}</button><button class="cs-act wide" data-crv="new">${esc(T('New Game'))}</button></div></div>`;
     // The move shown, in view in the list (the list alone scrolls: scrollIntoView would move the whole pop-up too).
     const list = box.querySelector('.crv-moves'); const now = list.querySelector('.now');
     if (now) { const top = now.offsetTop - list.offsetTop; if (top < list.scrollTop || top + now.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 2; }
@@ -656,6 +678,7 @@ function paintReview(whole) {
   const list = box.querySelector('.crv-moves'); const top = list.scrollTop; list.innerHTML = movesHtml(); list.scrollTop = top;
   // The mark on the board and the bar, without drawing the board again (a slide may be running).
   const ev = box.querySelector('.crv-eval'); if (ev) ev.outerHTML = evalBar(evalOf(rv.at), rv.flipped);
+  const graph = box.querySelector('.crv-graph'); if (graph) graph.outerHTML = graphHtml();
   const p = rv.at > 0 ? rv.plies[rv.at - 1] : null; const step = rv.at > 0 ? rv.steps[rv.at - 1] : null;
   const sq = step && box.querySelector(`.cb-sq[data-sq="${step.move.to}"]`);
   if (sq && p && !sq.querySelector('.cb-mark')) sq.insertAdjacentHTML('beforeend', classMark(p.c, 'cb-mark'));
@@ -697,6 +720,7 @@ function onReviewClick(e) {
   if (!b || b.disabled) return;
   const what = b.dataset.crv;
   if (what === 'close') { closeReview(); return; }
+  if (what === 'graph') { const r = b.getBoundingClientRect(); stopPlay(); reviewGo(Math.round(((e.clientX - r.left) / r.width) * rv.steps.length)); return; }
   if (what === 'play') { reviewPlay(); return; }
   stopPlay();
   if (what === 'first') reviewGo(0);

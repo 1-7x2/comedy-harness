@@ -23,6 +23,10 @@
 
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
+- **先读项目的 Markdown** (`lib/projectdocs.js`)。任何模型开始处理一个文件夹之前，Comedy Harness 都会读取交接说明、`CLAUDE.md`、README、计划和笔记并交给它，模型放得下多少就给多少。聊天中会显示读了哪些文件。
+- **等待时玩 Block Cascade** (`public/blockcascade/`, `lib/blockcascade-cli.js`)。写回复时，停止按钮旁会出现**玩 Block Cascade**；在终端中按 Ctrl+T。回复就绪或 AI 需要你时游戏会暂停，也可以随时用 `/block-cascade` 开始。
+- **更好的国际象棋复盘** (`public/chess/search.js`, `public/chess/openings.js`)。新的评级：绝妙、妙着和错失。更强的引擎不再把制胜的弃子当成严重失误，每个失误都会说明原因，局势曲线图可以点击，还有 650+ 个开局名称，着法顺序不同也能认出来。
+- **算术题不再上网** (`public/calc.js`)。计算器能回答的问题不会再去搜索。计算器新增：进制、反三角函数和双曲函数、高次方程和方程组、方差与标准差、角度，以及更多单位。
 - **终端和应用说一样的话** (`scripts/i18n/terminal.mjs`)。`comedy` 输出的内容遵循和应用相同的文字规则（撇号 ’、“引号”、→、只用 (y/N) 一种问法、简短提示不带句号），并由一项检查守住。彩色终端里出现确认框时，不再中断这一轮。
 - **终端能做应用能做的事**：消息中的 `@file`、`@folder/`、`@chat:` 和 `@note:`；用 **a** 在此聊天中始终允许某个工具（下载除外）；`/rewind` 可选代码和聊天、仅代码或仅聊天；你自己的浏览器、早先聊天的笔记和 Git 副本都可作为工具；`/keys`、`/models`、`/memory`、`/schedule`、`/search`、`/pin` 和 `/delete`；图片会送到能看图的模型。哪些工具只留在应用里以及原因，见 `public/toolparity.js`。
 - **真正读取早先的聊天** (`read_chat`、`public/recalldates.js`、`lib/recallembed.js`)。AI 会在找到的那条消息处打开早先的聊天并读取前后内容，能用全部 10 种语言理解“上周二”或“这个月”，可以只在一个项目、一个标签或归档中查找，并一次搜索多种说法。如果 Ollama 里已有嵌入模型，还会按含义排序；不会为此下载任何东西。

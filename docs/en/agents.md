@@ -130,7 +130,8 @@ What every AI is told to follow, found the way people keep them, most general fi
 - **Folders above the project**: `COMEDY.md` or `AGENTS.md` in each parent folder, up to your home folder.
 - **The project**: `COMEDY.md`, `AGENTS.md`, `.comedy/COMEDY.md`, and rule folders `.agents/rules/` and `.comedy/rules/`.
 - **Your private notes**: `COMEDY.local.md`, `AGENTS.local.md`.
-- Other AI tools' own rules files (`CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.github/copilot-instructions.md`, `.cursor/rules/`) are not read: put what every AI should follow in `AGENTS.md` or `COMEDY.md`.
+- Other AI tools' own rules files (`CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.github/copilot-instructions.md`, `.cursor/rules/`) are not rules here: put what every AI should follow in `AGENTS.md` or `COMEDY.md`. The Markdown ones are still read as background, as below.
+- **The project's Markdown files are read first** (`lib/projectdocs.js`). Before an AI works on a folder, Comedy Harness reads its Markdown files itself and hands over the ones that say the most: a hand-off, `CLAUDE.md`, the README, a plan, notes. How much fits depends on the model; the rest are named, and the AI opens them when the task needs them. They are background, not orders. Of a folder you haven't trusted yet, only the names are given, and a folder called `DO NOT READ` is never opened.
 - A line `@docs/style.md` pulls that file in (up to 4 levels). Files with the same text are listed once, so a `COMEDY.md` that only says `@AGENTS.md` adds nothing.
 - A rule file whose front matter has `paths:` (or `globs:`) with patterns like `src/**/*.ts` is not in the prompt: it comes with the first tool result that touches a matching file, like a sub-folder's own `AGENTS.md`.
 - Customizations → Rules lists every file found and what it covers. The terminal CLI now gets them too, with your memories and custom instructions.

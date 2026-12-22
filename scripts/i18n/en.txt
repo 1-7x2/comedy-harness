@@ -63,7 +63,7 @@
 59	Auto-Read
 60	Drop files or a folder to attach
 61	Like a real harness, minus the safety certification.
-62	No sign-in. No cloud account. No idea what it’s doing (it does, mostly).
+62	No sign-in. No account. No idea what it’s doing (it does, mostly).
 63	Your chats travel by file, like it’s 1999.
 64	Now with 40% more punchlines per token.
 65	Approved by zero safety inspectors.
@@ -1838,7 +1838,7 @@
 1843	Don’t operate heavy machinery while using this harness.
 1844	Warning: may contain traces of sarcasm.
 1845	Free hand warmer included (it’s your GPU).
-1846	Works on my machine. Your machine is the cloud now.
+1846	Works on my machine. Now your machine is the cloud.
 1847	The rubber duck got promoted.
 1848	No airbags. Plenty of punchlines.
 1849	Has an undo button. Life doesn’t.
@@ -4837,3 +4837,32 @@
 4914	Picks a model per turn by task, vision, tools and offline state
 4915	Chart
 4916	Table
+4917	Worked out “{0}” with the calculator
+4918	Read {0} before starting
+4919	Read {0} Markdown files before starting
+4920	Kept
+4921	Score
+4922	High Score
+4923	Level
+4924	Lines
+4925	← → ↓ move · ↑ turn · Space drop · C keep · P pause
+4926	Play (P)
+4927	Pause (P)
+4928	Game Over
+4929	The reply is ready
+4930	The AI is waiting for you
+4931	Play Again
+4932	Keep Playing
+4933	Back to the Chat
+4934	Play Block Cascade
+4935	Play Block Cascade While You Wait
+4936	Play Block Cascade (falling blocks), also while a reply is being written
+4937	Brilliant
+4938	Great
+4939	Miss
+4940	{0} is brilliant: it gives up material, and it works.
+4941	{0} is a great move: nothing else came close.
+4942	{0} misses a better chance.
+4943	It missed mate in {0}.
+4944	It allows mate in {0}.
+4945	The strongest answer was {0}.

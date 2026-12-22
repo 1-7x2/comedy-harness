@@ -130,7 +130,8 @@ You write small, focused tests with the project's own test runner. Run them befo
 - **프로젝트 위의 폴더**: 홈 폴더까지 각 상위 폴더의 `COMEDY.md`나 `AGENTS.md`.
 - **프로젝트**: `COMEDY.md`, `AGENTS.md`, `.comedy/COMEDY.md`, 그리고 규칙 폴더 `.agents/rules/`와 `.comedy/rules/`.
 - **내 비공개 메모**: `COMEDY.local.md`, `AGENTS.local.md`.
-- 다른 AI 도구 자체의 규칙 파일(`CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.github/copilot-instructions.md`, `.cursor/rules/`)은 읽지 않습니다. 모든 AI가 따라야 할 것은 `AGENTS.md`나 `COMEDY.md`에 넣으세요.
+- 다른 AI 도구 자체의 규칙 파일(`CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.github/copilot-instructions.md`, `.cursor/rules/`)은 여기서 규칙이 아닙니다. 모든 AI가 따라야 할 것은 `AGENTS.md`나 `COMEDY.md`에 넣으세요. 그중 Markdown 파일은 아래 설명처럼 배경 자료로 읽습니다.
+- **프로젝트의 Markdown 파일을 먼저 읽습니다** (`lib/projectdocs.js`). AI가 폴더에서 일을 시작하기 전에 Comedy Harness가 직접 Markdown 파일을 읽고 가장 도움이 되는 것을 넘겨줍니다. 인수인계 메모, `CLAUDE.md`, README, 계획, 노트 등입니다. 얼마나 들어가는지는 모델에 따라 다르고, 나머지는 이름만 알려 주며 작업에 필요할 때 AI가 엽니다. 배경 자료일 뿐 명령이 아닙니다. 아직 신뢰하지 않은 폴더는 이름만 알려 주고, `DO NOT READ`라는 폴더는 절대 열지 않습니다.
 - `@docs/style.md` 줄은 그 파일을 끌어옵니다(최대 4단계). 텍스트가 같은 파일은 한 번만 나열되므로, `@AGENTS.md`라고만 쓴 `COMEDY.md`는 아무것도 더하지 않습니다.
 - 머리말에 `src/**/*.ts` 같은 패턴의 `paths:`(또는 `globs:`)가 있는 규칙 파일은 프롬프트에 들어가지 않습니다. 하위 폴더 자체의 `AGENTS.md`처럼, 일치하는 파일을 건드리는 첫 도구 결과와 함께 도착합니다.
 - 사용자 지정 → 규칙에는 찾은 모든 파일과 그것이 다루는 범위가 나열됩니다. 터미널 CLI도 이제 내 메모리와 사용자 지침과 함께 이를 받습니다.

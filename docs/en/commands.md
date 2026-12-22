@@ -180,6 +180,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/roll`, `/dice` | Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Flip a coin: /flip, /flip 5 | how many | ✓ | ✓ | ✓ |
 | `/chess` | Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer | black, a level, a clock | ✓ |  |  |
+| `/block-cascade` | Play Block Cascade (falling blocks), also while a reply is being written |  | ✓ | ✓ |  |
 | `/joke` | Tell a joke (no tokens spent) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Joking: the joke and pun helper reads this message (/j or /hj anywhere in it) | your joke (required) | ✓ | ✓ | ✓ |
 

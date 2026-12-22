@@ -60,7 +60,7 @@
 59	Leitura Automática
 60	Solte arquivos ou uma pasta para anexar
 61	Como um arnês de verdade, mas sem a certificação de segurança.
-62	Sem login. Sem conta na nuvem. Sem ideia do que está fazendo (tem, quase sempre).
+62	Sem login. Sem conta. Sem ideia do que está fazendo (tem, quase sempre).
 63	Suas conversas viajam em arquivos, como em 1999.
 64	Agora com 40% mais piadas por token.
 65	Aprovado por zero inspetores de segurança.
@@ -4822,3 +4822,32 @@
 4914	Escolhe um modelo por turno conforme a tarefa, visão, ferramentas e estado offline
 4915	Gráfico
 4916	Tabela
+4917	Calculou “{0}” com a calculadora
+4918	Leu {0} antes de começar
+4919	Leu {0} arquivos Markdown antes de começar
+4920	Guardada
+4921	Pontos
+4922	Recorde
+4923	Nível
+4924	Linhas
+4925	← → ↓ mover · ↑ girar · Espaço soltar · C guardar · P pausa
+4926	Jogar (P)
+4927	Pausar (P)
+4928	Fim de Jogo
+4929	A resposta está pronta
+4930	A IA está esperando você
+4931	Jogar de Novo
+4932	Continuar Jogando
+4933	Voltar à Conversa
+4934	Jogar Block Cascade
+4935	Jogar Block Cascade Enquanto Espera
+4936	Jogue Block Cascade (blocos que caem), também enquanto uma resposta é escrita
+4937	Brilhante
+4938	Ótimo
+4939	Chance Perdida
+4940	{0} é brilhante: entrega material, e funciona.
+4941	{0} é um ótimo lance: nenhum outro chegava perto.
+4942	{0} deixa passar uma chance melhor.
+4943	Deixou passar um mate em {0}.
+4944	Permite um mate em {0}.
+4945	A resposta mais forte era {0}.

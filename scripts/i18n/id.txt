@@ -59,7 +59,7 @@
 59	Baca Otomatis
 60	Jatuhkan file atau folder untuk melampirkan
 61	Seperti harness sungguhan, minus sertifikat keselamatan.
-62	Tanpa login. Tanpa akun cloud. Tanpa tahu apa yang dikerjakannya (padahal tahu, kebanyakan).
+62	Tanpa login. Tanpa akun. Tanpa tahu apa yang dikerjakannya (padahal tahu, kebanyakan).
 63	Obrolanmu bepergian lewat file, seperti tahun 1999.
 64	Kini dengan 40% lebih banyak lelucon per token.
 65	Disetujui oleh nol inspektur keselamatan.
@@ -4820,3 +4820,32 @@
 4914	Memilih model tiap giliran berdasarkan tugas, visi, alat, dan status offline
 4915	Grafik
 4916	Tabel
+4917	Menghitung “{0}” dengan kalkulator
+4918	Membaca {0} sebelum mulai
+4919	Membaca {0} file Markdown sebelum mulai
+4920	Disimpan
+4921	Skor
+4922	Skor Tertinggi
+4923	Level
+4924	Baris
+4925	← → ↓ geser · ↑ putar · Spasi jatuhkan · C simpan · P jeda
+4926	Main (P)
+4927	Jeda (P)
+4928	Permainan Selesai
+4929	Balasannya sudah siap
+4930	AI menunggumu
+4931	Main Lagi
+4932	Lanjut Main
+4933	Kembali ke Obrolan
+4934	Main Block Cascade
+4935	Main Block Cascade Sambil Menunggu
+4936	Main Block Cascade (balok jatuh), juga saat balasan sedang ditulis
+4937	Brilian
+4938	Hebat
+4939	Terlewat
+4940	{0} brilian: mengorbankan materi, dan berhasil.
+4941	{0} langkah hebat: tidak ada langkah lain yang mendekatinya.
+4942	{0} melewatkan peluang yang lebih baik.
+4943	Melewatkan skakmat dalam {0} langkah.
+4944	Membuka skakmat dalam {0} langkah.
+4945	Jawaban terkuat adalah {0}.

@@ -130,7 +130,8 @@ You write small, focused tests with the project's own test runner. Run them befo
 - **项目上面的文件夹**：每个上级文件夹中的 `COMEDY.md` 或 `AGENTS.md`，一直到你的主文件夹。
 - **项目**：`COMEDY.md`、`AGENTS.md`、`.comedy/COMEDY.md`，以及规则文件夹 `.agents/rules/` 和 `.comedy/rules/`。
 - **你的私人笔记**：`COMEDY.local.md`、`AGENTS.local.md`。
-- 其他 AI 工具自己的规则文件（`CLAUDE.md`、`GEMINI.md`、`.cursorrules`、`.windsurfrules`、`.github/copilot-instructions.md`、`.cursor/rules/`）不会被读取：请把每个 AI 都应该遵守的内容放进 `AGENTS.md` 或 `COMEDY.md`。
+- 其他 AI 工具自己的规则文件（`CLAUDE.md`、`GEMINI.md`、`.cursorrules`、`.windsurfrules`、`.github/copilot-instructions.md`、`.cursor/rules/`）在这里不算规则：请把每个 AI 都应该遵守的内容放进 `AGENTS.md` 或 `COMEDY.md`。其中的 Markdown 文件仍会作为背景资料读取，见下一条。
+- **先读项目的 Markdown 文件** (`lib/projectdocs.js`)。AI 开始处理一个文件夹之前，Comedy Harness 会自己读取其中的 Markdown 文件，并交出最有用的几份：交接说明、`CLAUDE.md`、README、计划、笔记。能放多少取决于模型；其余的只列出名称，任务需要时由 AI 打开。它们是背景资料，不是命令。你还没有信任的文件夹只给出文件名，名为 `DO NOT READ` 的文件夹永远不会被打开。
 - 一行 `@docs/style.md` 会把那个文件引入进来（最多 4 层）。文本相同的文件只会列出一次，所以一个只写了 `@AGENTS.md` 的 `COMEDY.md` 不会增加任何东西。
 - 前置元数据中带有 `paths:`（或 `globs:`），并且模式类似 `src/**/*.ts` 的规则文件不会放进提示：它随第一个涉及匹配文件的工具结果一起到来，就像子文件夹自己的 `AGENTS.md` 一样。
 - 自定义 → 规则 会列出找到的每个文件及其涵盖的范围。现在终端 CLI 也会得到它们，连同你的记忆和自定义说明。
