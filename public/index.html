@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Comedy Harness</title>
+  <!-- Back to this page, or a tab the browser opens again: it then takes the files below from its copies without asking whether they are still the same (after an update they aren't). A reload asks. -->
+  <script>(function () { try { if (performance.getEntriesByType('navigation')[0].type === 'back_forward') location.reload(); } catch (e) { /* not told */ } })();</script>
   <link rel="icon" href="/icon.png" type="image/png">
   <link rel="stylesheet" href="/vendor/katex.min.css">
   <link rel="stylesheet" href="/style.css">

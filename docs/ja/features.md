@@ -78,7 +78,7 @@ Comedy Harness でできることの概要と、チャット、下書き、ド�
 - **安全**：すべてのパスが Vault の中に収まっているか検査され（`..`、`.obsidian`、外へ出るリンクは不可）、Windows や Obsidian のリンクで使えない文字は名前から取り除かれ、既存のノート（Vault 内のどこかに同じ名前があるもの）は決して置き換えられません。追記する、両方を残す（`Name 2`）、置き換える、のどれにするかを尋ねられます。
 - **どのモデルでも**：小さなローカルモデルがツールを呼び出す必要はありません。ハーネスが依頼を見つけ、モデルは本文だけを書き（JSON の返答ひとつ）、ノートの作成と保存はアプリが行います。リンク、検索、フォルダーの一覧にモデルは不要です。ツールを使えるクラウドモデルには、`note_*` ツールと短いガイドが渡されますが、ノートに関するメッセージのときだけです。
 - **カード**：結果ごとに、**Obsidian で開く**（`obsidian://` リンク）と**フォルダーで表示**のカードが表示されます。
-- コード：`lib/obsidian.js`（サーバー）、`public/notes.js`（意図のルール、ガイド、カード）、`public/app.js` の `autoNotes`、`skills/obsidian-notes/SKILL.md`。
+- コード：`lib/obsidian.js`（サーバー）、`public/notes.js`（意図のルール、ガイド、カード）、`public/notesflow.js` の `autoNotes`、`skills/obsidian-notes/SKILL.md`。
 - **非公開フォルダー**：**DO NOT READ**（または *Don't read*、*Never open*、*Do not touch* など）という名前の Vault フォルダーは、どの AI からも一覧、検索、読み取り、書き込みの対象になりません。
 
 <a id="project-notes-automatic"></a>
@@ -92,7 +92,7 @@ Vault をつなぐと、プロジェクトで働くすべての AI がそのプ�
 - **まだフォルダーがない？** 最初のジョブの最後に作られます。場所は、Vault にすでにあるほかのプロジェクトフォルダーの隣です（なければ最上位）。名前は、あなたが伝えた名前、Comedy Harness でのプロジェクト名かそのフォルダー名、または頼まれたことを最も素直に表す名前（電卓アプリなら *Calculator Project*、タイマーアプリなら *Timer Project*）になります。**`<Name> - Project Context`**（それが何か、README とあなたの最初の依頼から。置き場所。ログへのリンク）と **Working With Me** が作られます。
 - **整理してもかまいません。** プロジェクトのフォルダーには、サブフォルダー `important`（最初に読むもの：この 2 つのノート、完了リスト、あなたのルール）と `Logs`（履歴）を作れます。Comedy Harness は両方からノートを見つけ、大事なものがどこにあるかを AI に伝え、その日のログを `Logs` に書きます。
 - すでにあるノート（あなたや別の AI が書いたもの）には追記されるだけで、書き換えられることはありません。アプリ内ではすべてのモデルとモードで、そしてターミナル CLI でも動作します。
-- コード：`lib/projectnotes.js`（Vault 側）、`public/projectnotes.js`（ルール、名前、ログのエントリー）、`public/app.js` の `loadProjectBrief` / `autoProjectLog`。
+- コード：`lib/projectnotes.js`（Vault 側）、`public/projectnotes.js`（ルール、名前、ログのエントリー）、`public/projectinfo.js` の `loadProjectBrief` / `autoProjectLog`。
 
 <a id="shortcuts"></a>
 

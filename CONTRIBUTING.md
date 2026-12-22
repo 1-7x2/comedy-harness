@@ -30,6 +30,8 @@ node scripts/i18n/missing.mjs       # texts on screen that are not translated ye
 node --check server.js              # a quick syntax check (any changed .js file)
 ```
 
+A few loops are written in Rust and built into `public/fast.wasm`. You need Rust only to change something in `rust/`: see [rust/README.md](rust/README.md).
+
 ### Try your change
 
 Package the app from your copy and open it from the `dist` folder: `npm ci`, then `npm run package` (Windows), `npm run package:mac` or `npm run package:linux`. It uses the same chats and settings as an installed Comedy Harness; set `COMEDY_DATA` to an empty folder to keep yours out of it.

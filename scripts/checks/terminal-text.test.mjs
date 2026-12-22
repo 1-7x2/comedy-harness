@@ -1,7 +1,7 @@
 // The terminal stays in English, and what it prints follows the same text rules as the app (scripts/i18n/text-rules.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { jsStrings, terminalProblems, terminalTexts, TERMINAL_FILES } from '../i18n/terminal.mjs';
+import { jsStrings, terminalProblems, terminalTexts, TERMINAL_FILES, TERMINAL_PARTS } from '../i18n/terminal.mjs';
 
 test('every text the terminal prints follows the rules', () => {
   assert.deepEqual(terminalProblems().map((p) => `${p.file}:${p.line} "${p.text.slice(0, 120)}": ${p.why}`), [], 'node scripts/i18n/terminal.mjs lists them');
@@ -39,4 +39,10 @@ test('the check finds what the rules forbid, and leaves commands as they are typ
     for (const [line, why] of [[1, 'apostrophe'], [2, 'short form'], [3, '→'], [4, '(y/N)'], [5, 'full stop'], [6, '…'], [8, 'CodeGraph']]) assert.ok(whys.some((w) => w.startsWith(`${line}:`) && w.includes(why)), `line ${line}: ${why} (${whys.join(' | ')})`);
     assert.ok(!whys.some((w) => w.startsWith('7:')), 'a command is written as it is typed');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('what moved out of cli.js into lib/cli/ still follows the rules', () => {
+  assert.ok(TERMINAL_PARTS.includes('lib/cli/subcommands.js') && TERMINAL_PARTS.includes('lib/cli/setup.js'), TERMINAL_PARTS.join(', '));
+  assert.ok(terminalTexts('lib/cli/subcommands.js').length > 40, 'its texts are found');
+  assert.deepEqual(terminalProblems(TERMINAL_PARTS).map((p) => `${p.file}:${p.line} ${p.why}`), []);
 });

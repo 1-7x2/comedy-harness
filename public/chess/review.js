@@ -8,7 +8,7 @@
 // engine would. Pure functions, no DOM.
 import { parseFen, START_FEN, legalMoves, parseMove, toSan, makeMove, status } from './rules.js';
 import { MATE_SCORE } from './engine.js';
-import { analyse } from './search.js';
+import { analyse } from './fast.js';
 
 export const CLASSES = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']; // as the review lists them
 // The English names the page translates.

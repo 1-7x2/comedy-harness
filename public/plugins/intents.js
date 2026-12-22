@@ -181,6 +181,13 @@ const ANYWHERE = new Set(['ja', 'zh', 'ko']);
 // The order the English is tried in: phrases before the single words inside them.
 const FIRST = ['what can you do', 'who are you', 'heads or tails', 'read the text', 'remember that', 'last time', 'reverse engineer', 'throw dice', 'can you', 'do you have'];
 
+// Each rule in two forms. exact: with whole words, written in every alphabet's letters; building one takes about a
+// millisecond, and there are over 500. rough: only the words themselves, quick to build; where it finds nothing, exact
+// wouldn't either ("~" is any rest without a space there). So exact is built the first time its words really occur.
+const finds = (r, text) => { r.rough ||= new RegExp(r.words.replace(/~/g, '\\S*'), 'iu'); return r.rough.test(text); };
+const exact = (r) => r.exact ||= new RegExp(ANYWHERE.has(r.lang) ? `(?:${full(r)})` : `(?<![\\p{L}\\p{M}\\p{N}])(?:${full(r)})(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
+const full = (r) => r.words.replace(/~/g, '[\\p{L}\\p{M}]*');
+
 let RULES = null;
 // Every language's phrases first ("qué puedes hacer" before the single words in it), then the single words.
 function rules() {
@@ -188,9 +195,7 @@ function rules() {
   const all = [];
   for (const [lang, words] of Object.entries(LEX)) {
     for (const en of Object.keys(words)) {
-      const src = words[en].replace(/~/g, '[\\p{L}\\p{M}]*').replace(/ /g, '\\s+');
-      const re = ANYWHERE.has(lang) ? new RegExp(`(?:${src})`, 'giu') : new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${src})(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
-      all.push({ lang, en, re, rank: FIRST.includes(en) ? FIRST.indexOf(en) : FIRST.length });
+      all.push({ lang, en, words: words[en].replace(/ /g, '\\s+'), rank: FIRST.includes(en) ? FIRST.indexOf(en) : FIRST.length });
     }
   }
   RULES = all.map((r, i) => [r, i]).sort((a, b) => a[0].rank - b[0].rank || a[1] - b[1]).map(([r]) => r);
@@ -205,14 +210,14 @@ function read(text) {
   let out = t.replace(/？/g, '?').replace(/！/g, '!').replace(/。/g, '. ').replace(/，/g, ', ');
   const words = [];
   // Swapped words become markers first, so a later rule never matches inside English already put in.
-  for (const r of rules()) out = out.replace(r.re, () => { words.push(r.en); return ` \u0001${words.length - 1}\u0002 `; });
+  for (const r of rules()) if (finds(r, out)) out = out.replace(exact(r), () => { words.push(r.en); return ` \u0001${words.length - 1}\u0002 `; });
   const said = words.length ? out.replace(/\u0001(\d+)\u0002/g, (m, i) => words[i]).replace(/[ \t]{2,}/g, ' ').trim() : t;
   // Which language: the one with the most of its own words in the message (each language checked on its own, as
   // Spanish and Italian share "dado"); a tie goes to the language the little words point to.
   let top = '';
   if (words.length) {
     const own = {};
-    for (const r of rules()) { r.re.lastIndex = 0; if (r.re.test(t)) own[r.lang] = (own[r.lang] || 0) + 1; r.re.lastIndex = 0; }
+    for (const r of rules()) { if (!finds(r, t)) continue; const re = exact(r); re.lastIndex = 0; if (re.test(t)) own[r.lang] = (own[r.lang] || 0) + 1; re.lastIndex = 0; }
     const best = Math.max(0, ...Object.values(own));
     const tied = Object.keys(own).filter((l) => own[l] === best);
     const guess = detectLang(t);

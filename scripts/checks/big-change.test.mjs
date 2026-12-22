@@ -16,6 +16,7 @@ test('app code is what ships and runs; tests, docs, translations, ComedyAgent an
   for (const f of ['server.js', 'cli.js', 'lib/office/docx.js', 'public/app.js', 'public/turnloop.js', 'electron/main.js']) assert.ok(isAppCode(f), f);
   for (const f of ['public/i18n/de.json', 'scripts/i18n/de.txt', 'scripts/checks/x.test.mjs', 'scripts/comedy-agent/cli.mjs', 'scripts/release/plan.mjs', 'README.md', 'docs/en/x.md', '.github/workflows/build.yml', 'package.json']) assert.ok(!isAppCode(f), f);
   assert.ok(isAppCode('lib\\office\\docx.js'), 'backslashes count too');
+  assert.ok(isAppCode('rust/chess.rs'), 'built into public/fast.wasm, it runs in the app'); assert.ok(!isAppCode('rust/README.md'));
 });
 
 test('parseNumstat reads added/deleted/file, binaries as zero lines, and renames under their new name', () => {

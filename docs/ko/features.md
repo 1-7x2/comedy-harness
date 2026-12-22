@@ -78,7 +78,7 @@ Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 �
 - **안전**: 모든 경로가 보관함 안에 머무는지 확인하고(`..` 금지, `.obsidian` 금지, 밖으로 나가는 링크 금지), 이름에서 Windows나 Obsidian 링크가 받아들이지 못하는 문자를 지우며, 이미 있는 노트(보관함 어디에든 같은 이름이 있는 노트)는 절대 대체하지 않습니다. 대신 내용을 덧붙일지, 둘 다 남길지(`Name 2`), 대체할지 묻습니다.
 - **모든 모델**: 작은 로컬 모델은 도구를 호출하지 않아도 됩니다. 하네스가 요청을 알아채면 모델은 글만 쓰고(JSON 답변 하나), 앱이 노트를 만들어 저장합니다. 연결, 검색, 폴더 나열에는 모델이 전혀 필요 없습니다. 도구를 쓰는 클라우드 모델은 노트에 관한 메시지일 때만 `note_*` 도구와 짧은 가이드를 받습니다.
 - **카드**: 결과마다 **Obsidian에서 열기**(`obsidian://` 링크)와 **폴더에서 보기**가 있는 카드가 표시됩니다.
-- 코드: `lib/obsidian.js`(서버), `public/notes.js`(의도 규칙, 가이드, 카드), `public/app.js`의 `autoNotes`, `skills/obsidian-notes/SKILL.md`.
+- 코드: `lib/obsidian.js`(서버), `public/notes.js`(의도 규칙, 가이드, 카드), `public/notesflow.js`의 `autoNotes`, `skills/obsidian-notes/SKILL.md`.
 - **비공개 폴더**: 이름이 **DO NOT READ**(또는 *Don't read*, *Never open*, *Do not touch* 등)인 보관함 폴더는 어떤 AI도 나열하거나, 검색하거나, 읽거나, 쓰지 않습니다.
 
 <a id="project-notes-automatic"></a>
@@ -92,7 +92,7 @@ Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 �
 - **아직 폴더가 없나요?** 첫 작업이 끝날 때 보관함에 이미 있는 다른 프로젝트 폴더 옆에(없으면 맨 위에) 만들어집니다. 이름은 내가 알려 준 이름, Comedy Harness에서의 프로젝트 이름이나 폴더 이름, 또는 요청한 것을 가장 쉽게 나타내는 이름을 따릅니다(계산기 앱이면 *Calculator Project*, 타이머 앱이면 *Timer Project*). 여기에 **`<Name> - Project Context`**(README와 첫 요청을 바탕으로 한 프로젝트 설명, 위치, 로그 링크)와 **Working With Me**가 생깁니다.
 - **원하면 정리하세요.** 프로젝트 폴더에는 하위 폴더 `important`(먼저 읽을 것: 이 두 노트, 완료 목록, 내 규칙)와 `Logs`(기록)를 둘 수 있습니다. Comedy Harness는 두 곳에서 노트를 찾고, 중요한 노트가 어디 있는지 AI에게 알려 주며, 그날의 로그를 `Logs`에 씁니다.
 - 이미 있는 노트(내가 썼든 다른 AI가 썼든)에는 내용을 덧붙이기만 하고 절대 다시 쓰지 않습니다. 앱에서 모든 모델과 모드로, 그리고 터미널 CLI에서도 작동합니다.
-- 코드: `lib/projectnotes.js`(보관함 쪽), `public/projectnotes.js`(규칙, 이름, 로그 항목), `public/app.js`의 `loadProjectBrief` / `autoProjectLog`.
+- 코드: `lib/projectnotes.js`(보관함 쪽), `public/projectnotes.js`(규칙, 이름, 로그 항목), `public/projectinfo.js`의 `loadProjectBrief` / `autoProjectLog`.
 
 <a id="shortcuts"></a>
 

@@ -1,4 +1,4 @@
-// The terminal (cli.js and lib/cli-ui.js) stays in English (roadmap item 38), but what it prints follows the same text rules
+// The terminal (cli.js, lib/cli-ui.js and what moved out of cli.js, lib/cli/) stays in English (roadmap item 38), but what it prints follows the same text rules
 // as the app (scripts/i18n/text-rules.md): the apostrophe ’, couldn’t and not "could not", “quotes” around a name, … and →,
 // one way to ask (y/N), no full stop after a short note, names as their owners write them.
 //   node scripts/i18n/terminal.mjs     lists what doesn't fit (exit 1 when there is something)
@@ -13,6 +13,7 @@ import { isNote, wrongName } from './style.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const TERMINAL_FILES = ['cli.js', 'lib/cli-ui.js'];
+export const TERMINAL_PARTS = fs.readdirSync(path.join(ROOT, 'lib/cli')).filter((f) => f.endsWith('.js')).sort().map((f) => `lib/cli/${f}`);
 
 // Every string in a piece of JavaScript: { text, line, before } (a template's ${…} parts become {}). Comments and regular
 // expressions are skipped.
@@ -88,7 +89,7 @@ const RULES = [
 ];
 
 // Every problem, as { file, line, text, why }.
-export function terminalProblems(files = TERMINAL_FILES) {
+export function terminalProblems(files = [...TERMINAL_FILES, ...TERMINAL_PARTS]) {
   const out = [];
   for (const file of files) {
     for (const s of terminalTexts(file)) {

@@ -2,12 +2,18 @@
 // In: { id, fen0, sans, book (how many first moves are book moves), from (the first move not reviewed yet), plies (the
 // reviews of the moves before that one) }.
 // Out: { id, i, ply } for each move as it is done, then { id, done: true, e0 } (the start position's evaluation).
+// And the Hint. In: { hint: true, fen0, sans }. Out: { move: { from, to } or null }.
 import { gamePositions, reviewStep, startEval } from './review.js';
+import { replay } from './rules.js';
+import { analyse, loadFast } from './fast.js';
 
+const ready = loadFast(); // the search in Rust; without it the one in JavaScript gives the same, slower
 let current = 0;
 self.onmessage = async (ev) => {
-  const { id, fen0, sans, book = 0, from = 0, plies = [] } = ev.data || {};
+  const { id, hint, fen0, sans, book = 0, from = 0, plies = [] } = ev.data || {};
+  if (hint) { await ready; self.postMessage({ move: analyse(replay(fen0, sans).pos, { ms: 1200 }).best?.move || null }); return; }
   current = id;
+  await ready;
   const { steps } = gamePositions(fen0, sans || []);
   const e0 = startEval(fen0);
   for (let i = from; i < steps.length; i++) {

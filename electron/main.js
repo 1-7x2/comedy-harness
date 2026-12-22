@@ -63,6 +63,9 @@ if (updateStatus) {
     ? path.resolve(path.dirname(process.execPath), '..', '..', 'data')
     : path.join(here, '..', 'data');
 
+  // The saved keys are unlocked while the window comes up and server.js is read.
+  import('../lib/secrets.js').then((m) => m.unsealAhead(path.join(process.env.COMEDY_DATA, 'settings.json'))).catch(() => {});
+
   let win = null; // the main window
   const appWindows = new Set(); // every window that shows the app (main, more chats, Quick Entry)
   // The browser the AI and the user share: tabs per chat in a persistent partition, driven over CDP. It installs
@@ -191,7 +194,7 @@ if (updateStatus) {
     await new Promise((r) => { win.once('ready-to-show', () => setTimeout(r, 30)); setTimeout(r, 1500); });
     try {
       server = await import('../server.js');
-      base = `http://127.0.0.1:${await server.ready}`;
+      base = `http://127.0.0.1:${await server.portOpen}`; // (the page loads while the saved keys are read)
     } catch (e) {
       dialog.showErrorBox('Comedy Harness couldn’t start', String(e?.stack || e));
       app.quit();

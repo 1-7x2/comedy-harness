@@ -78,7 +78,7 @@ Luego pide con tus propias palabras, por ejemplo *Haz una nota sobre masa madre*
 - **Seguro**: cada ruta se comprueba para que no salga de la bóveda (sin `..`, sin `.obsidian`, sin enlaces que lleven fuera), los nombres se limpian de caracteres que Windows o los enlaces de Obsidian no admiten, y una nota existente (con el mismo nombre en cualquier parte de la bóveda) nunca se reemplaza: se te pregunta si quieres agregarle contenido, conservar ambas (`Name 2`) o reemplazarla.
 - **Todos los modelos**: los modelos locales pequeños no tienen que llamar herramientas. El arnés detecta la petición, el modelo escribe solo el texto (una respuesta JSON) y la app construye y guarda la nota. Enlazar, buscar y listar carpetas no necesita ningún modelo. Los modelos en la nube con herramientas reciben las herramientas `note_*` y una guía breve, solo para los mensajes sobre notas.
 - **Tarjetas**: cada resultado muestra una tarjeta con **Abrir en Obsidian** (enlace `obsidian://`) y **Mostrar en la Carpeta**.
-- Código: `lib/obsidian.js` (servidor), `public/notes.js` (reglas de intención, guía, tarjetas), `autoNotes` en `public/app.js`, `skills/obsidian-notes/SKILL.md`.
+- Código: `lib/obsidian.js` (servidor), `public/notes.js` (reglas de intención, guía, tarjetas), `autoNotes` en `public/notesflow.js`, `skills/obsidian-notes/SKILL.md`.
 - **Carpetas privadas**: una carpeta de la bóveda llamada **DO NOT READ** (o *Don't read*, *Never open*, *Do not touch*…) nunca se lista, busca, lee ni escribe por ninguna IA.
 
 <a id="project-notes-automatic"></a>
@@ -92,7 +92,7 @@ Con una bóveda conectada, cada IA que trabaja en un proyecto lo conoce, un poco
 - **¿Todavía no hay carpeta?** Se crea al final del primer trabajo, junto a las demás carpetas de proyectos que ya hay en la bóveda (si no, en el nivel superior). Su nombre sale del nombre que diste, del nombre del proyecto en Comedy Harness o de su carpeta, o del nombre más sencillo para lo que se pidió (*Calculator Project* para una app de calculadora, *Timer Project* para una app de temporizador). Recibe **`<Name> - Project Context`** (qué es, a partir del README y de tu primera petición; dónde vive; enlaces a los registros) y **Working With Me**.
 - **Ordénala si quieres.** La carpeta de un proyecto puede tener una subcarpeta `important` (lo que hay que leer primero: esas dos notas, una lista de lo hecho, tus reglas) y una subcarpeta `Logs` (el historial). Comedy Harness encuentra sus notas en las dos, le dice a la IA dónde están las importantes y escribe el registro del día en `Logs`.
 - Las notas que ya existen (escritas por ti o por otra IA) solo reciben contenido nuevo; nunca se reescriben. Funciona en la app, con todos los modelos y modos, y en la CLI de terminal.
-- Código: `lib/projectnotes.js` (el lado de la bóveda), `public/projectnotes.js` (reglas, nombres, entradas del registro), `loadProjectBrief` / `autoProjectLog` en `public/app.js`.
+- Código: `lib/projectnotes.js` (el lado de la bóveda), `public/projectnotes.js` (reglas, nombres, entradas del registro), `loadProjectBrief` / `autoProjectLog` en `public/projectinfo.js`.
 
 <a id="shortcuts"></a>
 

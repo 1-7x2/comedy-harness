@@ -12,13 +12,9 @@ import { mainAllowed } from './public/mainbranch.js';
 import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
 import { checkJson, jsonIn } from './public/jsonschema.js';
 import { doctorSkills, fill as fillFinding } from './lib/skills.js';
-import { startBg, listBg, bgLog, stopBg, removeBg, respawnBg, followBg } from './lib/bgagents.js';
-import { setupBridge, removeBridge, bridgeInfo } from './lib/userbrowser.js';
-import { sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, buildSandboxHelper } from './lib/sandbox.js';
-import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
-import { systemNode } from './lib/lsp.js';
+import { startBg, listBg } from './lib/bgagents.js';
+import { bridgeInfo } from './lib/userbrowser.js';
 import { rtkStatus } from './lib/rtk.js';
-import { codegraphStatus, codegraphIndex } from './lib/codegraph.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from './public/extra-tools.js';
 import { chatModeTools } from './public/toolparity.js';
 import { envLine } from './public/os.js';
@@ -30,13 +26,12 @@ import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } f
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { formatFoundImages } from './lib/webimages.js';
 import { FIND_IMAGES_PARAMS } from './public/webpics.js';
-import { discoverEnvironments, testEnvironment } from './lib/environments.js';
 import { offlineLines, WORKS_OFFLINE } from './public/offline.js';
 import { parseShellEscape, shellContextNote } from './public/shellescape.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
 import { steerNote, hasSteer, injectedPrefix, parseDelivery, joinsJob, askedMeanwhile } from './public/steering.js';
 import { isLocalProvider, configuredLocalTargets } from './lib/localengines.js';
-import { GUESS_VISION, providerDisplayName } from './public/providers.js'; // the app's name guess for a cloud model's vision (providerModels)
+import { GUESS_VISION } from './public/providers.js'; // the app's name guess for a cloud model's vision (providerModels)
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from './public/mcpprompts.js'; // MCP prompts as "/" commands, read as the app reads them
@@ -51,7 +46,6 @@ import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './pu
 import { extractMentions, mentionAt, mentionKind, mentionText, matching, chatText } from './public/mentions.js';
 import { scanTree } from './lib/scan.js';
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
-import { writeCiWorkflow } from './lib/forge.js';
 import { NEW_CHAT } from './public/chattitle.js';
 import { changeSteps, openSteps, stepsAnswer, TODO_TOOL } from './public/tasklist.js';
 import * as gitx from './lib/git.js';
@@ -101,6 +95,10 @@ import { createCliRewind } from './lib/cli/rewind.js';
 import { createCliPlugins } from './lib/cli/plugins.js';
 import { createCliSetup } from './lib/cli/setup.js';
 import { createCliRecorder } from './lib/cli/recorder.js';
+import { createSubcommands } from './lib/cli/subcommands.js';
+import { answered } from './lib/ask.js';
+import { gitAvailable } from './lib/snapshots.js';
+import { unsealAhead } from './lib/secrets.js';
 
 const rawArgs = process.argv.slice(2);
 const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'schedule', 'automations']);
@@ -127,8 +125,14 @@ else {
   if (portIdx >= 0 && rawArgs[portIdx + 1]) process.env.COMEDY_PORT = rawArgs[portIdx + 1];
 }
 
+unsealAhead(path.join(process.env.COMEDY_DATA || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'settings.json')); // (while server.js is read)
 const srv = await import('./server.js');
 const CLI_FILE = toPath(import.meta.url); // this program, for what starts it again
+// What Python, npm, Git and Node.js say about themselves, for the prompt and for finding REA: asked at the same time as
+// the keys are unlocked. One after the other it held up the first message by one to two seconds.
+const asksModel = (!cmd || cmd === 'chat' || cmd === 'run') && !rawArgs.some((a) => ['--version', '-v', '--help', '-h'].includes(a));
+const pcSoon = asksModel && answered(srv.pcTools);
+const reaSoon = asksModel && Promise.all([answered(() => srv.reaStatus(srv.settings)), answered(gitAvailable)]);
 await srv.ready;
 // Hidden plugins (wordplay decoder, joke sense): the same ones every model in the app gets.
 const { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, bugSweepNote, JOKE_GUIDE } = await import('./public/plugins/index.js');
@@ -2462,6 +2466,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const toolStartMs = Date.now();
     try {
       const fn = toolFn(tc);
+      if (!CLI_READ_ONLY.has(tc.name)) await srv.afterTurnStart(workspace, signal); // what can change a file waits for the folder's copy at the turn's start
       if (!fn) out = 'Unknown tool';
       else {
         // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
@@ -3062,58 +3067,12 @@ async function main() {
     }
     return;
   }
+  const runSubcommand = createSubcommands({
+    askOn, CLI_FILE, cliAgo, cliFmtBytes, cliManageOllama, cliReaLook, cliSkillDoctor, mcpServe, normalizePerm,
+    rawArgs, realStdout, srv,
+  });
+  if (await runSubcommand(cmd, opts, workspace) !== false) return; // comedy lsp, env, pr, trust, models, providers, mcp and the like (lib/cli/subcommands.js)
 
-  if (cmd === 'skills' && opts.rest[0] === 'doctor') { cliSkillDoctor(workspace); return; }
-  // Code intelligence (lib/codetools.js): every language server, formatter, CodeGraph and RTK (and the Go, .NET SDK and
-  // Java they run on), and installing the missing ones.
-  if (cmd === 'lsp') {
-    const status = () => srv.codeToolsStatus(srv.DATA, { settingsLsp: srv.settings.lspServers });
-    const line = (t) => (t.state === 'ready' ? `${[t.program, t.version].filter(Boolean).join(' ') || 'found'} (${t.where})`
-      : t.state === 'needs' ? `needs ${t.needs}` : t.state === 'comes-with' ? `comes with ${t.comesWith}` : t.state === 'failed' ? `installing failed: ${t.error}` : t.state === 'off' ? 'off' : t.state === 'not-needed' ? 'not needed (no server above runs on it)' : 'not on this PC (comedy lsp install)');
-    // Go, the .NET SDK and Java come after the rest, under their own heading: they are there for gopls, csharp-ls and jdtls.
-    const list = () => { let head = false; for (const t of status().tools) { if (t.group === 'toolchain' && !head) { head = true; console.log('  What They Run On (downloaded only when a server above needs it):'); } console.log(`  ${head ? '  ' : ''}${t.label}: ${line(t)}`); } };
-    if (opts.rest[0] === 'install') {
-      const missing = status().tools.filter((t) => t.state === 'missing' || t.state === 'failed');
-      if (!missing.length) { console.log('Nothing is missing.'); list(); process.exit(0); }
-      if (!opts.yes && process.stdin.isTTY) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); const ok = await askOn(rl)(`${C.warn}This downloads ${missing.map((t) => t.name).join(', ')} into Comedy Harness’s data folder. Continue? (y/N): ${C.reset}`); rl.close(); if (!ok) process.exit(0); }
-      console.log('Installing…');
-      const r = await srv.ensureCodeTools(srv.DATA, { settingsLsp: srv.settings.lspServers });
-      for (const x of r.results) console.log(`  ${x.name}: ${x.ok ? `installed ${x.version || ''}`.trim() : `failed: ${x.error}`}`);
-      process.exit(r.ok ? 0 : 1);
-    }
-    list();
-    if (!status().node) console.log('  Language servers need Node.js on this PC.');
-    process.exit(0);
-  }
-  if (cmd === 'rtk') {
-    const sub = String(opts.rest[0] || '').toLowerCase();
-    if (sub === 'on' || sub === 'off') {
-      (srv.settings.customizations ||= {}).rtk = { enabled: sub === 'on' };
-      await srv.saveSettings();
-    } else if (sub && sub !== 'status') { console.log('Usage: comedy rtk [on|off]'); process.exit(2); }
-    const st = rtkStatus();
-    const on = srv.settings.customizations?.rtk?.enabled !== false;
-    console.log(`RTK (Rust Token Killer): ${on ? 'on' : 'off'}${st.found ? ` · ${st.version || 'installed'}` : ' · not installed, so commands run unchanged'}`);
-    if (on && st.found) console.log('  Commands that RTK knows run with their output compressed before the AI reads it.');
-    process.exit(0);
-  }
-  if (cmd === 'codegraph') {
-    const sub = String(opts.rest[0] || '').toLowerCase();
-    if (sub && !['index', 'rebuild', 'status'].includes(sub)) { console.log('Usage: comedy codegraph [index|rebuild]'); process.exit(2); }
-    const show = (st) => {
-      console.log(`CodeGraph: ${st.found ? `installed${st.version ? ` (${st.version})` : ''}` : 'not installed'}`);
-      if (!st.project) { console.log('  No project folder here'); return; }
-      const p = st.project;
-      console.log(`  ${p.root}: ${p.indexed ? `indexed · ${p.files} files, ${p.nodes} nodes${p.languages.length ? ` · ${p.languages.join(', ')}` : ''}` : 'not indexed (comedy codegraph index)'}`);
-      if (p.indexed && p.pending) console.log(`  ${p.pending} changed file${p.pending === 1 ? '' : 's'} since the last index.`);
-      if (p.indexed && p.reindexRecommended) console.log('  An older CodeGraph made this index: rebuild it with comedy codegraph rebuild.');
-    };
-    try {
-      if (sub === 'index' || sub === 'rebuild') { console.log(`${sub === 'rebuild' ? 'Rebuilding' : 'Indexing'} ${workspace} with CodeGraph…`); show(await codegraphIndex(workspace, { rebuild: sub === 'rebuild' })); }
-      else show(await codegraphStatus(workspace));
-    } catch (e) { console.error(e.code === 'home' ? 'CodeGraph won’t index the home folder or a drive root.' : e.message); process.exit(1); }
-    process.exit(0);
-  }
   if (cmd === 'doctor') {
     const doc = await srv.setupCheck(workspace); // the app's own (server.js), so both say the same
     console.log(`${C.bold}${C.accent}Comedy Harness Doctor${C.reset} (${doc.summary})`);
@@ -3124,192 +3083,12 @@ async function main() {
     }
     process.exit(0);
   }
-  if (cmd === 'env') {
-    const sub = String(opts.rest[0] || 'list').toLowerCase();
-    if (sub === 'discover') {
-      const d = await discoverEnvironments(workspace);
-      console.log(`SSH config hosts (${d.sshHosts.length}): ${d.sshHosts.map((h) => h.alias).join(', ') || '(none)'}`);
-      console.log(`WSL distros (${d.wsl.distros.length}): ${d.wsl.distros.map((x) => `${x.name} (${x.state})`).join(', ') || d.wsl.error || '(none)'}`);
-      if (d.git) console.log(`Git repo: ${d.git.root} (branch: ${d.git.branch}, default: ${d.git.defaultBranch})`);
-      process.exit(0);
-    }
-    if (sub === 'test' && opts.rest[1]) {
-      const e = (srv.settings.environments || []).find((x) => x.id === opts.rest[1] || x.name.toLowerCase() === opts.rest[1].toLowerCase());
-      if (!e) { console.error(`Environment “${opts.rest[1]}” not found`); process.exit(1); }
-      const r = await testEnvironment(e);
-      console.log(`${r.ok ? `${C.ok}OK${C.reset}` : `${C.bad}FAILED${C.reset}`}: ${r.message}`);
-      process.exit(r.ok ? 0 : 1);
-    }
-    const list = (srv.settings.environments || []).filter((e) => !e.archived);
-    if (!list.length) console.log('No saved environments yet. Run comedy env discover, or add them in the app.');
-    for (const e of list) console.log(`  ${e.id}  [${e.type}]  ${e.name}${srv.settings.defaultEnvironmentId === e.id ? ' (default)' : ''}  ->  ${e.workspace}`);
-    process.exit(0);
-  }
-  if (cmd === 'pr') {
-    const sub = opts.rest[0] || 'list';
-    try {
-      const out = /^\d+$/.test(sub)
-        ? await srv.tools.github_prs({ action: 'get', number: Number(sub) }, workspace)
-        : sub === 'status'
-          ? await srv.tools.github_prs({ action: 'status' }, workspace)
-          : await srv.tools.github_prs({ action: 'list', state: ['open', 'closed', 'all'].includes(sub) ? sub : 'open' }, workspace);
-      console.log(typeof out === 'string' ? out : out?.text || JSON.stringify(out, null, 2));
-    } catch (e) { console.error(e.message); process.exit(1); }
-    process.exit(0);
-  }
-  if (cmd === 'ci-init') {
-    try {
-      const r = await writeCiWorkflow(workspace, {
-        dryRun: !!opts.dryRun,
-        force: !!opts.force,
-        outPath: opts.out || '.github/workflows/comedy.yml',
-        trigger: opts.trigger || '/comedy',
-        model: opts.model || '',
-        perm: opts.perm || 'workspace',
-        maxTurns: opts.maxTurns || 20,
-      });
-      if (r.dryRun) {
-        console.log(`# Dry run — would write ${r.relPath}:\n`);
-        process.stdout.write(r.content);
-      } else {
-        console.log(`Wrote ${r.relPath} (${r.path}).`);
-        console.log('Add an AI provider secret (e.g. ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY) in repository Secrets, then mention /comedy on an issue or PR.');
-      }
-      process.exit(0);
-    } catch (e) { console.error(e.message); process.exit(1); }
-  }
-  if (cmd === 'test') {
-    const root = path.resolve(opts.dir || process.cwd()); // the folder you are in (or --dir)
-    const pick = opts.rest.find((a) => !a.startsWith('--'));
-    const at = (k) => { const i = rawArgs.indexOf(k); return i >= 0 ? rawArgs[i + 1] || '' : ''; };
-    let files = listSpecs(root);
-    if (pick) files = files.filter((f) => path.basename(f).toLowerCase().replace(/\.test\.md$/, '') === pick.toLowerCase().replace(/\.test\.md$/, ''));
-    if (!files.length) { console.log(pick ? `No spec “${pick}” in ${path.join(root, '.comedy', 'tests')}` : `No specs in ${path.join(root, '.comedy', 'tests')} (name.test.md).`); process.exit(1); }
-    try {
-      const run = await runSpecs(files, { base: at('--base'), headed: rawArgs.includes('--headed'), onStep: (t, s, ok) => process.stdout.write(ok ? `${C.ok}.${C.reset}` : `${C.bad}x${C.reset}`) });
-      console.log(`\n${e2eReport(run, (f) => path.relative(root, f))}`);
-      process.exit(run.results.flatMap((r) => r.tests).every((t) => t.ok) ? 0 : 1);
-    } catch (e) { console.error(e.message); process.exit(1); }
-  }
-  if (cmd === 'sandbox') {
-    const sub = opts.rest[0] || 'status';
-    if (sub === 'install' || sub === 'uninstall') {
-      if (process.platform !== 'win32') { console.log('Only Windows needs this step (Linux uses bubblewrap, macOS sandbox-exec).'); process.exit(0); }
-      console.log('Windows asks for administrator rights now (its UAC prompt)…');
-      const log = sub === 'install' ? await installSandbox(srv.DATA) : await uninstallSandbox(srv.DATA);
-      if (sub === 'install' && log === 'ok') { await buildSandboxHelper().catch(() => {}); }
-      if (sub === 'uninstall' || log === 'ok') { srv.settings.osSandbox = sub === 'install'; await srv.saveSettings(); } // set up = switched on
-      console.log(log === 'ok'
-        ? 'The Windows sandbox is ready and switched on for the Sandbox preset (Settings → Permissions turns it off). Outbound network access is blocked at the Windows Firewall layer when Internet is Off or Allowlist; Internet On runs as ComedySandboxNet. In PowerShell the project shows as the drive ComedyWork:\\.'
-        : log === 'removed' ? 'Removed.' : log === 'cancelled' ? 'Cancelled' : `It didn’t work: ${log}`);
-      process.exit(log === 'ok' || log === 'removed' ? 0 : 1);
-    }
-    if (sub === 'cleanup') {
-      const r = cleanupSandboxGrants(srv.DATA, { forceAll: true });
-      if (r.errors.length) { console.error(`Some folders couldn’t be cleaned: ${r.errors.join('; ')}`); process.exit(1); }
-      console.log(r.cleaned.length ? `Removed sandbox ACL grants from ${r.cleaned.length} folder${r.cleaned.length === 1 ? '' : 's'}.` : 'No tracked sandbox folder grants to remove.');
-      process.exit(0);
-    }
-    if (sub === 'test') {
-      const r = await srv.sandboxSelfTest();
-      if (r.checks) {
-        for (const [k, v] of Object.entries(r.checks)) {
-          console.log(`  ${v.ok ? '✓' : '✗'} ${k}: ${v.detail}`);
-        }
-      }
-      console.log(r.ok ? 'The sandbox works: home folder, .env, and outbound network (Internet Off) are all blocked, and folder ACLs are clean.' : `The check failed:\n${r.output}`);
-      process.exit(r.ok ? 0 : 1);
-    }
-    const st = sandboxStatus(srv.DATA);
-    const netLabel = st.network ? 'OS network block active' : (process.platform === 'win32' && st.needsUpgrade ? 'OS firewall rule not set up yet (run comedy sandbox install)' : 'proxy-only network filter');
-    console.log(`OS sandbox: ${srv.settings.osSandbox ? 'on' : 'off'} · ${st.kind}: ${st.ready ? `ready (${netLabel})` : process.platform === 'win32' ? 'not set up (comedy sandbox install)' : 'not installed'}${st.trackedGrants ? ` · ${st.trackedGrants} tracked grant(s)` : ''}`);
-    process.exit(0);
-  }
-  if (cmd === 'browser') {
-    const sub = opts.rest[0] || 'status';
-    if (sub === 'setup') {
-      try { const r = setupBridge({ data: srv.DATA, root: srv.ROOT, node: systemNode() }); console.log(`Set up for ${r.registered.join(', ') || 'no browser'}.\nNow, in the browser’s extensions page (chrome://extensions or edge://extensions), turn on Developer mode, click “Load unpacked” and choose:\n  ${r.extensionDir}\nThen restart the browser. The app must be running for the AI to use it.`); process.exit(0); }
-      catch (e) { console.error(e.message); process.exit(1); }
-    }
-    if (sub === 'remove') { removeBridge({ data: srv.DATA }); console.log('Removed. Remove the extension in the browser too.'); process.exit(0); }
-    const info = bridgeInfo({ data: srv.DATA });
-    let live = null;
-    try { const port = JSON.parse(fs.readFileSync(path.join(srv.DATA, 'browser-bridge.json'), 'utf8')).port; live = await (await fetch(`http://127.0.0.1:${port}/api/userbrowser/status`, { headers: { 'x-comedy': '1' }, signal: AbortSignal.timeout(3000) })).json(); } catch { /* the app is not running */ }
-    console.log(info.setup ? `Set up. Extension folder: ${info.extensionDir}` : 'Not set up (comedy browser setup)');
-    console.log(live ? (live.connected ? `Connected: ${live.browsers.map((b) => b.browser).join(', ')}` : 'The app is running; no browser is connected.') : 'The app isn’t running (the AI uses your browser through the app).');
-    process.exit(0);
-  }
   if (cmd === 'support-bundle') { const r = await srv.supportBundle(); console.log(`Saved ${r.file} (${Math.round(r.size / 1024)} KB): ${r.parts.join(', ')}. Nothing was sent anywhere.`); process.exit(0); }
   if (cmd === 'plugin' || cmd === 'plugins') { await cliPlugin(opts, workspace); srv.stopMcp(); srv.stopRea(); process.exit(process.exitCode || 0); }
   // comedy upgrade: Comedy Harness itself, from the newest release on GitHub, only when every check on it is green
   // (lib/selfupdate.js). Runs update.bat pull here (Windows): get the release, install, rebuild the desktop app.
   if (cmd === 'upgrade') { process.exit(await cliUpgrade(opts)); }
-  if (cmd === 'trust') {
-    const [sub = '', ...rest] = opts.rest;
-    const subLow = sub.toLowerCase();
-    if (subLow === 'list' || subLow === 'ls') {
-      const list = srv.trustStore.list();
-      if (!list.length) console.log('No trusted or restricted folders recorded yet.');
-      for (const f of list) console.log(`  ${f.state.padEnd(10)} ${f.path}${f.source ? ` ${C.dim}(${f.source})${C.reset}` : ''}`);
-      process.exit(0);
-    }
-    const target = ['status', 'allow', 'trusted', 'session', 'restrict', 'restricted', 'revoke', 'remove', 'untrust'].includes(subLow)
-      ? (rest[0] ? path.resolve(rest[0]) : workspace)
-      : (sub ? path.resolve(sub) : workspace);
-    if (subLow === 'status') {
-      const st = srv.getWorkspaceTrust(target);
-      console.log(`${st.workspace}: ${st.state}${st.source ? ` (${st.source})` : ''}`);
-      if (st.items?.any) {
-        const parts = [
-          st.items.mcpServers.length && `.mcp.json (${st.items.mcpServers.join(', ')})`,
-          st.items.hooks && '.comedy/hooks.json',
-          st.items.extensions.length && `extensions (${st.items.extensions.join(', ')})`,
-          st.items.skillShellCommands.length && `skill !cmd (${st.items.skillShellCommands.join(', ')})`,
-          st.items.launchConfig && '.comedy/launch.json',
-          st.items.rules.length && `rules (${st.items.rules.join(', ')})`,
-        ].filter(Boolean);
-        console.log(`  Project items: ${parts.join(', ')}`);
-      }
-      process.exit(0);
-    }
-    const nextState = subLow === 'session' ? 'session'
-      : (subLow === 'restrict' || subLow === 'restricted') ? 'restricted'
-      : (subLow === 'revoke' || subLow === 'remove' || subLow === 'untrust') ? 'untrusted'
-      : 'trusted';
-    const r = srv.setWorkspaceTrust(target, nextState);
-    console.log(`${r.workspace}: ${r.state}`);
-    process.exit(0);
-  }
   if (cmd === 'setup-ide') { process.exit(await cliSetupIde(rawArgs.slice(1), opts)); }
-  // comedy models [list | local | pull <name> | delete <name> | unload <name>] [--json]: every model this PC can use
-  // now (Ollama's with size and loaded status, then local servers and cloud providers), plus Ollama model management.
-  if (cmd === 'models') {
-    const sub = String(opts.rest[0] || '').toLowerCase();
-    if (['local', 'ollama', 'pull', 'download', 'delete', 'rm', 'remove', 'unload'].includes(sub)) {
-      const r = await cliManageOllama(opts.rest, { yes: !!opts.yes });
-      process.exit(r.ok ? 0 : 1);
-    }
-    if (sub && sub !== 'list' && sub !== 'ls') {
-      console.error('Usage: comedy models [list | local | pull <name> | delete <name> | unload <name>] [--json]');
-      process.exit(1);
-    }
-    const cat = await srv.modelCatalog();
-    if (opts.format === 'json') realStdout(`${JSON.stringify(cat)}\n`);
-    else {
-      let last = '';
-      for (const m of cat.models) {
-        if (m.providerName !== last) { last = m.providerName; console.log(`${C.bold}${last}${C.reset}`); }
-        const ref = `${m.provider}:${m.name}`;
-        const sizeStr = m.provider === 'ollama' && m.size ? cliFmtBytes(m.size) : '';
-        const loadStr = m.provider === 'ollama' ? (m.loaded ? ` · ${C.ok}loaded${C.reset}` : ` · ${C.dim}not loaded${C.reset}`) : '';
-        const extra = [m.info, sizeStr].filter(Boolean).join(' · ');
-        console.log(`  ${ref === cat.current ? `${C.accent}●${C.reset}` : ' '} ${ref}${m.label && m.label !== m.name ? ` ${C.muted}(${m.label})${C.reset}` : ''}${extra ? ` ${C.muted}${extra}${C.reset}` : ''}${loadStr}`);
-      }
-      if (!cat.models.length) console.log('No models yet: start Ollama or add a cloud key (comedy keys add <provider>).');
-      for (const [p, e] of Object.entries(cat.errors || {})) console.log(`${C.muted}${providerDisplayName(p, srv.PROVIDER_MAP)}: ${e}${C.reset}`);
-    }
-    process.exit(0);
-  }
   // comedy keys [list [--all] | add <provider> | remove <provider>]: manage sealed API keys without opening the app.
   if (cmd === 'keys') {
     const r = await cliManageKeys(opts.rest, { all: !!opts.all, yes: !!opts.yes });
@@ -3359,76 +3138,7 @@ async function main() {
     if (r && [r.rea, ...r.mcp, ...r.plugins].some((x) => x && !x.ok && !x.skipped)) process.exitCode = 1;
     srv.stopMcp(); srv.stopRea(); process.exit(process.exitCode || 0);
   }
-  if (cmd === 'skills') {
-    const cust = srv.discoverCustomizations(workspace);
-    console.log(`${C.bold}${C.accent}Markdown Skills (SKILL.md):${C.reset}`);
-    for (const s of cust.skills) {
-      const tag = s.enabled ? `${C.ok}enabled${C.reset}` : `${C.faint}disabled${C.reset}`;
-      console.log(`  ${C.accentSoft}${s.name}${C.reset} [${s.source === 'builtin' ? 'built-in' : s.source}, ${tag}] — ${C.muted}${s.description}${C.reset}`);
-    }
-    console.log(`\n${C.bold}${C.accent}Slash Prompt Skills:${C.reset}`);
-    for (const s of cust.promptSkills) {
-      console.log(`  ${C.accent}/${s.name}${C.reset} — ${C.muted}${s.description || ''}${C.reset}`);
-    }
-    return;
-  }
 
-  if (cmd === 'fetch') {
-    const url = opts.rest[0];
-    if (!url) { console.error('Usage: comedy fetch <url>'); process.exit(1); }
-    const res = await srv.browserInteract({ action: 'navigate', url }, 'cli');
-    console.log(res.text);
-    return;
-  }
-
-  if (cmd === 'mcp' && opts.rest[0] === 'serve') {
-    if (opts.rules?.length) srv.setFlagRules(opts.rules); // --allow / --ask / --deny for this server's calls
-    return mcpServe(workspace, opts.yes ? 'all' : normalizePerm(opts.perm));
-  }
-  if (cmd === 'mcp') { // MCP servers: the list, or connect (start one now; for a project's .mcp.json server, allow it)
-    const [sub, ...rest] = opts.rest;
-    const name = rest.join(' ').trim();
-    if (['connect', 'allow', 'start'].includes(sub) && name) {
-      let ok = true;
-      if (srv.mcpWouldDownload({ action: 'connect', name }, workspace) && srv.settings.permissions?.askBeforeDownload !== false) {
-        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-        ok = await askOn(rl)(`${C.bad}[DOWNLOAD DETECTED] Starting “${name}” may download it the first time. Connect? (y/N): ${C.reset}`);
-        rl.close();
-      }
-      if (ok) { try { console.log((await srv.tools.manage_mcp({ action: 'connect', name }, workspace, { onChunk: (t) => process.stdout.write(t) })).text); } catch (e) { console.error(e.message); } }
-    } else console.log(await srv.tools.manage_mcp({ action: 'list' }, workspace));
-    srv.stopMcp(); srv.stopRea();
-    process.exit(0);
-  }
-
-  if (cmd === 'rea') {
-    const file = opts.rest[0];
-    if (!file) { console.error('Usage: comedy rea <file>'); process.exit(1); }
-    try { console.log(await cliReaLook(file, workspace)); } catch (e) { console.error(e.message); }
-    srv.stopRea(); srv.stopMcp();
-    process.exit(0);
-  }
-
-  // comedy agents …: the background agents (lib/bgagents.js), the same list the app shows.
-  if (cmd === 'agents') {
-    const [sub = 'list', id = ''] = opts.rest;
-    const finish = (wt, message) => srv.finishHelperWorktree({ ...wt, message });
-    const self = toPath(import.meta.url);
-    try {
-      if (sub === 'list' || sub === 'ls') {
-        const list = await listBg(srv.DATA, { finish });
-        if (!list.length) console.log('No background agents. Start one with: comedy run --bg "<prompt>"');
-        for (const r of list) console.log(`${r.id}  ${r.status.padEnd(8)} ${cliAgo(r.started)}  ${r.title}${r.branch ? `  (branch ${r.branch})` : ''}${r.status !== 'running' && r.result ? `\n    ${C.dim}${r.result.split('\n')[0].slice(0, 120)}${C.reset}` : ''}`);
-      } else if (sub === 'logs' || sub === 'log') console.log(bgLog(srv.DATA, id, 400) || '(nothing yet)');
-      else if (sub === 'attach' || sub === 'follow') { for await (const line of followBg(srv.DATA, id)) console.log(line); }
-      else if (sub === 'stop' || sub === 'kill') { stopBg(srv.DATA, id); console.log(`Stopped ${id}`); }
-      else if (sub === 'rm' || sub === 'remove') { removeBg(srv.DATA, id); console.log(`Removed ${id}`); }
-      else if (sub === 'respawn') { const r = await respawnBg(srv.DATA, id, { cli: self }); console.log(`Started again as ${r.id}`); }
-      else console.log('Usage: comedy agents [list | logs <id> | attach <id> | stop <id> | respawn <id> | rm <id>]');
-    } catch (e) { console.error(e.message); process.exitCode = 1; }
-    srv.stopRea(); srv.stopMcp();
-    process.exit(process.exitCode || 0);
-  }
   // Redirect human-readable startup logs to stderr immediately so stream-json stdout stays strictly JSON lines.
   if ((cmd === 'run' || opts.print) && !opts.bg && opts.inputFormat === 'stream-json') useJsonOutput('stream-json');
   const askedMode = String(opts.mode || '').toLowerCase();
@@ -3521,6 +3231,8 @@ async function main() {
   if (!kr.available && kr.warning && !JSON_MODE) console.error(`${C.warn}${kr.warning}${C.reset}`);
   // Where this folder's pages are served for checking (public/preview.js): no model needs a web server for them.
   const previewBase = await srv.previewUrlFor(workspace).catch(() => '');
+  await reaSoon;
+  if (mode !== 'chat') await pcSoon;
   let cust = srv.discoverCustomizations(workspace);
   await loadCliRea();
   if (!CLI_PROFILE) await loadCliMcp(workspace);
@@ -4034,6 +3746,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     await loadDocs(typed);
     cliTurnLogs = [];
     cliReact = isJob(mode) && !(await cliCanTools(turnModel)); // this turn's model: native tools, or the ReAct JSON protocol
+    if (mode !== 'chat') await answered(srv.pcTools); // (known already, unless the chat began in Chat mode)
     const sysPrompt = sysPromptFor(typed, turn.heard, turnModel);
     messages[0].content = turn.joke ? `${sysPrompt}\n\n${jokeGuide}` : sysPrompt;
     if (cliInjected.length) turn.content = injectedPrefix(cliInjected.splice(0, cliInjected.length)) + turn.content; // /inject while idle
@@ -4060,7 +3773,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const vRule = cliVisionRuleLine(turnModel); // this message's pictures now have their reports (saved just above)
     if (vRule && !messages[0].content.includes(vRule)) messages[0].content += `\n\n${vRule}`;
     cliHookCtx = { sessionId: rec.id, workspace, skills: [] };
-    await srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change
+    srv.snapshotTurn(rec.id, workspace, turnId, 'start').catch(() => null); // lib/snapshots.js: /rewind also undoes what commands change (not waited for here: afterTurnStart)
     const turnSpan = srv.telemetry?.startSpan(rec.id, { name: 'turn', kind: 'turn', turnId, attributes: { model: turnModel.name, provider: turnModel.provider, mode } });
     let turnErr = null;
     turnAc = new AbortController();

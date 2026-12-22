@@ -9,11 +9,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import dns from 'node:dns';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readDocument } from './lib/pdfpages.js'; // a document's text (lib/extract.js); a scanned PDF's pages are read as pictures
-import { findFolder } from './lib/findfolder.js';
 import { recentWith } from './lib/recentmodels.js';
 import { studioTools, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
@@ -25,7 +22,7 @@ import { addressOf, callFiles, changesFiles, harmlessRequest, onlyReads } from '
 import { createOldCopies, sweepOldCopies, BACKUPS_FOLDER, COPY_NOTE } from './lib/oldcopies.js';
 import { makeTestCopy, listTestCopies, removeTestCopy, testCopyText } from './lib/testcopy.js';
 import { createRunning } from './lib/runningjobs.js';
-import { placeOutput, outputRoot, scratchRoot, scratchDir, clearScratch, sweepScratch, ensureWorkFolders, SHOTS_FOLDER, keepScreenshot, tidyWorkFolders, moveOldScratch, WORK_FOLDERS, NOTES_FILE, readChatNotes, writeChatNotes, hasNotes, notesExcerpt } from './lib/workfolders.js';
+import { placeOutput, outputRoot, scratchRoot, scratchDir, sweepScratch, ensureWorkFolders, SHOTS_FOLDER, tidyWorkFolders, moveOldScratch, WORK_FOLDERS } from './lib/workfolders.js';
 import { withFileLocks, canonicalPath } from './lib/filelock.js';
 import { eventBus, publish as publishEvent } from './lib/runtime/event-bus.js';
 import { createStreamStore, isStreamId } from './lib/runtime/streams.js';
@@ -35,25 +32,17 @@ import { stopServer } from './lib/serverstop.js';
 import { createCiWaiter, ciAfterCommand, noteFor } from './lib/ciwait.js';
 import { createSessionRunner } from './lib/runtime/session-runner.js';
 import { createRuntimeRoutes } from './lib/routes/runtime.js';
-import { createModelRoutes } from './lib/routes/models.js';
-import { createTurnRoutes } from './lib/routes/turn.js';
-import { createGitRoutes } from './lib/routes/git.js';
-import { createEnvironmentRoutes } from './lib/routes/environments.js';
-import { createObsidianRoutes } from './lib/routes/obsidian.js';
 import { createPhoneBridge } from './lib/phone.js';
-import { createPhoneRoutes } from './lib/routes/phone.js';
-import { createSqliteChatIndex } from './lib/chatindex.js';
-import { watchWorkspace, changesSince, waitForChanges, watcherStatus, stopAllWatchers } from './lib/watcher.js';
-import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeCommand, recordAfterCommand, turnChanges, listSessionSnapshots, saveSnapshotRecord, removeSnapshotTurns, dropSnapshots, getNetTurnDiff, revertHunk, diffTrees, readTreeFile } from './lib/snapshots.js';
+import { watchWorkspace, watcherStatus, stopAllWatchers } from './lib/watcher.js';
+import { configureSnapshots, gitAvailable, recordTurnSnapshot, recordBeforeCommand, recordAfterCommand, turnChanges, listSessionSnapshots, saveSnapshotRecord, removeSnapshotTurns, diffTrees, readTreeFile } from './lib/snapshots.js';
 import { configureGitflow, ensureWorkBranch, noteAiBranch, branchInfo, renameBranch, repoRootOf, gitCommandActs, currentBranchSync, pushedSync } from './lib/gitflow.js';
 import { configureTestgate, suiteOf, suiteDirOf, isFullSuite, recordRun, gateProblem } from './lib/testgate.js';
-import { imageSize } from './lib/zip.js';
 import { rgPath, createWorkCheck } from './lib/workcheck.js';
 import { visionTools, seeImages, pickColors, canReadText } from './lib/vision/index.js';
 import { reaCatalog, reaCall, reaStatus, stopRea, stopReaFor, REA_RISKY, findRea } from './lib/rea.js';
-import { mcpAuthInfo, forgetFailure, mcpPrompts, mcpGetPrompt } from './lib/mcpservers.js';
+import { forgetFailure } from './lib/mcpservers.js';
 import { createOAuth } from './lib/mcpoauth.js';
-import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, parseEnvText, parseHeaderText, needsPerson, slugOf, mcpNameFromUrl, mcpNameFromCommand, mcpRemoteFromCommand, probeMcpUrl, setSessionMcpServers } from './lib/mcpservers.js';
+import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, needsPerson, slugOf, mcpNameFromUrl, mcpNameFromCommand, probeMcpUrl, setSessionMcpServers } from './lib/mcpservers.js';
 import { mcpLinkNote } from './public/lookup.js';
 import { sumInSearch, sumInSearchText } from './public/calc.js';
 import { setNumberLang } from './public/numbers.js';
@@ -71,92 +60,84 @@ import { isDocument, readDocumentText } from './lib/docread.js';
 import { notText } from './lib/filekind.js';
 import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
 import { observe, observedInfo, createdHere, markCreated, freshness, unseen, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
-import { toPowerShell, commandAdvice, suggestPaths, pcTools, onPath } from './lib/shellfix.js';
+import { toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
+import { answered } from './lib/ask.js';
 import { unifiedDiff } from './lib/diff.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
 import { createEngineKeeper } from './lib/enginestop.js';
-import { cleanLeaks } from './public/leaks.js';
 import { formatWebResults, formatImageResults } from './lib/browsersearch.js';
 import { formatFoundImages, aboutIt } from './lib/webimages.js';
 import { ollamaLimits as readOllamaLimits, windowWhy } from './lib/ollamactx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
-import { detectLocalEngines, probeEngine, configuredLocalTargets, normalizeEngineUrl, isLocalEngineId, isLocalProvider, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
+import { detectLocalEngines, probeEngine, configuredLocalTargets, isLocalEngineId, isLocalProvider, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, watchStarts, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
 import { nameEngines } from './lib/serverapps.js';
 import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
-import { keepRelevant, recallChats, recallChatsMulti, recallTerms, relevance, formatChatWindow } from './public/textrules.js';
-import { parseRecallDates, dateBound } from './public/recalldates.js';
-import { createRecallEmbed } from './lib/recallembed.js';
+import { keepRelevant, recallChats, relevance } from './public/textrules.js';
 import { SEARCH_UA, createWebSearch } from './lib/websearch.js';
 import { openAddress, readAnswer } from './lib/webread.js'; // what an address answers: web_fetch and http_request
 import { htmlToRichPage, createBrowserEngine, wordsIn } from './lib/browserengine.js';
-import { createChatIndex, createFileIndex } from './lib/indexes.js';
-import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp, findOnPath } from './lib/lsp.js';
-import { formatAndRefresh, detectFormatters, isAutoFormatEnabled } from './lib/formatter.js';
+import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
+import { formatAndRefresh, isAutoFormatEnabled } from './lib/formatter.js';
 import { repoMap, astGrep, astPatternToRegex } from './lib/repomap.js';
 import { createCodeRunner, listWorkflows } from './lib/coderun.js';
 import { BUILTIN_CODE_TOOLS, buildCatalog, resolveServerTool, searchCatalog, serverSummary, describeTool as describeCodeTool, calledTools, createPrivacy, codeHome, codeFs, storeGet, storeSet, listCodeSkills, saveCodeSkill, readCodeSkill, clipMiddle } from './lib/codemode.js';
 import { createTerms, stopPtyHost } from './lib/terms.js';
-import { chartPage, tablePage, slidesPage, documentPage, withRuntime, inlineWidget, artifactSlug, isArtifactSlug } from './lib/artifactkit.js';
+import { artifactSlug } from './lib/artifactkit.js';
 import * as gitx from './lib/git.js';
-import { hostLabel, projectRoot, projectKey, normalizeScripts, fileScripts, branchChanges, branchFileDiff, aheadOf, filesDiff } from './lib/projectpanel.js';
+import { hostLabel, filesDiff } from './lib/projectpanel.js';
 import { createGitHub, probeGhCli, clearGhCache, ghGitEnv, ghSetupRequiredError } from './lib/github.js';
 import { startGhLogin, stopGhLogin, ghLoginStatus } from './lib/ghlogin.js';
 import { readStamp, appVersion, compareVersions } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
-import { searchChats } from './public/chatsearch.js';
-import { createTrash } from './lib/trash.js';
-import { pickFolderUnix } from './lib/folderpick.js';
 import { createStartupChecks } from './lib/startup.js';
-import { detectIdes, registerIde, unregisterIde, extensionInstallCommand, installObsidianPlugin } from './lib/ideconnect.js';
-import { createUserBrowser, setupBridge, removeBridge, bridgeInfo, writeBridgePort, findBrowsers, openExtensionsPage } from './lib/userbrowser.js';
-import { revealLocal, revealExisting } from './lib/reveal.js';
-import { runSpecs, reportText as e2eReport, listSpecs, findBrowser as e2eBrowser } from './lib/e2e.js';
+import { createUserBrowser, setupBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
+import { revealExisting } from './lib/reveal.js';
+import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { isRemote, parseRemote, remoteInside, remoteTools, REMOTE_TOOLS, sshRun, createAskpass, toRemoteUrl, defaultSshPool } from './lib/remote.js';
 import { isWsl, parseWsl, toWslUrl, wslRun, wslTools, wslInside, WSL_TOOLS } from './lib/wsl.js';
-import { isDocker, parseDocker, toDockerUrl, dockerRun, dockerTools, dockerInside, DOCKER_TOOLS, safeContainerEnv, detectContainerRuntime } from './lib/docker.js';
+import { isDocker, parseDocker, toDockerUrl, dockerRun, dockerTools, dockerInside, DOCKER_TOOLS, safeContainerEnv } from './lib/docker.js';
 import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmentProcessEnv, runSetupScript, findEnvironmentForWorkspace } from './lib/environments.js';
 import { createPrWatcher } from './lib/prwatch.js';
 import { createPreviewManager, saveLaunchConfig, VIEWPORT_PRESETS } from './lib/previewmcp.js';
 import { runDoctor } from './lib/desktoptools.js';
 import { screenCaptureWhere, takeScreenCapture } from './lib/computer/look.js';
 import { builtinTools } from './lib/builtintools.js';
-import { commandEnv, sandboxStatus, installSandbox, uninstallSandbox, cleanupSandboxGrants, buildSandboxHelper, isProtected } from './lib/sandbox.js';
+import { commandEnv, sandboxStatus, cleanupSandboxGrants, isProtected } from './lib/sandbox.js';
 import { matchRule, parseRules } from './public/permrules.js';
 import { discoverRules, rulesPromptText, MANAGED_DIR, scopedRulesFor } from './lib/rules.js';
-import { parseSkill, doctorSkills } from './lib/skills.js';
+import { parseSkill } from './lib/skills.js';
 import { createGuides } from './lib/guides.js';
-import { createPlugins, fetchSource, sourceKind, readMarketplace, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
-import { configureDrafts, listDrafts, putDraft, dropDraft as dropDraftFile } from './lib/drafts.js';
-import { configureCheckpoints, beforeChange, afterChange, createdFolder, movedAway, listCheckpoints, restore as restoreCheckpoint, dropCheckpoints, recordShellChanges, beforeContent } from './lib/checkpoints.js';
+import { createPlugins, sourceKind, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
+import { configureDrafts, dropDraft as dropDraftFile } from './lib/drafts.js';
+import { configureCheckpoints, beforeChange, afterChange, createdFolder, movedAway, listCheckpoints, restore as restoreCheckpoint, recordShellChanges } from './lib/checkpoints.js';
 import { undoList, undoChanges, redoChanges } from './lib/undochanges.js';
-import { mediaTools, MEDIA_TOOLS } from './lib/media/index.js';
+import { mediaTools } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
-import { rtkStatus, rtkGain, rtkRewrite } from './lib/rtk.js';
-import { findCodegraph, codegraphIndexRoot, codegraphStatus, codegraphIndex, codegraphRemove } from './lib/codegraph.js';
+import { rtkStatus, rtkRewrite } from './lib/rtk.js';
+import { findCodegraph, codegraphIndexRoot, codegraphStatus } from './lib/codegraph.js';
 import { seal, unseal, isSealed, secretSlots, slotFor, sealingAvailable, keyringStatus, warnIfPlaintext, hardenProcess } from './lib/secrets.js';
 import { applyNoDump, noDumpStatus } from './lib/nodump.js';
 import { discoverAgents } from './lib/agents.js';
-import { createHelperWorktree, finishHelperWorktree, listWorktrees, removeWorktree, dirtyFiles, repoRoot, copyWorktreeIncludes, worktreeDiff, mergeWorktreeBranch } from './lib/worktrees.js';
+import { createHelperWorktree, finishHelperWorktree, removeWorktree } from './lib/worktrees.js';
 import { TOOL_ALIASES } from './public/toolrepair.js';
 import { limitMinutes } from './public/schedule.js';
-import { approvalDecision, approvalKey, DONTASK_DENIED, PRESETS as APPROVAL_PRESETS } from './public/approval.js';
+import { approvalDecision, approvalKey, DONTASK_DENIED, READ_TOOLS, PRESETS as APPROVAL_PRESETS } from './public/approval.js';
 import { isFileFetch, downloadFolderName, DOWNLOAD_FOLDER_NOTE } from './public/safety.js';
 import { createApprovals } from './lib/approvals.js';
-import { startBg, listBg, bgLog, stopBg, removeBg, respawnBg } from './lib/bgagents.js';
-import { llmComplete, parseModelRef } from './lib/llm.js';
+import { startBg } from './lib/bgagents.js';
+import { llmComplete } from './lib/llm.js';
 import { spawnNodeScript, runCliScript } from './lib/nodeproc.js';
 import { STUDIO_TOOLS } from './public/studio.js';
 import { NOTE_TOOLS } from './public/notes.js';
 import { sanitizeSession } from './lib/sanitize.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { discoverModes, modeToolProblem } from './lib/modes.js';
-import { usageCostUsd } from './public/spendcap.js';
 import { createExtensionManager } from './lib/extensions.js';
 import { createSdkApi } from './lib/sdkapi.js';
-import { astIsDownload, astDeniedBy, astSandboxProblem } from './lib/shellast.js';
+import { astDeniedBy, astSandboxProblem } from './lib/shellast.js';
 import { createNetProxyPool } from './lib/netproxy.js';
 import { configureTrust } from './lib/trust.js';
 import { createSidecarManager } from './lib/sidecars.js';
@@ -165,17 +146,15 @@ import { createChannelRegistry } from './lib/channels.js';
 import { createForgeManager, clearGlabCache } from './lib/forge.js';
 import { createExtRoutes } from './lib/extroutes.js';
 import { createMemoryStore, migrateMemoryStore, createMemoryConsolidator } from './lib/memorystore.js';
-import { MEM_CATS, vetMemory, memSimilar, sameProjectScope, topicForMemory } from './public/memory.js';
-import { filterMemories } from './public/memorylist.js';
 import { createTelemetryStore, traceFetch, flushTraceRecorders } from './lib/telemetry.js';
 import { createRetentionManager, DEFAULT_RETENTION_DAYS } from './lib/retention.js';
 import { createObsRoutes } from './lib/obsroutes.js';
 import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, useReaPath } from './lib/codetools.js';
 import { offerOwnNode } from './lib/toolhome.js';
 import { createSetup, readRecord as setupRecord } from './lib/setup/index.js';
-import { ensurePlainCopy, writeCommands, plainCli } from './lib/setup/commands.js';
+import { ensurePlainCopy, writeCommands } from './lib/setup/commands.js';
 import { mcpUpdateKind, downloadsToUpdate, globalPackageOf } from './lib/mcpupdate.js';
-import { initDownloads, watchStalls, downloadsState, waitDownloads, dismissDownload, withDownload, watchOllamaPull } from './lib/downloads.js';
+import { initDownloads, watchStalls, withDownload, watchOllamaPull } from './lib/downloads.js';
 import { createSelfUpdates } from './lib/selfupdates.js';
 import { createIdeAgents } from './lib/ideagents.js';
 import { createUpdateAll } from './lib/updateall.js';
@@ -184,7 +163,19 @@ import { createSandboxing } from './lib/sandboxing.js';
 import { createModelMenu } from './lib/modelmenu.js';
 import { inspectArtifactQuick } from './lib/artifactlook.js';
 import { createPreviewSites } from './lib/previewsites.js';
-import { pathTo, listBranches } from './public/sessiontree.js';
+import { pathTo } from './public/sessiontree.js';
+import { createChatStore } from './lib/chatstore.js';
+import { createMemories } from './lib/memories.js';
+import { createOllamaCalls } from './lib/ollamacalls.js';
+import { createOpenIde } from './lib/openide.js';
+import { createFolderWindow } from './lib/folderwindow.js';
+import { createMcpConfig } from './lib/mcpconfig.js';
+import { createProviderCalls } from './lib/providercalls.js';
+import { createDownloadCheck } from './lib/downloadcheck.js';
+import { createPathGuard } from './lib/pathguard.js';
+import { createInsights } from './lib/insights.js';
+import { createShotStore } from './lib/shotstore.js';
+import { createTasks } from './lib/tasks.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -218,7 +209,7 @@ let PORT = Number(process.env.COMEDY_PORT || 7777);
 const HOST = '127.0.0.1';
 // When embedded in the desktop app, a busy port means "pick another", not "exit".
 const EMBEDDED = process.env.COMEDY_EMBEDDED === '1';
-const APP_VERSION = appVersion(ROOT); // the number its build was stamped with (lib/selfupdate.js)
+const APP_VERSION = appVersion(ROOT, { cache: path.join(DATA, 'version.json') }); // the number its build was stamped with (lib/selfupdate.js)
 const EXPORT_FORMAT = 'comedy-harness-export';
 
 fs.mkdirSync(SESSIONS, { recursive: true });
@@ -513,7 +504,7 @@ function loadSettings() {
     changed = true;
   }
   s.seenSkills = [...seen];
-  if (changed && saved) { try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* saved on the next change */ } }
+  if (changed && saved) { try { atomicWriteSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* saved on the next change */ } }
   return s;
 }
 let settings = loadSettings();
@@ -552,6 +543,13 @@ async function atomicWrite(file, data) {
       await new Promise((r) => setTimeout(r, 40 + i * 25));
     }
   }
+}
+// The same for the start, which can't wait: one try. Written in place, the settings were empty for a moment, and a second
+// start just then (an IDE's chat beside its model list, a terminal beside the app) took that for a first one: it had no
+// model, and its next save would have replaced your settings.
+function atomicWriteSync(file, data) {
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try { fs.writeFileSync(tmp, data, { mode: 0o600 }); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
 }
 // Keys at rest (lib/secrets.js): settings.json holds API keys, search keys and MCP variables/headers encrypted with
 // Windows' DPAPI; in memory they are plain. A key this Windows user cannot read (a settings.json from another PC or
@@ -638,217 +636,18 @@ function portableSettings() {
   return { ...rest, customizations: { ...cust, mcpServers: cust.mcpServers.map(({ envKeys, headerKeys, ...x }) => x) } };
 }
 
-// Shared long-term memory management for the CLI and server: always saves through saveSettings() so memoryStore stays synced.
-const MEMORY_EXPORT_FORMAT = 'comedy-harness-memory';
-function listMemories({ q = '', kind = '', where = '' } = {}) {
-  const list = settings.memories || [];
-  return filterMemories(list, { q, kind, where }).map((i) => list[i]);
-}
-async function addMemoryItem({ text, category = 'note', source = 'you', project = '' } = {}) {
-  const v = vetMemory({ text, category }, { source, gate: { explicit: true } });
-  if (!v.ok) return { ok: false, error: v.reason };
-  const list = [...(settings.memories || [])];
-  const proj = project ? path.resolve(String(project)) : '';
-  const at = list.findIndex((x) => memSimilar(x.text, v.text) >= 0.75 && sameProjectScope(x.project, proj));
-  let entry;
-  if (at >= 0) {
-    entry = { ...list[at], text: v.text, category: v.category, updated: Date.now(), ...(proj ? { project: proj } : {}) };
-    entry.topic = topicForMemory(entry);
-    list[at] = entry;
-  } else {
-    entry = { id: newId(), text: v.text, category: v.category, source: ['you', 'agent', 'auto'].includes(source) ? source : 'you', created: Date.now(), ...(proj ? { project: proj } : {}) };
-    entry.topic = topicForMemory(entry);
-    list.push(entry);
-  }
-  settings.memories = list.slice(-200);
-  await saveSettings();
-  return { ok: true, action: at >= 0 ? 'updated' : 'added', entry };
-}
-async function deleteMemoryItem(id) {
-  const list = settings.memories || [];
-  const idx = list.findIndex((x) => x.id === id);
-  if (idx < 0) return null;
-  const [removed] = list.splice(idx, 1);
-  settings.memories = list;
-  await saveSettings();
-  return removed;
-}
-function exportMemoriesPayload() {
-  const memories = (settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({
-    text, category, source, created,
-    ...(updated ? { updated } : {}),
-    ...(muted ? { muted: true } : {}),
-    ...(project ? { project } : {}),
-    ...(topic ? { topic } : {}),
-    ...(core !== undefined ? { core } : {}),
-  }));
-  return { format: MEMORY_EXPORT_FORMAT, version: 1, exported: new Date().toISOString(), memories };
-}
-async function importMemoriesText(raw) {
-  let items;
-  try {
-    const j = JSON.parse(raw);
-    items = Array.isArray(j) ? j : Array.isArray(j?.memories) ? j.memories : Array.isArray(j?.settings?.memories) ? j.settings.memories : null;
-    if (!items) throw new Error('this file has no memories in it');
-  } catch (e) {
-    if (/^\s*[[{]/.test(String(raw || ''))) throw e.message.includes('no memories') ? e : new Error('the file isn’t valid JSON');
-    items = String(raw || '').split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter((l) => l && !l.startsWith('#'));
-  }
-  const list = [...(settings.memories || [])];
-  const totals = { added: 0, updated: 0, skipped: 0 };
-  for (const it of items.slice(0, 500)) {
-    const text = String(typeof it === 'string' ? it : it?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
-    if (text.length < 4 || !vetMemory({ text }, { source: 'you', gate: { explicit: true } }).ok) { totals.skipped++; continue; }
-    const project = typeof it === 'object' && it?.project ? String(it.project) : '';
-    const at = list.findIndex((x) => memSimilar(x.text, text) >= 0.75 && sameProjectScope(x.project, project));
-    const category = MEM_CATS.includes(it?.category) ? it.category : 'note';
-    const topic = typeof it === 'object' && it?.topic ? it.topic : undefined;
-    const core = typeof it === 'object' && typeof it?.core === 'boolean' ? it.core : undefined;
-    if (at < 0) {
-      const entry = { id: newId(), text, category, source: ['you', 'agent', 'auto'].includes(it?.source) ? it.source : 'you', created: Number(it?.created) || Date.now(), muted: !!it?.muted, ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) };
-      entry.topic = topicForMemory(entry);
-      list.push(entry);
-      totals.added++;
-    } else if (list[at].text !== text && Number(it?.updated || it?.created) > Number(list[at].updated || list[at].created)) {
-      list[at] = { ...list[at], text, category, ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}), updated: Number(it.updated || it.created) };
-      list[at].topic = topicForMemory(list[at]);
-      totals.updated++;
-    } else {
-      totals.skipped++;
-    }
-  }
-  if (totals.added || totals.updated) {
-    settings.memories = list.slice(-200);
-    await saveSettings();
-  }
-  return totals;
-}
-
 // ---------------------------------------------------------------- sessions
-const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
-const sessionFile = (id) => path.join(SESSIONS, `${id}.json`);
+// the saved chats: read, write, search, trash, tags, export: lib/chatstore.js
+const {
+  allSessions, cleanTags, deleteSession, exportBundle, fileIndex, findChatNotes, ID_RE, importBundle, listTrash,
+  newId, readChatMessages, readSession, recallFromIndex, restoreSession, searchSessions, sessionCache, sessionFile,
+  setSessionArchived, setSessionPinned, sqlIndex, sqlPending, summarize, trash, trashSession, writeSession,
+} = createChatStore({
+  APP_VERSION, atomicWrite, closeSession, dataDir: DATA, DEFAULT_SETTINGS, dropShots: (...a) => dropShots(...a),
+  EXPORT_FORMAT, getSettings: () => settings, getTools: () => tools, portableSettings, saveSettings, scratchDirFor,
+  SESSIONS, telemetry,
+});
 
-// The files of the working folders, for @ mentions (lib/indexes.js).
-const fileIndex = createFileIndex({ skipDir: (dir, name) => skipDirReason(dir, name) });
-// The words of every chat (lib/indexes.js): finding an earlier conversation reads only the chats that have them.
-const chatIndex = createChatIndex(path.join(DATA, 'chat-index.json'), SESSIONS);
-// The same chats in SQLite with full-text search (node:sqlite, WAL + FTS5; lib/chatindex.js). The JSON files stay the
-// chats themselves: this is a cache, rebuilt from them, and when node:sqlite is missing the word index above is used.
-const sqlIndex = createSqliteChatIndex(path.join(DATA, 'chat-index.sqlite'), SESSIONS);
-const sqlPending = new Map(); // chat id -> timer: a chat saved every few seconds while it streams is indexed once it rests
-function indexLater(s) {
-  clearTimeout(sqlPending.get(s.id));
-  sqlPending.set(s.id, setTimeout(() => { sqlPending.delete(s.id); sqlIndex.upsert(s).catch(() => {}); }, 3000).unref?.() ?? 0);
-}
-// Earlier chats that match a request: the index narrows them down, recallChats scores them. A chat in the folder the
-// user has open now comes first (it is usually the same project), and each one's notes say what it was about even
-// when the compaction folded its first messages away.
-const normFolder = (p) => String(p || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
-const sameFolder = (a, b) => !!normFolder(a) && normFolder(a) === normFolder(b);
-// Meaning on top of the word search, only with an embedding model Ollama already has on this PC (lib/recallembed.js).
-const recallEmbed = createRecallEmbed({ baseUrl: () => settings.ollamaUrl, dataDir: DATA });
-async function recallFromIndex(query, exclude, workspace = '', opts = {}) {
-  // Period words ("last Tuesday", "kemarin") become a date range and leave the search words (public/recalldates.js).
-  // Several wordings of the same thing are searched at once (queries); their period words are taken out too.
-  const parsed = parseRecallDates(query);
-  let from = parsed.from; let to = parsed.to;
-  const wordings = [parsed.rest];
-  for (const q of Array.isArray(opts.queries) ? opts.queries.slice(0, 6) : []) {
-    const p = parseRecallDates(String(q || '').slice(0, 500));
-    if (from == null && p.from != null) { from = p.from; to = p.to; }
-    wordings.push(p.rest);
-  }
-  if (opts.from != null && opts.from !== '') from = dateBound(opts.from);
-  if (opts.to != null && opts.to !== '') to = dateBound(opts.to, true);
-  const uniq = [...new Set(wordings.map((w) => w.trim()).filter(Boolean))];
-  const termsList = uniq.map((w) => recallTerms(w)).filter((t) => t.size);
-  // A project by name (Settings → Projects) is its folder; a folder or a part of one works as given.
-  const asked = String(opts.project || '').trim();
-  const proj = asked && (settings.projects || []).find((p) => String(p.name || '').toLowerCase() === asked.toLowerCase());
-  const project = proj?.path || asked;
-  const ranged = from != null || to != null;
-  let ids = null;
-  // With only a period and no words, the chats of that period are listed: more than the usual newest few are read.
-  if (await sqlIndex.refresh().catch(() => false)) ids = termsList.length ? [...new Set(termsList.flatMap((t) => sqlIndex.candidates(t, { anyOf: true, exclude: exclude || '' })))] : sqlIndex.latest(ranged ? 400 : 8, exclude || '');
-  if (!ids) { await chatIndex.refresh(); ids = termsList.length ? [...new Set(termsList.flatMap((t) => chatIndex.candidates(t, { anyOf: true })))] : chatIndex.latest(ranged ? 400 : 8, exclude); }
-  const sessions = (await Promise.all(ids.filter((id) => id !== exclude).slice(0, 400).map((id) => readSession(id)))).filter(Boolean);
-  // (chats saved before answers were cleaned still hold made-up tags, and a model repeats what it reads: public/leaks.js)
-  const names = Object.keys(tools);
-  const clean = sessions.map((s) => ({ ...s, messages: (s.messages || []).map((m) => (m?.role === 'assistant' && /<\w/.test(m.content || '') ? { ...m, content: cleanLeaks(m.content, names) } : m)) }));
-  const results = recallChatsMulti(clean, uniq.length ? uniq : [''], { exclude, workspace, from, to, project, tag: opts.tag, archived: opts.archived, withScore: true });
-  // Meaning re-ranks the word search's hits; the latest-chats list keeps its newest-first order.
-  const ranked = termsList.length && results.length > 1 ? await recallEmbed.rerank(results, clean, uniq.join(' ')) : results;
-  return Promise.all(ranked.map(async ({ score, ...r }) => {
-    const { text } = await readChatNotes(scratchDirFor(r.id), { max: 4000 });
-    return hasNotes(text) ? { ...r, notes: notesExcerpt(text, 400) } : r;
-  }));
-}
-// Reading an earlier chat around a search_chats hit (read_chat): the user's own chats from DATA/sessions only,
-// never a helper's or an automation's, and never another data folder. The page calls /api/chat-read, the CLI this.
-async function readChatMessages(id, opts = {}) {
-  const chat = String(id || '');
-  if (!ID_RE.test(chat)) return { ok: false, output: 'Give the chat id from search_chats.' };
-  const s = await readSession(chat);
-  if (!s || s.subagent || s.automation) return { ok: false, output: `No chat "${chat}" among the user's own chats. Use an id from search_chats.` };
-  return { ok: true, output: formatChatWindow(s, opts) };
-}
-// The notes of the other chats (Scratchpad\<chat id>\context.md): for "last time…", when the chat they mean may not be
-// in the index. Same project first, then the words of the request in the notes and the title. With no words, the
-// notes of chats in the same project, newest first.
-async function findChatNotes({ query = '', workspace = '', exclude = '', max = 5 } = {}) {
-  const root = scratchRoot(DATA);
-  let ents = [];
-  try { ents = await fsp.readdir(root, { withFileTypes: true }); } catch { return []; }
-  const dirs = (await Promise.all(ents.map(async (e) => {
-    // A folder is named by the chat id (scratchDirOf keeps a real id as it is); anything else is not a chat.
-    if (!e.isDirectory() || !ID_RE.test(e.name) || e.name === exclude) return null;
-    const dir = path.join(root, e.name);
-    try { return { id: e.name, dir, mtime: (await fsp.stat(path.join(dir, NOTES_FILE))).mtimeMs }; } catch { return null; /* no notes */ }
-  }))).filter(Boolean);
-  dirs.sort((a, b) => b.mtime - a.mtime);
-  const terms = recallTerms(query);
-  const found = (await Promise.all(dirs.slice(0, 300).map(async (d) => {
-    const [s, notes] = await Promise.all([readSession(d.id), readChatNotes(d.dir)]);
-    if (!s || s.subagent || s.automation || !hasNotes(notes.text)) return null;
-    return { s, notes };
-  }))).filter(Boolean);
-  const plain = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const out = [];
-  for (const { s, notes } of found) {
-    const sameProject = sameFolder(s.workspace, workspace);
-    let score = sameProject ? 10 : 0;
-    let hit = false;
-    if (terms.size) {
-      const text = plain(notes.text);
-      const title = plain(s.title || '');
-      for (const t of terms) {
-        if (text.includes(t)) { score += 3; hit = true; }
-        if (title.includes(t)) { score += 2; hit = true; }
-      }
-      if (!hit && !sameProject) continue;
-    } else if (!sameProject) continue;
-    out.push({ score, mtime: notes.mtime, id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', sameProject, path: notes.path, excerpt: notesExcerpt(notes.text, 400) });
-  }
-  out.sort((a, b) => b.score - a.score || b.mtime - a.mtime);
-  return out.slice(0, Math.min(10, Math.max(1, Number(max) || 5))).map(({ score, mtime, ...r }) => r);
-}
-async function readSession(id) {
-  if (!ID_RE.test(id)) return null;
-  try { return JSON.parse(await fsp.readFile(sessionFile(id), 'utf8')); } catch { return null; }
-}
-async function writeSession(s) {
-  if (!s || !ID_RE.test(s.id)) throw new Error('invalid session id');
-  await atomicWrite(sessionFile(s.id), JSON.stringify(s));
-  sessionCache.delete(s.id);
-  indexLater(s);
-  publishEvent('session.saved', { id: s.id, updated: s.updated || 0 });
-}
-// Deleting a chat: the file and everything kept for it (checkpoints, screenshots, guard state, REA, watchers,
-// previews, browser tabs). The DELETE route and the bulk route share this path.
-async function deleteSession(id) {
-  await closeSession(id);
-  await dropSessionData(id);
-}
 // The chat leaves the list: its file, its place in the search index, and whatever still ran for it.
 async function closeSession(id) {
   dropSecrets(id);
@@ -856,140 +655,8 @@ async function closeSession(id) {
   sessionCache.delete(id);
   await dropDraftFile(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
 }
-// What was kept for it: copies of changed files, snapshots, screenshots, timings, its scratchpad.
-async function dropSessionData(id) {
-  await dropCheckpoints(id); await dropSnapshots(id); await dropShots(id); await telemetry.deleteSession(id).catch(() => {}); await clearScratch(scratchDir(DATA, id)).catch(() => {});
-}
-// "Recently Deleted" (lib/trash.js): the app's Delete puts a chat there for 30 days, with what was kept for it. The
-// DELETE route, the bulk "delete" and the SDK delete for good.
-const trash = createTrash({ dir: path.join(DATA, 'deleted-chats'), write: atomicWrite, drop: dropSessionData });
-async function trashSession(id) {
-  const s = await readSession(id); if (!s) return false;
-  await trash.put(s); await closeSession(id); return true;
-}
-async function restoreSession(id) {
-  const t = await trash.take(id); if (!t) throw new Error('That chat isn’t in Recently Deleted any more.');
-  if (await readSession(id)) throw new Error('That chat is in the list already.'); // (it was imported again meanwhile)
-  await writeSession(t.chat); await t.done(); return t.chat;
-}
-const listTrash = () => trash.list();
-async function searchSessions(q, { limit = 50 } = {}) {
-  const r = searchChats(await allSessions(), String(q || ''), { limit: Math.min(1000, Math.max(1, Number(limit) || 50)), textOf: textOfMessage });
-  return { total: r.total, words: r.words, results: r.results.map((x) => ({ ...summarize(x.chat), snippet: x.snippet, at: x.at })) };
-}
-async function setSessionPinned(id, pinned) {
-  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
-  const s = await readSession(id);
-  if (!s) return null;
-  s.pinned = !!pinned;
-  if (s.pinned) s.archived = false;
-  await writeSession(s);
-  return summarize(s);
-}
-async function setSessionArchived(id, archived) {
-  if (!ID_RE.test(String(id || ''))) throw new Error('bad id');
-  const s = await readSession(id);
-  if (!s) return null;
-  s.archived = !!archived;
-  if (s.archived) { s.pinned = false; s.archivedAt = Date.now(); }
-  await writeSession(s);
-  return summarize(s);
-}
-// Tags for the list and Ctrl+K: short lowercase labels, deduped, at most 20.
-function cleanTags(v) {
-  return [...new Set((Array.isArray(v) ? v : []).map((t) => String(t).trim().toLowerCase().slice(0, 40)).filter(Boolean))].slice(0, 20);
-}
-// The importable JSON bundle: GET /api/export and the bulk export action share it.
-function exportBundle(sessions, { withSettings = false } = {}) {
-  return {
-    format: EXPORT_FORMAT, version: 1, app: `Comedy Harness ${APP_VERSION}`,
-    exportedAt: new Date().toISOString(), sessionCount: sessions.length,
-    ...(withSettings ? { settings: portableSettings() } : {}),
-    sessions: [...sessions].sort((a, b) => a.created - b.created),
-  };
-}
-// Every chat, for the list, search and recall. A chat file is read and parsed again only when it changed on disk
-// (its size or time), instead of every chat on every call: the sidebar, search and "remember that chat" each
-// listed them all, which grew with every chat kept. The chats handed out are the cached ones: read them, never
-// change them (a change belongs in writeSession).
-const sessionCache = new Map(); // id -> { mtimeMs, size, data }
-async function allSessions() {
-  const files = (await fsp.readdir(SESSIONS)).filter((f) => f.endsWith('.json'));
-  const ids = new Set();
-  const out = [];
-  await Promise.all(files.map(async (f) => {
-    const id = f.slice(0, -5);
-    ids.add(id);
-    try {
-      const full = path.join(SESSIONS, f);
-      const st = await fsp.stat(full);
-      let hit = sessionCache.get(id);
-      if (!hit || hit.mtimeMs !== st.mtimeMs || hit.size !== st.size) {
-        hit = { mtimeMs: st.mtimeMs, size: st.size, data: JSON.parse(await fsp.readFile(full, 'utf8')) };
-        sessionCache.set(id, hit);
-      }
-      out.push(hit.data);
-    } catch { /* skip corrupt or just deleted */ }
-  }));
-  for (const id of sessionCache.keys()) if (!ids.has(id)) sessionCache.delete(id);
-  return out;
-}
-function summarize(s) {
-  const activePath = pathTo(s);
-  const branches = listBranches(s);
-  return {
-    id: s.id, title: s.title, created: s.created, updated: s.updated, pinned: !!s.pinned,
-    tags: Array.isArray(s.tags) ? s.tags.map(String) : [], archived: !!s.archived,
-    model: s.model, mode: s.mode, workspace: s.workspace, checkoutMode: s.checkoutMode || 'local',
-    projectId: s.projectId || null,
-    noProject: !!s.noProject, // moved out of its project: listed under Conversations though its folder is a project's
-    noFolder: !!s.noFolder, // No project: no working folder at all
-    workspaceExists: s.workspace ? fs.existsSync(s.workspace) : true,
-    messageCount: activePath.filter((m) => m.role !== 'tool').length,
-    ...(branches.length > 1 ? { branchCount: branches.length } : {}),
-  };
-}
-
-function textOfMessage(m) {
-  return [m.content || '', ...(m.attachments || []).map((a) => a.name || '')].join(' ');
-}
 
 // ---------------------------------------------------------------- import / export
-function normalizeImported(raw) {
-  // Accepts: full export bundle, array of sessions, or a single session.
-  if (raw && raw.format === EXPORT_FORMAT && Array.isArray(raw.sessions)) return { sessions: raw.sessions, settings: raw.settings };
-  if (Array.isArray(raw) && raw.every((x) => Array.isArray(x?.messages))) return { sessions: raw };
-  if (raw && Array.isArray(raw.messages)) return { sessions: [raw] };
-  if (Array.isArray(raw)) return { sessions: raw };
-  throw new Error('This file is not a Comedy Harness export (no chats found).');
-}
-function validSession(s) {
-  return s && typeof s === 'object' && Array.isArray(s.messages);
-}
-
-async function importBundle(raw, { applySettings }) {
-  const { sessions, settings: importedSettings } = normalizeImported(raw);
-  let added = 0, updated = 0, skipped = 0, invalid = 0;
-  for (let s of sessions) {
-    if (!validSession(s)) { invalid++; continue; }
-    if (!s.id || !ID_RE.test(s.id)) s = { ...s, id: newId() };
-    s.title ||= 'Imported chat';
-    s.created ||= Date.now();
-    s.updated ||= s.created;
-    const existing = await readSession(s.id);
-    if (!existing) { await writeSession(s); added++; }
-    else if ((s.updated || 0) > (existing.updated || 0)) { await writeSession(s); updated++; }
-    else skipped++;
-  }
-  if (applySettings && importedSettings && typeof importedSettings === 'object') {
-    const { apiKeys, searchKeys, deepseekKey, providerUrls, defaultWorkspace, obsidianVault, ...safe } = importedSettings; // never import keys/paths/endpoints
-    for (const k of Object.keys(safe)) if (k in DEFAULT_SETTINGS) settings[k] = safe[k];
-    await saveSettings();
-  }
-  return { added, updated, skipped, invalid };
-}
-
-const newId = () => `${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}`;
 
 // ---------------------------------------------------------------- tools
 const MAX_OUT = 60_000;
@@ -1231,37 +898,8 @@ async function revealPath(target) {
   // this page, Studio and Obsidian goes through it.
   return revealExisting(target);
 }
-const NEEDS_FOLDER = new Set(['run_command', 'package_app', 'apply_patch', 'create_artifact', 'rename_symbol']);
-const PATH_ARG = /(^|_)(path|paths|directory|dir|file|files|folder|cwd|image|input|output|snapshot|bundle|database|archive|apk|binary|target)$/i;
-function noFolderProblem(toolName, args = {}) {
-  if (toolName.startsWith('note_')) return ''; // Obsidian note paths are inside the vault, not a working folder
-  if (toolName.startsWith('mcp_') || toolName === 'manage_mcp') return ''; // an MCP server reads its arguments its own way
-  if (MEDIA_TOOLS.has(toolName)) return ''; // with no folder, pictures, sounds and videos go in Documents\Comedy Harness
-  // An app's name ("Discord") is not a path, and the computer works on the whole desktop: neither needs a folder.
-  // (gemma4:e4b's open_application(Discord) was refused here as "a relative path", and it then told the user apps
-  // need a project folder.)
-  if (toolName === 'open_application' || toolName === 'computer') return '';
-  if (['http_request', 'manage_automations'].includes(toolName)) return ''; // (a "path" in the data of a request is not a file here)
-  const own = callFiles(toolName, args)?.read.concat(callFiles(toolName, args).write).find((x) => !isFullPath(x));
-  if (own) return `${NO_FOLDER}, so the relative path "${own}" points nowhere. Use a full path (like C:\\Users\\name\\file.txt), or tell the user to pick a project folder in the folder menu.`;
-  if (NEEDS_FOLDER.has(toolName) || (toolName === 'manage_task' && args.action === 'start')) {
-    return `${NO_FOLDER}, so there is nowhere to ${toolName === 'run_command' || toolName === 'manage_task' ? 'run commands' : 'build or change project files'}. Tell the user this needs a project: they can pick a folder in the folder menu.`;
-  }
-  if (toolName === 'batch_tools') {
-    for (const c of Array.isArray(args.calls) ? args.calls : []) { const why = noFolderProblem(c?.tool || c?.name || '', c?.args || c?.arguments || {}); if (why) return why; }
-    return '';
-  }
-  if (['list_dir', 'search_files', 'find_files', 'repo_map'].includes(toolName) && !args.path) return `${NO_FOLDER}: give the full path of the folder to ${toolName === 'list_dir' ? 'list' : toolName === 'repo_map' ? 'map' : 'search'} (like C:\\Users\\name\\Documents).`;
-  const bad = (v, key) => {
-    if (Array.isArray(v)) return v.some((x) => bad(x, key));
-    if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => bad(x, k));
-    if (typeof v !== 'string' || !PATH_ARG.test(key) || !v.trim()) return false;
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || isFullPath(v)) return false; // a web address or a full path
-    return toolName.startsWith('rea_') ? /[\\/.]/.test(v) : true; // REA: a plain word is a name, not a path
-  };
-  if (bad(args, '')) return `${NO_FOLDER}, so a relative path points nowhere. Use a full path (like C:\\Users\\name\\file.txt), or tell the user to pick a project folder in the folder menu.`;
-  return '';
-}
+// paths inside the open folder: lib/pathguard.js
+const { linkIsReal, looksLikeFolder, mkdirFor, noFolderProblem } = createPathGuard({ isFullPath, NO_FOLDER });
 function resolveIn(ws, p) {
   if (isRemote(ws)) throw new Error(`This is an SSH project (${ws}): on it only ${[...REMOTE_TOOLS].join(', ')} work; this needs a folder on this computer.`);
   if (isWsl(ws)) throw new Error(`This is a WSL environment (${ws}): on it only ${[...WSL_TOOLS].join(', ')} work; this needs a folder on Windows.`);
@@ -1287,49 +925,6 @@ async function moveFile(from, to) {
     await fsp.cp(from, to, { recursive: true, preserveTimestamps: true, errorOnExist: true, force: false }); await fsp.rm(from, { recursive: true, force: true });
   }
 }
-// A path written with nothing in it that names a folder, not a file: it ends in a slash, or it has no extension and
-// is not a dotfile or a well-known extensionless file (Makefile, Dockerfile, LICENSE…).
-const EXTENSIONLESS = /^(makefile|gnumakefile|dockerfile|containerfile|license|licence|readme|changelog|authors|contributors|codeowners|procfile|gemfile|rakefile|jenkinsfile|vagrantfile|brewfile|justfile|caddyfile|notice|copying|version)$/i;
-function looksLikeFolder(p, file) {
-  if (/[\\/]$/.test(String(p))) return true;
-  const name = path.basename(file);
-  return !path.extname(name) && !name.startsWith('.') && !EXTENSIONLESS.test(name) && !fs.existsSync(file);
-}
-// Makes the folder a new file goes in. An empty file standing where that folder should be (left by a model that
-// "created the folder" by writing nothing to its name) is turned into the folder; a real file there is an error
-// that says so, instead of a bare EEXIST.
-async function mkdirFor(file) {
-  const dir = path.dirname(file);
-  try { await fsp.mkdir(dir, { recursive: true }); return; } catch (e) { if (!['EEXIST', 'ENOTDIR'].includes(e.code)) throw e; }
-  for (let d = dir; d !== path.dirname(d); d = path.dirname(d)) {
-    let st;
-    try { st = await fsp.stat(d); } catch { continue; } // not there yet: look further up
-    if (st.isDirectory()) break;
-    if (st.size > 0) throw new Error(`${d} is a file, so ${path.basename(file)} cannot go inside it. Use another folder name.`);
-    await fsp.unlink(d);
-    break;
-  }
-  await fsp.mkdir(dir, { recursive: true });
-}
-
-// A file glob as a regex for a relative path: * and ? stay inside one name, ** crosses folders ("**/" also matches
-// none, so **/*.js finds a.js too), and / matches either slash (Windows paths are relative with backslashes).
-// A link is "real" when its host name resolves in DNS. Answers are cached for 10 minutes.
-const linkCache = new Map();
-async function linkIsReal(raw) {
-  let host;
-  try { host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { return false; }
-  if (host === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[')) return true;
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(host) && !/^xn--/.test(host)) return false;
-  const hit = linkCache.get(host);
-  if (hit && Date.now() - hit.at < 600000) return hit.ok;
-  const ok = await Promise.race([
-    dns.promises.lookup(host).then(() => true, () => false),
-    new Promise((r) => setTimeout(() => r(null), 4000)),
-  ]);
-  if (ok !== null) linkCache.set(host, { ok, at: Date.now() });
-  return ok ?? false;
-}
 
 // What a file tool changed, for the chat's tool card and the Files tab: a real unified diff (lib/diff.js) with exact
 // added/removed counts. The model's own result text is unchanged.
@@ -1348,60 +943,8 @@ function makeFileChange(filePath, ws, status, before, after, preview = '') {
   };
 }
 
-// Download confirmation detector (defense in depth on server + UI).
-// (Updates download too: npm update, git pull, pip install --upgrade, cargo update…)
-const DOWNLOAD_CMD_RE = /(\b(Invoke-WebRequest|iwr|wget|Start-BitsTransfer|bitsadmin)\b[^\n]*(\b-OutFile\b|\s-O\s|https?:\/\/)|\bcurl\b[^\n]*(\s-[a-zA-Z]*[oO]|\s--output\b|\s--remote-name\b)|\b(npm|pnpm|yarn|bun)\s+(install|i|add|update|upgrade|up|dlx|create)\b|\bnpx\s+\S+|\b(pip|pip3)\s+(install|download)\b|\bpython\s+-m\s+pip\s+install\b|\b(winget|choco|scoop)\s+install\b|\bollama\s+pull\b|\bgit\s+(clone|pull|fetch)\b|\bcargo\s+(install|update|fetch|add)\b|\bdotnet\s+(restore|add\s+package|tool\s+install)\b|\bgo\s+(get|install|mod\s+download)\b|\bflutter\s+pub\s+(get|upgrade)\b|\bcomposer\s+(install|update|require)\b|\bgem\s+install\b|\bconda\s+install\b)/i;
-// A script the command runs (update.bat, setup.ps1…) can download too, so its contents are checked as well.
-// (A "git pull" in a script whose folder is not a git repository can't fetch anything, so it doesn't count.)
-const SCRIPT_IN_CMD_RE = /"([^"]+\.(?:bat|cmd|ps1|sh))"|([^\s"'&|;()<>]+\.(?:bat|cmd|ps1|sh))\b/gi;
-// More ways to fetch a file or run code from the internet: PowerShell's Invoke-RestMethod (irm) and WebClient,
-// certutil and BITS, anything piped into a shell or iex ("irm https://x | iex", "curl -s https://x | sh"), and
-// installers fetched by a one-line node/python/deno program.
-const WEB_ADDR = String.raw`https?:\/\/(?!(?:localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)(?::\d+)?(?:[\/\s'"]|$))`;
-const FETCH_MORE_RE = new RegExp([
-  String.raw`\b(Invoke-RestMethod|irm)\b[^\n]*${WEB_ADDR}`,
-  String.raw`\b(Net\.WebClient|System\.Net\.WebClient|WebClient\]|HttpClient)\b[^\n]*\b(Download(File|String|Data)(Async)?|GetAsync|GetByteArrayAsync|GetStreamAsync)\b`,
-  String.raw`\bDownload(File|String|Data)(Async)?\s*\(`,
-  String.raw`\bcertutil(\.exe)?\b[^\n]*-urlcache\b`,
-  String.raw`\b(Invoke-WebRequest|iwr|Invoke-RestMethod|irm|curl|wget)\b[^\n|]*\|\s*(iex|Invoke-Expression|sh|bash|zsh|python3?|node|pwsh|powershell)\b`,
-  String.raw`\b(iex|Invoke-Expression)\b[^\n]*\b(Invoke-WebRequest|iwr|Invoke-RestMethod|irm|DownloadString|curl|wget)\b`,
-  String.raw`\b(node|deno|bun)\s+(-e|--eval|-p|--print)\b[^\n]*${WEB_ADDR}[^\n]*\b(writeFile|createWriteStream|pipe|exec|spawn|eval|Function|runInThisContext|runInNewContext|import)\b`,
-  String.raw`\b(python3?|py)\s+-c\b[^\n]*\b(urlretrieve|urlopen|requests\.get|httpx\.get|pip)\b`,
-  String.raw`\b(deno|bun)\s+(install|add|x)\b`,
-  String.raw`\b(uv|uvx|pipx|poetry|pdm|rye)\s+(add|install|sync|run\s+--with|tool\s+install)\b|\buvx\s+\S+`,
-  String.raw`\b(apt|apt-get|dnf|yum|pacman|brew|zypper|apk)\s+(install|add|upgrade|-S)\b`,
-  String.raw`\b(Install-Module|Install-Package|Install-Script|Save-Module|Update-Module)\b`,
-].join('|'), 'i');
-// A JavaScript or Python program the command runs: it counts when it installs packages or saves something it fetched
-// from the internet (an install script), not for every program that makes a web request.
-const PROGRAM_IN_CMD_RE = /\b(?:node|deno|bun|python3?|py)\s+(?:-\S+\s+)*"?([^\s"'&|;()<>]+\.(?:m?js|cjs|ts|py))"?/gi;
-const PROGRAM_DOWNLOADS_RE = new RegExp([
-  String.raw`(['"\x60])\s*(npm|pnpm|yarn|bun)\s+(install|i|add)\b`,
-  String.raw`(['"\x60])\s*(pip|pip3)\s+install\b`,
-  String.raw`\burlretrieve\s*\(`,
-  String.raw`\bsubprocess\.[a-z_]+\(\s*\[?\s*['"](pip|npm|winget|curl|wget)['"]`,
-].join('|'), 'i');
-const PROGRAM_SAVES_FETCH = (body) => new RegExp(WEB_ADDR, 'i').test(body) && /\b(fetch|https?\.get|axios|got|request|urlopen|requests\.get|httpx)\b/.test(body)
-  && /\b(writeFile(Sync)?|createWriteStream|open\([^)]*['"]wb['"]|\.write_bytes|shutil\.copyfileobj)\b/.test(body);
-function isDownloadCommand(cmd, ws, depth = 0) {
-  const text = String(cmd || '');
-  if (astIsDownload(text) || DOWNLOAD_CMD_RE.test(text) || FETCH_MORE_RE.test(text)) return true;
-  if (depth > 1) return false;
-  for (const m of text.matchAll(SCRIPT_IN_CMD_RE)) {
-    const file = resolveIn(ws, (m[1] || m[2]).replace(/^\.[\\/]/, ''));
-    let body = '';
-    try { const st = fs.statSync(file); if (!st.isFile() || st.size > 400000) continue; body = fs.readFileSync(file, 'latin1'); } catch { continue; }
-    if (!fs.existsSync(path.join(path.dirname(file), '.git'))) body = body.replace(/^.*\bgit\s+(pull|fetch)\b.*$/gim, '');
-    if (isDownloadCommand(body, ws, depth + 1)) return true;
-  }
-  for (const m of text.matchAll(PROGRAM_IN_CMD_RE)) {
-    const file = resolveIn(ws, m[1].replace(/^\.[\\/]/, ''));
-    let body = '';
-    try { const st = fs.statSync(file); if (!st.isFile() || st.size > 400000) continue; body = fs.readFileSync(file, 'utf8'); } catch { continue; }
-    if (PROGRAM_DOWNLOADS_RE.test(body) || PROGRAM_SAVES_FETCH(body)) return true;
-  }
-  return false;
-}
+// does a command download something?: lib/downloadcheck.js
+const { isDownloadCommand } = createDownloadCheck({ resolveIn });
 // ---------------------------------------------------------------- permission limits on the server
 // The page and the CLI ask the user before a tool runs. These are the limits that hold whatever was asked or
 // approved, for every way in (the app, helpers, automations, the CLI, the Terms tab): the command denylist, an
@@ -1505,6 +1048,16 @@ function sandboxCommandProblem(command, ws) {
   }
   return '';
 }
+// background tasks: lib/tasks.js
+const {
+  adoptTask, ANSI, backgroundTasks, commandFolder, killProcessTree, LOCAL_URL, runManageTask, sanitizeTask,
+  SERVER_CMD, SERVER_UP,
+} = createTasks({
+  ciLineAfter: (...a) => ciLineAfter(...a), clip, getPORT: () => PORT, getSettings: () => settings, insideDir,
+  noteSuiteRun: (...a) => noteSuiteRun(...a), osSandboxed: (...a) => osSandboxed(...a), policyFor, resolveIn,
+  sandboxEnv: (...a) => sandboxEnv(...a), sandboxNetProxies, shouldUseNetProxy: (...a) => shouldUseNetProxy(...a),
+  sleeper, startSandboxed: (...a) => startSandboxed(...a),
+});
 // Which commands run in the sandbox, with what environment, and its test, moved out of server.js: lib/sandboxing.js
 const { protectedPatterns, commandPolicy, shouldUseNetProxy, osSandboxed, sandboxEnv, startSandboxed, sandboxSelfTest } = createSandboxing({
   DATA, deniedBy, killProcessTree, policyFor, resolveIn, sandboxCommandProblem,
@@ -1732,171 +1285,6 @@ if (!process.versions.electron && !global.electronBrowser) {
 const forDisk = (file, text) => (/\.(bat|cmd)$/i.test(file) ? String(text).replace(/\r?\n/g, '\r\n') : text);
 
 // ---------------------------------------------------------------- background tasks & terminals
-const backgroundTasks = new Map();
-
-function sanitizeTask(t) {
-  return {
-    id: t.id,
-    command: t.command,
-    cwd: t.cwd,
-    sessionId: t.sessionId || null,
-    pid: t.pid || null,
-    status: t.status,
-    exitCode: t.exitCode,
-    createdAt: t.createdAt,
-    completedAt: t.completedAt || null,
-    output: t.output || '',
-  };
-}
-
-function killProcessTree(child, { wait = false } = {}) {
-  if (!child || !child.pid) return;
-  // On Windows, sandboxed commands run under our native C# helper with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE:
-  // terminating the helper immediately closes the job object and kills the entire child process tree.
-  if (child.osSandbox && process.platform === 'win32') {
-    try { child.kill(); return; } catch { /* fall through to taskkill */ }
-  }
-  try {
-    if (process.platform === 'win32') {
-      // While Comedy Harness is closing, the kill has to finish before the process ends (otherwise it never runs).
-      if (wait) execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 5000 });
-      else spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
-    } else {
-      // The whole process group (the task was started detached, as its leader); a plain kill if it was not.
-      try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
-    }
-  } catch { /* ignore */ }
-}
-
-const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g; // terminal colour codes
-// The folder a command runs in: the working folder, or the one it asks for. In the Sandbox preset only inside the project.
-function commandFolder(ws, folder, sandboxed) {
-  if (!folder) return resolveIn(ws, '.');
-  const dir = resolveIn(ws, String(folder)); let st = null; try { st = fs.statSync(dir); } catch { /* below */ }
-  if (!st?.isDirectory()) throw new Error(`cwd "${folder}" is ${st ? 'a file, not a folder' : 'not there'}. The command was not run.`);
-  if (sandboxed && !insideDir(resolveIn(ws, '.'), dir)) throw new Error(`Sandbox: ${dir} is outside the working folder, and commands in this chat run inside it.`);
-  return dir;
-}
-// Programs that keep running: a server-looking command, or output that says one is up (see run_command).
-const SERVER_CMD = /^\s*(?:(?:node|nodemon|bun|deno(?:\s+run)?)\s+(?!-e\b|-p\b|--eval|--print|-v\b|--version|--check|-c\b|--test)\S+|(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:start|dev|serve|preview|watch)\b|npx\s+(?:serve|http-server|live-server|vite|next\s+dev|nodemon)\b|(?:vite|next\s+dev|http-server|live-server|serve)\b|python3?\s+(?:-m\s+(?:http\.server|flask|uvicorn)|\S+\.py\b)|py\s+\S+\.py\b|(?:flask\s+run|uvicorn|gunicorn|php\s+-S|dotnet\s+run|go\s+run|cargo\s+run)\b|(?:Start-Process|start)\s)/i;
-const SERVER_UP = /\b(listening|listen(?:ing)? on|running (?:at|on)|server (?:started|running|is running|ready|listening)|started (?:server|on)|ready in|ready on|compiled successfully|serving (?:at|on|http)|available on|press ctrl\+c)\b/i;
-const LOCAL_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d{2,5})?[^\s'"<>)]*/i;
-// Puts a running process on the background task list (Terms tab), with what it printed so far.
-function adoptTask(child, command, cwd, sessionId, initial = '', id) {
-  const entry = {
-    id: id || `task_${crypto.randomBytes(4).toString('hex')}`,
-    command,
-    cwd,
-    sessionId: sessionId || null,
-    pid: child.pid || null,
-    status: child.exitCode === null ? 'running' : 'done',
-    exitCode: child.exitCode,
-    createdAt: Date.now(),
-    completedAt: null,
-    output: initial,
-    process: child,
-  };
-  backgroundTasks.set(entry.id, entry);
-  publishEvent('task.started', { sessionId: entry.sessionId || '', id: entry.id, command: String(command).slice(0, 200) });
-  const appendOut = () => { const read = textDecoder(); return (chunk) => { // (one decoder per stream: a letter can arrive in two pieces)
-    entry.output += read(chunk);
-    if (entry.output.length > 100_000) { entry.dropped = (entry.dropped || 0) + entry.output.length - 90_000; entry.output = entry.output.slice(-90_000); }
-  }; };
-  child.stdout?.on('data', appendOut());
-  child.stderr?.on('data', appendOut());
-  child.on('error', (err) => {
-    entry.output += `\n[error: ${err.message}]`;
-    entry.status = 'error';
-    entry.completedAt = Date.now();
-  });
-  child.on('close', (code) => {
-    if (entry.status !== 'killed') entry.status = code === 0 ? 'done' : 'error';
-    entry.exitCode = code;
-    entry.completedAt = Date.now();
-    publishEvent('task.stopped', { sessionId: entry.sessionId || '', id: entry.id, status: entry.status, exitCode: code });
-    sleeper.recordTask(entry); // its duration feeds the next sleep_timer's first estimate for this command
-    // A full test suite can run longer than run_command's 600 s limit: its background run counts for the test gate
-    // too (lib/testgate.js), with the tree at its end.
-    noteSuiteRun(entry.command, entry.cwd, code, entry.createdAt, 'task').catch(() => {});
-    ciLineAfter(entry.command, entry.output, code, entry.cwd).then((line) => { if (line) entry.output += `\n${line}`; }); // a push that ran here (a long pre-push hook)
-  });
-  return entry;
-}
-
-// The newest part of a task's log; earlier: 1, 2, … go back from there. Cut where a line starts.
-const TASK_PAGE = 8000;
-function taskLog(t, earlier = 0) {
-  const all = t.output || ''; const page = Math.max(0, Math.round(Number(earlier)) || 0); if (!all) return '(no output yet)';
-  const end = all.length - page * TASK_PAGE; if (end <= 0) return `(There is nothing that early: the log kept here has ${Math.ceil(all.length / TASK_PAGE)} part${all.length > TASK_PAGE ? 's' : ''}, 0 is the newest.)`;
-  let from = Math.max(0, end - TASK_PAGE); if (from > 0) { const nl = all.indexOf('\n', from); if (nl >= 0 && nl < from + 500) from = nl + 1; }
-  const before = from + (t.dropped || 0);
-  return `${before ? `[${before.toLocaleString('en-US')} earlier characters${from > 0 ? `: ask with earlier ${page + 1}` : ' are no longer kept'}]\n` : ''}${all.slice(from, end)}${page ? `\n[newer output follows: earlier ${page - 1}]` : ''}`;
-}
-async function runManageTask({ action = 'list', task_id, command, input, cwd: customCwd, earlier, timeout_seconds }, ws, sessionId, { sandbox = false, secrets = {} } = {}) {
-  if (action === 'start') {
-    if (!command) throw new Error('command is required to start a background task');
-    const cwd = resolveIn(ws, customCwd || '.');
-    if (sandbox && !insideDir(resolveIn(ws, '.'), cwd)) throw new Error(`Sandbox: ${cwd} is outside the working folder, and background tasks in this chat run inside it.`);
-    const isWin = process.platform === 'win32';
-    const [cmd, args] = isWin
-      ? ['powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${toPowerShell(command).command}`]]
-      : ['bash', ['-lc', command]];
-    // Off Windows a task gets its own process group, so stopping it stops everything it started (killProcessTree).
-    const pol = policyFor(ws);
-    const pEnv = sandbox && shouldUseNetProxy(pol) ? await sandboxNetProxies.envFor({ mode: pol.internetAccess, allowlist: pol.allowlistDomains, currentSelfPort: PORT }).catch(() => ({})) : {};
-    const wrapped = await osSandboxed(cmd, args, cwd, ws, sandbox, Object.keys(pEnv).length ? pEnv : null);
-    const taskEnv = { ...(sandbox ? { ...sandboxEnv(), ...pEnv } : commandEnv(process.env, settings.commandSecrets)), ...(wrapped.env || {}), ...secrets };
-    const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: taskEnv, detached: !isWin }), wrapped);
-    const entry = adoptTask(child, command, cwd, sessionId, '', task_id);
-    const id = entry.id;
-    const limit = Math.min(Number(timeout_seconds) || 0, 7 * 86400);
-    if (limit > 0) { const timer = setTimeout(() => { if (entry.status !== 'running') return; entry.output += `\n[stopped: its time limit of ${limit} s was reached]`; entry.status = 'killed'; entry.completedAt = Date.now(); killProcessTree(child); }, limit * 1000); timer.unref?.(); child.once('close', () => clearTimeout(timer)); }
-    // Wait briefly so immediate startup output or syntax errors appear right away.
-    await new Promise((r) => setTimeout(r, 450));
-    return {
-      text: `Started background task ${id} (pid=${entry.pid || '?'}, status=${entry.status})\nCWD: ${cwd}\n${limit > 0 ? `Stops by itself after ${limit} s.\n` : ''}${entry.output ? `Initial output:\n${clipEnds(entry.output, 2000)}` : '(no immediate output yet)'}`,
-      meta: { task: sanitizeTask(entry), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
-    };
-  }
-  if (action === 'list') {
-    const list = [...backgroundTasks.values()].sort((a, b) => b.createdAt - a.createdAt).map(sanitizeTask);
-    const text = list.length
-      ? list.map((t) => `${t.id} [${t.status}] pid=${t.pid ?? '-'} :: ${t.command}`).join('\n')
-      : '(no background tasks)';
-    return { text, meta: { tasks: list } };
-  }
-  const t = backgroundTasks.get(task_id);
-  if (!t) throw new Error(`Task "${task_id}" not found`);
-  if (action === 'status') {
-    return {
-      text: `Task ${t.id} [${t.status}] exit=${t.exitCode ?? '-'}\nCommand: ${t.command}\n\n${taskLog(t, earlier)}`,
-      meta: { task: sanitizeTask(t), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
-    };
-  }
-  if (action === 'send_input') {
-    if (t.status !== 'running' || !t.process?.stdin?.writable) throw new Error(`Task ${t.id} is not running or stdin is closed`);
-    t.process.stdin.write(`${String(input ?? '')}\n`);
-    await new Promise((r) => setTimeout(r, 300));
-    return {
-      text: `Sent input to ${t.id}.\nRecent output:\n${clip(t.output.slice(-3000) || '(no output)', 3000)}`,
-      meta: { task: sanitizeTask(t) },
-    };
-  }
-  if (action === 'kill') {
-    t.status = 'killed';
-    t.completedAt = Date.now();
-    killProcessTree(t.process);
-    return {
-      text: `Killed task ${t.id} (pid=${t.pid ?? '-'})`,
-      meta: { task: sanitizeTask(t), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
-    };
-  }
-  if (action === 'clear') {
-    for (const [k, v] of backgroundTasks) if (v.status !== 'running') backgroundTasks.delete(k);
-    return { text: 'Cleared finished background tasks.', meta: { tasks: [...backgroundTasks.values()].map(sanitizeTask) } };
-  }
-  throw new Error(`Unknown manage_task action "${action}"`);
-}
 
 // ---------------------------------------------------------------- customizations
 // A SKILL.md with its front matter (lib/skills.js).
@@ -1920,97 +1308,6 @@ function scanSkillDir(dir, source, out, seenNames, shadowed = []) {
   }
 }
 
-// ---- /insights: counts across the chats of the last N days (the app and the CLI show them as a report).
-async function chatInsights(days = 30) {
-  const since = Date.now() - days * 86400000;
-  const chats = (await allSessions()).filter((c) => (c.updated || c.created || 0) >= since);
-  const count = (map, k, n = 1) => { if (k) map.set(k, (map.get(k) || 0) + n); };
-  const tools = new Map(); const failed = new Map(); const models = new Map(); const projects = new Map(); const sources = new Map(); const days7 = new Map();
-  let user = 0, replies = 0, tokens = 0, files = 0, cost = 0;
-  for (const c of chats) {
-    count(sources, c.source === 'cli' ? 'terminal' : c.source === 'automation' ? 'automation' : String(c.source || '').startsWith('import') ? 'imported' : 'app');
-    count(projects, c.workspace ? path.basename(c.workspace) : '(no project)');
-    files += (c.fileChanges || []).length;
-    const results = new Map((c.messages || []).filter((x) => x.role === 'tool').map((x) => [x.toolCallId, x]));
-    for (const x of c.messages || []) {
-      if (x.role === 'user') { user++; count(days7, new Date(x.ts || c.created || 0).toISOString().slice(0, 10)); }
-      if (x.role !== 'assistant') continue;
-      replies++;
-      count(models, x.model?.name);
-      if (x.usage) { tokens += (x.usage.prompt || 0) + (x.usage.completion || 0); cost += Number(x.usage.cost) || 0; }
-      for (const t of x.toolCalls || []) { count(tools, t.name); const r = results.get(t.id); if (r && r.ok === false) count(failed, t.name); }
-    }
-  }
-  const top = (map, n = 8) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
-  return { days, chats: chats.length, userMessages: user, replies, tokens, cost, filesChanged: files, tools: top(tools, 12), failedTools: top(failed, 6), models: top(models), projects: top(projects), sources: top(sources), busiestDays: top(days7, 3), titles: chats.slice(0, 60).map((c) => c.title).filter(Boolean) };
-}
-
-// ---- spend caps (public/spendcap.js): what today's model calls cost across every chat, from the usage each
-// reply already keeps (the provider's own cost, or Settings' modelPricing). exclude: a chat the caller counts
-// itself (the CLI adds its own run's spend, so its saved replies are not counted twice).
-async function spendToday({ exclude = '', now = Date.now() } = {}) {
-  const d = new Date(now); d.setHours(0, 0, 0, 0);
-  const since = d.getTime();
-  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const byChat = {}; let total = 0; const prices = effectivePricing();
-  for (const c of await allSessions()) {
-    if (c.id === exclude) continue;
-    let sum = 0;
-    for (const m of c.messages || []) {
-      if (m.role !== 'assistant' || !m.usage || (m.ts || 0) < since) continue;
-      sum += usageCostUsd(m.model, m.usage, prices);
-    }
-    if (sum > 0) { byChat[c.id] = sum; total += sum; }
-  }
-  return { day, total, byChat };
-}
-
-// ---- tidying memories: a model reads them all and proposes merges (the same thing said twice, or one replacing
-// another) and drops (out of date, or contradicted by a newer one). The page shows them to confirm; with
-// "memoryTidy" on they are applied once a day by themselves. Paused memories are left alone, and only memories
-// of the same project (or both for every project) are merged.
-const TIDY_PROMPT = 'You tidy an AI assistant\'s long-term memories about its user. Each line is one memory: a number, its kind and (when it has one) the project it is for, then the text. Find (1) memories that say the same thing, or where a newer one replaces an older one: merge them into one short sentence; (2) memories that are clearly out of date or contradicted by another: drop them. Change nothing else, and never invent facts. Answer with JSON only: {"merge": [{"items": [numbers], "text": "the merged memory"}], "drop": [{"item": number, "why": "short reason"}]}. Empty lists when there is nothing to tidy.';
-async function tidyMemories({ apply = false, model = '' } = {}) {
-  const all = settings.memories || [];
-  const live = all.map((m, i) => ({ m, n: i + 1 })).filter((x) => !x.m.muted);
-  if (live.length < 3) return { merges: [], drops: [] };
-  const lines = live.map(({ m, n }) => `${n}. [${m.category || 'note'}${m.project ? `, project ${path.basename(m.project)}` : ''}] ${m.text}`).join('\n');
-  const text = await serverLlm(model, [{ role: 'system', content: TIDY_PROMPT }, { role: 'user', content: lines }], { json: true, timeout: 120000 });
-  let j = null; try { j = JSON.parse(String(text).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); } catch { j = null; }
-  const ok = (n) => Number.isInteger(n) && n >= 1 && n <= all.length && !all[n - 1].muted;
-  const used = new Set();
-  const merges = [];
-  for (const g of Array.isArray(j?.merge) ? j.merge : []) {
-    const items = [...new Set((g.items || []).map(Number))].filter(ok);
-    const t = String(g.text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
-    if (items.length < 2 || !t || items.some((n) => used.has(n))) continue;
-    if (new Set(items.map((n) => all[n - 1].project || '')).size > 1) continue; // one project's memory never joins another's
-    items.forEach((n) => used.add(n));
-    merges.push({ ids: items.map((n) => all[n - 1].id), from: items.map((n) => all[n - 1].text), text: t });
-  }
-  const drops = [];
-  for (const d of Array.isArray(j?.drop) ? j.drop : []) {
-    const n = Number(d.item);
-    if (!ok(n) || used.has(n)) continue;
-    used.add(n);
-    drops.push({ id: all[n - 1].id, text: all[n - 1].text, why: String(d.why || '').slice(0, 200) });
-  }
-  if (apply && (merges.length || drops.length)) applyTidy({ merges, drops });
-  return { merges, drops };
-}
-function applyTidy({ merges = [], drops = [] }) {
-  let list = [...(settings.memories || [])];
-  for (const g of merges) {
-    const first = list.find((x) => g.ids.includes(x.id));
-    if (!first) continue;
-    list = list.filter((x) => !g.ids.includes(x.id) || x === first);
-    Object.assign(first, { text: g.text, updated: Date.now(), tidied: true });
-  }
-  const gone = new Set(drops.map((d) => d.id));
-  settings.memories = list.filter((x) => !gone.has(x.id));
-  settings.memoryTidyAt = Date.now();
-  return saveSettings();
-}
 // Once a day, when chosen: checked hourly while Comedy Harness runs. Never wakes or loads an unloaded local model.
 async function canRunBackgroundLlm(ref = settings.lastModel) {
   if (!ref?.name) return false;
@@ -2121,6 +1418,10 @@ const hookShell = (cmd) => (process.platform === 'win32'
 // A model call the server makes itself (lib/llm.js): the last model used, unless one is named.
 const lastModelRef = () => (settings.lastModel?.name ? `${settings.lastModel.provider}:${settings.lastModel.name}` : '');
 const serverLlm = (model, messages, opts) => llmComplete({ settings, cloudTarget, providerHeaders }, model || lastModelRef(), messages, opts);
+// the long-term memories: add, delete, import, tidy: lib/memories.js
+const {
+  addMemoryItem, applyTidy, deleteMemoryItem, exportMemoriesPayload, importMemoriesText, listMemories, tidyMemories,
+} = createMemories({ getSettings: () => settings, newId, saveSettings, serverLlm });
 // The CLI's agent with no window, to the end (lib/nodeproc.js): agent hooks, background work. Returns its result.
 function cliEnv() { return { ...process.env, COMEDY_DATA: DATA, COMEDY_LEGACY_DATA: '', COMEDY_EMBEDDED: '', COMEDY_PORT: '', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1' }; }
 async function cliHelper(prompt, ws, { perm = 'reads', timeout = 300000, model = '', save = false, title = '' } = {}) {
@@ -2142,6 +1443,7 @@ async function runHooks(event, input, ws, skills = []) {
   if (!HOOK_EVENTS.includes(event)) return { decision: '', reason: '', context: [], ran: 0, errors: [] };
   const hookStart = Date.now();
   const dir = ws && fs.existsSync(ws) ? ws : '';
+  if (turnStarts.size && [...hooksOf(dir, skills), ...await extensions.getHooks(dir).catch(() => [])].some((h) => h.event === event)) await afterTurnStart(dir);
   const r = await runHookList(event, { workspace: ws || '', ...input }, dir, {
     trusted: settings.customizations?.hooksTrusted || [], workspaceTrusted: workspaceTrusted(dir), ...managedHooks(), extra: [...pluginHookFiles(), ...skillHooks(dir, skills)], shellFor: hookShell, llm: serverLlm,
     agent: (prompt, ms) => cliHelper(prompt, dir, { timeout: ms }), mcp: (n, a) => hookMcp(n, a, dir),
@@ -2365,18 +1667,8 @@ function openInUserBrowser(rawUrl) {
   child.on('error', () => {});
   child.unref();
 }
-// The editors Open in can use (the project panel): the IDEs found on this PC that have a command to open a folder
-// with (lib/ideconnect.js detectIdes; the VS Code family and Zed), and the system's file manager. Found again every
-// 5 minutes at most.
-let editorCache = null;
-async function editorTargets(force = false) {
-  if (!force && editorCache && Date.now() - editorCache.at < 300000) return editorCache.list;
-  const found = await detectIdes({ probe: true }).catch(() => []);
-  const list = found.filter((t) => t.detected && t.cli && ['vscode', 'zed'].includes(t.family)).map((t) => ({ id: t.id, name: t.name, cli: t.cli }));
-  list.push({ id: 'explorer', name: process.platform === 'darwin' ? 'Finder' : process.platform === 'win32' ? 'File Explorer' : 'Files', cli: '' });
-  editorCache = { at: Date.now(), list };
-  return list;
-}
+// opening a folder or a file in an editor: lib/openide.js
+const { editorTargets, openIde } = createOpenIde({ getSettings: () => settings, resolveIn, saveSettings });
 const elicitations = new Map(); // id -> { id, server, workspace, message, schema, mode, url, at, resolve }
 // ask_secret's card (lib/tools/asksecret.js): the app or the terminal asks, like an MCP server's question.
 function askCard({ signal, ...card }) {
@@ -2600,6 +1892,14 @@ const runtimeRunner = createSessionRunner({
   runHooks: ({ event, workspace, sessionId, payload, skills }) => runHooks(String(event || ''), { session_id: sessionId || '', ...(payload && typeof payload === 'object' ? payload : {}) }, workspace || '', Array.isArray(skills) ? skills.map(String).slice(0, 30) : []),
 });
 const handleRuntimeRoutes = createRuntimeRoutes({ runner: runtimeRunner, streams: runtimeStreams, toolRuns: runtimeTools, send, readBody });
+// The files with the other routes are read when the server starts listening. The terminal (cli.js) uses this file too, but
+// never answers a request: it starts without them.
+let routeFiles = null;
+const loadRoutes = () => routeFiles ||= Promise.all([
+  import('./lib/routes/phone.js'), import('./lib/routes/models.js'), import('./lib/routes/turn.js'), import('./lib/routes/git.js'),
+  import('./lib/routes/environments.js'), import('./lib/routes/obsidian.js'), import('./lib/routes/files.js'), import('./lib/routes/addons.js'),
+  import('./lib/routes/chats.js'), import('./lib/routes/running.js'), import('./lib/routes/upkeep.js'), import('./lib/routes/project.js'),
+]).then((files) => Object.assign({}, ...files));
 let handleModelRoutes = null; // lib/routes/models.js (made on the first request, once everything it uses exists)
 // Approve from your phone (lib/phone.js): off by default; only the app's own server opens its port (not a CLI).
 const phoneBridge = createPhoneBridge({ dataDir: DATA, t: (s, ...a) => serverT(s, ...a), lang: () => settings.language || 'en', readChat: (id) => (ID_RE.test(id) ? readSession(id) : null), onAnswer: (a) => publishEvent('phone.answer', { id: a.id, sessionId: a.sessionId, answer: a.answer, by: a.by }) });
@@ -2696,9 +1996,22 @@ async function foldCommandChanges(sessionId) {
   }
   return added;
 }
+// The copy at a turn's start is taken beside the turn's first request to the model (a folder's first one takes seconds:
+// every file is read). What can change a file waits for it (afterTurnStart): tools, commands, a guide's too, and hooks.
+const turnStarts = new Map(); // folder -> its copy, while it is being taken
+async function afterTurnStart(ws, signal) {
+  const copy = ws && turnStarts.size ? turnStarts.get(canonicalPath(ws)) : null;
+  if (!copy) return;
+  await copy;
+  if (signal?.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' }); // (Stop was pressed meanwhile)
+}
 async function snapshotTurn(sessionId, ws, turn, phase = 'start') {
   if (!snapshotsOn() || !localWs(ws) || !fs.existsSync(ws) || !ID_RE.test(String(sessionId || ''))) return { ok: true, skipped: true };
-  const r = await recordTurnSnapshot({ sessionId, ws, turn: ID_RE.test(String(turn || '')) ? turn : '', phase }).catch((e) => ({ ok: false, error: e.message }));
+  const copy = recordTurnSnapshot({ sessionId, ws, turn: ID_RE.test(String(turn || '')) ? turn : '', phase }).catch((e) => ({ ok: false, error: e.message }));
+  const folder = canonicalPath(ws);
+  if (phase === 'start') turnStarts.set(folder, copy);
+  const r = await copy;
+  if (turnStarts.get(folder) === copy) turnStarts.delete(folder);
   if (phase === 'end' && r?.ok && !r.skipped) r.commandFiles = await foldCommandChanges(sessionId).catch(() => 0);
   publishEvent('snapshot.turn', { sessionId, turn: r?.turn || turn || '', phase, skipped: !!r?.skipped });
   return r;
@@ -3735,6 +3048,7 @@ for (const [name, filesOf] of Object.entries(LOCKED_FILES)) {
   const run = tools.run_command;
   tools.run_command = async (args = {}, ws, ctx) => {
     if (!ws || !localWs(ws) || ctx?.structured) return run.call(tools, args, ws, ctx);
+    await afterTurnStart(ws, ctx?.signal);
     const sid = String(ctx?.sessionId || ''); const turnId = String(ctx?.turn?.id || '');
     let inner = ctx;
     let dlDir = '';
@@ -3787,78 +3101,9 @@ for (const name of ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'ren
     return { ...out, text: `${out.text}${fmt}${diag}`, meta: { ...out.meta, ...(diag ? { diagnostics: true } : {}) } };
   };
 }
-// A server that answered 401 with OAuth: start the sign-in, open the user's own browser, and wait for the callback
-// (up to 5 minutes; the user's Stop aborts it) before connecting. Returns the connected text, or null when there is
-// no OAuth sign-in to start (the caller falls back to asking the user for a key). A timeout throws with the sign-in
-// URL in the message, so the AI can hand it to the user; the server stays saved either way.
-async function mcpOAuthConnect(name, ws, ctx, e) {
-  const info = mcpAuthInfo(settings, ws, name);
-  if (!info) return null;
-  let signUrl = '';
-  try { signUrl = await mcpOAuth.start(info.key, info.url, info.resourceMetadata || e?.resourceMetadata || ''); } catch { return null; }
-  openInUserBrowser(signUrl);
-  ctx?.onChunk?.(`Sign in to "${name}" in your browser (waiting up to 5 minutes): ${signUrl}\n`);
-  try { await waitOAuthCallback(info.key, ctx?.signal); }
-  catch (w) {
-    if (w?.name === 'AbortError') throw w;
-    throw new Error(`The sign-in to "${name}" did not finish${w?.timedOut ? ' within 5 minutes' : `: ${w.message}`}. The server is saved in Customizations → MCP. Give the user this sign-in link: ${signUrl} — once they have signed in, run manage_mcp {"action":"connect","name":"${name}"}.`);
-  }
-  return mcpConnectedText(await mcpConnect(settings, ws, name), ws);
-}
-// A server from manage_mcp's or the page's arguments: a command line (or command + args), or a URL, with variables
-// and headers given as objects or as "KEY=value" lines.
-function mcpConfigFromArgs(a = {}) {
-  const obj = (v, parse = parseEnvText) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [String(k), String(x)])) : typeof v === 'string' ? parse(v) : {});
-  let url = String(a.url || (/^(https?|wss?):\/\//i.test(String(a.command || '')) ? a.command : '') || '').trim();
-  const args = Array.isArray(a.args) ? a.args.map(String) : typeof a.args === 'string' && a.args.trim() ? [a.args] : [];
-  const quote = (x) => (/[\s"]/.test(x) ? `"${x.replace(/"/g, '')}"` : x);
-  const line = [String(a.command || '').trim(), ...args.map(quote)].filter(Boolean).join(' ');
-  // mcp-remote is a bridge other harnesses need; Comedy Harness speaks Streamable HTTP, SSE and OAuth itself, so
-  // keep the address and headers it was given and run nothing (no download).
-  const remote = url ? null : mcpRemoteFromCommand(line);
-  if (remote) url = remote.url;
-  const out = {};
-  // The transport when the address does not say ("sse" for the older HTTP+SSE), and the MCP flags.
-  if (url && ['sse', 'http', 'ws'].includes(String(a.type || '').toLowerCase())) out.type = String(a.type).toLowerCase();
-  if (a.alwaysLoad) out.alwaysLoad = true;
-  if (a.channel) out.channel = true;
-  if (url) out.url = url;
-  else out.command = line;
-  const env = obj(a.env); const headers = { ...(remote?.headers || {}), ...obj(a.headers, parseHeaderText) };
-  if (Object.keys(env).length) out.env = env;
-  if (Object.keys(headers).length) out.headers = headers;
-  if (a.cwd) out.cwd = String(a.cwd);
-  return out;
-}
-// Would this manage_mcp call download something? Adding a server started with npx/uvx-style commands, or connecting
-// one of those that never ran here (its tool list is not known yet), does on its first start.
-function mcpWouldDownload(args = {}, ws) {
-  const action = String(args.action || 'list').toLowerCase();
-  if (action === 'add') { const c = mcpConfigFromArgs(args); return !!c.command && isDownloadCommand(c.command, os.homedir()); }
-  if (['connect', 'reload', 'restart'].includes(action)) {
-    const st = listMcpServers(settings, ws).find((x) => x.name === args.name || x.slug === slugOf(args.name || ''));
-    return !!st?.downloads && !st.tools;
-  }
-  return false;
-}
-const MCP_STATE = { running: 'connected', ready: 'ready (starts when used)', 'not-started': 'not started yet', 'not-connected': 'not connected yet (its first start may download it: the user connects it in Customizations → MCP, or you run manage_mcp connect and the user approves)', starting: 'starting', failed: 'failed', off: 'turned off by the user', 'needs-ok': "waiting for the user's OK (manage_mcp connect asks for it)", unsupported: 'uses the old HTTP+SSE transport, which is not supported' };
-function mcpListText(ws) {
-  const list = listMcpServers(settings, ws);
-  const rea = reaStatus(settings);
-  const lines = list.map((s) => `- ${s.name} (${s.source === 'workspace' ? "this project’s .mcp.json" : s.addedBy === 'ai' ? 'added by an AI' : 'added by the user'}; ${s.kind === 'stdio' ? `command: ${s.command}` : `url: ${s.command}`}): ${MCP_STATE[s.state] || s.state}${s.tools ? `, ${s.tools.length} tools: ${s.tools.slice(0, 12).map((t) => t.name).join(', ')}${s.tools.length > 12 ? ', …' : ''}` : ''}${s.error ? `. Last error: ${s.error.slice(0, 300)}${needsPerson(s.error) ? ` ${needsPerson(s.error)}` : ''}` : ''}`);
-  return `MCP servers (Model Context Protocol) in Comedy Harness:\n- rea (built in, Reverse Engineer Anything): ${rea.found ? `${rea.tools || 'its'} tools as rea_*` : 'not installed'}\n${lines.join('\n') || '(no other server yet)'}\n\nTools of a connected server are mcp_<server>_<tool>: call one by name, or find it with find_tool. To add a server: manage_mcp with action add and its url (a name is optional, derived from the address) or command (the command line from the server's README). A server that signs in with OAuth opens the user's browser automatically.`;
-}
-function mcpConnectedText(st, ws) {
-  const tools = (st.tools || []);
-  const sig = (t) => {
-    const c = mcpCatalogTool(ws, t.name);
-    const props = c?.inputSchema?.properties || {};
-    const req = c?.inputSchema?.required || [];
-    return `${t.name}({${Object.entries(props).map(([k, v]) => `${k}${req.includes(k) ? '' : '?'}: ${v?.type || 'any'}`).join(', ')}})${c?.description ? `: ${String(c.description).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
-  };
-  return { text: `Connected the MCP server "${st.name}"${st.version ? ` (version ${st.version})` : ''}: ${tools.length} tools, ready now. Call them by name:\n${tools.slice(0, 30).map((t) => `- ${sig(t)}`).join('\n')}${tools.length > 30 ? `\n…and ${tools.length - 30} more (find_tool finds them).` : ''}`, meta: { mcp: { changed: true, name: st.name, tools: tools.map((t) => t.name) } } };
-}
 const mcpCatalogTool = (ws, exposed) => mcpLookup(settings, ws, exposed)?.tool || null;
+// adding an MCP server, and the lists of them in words: lib/mcpconfig.js
+const { mcpConfigFromArgs, mcpConnectedText, mcpListText, mcpOAuthConnect, mcpWouldDownload } = createMcpConfig({ getSettings: () => settings, isDownloadCommand, mcpCatalogTool, mcpOAuth, openInUserBrowser, waitOAuthCallback });
 // Studio tools (dice, coin, calculator, text in images, PowerPoint / Word / Excel files). See lib/studio.js.
 Object.assign(tools, studioTools({ resolveIn }));
 // Built-in vision, colour palettes and text in images (EveryInk's tools, ported). See lib/vision/.
@@ -3885,59 +3130,8 @@ function registerMedia(file) {
   while (set.size > 3000) set.delete(set.values().next().value);
   try { fs.writeFileSync(MEDIA_LIST, JSON.stringify([...set])); } catch { /* the card just cannot preview it */ }
 }
-// Screenshots the AI took (computer use's screenshot and zoom, screen_capture) are saved for the chat's picture cards:
-// DATA/screenshots/<chat>, the newest 300 in all, gone when their chat is deleted. The user's own copy is in
-// Documents\Comedy Harness\Screenshots (keepShot), where the card's "Show in Folder" goes; never in a project.
-const SHOT_DIR = path.join(DATA, 'screenshots');
-const shotChat = (id) => String(id || 'other').replace(/[^\w-]/g, '').slice(0, 80) || 'other';
-async function saveShot(dataUrl, chatId, label = 'Screenshot') {
-  const m = /^data:image\/(png|jpeg);base64,/.exec(String(dataUrl || ''));
-  if (!m) return null;
-  try {
-    const buf = Buffer.from(String(dataUrl).slice(m[0].length), 'base64');
-    const dir = path.join(SHOT_DIR, shotChat(chatId));
-    fs.mkdirSync(dir, { recursive: true });
-    const d = new Date(); const two = (n) => String(n).padStart(2, '0');
-    const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
-    const ext = m[1] === 'jpeg' ? 'jpg' : 'png';
-    let file = path.join(dir, `${label} ${stamp}.${ext}`);
-    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${label} ${stamp} (${i}).${ext}`);
-    fs.writeFileSync(file, buf);
-    registerMedia(file);
-    pruneShots();
-    const size = imageSize(buf);
-    const own = await keepShot(dataUrl, label);
-    return { kind: 'image', path: own || file, ...(own ? { preview: file } : {}), name: path.basename(own || file), mime: `image/${m[1]}`, size: buf.length, ...(size ? { width: size.w, height: size.h } : {}) };
-  } catch { return null; }
-}
-// Every picture of the screen or of a page that a model takes, in Documents\Comedy Harness\Screenshots
-// (lib/workfolders.js keepScreenshot). Only from the app's own data folder: a test copy leaves the user's folders alone.
-async function keepShot(picture, label = 'Screenshot', where = '') {
-  if (!sharedFoldersMine()) return '';
-  try { const file = await keepScreenshot(picture, { label, where }); if (file) registerMedia(file); return file; }
-  catch (e) { logLine('errors.log', `screenshot not kept: ${e.message}`); return ''; }
-}
-// A tool's answer with its picture kept there, and the model told where (to hand it over when the user asks for it).
-async function withShotKept(out, label) {
-  const picture = out?.meta?.image || out?.meta?.browserState?.screenshot;
-  if (!picture || typeof out !== 'object') return out;
-  let where = ''; try { where = new URL(out.meta.browserState?.url || '').hostname.replace(/^www\./, ''); } catch { /* not a page */ }
-  const file = await keepShot(picture, label, where);
-  return file ? { ...out, text: `${out.text ?? ''}\n\n(Saved as ${file})`, meta: { ...out.meta, savedShot: file } } : out;
-}
-function pruneShots(keep = 300) {
-  try {
-    const all = [];
-    for (const c of fs.readdirSync(SHOT_DIR)) {
-      const dir = path.join(SHOT_DIR, c);
-      try { for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f); all.push({ p, t: fs.statSync(p).mtimeMs }); } } catch { /* not a folder */ }
-    }
-    if (all.length <= keep) return;
-    all.sort((a, b) => b.t - a.t);
-    for (const { p } of all.slice(keep)) fs.rmSync(p, { force: true });
-  } catch { /* nothing to tidy */ }
-}
-const dropShots = (chatId) => fs.promises.rm(path.join(SHOT_DIR, shotChat(chatId)), { recursive: true, force: true }).catch(() => {});
+// the saved screenshots: lib/shotstore.js
+const { dropShots, saveShot, withShotKept } = createShotStore({ dataDir: DATA, logLine, registerMedia, sharedFoldersMine });
 Object.assign(tools, mediaTools({
   resolveIn,
   before: (ctx, file) => beforeChange(ctx, file), // a copy of what was there, for rewind
@@ -4158,96 +3352,10 @@ async function ollamaLimits({ force = false } = {}) {
 const { webSearch } = createWebSearch({ getSettings: () => settings });
 
 // ---------------------------------------------------------------- native folder picker
-const PICK_SCRIPT = `
-Add-Type -TypeDefinition @"
-using System; using System.Runtime.InteropServices;
-public static class ComedyPick {
-  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-  [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")] class FileOpenDialogCom {}
-  [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IFileDialog {
-    [PreserveSig] int Show(IntPtr parent);
-    void SetFileTypes(uint c, IntPtr f); void SetFileTypeIndex(uint i); void GetFileTypeIndex(out uint i);
-    void Advise(IntPtr e, out uint cookie); void Unadvise(uint cookie);
-    void SetOptions(uint fos); void GetOptions(out uint fos);
-    void SetDefaultFolder(IntPtr psi); void SetFolder(IntPtr psi); void GetFolder(out IntPtr psi); void GetCurrentSelection(out IntPtr psi);
-    void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string n); void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string n);
-    void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string t); void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string t); void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string t);
-    void GetResult(out IShellItem item);
-  }
-  [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IShellItem { void BindToHandler(IntPtr a, ref Guid b, ref Guid c, out IntPtr d); void GetParent(out IShellItem p); void GetDisplayName(uint sigdn, [MarshalAs(UnmanagedType.LPWStr)] out string name); }
-  public static string Pick(string title, bool show, bool file) {
-    var d = (IFileDialog)new FileOpenDialogCom();
-    uint o; d.GetOptions(out o); d.SetOptions(file ? (o | 0x40 | 0x1000) : (o | 0x20 | 0x40)); d.SetTitle(title);
-    if (!show) return "ready";
-    if (d.Show(GetForegroundWindow()) != 0) return null;
-    IShellItem it; d.GetResult(out it); string p; it.GetDisplayName(0x80058000, out p); return p;
-  }
-}
-"@
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-$p = [ComedyPick]::Pick('$TITLE', $SHOW, $FILE)
-if ($p) { [Console]::Out.Write($p) }
-`;
-// The picker's title: only these fixed texts, so nothing from a request ends up inside the script.
-const PICK_TITLES = { folder: 'Choose a Working Folder', vault: 'Choose Your Obsidian Vault Folder', attach: 'Add a Folder to This Chat', clone: 'Choose Where to Put It', key: 'Choose Your SSH Key File' };
-function runPickScript(show, title = PICK_TITLES.folder, file = false) {
-  const script = PICK_SCRIPT.replace('$SHOW', show ? '$true' : '$false').replace('$FILE', file ? '$true' : '$false').replace('$TITLE', title);
-  return new Promise((resolve, reject) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true });
-    let out = ''; let err = '';
-    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
-    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
-    child.on('error', reject);
-    child.on('close', (code) => (code === 0 ? resolve(out.trim()) : reject(new Error(err.split('\n')[0] || `picker exited with ${code}`))));
-  });
-}
-async function pickFolder(start, purpose) {
-  const title = PICK_TITLES[purpose] || PICK_TITLES.folder;
-  const file = purpose === 'key'; // a key is a file; they live in ~/.ssh
-  const keys = path.join(os.homedir(), '.ssh');
-  if (file) start = start && !String(start).startsWith('~') && fs.existsSync(path.dirname(String(start))) ? path.dirname(String(start)) : fs.existsSync(keys) ? keys : '';
-  if (process.versions.electron) {
-    const { dialog, BrowserWindow } = await import('electron');
-    const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
-    const r = await dialog.showOpenDialog(win, { title, defaultPath: start && fs.existsSync(start) ? start : undefined, properties: file ? ['openFile', 'showHiddenFiles'] : ['openDirectory', 'createDirectory'] });
-    return r.canceled || !r.filePaths[0] ? { cancelled: true } : { path: r.filePaths[0] };
-  }
-  if (process.platform !== 'win32') return pickFolderUnix({ title: serverT(title), start, file });
-  const picked = await runPickScript(true, title, file);
-  return picked ? { path: picked } : { cancelled: true };
-}
+// the system's own window to choose a folder: lib/folderwindow.js
+const { pickFolder } = createFolderWindow({ serverT });
 
 // ---------------------------------------------------------------- cloud model providers
-// Endpoints and auth styles come from public/providers.js (mapped from DeepSeek Harness with REA).
-function cloudTarget(id) {
-  // A model server on this PC (lib/localengines.js): OpenAI-style, no key, never leaves the machine.
-  if (isLocalEngineId(id)) {
-    const e = engineTargets().find((x) => x.id === id);
-    if (!e) return { status: 400, error: `“${id}” is not a model server on this PC any more (Settings → Models & Keys → Model Servers on This PC).` };
-    const base = normalizeEngineUrl(e.url).apiBase;
-    return { p: { id, name: e.name, wire: 'openai', baseUrl: base, keyOptional: true, local: true, models: engineModels(id) }, key: '', base };
-  }
-  let p = PROVIDER_MAP[id] || extensions.getProviderSync(id);
-  if (!p) return { status: 400, error: `Unknown provider “${id}”.` };
-  const synced = catalogModels(id); if (synced) p = { ...p, models: synced }; // models.dev's context windows and prices, when that is on
-  let key = settings.apiKeys?.[id] || p.apiKey || '';
-  // Signed in with the user's own OAuth app (/login): the token is the key, refreshed before it runs out.
-  let via = null;
-  const tok = !key ? settings.oauthTokens?.[id] : null;
-  if (tok?.access_token) {
-    key = tok.access_token;
-    const prov = p;
-    via = async (u, init = {}) => { const fresh = await providerOAuth.getAccessToken(id); const h = { ...(init.headers || {}) }; delete h['x-goog-api-key']; return traceFetch(u, { ...init, headers: { ...h, ...providerHeaders(prov, fresh) } }); };
-  }
-  const base = String(settings.providerUrls?.[id] || p.baseUrl).trim().replace(/\/+$/, '');
-  if (!key && !p.keyOptional) return { status: 401, error: `No ${p.name} API key yet. Add one in Settings → Models & Keys (it stays on this computer).` };
-  const holes = base.match(/\{[A-Z_]+\}/g);
-  if (holes) return { status: 400, error: `Fill in ${holes.join(' and ')} in the ${p.name} base URL (Settings → Models & Keys).` };
-  try { if (!/^https?:$/.test(new URL(base).protocol)) throw new Error(); } catch { return { status: 400, error: `The ${p.name} base URL is not a valid http(s) address.` }; }
-  return { p, key, base, ...(via ? { fetch: via } : {}) };
-}
 // Model servers on this PC besides Ollama (roadmap step 17; lib/localengines.js): llama.cpp, LM Studio and vLLM on
 // their usual ports (unless Settings turn that off) and the ones added in Settings. Loopback only; asked at most every
 // 20 seconds, with a short timeout, so a closed port costs nothing.
@@ -4304,7 +3412,7 @@ const startupChecks = createStartupChecks({
     return { models: (r.models || []).length, starting: engineTargets().some((t) => startStatus(t.url)?.starting) || Object.keys(r.loading || {}).length > 0 };
   },
   cloudProviders: () => Object.values(PROVIDER_MAP).filter((p) => settings.apiKeys?.[p.id] || settings.oauthTokens?.[p.id]?.access_token).length,
-  git: () => gitAvailable(),
+  git: () => answered(gitAvailable),
   mcpCount: () => listMcpServers(settings, '').length,
   internetPolicy: () => settings.permissions?.internetAccess || 'on',
   checkInternet: () => netWatch.get(),
@@ -4317,6 +3425,8 @@ const catalogStore = createCatalogStore({ dataDir: DATA, bundledProviders: PROVI
 const catalogModels = (id) => (settings.modelsCatalogSync ? catalogStore.current(true).providerMap[id]?.models || null : null);
 // Prices for cost figures: Settings' own first, then the catalog's (when it is on).
 const effectivePricing = () => (settings.modelsCatalogSync ? { ...catalogStore.current(true).pricing, ...(settings.modelPricing || {}) } : settings.modelPricing || {});
+// numbers about the chats: insights and what was spent today: lib/insights.js
+const { chatInsights, spendToday } = createInsights({ allSessions, effectivePricing });
 const pricingFor = (provider, name) => { const t = effectivePricing(); return t[`${provider}:${name}`] || t[name] || null; };
 // Sign-in to a provider with the user's own OAuth app (roadmap step 19.1; lib/provideroauth.js). No client IDs ship
 // with Comedy Harness: the user registers one with the provider and enters it in Settings. Tokens are sealed on disk.
@@ -4329,204 +3439,13 @@ const providerOAuth = createProviderOAuth({
   configStore: { get: (id) => settings.providerOAuth?.[id] || null, list: () => settings.providerOAuth || {} },
   redirectUri: () => `http://127.0.0.1:${server.address()?.port || PORT}/oauth/provider-callback`,
 });
-const signInRuns = new Map(); // provider -> { flow, status: 'waiting' | 'done' | 'error', error, userCode, url, at }
-const signInWaiters = new Map(); // provider -> Set<{ resolve, reject }> (the CLI's /login waits for the browser)
-const oauthStatusAll = () => Object.fromEntries([...new Set([...Object.keys(settings.providerOAuth || {}), ...Object.keys(settings.oauthTokens || {})])]
-  .map((id) => [id, { ...providerOAuth.status(id), run: signInRuns.get(id) || null }]));
-function finishSignIn(id, err) {
-  const run = signInRuns.get(id); if (run) Object.assign(run, { status: err ? 'error' : 'done', error: err ? String(err.message || err) : '' });
-  for (const w of signInWaiters.get(id) || []) (err ? w.reject(err) : w.resolve());
-  signInWaiters.delete(id);
-}
-// Starts a sign-in: a device code to type at the provider's page, or the provider's page in the browser (PKCE) that
-// comes back to /oauth/provider-callback. onInfo shows the code or the link; wait: resolve once it is done.
-async function providerLogin(id, { onInfo = () => {}, signal, wait = true, open = true } = {}) {
-  if (!PROVIDER_MAP[id]) throw new Error(`Unknown provider “${id}”.`);
-  const r = await providerOAuth.start(id);
-  const run = { flow: r.flow, status: 'waiting', error: '', at: Date.now(), userCode: r.user_code || '', url: r.flow === 'device' ? r.verification_uri_complete || r.verification_uri : r.url };
-  signInRuns.set(id, run);
-  onInfo(run);
-  const done = new Promise((resolve, reject) => { const set = signInWaiters.get(id) || new Set(); set.add({ resolve, reject }); signInWaiters.set(id, set); });
-  done.catch(() => {});
-  if (r.flow === 'device') providerOAuth.pollDeviceFlow(r.sessionId, { signal }).then(() => finishSignIn(id), (e) => finishSignIn(id, e));
-  else if (open) openInUserBrowser(r.url);
-  if (!wait) return { ...run };
-  const limit = Number(process.env.COMEDY_OAUTH_WAIT_MS) || 5 * 60000;
-  let timer;
-  try { await Promise.race([done, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('The sign-in did not finish in time.')), limit); signal?.addEventListener('abort', () => rej(Object.assign(new Error('The sign-in was stopped.'), { name: 'AbortError' })), { once: true }); })]); }
-  finally { clearTimeout(timer); }
-  return providerOAuth.status(id);
-}
-// Observed in DeepSeek Harness: Bearer auth for OpenAI-style APIs, x-api-key + anthropic-version
-// for the Messages API, and an api-key header for Azure.
-function providerHeaders(p, key) {
-  const h = { 'content-type': 'application/json', ...(p.headers && typeof p.headers === 'object' ? p.headers : {}) };
-  if (p.wire === 'anthropic') {
-    h['anthropic-version'] = '2023-06-01';
-    if (key) { h['x-api-key'] = key; if (p.id !== 'anthropic') h.authorization = `Bearer ${key}`; }
-  } else if (key) {
-    if (p.auth === 'api-key') h['api-key'] = key; else h.authorization = `Bearer ${key}`;
-  }
-  if (p.id === 'openrouter') h['x-title'] = 'Comedy Harness';
-  return h;
-}
-const NON_CHAT_MODEL = /(embed|whisper|tts|transcri|dall-e|gpt-image|imagen|veo-|moderation|rerank|davinci|babbage|-audio|realtime|speech|guard|lyria|\baqa\b|-ocr|image-generation|flux|stable-diffusion|sdxl)/i;
-const firstNumber = (...xs) => { for (const x of xs) { const n = Number(x); if (Number.isFinite(n) && n > 0) return n; } return undefined; };
-async function discoverModels({ p, key, base, fetch: via }) {
-  if (p.discover === false) return [];
-  const url = p.wire === 'anthropic' ? `${base.replace(/\/v1$/, '')}/v1/models?limit=1000` : `${base}/models`;
-  const r = await (via || fetch)(url, { headers: providerHeaders(p, key), signal: AbortSignal.timeout(12000) });
-  const text = await r.text();
-  let body = null;
-  try { body = JSON.parse(text); } catch { /* not JSON */ }
-  if (!r.ok) {
-    const msg = body?.error?.message || body?.message || (typeof body?.error === 'string' ? body.error : '') || `HTTP ${r.status}`;
-    throw new Error(`${p.name}: ${String(msg).slice(0, 200)}`);
-  }
-  const models = body?.models;
-  const rows = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data
-    : Array.isArray(models) ? models : models && typeof models === 'object' ? Object.entries(models).map(([id, v]) => ({ id, ...v })) : null;
-  if (!rows) throw new Error(`${p.name} did not return a model list. Type model IDs in by hand.`);
-  const out = [];
-  for (const x of rows) {
-    let id = typeof x === 'string' ? x : x?.id || x?.name;
-    if (typeof id !== 'string' || !id) continue;
-    id = id.replace(/^models\//, '');
-    if (NON_CHAT_MODEL.test(id) || out.some((o) => o.id === id)) continue;
-    const label = x.display_name || x.displayName || (typeof x.name === 'string' && x.name !== id && !x.name.startsWith('models/') ? x.name : undefined);
-    const mods = x.architecture?.input_modalities || x.input_modalities;
-    const params = x.supported_parameters;
-    out.push({
-      id, name: label,
-      ctx: firstNumber(x.context_length, x.context_window, x.contextWindow, x.max_input_tokens, x.inputTokenLimit, x.limit?.context, x.top_provider?.context_length),
-      vision: Array.isArray(mods) ? mods.includes('image') : undefined,
-      tools: Array.isArray(params) ? params.includes('tools') : undefined,
-      think: Array.isArray(params) ? params.includes('reasoning') : undefined,
-    });
-    if (out.length >= 1000) break;
-  }
-  return out;
-}
+// cloud providers: where a call goes, sign-in, their models: lib/providercalls.js
+const {
+  cloudTarget, discoverModels, finishSignIn, oauthStatusAll, providerHeaders, providerLogin, signInRuns,
+} = createProviderCalls({ catalogModels, engineModels, engineTargets, extensions, getSettings: () => settings, openInUserBrowser, providerOAuth });
 
-// Local Ollama model management (shared by modelCatalog, /api/llm/ollama and the terminal CLI).
-function ollamaBaseUrl() {
-  return String(settings.ollamaUrl || 'http://127.0.0.1:11434').replace(/\/$/, '');
-}
-async function ollamaModels({ timeout = 4000 } = {}) {
-  const url = ollamaBaseUrl();
-  try {
-    const [tagsRes, psRes] = await Promise.all([
-      fetch(`${url}/api/tags`, { signal: AbortSignal.timeout(timeout) }),
-      fetch(`${url}/api/ps`, { signal: AbortSignal.timeout(Math.min(timeout, 2500)) }).catch(() => null),
-    ]);
-    if (!tagsRes.ok) throw new Error(`HTTP ${tagsRes.status}`);
-    const tags = await tagsRes.json();
-    const ps = psRes?.ok ? await psRes.json().catch(() => ({ models: [] })) : { models: [] };
-    const loadedMap = new Map();
-    for (const p of ps.models || []) {
-      if (p?.name) loadedMap.set(p.name, p);
-      if (p?.model) loadedMap.set(p.model, p);
-    }
-    const models = (tags.models || []).filter((x) => x?.name).map((x) => {
-      const run = loadedMap.get(x.name) || loadedMap.get(x.model) || null;
-      return {
-        name: x.name,
-        size: Number(x.size) || 0,
-        params: x.details?.parameter_size || '',
-        quant: x.details?.quantization_level || '',
-        family: x.details?.family || '',
-        loaded: Boolean(run),
-        sizeVram: Number(run?.size_vram) || 0,
-      };
-    }).sort((a, b) => a.name.localeCompare(b.name));
-    return { ok: true, url, models };
-  } catch (e) {
-    return { ok: false, url, error: String(e.cause?.code || e.message), models: [] };
-  }
-}
-async function ollamaPull(name, { onProgress, signal } = {}) {
-  const model = String(name || '').trim();
-  if (!model) throw new Error('Model name is required.');
-  const url = ollamaBaseUrl();
-  const watch = watchOllamaPull(model);
-  let status = 0;
-  try {
-    const res = await fetch(`${url}/api/pull`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model, stream: true }),
-      signal,
-    });
-    status = res.status;
-    if (!res.ok) {
-      const txt = await res.text().catch(() => '');
-      let msg = txt.trim();
-      try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
-      throw new Error(msg || `HTTP ${res.status}`);
-    }
-    const dec = new TextDecoder();
-    let buf = '';
-    const handleLine = (line) => {
-      const s = line.trim();
-      if (!s) return;
-      let j;
-      try { j = JSON.parse(s); } catch { return; }
-      if (j?.error) throw new Error(String(j.error));
-      onProgress?.(j);
-    };
-    if (res.body) {
-      for await (const chunk of res.body) {
-        watch.chunk(chunk);
-        buf += dec.decode(chunk, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, nl);
-          buf = buf.slice(nl + 1);
-          handleLine(line);
-        }
-      }
-      buf += dec.decode();
-      if (buf.trim()) handleLine(buf);
-    }
-    watch.end(null, status);
-    return { ok: true, model };
-  } catch (e) {
-    watch.end(signal?.aborted || e?.name === 'AbortError' ? 'stopped' : e, status);
-    throw e;
-  }
-}
-async function ollamaDelete(name) {
-  const model = String(name || '').trim();
-  if (!model) throw new Error('Model name is required.');
-  const res = await fetch(`${ollamaBaseUrl()}/api/delete`, {
-    method: 'DELETE',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model }),
-  });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    let msg = txt.trim();
-    try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
-    throw new Error(msg || `HTTP ${res.status}`);
-  }
-  return { ok: true, model };
-}
-async function ollamaUnload(name) {
-  const model = String(name || '').trim();
-  if (!model) throw new Error('Model name is required.');
-  const res = await fetch(`${ollamaBaseUrl()}/api/generate`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model, keep_alive: 0 }),
-  });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    let msg = txt.trim();
-    try { msg = JSON.parse(txt)?.error || msg; } catch { /* plain text */ }
-    throw new Error(msg || `HTTP ${res.status}`);
-  }
-  return { ok: true, model };
-}
+// Ollama's models: the list, getting, deleting and unloading one: lib/ollamacalls.js
+const { ollamaDelete, ollamaModels, ollamaPull, ollamaUnload } = createOllamaCalls({ getSettings: () => settings });
 
 // The models of the app’s menu, for the terminal and for code editors, moved out of server.js: lib/modelmenu.js
 const { modelCatalog } = createModelMenu({
@@ -4683,85 +3602,15 @@ const soundRoutes = hearingRoutes(DATA); // also keeps attached videos, for the 
 const videoRoutes = videoToolRoutes(); // the hidden video tools' frame compare (lib/videotools.js)
 // The setup guide and the uninstaller's start (lib/setup/index.js), inside the app.
 let handleSetup = null;
-// Open a folder or a file in an editor, or show it in the file manager (the project panel's Open in, /ide in the
-// terminal). COMEDY_NO_REVEAL=1 (tests) reports the choice without launching anything.
-async function openIde({ folder, target = 'auto', file, line, col, editor } = {}) {
-  const dry = process.env.COMEDY_NO_REVEAL === '1';
-  // The project panel's Open in: an editor from the ones found on this PC (editorTargets), by its id.
-  if (editor && typeof folder === 'string' && folder && fs.existsSync(folder)) {
-    const t = (await editorTargets()).find((x) => x.id === editor);
-    if (!t) return { error: 'That editor wasn’t found on this PC.' };
-    const dir = path.resolve(folder);
-    if (!t.cli) { if (!dry) revealLocal(dir, { isDir: true }); return { ok: true, launched: t.name, folder: dir }; }
-    if (dry) return { ok: true, launched: t.name, folder: dir };
-    const ok = await new Promise((resolve) => {
-      try {
-        // A .cmd runs only through cmd.exe: the whole line is quoted for it (paths with spaces, "Epik Project").
-        const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(t.cli);
-        const ch = viaShell ? spawn(`"${t.cli}" "${dir.replace(/"/g, '')}"`, { shell: true, detached: true, windowsHide: true, stdio: 'ignore' })
-          : spawn(t.cli, [dir], { detached: true, windowsHide: true, stdio: 'ignore' });
-        ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
-      } catch { resolve(false); }
-    });
-    if (ok && editor !== settings.openInEditor) { settings.openInEditor = editor; saveSettings().catch(() => {}); }
-    return ok ? { ok: true, launched: t.name, folder: dir } : { error: `${t.name} didn’t start.` };
-  }
-  // A file at a line (a file:line link in an answer, "Open in Editor"): VS Code or Antigravity with --goto, on every
-  // OS the same; with neither, the file is shown in its folder.
-  if (typeof file === 'string' && file && fs.existsSync(file) && fs.statSync(file).isFile()) {
-    const at = `${path.resolve(file)}${Number(line) > 0 ? `:${Math.floor(Number(line))}${Number(col) > 0 ? `:${Math.floor(Number(col))}` : ''}` : ''}`;
-    const editors = target === 'vscode' ? ['code'] : target === 'antigravity' ? ['antigravity'] : ['code', 'antigravity'];
-    if (dry) {
-      const found = editors.find((c) => !!findOnPath(c));
-      return { ok: true, launched: found || 'explorer', file: at };
-    }
-    const run = (cmd) => new Promise((resolve) => {
-      try {
-        // Windows: the editors are .cmd files, which Node runs only through cmd.exe, so the path is quoted for it
-        // (spaces and all: "Epik Project"); elsewhere it goes as one argument with no shell.
-        const win = process.platform === 'win32';
-        const ch = spawn(cmd, ['--goto', win ? `"${at.replace(/"/g, '')}"` : at], { detached: true, windowsHide: true, stdio: 'ignore', shell: win });
-        ch.on('error', () => resolve(false)); ch.unref(); setTimeout(() => resolve(true), 250);
-      } catch { resolve(false); }
-    });
-    for (const c of editors) if (await run(c)) return { ok: true, launched: c, file: at };
-    revealLocal(path.resolve(file));
-    return { ok: true, launched: 'explorer', file: at };
-  }
-  // The Comedy Harness folder (lib/workfolders.js) is made the first time Settings opens it.
-  if (!dry && target === 'explorer' && typeof folder === 'string' && folder && path.resolve(folder) === path.resolve(outputRoot())) { try { fs.mkdirSync(outputRoot(), { recursive: true }); } catch { /* opens the fallback below */ } }
-  const dir = folder && fs.existsSync(folder) ? path.resolve(folder) : resolveIn(settings.defaultWorkspace, '.');
-  const candidates = target === 'explorer' ? [] : target === 'vscode' ? ['code']
-    : target === 'antigravity' ? ['antigravity', 'agy']
-    : ['antigravity', 'agy', 'code'];
-  if (dry) {
-    const found = candidates.find((c) => !!findOnPath(c));
-    return { ok: true, launched: found || 'explorer', folder: dir };
-  }
-  const trySpawn = (cmd, args) => new Promise((resolve) => {
-    try {
-      const ch = spawn(cmd, args, { detached: true, windowsHide: true, stdio: 'ignore', shell: process.platform === 'win32' });
-      ch.on('error', () => resolve(false));
-      ch.unref();
-      setTimeout(() => resolve(true), 200);
-    } catch { resolve(false); }
-  });
-  if (target === 'explorer') {
-    if (process.platform === 'win32') revealLocal(dir);
-    else if (process.platform === 'darwin') await trySpawn('open', [dir]);
-    else await trySpawn('xdg-open', [dir]);
-    return { ok: true, launched: 'explorer', folder: dir };
-  }
-  for (const c of candidates) {
-    // (through cmd.exe on Windows, so a folder with a space, "Epik Project", is quoted to stay one argument)
-    if (await trySpawn(c, [process.platform === 'win32' ? `"${dir.replace(/"/g, '')}"` : dir])) return { ok: true, launched: c, folder: dir };
-  }
-  if (process.platform === 'win32') revealLocal(dir);
-  return { ok: true, launched: 'explorer', folder: dir };
-}
 let handleGitRoutes = null;
 let handleEnvironmentRoutes = null;
 let handleObsidianRoutes = null;
+let handleProjectRoutes = null;
+let handleUpkeepRoutes = null;
+let handleRunningRoutes = null;
+let handleChatRoutes = null;
+let handleAddonRoutes = null;
+let handleFileRoutes = null;
 async function handleApi(req, res, url) {
   if (url.pathname.startsWith('/api/setup/')) {
     if (url.pathname === '/api/setup/first' && req.method === 'GET') return send(res, 200, { show: FIRST_RUN && !setupRecord(DATA).seen, desktop: !!process.env.COMEDY_EMBEDDED, packaged: /\.asar([\\/]|$)/i.test(ROOT) });
@@ -4781,6 +3630,10 @@ async function handleApi(req, res, url) {
   if (await soundRoutes(req, res, url)) return; // attached sounds (and videos) kept for listen_to_sound and the video tools (lib/hearing.js)
   if (await videoRoutes(req, res, url)) return; // diff_frames' compare (lib/videotools.js)
   if (await handleRuntimeRoutes(req, res, url) !== false) return; // the server runtime: turns, replies, tool runs (lib/routes/runtime.js)
+  const {
+    createPhoneRoutes, createModelRoutes, createTurnRoutes, createGitRoutes, createEnvironmentRoutes, createObsidianRoutes,
+    createFileRoutes, createAddonRoutes, createChatRoutes, createRunningRoutes, createUpkeepRoutes, createProjectRoutes,
+  } = await loadRoutes();
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
   handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles, stopServer, forget: (at) => engineKeeper.forget(at), childOf: (at) => engineKeeper.childOf(at) }, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
@@ -4793,13 +3646,51 @@ async function handleApi(req, res, url) {
   if (await handleEnvironmentRoutes(req, res, url) !== false) return; // Environments and preview dev-server routes (lib/routes/environments.js)
   handleObsidianRoutes ||= createObsidianRoutes({ dataDir: DATA, send, readBody, resolveIn, isFullPath, NO_FOLDER, projectOf, vaultFor, allVaults, withDownload, mediaKnown });
   if (await handleObsidianRoutes(req, res, url) !== false) return; // Obsidian, studio, media file and scratchpad routes (lib/routes/obsidian.js)
+  handleFileRoutes ||= createFileRoutes({
+    artifactUrl, blockedAddress, discoverCustomizations, fileIndex, findImages, getSettings: () => settings,
+    instructionsFor, isFullPath, linkIsReal, localWs, mcpAppCsp, namedFiles, namedFilesNote, newProjectFolder,
+    NO_FOLDER, pickFolder, previewUrlFor, projectDocsFor, readBody, resolveIn, revealPath, ROOT, send, serverLlm,
+    webPolicy,
+  });
+  if (await handleFileRoutes(req, res, url) !== false) return; // files and folders, previews, artifacts and pictures (lib/routes/files.js)
+  handleAddonRoutes ||= createAddonRoutes({
+    answerElicitation, blockedAddress, dataDir: DATA, discoverCustomizations, extensions, getSettings: () => settings,
+    hooksOf, listMods, localRules, managedPolicy, matchGuides, mcpConfigFromArgs, mcpOAuth, mcpToolList,
+    pendingElicitations, pluginConfig, pluginReg, pluginsChanged, readBody, resolveIn, saveSettings, send,
+    skillListCache, stagedPlugins, takeChannelNotes, tools, unreadableKeys,
+  });
+  if (await handleAddonRoutes(req, res, url) !== false) return; // customizations, plugins, mods, hooks and MCP servers (lib/routes/addons.js)
+  handleChatRoutes ||= createChatRoutes({
+    allSessions, applyTidy, approvals, chatInsights, cleanDiagrams, cleanTags, deleteSession, exportBundle,
+    exportResponse, findChatNotes, foldCommandChanges, getSettings: () => settings, ID_RE, importBundle, readBody,
+    readChatMessages, readSession, resolveIn, restoreSession, scratchDirFor, searchSessions, send, setSessionArchived,
+    snapshotsOn, summarize, tidyMemories, trash, trashSession, writeSession,
+  });
+  if (await handleChatRoutes(req, res, url) !== false) return; // the saved chats: lists, trash, drafts, checkpoints, search, export, notes (lib/routes/chats.js)
+  handleRunningRoutes ||= createRunningRoutes({
+    agentsFor, APP_LAUNCH, automationsView, backgroundTasks, browserInteract, browserView, cleanTurn, cliEnv,
+    commandPolicy, computerUse, dataDir: DATA, getBrowserState, getComputerP: () => computerP, getPORT: () => PORT,
+    getSettings: () => settings, isDownloadCommand, lastModelRef, PERMISSION_PRESETS, readBody, resolveIn, ROOT,
+    runAutomationNow, runManageTask, running, sanitizeTask, saveSettings, send, sleeper, sshAskpass, syncWakeTask,
+    terminals, userBrowser,
+  });
+  if (await handleRunningRoutes(req, res, url) !== false) return; // what runs beside a chat: tasks, timers, terminals, browsers, helpers, automations (lib/routes/running.js)
+  handleUpkeepRoutes ||= createUpkeepRoutes({
+    codeToolsAutoOn, confirmReleaseUpdate, dataDir: DATA, getSettings: () => settings, getWorkspaceTrust, ideAgentSpec,
+    ideList, ideSelfTest, localWs, netWatch, readBody, reaToolList, resolveIn, revealPath, runSelfUpdate,
+    sandboxSelfTest, saveSettings, selfUpdateState, send, setUpWorkFolders, setWorkspaceTrust, sharedFoldersMine,
+    supportBundle, trustStore, updateAll, updatePlan,
+  });
+  if (await handleUpkeepRoutes(req, res, url) !== false) return; // updates, downloads, IDEs, trust, the sandbox, code tools (lib/routes/upkeep.js)
+  handleProjectRoutes ||= createProjectRoutes({ codeHost, editorTargets, getSettings: () => settings, openIde, readBody, resolveIn, saveSettings, send });
+  if (await handleProjectRoutes(req, res, url) !== false) return; // the project panel, editors, a chat's folder and branch (lib/routes/project.js)
 
   if (p === '/api/info' && m === 'GET') {
     return send(res, 200, {
       version: APP_VERSION,
       platform: process.platform,
       host: hostLabel(), // this PC's name (the project panel's Run on row)
-      pc: pcTools(), // node, npm, git, python, pwsh on this PC (lib/shellfix.js), for the prompt
+      pc: url.searchParams.get('pc') === '0' ? pcToolsNow() : await answered(pcTools), // node, npm, git, python, pwsh on this PC (lib/shellfix.js), for the prompt; pc=0: without waiting for them
       home: os.homedir(),
       hostname: os.hostname(),
       dataDir: DATA,
@@ -5001,393 +3892,10 @@ async function handleApi(req, res, url) {
     }
   }
 
-  // ---- Open IDE / Explorer & Workspace Checkout Mode
-  if (p === '/api/open-ide' && m === 'POST') {
-    const result = await openIde(await readBody(req));
-    return send(res, 200, result);
-  }
-
-  // ---- The project panel at the top of the Tasks tab (lib/projectpanel.js, public/projectpanel.js)
-  // Where the project's repository is hosted, for the Git tools a chat is given (public/toolchoice.js).
-  if (p === '/api/git/host' && m === 'GET') return send(res, 200, { host: await codeHost(url.searchParams.get('workspace') || '') });
-  if (p === '/api/project/panel' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    const out = { host: hostLabel(), platform: process.platform, environments: (settings.environments || []).map((e) => ({ id: e.id, name: e.name, type: e.type, workspace: e.workspace, pinned: !!e.pinned })) };
-    if (!ws || /^(ssh|wsl):/i.test(ws)) return send(res, 200, { ...out, remote: !!ws });
-    try {
-      const cwd = resolveIn(ws, '.');
-      if (!fs.existsSync(cwd)) return send(res, 200, { ...out, missing: true });
-      const root = await projectRoot(cwd);
-      const st = await gitx.status(cwd);
-      const base = { ...out, folder: cwd, root, scripts: (settings.projectScripts || {})[projectKey(root)] || [], fileScripts: fileScripts(cwd), isRepo: !!st.isRepo };
-      if (!st.isRepo) return send(res, 200, base);
-      const [ch, gh, origin] = await Promise.all([branchChanges(cwd), gitx.githubRepo(cwd), gitx.remoteUrl(cwd)]);
-      return send(res, 200, {
-        ...base, branch: st.branch || '', upstream: st.upstream || '', ahead: st.ahead || 0, behind: st.behind || 0, dirty: st.files.length,
-        defaultBranch: ch.def || '', aheadOfDefault: ch.base ? await aheadOf(cwd, ch.base) : 0, hasOrigin: !!origin, github: gh,
-        changes: { base: ch.base, add: ch.add, del: ch.del, count: ch.files.length, files: ch.files.slice(0, 14) },
-      });
-    } catch (e) { return send(res, 200, { ...out, error: e.message }); }
-  }
-  if (p === '/api/project/changes' && m === 'GET') {
-    try { return send(res, 200, await branchChanges(resolveIn(url.searchParams.get('workspace') || '', '.'))); }
-    catch (e) { return send(res, 200, { error: e.message, files: [] }); }
-  }
-  if (p === '/api/project/changes/diff' && m === 'GET') {
-    try { return send(res, 200, await branchFileDiff(resolveIn(url.searchParams.get('workspace') || '', '.'), url.searchParams.get('file') || '', { untracked: url.searchParams.get('untracked') === '1' })); }
-    catch (e) { return send(res, 200, { error: e.message, hunks: [] }); }
-  }
-  if (p === '/api/project/scripts' && m === 'POST') {
-    const b = await readBody(req);
-    try {
-      const root = await projectRoot(resolveIn(b.workspace || '', '.'));
-      const list = normalizeScripts(b.scripts);
-      const all = { ...(settings.projectScripts || {}) };
-      if (list.length) all[projectKey(root)] = list; else delete all[projectKey(root)];
-      settings.projectScripts = all;
-      await saveSettings();
-      return send(res, 200, { ok: true, scripts: list });
-    } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/project/editors' && m === 'GET') {
-    const list = await editorTargets(url.searchParams.get('force') === '1');
-    return send(res, 200, { editors: list.map(({ id, name }) => ({ id, name })), preferred: settings.openInEditor || '' });
-  }
-
-  if (p === '/api/workspace/checkout' && m === 'POST') {
-    const { workspace, mode = 'local', branchName } = await readBody(req);
-    const ws = resolveIn(workspace, '.');
-    if (mode === 'local') return send(res, 200, { ok: true, mode: 'local', workspace: ws });
-    const runGit = (args, cwd) => new Promise((resolve) => {
-      const ch = spawn('git', args, { cwd, windowsHide: true });
-      let out = '';
-      ch.stdout.on('data', (d) => { out += d; });
-      ch.stderr.on('data', (d) => { out += d; });
-      ch.on('error', (e) => resolve({ code: 1, out: e.message }));
-      ch.on('close', (code) => resolve({ code, out: out.trim() }));
-    });
-    const check = await runGit(['rev-parse', '--is-inside-work-tree'], ws);
-    if (check.code !== 0) {
-      return send(res, 400, { error: 'Not a git repository. Worktree/Branch checkout modes require a Git repo.' });
-    }
-    const safeBranch = (branchName || `comedy-${Date.now().toString(36)}`).replace(/[^A-Za-z0-9/_-]/g, '-');
-    const dirty = (await dirtyFiles(ws)).length;
-    if (mode === 'worktree') {
-      const wtDir = path.join(os.tmpdir(), 'comedy-worktrees', `${path.basename(ws)}-${safeBranch.replace(/\//g, '-')}`);
-      await fsp.mkdir(path.dirname(wtDir), { recursive: true });
-      const r = await runGit(['worktree', 'add', '-b', safeBranch, wtDir], ws);
-      if (r.code !== 0) return send(res, 400, { error: r.out || 'git worktree add failed' });
-      const included = await copyWorktreeIncludes(await repoRoot(ws), wtDir).catch(() => []); // .worktreeinclude (lib/worktrees.js)
-      return send(res, 200, { ok: true, mode: 'worktree', branch: safeBranch, workspace: wtDir, dirty, included });
-    }
-    if (mode === 'branch') {
-      const r = await runGit(['checkout', '-b', safeBranch], ws);
-      if (r.code !== 0) return send(res, 400, { error: r.out || 'git checkout -b failed' });
-      return send(res, 200, { ok: true, mode: 'branch', branch: safeBranch, workspace: ws });
-    }
-    return send(res, 400, { error: `Unknown checkout mode: ${mode}` });
-  }
-
-  // ---- Customizations (Skills, Rules, MCP, REA)
-  if (p === '/api/customizations' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || settings.defaultWorkspace;
-    return send(res, 200, discoverCustomizations(ws));
-  }
-  if (p === '/api/customizations' && m === 'POST') {
-    const body = await readBody(req);
-    const cust = (settings.customizations ||= { disabledSkills: [], customRules: [], mcpServers: [] });
-    if (body.action === 'skill_override' && body.name) { // Customizations → Skills → Adjust (null removes the override)
-      const all = { ...(cust.skillOverrides || {}) };
-      const o = body.override;
-      if (o && typeof o === 'object') all[String(body.name)] = { ...(typeof o.description === 'string' ? { description: o.description.slice(0, 1024) } : {}), ...(typeof o.autoinvoke === 'boolean' ? { autoinvoke: o.autoinvoke } : {}), ...(typeof o.model === 'string' ? { model: o.model.slice(0, 200) } : {}), ...(['off', 'on', 'low', 'medium', 'high'].includes(o.effort) ? { effort: o.effort } : {}) };
-      else delete all[String(body.name)];
-      cust.skillOverrides = all;
-      skillListCache.clear();
-      await saveSettings();
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'toggle_skill' && body.name) {
-      const set = new Set(cust.disabledSkills || []);
-      if (body.enabled) set.delete(body.name); else set.add(body.name);
-      cust.disabledSkills = [...set];
-      await saveSettings();
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'save_rule') {
-      const rules = [...(cust.customRules || [])];
-      if (body.id) {
-        const idx = rules.findIndex((r) => r.id === body.id);
-        if (idx >= 0) rules[idx] = { ...rules[idx], name: body.name || rules[idx].name, content: body.content ?? rules[idx].content, enabled: body.enabled ?? rules[idx].enabled };
-      } else {
-        rules.push({ id: `rule_${crypto.randomBytes(4).toString('hex')}`, name: body.name || 'Custom rule', content: body.content || '', enabled: true, scope: body.scope || 'global' });
-      }
-      cust.customRules = rules;
-      await saveSettings();
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'delete_rule' && body.id) {
-      cust.customRules = (cust.customRules || []).filter((r) => r.id !== body.id);
-      await saveSettings();
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'save_workspace_rule' && body.workspace) {
-      const ws = resolveIn(body.workspace, '.');
-      const file = path.join(ws, body.fileName === 'AGENTS.md' ? 'AGENTS.md' : 'COMEDY.md');
-      await fsp.writeFile(file, String(body.content || ''), 'utf8');
-      return send(res, 200, discoverCustomizations(ws));
-    }
-    if (body.action === 'save_mcp' && body.name) {
-      for (const p of [...unreadableKeys.keys()]) if (p.startsWith(`mcp/${body.name}/`)) unreadableKeys.delete(p);
-      // Variables and headers are never sent to the page, so a save without them keeps the ones already there.
-      const old = (cust.mcpServers || []).find((x) => x.name === body.name);
-      const list = [...(cust.mcpServers || [])].filter((x) => x !== old);
-      if (old) stopMcp(old.name);
-      if (!body.remove) {
-        const cfg = mcpConfigFromArgs(body);
-        if (!cfg.env && old?.env && body.env === undefined) cfg.env = old.env;
-        if (!cfg.headers && old?.headers && body.headers === undefined) cfg.headers = old.headers;
-        list.push({ name: String(body.name).trim(), ...cfg, disabled: !!body.disabled, ...(old?.addedBy ? { addedBy: old.addedBy } : {}) });
-      }
-      cust.mcpServers = list;
-      await saveSettings();
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'toggle_mcp' && body.name) { // on / off for a server added here
-      const c = (cust.mcpServers || []).find((x) => x.name === body.name);
-      if (c) { c.disabled = !body.enabled; if (c.disabled) stopMcp(c.name); }
-      await saveSettings();
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'trust_hooks' && body.key) { // allow (or stop allowing) a project's .comedy/hooks.json, as it is now
-      const known = hooksOf(body.workspace || '').find((h) => h.key === body.key && h.source === 'project');
-      const set = new Set(cust.hooksTrusted || []);
-      if (body.trust && known) set.add(known.key); else set.delete(body.key);
-      cust.hooksTrusted = [...set];
-      await saveSettings();
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'trust_mcp' && body.name) { // allow (or stop allowing) a project's .mcp.json server
-      const st = listMcpServers(settings, body.workspace || '').find((x) => x.name === body.name);
-      if (st && st.source !== 'comedy') {
-        const set = new Set(cust.mcpTrusted || []);
-        if (body.trust) set.add(st.key); else { set.delete(st.key); stopMcp(st.name); }
-        cust.mcpTrusted = [...set];
-        await saveSettings();
-      }
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    if (body.action === 'create_md_skill') {
-      await tools.create_skill(body, body.workspace);
-      return send(res, 200, discoverCustomizations(body.workspace));
-    }
-    return send(res, 400, { error: 'Unknown customizations action' });
-  }
-
-  // ---- Update button (lib/selfupdate.js) and the offline notice (lib/netcheck.js, public/offline.js)
-  if (p === '/api/self-update' && m === 'GET') {
-    try { return send(res, 200, await selfUpdateState({ force: url.searchParams.get('force') === '1' })); }
-    catch (e) { return send(res, 200, { state: 'unknown', error: e.message }); }
-  }
-  if (p === '/api/self-update/run' && m === 'POST') {
-    try { return send(res, 200, await runSelfUpdate()); }
-    catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/self-update/plan' && m === 'GET') {
-    try {
-      const st = await selfUpdateState({ force: url.searchParams.get('force') === '1' });
-      return send(res, 200, { ok: true, mode: st.mode || 'source', state: st.state, plan: st.plan || null, blocker: st.blocker || '', blockerText: st.blockerText || '', remote: st.remote || null });
-    } catch (e) { return send(res, 200, { ok: false, error: e.message }); }
-  }
-  if (p === '/api/self-update/confirm' && m === 'POST') {
-    const b = await readBody(req);
-    try { return send(res, 200, await confirmReleaseUpdate({ confirm: b.confirm === true, tag: String(b.tag || ''), installDir: String(b.installDir || '') })); }
-    catch (e) { return send(res, 400, { ok: false, error: e.message }); }
-  }
-  // ---- Workspace trust (Step 38, lib/trust.js) & OS keyring status (lib/secrets.js)
-  if (p === '/api/trust' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    if (!ws) return send(res, 200, { folders: trustStore.list() });
-    return send(res, 200, { ...getWorkspaceTrust(ws), folders: trustStore.list() });
-  }
-  if (p === '/api/trust' && m === 'POST') {
-    const b = await readBody(req);
-    if (!b.workspace) return send(res, 400, { error: 'workspace is required' });
-    try {
-      const nextState = b.action === 'revoke' ? 'untrusted' : String(b.state || 'trusted');
-      const r = setWorkspaceTrust(b.workspace, nextState, { persistRestricted: b.persist !== false });
-      return send(res, 200, { ok: true, ...r });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/keyring/status' && m === 'GET') {
-    return send(res, 200, keyringStatus());
-  }
-  if (p === '/api/ffmpeg' && m === 'GET') return send(res, 200, { ready: !!findFfmpeg(), megabytes: ffmpegMegabytes() }); // (the approval card of edit_media says so when it has to be downloaded)
-  if (p === '/api/net' && m === 'GET') {
-    return send(res, 200, await netWatch.get(url.searchParams.get('force') === '1'));
-  }
-  // ---- IDE Connection (ACP): the IDEs found, connect / disconnect one, the ACP Client extension, the self-test
-  if (p === '/api/ide' && m === 'GET') {
-    try { return send(res, 200, await ideList()); } catch (e) { return send(res, 200, { error: e.message, targets: [] }); }
-  }
-  if (p === '/api/ide/connect' && m === 'POST') {
-    const b = await readBody(req);
-    try {
-      const spec = ideAgentSpec();
-      if (spec.error) return send(res, 200, { error: spec.error });
-      const t = (await detectIdes({ agent: spec })).find((x) => x.id === b.id && x.detected);
-      if (!t) return send(res, 200, { error: 'That IDE wasn’t found on this PC.' });
-      const r = b.remove ? await unregisterIde(t, spec) : await registerIde(t, spec);
-      return send(res, 200, { ...r, ...(await ideList()) });
-    } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/ide/extension' && m === 'POST') {
-    // A download (the ACP Client extension from the editor's marketplace, or Obsidian's Agent Client plugin from
-    // GitHub): the page asks first, every time. Then it connects, and answers with the fresh list.
-    const b = await readBody(req);
-    try {
-      const spec = ideAgentSpec();
-      const t = spec.error ? null : (await detectIdes({ agent: spec })).find((x) => x.id === b.id && x.detected);
-      if (t?.family === 'obsidian') {
-        const inst = await withDownload({ name: 'Agent Client (Obsidian)', kind: 'ide', from: 'github.com', step: 'install' }, async (d) => {
-          const x = await installObsidianPlugin(t);
-          if (!x.ok) d.fail(x.message);
-          return x;
-        });
-        if (!inst.ok) return send(res, 200, { error: inst.message });
-        const t2 = (await detectIdes({ agent: spec })).find((x) => x.id === b.id);
-        const reg = t2 ? await registerIde(t2, spec) : null;
-        if (reg && !reg.ok) return send(res, 200, { error: reg.message });
-        return send(res, 200, { ok: true, registered: reg, restrictedMode: inst.restrictedMode, version: inst.version, ...(await ideList()) });
-      }
-      const cmd = extensionInstallCommand(t);
-      if (!cmd) return send(res, 200, { error: 'This editor’s command line wasn’t found, so the extension can’t be installed from here. Install “ACP Client” from its Extensions view.' });
-      const r = await new Promise((resolve) => {
-        const useShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(cmd.command);
-        const child = useShell
-          ? spawn(`"${cmd.command}" ${cmd.args.join(' ')}`, { shell: true, windowsHide: true, stdio: 'ignore' })
-          : spawn(cmd.command, cmd.args, { windowsHide: true, stdio: 'ignore' });
-        const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } resolve(-1); }, 120000);
-        child.on('error', () => { clearTimeout(timer); resolve(-1); });
-        child.on('exit', (code) => { clearTimeout(timer); resolve(code); });
-      });
-      if (r !== 0) return send(res, 200, { error: 'The extension didn’t install. Try it from the editor’s Extensions view (search “ACP Client”).' });
-      const t2 = (await detectIdes({ agent: spec })).find((x) => x.id === b.id);
-      const reg = t2 ? await registerIde(t2, spec) : null;
-      return send(res, 200, { ok: true, registered: reg, ...(await ideList()) });
-    } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/ide/test' && m === 'POST') return send(res, 200, await ideSelfTest());
-
   // ---- Setup & Environment Diagnostics (/doctor)
   if (p === '/api/doctor' && m === 'GET') {
     try { return send(res, 200, await setupCheck(url.searchParams.get('workspace') || '')); }
     catch (e) { return send(res, 500, { error: e.message }); }
-  }
-  if (p === '/api/git-status' && m === 'GET') {
-    const ws = resolveIn(url.searchParams.get('workspace') || settings.defaultWorkspace, '.');
-    const out = await new Promise((resolve) => {
-      const ch = spawn('git', ['status', '--porcelain'], { cwd: ws, windowsHide: true });
-      let s = '';
-      ch.stdout.on('data', (d) => { s += d; });
-      ch.stderr.on('data', (d) => { s += d; });
-      ch.on('error', () => resolve(null));
-      ch.on('close', (code) => resolve({ code, s }));
-    });
-    if (!out || out.code !== 0) return send(res, 200, { isRepo: false, files: [] });
-    const files = out.s.split(/\r?\n/).filter(Boolean).map((line) => ({
-      code: line.slice(0, 2).trim() || 'M',
-      path: line.slice(3).trim(),
-    }));
-    return send(res, 200, { isRepo: true, workspace: ws, files });
-  }
-
-  // ---- Background Tasks API
-  if (p === '/api/tasks' && m === 'GET') {
-    return send(res, 200, { tasks: [...backgroundTasks.values()].sort((a, b) => b.createdAt - a.createdAt).map(sanitizeTask) });
-  }
-  if (p === '/api/tasks' && m === 'POST') {
-    const body = await readBody(req);
-    if (body.action === 'start' && isDownloadCommand(body.command, body.workspace || body.cwd) && settings.permissions?.askBeforeDownload !== false && !body.confirmed) {
-      return send(res, 403, { error: 'Download detected: user confirmation is required before downloading.' });
-    }
-    // The same rules as manage_task: the denylist, the Sandbox preset and the honest-work checks (lib/guard.js).
-    if (body.action === 'start' && body.command) {
-      const why = commandPolicy(body.command, body.workspace, { preset: body.preset, sessionId: body.sessionId })
-        || commandProblem({ id: body.sessionId, ws: body.workspace, turn: cleanTurn(body.turn), command: body.command });
-      if (why) return send(res, 403, { error: why });
-    }
-    try {
-      const r = await runManageTask(body, body.workspace, body.sessionId);
-      return send(res, 200, { ok: true, output: r.text, ...(r.meta || {}) });
-    } catch (e) {
-      return send(res, 400, { error: e.message });
-    }
-  }
-
-  // ---- Sleep timers (sleep_timer, lib/sleeper.js): the sleeping timers of a chat, so the page can draw a countdown
-  // also after a reload; wake when the user sends a message or presses Wake now.
-  if (p === '/api/sleep' && m === 'GET') {
-    return send(res, 200, { timers: sleeper.list(url.searchParams.get('sessionId') || '') });
-  }
-  if (p === '/api/sleep/wake' && m === 'POST') {
-    const body = await readBody(req);
-    if (!body.sessionId) return send(res, 400, { error: 'sessionId is required' });
-    return send(res, 200, { ok: true, woken: sleeper.wake(String(body.sessionId), body.id ? String(body.id) : '', String(body.why || 'user')) });
-  }
-
-  // ---- Interactive Browser API
-  if (p === '/api/browser' && m === 'GET') {
-    const sid = url.searchParams.get('sessionId') || 'default';
-    const st = getBrowserState(sid);
-    return send(res, 200, browserView(st));
-  }
-  if (p === '/api/browser' && m === 'POST') {
-    const body = await readBody(req);
-    try {
-      const resData = await browserInteract(body, body.sessionId || 'default');
-      return send(res, 200, { ok: true, output: resData.text, state: resData.state });
-    } catch (e) {
-      return send(res, 400, { error: e.message });
-    }
-  }
-
-  // ---- Live browser pane (the new engine): state, the pane's own commands, a live picture, and live input.
-  if (p === '/api/browser/state' && m === 'GET') {
-    const chat = url.searchParams.get('chat') || url.searchParams.get('sessionId') || 'default';
-    if (global.electronBrowser?.available?.()) return send(res, 200, { ...global.electronBrowser.state(chat), available: true });
-    return send(res, 200, { chatId: chat, active: '', tabs: [], available: false, legacy: browserView(getBrowserState(chat)) });
-  }
-  if (p === '/api/browser/cmd' && m === 'POST') {
-    const body = await readBody(req);
-    const chat = String(body.chat || body.sessionId || 'default');
-    if (!global.electronBrowser?.available?.()) return send(res, 501, { error: 'The live browser needs the desktop app, or Edge/Chrome/Chromium on this PC.' });
-    try {
-      const r = await global.electronBrowser.op(chat, String(body.op || ''), body.args || {}, { by: 'user' });
-      return send(res, 200, r);
-    } catch (e) {
-      return send(res, 400, { error: e.message });
-    }
-  }
-  if (p === '/api/browser/frame' && m === 'GET') {
-    const chat = url.searchParams.get('chat') || url.searchParams.get('sessionId') || 'default';
-    const tab = url.searchParams.get('tab') || '';
-    if (!global.electronBrowser?.available?.()) return send(res, 501, { error: 'The live picture needs the desktop app, or Edge/Chrome/Chromium on this PC.' });
-    try {
-      const jpeg = await global.electronBrowser.frame(chat, tab, { width: Number(url.searchParams.get('w')) || 1280 });
-      return send(res, 200, jpeg, { 'content-type': 'image/jpeg' });
-    } catch (e) {
-      return send(res, 400, { error: e.message });
-    }
-  }
-  if (p === '/api/browser/input' && m === 'POST') {
-    const body = await readBody(req);
-    if (!global.electronBrowser?.input) return send(res, 501, { error: 'Live input needs the desktop app, or Edge/Chrome/Chromium on this PC.' });
-    try {
-      const r = await global.electronBrowser.input(String(body.chat || 'default'), String(body.tab || ''), body);
-      return send(res, 200, r);
-    } catch (e) {
-      return send(res, 400, { error: e.message });
-    }
   }
 
   // Custom modes (lib/modes.js): the built-in five plus .comedy/modes/*.md (the project's and ~/.comedy's).
@@ -5399,115 +3907,6 @@ async function handleApi(req, res, url) {
     return send(res, 200, await spendToday({ exclude: url.searchParams.get('exclude') || '' }));
   }
 
-  if (p === '/api/sessions' && m === 'GET') {
-    // archived=1: only archived chats; archived=0: only active ones. Default: both, with their archived flag —
-    // the page filters the sidebar itself (its export picker and folder lists use the same list).
-    const arch = url.searchParams.get('archived');
-    const list = (await allSessions()).filter((s) => (arch === '1' ? !!s.archived : arch === '0' ? !s.archived : true)).map(summarize).sort((a, b) => b.updated - a.updated);
-    return send(res, 200, list);
-  }
-  // Tags and archive (Step 12.3): set one chat's tags / archived flag, or act on many at once. Registered before
-  // the /api/sessions/:id match below, which would otherwise read "tag", "archive" and "bulk" as chat ids.
-  if (p === '/api/sessions/tag' && m === 'POST') {
-    const { id, tags } = await readBody(req);
-    if (!ID_RE.test(String(id || ''))) return send(res, 400, { error: 'bad id' });
-    const s = await readSession(id);
-    if (!s) return send(res, 404, { error: 'not found' });
-    s.tags = cleanTags(tags);
-    await writeSession(s);
-    return send(res, 200, { ok: true, tags: s.tags });
-  }
-  if (p === '/api/sessions/archive' && m === 'POST') {
-    const { id, archived } = await readBody(req);
-    if (!ID_RE.test(String(id || ''))) return send(res, 400, { error: 'bad id' });
-    const out = await setSessionArchived(id, archived);
-    if (!out) return send(res, 404, { error: 'not found' });
-    return send(res, 200, { ok: true, archived: out.archived });
-  }
-  if (p === '/api/sessions/bulk' && m === 'POST') {
-    const { ids, action, tag } = await readBody(req);
-    const list = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 500);
-    if (!list.length) return send(res, 400, { error: 'ids array is required' });
-    if (!['archive', 'unarchive', 'delete', 'export', 'tag', 'untag'].includes(action)) return send(res, 400, { error: 'action must be archive, unarchive, delete, export, tag or untag' });
-    if (action === 'tag' && !String(tag || '').trim()) return send(res, 400, { error: 'tag is required for the tag action' });
-    if (action === 'untag' && tag != null && !String(tag).trim()) return send(res, 400, { error: 'tag is empty: name the tag to remove, or leave it out to remove them all' });
-    if (action === 'export') {
-      const sessions = (await allSessions()).filter((s) => list.includes(s.id));
-      const stamp = new Date().toISOString().slice(0, 10);
-      return send(res, 200, exportBundle(sessions), { 'content-disposition': `attachment; filename="comedy-harness-export-${stamp}.json"` });
-    }
-    const results = [];
-    for (const id of list) {
-      try {
-        if (action === 'delete') { await deleteSession(id); results.push({ id, ok: true }); continue; }
-        const s = await readSession(id);
-        if (!s) { results.push({ id, ok: false, error: 'not found' }); continue; }
-        if (action === 'tag') s.tags = cleanTags([...(s.tags || []), String(tag)]);
-        else if (action === 'untag') s.tags = tag ? (s.tags || []).filter((x) => String(x).toLowerCase() !== String(tag).trim().replace(/^#/, '').toLowerCase()) : []; // no tag named: all of them
-        else s.archived = action === 'archive';
-        await writeSession(s);
-        results.push({ id, ok: true, ...(['tag', 'untag'].includes(action) ? { tags: s.tags } : { archived: s.archived }) });
-      } catch (e) { results.push({ id, ok: false, error: e.message }); }
-    }
-    return send(res, 200, { ok: results.every((r) => r.ok), action, results });
-  }
-  // ---- Recently Deleted (lib/trash.js)
-  if (p === '/api/trash' && m === 'GET') return send(res, 200, { chats: await trash.list() });
-  if (p === '/api/trash' && m === 'POST') { // action: put (the app's Delete), restore, or delete (for good, now); ids, or all: true
-    const { ids, action, all } = await readBody(req);
-    if (!['put', 'restore', 'delete'].includes(action)) return send(res, 400, { error: 'action must be put, restore or delete' });
-    const list = all === true && action !== 'put' ? await trash.ids() : [...new Set((Array.isArray(ids) ? ids : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 5000);
-    const results = [];
-    for (const id of list) {
-      try {
-        if (action === 'put') { const ok = await trashSession(id); results.push({ id, ok, ...(ok ? {} : { error: 'not found' }) }); } else if (action === 'restore') { results.push({ id, ok: true, chat: summarize(await restoreSession(id)) }); } else { await trash.remove(id); results.push({ id, ok: true }); }
-      } catch (e) { results.push({ id, ok: false, error: e.message }); }
-    }
-    return send(res, 200, { ok: results.every((r) => r.ok), results });
-  }
-  // ---- Drafts (lib/drafts.js): what is typed, attached, quoted and queued in each chat's message box, kept on disk
-  // so it survives closing the app, a crash or a restart. A PUT without attachments keeps the ones saved before.
-  if (p === '/api/drafts' && m === 'GET') return send(res, 200, { drafts: await listDrafts() });
-  const dm = p.match(/^\/api\/drafts\/([^/]+)$/);
-  if (dm) {
-    const id = decodeURIComponent(dm[1]);
-    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
-    if (m === 'PUT') { try { return send(res, 200, await putDraft(id, await readBody(req))); } catch (e) { return send(res, 400, { error: e.message }); } }
-    if (m === 'DELETE') { await dropDraftFile(id); return send(res, 200, { ok: true }); }
-  }
-  const sm = p.match(/^\/api\/sessions\/([^/]+)$/);
-  if (sm) {
-    const id = decodeURIComponent(sm[1]);
-    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
-    if (m === 'GET') { const s = await readSession(id); return s ? send(res, 200, s) : send(res, 404, { error: 'not found' }); }
-    if (m === 'PUT') { const s = await readBody(req); s.id = id; await writeSession(s); return send(res, 200, { ok: true, workspace: s.workspace || '', workspaceExists: s.workspace ? fs.existsSync(s.workspace) : true }); }
-    if (m === 'DELETE') { await deleteSession(id); return send(res, 200, { ok: true }); }
-  }
-
-  // ---- File checkpoints (lib/checkpoints.js): what the AI's file tools changed in a chat, turn by turn, and putting
-  // it back. Rewind: every file changed since a message, as it was before it. Revert: one file, as it was before the
-  // chat first changed it. dryRun says what would happen; a file changed since (by you or a command) is a conflict
-  // until force.
-  // commandsCovered: what commands changed is in the list too (workspace snapshots on, Git there).
-  if (p === '/api/checkpoints' && m === 'GET') {
-    const id = url.searchParams.get('sessionId') || '';
-    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
-    await foldCommandChanges(id);
-    return send(res, 200, { checkpoints: await listCheckpoints(id), commandsCovered: snapshotsOn() });
-  }
-  if (p === '/api/checkpoints/restore' && m === 'POST') {
-    const { sessionId, turn, file, dryRun, force } = await readBody(req);
-    if (!ID_RE.test(String(sessionId || ''))) return send(res, 400, { error: 'bad id' });
-    await foldCommandChanges(sessionId);
-    const order = (await listCheckpoints(sessionId)).map((c) => c.turn);
-    try {
-      const r = await restoreCheckpoint(sessionId, { turn: turn ? String(turn) : undefined, file: file ? String(file) : undefined, dryRun: !!dryRun, force: !!force });
-      // The undone turns' snapshots go with their checkpoints, so what their commands did is not added back.
-      if (r.done && !file) { const from = turn ? order.indexOf(String(turn)) : 0; if (from >= 0) await removeSnapshotTurns(sessionId, order.slice(from)); }
-      if (r.done && r.restored?.length) publishEvent('files.changed', { sessionId, tool: 'rewind', files: r.restored.slice(0, 50).map((f) => ({ path: f, status: 'restored' })) });
-      return send(res, 200, r);
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
   // ---- The live event stream (lib/runtime/event-bus.js): tool calls, saved chats, changed files, hooks, background
   // tasks, automations and workspace changes, for every surface at once. Server-sent events read with fetch (the app
   // header is required, like every /api call); ?since=<seq> or Last-Event-ID replays what was missed (a bus.gap event
@@ -5517,180 +3916,8 @@ async function handleApi(req, res, url) {
     return;
   }
   if (p === '/api/events/stats' && m === 'GET') return send(res, 200, { ...eventBus.stats(), watchers: watcherStatus(), chatIndex: { sqlite: sqlIndex.available, chats: sqlIndex.size }, snapshots: snapshotsOn() });
-  // ---- Files changed in a project folder outside the chat (lib/watcher.js): the changes after ?since=<seq>; with
-  // ?wait=<ms> (at most 60 s) it waits for the next one when there is none yet.
-  if (p === '/api/workspace/changes' && m === 'GET') {
-    const ws = url.searchParams.get('ws') || '';
-    if (!localWs(ws) || !fs.existsSync(ws)) return send(res, 400, { error: 'ws must be a project folder on this computer' });
-    const since = Number(url.searchParams.get('since')) || 0;
-    const wait = Math.max(0, Math.min(60000, Number(url.searchParams.get('wait')) || 0));
-    try { watchWorkspace(ws); } catch (e) { return send(res, 200, { ws, seq: 0, changes: [], error: e.message }); }
-    const now = changesSince(ws, since) || { ws, seq: 0, changes: [] };
-    if (now.changes.length || !wait) return send(res, 200, now);
-    const ac = new AbortController(); res.on('close', () => ac.abort());
-    return send(res, 200, await waitForChanges(ws, { since, timeoutMs: wait, signal: ac.signal }));
-  }
   // ---- Workspace snapshots (see snapshotTurn): turn marks, a turn's net changes (the Deliverables card), one hunk back.
 
-  if (p === '/api/snapshots/net' && m === 'GET') {
-    const sessionId = url.searchParams.get('sessionId') || '';
-    if (!ID_RE.test(sessionId)) return send(res, 400, { error: 'bad id' });
-    try { return send(res, 200, { ...(await getNetTurnDiff({ sessionId, turn: url.searchParams.get('turn') || '', live: url.searchParams.get('live') === '1' })), enabled: snapshotsOn() }); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/snapshots/revert-hunk' && m === 'POST') {
-    const { ws, file, hunkIndex, hunkHeader, sessionId, turn } = await readBody(req);
-    try {
-      const root = resolveIn(ws, '.'); const abs = resolveIn(ws, file);
-      const sid = ID_RE.test(String(sessionId || '')) ? String(sessionId) : '';
-      const r = await revertHunk({ ws: root, file: abs, hunkIndex: Number.isInteger(hunkIndex) ? hunkIndex : null, hunkHeader: String(hunkHeader || ''), sessionId: sid, turn: ID_RE.test(String(turn || '')) ? String(turn) : '',
-        beforeChangeFn: beforeChange, afterChangeFn: afterChange, fallbackBefore: sid ? (f) => beforeContent(sid, f) : null });
-      publishEvent('files.changed', { sessionId: sid, tool: 'revert_hunk', workspace: root, files: [{ path: r.file, status: 'modified' }] });
-      return send(res, 200, r);
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-
-  if (p === '/api/search' && m === 'GET') {
-    // public/chatsearch.js. count=1: how many there are in all, and the words to light up; without it only the list, as ever.
-    const r = await searchSessions(url.searchParams.get('q') || '', { limit: url.searchParams.get('limit') });
-    return send(res, 200, url.searchParams.get('count') === '1' ? r : r.results);
-  }
-
-  if (p === '/api/export' && (m === 'GET' || m === 'POST')) {
-    // format: json (the importable bundle), html (one self-contained offline page) or markdown. sanitize=1 redacts
-    // secrets and personal paths in any of them (lib/sanitize.js) before the transcript leaves this PC. The page
-    // POSTs the diagrams it has drawn (a GET cannot carry them); the CLI and plain links use the GET.
-    let params;
-    if (m === 'GET') {
-      params = {
-        ids: (url.searchParams.get('ids') || '').split(',').filter(Boolean),
-        format: String(url.searchParams.get('format') || 'json').toLowerCase(),
-        sanitize: url.searchParams.get('sanitize') === '1',
-        settings: url.searchParams.get('settings') === '1',
-        diagrams: null,
-      };
-    } else {
-      let body;
-      try { body = await readBody(req, 24 * 1024 * 1024); } catch { return send(res, 413, { error: 'Request body too large' }); }
-      params = {
-        ids: body.ids,
-        format: String(body.format || 'json').toLowerCase(),
-        sanitize: body.sanitize === true || body.sanitize === '1',
-        settings: !!body.settings,
-        diagrams: cleanDiagrams(body.diagrams),
-      };
-    }
-    const r = await exportResponse(params);
-    return send(res, 200, r.body, r.headers);
-  }
-  if (p === '/api/import' && m === 'POST') {
-    const body = await readBody(req);
-    try { return send(res, 200, await importBundle(body.bundle, { applySettings: !!body.applySettings })); }
-    catch (e) { return send(res, 400, { error: e.message }); }
-  }
-
-  if (p === '/api/extract' && m === 'POST') {
-    const { name, data } = await readBody(req);
-    try { return send(res, 200, await readDocument(name || '', Buffer.from(data || '', 'base64'))); }
-    catch (e) { return send(res, 422, { error: e.message }); }
-  }
-
-  if (p === '/api/fs/dirs' && m === 'POST') {
-    const { path: dir } = await readBody(req);
-    const target = dir ? path.resolve(dir.startsWith('~') ? path.join(os.homedir(), dir.slice(1)) : dir) : os.homedir();
-    try {
-      const entries = await fsp.readdir(target, { withFileTypes: true });
-      const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('$')).map((e) => e.name).sort((a, b) => a.localeCompare(b));
-      return send(res, 200, { path: target, parent: path.dirname(target) === target ? null : path.dirname(target), dirs });
-    } catch (e) { return send(res, 400, { error: e.message, path: target }); }
-  }
-
-  // Where a folder is that was dropped into the browser version (lib/findfolder.js): its name and what is in it are known.
-  if (p === '/api/fs/find-folder' && m === 'POST') {
-    const { name, names, workspace } = await readBody(req);
-    return send(res, 200, { paths: await findFolder({ name, names: Array.isArray(names) ? names : [], near: [workspace, ...(settings.projects || []).map((x) => x.path)] }) });
-  }
-  if (p === '/api/fs/tree' && m === 'POST') {
-    // "Add Folder" in the + menu: what is in the folder, three levels deep, with generated folders and big files
-    // marked rather than listed (lib/scan.js), so a big project does not flood the message.
-    const { path: dir } = await readBody(req);
-    try {
-      if (!dir || !(await fsp.stat(dir)).isDirectory()) return send(res, 400, { error: 'not a folder' });
-      return send(res, 200, await scanTree(path.resolve(dir), { depth: 3, maxEntries: 300 }));
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // Reverse Engineer Anything: status, and its tools for the AI's catalog (listed once, then from the cache).
-  if (p === '/api/rea/status' && m === 'GET') return send(res, 200, reaStatus(settings));
-  if (p === '/api/rea/tools' && m === 'GET') return send(res, 200, await reaToolList(url.searchParams.get('refresh') === '1'));
-  // RTK (lib/rtk.js): compresses command output before the model reads it. On by default when it is installed;
-  // Settings → RTK turns it off. gain is what it has saved so far, for the settings page.
-  // ?gain=0: only whether it is there (the savings table takes RTK a few seconds; the Plugins tab asks for it)
-  if (p === '/api/rtk' && m === 'GET') return send(res, 200, { ...rtkStatus(), enabled: settings.customizations?.rtk?.enabled !== false, gain: url.searchParams.get('gain') === '0' ? '' : await rtkGain() });
-  if (p === '/api/rtk' && m === 'POST') {
-    const { enabled } = await readBody(req);
-    settings.customizations.rtk = { enabled: !!enabled };
-    await saveSettings();
-    return send(res, 200, { ...rtkStatus(), enabled: !!enabled, gain: await rtkGain() });
-  }
-  // CodeGraph (lib/codegraph.js), built in: its status, and (only when the user asks) building or removing the index.
-  // Errors are codes the page translates: no-folder, remote, home, not-installed, failed (with codegraph's last lines).
-  if (p === '/api/codegraph' && m === 'GET') return send(res, 200, await codegraphStatus(url.searchParams.get('workspace') || ''));
-  if (p === '/api/codegraph/index' && m === 'POST') {
-    const { workspace, rebuild } = await readBody(req);
-    const ac = new AbortController();
-    res.on('close', () => { if (!res.writableFinished) ac.abort(); }); // the page went away: stop indexing
-    try { return send(res, 200, await codegraphIndex(workspace || '', { rebuild: !!rebuild, signal: ac.signal })); }
-    catch (e) { return send(res, 400, { error: e.code || 'failed', detail: e.detail || '' }); }
-  }
-  if (p === '/api/codegraph/remove' && m === 'POST') {
-    const { workspace } = await readBody(req);
-    try { return send(res, 200, await codegraphRemove(workspace || '')); }
-    catch (e) { return send(res, 400, { error: e.code || 'failed', detail: e.detail || '' }); }
-  }
-  // Other MCP servers: their state, their tools for a chat's folder, and Connect (start now and list the tools).
-  if (p === '/api/mcp/servers' && m === 'GET') return send(res, 200, { servers: listMcpServers(settings, url.searchParams.get('workspace') || '') });
-  if (p === '/api/mcp/tools' && m === 'GET') {
-    const wait = Math.min(90000, Number(url.searchParams.get('wait')) || 25000);
-    return send(res, 200, await mcpToolList(url.searchParams.get('workspace') || '', { refresh: url.searchParams.get('refresh') === '1', wait }));
-  }
-  if (p === '/api/mcp/connect' && m === 'POST') {
-    const { name, workspace } = await readBody(req);
-    try { return send(res, 200, { ok: true, server: await mcpConnect(settings, workspace || '', String(name || '')) }); }
-    catch (e) { return send(res, 200, { ok: false, error: e.message, hint: needsPerson(e.message) }); }
-  }
-  if (p === '/api/guides/match' && m === 'POST') {
-    const { workspace, text = '' } = await readBody(req);
-    return send(res, 200, { matches: matchGuides(text, workspace) });
-  }
-  // Which models are running where (lib/runningjobs.js): each step of a turn says so and gets the others in its folder.
-  if (p === '/api/running' && m === 'POST') {
-    const b = await readBody(req);
-    if (b.end) { await running.end(String(b.id || '')); return send(res, 200, { ok: true }); }
-    await running.beat({ ...b, by: 'app' });
-    return send(res, 200, { others: b.workspace ? await running.list({ workspace: String(b.workspace), exclude: String(b.id || '') }) : [] });
-  }
-  if (p === '/api/running' && m === 'GET') return send(res, 200, { running: await running.list({ workspace: url.searchParams.has('workspace') ? url.searchParams.get('workspace') : null }) });
-
-  if (p === '/api/fs/instructions' && m === 'POST') {
-    // Project instructions + Customizations rules read automatically each turn.
-    const { workspace } = await readBody(req);
-    const cust = discoverCustomizations(workspace);
-    const instr = instructionsFor(workspace);
-    // Skills are not listed here any more: the prompt names the guides and the AI loads one with find_guide when
-    // its task needs it (the full catalog of descriptions cost over a thousand tokens on every request).
-    const guides = cust.skills.filter((k) => k.enabled && k.autoinvoke !== false).map((k) => ({ name: k.name, description: String(k.description || '').slice(0, 200) }));
-    return send(res, 200, { name: instr.name, content: instr.content, guides });
-  }
-  if (p === '/api/fs/project-docs' && m === 'POST') { const { workspace, chars } = await readBody(req); return send(res, 200, await projectDocsFor(workspace, chars)); }
-  // ---- The preview address of a chat's folder (pages the AI builds are opened there; see startPreviewServer)
-  // ---- Automations (run by the server: runAutomationNow)
-  if (p === '/api/automations' && m === 'GET') return send(res, 200, { automations: automationsView() });
-  if (p === '/api/automations/wake' && m === 'POST') { const { on } = await readBody(req); settings.automationWake = !!on; await saveSettings(); return send(res, 200, await syncWakeTask()); }
-  if (p === '/api/automations/run' && m === 'POST') {
-    const { id } = await readBody(req);
-    return send(res, 200, await runAutomationNow(String(id || '')));
-  }
-  // ---- Custom helper agents and helpers' own Git worktrees (lib/agents.js, lib/worktrees.js)
-  if (p === '/api/agents' && m === 'GET') return send(res, 200, { agents: agentsFor(url.searchParams.get('workspace') || '') });
   if (p === '/api/worktree/helper' && m === 'POST') {
     const { workspace, label, sparsePaths, symlinkDirectories } = await readBody(req);
     try {
@@ -5709,18 +3936,6 @@ async function handleApi(req, res, url) {
       return send(res, 200, { ok: true, ...fin });
     } catch (e) { return send(res, 200, { ok: false, error: e.message }); }
   }
-  if (p === '/api/worktrees' && m === 'GET') {
-    try { return send(res, 200, await listWorktrees(url.searchParams.get('workspace') || '')); } catch (e) { return send(res, 200, { repo: '', worktrees: [], branches: [], error: e.message }); }
-  }
-  // A branch's changes since it left the current one (View Diff), and merging it in (Merge into Current Branch):
-  // uncommitted changes stop the merge; a conflict aborts it unless keepConflicts (then it stays open, listed).
-  if (p === '/api/worktrees/diff' && m === 'GET') {
-    try { return send(res, 200, await worktreeDiff(url.searchParams.get('workspace') || '', url.searchParams.get('branch') || '')); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/worktrees/merge' && m === 'POST') {
-    const { workspace, branch, keepConflicts } = await readBody(req);
-    try { const r = await mergeWorktreeBranch(workspace, branch, { keepConflicts: !!keepConflicts }); if (r.merged) publishEvent('workspace.merged', { workspace, branch }); return send(res, 200, r); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
   if (p === '/api/worktrees/remove' && m === 'POST') {
     const { workspace, worktree, branch } = await readBody(req);
     try {
@@ -5729,555 +3944,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, r);
     } catch (e) { return send(res, 400, { error: e.message }); }
   }
-  // The hooks a folder has (the app asks before a turn, so it calls /api/hooks/run only for events that have some).
-  // The permission rules the page can't see in Settings: the managed policy's and the project's local ones.
-  if (p === '/api/permissions/extra' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    const pol = managedPolicy();
-    return send(res, 200, { policy: { file: pol.file, rules: pol.rules, allowManagedRulesOnly: pol.allowManagedRulesOnly, disableTurbo: pol.disableTurbo, denylistCommands: pol.denylistCommands }, local: { file: ws && !isRemote(ws) && !isWsl(ws) && !isDocker(ws) ? path.join(resolveIn(ws, '.'), '.comedy', 'settings.local.json') : '', rules: localRules(ws) } });
-  }
-  // MCP: questions servers ask the user (elicitation), sign-in (OAuth), notes they pushed (channels), prompts for the / menu.
-  if (p === '/api/mcp/elicitations' && m === 'GET') return send(res, 200, { elicitations: pendingElicitations() });
-  if (p === '/api/mcp/elicitations' && m === 'POST') { const b = await readBody(req); return send(res, 200, { ok: answerElicitation(b.id, b) }); }
-  if (p === '/api/mcp/oauth/start' && m === 'POST') {
-    const { name, workspace } = await readBody(req);
-    const info = mcpAuthInfo(settings, workspace || '', name);
-    if (!info) return send(res, 400, { error: 'That server does not sign in over HTTP.' });
-    try { return send(res, 200, { url: await mcpOAuth.start(info.key, info.url, info.resourceMetadata) }); } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/mcp/oauth/signout' && m === 'POST') { const { name, workspace } = await readBody(req); const info = mcpAuthInfo(settings, workspace || '', name); if (info) { mcpOAuth.signOut(info.key); stopMcp(name); } return send(res, 200, { ok: !!info }); }
-  // Is this link an MCP server rather than a web page? The page probes MCP-looking links instead of fetching them.
-  if (p === '/api/mcp/probe' && m === 'POST') {
-    const { url: raw } = await readBody(req);
-    const u = String(raw || '').trim();
-    if (!/^https?:\/\//i.test(u)) return send(res, 400, { error: 'url must be an http(s) address' });
-    const blocked = blockedAddress(u);
-    if (blocked) return send(res, 400, { error: blocked });
-    try { return send(res, 200, await probeMcpUrl(u)); } catch (e) { return send(res, 200, { kind: 'none', error: e.message }); }
-  }
-  if (p === '/api/mcp/channel' && m === 'GET') return send(res, 200, { notes: takeChannelNotes(url.searchParams.get('workspace') || '') });
-  if (p === '/api/mcp/prompts' && m === 'GET') return send(res, 200, { prompts: await mcpPrompts(settings, url.searchParams.get('workspace') || '').catch(() => []) });
-  if (p === '/api/mcp/prompt' && m === 'POST') { const b = await readBody(req); try { return send(res, 200, { text: await mcpGetPrompt(settings, b.workspace || '', b.server, b.name, b.args || {}) }); } catch (e) { return send(res, 200, { error: e.message }); } }
-  // Tidying memories: what a model proposes (apply: false), or the confirmed changes applied.
-  if (p === '/api/memories/tidy' && m === 'POST') {
-    const body = await readBody(req);
-    try {
-      if (body.apply && (body.merges || body.drops)) { await applyTidy({ merges: body.merges || [], drops: body.drops || [] }); return send(res, 200, { ok: true, memories: settings.memories }); }
-      return send(res, 200, { ok: true, ...(await tidyMemories({ model: body.model || '' })) });
-    } catch (e) { return send(res, 200, { ok: false, error: e.message }); }
-  }
-  // Background agents (lib/bgagents.js): start, list, log, stop, run again, remove.
-  if (p === '/api/bg' && m === 'GET') return send(res, 200, { agents: await listBg(DATA, { finish: (wt, message) => finishHelperWorktree({ ...wt, message }) }) });
-  if (p === '/api/bg' && m === 'POST') {
-    const b = await readBody(req);
-    if (!String(b.prompt || '').trim()) return send(res, 400, { error: 'prompt is required' });
-    try {
-      let wt = null;
-      if (b.isolation === 'worktree' && b.workspace) { const w = await createHelperWorktree(b.workspace, 'background'); wt = { path: w.path, root: w.root, branch: w.branch, base: w.base, repo: w.repo }; }
-      const perm = PERMISSION_PRESETS.has(b.permission) ? b.permission : 'dontask';
-      return send(res, 200, { ok: true, agent: await startBg({ data: DATA, cli: path.join(ROOT, 'cli.js'), prompt: b.prompt, workspace: b.workspace || '', model: b.model || lastModelRef(), perm: perm === 'all' ? 'turbo' : perm, title: b.title || '', env: cliEnv(), worktree: wt, isolation: wt ? 'worktree' : '' }) });
-    } catch (e) { return send(res, 200, { ok: false, error: e.message }); }
-  }
-  if (p === '/api/bg/log' && m === 'GET') return send(res, 200, { text: bgLog(DATA, url.searchParams.get('id') || '', 400) });
-  if (p === '/api/bg/act' && m === 'POST') {
-    const { id, action } = await readBody(req);
-    try {
-      if (action === 'stop') return send(res, 200, { ok: true, agent: stopBg(DATA, id) });
-      if (action === 'remove') { removeBg(DATA, id); return send(res, 200, { ok: true }); }
-      if (action === 'respawn') return send(res, 200, { ok: true, agent: await respawnBg(DATA, id, { cli: path.join(ROOT, 'cli.js'), env: cliEnv() }) });
-      return send(res, 400, { error: 'action is stop, remove or respawn' });
-    } catch (e) { return send(res, 200, { ok: false, error: e.message }); }
-  }
-  // /insights: what happened across the chats of the last N days.
-  if (p === '/api/insights' && m === 'GET') return send(res, 200, await chatInsights(Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30))));
-  // A one-time approval for one call the user said yes to (lib/approvals.js), and the log of them.
-  if (p === '/api/approvals' && m === 'POST') {
-    const { sessionId = '', tool, args = {}, decision = 'once', by = 'user' } = await readBody(req);
-    if (!tool || typeof tool !== 'string') return send(res, 400, { error: 'tool is required' });
-    const d = ['once', 'always', 'auto', 'hook'].includes(decision) ? decision : 'once';
-    return send(res, 200, { id: approvals.issue({ sessionId, tool, args, decision: d, by: ['user', 'grant', 'hook', 'auto', 'cli'].includes(by) ? by : 'user' }) });
-  }
-  if (p === '/api/approvals' && m === 'GET') return send(res, 200, { approvals: approvals.recent({ sessionId: url.searchParams.get('sessionId') || '', limit: Math.min(500, Number(url.searchParams.get('limit')) || 50) }) });
-  // ---- Update all (updateAll): what it would do (and download), then doing it.
-  if (p === '/api/update-all' && m === 'GET') return send(res, 200, updatePlan(url.searchParams.get('workspace') || ''));
-  if (p === '/api/update-all' && m === 'POST') { const { workspace, downloads } = await readBody(req); return send(res, 200, await updateAll(String(workspace || ''), { downloads: !!downloads })); }
-  // ---- Plugins (lib/plugins.js). Getting a plugin from Git, GitHub, npm or a link downloads it: the app asks first.
-  if (p === '/api/plugins' && m === 'GET') {
-    return send(res, 200, { plugins: pluginReg.list().map(({ parts, ...x }) => ({ ...x, configKeys: Object.keys(pluginConfig(x.name)), parts: parts && { commands: parts.commands.map((c) => c.name), skills: parts.skills, agents: parts.agents, hooks: !!parts.hooksFile, mcpServers: parts.mcpServers.map(([n]) => n), mods: parts.mods.map((x2) => x2.name), extensions: (parts.extensions || []).map((x2) => x2.name), sidecars: (parts.sidecars || []).length, evals: parts.evals.length } })), marketplaces: pluginReg.marketplaces() });
-  }
-  if (p === '/api/plugins/preview' && m === 'POST') { // fetch, then show what it holds; nothing is installed yet
-    const { source, sha256 = '' } = await readBody(req);
-    try {
-      let wantSha = String(sha256 || '').trim();
-      if (!wantSha && source) {
-        for (const mk of pluginReg.marketplaces()) {
-          try {
-            const hit = readMarketplace(mk.dir).plugins.find((x) => x.source === String(source));
-            if (hit?.sha256) { wantSha = hit.sha256; break; }
-          } catch { /* unreadable marketplace */ }
-        }
-      }
-      const got = await fetchSource(String(source || ''), { sha256: wantSha });
-      const token = crypto.randomBytes(12).toString('hex');
-      stagedPlugins.set(token, { ...got, source: String(source), at: Date.now() });
-      setTimeout(() => { const st = stagedPlugins.get(token); if (st) { stagedPlugins.delete(token); st.cleanup(); } }, 15 * 60000).unref?.();
-      const pv = pluginReg.preview(got.dir);
-      if (pv.parts) pv.parts = { commands: pv.parts.commands.map((c) => c.name), skills: pv.parts.skills, agents: pv.parts.agents, hooks: pv.parts.hooksFile ? (() => { try { const j = JSON.parse(fs.readFileSync(pv.parts.hooksFile, 'utf8')); return Object.values(j.hooks || {}).flat().map((h) => h.command || h.url || h.prompt || '').filter(Boolean).slice(0, 20); } catch { return ['(unreadable hooks.json)']; } })() : [], mcpServers: pv.parts.mcpServers.map(([n, c]) => `${n}: ${c.url || [c.command, ...(c.args || [])].join(' ')}`), mods: pv.parts.mods.map((x) => x.name), extensions: (pv.parts.extensions || []).map((x) => x.name), sidecars: (pv.parts.sidecars || []).length, evals: pv.parts.evals.length };
-      return send(res, 200, { token, preview: pv, sha256: got.sha256 || '', verified: !!got.verified, installed: pluginReg.list().find((x) => x.name === pv.name)?.version || '' });
-    } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/plugins/install' && m === 'POST') {
-    const { token, config } = await readBody(req);
-    const st = stagedPlugins.get(String(token || ''));
-    if (!st) return send(res, 200, { error: 'Fetch the plugin again: that preview is gone.' });
-    try {
-      const done = await pluginReg.install(st.dir, { source: st.source, sha256: st.sha256 || '' });
-      if (config && typeof config === 'object') { (settings.customizations.pluginConfig ||= {})[done.name] = Object.fromEntries(Object.entries(config).filter(([k]) => typeof k === 'string').map(([k, v]) => [k, String(v ?? '')])); await saveSettings(); }
-      stagedPlugins.delete(String(token)); st.cleanup(); pluginsChanged();
-      return send(res, 200, { ok: true, name: done.name, ...(done.sha256 ? { sha256: done.sha256 } : {}) });
-    } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/plugins/toggle' && m === 'POST') { const { name, enabled } = await readBody(req); const ok = pluginReg.setEnabled(String(name || ''), !!enabled); pluginsChanged(); stopMcp(); return send(res, 200, { ok }); }
-  if (p === '/api/plugins/remove' && m === 'POST') {
-    const { name } = await readBody(req);
-    const ok = await pluginReg.remove(String(name || ''));
-    if (settings.customizations.pluginConfig?.[name]) { delete settings.customizations.pluginConfig[name]; await saveSettings(); }
-    pluginsChanged(); stopMcp();
-    return send(res, 200, { ok });
-  }
-  if (p === '/api/plugins/market/add' && m === 'POST') { // a marketplace's listing, kept here (refreshed with "update")
-    const { source } = await readBody(req);
-    try {
-      const got = await fetchSource(String(source || ''));
-      try {
-        const mk = readMarketplace(got.dir);
-        if (!/^[\w.-]{1,64}$/.test(mk.name)) throw new Error(`"${mk.name}" is not a usable marketplace name.`);
-        const keep = path.join(DATA, 'marketplaces', mk.name);
-        await fsp.rm(keep, { recursive: true, force: true }); await fsp.mkdir(path.dirname(keep), { recursive: true });
-        await fsp.cp(got.dir, keep, { recursive: true });
-        pluginReg.addMarket({ name: mk.name, source: String(source), dir: keep, description: mk.description, addedAt: Date.now() });
-        return send(res, 200, { ok: true, name: mk.name, plugins: readMarketplace(keep).plugins });
-      } finally { got.cleanup(); }
-    } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/plugins/market' && m === 'GET') {
-    const mk = pluginReg.marketplaces().find((x) => x.name === url.searchParams.get('name'));
-    if (!mk) return send(res, 404, { error: 'No such marketplace.' });
-    try { return send(res, 200, { ...readMarketplace(mk.dir), source: mk.source, installed: pluginReg.list().map((x) => x.name) }); } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/plugins/market/remove' && m === 'POST') { const { name } = await readBody(req); pluginReg.removeMarket(String(name || '')); await fsp.rm(path.join(DATA, 'marketplaces', String(name || '').replace(/[^\w.-]/g, '')), { recursive: true, force: true }).catch(() => {}); return send(res, 200, { ok: true }); }
-  if (p === '/api/plugins/source' && m === 'POST') { const { source } = await readBody(req); const k = sourceKind(String(source || '')); return send(res, 200, { kind: k.kind, download: k.download }); }
-  // ---- Mods (public/mods.js): yours in ~/.comedy/mods (<name>.js, or <name>/mod.js) and the plugins'. Each runs in a
-  // worker of its own whose script answers with a policy that allows no network and no app API: a mod only gets
-  // the events the app sends it and can only answer through the few things public/mods.js lets it do.
-  if (p === '/api/mods' && m === 'GET') return send(res, 200, { mods: listMods().map(({ file, ...x }) => x) });
-  if (p === '/api/mods/toggle' && m === 'POST') {
-    const { name, enabled } = await readBody(req);
-    const off = new Set(settings.customizations.disabledMods || []);
-    if (enabled) off.delete(String(name)); else off.add(String(name));
-    settings.customizations.disabledMods = [...off]; await saveSettings();
-    return send(res, 200, { ok: true });
-  }
-  if (p === '/api/mods/storage' && m === 'POST') { // a mod's own small store (what comedy.store.set keeps)
-    const { name, data } = await readBody(req);
-    if (!listMods().some((x) => x.name === name)) return send(res, 404, { error: 'No such mod.' });
-    const all = { ...(settings.customizations.modStorage || {}) };
-    if (data && typeof data === 'object' && JSON.stringify(data).length < 64 * 1024) all[name] = data;
-    settings.customizations.modStorage = all; await saveSettings();
-    return send(res, 200, { ok: true });
-  }
-  // /skill-doctor: what is wrong or worth knowing about every guide here (lib/skills.js doctorSkills).
-  if (p === '/api/skills/doctor' && m === 'GET') {
-    const cust = discoverCustomizations(url.searchParams.get('workspace') || '');
-    const known = new Set([...Object.keys(tools), ...(url.searchParams.get('tools') || '').split(',').filter(Boolean)]);
-    const findings = doctorSkills(cust.skills, cust.shadowed, { known: (t) => known.has(t) || t.startsWith('mcp_') || t.startsWith('rea_'), modelOk: (ref) => { try { return !!parseModelRef(ref); } catch { return false; } }, agents: (cust.agents || []).map((a) => a.name) });
-    return send(res, 200, { skills: cust.skills.length, findings });
-  }
-  if (p === '/api/hooks' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || '';
-    const skills = (url.searchParams.get('skills') || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 30);
-    const extHooks = await extensions.getHooks(ws).catch(() => []);
-    const all = [
-      ...hooksOf(ws, skills).map(({ event, matcher, trusted, source }) => ({ event, matcher, trusted, source })),
-      ...extHooks.map(({ event, matcher, trusted, source }) => ({ event, matcher, trusted, source })),
-    ];
-    return send(res, 200, { hooks: all });
-  }
   // Hooks for one event (the app calls this only for events that have hooks): { decision, reason, context, errors }.
-
-  // The files a message names that are in the working folder (the app adds the note to the message).
-  if (p === '/api/fs/named' && m === 'POST') {
-    const { workspace, text } = await readBody(req);
-    const list = namedFiles(workspace, String(text || '').slice(0, 8000));
-    return send(res, 200, { files: list, note: namedFilesNote(list) });
-  }
-  // kind: html (with the window.comedy runtime when runtime is set), chart, table, slides, document (HTML to print);
-  // chart, table, slides and document pages reach no network (their libraries are inside them).
-  // inline: a widget shown inside the chat (lib/artifactkit.js inlineWidget): the app's colours, its height sent to
-  // the app, and never any network, an HTML one included.
-  if (p === '/api/artifact-view' && m === 'POST') {
-    const { content, mcpApp, kind, title = '', runtime, inline } = await readBody(req);
-    if (typeof content !== 'string' || content.length > 8 * 1024 * 1024) return send(res, 400, { error: 'content is required (at most 8 MB)' });
-    try {
-      const NONE = mcpAppCsp(null);
-      const wrap = inline ? inlineWidget : (h) => h;
-      if (kind === 'chart') return send(res, 200, { url: await artifactUrl(wrap(chartPage(ROOT, content, title)), NONE) });
-      if (kind === 'table') return send(res, 200, { url: await artifactUrl(wrap(tablePage(ROOT, content, title)), NONE) });
-      if (inline) return send(res, 200, { url: await artifactUrl(inlineWidget(runtime ? withRuntime(content) : content), NONE) });
-      if (kind === 'slides') return send(res, 200, { url: await artifactUrl(slidesPage(content, title), NONE.replace("img-src data: blob:", 'img-src data: blob: https:')) });
-      if (kind === 'document') return send(res, 200, { url: await artifactUrl(documentPage(content, title), NONE.replace("img-src data: blob:", 'img-src data: blob: https:')) });
-      return send(res, 200, { url: await artifactUrl(runtime ? withRuntime(content) : content, mcpApp ? mcpAppCsp(mcpApp.csp) : '') });
-    } catch (e) { return send(res, 500, { error: e.message }); }
-  }
-  // An HTML artifact's own data (window.comedy.store), kept next to it: .comedy/artifacts/<slug>.data.json.
-  if (p === '/api/artifacts/data' && (m === 'GET' || m === 'POST')) {
-    const b = m === 'GET' ? Object.fromEntries(url.searchParams) : await readBody(req);
-    if (!b.workspace || !isArtifactSlug(b.slug)) return send(res, 400, { error: 'workspace and slug are required' });
-    const f = path.join(resolveIn(b.workspace, '.'), '.comedy', 'artifacts', `${b.slug}.data.json`);
-    let data = {}; try { data = JSON.parse(await fsp.readFile(f, 'utf8')); } catch { /* none yet */ }
-    if (m === 'POST') {
-      data[String(b.key).slice(0, 200)] = b.value;
-      const text = JSON.stringify(data);
-      if (text.length > 1024 * 1024) return send(res, 400, { error: 'An artifact keeps at most 1 MB of data.' });
-      await fsp.mkdir(path.dirname(f), { recursive: true }); await fsp.writeFile(f, text);
-    }
-    return send(res, 200, { data });
-  }
-  // An HTML artifact asks the AI (window.comedy.ask; the app asked the user first): the model used last answers.
-  if (p === '/api/artifacts/ask' && m === 'POST') {
-    const { prompt, title } = await readBody(req);
-    try { return send(res, 200, { text: await serverLlm('', [{ role: 'system', content: `You answer a question from the interactive page "${String(title || '').slice(0, 100)}" that the user made with Comedy Harness. Answer briefly and directly; the page shows your answer.` }, { role: 'user', content: String(prompt || '').slice(0, 8000) }], { maxTokens: 1200, timeout: 120000 }) }); } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  // Earlier versions of an artifact: [{ version, content }].
-  if (p === '/api/artifacts/versions' && m === 'GET') {
-    const ws = url.searchParams.get('workspace') || ''; const slug = url.searchParams.get('slug') || '';
-    if (!ws || !isArtifactSlug(slug)) return send(res, 400, { error: 'workspace and slug are required' });
-    const ext = /^[a-z.]{1,12}$/.test(url.searchParams.get('ext') || '') ? url.searchParams.get('ext') : '';
-    const vdir = path.join(resolveIn(ws, '.'), '.comedy', 'artifacts', '.versions', slug);
-    const files = (await fsp.readdir(vdir).catch(() => [])).filter((f) => !ext || f.endsWith(`.${ext}`)).sort();
-    return send(res, 200, { versions: await Promise.all(files.map(async (f) => ({ version: Number(f.split('.')[0]), content: await fsp.readFile(path.join(vdir, f), 'utf8') }))) });
-  }
-  // DocumentFunnel: Markdown as a Word file (lib/office/docx.js), for "Save as Word".
-  if (p === '/api/funnel/docx' && m === 'POST') {
-    const { title, markdown } = await readBody(req);
-    try { const { buildDocx } = await import('./lib/office/docx.js'); const out = buildDocx({ title: String(title || "Document").slice(0, 120), content: String(markdown || "").slice(0, 2_000_000) }); return send(res, 200, { base64: Buffer.from(out.buffer).toString("base64") }); } catch (e) { return send(res, 500, { error: e.message }); }
-  }
-  if (p === '/api/preview' && m === 'POST') {
-    const { workspace } = await readBody(req);
-    try { return send(res, 200, { url: await previewUrlFor(workspace) }); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // ---- A new project folder for a build asked for in a chat with no folder (No Project): Comedy Harness's own
-  // Projects folder, named for the project (the user's name for it, or the model's), never an existing folder.
-  if (p === '/api/fs/new-project' && m === 'POST') {
-    const { name } = await readBody(req);
-    try { return send(res, 200, await newProjectFolder(name)); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // Which of these full paths exist, and whether each is a folder or a file (paths in replies become clickable).
-  if (p === '/api/fs/paths' && m === 'POST') {
-    const { paths } = await readBody(req);
-    const out = {};
-    for (const q of (Array.isArray(paths) ? paths : []).slice(0, 200)) {
-      const s = String(q || '');
-      // Drive paths only on Windows (no network shares); full paths on macOS and Linux.
-      if (!(process.platform === 'win32' ? /^[A-Za-z]:[\\/]/.test(s) : /^\/(?!\/)/.test(s)) || s.length > 400) { out[s] = null; continue; }
-      try { const st = await fsp.stat(s); out[s] = st.isDirectory() ? 'dir' : st.isFile() ? 'file' : null; } catch { out[s] = null; }
-    }
-    return send(res, 200, { paths: out });
-  }
-  // Show a path in File Explorer: a folder opens, a file is selected in its folder (never run).
-  // Language servers (lib/lsp.js): which are here, and installing them (a download: the app asks first).
-  // Terminals (lib/terms.js). The output comes as a stream of JSON lines; what you type goes to /input.
-  // The user's own browser (lib/userbrowser.js): the bridge host's long request and the browser's answers, and
-  // setting the bridge up (the extension folder, the host, the browsers' registry keys) or removing it.
-  // The operating system sandbox (lib/sandbox.js): its state, setting it up or removing it (Windows: the user answers
-  // the UAC prompt), and a check that it really keeps a command out of the user's files.
-  if (p === '/api/sandbox/status' && m === 'GET') return send(res, 200, { ...sandboxStatus(DATA, { fresh: true }), on: !!settings.osSandbox, platform: process.platform });
-  if (p === '/api/sandbox/install' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await installSandbox(DATA); if (log === 'ok') { await buildSandboxHelper().catch(() => {}); settings.osSandbox = true; await saveSettings(); } return send(res, 200, { ok: log === 'ok', log, ...sandboxStatus(DATA) }); } // set up = switched on
-  if (p === '/api/sandbox/uninstall' && m === 'POST') { if (process.platform !== 'win32') return send(res, 400, { error: 'Only Windows needs this step.' }); const log = await uninstallSandbox(DATA); settings.osSandbox = false; await saveSettings(); return send(res, 200, { ok: log === 'removed', log, ...sandboxStatus(DATA) }); }
-  if (p === '/api/sandbox/test' && m === 'POST') { await readBody(req); return send(res, 200, await sandboxSelfTest()); }
-  if (p === '/api/sandbox/cleanup' && m === 'POST') { const b = await readBody(req); return send(res, 200, { ok: true, ...cleanupSandboxGrants(DATA, { forceAll: !!b.all }) }); }
-  if (p === '/api/ssh/check' && m === 'POST') {
-    const b = await readBody(req);
-    const u = toRemoteUrl(b.path); const r = parseRemote(u);
-    if (!r) return send(res, 400, { error: 'Write the SSH folder as user@host:/path/to/project (or ssh://user@host/path).' });
-    try { const env = await sshAskpass.env().catch(() => null); const out = await sshRun(r, 'pwd; uname -sm 2>/dev/null', { timeout: 60000, askpass: env ? { env } : null }); return send(res, 200, { ok: out.code === 0, url: u, info: out.stdout.toString('utf8').trim().split('\n').join(' · '), error: out.code ? out.stderr.trim() : '' }); }
-    catch (e) { return send(res, 200, { ok: false, url: u, error: e.message }); }
-  }
-  if (p === '/api/e2e/specs' && m === 'GET') { const ws = url.searchParams.get('workspace') || ''; return send(res, 200, { browser: !!e2eBrowser(), specs: ws ? listSpecs(resolveIn(ws, '.')).map((f) => path.basename(f)) : [] }); }
-  if (p === '/api/userbrowser/next' && m === 'GET') {
-    let cancel = null;
-    res.on('close', () => cancel?.());
-    const commands = await userBrowser.next({ browser: url.searchParams.get('browser'), version: url.searchParams.get('version') }, (fn) => { cancel = fn; });
-    return send(res, 200, { commands });
-  }
-  if (p === '/api/userbrowser/result' && m === 'POST') { userBrowser.result(await readBody(req, 64 * 1024 * 1024)); return send(res, 200, { ok: true }); }
-  if (p === '/api/userbrowser/status' && m === 'GET') return send(res, 200, { ...userBrowser.status(), ...bridgeInfo({ data: DATA }), node: !!systemNode() });
-  if (p === '/api/userbrowser/setup' && m === 'POST') {
-    try { const r = setupBridge({ data: DATA, root: ROOT, node: systemNode() }); writeBridgePort(DATA, PORT, APP_LAUNCH); settings.userBrowser = true; await saveSettings(); return send(res, 200, r); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // The setup's "Set up in Chrome": the browsers found on this PC, and one of them opened on its extensions page.
-  if (p === '/api/userbrowser/browsers' && m === 'GET') return send(res, 200, { browsers: findBrowsers().map(({ name, page }) => ({ name, page })) });
-  if (p === '/api/userbrowser/open' && m === 'POST') { try { return send(res, 200, openExtensionsPage(String((await readBody(req)).browser || ''))); } catch (e) { return send(res, 400, { error: e.message }); } }
-  // The extension's Open app (through its host, lib/bridgehost.mjs): the desktop app brings its window to the front; the
-  // browser version answers shown: false and the host opens its page in a tab.
-  if (p === '/api/userbrowser/show' && m === 'POST') { const desk = typeof global.electronShowApp === 'function'; return send(res, 200, { desktop: desk, shown: desk ? !!global.electronShowApp() : false }); }
-  if (p === '/api/userbrowser/remove' && m === 'POST') {
-    try { removeBridge({ data: DATA }); settings.userBrowser = false; await saveSettings(); return send(res, 200, { ok: true }); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/terms' && m === 'GET') return send(res, 200, { status: await terminals.status(), terms: await terminals.list() });
-  // The last N lines of one user terminal, ANSI-stripped and capped: the read_terminal tool and @terminal mentions.
-  if (p === '/api/terms/recent' && m === 'GET') {
-    const r = await terminals.recent(url.searchParams.get('id') || '', { lines: Number(url.searchParams.get('lines')) || 80, maxChars: Number(url.searchParams.get('maxChars')) || 16000 });
-    return send(res, r.notFound ? 404 : 200, r);
-  }
-  if (p === '/api/terms' && m === 'POST') {
-    const b = await readBody(req);
-    // An SSH project's terminal is ssh into its folder (a real terminal asks for a password itself; without one,
-    // ssh's questions come up in the app).
-    const r = parseRemote(b.workspace);
-    const dk = parseDocker(b.workspace);
-    const wslEnv = parseWsl(b.workspace);
-    let run = null;
-    if (r) {
-      const host = [...(r.port ? ['-p', String(r.port)] : []), r.user ? `${r.user}@${r.host}` : r.host];
-      const cd = `cd ${r.root.startsWith('/~') ? `"$HOME"${r.root.slice(2)}` : `'${r.root.replace(/'/g, "'\\''")}'`} && exec "${'$'}{SHELL:-sh}" -l`;
-      const env = await sshAskpass.env().catch(() => null);
-      const ssh = process.env.COMEDY_SSH || 'ssh';
-      const [file, pre] = /.m?js$/i.test(ssh) ? [process.execPath, [ssh]] : [ssh, []];
-      run = { file, args: [...pre, '-t', ...host, cd], pipeArgs: [...pre, '-T', ...host, cd], name: `ssh ${r.host}`, env: env || {} };
-    } else if (dk) {
-      const det = detectContainerRuntime();
-      if (!det.available) return send(res, 400, { error: det.error || 'Docker or Podman is not installed on this computer.' });
-      const [file, pre] = /\.m?js$/i.test(det.bin) ? [process.execPath, [det.bin]] : [det.bin, []];
-      run = { file, args: [...pre, 'exec', '-it', '-w', dk.root, dk.container, 'sh'], pipeArgs: [...pre, 'exec', '-i', '-w', dk.root, dk.container, 'sh'], name: `${det.runtime} ${dk.container}`, env: {} };
-    } else if (wslEnv) {
-      run = { file: 'wsl.exe', args: ['-d', wslEnv.distro, '--cd', wslEnv.root, '--', 'bash', '-l'], pipeArgs: ['-d', wslEnv.distro, '--cd', wslEnv.root, '--', 'sh', '-s'], name: `wsl ${wslEnv.distro}`, env: {} };
-    }
-    try { return send(res, 200, await terminals.create({ cwd: (r || dk || wslEnv) ? '' : b.workspace ? resolveIn(b.workspace, '.') : '', cols: b.cols, rows: b.rows, run })); } catch (e) { return send(res, 500, { error: e.message }); }
-  }
-  if (p === '/api/terms/input' && m === 'POST') { const b = await readBody(req); return send(res, 200, { ok: await terminals.write(String(b.id || ''), String(b.data || '')) }); }
-  if (p === '/api/terms/resize' && m === 'POST') { const b = await readBody(req); return send(res, 200, { ok: await terminals.resize(String(b.id || ''), b.cols, b.rows) }); }
-  if (p === '/api/terms/kill' && m === 'POST') { const b = await readBody(req); return send(res, 200, { ok: await terminals.kill(String(b.id || '')) }); }
-  if (p === '/api/terms/install' && m === 'POST') return send(res, 200, await terminals.install());
-  if (p === '/api/terms/stream' && m === 'GET') {
-    res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
-    const stop = await terminals.subscribe(url.searchParams.get('id') || '', (msg) => { if (!res.writableEnded) res.write(`${JSON.stringify(msg)}\n`); });
-    if (!stop) { res.end(`${JSON.stringify({ type: 'exit', code: null, gone: true })}\n`); return; }
-    const beat = setInterval(() => { if (!res.writableEnded) res.write('{"type":"beat"}\n'); }, 20000);
-    req.on('close', () => { clearInterval(beat); stop(); });
-    return;
-  }
-  if (p === '/api/lsp/status' && m === 'GET') { const ws = url.searchParams.get('workspace') || ''; const root = ws && localWs(ws) ? resolveIn(ws, '.') : ''; return send(res, 200, { ...lspStatus(DATA, { settingsLsp: settings.lspServers, workspace: root }), tools: codeToolsStatus(DATA, { settingsLsp: settings.lspServers, workspace: root }), formatters: root ? detectFormatters(root) : [], autoFormat: root ? isAutoFormatEnabled(settings, root) : !!settings.autoFormat }); }
-  if (p === '/api/workflows' && m === 'GET') { const ws = url.searchParams.get('workspace') || ''; return send(res, 200, { workflows: listWorkflows(ws ? resolveIn(ws, '.') : '').map(({ file, ...x }) => x) }); }
-  if (p === '/api/lsp/install' && m === 'POST') { const r = await ensureServers(DATA, { force: true }); return send(res, 200, { ...r, status: lspStatus(DATA) }); }
-  // Code intelligence (lib/codetools.js): installs what is missing in the background; the dialog follows the status.
-  // auto is the start-up run the page asks for a few seconds after it opens (the server never starts it by itself, so
-  // test servers stay offline); the setting and COMEDY_LSP_AUTO / COMEDY_CODETOOLS_AUTO=0 turn it off.
-  if (p === '/api/codetools/install' && m === 'POST') {
-    const { auto, only } = await readBody(req);
-    if (auto && !codeToolsAutoOn()) return send(res, 200, { started: false, skipped: 'off' });
-    ensureCodeTools(DATA, { auto: !!auto, only: Array.isArray(only) ? only.map(String) : null, settingsLsp: settings.lspServers }).catch(() => {});
-    return send(res, 200, { started: true, tools: codeToolsStatus(DATA, { settingsLsp: settings.lspServers }) });
-  }
-  // Pictures found for a message before the model answers it (public/app.js autoPictures), under the same Internet
-  // policy as the tool.
-  if (p === '/api/web-images' && m === 'POST') {
-    const { query, count, sessionId, workspace } = await readBody(req);
-    const no = webPolicy('find_images', { query }, workspace || '', {});
-    if (no) return send(res, 200, { images: [], error: no.refuse || no.ask });
-    const ac = new AbortController(); res.on('close', () => ac.abort());
-    try { const r = await findImages({ query, count }, { sessionId: String(sessionId || ''), signal: ac.signal }); return send(res, 200, { ...r, text: formatFoundImages(r) }); }
-    catch (e) { return send(res, 200, { images: [], error: e.message }); }
-  }
-  // Pictures in answers (public/markdown.js): a file of the working folder, or a web picture the user clicked to load.
-  // Pictures only, at most 10 MB; web addresses that point into this PC or the local network are refused.
-  if (p === '/api/media/image' && m === 'POST') {
-    const { workspace, src } = await readBody(req);
-    const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', avif: 'image/avif', ico: 'image/x-icon' };
-    try {
-      const s2 = String(src || '');
-      if (/^https?:\/\//i.test(s2)) {
-        const blocked = blockedAddress(s2); if (blocked) throw new Error(blocked);
-        const r = await fetch(s2, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { accept: 'image/*' } });
-        const type = String(r.headers.get('content-type') || '').split(';')[0].trim();
-        if (!r.ok || !/^image\//.test(type)) throw new Error(`not a picture (${r.status} ${type || 'no type'})`);
-        if (blockedAddress(r.url)) throw new Error(blockedAddress(r.url));
-        const buf = Buffer.from(await r.arrayBuffer());
-        if (buf.length > 10 * 1024 * 1024) throw new Error('larger than 10 MB');
-        return send(res, 200, { dataUrl: `data:${type};base64,${buf.toString('base64')}` });
-      }
-      if (!workspace) throw new Error('No working folder to find the picture in.');
-      const file = resolveIn(workspace, decodeURIComponent(s2.replace(/^\.\//, '').replace(/[?#].*$/, '')));
-      const ext = path.extname(file).slice(1).toLowerCase();
-      if (!MIME[ext]) throw new Error('not a picture');
-      const st = await fsp.stat(file);
-      if (st.size > 10 * 1024 * 1024) throw new Error('larger than 10 MB');
-      return send(res, 200, { dataUrl: `data:${MIME[ext]};base64,${(await fsp.readFile(file)).toString('base64')}` });
-    } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  // The download bar (public/downloads.js): what downloads now and what finished lately. With since (the version the
-  // page has), it waits until something changes (at most 25 s): a long poll, so the bar follows without polling.
-  if (p === '/api/downloads' && m === 'GET') {
-    const since = url.searchParams.get('since');
-    return send(res, 200, since == null || since === '' ? downloadsState() : await waitDownloads(Number(since), 25000));
-  }
-  if (p === '/api/downloads/dismiss' && m === 'POST') { const { id } = await readBody(req); return send(res, 200, { ok: dismissDownload(String(id || '')) }); }
-  if (p === '/api/downloads/log' && m === 'POST') { // "Show the log": downloads.log selected in its folder
-    try { return send(res, 200, await revealPath(downloadsState().log)); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  // The AI's folder (lib/workfolders.js), when the page opens: its folders made, and once, what earlier versions left
-  // loose or in folders of their own tidied, and the scratchpads brought over from the data folder. Each move is in
-  // logs/workfolders.log ("from -> to"), so it can be undone by hand.
-  if (p === '/api/workfolders/ensure' && m === 'POST') {
-    if (!sharedFoldersMine()) return send(res, 200, { skipped: 'not this data folder' });
-    try { return send(res, 200, await setUpWorkFolders()); } catch (e) { return send(res, 200, { error: e.message }); }
-  }
-  if (p === '/api/support/bundle' && m === 'POST') {
-    try {
-      const r = await supportBundle();
-      // It was just saved for sharing: show the .zip selected in its folder. A failure here does not lose the bundle.
-      // COMEDY_NO_REVEAL keeps the test suite from opening Explorer windows.
-      if (process.env.COMEDY_NO_REVEAL !== '1') await revealExisting(r.file).catch(() => {});
-      return send(res, 200, r);
-    } catch (e) { return send(res, 500, { error: e.message }); }
-  }
-  if (p === '/api/fs/reveal' && m === 'POST') {
-    const { path: target } = await readBody(req);
-    try { return send(res, 200, await revealPath(target)); } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/fs/files' && m === 'POST') {
-    // File & folder search inside the working folder, for @ mentions.
-    // files, folders: how many to send of each ("Show more" asks for more); fileCount, folderCount: how many there are.
-    const { workspace, q = '', files: most = 30, folders: mostFolders = 10 } = await readBody(req);
-    if (!workspace || !fs.existsSync(workspace)) return send(res, 200, { files: [], folders: [], fileCount: 0, folderCount: 0 }); // No project, or its folder is gone or on another machine: no folder to look in
-    const root = resolveIn(workspace, '.');
-    const needle = String(q).toLowerCase();
-    // The folder's files come from the file index (lib/indexes.js): listed once, kept current by watching it.
-    const all = await fileIndex.list(root);
-    const found = all.files.filter((rel) => !needle || rel.toLowerCase().includes(needle));
-    const folders = all.folders.filter((rel) => !needle || rel.toLowerCase().includes(needle));
-    const score = (r) => (path.basename(r).toLowerCase().startsWith(needle) ? 0 : 1) * 1000 + r.length;
-    const upTo = (n, d) => Math.max(1, Math.round(Number(n)) || d);
-    return send(res, 200, { files: found.sort((a, b) => score(a) - score(b)).slice(0, upTo(most, 30)), folders: folders.slice(0, upTo(mostFolders, 10)), fileCount: found.length, folderCount: folders.length });
-  }
-  // A picture, PDF, Office file, sound or video of the working folder, as it is: "@" attaches it the way the + button
-  // attaches one from anywhere.
-  if (p === '/api/fs/bytes' && m === 'POST') {
-    const { workspace, path: rel } = await readBody(req);
-    try {
-      if (!workspace) throw new Error(`${NO_FOLDER}: use a full path`);
-      if (!fs.existsSync(workspace)) throw new Error('the working folder is gone'); // (resolveIn would read the home folder instead)
-      // Only from inside the folder, also behind a link: the menu lists nothing else.
-      const [root, file] = await Promise.all([fsp.realpath(resolveIn(workspace, '.')), fsp.realpath(resolveIn(workspace, rel))]);
-      const inside = path.relative(root, file);
-      if (!inside || inside.split(path.sep)[0] === '..' || path.isAbsolute(inside)) throw new Error('that file is outside the working folder');
-      const st = await fsp.stat(file);
-      if (!st.isFile()) throw new Error('not a file');
-      if (st.size > 200e6) throw new Error('file is larger than 200 MB');
-      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-      fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
-      return undefined;
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-  if (p === '/api/fs/read' && m === 'POST') {
-    const { workspace, path: rel } = await readBody(req);
-    try {
-      if (!workspace && !isFullPath(rel)) throw new Error(`${NO_FOLDER}: use a full path`);
-      const file = resolveIn(workspace, rel);
-      const st = await fsp.stat(file);
-      if (st.size > 2_000_000) throw new Error('file is larger than 2 MB');
-      const buf = await fsp.readFile(file);
-      const got = decodeText(buf);
-      if (!got) throw new Error('looks like a binary file');
-      return send(res, 200, { text: got.text });
-    } catch (e) { return send(res, 400, { error: e.message }); }
-  }
-
-  // An earlier chat's messages around a search_chats hit (read_chat): the page's tool calls this.
-  if (p === '/api/chat-read' && m === 'GET') {
-    const id = String(url.searchParams.get('id') || '');
-    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
-    const num = (k) => { const v = url.searchParams.get(k); return v == null || v === '' ? undefined : Number(v); };
-    const r = await readChatMessages(id, { at: num('at'), before: num('before'), after: num('after'), offset: num('offset'), limit: num('limit') });
-    if (!r.ok) return send(res, 404, { error: r.output });
-    return send(res, 200, { ok: true, output: r.output });
-  }
-
-  // Chat notes: context.md in the chat's scratchpad (lib/workfolders.js), what the chat is about, kept across
-  // compaction. The page reads and writes them; the AI reads the other chats' notes when the user refers to earlier work.
-  if (p === '/api/chat-notes' && m === 'GET') {
-    const id = String(url.searchParams.get('id') || '');
-    if (!ID_RE.test(id)) return send(res, 400, { error: 'bad id' });
-    const [s, notes] = await Promise.all([readSession(id), readChatNotes(scratchDirFor(id))]);
-    if (!s && !notes.mtime) return send(res, 404, { error: 'no such chat' });
-    return send(res, 200, { id, title: s?.title || '', workspace: s?.workspace || '', updated: s?.updated || 0, ...notes });
-  }
-  if (p === '/api/chat-notes' && m === 'POST') {
-    const { id, text, onlyIfMissing } = await readBody(req);
-    if (!ID_RE.test(String(id || ''))) return send(res, 400, { error: 'bad id' });
-    const body = String(text ?? '');
-    if (!body.trim()) return send(res, 400, { error: 'empty text' });
-    return send(res, 200, await writeChatNotes(scratchDirFor(String(id)), body.slice(0, 20000), { onlyIfMissing: !!onlyIfMissing }));
-  }
-  if (p === '/api/chat-notes/find' && m === 'POST') { // the other chats' notes that match: "the thing we made last time"
-    const { query, workspace, exclude, max } = await readBody(req);
-    return send(res, 200, { results: await findChatNotes({ query: String(query || '').slice(0, 500), workspace: String(workspace || ''), exclude: String(exclude || ''), max }) });
-  }
-
-  if (p === '/api/fs/pick' && m === 'POST') {
-    const { start, purpose } = await readBody(req);
-    try { return send(res, 200, await pickFolder(start, purpose)); } catch (e) { return send(res, 500, { error: e.message }); }
-  }
-  if (p === '/api/fs/mkdir' && m === 'POST') {
-    const { path: dir } = await readBody(req);
-    await fsp.mkdir(dir, { recursive: true });
-    return send(res, 200, { ok: true, path: path.resolve(dir) });
-  }
-
-  // ---- Link check: does a typed link point at a real site? Colors links in the composer and chat.
-  if (p === '/api/link-check' && m === 'POST') {
-    const { urls = [] } = await readBody(req);
-    const list = [...new Set((Array.isArray(urls) ? urls : []).map(String))].slice(0, 20);
-    const results = {};
-    await Promise.all(list.map(async (raw) => { results[raw] = await linkIsReal(raw); }));
-    return send(res, 200, { results });
-  }
-
-  // ---- Open the terminal CLI in its own console window. It shares this app's chats and settings (same data folder).
-  if (p === '/api/open-cli' && m === 'POST') {
-    const { workspace } = await readBody(req);
-    // From source the CLI sits next to server.js. The packaged app keeps its code in app.asar, which plain Node
-    // can't read, so it uses the project folder's copy (the folder that holds dist\ and data\).
-    const legacy = process.env.COMEDY_LEGACY_DATA;
-    const cliFile = [path.join(ROOT, 'cli.js'), legacy && path.join(path.dirname(legacy), 'cli.js'), plainCli(DATA)]
-      .find((f) => f && !/\.asar([\\/]|$)/i.test(f) && fs.existsSync(f));
-    if (!cliFile) return send(res, 400, { error: 'The terminal version is missing from this copy. Install Comedy Harness again to get it back.' });
-    if (process.platform !== 'win32') return send(res, 400, { error: `Open a terminal and run: node "${cliFile}"` });
-    const cwd = workspace && fs.existsSync(workspace) ? path.resolve(workspace) : os.homedir();
-    const env = { ...process.env, COMEDY_DATA: DATA };
-    for (const k of ['COMEDY_LEGACY_DATA', 'COMEDY_EMBEDDED', 'COMEDY_PORT', 'ELECTRON_RUN_AS_NODE']) delete env[k];
-    try {
-      const child = spawn('cmd.exe', ['/c', 'start', 'Comedy Harness CLI', 'cmd.exe', '/k', 'node', cliFile, 'chat', '--dir', cwd], { cwd, env, detached: true, stdio: 'ignore', windowsHide: false });
-      child.on('error', () => {});
-      child.unref();
-      return send(res, 200, { ok: true });
-    } catch (e) { return send(res, 500, { error: e.message }); }
-  }
-
-  // Computer use: the page gives the screen back when its turn ends or stops; the state is for the chat's indicator.
-  if (p === '/api/computer/release' && m === 'POST') {
-    const { sessionId } = await readBody(req);
-    if (computerP) await (await computerUse()).c.release(sessionId).catch(() => {});
-    return send(res, 200, { ok: true });
-  }
-  // The page shows an approval or a question while the AI uses the computer: the user answers it in the corner window
-  // (a minimised window comes back), and their hands on the mouse meanwhile are not a take-over.
-  if (p === '/api/computer/surface' && m === 'POST') {
-    const { sessionId } = await readBody(req);
-    if (computerP) await (await computerUse()).c.surface(sessionId).catch(() => {});
-    return send(res, 200, { ok: true });
-  }
-  if (p === '/api/computer/state' && m === 'GET') return send(res, 200, computerP ? (await computerUse()).c.state() : { active: false, state: 'idle' });
 
   // Whose REA runs a call: the chat's (a helper's calls come with its chat's id), so open targets stay per chat.
   const chatOfRea = (id) => String(id || '').slice(0, 80);
@@ -6347,6 +4014,7 @@ async function handleApi(req, res, url) {
       const inner = fn; const turnId = ctx.turn?.id || '';
       fn = async (a, w, c) => {
         try {
+          if (!READ_TOOLS.has(toolName)) await afterTurnStart(workspace, c.signal);
           const r = await inner(a, w, c);
           const fc = r && typeof r === 'object' ? r.meta?.fileChanges : null;
           if (fc?.length) publishEvent('files.changed', { sessionId: sessionId || '', tool: toolName, workspace: workspace || '', files: fc.slice(0, 50).map((x) => ({ path: x.path, status: x.status })) });
@@ -6477,6 +4145,13 @@ async function serveStatic(req, res, url) {
     // public/vendor/ only changes when scripts/vendor/build.mjs runs: the 5 MB diagram library needn't be re-read each time
     const headers = { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': rel.startsWith('/vendor/') ? 'max-age=86400' : 'no-store', 'x-content-type-options': 'nosniff' };
     if (path.extname(file) === '.html') Object.assign(headers, { 'content-security-policy': cspFor(data.toString('utf8')), 'referrer-policy': 'no-referrer' });
+    else if (headers['cache-control'] === 'no-store') {
+      // The page is made of nearly 200 files, 4 MB. The browser keeps its copies (and what it compiled of them) and asks
+      // every time whether each is still the file here: 304, it is. So a start reads them from the copies, and after a
+      // change or an update it never shows an old one. (Going back to the page it wouldn't ask: index.html reloads then.)
+      Object.assign(headers, { 'cache-control': 'no-cache', etag: `"${crypto.createHash('sha1').update(data).digest('base64url')}"` });
+      if (req.headers['if-none-match'] === headers.etag) { res.writeHead(304, headers); return res.end(); }
+    }
     res.writeHead(200, headers);
     res.end(data);
   } catch { send(res, 404, 'not found'); }
@@ -6494,6 +4169,10 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || HOST}`);
   try {
     if (!trusted(req)) return send(res, 403, { error: 'Requests from other sites are not allowed.' });
+    // The page's own files. They don't wait for the saved keys (most of a second on Windows), so the page loads meanwhile;
+    // everything else does. A new address of another kind has to be added here.
+    if (!/^\/(?:api|oauth|mods|web-image)\//.test(url.pathname)) return await serveStatic(req, res, url);
+    await keysReady;
     // A mod's worker script (public/mods.js): its code after the small API, with a policy that lets it reach nothing.
     const modm = url.pathname.match(/^\/mods\/([\w.:%-]+)\/worker\.js$/);
     if (modm && req.method === 'GET') {
@@ -6559,10 +4238,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-let resolveReady, rejectReady;
+let resolveReady, rejectReady, resolveOpen;
 let autoTimer = null;
-/** Resolves to the port the server is listening on. */
+/** Resolves to the port the server is listening on, once the saved keys are read too. */
 export const ready = new Promise((res, rej) => { resolveReady = res; rejectReady = rej; });
+/** Resolves to the port a moment earlier: the page can be opened, what it asks waits for the keys (or fails as ready does). */
+export const portOpen = Promise.race([new Promise((res) => { resolveOpen = res; }), ready]);
+for (const p of [ready, portOpen]) p.catch(() => {}); // (whoever waits for one hears of it)
 
 export {
   runtimeRunner, // the server runtime (roadmap Step 19): turns, durable replies and tool runs, hooks for every surface
@@ -6722,7 +4404,7 @@ export {
   sandboxNetProxies,
   eventBus,
   publishEvent,
-  snapshotTurn,
+  snapshotTurn, afterTurnStart,
   foldCommandChanges,
   sqlIndex,
   recallFromIndex,
@@ -6744,7 +4426,7 @@ for (const [name, took, label] of [
   const run = tools[name]; if (!run) continue;
   tools[name] = async (args = {}, ws, ctx) => { const out = await run.call(tools, args, ws, ctx); return took(args || {}) ? withShotKept(out, label(args || {})) : out; };
 }
-setTimeout(() => { try { pcTools(); } catch { /* the prompt just says less */ } }, 1500).unref?.(); // looked up once, off the startup path
+setTimeout(() => { answered(pcTools).catch(() => {}); }, 5000).unref?.(); // looked up once, off the startup path (sooner when the page or a prompt asks)
 // REA, the other MCP servers and the background tasks the AI started (dev servers, watchers) run as their own
 // processes: they go when Comedy Harness does (the engines it started too: engineKeeper). Before, background tasks were left
 // running, still holding their ports.
@@ -6868,6 +4550,9 @@ server.on('error', (e) => {
 });
 server.on('listening', () => {
   PORT = server.address().port;
+  resolveOpen(PORT);
+  loadRoutes().catch((e) => console.error(`[routes] ${e.message}`)); // before the page asks for the first one
+  askAhead();
   writeBridgePort(DATA, PORT, APP_LAUNCH); // the browser bridge's host finds the app here (and starts it again from there)
   // Browser bridge: keep what was set up working after an app update. Older builds wrote a host.bat, which Chrome
   // and Edge cannot start (they launch a native host with CreateProcess, and that cannot run a .bat), so the
@@ -6888,6 +4573,13 @@ server.on('listening', () => {
   setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) { trash.ids().then((waiting) => sweepScratch(DATA, [...ids, ...waiting])).catch(() => {}); sweepOldCopies(outputRoot()).catch(() => {}); } }, 20000).unref?.(); // and the copies of old files older than 30 days (lib/oldcopies.js)
   // Chats deleted more than 30 days ago go for good: a minute after the start, then twice a day.
   setTimeout(() => { const go = () => trash.sweep().catch((e) => console.error(`[recently deleted] ${e.message}`)); go(); setInterval(go, 432e5).unref?.(); }, 60000).unref?.();
+  keysReady.then(startWithKeys);
+});
+// What Git and Node.js have to answer for the page's first questions, asked in the background as soon as the server runs.
+// (Only these: every program started now slows the page down. The others come later, pcTools.)
+function askAhead() { for (const f of [gitAvailable, () => reaStatus(settings)]) answered(f).catch(() => {}); }
+// The part of the start that may use saved keys.
+function startWithKeys() {
   // Automations are checked every 30 seconds by the server (not the page), first a few seconds after the start.
   if (!autoTimer) { autoTimer = setInterval(checkAutomationsNow, 30000); autoTimer.unref?.(); setTimeout(checkAutomationsNow, 5000).unref?.(); }
   // Approved autoStart sidecars and optional webhook listener (off by default).
@@ -6900,15 +4592,13 @@ server.on('listening', () => {
   console.log(`     Conversations are stored in ${SESSIONS}`);
   if (!EMBEDDED) console.log('     Close this window to stop the show.\n');
   resolveReady(PORT);
-});
-
-// The saved keys are read first (a moment of PowerShell, only when there are any), so no request sees them sealed.
-const keysReady = unsealSettings().catch((e) => console.error(e.message));
-if (process.env.COMEDY_NO_LISTEN === '1') {
-  keysReady.finally(() => resolveReady(0));
-} else {
-  keysReady.finally(() => server.listen(PORT, HOST));
 }
+
+// The saved keys are read at the start (a moment of PowerShell, only when there are any). No request sees them sealed:
+// what could use one waits for this.
+const keysReady = unsealSettings().catch((e) => console.error(e.message));
+if (process.env.COMEDY_NO_LISTEN === '1') keysReady.then(() => resolveReady(0));
+else server.listen(PORT, HOST);
 
 // ---------------------------------------------------------------- Ollama started with Comedy Harness
 // When nothing answers at the local Ollama address, Ollama's server ("ollama.exe serve") is started on its own: one

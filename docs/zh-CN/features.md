@@ -78,7 +78,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 - **安全**：每个路径都会经过检查，确保留在仓库之内（不允许 `..`，不允许 `.obsidian`，不允许指向外部的链接），名称中 Windows 或 Obsidian 链接无法接受的字符会被清除，而且已有的笔记（仓库中任何位置的同名笔记）永远不会被替换：会询问你是追加内容、两者都保留（`Name 2`），还是替换它。
 - **每个模型都能用**：小型本地模型不必调用工具。Comedy Harness 会识别出请求，模型只负责写文字（一个 JSON 回复），由应用来生成并保存笔记。链接、搜索和列出文件夹完全不需要模型。带工具的云端模型会获得 `note_*` 工具和一份简短指南，但仅限于与笔记有关的消息。
 - **卡片**：每个结果都会显示一张卡片，上面有 **在 Obsidian 中打开**（`obsidian://` 链接）和 **在文件夹中显示**。
-- 代码：`lib/obsidian.js`（服务器）、`public/notes.js`（意图规则、指南、卡片）、`public/app.js` 中的 `autoNotes`、`skills/obsidian-notes/SKILL.md`。
+- 代码：`lib/obsidian.js`（服务器）、`public/notes.js`（意图规则、指南、卡片）、`public/notesflow.js` 中的 `autoNotes`、`skills/obsidian-notes/SKILL.md`。
 - **私密文件夹**：名为 **DO NOT READ**（或 *Don't read*、*Never open*、*Do not touch*……）的仓库文件夹，任何 AI 都不会列出、搜索、读取或写入。
 
 <a id="project-notes-automatic"></a>
@@ -92,7 +92,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 - **还没有文件夹？** 它会在第一次工作结束时创建，位置挨着仓库中已有的其他项目文件夹（如果没有，就放在最上层）。文件夹会以你给出的名字、项目在 Comedy Harness 中的名称或其文件夹命名，或者用最直白地描述所做之事的名字（计算器应用叫 *Calculator Project*，计时器应用叫 *Timer Project*）。里面会有 **`<Name> - Project Context`**（项目是什么，取自 README 和你的第一个请求；它在哪里；指向日志的链接）和 **Working With Me**。
 - **想整理也可以。** 项目文件夹可以有一个子文件夹 `important`（要先读的内容：这两份笔记、完成清单、你的规则）和一个子文件夹 `Logs`（历史记录）。Comedy Harness 会在两处找到它的笔记，告诉 AI 重要的笔记在哪里，并把当天的日志写到 `Logs`。
 - 已有的笔记（无论是你写的还是其他 AI 写的）只会被追加内容，从不会被重写。在应用中对每个模型和模式都有效，在终端 CLI 中也一样。
-- 代码：`lib/projectnotes.js`（仓库这一侧）、`public/projectnotes.js`（规则、名称、日志条目）、`public/app.js` 中的 `loadProjectBrief` / `autoProjectLog`。
+- 代码：`lib/projectnotes.js`（仓库这一侧）、`public/projectnotes.js`（规则、名称、日志条目）、`public/projectinfo.js` 中的 `loadProjectBrief` / `autoProjectLog`。
 
 <a id="shortcuts"></a>
 
