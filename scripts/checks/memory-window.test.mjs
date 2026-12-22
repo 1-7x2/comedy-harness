@@ -138,8 +138,8 @@ test('the plan: a check for done, a cross for skipped, both green, and every num
 
 test('the plan: the step it works on turns until it is done', { timeout: 150000 }, async (t) => {
   const a = await open(t); if (!a) return;
-  const got = await a.js("const box = $('#input'); box.focus(); box.value = 'Go on with the tasks and change the files in this project.'; box.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 200)); $('#send-btn').click(); const spin = await until(() => $('.task .task-spin'), 9000); return { text: spin.closest('.task').innerText.trim(), turns: getComputedStyle(spin).animationName, head: $('.task-sum-text b').textContent };");
-  assert.deepEqual([got.text, got.head], ['Step number 3', 'Working On'], 'from the start of the turn: the step it had stopped at'); assert.notEqual(got.turns, 'none');
+  const got = await a.js("const box = $('#input'); box.focus(); box.value = 'Go on with the tasks and change the files in this project.'; box.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 200)); $('#send-btn').click(); const spin = await until(() => $('.task .task-spin'), 9000); return { text: spin.closest('.task').innerText.trim(), turns: getComputedStyle(spin).animationName, still: matchMedia('(prefers-reduced-motion: reduce)').matches, head: $('.task-sum-text b').textContent };");
+  assert.deepEqual([got.text, got.head], ['Step number 3', 'Working On'], 'from the start of the turn: the step it had stopped at'); assert.equal(got.turns, got.still ? 'none' : 'spin', 'it turns, and stands still where animations are turned off (GitHub’s machines)');
   let kinds = []; for (let i = 0; i < 4 && kinds[3] !== 'task in_progress'; i++) kinds = await a.js("await until(() => /Step number 4/.test($('.task .task-spin')?.closest('.task').innerText || ''), 10000).catch(() => {}); return $$('.task').map((x) => x.className);");
   assert.deepEqual(kinds, ['task completed', 'task skipped', 'task completed', 'task in_progress'], 'then the next one');
   letGo(); await a.js("await until(() => !$('.task .task-spin'), 12000); return true;");
