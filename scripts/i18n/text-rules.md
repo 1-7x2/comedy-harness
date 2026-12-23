@@ -33,7 +33,9 @@ Go down this list and stop at the first yes.
    `Memory` (a page), `Not Installed` (a badge).
 2. **Does it ask, answer, explain or report something?** It talks: `Delete this chat?`, `Thread resolved`,
    `Couldn’t open the CLI`.
-3. **Does it have more than six words?** Then it explains, so it talks, even on something you can click.
+3. **Does it have more than six words?** Then it explains, so it talks, even on something you can click. (The one exception is a
+   long button in a row with short ones, like `Always Allow REA Outside the Folder in This Chat` beside `Allow Once`: one row is
+   written one way. It's on a `label` line of `kinds.tsv`.)
 4. **Still not sure?** Say it out loud. If it answers "What is this called?", it's a label. If it answers "What's going on?",
    it talks.
 
@@ -48,6 +50,9 @@ Go down this list and stop at the first yes.
 | `This page didn’t open`, in big letters | talk | A message stays a message, however big it is. |
 | `Suggest my next message` beside a tick box | talk | It says what happens when you tick it. |
 | `Download Guard` beside a tick box | label | This one is only the name of a feature. |
+| `Search tools by name or by what they do` in an empty search box | talk | It explains what you can type there. |
+| `Search Chats` in an empty search box | label | This one only says which box it is. |
+| `Start Ollama first` when you point at a gray button | talk | It explains why you can't press it. The name on the button itself, `Download`, is the label. |
 | `Tour this project` | talk | Words you say to the AI. Starters and quick answers talk. |
 
 ## 2. Title Case, word by word
@@ -69,7 +74,7 @@ look, and a wrong letter makes the app look careless.
 
 | Write | Not |
 |---|---|
-| CodeGraph, GitHub, GitLab, Gitea, Forgejo, ComedyAgent | codegraph, Github, gitlab, gitea, forgejo, Comedy Agent |
+| CodeGraph, GitHub, GitLab, Gitea, Forgejo, Comedy Agent | codegraph, Github, gitlab, gitea, forgejo, ComedyAgent |
 | REA, MCP, RTK | rea, Mcp, rtk |
 | OpenRouter, OpenCode Go, OpenCode Zen, OpenAI, Anthropic, Gemini | openrouter, opencode-go, opencode, openai, anthropic, gemini |
 | Ollama, LM Studio, llama.cpp, vLLM, Obsidian, Strata, VS Code, macOS | ollama, lmstudio, llamacpp, vllm, obsidian, strata, VSCode, MacOS |
@@ -81,7 +86,7 @@ show the real name (`providerDisplayName` in `public/providers.js` does this for
 MCP servers, and `Tl(…)` for lowercase states and types).
 
 **What has to be typed stays as it is typed**: `codegraph index`, `/note`, `gh`, `npm`, `winget`, `.mcp.json`, `models.dev`,
-`ntfy`, `ctx`. With a capital it wouldn't work.
+`ntfy`, `ctx`, `@comedy-agent`. With a capital it wouldn't work.
 
 **Another program's button is written the way that program writes it**: Obsidian's "Create new vault". The person looks for
 exactly those letters.
@@ -89,7 +94,9 @@ exactly those letters.
 **A word of the app is a name only when you mean the place with that name.** Try to put "the page called", "the button called"
 or "the mode called" in front of it.
 
-- It fits: write it as on the button. "Open **Settings → Models & Keys**", "Switch to Plan Mode".
+- It fits: write it as on the button, in every language. "Open **Settings → Models & Keys**", "Switch to Plan Mode", "click
+  Check Again below", not "click Check again below". A tab too: "the Terms tab" is „Terminals“ in German, because that is what
+  stands on it there.
 - It doesn't fit: it's an ordinary word and stays small. "1 plugin", "Saved servers start by themselves", "put new requests on
   its task list".
 
@@ -200,7 +207,7 @@ results) is never given to those, so it is left alone.
    says how).
 3. Run `node scripts/i18n/build.mjs`, then `node scripts/i18n/style.mjs`.
 4. If `style.mjs` takes a short text for a label and it talks, add its number to a `talk` line in `kinds.tsv`. Don't bend the
-   text to please the check.
+   text to please the check. A text that names another program's button goes on a `theirs` line.
 5. Look at it on the screen, also in German: does it fit, and is it in the middle of its button? (`public/style.css`, "Exact
    centring on the screen-pixel grid")
 
@@ -210,9 +217,9 @@ as on the button; their own headings use sentence case.
 
 ## What the check finds
 
-A label without its capitals, a full stop too many, a straight apostrophe, "could not", "grey", "conversation", a space in a
-short time, a name with wrong letters, a page that is called something else on its button, and a text that speaks to the reader
-another way than the rest.
+A label without its capitals, a sentence with a capital on most of its words, a full stop too many, a straight apostrophe, "could
+not", "grey", "conversation", a space in a short time, a name with wrong letters, a page or a button that is called something else
+where you click it, and a text that speaks to the reader another way than the rest.
 
 ## What the check can't see
 

@@ -1,4 +1,4 @@
-// The ComedyAgent app speaks the same 10 languages as Comedy Harness (roadmap item 86): its page loads the app's
+// The Comedy Agent app speaks the same 10 languages as Comedy Harness (roadmap item 86): its page loads the app's
 // translator and dictionaries from its own server, every text on it is in scripts/i18n/en.txt (and so in every
 // language), and it shows the language picked in its Settings, else Comedy Harness's, else this PC's.
 import test from 'node:test';
@@ -14,7 +14,7 @@ import { sanitizeConfig } from '../comedy-agent/config.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const UI = path.join(ROOT, 'scripts/comedy-agent/ui');
 
-test('every text of the ComedyAgent page is in the catalog, whole', () => {
+test('every text of the Comedy Agent page is in the catalog, whole', () => {
   // The page as the translator sees it: its HTML (without the drawings and comments) and its script.
   const html = fs.readFileSync(path.join(UI, 'index.html'), 'utf8').replace(/\r\n/g, '\n').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<head>[\s\S]*?<\/head>/, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<!doctype html>/i, '');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-ca-lang-'));
@@ -22,9 +22,9 @@ test('every text of the ComedyAgent page is in the catalog, whole', () => {
     const page = path.join(dir, 'page.js');
     fs.writeFileSync(page, `const page = \`${html.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}\`;\n`);
     // Names, addresses and examples that are the same in every language.
-    const same = new Set(['PC', 'Strata', 'Windows', 'Linux', 'ComedyAgent[bot]', '41898282+github-actions[bot]@users.noreply.github.com', '@{0}', '@{0} ({1})', '{0} (saved)', '{0} · busy · {1}', 'English']);
+    const same = new Set(['PC', 'Comedy Agent', 'Strata', 'Windows', 'Linux', 'comedy-agent[bot]', '41898282+github-actions[bot]@users.noreply.github.com', '@{0}', '@{0} ({1})', '{0} (saved)', '{0} · busy · {1}', 'English']);
     const left = [...missing({ files: [page] }), ...missing({ files: [path.join(UI, 'client.js')] })]
-      .filter((x) => !same.has(x.text) && !/^\d{1,3}(?:,\d{3})* tokens$/.test(x.text) && !/~\/\.comedy-agent\/config\.json|@ComedyAgent comments/.test(x.text));
+      .filter((x) => !same.has(x.text) && !/^\d{1,3}(?:,\d{3})* tokens$/.test(x.text) && !/~\/\.comedy-agent\/config\.json|@comedy-agent comments/.test(x.text));
     assert.deepEqual(left.map((x) => `${path.basename(x.file)}:${x.line} ${x.text}`), [], 'add them to scripts/i18n/en.txt and the nine other languages');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -73,7 +73,7 @@ test('which language: Settings, else Comedy Harness’s, else this PC’s, else 
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ComedyAgent knows the same 10 languages as the app, and loads without the rest of the repository', async () => {
+test('Comedy Agent knows the same 10 languages as the app, and loads without the rest of the repository', async () => {
   const { LANGS } = await import('../../public/i18n.js');
   const mine = (await import('../comedy-agent/language.mjs')).LANGS;
   assert.deepEqual(mine.map(({ code, native }) => `${code} ${native}`).sort(), LANGS.map(({ code, native }) => `${code} ${native}`).sort());

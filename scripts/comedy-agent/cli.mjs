@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ComedyAgent terminal CLI: app, models, use, mode, review, status, runner-guide, app-guide.
+// Comedy Agent terminal CLI: app, models, use, mode, review, status, runner-guide, app-guide.
 // Node built-ins only (no packages). The Model Switcher app (./app.mjs) and the review engine
 // (./review-engine.mjs) are loaded lazily so `--help` and the config commands work on their own.
 import { execFileSync } from 'node:child_process';
@@ -52,7 +52,7 @@ const ewrite = (line = '') => process.stderr.write(`${line}\n`);
 const COMMANDS = [
   {
     name: 'app',
-    summary: 'Start the ComedyAgent Model Switcher app in your browser.',
+    summary: 'Start the Comedy Agent Model Switcher app in your browser.',
     usage: 'app [--port <n>] [--no-open] [--config <path>]',
     options: [
       ['--port <n>', `Port for the app UI (default ${DEFAULT_PORT}).`],
@@ -151,17 +151,17 @@ const COMMANDS = [
   },
   {
     name: 'app-guide',
-    summary: 'Print the optional ComedyAgent[bot] GitHub App guide.',
+    summary: 'Print the optional Comedy Agent GitHub App guide.',
     usage: 'app-guide',
     options: [],
     examples: [`${CLI} app-guide`],
   },
   {
     name: 'create-app',
-    summary: '1-click GitHub App registration to activate ComedyAgent[bot] identity.',
+    summary: '1-click GitHub App registration to activate comedy-agent[bot] identity.',
     usage: 'create-app [--name <name>] [--org <org>] [--no-open] [--status]',
     options: [
-      ['--name <name>', 'GitHub App name (default: ComedyAgent).'],
+      ['--name <name>', 'GitHub App name (default: Comedy Agent).'],
       ['--org <org>', 'Register under a GitHub organization instead of your personal account.'],
       ['--no-open', 'Print the registration address instead of opening the browser.'],
       ['--status', 'Check whether COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY are set.'],
@@ -200,7 +200,7 @@ const COMMANDS = [
   },
   {
     name: 'config',
-    summary: 'Show, update, or reset any ComedyAgent setting.',
+    summary: 'Show, update, or reset any Comedy Agent setting.',
     usage: 'config [--json] | config set <key> <value> | config reset',
     options: [
       ['--json', 'Print saved config as JSON.'],
@@ -221,7 +221,7 @@ function findCommand(name) {
 function printHelp(name = '') {
   const command = name ? findCommand(name) : null;
   if (!command) {
-    out(`${bold('ComedyAgent')} - PR reviewer and auto-fixer on your own PC, with models on it or from the cloud, and its Model Switcher app.`);
+    out(`${bold('Comedy Agent')} - PR reviewer and auto-fixer on your own PC, with models on it or from the cloud, and its Model Switcher app.`);
     out();
     out(`${bold('Usage')}  ${CLI} <command> [options]`);
     out();
@@ -245,7 +245,7 @@ function printHelp(name = '') {
     return;
   }
 
-  out(`${bold(`ComedyAgent ${command.name}`)} - ${command.summary}`);
+  out(`${bold(`Comedy Agent ${command.name}`)} - ${command.summary}`);
   out();
   out(`${bold('Usage')}  ${CLI} ${command.usage}`);
   if (command.options.length) {
@@ -357,7 +357,7 @@ function ollamaDown(config, err) {
   ewrite(`${red('Error:')} The model server doesn’t answer at ${config.ollamaUrl}.`);
   ewrite(`  ${shorten(err?.message || err)}`);
   ewrite('  Start it with: ollama serve');
-  ewrite('  Or point ComedyAgent elsewhere: COMEDY_AGENT_OLLAMA_URL=http://host:11434');
+  ewrite('  Or point Comedy Agent elsewhere: COMEDY_AGENT_OLLAMA_URL=http://host:11434');
   return 1;
 }
 
@@ -451,7 +451,7 @@ async function commandApp(flags) {
     }
   }
   const configPath = valueOf(flags, 'config') ? path.resolve(valueOf(flags, 'config')) : defaultConfigPath();
-  const { startApp } = await loadSibling('app.mjs', 'The ComedyAgent app');
+  const { startApp } = await loadSibling('app.mjs', 'The Comedy Agent app');
   // startApp prints its own URL/config banner; the CLI only adds the arguments.
   await startApp({
     port,
@@ -758,7 +758,7 @@ async function commandStatus() {
   const config = loadConfig();
   const configPath = defaultConfigPath();
 
-  out(bold('ComedyAgent status'));
+  out(bold('Comedy Agent status'));
   out();
   out(bold('Config'));
   out(`  ${dim('File')}      ${configPath}`);
@@ -848,7 +848,7 @@ async function commandStatus() {
     if (appStatus.configured) {
       out(`  ${dim('GitHub App')}  ${green('configured')}${appStatus.botLogin ? ` (${appStatus.botLogin})` : ''}`);
     } else if (appStatus.ok) {
-      out(`  ${dim('GitHub App')}  not set ${dim('(run `create-app` to enable ComedyAgent[bot])')}`);
+      out(`  ${dim('GitHub App')}  not set ${dim('(run `create-app` to enable comedy-agent[bot])')}`);
     }
   } catch { /* ignore */ }
   try {
@@ -1046,7 +1046,7 @@ async function commandConfig(flags, positionals) {
   if (!action || action === 'show') {
     const conf = loadConfig();
     if (on(flags, 'json')) { out(JSON.stringify({ path: defaultConfigPath(), config: conf }, null, 2)); return 0; }
-    out(`${bold('ComedyAgent config')} ${dim(`(${defaultConfigPath()})`)}`);
+    out(`${bold('Comedy Agent config')} ${dim(`(${defaultConfigPath()})`)}`);
     out(JSON.stringify(conf, null, 2));
     return 0;
   }

@@ -1,9 +1,9 @@
 # Keeps the issues tidy and the labels honest, like OpenCode's triage workflows. No model runs here and nothing from an
 # issue or a pull request is executed: only labels, fixed comments, closing and locking.
-#   label guard   some labels make the automation act: start ComedyAgent, make a bigger release, turn its review or
+#   label guard   some labels make the automation act: start Comedy Agent, make a bigger release, turn its review or
 #                 auto-fix off, close or lock. Only people who can push here may set them. Anyone else's is taken off
-#                 again, also one that an issue form adds for whoever opens it (the "ComedyAgent task" form does)
-#   no review     ComedyAgent Review reads this label when it starts (comedy-agent-review.yml). Set or taken off on an
+#                 again, also one that an issue form adds for whoever opens it (the "Comedy Agent task" form does)
+#   no review     Comedy Agent review reads this label when it starts (comedy-agent-review.yml). Set or taken off on an
 #                 open pull request, its newest run is started again, so the label counts at once: a review that is
 #                 running stops, and one that failed no longer holds the pull request up
 #   needs info    an issue with this label that nobody wrote in for 14 days is closed with a comment; an answer from
@@ -66,7 +66,7 @@ jobs:
           grep -qxF -- "$ADDED" <<< "$GUARDED" || exit 0
           gh api --method DELETE "repos/$REPO/issues/$NUMBER/labels/$(jq -rn --arg l "$ADDED" '$l|@uri')" > /dev/null
           echo "Took off $ADDED (set by $SENDER, $level)." | tee -a "$GITHUB_STEP_SUMMARY"
-          gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Only a maintainer can set the label $ADDED, because it makes the automation act (start ComedyAgent, change a release, turn checks off, or close). A maintainer will look at this and add it if it fits." > /dev/null
+          gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Only a maintainer can set the label $ADDED, because it makes the automation act (start Comedy Agent, change a release, turn checks off, or close). A maintainer will look at this and add it if it fits." > /dev/null
 
   no-review:
     if: >-
@@ -81,7 +81,7 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Start ComedyAgent Review again, so it reads the label
+      - name: Start Comedy Agent review again, so it reads the label
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -102,7 +102,7 @@ jobs:
             echo "The newest run had read the label already."; exit 0
           fi
           gh api --method POST "repos/$REPO/actions/runs/$run/rerun" > /dev/null
-          echo "Started ComedyAgent Review again ($ACTION by $SENDER)." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Started Comedy Agent review again ($ACTION by $SENDER)." | tee -a "$GITHUB_STEP_SUMMARY"
 
   spam:
     if: >-

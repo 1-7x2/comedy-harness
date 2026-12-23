@@ -1,4 +1,4 @@
-// Zero-dependency 1-click GitHub App Manifest creator for ComedyAgent[bot].
+// Zero-dependency 1-click GitHub App Manifest creator for comedy-agent[bot].
 // Uses GitHub's official App Manifest flow:
 //   1. Opens a page on this PC (127.0.0.1) that POSTs the manifest JSON to github.com/settings/apps/new
 //   2. User clicks "Create GitHub App" once in their browser
@@ -15,7 +15,7 @@ import { DEFAULT_BOT_EMAIL, loadConfig, saveConfig } from './config.mjs';
 import { knownLanguage, translator, uiLanguage } from './language.mjs';
 import { detectRepo } from './setup-runner.mjs';
 
-export const DEFAULT_APP_NAME = 'ComedyAgent';
+export const DEFAULT_APP_NAME = 'Comedy Agent';
 export const DEFAULT_APP_PERMISSIONS = Object.freeze({
   contents: 'write',
   pull_requests: 'write',
@@ -40,6 +40,9 @@ export function sanitizeAppName(raw, fallback = DEFAULT_APP_NAME) {
   const cleaned = String(raw || '').trim().replace(/[^A-Za-z0-9 _.-]/g, '').replace(/\s+/g, ' ').slice(0, 34).trim();
   return cleaned || fallback;
 }
+
+// The bot's login GitHub makes from an app's name: "Comedy Agent" becomes comedy-agent[bot].
+export const botLoginOf = (name) => `${String(name || DEFAULT_APP_NAME).trim().toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/^-+|-+$/g, '') || 'comedy-agent'}[bot]`;
 
 export function buildManifest({
   name = DEFAULT_APP_NAME,
@@ -96,7 +99,7 @@ export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce =
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${pageText(t, 'Create the ComedyAgent GitHub App')}</title>
+  <title>${pageText(t, 'Create the Comedy Agent GitHub App')}</title>
   <style>
     :root { color-scheme: dark; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1f1f1f; color: #e2e2e2; font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
@@ -112,7 +115,7 @@ export function renderManifestFormHtml({ manifest, targetUrl, repo = '', nonce =
 </head>
 <body>
   <div class="card">
-    <h1>${pageText(t, 'Register {0} on GitHub', `<span class="notranslate">${escHtml(manifest.name)}[bot]</span>`)}</h1>
+    <h1>${pageText(t, 'Register {0} on GitHub', `<span class="notranslate">${escHtml(botLoginOf(manifest.name))}</span>`)}</h1>
     <p>${pageText(t, 'GitHub opens with the permissions for {0} filled in. Click {1} there, and GitHub sends you back here.', `<code class="notranslate">${escHtml(repo || manifest.url)}</code>`, gh('Create GitHub App'))}</p>
     <div class="meta">
       ${pageText(t, 'Permissions: {0}. No webhooks, and only its owner can install it.', `<span class="notranslate">${escHtml(PERMISSIONS)}</span>`)}
@@ -152,7 +155,7 @@ export function renderResultHtml({ ok, title, message, result = null, lang = 'en
     <div class="actions">
       <a class="btn" href="${escHtml(result.installUrl)}">${pageText(t, 'Step 2: Install {0} on {1}', escHtml(result.appName || result.slug), result.repo ? escHtml(result.repo) : pageText(t, 'your repository'))}</a>
     </div>
-    <p class="hint">${pageText(t, 'On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, ComedyAgent’s comments, reviews, commits and pull requests come from {3}.', gh('Only select repositories'), result.repo ? code(result.repo) : pageText(t, 'your repository'), gh('Install'), code(result.botLogin))}</p>` : '';
+    <p class="hint">${pageText(t, 'On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, Comedy Agent’s comments, reviews, commits and pull requests come from {3}.', gh('Only select repositories'), result.repo ? code(result.repo) : pageText(t, 'your repository'), gh('Install'), code(result.botLogin))}</p>` : '';
 
   return `<!doctype html>
 <html lang="${escHtml(knownLanguage(lang) || 'en')}">
@@ -240,7 +243,7 @@ export async function lookupBotUser({
   apiBase = 'https://api.github.com',
   fetchImpl = fetch,
 } = {}) {
-  const botLogin = `${String(slug || 'comedyagent').trim()}[bot]`;
+  const botLogin = `${String(slug || 'comedy-agent').trim()}[bot]`;
   const base = String(apiBase || 'https://api.github.com').replace(/\/+$/, '');
   try {
     const res = await fetchImpl(`${base}/users/${encodeURIComponent(botLogin)}`, {
@@ -275,7 +278,7 @@ export async function configureAppSecretsAndConfig({
     throw new Error('configureAppSecretsAndConfig requires appData with id and pem.');
   }
   const appId = String(appData.id).trim();
-  const slug = String(appData.slug || 'comedyagent').trim();
+  const slug = String(appData.slug || 'comedy-agent').trim();
   const appName = String(appData.name || slug).trim();
   const cleanRepo = String(repo || '').trim();
   const warnings = [];

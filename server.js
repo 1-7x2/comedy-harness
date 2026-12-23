@@ -181,6 +181,7 @@ import { createPathGuard } from './lib/pathguard.js';
 import { createInsights } from './lib/insights.js';
 import { createShotStore } from './lib/shotstore.js';
 import { createTasks } from './lib/tasks.js';
+import { createTaskStore } from './lib/taskstore.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -669,14 +670,14 @@ const {
   newId, readChatMessages, readSession, recallFromIndex, restoreSession, searchSessions, sessionCache, sessionFile,
   setSessionArchived, setSessionPinned, sqlIndex, sqlPending, summarize, trash, trashSession, writeSession,
 } = createChatStore({
-  APP_VERSION, atomicWrite, closeSession, dataDir: DATA, DEFAULT_SETTINGS, dropShots: (...a) => dropShots(...a),
+  APP_VERSION, atomicWrite, closeSession, dataDir: DATA, DEFAULT_SETTINGS, dropShots: (...a) => dropShots(...a), dropTasks: (id) => taskStore.dropChat(id),
   EXPORT_FORMAT, getSettings: () => settings, getTools: () => tools, portableSettings, saveSettings, scratchDirFor,
   SESSIONS, telemetry, memoryOf: { back: (id) => chatLearner.chatBack(id), gone: (id) => chatLearner.chatGone(id), take: (lists) => memoryCenter.mergeLists(lists) },
 });
 
 // The chat leaves the list: its file, its place in the search index, and whatever still ran for it.
 async function closeSession(id) {
-  dropSecrets(id);
+  stopTasksOf(id); dropSecrets(id);
   await fsp.rm(sessionFile(id), { force: true });
   sessionCache.delete(id);
   await chatLearner.forgetChat(id).catch(() => {}); // what was learned from this chat alone (lib/learnmemory.js)
@@ -1075,11 +1076,13 @@ function sandboxCommandProblem(command, ws) {
   }
   return '';
 }
-// background tasks: lib/tasks.js
+// background tasks: lib/tasks.js, and what ran in each chat, kept on disk: lib/taskstore.js
+const taskStore = createTaskStore({ dir: path.join(DATA, 'tasks'), hide: (text) => hideSecrets(null, text) });
 const {
-  adoptTask, ANSI, backgroundTasks, commandFolder, killProcessTree, LOCAL_URL, runManageTask, sanitizeTask,
-  SERVER_CMD, SERVER_UP,
+  adoptTask, ANSI, backgroundTasks, chatRows, closeTasks, commandFolder, killProcessTree, LOCAL_URL, readTasks, recordCommand,
+  runManageTask, sanitizeTask, SERVER_CMD, SERVER_UP, stopTasksOf, taskOf, taskRow, tasksFor, tasksOf, taskWent,
 } = createTasks({
+  store: taskStore, chatTitle: async (id) => (await readSession(id))?.title || '', hide: (text) => hideSecrets(null, text),
   ciLineAfter: (...a) => ciLineAfter(...a), clip, getPORT: () => PORT, getSettings: () => settings, insideDir,
   noteSuiteRun: (...a) => noteSuiteRun(...a), osSandboxed: (...a) => osSandboxed(...a), policyFor, resolveIn,
   sandboxEnv: (...a) => sandboxEnv(...a), sandboxNetProxies, shouldUseNetProxy: (...a) => shouldUseNetProxy(...a),
@@ -1637,7 +1640,7 @@ function discoverCustomizations(workspace) {
 const { browserSessions, browserSiteOf, getBrowserState, browserView, showFetched, browserSearchFor, webImages, findImages, renderedPageText, browserInteract } = createBrowserEngine({ dataDir: DATA, getSettings: () => settings, clip, blockedAddress });
 
 // ---------------------------------------------------------------- guides found on demand (lib/guides.js)
-const { listGuides, matchGuides, findGuide } = createGuides({ dataDir: DATA, getSettings: () => settings, discoverCustomizations, trustStore, toolLimits, serverApproval, runCommand: (a, w, c) => tools.run_command(a, w, c) });
+const { listGuides, matchGuides, findGuide } = createGuides({ dataDir: DATA, getSettings: () => settings, discoverCustomizations, trustStore, toolLimits, serverApproval, runCommand: (a, w, c) => tools.run_command(a, w, { ...c, unlisted: true }) });
 
 // What the user's message allows this turn (public/integrity.js turnFlags), plus the files this chat made.
 function cleanTurn(turn) {
@@ -1729,6 +1732,10 @@ const sshAskpass = createAskpass({
 });
 // A tool as the CLI runs it: on an SSH, WSL, or Docker/DevContainer project, the environment's own tool.
 function envToolFor(name, ws, ctx) {
+  const f = envToolOf(name, ws, ctx);
+  return f && name === 'run_command' ? (a, c) => recordCommand((args, _ws, ctx2) => f(args, ctx2))(a, ws, c) : f; // (on the list of what ran, like a command here)
+}
+function envToolOf(name, ws, ctx) {
   const sandboxed = ctx?.preset === 'sandbox';
   if (isRemote(ws) && REMOTE_TOOLS.has(name)) return remoteFor(ws, sandboxed, secretEnv(chatOf(ctx)))?.[name] || null;
   if (isWsl(ws) && WSL_TOOLS.has(name)) return wslFor(ws, sandboxed, secretEnvWsl(chatOf(ctx)))?.[name] || null;
@@ -2666,9 +2673,9 @@ const tools = {
     const look = async () => {
       if (task_id) { const t = backgroundTasks.get(task_id); if (!t) throw new Error(`no background task ${task_id} (manage_task list shows them)`); ended = t.status === 'running' ? '' : `${t.status}${t.exitCode === null || t.exitCode === undefined ? '' : `, exit code ${t.exitCode}`}`; return `${t.output || ''}${t.status !== 'running' ? `\n[task ${t.status}]` : ''}`; }
       // (a folder on another machine: the file and the command are over there)
-      if (file && away) { const t = await toolFor('run_command')({ command: `tail -c 200000 -- ${awayPath(file)} 2>/dev/null` }, ws, { ...ctx, onChunk: null }); return typeof t === 'string' ? t : t?.text || ''; }
+      if (file && away) { const t = await toolFor('run_command')({ command: `tail -c 200000 -- ${awayPath(file)} 2>/dev/null` }, ws, { ...ctx, onChunk: null, unlisted: true }); return typeof t === 'string' ? t : t?.text || ''; }
       if (file) { try { return fs.readFileSync(resolveIn(ws, file), 'utf8').slice(-200000); } catch { return ''; } }
-      const r = await toolFor('run_command')({ command, timeout_seconds: Math.min(60, Math.ceil((end - Date.now()) / 1000)) }, ws, { ...ctx, onChunk: null });
+      const r = await toolFor('run_command')({ command, timeout_seconds: Math.min(60, Math.ceil((end - Date.now()) / 1000)) }, ws, { ...ctx, onChunk: null, unlisted: true });
       return typeof r === 'string' ? r : r?.text || '';
     };
     while (!ctx?.signal?.aborted) {
@@ -2688,7 +2695,11 @@ const tools = {
       const refused = commandPolicy(args.command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command: args.command, cwd: args.cwd ? resolveIn(ws, String(args.cwd)) : '' });
       if (refused) throw new Error(refused);
     }
-    return runManageTask(args || {}, ws, ctx?.sessionId, { sandbox: ctx?.preset === 'sandbox', secrets: secretEnv(chatOf(ctx)) });
+    return runManageTask(args || {}, ws, chatOf(ctx), { sandbox: ctx?.preset === 'sandbox', secrets: secretEnv(chatOf(ctx)) });
+  },
+  // What ran before, in this chat or another one, and what it printed (lib/tasks.js). It only looks: every mode has it.
+  async read_tasks(args, _ws, ctx) {
+    return readTasks(args || {}, chatOf(ctx));
   },
 
   // Go to sleep while something finishes, instead of polling or running a sleep command: wakes on the timer, the
@@ -2780,7 +2791,8 @@ const tools = {
   // "Running…" until the timeout killed it, and the app it built was never checked. Once such a program is up (it
   // printed a local address or "listening", or a server-looking command is still going after 10 s), it is moved to
   // the background tasks (Terms tab) and the agent gets its address to open with web_fetch.
-  async run_command({ command, timeout_seconds = 120, shell = '', cwd: folder = '' }, ws, ctx) {
+  // description: what it does in a few words, its title in the Terms tab (recordCommand in lib/tasks.js).
+  async run_command({ command, timeout_seconds = 120, shell = '', cwd: folder = '', description = '' }, ws, ctx) {
     if (!command) throw new Error('command is required');
     const sh = String(shell || '').toLowerCase().replace(/^git[- ]?bash$/, 'bash').replace(/^(pwsh|ps)$/, 'powershell');
     if (sh && !['powershell', 'bash', 'cmd', 'wsl'].includes(sh)) throw new Error('shell is one of: powershell (the default on Windows), bash, cmd, wsl.');
@@ -2834,6 +2846,7 @@ const tools = {
     procEnv = { ...procEnv, ...(sh === 'wsl' ? secretEnvWsl(chatOf(ctx), procEnv) : secretEnv(chatOf(ctx))) }; // (what the user typed for ask_secret)
     return new Promise((resolve) => {
       const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
+      ctx?.task?.begin({ cwd, child });
       // Everything it prints is kept (lib/cmdoutput.js): the end, with the errors, is what the answer is about.
       const out = createOutput(); const errOut = createOutput(); let settled = false; let killedByTimeout = false; let upSoon = false;
       const shown = () => out.text().replace(ANSI, '').trim(); const errShown = () => errOut.text().replace(ANSI, '').trim();
@@ -2845,11 +2858,11 @@ const tools = {
       const structuredResult = (code, timedOut = false) => { const t = timedOut || killedByTimeout; return { stdout: clipEnds(shown(), MAX_OUT), stderr: clipEnds(errShown(), MAX_OUT), code: t ? null : code, ms: Date.now() - startedAt, ...(t ? { timedOut: true } : {}) }; };
       const toBackground = () => {
         if (settled || child.exitCode !== null) return;
-        const entry = adoptTask(child, command, cwd, ctx?.sessionId, shown().slice(-90_000));
+        const entry = adoptTask(child, command, cwd, chatOf(ctx), shown().slice(-90_000), '', { title: description, had: ctx?.task?.entry() });
         const url = (shown().match(LOCAL_URL) || [])[0]?.replace(/[).,;'"]+$/, '').replace('0.0.0.0', 'localhost').replace('[::]', 'localhost');
         finish({
           text: `${clipEnds(shown() || '(no output yet)', 6000)}\n[still running: moved to the background as task ${entry.id} (pid ${entry.pid ?? '?'}), see the Terms tab]\n${url ? `It is serving at ${url}. Check it with web_fetch on that address (or a route like ${url.replace(/\/$/, '')}/api/...) before saying it works.` : 'It is still going after 10 seconds: a server, a watcher, a program waiting for typed input, or just a slow script. Check its log with manage_task status: if it serves a page, open the address it printed with web_fetch; if it waits for input, use manage_task send_input; if it is a slow script, check status again until it says done.'}\nRead its log: manage_task {"action": "status", "task_id": "${entry.id}"}. Stop it: manage_task {"action": "kill", "task_id": "${entry.id}"}.`,
-          meta: { task: sanitizeTask(entry), tasks: [...backgroundTasks.values()].map(sanitizeTask) },
+          meta: { task: taskRow(entry), tasks: chatRows(chatOf(ctx)) },
         });
       };
       const add = (text, isErr) => {
@@ -3713,7 +3726,7 @@ async function handleApi(req, res, url) {
     commandPolicy, computerUse, dataDir: DATA, getBrowserState, getComputerP: () => computerP, getPORT: () => PORT,
     getSettings: () => settings, isDownloadCommand, lastModelRef, PERMISSION_PRESETS, readBody, resolveIn, ROOT,
     runAutomationNow, runManageTask, running, sanitizeTask, saveSettings, send, sleeper, sshAskpass, syncWakeTask,
-    terminals, userBrowser,
+    taskOf, taskRow, tasksFor, tasksOf, terminals, userBrowser,
   });
   if (await handleRunningRoutes(req, res, url) !== false) return; // what runs beside a chat: tasks, timers, terminals, browsers, helpers, automations (lib/routes/running.js)
   handleUpkeepRoutes ||= createUpkeepRoutes({
@@ -4084,6 +4097,7 @@ async function handleApi(req, res, url) {
     const runOnce = async (c) => {
       let out;
       try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${hideSecrets(null, toolError(toolName, args, e, workspace))}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
+      if (c.ranAs) out.meta = { ...out.meta, ranAs: c.ranAs }; // (its place on the list of what ran: recordCommand in lib/tasks.js)
       recordToolSpan(out.ok);
       return out;
     };
@@ -4294,6 +4308,11 @@ export {
   serverT,
   browserSiteOf, // (the CLI: the site a browser action acts on, public/safety.js)
   codePrivacy,
+  tasksFor, // what ran before (lib/tasks.js), for a model in the terminal that can't call read_tasks
+  taskOf, // one of them in full, and how it went in words (/tasks in the terminal: lib/cli/tasks.js)
+  taskWent,
+  tasksOf,
+  taskStore,
   selfUpdateState,
   runSelfUpdate,
   netWatch,
@@ -4470,6 +4489,8 @@ for (const [name, took, label] of [
   const run = tools[name]; if (!run) continue;
   tools[name] = async (args = {}, ws, ctx) => { const out = await run.call(tools, args, ws, ctx); return took(args || {}) ? withShotKept(out, label(args || {})) : out; };
 }
+// Every command the AI runs goes on the list of what ran (lib/tasks.js), around all the wrappers above.
+{ const run = tools.run_command; tools.run_command = recordCommand((args, ws, ctx) => run.call(tools, args, ws, ctx)); }
 setTimeout(() => { answered(pcTools).catch(() => {}); }, 5000).unref?.(); // looked up once, off the startup path (sooner when the page or a prompt asks)
 // REA, the other MCP servers and the background tasks the AI started (dev servers, watchers) run as their own
 // processes: they go when Comedy Harness does (the engines it started too: engineKeeper). Before, background tasks were left
@@ -4489,7 +4510,7 @@ export function stopBackgroundTasks() {
   stopAllWatchers();
   sleeper.stopAll();
   eventBus.closeAll();
-  for (const t of backgroundTasks.values()) if (t.status === 'running' && t.process) { t.status = 'killed'; killProcessTree(t.process, { wait: true }); }
+  closeTasks(); taskStore.stop();
   for (const child of autoRuns.values()) killProcessTree(child, { wait: true }); // automations still running
 }
 

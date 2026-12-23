@@ -18,7 +18,7 @@ export async function openStorageModal(ctx) {
   const size = (b) => ctx.fmtBytes(b) || '0 B';
   const files = (n) => many(Number(n) || 0, '1 file', '{0} files');
   const CATS = [
-    ['outputs', 'Command Outputs'], ['checkpoints', 'Checkpoints'], ['snapshots', 'Snapshots'], ['screenshots', 'Screenshots'], ['savedScreenshots', 'Screenshots in Documents'],
+    ['outputs', 'Command Outputs'], ['tasks', 'Background Tasks'], ['checkpoints', 'Checkpoints'], ['snapshots', 'Snapshots'], ['screenshots', 'Screenshots'], ['savedScreenshots', 'Screenshots in Documents'],
     ['sessions', 'Chats (never removed)'], ['telemetry', 'Turn Timings'],
   ];
   // How long old files stay: a few common choices, Never (0: nothing is removed by age), and a value set some other way.

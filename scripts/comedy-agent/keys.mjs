@@ -1,6 +1,6 @@
-// API keys of cloud model providers for ComedyAgent, in keys.json next to config.json (never in config.json, which the
+// API keys of cloud model providers for Comedy Agent, in keys.json next to config.json (never in config.json, which the
 // app's page gets whole). A key is never put in the page, the logs, GitHub or the environment of the
-// checks ComedyAgent runs: only its last four characters are shown.
+// checks Comedy Agent runs: only its last four characters are shown.
 //   Windows: encrypted with DPAPI for this PC (not for one account: the GitHub runner is a service that runs as
 //            LocalSystem and has to read it), in a file only you, SYSTEM and Administrators can open.
 //   macOS and Linux: a file only your account can read (0600); the runner is a service of your own account there.
@@ -26,6 +26,8 @@ export const keyProtection = (platform = process.platform) => (platform === 'win
   ? 'Encrypted with Windows (DPAPI) so it only opens on this PC, in a file only you, SYSTEM (the runner service) and administrators can read.'
   : 'Kept in a file only your account can read (like the GitHub CLI without a keychain). It isn’t encrypted.');
 
+// The letters in $entropy are part of the lock: a key saved with them opens only with them. So they stay as they are, also now
+// that the app has another name.
 const PS = `
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
@@ -64,7 +66,7 @@ async function seal(key, platform) {
 async function unseal(stored) {
   if (!stored) return '';
   if (stored.startsWith(PLAIN)) return stored.slice(PLAIN.length);
-  if (!stored.startsWith(SEALED)) throw new Error('it was not saved by ComedyAgent');
+  if (!stored.startsWith(SEALED)) throw new Error('it was not saved by Comedy Agent');
   if (process.platform !== 'win32') throw new Error('it was encrypted on a Windows PC');
   return Buffer.from(await dpapi('unseal', stored.slice(SEALED.length)), 'base64').toString('utf8');
 }
@@ -135,7 +137,7 @@ export async function readKey(file, id) {
 
 export async function saveKey(file, { id, name = '', wire = 'openai', baseUrl, auth = '', key = '' }, { platform = process.platform } = {}) {
   if (!PROVIDER_ID.test(String(id || ''))) throw new Error(`“${String(id).slice(0, 60)}” isn’t a provider.`);
-  if (!WIRES.includes(wire)) throw new Error(`ComedyAgent can’t talk to ${name || id} yet.`);
+  if (!WIRES.includes(wire)) throw new Error(`Comedy Agent can’t talk to ${name || id} yet.`);
   const k = String(key).trim();
   if (/[^\x21-\x7e]/.test(k)) throw new Error('An API key has no spaces or special characters. Copy it again.');
   const entry = {

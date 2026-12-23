@@ -36,8 +36,8 @@ export function failed(content, ok) {
   return /^Error:|^Refused:|Traceback \(most recent call last\)|\bAssertionError\b|\bnpm ERR!|\bFAIL\b/m.test(t);
 }
 
-// One line that stands for an old tool result.
-export function crumb(name, args = {}, content = '', ok, stale = false) {
+// One line that stands for an old tool result. ranAs: where read_tasks finds all a command printed.
+export function crumb(name, args = {}, content = '', ok, stale = false, ranAs = '') {
   const a = args || {};
   const bad = failed(content, ok);
   if (stale) return `[${name} ${a.path || ''}: read earlier, and the file has changed since. Read it again before relying on its lines.]`;
@@ -49,7 +49,7 @@ export function crumb(name, args = {}, content = '', ok, stale = false) {
     case 'run_command': {
       const code = exitCodeOf(content);
       const tail = String(content || '').split('\n').map((l) => l.trim()).filter((l) => l && !/^\[exit code/.test(l) && !/^\(Ran as PowerShell/.test(l)).slice(-1)[0] || '';
-      return `[run_command \`${short(a.command, 70)}\`: ${code === null ? (bad ? 'failed' : 'done') : `exit code ${code}`}${tail ? `; last line: ${short(tail, 120)}` : ''}]`;
+      return `[run_command \`${short(a.command, 70)}\`: ${code === null ? (bad ? 'failed' : 'done') : `exit code ${code}`}${tail ? `; last line: ${short(tail, 120)}` : ''}${ranAs ? `; all it printed: read_tasks with task_id ${ranAs}` : ''}]`;
     }
     case 'web_fetch': return `[web_fetch ${short(a.url, 70)}: ${bad ? 'failed' : `page shown earlier (${short((/^Title: (.+)$/m.exec(content) || [])[1] || '', 60)})`}]`;
     case 'web_search': return `[web_search "${short(a.query, 60)}": results shown earlier.]`;

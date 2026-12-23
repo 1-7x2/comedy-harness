@@ -673,7 +673,7 @@ function ghStepCopy(T, step, platform) {
   if (step.id === 'verify') {
     return {
       title: T('Verify Sign-In'),
-      note: T('Once it shows your GitHub account, click Re-check below.'),
+      note: T('Once it shows your GitHub account, click Check Again below.'),
     };
   }
   return { title: step.title || '', note: step.note || '' };
@@ -705,7 +705,7 @@ function ghSetupCardHtml(ctx, guide, { compact = false } = {}) {
       <button type="button" class="btn small primary" data-ghs="recheck" style="display:inline-flex;align-items:center;gap:var(--gap-5)">${ic('refresh')}${esc(T('Check Again'))}</button>
       ${ready ? '' : `<button type="button" class="btn small" data-ghs="disable">${esc(T('Use Without GitHub CLI'))}</button>`}
     </div>
-    ${ready ? '' : `<div class="muted gh-opt-note" style="font-size:11.5px">${esc(T('GitHub CLI is optional. Turn it off here or in Settings → Models & Keys to use a Personal Access Token or Git’s own credentials instead.'))}</div>`}
+    ${ready ? '' : `<div class="muted gh-opt-note" style="font-size:11.5px">${esc(T('GitHub CLI is optional. Turn it off here or in Settings → Models & Keys to use a personal access token or Git’s own credentials instead.'))}</div>`}
   </div>`;
 }
 

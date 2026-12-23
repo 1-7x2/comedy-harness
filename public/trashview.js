@@ -12,7 +12,7 @@ export async function openTrash(ctx) {
   if (r.error) { ctx.toast(r.error, true); return; }
   let chats = r.chats || []; ctx.changed(chats.length);
   ctx.openModal(`<h2>${esc(T('Recently Deleted'))}</h2><p class="sub">${esc(T('Deleted chats wait here for 30 days, on this PC. Then they are gone for good.'))}</p>
-    ${chats.length > 8 ? `<div class="field"><input type="text" id="tr-filter" placeholder="${esc(T('Filter by Title'))}"></div>` : ''}
+    ${chats.length > 8 ? `<div class="field"><input type="text" id="tr-filter" placeholder="${esc(T('Filter by title'))}"></div>` : ''}
     <div class="cp-list" id="tr-list"></div>
     <div class="modal-actions"><button class="btn danger" data-tr-all="1">${esc(T('Delete All Now'))}</button><div class="spacer"></div><button class="btn" data-tr-back="1">${esc(T('Restore All'))}</button><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
     const list = el.querySelector('#tr-list'); const filter = el.querySelector('#tr-filter');

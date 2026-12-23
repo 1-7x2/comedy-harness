@@ -1,4 +1,4 @@
-// Who can reach ComedyAgent (2026-12-19): the app answers only its own page on this PC, and the GitHub runner on this PC
+// Who can reach Comedy Agent (2026-12-19): the app answers only its own page on this PC, and the GitHub runner on this PC
 // takes no job somebody else could have written (job-gate.js, the workflows). Also the label "no review", and no "local"
 // or "Ollama" in what GitHub shows: a model can come from a provider's API key too. Run: node --test scripts/checks.
 import test, { after } from 'node:test';
@@ -145,17 +145,17 @@ test('the label "no review": nothing is reviewed and nothing holds the pull requ
 
 test('what GitHub shows names no local model and no Ollama: the model can be a provider\'s', () => {
   const sum = (via) => renderSummary({ sha: 'a'.repeat(40), files: ['lib/a.js'], reviewers: [1], via });
-  assert.match(sum(''), /Reviewed by ComedyAgent and automated checks\./);
-  assert.match(sum('DeepSeek'), /Reviewed by ComedyAgent via DeepSeek and automated checks\./, 'the provider your key is for is still named');
+  assert.match(sum(''), /Reviewed by Comedy Agent and automated checks\./);
+  assert.match(sum('DeepSeek'), /Reviewed by Comedy Agent via DeepSeek and automated checks\./, 'the provider your key is for is still named');
   assert.equal(viaName('qwen3.5:4b'), ''); assert.equal(viaName('strata/x'), 'Strata'); assert.equal(viaName('cloud/groq/x'), 'groq');
   assert.match(formatCommitMessage({ summary: 'Fix', model: 'comedy-4b' }), /with comedy-4b\.$/m);
   const said = /\bollama\b|\blocal(?:ly)?\b/i;
-  assert.doesNotMatch(buildManifest({ name: 'ComedyAgent', repo: 'o/r', redirectUrl: 'http://127.0.0.1:1/x' }).description, said);
+  assert.doesNotMatch(buildManifest({ name: 'Comedy Agent', repo: 'o/r', redirectUrl: 'http://127.0.0.1:1/x' }).description, said);
   for (const f of ['.github/ISSUE_TEMPLATE/comedy-agent-task.yml', '.github/workflows/comedy-agent.yml', '.github/workflows/comedy-agent-review.yml']) assert.doesNotMatch(read(f).replace(/COMEDY_AGENT_OLLAMA_URL/g, ''), said, f);
-  const about = read('CONTRIBUTING.md'); const from = about.indexOf('## ComedyAgent tasks');
+  const about = read('CONTRIBUTING.md'); const from = about.indexOf('## Comedy Agent tasks');
   assert.doesNotMatch(about.slice(from, about.indexOf('## Releases')), said);
-  assert.doesNotMatch(about.split('\n').filter((l) => /ComedyAgent/.test(l)).join('\n'), said);
-  assert.doesNotMatch(read('docs/en/changelog.md').split('\n').filter((l) => /^- \*\*ComedyAgent/.test(l)).join('\n'), said);
+  assert.doesNotMatch(about.split('\n').filter((l) => /Comedy Agent/.test(l)).join('\n'), said);
+  assert.doesNotMatch(read('docs/en/changelog.md').split('\n').filter((l) => /^- \*\*Comedy Agent/.test(l)).join('\n'), said);
   // The app's page (its ids and the value the server knows stay as they are).
   assert.doesNotMatch(read('scripts/comedy-agent/ui/index.html').replace(/<!--[\s\S]*?-->/g, '').replace(/(?:id|for|value)="[^"]*"/g, ''), said);
 });

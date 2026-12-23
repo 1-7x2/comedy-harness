@@ -27,9 +27,9 @@
 
 - 返信を書かれるそばから**ストリーミング**し（最初に「Thinking… 1.2k tokens」）、**Ctrl+C で**回答と実行中のコマンドが**止まります**。何も実行されていないときに Ctrl+C を 2 回押すと終了します。
 - **チャットはアプリのものと同じ場所に保存される**（`sessions/`）ので、アプリのサイドバーに表示され、どちらからでも続けられます：`comedy -c` はフォルダー内の最新のチャットを続け、`comedy --resume [id]` はひとつを選び、`comedy sessions` は一覧し、`/resume <id>` は切り替えます。
-- アプリと**同じルール、メモリー、カスタム指示、権限ルール、フック、Sandbox、チェックポイント**、そしてアプリのツール：`manage_task`、`notebook_edit`、`create_artifact`、`create_skill`、`todo_write`、`ask_user`、`remember`、`search_chats`、`delegate_task`（ヘルパーは 1 つずつ実行されます）、サイコロ、コイン、電卓、Office ファイル、Obsidian ノート。
+- アプリと**同じルール、メモリー、カスタム指示、権限ルール、フック、Sandbox、チェックポイント**、そしてアプリのツール：`manage_task`、`read_tasks`、`notebook_edit`、`create_artifact`、`create_skill`、`todo_write`、`ask_user`、`remember`、`search_chats`、`delegate_task`（ヘルパーは 1 つずつ実行されます）、サイコロ、コイン、電卓、Office ファイル、Obsidian ノート。
 - `comedy "why do the tests fail?"` は、質問して、チャットにとどまります。`-p "<prompt>"`（または `run`）は、回答して終了します。`echo "…" | comedy run -` は、パイプからプロンプトを読みます。スクリプト向けに `--output-format json`（結果オブジェクトがひとつ）または `stream-json`（1 行にイベントがひとつ）。`--max-turns`、`--effort`、`--yes`（Turbo のようなもの。ダウンロードは引き続き確認します）、`--perm sandbox`、`--no-save`。未知のオプションは、無視されずにエラーになります。
-- 保存したスラッシュプロンプトが REPL で使えます（`/review the parser`）。また `/effort`、`/rewind`、`/sessions`、`/context`、`/btw <question>` も使えます。
+- 保存したスラッシュプロンプトが REPL で使えます（`/review the parser`）。また `/effort`、`/rewind`、`/sessions`、`/tasks`、`/context`、`/btw <question>` も使えます。
 - REPL の新機能：`/doctor`、`/env`、`/pr`、`/branch`、`/copy`、そしてガイドのコマンド `/code-review`、`/security-review`、`/simplify`、`/verify`、`/init`、`/autofix-pr`、`/deep-research`。シェルからは：`comedy doctor`、`comedy env [list|discover|test <name>]`、`comedy pr [list|status|<number>]`。GitHub、環境、プレビュー、デスクトップのツールは、`run` と REPL でも動作します。
 - シェルからのそのほかのコマンド：`comedy trust [list|status|session|restrict|revoke] [path]`（どのフォルダーが自分のセットアップを読み込んでよいか）、`comedy ci-init`（イシューとプルリクエストでの `/comedy` 用の GitHub ワークフロー）、`comedy sessions --archived`。
 - 独自のヘルパーエージェントと `isolation: "worktree"` は、CLI の `delegate_task` でも動作します。`--title "<name>"` は、新しいチャットに名前を付けます。

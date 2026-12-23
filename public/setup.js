@@ -261,7 +261,7 @@ function modelRow(m, info) {
   const right = have ? '<span class="tag ok">On This PC</span>'
     : p?.running ? `<div class="meter ${p.total ? '' : 'wait'}"><i style="width:${p.total ? Math.round((p.got / p.total) * 100) : 30}%"></i></div>`
       : p?.error ? `<span class="p-state bad">${esc(p.error)}</span>`
-        : `<button class="btn small" data-pull="${esc(m)}" ${info?.running ? '' : 'disabled title="Start Ollama First"'}>Download</button>`;
+        : `<button class="btn small" data-pull="${esc(m)}" ${info?.running ? '' : 'disabled title="Start Ollama first"'}>Download</button>`;
   return `<div class="model"><code class="notranslate">${esc(m)}</code>${right}</div>`;
 }
 let ollamaInfo = null; let ghFound = null;

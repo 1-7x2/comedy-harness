@@ -117,10 +117,10 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/folder` | Cambiar la carpeta de trabajo | una carpeta | ✓ | ✓ |  |
 | `/add-dir` | Dejar que este chat trabaje también en otra carpeta: /add-dir [ruta] | una carpeta | ✓ | ✓ |  |
 | `/attach` | Adjuntar un archivo a tu próximo mensaje: /attach &lt;file&gt; (/attach clear los quita) | un archivo |  | ✓ |  |
-| `/browser` | Abrir el panel del Navegador Interactivo o ir a una URL | una dirección, o palabras para buscar | ✓ |  |  |
+| `/browser` | Abrir el panel del navegador o ir a una dirección | una dirección, o palabras para buscar | ✓ |  |  |
 | `/fetch` | Leer una página web: /fetch &lt;address&gt; | una dirección (obligatorio) |  | ✓ |  |
 | `/click` | Abrir un enlace de la última página leída: /click &lt;number or text&gt; | un número o texto (obligatorio) |  | ✓ |  |
-| `/terminal` | Abrir un terminal en la carpeta de trabajo (pestaña Terms) |  | ✓ |  |  |
+| `/terminal` | Abrir un terminal en la carpeta de trabajo (pestaña Terminales) |  | ✓ |  |  |
 | `/ocr`, `/readtext` | Leer el texto de las imágenes adjuntas | Terminal: un archivo de imagen | ✓ | ✓ | ✓ |
 | `/palette`, `/colors`, `/colours` | Paleta de colores de las imágenes adjuntas | Terminal: un archivo de imagen | ✓ | ✓ | ✓ |
 | `/ratio` | Formato de imagen y vídeo para este chat: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… o default | ✓ | ✓ |  |
@@ -146,6 +146,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Pasar una tarea a un agente en segundo plano: trabaja solo (mira la pestaña Agentes) | la tarea (obligatorio) | ✓ | ✓ |  |
+| `/tasks` | Lo que se ejecuta y se ejecutó en este chat, y lo que mostró (pestaña Terminales) | Terminal: un id, stop &lt;id&gt; o clear | ✓ | ✓ | ✓ |
 | `/loop` | Repetir un prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m y qué hacer | ✓ | ✓ |  |
 | `/schedule` | Programar una automatización recurrente |  | ✓ | ✓ |  |
 | `/workflow` | Ejecutar un flujo guardado: /workflow nombre (sin nombre: lista) | el nombre de un flujo | ✓ | ✓ | ✓ |
@@ -156,7 +157,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/projects` | Agregar o administrar espacios de trabajo de proyecto |  | ✓ | ✓ |  |
+| `/projects` | Agregar o administrar proyectos |  | ✓ | ✓ |  |
 | `/tools` | Todas las herramientas de la IA en este chat, y cuáles no puede usar aquí | una palabra que buscar | ✓ | ✓ |  |
 | `/skills` | Todas las habilidades y comandos que puedes usar |  | ✓ | ✓ |  |
 | `/customizations` | Abrir Personalizaciones (Habilidades, Reglas, REA, MCP) |  | ✓ |  |  |

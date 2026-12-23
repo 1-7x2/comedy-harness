@@ -15,9 +15,9 @@
 
 # 組み込みツール
 
-Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
+Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、バックグラウンドタスク、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
 
-**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [コンピューター操作：AI があなたの Windows デスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [ウェブ検索：さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
+**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [コンピューター操作：AI があなたの Windows デスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [ウェブ検索：さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -84,6 +84,18 @@ OpenCode のブラウザープラグイン（MIT）と Claude のブラウザー
 - **AI が読むすべてのページも、そこに表示されます**：メッセージ内のリンク（AI が答える前に開かれます）と `web_fetch` のページは、チャットのタブで読み込まれます。ブラウザー版（デスクトップアプリなし）は、1 ページのビューのままです：この PC にすでにある Edge（または Chrome）から取得した、テキスト、リンク、スクリーンショットで、使い捨てのプロファイルを使ったヘッドレスなので（`lib/shot.js`）、何もダウンロードされません。
 - **「スクリーンショットを撮って」、「そのサイトはどんな見た目？」**（インドネシア語、スペイン語、ドイツ語、フランス語、日本語、中国語でも）：小さなモデルはツールをほとんど呼び出さないので、ハーネス自身がスクリーンショットを撮り、画像を見られるモデルには、あなたのメッセージとともにその画像が渡されます。見られないモデルには、そう伝えられ、ふりをせずにページのテキストから答えます。AI が求めたときの `action: "screenshot"` 付きの `web_interact` も同じことをします。チャットには、最新のスクリーンショットだけが保持されます。
 - CAPTCHA やロボットチェックの向こうにあるページは、撮影も回避もされません：AI は、そのページには人が必要だとあなたに伝えます。
+
+<a id="background-tasks-what-runs-and-ran-in-a-chat"></a>
+
+## バックグラウンドタスク：チャットで実行中のものと以前に実行したもの
+
+サイドペインの**ターミナル**タブには、**バックグラウンドタスク**と**ターミナル**の 2 つの表示があります（`public/taskspane.js`、`lib/tasks.js`、`lib/taskstore.js`）。バックグラウンドタスクは AI が実行するもの、ターミナルは自分で入力するものです。
+
+- **AI が実行したものは、すべて一覧に載ります**：動き続けるサーバーやウォッチャーも、AI が終わりを待つコマンドも。それぞれに、何のためのものかを示すタイトルと時間があり、実行中は**停止**もあります。AI が待っているコマンドを停止しても、終わるのはそのコマンドだけです。AI はそれを知らされ、作業を続けます。**+ コマンドを実行**で、自分で始めることもできます。
+- **クリックすると**、そのコマンドと出力が表示され、実行中はそのまま更新されます。**入力を送信**で文字を送り、**出力をコピー**で出力をコピーできます。
+- **チャットと一緒に残ります**。再起動のあとも、各チャットの新しいものから 300 件が、データフォルダーの `tasks/` に残ります。`ask_secret` に入力したものがそこに書かれることはありません。**消去**は終了したものを削除し、設定 → 一般 → **ストレージとトレース…** の整理は古いものを取り除きます。完全に削除したチャットのものは、チャットと一緒に消えます。
+- **どのモデルも読み返せます**。`read_tasks` で、このチャットや別のチャットの一覧、検索結果、1 つの出力を読めます。見るだけなので、どのモードでも使え、確認を求めることもありません。この PC のモデルや、ツールを呼び出せないモデルには、実行したものについて尋ねると（「ビルドは通った？」）、実行したものが質問と一緒に渡されます。
+- **`/tasks`** でタブが開きます。ターミナルと IDE にはタブがないので、一覧が表示されます。`/tasks id` で 1 つの出力を表示し、`/tasks stop id` で停止し（ターミナルでは AI の作業中でもできます）、`/tasks clear` で終了したものを消去します。
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 

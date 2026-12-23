@@ -117,10 +117,10 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/folder` | Changer le dossier de travail | un dossier | ✓ | ✓ |  |
 | `/add-dir` | Laisser cette discussion travailler aussi dans un autre dossier : /add-dir [chemin] | un dossier | ✓ | ✓ |  |
 | `/attach` | Joindre un fichier à votre prochain message : /attach &lt;file&gt; (/attach clear les enlève) | un fichier |  | ✓ |  |
-| `/browser` | Ouvrir le panneau du Navigateur Interactif ou aller à une URL | une adresse, ou des mots à chercher | ✓ |  |  |
+| `/browser` | Ouvrir le panneau du navigateur ou aller à une adresse | une adresse, ou des mots à chercher | ✓ |  |  |
 | `/fetch` | Lire une page web : /fetch &lt;address&gt; | une adresse (obligatoire) |  | ✓ |  |
 | `/click` | Ouvrir un lien de la dernière page lue : /click &lt;number or text&gt; | un numéro ou du texte (obligatoire) |  | ✓ |  |
-| `/terminal` | Ouvrir un terminal dans le dossier de travail (onglet Terms) |  | ✓ |  |  |
+| `/terminal` | Ouvrir un terminal dans le dossier de travail (onglet Terminaux) |  | ✓ |  |  |
 | `/ocr`, `/readtext` | Lire le texte des images jointes | Terminal: un fichier image | ✓ | ✓ | ✓ |
 | `/palette`, `/colors`, `/colours` | Palette de couleurs des images jointes | Terminal: un fichier image | ✓ | ✓ | ✓ |
 | `/ratio` | Format des images et vidéos de cette discussion : /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… ou default | ✓ | ✓ |  |
@@ -146,6 +146,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | Commande | Ce qu’elle fait | Ce qui peut suivre | Application | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Confier une tâche à un agent en arrière-plan : il travaille seul (voir l’onglet Agents) | la tâche (obligatoire) | ✓ | ✓ |  |
+| `/tasks` | Ce qui tourne et a tourné dans cette discussion, et ce qui a été affiché (onglet Terminaux) | Terminal: un id, stop &lt;id&gt; ou clear | ✓ | ✓ | ✓ |
 | `/loop` | Répéter un prompt : /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m et ce qu’il faut faire | ✓ | ✓ |  |
 | `/schedule` | Planifier une automatisation récurrente |  | ✓ | ✓ |  |
 | `/workflow` | Lancer un workflow enregistré : /workflow nom (sans nom : la liste) | le nom d’un workflow | ✓ | ✓ | ✓ |
@@ -156,7 +157,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 
 | Commande | Ce qu’elle fait | Ce qui peut suivre | Application | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/projects` | Ajouter ou gérer des espaces de travail de projet |  | ✓ | ✓ |  |
+| `/projects` | Ajouter ou gérer des projets |  | ✓ | ✓ |  |
 | `/tools` | Tous les outils de l’IA dans cette discussion, et ceux qu’elle ne peut pas utiliser ici | un mot à chercher | ✓ | ✓ |  |
 | `/skills` | Toutes les compétences et commandes disponibles |  | ✓ | ✓ |  |
 | `/customizations` | Ouvrir les Personnalisations (Compétences, Règles, REA, MCP) |  | ✓ |  |  |

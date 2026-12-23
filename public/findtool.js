@@ -27,6 +27,7 @@ const ABOUT = {
   notebook_edit: ['Jupyter notebook cells', 'ipynb python cell'],
   batch_tools: ['several reads at once', 'parallel together many files'],
   manage_task: ['background programs: start, output, stop', 'background process server running long job kill stop restart log output daemon watcher'],
+  read_tasks: ['what ran before in this chat (or another one) and what it printed', 'earlier previous past finished commands background tasks history output log result build test run again'],
   undo_changes: ['undo or redo what this chat changed (put files back)', 'revert restore rollback rewind back before'],
   package_app: ['update.bat and an installer for an app', 'installer setup exe ship package release distribute windows'],
   create_artifact: ['HTML page, diagram, chart, table or report in the app', 'mermaid flowchart graph chart dashboard slides report visualize widget'],

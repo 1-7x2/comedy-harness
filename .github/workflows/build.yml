@@ -14,7 +14,7 @@
 # (scripts/release/mark.mjs), because GitHub shows no mark for a run that was started by hand.
 # On pull requests: builds every setup and verifies the release set without publishing. The slow full-suite tests job
 # runs only when the pull request is big (the "big" job decides, scripts/release/big-change.mjs); small ones skip it
-# because main checks all three systems on merge and ComedyAgent Review runs fast targeted checks immediately. Only a
+# because main checks all three systems on merge and Comedy Agent review runs fast targeted checks immediately. Only a
 # list of the files travels between its jobs, because keeping every run's setups once used up the Actions storage.
 name: Build setups
 
@@ -115,7 +115,7 @@ jobs:
 
   # Full test suite across Windows, Linux and macOS on merges to main, version tags, manual runs, and big pull requests
   # (the "big" job decides which pull requests are big). Small pull requests skip this slow job because main checks all
-  # three systems before publishing any release (and ComedyAgent Review runs fast targeted checks immediately).
+  # three systems before publishing any release (and Comedy Agent review runs fast targeted checks immediately).
   # scripts/checks/ci-known-failures.txt quarantines runner-only failures.
   tests:
     needs: big

@@ -1,4 +1,4 @@
-// Frontend logic for the ComedyAgent Model Switcher & Control App.
+// Frontend logic for the Comedy Agent Model Switcher & Control App.
 // Strictly DOM-safe (textContent everywhere, zero innerHTML with dynamic data).
 import { screenPixels, centerInk } from '/center.js';
 // Comedy Harness's translator and dictionaries (language.mjs): the page is written in English and shown in the language
@@ -187,7 +187,7 @@ import { tl } from '/i18n.js';
       : st.ok
         ? `Strata · ${st.count} model${st.count === 1 ? '' : 's'}`
         : 'Strata: stopped';
-    $('strata-status').title = d.config.strataUrl ? `Strata at ${d.config.strataUrl}` : 'No Strata Address in Settings';
+    $('strata-status').title = d.config.strataUrl ? `Strata at ${d.config.strataUrl}` : 'No Strata address in Settings';
 
     const canWake = Boolean(d.config.strataUrl && !st.ok && (state.strataInfo?.cliFound || state.strataInfo?.background?.installed || st.start?.task));
     $('btn-sidebar-wake-strata').classList.toggle('hidden', !canWake);
@@ -500,7 +500,7 @@ import { tl } from '/i18n.js';
       del.className = 'btn sm ghost';
       del.textContent = 'Remove';
       del.onclick = async () => {
-        const ok = await showConfirm(`Remove the ${c.name} key?`, `ComedyAgent forgets the key, and roles that use a ${c.name} model go back to automatic. The key itself stays valid: delete it at ${c.name} to switch it off for good.`);
+        const ok = await showConfirm(`Remove the ${c.name} key?`, `Comedy Agent forgets the key, and roles that use a ${c.name} model go back to automatic. The key itself stays valid: delete it at ${c.name} to switch it off for good.`);
         if (!ok) return;
         try {
           const res = await api('/api/keys/remove', { method: 'POST', body: { provider: c.id } });
@@ -700,10 +700,10 @@ import { tl } from '/i18n.js';
     $('strata-start-note').textContent = !d.config.strataUrl
       ? 'Strata is off: it has no address.'
       : d.config.strataStartOnBoot
-        ? `Strata starts in the background when you sign in, with the profile ${d.config.strataProfile || bg?.profile || 'on this port'}. If it stops later, ComedyAgent wakes it.`
+        ? `Strata starts in the background when you sign in, with the profile ${d.config.strataProfile || bg?.profile || 'on this port'}. If it stops later, Comedy Agent wakes it.`
         : start && !start.autoStart
-          ? 'ComedyAgent doesn’t start Strata: start it yourself before a review.'
-          : 'ComedyAgent starts Strata only when a review needs it.';
+          ? 'Comedy Agent doesn’t start Strata: start it yourself before a review.'
+          : 'Comedy Agent starts Strata only when a review needs it.';
 
     // Also update GitHub Setup view Strata row if present
     const sDot = $('setup-strata-dot');
@@ -770,7 +770,7 @@ import { tl } from '/i18n.js';
   function renderSettings() {
     const d = state.data;
     if (!d) return;
-    $('settings-intro').textContent = `Every ComedyAgent setting, saved in ${d.configPath}. The runner on this PC reads it for every review.`;
+    $('settings-intro').textContent = `Every Comedy Agent setting, saved in ${d.configPath}. The runner on this PC reads it for every review.`;
     $('cfg-ollama-url').value = d.config.ollamaUrl;
     $('cfg-strata-url').value = d.config.strataUrl || '';
     $('cfg-strata-wait').value = String(Math.round((d.config.strataWaitMs || 600000) / 1000));
@@ -845,7 +845,7 @@ import { tl } from '/i18n.js';
     } else {
       badge.className = 'badge';
       badge.textContent = 'Using GITHUB_TOKEN';
-      appDetail.textContent = 'Create GitHub App makes ComedyAgent[bot] in two clicks in your browser. Its secrets are saved in this repository, and the private key is never written on this PC.';
+      appDetail.textContent = 'Create GitHub App makes comedy-agent[bot] in two clicks in your browser. Its secrets are saved in this repository, and the private key is never written on this PC.';
     }
 
     // The runner service on this PC, and who it takes jobs from (job-gate.js)
@@ -1188,7 +1188,7 @@ import { tl } from '/i18n.js';
     if (postToGithub) {
       const ok = await showConfirm(
         `Post the review on pull request #${pr}?`,
-        'Its notes go on the changed lines, and ComedyAgent’s summary comment is updated.',
+        'Its notes go on the changed lines, and Comedy Agent’s summary comment is updated.',
       );
       if (!ok) return;
     }
@@ -1404,7 +1404,7 @@ import { tl } from '/i18n.js';
 
   $('btn-refresh-setup').onclick = () => refreshSetup();
   $('btn-create-gh-app').onclick = () => {
-    const name = ($('setup-app-name').value || 'ComedyAgent').trim();
+    const name = ($('setup-app-name').value || 'Comedy Agent').trim();
     const target = `/github-app/start?name=${encodeURIComponent(name)}`;
     window.open(target, '_blank', 'noopener');
     toast('GitHub opens in your browser. Press Refresh here when you are done.');

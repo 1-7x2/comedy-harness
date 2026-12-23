@@ -56,7 +56,7 @@
 
 ## 存储、追踪和记忆维护
 
-- **存储与清理**（`lib/retention.js`）。`GET /api/storage` 显示 Comedy Harness 保存的、可以清理的内容，`POST /api/storage/clean`（`dryRun`、`categories`、`retentionDays`）把它们删除。只有早于 `retentionDays`（默认 30，在 `settings.json` 中；`0` 是“永不”：不按时间清除任何东西）的文件会被清除：`.comedy/outputs/` 中体积过大的工具输出、孤立的检查点副本、旧的快照数据和旧的 AI 截图。聊天和设置从不会被碰。服务器运行期间，清理也会每隔一段时间自动进行。在应用中：设置 → 通用 → **存储与追踪…**（保存了什么、保存多久：7 天到一年或永不，以及 **立即清理**，没有足够旧的东西可清除时，它会说明原因）。
+- **存储与清理**（`lib/retention.js`）。`GET /api/storage` 显示 Comedy Harness 保存的、可以清理的内容，`POST /api/storage/clean`（`dryRun`、`categories`、`retentionDays`）把它们删除。只有早于 `retentionDays`（默认 30，在 `settings.json` 中；`0` 是“永不”：不按时间清除任何东西）的文件会被清除：`.comedy/outputs/` 中体积过大的工具输出、孤立的检查点副本、旧的快照数据、旧的 AI 截图和旧命令的输出。聊天和设置从不会被碰。服务器运行期间，清理也会每隔一段时间自动进行。在应用中：设置 → 通用 → **存储与追踪…**（保存了什么、保存多久：7 天到一年或永不，以及 **立即清理**，没有足够旧的东西可清除时，它会说明原因）。
 - **耗时追踪**（`lib/telemetry.js`）。每一回合的各个步骤（模型加载、第一个令牌、生成、工具、钩子、压缩）都会作为 span 保存在数据文件夹的 `telemetry/<chat>.json` 中，密钥和令牌已被移除。`GET /api/telemetry?sessionId=…` 读取它们。除非你设置了 `otlpEndpoint`（一个 OTLP/HTTP JSON 收集器的地址），否则不会有任何东西离开这台电脑；默认它是空的。终端聊天会记录同样的 span，应用中的 `/insights` 末尾有一份聊天最近几回合的耗时瀑布图。这个端点在设置 → 通用 → **存储与追踪…** 中。
 - **记忆整理（Auto-Dream）**（`lib/memorystore.js`）。`POST /api/memories/consolidate`（`dryRun`、`apply`、`useModel`、`staleDays`）会合并重复的记忆，在两条记忆矛盾时让较新的说法胜出，并清理旧的；用 `dryRun` 时它只做报告。`settings.json` 中的 `"memoryConsolidation"` 会在应用空闲时自动运行它（默认开启）。在应用的记忆窗口中：**空闲时整合（Auto-Dream）**，以及 **立即整合**，它在动手之前会显示将要改变什么。它只处理来自聊天：[已保存的信息和项目记忆](features.md#memory) 从不会被改写。
 - **终端。** AI 的 `read_terminal` 工具会读取你在终端面板中打开的终端的末尾（只读，最多 500 行；`GET /api/terms/recent?id=…&lines=…`）。设置 `"persistentTerminals": true` 之后，shell 及其滚动缓冲区会保存在后台宿主中，服务器重启后仍然存在（设置 → 通用 → **应用重新加载时保持终端运行**）。在消息框中，`@terminal` 会附加一个终端最近的输出。

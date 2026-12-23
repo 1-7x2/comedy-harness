@@ -1,4 +1,4 @@
-// ComedyAgent Model Switcher & Control App: an HTTP server only this PC can reach (127.0.0.1), with zero external
+// Comedy Agent Model Switcher & Control App: an HTTP server only this PC can reach (127.0.0.1), with zero external
 // dependencies. It answers its own page and nothing else: no other address, no other website open in your browser.
 // Opens as a native-feeling dark desktop window (Edge/Chrome --app mode on Windows/macOS/Linux) with zero downloads.
 // Lets you scroll the models on this PC (Strata's as strata/<model>) and those of cloud providers with a saved API key
@@ -366,7 +366,7 @@ export function createAppServer({
         return { health, strata: { ok: strata.length > 0, url: config.strataUrl, count: strata.length }, cloud: cloud.providers, models: [...own, ...strata, ...cloud.models] };
       };
       // "It's me": answered at once, for a second start that wants to know who has the port (probeExistingApp).
-      if (method === 'GET' && pathname === '/api/hello') return sendJson(res, 200, { ok: true, app: 'ComedyAgent' });
+      if (method === 'GET' && pathname === '/api/hello') return sendJson(res, 200, { ok: true, app: 'Comedy Agent' });
       if (method === 'GET' && pathname === '/api/state') {
         const config = loadConfig({ configPath, env });
         const { health, strata, cloud, models } = await allModels(config, undefined, { refresh: url.searchParams.get('refresh') === '1' });
@@ -973,7 +973,7 @@ export function openAppWindow(url) {
   return trySpawn('xdg-open', [url]);
 }
 
-// Is the program that has this port ComedyAgent itself? /api/hello answers at once. /api/state is for one that was started
+// Is the program that has this port Comedy Agent itself? /api/hello answers at once. /api/state is for one that was started
 // before an update and doesn't know /api/hello yet: it looks up every model server first, which can take longer than the
 // 1.5 seconds it used to get, and then a second app opened beside the first (or the start ended with an error).
 async function probeExistingApp(port, fetchImpl = fetch) {
@@ -982,7 +982,7 @@ async function probeExistingApp(port, fetchImpl = fetch) {
     const data = res.ok ? await res.json().catch(() => null) : null;
     if (data?.ok !== true || !isIt(data)) throw new Error('another program');
   };
-  return Promise.any([ask('/api/hello', (d) => d.app === 'ComedyAgent'), ask('/api/state', (d) => typeof d.configPath === 'string')]).then(() => true, () => false);
+  return Promise.any([ask('/api/hello', (d) => /^Comedy ?Agent$/.test(d.app)), ask('/api/state', (d) => typeof d.configPath === 'string')]).then(() => true, () => false);
 }
 
 async function waitForLoopbackReady(port, fetchImpl = fetch) {
@@ -1032,10 +1032,10 @@ export async function startApp({
     await listenOnPort(server, targetPort);
   } catch (err) {
     if (err?.code !== 'EADDRINUSE' || targetPort === 0) throw err;
-    // If ComedyAgent is already running on this port, open a window to the existing instance cleanly.
+    // If Comedy Agent is already running on this port, open a window to the existing instance cleanly.
     if (await probeExistingApp(targetPort, probeFetchImpl)) {
       const url = `http://127.0.0.1:${targetPort}`;
-      console.log(`ComedyAgent Model Switcher is already running at ${url}`);
+      console.log(`Comedy Agent Model Switcher is already running at ${url}`);
       if (openBrowser) openWindowImpl(url);
       return { server: null, url, port: targetPort, reused: true };
     }
@@ -1058,7 +1058,7 @@ export async function startApp({
   const actualPort = typeof addr === 'object' && addr ? addr.port : targetPort;
   const url = `http://127.0.0.1:${actualPort}`;
   await waitForLoopbackReady(actualPort, probeFetchImpl);
-  console.log(`ComedyAgent Model Switcher running at ${url}`);
+  console.log(`Comedy Agent Model Switcher running at ${url}`);
   console.log(`Config: ${configPath ? path.resolve(configPath) : defaultConfigPath(env)}`);
   if (autoWakeStrata && cfg.strataUrl && cfg.strataAutoStart !== false && cfg.strataStartOnBoot !== false
     && strataMayBeUsed(cfg) && env.COMEDY_ENGINE_AUTO !== '0' && env.COMEDY_NO_OLLAMA_START !== '1') {
@@ -1084,7 +1084,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const portIdx = args.indexOf('--port');
   const port = portIdx >= 0 ? Number(args[portIdx + 1]) : undefined;
   startApp({ port, openBrowser: !noOpen, autoWakeStrata: true }).catch((err) => {
-    console.error(`Failed to start ComedyAgent app: ${err.message || err}`);
+    console.error(`Failed to start Comedy Agent app: ${err.message || err}`);
     process.exit(1);
   });
 }

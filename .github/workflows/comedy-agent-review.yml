@@ -1,12 +1,12 @@
-name: ComedyAgent Review
+name: Comedy Agent review
 
-# Reviews pull requests with deterministic static checks and the models picked in the ComedyAgent app (npm run
+# Reviews pull requests with deterministic static checks and the models picked in the Comedy Agent app (npm run
 # agent:app, saved in ~/.comedy-agent/config.json): models on the runner's own PC, or a provider's with your API key.
 # Another model needs no workflow edit.
 #
 #   input                (ubuntu-latest) starts immediately without waiting for Build setups / tests (windows-latest),
 #                        runs fast i18n + JS syntax checks, prepares one patch per changed file (incremental since last
-#                        complete ComedyAgent review), and loads CLAUDE.md, REVIEW.md and scripts/comedy-agent/ from main.
+#                        complete Comedy Agent review), and loads CLAUDE.md, REVIEW.md and scripts/comedy-agent/ from main.
 #   review               (self-hosted, comedy-agent) runs the deterministic static analyzers (rules, CI, i18n/docs,
 #                        test integrity, security, syntax, determinism) + the model's batch review & second-check.
 #   comedy-agent-review  (ubuntu-latest) posts confirmed inline notes via POST /pulls/{pr}/reviews and maintains one
@@ -14,13 +14,13 @@ name: ComedyAgent Review
 #   auto-fix             (self-hosted, comedy-agent) when fast checks failed or review confirmed problems, fixes them on
 #                        the PR branch using a model + repo checks, commits with Co-authored-by trailers, and pushes
 #                        (up to 3 bot pushes in a row; skipped on forks, with the label "no auto-fix", and when Auto-fix is
-#                        switched off in the ComedyAgent app). Turned off while it works, it stops and pushes nothing.
+#                        switched off in the Comedy Agent app). Turned off while it works, it stops and pushes nothing.
 #
 # The label "no review" (maintainers only) turns all of it off for a pull request: everything after `input` is skipped, and
 # skipped counts as passed. Set or taken off later, triage.yml starts the newest run again, so it counts at once.
 #
 # The self-hosted runner is a maintainer's own PC. A pull request from a fork never gets there by itself: a maintainer
-# starts its review (Actions, ComedyAgent Review, Run workflow), which then runs main's copy of this file. A fork can
+# starts its review (Actions, Comedy Agent review, Run workflow), which then runs main's copy of this file. A fork can
 # change this file in its pull request, so the PC has a lock of its own as well: scripts/comedy-agent/job-gate.js.
 
 on:
@@ -33,7 +33,7 @@ on:
         required: true
         type: string
       model:
-        description: 'Optional model override (leave blank to use your ComedyAgent app selection)'
+        description: 'Optional model override (leave blank to use your Comedy Agent app selection)'
         required: false
         default: ''
         type: string
@@ -101,9 +101,9 @@ jobs:
           review="on"
           if [ -n "$label" ]; then
             review="off"
-            echo "::notice::ComedyAgent doesn't review this pull request: it has the label $label."
+            echo "::notice::Comedy Agent doesn't review this pull request: it has the label $label."
           elif [ "$is_fork" = true ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            echo "::notice::This pull request comes from a fork, so its review waits for a maintainer: Actions, ComedyAgent Review, Run workflow."
+            echo "::notice::This pull request comes from a fork, so its review waits for a maintainer: Actions, Comedy Agent review, Run workflow."
           fi
           {
             echo "pr=$PR"
@@ -265,7 +265,7 @@ jobs:
           FAILED: ${{ needs.input.outputs.failed }}
         run: |
           if [ -n "$FAILED" ]; then echo "::error::Build setups didn't pass: $FAILED. This check is green only when the builds are too."
-          else echo "::error::The pull request couldn't be prepared for ComedyAgent review. See the input job."; fi
+          else echo "::error::The pull request couldn't be prepared for Comedy Agent review. See the input job."; fi
           exit 1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -345,7 +345,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Load trusted ComedyAgent scripts from main
+      - name: Load trusted Comedy Agent scripts from main
         shell: node {0}
         env:
           MAIN: ${{ github.event.repository.default_branch }}
@@ -459,7 +459,7 @@ jobs:
             execFileSync('gh', ['run', 'download', GITHUB_RUN_ID, '--repo', REPO, '--name', 'comedy-agent-findings', '--dir', FIX_DIR], { stdio: 'inherit' });
           }
 
-      - name: Run ComedyAgent auto-fix
+      - name: Run Comedy Agent auto-fix
         if: steps.go.outputs.ok == 'true'
         shell: node {0}
         env:

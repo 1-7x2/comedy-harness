@@ -113,12 +113,12 @@ if exist "scripts\installer\installed.mjs" call node "scripts\installer\installe
 
 echo.
 set /a N+=1
-echo [%N%/%STEPS%] Checking ComedyAgent runner service...
+echo [%N%/%STEPS%] Checking Comedy Agent runner service...
 if exist "scripts\comedy-agent\install-service.mjs" (
   call node "scripts\comedy-agent\install-service.mjs" --auto
-  if errorlevel 1 echo       Note: ComedyAgent runner service setup did not complete. Run "npm run agent:service" as Administrator if needed.
+  if errorlevel 1 echo       Note: Comedy Agent runner service setup did not complete. Run "npm run agent:service" as Administrator if needed.
 ) else (
-  echo       ComedyAgent runner service script not found; skipping.
+  echo       Comedy Agent runner service script not found; skipping.
 )
 
 echo.

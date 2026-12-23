@@ -8,7 +8,7 @@
 // The tools whose calls are steps of the line; any other tool keeps its card in the chat.
 export const LINE_TOOLS = new Set(['web_search', 'web_fetch']);
 // What the app looks up by itself (events in the chat) that belongs in the line.
-export const LINE_EVENTS = new Set(['search', 'fetch', 'recall', 'pictures', 'notes', 'docs']);
+export const LINE_EVENTS = new Set(['search', 'fetch', 'recall', 'pictures', 'notes', 'docs', 'tasks']);
 
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // The results of a search, as the models get them: "[1] Title", the address, the text under it.

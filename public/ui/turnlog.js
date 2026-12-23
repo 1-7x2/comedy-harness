@@ -48,6 +48,8 @@ export const turnNotesHint = (s) => sinceUser(s).filter((m) => m.role === 'event
 // This turn's look-up of the latest chats ("what's my previous conversation?"), or null; and every look-up's list.
 export const turnRecallLatest = (s) => sinceUser(s).find((m) => m.kind === 'recall' && m.ok && m.latest) || null;
 export const turnRecall = (s) => sinceUser(s).filter((m) => m.kind === 'recall' && m.ok).map((m) => m.summary).join('\n\n');
+// What ran before, looked up for a model that can't call read_tasks or runs on this PC (autoPastTasks in public/app.js).
+export const turnPastTasks = (s) => sinceUser(s).filter((m) => m.kind === 'tasks' && m.ok).map((m) => m.summary).join('\n\n');
 // Everything this turn's searches and opened pages said: what a factual answer has to rest on.
 export const turnEvidence = (s) => sinceUser(s).filter((m) => (m.role === 'tool' && ['web_search', 'web_fetch', 'web_interact'].includes(m.toolName) && m.ok !== false) || (m.role === 'event' && m.ok && ['search', 'fetch'].includes(m.kind)))
   .map((m) => String(m.role === 'tool' ? m.content : m.summary || '')).join('\n\n');

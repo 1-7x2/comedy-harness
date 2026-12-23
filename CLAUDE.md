@@ -1,4 +1,4 @@
-The goal is basically making harness that have everything that Claude Code or other harness have/can do. The main point of the harness is local first, could change later/soon if i change my mind. And err when making something Windows related basically also do it/do the closest thing possible in macOS & Linux version, so it feels like no difference for each OS. When creating a PR rename the branch naming style to fit the other existing one. And when a new feature or when something is added but not mentioned change the repo page/labels/README/markdown files/releases so it's up to date, do the opposite when something is removed where it's basically will not be mentioned/or be deleted. Create logs on ComedyAgent folder inside vault/notes after changing something.
+The goal is basically making harness that have everything that Claude Code or other harness have/can do. The main point of the harness is local first, could change later/soon if i change my mind. And err when making something Windows related basically also do it/do the closest thing possible in macOS & Linux version, so it feels like no difference for each OS. When creating a PR rename the branch naming style to fit the other existing one. And when a new feature or when something is added but not mentioned change the repo page/labels/README/markdown files/releases so it's up to date, do the opposite when something is removed where it's basically will not be mentioned/or be deleted. Create logs on Comedy Agent folder inside vault/notes after changing something.
 
 ## Rules for every change
 
@@ -17,5 +17,5 @@ The project's folder there is `Claude, Gemini & Others Notes/Comedy Harness`.
 
 - `important`: read this first. The project context, how the user likes to work, the text rules, the done list and the roadmap. Keep them up to date.
 - `Logs`: one note per session, for looking something up. Write yours there when you are done.
-- `ComedyAgent (GitHub bot)`: the logs about ComedyAgent.
+- `Comedy Agent (GitHub bot)`: the logs about Comedy Agent.
 - Never open a folder called `DO NOT READ`.

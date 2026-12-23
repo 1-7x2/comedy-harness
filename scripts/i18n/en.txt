@@ -213,19 +213,13 @@
 210	Helper Agent
 211	No helper agents yet
 212	For a big job the agent hands parts to helper agents, and a reviewer checks changed files before it finishes. They show up here.
-213	Send stdin
-214	Kill
-215	Tail
 216	No background tasks
-217	Commands the agent leaves running show up here.
 218	Refresh
 219	+ Run Command
-220	Clear Finished
 221	Run Background Command
 222	Download Confirmation
 223	This command looks like a download:\n{0}
 224	Run & Download
-225	Send stdin to {0}
 226	Edited in This Chat ({0})
 227	Diff Preview
 228	Clean working tree
@@ -433,11 +427,11 @@
 430	Autonomous multi-step Goal Mode (optional prompt)
 431	High-rigor deep reasoning Boost Mode (optional prompt)
 432	Interactive architecture/design interview to resolve decisions
-433	Open Interactive Browser pane or navigate URL
+433	Open the browser pane, or go to an address
 434	Save reusable lessons or SKILL.md from this session
 435	Schedule a recurring automation
 436	Open Customizations (Skills, Rules, REA, MCP)
-437	Add or manage Project workspaces
+437	Add or manage projects
 438	Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab)
 439	Open this project in your editor or file manager
 440	Switch to Chat Mode (no file/cmd tools)
@@ -615,7 +609,7 @@
 612	Leave it empty (or your home folder) and new chats start in No Project. A project’s own + starts a chat in that project.
 613	Custom Instructions
 614	Added to every chat.
-615	, active Project rules and Customizations are loaded automatically.
+615	, the project’s rules and your customizations are loaded automatically.
 616	Let the AI search & browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).
 617	Auto-name chats with the model
 618	Show a confidence estimate under answers from local models
@@ -634,7 +628,7 @@
 631	: Always ask for explicit confirmation before downloading anything or installing packages.
 632	External Files Policy
 633	Internet / Browser Policy
-634	— local & cloud AI workspace harness with Projects, Customizations, Near-Chat Permissions, Interactive Browser, Reverse Engineer Anything (REA) & CLI runner.
+634	— a workspace for local and cloud AI models, with projects, customizations, permissions next to the chat, an interactive browser, Reverse Engineer Anything (REA) and a terminal version.
 635	No accounts. Your chats & settings live in plain JSON files on this computer:
 636	The terminal CLI is built in: click
 637	at the bottom of the sidebar, type
@@ -696,7 +690,7 @@
 694	Project: {0}
 695	Global / Chat
 696	Save to {0}
-697	Keep These Settings for This Project
+697	Keep these settings for this project
 698	Permissions & Safety
 699	Always Ask Before Downloading
 700	Installs, curl -o, iwr, winget, ollama pull · even in Turbo
@@ -2453,7 +2447,7 @@
 2461	Connect Git for git push and git pull
 2462	Makes git push and git pull use your GitHub CLI login automatically. Skip if you chose Yes during sign-in.
 2463	Verify Sign-In
-2464	Once it shows your GitHub account, click Re-check below.
+2464	Once it shows your GitHub account, click Check Again below.
 2465	GitHub CLI (gh) is ready
 2466	Sign In to GitHub CLI (gh)
 2467	Set Up GitHub CLI (gh)
@@ -2463,7 +2457,7 @@
 2471	Copy Command
 2472	Check Again
 2473	Use Without GitHub CLI
-2474	GitHub CLI is optional. Turn it off here or in Settings → Models & Keys to use a Personal Access Token or Git’s own credentials instead.
+2474	GitHub CLI is optional. Turn it off here or in Settings → Models & Keys to use a personal access token or Git’s own credentials instead.
 2476	GitHub CLI Setup
 2477	GitHub CLI is installed, not signed in yet.
 2478	GitHub CLI is still not detected yet.
@@ -2473,7 +2467,7 @@
 2482	Setup Guide…
 2483	GitHub CLI is turned off. A token stays sealed on this PC, or turn GitHub CLI back on.
 2484	Use GitHub CLI (gh) by default
-2485	Recommended — signs in once for pull requests, issues, Actions, and git push/pull. Turn off to use a Personal Access Token or Git’s own credentials instead.
+2485	Recommended — signs in once for pull requests, issues, Actions, and git push/pull. Turn off to use a personal access token or Git’s own credentials instead.
 2486	Checking GitHub CLI…
 2487	GitHub token: saved ({0})
 2488	GitHub Personal Access Token (optional)
@@ -2682,7 +2676,7 @@
 2691	Tags, separated by commas
 2692	work, bug, idea
 2693	Select Chats
-2694	Filter by Title or #tag
+2694	Filter by title or #tag
 2695	Archive Selected
 2696	Unarchive Selected
 2697	Tag Selected…
@@ -3808,7 +3802,7 @@
 3879	Make a Note
 3880	Comedy Harness Setup
 3881	Steps
-3882	Start Ollama First
+3882	Start Ollama first
 3883	Some downloads are still running. Closing the setup now stops them.
 3884	Keep Waiting
 3885	A few downloads are still running. Wait for them to finish before you close the setup.
@@ -4204,7 +4198,7 @@
 4275	goes today
 4276	Delete Now
 4277	Deleted chats wait here for 30 days, on this PC. Then they are gone for good.
-4278	Filter by Title
+4278	Filter by title
 4279	Delete All Now
 4280	Nothing here
 4281	Delete 1 chat for good?
@@ -4322,7 +4316,7 @@
 4398	What {0} can use in this chat, in {1}. “Ready” tools go with every message; the others load by themselves when the AI needs them.
 4399	1 more isn’t available here: it is gray, with the reason.
 4400	{0} more aren’t available here: they are gray, with the reason.
-4401	Search Tools by Name or by What They Do
+4401	Search tools by name or by what they do
 4402	Edit Rule
 4403	Monday to Friday at {0}
 4404	Weekends at {0}
@@ -4488,14 +4482,14 @@
 4564	All Roles
 4565	Reviewer
 4566	Verifier
-4567	Search Models or @usernames
+4567	Search models or @usernames
 4568	Use Default
 4569	Review Mode
 4570	Hybrid (Auto + Model)
 4571	Deep (4 Reviewers)
 4572	Automated Only
 4573	Run Review
-4574	See what ComedyAgent would say first, or post its notes and summary on a pull request.
+4574	See what Comedy Agent would say first, or post its notes and summary on a pull request.
 4575	Reload PRs
 4576	Target
 4577	Changes in This Folder (this branch and what isn’t committed, against main)
@@ -4523,10 +4517,10 @@
 4599	Test Strata
 4600	Strata Profile
 4601	Automatic (the one on this port)
-4602	How Long to Wait for Strata (seconds)
-4603	Start Strata When You Sign In
-4604	It starts in the background after every restart of the PC, without a window (a Scheduled Task on Windows, a LaunchAgent on macOS, a systemd user unit on Linux).
-4605	Wake Strata When a Review Needs It
+4602	Longest Wait for Strata (seconds)
+4603	Start Strata when you sign in
+4604	It starts in the background after every restart of the PC, without a window (a scheduled task on Windows, a LaunchAgent on macOS, a systemd user unit on Linux).
+4605	Wake Strata when a review needs it
 4606	If Strata stopped or crashed, the runner starts it again and waits until the model is loaded.
 4607	Strata in the Background
 4608	Checking Strata…
@@ -4548,7 +4542,7 @@
 4624	Context Window
 4625	Automatic (fits the changes and the model)
 4626	Temperature (0 to 2)
-4627	How Long to Wait for the Model (seconds)
+4627	Longest Wait for the Model (seconds)
 4628	Model for Each Role
 4629	Bot Identity & GitHub Variables
 4630	Name on Commits
@@ -4561,8 +4555,8 @@
 4637	Runner Folder (empty: found by itself)
 4638	C:\actions-runner or ~/actions-runner
 4639	Save All Settings
-4640	ComedyAgent[bot] GitHub App
-4641	Make a private GitHub App in two clicks: reviews, notes, commits and pull requests then come from ComedyAgent[bot], and the checks run on them.
+4640	Comedy Agent GitHub App
+4641	Make a private GitHub App in two clicks: reviews, notes, commits and pull requests then come from comedy-agent[bot], and the checks run on them.
 4642	GitHub App Name
 4643	Create GitHub App
 4644	Runner and Background Services
@@ -4618,12 +4612,12 @@
 4694	{0} · Strata isn’t installed here
 4695	Update Auto-Start
 4696	Strata is off: it has no address.
-4697	Strata starts in the background when you sign in, with the profile {0}. If it stops later, ComedyAgent wakes it.
+4697	Strata starts in the background when you sign in, with the profile {0}. If it stops later, Comedy Agent wakes it.
 4698	Strata: {0}
 4699	Off in Settings
 4700	Auto ({0})
 4701	{0} uses the model of All Roles again
-4702	Every ComedyAgent setting, saved in {0}. The runner on this PC reads it for every review.
+4702	Every Comedy Agent setting, saved in {0}. The runner on this PC reads it for every review.
 4703	{0} tokens (custom)
 4704	Connect this PC to GitHub as a runner: pull requests are then reviewed here, and {0} comments answered here, with the models you picked.
 4705	Automatic ({0})
@@ -4633,7 +4627,7 @@
 4709	Its ID and private key are saved as secrets of this repository (COMEDY_AGENT_APP_ID, COMEDY_AGENT_PRIVATE_KEY).
 4710	Unavailable
 4711	Using GITHUB_TOKEN
-4712	Create GitHub App makes ComedyAgent[bot] in two clicks in your browser. Its secrets are saved in this repository, and the private key is never written on this PC.
+4712	Create GitHub App makes comedy-agent[bot] in two clicks in your browser. Its secrets are saved in this repository, and the private key is never written on this PC.
 4713	Service: {0}
 4714	Check Service
 4715	Lock and Check Service
@@ -4673,7 +4667,7 @@
 4749	{0} ctx
 4750	Model Server Offline
 4751	Strata: stopped
-4752	No Strata Address in Settings
+4752	No Strata address in Settings
 4753	Cloud
 4754	PC + Cloud
 4755	None yet
@@ -4696,14 +4690,14 @@
 4772	For: {0}
 4773	No Key
 4774	Remove the {0} key?
-4775	ComedyAgent forgets the key, and roles that use a {0} model go back to automatic. The key itself stays valid: delete it at {1} to switch it off for good.
+4775	Comedy Agent forgets the key, and roles that use a {0} model go back to automatic. The key itself stays valid: delete it at {1} to switch it off for good.
 4776	Auto-start isn’t set up yet
 4777	Strata Running · {0}
 4778	Strata Stopped · {0}
 4779	Auto-Start Ready
 4780	Manual
-4781	ComedyAgent doesn’t start Strata: start it yourself before a review.
-4782	ComedyAgent starts Strata only when a review needs it.
+4781	Comedy Agent doesn’t start Strata: start it yourself before a review.
+4782	Comedy Agent starts Strata only when a review needs it.
 4783	Configured
 4784	No runner on this PC yet
 4785	Jobs from other people’s forks aren’t refused here yet: press Lock and Check Service.
@@ -4718,7 +4712,7 @@
 4794	The code a review or fix reads (the changes of each pull request, and files around them) is sent to {0} at {1}.
 4795	{0} picks its model by itself again
 4796	Post the review on pull request #{0}?
-4797	Its notes go on the changed lines, and ComedyAgent’s summary comment is updated.
+4797	Its notes go on the changed lines, and Comedy Agent’s summary comment is updated.
 4798	The preview is ready
 4799	Review Mode: {0}
 4800	Hybrid
@@ -4743,24 +4737,24 @@
 4819	Stopped by user
 4820	Save an API key for {0} first (Settings, API keys).
 4821	The model server doesn’t answer at {0}: {1}
-4822	Strata isn’t running at {0}, and starting it is turned off in the ComedyAgent app’s Settings.
-4823	Strata isn’t running at {0}, and ComedyAgent can’t start it: {1}.
+4822	Strata isn’t running at {0}, and starting it is turned off in the Comedy Agent app’s Settings.
+4823	Strata isn’t running at {0}, and Comedy Agent can’t start it: {1}.
 4824	Strata couldn’t be started ({0}).
 4825	Strata couldn’t be started: {0}
 4826	Strata has no address in Settings.
-4827	ComedyAgent can’t start Strata: {0}.
-4828	ComedyAgent can’t stop Strata: {0}.
+4827	Comedy Agent can’t start Strata: {0}.
+4828	Comedy Agent can’t stop Strata: {0}.
 4829	Strata’s command line (strata) isn’t on this PC.
 4830	No saved Strata profile to stop
 4832	No saved Strata profile serves {0}. Save one in Strata, then pick the model again.
 4833	No saved Strata profile for {0}
-4834	The Scheduled Task “{0}” is removed.
+4834	The scheduled task “{0}” is removed.
 4835	The LaunchAgent {0} is removed.
 4836	Strata’s background service ({0}) is removed.
 4837	Strata starts with your desktop, with the profile {0}.
 4838	{0} says this key isn’t valid (HTTP {1}).
 4839	The key is saved, but it couldn’t be checked: {0}
-4840	“{0}” isn’t a provider ComedyAgent knows.
+4840	“{0}” isn’t a provider Comedy Agent knows.
 4841	Paste the API key for {0} first.
 4842	Windows took too long to encrypt or decrypt the key.
 4843	Type the server’s address first.
@@ -4769,13 +4763,13 @@
 4846	The address can’t hold a name or password.
 4847	The address has to start with https:// (http:// only works for this PC or your own network), so the key is never sent in the clear.
 4848	“{0}” isn’t a provider.
-4849	ComedyAgent can’t talk to {0} yet.
+4849	Comedy Agent can’t talk to {0} yet.
 4850	An API key has no spaces or special characters. Copy it again.
 4851	The lock on this PC needs a folder without a space in its path, and {0} has one.
 4852	Runner not configured
 4853	1. Open https://github.com/{0}/settings/actions/runners/new and pick Windows x64. A registration token also comes from this command:
 4854	2. Make a folder for the runner outside the repository, then download and check the newest actions-runner-win-x64 zip from GitHub’s runner page:
-4855	3. Set it up with the comedy-agent label, so only ComedyAgent’s jobs run on this PC:
+4855	3. Set it up with the comedy-agent label, so only Comedy Agent’s jobs run on this PC:
 4856	4. Install and start the Windows service with this command (update.bat does it too). It also writes COMEDY_AGENT_CONFIG into .env. To try the runner first, run .\run.cmd instead.
 4857	5. Your model server has to be running (or a role uses a cloud model), and Node.js 20 or newer and GitHub CLI (gh) have to be on PATH.
 4858	1. Open https://github.com/{0}/settings/actions/runners/new and pick macOS (ARM64 or x64).
@@ -4785,10 +4779,10 @@
 4862	5. Your model server has to be running (or a role uses a cloud model), and Node.js 20 or newer and gh have to be installed and on PATH.
 4863	1. Open https://github.com/{0}/settings/actions/runners/new and pick Linux (x64 or ARM64).
 4864	4. Try it with ./run.sh, or install it as a systemd service:
-4865	ComedyAgent[bot] GitHub App by Hand
-4866	The easy way is Create GitHub App above (or npm run agent:create-app): it makes ComedyAgent[bot] from a GitHub App manifest and saves the secrets COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY. By hand it goes like this:
+4865	Comedy Agent GitHub App by Hand
+4866	The easy way is Create GitHub App above (or npm run agent:create-app): it makes comedy-agent[bot] from a GitHub App manifest and saves the secrets COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY. By hand it goes like this:
 4867	1. Open https://github.com/settings/apps/new
-4868	2. GitHub App name: ComedyAgent. If someone has it already, pick another one, like ComedyAgent-1-7x2: GitHub adds [bot] to it by itself.
+4868	2. GitHub App name: Comedy Agent. If someone has it already, pick another one, like Comedy Agent 1-7x2. GitHub makes the bot’s name from it by itself: comedy-agent[bot].
 4869	3. Homepage URL: https://github.com/{0}. Turn off Webhook → Active.
 4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
 4871	5. Click Create GitHub App, write down the App ID, make a private key (.pem), and install the app on {0} only.
@@ -4803,7 +4797,7 @@
 4880	Encrypted with Windows (DPAPI) so it only opens on this PC, in a file only you, SYSTEM (the runner service) and administrators can read.
 4881	Kept in a file only your account can read (like the GitHub CLI without a keychain). It isn’t encrypted.
 4882	words or #tag
-4883	Create the ComedyAgent GitHub App
+4883	Create the Comedy Agent GitHub App
 4884	Register {0} on GitHub
 4885	GitHub opens with the permissions for {0} filled in. Click {1} there, and GitHub sends you back here.
 4886	Permissions: {0}. No webhooks, and only its owner can install it.
@@ -4820,7 +4814,7 @@
 4897	Notes
 4898	Step 2: Install {0} on {1}
 4899	your repository
-4900	On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, ComedyAgent’s comments, reviews, commits and pull requests come from {3}.
+4900	On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, Comedy Agent’s comments, reviews, commits and pull requests come from {3}.
 4901	App Registered
 4902	Setup Failed
 4903	This setup isn’t open any more
@@ -5051,3 +5045,28 @@
 5128	Bring back a chat saved as a file: JSON, HTML, Markdown, a trace or a chess game
 5129	add, and what to remember
 5130	the file
+5131	Background Tasks
+5132	Terminals
+5133	Terminals · {0}
+5134	No terminals open
+5135	Open one to type commands in this chat’s folder yourself.
+5136	Running · {0}
+5137	Finished · {0}
+5138	Stop All
+5139	Send Input
+5140	Copy Output
+5141	No output
+5142	Started {0}
+5143	Failed with exit code {0}
+5144	Comedy Harness closed while it ran.
+5145	Runs in another window of Comedy Harness, so it can only be stopped there.
+5146	The first {0} characters are no longer kept.
+5147	Commands the agent runs in this chat show up here, with what they printed. The AI can read them again later too.
+5148	Clear finished tasks?
+5149	What they printed is deleted too, so you and the AI can’t read it again.
+5150	Looked through what ran before
+5151	what an earlier command printed
+5152	what ran before
+5153	What runs and ran in this chat, and what it printed (Terms tab)
+5154	an id, stop <id> or clear
+5155	only when something ran in this chat, or when you ask about it

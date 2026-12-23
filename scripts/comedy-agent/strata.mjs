@@ -1,10 +1,10 @@
-// ComedyAgent keeps Strata running in the background and wakes it when a review or fix needs a Strata
+// Comedy Agent keeps Strata running in the background and wakes it when a review or fix needs a Strata
 // model and nothing answers at Strata's address, then waits until the model is loaded. Strata keeps running afterwards
 // (as Comedy Harness leaves it), so the next review finds it ready.
-//   Windows: the Scheduled Task "ComedyAgent Strata" runs as you (at sign-in after reboot when strataStartOnBoot is on,
+//   Windows: the Scheduled Task "Comedy Agent Strata" runs as you (at sign-in after reboot when strataStartOnBoot is on,
 //            and on demand when the LocalSystem runner service triggers `schtasks /Run`) through wscript.exe so no
 //            window opens and Strata's owner-private files stay owned by your account.
-//   macOS:   LaunchAgent ~/Library/LaunchAgents/com.comedyagent.strata.plist (RunAtLoad on reboot/login), plus direct
+//   macOS:   LaunchAgent ~/Library/LaunchAgents/com.comedy-agent.strata.plist (RunAtLoad on reboot/login), plus direct
 //            `strata runtime start --profile <profile>` on demand.
 //   Linux:   user systemd unit ~/.config/systemd/user/comedy-agent-strata.service (or XDG autostart .desktop fallback),
 //            plus direct `strata runtime start --profile <profile>` on demand.
@@ -30,9 +30,13 @@ async function serverstart() {
   return shared;
 }
 
-export const STRATA_TASK = 'ComedyAgent Strata';
-export const STRATA_LAUNCHD_LABEL = 'com.comedyagent.strata';
+export const STRATA_TASK = 'Comedy Agent Strata';
+export const STRATA_LAUNCHD_LABEL = 'com.comedy-agent.strata';
 export const STRATA_SYSTEMD_UNIT = 'comedy-agent-strata.service';
+// What they were called until 2026-12-23. A PC set up before that still has them: they are found and used, and setting the
+// start up again or removing it takes them away, so Strata is never started twice.
+export const OLD_STRATA_TASK = 'ComedyAgent Strata';
+export const OLD_STRATA_LAUNCHD_LABEL = 'com.comedyagent.strata';
 const PROFILE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
 const DEFAULT_WAIT_MS = DEFAULT_STRATA_WAIT_MS; // a 35B model loads in about a minute here; a cold disk takes longer
 const portOf = (u) => { try { const x = new URL(u); return Number(x.port) || (x.protocol === 'https:' ? 443 : 80); } catch { return 0; } };
@@ -115,7 +119,7 @@ export function neededStrataModel(conf, role = 'reviewer') {
   return isStrataModel(m) ? m : '';
 }
 
-// Whether ComedyAgent may ask Strata at all: a role (or the default) is a Strata model, or a role picks its model by
+// Whether Comedy Agent may ask Strata at all: a role (or the default) is a Strata model, or a role picks its model by
 // itself (which can be one of Strata's). When every role is set to an Ollama or cloud model, Strata is left alone:
 // not woken when the app opens, and no task starts it at sign-in.
 export function strataMayBeUsed(conf) {
@@ -137,23 +141,28 @@ export async function strataReady(url, { fetchImpl = fetch, timeoutMs = 2500 } =
   return true;
 }
 
-// Whether the Scheduled Task exists (Windows).
-export function strataTaskExists({ exec = defaultExec, task = STRATA_TASK } = {}) {
-  try { exec('schtasks.exe', ['/Query', '/TN', task]); return true; } catch { return false; }
+// The Scheduled Task that is there (Windows): this one, the one with its name of before, or '' when there is none.
+const taskNames = (task) => (task === STRATA_TASK ? [STRATA_TASK, OLD_STRATA_TASK] : [task]);
+export function strataTaskName({ exec = defaultExec, task = STRATA_TASK } = {}) {
+  return taskNames(task).find((name) => { try { exec('schtasks.exe', ['/Query', '/TN', name]); return true; } catch { return false; } }) || '';
 }
+export const strataTaskExists = (opts = {}) => Boolean(strataTaskName(opts));
+const psText = (s) => `'${String(s).replace(/['\u2018-\u201b]/g, '$&$&')}'`;
+// PowerShell that puts the task (under its name, or the one of before) in $t.
+const psFindTask = (task) => `$t = ${taskNames(task).map(psText).join(',')} | ForEach-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue } | Select-Object -First 1`;
 
 // Pure builders for OS background auto-start artifacts (Windows, macOS, Linux).
 export function buildWindowsStrataScript({ cli, profile, task = STRATA_TASK }) {
   const line = `"${cli}" runtime start --profile ${profile} --quiet`;
   // JScript for wscript.exe (a program with no console): runs the line hidden (0) and doesn't wait for it.
-  return `// Made by ComedyAgent: starts Strata's profile "${profile}" with no window (the Scheduled Task "${task}" runs this as you).\r\nnew ActiveXObject('WScript.Shell').Run(${JSON.stringify(line)}, 0, false);\r\n`;
+  return `// Made by Comedy Agent: starts Strata's profile "${profile}" with no window (the Scheduled Task "${task}" runs this as you).\r\nnew ActiveXObject('WScript.Shell').Run(${JSON.stringify(line)}, 0, false);\r\n`;
 }
 
 export function buildWindowsStrataTaskPs({ script, profile, task = STRATA_TASK, atLogon = true }) {
   const q = (s) => `'${String(s).replace(/['\u2018-\u201b]/g, '$&$&')}'`;
   const desc = atLogon
-    ? `ComedyAgent runs Strata (profile ${profile}) in the background at sign-in and when a review needs a Strata model. It runs as you.`
-    : `ComedyAgent starts Strata (profile ${profile}) with this when a review needs a Strata model. It runs as you.`;
+    ? `Comedy Agent runs Strata (profile ${profile}) in the background at sign-in and when a review needs a Strata model. It runs as you.`
+    : `Comedy Agent starts Strata (profile ${profile}) with this when a review needs a Strata model. It runs as you.`;
   return [
     `$a = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ${q(`//B //Nologo "${script}"`)}`,
     ...(atLogon ? [
@@ -162,11 +171,19 @@ export function buildWindowsStrataTaskPs({ script, profile, task = STRATA_TASK, 
     ] : []),
     '$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)',
     `Register-ScheduledTask -TaskName ${q(task)} -Action $a${atLogon ? ' -Trigger $t' : ''} -Settings $s -Description ${q(desc)} -Force | Out-Null`,
+    // The one with the name of before goes once this one is there.
+    ...taskNames(task).slice(1).map((old) => `if (Get-ScheduledTask -TaskName ${q(task)} -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName ${q(old)} -Confirm:$false -ErrorAction SilentlyContinue } else { exit 1 }`),
   ].join('; ');
 }
 
-export function strataLaunchAgentPath(homeDir = os.homedir()) {
-  return path.join(homeDir, 'Library', 'LaunchAgents', `${STRATA_LAUNCHD_LABEL}.plist`);
+export function strataLaunchAgentPath(homeDir = os.homedir(), label = STRATA_LAUNCHD_LABEL) {
+  return path.join(homeDir, 'Library', 'LaunchAgents', `${label}.plist`);
+}
+function removeOldLaunchAgent(homeDir, exec) {
+  const old = strataLaunchAgentPath(homeDir, OLD_STRATA_LAUNCHD_LABEL);
+  if (!existsFile(old)) return;
+  try { exec('launchctl', ['unload', old]); } catch { /* not loaded */ }
+  try { fs.rmSync(old, { force: true }); } catch { /* ignore */ }
 }
 
 export function buildMacOsStrataPlist({ cli, profile, logPath, atLogon = true }) {
@@ -206,7 +223,7 @@ export function buildLinuxStrataSystemdUnit({ cli, profile }) {
   const execLine = [cli, 'runtime', 'start', '--profile', profile, '--quiet'].map(qSh).join(' ');
   return [
     '[Unit]',
-    'Description=ComedyAgent Strata Background Model Server',
+    'Description=Comedy Agent Strata Background Model Server',
     'After=network-online.target',
     '',
     '[Service]',
@@ -225,8 +242,8 @@ export function buildLinuxStrataDesktop({ cli, profile, atLogon = true }) {
   return [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=ComedyAgent Strata',
-    `Comment=Start Strata profile ${profile} in the background for ComedyAgent`,
+    'Name=Comedy Agent Strata',
+    `Comment=Start Strata profile ${profile} in the background for Comedy Agent`,
     `Exec=/bin/sh -c ${JSON.stringify(execLine)}`,
     'Terminal=false',
     `X-GNOME-Autostart-enabled=${atLogon ? 'true' : 'false'}`,
@@ -247,22 +264,21 @@ export function getStrataBackgroundStatus(conf = {}, {
       const m = /--profile\s+([A-Za-z0-9._-]+)/.exec(fs.readFileSync(scriptPath, 'utf8'));
       if (m) scriptProfile = m[1];
     } catch { /* no script yet */ }
-    const safeTask = String(task).replace(/['\u2018-\u201b]/g, '$&$&');
     let info = { exists: false, state: '', atLogon: false };
     try {
       const ps = [
-        `$t = Get-ScheduledTask -TaskName '${safeTask}' -ErrorAction SilentlyContinue`,
-        "if ($t) { $logon = [bool]($t.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }); [pscustomobject]@{ exists=$true; state=$t.State.ToString(); atLogon=$logon } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state=''; atLogon=$false } | ConvertTo-Json -Compress }",
+        psFindTask(task),
+        "if ($t) { $logon = [bool]($t.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }); [pscustomobject]@{ exists=$true; name=$t.TaskName; state=$t.State.ToString(); atLogon=$logon } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state=''; atLogon=$false } | ConvertTo-Json -Compress }",
       ].join('; ');
       const raw = exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps]).trim();
       if (raw) info = JSON.parse(raw);
     } catch {
-      info.exists = strataTaskExists({ exec, task });
+      info.name = strataTaskName({ exec, task }); info.exists = Boolean(info.name);
     }
     return {
       platform: 'win32',
       kind: 'scheduled-task',
-      name: task,
+      name: info.name || task,
       cliFound: Boolean(cli),
       installed: Boolean(info.exists),
       atLogon: Boolean(info.atLogon),
@@ -272,7 +288,8 @@ export function getStrataBackgroundStatus(conf = {}, {
     };
   }
   if (platform === 'darwin') {
-    const plistPath = strataLaunchAgentPath(homeDir);
+    const label = existsFile(strataLaunchAgentPath(homeDir)) || !existsFile(strataLaunchAgentPath(homeDir, OLD_STRATA_LAUNCHD_LABEL)) ? STRATA_LAUNCHD_LABEL : OLD_STRATA_LAUNCHD_LABEL;
+    const plistPath = strataLaunchAgentPath(homeDir, label);
     const exists = existsFile(plistPath);
     let atLogon = false;
     let profile = conf?.strataProfile || '';
@@ -287,7 +304,7 @@ export function getStrataBackgroundStatus(conf = {}, {
     return {
       platform: 'darwin',
       kind: 'launchd',
-      name: STRATA_LAUNCHD_LABEL,
+      name: label,
       cliFound: Boolean(cli),
       installed: exists,
       atLogon,
@@ -367,22 +384,21 @@ export async function getStrataBackgroundStatusAsync(conf = {}, {
       const m = /--profile\s+([A-Za-z0-9._-]+)/.exec(fs.readFileSync(scriptPath, 'utf8'));
       if (m) scriptProfile = m[1];
     } catch { /* no script yet */ }
-    const safeTask = String(task).replace(/['\u2018-\u201b]/g, '$&$&');
     let info = { exists: false, state: '', atLogon: false };
     try {
       const ps = [
-        `$t = Get-ScheduledTask -TaskName '${safeTask}' -ErrorAction SilentlyContinue`,
-        "if ($t) { $logon = [bool]($t.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }); [pscustomobject]@{ exists=$true; state=$t.State.ToString(); atLogon=$logon } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state=''; atLogon=$false } | ConvertTo-Json -Compress }",
+        psFindTask(task),
+        "if ($t) { $logon = [bool]($t.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }); [pscustomobject]@{ exists=$true; name=$t.TaskName; state=$t.State.ToString(); atLogon=$logon } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state=''; atLogon=$false } | ConvertTo-Json -Compress }",
       ].join('; ');
       const raw = (await execAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps])).trim();
       if (raw) info = JSON.parse(raw);
     } catch {
-      try { await execAsync('schtasks.exe', ['/Query', '/TN', task]); info.exists = true; } catch { info.exists = false; }
+      for (const name of taskNames(task)) { try { await execAsync('schtasks.exe', ['/Query', '/TN', name]); info.exists = true; info.name = name; break; } catch { info.exists = false; } }
     }
     return {
       platform: 'win32',
       kind: 'scheduled-task',
-      name: task,
+      name: info.name || task,
       cliFound: Boolean(cli),
       installed: Boolean(info.exists),
       atLogon: Boolean(info.atLogon),
@@ -454,20 +470,21 @@ export async function ensureStrata(conf, {
   if (!model || !conf.strataUrl) return { needed: false, ready: false, started: false };
   if (await strataReady(conf.strataUrl, { fetchImpl })) return { needed: true, ready: true, started: false };
   const where = conf.strataUrl;
-  if (conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn’t running at ${where}, and starting it is turned off in the ComedyAgent app’s Settings.` };
+  if (conf.strataAutoStart === false) return { needed: true, ready: false, started: false, error: `Strata isn’t running at ${where}, and starting it is turned off in the Comedy Agent app’s Settings.` };
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and ComedyAgent can't start it: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { needed: true, ready: false, started: false, error: `Strata isn't running at ${where}, and Comedy Agent can't start it: ${e.message}.` }; }
   // As you: Strata's own command line. As the Windows service: the task that runs it as you.
   const cli = ss.strataCli({ env, platform });
   const profile = await profileFor(conf, cli, platform);
   let how = '';
   try {
+    const runs = cli && profile ? '' : (platform === 'win32' && strataTaskName({ exec }));
     if (cli && profile) { (launchImpl || ss.launch)({ strata: profile }, { env, platform }); how = `strata runtime start --profile ${profile}`; }
-    else if (platform === 'win32' && strataTaskExists({ exec })) { exec('schtasks.exe', ['/Run', '/TN', STRATA_TASK]); how = `the Scheduled Task "${STRATA_TASK}"`; }
+    else if (runs) { exec('schtasks.exe', ['/Run', '/TN', runs]); how = `the Scheduled Task "${runs}"`; }
     else {
       return { needed: true, ready: false, started: false, error: cli
-        ? `Strata isn't running at ${where}, and no saved Strata profile serves that port. Save one in Strata, then pick ${model} again in the ComedyAgent app.`
-        : `Strata isn't running at ${where}, and this account (${os.userInfo().username}) can't start it. Pick ${model} again in the ComedyAgent app${platform === 'win32' ? ` (it sets up the Scheduled Task "${STRATA_TASK}" that starts Strata as you)` : ''}, or start Strata yourself.` };
+        ? `Strata isn't running at ${where}, and no saved Strata profile serves that port. Save one in Strata, then pick ${model} again in the Comedy Agent app.`
+        : `Strata isn't running at ${where}, and this account (${os.userInfo().username}) can't start it. Pick ${model} again in the Comedy Agent app${platform === 'win32' ? ` (it sets up the Scheduled Task "${STRATA_TASK}" that starts Strata as you)` : ''}, or start Strata yourself.` };
     }
   } catch (e) {
     return { needed: true, ready: false, started: false, error: `Strata couldn’t be started (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}).` };
@@ -494,7 +511,7 @@ export async function wakeStrata(conf = {}, {
   if (!where) return { ok: false, error: 'Strata has no address in Settings.' };
   if (await strataReady(where, { fetchImpl })) return { ok: true, alreadyReady: true, started: false, profile: conf.strataProfile || '' };
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can’t start Strata: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `Comedy Agent can’t start Strata: ${e.message}.` }; }
   if (await ss.listening(where)) return { ok: true, loading: true, started: false, profile: conf.strataProfile || '' };
   const cli = ss.strataCli({ env, platform });
   const profile = await profileFor(conf, cli, platform, { fallbackFirst: true });
@@ -503,9 +520,10 @@ export async function wakeStrata(conf = {}, {
       (launchImpl || ss.launch)({ strata: profile }, { env, platform });
       return { ok: true, started: true, profile, how: `strata runtime start --profile ${profile}` };
     }
-    if (platform === 'win32' && strataTaskExists({ exec, task })) {
-      exec('schtasks.exe', ['/Run', '/TN', task]);
-      return { ok: true, started: true, profile: conf.strataProfile || '', how: `Scheduled Task "${task}"` };
+    const runs = platform === 'win32' && strataTaskName({ exec, task });
+    if (runs) {
+      exec('schtasks.exe', ['/Run', '/TN', runs]);
+      return { ok: true, started: true, profile: conf.strataProfile || '', how: `Scheduled Task "${runs}"` };
     }
     return {
       ok: false,
@@ -523,7 +541,7 @@ export async function stopStrata(conf = {}, {
   env = process.env, platform = process.platform, exec = defaultExec, home = os.homedir(),
 } = {}) {
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can’t stop Strata: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `Comedy Agent can’t stop Strata: ${e.message}.` }; }
   const cli = ss.strataCli({ env, platform, home });
   if (!cli) return { ok: false, error: 'Strata’s command line (strata) isn’t on this PC.' };
   const profile = await profileFor(conf, cli, platform, { fallbackFirst: true });
@@ -537,14 +555,14 @@ export async function stopStrata(conf = {}, {
   }
 }
 
-// Sets up the start for when ComedyAgent runs as someone else (the Windows runner service): saves which profile to
+// Sets up the start for when Comedy Agent runs as someone else (the Windows runner service): saves which profile to
 // start, and on Windows makes the Scheduled Task that starts it as you with no window (and at sign-in when
 // strataStartOnBoot isn't turned off). Run as you (the app, the CLI). Gives { ok, profile, task, script, error }.
 export async function prepareStrataStart(conf, {
   env = process.env, platform = process.platform, exec = defaultExec, dir = path.join(os.homedir(), '.comedy-agent'), task = STRATA_TASK,
 } = {}) {
   let ss;
-  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `ComedyAgent can’t start Strata: ${e.message}.` }; }
+  try { ss = await serverstart(); } catch (e) { return { ok: false, error: `Comedy Agent can’t start Strata: ${e.message}.` }; }
   const cli = ss.strataCli({ env, platform });
   if (!cli) return { ok: false, error: 'Strata’s command line (strata) was not found on this PC, so reviews can’t start Strata. Start it yourself before a review.' };
   const profile = conf?.strataProfile || await profileFor({ ...conf, strataProfile: '' }, cli, platform) || '';
@@ -609,6 +627,7 @@ export function installStrataBackgroundServiceSync(conf = {}, {
       fs.writeFileSync(plistPath, plist, 'utf8');
       try { exec('launchctl', ['unload', plistPath]); } catch { /* not loaded yet */ }
       if (atLogon) exec('launchctl', ['load', '-w', plistPath]);
+      removeOldLaunchAgent(homeDir, exec);
       return { ok: true, kind: 'launchd', name: STRATA_LAUNCHD_LABEL, profile, atLogon, plistPath, message: `Installed macOS LaunchAgent ${STRATA_LAUNCHD_LABEL} for profile ${profile}${atLogon ? ' (starts at login)' : ' (manual)'}.` };
     } catch (e) {
       return { ok: false, kind: 'launchd', name: STRATA_LAUNCHD_LABEL, profile, atLogon, plistPath, error: String(e?.stderr || e?.message || e).trim().slice(0, 300) };
@@ -665,17 +684,17 @@ export function removeStrataBackgroundService({
   dir = path.join(homeDir, '.comedy-agent'), task = STRATA_TASK,
 } = {}) {
   if (platform === 'win32') {
-    const safeTask = String(task).replace(/['\u2018-\u201b]/g, '$&$&');
     try {
-      exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Unregister-ScheduledTask -TaskName '${safeTask}' -Confirm:$false -ErrorAction SilentlyContinue | Out-Null`]);
+      exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', taskNames(task).map((name) => `Unregister-ScheduledTask -TaskName ${psText(name)} -Confirm:$false -ErrorAction SilentlyContinue | Out-Null`).join('; ')]);
     } catch { /* already absent */ }
     try { fs.rmSync(path.join(dir, 'start-strata.js'), { force: true }); } catch { /* ignore */ }
-    return { ok: true, kind: 'scheduled-task', name: task, message: `The Scheduled Task “${task}” is removed.` };
+    return { ok: true, kind: 'scheduled-task', name: task, message: `The scheduled task “${task}” is removed.` };
   }
   if (platform === 'darwin') {
     const plistPath = strataLaunchAgentPath(homeDir);
     try { exec('launchctl', ['unload', plistPath]); } catch { /* ignore */ }
     try { fs.rmSync(plistPath, { force: true }); } catch { /* ignore */ }
+    removeOldLaunchAgent(homeDir, exec);
     return { ok: true, kind: 'launchd', name: STRATA_LAUNCHD_LABEL, message: `The LaunchAgent ${STRATA_LAUNCHD_LABEL} is removed.` };
   }
   const unitPath = strataSystemdUnitPath(homeDir, env);

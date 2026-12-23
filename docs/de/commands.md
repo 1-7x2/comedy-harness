@@ -117,10 +117,10 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/folder` | Arbeitsordner wechseln | ein Ordner | ✓ | ✓ |  |
 | `/add-dir` | Diesen Chat auch in einem anderen Ordner arbeiten lassen: /add-dir [Pfad] | ein Ordner | ✓ | ✓ |  |
 | `/attach` | Eine Datei an deine nächste Nachricht hängen: /attach &lt;file&gt; (/attach clear nimmt sie weg) | eine Datei |  | ✓ |  |
-| `/browser` | Interaktiven Browser öffnen oder eine URL aufrufen | eine Adresse oder Suchwörter | ✓ |  |  |
+| `/browser` | Den Browser-Bereich öffnen oder zu einer Adresse gehen | eine Adresse oder Suchwörter | ✓ |  |  |
 | `/fetch` | Eine Webseite lesen: /fetch &lt;address&gt; | eine Adresse (erforderlich) |  | ✓ |  |
 | `/click` | Einen Link der zuletzt gelesenen Seite öffnen: /click &lt;number or text&gt; | eine Nummer oder Text (erforderlich) |  | ✓ |  |
-| `/terminal` | Ein Terminal im Arbeitsordner öffnen (Tab Terms) |  | ✓ |  |  |
+| `/terminal` | Ein Terminal im Arbeitsordner öffnen (Tab „Terminals“) |  | ✓ |  |  |
 | `/ocr`, `/readtext` | Den Text in den angehängten Bildern lesen | Terminal: eine Bilddatei | ✓ | ✓ | ✓ |
 | `/palette`, `/colors`, `/colours` | Farbpalette der angehängten Bilder | Terminal: eine Bilddatei | ✓ | ✓ | ✓ |
 | `/ratio` | Bild- und Videoformat für diesen Chat: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… oder default | ✓ | ✓ |  |
@@ -146,6 +146,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Eine Aufgabe an einen Hintergrund-Agenten geben: Er arbeitet allein (siehe Tab Agenten) | die Aufgabe (erforderlich) | ✓ | ✓ |  |
+| `/tasks` | Was in diesem Chat läuft und lief, mit der Ausgabe (Tab „Terminals“) | Terminal: eine ID, stop &lt;ID&gt; oder clear | ✓ | ✓ | ✓ |
 | `/loop` | Einen Prompt wiederholen: /loop 5m Prompt, /loop list, /loop stop [id\|all] | 5m und was zu tun ist | ✓ | ✓ |  |
 | `/schedule` | Eine wiederkehrende Automatisierung planen |  | ✓ | ✓ |  |
 | `/workflow` | Einen gespeicherten Workflow ausführen: /workflow name (ohne Namen: Liste) | der Name eines Workflows | ✓ | ✓ | ✓ |
@@ -156,7 +157,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 
 | Befehl | Was er tut | Was folgen kann | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/projects` | Projekt-Arbeitsbereiche hinzufügen oder verwalten |  | ✓ | ✓ |  |
+| `/projects` | Projekte hinzufügen oder verwalten |  | ✓ | ✓ |  |
 | `/tools` | Alle Werkzeuge der KI in diesem Chat, und welche sie hier nicht nutzen kann | ein Suchwort | ✓ | ✓ |  |
 | `/skills` | Alle Fähigkeiten und Befehle, die du nutzen kannst |  | ✓ | ✓ |  |
 | `/customizations` | Anpassungen Öffnen (Fähigkeiten, Regeln, REA, MCP) |  | ✓ |  |  |

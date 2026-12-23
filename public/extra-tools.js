@@ -411,6 +411,20 @@ export const EXTRA_TOOL_DEFS = [
       },
     },
   },
+  {
+    name: 'read_tasks', // (lib/tasks.js)
+    description: 'Look at what ran before: every command and background task of this chat, newest first, also from before a restart or by another model, with how each ended. With task_id: that one, and what it printed. It only reads (manage_task starts and stops).',
+    parameters: {
+      type: 'object',
+      properties: {
+        task_id: { type: 'string', description: 'One of them: its command, how it ended and its newest output.' },
+        earlier: { type: 'integer', description: 'With task_id: 1, 2, … shows older parts of a long output.' },
+        find: { type: 'string', description: 'Only those with these words in the command or in what it printed.' },
+        all_chats: { type: 'boolean', description: 'Also what ran in the user\'s other chats.' },
+        offset: { type: 'integer', description: 'The list: skip this many (the next page).' },
+      },
+    },
+  },
   // ---- Media made with code (lib/media): pictures, icons, sounds and videos, offline, nothing downloaded.
   {
     name: 'create_image',
@@ -733,7 +747,7 @@ export const EXTRA_TOOL_DEFS = [
 export const EXTRA_PLAN_TOOLS = new Set([
   'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
-  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'mcp_resources', 'computer', 'screen_capture',
+  'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'computer', 'screen_capture',
   'list_agents', 'cron_list', 'exit_plan_mode', 'read_database',
 ]);
 

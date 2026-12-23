@@ -1,8 +1,8 @@
-// Is everything in the middle of its box, outside the app: the setup, its guide and the uninstaller, ComedyAgent's app and
+// Is everything in the middle of its box, outside the app: the setup, its guide and the uninstaller, Comedy Agent's app and
 // the update windows.
 //   node scripts/pixel-audit/pages.mjs                          at 125%
-//   node scripts/pixel-audit/pages.mjs 1,1.5,2 setup update     at other scalings, only some (setup comedyagent update windows)
-// Nothing here is real: the setup gets made-up answers and installs nothing, ComedyAgent throwaway settings and a pretend
+//   node scripts/pixel-audit/pages.mjs 1,1.5,2 setup update     at other scalings, only some (setup comedy-agent update windows)
+// Nothing here is real: the setup gets made-up answers and installs nothing, Comedy Agent throwaway settings and a pretend
 // model server, and the Windows update window draws itself into a picture instead of opening. Pictures of every page are put
 // in <temp>/comedy-pixel-audit/pages. ELECTRON_BIN: an Electron elsewhere than in node_modules.
 import { spawn, spawnSync } from 'node:child_process';
@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)); const ROOT = path.join(HERE, '..', '..');
 const OUT = path.join(os.tmpdir(), 'comedy-pixel-audit', 'pages'); fs.mkdirSync(OUT, { recursive: true });
 const electron = process.env.ELECTRON_BIN || path.join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : process.platform === 'darwin' ? 'Electron.app/Contents/MacOS/Electron' : 'electron');
-const scales = (/^[\d.,]+$/.test(process.argv[2] || '') ? process.argv[2] : '1.25').split(','); const asked = process.argv.slice(2).filter((a) => /^[a-z]+$/.test(a)); const want = (w) => !asked.length || asked.includes(w);
+const scales = (/^[\d.,]+$/.test(process.argv[2] || '') ? process.argv[2] : '1.25').split(','); const asked = process.argv.slice(2).filter((a) => /^[a-z][a-z-]*$/.test(a)); const want = (w) => !asked.length || asked.includes(w);
 const json = (res, o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
 const listen = (handler) => new Promise((ok) => { const s = http.createServer(handler); s.listen(0, '127.0.0.1', () => ok(s)); });
 
@@ -38,11 +38,11 @@ function setupServer() {
     r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(fs.readFileSync(f));
   });
 }
-// ---- ComedyAgent's app with throwaway settings and a pretend model server
+// ---- Comedy Agent's app with throwaway settings and a pretend model server
 async function comedyAgentServer() {
   const models = [['comedy:4b', 2.6e9, '4B'], ['gemma4:e4b', 5.1e9, '4B'], ['llama3.2-vision:11b-instruct-q4_K_M', 7.9e9, '11B']].map(([name, size, parameter_size]) => ({ name, model: name, size, modified_at: '2026-12-10T10:00:00Z', details: { parameter_size, family: 'qwen3', quantization_level: 'Q4_K_M' } }));
   const pretend = await listen((q, r) => json(r, q.url === '/api/version' ? { version: '1.0.0' } : q.url === '/api/tags' ? { models } : q.url === '/api/ps' ? { models: [] } : { capabilities: ['completion', 'tools'], model_info: {}, details: {} }));
-  const config = path.join(OUT, 'comedyagent.json'); fs.writeFileSync(config, JSON.stringify({ ollamaUrl: `http://127.0.0.1:${pretend.address().port}`, strataUrl: '', strataAutoStart: false, strataStartOnBoot: false, models: { default: 'comedy:4b', verifier: 'gemma4:e4b' }, usernames: { 'comedy:4b': 'comedy-4b' }, language: process.env.COMEDY_AUDIT_LANG || '' })); // COMEDY_AUDIT_LANG=de: the page in German (its translations are longest)
+  const config = path.join(OUT, 'comedy-agent.json'); fs.writeFileSync(config, JSON.stringify({ ollamaUrl: `http://127.0.0.1:${pretend.address().port}`, strataUrl: '', strataAutoStart: false, strataStartOnBoot: false, models: { default: 'comedy:4b', verifier: 'gemma4:e4b' }, usernames: { 'comedy:4b': 'comedy-4b' }, language: process.env.COMEDY_AUDIT_LANG || '' })); // COMEDY_AUDIT_LANG=de: the page in German (its translations are longest)
   const port = 17700 + Math.floor(Math.random() * 200);
   const app = spawn(process.execPath, [path.join(ROOT, 'scripts', 'comedy-agent', 'app.mjs'), '--no-open', '--port', String(port)], { env: { ...process.env, COMEDY_AGENT_CONFIG: config }, stdio: 'ignore', windowsHide: true });
   for (let i = 0; i < 100; i++) { if (await new Promise((ok) => http.get({ host: '127.0.0.1', port, path: '/' }, (r) => { r.resume(); ok(true); }).on('error', () => ok(false)))) break; await new Promise((r) => setTimeout(r, 100)); }
@@ -70,9 +70,9 @@ $b = New-Object Drawing.Bitmap $w.Width, $w.Height; $w.DrawToBitmap($b, (New-Obj
   return lines.join('\n');
 }
 
-const servers = {}; if (want('setup')) servers.setup = await setupServer(); if (want('comedyagent')) servers.comedyagent = await comedyAgentServer();
+const servers = {}; if (want('setup')) servers.setup = await setupServer(); if (want('comedy-agent')) servers['comedy-agent'] = await comedyAgentServer();
 const portOf = (s) => s?.port || s?.address?.().port || 0;
 const run = (what, scale) => new Promise((done) => { const out = path.join(OUT, `${what}-${scale}`); fs.mkdirSync(out, { recursive: true }); let text = ''; const c = spawn(electron, [path.join(HERE, 'eaudit.cjs'), path.join(HERE, 'pages.cjs')], { env: { ...process.env, AU_SCALE: scale, AU_WHAT: what, AU_PORT: String(portOf(servers[what])), AU_OUT: out }, windowsHide: true }); c.stdout.on('data', (d) => { text += d; }); c.stderr.on('data', (d) => { if (/JOB ERROR/.test(String(d))) text += String(d).slice(0, 600); }); c.on('error', (e) => done(`no Electron: ${e.message}`)); c.on('exit', () => done(text.trim())); });
-const todo = scales.flatMap((s) => [...['setup', 'comedyagent', 'update'].filter(want).map((w) => [w, s, () => run(w, s)]), ...(process.platform === 'win32' && want('windows') ? [['windows', s, () => windowsWindow(s)]] : [])]);
+const todo = scales.flatMap((s) => [...['setup', 'comedy-agent', 'update'].filter(want).map((w) => [w, s, () => run(w, s)]), ...(process.platform === 'win32' && want('windows') ? [['windows', s, () => windowsWindow(s)]] : [])]);
 await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = todo.shift());) console.log(`\n=== ${j[0]} at ${Math.round(j[1] * 100)}%\n${await j[2]()}`); })); // four at a time
 for (const s of Object.values(servers)) s.close(); console.log(`\nPictures: ${OUT}`);

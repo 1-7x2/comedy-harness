@@ -19,6 +19,6 @@ function refuse() {
 
 const why = refuse();
 if (why) {
-  console.log(`::error::This job doesn't run on the maintainer's PC: ${why}. A maintainer can start the review of a fork by hand: Actions, ComedyAgent Review, Run workflow.`);
+  console.log(`::error::This job doesn't run on the maintainer's PC: ${why}. A maintainer can start the review of a fork by hand: Actions, Comedy Agent review, Run workflow.`);
   process.exitCode = 1;
 } else console.log('This job comes from the repository itself.');

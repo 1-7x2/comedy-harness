@@ -206,19 +206,13 @@
 210	Agent Assistant
 211	Pas encore d’agent assistant
 212	Pour un gros travail, l’agent confie des parties à des agents assistants, et un relecteur vérifie les fichiers modifiés avant la fin. Ils apparaissent ici.
-213	Envoyer stdin
-214	Arrêter
-215	Fin du Journal
 216	Aucune tâche en arrière-plan
-217	Les commandes que l’agent laisse tourner apparaissent ici.
 218	Actualiser
 219	+ Lancer une Commande
-220	Effacer les Terminées
 221	Lancer une Commande en Arrière-Plan
 222	Confirmation de Téléchargement
 223	Cette commande ressemble à un téléchargement :\n{0}
 224	Lancer et Télécharger
-225	Envoyer stdin à {0}
 226	Modifié dans Cette Discussion ({0})
 227	Aperçu des Différences
 228	Arbre de travail propre
@@ -323,7 +317,7 @@
 327	Toujours Autoriser {0}{1} dans Cette Discussion
 328	Confirmation de Téléchargement / d’Installation Requise
 329	L’agent veut {0}
-330	Le Garde-téléchargements est activé : les téléchargements externes et les installations de paquets demandent toujours votre accord explicite.
+330	Le Garde-Téléchargements est activé : les téléchargements externes et les installations de paquets demandent toujours votre accord explicite.
 331	Autoriser une Fois
 332	Refuser
 333	… (différences tronquées
@@ -339,7 +333,7 @@
 343	Ouverture de {0}
 344	{0} non ouvert
 345	L’accès à Internet est désactivé (Autorisations → Internet et Navigateur, ou Recherche Web dans le menu du modèle).
-346	{0} n’est pas dans la liste autorisée (Autorisations → Listes autorisées).
+346	{0} n’est pas dans la liste autorisée (Autorisations → Listes Autorisées).
 347	Capture d’écran de {0}
 348	Erreur : {0}
 349	· capture dans l’onglet Navigateur
@@ -426,11 +420,11 @@
 430	Mode Objectif autonome en plusieurs étapes (prompt facultatif)
 431	Mode Boost de raisonnement approfondi et rigoureux (prompt facultatif)
 432	Entretien interactif d’architecture/conception pour trancher les décisions
-433	Ouvrir le panneau du Navigateur Interactif ou aller à une URL
+433	Ouvrir le panneau du navigateur ou aller à une adresse
 434	Enregistrer des leçons réutilisables ou un SKILL.md de cette session
 435	Planifier une automatisation récurrente
 436	Ouvrir les Personnalisations (Compétences, Règles, REA, MCP)
-437	Ajouter ou gérer des espaces de travail de projet
+437	Ajouter ou gérer des projets
 438	Reverse Engineer Anything : inspecter une appli, un fichier ou une page (sans texte : l’onglet REA)
 439	Ouvrir ce projet dans votre éditeur ou gestionnaire de fichiers
 440	Passer en Mode Discussion (sans outils fichiers/commandes)
@@ -606,7 +600,7 @@
 612	Laissez vide (ou votre dossier personnel) et les nouvelles discussions commencent dans Aucun Projet. Le + d’un projet ouvre une discussion dans ce projet.
 613	Instructions Personnalisées
 614	Ajoutées à chaque discussion.
-615	, les règles du projet actif et les Personnalisations sont chargées automatiquement.
+615	, les règles du projet et vos personnalisations sont chargées automatiquement.
 616	Laisser l’IA chercher et naviguer sur le web quand c’est utile (DuckDuckGo, Wikipédia, Navigateur Interactif).
 617	Nommer automatiquement les discussions avec le modèle
 618	Afficher une estimation de confiance sous les réponses des modèles locaux
@@ -625,7 +619,7 @@
 631	: toujours demander une confirmation explicite avant de télécharger quoi que ce soit ou d’installer des paquets.
 632	Règle pour les Fichiers Externes
 633	Règle Internet / Navigateur
-634	— espace de travail d’IA local et cloud avec Projets, Personnalisations, Autorisations près de la discussion, Navigateur Interactif, Reverse Engineer Anything (REA) et CLI.
+634	— un espace de travail pour les modèles d’IA locaux et cloud, avec des projets, des personnalisations, les autorisations à côté de la discussion, un navigateur interactif, Reverse Engineer Anything (REA) et une version pour le terminal.
 635	Pas de compte. Vos discussions et réglages sont de simples fichiers JSON sur cet ordinateur :
 636	La CLI du terminal est intégrée : cliquez sur
 637	en bas de la barre latérale, tapez
@@ -686,7 +680,7 @@
 694	Projet : {0}
 695	Global / Discussion
 696	Enregistrer dans {0}
-697	Garder Ces Paramètres pour Ce Projet
+697	Garder ces paramètres pour ce projet
 698	Autorisations et Sécurité
 699	Toujours Demander Avant de Télécharger
 700	Installations, curl -o, iwr, winget, ollama pull · même en Turbo
@@ -703,7 +697,7 @@
 711	Réinitialiser les autorisations d’outils de la discussion
 712	Modification des règles du projet
 713	Listes Autorisées et Bloquées
-714	{0} (le Garde-téléchargements protège toujours contre les installations/téléchargements non confirmés).
+714	{0} (le Garde-Téléchargements protège toujours contre les installations/téléchargements non confirmés).
 715	Préfixes de Commandes Autorisés Automatiquement (un par ligne)
 716	Fragments de Commandes Refusés (toujours bloqués)
 717	Listes autorisées mises à jour
@@ -751,7 +745,7 @@
 759	Retirer « {0} » des projets ?
 760	Rien n’est supprimé. Ses discussions retournent dans Discussions.
 761	Impossible de retirer le projet : {0}
-762	« {0} » Retiré des Projets
+762	« {0} » retiré des Projets
 763	Impossible d’enregistrer le nouvel ordre : {0}
 764	Attendez la fin de cette discussion avant de la déplacer.
 765	Impossible de déplacer la discussion : {0}
@@ -1551,7 +1545,7 @@
 1570	Son modèle « {0} » est inconnu de Comedy Harness (écris fournisseur:modèle, comme ollama:qwen2.5-coder:7b).
 1571	effort « {0} » n’est pas l’un de off, on, low, medium, high.
 1572	Elle nomme un agent assistant mais n’a pas « context: fork », donc l’agent n’est pas utilisé.
-1573	Son agent assistant « {0} » n’existe pas (Personnalisations → Agents assistants) ; l’assistant général l’exécute.
+1573	Son agent assistant « {0} » n’existe pas (Personnalisations → Agents Assistants) ; l’assistant général l’exécute.
 1574	Elle exécute des lignes !`commande` au chargement : seulement si les commandes peuvent s’exécuter sans demander dans cette discussion ; sinon elles sont affichées comme non exécutées.
 1575	Son hooks.json s’applique tant que le guide est utilisé.
 1576	Son hooks.json s’applique tant que le guide est utilisé, une fois que vous l’autorisez (comme les hooks du projet).
@@ -1678,7 +1672,7 @@
 1697	Installation de la prise en charge du terminal…
 1698	Prise en charge du terminal installée : les nouveaux terminaux sont de vrais terminaux.
 1699	Le shell s’est terminé.
-1700	Ouvrir un terminal dans le dossier de travail (onglet Terms)
+1700	Ouvrir un terminal dans le dossier de travail (onglet Terminaux)
 1701	Indexer
 1702	Désindexer
 1703	Abandonner
@@ -1784,12 +1778,12 @@
 1803	Il n’a pas répondu.
 1804	{0} ajouté
 1805	Bac à Sable du Système
-1806	avec le préréglage Bac à sable, les commandes s’exécutent aussi dans le bac à sable du système (Windows : un utilisateur à part avec peu de droits ; Linux : bubblewrap ; macOS : sandbox-exec), et n’atteignent donc ni vos fichiers ni les clés et fichiers .env du projet.
-1807	Secrets dans les Commandes (hors Bac à sable)
+1806	avec le préréglage Sandbox, les commandes s’exécutent aussi dans le bac à sable du système (Windows : un utilisateur à part avec peu de droits ; Linux : bubblewrap ; macOS : sandbox-exec), et n’atteignent donc ni vos fichiers ni les clés et fichiers .env du projet.
+1807	Secrets dans les Commandes (hors préréglage Sandbox)
 1808	Transmis Tels Quels
 1809	Masqués (le nom reste, la valeur est cachée)
 1810	Retirés
-1811	Variables d’environnement qui ressemblent à des clés, jetons ou mots de passe. Avec le Bac à sable, elles sont toujours retirées.
+1811	Variables d’environnement qui ressemblent à des clés, jetons ou mots de passe. Avec le préréglage Sandbox, elles sont toujours retirées.
 1812	L’utilisateur du bac à sable est prêt. Il ne bloque pas le réseau.
 1813	L’utilisateur du bac à sable Windows n’est pas encore configuré.
 1814	{0} est installé.
@@ -1797,7 +1791,7 @@
 1816	Configurer (administrateur)
 1817	Tester
 1818	Configurer l’utilisateur du bac à sable Windows ?
-1819	Windows demande une fois les droits d’administrateur (son invite UAC) pour créer un utilisateur local, ComedySandbox, avec peu de droits et un mot de passe aléatoire que seule cette app peut lire. Les commandes du Bac à sable s’exécutent ensuite sous cet utilisateur.
+1819	Windows demande une fois les droits d’administrateur (son invite UAC) pour créer un utilisateur local, ComedySandbox, avec peu de droits et un mot de passe aléatoire que seule cette app peut lire. Les commandes du préréglage Sandbox s’exécutent ensuite sous cet utilisateur.
 1820	Supprimer l’utilisateur du bac à sable ?
 1821	Windows demande les droits d’administrateur pour supprimer l’utilisateur ComedySandbox et ses fichiers. Le bac à sable du système est désactivé.
 1822	Le bac à sable fonctionne : une commande à l’intérieur n’a pas pu lire votre dossier personnel.
@@ -1807,14 +1801,14 @@
 1826	Annulé
 1827	Ça n’a pas marché : {0}
 1828	Change la façon dont les commandes s’exécutent
-1829	Quand il est activé, avec le préréglage Bac à sable :
+1829	Quand il est activé, avec le préréglage Sandbox :
 1830	Les commandes s’exécutent sous l’utilisateur ComedySandbox, donc chacune met un peu plus de temps à démarrer.
 1831	La première commande dans un projet donne à cet utilisateur l’accès au dossier du projet. Il le garde jusqu’à ce que vous supprimiez l’utilisateur du bac à sable.
 1832	Dans PowerShell, le projet apparaît comme le lecteur ComedyWork:\.
 1833	Le réseau n’est pas bloqué : le réglage Internet décide toujours de ce que les outils web de l’IA peuvent atteindre.
 1834	Les commandes ne voient pas votre dossier personnel (seulement des outils comme nvm ou cargo), donc les caches et réglages qui s’y trouvent (npm, git) ne servent pas.
 1835	Avec Internet sur Désactivé, les commandes n’ont pas de réseau non plus.
-1836	Configuré et activé pour le préréglage Bac à sable.
+1836	Configuré et activé pour le préréglage Sandbox.
 1837	Appuyez sur les touches…
 1838	Cliquez sur un raccourci et appuyez sur les nouvelles touches. Backspace le désactive, Esc annule.
 1839	Rétablir la Valeur par Défaut
@@ -2570,7 +2564,7 @@
 2593	REA, CodeGraph et intelligence du code
 2594	Utilisation de l’ordinateur, aperçus locaux et tests
 2595	Connexion à l’IDE (ACP)
-2596	Chercher sur GitHub une version plus récente de Comedy Harness. Le bouton Mettre à jour n’apparaît que si toutes ses vérifications ont réussi.
+2596	Chercher sur GitHub une version plus récente de Comedy Harness. Le bouton Mettre à Jour n’apparaît que si toutes ses vérifications ont réussi.
 2597	Votre IDE peut utiliser Comedy Harness comme agent IA, avec les mêmes discussions, modèles et autorisations.
 2598	Garder Comedy Harness connecté aux IDE de ce PC (vérifié au démarrage de l’application)
 2599	Recherche des IDE…
@@ -2668,7 +2662,7 @@
 2691	Tags, séparés par des virgules
 2692	travail, bug, idée
 2693	Sélectionner des Discussions
-2694	Filtrer par Titre ou #tag
+2694	Filtrer par titre ou #tag
 2695	Archiver la Sélection
 2696	Désarchiver la Sélection
 2697	Taguer la Sélection…
@@ -3015,7 +3009,7 @@
 3086	Fourni avec {0}
 3087	Installer les Manquants ({0})
 3088	Installer d’eux-mêmes ceux qui manquent
-3089	Quelques secondes après le démarrage de l’app, un programme qui manque à ce PC est téléchargé dans le dossier de données de Comedy Harness. Celui que vous avez installé vous-même est utilisé tel quel. Le bouton Mettre à jour les met tous à jour.
+3089	Quelques secondes après le démarrage de l’app, un programme qui manque à ce PC est téléchargé dans le dossier de données de Comedy Harness. Celui que vous avez installé vous-même est utilisé tel quel. Le bouton Mettre à Jour les met tous à jour.
 3090	Quand le projet a le fichier de configuration d’un formateur, c’est la copie du projet qui s’exécute, sinon la vôtre, sinon celle de Comedy Harness. Un projet peut l’activer ou le désactiver dans .comedy/settings.local.json.
 3091	HTML, CSS et JSON
 3092	un PC x64
@@ -3103,7 +3097,7 @@
 3182	Les connexions à cet ordinateur lui-même (localhost) ne sont pas bloquées : le pare-feu Windows ne les filtre pas.
 3183	Configurer à Nouveau (administrateur)
 3184	Configurer les utilisateurs du bac à sable Windows ?
-3185	Windows demande une fois les droits d’administrateur (son invite UAC) pour créer deux utilisateurs locaux avec peu de droits et des mots de passe aléatoires que seule cette app peut lire (ComedySandbox, et ComedySandboxNet pour Internet Activé), ainsi qu’une règle du pare-feu Windows qui bloque l’accès Internet de ComedySandbox. Les commandes du Bac à sable s’exécutent ensuite sous ces utilisateurs.
+3185	Windows demande une fois les droits d’administrateur (son invite UAC) pour créer deux utilisateurs locaux avec peu de droits et des mots de passe aléatoires que seule cette app peut lire (ComedySandbox, et ComedySandboxNet pour Internet Activé), ainsi qu’une règle du pare-feu Windows qui bloque l’accès Internet de ComedySandbox. Les commandes du préréglage Sandbox s’exécutent ensuite sous ces utilisateurs.
 3186	Supprimer les utilisateurs du bac à sable ?
 3187	Windows demande les droits d’administrateur pour supprimer les utilisateurs ComedySandbox et ComedySandboxNet, leurs fichiers et la règle de pare-feu. Le bac à sable du système est désactivé.
 3188	Le bac à sable fonctionne : toutes les vérifications ont réussi.
@@ -3384,8 +3378,8 @@
 3464	La dernière version sur GitHub contient 1 changement que vous n’avez pas encore, et toutes ses vérifications ont réussi.
 3465	La dernière version sur GitHub contient {0} changements que vous n’avez pas encore, et toutes ses vérifications ont réussi.
 3466	Aucune mise à jour n’est prête : toutes les vérifications d’une nouvelle version sur GitHub doivent d’abord être au vert.
-3467	Chercher sur GitHub une version plus récente de Comedy Harness. Le bouton Mettre à jour n’apparaît que lorsque toutes les vérifications de cette version ont réussi.
-3468	Recherche web, recherche d’images sur le Web, lecture de pages, onglet Navigateur sur les sites web et vérification des faits avant de répondre.
+3467	Chercher sur GitHub une version plus récente de Comedy Harness. Le bouton Mettre à Jour n’apparaît que lorsque toutes les vérifications de cette version ont réussi.
+3468	Recherche web, recherche d’images sur le web, lecture de pages, onglet Navigateur sur les sites web et vérification des faits avant de répondre.
 3469	Comedy Harness a besoin de votre accord
 3470	Les notifications fonctionnent
 3471	Les demandes de l’IA arrivent comme ceci, avec Autoriser et Refuser.
@@ -3794,7 +3788,7 @@
 3879	Créer une Note
 3880	Installation de Comedy Harness
 3881	Étapes
-3882	Démarrez d’Abord Ollama
+3882	Démarrez d’abord Ollama
 3883	Des téléchargements sont encore en cours. Fermer l’installation maintenant les arrête.
 3884	Continuer d’Attendre
 3885	Des téléchargements sont encore en cours. Attendez qu’ils se terminent avant de fermer l’installation.
@@ -3849,8 +3843,8 @@
 3934	Démarrer à l’ouverture de session : {0}
 3935	Téléchargé et vérifié : {0}. Installez-le vous-même : le dossier de Comedy Harness contient aussi d’autres fichiers, et une mise à jour remplace tout le dossier.
 3936	Réflexion et Recherche
-3937	Recherche sur le Web
-3938	Recherche « {0} » sur le Web
+3937	Recherche sur le web
+3938	Recherche « {0} » sur le web
 3939	Sources lues
 3940	{0} sites
 3941	1 site
@@ -4190,7 +4184,7 @@
 4275	disparaît aujourd’hui
 4276	Supprimer Maintenant
 4277	Les discussions supprimées restent ici 30 jours, sur ce PC. Ensuite, elles disparaissent définitivement.
-4278	Filtrer par Titre
+4278	Filtrer par titre
 4279	Tout Supprimer Maintenant
 4280	Rien ici
 4281	Supprimer définitivement 1 discussion ?
@@ -4308,7 +4302,7 @@
 4398	Ce que {0} peut utiliser dans cette discussion, en {1}. Les outils « Prêt » partent avec chaque message ; les autres se chargent tout seuls quand l’IA en a besoin.
 4399	1 autre n’est pas disponible ici : il est en gris, avec la raison.
 4400	{0} autres ne sont pas disponibles ici : ils sont en gris, avec la raison.
-4401	Rechercher des Outils par Nom ou par Usage
+4401	Rechercher des outils par nom ou par usage
 4402	Modifier la Règle
 4403	Du lundi au vendredi à {0}
 4404	Le week-end à {0}
@@ -4474,14 +4468,14 @@
 4564	Tous les Rôles
 4565	Relecteur
 4566	Vérificateur
-4567	Chercher des Modèles ou des @Utilisateurs
+4567	Chercher des modèles ou des @utilisateurs
 4568	Utiliser la Valeur par Défaut
 4569	Mode de Relecture
 4570	Hybride (Automatique + Modèle)
 4571	Approfondi (4 Relecteurs)
 4572	Automatique Seulement
 4573	Lancer la Relecture
-4574	Voyez d’abord ce que ComedyAgent dirait, ou publiez ses remarques et son résumé sur une pull request.
+4574	Voyez d’abord ce que Comedy Agent dirait, ou publiez ses remarques et son résumé sur une pull request.
 4575	Recharger les PR
 4576	Cible
 4577	Modifications dans Ce Dossier (cette branche et ce qui n’est pas commité, par rapport à main)
@@ -4509,10 +4503,10 @@
 4599	Tester Strata
 4600	Profil Strata
 4601	Automatique (celui de ce port)
-4602	Combien de Temps Attendre Strata (secondes)
-4603	Lancer Strata à la Connexion
+4602	Attente Maximale pour Strata (secondes)
+4603	Lancer Strata à la connexion
 4604	Il démarre en arrière-plan après chaque redémarrage du PC, sans fenêtre (une tâche planifiée sous Windows, un LaunchAgent sous macOS, une unité utilisateur systemd sous Linux).
-4605	Réveiller Strata Quand une Relecture en a Besoin
+4605	Réveiller Strata quand une relecture en a besoin
 4606	Si Strata s’est arrêté ou a planté, le runner le relance et attend que le modèle soit chargé.
 4607	Strata en Arrière-Plan
 4608	Vérification de Strata…
@@ -4534,7 +4528,7 @@
 4624	Fenêtre de Contexte
 4625	Automatique (s’adapte aux modifications et au modèle)
 4626	Température (0 à 2)
-4627	Combien de Temps Attendre le Modèle (secondes)
+4627	Attente Maximale pour le Modèle (secondes)
 4628	Modèle pour Chaque Rôle
 4629	Identité du Bot et Variables GitHub
 4630	Nom dans les Commits
@@ -4547,8 +4541,8 @@
 4637	Dossier du Runner (vide : trouvé tout seul)
 4638	C:\actions-runner ou ~/actions-runner
 4639	Enregistrer Tous les Réglages
-4640	App GitHub ComedyAgent[bot]
-4641	Créez une App GitHub privée en deux clics : relectures, remarques, commits et pull requests viennent alors de ComedyAgent[bot], et les vérifications tournent dessus.
+4640	App GitHub Comedy Agent
+4641	Créez une App GitHub privée en deux clics : relectures, remarques, commits et pull requests viennent alors de comedy-agent[bot], et les vérifications tournent dessus.
 4642	Nom de l’App GitHub
 4643	Créer l’App GitHub
 4644	Runner et Services en Arrière-Plan
@@ -4604,12 +4598,12 @@
 4694	{0} · Strata n’est pas installé ici
 4695	Mettre à Jour le Démarrage Automatique
 4696	Strata est désactivé : il n’a pas d’adresse.
-4697	Strata démarre en arrière-plan quand vous vous connectez, avec le profil {0}. S’il s’arrête plus tard, ComedyAgent le réveille.
+4697	Strata démarre en arrière-plan quand vous vous connectez, avec le profil {0}. S’il s’arrête plus tard, Comedy Agent le réveille.
 4698	Strata : {0}
 4699	Désactivé dans les Réglages
 4700	Automatique ({0})
 4701	{0} utilise de nouveau le modèle de Tous les Rôles
-4702	Tous les réglages de ComedyAgent, enregistrés dans {0}. Le runner de ce PC les lit à chaque relecture.
+4702	Tous les réglages de Comedy Agent, enregistrés dans {0}. Le runner de ce PC les lit à chaque relecture.
 4703	{0} jetons (personnalisé)
 4704	Connectez ce PC à GitHub comme runner : les pull requests sont alors relues ici, et les commentaires adressés à {0} y reçoivent une réponse, avec les modèles que vous avez choisis.
 4705	Automatique ({0})
@@ -4619,7 +4613,7 @@
 4709	Son ID et sa clé privée sont enregistrés comme secrets de ce dépôt (COMEDY_AGENT_APP_ID, COMEDY_AGENT_PRIVATE_KEY).
 4710	Indisponible
 4711	Avec GITHUB_TOKEN
-4712	Créer l’App GitHub fait ComedyAgent[bot] en deux clics dans votre navigateur. Ses secrets sont enregistrés dans ce dépôt, et la clé privée n’est jamais écrite sur ce PC.
+4712	Créer l’App GitHub fait comedy-agent[bot] en deux clics dans votre navigateur. Ses secrets sont enregistrés dans ce dépôt, et la clé privée n’est jamais écrite sur ce PC.
 4713	Service : {0}
 4714	Vérifier le Service
 4715	Verrouiller et Vérifier le Service
@@ -4659,7 +4653,7 @@
 4749	{0} ctx
 4750	Serveur de Modèles Hors Ligne
 4751	Strata : arrêté
-4752	Pas d’Adresse Strata dans les Réglages
+4752	Pas d’adresse Strata dans les Réglages
 4753	Cloud
 4754	PC + Cloud
 4755	Aucun pour l’instant
@@ -4682,14 +4676,14 @@
 4772	Pour : {0}
 4773	Pas de Clé
 4774	Supprimer la clé {0} ?
-4775	ComedyAgent oublie la clé, et les rôles qui utilisent un modèle {0} reviennent en automatique. La clé elle-même reste valable : supprimez-la sur {1} pour la couper pour de bon.
+4775	Comedy Agent oublie la clé, et les rôles qui utilisent un modèle {0} reviennent en automatique. La clé elle-même reste valable : supprimez-la sur {1} pour la couper pour de bon.
 4776	Le démarrage automatique n’est pas encore configuré
 4777	Strata en Marche · {0}
 4778	Strata Arrêté · {0}
 4779	Démarrage Automatique Prêt
 4780	Manuel
-4781	ComedyAgent ne lance pas Strata : lancez-le vous-même avant une relecture.
-4782	ComedyAgent lance Strata seulement quand une relecture en a besoin.
+4781	Comedy Agent ne lance pas Strata : lancez-le vous-même avant une relecture.
+4782	Comedy Agent lance Strata seulement quand une relecture en a besoin.
 4783	Configuré
 4784	Pas encore de runner sur ce PC
 4785	Les tâches venant des forks d’autres personnes ne sont pas encore refusées ici : appuyez sur Verrouiller et Vérifier le Service.
@@ -4704,7 +4698,7 @@
 4794	Le code qu’une relecture ou une correction lit (les modifications de chaque pull request, et les fichiers autour) est envoyé à {0} à l’adresse {1}.
 4795	{0} choisit de nouveau son modèle tout seul
 4796	Publier la relecture sur la pull request n°{0} ?
-4797	Ses remarques vont sur les lignes modifiées, et le commentaire de résumé de ComedyAgent est mis à jour.
+4797	Ses remarques vont sur les lignes modifiées, et le commentaire de résumé de Comedy Agent est mis à jour.
 4798	L’aperçu est prêt
 4799	Mode de Relecture : {0}
 4800	Hybride
@@ -4729,13 +4723,13 @@
 4819	Arrêté par l’utilisateur
 4820	Enregistrez d’abord une clé d’API pour {0} (Réglages, clés d’API).
 4821	Le serveur de modèles ne répond pas à {0} : {1}
-4822	Strata ne tourne pas à {0}, et son lancement est désactivé dans les Réglages de l’app ComedyAgent.
-4823	Strata ne tourne pas à {0}, et ComedyAgent ne peut pas le lancer : {1}.
+4822	Strata ne tourne pas à {0}, et son lancement est désactivé dans les Réglages de l’app Comedy Agent.
+4823	Strata ne tourne pas à {0}, et Comedy Agent ne peut pas le lancer : {1}.
 4824	Strata n’a pas pu être lancé ({0}).
 4825	Strata n’a pas pu être lancé : {0}
 4826	Strata n’a pas d’adresse dans les Réglages.
-4827	ComedyAgent ne peut pas lancer Strata : {0}.
-4828	ComedyAgent ne peut pas arrêter Strata : {0}.
+4827	Comedy Agent ne peut pas lancer Strata : {0}.
+4828	Comedy Agent ne peut pas arrêter Strata : {0}.
 4829	La ligne de commande de Strata (strata) n’est pas sur ce PC.
 4830	Aucun profil Strata enregistré à arrêter
 4832	Aucun profil Strata enregistré ne sert {0}. Enregistrez-en un dans Strata, puis choisissez de nouveau le modèle.
@@ -4746,7 +4740,7 @@
 4837	Strata démarre avec votre bureau, avec le profil {0}.
 4838	{0} dit que cette clé n’est pas valable (HTTP {1}).
 4839	La clé est enregistrée, mais elle n’a pas pu être vérifiée : {0}
-4840	« {0} » n’est pas un fournisseur que ComedyAgent connaît.
+4840	« {0} » n’est pas un fournisseur que Comedy Agent connaît.
 4841	Collez d’abord la clé d’API pour {0}.
 4842	Windows a mis trop de temps à chiffrer ou déchiffrer la clé.
 4843	Tapez d’abord l’adresse du serveur.
@@ -4755,13 +4749,13 @@
 4846	L’adresse ne peut pas contenir de nom ni de mot de passe.
 4847	L’adresse doit commencer par https:// (http:// ne marche que pour ce PC ou votre propre réseau), pour que la clé ne soit jamais envoyée en clair.
 4848	« {0} » n’est pas un fournisseur.
-4849	ComedyAgent ne peut pas encore parler à {0}.
+4849	Comedy Agent ne peut pas encore parler à {0}.
 4850	Une clé d’API n’a ni espaces ni caractères spéciaux. Copiez-la de nouveau.
 4851	Le verrou de ce PC a besoin d’un dossier sans espace dans son chemin, et {0} en a un.
 4852	Runner non configuré
 4853	1. Ouvrez https://github.com/{0}/settings/actions/runners/new et choisissez Windows x64. Un jeton d’enregistrement s’obtient aussi avec cette commande :
 4854	2. Créez un dossier pour le runner hors du dépôt, puis téléchargez et vérifiez le zip actions-runner-win-x64 le plus récent depuis la page des runners de GitHub :
-4855	3. Configurez-le avec l’étiquette comedy-agent, pour que seules les tâches de ComedyAgent tournent sur ce PC :
+4855	3. Configurez-le avec l’étiquette comedy-agent, pour que seules les tâches de Comedy Agent tournent sur ce PC :
 4856	4. Installez et lancez le service Windows avec cette commande (update.bat le fait aussi). Elle écrit aussi COMEDY_AGENT_CONFIG dans .env. Pour essayer d’abord le runner, lancez plutôt .\run.cmd.
 4857	5. Votre serveur de modèles doit tourner (ou un rôle utilise un modèle cloud), et Node.js 20 ou plus récent et GitHub CLI (gh) doivent être dans le PATH.
 4858	1. Ouvrez https://github.com/{0}/settings/actions/runners/new et choisissez macOS (ARM64 ou x64).
@@ -4771,10 +4765,10 @@
 4862	5. Votre serveur de modèles doit tourner (ou un rôle utilise un modèle cloud), et Node.js 20 ou plus récent et gh doivent être installés et dans le PATH.
 4863	1. Ouvrez https://github.com/{0}/settings/actions/runners/new et choisissez Linux (x64 ou ARM64).
 4864	4. Essayez-le avec ./run.sh, ou installez-le comme service systemd :
-4865	App GitHub ComedyAgent[bot] à la Main
-4866	Le plus simple est Créer l’App GitHub ci-dessus (ou npm run agent:create-app) : cela fait ComedyAgent[bot] à partir d’un manifeste d’App GitHub et enregistre les secrets COMEDY_AGENT_APP_ID et COMEDY_AGENT_PRIVATE_KEY. À la main, cela se passe ainsi :
+4865	App GitHub Comedy Agent à la Main
+4866	Le plus simple est Créer l’App GitHub ci-dessus (ou npm run agent:create-app) : cela fait comedy-agent[bot] à partir d’un manifeste d’App GitHub et enregistre les secrets COMEDY_AGENT_APP_ID et COMEDY_AGENT_PRIVATE_KEY. À la main, cela se passe ainsi :
 4867	1. Ouvrez https://github.com/settings/apps/new
-4868	2. GitHub App name : ComedyAgent. Si quelqu’un l’a déjà, choisissez-en un autre, comme ComedyAgent-1-7x2 : GitHub y ajoute [bot] tout seul.
+4868	2. GitHub App name : Comedy Agent. Si quelqu’un l’a déjà, choisissez-en un autre, comme Comedy Agent 1-7x2. GitHub en tire tout seul le nom du bot : comedy-agent[bot].
 4869	3. Homepage URL : https://github.com/{0}. Désactivez Webhook → Active.
 4870	4. Repository permissions : Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
 4871	5. Cliquez sur Create GitHub App, notez l’App ID, créez une clé privée (.pem) et installez l’app seulement sur {0}.
@@ -4789,7 +4783,7 @@
 4880	Chiffrée avec Windows (DPAPI) pour ne s’ouvrir que sur ce PC, dans un fichier que seuls vous, SYSTEM (le service du runner) et les administrateurs pouvez lire.
 4881	Gardée dans un fichier que seul votre compte peut lire (comme GitHub CLI sans trousseau). Elle n’est pas chiffrée.
 4882	mots ou #étiquette
-4883	Créer l’App GitHub de ComedyAgent
+4883	Créer l’App GitHub de Comedy Agent
 4884	Enregistrer {0} sur GitHub
 4885	GitHub s’ouvre avec les autorisations pour {0} déjà remplies. Cliquez sur {1} là-bas, et GitHub vous ramène ici.
 4886	Autorisations : {0}. Pas de webhooks, et seul son propriétaire peut l’installer.
@@ -4806,7 +4800,7 @@
 4897	Notes
 4898	Étape 2 : Installer {0} sur {1}
 4899	votre dépôt
-4900	Sur la page d’installation de GitHub, choisissez {0}, prenez {1} et cliquez sur {2}. Ensuite, les commentaires, revues, commits et pull requests de ComedyAgent viennent de {3}.
+4900	Sur la page d’installation de GitHub, choisissez {0}, prenez {1} et cliquez sur {2}. Ensuite, les commentaires, revues, commits et pull requests de Comedy Agent viennent de {3}.
 4901	App Enregistrée
 4902	Configuration Échouée
 4903	Cette configuration n’est plus ouverte
@@ -5037,3 +5031,28 @@
 5128	Récupérer une discussion enregistrée dans un fichier : JSON, HTML, Markdown, une trace ou une partie d’échecs
 5129	add, et ce qu’il faut retenir
 5130	le fichier
+5131	Tâches en Arrière-Plan
+5132	Terminaux
+5133	Terminaux · {0}
+5134	Aucun terminal ouvert
+5135	Ouvrez-en un pour taper vous-même des commandes dans le dossier de cette discussion.
+5136	En Cours · {0}
+5137	Terminées · {0}
+5138	Tout Arrêter
+5139	Envoyer une Entrée
+5140	Copier la Sortie
+5141	Aucune sortie
+5142	Début : {0}
+5143	Échec avec le code de sortie {0}
+5144	Comedy Harness s’est fermé pendant son exécution.
+5145	S’exécute dans une autre fenêtre de Comedy Harness : on ne peut l’arrêter que là-bas.
+5146	Les {0} premiers caractères ne sont plus conservés.
+5147	Les commandes que l’agent lance dans cette discussion apparaissent ici, avec ce qu’elles ont affiché. L’IA peut aussi les relire plus tard.
+5148	Effacer les tâches terminées ?
+5149	Ce qu’elles ont affiché est effacé aussi : ni vous ni l’IA ne pourrez le relire.
+5150	Recherche dans ce qui a été exécuté avant
+5151	ce qu’une commande précédente a affiché
+5152	ce qui a été exécuté avant
+5153	Ce qui tourne et a tourné dans cette discussion, et ce qui a été affiché (onglet Terminaux)
+5154	un id, stop <id> ou clear
+5155	seulement quand quelque chose a été exécuté dans cette discussion, ou quand vous en parlez

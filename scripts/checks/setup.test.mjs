@@ -613,7 +613,7 @@ test('the setup page: its title and its texts are translated, and the uninstalle
   assert.match(js, /document\.title = t\(/);
   assert.match(js, /function follow\(\) \{\s*clearTimeout\(poll\);\s*if \(S\.job\?\.done\) return;/);
   const en = fs.readFileSync(path.join(ROOT, 'scripts', 'i18n', 'en.txt'), 'utf8').split(/\r?\n/).map((l) => l.split('\t')[1]);
-  for (const s of ['Comedy Harness Setup', 'Uninstall Comedy Harness', 'Steps', 'Start Ollama First', 'Keep Waiting', 'Close Anyway', 'The setup couldn’t start',
+  for (const s of ['Comedy Harness Setup', 'Uninstall Comedy Harness', 'Steps', 'Start Ollama first', 'Keep Waiting', 'Close Anyway', 'The setup couldn’t start',
     'Some downloads are still running. Closing the setup now stops them.', 'A few downloads are still running. Wait for them to finish before you close the setup.',
     'An AI agent that works on your PC, with models on this PC or from the cloud. First pick your language; the app uses it too, and you can change it later in Settings.']) assert.ok(en.includes(s), s);
 });

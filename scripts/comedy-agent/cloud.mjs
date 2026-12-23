@@ -1,4 +1,4 @@
-// Cloud models for ComedyAgent: the providers Comedy Harness knows (public/providers.js) with an API key saved in the
+// Cloud models for Comedy Agent: the providers Comedy Harness knows (public/providers.js) with an API key saved in the
 // app's Settings (keys.mjs). Their models are listed beside Ollama's and Strata's as "cloud/<provider>/<model>" and only
 // run when a person picks one: a fallback or an automatic pick never uses a paid model.
 // Two kinds of API: OpenAI-style chat completions, and the Messages API (Anthropic, MiniMax). Every request goes to the
@@ -16,7 +16,7 @@ async function providerCatalog() {
   }
   return catalog;
 }
-// What the API keys card offers. (Meta's API is of a third kind, which ComedyAgent doesn't speak.)
+// What the API keys card offers. (Meta's API is of a third kind, which Comedy Agent doesn't speak.)
 export async function providerChoices() {
   return (await providerCatalog()).filter((p) => p.wire === 'openai' || p.wire === 'anthropic').map((p) => ({
     id: p.id, name: p.name, wire: p.wire, auth: p.auth || '', baseUrl: p.baseUrl, keyUrl: p.keyUrl || '',
@@ -48,14 +48,14 @@ export function providerError(conn, err, key = '') {
   const why = cleanProviderText(detailOf(err), key);
   const said = why ? ` It said: ${why}` : '';
   let text;
-  if (s === 401 || s === 403) text = `${name} refused the API key (HTTP ${s}). Save it again in the ComedyAgent app under Settings, API keys.${said}`;
+  if (s === 401 || s === 403) text = `${name} refused the API key (HTTP ${s}). Save it again in the Comedy Agent app under Settings, API keys.${said}`;
   else if (s === 402 || outOfCredit(err)) text = `${name} says there is no credit left for this key (HTTP ${s}).${said}`;
   else if (s === 404) text = `${name} doesn't have this model, or this key can't use it (HTTP 404).${said}`;
   else if (s === 429) text = `${name} is limiting how many requests this key may send (HTTP 429).${said}`;
   else if (s) text = `${name} answered with an error (HTTP ${s}).${said}`;
   else {
     const code = err?.cause?.code || err?.code || '';
-    if (redirected(err)) text = `${name}'s address sends requests somewhere else, and ComedyAgent doesn't take a key along. Save the key again with the right address.`;
+    if (redirected(err)) text = `${name}'s address sends requests somewhere else, and Comedy Agent doesn't take a key along. Save the key again with the right address.`;
     else if (why.startsWith(name)) text = why;
     else text = /fetch failed|network|socket|terminated/i.test(String(err?.message)) || code ? `${name} can't be reached${code ? ` (${code})` : ''}.` : `${name}: ${why || 'the request failed'}`;
   }
@@ -173,7 +173,7 @@ export async function checkConnection(conn, key, { fetchImpl = fetch, timeoutMs 
 // Checks a key with its provider and saves it. A key the provider calls wrong isn't saved.
 export async function addProviderKey({ provider, key = '', baseUrl = '' } = {}, { env = process.env, configPath = '', fetchImpl = fetch, platform = process.platform } = {}) {
   const p = (await providerChoices()).find((x) => x.id === provider);
-  if (!p) return { ok: false, error: `“${String(provider || '').slice(0, 60)}” isn’t a provider ComedyAgent knows.` };
+  if (!p) return { ok: false, error: `“${String(provider || '').slice(0, 60)}” isn’t a provider Comedy Agent knows.` };
   const k = String(key || '').trim();
   if (!k && !p.keyOptional) return { ok: false, error: `Paste the API key for ${p.name} first.` };
   try {
@@ -224,8 +224,8 @@ export async function cloudModelForRole(conf, role, { env = process.env } = {}) 
   if (!parts) return { model, error: `"${model}" isn't a model: it has to look like cloud/openrouter/some-model.` };
   const file = keysPath({ env });
   const conn = getConnection(file, parts.provider);
-  if (!conn) return { model, error: `There is no API key for ${parts.provider} on this PC, so ${model} can't run. Save one in the ComedyAgent app under Settings, API keys.` };
-  try { await readKey(file, conn.id); } catch (e) { return { model, error: `The API key for ${conn.name} can't be opened (${e.message}), so ${model} can't run. Save it again in the ComedyAgent app.` }; }
+  if (!conn) return { model, error: `There is no API key for ${parts.provider} on this PC, so ${model} can't run. Save one in the Comedy Agent app under Settings, API keys.` };
+  try { await readKey(file, conn.id); } catch (e) { return { model, error: `The API key for ${conn.name} can't be opened (${e.message}), so ${model} can't run. Save it again in the Comedy Agent app.` }; }
   const info = conf.cloudModels?.[model] || {};
   return {
     model,
@@ -358,7 +358,7 @@ export function partToDrop(err, body) {
 
 export async function chatCloud({ model, messages = [], schema = null, tools = null, modelInfo = null, temperature = 0.1, timeoutMs = 300000, signal, fetchImpl = fetch, wait = pause } = {}) {
   const conn = modelInfo?.cloud;
-  if (!conn) throw new Error(`${model} needs an API key saved in the ComedyAgent app.`);
+  if (!conn) throw new Error(`${model} needs an API key saved in the Comedy Agent app.`);
   const key = await readKey(conn.keysFile, conn.id);
   const claude = conn.wire === 'anthropic';
   const headers = authHeaders(conn, key);

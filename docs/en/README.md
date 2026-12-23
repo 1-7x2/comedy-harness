@@ -23,7 +23,7 @@ Every page, in reading order:
 | [Features](features.md) | Everything Comedy Harness does, at a glance, plus how chats, drafts, documents and Obsidian notes work. The other pages have the details. |
 | [Agents and modes](agents.md) | How the AI works in Comedy Harness: its modes, helper agents, automations, the tools and guides it loads, and the rules it works under. |
 | [Models and providers](models.md) | Local Ollama models, other model servers on this PC, 36 cloud providers, prices, thinking effort, and what Comedy Harness does so small local models can use tools. |
-| [Built-in tools](tools.md) | The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, computer use, the media studio, dev-server previews, language servers, web search and RTK. |
+| [Built-in tools](tools.md) | The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, background tasks, computer use, the media studio, dev-server previews, language servers, web search and RTK. |
 | [Hidden plugins](plugins.md) | Plugins with no button or setting that work for every model: built-in vision, the color picker, video frames, looking closer at a video, hearing, and wordplay and jokes. |
 | [Environments, Git and GitHub](git.md) | Where a chat works (this PC, a Git worktree, SSH or WSL), and the Git and GitHub tools: branches, pull requests, issues, Actions and PR Watch. |
 | [Permissions and safety](permissions.md) | What the AI may do without asking, the server's hard limits, the Sandbox, your own rules, trusting a project folder, and the desktop app's own safety. |

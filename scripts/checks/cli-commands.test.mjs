@@ -418,6 +418,10 @@ async function runTerminalReplTest() {
     track('/loop'),
     '/loop list',
     '/loop stop all',
+    track('/tasks'),
+    '/tasks stop',
+    '/tasks clear',
+    '/tasks no-such-task',
     track('/schedule'),
     track('/offline'),
     track('/update'),
@@ -624,6 +628,8 @@ async function runTerminalReplTest() {
   assert.match(plain, /You rolled \*\*\d+\*\* on 2d6\+3|You rolled \d+ on 2d6\+3/);
   assert.match(plain, /\/workflow demo/);
   assert.match(plain, /Reloaded \(gen /);
+  assert.match(plain, /Nothing has run in this chat yet[\s\S]*No task to stop[\s\S]*No finished task to clear/);
+  assert.match(stripAnsi(run.err), /There is no task “no-such-task” here: \/tasks lists them/);
 
   // Exported files actually exist with valid content
   const jsonExport = JSON.parse(fs.readFileSync(path.join(ws, 'out.json'), 'utf8'));
@@ -798,6 +804,7 @@ async function runIdeStreamJsonTest() {
     await runNoModel('/context');
     await runNoModel('/insights');
     await runNoModel('/diff');
+    assert.match((await runNoModel('/tasks')).assistant, /Nothing has run in this chat yet/);
     const renR = await runNoModel('/rename IDE Session');
     assert.match(renR.assistant, /IDE Session/);
     await runNoModel('/title IDE Alias', '/rename');

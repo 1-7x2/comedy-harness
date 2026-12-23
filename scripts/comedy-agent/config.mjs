@@ -1,4 +1,4 @@
-// Shared configuration for ComedyAgent (the pull request reviewer, auto-fixer, mention bot, and Model Switcher app).
+// Shared configuration for Comedy Agent (the pull request reviewer, auto-fixer, mention bot, and Model Switcher app).
 // Stored per-machine at ~/.comedy-agent/config.json (override with COMEDY_AGENT_CONFIG) so switching a model in the
 // Control App immediately applies to runs of the CLI and to self-hosted GitHub Actions runs on the same PC without editing
 // repository files. Node built-ins only.
@@ -13,10 +13,15 @@ export const DEFAULT_STRATA_URL = 'http://127.0.0.1:8080';
 export const STRATA_PREFIX = 'strata/';
 // A cloud model, asked with an API key saved in the app (keys.mjs, cloud.mjs): "cloud/<provider>/<model>".
 export const CLOUD_PREFIX = 'cloud/';
-export const DEFAULT_BOT_NAME = 'ComedyAgent[bot]';
+export const DEFAULT_BOT_NAME = 'comedy-agent[bot]';
 export const DEFAULT_BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
-export const DEFAULT_MENTION = '@ComedyAgent';
+export const DEFAULT_MENTION = '@comedy-agent';
 export const DEFAULT_PORT = 17420;
+// The app was called ComedyAgent, and comedyagent[bot] on GitHub, until 2026-12-23. Settings saved before that are read
+// with the new names, so nobody has to change them by hand. Any other name is somebody's own and stays.
+const OLD_BOT_NAME = /^comedyagent\[bot\]$/i;
+const OLD_BOT_EMAIL = /^(\d+\+)?comedyagent\[bot\](?=@users\.noreply\.github\.com$)/i;
+const OLD_MENTION = /^@comedyagent$/i;
 
 export const VALID_REVIEW_MODES = ['hybrid', 'deep', 'automated'];
 export const VALID_THINKING_MODES = ['auto', 'on', 'off'];
@@ -30,7 +35,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   // ('' = the profile that serves strataUrl's port).
   strataAutoStart: true,
   // Also start Strata automatically in the background at sign-in after reboot, configured by the
-  // ComedyAgent service installer (Windows Scheduled Task AtLogOn, macOS LaunchAgent, Linux systemd --user).
+  // Comedy Agent service installer (Windows Scheduled Task AtLogOn, macOS LaunchAgent, Linux systemd --user).
   strataStartOnBoot: true,
   strataProfile: '',
   strataWaitMs: DEFAULT_STRATA_WAIT_MS,
@@ -242,9 +247,9 @@ export function sanitizeConfig(raw = {}) {
     numCtx: Math.round(parseNum(src.numCtx, DEFAULT_CONFIG.numCtx, 0, 1048576)),
     temperature: parseNum(src.temperature, DEFAULT_CONFIG.temperature, 0, 2),
     timeoutMs: Math.round(parseNum(src.timeoutMs, DEFAULT_CONFIG.timeoutMs, 5000, 3600000)),
-    botName: String(src.botName || DEFAULT_BOT_NAME).trim().slice(0, 120) || DEFAULT_BOT_NAME,
-    botEmail: String(src.botEmail || DEFAULT_BOT_EMAIL).trim().slice(0, 200) || DEFAULT_BOT_EMAIL,
-    mentionHandle: mentionHandle.slice(0, 80),
+    botName: String(src.botName || DEFAULT_BOT_NAME).trim().slice(0, 120).replace(OLD_BOT_NAME, DEFAULT_BOT_NAME) || DEFAULT_BOT_NAME,
+    botEmail: String(src.botEmail || DEFAULT_BOT_EMAIL).trim().slice(0, 200).replace(OLD_BOT_EMAIL, `$1${DEFAULT_BOT_NAME}`) || DEFAULT_BOT_EMAIL,
+    mentionHandle: mentionHandle.slice(0, 80).replace(OLD_MENTION, DEFAULT_MENTION),
     port: Math.round(parseNum(src.port, DEFAULT_PORT, 1024, 65535)),
     runnerDir: cleanRunnerDir(src.runnerDir),
     language: knownLanguage(src.language),

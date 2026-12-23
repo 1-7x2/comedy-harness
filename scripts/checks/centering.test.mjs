@@ -1,5 +1,5 @@
 // Text and icons sit in the exact middle of their boxes (public/style.css, "Exact centring on the screen-pixel grid"), also
-// outside the app: the setup with its guide and the uninstaller, ComedyAgent's app and the update windows. The measuring is
+// outside the app: the setup with its guide and the uninstaller, Comedy Agent's app and the update windows. The measuring is
 // done by scripts/pixel-audit (it needs Electron); this looks at what breaks it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,7 @@ function pixels(css, value) {
   return Math.round((odd ? round(Number(odd[1]) - DP, DP * 2) + DP : even ? round(Number(even[1]), n(even[2])) : n(v)) / DP * 1000) / 1000;
 }
 
-test('the setup, the guide and ComedyAgent\'s app use the app\'s own centering, and can load it', async () => {
+test('the setup, the guide and Comedy Agent\'s app use the app\'s own centering, and can load it', async () => {
   for (const f of ['public/app.js', 'public/setup.js', 'scripts/comedy-agent/ui/client.js']) {
     const js = read(f); assert.match(js, /import \{ screenPixels, centerInk \} from '\/center\.js';/, f); assert.match(js, /^\s*screenPixels\(\);/m, f); assert.match(js, /^\s*centerInk\(/m, f);
   }
@@ -41,7 +41,7 @@ test('the setup, the guide and ComedyAgent\'s app use the app\'s own centering, 
 });
 
 test('a size is written as its exact target: one halfway between two would round either way', () => {
-  for (const [name, css] of [['setup.css', SETUP], ['ComedyAgent\'s style.css', AGENT], ['update.html', UPDATE]]) {
+  for (const [name, css] of [['setup.css', SETUP], ['Comedy Agent\'s style.css', AGENT], ['update.html', UPDATE]]) {
     let seen = 0;
     for (const m of css.matchAll(/round\(([\d.]+)px( - var\(--dp\))?, var\((--dp2?)\)\)/g)) { const steps = (Number(m[1]) - (m[2] ? DP : 0)) / (m[3] === '--dp2' ? DP * 2 : DP); const off = Math.abs(steps - Math.floor(steps) - 0.5); seen++; assert.ok(off > 0.04 || (m[3] === '--dp' && !m[2]), `${name}: ${m[0]} is ${steps} steps`); }
     assert.ok(seen > 0, `${name} is on the grid`);
@@ -52,7 +52,7 @@ test('a box is an odd number of pixels high for letters that are one, an even nu
   const heightOf = (css, sel) => { const at = css.indexOf(`\n${sel} {`); assert.ok(at >= 0, sel); const rule = css.slice(at, css.indexOf('}', at)); const h = /[\s;{]height:\s*([^;]+);/.exec(rule); assert.ok(h, `${sel} has a height`); return pixels(css, h[1]); };
   for (const [name, css, list] of [
     ['setup.css', SETUP, [['.btn', 14], ['.btn.small', 12.5], ['.tabs button', 14], ['.os button', 12.5], ['.cmd .copy', 12], ['.tag', 11], ['.vaults .v-b', 12], ['.pic .tb', 11.5], ['.rail-step .dot', 11], ['.steps > li > .step-n', 12]]],
-    ['ComedyAgent', AGENT, [['.btn', 13], ['.btn.sm', 12], ['.btn.xs', 11], ['.seg', 12.5], ['.toggle-btn', 12.5], ['.badge', 11], ['.pill-count', 11], ['.nav-btn', 14]]],
+    ['Comedy Agent', AGENT, [['.btn', 13], ['.btn.sm', 12], ['.btn.xs', 11], ['.seg', 12.5], ['.toggle-btn', 12.5], ['.badge', 11], ['.pill-count', 11], ['.nav-btn', 14]]],
   ]) for (const [sel, size] of list) { const h = heightOf(css, sel); assert.equal(h % 1, 0, `${name} ${sel}: ${h} is a whole number`); assert.equal(h % 2, ROWS[size] % 2, `${name} ${sel}: ${h} pixels high for ${ROWS[size]} pixel letters`); }
   // One line of text has the font's own line; the tall one of the paragraphs would push it up or down.
   for (const [css, sels] of [[SETUP, ['.btn', '.tabs button', '.os button', '.copy', '.tag', '.status']], [AGENT, ['.btn', '.seg', '.toggle-btn', '.badge', '.nav-btn']]]) { const rule = /([^{}\/]+)\{ --lh: normal; \}/.exec(css)?.[1].split(',').map((x) => x.trim()); for (const s of sels) assert.ok(rule?.includes(s), `${s} is one line`); }

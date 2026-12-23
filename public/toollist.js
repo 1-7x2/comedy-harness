@@ -4,7 +4,7 @@
 // model could only search, and got three tools at a time. The app (public/app.js) and the terminal (cli.js) both use it.
 export const TOOL_GROUPS = [
   ['files', 'Files', ['list_dir', 'read_file', 'find_files', 'search_files', 'write_file', 'edit_file', 'multi_edit', 'apply_patch', 'move_file', 'copy_file', 'delete_file', 'notebook_edit', 'undo_changes', 'batch_tools', 'present_files']],
-  ['code', 'Commands and code', ['run_command', 'manage_task', 'monitor', 'sleep_timer', 'read_terminal', 'run_code', 'run_e2e', 'lsp', 'rename_symbol', 'repo_map', 'read_database', 'test_copy', 'package_app', 'enter_worktree', 'exit_worktree', 'rename_branch', 'manage_environment', 'ask_secret']],
+  ['code', 'Commands and code', ['run_command', 'manage_task', 'read_tasks', 'monitor', 'sleep_timer', 'read_terminal', 'run_code', 'run_e2e', 'lsp', 'rename_symbol', 'repo_map', 'read_database', 'test_copy', 'package_app', 'enter_worktree', 'exit_worktree', 'rename_branch', 'manage_environment', 'ask_secret']],
   ['web', 'Web and browser', ['web_search', 'web_fetch', 'http_request', 'find_images', 'web_interact', 'user_browser', /^preview_/]],
   ['github', 'GitHub and other code hosts', [/^github_/, /^forge_/]],
   ['media', 'Pictures, sound, video and Office files', ['create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'edit_document', 'create_pdf', 'edit_image', 'edit_media', 'create_artifact', 'look_at_image', 'view_chat_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', 'inspect_frame', 'scrub_clip', 'diff_frames']],

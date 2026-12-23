@@ -1,5 +1,5 @@
 // The pages outside the app, measured from top to bottom (pages.mjs starts this with what they need). One line per box
-// that isn't exactly centered; AU_ALL=1 lists every box. AU_WHAT: setup, comedyagent or update.
+// that isn't exactly centered; AU_ALL=1 lists every box. AU_WHAT: setup, comedy-agent or update.
 const path = require('path'); const { pathToFileURL } = require('url');
 const ROOT = path.join(__dirname, '..', '..');
 module.exports = async ({ win, load, exec, sleep, auditAll, fmt, shot }) => {
@@ -25,12 +25,12 @@ module.exports = async ({ win, load, exec, sleep, auditAll, fmt, shot }) => {
     for (const [button, name] of [['next', 'where'], ['next', 'choose'], ['go', 'install'], ['next', 'guide Ollama'], ['next', 'guide Obsidian'], ['next', 'guide GitHub'], ['next', 'done']]) { await press(button, button === 'go' ? 1500 : 900); await look(`setup ${name}`, page); }
     win.setContentSize(768, 620); await load(`${url}app`); await look('guide Ollama', page); await press('next'); await look('guide Obsidian', page); await press('next'); await look('guide GitHub', page);
     win.setContentSize(980, 700); await load(`${url}uninstall`); await look('uninstaller what', page); await exec(`document.querySelector('#close-others')?.click()`); await sleep(500); await press('go', 1200); await look('uninstaller removing', page); await press('next'); await look('uninstaller done', page);
-  } else if (what === 'comedyagent') {
+  } else if (what === 'comedy-agent') {
     await load(`http://127.0.0.1:${process.env.AU_PORT}/`);
     for (const v of ['models', 'review', 'settings', 'setup']) {
       await exec(`document.querySelector('[data-view=${v}]').click()`);
       for (let i = 0; i < 60 && await exec(`/Checking(…| Strata)/.test([...document.querySelectorAll('main, .view')].filter((e) => e.offsetParent).map((e) => e.innerText).join(' '))`); i++) await sleep(300);
-      await look(`comedyagent ${v}`, `[...document.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 30 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.offsetParent)`, 'comedyagent');
+      await look(`comedy-agent ${v}`, `[...document.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 30 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.offsetParent)`, 'comedy-agent');
     }
   } else { // the update window of macOS and Linux (Windows' own is drawn and measured by pages.mjs)
     const { updateWindowInfo } = await import(pathToFileURL(path.join(ROOT, 'lib', 'updatewindow.js')).href); const info = updateWindowInfo({ version: '1.2.3' });
