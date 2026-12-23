@@ -12,7 +12,7 @@ const yml = () => fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'build
 // numstat text from [added, deleted, file] triples, the way git diff --numstat writes them.
 const stat = (...rows) => rows.map(([a, d, f]) => `${a}\t${d}\t${f}`).join('\n') + '\n';
 
-test('app code is what ships and runs; tests, docs, translations, ComedyAgent and workflows are not', () => {
+test('app code is what ships and runs; tests, docs, translations, Comedy Agent and workflows are not', () => {
   for (const f of ['server.js', 'cli.js', 'lib/office/docx.js', 'public/app.js', 'public/turnloop.js', 'electron/main.js']) assert.ok(isAppCode(f), f);
   for (const f of ['public/i18n/de.json', 'scripts/i18n/de.txt', 'scripts/checks/x.test.mjs', 'scripts/comedy-agent/cli.mjs', 'scripts/release/plan.mjs', 'README.md', 'docs/en/x.md', '.github/workflows/build.yml', 'package.json']) assert.ok(!isAppCode(f), f);
   assert.ok(isAppCode('lib\\office\\docx.js'), 'backslashes count too');
@@ -28,14 +28,14 @@ test('parseNumstat reads added/deleted/file, binaries as zero lines, and renames
   assert.deepEqual(parseNumstat('\n  \n'), [], 'blank lines are skipped');
 });
 
-test('a docs-only, translation-only or ComedyAgent-only pull request is not big', () => {
+test('a docs-only, translation-only or Comedy Agent-only pull request is not big', () => {
   assert.equal(bigChange(stat([1, 1, 'README.md'], [40, 0, 'docs/en/guide.md'], [2, 2, 'CONTRIBUTING.md'])).big, false, 'docs only');
   const translation = [];
   for (const code of ['de', 'es', 'fr', 'id', 'ja', 'ko', 'pt', 'ru', 'zh-CN']) {
     translation.push([200, 50, `public/i18n/${code}.json`], [200, 50, `scripts/i18n/${code}.txt`], [30, 10, `README.${code}.md`]);
   }
   assert.equal(bigChange(stat(...translation)).big, false, 'a translation-only change touches no app code');
-  assert.equal(bigChange(stat([300, 40, 'scripts/comedy-agent/review-engine.mjs'], [80, 10, '.github/workflows/comedy-agent-review.yml'], [120, 0, 'scripts/checks/comedy-agent.test.mjs'])).big, false, 'ComedyAgent only');
+  assert.equal(bigChange(stat([300, 40, 'scripts/comedy-agent/review-engine.mjs'], [80, 10, '.github/workflows/comedy-agent-review.yml'], [120, 0, 'scripts/checks/comedy-agent.test.mjs'])).big, false, 'Comedy Agent only');
 });
 
 test('one small fix is not big, even in a core file', () => {

@@ -430,7 +430,7 @@ export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
   const fk = failKey(tc);
   const tries = fk ? holder.attempts.get(fk) : null;
   if (tries && tries.count >= 2) return noteFailure(holder, tc, { ok: false, output: sameAttemptNote(tc, tries.count, tries.output) }, true);
-  const again = repeatSeen(holder, key, readOnly);
+  const again = repeatSeen(holder, key, readOnly && tc.name !== 'read_tasks'); // (a task that still runs has printed more by the next look)
   if (again?.skip) return { ok: true, output: again.note };
   const r = await exec();
   const bad = r.ok === false || (tc.name === 'run_command' && stepFailed(r.output));

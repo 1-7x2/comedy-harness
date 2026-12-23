@@ -27,9 +27,9 @@
 
 - 回复在写出来的同时就 **流式显示**（先是“Thinking… 1.2k tokens”），**Ctrl+C 会停止** 回答和正在运行的命令；没有任何东西在运行时，连按两次 Ctrl+C 退出。
 - **聊天与应用的一起保存**（`sessions/`），所以它们会显示在应用的侧边栏中，两边都可以继续：`comedy -c` 继续该文件夹中最新的聊天，`comedy --resume [id]` 选择一个，`comedy sessions` 列出它们，`/resume <id>` 切换。
-- 与应用 **相同的规则、记忆、自定义说明、权限规则、钩子、Sandbox 和检查点**，以及应用的工具：`manage_task`、`notebook_edit`、`create_artifact`、`create_skill`、`todo_write`、`ask_user`、`remember`、`search_chats`、`delegate_task`（助手一次运行一个）、骰子、抛硬币、计算器、Office 文件和 Obsidian 笔记。
+- 与应用 **相同的规则、记忆、自定义说明、权限规则、钩子、Sandbox 和检查点**，以及应用的工具：`manage_task`、`read_tasks`、`notebook_edit`、`create_artifact`、`create_skill`、`todo_write`、`ask_user`、`remember`、`search_chats`、`delegate_task`（助手一次运行一个）、骰子、抛硬币、计算器、Office 文件和 Obsidian 笔记。
 - `comedy "why do the tests fail?"` 提问并留在聊天中；`-p "<prompt>"`（或 `run`）回答之后退出；`echo "…" | comedy run -` 从管道读取提示；`--output-format json`（一个结果对象）或 `stream-json`（每行一个事件）供脚本使用；还有 `--max-turns`、`--effort`、`--yes`（类似 Turbo；下载仍然会询问）、`--perm sandbox`、`--no-save`。未知的选项会报错，而不是被忽略。
-- 你保存的斜杠提示在 REPL 中也能用（`/review the parser`），还有 `/effort`、`/rewind`、`/sessions`、`/context`、`/btw <question>`。
+- 你保存的斜杠提示在 REPL 中也能用（`/review the parser`），还有 `/effort`、`/rewind`、`/sessions`、`/tasks`、`/context`、`/btw <question>`。
 - REPL 中的新增内容：`/doctor`、`/env`、`/pr`、`/branch`、`/copy`，以及指南命令 `/code-review`、`/security-review`、`/simplify`、`/verify`、`/init`、`/autofix-pr`、`/deep-research`。在 shell 中：`comedy doctor`、`comedy env [list|discover|test <name>]`、`comedy pr [list|status|<number>]`。GitHub、环境、预览和桌面工具在 `run` 和 REPL 中也能用。
 - 来自 shell 的更多命令：`comedy trust [list|status|session|restrict|revoke] [path]`（哪些文件夹可以加载自己的设置）、`comedy ci-init`（一个用于在议题和拉取请求上使用 `/comedy` 的 GitHub 工作流）、`comedy sessions --archived`。
 - 你自己的助手代理和 `isolation: "worktree"` 在 CLI 的 `delegate_task` 中也能用。`--title "<name>"` 给新聊天命名。

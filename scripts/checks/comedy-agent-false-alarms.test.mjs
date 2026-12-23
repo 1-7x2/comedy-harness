@@ -1,4 +1,4 @@
-// The false alarms ComedyAgent gave on pull request #102, each next to a real problem of the same kind that must still be
+// The false alarms Comedy Agent gave on pull request #102, each next to a real problem of the same kind that must still be
 // caught: the translations check, the DOM XSS check, and the auto-fix comment that showed a tool call instead of an answer.
 // Hermetic: temp git repos, a mocked Ollama and a gh stand-in.
 import test from 'node:test';

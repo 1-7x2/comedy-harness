@@ -117,7 +117,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/folder` | Change the working folder | a folder | ✓ | ✓ |  |
 | `/add-dir` | Let this chat work in another folder too: /add-dir [path] | a folder | ✓ | ✓ |  |
 | `/attach` | Attach a file to your next message: /attach &lt;file&gt; (/attach clear takes them away) | a file |  | ✓ |  |
-| `/browser` | Open Interactive Browser pane or navigate URL | an address, or words to search for | ✓ |  |  |
+| `/browser` | Open the browser pane, or go to an address | an address, or words to search for | ✓ |  |  |
 | `/fetch` | Read a web page: /fetch &lt;address&gt; | an address (required) |  | ✓ |  |
 | `/click` | Open a link of the page you read last: /click &lt;number or text&gt; | a number or text (required) |  | ✓ |  |
 | `/terminal` | Open a terminal in the working folder (Terms tab) |  | ✓ |  |  |
@@ -146,6 +146,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Hand a task to a background agent: it works on its own (see the Agents tab) | the task (required) | ✓ | ✓ |  |
+| `/tasks` | What runs and ran in this chat, and what it printed (Terms tab) | Terminal: an id, stop &lt;id&gt; or clear | ✓ | ✓ | ✓ |
 | `/loop` | Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m and what to do | ✓ | ✓ |  |
 | `/schedule` | Schedule a recurring automation |  | ✓ | ✓ |  |
 | `/workflow` | Run a saved workflow: /workflow name (no name: list them) | a workflow’s name | ✓ | ✓ | ✓ |
@@ -156,7 +157,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 
 | Command | What it does | What can follow | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/projects` | Add or manage Project workspaces |  | ✓ | ✓ |  |
+| `/projects` | Add or manage projects |  | ✓ | ✓ |  |
 | `/tools` | Every tool the AI has in this chat, and which it can’t use here | a word to look for | ✓ | ✓ |  |
 | `/skills` | Every skill and command you can use |  | ✓ | ✓ |  |
 | `/customizations` | Open Customizations (Skills, Rules, REA, MCP) |  | ✓ |  |  |

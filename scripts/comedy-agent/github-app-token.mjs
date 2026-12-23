@@ -1,6 +1,6 @@
-// Zero-dependency GitHub App installation token minter for ComedyAgent[bot].
+// Zero-dependency GitHub App installation token minter for comedy-agent[bot].
 // When COMEDY_AGENT_APP_ID + COMEDY_AGENT_PRIVATE_KEY are set in GitHub Secrets, mints a scoped installation token
-// so PR comments, inline reviews, commits, PR creation, and auto-fix pushes act as ComedyAgent[bot] (and trigger
+// so PR comments, inline reviews, commits, PR creation, and auto-fix pushes act as comedy-agent[bot] (and trigger
 // downstream CI builds). When not set, falls back cleanly to COMEDY_AGENT_TOKEN or GITHUB_TOKEN.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -76,7 +76,7 @@ export async function mintInstallationToken({
     fetchImpl,
   });
 
-  const slug = String(appInfo?.slug || 'comedyagent').trim();
+  const slug = String(appInfo?.slug || 'comedy-agent').trim();
   const botLogin = `${slug}[bot]`;
   let botEmail = `${botLogin}@users.noreply.github.com`;
   try {

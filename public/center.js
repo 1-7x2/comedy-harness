@@ -1,5 +1,5 @@
 // Text and icons in the exact middle of their boxes, for every page of Comedy Harness: the app (app.js), the setup with its
-// guide and the uninstaller (setup.js), and ComedyAgent's app (scripts/comedy-agent/ui/client.js).
+// guide and the uninstaller (setup.js), and Comedy Agent's app (scripts/comedy-agent/ui/client.js).
 // Up and down is done by the styles: public/style.css says how ("Exact centring on the screen-pixel grid"). They need the
 // size of one screen pixel (screenPixels); left and right needs the letters themselves (centerInk).
 

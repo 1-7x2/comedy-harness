@@ -98,6 +98,7 @@ import { createCliPlugins } from './lib/cli/plugins.js';
 import { createCliSetup } from './lib/cli/setup.js';
 import { createCliRecorder } from './lib/cli/recorder.js';
 import { createSubcommands } from './lib/cli/subcommands.js';
+import { tasksCommand } from './lib/cli/tasks.js';
 import { answered } from './lib/ask.js';
 import { gitAvailable } from './lib/snapshots.js';
 import { unsealAhead } from './lib/secrets.js';
@@ -170,6 +171,7 @@ async function cliShipInfo(workspace, folder) {
   return { dir, platform: process.platform, ...(await shipState(dir)), app: { ...app, name: pkg?.productName || pkg?.name || '' } };
 }
 const { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted } = await import('./public/toolrepair.js');
+const { pastTasksNote, pastTasksWanted, ranBefore, wantsPastTasks } = await import('./public/pasttasks.js'); // what ran before (read_tasks)
 const { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, gitRule } = await import('./public/integrity.js');
 const { prAskDue, prQuestion } = await import('./public/prflow.js'); // the pull-request question at the end of a job
 const { branchInfo } = await import('./lib/gitflow.js');
@@ -532,7 +534,7 @@ const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'sear
 const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'search_chats', 'read_chat', 'delegate_task', 'memory_list', 'memory_read', 'cron_create', 'cron_list', 'cron_delete', 'read_chat_notes', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', ...VIDEO_TOOLS]);
 // These run here too, but change something that stays (memories, automations): the rules decide whether they ask.
 const CLI_KEEPS = new Set(['remember', 'memory_write', 'memory_forget', 'project_memory', 'schedule_task', 'schedule_wakeup', 'manage_automations']);
-const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide']); // may start together (they only read)
+const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide', 'read_tasks']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
 // same partial catalog as the app, see toolsFor in app.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'todo_write', 'ask_user', 'delegate_task']);
@@ -675,9 +677,10 @@ const cliModeTools = (mode, ws, { helper = false, rec = null } = {}) => {
     const hasImages = msgs.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image'));
     const hasSounds = msgs.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.hearing && (a.kind === 'audio' || a.kind === 'video')));
     const hasPictures = hasImages || chatPictures(msgs, numberImages(msgs)).length > 0;
+    const asked = [...msgs].reverse().find((m) => m.role === 'user');
     // Shared with the app (public/toolparity.js chatModeTools), minus APP_ONLY tools the terminal truly can't run
     // (start_chess needs the app's chess board; inspect_frame / scrub_clip / diff_frames need the app's video player).
-    const chatSet = new Set(chatModeTools({ web: cliWebOn(), hasImages, hasSounds, hasPictures, screen: srv.screenCaptureOk(), terminal: true, memory: true, notes: true })); // (those two: when cliMem offers them, above)
+    const chatSet = new Set(chatModeTools({ web: cliWebOn(), hasImages, hasSounds, hasPictures, screen: srv.screenCaptureOk(), terminal: true, memory: true, notes: true, tasks: wantsPastTasks(msgs, String(asked?.memText ?? asked?.content ?? '')) })); // (memory and notes: when cliMem offers them, above)
     return usable.filter((t) => chatSet.has(t.name));
   }
   return mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || MEMORY_TOOLS.includes(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
@@ -2049,8 +2052,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // ReAct (public/react.js): a model without native tool calling works in the agent modes through JSON decisions,
   // with the small everyday set (no find_tool: the protocol is one action per reply, a long catalog only confuses it).
   let react = reactOpt ?? (isJob(mode) && !(await cliCanTools(model)));
+  const ranHere = !helper && ranBefore(rec?.session?.messages); // something ran in this chat before this message: read_tasks is at hand
   let allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }))).filter((t) => !turnSkill.skip.has(t.name));
-  if (react) allowed = allowed.filter((t) => reactTools(mode).includes(t.name) || (t.name === 'project_memory' && cliMem.hasNotes(workspace)) || (REACT_MORE.includes(t.name) && (cliActive.has(t.name) || TOOL_TRIGGERS.some(([n, re]) => n === t.name && re.test(typed || '')))));
+  if (react) allowed = allowed.filter((t) => reactTools(mode).includes(t.name) || (t.name === 'project_memory' && cliMem.hasNotes(workspace)) || (REACT_MORE.includes(t.name) && (cliActive.has(t.name) || (t.name === 'read_tasks' && ranHere) || TOOL_TRIGGERS.some(([n, re]) => n === t.name && re.test(typed || '')))));
   let lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   // What the user wrote before, the newest first: "work on main" stays true in this chat (public/mainbranch.js).
   const saidBefore = helper ? [...cliGoals].reverse() : [...(rec?.session?.messages || [])].reverse().filter((m) => m.role === 'user').map((m) => String(m.memText ?? m.content ?? ''));
@@ -2254,6 +2258,11 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // "What did we talk about last time?": the earlier chats are looked up; "what's my previous conversation?" is
   // answered by the harness from the list.
   const recall = async () => {
+    // "What did the build print?", to a model that can't call read_tasks or runs on this PC: what ran goes with the message.
+    if (typed && pastTasksWanted(typed, ranHere) && (model.provider === 'ollama' || isLocalProvider(model.provider) || !(await cliCanTools(model)))) {
+      const ran = await srv.tasksFor(typed, rec?.id || 'cli').catch(() => '');
+      if (ran) { harnessLine('read_tasks', 'what ran before', 'looked through by Comedy Harness'); noteOnUser(pastTasksNote(ran)); return; }
+    }
     if (!typed || !recallWanted(typed)) return;
     let list = [];
     try { list = await srv.recallFromIndex(typed.slice(0, 500), rec?.id, workspace); } catch { return; }
@@ -2443,9 +2452,10 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
         // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
         const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
-        let res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' }));
+        const callCtx = toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' });
+        let res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, callCtx);
         if (res?.meta?.skill) res = await applySkill(res, false);
-        resMeta = res?.meta || null;
+        resMeta = callCtx.ranAs ? { ...res?.meta, ranAs: callCtx.ranAs } : res?.meta || null; // (its place on the list of what ran: recordCommand in lib/tasks.js)
         out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
         // Tool screenshots in the CLI (computer, screen_capture, web_interact, preview_screenshot, create_image…,
         // run_e2e, an MCP tool's picture): as the app does it (silentShotVision + pushResult) — a seeing model gets
@@ -2515,7 +2525,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (old) { delete old.shot; delete old.shotSight; }
       lastShotMsg = msg;
     }
-    toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length, ...(r.ms != null ? { ms: r.ms } : {}), ...(r.shot ? { shot: r.shot, shotSight: r.shotSight || '' } : {}), ...(r.viewData ? { viewData: r.viewData, viewImage: r.viewImage } : {}) });
+    toolMeta.set(msg, { name: tc.name, args: tc.args || {}, ok, order: log.length, ...(r.meta?.ranAs ? { ranAs: r.meta.ranAs } : {}), ...(r.ms != null ? { ms: r.ms } : {}), ...(r.shot ? { shot: r.shot, shotSight: r.shotSight || '' } : {}), ...(r.viewData ? { viewData: r.viewData, viewImage: r.viewImage } : {}) });
     log.push({ id: tc.id, name: tc.name, args: tc.args || {}, content, ok, ...(r.denied ? { denied: true } : {}), ...(r.ms != null ? { ms: r.ms } : {}) });
     messages.push(msg);
     if (r.shot) for (const m of rec?.session?.messages || []) { delete m.shot; delete m.shotSight; }
@@ -2555,9 +2565,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
     tools: () => {
-      const taskRunning = cliTasks.some((t) => t.sessionId === (rec?.id || 'cli') && t.status === 'running'); // waiting is everyday while a background task runs here
+      const taskRunning = cliTasks.some((t) => t.sessionId === (turn.chat || rec?.id || 'cli') && t.status === 'running'); // waiting is everyday while a background task runs here
       const held = cliHeld(allowed); // (one of each pair that does the same is shown; the other name still runs)
-      const tools = !lazy ? allowed.filter((x) => !held.has(x.name)) : [...allowed.filter((x) => !held.has(x.name) && (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name) || (x.name === 'sleep_timer' && taskRunning) || (x.name === 'exit_plan_mode' && mode === 'plan')) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
+      const tools = !lazy ? allowed.filter((x) => !held.has(x.name)) : [...allowed.filter((x) => !held.has(x.name) && (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name) || (x.name === 'sleep_timer' && taskRunning) || (x.name === 'read_tasks' && ranHere) || (x.name === 'exit_plan_mode' && mode === 'plan')) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
       return { tools, later: allowed.filter((x) => !tools.includes(x)).map((x) => (held.has(x.name) ? { ...x, old: held.get(x.name) } : x)) };
     },
     stepNotes: async () => {
@@ -2708,7 +2718,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     activate: (names) => { for (const n of names) cliActivate(n); },
     fixNames: (text) => fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')),
-    evidence: () => [t.found || '', ...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].join('\n\n'),
+    evidence: () => [t.found || '', ...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].filter(Boolean).join('\n\n'),
     redo: (kind, v) => { redo[kind] = v; },
     recallLatest: () => t.recallLatest || null,
     webOn: () => cliWebOn(),
@@ -2980,7 +2990,7 @@ function cliView(messages, model, log, plan, summaryText = cliSummary, keptFor =
       const room = messages.indexOf(m) > lastAsst ? latestBudget : budget;
       return String(m.content).length > room ? { ...m, content: fitText(m.content, room) } : m;
     }
-    return { ...m, content: crumb(meta.name, meta.args, m.content, meta.ok) };
+    return { ...m, content: crumb(meta.name, meta.args, m.content, meta.ok, false, meta.ranAs) };
   });
   // What was compacted rides along in the system message (cliCompact).
   if (summaryText && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\nSummary of the earlier part of this conversation (older messages were compacted):\n${summaryText}` };
@@ -4900,6 +4910,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return say(`Started background agent ${r.id} (“${r.title}”). Follow it: comedy agents attach ${r.id}`);
           } catch (e) { return sayErr(e.message); }
         }
+        case '/tasks': return await tasksCommand(arg, { srv, chat: rec.id, workspace, cliAgo, say, sayMd, sayErr });
         case '/loop': {
           if (!cliLoopsApi) return say('Recurring loops need an open interactive chat (comedy chat)');
           const [first = '', ...more] = arg.split(/\s+/).filter(Boolean);
@@ -5451,6 +5462,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const part = longText || goesOn;
     if (l.trim() === '"""') { longText = !longText; return; }
     if (!part && replTty && l.trim() === '/block-cascade') { liveLines.push(l); cliBlockCascade(turnRuns); return; }
+    if (!part && typedLive && /^\/tasks(?:\s|$)/i.test(l.trim())) { liveLines.push(l); process.stdout.write('\n'); handleSlashLine(l.trim(), { surface: 'terminal' }).catch(() => {}); return; } // (the AI may be waiting for the very command)
     goesOn = !longText && /\\$/.test(l);
     if (part || goesOn) return;
     const d = parseDelivery(l) || (typedLive && joinsJob({ text: l, mode, when: srv.settings.midJobSend }) ? { kind: 'message', text: l.trim() } : null);

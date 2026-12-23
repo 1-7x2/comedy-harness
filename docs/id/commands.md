@@ -117,10 +117,10 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/folder` | Ganti folder kerja | sebuah folder | ✓ | ✓ |  |
 | `/add-dir` | Izinkan obrolan ini bekerja di folder lain juga: /add-dir [jalur] | sebuah folder | ✓ | ✓ |  |
 | `/attach` | Lampirkan berkas ke pesan berikutnya: /attach &lt;file&gt; (/attach clear menghapus semuanya) | sebuah berkas |  | ✓ |  |
-| `/browser` | Buka panel Browser Interaktif atau buka URL | alamat, atau kata yang dicari | ✓ |  |  |
+| `/browser` | Buka panel browser, atau buka sebuah alamat | alamat, atau kata yang dicari | ✓ |  |  |
 | `/fetch` | Baca halaman web: /fetch &lt;address&gt; | sebuah alamat (wajib) |  | ✓ |  |
 | `/click` | Buka tautan dari halaman yang terakhir dibaca: /click &lt;number or text&gt; | nomor atau teks (wajib) |  | ✓ |  |
-| `/terminal` | Buka terminal di folder kerja (tab Terms) |  | ✓ |  |  |
+| `/terminal` | Buka terminal di folder kerja (tab Terminal) |  | ✓ |  |  |
 | `/ocr`, `/readtext` | Baca teks di gambar yang dilampirkan | Terminal: berkas gambar | ✓ | ✓ | ✓ |
 | `/palette`, `/colors`, `/colours` | Palet warna dari gambar yang dilampirkan | Terminal: berkas gambar | ✓ | ✓ | ✓ |
 | `/ratio` | Bentuk gambar dan video untuk obrolan ini: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… atau default | ✓ | ✓ |  |
@@ -146,6 +146,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | Serahkan tugas ke agen latar belakang: ia bekerja sendiri (lihat tab Agen) | tugasnya (wajib) | ✓ | ✓ |  |
+| `/tasks` | Yang sedang dan pernah dijalankan di obrolan ini, beserta hasilnya (tab Terminal) | Terminal: sebuah id, stop &lt;id&gt; atau clear | ✓ | ✓ | ✓ |
 | `/loop` | Ulangi prompt: /loop 5m prompt, /loop list, /loop stop [id\|all] | 5m dan apa yang dikerjakan | ✓ | ✓ |  |
 | `/schedule` | Jadwalkan otomatisasi berulang |  | ✓ | ✓ |  |
 | `/workflow` | Jalankan workflow tersimpan: /workflow nama (tanpa nama: daftar) | nama alur kerja | ✓ | ✓ | ✓ |
@@ -156,7 +157,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 
 | Perintah | Fungsinya | Yang bisa mengikuti | Aplikasi | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/projects` | Tambah atau kelola ruang kerja Proyek |  | ✓ | ✓ |  |
+| `/projects` | Tambah atau kelola proyek |  | ✓ | ✓ |  |
 | `/tools` | Semua alat AI di obrolan ini, dan mana yang tidak bisa dipakai di sini | kata yang dicari | ✓ | ✓ |  |
 | `/skills` | Semua keahlian dan perintah yang bisa kamu pakai |  | ✓ | ✓ |  |
 | `/customizations` | Buka Kustomisasi (Keahlian, Aturan, REA, MCP) |  | ✓ |  |  |

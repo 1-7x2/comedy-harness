@@ -302,7 +302,7 @@ export function pickModel({ config, role = 'reviewer', models: all = [], preferT
   }
 
   if (!models.length) {
-    return { model: '', exists: false, fallbackUsed: false, warning: 'There is no model on this PC yet. Download one, or save an API key and pick a model in the ComedyAgent app.', info: null };
+    return { model: '', exists: false, fallbackUsed: false, warning: 'There is no model on this PC yet. Download one, or save an API key and pick a model in the Comedy Agent app.', info: null };
   }
   const ranked = [...models].sort((a, b) => scoreModel(b, { preferTools }) - scoreModel(a, { preferTools }) || a.name.localeCompare(b.name));
   return { model: ranked[0].name, exists: true, fallbackUsed: false, warning: '', info: ranked[0] };

@@ -1,5 +1,5 @@
 // Checks for the GitHub workflows' own scripts: which version a run releases (scripts/release/plan.mjs), whether a
-// release is complete (files.mjs), and the deterministic core of ComedyAgent Review
+// release is complete (files.mjs), and the deterministic core of Comedy Agent review
 // (scripts/comedy-agent/review-engine.mjs): what has to be read, that every step really happened, and what is written on GitHub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -181,7 +181,7 @@ test('the release job runs on pull requests and merges; pull requests skip the s
   assert.match(yml, /run: node scripts\/ci-checks\.mjs /);
 });
 
-test('Claude Code Review is removed while Claude Code and ComedyAgent Review remain active', () => {
+test('Claude Code Review is removed while Claude Code and Comedy Agent review remain active', () => {
   assert.equal(fs.existsSync(path.join(ROOT, '.github', 'workflows', 'claude-code-review.yml')), false);
   assert.equal(fs.existsSync(path.join(ROOT, 'scripts', 'review', 'review.mjs')), false);
   assert.equal(fs.existsSync(path.join(ROOT, '.github', 'workflows', 'claude.yml')), true);
@@ -238,7 +238,7 @@ test('release: only a draft is ever deleted, and a release GitHub can\'t look up
   assert.match(yml.slice(at), /elif ! grep -qi 'release not found'[\s\S]*?exit 1/, 'any other answer stops the job');
 });
 
-test('review: ComedyAgent review job is read-only and never pushes commits', () => {
+test('review: Comedy Agent review job is read-only and never pushes commits', () => {
   const yml = workflow('comedy-agent-review.yml');
   const reviewJob = yml.slice(yml.indexOf('\n  review:'), yml.indexOf('\n  comedy-agent-review:'));
   assert.match(reviewJob, /contents: read/);
@@ -294,7 +294,7 @@ test('checks on GitHub: Windows frees the ports the checks take before they run,
   assert.match(step, /exit 0/, 'it never stops the checks itself');
 });
 
-test('auto-fix: ComedyAgent auto-fix runs check-auto-fix guardrails before touching a pull request', () => {
+test('auto-fix: Comedy Agent auto-fix runs check-auto-fix guardrails before touching a pull request', () => {
   const yml = workflow('comedy-agent-review.yml');
   const job = yml.slice(yml.indexOf('\n  auto-fix:'));
   assert.match(job, /Check auto-fix guardrails/);

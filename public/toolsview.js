@@ -11,6 +11,7 @@ const WHY = {
   'web search is off in Settings': 'web search is off in Settings', 'your browser is not set up in Settings': 'your browser isn’t set up in Settings yet', 'it needs a project folder': 'needs a project folder',
   'only while the chat has a video': 'only when the chat has a video', 'only while the chat has a sound': 'only when the chat has a sound', 'only while the chat has pictures': 'only when the chat has pictures',
   'the app writes notes itself for models on this PC': 'Comedy Harness writes notes itself for models on this PC', 'only for a message about notes': 'only for a message about notes',
+  'once something ran in this chat, or when the message asks about it': 'only when something ran in this chat, or when you ask about it',
   'the app does these itself for models on this PC, when the message asks': 'Comedy Harness does this itself for models on this PC, when you ask for it', 'no screen to see from here': 'there is no screen to see here',
   'only in Plan mode': 'only in Plan Mode', 'only in a team of helpers': 'only in a team of helpers', 'only when the user asks something else during a job': 'only when you ask for something else during a job', 'not now': 'not right now',
 };

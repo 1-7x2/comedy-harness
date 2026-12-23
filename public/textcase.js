@@ -5,7 +5,7 @@
 // The first and the last word always get a capital, a name keeps its own letters (GitHub, iPhone, REA), and what is in
 // brackets explains, so it stays as it is: "Project Name (optional)". Chinese, Japanese and Korean have no capitals.
 const words = (s) => new Set(s.split(' '));
-const SMALL = {
+export const SMALL = {
   en: words('a an the and or but nor of in on at to for by from with into as vs via per'),
   id: words('dan atau di ke dari untuk dengan yang pada oleh dalam sebagai per'),
   de: words('der die das den dem des ein eine einen einem einer eines und oder aber in im ins an am auf aus bei beim mit nach von vom zu zum zur für als per um'),

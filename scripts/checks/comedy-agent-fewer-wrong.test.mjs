@@ -1,4 +1,4 @@
-// Fewer wrong findings in ComedyAgent (roadmap item 85): every rule has a false-alarm case (dropped, with a
+// Fewer wrong findings in Comedy Agent (roadmap item 85): every rule has a false-alarm case (dropped, with a
 // "No change:" reason) next to a real-problem case (kept) so looser filters never go blind.
 // Covers real PR #86, #87, #88, #113 and #114 false alarms. No model calls, no network: calls the analyzer,
 // noise-filter, summary, toolbox and verification helpers directly on recorded-looking inputs in temp dirs.

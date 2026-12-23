@@ -14,13 +14,22 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
   const pastePic = [`(() => new Promise((done) => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#ed2553'; g.fillRect(110, 80, 100, 40);
     c.toBlob((b) => { const dt = new DataTransfer(); dt.items.add(new File([b], 'screen.png', { type: 'image/png' })); document.querySelector('#input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); done(); }, 'image/png'); }))()`, 1500];
   const reveal = [`(() => { const s = document.createElement('style'); s.textContent = '.proj-chat .pc-del{display:grid !important} .proj-chat .age{display:none !important} .proj-actions{opacity:1 !important} .msg .meta{opacity:1 !important}'; document.head.append(s); })()`, 100];
+  // Made-up background tasks for the Terms tab: the page is answered here, so nothing is started. Then its rows as boxes: the
+  // title, the mark and the time of a card are measured on the whole height of its row.
+  const bgTasks = [`(() => { const real = window.fetch; const at = Date.now(); const row = (i, title, status, secs, more) => ({ id: 'task_m' + i, title, command: 'node --test scripts/checks', cwd: '', sessionId: 'tplan-0001', kind: 'task', pid: 4100 + i, status, exitCode: status === 'done' ? 0 : null, createdAt: at - i * 9e4 - secs * 1000, completedAt: status === 'running' ? null : at - i * 9e4, chars: 20, dropped: 0, last: 'ok', here: true, ...more });
+    const rows = [row(0, 'Start the preview server', 'running', 7322), row(1, 'Wait for the timing result', 'running', 13), row(2, 'Run every check', 'error', 430, { exitCode: 1 }), row(3, 'Read the notes', 'done', 4), row(4, '', 'done', 65), row(5, 'Watch the folder', 'killed', 900), ...Array.from({ length: 24 }, (_, i) => row(6 + i, 'Look at file ' + (i + 1), 'done', 2 + i))];
+    window.fetch = (url, init) => { const u = new URL(url, location.href); if (u.pathname !== '/api/tasks' || (init && init.method === 'POST')) return real(url, init); const id = u.searchParams.get('id'); return Promise.resolve(Response.json(id ? { task: { ...rows.find((t) => t.id === id), output: 'listening on 4173' } } : { tasks: rows })); }; })()`, 50];
+  const bgRows = [`(() => { const s = document.createElement('style'); s.textContent = '.bt-main,.bt-time,.bt-mark{align-self:stretch !important} .bt-time,.bt-mark{display:flex !important;align-items:center !important} .bt-mark[hidden]{display:none !important}'; document.head.append(s); document.querySelectorAll('.bt-time,.bt-mark,span.bt-h').forEach((e) => { e.dataset.auBox = '1'; }); })()`, 300];
   const states = [
     S('home', [click('#new-chat', 700)]),
     S('chat', [plan, reveal]),
     S('panel-tasks', [plan, click('#toggle-panel', 600)], '#side-panel'),
     S('panel-artifacts', [plan, click('#toggle-panel', 400), click('[data-aux="artifacts"]')], '#side-panel'),
     S('panel-agents', [plan, click('#toggle-panel', 400), click('[data-aux="subagents"]')], '#side-panel'),
-    S('panel-terms', [plan, click('#toggle-panel', 400), click('[data-aux="tasks"]')], '#side-panel'),
+    S('panel-terms', [plan, bgTasks, click('#toggle-panel', 400), click('[data-aux="tasks"]', 900), click('.bt-card .bt-main', 600), bgRows], '#side-panel'),
+    S('panel-terms-end', [plan, bgTasks, click('#toggle-panel', 400), click('[data-aux="tasks"]', 900), [`document.querySelector('.bt-more').scrollIntoView({ block: 'end' })`, 300], bgRows], '#side-panel'),
+    S('panel-terms-empty', [plan, click('#toggle-panel', 400), click('[data-aux="tasks"]', 1200)], '#side-panel'),
+    S('panel-terminals', [plan, click('#toggle-panel', 400), click('[data-aux="tasks"]', 500), click('[data-terms="terminals"]', 900)], '#side-panel'),
     S('panel-files', [plan, click('#toggle-panel', 400), click('[data-aux="files"]')], '#side-panel'),
     S('panel-browser', [plan, click('#toggle-panel', 400), click('[data-aux="browser"]')], '#side-panel'),
     S('studio-1', [[`if (!document.querySelector('[data-open-id="mwk5rjsw-zbuwk8d9"]')) [...document.querySelectorAll('.proj-head')].find((h) => h.textContent.includes('VICTUS'))?.click()`, 500], click('[data-open-id="mwk5rjsw-zbuwk8d9"]', 900), reveal], '#messages'),

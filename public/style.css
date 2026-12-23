@@ -94,6 +94,9 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 .search-wrap input { width: 100%; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: var(--hover); outline: none; font-size: 13px; }
 .search-wrap input:focus { border-color: var(--line-2); background: var(--panel); }
 .head-actions { display: flex; align-items: center; gap: var(--g2, 2px); }
+/* "Chats" opens Select Chats: pointed at, it is a link in the app's pink, like the offer of the built-in vision. */
+.head-pick { padding: 0 3.2px; margin: 0 -3.2px; border: 0; background: none; color: inherit; font: inherit; line-height: normal; cursor: pointer; border-radius: 4px; text-underline-offset: 2px; }
+.head-pick:hover, .head-pick:focus-visible { color: var(--accent); text-decoration: underline; }
 .head-actions .icon-btn { width: 22px; height: 22px; padding: 3px; border-radius: 6px; }
 #pinned-list, #project-tree { display: flex; flex-direction: column; gap: var(--g2, 2px); padding: 0 2px; }
 #pinned-list:empty::after { content: attr(data-t); display: block; padding: 4px 8px 6px; font-size: 11.5px; color: var(--faint); }
@@ -1967,6 +1970,45 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .term-view > div { min-height: 1.35em; }
 .term-view .tw { display: inline-block; width: 2ch; height: 1.35em; overflow: hidden; text-align: center; vertical-align: top; } /* Chinese, Japanese, Korean, emoji: two columns */
 .term-card .aux-card-head { margin-bottom: 4px; }
+
+/* The Terms tab: background tasks | terminals (public/taskspane.js). A task's row is 49 screen px: odd, like the capitals of
+   its 13px title and 12.5px time, the 13 px stop square and the 15 px mark. An open one grows with a title of more lines. */
+.bt-switch { display: flex; flex: none; }
+.bt-switch button { flex: 1 1 auto; min-width: 0; }
+#terms-view, .term-list, .bt, .bt-part, .bt-list { display: flex; flex-direction: column; min-width: 0; flex: none; }
+#terms-view, .term-list, .bt { gap: 9.6px; }
+.bt-part, .bt-list { gap: 6.4px; }
+.bt [hidden] { display: none; }
+.bt .aux-empty, .bt-top, #terms-view > .aux-actions { margin: 0; }
+.bt-head { display: flex; align-items: center; justify-content: space-between; gap: 9.6px; height: calc(round(23.2px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); margin: 0 1.6px; font-size: 12.5px; color: var(--muted); } /* 29 px */
+.bt-h, .bt-do { display: inline-flex; align-items: center; gap: var(--gap-6); height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: normal; white-space: nowrap; }
+button.bt-h, .bt-do { cursor: pointer; border-radius: 4px; }
+button.bt-h:hover, .bt-do:hover, button.bt-h:hover .bt-chev { color: var(--text); }
+.bt-chev { flex: none; width: var(--odd-13); height: var(--odd-13); display: block; color: var(--muted); transform: rotate(-90deg); transition: transform .12s; }
+.bt-card.open .bt-chev, .bt-h[aria-expanded=true] .bt-chev { transform: none; }
+.bt-card { flex: none; border-radius: 11.2px; overflow: hidden; background: color-mix(in srgb, var(--text) 5%, var(--panel)); }
+.bt-row { display: flex; align-items: center; gap: var(--gap-7); min-height: calc(round(39.2px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0 12px; cursor: pointer; transition: background .12s; }
+.bt-card.open > .bt-row { background: color-mix(in srgb, var(--text) 9%, var(--panel)); }
+.bt-row:hover { background: color-mix(in srgb, var(--text) 14%, var(--panel)); }
+.bt-row:hover .bt-time, .bt-row:hover .bt-chev { color: var(--text); }
+.bt-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--gap-6); padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; line-height: normal; text-align: left; cursor: pointer; }
+.bt-main:focus-visible { outline: 0; } .bt-card:has(.bt-main:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bt-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: normal; }
+.bt-title.code { font-family: var(--mono); font-size: 12px; }
+.bt-card.open .bt-title { white-space: normal; overflow-wrap: anywhere; padding: 8px 0; }
+.bt-time { flex: none; font-size: 12.5px; line-height: normal; font-variant-numeric: tabular-nums; color: var(--muted); }
+.bt-mark { flex: none; display: flex; color: var(--muted); } .bt-mark > .ic { width: var(--odd-17); height: var(--odd-17); display: block; }
+.bt-card.bad .bt-mark, .bt-card.bad .bt-note { color: var(--bad); }
+.bt-stop { flex: none; display: flex; align-items: center; justify-content: center; width: calc(round(23.2px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(23.2px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); margin-right: -6.4px; padding: 0; border: 0; border-radius: 6.4px; background: none; cursor: pointer; } /* 29 px */
+.bt-stop i { width: var(--odd-13); height: var(--odd-13); border-radius: 3.2px; background: var(--text); }
+.bt-stop:hover { background: var(--hover); } .bt-stop:hover i { background: var(--accent); }
+.bt-body { padding: 0 12px 10.4px; }
+.bt-body > pre { margin: 0; border: 0; border-radius: 0; background: none; font-family: var(--mono); font-size: 11.5px; line-height: 16.8px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); overflow: auto; overscroll-behavior: contain; }
+.bt-body > .bt-cmd { padding: 8.8px 0; max-height: 152px; }
+.bt-body > .bt-out, .bt-none { border-top: 1px solid var(--line-2); padding: 8.8px 0 0; } .bt-body > .bt-out { max-height: 260.8px; } .bt-out > i { color: var(--faint); }
+.bt-none { font-size: 12.5px; line-height: normal; color: var(--muted); }
+.bt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6.4px; margin-top: 9.6px; } .bt-foot .aux-mini { flex: none; white-space: nowrap; } .bt-note { flex: 1 1 96px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.bt-more { align-self: center; }
 /* Find in page (Ctrl+F) */
 #find-bar { position: fixed; top: 52px; right: 18px; z-index: 150; display: flex; align-items: center; gap: var(--gap-6); background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; padding: 6px 8px; box-shadow: var(--shadow); }
 #find-bar input { width: 220px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }

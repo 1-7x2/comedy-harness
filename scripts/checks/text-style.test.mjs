@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { titleCase } from '../../public/textcase.js';
-import { kindOf, isNote, guideProblems, problems, readKinds, readLine, wrongName, otherAddress } from '../i18n/style.mjs';
+import { kindOf, isNote, guideProblems, problems, readKinds, readLine, wrongName, otherAddress, capitals, tabNames } from '../i18n/style.mjs';
 import { languages } from '../i18n/build.mjs';
 import { addPack, usePack, tl, tr, shortTime, spanText } from '../../public/i18n.js';
 import { NEW_CHAT, isUnnamed } from '../../public/chattitle.js';
@@ -32,6 +32,31 @@ test('what talks is told from what is a label', () => {
   for (const s of ['saved by you', '{0} models', '· {0} files']) assert.equal(kindOf(1, s, none), 'detail', s);
   assert.equal(isNote('No chats yet.'), true); assert.equal(isNote('Nothing is waiting for your OK.'), false, 'a full sentence keeps its full stop');
   assert.ok(readKinds().size > 100);
+});
+
+// 2026-12-23: "Search Tools by Name or by What They Do" stood in a search box, and no check saw it: it has more than six words, so it
+// talks, and only labels were looked at for their capitals.
+test('a sentence written like a name is found, and so is a button a sentence calls something else', () => {
+  const at = (texts, code = 'en', set = {}) => { const all = new Map(texts.map((s, i) => [i + 1, s])); const kinds = new Map(); return capitals(all, code, (n) => kindOf(n, all.get(n), kinds), { typed: new Set(), theirs: new Set(), ...set }).map((p) => [p.text, p.want]); };
+  const talk = ['What they do is up to you.', 'The name of a tool, and what tools it needs', 'Plan how long the model has to wait, by date or by name.'];
+  assert.deepEqual(at([...talk, 'Search Tools by Name or by What They Do']), [['Search Tools by Name or by What They Do', 'Search tools by name or by what they do']]);
+  assert.deepEqual(at([...talk, 'Search tools by name or by what they do']), [], 'written right');
+  assert.deepEqual(at(['Local Models', 'Models & Keys', 'Settings', 'Keep the settings, keys and local models of this PC.', 'Open **Local Models** to get one, or add a key in Settings → Models & Keys.']), [], 'names of buttons keep their capitals');
+  assert.deepEqual(at(['Check Again', 'Once it shows your account, click Check again below.']), [['Once it shows your account, click Check again below.', 'Check Again']], 'the button is called “Check Again”');
+  assert.deepEqual(at(['Check Again', 'Once it shows your account, click Check again below.'], 'en', { theirs: new Set([2]) }), [], 'another program’s button, on a "theirs" line');
+  assert.deepEqual(at(['Check Again', 'Did it work? Check again, or ask me to check again.']), [], 'a sentence that begins with the same words is no button');
+  assert.deepEqual(at(['Agentes Ayudantes', 'Su agente no existe (Personalizaciones → Agentes ayudantes).'], 'es').map((p) => p[1]), ['Agentes Ayudantes']);
+  assert.deepEqual(at(['Chat Löschen', 'Erneut Prüfen', 'Diesen Chat löschen?', 'Wenn es erneut fehlt, klicke unten auf Erneut prüfen.'], 'de').map((p) => p[1]), ['Erneut Prüfen'], 'a German noun has its capital anyway');
+  assert.ok(readLine('theirs').size > 0, 'texts that name another program’s buttons are on a theirs line');
+});
+
+// 2026-12-23: "(Terms tab)" was "(Tab Terms)" in German and the like in eight more languages, where no tab is called that.
+test('a text that names a tab calls it what stands on it, in every language', () => {
+  const en = new Map([[1, 'Terms'], [2, 'Open a terminal in the working folder (Terms tab)'], [3, 'Browser'], [4, 'A picture in the Browser tab'], [5, 'Open it in a new tab. A Settings tab isn’t there.']]);
+  const at = (...texts) => tabNames(en, new Map(texts)).map((p) => [p.n, p.want]);
+  assert.deepEqual(at([1, 'Terminals'], [2, 'Ein Terminal im Arbeitsordner öffnen (Tab Terms)']), [[2, 'Terminals']]);
+  assert.deepEqual(at([1, 'Terminals'], [2, 'Ein Terminal im Arbeitsordner öffnen (Tab „Terminals“)']), []);
+  assert.deepEqual(at([3, 'ブラウザー'], [4, 'ブラウザタブの画像']), [[4, 'ブラウザー']]); assert.deepEqual(at([4, 'Gambar di tab Browser'], [5, 'Buka di tab baru.']), [], 'a name that is the same in both, and a tab that is no tab of the app');
 });
 
 test('a word the code keeps small is a label on a badge, in the app\'s language', () => {
@@ -63,7 +88,7 @@ test('a chat saved without a name, also by an older version, is still one', () =
 });
 
 test('a name is written as its owner writes it, except where it is typed', () => {
-  for (const [s, want] of [['codegraph isn’t installed', 'CodeGraph'], ['Open Github', 'GitHub'], ['Saved by Comedy Agent', 'ComedyAgent'], ['rea is missing', 'REA'], ['On MacOS', 'macOS'], ['Der Server mcp läuft', 'MCP']]) assert.equal(wrongName(s), want, s);
+  for (const [s, want] of [['codegraph isn’t installed', 'CodeGraph'], ['Open Github', 'GitHub'], ['Saved by ComedyAgent', 'Comedy Agent'], ['rea is missing', 'REA'], ['On MacOS', 'macOS'], ['Der Server mcp läuft', 'MCP']]) assert.equal(wrongName(s), want, s);
   for (const s of ['CodeGraph and GitHub', 'npm install -g @colbymchenry/codegraph', 'The .codegraph folder', 'Open github.com/signup', 'Run `codegraph index`', 'obsidian.md/download in your browser', 'rtk-ai.rtk']) assert.equal(wrongName(s), '', s);
   assert.ok(readLine('typed').size > 0, 'texts that show what to type are on a typed line');
 });

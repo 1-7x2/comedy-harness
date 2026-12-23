@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { titleCase } from '../../public/textcase.js';
+import { titleCase, SMALL as SMALL_WORDS } from '../../public/textcase.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const lines = (f) => fs.readFileSync(path.join(DIR, f), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
@@ -17,8 +17,8 @@ export function readKinds() {
   for (const l of lines('kinds.tsv')) { const m = /^(talk|label|name)\s+([\d\s]+)$/.exec(l); if (m) for (const n of m[2].trim().split(/\s+/)) kinds.set(Number(n), m[1]); }
   return kinds;
 }
-// The texts on the other lines of kinds.tsv: "typed" (it shows what to type: "ollama pull") and "free" (a joke, or what you
-// say to the AI, speaks its own way).
+// The texts on the other lines of kinds.tsv: "typed" (it shows what to type: "ollama pull"), "theirs" (it names another
+// program's buttons, as that program writes them) and "free" (a joke, or what you say to the AI, speaks its own way).
 export const readLine = (word) => new Set(lines('kinds.tsv').flatMap((l) => { const m = new RegExp(`^${word}\\s+([\\d\\s]+)$`).exec(l); return m ? m[1].trim().split(/\s+/).map(Number) : []; }));
 
 export const LABEL_WORDS = 6; // a longer text explains something
@@ -43,7 +43,7 @@ const ONE_WAY = [
 ];
 // Names, and how they are written wrong. Where a person reads them, so not inside a command, an address or a file name.
 const NAMES = {
-  Anthropic: 'anthropic', CodeGraph: 'codegraph|Codegraph|Code Graph', ComedyAgent: 'Comedy Agent|Comedyagent|comedyagent', 'Comedy Harness': 'ComedyHarness|Comedy harness|comedy harness', DeepSeek: 'Deepseek|deepseek',
+  Anthropic: 'anthropic', CodeGraph: 'codegraph|Codegraph|Code Graph', 'Comedy Agent': 'ComedyAgent|Comedyagent|comedyagent|Comedy agent|comedy agent', 'Comedy Harness': 'ComedyHarness|Comedy harness|comedy harness', DeepSeek: 'Deepseek|deepseek',
   Forgejo: 'forgejo', Gemini: 'gemini', Gitea: 'gitea', GitHub: 'Github|github|Git Hub', GitLab: 'gitlab|Gitlab|Git Lab', 'Hugging Face': 'HuggingFace|Huggingface', JavaScript: 'Javascript|javascript', 'LM Studio': 'lmstudio|LMStudio|Lm Studio', 'llama.cpp': 'llamacpp|Llama\\.cpp|LLaMA\\.cpp', macOS: 'MacOS|Mac OS|Macos|macos', MCP: 'Mcp|mcp', MiniMax: 'minimax|Minimax', NVIDIA: 'Nvidia|nvidia', Obsidian: 'obsidian', Ollama: 'ollama', OpenAI: 'OpenAi|Openai|openai', OpenCode: 'opencode|Opencode|Open Code', 'OpenCode Go': 'opencode-go|Opencode-go', 'OpenCode Zen': 'opencode-zen|Opencode-zen', OpenRouter: 'openrouter|Openrouter|Open Router',
   PowerPoint: 'Powerpoint|Power Point', PowerShell: 'Powershell|Power Shell', REA: 'Rea|rea', RTK: 'Rtk|rtk', Strata: 'strata', TypeScript: 'Typescript|typescript', vLLM: 'vllm|Vllm|VLLM', 'VS Code': 'VSCode|Vscode|VS code|Vs Code', 'Wi-Fi': 'Wifi|WiFi|wifi|Wi-fi|wi-fi', xAI: 'xai|Xai|XAI', YouTube: 'Youtube', 'Z.AI': 'z\\.ai|Z\\.ai',
 };
@@ -64,12 +64,71 @@ const UNITS = { en: 's|ms|m|h|d|w|mo|y|min|sec', id: 'dtk|md|mnt|j|hr|mgg|bln|th
 const spacedUnit = (lang) => new RegExp(`\\{\\d+\\}[ \\u00a0\\u202f](?:${UNITS[lang] || UNITS.en})(?![\\p{L}’'])`, 'u');
 const STOP = /[.。]$/;
 
+// Without what somebody else wrote: code, bold, quotes, {0}, a path or an address.
+const ownWords = (s) => s.replace(/`[^`]*`|\*\*[^*]*\*\*|“[^”]*”|„[^“]*“|«[^»]*»/g, ' _ ').replace(/\{\d+(?::t)?\}|\S*[_=/\\]\S*/g, ' _ ');
+// The words of a sentence, without the first one of each part (that one has a capital anyway).
+const wordsInside = (s) => s.split(/(?<=[.!?:…])\s+|\s[·—–→]\s|\\n|[()]/).flatMap((p) => (p.match(/[\p{L}\p{N}_@#][\p{L}\p{N}’'_-]*/gu) || []).slice(1)).map((w) => w.replace(/[’'-]+$/, '')).filter((w) => /^\p{L}/u.test(w));
+const buttonName = (s) => s.replace(/…$/, '').replace(/ ?[(（][^)）]*[)）]:?$|:$/g, '').replace(/^\+ /, '');
+// The names of buttons of two words or more in a text, however their letters are written: { at, said, want }.
+function buttonsIn(text, names, most) {
+  const out = []; const words = [...text.matchAll(/[\p{L}\p{N}][^\s,.;:!?()…]*/gu)];
+  for (let i = 0; i < words.length; i++) for (let k = Math.min(most, words.length - i); k > (words[i][0].includes('-') ? 0 : 1); k--) {
+    const last = words[i + k - 1]; const said = text.slice(words[i].index, last.index + last[0].length); const want = names.get(said.toLowerCase());
+    if (want) { out.push({ at: words[i].index, said, want }); i += k - 1; break; }
+  }
+  return out;
+}
+// Names that begin a phrase which is no button: "Git worktree", "a Word document".
+const NAME_WORDS = new Set([...Object.keys(NAMES).flatMap((n) => n.split(' ')), 'Git', 'Word', 'Excel', 'Windows', 'Linux', 'Markdown']);
+// Pages that are called the same in every language, so they aren't in the lists.
+const SAME_EVERYWHERE = ['GitHub', 'MCP', 'Obsidian', 'REA'];
+
+// What only shows when the whole language is known: a sentence written like a name ("Search Tools by Name or by What They Do"), and
+// a button that a sentence calls something else than what stands on it ("press Try again"). texts: number -> text, kindsOf(number) as
+// kindOf says it. Gives { n, text, why, want }.
+export function capitals(texts, code, kindsOf, { typed = readLine('typed'), theirs = readLine('theirs') } = {}) {
+  const out = []; const names = new Map(); const cjk = /^(?:zh|ja|ko)\b/.test(code); // those three have no capitals
+  for (const [n, s] of texts) if (kindsOf(n) === 'label') { const b = buttonName(s); if (b && !/[{}]/.test(b)) names.set(b.toLowerCase(), b); }
+  const most = Math.max(2, ...[...names.keys()].map((s) => s.split(' ').length)); const own = [...names.values(), ...SAME_EVERYWHERE].filter((l) => l.length > 1);
+  const talk = [...texts].filter(([n]) => /^(?:talk|detail)$/.test(kindsOf(n))).map(([n, text]) => { const plain = ownWords(text); return { n, text, plain, buttons: cjk ? [] : buttonsIn(plain, names, most) }; });
+  const low = new Map(); const up = new Map(); // how often a word stands inside a sentence with a small letter, and with a capital
+  const rest = ({ plain, buttons }) => { let s = ''; let at = 0; for (const b of buttons) if (b.said === b.want) { s += plain.slice(at, b.at) + ' _ '; at = b.at + b.said.length; } return wordsInside(s + plain.slice(at)); };
+  if (!cjk) for (const t of talk) { t.words = rest(t); for (const w of t.words) { const m = /^\p{Ll}/u.test(w) ? low : up; m.set(w.toLowerCase(), (m.get(w.toLowerCase()) || 0) + 1); } }
+  const usuallySmall = (w) => (low.get(w.toLowerCase()) || 0) >= (up.get(w.toLowerCase()) || 0);
+  const isSmallWord = (w) => SMALL_WORDS[code]?.has(w.toLowerCase());
+  for (const { n, text, plain, buttons, words } of talk) {
+    if (words && kindsOf(n) === 'talk' && !typed.has(n)) {
+      const all = words.filter((w) => !isSmallWord(w)); const caps = all.filter((w) => /^\p{Lu}[\p{Ll}’'-]*$/u.test(w) && usuallySmall(w));
+      if (caps.length > 2 && caps.length > all.length / 2) out.push({ n, text, why: 'this explains something, so only its first word and names have a capital', want: caps.reduce((t, w) => t.replace(new RegExp(`(?<=[^\\p{L}])${w}(?!\\p{L})`, 'u'), w.toLowerCase()), text) });
+    }
+    if (theirs.has(n)) continue;
+    for (const { at, said, want } of buttons) {
+      const first = said.split(/[ -]/)[0]; // a German noun has its capital anyway
+      if (said !== want && /^\p{Lu}\p{Ll}+$/u.test(first) && !NAME_WORDS.has(first) && /[\p{L},→] $/u.test(plain.slice(0, at)) && (code !== 'de' || usuallySmall(first))) out.push({ n, text, why: `“${said}” is not written as on its button`, want });
+    }
+    for (const m of text.matchAll(/(?<=→ )([^→().,;:（）。，；：“”„«»「」*]+)/gu)) {
+      const name = m[1].trim(); if (/^\p{L}/u.test(name) && !out.some((p) => p.n === n && p.why.startsWith(`“${name}”`)) && !own.some((l) => name === l || name.startsWith(`${l} `) || (cjk && name.startsWith(l)))) out.push({ n, text, why: `“${name}” is not written as on its button`, want: '' });
+    }
+  }
+  return out;
+}
+
+// A text that names a tab ("the Browser tab") calls it what stands on that tab in this language. en, texts: number -> text.
+export function tabNames(en, texts) {
+  const out = []; const numbers = new Map(); for (const [n, s] of en) numbers.set(s, [...(numbers.get(s) || []), n]); // (a name can be in the list more than once)
+  for (const [n, s] of en) for (const m of texts.has(n) ? s.matchAll(/\b(\p{Lu}[\p{L}&]*(?: \p{Lu}[\p{L}&]*)*) tab\b/gu) : []) {
+    const names = (numbers.get(m[1]) || []).map((i) => texts.get(i) || m[1]); // (one that isn't translated is the same word in both)
+    if (names.length && !names.some((name) => texts.get(n).toLowerCase().includes(name.toLowerCase()))) out.push({ n, text: texts.get(n), why: `the ${m[1]} tab is called what stands on it`, want: names[0] });
+  }
+  return out;
+}
+
 // Every problem, as { lang, n, text, want, why }.
 export function problems(codes) {
   const kinds = readKinds(); const en = readTexts('en'); const out = []; const typed = readLine('typed'); const free = readLine('free');
   const add = (lang, n, text, why, want = '') => out.push({ lang, n, text, why, want });
   const labels = new Set([...en].filter(([n, s]) => kindOf(n, s, kinds) === 'label').map(([, s]) => s.replace(/\s*\([^)]*\)$|…$/g, '')));
-  for (const n of [...kinds.keys(), ...typed, ...free]) if (!en.has(n)) add('en', n, '', 'kinds.tsv names a text that is not in en.txt');
+  for (const n of [...kinds.keys(), ...typed, ...free, ...readLine('theirs')]) if (!en.has(n)) add('en', n, '', 'kinds.tsv names a text that is not in en.txt');
   for (const [n, s] of en) {
     const kind = kindOf(n, s, kinds); if (kind === 'name') continue;
     if (kind === 'label' && s !== titleCase(s)) add('en', n, s, 'a label starts every word with a capital; if it tells or explains something, add its number to a talk line of kinds.tsv', titleCase(s));
@@ -81,6 +140,9 @@ export function problems(codes) {
       const name = m[1].trim(); if (![...labels].some((l) => name === l || name.startsWith(`${l} `) || name.startsWith(`${l}”`))) add('en', n, s, `“${name}” is not written as on its button`);
     }
   }
+  const kindsOf = (n) => (en.has(n) ? kindOf(n, en.get(n), kinds) : '');
+  for (const code of ['en', ...codes]) for (const p of capitals(code === 'en' ? en : readTexts(code), code, kindsOf)) if (!out.some((x) => x.lang === code && x.n === p.n && x.why === p.why)) out.push({ lang: code, ...p });
+  for (const code of codes) for (const p of tabNames(en, readTexts(code))) out.push({ lang: code, ...p });
   for (const code of codes) for (const [n, tr] of readTexts(code)) {
     const s = en.get(n); if (!s) continue;
     const kind = kindOf(n, s, kinds); if (kind === 'name') continue;

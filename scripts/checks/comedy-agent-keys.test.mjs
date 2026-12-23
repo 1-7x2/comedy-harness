@@ -1,4 +1,4 @@
-// ComedyAgent's API keys (scripts/comedy-agent/keys.mjs, cloud.mjs): where a key is kept, what the app gives away about
+// Comedy Agent's API keys (scripts/comedy-agent/keys.mjs, cloud.mjs): where a key is kept, what the app gives away about
 // it (its last four characters), how cloud models are asked (OpenAI-style and the Messages API), and that a paid model
 // only runs when a role is set to it. Stand-in servers, made-up keys and a temp config: no real provider, no real
 // ~/.comedy-agent, no real Ollama.

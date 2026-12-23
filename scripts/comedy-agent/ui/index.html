@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ComedyAgent</title>
+  <title>Comedy Agent</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
           <rect x="4" y="6" width="16" height="12"></rect>
           <path d="M9 11h.01M15 11h.01M9 15h6M12 3v3"></path>
         </svg>
-        <div class="brand-name">ComedyAgent <span class="tag notranslate" id="where-tag">PC</span></div>
+        <div class="brand-name">Comedy Agent <span class="tag notranslate" id="where-tag">PC</span></div>
       </div>
 
       <nav class="nav" aria-label="Sections">
@@ -83,7 +83,7 @@
           </div>
           <div class="search-box">
             <svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
-            <input type="text" id="model-search" placeholder="Search Models or @usernames" autocomplete="off">
+            <input type="text" id="model-search" placeholder="Search models or @usernames" autocomplete="off">
           </div>
         </div>
 
@@ -115,7 +115,7 @@
         <header class="view-head">
           <div>
             <h1>Run Review</h1>
-            <p class="muted">See what ComedyAgent would say first, or post its notes and summary on a pull request.</p>
+            <p class="muted">See what Comedy Agent would say first, or post its notes and summary on a pull request.</p>
           </div>
           <div class="head-actions">
             <button class="btn" id="btn-refresh-prs">
@@ -163,7 +163,7 @@
         <header class="view-head">
           <div>
             <h1>Settings</h1>
-            <p class="muted" id="settings-intro">Every ComedyAgent setting, saved in ~/.comedy-agent/config.json. The runner on this PC reads it for every review.</p>
+            <p class="muted" id="settings-intro">Every Comedy Agent setting, saved in ~/.comedy-agent/config.json. The runner on this PC reads it for every review.</p>
           </div>
           <div class="head-actions">
             <button class="btn primary" id="btn-save-settings-top">Save Settings</button>
@@ -249,7 +249,7 @@
                 </select>
               </div>
               <div class="field">
-                <label for="cfg-strata-wait">How Long to Wait for Strata (seconds)</label>
+                <label for="cfg-strata-wait">Longest Wait for Strata (seconds)</label>
                 <input type="number" id="cfg-strata-wait" min="10" max="3600" step="10" placeholder="600">
               </div>
             </div>
@@ -257,14 +257,14 @@
             <div class="toggle-grid">
               <div class="toggle-row">
                 <div class="toggle-info">
-                  <strong>Start Strata When You Sign In</strong>
-                  <span class="muted">It starts in the background after every restart of the PC, without a window (a Scheduled Task on Windows, a LaunchAgent on macOS, a systemd user unit on Linux).</span>
+                  <strong>Start Strata when you sign in</strong>
+                  <span class="muted">It starts in the background after every restart of the PC, without a window (a scheduled task on Windows, a LaunchAgent on macOS, a systemd user unit on Linux).</span>
                 </div>
                 <button class="toggle-btn" id="cfg-strata-boot" aria-pressed="true">On</button>
               </div>
               <div class="toggle-row">
                 <div class="toggle-info">
-                  <strong>Wake Strata When a Review Needs It</strong>
+                  <strong>Wake Strata when a review needs it</strong>
                   <span class="muted">If Strata stopped or crashed, the runner starts it again and waits until the model is loaded.</span>
                 </div>
                 <button class="toggle-btn" id="cfg-strata-start" aria-pressed="true">On</button>
@@ -348,7 +348,7 @@
                 <input type="number" id="cfg-temperature" min="0" max="2" step="0.05" placeholder="0.1">
               </div>
               <div class="field">
-                <label for="cfg-timeout">How Long to Wait for the Model (seconds)</label>
+                <label for="cfg-timeout">Longest Wait for the Model (seconds)</label>
                 <input type="number" id="cfg-timeout" min="5" max="3600" step="5" placeholder="300">
               </div>
             </div>
@@ -365,11 +365,11 @@
             <div class="form-grid">
               <div class="field">
                 <label for="cfg-bot-name">Name on Commits</label>
-                <input type="text" id="cfg-bot-name" class="notranslate" placeholder="ComedyAgent[bot]">
+                <input type="text" id="cfg-bot-name" class="notranslate" placeholder="comedy-agent[bot]">
               </div>
               <div class="field">
                 <label for="cfg-mention">Mention</label>
-                <input type="text" id="cfg-mention" placeholder="@ComedyAgent">
+                <input type="text" id="cfg-mention" placeholder="@comedy-agent">
               </div>
             </div>
             <div class="field">
@@ -414,7 +414,7 @@
         <header class="view-head">
           <div>
             <h1>GitHub Setup</h1>
-            <p class="muted" id="setup-intro">Connect this PC to GitHub as a runner: pull requests are then reviewed here, and @ComedyAgent comments answered here, with the models you picked.</p>
+            <p class="muted" id="setup-intro">Connect this PC to GitHub as a runner: pull requests are then reviewed here, and @comedy-agent comments answered here, with the models you picked.</p>
           </div>
           <div class="head-actions">
             <button class="btn" id="btn-refresh-setup">Refresh</button>
@@ -424,14 +424,14 @@
         <div class="settings-scroll">
           <div class="card form-card">
             <div class="card-head">
-              <h2>ComedyAgent[bot] GitHub App</h2>
+              <h2>Comedy Agent GitHub App</h2>
               <span class="badge" id="app-secret-badge">Checking…</span>
             </div>
-            <p class="muted" id="app-secret-detail">Make a private GitHub App in two clicks: reviews, notes, commits and pull requests then come from ComedyAgent[bot], and the checks run on them.</p>
+            <p class="muted" id="app-secret-detail">Make a private GitHub App in two clicks: reviews, notes, commits and pull requests then come from comedy-agent[bot], and the checks run on them.</p>
             <div class="form-row">
               <div class="field grow">
                 <label for="setup-app-name">GitHub App Name</label>
-                <input type="text" id="setup-app-name" value="ComedyAgent" placeholder="ComedyAgent">
+                <input type="text" id="setup-app-name" value="Comedy Agent" placeholder="Comedy Agent">
               </div>
               <button class="btn primary" id="btn-create-gh-app">Create GitHub App</button>
             </div>

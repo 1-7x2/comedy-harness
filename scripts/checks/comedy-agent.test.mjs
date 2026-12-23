@@ -1,4 +1,4 @@
-// Comprehensive unit and integration checks for ComedyAgent (local Ollama PR review, auto-fix, @ComedyAgent
+// Comprehensive unit and integration checks for Comedy Agent (local Ollama PR review, auto-fix, @comedy-agent
 // mentions, deterministic static analyzers, GitHub App token minter, Model Switcher app, CLI, and workflows).
 // Hermetic: uses temp directories, temp git repos, a mocked Ollama fetch/HTTP server, and a gh stand-in.
 // Never touches the user's real ~/.comedy-agent config, real Ollama, or real GitHub.
@@ -249,7 +249,7 @@ test('comedy-agent ollama: model discovery, pickModel fallback, JSON/tool rescue
 });
 
 // ------------------------------------------------------------------------------------------------ github-app-token.mjs
-test('comedy-agent github-app-token: RS256 JWT signs cleanly and resolves ComedyAgent[bot] identity', async () => {
+test('comedy-agent github-app-token: RS256 JWT signs cleanly and resolves comedy-agent[bot] identity', async () => {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const pem = privateKey.export({ type: 'pkcs1', format: 'pem' });
   const jwt = createAppJwt('12345', pem, 1700000000);
@@ -260,17 +260,17 @@ test('comedy-agent github-app-token: RS256 JWT signs cleanly and resolves Comedy
   assert.equal(JSON.parse(Buffer.from(p, 'base64url').toString('utf8')).iss, '12345');
 
   const fakeFetch = makeFakeOllamaFetch(({ path: ep, method }) => {
-    if (ep === '/app') return { json: { slug: 'comedyagent' } };
+    if (ep === '/app') return { json: { slug: 'comedy-agent' } };
     if (ep === '/repos/1-7x2/comedy-harness/installation') return { json: { id: 99 } };
     if (method === 'POST' && ep === '/app/installations/99/access_tokens') return { json: { token: 'ghs_test_token', expires_at: '2026-12-14T00:00:00Z' } };
-    if (ep === '/users/comedyagent%5Bbot%5D') return { json: { id: 777777 } };
+    if (ep === '/users/comedy-agent%5Bbot%5D') return { json: { id: 777777 } };
     return { status: 404, json: { message: 'not found' } };
   });
 
   const minted = await mintInstallationToken({ appId: '12345', privateKey: pem, repo: '1-7x2/comedy-harness', fetchImpl: fakeFetch });
   assert.equal(minted.token, 'ghs_test_token');
-  assert.equal(minted.botLogin, 'comedyagent[bot]');
-  assert.equal(minted.botEmail, '777777+comedyagent[bot]@users.noreply.github.com');
+  assert.equal(minted.botLogin, 'comedy-agent[bot]');
+  assert.equal(minted.botEmail, '777777+comedy-agent[bot]@users.noreply.github.com');
 
   const fallback = await resolveAuth({ env: { GITHUB_TOKEN: 'ghs_default' }, fetchImpl: fakeFetch });
   assert.equal(fallback.source, 'github-token');
@@ -481,7 +481,7 @@ save();
     const posted = post(dirHybrid, { env, cwd: repo, dryRun: false });
     assert.equal(posted.problems.length, 0);
     assert.match(posted.summaryBody, /^<!-- comedy-agent-review sha=/);
-    assert.match(posted.summaryBody, /### ComedyAgent Review/);
+    assert.match(posted.summaryBody, /### Comedy Agent review/);
     assert.match(posted.summaryBody, /add subtracts instead of adding/);
     assert.ok(posted.inlineNotes.length >= 1);
 
@@ -503,7 +503,7 @@ save();
     });
     assert.equal(localRes.ok, true);
     assert.equal(localRes.posted, false);
-    assert.match(localRes.summaryBody, /ComedyAgent Review/);
+    assert.match(localRes.summaryBody, /Comedy Agent review/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -534,12 +534,12 @@ test('comedy-agent fix-agent: guardrails, test tampering, commit attribution, au
       body: 'Changed - to +.',
       requesterName: '1_7x2',
       requesterEmail: '353584637+1-7x2@users.noreply.github.com',
-      botName: 'ComedyAgent[bot]',
+      botName: 'comedy-agent[bot]',
       botEmail: '41898282+github-actions[bot]@users.noreply.github.com',
       model: 'gemma4:e4b',
     });
     assert.match(msg, /Co-authored-by: 1_7x2 <353584637\+1-7x2@users\.noreply\.github\.com>/);
-    assert.match(msg, /Co-authored-by: ComedyAgent\[bot\]/);
+    assert.match(msg, /Co-authored-by: comedy-agent\[bot\]/);
 
     // Collaborator & auto-fix eligibility checks
     const mockGh = (args) => {
@@ -648,7 +648,7 @@ test('comedy-agent fix-agent: guardrails, test tampering, commit attribution, au
     assert.equal(gitRun(origin, ['rev-parse', 'refs/heads/fix-sum']), res.sha);
     const commitMsg = gitRun(origin, ['log', '-1', '--format=%B', 'refs/heads/fix-sum']);
     assert.match(commitMsg, /Co-authored-by: 1_7x2/);
-    assert.match(commitMsg, /Co-authored-by: ComedyAgent\[bot\]/);
+    assert.match(commitMsg, /Co-authored-by: comedy-agent\[bot\]/);
     assert.ok(ghCalls.some((c) => c.method === 'POST' && c.url.endsWith('/issues/8/comments') && /### Auto-fix/.test(c.input.body)));
 
     // Issue-to-PR implement flow
@@ -734,7 +734,7 @@ test('comedy-agent app: loopback-only CSRF/Origin/Host guards, model switching, 
     installServiceImpl: async () => ({ ok: true, installed: true, running: true, message: 'Service started' }),
     runPrImpl: async ({ onProgress }) => {
       onProgress?.({ phase: 'analyze', message: 'Checked 1 file' });
-      return { ok: true, summaryBody: '### ComedyAgent Review\n\nNothing to report.' };
+      return { ok: true, summaryBody: '### Comedy Agent review\n\nNothing to report.' };
     },
   });
 
@@ -810,7 +810,7 @@ test('comedy-agent app: loopback-only CSRF/Origin/Host guards, model switching, 
     assert.equal(runResp.status, 202);
     const sseText = await (await fetch(`${base}/api/review/stream`)).text();
     assert.match(sseText, /Checked 1 file/);
-    assert.match(sseText, /### ComedyAgent Review/);
+    assert.match(sseText, /### Comedy Agent review/);
 
     // Setup endpoint reports appSecrets & service status; service install requires CSRF header
     const setupJson = await (await fetch(`${base}/api/setup`)).json();
@@ -827,13 +827,13 @@ test('comedy-agent app: loopback-only CSRF/Origin/Host guards, model switching, 
     assert.equal(svcInstall.message, 'Service started');
 
     // 1-click GitHub App start page & invalid callback state handling
-    const appStart = await fetch(`${base}/github-app/start?name=ComedyAgent`);
+    const appStart = await fetch(`${base}/github-app/start?name=Comedy%20Agent`);
     assert.equal(appStart.status, 200);
     assert.match(await appStart.text(), /name="manifest"/);
     const badCb = await fetch(`${base}/github-app/callback?code=x&state=invalid`);
     assert.equal(badCb.status, 400);
 
-    // startApp reuses an already-running ComedyAgent instance on EADDRINUSE and falls back if another server owns the port
+    // startApp reuses an already-running Comedy Agent instance on EADDRINUSE and falls back if another server owns the port
     const openedUrls = [];
     const reused = await startApp({
       port,
@@ -907,7 +907,7 @@ test('comedy-agent workflows, cross-OS launchers, runner guides, and CLI help', 
   // CLI help exits cleanly (including create-app and install-service)
   const help = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'comedy-agent', 'cli.mjs'), '--help'], { encoding: 'utf8' });
   assert.equal(help.status, 0, help.stderr);
-  assert.match(help.stdout, /ComedyAgent/);
+  assert.match(help.stdout, /Comedy Agent/);
   assert.match(help.stdout, /create-app/);
   assert.match(help.stdout, /install-service/);
 });
@@ -916,11 +916,11 @@ test('comedy-agent create-github-app: manifest, CSRF state, conversion, secret u
   const tmp = mkTmp('ca-ghapp-');
   try {
     const manifest = buildManifest({
-      name: 'ComedyAgent',
+      name: 'Comedy Agent',
       repo: '1-7x2/comedy-harness',
       redirectUrl: 'http://127.0.0.1:17420/github-app/callback',
     });
-    assert.equal(manifest.name, 'ComedyAgent');
+    assert.equal(manifest.name, 'Comedy Agent');
     assert.equal(manifest.public, false);
     assert.equal(manifest.hook_attributes.active, false);
     assert.equal(manifest.default_permissions.contents, 'write');
@@ -936,7 +936,7 @@ test('comedy-agent create-github-app: manifest, CSRF state, conversion, secret u
 
     // CSRF store single-use consumption
     const store = createManifestFlowStore();
-    const st = store.issue({ repo: '1-7x2/comedy-harness', appName: 'ComedyAgent' });
+    const st = store.issue({ repo: '1-7x2/comedy-harness', appName: 'Comedy Agent' });
     assert.equal(store.consume('wrong-state'), null);
     assert.equal(store.consume(st).repo, '1-7x2/comedy-harness');
     assert.equal(store.consume(st), null, 'state is single-use');
@@ -947,15 +947,15 @@ test('comedy-agent create-github-app: manifest, CSRF state, conversion, secret u
       if (args[0] === 'secret' && args[1] === 'list') {
         return JSON.stringify([{ name: 'COMEDY_AGENT_APP_ID' }, { name: 'COMEDY_AGENT_PRIVATE_KEY' }]);
       }
-      if (args[0] === 'variable' && args[1] === 'get') return 'comedyagent[bot]\n';
+      if (args[0] === 'variable' && args[1] === 'get') return 'comedy-agent[bot]\n';
       return '';
     };
     const fakeFetch = makeFakeOllamaFetch(({ method, path: p }) => {
       if (method === 'POST' && p === '/app-manifests/code123/conversions') {
-        return { json: { id: 987654, slug: 'comedyagent', name: 'ComedyAgent', pem: '-----BEGIN RSA PRIVATE KEY-----\nFAKE\n-----END RSA PRIVATE KEY-----\n', html_url: 'https://github.com/apps/comedyagent' } };
+        return { json: { id: 987654, slug: 'comedy-agent', name: 'Comedy Agent', pem: '-----BEGIN RSA PRIVATE KEY-----\nFAKE\n-----END RSA PRIVATE KEY-----\n', html_url: 'https://github.com/apps/comedy-agent' } };
       }
-      if (p === '/users/comedyagent%5Bbot%5D') {
-        return { json: { id: 222333, login: 'comedyagent[bot]' } };
+      if (p === '/users/comedy-agent%5Bbot%5D') {
+        return { json: { id: 222333, login: 'comedy-agent[bot]' } };
       }
       return { status: 404, json: { message: 'not found' } };
     });
@@ -970,25 +970,25 @@ test('comedy-agent create-github-app: manifest, CSRF state, conversion, secret u
       fetchImpl: fakeFetch,
     });
     assert.equal(configured.secretsSaved, true);
-    assert.equal(configured.botLogin, 'comedyagent[bot]');
-    assert.equal(configured.botEmail, '222333+comedyagent[bot]@users.noreply.github.com');
-    assert.equal(configured.installUrl, 'https://github.com/apps/comedyagent/installations/new');
+    assert.equal(configured.botLogin, 'comedy-agent[bot]');
+    assert.equal(configured.botEmail, '222333+comedy-agent[bot]@users.noreply.github.com');
+    assert.equal(configured.installUrl, 'https://github.com/apps/comedy-agent/installations/new');
     assert.ok(ghCalls.some((c) => c.args.includes('COMEDY_AGENT_APP_ID') && c.args.includes('987654')));
     assert.ok(ghCalls.some((c) => c.args.includes('COMEDY_AGENT_PRIVATE_KEY') && /BEGIN RSA PRIVATE KEY/.test(c.input)));
-    assert.ok(ghCalls.some((c) => c.args.includes('COMEDY_AGENT_BOT_LOGIN') && c.args.includes('comedyagent[bot]')));
+    assert.ok(ghCalls.some((c) => c.args.includes('COMEDY_AGENT_BOT_LOGIN') && c.args.includes('comedy-agent[bot]')));
     const savedCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-    assert.equal(savedCfg.botName, 'comedyagent[bot]');
-    assert.equal(savedCfg.botEmail, '222333+comedyagent[bot]@users.noreply.github.com');
+    assert.equal(savedCfg.botName, 'comedy-agent[bot]');
+    assert.equal(savedCfg.botEmail, '222333+comedy-agent[bot]@users.noreply.github.com');
 
     const status = checkGitHubAppSecrets({ repo: '1-7x2/comedy-harness', ghExec: mockGh });
     assert.equal(status.configured, true);
-    assert.equal(status.botLogin, 'comedyagent[bot]');
+    assert.equal(status.botLogin, 'comedy-agent[bot]');
 
     // End-to-end 1-click loopback server roundtrip
     let readyUrl = '';
     const flowPromise = runCreateAppServer({
       repo: '1-7x2/comedy-harness',
-      appName: 'ComedyAgent',
+      appName: 'Comedy Agent',
       openBrowser: false,
       configPath: path.join(tmp, 'config2.json'),
       fetchImpl: fakeFetch,
@@ -1003,9 +1003,9 @@ test('comedy-agent create-github-app: manifest, CSRF state, conversion, secret u
     const cbResp = await fetch(cbUrl);
     assert.equal(cbResp.status, 200);
     const cbHtml = await cbResp.text();
-    assert.match(cbHtml, /Step 2: Install ComedyAgent/);
+    assert.match(cbHtml, /Step 2: Install Comedy Agent/);
     const flowResult = await flowPromise;
-    assert.equal(flowResult.botLogin, 'comedyagent[bot]');
+    assert.equal(flowResult.botLogin, 'comedy-agent[bot]');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1078,15 +1078,15 @@ test('comedy-agent repo integration: triage guard, issue form, CONTRIBUTING.md, 
   const triage = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'triage.yml'), 'utf8');
   assert.match(triage, /comedy-agent\/implement/);
   const taskForm = fs.readFileSync(path.join(ROOT, '.github', 'ISSUE_TEMPLATE', 'comedy-agent-task.yml'), 'utf8');
-  assert.match(taskForm, /name:\s*ComedyAgent task/);
+  assert.match(taskForm, /name:\s*Comedy Agent task/);
   assert.match(taskForm, /labels:\s*\["comedy-agent\/implement"\]/);
   assert.equal(fs.existsSync(path.join(ROOT, '.github', 'ISSUE_TEMPLATE', 'claude-task.yml')), false);
   const contrib = fs.readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
-  assert.match(contrib, /ComedyAgent Review/);
+  assert.match(contrib, /Comedy Agent review/);
   assert.match(contrib, /comedy-agent\/implement/);
-  assert.match(contrib, /@ComedyAgent/);
+  assert.match(contrib, /@comedy-agent/);
   const reviewDoc = fs.readFileSync(path.join(ROOT, 'REVIEW.md'), 'utf8');
-  assert.match(reviewDoc, /ComedyAgent Review/);
+  assert.match(reviewDoc, /Comedy Agent review/);
   assert.match(reviewDoc, /\.github\/workflows\/comedy-agent-review\.yml/);
 });
 
@@ -1399,22 +1399,22 @@ test('comedy-agent public wording & bot contributor fallback email', async () =>
   const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const pem = privateKey.export({ type: 'pkcs1', format: 'pem' });
   const fakeFetchNoUser = makeFakeOllamaFetch(({ path: ep, method }) => {
-    if (ep === '/app') return { json: { slug: 'comedyagent' } };
+    if (ep === '/app') return { json: { slug: 'comedy-agent' } };
     if (ep === '/repos/1-7x2/comedy-harness/installation') return { json: { id: 99 } };
     if (method === 'POST' && ep === '/app/installations/99/access_tokens') return { json: { token: 'ghs_test_token', expires_at: '2026-12-14T00:00:00Z' } };
     return { status: 500, json: { message: 'transient error' } };
   });
   const minted = await mintInstallationToken({ appId: '12345', privateKey: pem, repo: '1-7x2/comedy-harness', fetchImpl: fakeFetchNoUser });
-  assert.equal(minted.botEmail, 'comedyagent[bot]@users.noreply.github.com');
+  assert.equal(minted.botEmail, 'comedy-agent[bot]@users.noreply.github.com');
 
   const fixAgentSrc = fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent/fix-agent.mjs'), 'utf8');
   assert.doesNotMatch(fixAgentSrc, /on this PC's Ollama/i);
-  assert.match(fixAgentSrc, /Opened by ComedyAgent with \\`.*\\`\$\{viaText\(/);
-  assert.match(fixAgentSrc, /ComedyAgent auto-fix with \\`.*\\`\$\{viaText\(/);
-  assert.match(formatCommitMessage({ summary: 'Test', body: '', botName: 'comedyagent[bot]', botEmail: '368673012+comedyagent[bot]@users.noreply.github.com', model: 'qwen3.5:4b' }), /Generated by comedyagent\[bot\] with qwen3\.5:4b\./);
+  assert.match(fixAgentSrc, /Opened by Comedy Agent with \\`.*\\`\$\{viaText\(/);
+  assert.match(fixAgentSrc, /Comedy Agent auto-fix with \\`.*\\`\$\{viaText\(/);
+  assert.match(formatCommitMessage({ summary: 'Test', body: '', botName: 'comedy-agent[bot]', botEmail: '368673012+comedy-agent[bot]@users.noreply.github.com', model: 'qwen3.5:4b' }), /Generated by comedy-agent\[bot\] with qwen3\.5:4b\./);
 
   const reviewSrc = fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent/review-engine.mjs'), 'utf8');
-  assert.match(renderSummary({ sha: 'a'.repeat(40), files: ['lib/a.js'], reviewers: [1] }), /Reviewed by ComedyAgent and automated checks\./);
+  assert.match(renderSummary({ sha: 'a'.repeat(40), files: ['lib/a.js'], reviewers: [1] }), /Reviewed by Comedy Agent and automated checks\./);
   assert.doesNotMatch(reviewSrc, /via Ollama/);
 });
 
@@ -1443,7 +1443,7 @@ test('comedy-agent: self-hosted jobs trust their own checkout when the runner ru
 
   // The real step that loads the trusted scripts from main, run the way the Windows service (LocalSystem) runs it on a
   // work folder made by the user's account: git's own switch makes every repository look owned by somebody else.
-  const block = /- name: Load trusted ComedyAgent scripts from main\n[\s\S]*?\n {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(autoFix)?.[1];
+  const block = /- name: Load trusted Comedy Agent scripts from main\n[\s\S]*?\n {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(autoFix)?.[1];
   assert.ok(block, 'the load step');
   const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-agent-owner-')));
   try {
@@ -1624,7 +1624,7 @@ test('comedy-agent small-model second look: auto-fix acts only on claims confirm
     assert.equal(post(gate, { dryRun: true, botLogins: [], env: { REPO: 'o/r', PR: '78', SHA: 'a'.repeat(40) } }).fixable.length, 1, 'confirmed twice: auto-fix may act on it');
 
     // 5. Earlier summaries stay: what the last review confirmed and what auto-fix pushed are kept in the new summary,
-    // from ComedyAgent's own comments only.
+    // from Comedy Agent's own comments only.
     const firstSha = `c8d82c7${'0'.repeat(33)}`;
     const fixSha = `39e72e4${'1'.repeat(33)}`;
     const oldSummary = renderSummary({ sha: firstSha, files: [{ file: 'lib/routes/models.js' }], reviewers: [{ id: 'model' }], confirmed: [onceConfirmed, { ...onceConfirmed, path: 'public/modelsources.js', line: 12, title: 'Strata profiles fail silently' }] });
@@ -1638,7 +1638,7 @@ test('comedy-agent small-model second look: auto-fix acts only on claims confirm
     assert.match(kept, /^<details><summary>Earlier reviews on this pull request \(1\); auto-fix pushed 1 commit<\/summary>/);
     assert.match(kept, /- Commit `c8d82c7`: 2 confirmed: \*\*strataSeen\.at should be strataSeen\.info\*\* \(`lib\/routes\/models\.js:41`\); \*\*Strata profiles fail silently\*\* \(`public\/modelsources\.js:12`\)\./);
     assert.match(kept, /Auto-fix pushed `39e72e4`/);
-    assert.doesNotMatch(kept, /Fake|ddddddd|eeeeeee/, 'only ComedyAgent\'s own comments count');
+    assert.doesNotMatch(kept, /Fake|ddddddd|eeeeeee/, 'only Comedy Agent\'s own comments count');
     assert.doesNotMatch(kept, /sha=|This review is not complete/, 'nothing that lastReviewed() would read');
     assert.equal(earlierReviews([{ id: 1, user: bot, body: renderSummary({ sha: 'a'.repeat(40) }) }], { sha: 'a'.repeat(40) }), '', 'a rerun on the same commit with nothing before it keeps nothing');
     assert.equal(earlierReviews([]), '');
@@ -1686,7 +1686,7 @@ fs.writeFileSync(process.env.GH_STATE, JSON.stringify(s));
 
 // ------------------------------------------------------------------------------------------------ the workflow's script folder
 // PR #78 made strata.mjs import ../../lib/serverstart.js. The review workflow copies scripts/comedy-agent/ from main into
-// one folder, where that path leads nowhere, so ComedyAgent Review stopped in its input job on every pull request (#79).
+// one folder, where that path leads nowhere, so Comedy Agent review stopped in its input job on every pull request (#79).
 test('comedy-agent scripts load from the one folder the review workflow copies them into, with or without lib/serverstart.js', async () => {
   const tmp = mkTmp('ca-flat-');
   try {

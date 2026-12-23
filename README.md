@@ -7,7 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/en/tools.md"><img alt="Built-in tools: 116" src="https://img.shields.io/badge/built--in_tools-116-ED2553?style=flat-square"></a>
+  <a href="docs/en/tools.md"><img alt="Built-in tools: 117" src="https://img.shields.io/badge/built--in_tools-117-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -72,7 +72,7 @@ Teamwork is always on: helper subagents work at the same time, you can write you
 
 ### What it does
 
-- **Built-in tools**: [REA](docs/en/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/en/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP servers](docs/en/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), a [Browser tab](docs/en/tools.md#the-browser-tab-shared-with-the-ai) you share with the AI, [computer use](docs/en/tools.md#computer-use-the-ai-works-on-your-windows-desktop) and a [media studio](docs/en/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) for pictures, sounds, videos and 3D
+- **Built-in tools**: [REA](docs/en/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/en/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP servers](docs/en/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), a [Browser tab](docs/en/tools.md#the-browser-tab-shared-with-the-ai) you share with the AI, [background tasks](docs/en/tools.md#background-tasks-what-runs-and-ran-in-a-chat) every model can read again, [computer use](docs/en/tools.md#computer-use-the-ai-works-on-your-windows-desktop) and a [media studio](docs/en/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) for pictures, sounds, videos and 3D
 - **Hidden plugins** for every model: [built-in vision](docs/en/plugins.md#hidden-plugin-built-in-vision), [the color picker](docs/en/plugins.md#hidden-plugin-the-colour-picker), [video frames](docs/en/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [hearing](docs/en/plugins.md#hidden-plugin-hearing) and [wordplay and jokes](docs/en/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **Memory** in three parts, each with its own switch: [Saved Info, From Chats and Project Memory](docs/en/features.md#memory)
 - **Projects**: [Local, Git Worktree, SSH and WSL environments](docs/en/git.md#environments-local-git-worktree-ssh-and-wsl), [Git and GitHub](docs/en/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) with pull requests, issues, Actions and PR Watch, and [Obsidian notes](docs/en/features.md#obsidian-notes)

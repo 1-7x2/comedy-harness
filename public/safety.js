@@ -58,7 +58,7 @@ export function injectionSigns(text) {
 }
 const SOURCE = {
   web_fetch: 'a web page', web_interact: 'a web page', web_search: 'web search results', find_images: 'picture search results', user_browser: 'a page in the user\'s browser',
-  run_command: 'a command\'s output', manage_task: 'a program\'s output', read_file: 'a file', search_files: 'files in the folder', find_files: 'names of files in the folder',
+  run_command: 'a command\'s output', manage_task: 'a program\'s output', read_tasks: 'what an earlier command printed', read_file: 'a file', search_files: 'files in the folder', find_files: 'names of files in the folder',
   github_prs: 'GitHub', github_issues: 'GitHub', github_checks: 'GitHub', forge_prs: 'a code host', forge_issues: 'a code host',
 };
 export const resultSource = (name) => SOURCE[name] || (String(name).startsWith('mcp_') ? 'an MCP server' : String(name).startsWith('rea_') ? 'the program REA looked at' : 'a tool');

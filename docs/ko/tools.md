@@ -15,9 +15,9 @@
 
 # 내장 도구
 
-Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
+Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 백그라운드 작업, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 사진](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 사진](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -84,6 +84,18 @@ OpenCode의 브라우저 플러그인(MIT)과 Claude의 브라우저를 본뜬 �
 - **AI가 읽는 모든 페이지가 거기에도 보입니다**: 내 메시지에 들어 있는 링크(AI가 답하기 전에 열림)와 `web_fetch` 페이지는 채팅의 탭에 불러옵니다. 브라우저 버전(데스크톱 앱 없음)은 한 페이지짜리 보기를 유지합니다. 이 PC에 이미 있는 Edge(또는 Chrome)의 텍스트, 링크, 스크린숏이며, 임시 프로필로 헤드리스 실행하므로(`lib/shot.js`) 다운로드하는 것이 없습니다.
 - **"스크린숏 찍어 줘", "그 사이트 어떻게 생겼어"**(인도네시아어, 스페인어, 독일어, 프랑스어, 일본어, 중국어도 가능): 작은 모델은 도구를 거의 호출하지 않으므로 하네스가 직접 스크린숏을 찍으며, 이미지를 볼 수 있는 모델은 내 메시지와 함께 그림을 받습니다. 볼 수 없는 모델에게는 그렇다고 알려 주고, 아는 척하는 대신 페이지 텍스트로 답하게 합니다. AI가 요청하면 `action: "screenshot"`인 `web_interact`가 같은 일을 하며, 채팅에는 가장 최근 스크린숏만 남습니다.
 - CAPTCHA나 로봇 확인 뒤에 있는 페이지는 촬영하거나 우회하지 않습니다. AI가 그 페이지는 사람이 필요하다고 알려 줍니다.
+
+<a id="background-tasks-what-runs-and-ran-in-a-chat"></a>
+
+## 백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것
+
+사이드 창의 **터미널** 탭에는 **백그라운드 작업**과 **터미널**, 두 가지 보기가 있습니다(`public/taskspane.js`, `lib/tasks.js`, `lib/taskstore.js`). 백그라운드 작업은 AI가 실행하는 것이고, 터미널에는 직접 입력합니다.
+
+- **AI가 실행하는 것은 모두 목록에 있습니다**: 계속 도는 서버와 감시 프로그램은 물론, AI가 끝나기를 기다리는 명령도 들어갑니다. 저마다 무엇을 위한 것인지 알려 주는 제목과 걸린 시간이 있고, 실행 중에는 **중지**가 있습니다. AI가 기다리는 명령을 중지하면 그 명령만 끝나고, AI는 그 사실을 전해 듣고 계속합니다. **+ 명령 실행**으로 직접 시작할 수도 있습니다.
+- **하나를 클릭하면** 명령과 출력이 보이고, 실행 중에는 실시간으로 바뀝니다. **입력 보내기**로 글자를 보내고, **출력 복사**로 출력을 복사합니다.
+- **채팅과 함께 남습니다**. 다시 시작한 뒤에도 채팅마다 최신 300개가 데이터 폴더의 `tasks/`에 남습니다. `ask_secret`에 입력한 것은 그곳에 절대 적히지 않습니다. **지우기**는 종료된 것을 지우고, 설정 → 일반 → **저장소 및 트레이스…**의 정리는 오래된 것을 없애며, 완전히 삭제한 채팅의 것은 채팅과 함께 사라집니다.
+- **어떤 모델이든 다시 읽을 수 있습니다**. `read_tasks`로 이 채팅이나 다른 채팅의 목록, 검색 결과, 하나의 출력을 읽습니다. 보기만 하므로 모든 모드에서 쓸 수 있고 물어보지 않습니다. 이 PC의 모델이나 도구를 호출할 수 없는 모델은, 실행한 것에 대해 물으면("빌드 통과했어?") 실행한 내용을 질문과 함께 받습니다.
+- **`/tasks`**는 탭을 엽니다. 터미널과 IDE에는 탭이 없으므로 목록이 나옵니다: `/tasks id`는 하나의 출력을 보여 주고, `/tasks stop id`는 그것을 중지하며(터미널에서는 AI가 일하는 동안에도 됩니다), `/tasks clear`는 종료된 것을 지웁니다.
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 

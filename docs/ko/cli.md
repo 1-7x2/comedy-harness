@@ -27,9 +27,9 @@
 
 - 답변을 쓰는 대로 **스트리밍**하고(먼저 "Thinking… 1.2k tokens"가 나옵니다), **Ctrl+C로** 답변과 실행 중인 명령을 **멈춥니다**. 실행 중인 것이 없을 때 Ctrl+C를 두 번 누르면 종료됩니다.
 - **채팅은 앱과 같은 곳에 저장되므로**(`sessions/`) 앱의 사이드바에도 보이고, 어느 쪽에서든 이어서 할 수 있습니다. `comedy -c`는 폴더에서 가장 최근 채팅을 이어가고, `comedy --resume [id]`는 하나를 골라 이어가며, `comedy sessions`는 목록을 보여 주고, `/resume <id>`는 채팅을 전환합니다.
-- 앱과 **같은 규칙, 메모리, 사용자 지침, 권한 규칙, 훅, Sandbox, 체크포인트**를 쓰고, 앱의 도구도 그대로 씁니다: `manage_task`, `notebook_edit`, `create_artifact`, `create_skill`, `todo_write`, `ask_user`, `remember`, `search_chats`, `delegate_task`(도우미는 한 번에 하나씩 실행), 주사위, 동전 던지기, 계산기, Office 파일, Obsidian 노트.
+- 앱과 **같은 규칙, 메모리, 사용자 지침, 권한 규칙, 훅, Sandbox, 체크포인트**를 쓰고, 앱의 도구도 그대로 씁니다: `manage_task`, `read_tasks`, `notebook_edit`, `create_artifact`, `create_skill`, `todo_write`, `ask_user`, `remember`, `search_chats`, `delegate_task`(도우미는 한 번에 하나씩 실행), 주사위, 동전 던지기, 계산기, Office 파일, Obsidian 노트.
 - `comedy "why do the tests fail?"`는 질문하고 그 채팅에 남아 있습니다. `-p "<prompt>"`(또는 `run`)는 답하고 종료합니다. `echo "…" | comedy run -`은 파이프에서 프롬프트를 읽습니다. 스크립트용으로는 `--output-format json`(결과 객체 하나) 또는 `stream-json`(한 줄에 이벤트 하나)이 있고, 그 밖에 `--max-turns`, `--effort`, `--yes`(Turbo와 비슷하지만 다운로드는 여전히 물어봄), `--perm sandbox`, `--no-save`가 있습니다. 알 수 없는 옵션은 무시하지 않고 오류로 처리합니다.
-- 저장해 둔 슬래시 프롬프트는 REPL에서도 작동하며(`/review the parser`), `/effort`, `/rewind`, `/sessions`, `/context`, `/btw <question>`도 쓸 수 있습니다.
+- 저장해 둔 슬래시 프롬프트는 REPL에서도 작동하며(`/review the parser`), `/effort`, `/rewind`, `/sessions`, `/tasks`, `/context`, `/btw <question>`도 쓸 수 있습니다.
 - REPL의 새 기능: `/doctor`, `/env`, `/pr`, `/branch`, `/copy`, 그리고 가이드 명령 `/code-review`, `/security-review`, `/simplify`, `/verify`, `/init`, `/autofix-pr`, `/deep-research`. 셸에서는 `comedy doctor`, `comedy env [list|discover|test <name>]`, `comedy pr [list|status|<number>]`를 씁니다. GitHub, 환경, 미리 보기, 데스크톱 도구도 `run`과 REPL에서 작동합니다.
 - 셸에서 쓸 수 있는 명령이 더 있습니다: `comedy trust [list|status|session|restrict|revoke] [path]`(어느 폴더가 자체 설정을 불러올 수 있는지), `comedy ci-init`(이슈와 풀 리퀘스트에서 `/comedy`를 쓰기 위한 GitHub 워크플로), `comedy sessions --archived`.
 - 나만의 도우미 에이전트와 `isolation: "worktree"`는 CLI의 `delegate_task`에서도 작동합니다. `--title "<name>"`은 새 채팅의 이름을 정합니다.

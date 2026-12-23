@@ -1,4 +1,4 @@
-// Deterministic pre-checks for ComedyAgent's PR review: the part a machine can decide without a model. Each analyzer
+// Deterministic pre-checks for Comedy Agent's PR review: the part a machine can decide without a model. Each analyzer
 // reads the diff (and, where it needs surrounding code, the checked-out file) and returns findings shaped exactly like
 // the ones scripts/review/review.mjs posts, so the reviewer can merge them with Claude's own. The rules mirror
 // REVIEW.md / CLAUDE.md; a finding is only raised when the change clearly breaks one, never for pre-existing problems.

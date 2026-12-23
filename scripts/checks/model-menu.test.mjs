@@ -22,7 +22,7 @@ test('a context window is written with a capital K, M or B', () => {
   assert.equal(ctxText(1500000, (n) => n.toLocaleString('de')), '1,5M ctx', 'the number is written the language’s way');
 });
 
-test('nothing writes a small k before ctx any more, and ComedyAgent’s own list follows the same rule', () => {
+test('nothing writes a small k before ctx any more, and Comedy Agent’s own list follows the same rule', () => {
   const files = ['server.js', 'cli.js', 'scripts/comedy-agent/ui/client.js', ...['public', 'lib'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js')).map((f) => `${d}/${f}`))];
   for (const f of files) assert.doesNotMatch(read(f), /[}\d]k ctx/, f);
   const src = /  function fmtCtx\(n\) \{[\s\S]*?\n  \}/.exec(read('scripts/comedy-agent/ui/client.js'))[0]; const fmtCtx = new Function(`${src}\nreturn fmtCtx;`)();

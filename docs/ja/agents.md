@@ -88,7 +88,7 @@ You write small, focused tests with the project's own test runner. Run them befo
 
 すべてのツールとプレイブックをすべてのプロンプトに入れる代わりに、各 AI は、作業で必要になったときにそれらを調べます（OpenCode の、検索機能付きの部分的なツールカタログと、要約だけを保持する DeepSeek Harness のスキルカタログにならったものです）：
 
-- **日常のツールは読み込み済みです**：`list_dir`、`read_file`、`search_files`、`find_files`、`write_file`、`edit_file`、`run_command`、`todo_write`、`ask_user`、`find_tool`、`find_guide`、`web_search`、`web_fetch`。そのほか（`multi_edit`、`apply_patch`、`batch_tools`、`manage_task`、`package_app`、`create_artifact`、`web_interact`、`schedule_task`、`remember`…）は、プロンプトの 1 行に名前だけが挙げられています。
+- **日常のツールは読み込み済みです**：`list_dir`、`read_file`、`search_files`、`find_files`、`write_file`、`edit_file`、`run_command`、`todo_write`、`ask_user`、`find_tool`、`find_guide`、`web_search`、`web_fetch`。そのほか（`multi_edit`、`apply_patch`、`batch_tools`、`manage_task`、`read_tasks`、`package_app`、`create_artifact`、`web_interact`、`schedule_task`、`remember`…）は、プロンプトの 1 行に名前だけが挙げられています。
 - **`find_tool`** は、モデルがしたいこと（または正確な名前）でそれらを検索し、一致したものを、そのチャットの残りの間、読み込みます。名前で直接呼び出しても、それが読み込まれ、呼び出しが実行されます。ローカルモデルもこれらを使えるようになりました（以前は、まったく使えませんでした）。言葉を付けないと、すべてのツールをグループごとに一覧にします。内蔵のもの、REA、各 MCP サーバー（プラグインのものも）、各拡張機能が並び、今使えないものとその理由も示します。`all github`、または `all` とサーバー名で、1 つのグループと各ツールの役割を表示します。
 - **ツールリストは順序を保ちます。** 日常のツールが先頭で、そのあとに読み込まれた追加ツールが読み込んだ順に並びます。新しいものは末尾に入り、再び使ったものは位置を保ち、読み込み数が 8 を超えると、最も長く使われていないものが外れます。ツールリストはすべてのリクエストの先頭なので、ツールを読み込むたびに、モデル（とプロバイダーのプロンプトキャッシュ）がすべてを読み直さずに済みます（DeepSeek Harness の KV キャッシュのルールです）。ターミナル CLI も同じことをします。
 - **ユーザーの言葉が明らかに求めているツール**は、モデルが始まる前に読み込まれます（「バックグラウンドタスク」で `manage_task`、「インストーラー」で `package_app`、「パッチ」で `apply_patch`、「ページの…をクリック」で `web_interact`…）。小さなモデルは自分で探しに行くことがほとんどないからです。読み込まれた追加ツールには、いつ使うかを述べた 1 行が付きます。

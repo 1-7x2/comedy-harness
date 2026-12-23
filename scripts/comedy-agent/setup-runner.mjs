@@ -1,5 +1,5 @@
-// Cross-platform helper for inspecting ComedyAgent readiness and printing official GitHub self-hosted runner
-// & optional ComedyAgent[bot] GitHub App setup instructions (Windows, macOS, Linux). Never downloads anything on its own.
+// Cross-platform helper for inspecting Comedy Agent readiness and printing official GitHub self-hosted runner
+// & optional Comedy Agent GitHub App setup instructions (Windows, macOS, Linux). Never downloads anything on its own.
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -68,7 +68,7 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
         `   gh api -X POST repos/${repo}/actions/runners/registration-token --jq .token`,
         '2. Make a folder for the runner outside the repository, then download and check the newest actions-runner-win-x64 zip from GitHub’s runner page:',
         '   mkdir C:\\actions-runner; cd C:\\actions-runner',
-        '3. Set it up with the comedy-agent label, so only ComedyAgent’s jobs run on this PC:',
+        '3. Set it up with the comedy-agent label, so only Comedy Agent’s jobs run on this PC:',
         `   .\\config.cmd --url ${url} --token ${token} --labels comedy-agent --name comedy-agent-win`,
         '4. Install and start the Windows service with this command (update.bat does it too). It also writes COMEDY_AGENT_CONFIG into .env. To try the runner first, run .\\run.cmd instead.',
         '   npm run agent:service',
@@ -112,11 +112,11 @@ export function runnerGuide({ repo = 'OWNER/REPO', platform = process.platform, 
 
 export function githubAppGuide({ repo = 'OWNER/REPO' } = {}) {
   return {
-    title: 'ComedyAgent[bot] GitHub App by Hand',
-    summary: 'The easy way is Create GitHub App above (or npm run agent:create-app): it makes ComedyAgent[bot] from a GitHub App manifest and saves the secrets COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY. By hand it goes like this:',
+    title: 'Comedy Agent GitHub App by Hand',
+    summary: 'The easy way is Create GitHub App above (or npm run agent:create-app): it makes comedy-agent[bot] from a GitHub App manifest and saves the secrets COMEDY_AGENT_APP_ID and COMEDY_AGENT_PRIVATE_KEY. By hand it goes like this:',
     steps: [
       '1. Open https://github.com/settings/apps/new',
-      '2. GitHub App name: ComedyAgent. If someone has it already, pick another one, like ComedyAgent-1-7x2: GitHub adds [bot] to it by itself.',
+      '2. GitHub App name: Comedy Agent. If someone has it already, pick another one, like Comedy Agent 1-7x2. GitHub makes the bot’s name from it by itself: comedy-agent[bot].',
       `3. Homepage URL: https://github.com/${repo}. Turn off Webhook → Active.`,
       '4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).',
       `5. Click Create GitHub App, write down the App ID, make a private key (.pem), and install the app on ${repo} only.`,

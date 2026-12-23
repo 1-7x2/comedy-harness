@@ -92,7 +92,7 @@ export const COMMANDS = [
   { c: '/folder', g: 'files', in: 'at', d: 'Change the working folder', next: 'a folder', find: 'directory project open cd' },
   { c: '/add-dir', g: 'files', in: 'at', d: 'Let this chat work in another folder too: /add-dir [path]', next: 'a folder', find: 'directory' },
   { c: '/attach', g: 'files', in: 't', d: 'Attach a file to your next message: /attach <file> (/attach clear takes them away)', next: 'a file', find: 'picture image pdf upload' },
-  { c: '/browser', g: 'files', in: 'a', d: 'Open Interactive Browser pane or navigate URL', next: 'an address, or words to search for', find: 'web page internet' },
+  { c: '/browser', g: 'files', in: 'a', d: 'Open the browser pane, or go to an address', next: 'an address, or words to search for', find: 'web page internet' },
   { c: '/fetch', g: 'files', in: 't', d: 'Read a web page: /fetch <address>', next: 'an address', need: true, find: 'web internet browser url' },
   { c: '/click', g: 'files', in: 't', d: 'Open a link of the page you read last: /click <number or text>', next: 'a number or text', need: true, find: 'web link' },
   { c: '/terminal', g: 'files', in: 'a', d: 'Open a terminal in the working folder (Terms tab)', find: 'shell command console' },
@@ -111,12 +111,13 @@ export const COMMANDS = [
 
   // Works by itself
   { c: '/bg', g: 'auto', in: 'at', d: 'Hand a task to a background agent: it works on its own (see the Agents tab)', t: 'Hand a task to a background agent: it works on its own (comedy agents lists them)', next: 'the task', need: true, find: 'background helper parallel' },
+  { c: '/tasks', g: 'auto', in: 'ati', d: 'What runs and ran in this chat, and what it printed (Terms tab)', t: 'What runs and ran in this chat, and what it printed', nextT: 'an id, stop <id> or clear', find: 'background commands processes output log running bash jobs stop' },
   { c: '/loop', g: 'auto', in: 'at', d: 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]', next: '5m and what to do', find: 'every again timer' },
   { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', t: 'Manage automations: /schedule [on|off|run|delete <id>]', find: 'cron daily every timer' },
   { c: '/workflow', g: 'auto', in: 'ati', d: 'Run a saved workflow: /workflow name (no name: list them)', next: 'a workflow’s name', find: 'script steps' },
 
   // App and terminal
-  { c: '/projects', g: 'app', in: 'at', d: 'Add or manage Project workspaces', find: 'folders' },
+  { c: '/projects', g: 'app', in: 'at', d: 'Add or manage projects', find: 'folders' },
   { c: '/tools', g: 'app', in: 'at', d: 'Every tool the AI has in this chat, and which it can’t use here', next: 'a word to look for', find: 'abilities functions mcp rea list' },
   { c: '/skills', g: 'app', in: 'at', d: 'Every skill and command you can use', find: 'prompts playbooks guides commands' },
   { c: '/customizations', g: 'app', in: 'a', d: 'Open Customizations (Skills, Rules, REA, MCP)', find: 'settings plugins' },

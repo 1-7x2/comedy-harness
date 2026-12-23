@@ -34,7 +34,7 @@ export function createToolsWindow({
     if (state.current && state.current.mode !== 'chat') await ensureMcp(state.current).catch(() => {});
     const { s, model, sources } = toolsNow();
     const off = sources.reduce((n, x) => n + x.parts.reduce((k, p) => k + p.tools.filter((t) => t.why).length, 0), 0);
-    const search = esc(T('Search Tools by Name or by What They Do'));
+    const search = esc(T('Search tools by name or by what they do'));
     openModal(`<h2>${esc(model ? T('Tools ({0})', num(toolTotal(sources))) : T('Tools'))}</h2>
     ${model ? `<p class="sub">${T('What {0} can use in this chat, in {1}. “Ready” tools go with every message; the others load by themselves when the AI needs them.', `<b class="notranslate">${esc(model.name)}</b>`, `<b>${esc(T(MODES[s.mode]?.label || s.mode))}</b>`)}${off ? ` ${esc(many(off, '1 more isn’t available here: it is gray, with the reason.', '{0} more aren’t available here: they are gray, with the reason.'))}` : ''}</p>
     <div class="field"><input type="text" id="tv-q" value="${esc(query)}" placeholder="${search}" aria-label="${search}" spellcheck="false"></div>

@@ -15,9 +15,9 @@
 
 # 内置工具
 
-Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
+Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [电脑操控：AI 在你的 Windows 桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的 Windows 桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -84,6 +84,18 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **AI 读取的每个页面也会显示在那里**：你消息中的链接（在 AI 回答之前打开）和 `web_fetch` 的页面都会在聊天的标签页中加载。浏览器版（没有桌面应用）保持单页视图：文本、链接和来自这台电脑上已有的 Edge（或 Chrome）的截图，无头模式，使用一次性的配置文件（`lib/shot.js`），所以不会下载任何东西。
 - **“Take a screenshot”“what does the site look like”**（印尼语、西班牙语、德语、法语、日语和中文也一样）：框架会自己截图，因为小型模型很少会调用这个工具，能看图的模型会随你的消息得到这张图片。看不了图的模型会被告知这一点，并根据页面文本回答，而不是假装能看。当 AI 要求截图时，`action: "screenshot"` 的 `web_interact` 也是这样做的；一个聊天中只保留最新的一张截图。
 - 有验证码或机器人检查的页面不会被拍照，也不会被绕过：AI 会告诉你这个页面需要真人来处理。
+
+<a id="background-tasks-what-runs-and-ran-in-a-chat"></a>
+
+## 后台任务：聊天中正在运行和以前运行过的内容
+
+侧面板中的 **终端** 标签页有两个视图：**后台任务** 和 **终端**（`public/taskspane.js`、`lib/tasks.js`、`lib/taskstore.js`）。后台任务是 AI 运行的内容；在终端里，由你自己输入。
+
+- **AI 运行的一切都在列表中**：持续运行的服务器和监视程序，以及它等待结束的每条命令。每一项都有说明用途的标题和所用时间，运行期间还有 **停止**。停止 AI 正在等待的命令，只会结束这条命令：AI 会得到通知并继续工作。用 **+ 运行命令** 可以自己启动一个。
+- **点击某一项** 查看它的命令和输出，运行期间实时更新。**发送输入** 把文字传给它，**复制输出** 复制它的输出。
+- **它们随聊天保存**，重新启动后也在：每个聊天最新的 300 项，存放在数据文件夹的 `tasks/` 中。你为 `ask_secret` 输入的内容绝不会写在那里。**清除** 删除已结束的任务，设置 → 通用 → **存储与追踪…** 中的清理会移除旧的，而永久删除的聊天会连同它的任务一起消失。
+- **每个模型都能再次读取它们**，用 `read_tasks`：列表、搜索，或其中一项的输出，可以是这个聊天，也可以是其他聊天。它在每种模式下都可用，而且从不询问，因为它只是查看。这台电脑上的模型，或无法调用工具的模型，会在你问起时（“构建通过了吗？”）随你的问题一起收到运行过的内容。
+- **`/tasks`** 打开这个标签页。终端和 IDE 没有标签页，所以在那里会显示列表：`/tasks id` 显示其中一项的输出，`/tasks stop id` 停止它（在终端中，AI 工作时也可以），`/tasks clear` 清除已结束的任务。
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 

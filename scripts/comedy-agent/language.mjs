@@ -1,8 +1,8 @@
-// The language of the ComedyAgent app (roadmap item 86): the same 10 languages as Comedy Harness, with the same
+// The language of the Comedy Agent app (roadmap item 86): the same 10 languages as Comedy Harness, with the same
 // translator (public/i18n.js) and the same dictionaries (public/i18n/<code>.json, built from scripts/i18n/*.txt).
 // Its page loads them from this app's own server (app.mjs serves the translator's files and nothing else of public/).
 //
-// Which language: the one picked in ComedyAgent's Settings; else Comedy Harness's own (its settings.json, wherever the
+// Which language: the one picked in Comedy Agent's Settings; else Comedy Harness's own (its settings.json, wherever the
 // desktop app, the browser version or COMEDY_DATA keeps it); else the language of this PC; else English.
 import fs from 'node:fs';
 import os from 'node:os';

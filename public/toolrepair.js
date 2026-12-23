@@ -11,6 +11,7 @@ import { wantsPictures } from './webpics.js';
 import { undoAsked } from './undo.js';
 import { realCall } from './toolchoice.js';
 import { asksAboutMemory } from './memorykinds.js';
+import { asksAboutTasks } from './pasttasks.js';
 
 // Other harnesses' tool names -> Comedy Harness's tools.
 export const TOOL_ALIASES = {
@@ -44,7 +45,8 @@ export const TOOL_ALIASES = {
   list_mcp_resources: 'mcp_resources', read_mcp_resource: 'mcp_resources', list_mcp_resources_tool: 'mcp_resources', read_mcp_resource_tool: 'mcp_resources',
   send_user_file: 'present_files', senduserfile: 'present_files',
   push_notification: 'push_notification', pushnotification: 'push_notification',
-  kill_shell: 'manage_task', kill_bash: 'manage_task', task_stop: 'manage_task', task_output: 'manage_task',
+  kill_shell: 'manage_task', kill_bash: 'manage_task', task_stop: 'manage_task',
+  task_output: 'read_tasks', bash_output: 'read_tasks', shell_output: 'read_tasks', command_output: 'read_tasks', get_task_output: 'read_tasks', read_task: 'read_tasks', list_tasks: 'read_tasks', background_tasks: 'read_tasks', task_history: 'read_tasks', command_history: 'read_tasks',
   github_pr: 'github_prs', pull_request: 'github_prs', pull_requests: 'github_prs',
   github_issue: 'github_issues', github_ci: 'github_checks', github_actions: 'github_checks',
   watch_pr: 'github_watch_pr', watch_pull_request: 'github_watch_pr',
@@ -78,6 +80,7 @@ export const ARG_ALIASES = {
   name: 'query', skill: 'query', topic: 'query', tool: 'query', keywords: 'query',
   src: 'path', source_path: 'path', from: 'path', old_path: 'path', destination: 'to', dest: 'to', destination_path: 'to', target_path: 'to', new_path: 'to', dst: 'to',
   working_directory: 'cwd', workdir: 'cwd', working_dir: 'cwd', timeout: 'timeout_seconds', timeout_s: 'timeout_seconds', old_name: 'symbol', newName: 'new_name', db_path: 'path', database: 'path', statement: 'sql',
+  taskId: 'task_id', bash_id: 'task_id', shell_id: 'task_id', id: 'task_id',
   startLine: 'start_line', line_start: 'start_line', from_line: 'start_line',
   endLine: 'end_line', line_end: 'end_line', to_line: 'end_line',
 };
@@ -188,7 +191,7 @@ export const TAKES_TOO = {
   roll_dice: ['expression'], calculate: ['expressions', 'question'], look_at_image: ['findText'], pick_color: ['findText'], create_presentation: ['filename'], create_document: ['filename'], create_spreadsheet: ['filename'],
   github_prs: ['branch', 'commit_title', 'commit_message', 'comments', 'side'], github_issues: ['limit', 'assignees'], github_checks: ['status', 'limit', 'inputs'], github_repos: ['limit'], forge_prs: ['branch', 'commit_title', 'commit_message'], forge_issues: ['limit'], forge_checks: ['status', 'limit'], forge_repos: ['limit'],
   manage_environment: ['internet_policy', 'default_permission', 'new_name', 'archived', 'path'], preview_stop: ['serverId'], preview_logs: ['serverId'], preview_resize: ['mobile', 'reset'], preview_fill: ['target', 'text'], preview_eval: ['code', 'expression'],
-  read_terminal: ['id'], open_application: ['path', 'app', 'name', 'application'], present_files: ['path'], push_notification: ['message'], find_guide: ['name'],
+  read_terminal: ['id'], read_tasks: ['query'], open_application: ['path', 'app', 'name', 'application'], present_files: ['path'], push_notification: ['message'], find_guide: ['name'],
   // The editing tools of public/filetools.js know other spellings of theirs (callFiles).
   move_file: ['destination', 'new_path'], copy_file: ['destination', 'new_path'], edit_document: ['edits', 'change'], create_pdf: ['file', 'url'], edit_image: ['image'], edit_media: ['sources', 'files'],
 };
@@ -341,6 +344,7 @@ export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\
 export const DRAW_WORDS = /\b(draw|paint|sketch|illustrate)\s+(me\s+|us\s+)?(an?\s+|the\s+|some\s+|my\s+)?(?!(diagram|chart|graph|flowchart|table|line|border|box|attention|conclusion|blood|card|lot|straw|breath|near|back|up|out|on|from|upon)s?\b)[a-z]{3,}/i;
 export const TOOL_TRIGGERS = [
   ['manage_task', /\b(background (task|process|job)s?|in the background|long[- ]running|keep (it|them) running|watch mode|daemon)\b/i],
+  ['read_tasks', { test: asksAboutTasks }], // "what did the build print?", "the earlier commands" (public/pasttasks.js, in every app language)
   ['sleep_timer', /\b(wait|timer|sleep)\b/i], // "wait for the build", "set a timer", "go to sleep while it runs"
   ['apply_patch', /\b(patch|unified diff|\.diff|\.patch)\b/i],
   ['multi_edit', /\b(rename|replace)\b[^.!?\n]{0,40}\b(everywhere|every (place|occurrence)|all (places|occurrences|uses))\b/i],
@@ -593,7 +597,8 @@ export function rescueTextCalls(content, defs, later = [], newId = () => `t${Dat
 
 // OpenCode's "doom loop" guard: the same call failing twice in a row will fail a third time. key() names a call;
 // the harness keeps the last failure and answers an identical retry with this instead of running it again.
-export const callKey = (tc) => `${tc.name}:${JSON.stringify(tc.args || {})}`;
+// (description: the words a command is listed under. The same command under other words is the same call.)
+export const callKey = (tc) => `${tc.name}:${JSON.stringify(['run_command', 'manage_task'].includes(tc.name) && tc.args?.description !== undefined ? { ...tc.args, description: undefined } : tc.args || {})}`;
 export const repeatNote = (failure) => `SYSTEM: You called the identical command with identical arguments that previously failed. You must change your strategy or inspect the files first. It was not run again. The earlier error: ${String(failure).replace(/\s+/g, ' ').slice(0, 300)}`;
 // The same attempt in other words: the same old_string in the same file, the same command, the same path.
 // Two failures of one of these and the third is stopped, even when other arguments changed.

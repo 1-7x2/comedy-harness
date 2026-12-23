@@ -40,6 +40,8 @@ talk 228 371 499 686 767 1389 1454 1455 1726 1727 1730 1760 1782 1977 2023 2024 
 talk 617 662 1466 1504 1672 1674 1675 2016 2054 2056 2088 2484 2620 2766 2778 2787 2856 2909 2912 3088 3149 3151 3412 3603 3715
 # buttons longer than six words
 label 325 4125
+# a state that begins like talk ("No Key" beside a provider)
+label 4773
 talk 1242
 talk 4362
 # the second half of "Installing Obsidian with winget …"
@@ -50,16 +52,18 @@ talk 4535
 talk 4542 4543 4544 4545 4547
 
 # typed: it shows what to type, so a program’s name stays as it is typed ("ollama pull")
-typed 700 831 3607 4238
+typed 700 831 3607 3815 4238
+# theirs: it names another program’s buttons, written the way that program writes them (Obsidian’s “New folder”, GitHub’s pages)
+theirs 2459 2460 3835 3836 4869 4870 4925
 # free: a joke, a line for fun, or what you say to the AI: it may speak another way than the rest of the app
 free 61 63 66 75 76 77 78 79 80 81 82 134 251 252 253 403 404 415 943 1544 1841 1845 1846 1847 1849 2173
 free 3451 3504 3506 3528 3529 3584 3585 3586 3591 3592 3594 3596 3597 3598 3599 3601 3602 4237
-# The ComedyAgent app (roadmap item 86): its notices and states
-talk 4592 4652 4654 4655 4656 4662 4681 4719 4720 4724 4725 4726 4727 4733 4735 4736 4739 4740 4741 4742 4743 4751 4755 4763 4771 4776 4798 4802 4803 4807 4808 4819 4821 4825 4852 4657 4745
+# The Comedy Agent app (roadmap item 86): its notices and states
+talk 4592 4654 4655 4656 4662 4681 4719 4720 4724 4725 4726 4727 4733 4735 4736 4739 4740 4741 4742 4743 4751 4755 4763 4771 4776 4798 4802 4803 4807 4808 4819 4821 4825 4852 4657 4745
 typed 4829
 # The terminal commands added in roadmap round 5 (their descriptions talk)
 talk 4873 4874 4875 4876 4877
-# The two GitHub App pages of ComedyAgent (roadmap item 100): short texts that talk
+# The two GitHub App pages of Comedy Agent (roadmap item 100): short texts that talk
 talk 4892 4893 4895 4896 4903 4906
 # Block Cascade while a reply is written, what was read before starting, and the new chess ratings
 talk 4917 4918 4919 4925 4929 4930 4936
@@ -69,3 +73,7 @@ talk 4976
 talk 4989 4993 4994
 # Memory, importing a chat and the row for the tools: what happened, and what explains
 talk 5045 5062 5100 5101 5106 5107 5108 5109 5110 5115 5051 5077
+# The task list: how one ended, and what the harness looked through
+talk 5143 5150
+# Texts that explain, found when the check learned to see sentences written like names (2026-12-23): what a box takes, what a switch does, why a button is off
+talk 697 762 2694 3882 4140 4278 4567 4603

@@ -1,4 +1,4 @@
-// Auto-fix that is turned off stays off (2026-12-18, seen on PR #105): the switch in the ComedyAgent app was saved and
+// Auto-fix that is turned off stays off (2026-12-18, seen on PR #105): the switch in the Comedy Agent app was saved and
 // shown, and nothing read it; the label "no auto-fix" was read once, at the start, so one added while a fix was running
 // came too late. And its comment there ("This appears to be the start of a new conversation"): the last question to the
 // model was longer than its context, so the server cut off the front, where the task is.
@@ -85,7 +85,7 @@ test('turned off while it works: it stops, undoes its change, pushes nothing and
   untouched(late, /got the label No Auto-Fix/); assert.equal(late.turn, on.turn); assert.equal(late.looks, 2);
 
   let asked = 0;
-  untouched(await fixWith({ switchedOff: () => ++asked >= 2, lookEveryMs: 1e9 }), /switched off in the ComedyAgent app\. Nothing was pushed\./);
+  untouched(await fixWith({ switchedOff: () => ++asked >= 2, lookEveryMs: 1e9 }), /switched off in the Comedy Agent app\. Nothing was pushed\./);
   untouched(await fixWith({ labels: (n) => { if (n >= 2) throw new Error('HTTP 502'); return []; }, lookEveryMs: 1e9 }), /labels couldn't be read before the push: HTTP 502/);
   const hiccup = await fixWith({ labels: (n) => { if (n === 1) throw new Error('HTTP 502'); return []; }, lookEveryMs: 1e9 });
   assert.equal(hiccup.r.pushed, true, 'one failed look in the middle stops nothing');

@@ -7,7 +7,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Estado de la compilación" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/es/tools.md"><img alt="Herramientas integradas: 116" src="https://img.shields.io/badge/built--in_tools-116-ED2553?style=flat-square"></a>
+  <a href="docs/es/tools.md"><img alt="Herramientas integradas: 117" src="https://img.shields.io/badge/built--in_tools-117-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -72,7 +72,7 @@ El trabajo en equipo siempre está activo: los subagentes ayudantes trabajan al 
 
 ### Qué hace
 
-- **Herramientas integradas**: [REA](docs/es/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/es/tools.md#codegraph-built-in-a-map-of-the-projects-code), [servidores MCP](docs/es/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), una [pestaña Navegador](docs/es/tools.md#the-browser-tab-shared-with-the-ai) que compartes con la IA, [uso del ordenador](docs/es/tools.md#computer-use-the-ai-works-on-your-windows-desktop) y un [estudio multimedia](docs/es/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) para imágenes, sonidos, videos y 3D
+- **Herramientas integradas**: [REA](docs/es/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/es/tools.md#codegraph-built-in-a-map-of-the-projects-code), [servidores MCP](docs/es/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), una [pestaña Navegador](docs/es/tools.md#the-browser-tab-shared-with-the-ai) que compartes con la IA, [tareas en segundo plano](docs/es/tools.md#background-tasks-what-runs-and-ran-in-a-chat) que cualquier modelo puede volver a leer, [uso del ordenador](docs/es/tools.md#computer-use-the-ai-works-on-your-windows-desktop) y un [estudio multimedia](docs/es/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) para imágenes, sonidos, videos y 3D
 - **Plugins ocultos** para todos los modelos: [visión integrada](docs/es/plugins.md#hidden-plugin-built-in-vision), [el selector de color](docs/es/plugins.md#hidden-plugin-the-colour-picker), [fotogramas de video](docs/es/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [oído](docs/es/plugins.md#hidden-plugin-hearing) y [juegos de palabras y chistes](docs/es/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **Memoria** en tres partes, cada una con su interruptor: [Información Guardada, De los Chats y Memoria del Proyecto](docs/es/features.md#memory)
 - **Proyectos**: [entornos Local, Git Worktree, SSH y WSL](docs/es/git.md#environments-local-git-worktree-ssh-and-wsl), [Git y GitHub](docs/es/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) con pull requests, incidencias, Actions y seguimiento de PR, y [notas de Obsidian](docs/es/features.md#obsidian-notes)

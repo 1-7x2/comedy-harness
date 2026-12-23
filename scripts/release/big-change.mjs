@@ -14,7 +14,7 @@
 //   * more than 15 app-code files. A wide change is risky even when each file barely moves; the big pull requests touch
 //     19-38 app-code files, the small ones 4-14.
 // App code is what ships and runs: server.js, cli.js, lib/, electron/, public/ (minus public/i18n/) and rust/*.rs. Tests, docs,
-// translations, ComedyAgent and workflow files are not app code, so a docs-only, translation-only, ComedyAgent-only or
+// translations, Comedy Agent and workflow files are not app code, so a docs-only, translation-only, Comedy Agent-only or
 // one-small-fix pull request trips none of the rules and keeps skipping the slow job.
 import fs from 'node:fs';
 import path from 'node:path';

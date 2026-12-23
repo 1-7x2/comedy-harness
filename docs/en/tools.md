@@ -15,9 +15,9 @@
 
 # Built-in tools
 
-The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, computer use, the media studio, dev-server previews, language servers, web search and RTK.
+The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, background tasks, computer use, the media studio, dev-server previews, language servers, web search and RTK.
 
-**On this page:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Computer use: the AI works on your Windows desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Files, documents and data](#files-documents-and-data) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Web search: more providers](#web-search-more-providers) · [Replies with interface and web pictures](#replies-with-interface-and-web-pictures) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
+**On this page:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Background tasks: what runs and ran in a chat](#background-tasks-what-runs-and-ran-in-a-chat) · [Computer use: the AI works on your Windows desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Files, documents and data](#files-documents-and-data) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Web search: more providers](#web-search-more-providers) · [Replies with interface and web pictures](#replies-with-interface-and-web-pictures) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -84,6 +84,18 @@ Approach after OpenCode's browser plugin (MIT) and Claude's browser: one browser
 - **Every page the AI reads shows there too**: links in your message (opened before the AI answers) and `web_fetch` pages load in the chat's tab. The browser version (no desktop app) keeps the one-page view: text, links and a screenshot from the Edge (or Chrome) already on this PC, headless with a throwaway profile (`lib/shot.js`), so nothing is downloaded.
 - **"Take a screenshot", "what does the site look like"** (also in Indonesian, Spanish, German, French, Japanese and Chinese): the harness takes the screenshot itself, since small models seldom call the tool, and a model that can see images gets the picture with your message. A model that can't is told so, and answers from the page text instead of pretending. `web_interact` with `action: "screenshot"` does the same when an AI asks for one; only the newest screenshot is kept in a chat.
 - Pages behind a CAPTCHA or robot check are not photographed or worked around: the AI tells you the page needs a person.
+
+<a id="background-tasks-what-runs-and-ran-in-a-chat"></a>
+
+## Background tasks: what runs and ran in a chat
+
+The **Terms** tab in the side pane has two views, **Background Tasks** and **Terminals** (`public/taskspane.js`, `lib/tasks.js`, `lib/taskstore.js`). Background tasks are what the AI runs; in a terminal you type yourself.
+
+- **Everything the AI runs is on the list**: servers and watchers that keep running, and every command it waits for. Each one has a title that says what it is for, its time, and **Stop** while it runs. Stopping a command the AI waits for ends only that command: the AI is told and goes on. **+ Run Command** starts one yourself.
+- **Click one** to see its command and what it printed, live while it runs. **Send Input** types into it, **Copy Output** copies what it printed.
+- **They stay with the chat**, also after a restart: the newest 300 of each chat, in `tasks/` in the data folder. What you typed for `ask_secret` is never written there. **Clear** deletes the finished ones, the clean-up in Settings → General → **Storage & Traces…** takes old ones away, and a chat you delete for good takes its own along.
+- **Every model can read them again** with `read_tasks`: the list, a search, or what one of them printed, in this chat or another one. It works in every mode and never asks, because it only looks. A model on this PC, or one that can't call tools, gets what ran together with your question when you ask about it ("did the build pass?").
+- **`/tasks`** opens the tab. The terminal and IDEs have no tab, so there it prints the list: `/tasks id` shows what one printed, `/tasks stop id` stops it (in the terminal also while the AI is working), and `/tasks clear` clears the finished ones.
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 

@@ -1,4 +1,4 @@
-// Cross-platform self-hosted runner service installer & status helper for ComedyAgent.
+// Cross-platform self-hosted runner service installer & status helper for Comedy Agent.
 //   Windows: registers C:\actions-runner\bin\RunnerService.exe as a Windows Service (with automatic COMEDY_AGENT_CONFIG
 //            sync in .env so LocalSystem reads the user's Model Switcher config, plus UAC elevation when needed and a
 //            non-admin Scheduled Task fallback if UAC is declined). Called automatically by update.bat (--auto).
@@ -158,6 +158,11 @@ function isWindowsAdmin(exec = defaultExec) {
   }
 }
 
+// The runner's task at sign-in, for when it isn't a Windows service, and what it was called until 2026-12-23 (still found,
+// and taken away when the new one is made: two of them would start the same runner twice).
+const RUNNER_TASK = 'Comedy Agent Runner';
+const OLD_RUNNER_TASK = 'ComedyAgentRunner';
+
 export function getWindowsServiceInfo({ serviceName, runnerDir, exec = defaultExec } = {}) {
   const safeName = String(serviceName || '').replace(/['\u2018-\u201b]/g, '$&$&');
   const ps = [
@@ -175,7 +180,7 @@ export function getWindowsServiceInfo({ serviceName, runnerDir, exec = defaultEx
   try {
     const rawTask = exec('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-Command',
-      "$t = Get-ScheduledTask -TaskName 'ComedyAgentRunner' -ErrorAction SilentlyContinue; if ($t) { [pscustomobject]@{ exists=$true; state=$t.State.ToString() } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state='' } | ConvertTo-Json -Compress }",
+      `$t = '${RUNNER_TASK}','${OLD_RUNNER_TASK}' | ForEach-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue } | Select-Object -First 1; if ($t) { [pscustomobject]@{ exists=$true; state=$t.State.ToString() } | ConvertTo-Json -Compress } else { [pscustomobject]@{ exists=$false; state='' } | ConvertTo-Json -Compress }`,
     ]).trim();
     if (rawTask) scheduledTask = JSON.parse(rawTask);
   } catch { /* ignore */ }
@@ -285,7 +290,7 @@ export function buildWindowsServiceInstallScript({ serviceName, displayName, run
     "Set-Content -Path $dotService -Value $svcName -Encoding ASCII -NoNewline",
     "$existing = Get-Service -Name $svcName -ErrorAction SilentlyContinue",
     "if (-not $existing) {",
-    "  New-Service -Name $svcName -BinaryPathName \"`\"$binPath`\"\" -DisplayName $displayName -Description 'Runs the ComedyAgent jobs of GitHub Actions on this PC' -StartupType Automatic | Out-Null",
+    "  New-Service -Name $svcName -BinaryPathName \"`\"$binPath`\"\" -DisplayName $displayName -Description 'Runs the Comedy Agent jobs of GitHub Actions on this PC' -StartupType Automatic | Out-Null",
     "  & sc.exe config $svcName start= delayed-auto | Out-Null",
     "  & sc.exe failure $svcName reset= 86400 actions= restart/5000/restart/15000/restart/30000 | Out-Null",
     "} else {",
@@ -308,9 +313,10 @@ function installWindowsScheduledTaskFallback({ runnerDir, exec = defaultExec }) 
     const safeRun = runCmd.replace(/['\u2018-\u201b]/g, '$&$&');
     exec('schtasks.exe', [
       '/Create', '/F', '/SC', 'ONLOGON',
-      '/TN', 'ComedyAgentRunner',
+      '/TN', RUNNER_TASK,
       '/TR', `powershell.exe -WindowStyle Hidden -NoProfile -Command "& '${safeRun}'"`,
     ]);
+    try { exec('schtasks.exe', ['/Delete', '/F', '/TN', OLD_RUNNER_TASK]); } catch { /* there was none */ }
     return { ok: true, mode: 'scheduled-task' };
   } catch (err) {
     return { ok: false, error: String(err?.stderr || err?.message || err).trim() };
@@ -322,11 +328,11 @@ function syncStrataForService({ configPath, platform, env, homeDir, dryRun, exec
   if (!conf.strataUrl || (conf.strataAutoStart === false && conf.strataStartOnBoot === false)) {
     return { ok: true, skipped: true, reason: 'Strata auto-start is disabled in config.' };
   }
-  // No role uses a Strata model: nothing should start Strata at sign-in for ComedyAgent, so a task an earlier install
+  // No role uses a Strata model: nothing should start Strata at sign-in for Comedy Agent, so a task an earlier install
   // made is taken away (picking a Strata model in the app makes it again).
   if (!strataMayBeUsed(conf)) {
     if (!dryRun) { try { removeStrataBackgroundService({ platform, env, exec, homeDir }); } catch { /* already absent */ } }
-    return { ok: true, skipped: true, reason: 'No ComedyAgent role uses a Strata model.' };
+    return { ok: true, skipped: true, reason: 'No Comedy Agent role uses a Strata model.' };
   }
   const res = installStrataBackgroundServiceSync(conf, { env, platform, exec, homeDir, dryRun });
   if (res.ok && !dryRun && res.profile && res.profile !== conf.strataProfile) {
@@ -503,7 +509,7 @@ export function installService({
         error: why,
         message: appendStrataNote(
           fallback.ok
-            ? `Windows Service elevation was skipped; registered logon Scheduled Task "ComedyAgentRunner" instead (re-run as Administrator for a full Windows Service).`
+            ? `Windows Service elevation was skipped; registered logon Scheduled Task "${RUNNER_TASK}" instead (re-run as Administrator for a full Windows Service).`
             : `Could not install Windows Service ${svcName}: ${why}`,
           strata,
         ),

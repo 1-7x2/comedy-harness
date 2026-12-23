@@ -1,5 +1,5 @@
 // Consistent human-readable names across provider chips, CLI badges/banners, artifact & forge badges,
-// ComedyAgent capability badges, and style checks (scripts/i18n/text-rules.md).
+// Comedy Agent capability badges, and style checks (scripts/i18n/text-rules.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -102,7 +102,7 @@ test('CLI renderStatusBar and display helpers use consistent Title Case labels',
   assert.match(barInsert, /\[Vim: Insert\]/);
 });
 
-test('app UI chips, badges, dropdowns, and ComedyAgent capability badges never show raw lowercase IDs', () => {
+test('app UI chips, badges, dropdowns, and Comedy Agent capability badges never show raw lowercase IDs', () => {
   const app = read('public/app.js');
   assert.doesNotMatch(app, /class="chip"[^>]*>[^<]*esc\(m\.provider\)/, 'home chip must show provider display name, not raw m.provider');
   assert.doesNotMatch(app, /<span class="cust-badge">\$\{esc\(a\.type\)\}<\/span>/, 'artifact badge must format a.type');
@@ -123,7 +123,7 @@ test('app UI chips, badges, dropdowns, and ComedyAgent capability badges never s
     assert.deepEqual(bad, [], `public/${f}: lowercase badge/chip text found`);
   }
 
-  // ComedyAgent capability badges use tl(cap) instead of raw lowercase cap.
+  // Comedy Agent capability badges use tl(cap) instead of raw lowercase cap.
   const caClient = read('scripts/comedy-agent/ui/client.js');
   assert.match(caClient, /b\.className = 'badge cap';\s*b\.textContent = tl\(cap\);/);
 });

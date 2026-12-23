@@ -88,7 +88,7 @@ You write small, focused tests with the project's own test runner. Run them befo
 
 모든 프롬프트에 모든 도구와 지침서를 넣는 대신, AI는 작업에 필요할 때 찾아봅니다(OpenCode의 검색 기능이 있는 부분 도구 카탈로그, 그리고 요약만 담은 DeepSeek Harness의 스킬 카탈로그를 본뜸):
 
-- **일상적인 도구는 불러와 있습니다**: `list_dir`, `read_file`, `search_files`, `find_files`, `write_file`, `edit_file`, `run_command`, `todo_write`, `ask_user`, `find_tool`, `find_guide`, `web_search`, `web_fetch`. 나머지(`multi_edit`, `apply_patch`, `batch_tools`, `manage_task`, `package_app`, `create_artifact`, `web_interact`, `schedule_task`, `remember`…)는 프롬프트의 한 줄에 이름이 적혀 있습니다.
+- **일상적인 도구는 불러와 있습니다**: `list_dir`, `read_file`, `search_files`, `find_files`, `write_file`, `edit_file`, `run_command`, `todo_write`, `ask_user`, `find_tool`, `find_guide`, `web_search`, `web_fetch`. 나머지(`multi_edit`, `apply_patch`, `batch_tools`, `manage_task`, `read_tasks`, `package_app`, `create_artifact`, `web_interact`, `schedule_task`, `remember`…)는 프롬프트의 한 줄에 이름이 적혀 있습니다.
 - **`find_tool`**은 모델이 하려는 일(또는 정확한 이름)로 도구를 검색하고, 일치하는 도구를 채팅이 끝날 때까지 불러옵니다. 이름으로 호출해도 불러와서 호출을 실행합니다. 로컬 모델도 이제 이를 받습니다(예전에는 아예 쓸 수 없었습니다). 단어 없이 쓰면 모든 도구를 그룹별로 나열합니다. 기본 도구, REA, 각 MCP 서버(플러그인의 것도), 각 확장 프로그램이 나오고, 지금 쓸 수 없는 것과 그 이유도 알려 줍니다. `all github`, 또는 `all`과 서버 이름을 쓰면 한 그룹과 각 도구의 용도를 보여 줍니다.
 - **도구 목록은 순서를 유지합니다.** 일상적인 도구가 먼저 오고, 불러온 추가 도구는 불러온 순서대로 옵니다. 새 도구는 끝에 붙고, 다시 쓴 도구는 자리를 지키며, 8개를 넘게 불러오면 가장 오래전에 쓴 것이 빠집니다. 도구 목록은 모든 요청의 맨 앞이므로, 도구가 불러와질 때마다 모델(과 제공업체의 프롬프트 캐시)이 전체를 다시 읽지 않아도 됩니다(DeepSeek Harness의 KV 캐시 규칙). 터미널 CLI도 똑같이 합니다.
 - **사용자의 말이 분명히 가리키는 도구**는 모델이 시작하기 전에 불러옵니다("백그라운드 작업"은 `manage_task`, "설치 프로그램"은 `package_app`, "패치"는 `apply_patch`, "페이지에서 … 클릭"은 `web_interact`…). 작은 모델은 좀처럼 찾아보지 않기 때문입니다. 불러온 추가 도구마다 언제 쓰는지 한 줄이 붙습니다.

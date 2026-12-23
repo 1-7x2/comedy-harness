@@ -205,19 +205,13 @@
 210	Agen Pembantu
 211	Belum ada agen pembantu
 212	Untuk pekerjaan besar, agen membagi bagian ke agen pembantu, dan peninjau memeriksa file yang diubah sebelum selesai. Mereka muncul di sini.
-213	Kirim stdin
-214	Hentikan Paksa
-215	Ekor Log
 216	Tidak ada tugas latar belakang
-217	Perintah yang dibiarkan berjalan oleh agen muncul di sini.
 218	Muat Ulang
 219	+ Jalankan Perintah
-220	Bersihkan yang Selesai
 221	Jalankan Perintah Latar Belakang
 222	Konfirmasi Unduhan
 223	Perintah ini tampaknya mengunduh sesuatu:\n{0}
 224	Jalankan & Unduh
-225	Kirim stdin ke {0}
 226	Diedit di Obrolan Ini ({0})
 227	Pratinjau Perbedaan
 228	Pohon kerja bersih
@@ -337,7 +331,7 @@
 343	Membuka {0}
 344	Tidak membuka {0}
 345	Akses internet dimatikan (Izin → Internet & Browser, atau Pencarian Web di menu model).
-346	{0} tidak ada di daftar izin (Izin → Daftar izin).
+346	{0} tidak ada di daftar izin (Izin → Daftar Izin).
 347	Mengambil tangkapan layar {0}
 348	Galat: {0}
 349	· tangkapan layar di tab Browser
@@ -347,7 +341,7 @@
 353	Ollama tidak berjalan. Jalankan aplikasi Ollama lalu coba lagi.
 354	{0} bilang kredit atau kuota akunnya habis{1}. {2}
 355	{0} — periksa kunci API {1} di Pengaturan → Model & Kunci.
-356	{0} membatasi jumlah permintaan. Tunggu sebentar, lalu tekan Coba lagi. ({1})
+356	{0} membatasi jumlah permintaan. Tunggu sebentar, lalu tekan Coba Lagi. ({1})
 357	{0} tidak mengenal model “{1}”. Pilih model lain. ({2})
 358	Gagal membuat presentasi
 359	Gagal membuat dokumen
@@ -424,11 +418,11 @@
 430	Mode Goal multi-langkah otomatis (prompt opsional)
 431	Mode Boost penalaran mendalam yang teliti (prompt opsional)
 432	Wawancara arsitektur/desain interaktif untuk memutuskan pilihan
-433	Buka panel Browser Interaktif atau buka URL
+433	Buka panel browser, atau buka sebuah alamat
 434	Simpan pelajaran yang bisa dipakai ulang atau SKILL.md dari sesi ini
 435	Jadwalkan otomatisasi berulang
 436	Buka Kustomisasi (Keahlian, Aturan, REA, MCP)
-437	Tambah atau kelola ruang kerja Proyek
+437	Tambah atau kelola proyek
 438	Reverse Engineer Anything: periksa aplikasi, file, atau halaman (tanpa teks: tab REA)
 439	Buka proyek ini di editor atau pengelola file
 440	Beralih ke Mode Obrolan (tanpa alat file/perintah)
@@ -604,7 +598,7 @@
 612	Biarkan kosong (atau folder home-mu) agar obrolan baru dimulai di Tanpa Proyek. Tombol + milik sebuah proyek memulai obrolan di proyek itu.
 613	Instruksi Khusus
 614	Ditambahkan ke setiap obrolan.
-615	, aturan Proyek aktif dan Kustomisasi dimuat otomatis.
+615	, aturan proyek, dan kustomisasimu dimuat otomatis.
 616	Biarkan AI mencari & menjelajah web jika membantu (DuckDuckGo, Wikipedia, Browser Interaktif).
 617	Beri nama obrolan otomatis dengan model
 618	Tampilkan perkiraan keyakinan di bawah jawaban model lokal
@@ -623,7 +617,7 @@
 631	: Selalu minta konfirmasi eksplisit sebelum mengunduh apa pun atau memasang paket.
 632	Kebijakan File Eksternal
 633	Kebijakan Internet / Browser
-634	— harness ruang kerja AI lokal & cloud dengan Proyek, Kustomisasi, Izin di Dekat Obrolan, Browser Interaktif, Reverse Engineer Anything (REA) & CLI.
+634	— ruang kerja untuk model AI lokal dan cloud, dengan proyek, kustomisasi, izin di samping obrolan, browser interaktif, Reverse Engineer Anything (REA), dan versi terminal.
 635	Tanpa akun. Obrolan & pengaturanmu disimpan sebagai file JSON biasa di komputer ini:
 636	CLI terminal sudah tersedia: klik
 637	di bagian bawah bilah samping, ketik
@@ -684,7 +678,7 @@
 694	Proyek: {0}
 695	Global / Obrolan
 696	Simpan ke {0}
-697	Simpan Pengaturan Ini untuk Proyek Ini
+697	Simpan pengaturan ini untuk proyek ini
 698	Izin & Keamanan
 699	Selalu Tanya Sebelum Mengunduh
 700	Instalasi, curl -o, iwr, winget, ollama pull · bahkan di Turbo
@@ -749,7 +743,7 @@
 759	Hapus “{0}” dari Proyek?
 760	Tidak ada yang dihapus. Obrolannya kembali ke Obrolan.
 761	Gagal menghapus proyek: {0}
-762	“{0}” Dihapus dari Proyek
+762	“{0}” dihapus dari Proyek
 763	Gagal menyimpan urutan baru: {0}
 764	Tunggu obrolan ini selesai sebelum memindahkannya.
 765	Gagal memindahkan obrolan: {0}
@@ -1434,7 +1428,7 @@
 1455	Mode Cepat mati
 1456	{0} sedang sibuk atau dibatasi: mencoba lagi dalam {1}dtk.
 1457	{0} gagal: lanjut dengan {1}.
-1458	Versi sebelumnya yang disimpan oleh Edit dan Coba lagi
+1458	Versi sebelumnya yang disimpan oleh Edit dan Coba Lagi
 1459	cabang
 1460	Dicabangkan: obrolan aslinya tidak berubah.
 1461	Cabangkan Obrolan dari Sini
@@ -1548,7 +1542,7 @@
 1570	Modelnya "{0}" tidak dikenal Comedy Harness (tulis sebagai penyedia:model, seperti ollama:qwen2.5-coder:7b).
 1571	effort "{0}" bukan salah satu dari off, on, low, medium, high.
 1572	Menyebut agen pembantu tetapi tanpa "context: fork", jadi agen tidak dipakai.
-1573	Agen pembantunya "{0}" tidak ada (Kustomisasi → Agen pembantu); pembantu umum yang menjalankannya.
+1573	Agen pembantunya "{0}" tidak ada (Kustomisasi → Agen Pembantu); pembantu umum yang menjalankannya.
 1574	Menjalankan baris !`perintah` saat dimuat: hanya jika perintah boleh berjalan tanpa bertanya di obrolan itu; jika tidak, ditampilkan sebagai tidak dijalankan.
 1575	hooks.json-nya berlaku selama panduan dipakai.
 1576	hooks.json-nya berlaku selama panduan dipakai, setelah kamu mengizinkannya (seperti hook proyek).
@@ -1675,7 +1669,7 @@
 1697	Memasang dukungan terminal…
 1698	Dukungan terminal terpasang: terminal baru adalah terminal sungguhan.
 1699	Shell berakhir.
-1700	Buka terminal di folder kerja (tab Terms)
+1700	Buka terminal di folder kerja (tab Terminal)
 1701	Stage
 1702	Batalkan Stage
 1703	Buang
@@ -2436,7 +2430,7 @@
 2461	Hubungkan Git untuk git push dan git pull
 2462	Membuat git push dan git pull otomatis memakai login GitHub CLI kamu. Lewati jika tadi memilih Yes saat login.
 2463	Verifikasi Login
-2464	Setelah akun GitHub kamu muncul, klik Cek ulang di bawah.
+2464	Setelah akun GitHub kamu muncul, klik Cek Ulang di bawah.
 2465	GitHub CLI (gh) siap digunakan
 2466	Masuk ke GitHub CLI (gh)
 2467	Siapkan GitHub CLI (gh)
@@ -2446,7 +2440,7 @@
 2471	Salin Perintah
 2472	Cek Ulang
 2473	Gunakan Tanpa GitHub CLI
-2474	GitHub CLI bersifat opsional. Matikan di sini atau di Pengaturan → Model & Kunci untuk memakai Personal Access Token atau kredensial Git sendiri.
+2474	GitHub CLI bersifat opsional. Matikan di sini atau di Pengaturan → Model & Kunci untuk memakai personal access token atau kredensial Git sendiri.
 2476	Penyiapan GitHub CLI
 2477	GitHub CLI sudah terpasang, tetapi belum masuk.
 2478	GitHub CLI masih belum terdeteksi.
@@ -2456,7 +2450,7 @@
 2482	Panduan Penyiapan…
 2483	GitHub CLI dimatikan. Token tersimpan aman di PC ini, atau aktifkan kembali GitHub CLI.
 2484	Gunakan GitHub CLI (gh) secara default
-2485	Disarankan — cukup masuk sekali untuk pull request, issue, Actions, dan git push/pull. Matikan untuk memakai Personal Access Token atau kredensial Git sendiri.
+2485	Disarankan — cukup masuk sekali untuk pull request, issue, Actions, dan git push/pull. Matikan untuk memakai personal access token atau kredensial Git sendiri.
 2486	Memeriksa GitHub CLI…
 2487	Token GitHub: tersimpan ({0})
 2488	GitHub Personal Access Token (opsional)
@@ -2645,7 +2639,7 @@
 2671	yang sedang ditampilkan
 2672	Ringkas ke Branch Ini
 2673	Pindah ke Branch
-2674	Edit dan Coba lagi menyimpan versi sebelumnya sebagai branch.
+2674	Edit dan Coba Lagi menyimpan versi sebelumnya sebagai branch.
 2675	Obrolan ini punya satu branch. Edit sebuah pesan atau coba lagi sebuah jawaban untuk memulai yang lain.
 2676	Tidak ada yang bisa diringkas di branch itu
 2677	Meringkas…
@@ -2665,7 +2659,7 @@
 2691	Tag, dipisahkan koma
 2692	kerja, bug, ide
 2693	Pilih Obrolan
-2694	Filter Menurut Judul atau #tag
+2694	Filter menurut judul atau #tag
 2695	Arsipkan yang Dipilih
 2696	Keluarkan yang Dipilih dari Arsip
 2697	Beri Tag pada yang Dipilih…
@@ -3703,7 +3697,7 @@
 3791	Hapus Semuanya Juga
 3792	Simpan Semuanya
 3793	Program yang Dipasang oleh Penyiapan
-3794	Ini menghapus untuk selamanya: {0}. Tekan Copot pemasangan sekali lagi untuk melanjutkan.
+3794	Ini menghapus untuk selamanya: {0}. Tekan Copot Pemasangan sekali lagi untuk melanjutkan.
 3795	Copot Pemasangan Comedy Harness
 3796	Semua yang dipasang Comedy Harness di PC ini dihapus. Yang tidak bisa dikembalikan setelah dihapus tetap disimpan, kecuali kamu menghapus centangnya.
 3797	Dihapus
@@ -3791,7 +3785,7 @@
 3879	Buat Catatan
 3880	Penyiapan Comedy Harness
 3881	Langkah
-3882	Jalankan Ollama Dulu
+3882	Jalankan Ollama dulu
 3883	Beberapa unduhan masih berjalan. Menutup penyiapan sekarang akan menghentikannya.
 3884	Tetap Menunggu
 3885	Beberapa unduhan masih berjalan. Tunggu sampai selesai sebelum menutup penyiapan.
@@ -4187,7 +4181,7 @@
 4275	hilang hari ini
 4276	Hapus Sekarang
 4277	Obrolan yang dihapus menunggu di sini selama 30 hari, di PC ini. Setelah itu hilang selamanya.
-4278	Saring Menurut Judul
+4278	Filter menurut judul
 4279	Hapus Semua Sekarang
 4280	Tidak ada apa-apa di sini
 4281	Hapus 1 obrolan selamanya?
@@ -4305,7 +4299,7 @@
 4398	Yang bisa dipakai {0} di obrolan ini, dalam {1}. Alat “Siap” ikut di setiap pesan; yang lain dimuat sendiri saat AI membutuhkannya.
 4399	1 lagi tidak tersedia di sini: warnanya abu-abu, disertai alasannya.
 4400	{0} lagi tidak tersedia di sini: warnanya abu-abu, disertai alasannya.
-4401	Cari Alat Menurut Nama atau Kegunaannya
+4401	Cari alat menurut nama atau kegunaannya
 4402	Edit Aturan
 4403	Senin sampai Jumat pukul {0}
 4404	Akhir pekan pukul {0}
@@ -4471,14 +4465,14 @@
 4564	Semua Peran
 4565	Peninjau
 4566	Pemeriksa
-4567	Cari Model atau @Nama Pengguna
+4567	Cari model atau @nama pengguna
 4568	Pakai Bawaan
 4569	Mode Tinjauan
 4570	Hibrida (Otomatis + Model)
 4571	Mendalam (4 Peninjau)
 4572	Hanya Otomatis
 4573	Jalankan Tinjauan
-4574	Lihat dulu apa yang akan dikatakan ComedyAgent, atau kirim catatan dan ringkasannya ke pull request.
+4574	Lihat dulu apa yang akan dikatakan Comedy Agent, atau kirim catatan dan ringkasannya ke pull request.
 4575	Muat Ulang PR
 4576	Sasaran
 4577	Perubahan di Folder Ini (branch ini dan yang belum di-commit, dibandingkan dengan main)
@@ -4506,10 +4500,10 @@
 4599	Uji Strata
 4600	Profil Strata
 4601	Otomatis (yang ada di port ini)
-4602	Berapa Lama Menunggu Strata (detik)
-4603	Jalankan Strata Saat Kamu Masuk
-4604	Strata berjalan di latar belakang setelah setiap PC dinyalakan ulang, tanpa jendela (Scheduled Task di Windows, LaunchAgent di macOS, unit pengguna systemd di Linux).
-4605	Bangunkan Strata Saat Tinjauan Membutuhkannya
+4602	Waktu Tunggu Maksimal untuk Strata (detik)
+4603	Jalankan Strata saat kamu masuk
+4604	Strata berjalan di latar belakang setelah setiap PC dinyalakan ulang, tanpa jendela (tugas terjadwal di Windows, LaunchAgent di macOS, unit pengguna systemd di Linux).
+4605	Bangunkan Strata saat tinjauan membutuhkannya
 4606	Jika Strata berhenti atau macet, runner menjalankannya lagi dan menunggu sampai modelnya dimuat.
 4607	Strata di Latar Belakang
 4608	Mengecek Strata…
@@ -4531,7 +4525,7 @@
 4624	Jendela Konteks
 4625	Otomatis (menyesuaikan perubahan dan model)
 4626	Suhu (0 sampai 2)
-4627	Berapa Lama Menunggu Model (detik)
+4627	Waktu Tunggu Maksimal untuk Model (detik)
 4628	Model untuk Setiap Peran
 4629	Identitas Bot & Variabel GitHub
 4630	Nama di Commit
@@ -4544,8 +4538,8 @@
 4637	Folder Runner (kosong: dicari sendiri)
 4638	C:\actions-runner atau ~/actions-runner
 4639	Simpan Semua Pengaturan
-4640	Aplikasi GitHub ComedyAgent[bot]
-4641	Buat Aplikasi GitHub pribadi dengan dua klik: tinjauan, catatan, commit, dan pull request lalu datang dari ComedyAgent[bot], dan pengecekan berjalan di sana.
+4640	Aplikasi GitHub Comedy Agent
+4641	Buat Aplikasi GitHub pribadi dengan dua klik: tinjauan, catatan, commit, dan pull request lalu datang dari comedy-agent[bot], dan pengecekan berjalan di sana.
 4642	Nama Aplikasi GitHub
 4643	Buat Aplikasi GitHub
 4644	Runner dan Layanan Latar Belakang
@@ -4601,12 +4595,12 @@
 4694	{0} · Strata tidak terpasang di sini
 4695	Perbarui Mulai Otomatis
 4696	Strata mati: tidak punya alamat.
-4697	Strata berjalan di latar belakang saat kamu masuk, dengan profil {0}. Jika nanti berhenti, ComedyAgent membangunkannya.
+4697	Strata berjalan di latar belakang saat kamu masuk, dengan profil {0}. Jika nanti berhenti, Comedy Agent membangunkannya.
 4698	Strata: {0}
 4699	Mati di Pengaturan
 4700	Otomatis ({0})
 4701	{0} memakai model Semua Peran lagi
-4702	Semua pengaturan ComedyAgent, tersimpan di {0}. Runner di PC ini membacanya untuk setiap tinjauan.
+4702	Semua pengaturan Comedy Agent, tersimpan di {0}. Runner di PC ini membacanya untuk setiap tinjauan.
 4703	{0} token (khusus)
 4704	Hubungkan PC ini ke GitHub sebagai runner: pull request lalu ditinjau di sini, dan komentar {0} dijawab di sini, dengan model yang kamu pilih.
 4705	Otomatis ({0})
@@ -4616,7 +4610,7 @@
 4709	ID dan kunci privatnya tersimpan sebagai secret repositori ini (COMEDY_AGENT_APP_ID, COMEDY_AGENT_PRIVATE_KEY).
 4710	Tidak Tersedia
 4711	Memakai GITHUB_TOKEN
-4712	Buat Aplikasi GitHub membuat ComedyAgent[bot] dengan dua klik di browsermu. Secret-nya tersimpan di repositori ini, dan kunci privatnya tidak pernah ditulis di PC ini.
+4712	Buat Aplikasi GitHub membuat comedy-agent[bot] dengan dua klik di browsermu. Secret-nya tersimpan di repositori ini, dan kunci privatnya tidak pernah ditulis di PC ini.
 4713	Layanan: {0}
 4714	Cek Layanan
 4715	Kunci dan Cek Layanan
@@ -4656,7 +4650,7 @@
 4749	{0} ctx
 4750	Server Model Luring
 4751	Strata: berhenti
-4752	Tidak Ada Alamat Strata di Pengaturan
+4752	Tidak ada alamat Strata di Pengaturan
 4753	Cloud
 4754	PC + Cloud
 4755	Belum ada
@@ -4679,14 +4673,14 @@
 4772	Untuk: {0}
 4773	Tanpa Kunci
 4774	Hapus kunci {0}?
-4775	ComedyAgent melupakan kuncinya, dan peran yang memakai model {0} kembali ke otomatis. Kuncinya sendiri tetap berlaku: hapus di {1} untuk mematikannya selamanya.
+4775	Comedy Agent melupakan kuncinya, dan peran yang memakai model {0} kembali ke otomatis. Kuncinya sendiri tetap berlaku: hapus di {1} untuk mematikannya selamanya.
 4776	Mulai otomatis belum disiapkan
 4777	Strata Berjalan · {0}
 4778	Strata Berhenti · {0}
 4779	Mulai Otomatis Siap
 4780	Manual
-4781	ComedyAgent tidak menjalankan Strata: jalankan sendiri sebelum tinjauan.
-4782	ComedyAgent menjalankan Strata hanya saat tinjauan membutuhkannya.
+4781	Comedy Agent tidak menjalankan Strata: jalankan sendiri sebelum tinjauan.
+4782	Comedy Agent menjalankan Strata hanya saat tinjauan membutuhkannya.
 4783	Sudah Diatur
 4784	Belum ada runner di PC ini
 4785	Pekerjaan dari fork orang lain belum ditolak di sini: tekan Kunci dan Cek Layanan.
@@ -4701,7 +4695,7 @@
 4794	Kode yang dibaca tinjauan atau perbaikan (perubahan setiap pull request, dan file di sekitarnya) dikirim ke {0} di {1}.
 4795	{0} memilih modelnya sendiri lagi
 4796	Kirim tinjauan ke pull request #{0}?
-4797	Catatannya ditaruh di baris yang berubah, dan komentar ringkasan ComedyAgent diperbarui.
+4797	Catatannya ditaruh di baris yang berubah, dan komentar ringkasan Comedy Agent diperbarui.
 4798	Pratinjau sudah siap
 4799	Mode Tinjauan: {0}
 4800	Hibrida
@@ -4726,24 +4720,24 @@
 4819	Dihentikan oleh pengguna
 4820	Simpan kunci API untuk {0} dulu (Pengaturan, kunci API).
 4821	Server model tidak menjawab di {0}: {1}
-4822	Strata tidak berjalan di {0}, dan menjalankannya dimatikan di Pengaturan aplikasi ComedyAgent.
-4823	Strata tidak berjalan di {0}, dan ComedyAgent tidak bisa menjalankannya: {1}.
+4822	Strata tidak berjalan di {0}, dan menjalankannya dimatikan di Pengaturan aplikasi Comedy Agent.
+4823	Strata tidak berjalan di {0}, dan Comedy Agent tidak bisa menjalankannya: {1}.
 4824	Strata tidak bisa dijalankan ({0}).
 4825	Strata tidak bisa dijalankan: {0}
 4826	Strata tidak punya alamat di Pengaturan.
-4827	ComedyAgent tidak bisa menjalankan Strata: {0}.
-4828	ComedyAgent tidak bisa menghentikan Strata: {0}.
+4827	Comedy Agent tidak bisa menjalankan Strata: {0}.
+4828	Comedy Agent tidak bisa menghentikan Strata: {0}.
 4829	Baris perintah Strata (strata) tidak ada di PC ini.
 4830	Tidak ada profil Strata tersimpan untuk dihentikan
 4832	Tidak ada profil Strata tersimpan yang melayani {0}. Simpan satu di Strata, lalu pilih modelnya lagi.
 4833	Tidak ada profil Strata tersimpan untuk {0}
-4834	Scheduled Task “{0}” sudah dihapus.
+4834	Tugas terjadwal “{0}” sudah dihapus.
 4835	LaunchAgent {0} sudah dihapus.
 4836	Layanan latar belakang Strata ({0}) sudah dihapus.
 4837	Strata berjalan bersama desktopmu, dengan profil {0}.
 4838	{0} bilang kunci ini tidak berlaku (HTTP {1}).
 4839	Kuncinya tersimpan, tapi tidak bisa dicek: {0}
-4840	“{0}” bukan penyedia yang dikenal ComedyAgent.
+4840	“{0}” bukan penyedia yang dikenal Comedy Agent.
 4841	Tempel kunci API untuk {0} dulu.
 4842	Windows terlalu lama mengenkripsi atau mendekripsi kuncinya.
 4843	Ketik alamat server dulu.
@@ -4752,13 +4746,13 @@
 4846	Alamatnya tidak boleh berisi nama atau kata sandi.
 4847	Alamatnya harus diawali https:// (http:// hanya berfungsi untuk PC ini atau jaringanmu sendiri), agar kuncinya tidak pernah dikirim tanpa enkripsi.
 4848	“{0}” bukan penyedia.
-4849	ComedyAgent belum bisa terhubung ke {0}.
+4849	Comedy Agent belum bisa terhubung ke {0}.
 4850	Kunci API tidak berisi spasi atau karakter khusus. Salin lagi.
 4851	Kunci di PC ini membutuhkan folder tanpa spasi di jalurnya, dan {0} punya spasi.
 4852	Runner belum diatur
 4853	1. Buka https://github.com/{0}/settings/actions/runners/new dan pilih Windows x64. Token pendaftaran juga bisa didapat dari perintah ini:
 4854	2. Buat folder untuk runner di luar repositori, lalu unduh dan cek zip actions-runner-win-x64 terbaru dari halaman runner GitHub:
-4855	3. Siapkan dengan label comedy-agent, agar hanya pekerjaan ComedyAgent yang berjalan di PC ini:
+4855	3. Siapkan dengan label comedy-agent, agar hanya pekerjaan Comedy Agent yang berjalan di PC ini:
 4856	4. Pasang dan jalankan layanan Windows dengan perintah ini (update.bat juga melakukannya). Perintah ini juga menulis COMEDY_AGENT_CONFIG ke .env. Untuk mencoba runner dulu, jalankan .\run.cmd saja.
 4857	5. Server modelmu harus berjalan (atau ada peran yang memakai model cloud), dan Node.js 20 atau lebih baru serta GitHub CLI (gh) harus ada di PATH.
 4858	1. Buka https://github.com/{0}/settings/actions/runners/new dan pilih macOS (ARM64 atau x64).
@@ -4768,10 +4762,10 @@
 4862	5. Server modelmu harus berjalan (atau ada peran yang memakai model cloud), dan Node.js 20 atau lebih baru serta gh harus terpasang dan ada di PATH.
 4863	1. Buka https://github.com/{0}/settings/actions/runners/new dan pilih Linux (x64 atau ARM64).
 4864	4. Coba dengan ./run.sh, atau pasang sebagai layanan systemd:
-4865	Aplikasi GitHub ComedyAgent[bot] Secara Manual
-4866	Cara mudahnya adalah Buat Aplikasi GitHub di atas (atau npm run agent:create-app): cara itu membuat ComedyAgent[bot] dari manifest Aplikasi GitHub dan menyimpan secret COMEDY_AGENT_APP_ID dan COMEDY_AGENT_PRIVATE_KEY. Secara manual caranya begini:
+4865	Aplikasi GitHub Comedy Agent Secara Manual
+4866	Cara mudahnya adalah Buat Aplikasi GitHub di atas (atau npm run agent:create-app): cara itu membuat comedy-agent[bot] dari manifest Aplikasi GitHub dan menyimpan secret COMEDY_AGENT_APP_ID dan COMEDY_AGENT_PRIVATE_KEY. Secara manual caranya begini:
 4867	1. Buka https://github.com/settings/apps/new
-4868	2. GitHub App name: ComedyAgent. Jika sudah dipakai orang lain, pilih nama lain, seperti ComedyAgent-1-7x2: GitHub menambahkan [bot] sendiri.
+4868	2. GitHub App name: Comedy Agent. Jika sudah dipakai orang lain, pilih nama lain, seperti Comedy Agent 1-7x2. GitHub membuat nama bot dari situ sendiri: comedy-agent[bot].
 4869	3. Homepage URL: https://github.com/{0}. Matikan Webhook → Active.
 4870	4. Repository permissions: Contents (Read and write), Pull requests (Read and write), Issues (Read and write), Actions (Read-only), Metadata (Read-only).
 4871	5. Klik Create GitHub App, catat App ID-nya, buat kunci privat (.pem), dan pasang aplikasinya hanya di {0}.
@@ -4786,7 +4780,7 @@
 4880	Dienkripsi dengan Windows (DPAPI) agar hanya bisa dibuka di PC ini, dalam file yang hanya bisa dibaca kamu, SYSTEM (layanan runner) dan administrator.
 4881	Disimpan dalam file yang hanya bisa dibaca akunmu (seperti GitHub CLI tanpa keychain). Tidak dienkripsi.
 4882	kata atau #tag
-4883	Buat Aplikasi GitHub ComedyAgent
+4883	Buat Aplikasi GitHub Comedy Agent
 4884	Daftarkan {0} di GitHub
 4885	GitHub terbuka dengan izin untuk {0} yang sudah terisi. Klik {1} di sana, dan GitHub akan membawamu kembali ke sini.
 4886	Izin: {0}. Tanpa webhook, dan hanya pemiliknya yang bisa memasangnya.
@@ -4803,7 +4797,7 @@
 4897	Catatan
 4898	Langkah 2: Pasang {0} di {1}
 4899	repositorimu
-4900	Di halaman pemasangan GitHub, pilih {0}, pilih {1} lalu klik {2}. Setelah itu, komentar, review, commit, dan pull request ComedyAgent datang dari {3}.
+4900	Di halaman pemasangan GitHub, pilih {0}, pilih {1} lalu klik {2}. Setelah itu, komentar, review, commit, dan pull request Comedy Agent datang dari {3}.
 4901	Aplikasi Terdaftar
 4902	Penyiapan Gagal
 4903	Penyiapan ini sudah tidak terbuka
@@ -5034,3 +5028,28 @@
 5128	Kembalikan obrolan yang disimpan sebagai berkas: JSON, HTML, Markdown, jejak penalaran, atau permainan catur
 5129	add, dan apa yang harus diingat
 5130	berkasnya
+5131	Tugas Latar Belakang
+5132	Terminal
+5133	Terminal · {0}
+5134	Tidak ada terminal yang terbuka
+5135	Buka satu untuk mengetik perintah sendiri di folder obrolan ini.
+5136	Berjalan · {0}
+5137	Selesai · {0}
+5138	Hentikan Semua
+5139	Kirim Input
+5140	Salin Output
+5141	Tidak ada output
+5142	Dimulai {0}
+5143	Gagal dengan kode keluar {0}
+5144	Comedy Harness ditutup saat ini berjalan.
+5145	Berjalan di jendela Comedy Harness lain, jadi hanya bisa dihentikan di sana.
+5146	{0} karakter pertama sudah tidak disimpan.
+5147	Perintah yang dijalankan agen di obrolan ini muncul di sini, beserta hasilnya. AI juga bisa membacanya lagi nanti.
+5148	Hapus tugas yang sudah selesai?
+5149	Hasilnya juga dihapus, jadi kamu dan AI tidak bisa membacanya lagi.
+5150	Melihat yang pernah dijalankan
+5151	hasil perintah sebelumnya
+5152	yang pernah dijalankan
+5153	Yang sedang dan pernah dijalankan di obrolan ini, beserta hasilnya (tab Terminal)
+5154	sebuah id, stop <id> atau clear
+5155	hanya saat sesuatu pernah dijalankan di obrolan ini, atau saat kamu menanyakannya
