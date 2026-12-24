@@ -10,6 +10,8 @@ The goal is basically making harness that have everything that Claude Code or ot
 - Existing tests only grow: never change, skip or delete an existing test to make something pass.
 - Always use labels on every PRs.
 - Keep the change to what the task asks for. Don't reformat or rename unrelated code.
+- Use Rust where it needs latency/latency matters.
+- Remember Comedy Agent review are false positive, fact check it.
 
 ## The notes in the Obsidian vault
 

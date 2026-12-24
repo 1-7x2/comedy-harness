@@ -473,10 +473,16 @@ export const SKIP = {
 // ---- the model call
 // A rate limit or a busy provider is waited out (Retry-After, or 5 s doubling up to 2 minutes a wait, 15 minutes in
 // all); context-length overflow runs one compaction and retries; a network outage waits for the network
-// (public/netretry.js); any other failure before the reply started tries the next fallback model.
+// (public/netretry.js); a tool call that cannot be read is written again; any other failure before the reply started
+// tries the next fallback model.
 export const isBusyError = (e) => e?.status === 429 || e?.status === 529 || e?.status === 503 || /\b(429|529|503)\b|rate.?limit|too many requests|overloaded|quota.*(exceeded|reached)/i.test(String(e?.message || ''));
 export const busyWait = (e, tries) => Math.min(Math.max(e?.retryAfter || 5000 * 2 ** Math.min(tries, 5), 1000), 120000);
 export const BUSY_BUDGET_MS = 15 * 60000;
+// A model on this PC sometimes writes a call whose settings are no complete JSON (or XML, as some do). Ollama then
+// answers with an error instead of the reply, which ended the turn.
+export const isBrokenCall = (e) => /invalid arguments in call to tool|(?:parsing|parse) (?:the )?tool call|failed to produce valid JSON arguments/i.test(String(e?.message || ''));
+export const brokenCallNote = (e) => `[Comedy Harness, not typed by the user: your last tool call could not be read (${String(e?.message || '').split('\n')[0].slice(0, 160)}). Write it again with complete JSON. If it has many parts, make one small call for each of them instead.]`;
+const BROKEN_CALLS = 2; // written again at most this often in one turn
 
 // ---- before the first step: what the harness does by itself, in this order, on every surface
 // t: the turn (as runTurnLoop's), with mode and resume. host: each step the way this surface does it; a step a
@@ -774,6 +780,12 @@ async function modelStep(host, t, { step, tools, later }) {
           req = await host.request({ tools, later, step });
           continue;
         }
+      }
+      if (isBrokenCall(e) && (t.brokenCalls || 0) < BROKEN_CALLS) {
+        t.brokenCalls = (t.brokenCalls || 0) + 1;
+        reply.content = ''; reply.reasoning = ''; reply.toolCalls = []; delete reply.stopReason; delete reply.usage;
+        req = [...await host.request({ tools, later, step }), { role: 'user', content: brokenCallNote(e) }];
+        continue;
       }
       if (reply.content || reply.toolCalls?.length) throw e;
       if (isBusyError(e) && waited < host.busyBudget()) {

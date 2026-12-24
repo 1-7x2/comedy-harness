@@ -3205,14 +3205,15 @@ function computerUse() {
 tools.computer = async (args = {}, ws, ctx = {}) => {
   if (ctx.preset === 'sandbox') throw new Error('The Sandbox permission preset keeps the AI inside the working folder, so it cannot use the computer. Tell the user: another preset allows it.');
   const { m, c } = await computerUse();
-  if (ctx.mode === 'plan' && !m.COMPUTER_READ_ACTIONS.has(String(args.action || '').toLowerCase())) throw new Error('Plan mode only looks: screenshot, zoom, measure, find, elements, windows, screens and wait work here. Clicking and typing wait until the plan is approved.');
+  if (ctx.mode === 'plan' && !m.onlyLooks(args)) throw new Error('Plan mode only looks: screenshot, zoom, measure, find, elements, windows, screens and wait work here. Clicking and typing wait until the plan is approved.');
   const r = await c.run(args, ctx);
   // A screenshot or close-up the AI asked for shows in the chat as a picture card (the pictures after each click do not).
-  const act = String(args.action || '').toLowerCase();
+  const act = String((m.stepsOf(args).at(-1) || args).action || '').toLowerCase();
   if ((act === 'screenshot' || act === 'zoom') && r?.meta?.image) {
     const card = await saveShot(r.meta.image, ctx.sessionId, act === 'zoom' ? 'Close-up' : 'Screenshot');
     if (card) r.meta.media = [card];
   }
+  if (ctx.sight?.sees === false && r?.meta) delete r.meta.image; // this model has the screen as text; the picture is for the user
   return r;
 };
 // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (lib/builtintools.js).
@@ -4010,7 +4011,7 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? async (a, ws, c) => { const out = await mcpCall(settings, ws, toolName, a, { signal: c?.signal }); return /screen_?shot|screen_?capture/i.test(toolName) ? withShotKept(out, 'Screenshot') : out; } : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, toolCallId, runId, needs } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, sight, toolCallId, runId, needs } = await readBody(req);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
@@ -4054,7 +4055,7 @@ async function handleApi(req, res, url) {
     // process tree).
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableFinished && !durableRun) ac.abort(); });
-    const ctx = { sessionId, turn: clean, signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
+    const ctx = { sessionId, turn: clean, signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, sight: sight && typeof sight === 'object' ? sight : null, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
     // Code mode's privacy (lib/codemode.js): a token like [EMAIL_1] the AI passes on becomes the real value for the tool.
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
     const runArgs = priv ? priv.untokenize(args) : args;

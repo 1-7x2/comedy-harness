@@ -14,7 +14,7 @@ var stdoutH = $.NSFileHandle.fileHandleWithStandardOutput;
 function send(obj) { stdoutH.writeData($(JSON.stringify(obj) + '\n').dataUsingEncoding($.NSUTF8StringEncoding)); }
 var SE = null; // System Events, opened when first needed
 function se() { if (!SE) SE = Application('System Events'); return SE; }
-var refs = {}; var nextRef = 1;
+var refs = {}; var views = {}; var nextRef = 1; // views: the box of the window each is in
 function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d || 0); }
 function str(v) { try { var s = typeof v === 'function' ? v() : v; return s == null ? '' : String(s); } catch (e) { return ''; } }
 
@@ -121,61 +121,109 @@ var TYPES = { AXButton: 'Button', AXCheckBox: 'CheckBox', AXRadioButton: 'RadioB
   AXMenuButton: 'MenuItem', AXMenuItem: 'MenuItem', AXMenuBarItem: 'MenuItem', AXLink: 'Hyperlink', AXSlider: 'Slider', AXTabGroup: 'Tab', AXRow: 'ListItem', AXCell: 'DataItem',
   AXDisclosureTriangle: 'TreeItem', AXIncrementor: 'Spinner', AXStaticText: 'Text', AXImage: 'Image', AXWindow: 'Window', AXGroup: 'Group', AXToolbar: 'ToolBar', AXList: 'List', AXTable: 'Table', AXOutline: 'Tree', AXScrollArea: 'Pane', AXSplitGroup: 'Pane', AXWebArea: 'Document', AXHeading: 'Text' };
 var INTERACTIVE = { AXButton: 1, AXCheckBox: 1, AXRadioButton: 1, AXTextField: 1, AXTextArea: 1, AXSecureTextField: 1, AXComboBox: 1, AXPopUpButton: 1, AXMenuButton: 1, AXMenuItem: 1, AXMenuBarItem: 1, AXLink: 1, AXSlider: 1, AXRow: 1, AXDisclosureTriangle: 1, AXIncrementor: 1, AXTab: 1 };
-function describe(el, withRef) {
-  var role = str(el.role); var sub = str(el.subrole);
-  var pos = []; var size = [];
-  try { pos = el.position() || []; } catch (e) {}
-  try { size = el.size() || []; } catch (e) {}
-  var name = str(el.name) || str(el.title) || str(el.description);
-  var o = { name: name, type: TYPES[role] || role.replace(/^AX/, ''), role: role, x: num(pos[0]), y: num(pos[1]), width: num(size[0]), height: num(size[1]) };
-  var value = null; try { value = el.value(); } catch (e) {}
-  if (sub === 'AXSecureTextField' || role === 'AXSecureTextField') { o.password = true; } else if (value != null && typeof value !== 'object') o.value = String(value).slice(0, 300);
-  try { o.enabled = el.enabled(); } catch (e) {}
-  try { if (el.focused()) o.focused = true; } catch (e) {}
-  try { if (el.selected()) o.selected = true; } catch (e) {}
+var PROPS = ['role', 'subrole', 'name', 'title', 'description', 'position', 'size', 'value', 'enabled', 'focused', 'selected'];
+// What an element says about itself, one request for each property.
+function facts(el) {
+  var f = {};
+  PROPS.forEach(function (p) { try { f[p] = el[p](); } catch (e) { f[p] = null; } });
+  return f;
+}
+// The children of an element with their facts. One request reads a property of all of them, where the app allows it: a
+// window with 300 controls then takes a third of the requests.
+function children(el) {
+  var kids = []; try { kids = el.uiElements(); } catch (e) {}
+  if (kids.length < 2) return kids.map(function (k) { return { el: k, f: facts(k) }; });
+  var cols = {}; var all = true;
+  PROPS.forEach(function (p) {
+    var v = null; try { v = el.uiElements[p](); } catch (e) {}
+    if (v && v.length === kids.length) cols[p] = v; else all = false;
+  });
+  return kids.map(function (k, i) {
+    if (!all) return { el: k, f: facts(k) };
+    var f = {}; PROPS.forEach(function (p) { f[p] = cols[p][i]; });
+    return { el: k, f: f };
+  });
+}
+function text(v) { return v == null ? '' : String(v); }
+function nameOf(f) { return text(f.name) || text(f.title) || text(f.description); }
+// view: the window's box. What lies outside it cannot be seen.
+function describe(el, withRef, f, view) {
+  f = f || facts(el);
+  var role = text(f.role); var pos = f.position || []; var size = f.size || []; var value = f.value;
+  var o = { name: nameOf(f), type: TYPES[role] || role.replace(/^AX/, ''), role: role, x: num(pos[0]), y: num(pos[1]), width: num(size[0]), height: num(size[1]) };
+  if (text(f.subrole) === 'AXSecureTextField' || role === 'AXSecureTextField') { o.password = true; } else if (value != null && typeof value !== 'object') o.value = String(value).slice(0, 300);
+  if (typeof f.enabled === 'boolean') o.enabled = f.enabled;
+  if (f.focused) o.focused = true;
+  if (f.selected) o.selected = true;
   if (role === 'AXCheckBox' || role === 'AXRadioButton') o.toggle = Number(value) === 1 ? 'on' : Number(value) === 2 ? 'mixed' : 'off';
   if (role === 'AXDisclosureTriangle') o.expanded = Number(value) === 1;
-  if (withRef) { o.ref = nextRef++; refs[o.ref] = el; }
+  if (view && o.width > 0 && o.height > 0 && (o.x >= view.x + view.width || o.y >= view.y + view.height || o.x + o.width <= view.x || o.y + o.height <= view.y)) o.offscreen = true;
+  if (withRef) { o.ref = nextRef++; refs[o.ref] = el; views[o.ref] = view || null; }
   return o;
 }
-function walk(root, a, visit) {
-  var depthMax = Math.max(1, Math.min(20, num(a.depth, 14))); var max = Math.max(1, Math.min(600, num(a.max, 150)));
-  var out = []; var truncated = false;
-  function go(el, d) {
-    if (out.length >= max) { truncated = true; return; }
-    var kids = [];
-    try { kids = el.uiElements(); } catch (e) {}
+// visit(facts, role, up): 1 a control, 2 a text, 0 neither (up: the control around it). everything: also what is out of view.
+function walk(root, a, view, everything, visit) {
+  var depthMax = Math.max(1, Math.min(30, num(a.depth, 14))); var max = Math.max(1, Math.min(600, num(a.max, 150)));
+  var out = []; var truncated = false; var more = false;
+  function go(el, d, up) {
+    var kids = children(el);
     for (var i = 0; i < kids.length; i++) {
       if (out.length >= max) { truncated = true; return; }
-      var role = str(kids[i].role);
-      if (visit(kids[i], role)) out.push(describe(kids[i], true));
-      if (d < depthMax) go(kids[i], d + 1);
+      var k = kids[i]; var what = visit(k.f, text(k.f.role), up);
+      var o = describe(k.el, false, k.f, view);
+      if (o.offscreen && !everything) { more = true; continue; } // nothing in it can be seen
+      if (what === 1) { o.ref = nextRef++; refs[o.ref] = k.el; views[o.ref] = view || null; }
+      if (what === 2) o.usable = false;
+      if (what) out.push(o);
+      if (d < depthMax) go(k.el, d + 1, what === 1 ? k.f : up);
     }
   }
-  go(root, 1);
-  return { elements: out, truncated: truncated };
+  go(root, 1, null);
+  return { elements: out, truncated: truncated, more: more };
 }
 function rootFor(a) {
   var pid = a.pid || frontmost().pid; var proc = procOf(pid);
   var w = null; try { w = winOf(proc, a.title || ''); } catch (e) {}
-  return { proc: proc, win: w };
+  var view = null;
+  if (w) try { var p = w.position(); var s = w.size(); view = { x: num(p[0]), y: num(p[1]), width: num(s[0]), height: num(s[1]) }; } catch (e) {}
+  if (a.fresh) { refs = {}; views = {}; nextRef = 1; }
+  return { proc: proc, win: w, view: view };
 }
+// interactive_only: the controls; texts: also the texts between them (usable: false), for a model that cannot see.
 function tree(a) {
   var r = rootFor(a);
   var only = a.interactive_only !== false;
-  var res = walk(r.win || r.proc, a, function (el, role) { return !only || INTERACTIVE[role]; });
+  var res = walk(r.win || r.proc, a, r.view, false, function (f, role, up) {
+    if (!only || INTERACTIVE[role]) return 1;
+    var said = nameOf(f) || text(f.value);
+    return a.texts && role === 'AXStaticText' && said && !(up && nameOf(up).indexOf(said) >= 0) ? 2 : 0;
+  });
+  res.elements.forEach(function (o) { if (o.usable === false && !o.name) o.name = o.value; }); // a text says it in its value
   res.window = { title: r.win ? str(r.win.name) : '' };
   return res;
 }
 function find(a) {
   var want = String(a.text || '').toLowerCase(); var type = String(a.type || '').toLowerCase();
   var r = rootFor(a);
-  var res = walk(r.win || r.proc, { depth: 20, max: 40 }, function (el, role) {
-    var t = (TYPES[role] || role).toLowerCase(); if (type && t !== type && role.toLowerCase() !== type) return false;
-    var name = (str(el.name) || str(el.title) || str(el.description)).toLowerCase(); var v = ''; try { v = String(el.value() || '').toLowerCase(); } catch (e) {}
-    return !!want && (name.indexOf(want) >= 0 || v.indexOf(want) >= 0);
+  var res = walk(r.win || r.proc, { depth: 30, max: 40 }, r.view, true, function (f, role) {
+    var t = (TYPES[role] || role).toLowerCase(); if (type && t !== type && role.toLowerCase() !== type) return 0;
+    return want && (nameOf(f).toLowerCase().indexOf(want) >= 0 || text(f.value).toLowerCase().indexOf(want) >= 0) ? 1 : 0;
   });
-  return { elements: res.elements };
+  var seen = res.elements.filter(function (o) { return !o.offscreen; });
+  return { elements: seen.length ? seen : res.elements, where: seen.length || !res.elements.length ? 'front' : 'out of view' };
+}
+// Where a control is right now, before it is clicked: a page may have moved it, or taken it away. reveal: scroll it into
+// view first when it is out of it.
+function box(a) {
+  var el = refs[num(a.ref)]; if (!el) throw new Error('No element ' + a.ref + ': list them again with elements or find.');
+  var f = facts(el); if (!text(f.role)) return { gone: true };
+  var o = describe(el, false, f, views[num(a.ref)]); var scrolled = false;
+  if (o.offscreen && a.reveal) {
+    try { el.actions.byName('AXScrollToVisible').perform(); delay(0.25); scrolled = true; } catch (e) {}
+    o = describe(el, false, facts(el), views[num(a.ref)]);
+  }
+  o.ref = num(a.ref);
+  return { element: o, x: Math.round(o.x + o.width / 2), y: Math.round(o.y + o.height / 2), scrolled: scrolled };
 }
 function focused() {
   var p = se().processes.whose({ frontmost: true })();
@@ -217,6 +265,7 @@ function handle(m) {
     case 'find': return find(m);
     case 'focused': return focused();
     case 'element': return element(m);
+    case 'box': return box(m);
     default: throw new Error('Unknown command: ' + m.cmd);
   }
 }

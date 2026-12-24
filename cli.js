@@ -179,6 +179,7 @@ const { suiteOf } = await import('./lib/testgate.js');
 const { UNDO_RULE } = await import('./public/undo.js');
 const { taskGoal, crumb, doneSoFar, anchorNote, failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } = await import('./public/steer.js');
 const { compactTools, schemaProfile } = await import('./public/schema.js');
+const { fitTools, sightOf } = await import('./public/pointing.js'); // the computer tool in the numbers a model points with
 const { quickAsk, quickMath } = await import('./public/quickask.js');
 const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await import('./public/preview.js');
 const { asksAbout, abilityNote } = await import('./public/abilities.js');
@@ -244,7 +245,7 @@ async function cliOllamaCtx(model, messages, toolDefs) {
   // it starts (as in the app: a 128k window loaded gemma4:e4b 4.5 s slower and ran it at a third of the speed).
   const base = Math.min(srv.settings.contextLength || 8192, 16384);
   const cap = cliCap(model);
-  const need = Math.ceil((JSON.stringify(messages).length + JSON.stringify(toolDefs || []).length) / 3) + 4096;
+  const need = estimateTokens(messages) + estimateTokens(toolDefs || []) + 4096; // (a picture as its tokens, not the length of its data)
   cliCtx = Math.min(cap, Math.max(base, Math.ceil(need / 8192) * 8192, cliCtx));
   return cliCtx;
 }
@@ -726,7 +727,7 @@ async function cliPhysicalCandidates(force = false) {
       const j = await r.json();
       for (const x of j.models || []) {
         if (!x?.name) continue;
-        list.push({ provider: 'ollama', name: x.name, ctx: x.details?.context_length || 32768, caps: x.capabilities || ['completion', 'tools'] });
+        list.push({ provider: 'ollama', name: x.name, ctx: x.details?.context_length || 32768, caps: x.capabilities || ['completion', 'tools'], family: x.details?.family });
       }
     }
   } catch { /* ollama offline */ }
@@ -798,11 +799,13 @@ async function getAvailableCliModel(overrideRef) {
 
 // Whether a local model can think (Ollama's /api/show capabilities), asked once per model.
 const cliCaps = new Map();
+const cliFamilies = new Map(); // what each was built on (sightOf)
 async function cliOllamaCaps(model) {
   if (!cliCaps.has(model.name)) {
     try {
       const j = await (await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: model.name }), signal: AbortSignal.timeout(8000) })).json();
       cliCaps.set(model.name, j.capabilities || []);
+      cliFamilies.set(model.name, j.details?.family);
     } catch { cliCaps.set(model.name, []); }
   }
   return cliCaps.get(model.name);
@@ -814,7 +817,7 @@ async function cliThinks(model) { return (await cliOllamaCaps(model)).includes('
 // to built-in cloud models: an Ollama model that can see, a local server and an extra cloud model all looked blind.
 async function cliWithVision(model) {
   if (!model || isVirtualModel(model) || model.caps || model.vision !== undefined) return model;
-  if (model.provider === 'ollama') return { ...model, caps: await cliOllamaCaps(model) };
+  if (model.provider === 'ollama') return { ...model, caps: await cliOllamaCaps(model), family: cliFamilies.get(model.name) };
   if (isLocalProvider(model.provider)) {
     try {
       const m = ((await srv.localEngines()).models || []).find((x) => x.provider === model.provider && x.name === model.name);
@@ -857,7 +860,7 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
     if (!phys) throw new Error('No physical model available for router.');
     model = phys;
   }
-  const toolDefs = compactTools(fullDefs, schemaProfile(model, srv.settings.schemaProfile)); // compact schemas on the wire (public/schema.js)
+  const toolDefs = compactTools(fitTools(fullDefs, model, supportsVision(model)), schemaProfile(model, srv.settings.schemaProfile)); // compact schemas on the wire (public/schema.js)
   const modelStartMs = Date.now();
   let firstTokenMs = 0;
   const markFirst = () => { if (!firstTokenMs) firstTokenMs = Date.now(); };
@@ -2063,7 +2066,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
   const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
   const chatGrants = () => [...(Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []), ...turnSkill.allow];
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, grants: chatGrants(), ...extra });
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, grants: chatGrants(), sight: sightOf(model, supportsVision(model), model?.provider === 'ollama' || isLocalProvider(model?.provider)), ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
@@ -2465,7 +2468,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         if (shot) {
           const native = supportsVision(model);
           let rep = '';
-          if (typeof srv.seeImages === 'function') {
+          if (tc.name !== 'computer' && typeof srv.seeImages === 'function') { // (computer tells what is on the screen itself)
             try {
               const sm = /^data:(image\/[^;,]+);base64,(.+)$/i.exec(String(shot));
               if (sm) {
@@ -2476,7 +2479,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           }
           if (native) { shotSight = rep; out += '\n\n(The screenshot itself comes with the next message.)'; }
           else { out += rep ? shotVisionText(rep, { native: false, source: tc.name }) : '\n\n(This model cannot see images: answer from the page text above.)'; shot = ''; }
-          addVisionRule(native);
+          if (tc.name !== 'computer') addVisionRule(native);
         }
         if (res?.meta?.mcp?.changed) { // a server was added or connected: its tools work from the next step on
           await loadCliMcp(workspace, 2000);

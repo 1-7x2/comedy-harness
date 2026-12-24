@@ -40,6 +40,9 @@ export const estimateTokens = (x) => {
   }) || '';
   return Math.ceil(json.length / CHARS_PER_TOKEN) + images * IMAGE_TOKENS + docs * DOC_TOKENS + audio * AUDIO_TOKENS + videos * VIDEO_TOKENS;
 };
+// The same in characters, to size Ollama's window with (num_ctx). Counted by the length of its data, a screenshot of 27 KB
+// asked for 12,000 tokens more than it needs: Ollama then loaded the model again in the middle of a task, 30 s each time.
+export const windowChars = (...parts) => parts.reduce((n, x) => n + (x?.length ? estimateTokens(x) * CHARS_PER_TOKEN : 0), 0);
 export const COMPACT_AT = 0.8; // compact when a request would use more than this share of the window
 export const COMPACT_TO = 0.55; // and fold until it is about this full
 // API models compact at 400k tokens (2026-12-09), on by default: a model with a 1M window would otherwise grow to 800k

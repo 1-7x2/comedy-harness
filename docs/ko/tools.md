@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 백그라운드 작업, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 사진](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 그림, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 사진](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -99,19 +99,20 @@ OpenCode의 브라우저 플러그인(MIT)과 Claude의 브라우저를 본뜬 �
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 
-## 컴퓨터 사용: AI가 내 Windows 데스크톱에서 일합니다
+## 컴퓨터 사용: AI가 내 데스크톱에서 일합니다
 
-Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모드, 도우미 에이전트, 터미널 CLI)는 도구 하나 `computer`로 내 컴퓨터를 쓸 수 있습니다: 화면 보기, 클릭, 입력, 키 누르기, 스크롤, 끌기, 창과 화면 사이 이동(`lib/computer/`). 손 역할은 Windows 자체의 C# 컴파일러(`csc.exe`, 모든 Windows PC에 이미 있으므로 다운로드하는 것은 없음)로 한 번 빌드한 작은 도우미이며 `%LOCALAPPDATA%\Comedy Harness\bin`에 보관됩니다.
+Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모드, 도우미 에이전트, 터미널 CLI)는 도구 하나 `computer`로 내 컴퓨터를 쓸 수 있습니다: 화면 보기, 클릭, 입력, 키 누르기, 스크롤, 끌기, 창과 화면 사이 이동(`lib/computer/`). Windows에서 손 역할은 Windows 자체의 C# 컴파일러(`csc.exe`, 모든 Windows PC에 이미 있음)로 한 번 빌드한 작은 도우미이며 `%LOCALAPPDATA%\Comedy Harness\bin`에 보관됩니다. macOS와 Linux에서는 시스템에 원래 있는 것을 씁니다. 다운로드하는 것은 없습니다.
 
-- **항상 알 수 있고, 항상 내가 주도합니다.** 화면 위쪽의 막대가 AI가 작업 중이라는 것과 무엇을 하는지("클릭하는 중", "입력하는 중")를 알려 주며 **일시 정지**, **직접 조작**, **중지**가 있습니다. 분홍색 틀이 작업 중인 화면을 표시하고, 클릭 직전에 물결 효과가 각 클릭을 보여 줍니다. **Esc**는 그 턴이 끝날 때까지 멈춥니다. 마우스나 키보드를 건드리면 그 자리에서 일시 정지하고, 화면 가운데의 카드가 그렇다는 것과 이유("AI가 작업하는 동안 마우스를 움직였습니다")와 다음에 피하는 방법을 알려 줍니다. **완료**는 계속하게 하고, **직접 조작 계속하기**는 내가 작업하는 동안 카드를 숨기며, **중지**는 끝냅니다. 내가 넘겨주면 AI는 아무것도 하기 전에 화면을 다시 봅니다.
+- **항상 알 수 있고, 항상 내가 주도합니다.** 화면 위쪽의 막대가 AI가 작업 중이라는 것과 무엇을 하는지("클릭하는 중", "입력하는 중")를 알려 주며 **일시 정지**, **직접 조작**, **중지**가 있습니다. 분홍색 틀이 작업 중인 화면을 표시하고, 클릭 직전에 물결 효과가 각 클릭을 보여 줍니다. **Esc**는 그 턴이 끝날 때까지 멈춥니다. 마우스나 키보드를 건드리면 그 자리에서 일시 정지하고, 화면 가운데의 카드가 그렇다는 것과 이유("AI가 작업하는 동안 마우스를 움직였습니다")와 다음에 피하는 방법을 알려 줍니다. **완료**는 계속하게 하고, **직접 조작 계속하기**는 내가 작업하는 동안 카드를 숨기며, **중지**는 끝냅니다. 내가 넘겨주면 AI는 아무것도 하기 전에 화면을 다시 봅니다. 글을 입력하는 도중에도 멈춥니다. macOS와 Linux에는 아직 막대가 없습니다. 그곳에서는 손이 5초 동안 가만히 있으면 이어서 하고, 중지는 채팅에 있습니다.
 - **Comedy Harness는 구석에서 기다립니다.** AI가 작업하는 동안 Comedy Harness는 그 화면의 오른쪽 아래 구석에서 모든 것 위에 떠 있는 작은 창이 되므로, 채팅을 따라가며 AI의 질문과 승인에 바로 답할 수 있습니다. AI의 스크린숏에는 이 창이 빠지므로 AI는 그 뒤에 있는 것을 보며, 그 아래를 클릭하려 하면 창이 먼저 다른 구석으로 옮겨 갑니다. 그 창 안에서 클릭하거나 입력하는 것은 직접 조작으로 치지 않습니다. AI가 끝나면 Comedy Harness는 원래대로(최대화도 포함) 돌아옵니다. `screen_capture`도 마찬가지입니다. 그 화면의 다른 Comedy Harness 창은 최소화됩니다.
 - **AI가 본 것을 나도 봅니다.** AI가 요청한 스크린숏이나 확대 화면은 AI가 만든 그림처럼 채팅에 그림 카드로 나타납니다(원래 크기로 열기, 또는 폴더에서 보기). 내 프로젝트가 아니라 Comedy Harness 자체의 데이터 폴더에 보관되고(최근 300개), 채팅을 삭제하면 사라집니다.
 - **먼저 묻습니다.** 채팅에서 처음 쓸 때 모든 권한 프리셋에서(Turbo 포함) 묻습니다. 계획 모드에서는 보기만 가능하고(스크린숏, 확대, 측정, 찾기), Sandbox에서는 쓸 수 없습니다.
 - **어디서나, 그냥 보기만.** `screen_capture`는 AI가 화면을 봐야 할 때 컴퓨터 사용을 시작하지 않고 스크린숏을 한 장 찍습니다. 모든 모드(채팅 모드와 계획 모드도)에서, 데스크톱 앱, 브라우저 버전, 터미널, IDE 세션에서 됩니다. 찍을 때마다 먼저 묻습니다(Turbo에서는 채팅마다 한 번). 데스크톱 앱이 없으면 Windows는 같은 도우미를 쓰고, macOS는 화면 기록만 있으면 되며(손쉬운 사용은 필요 없음), Linux는 X11이나 Wayland 스크린숏 포털을 씁니다(데스크톱 전체가 한 장의 그림). 이때는 쓰고 있는 브라우저나 터미널이 그림에 나올 수 있습니다.
-- **카메라가 아니라 사람처럼 봅니다.** 각 동작 뒤에 AI는 바뀐 것만 받습니다: 바뀐 영역의 확대 화면, 창이 열렸거나 대부분이 바뀌었을 때는 화면 전체, 아무것도 바뀌지 않았으면 그림 없음. 둘러보고 싶을 때는 전체 스크린숏을 찍습니다. 좌표는 AI의 스크린숏(최대 1280×800)의 픽셀이며 내 디스플레이에 정확히 매핑됩니다.
+- **카메라가 아니라 사람처럼 봅니다.** 각 동작 뒤에 AI는 화면이 멈출 때까지 기다렸다가 바뀐 것만 받습니다: 바뀐 영역의 확대 화면, 창이 열렸거나 대부분이 바뀌었을 때는 화면 전체, 아무것도 바뀌지 않았으면 그림 없음. 둘러보고 싶을 때는 전체 스크린숏을 찍습니다. 모델마다 배운 숫자로 위치를 가리킵니다: 스크린숏(최대 1280×800)의 픽셀, 또는 Qwen, Gemma, Gemini처럼 그림 전체를 0에서 1000까지로 센 숫자입니다. 둘 다 내 디스플레이에 정확히 매핑됩니다.
+- **말한 것을 클릭합니다.** AI는 버튼을 적힌 글자("저장")로 부르고, Comedy Harness는 클릭 직전에 그 버튼이 어디 있는지 찾습니다. 자리를 옮겼거나, 보이지 않는 곳에 있거나, 다른 창 뒤에 있어도 마찬가지입니다. 같은 글자가 여럿이면 AI는 짐작하지 않고 그중에서 고릅니다. `then`을 쓰면 양식 채우기처럼 여러 단계를 한 번의 호출로 합니다.
 - **UI를 픽셀 단위로 점검합니다.** `zoom`은 어떤 영역이든 보간 없이 정수 배율로 확대하며 눈금자가 있습니다. `measure`는 버튼이나 카드 안에 있는 것의 정확한 여백을 알려 주고, 가운데에 있는지, 몇 픽셀 어긋났는지 알려 줍니다. 방금 만든 아이콘, 방금 바꾼 페이지, 내가 물어본 UI 버그에 좋습니다.
 - **이름으로 앱을 엽니다.** `open_app`("Discord")은 시작 메뉴에서 앱을 시작하거나, 이미 열려 있으면 앞으로 가져오고 그 창을 기다립니다. `op: "restart"`는 멈춘 앱을 다시 엽니다. "내 Discord 열어서 test라고 써 줘"는 프로젝트 폴더가 없어도 됩니다.
-- **잘 못 보는 모델에서도 작동합니다.** `find`는 단어를 위치로 바꾸고(Windows UI 자동화, 그다음 Windows 자체의 텍스트 인식), `elements`는 창의 컨트롤을 나열합니다. 클릭은 짐작하는 대신 이것들을 겨냥할 수 있습니다.
+- **작은 모델도 할 수 있습니다.** 내 PC의 모델은 화면을 볼 때마다 창의 컨트롤을 번호가 붙은 목록으로 받고, 그림을 볼 수 없는 모델은 창 전체를 텍스트로 받습니다. `find`는 단어를 클릭할 수 있는 것으로 바꾸고(앱이 화면 낭독기에 알려 주는 내용에서, 없으면 그림을 읽어서), `elements`는 창의 컨트롤을 나열합니다.
 - **내 비밀번호는 절대 입력하지 않습니다.** 비밀번호 상자에 입력하지 않고 CAPTCHA도 풀지 않습니다: `ask_help`가 막대에 짧은 요청("로그인한 다음 완료를 눌러 주세요")을 띄우고 나를 기다립니다.
 - AI용 가이드: `skills/computer-use`.
 
