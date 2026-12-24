@@ -186,6 +186,11 @@ test('a model that cannot see gets the screen as text and no picture; an app wit
   } finally { await p.c.close(); }
 });
 
+test('a check mark is said once: macOS gives it as a value too', () => {
+  assert.equal(controlLine({ ref: 3, type: 'CheckBox', name: 'Newsletter', toggle: 'on', value: '1' }), '[3] CheckBox "Newsletter", checked'); assert.equal(itChanged({ ref: 3, type: 'CheckBox', name: 'Newsletter', toggle: 'off', value: '0' }), 'It is now unchecked.');
+  assert.equal(controlLine({ ref: 4, type: 'ComboBox', name: 'Country', expanded: false, value: 'France' }), '[4] ComboBox "Country", value "France"', 'other values stay');
+});
+
 test('the card of a step says what was done to what', () => {
   const cases = [[{ action: 'click', target: 'Save', ref: 7 }, 'click Save'], [{ action: 'click', ref: 7 }, 'click [7]'], [{ action: 'double_click', coordinate: [10, 20] }, 'double_click 10, 20'], [{ action: 'click', text: 'Save as…' }, 'click Save as…'], [{ action: 'screenshot' }, 'screenshot'],
     [{ action: 'type', target: 'First name', text: 'Ada', then: [{ action: 'key' }, { action: 'click' }] }, 'type Ada → First name + 2'], [{ action: 'key', text: 'ctrl+s' }, 'key ctrl+s'], [{ action: 'open_app', text: 'Discord' }, 'open_app Discord'], [{ action: 'window', op: 'maximize', window: 'Mail' }, 'window maximize Mail'], [{ action: 'focus_window', window: 'Mail' }, 'focus_window Mail'], [{}, '']];

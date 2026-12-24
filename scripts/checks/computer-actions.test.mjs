@@ -101,6 +101,25 @@ test('gone, drawn again, out of view, or with something in front of it', async (
   } finally { await p.c.close(); }
 });
 
+test('what became of a control is said, and a second click on a switch is caught, also when no list came before', async () => {
+  const check = (ref, name, toggle, y) => ({ ref, type: 'CheckBox', name, toggle, x: 100, y, width: 200, height: 30 });
+  const p = pretend({ controls: [check(1, 'Wi-Fi', 'off', 100), button(2, 'More', 100, 200)] }); let dead = false;
+  p.st.answers.mouse = (a) => { const c = !dead && a.action === 'click' && p.st.controls.find((e) => a.x >= e.x && a.x < e.x + e.width && a.y >= e.y && a.y < e.y + e.height); if (c?.toggle) c.toggle = c.toggle === 'on' ? 'off' : 'on'; if (c?.name === 'More') p.st.controls.push(check(3, 'Bluetooth', 'on', 300)); };
+  try {
+    // The first thing it does is a click.
+    assert.match((await p.c.run({ action: 'click', target: 'Wi-Fi' }, small)).text, /^Clicked \[1\] CheckBox "Wi-Fi"\. It is now checked\.\n[\s\S]*Controls you can use \(ref in brackets\):\n\[1\] CheckBox "Wi-Fi", checked\n\[2\] Button "More"$/);
+    const n = clicks(p).length; assert.match((await p.c.run({ action: 'click', target: 'Wi-Fi' }, small)).text, /^Not clicked again: your last click did it already/); assert.equal(clicks(p).length, n);
+    // The step before it, in the same call, brought the control.
+    assert.match((await p.c.run({ action: 'click', target: 'More', then: [{ action: 'click', target: 'Bluetooth' }] }, small)).text, /^1\. Clicked \[2\] Button "More"\.\n2\. Clicked \[3\] CheckBox "Bluetooth"\. It is now unchecked\.\nNew on the screen:\n\[3\] CheckBox "Bluetooth", unchecked$/);
+  } finally { await p.c.close(); }
+  // A click that did nothing to the switch claims nothing, whatever else moved on the screen.
+  const q = pretend({ controls: [check(1, 'Wi-Fi', 'off', 100)] }); dead = true;
+  try { const r = await q.c.run({ action: 'click', target: 'Wi-Fi' }, small); assert.match(r.text, /^Clicked \[1\] CheckBox "Wi-Fi"\.\n/); assert.doesNotMatch(r.text, /It is now/); } finally { await q.c.close(); }
+  // Typing as the first thing.
+  const w = pretend({ controls: [{ ref: 1, type: 'Edit', name: 'Name', value: '', x: 100, y: 100, width: 200, height: 30 }] }); w.st.answers.focused_element = () => ({ element: { ...w.st.controls[0] } }); w.st.answers.type = (a) => { w.st.controls[0].value += a.text; };
+  try { assert.match((await w.c.run({ action: 'type', target: 'Name', text: 'Ada' }, small)).text, /^Typed 3 characters into Edit "Name"\. It now says "Ada"\.\n/); } finally { await w.c.close(); }
+});
+
 test('a click by position says what it hit, goes to a button it misses by a little, and tells when nothing is there', async () => {
   const p = pretend(); const ok = { ...button(7, 'OK', 600, 300), usable: undefined };
   p.st.answers.element_at = (a) => (Math.abs(a.x - 650) < 60 && a.y >= 300 && a.y < 340 ? { element: a.x < 600 ? { ...ok, off_by: 600 - a.x } : ok } : { element: { ref: 9, type: 'Pane', name: '', usable: false, x: 0, y: 0, width: 1920, height: 1080 } });
