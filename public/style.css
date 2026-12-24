@@ -94,9 +94,11 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 .search-wrap input { width: 100%; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: var(--hover); outline: none; font-size: 13px; }
 .search-wrap input:focus { border-color: var(--line-2); background: var(--panel); }
 .head-actions { display: flex; align-items: center; gap: var(--g2, 2px); }
-/* "Chats" opens Select Chats: pointed at, it is a link in the app's pink, like the offer of the built-in vision. */
-.head-pick { padding: 0 3.2px; margin: 0 -3.2px; border: 0; background: none; color: inherit; font: inherit; line-height: normal; cursor: pointer; border-radius: 4px; text-underline-offset: 2px; }
-.head-pick:hover, .head-pick:focus-visible { color: var(--accent); text-decoration: underline; }
+/* "Chats" opens Select Chats: a link in the app's pink that turns white under the mouse and while it is pressed, like the
+   offer of the built-in vision (.attach-act). */
+.head-pick { padding: 0 3.2px; margin: 0 -3.2px; border: 0; background: none; font: inherit; line-height: normal; cursor: pointer; border-radius: 4px; text-underline-offset: 2px; }
+.head-pick, .head-pick:hover, .head-pick:focus-visible { color: var(--accent); text-decoration: underline; }
+.head-pick:hover, .head-pick:active { color: var(--text); }
 .head-actions .icon-btn { width: 22px; height: 22px; padding: 3px; border-radius: 6px; }
 #pinned-list, #project-tree { display: flex; flex-direction: column; gap: var(--g2, 2px); padding: 0 2px; }
 #pinned-list:empty::after { content: attr(data-t); display: block; padding: 4px 8px 6px; font-size: 11.5px; color: var(--faint); }

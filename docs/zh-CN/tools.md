@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的 Windows 桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -99,19 +99,20 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 
-## 电脑操控：AI 在你的 Windows 桌面上工作
+## 电脑操控：AI 在你的桌面上工作
 
-Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式、助手代理和终端 CLI）都可以通过一个工具 `computer` 使用你的电脑：看屏幕、点击、输入、按键、滚动、拖动，以及在窗口和屏幕之间切换（`lib/computer/`）。执行动作的是一个小型辅助程序，用 Windows 自带的 C# 编译器（`csc.exe`，每台 Windows 电脑上都有：不用下载任何东西）一次性构建，保存在 `%LOCALAPPDATA%\Comedy Harness\bin` 中。
+Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式、助手代理和终端 CLI）都可以通过一个工具 `computer` 使用你的电脑：看屏幕、点击、输入、按键、滚动、拖动，以及在窗口和屏幕之间切换（`lib/computer/`）。在 Windows 上，执行动作的是一个小型辅助程序，用 Windows 自带的 C# 编译器（`csc.exe`，每台 Windows 电脑上都有）一次性构建，保存在 `%LOCALAPPDATA%\Comedy Harness\bin` 中；在 macOS 和 Linux 上，用的是系统自带的功能。不用下载任何东西。
 
-- **你始终知情，也始终是你说了算。** 屏幕顶部的一条栏会说明 AI 在工作以及它在做什么（“正在点击”“正在输入”），带有 **暂停**、**接管** 和 **停止**；一圈粉色边框标出它工作的屏幕，每次点击发生前一刻都会有一圈涟漪。**Esc** 会在这一回合剩余的时间里让它停下。你一碰鼠标或键盘，它就会当场暂停，屏幕中间会出现一张卡片说明这一点和原因（“You moved the mouse while the AI was working”），以及下次怎么避免：**完成** 让它继续，**继续自己操作** 在你操作期间隐藏这张卡片，**停止** 结束它。当你交还控制权时，它会在做任何事之前再看一眼屏幕。
+- **你始终知情，也始终是你说了算。** 屏幕顶部的一条栏会说明 AI 在工作以及它在做什么（“正在点击”“正在输入”），带有 **暂停**、**接管** 和 **停止**；一圈粉色边框标出它工作的屏幕，每次点击发生前一刻都会有一圈涟漪。**Esc** 会在这一回合剩余的时间里让它停下。你一碰鼠标或键盘，它就会当场暂停，屏幕中间会出现一张卡片说明这一点和原因（“AI 工作时你移动了鼠标”），以及下次怎么避免：**完成** 让它继续，**继续自己操作** 在你操作期间隐藏这张卡片，**停止** 结束它。当你交还控制权时，它会在做任何事之前再看一眼屏幕。打字打到一半也会停下。macOS 和 Linux 上还没有这条栏：在那里，你的手停下 5 秒后它会继续，停止按钮在聊天里。
 - **Comedy Harness 在角落里等候。** 在 AI 工作期间，Comedy Harness 会变成那块屏幕右下角的一个置顶的小窗口，这样你就可以关注聊天，并就在那里回答它的问题和批准。AI 的截图会把它排除在外，所以它能看到它后面的内容，如果它即将点击窗口下面的位置，窗口会先移到另一个角落。在窗口中点击或输入不算接管。AI 完成后，Comedy Harness 会恢复原样，包括之前是最大化的情况。`screen_capture` 也是这样。那块屏幕上 Comedy Harness 的其他窗口会被最小化。
 - **你能看到它看到的。** AI 要求的截图或特写，会像它制作的图片一样，在聊天中显示为一张图片卡片（可以全尺寸打开，或在文件夹中显示）。它们保存在 Comedy Harness 自己的数据文件夹中（最新的 300 张），绝不会放进你的项目，删除聊天时它们也会随之消失。
 - **先询问。** 每个聊天中的第一次使用都会询问，在每个权限预设下都是如此，包括 Turbo。计划模式只能查看（截图、缩放、测量、查找）；Sandbox 不能使用它。
 - **随处看一眼。** 当 AI 需要看你的屏幕时，`screen_capture` 会截一张图，而不启动计算机操作：在每种模式下（聊天模式和计划模式也可以），在桌面应用、浏览器版、终端和 IDE 会话中都能用。每次截图前都会先询问（Turbo 下每个聊天问一次）。没有桌面应用时，Windows 使用同一个助手，macOS 只需要屏幕录制权限（不需要辅助功能），Linux 使用 X11 或 Wayland 的截图门户（整个桌面一张图）；这时你正在用的浏览器或终端可能会出现在图中。
-- **像人一样看，而不是像相机。** 每个动作之后，AI 只会得到有变化的部分：变化区域的特写，在窗口打开或大部分内容变化时是整个屏幕，什么都没变时则没有图片。它想四处看看时会截取完整的屏幕。坐标是它截图的像素（最大 1280×800），精确映射到你的显示器。
+- **像人一样看，而不是像相机。** 每个动作之后，AI 会等到屏幕静止，只得到有变化的部分：变化区域的特写，在窗口打开或大部分内容变化时是整个屏幕，什么都没变时则没有图片。它想四处看看时会截取完整的屏幕。每个模型都用它学会的数字来指位置：截图的像素（最大 1280×800），或者像 Qwen、Gemma 和 Gemini 那样，把整张图片从 0 数到 1000。两者都会精确映射到你的显示器。
+- **说哪个就点哪个。** AI 用按钮上的文字（“保存”）来指它，Comedy Harness 会在点击前一刻查找它在哪里：即使它移动了、不在可见范围内，或者在另一个窗口后面。如果有几个写着同样的文字，AI 会拿到它们来选择，而不是靠猜。用 `then` 可以在一次调用里完成好几步，比如填写一张表单。
 - **精确到像素地检查界面。** `zoom` 以整数倍放大任意区域，不做平滑处理，带标尺；`measure` 给出按钮或卡片里面内容的精确边距，并说明它是否居中、偏差多少像素。适合检查它刚做好的图标、刚改过的页面，或者你问到的界面问题。
 - **按名称打开应用。** `open_app`（“Discord”）会从“开始”菜单启动一个应用，如果它已经打开，就把它带到前台，并等待它的窗口；`op: "restart"` 会重新打开卡住的应用。说“open my Discord and write test”，在没有项目文件夹时也能用。
-- **对视力不好的模型也有效。** `find` 把文字变成位置（先用 Windows UI Automation，再用 Windows 自带的文字识别），`elements` 列出一个窗口的控件；点击可以瞄准这些，而不是靠猜。
+- **小模型也能用。** 每看一眼，你电脑上的模型都会得到一份带编号的窗口控件列表，看不了图片的模型则会得到整个窗口的文字。`find` 把文字变成可以点击的东西（先看应用告诉屏幕阅读器的内容，没有的话就读取图片），`elements` 列出一个窗口的控件。
 - **绝不碰你的密码。** 它不会在密码框中输入，也不会解验证码：`ask_help` 会在栏上放一条简短的请求（“Please sign in, then click Done”），然后等你。
 - 给 AI 的指南：`skills/computer-use`。
 

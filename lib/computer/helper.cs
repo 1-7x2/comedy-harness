@@ -35,6 +35,15 @@ namespace ComedyComputer
             public object Id;
             public string Cmd;
             public Dictionary<string, object> Args;
+            public int Era;
+        }
+
+        // Goes up with every cancel. Input belongs to the era it was asked for in.
+        private static int _inputEra;
+        private static int _doingEra;
+        public static bool InputCancelled
+        {
+            get { return _doingEra != Thread.VolatileRead(ref _inputEra); }
         }
 
         public static int Main(string[] args)
@@ -43,11 +52,12 @@ namespace ComedyComputer
             _dpiAwareness = InitDpiAwareness();
             _selfPid = Process.GetCurrentProcess().Id;
             _selfElevated = Win32.IsProcessElevated((uint)_selfPid);
+            Win32.KeepFullSpeed();
 
             UTF8Encoding utf8NoBom = new UTF8Encoding(false);
             StreamReader stdin = new StreamReader(Console.OpenStandardInput(), utf8NoBom, false, 65536);
             _stdout = new StreamWriter(Console.OpenStandardOutput(), utf8NoBom, 65536);
-            _stdout.AutoFlush = true;
+            _stdout.AutoFlush = false; // WriteLine sends every answer when it is complete
 
             _writerJson = CreateSerializer();
 
@@ -98,10 +108,20 @@ namespace ComedyComputer
                         return 0;
                     }
 
+                    // The same for cancel: whatever is being typed, pressed or dragged stops where it is, and input
+                    // that is still waiting its turn is not done at all.
+                    if (cmd == "cancel")
+                    {
+                        Interlocked.Increment(ref _inputEra);
+                        WriteOk(id, null);
+                        continue;
+                    }
+
                     CommandRequest req = new CommandRequest();
                     req.Id = id;
                     req.Cmd = cmd;
                     req.Args = msg;
+                    req.Era = _inputEra;
 
                     lock (QueueLock)
                     {
@@ -149,6 +169,7 @@ namespace ComedyComputer
 
                 try
                 {
+                    _doingEra = req.Era;
                     Dictionary<string, object> result = Dispatch(req.Cmd, req.Args);
                     WriteOk(req.Id, result);
                 }
@@ -181,6 +202,10 @@ namespace ComedyComputer
                     return ScreenOps.GetScreensResponse();
                 case "capture":
                     return CaptureOps.Capture(args);
+                case "settle":
+                    return Settle.Run(args);
+                case "text":
+                    return Words.Read(args);
                 case "windows":
                     return WindowOps.ListWindows(Args.GetBool(args, "all", false));
                 case "foreground":
@@ -196,15 +221,17 @@ namespace ComedyComputer
                 case "type":
                     return InputOps.TypeText(args);
                 case "element_tree":
-                    return UiaOps.ElementTree(args);
+                    return Controls.List(args);
                 case "element":
                     return UiaOps.ElementAction(args);
+                case "element_box":
+                    return UiaOps.ElementBox(args);
                 case "element_at":
                     return UiaOps.ElementAt(args);
                 case "focused_element":
                     return UiaOps.FocusedElement();
                 case "find":
-                    return UiaOps.FindElements(args);
+                    return Controls.Find(args);
                 case "watch":
                     return InputWatcher.Handle(args);
                 default:
@@ -268,10 +295,23 @@ namespace ComedyComputer
             lock (WriteLock)
             {
                 if (_stdout == null) return;
+                string head = "{";
                 try
                 {
+                    // Pictures (base64, nothing in them needs escaping) are written as they are: the serializer
+                    // takes longer over one than taking it does.
+                    foreach (string key in new string[] { "data", "thumb" })
+                    {
+                        object big;
+                        if (!obj.TryGetValue(key, out big) || !(big is string)) continue;
+                        obj.Remove(key);
+                        _stdout.Write(head + "\"" + key + "\":\"");
+                        _stdout.Write((string)big);
+                        _stdout.Write('"');
+                        head = ",";
+                    }
                     string json = _writerJson.Serialize(obj);
-                    _stdout.WriteLine(json);
+                    _stdout.WriteLine(head == "{" ? json : head + json.Substring(1));
                     _stdout.Flush();
                 }
                 catch
@@ -579,8 +619,8 @@ namespace ComedyComputer
             uint pid;
             Win32.GetWindowThreadProcessId(hwnd, out pid);
 
-            string title = GetWindowTitle(hwnd);
-            string className = GetWindowClassName(hwnd);
+            string title = TitleOf(hwnd);
+            string className = ClassOf(hwnd);
 
             string procName;
             if (procCache != null && procCache.TryGetValue(pid, out procName))
@@ -632,7 +672,7 @@ namespace ComedyComputer
             return info;
         }
 
-        private static string GetWindowTitle(IntPtr hwnd)
+        public static string TitleOf(IntPtr hwnd)
         {
             int len = Win32.GetWindowTextLength(hwnd);
             if (len <= 0) return "";
@@ -641,14 +681,14 @@ namespace ComedyComputer
             return sb.ToString();
         }
 
-        private static string GetWindowClassName(IntPtr hwnd)
+        public static string ClassOf(IntPtr hwnd)
         {
             StringBuilder sb = new StringBuilder(256);
             int len = Win32.GetClassName(hwnd, sb, sb.Capacity);
             return len > 0 ? sb.ToString() : "";
         }
 
-        private static bool IsCloaked(IntPtr hwnd)
+        public static bool IsCloaked(IntPtr hwnd)
         {
             try
             {
@@ -977,7 +1017,7 @@ namespace ComedyComputer
         public static Dictionary<string, object> Capture(Dictionary<string, object> args)
         {
             int srcX = 0, srcY = 0, srcW = 0, srcH = 0;
-            Bitmap rawBmp = null;
+            Shot shot = null;
 
             try
             {
@@ -1006,7 +1046,7 @@ namespace ComedyComputer
                     {
                         throw new Exception("Window has empty dimensions");
                     }
-                    rawBmp = CaptureWindow(hwnd, srcX, srcY, srcW, srcH);
+                    shot = Shot.OfWindow(hwnd, srcX, srcY, srcW, srcH);
                 }
                 else if (Args.Has(args, "width") && Args.Has(args, "height"))
                 {
@@ -1018,7 +1058,9 @@ namespace ComedyComputer
                     {
                         throw new Exception("Capture region width and height must be positive");
                     }
-                    rawBmp = CaptureScreenRect(srcX, srcY, srcW, srcH);
+                    // last: true shows the look that settle ended with, so the picture is what it was decided on.
+                    if (Args.GetBool(args, "last", false)) shot = Settle.TakeLast(srcX, srcY, srcW, srcH);
+                    if (shot == null) shot = Shot.Take(srcX, srcY, srcW, srcH);
                 }
                 else if (Args.Has(args, "screen"))
                 {
@@ -1033,7 +1075,7 @@ namespace ComedyComputer
                     srcY = sc.Y;
                     srcW = sc.Width;
                     srcH = sc.Height;
-                    rawBmp = CaptureScreenRect(srcX, srcY, srcW, srcH);
+                    shot = Shot.Take(srcX, srcY, srcW, srcH);
                 }
                 else
                 {
@@ -1047,7 +1089,7 @@ namespace ComedyComputer
                     srcY = primary.Y;
                     srcW = primary.Width;
                     srcH = primary.Height;
-                    rawBmp = CaptureScreenRect(srcX, srcY, srcW, srcH);
+                    shot = Shot.Take(srcX, srcY, srcW, srcH);
                 }
 
                 Win32.POINT cursorPt;
@@ -1056,7 +1098,7 @@ namespace ComedyComputer
                 bool drawCursor = Args.GetBool(args, "cursor", true);
                 if (drawCursor)
                 {
-                    DrawCursorOnto(rawBmp, srcX, srcY);
+                    DrawCursorOnto(shot);
                 }
 
                 // Compute optional grayscale thumbnail from the clean image before adding grid/marks.
@@ -1070,7 +1112,7 @@ namespace ComedyComputer
                     thumbH = Args.GetInt(thumbArg, "height", 0);
                     if (thumbW > 0 && thumbH > 0)
                     {
-                        thumbBase64 = BuildGrayscaleThumb(rawBmp, thumbW, thumbH);
+                        thumbBase64 = Convert.ToBase64String(Scale.Gray(shot, thumbW, thumbH));
                     }
                 }
 
@@ -1102,43 +1144,16 @@ namespace ComedyComputer
                 double actualScaleX = (double)outW / (double)srcW;
                 double actualScaleY = (double)outH / (double)srcH;
 
-                using (Bitmap outBmp = new Bitmap(outW, outH, PixelFormat.Format24bppRgb))
+                using (Bitmap outBmp = Scale.Picture(shot, outW, outH))
                 {
-                    using (Graphics g = Graphics.FromImage(outBmp))
+                    int gridSpacing = Args.GetInt(args, "grid", 0);
+                    List<object> marks = Args.GetList(args, "marks");
+                    if (gridSpacing > 0 || (marks != null && marks.Count > 0))
                     {
-                        if (outW > srcW || outH > srcH)
+                        using (Graphics g = Graphics.FromImage(outBmp))
                         {
-                            g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                            g.PixelOffsetMode = PixelOffsetMode.Half;
-                            g.DrawImage(rawBmp, new Rectangle(0, 0, outW, outH), 0, 0, srcW, srcH, GraphicsUnit.Pixel);
-                        }
-                        else if (outW != srcW || outH != srcH)
-                        {
-                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                            g.SmoothingMode = SmoothingMode.HighQuality;
-                            g.CompositingQuality = CompositingQuality.HighQuality;
-                            using (ImageAttributes ia = new ImageAttributes())
-                            {
-                                ia.SetWrapMode(WrapMode.TileFlipXY);
-                                g.DrawImage(rawBmp, new Rectangle(0, 0, outW, outH), 0, 0, srcW, srcH, GraphicsUnit.Pixel, ia);
-                            }
-                        }
-                        else
-                        {
-                            g.DrawImageUnscaled(rawBmp, 0, 0);
-                        }
-
-                        int gridSpacing = Args.GetInt(args, "grid", 0);
-                        if (gridSpacing > 0)
-                        {
-                            DrawGrid(g, outW, outH, gridSpacing);
-                        }
-
-                        List<object> marks = Args.GetList(args, "marks");
-                        if (marks != null && marks.Count > 0)
-                        {
-                            DrawMarks(g, marks, srcX, srcY, actualScaleX, actualScaleY, outW, outH);
+                            if (gridSpacing > 0) DrawGrid(g, outW, outH, gridSpacing);
+                            if (marks != null && marks.Count > 0) DrawMarks(g, marks, srcX, srcY, actualScaleX, actualScaleY, outW, outH);
                         }
                     }
 
@@ -1215,123 +1230,11 @@ namespace ComedyComputer
             }
             finally
             {
-                if (rawBmp != null) rawBmp.Dispose();
+                if (shot != null) shot.Dispose();
             }
         }
 
-        private static Bitmap CaptureScreenRect(int x, int y, int w, int h)
-        {
-            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb);
-            IntPtr screenDc = Win32.GetDC(IntPtr.Zero);
-            if (screenDc == IntPtr.Zero)
-            {
-                bmp.Dispose();
-                throw new Exception("Failed to acquire screen DC");
-            }
-            try
-            {
-                using (Graphics g = Graphics.FromImage(bmp))
-                {
-                    IntPtr dstDc = g.GetHdc();
-                    try
-                    {
-                        if (!Win32.BitBlt(dstDc, 0, 0, w, h, screenDc, x, y, Win32.SRCCOPY | Win32.CAPTUREBLT))
-                        {
-                            int err = Marshal.GetLastWin32Error();
-                            if (err == Win32.ERROR_ACCESS_DENIED)
-                            {
-                                throw new Exception("Screen capture blocked by Windows (BitBlt error 5: desktop may be locked, UAC secure desktop active, or running in a non-interactive desktop)");
-                            }
-                            throw new Exception("Screen BitBlt failed (error " + err + ")");
-                        }
-                    }
-                    finally
-                    {
-                        g.ReleaseHdc(dstDc);
-                    }
-                }
-                return bmp;
-            }
-            catch
-            {
-                bmp.Dispose();
-                throw;
-            }
-            finally
-            {
-                Win32.ReleaseDC(IntPtr.Zero, screenDc);
-            }
-        }
-
-        private static Bitmap CaptureWindow(IntPtr hwnd, int x, int y, int w, int h)
-        {
-            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb);
-            bool ok = false;
-            try
-            {
-                using (Graphics g = Graphics.FromImage(bmp))
-                {
-                    g.Clear(Color.Black);
-                    IntPtr hdc = g.GetHdc();
-                    try
-                    {
-                        ok = Win32.PrintWindow(hwnd, hdc, Win32.PW_RENDERFULLCONTENT);
-                    }
-                    finally
-                    {
-                        g.ReleaseHdc(hdc);
-                    }
-                }
-
-                if (ok && !IsBitmapBlank(bmp))
-                {
-                    return bmp;
-                }
-            }
-            catch
-            {
-                ok = false;
-            }
-
-            // PrintWindow failed or returned blank (common with some hardware-accelerated windows): copy screen rect.
-            bmp.Dispose();
-            return CaptureScreenRect(x, y, w, h);
-        }
-
-        private static bool IsBitmapBlank(Bitmap bmp)
-        {
-            Rectangle rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
-            BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-            try
-            {
-                int stride = Math.Abs(data.Stride);
-                int bytes = stride * bmp.Height;
-                byte[] buf = new byte[bytes];
-                Marshal.Copy(data.Scan0, buf, 0, bytes);
-
-                int stepY = Math.Max(1, bmp.Height / 64);
-                int stepX = Math.Max(1, bmp.Width / 64);
-                for (int y = 0; y < bmp.Height; y += stepY)
-                {
-                    int row = y * stride;
-                    for (int x = 0; x < bmp.Width; x += stepX)
-                    {
-                        int off = row + x * 4;
-                        if (buf[off] != 0 || buf[off + 1] != 0 || buf[off + 2] != 0)
-                        {
-                            return false;
-                        }
-                    }
-                }
-                return true;
-            }
-            finally
-            {
-                bmp.UnlockBits(data);
-            }
-        }
-
-        private static void DrawCursorOnto(Bitmap bmp, int srcX, int srcY)
+        private static void DrawCursorOnto(Shot shot)
         {
             Win32.CURSORINFO ci = new Win32.CURSORINFO();
             ci.cbSize = Marshal.SizeOf(typeof(Win32.CURSORINFO));
@@ -1348,96 +1251,17 @@ namespace ComedyComputer
                 if (ii.hbmColor != IntPtr.Zero) Win32.DeleteObject(ii.hbmColor);
             }
 
-            int drawX = ci.ptScreenPos.X - hotX - srcX;
-            int drawY = ci.ptScreenPos.Y - hotY - srcY;
-            if (drawX < -128 || drawY < -128 || drawX >= bmp.Width + 128 || drawY >= bmp.Height + 128)
+            int drawX = ci.ptScreenPos.X - hotX;
+            int drawY = ci.ptScreenPos.Y - hotY;
+            if (drawX < shot.X - 128 || drawY < shot.Y - 128 || drawX >= shot.X + shot.W + 128 || drawY >= shot.Y + shot.H + 128)
             {
                 return;
             }
 
-            using (Graphics g = Graphics.FromImage(bmp))
+            shot.Draw(delegate(IntPtr hdc, int left, int top)
             {
-                IntPtr hdc = g.GetHdc();
-                try
-                {
-                    Win32.DrawIconEx(hdc, drawX, drawY, ci.hCursor, 0, 0, 0, IntPtr.Zero, Win32.DI_NORMAL);
-                }
-                finally
-                {
-                    g.ReleaseHdc(hdc);
-                }
-            }
-        }
-
-        private static string BuildGrayscaleThumb(Bitmap src, int w, int h)
-        {
-            if (w == src.Width && h == src.Height)
-            {
-                // Exact 1:1 grayscale conversion without resampling blur (used by pixel-exact measurement).
-                BitmapData data = src.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-                try
-                {
-                    int stride = Math.Abs(data.Stride);
-                    byte[] bgra = new byte[stride * h];
-                    Marshal.Copy(data.Scan0, bgra, 0, bgra.Length);
-                    byte[] gray = new byte[w * h];
-                    int dst = 0;
-                    for (int y = 0; y < h; y++)
-                    {
-                        int row = y * stride;
-                        for (int x = 0; x < w; x++)
-                        {
-                            int off = row + x * 4;
-                            int b = bgra[off];
-                            int gr = bgra[off + 1];
-                            int r = bgra[off + 2];
-                            gray[dst++] = (byte)((77 * r + 150 * gr + 29 * b) >> 8);
-                        }
-                    }
-                    return Convert.ToBase64String(gray);
-                }
-                finally
-                {
-                    src.UnlockBits(data);
-                }
-            }
-
-            using (Bitmap thumb = new Bitmap(w, h, PixelFormat.Format24bppRgb))
-            {
-                using (Graphics g = Graphics.FromImage(thumb))
-                {
-                    g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    g.DrawImage(src, new Rectangle(0, 0, w, h), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel);
-                }
-
-                BitmapData data = thumb.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-                try
-                {
-                    int stride = Math.Abs(data.Stride);
-                    byte[] rgb = new byte[stride * h];
-                    Marshal.Copy(data.Scan0, rgb, 0, rgb.Length);
-                    byte[] gray = new byte[w * h];
-                    int dst = 0;
-                    for (int y = 0; y < h; y++)
-                    {
-                        int row = y * stride;
-                        for (int x = 0; x < w; x++)
-                        {
-                            int off = row + x * 3;
-                            int b = rgb[off];
-                            int gr = rgb[off + 1];
-                            int r = rgb[off + 2];
-                            gray[dst++] = (byte)((77 * r + 150 * gr + 29 * b) >> 8);
-                        }
-                    }
-                    return Convert.ToBase64String(gray);
-                }
-                finally
-                {
-                    thumb.UnlockBits(data);
-                }
-            }
+                Win32.DrawIconEx(hdc, left + drawX, top + drawY, ci.hCursor, 0, 0, 0, IntPtr.Zero, Win32.DI_NORMAL);
+            });
         }
 
         public const int RulerLeft = 46;
@@ -1844,6 +1668,7 @@ namespace ComedyComputer
             int lastY = start.Y;
             while (true)
             {
+                if (Program.InputCancelled) return; // the pointer stays where it is
                 double elapsed = sw.Elapsed.TotalMilliseconds;
                 double t = elapsed / (double)durationMs;
                 if (t >= 1.0) break;
@@ -1913,6 +1738,7 @@ namespace ComedyComputer
         {
             string action = Args.GetString(args, "action", "").ToLowerInvariant();
             if (string.IsNullOrEmpty(action)) throw new Exception("Missing mouse action");
+            if (Program.InputCancelled) return Stopped(new Dictionary<string, object>());
 
             string button = Args.GetString(args, "button", "left");
             bool hasXY = Args.Has(args, "x") && Args.Has(args, "y");
@@ -2062,6 +1888,13 @@ namespace ComedyComputer
 
             Dictionary<string, object> res = new Dictionary<string, object>();
             res["cursor"] = GetCursor();
+            return Stopped(res);
+        }
+
+        // Says so in the answer when a cancel came before the input was finished.
+        private static Dictionary<string, object> Stopped(Dictionary<string, object> res)
+        {
+            if (Program.InputCancelled) res["stopped"] = true;
             return res;
         }
 
@@ -2228,11 +2061,14 @@ namespace ComedyComputer
             int holdMs = Args.GetInt(args, "hold_ms", 0);
             if (holdMs < 0) holdMs = 0;
 
+            int pressed = 0;
             for (int r = 0; r < repeat; r++)
             {
                 for (int c = 0; c < chords.Count; c++)
                 {
+                    if (Program.InputCancelled) break;
                     SendChord(chords[c], holdMs);
+                    pressed++;
                     if (c + 1 < chords.Count || r + 1 < repeat)
                     {
                         Thread.Sleep(15);
@@ -2240,7 +2076,9 @@ namespace ComedyComputer
                 }
             }
 
-            return new Dictionary<string, object>();
+            Dictionary<string, object> res = new Dictionary<string, object>();
+            res["pressed"] = pressed;
+            return pressed < repeat * chords.Count ? Stopped(res) : res;
         }
 
         private static void SendChord(string chord, int holdMs)
@@ -2299,6 +2137,7 @@ namespace ComedyComputer
             {
                 for (int i = 0; i < text.Length; i++)
                 {
+                    if (Program.InputCancelled) break;
                     char c = text[i];
                     if (c == '\n')
                     {
@@ -2345,6 +2184,7 @@ namespace ComedyComputer
                         FlushInputs(batch);
                         Thread.Sleep(1);
                     }
+                    if (Program.InputCancelled) break;
 
                     if (c == '\n')
                     {
@@ -2377,7 +2217,7 @@ namespace ComedyComputer
 
             Dictionary<string, object> res = new Dictionary<string, object>();
             res["typed"] = typed;
-            return res;
+            return typed < text.Length ? Stopped(res) : res;
         }
 
         private static void FillUnicodePair(Win32.INPUT[] arr, int offset, char ch)
@@ -2440,38 +2280,22 @@ namespace ComedyComputer
     internal static class UiaOps
     {
         private const int UiaTimeoutMs = 8000;
-        private const int UiaSoftDeadlineMs = 7500;
+        private const int MostRefs = 6000;
+
+        // The numbers controls are known by. A control keeps its number as long as it exists (by the id UI Automation
+        // gives it), so a number from an earlier list still means the same thing after the next list.
         private static readonly object RefLock = new object();
         private static readonly Dictionary<int, AutomationElement> Refs = new Dictionary<int, AutomationElement>();
+        private static readonly Dictionary<string, int> RefById = new Dictionary<string, int>();
+        private static readonly Dictionary<int, string> IdByRef = new Dictionary<int, string>();
         private static int _nextRef = 1;
 
-        private static readonly HashSet<string> InteractiveTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "Button", "CheckBox", "ComboBox", "Edit", "Hyperlink",
-            "ListItem", "MenuItem", "RadioButton", "Slider", "Spinner",
-            "SplitButton", "TabItem", "TreeItem", "DataItem", "Document"
-        };
-
-        private sealed class TreeQueueNode
-        {
-            public AutomationElement Element;
-            public int Depth;
-            public int? ParentRef;
-        }
-
-        private sealed class FindMatch
-        {
-            public AutomationElement Element;
-            public Dictionary<string, object> Info;
-            public int Score;
-        }
-
-        private sealed class CancelFlag
+        internal sealed class CancelFlag
         {
             public volatile bool Cancelled;
         }
 
-        private static CacheRequest BuildCacheRequest()
+        internal static CacheRequest BuildCacheRequest()
         {
             CacheRequest cr = new CacheRequest();
             cr.AutomationElementMode = AutomationElementMode.Full;
@@ -2498,24 +2322,60 @@ namespace ComedyComputer
             cr.Add(TogglePattern.ToggleStateProperty);
             cr.Add(ExpandCollapsePattern.ExpandCollapseStateProperty);
             cr.Add(SelectionItemPattern.IsSelectedProperty);
+            cr.Add(AutomationElement.HelpTextProperty);
+            cr.Add(AutomationElement.RuntimeIdProperty);
+            cr.Add(ValuePattern.ValueProperty);
+            cr.Add(ValuePattern.IsReadOnlyProperty);
             return cr;
         }
 
-        private static int RegisterRef(AutomationElement el)
+        internal static int RegisterRef(AutomationElement el)
         {
+            string key = null;
+            try
+            {
+                int[] rid = SafeProp(el, AutomationElement.RuntimeIdProperty, true) as int[] ?? el.GetRuntimeId();
+                if (rid != null && rid.Length > 0) key = string.Join(".", rid);
+            }
+            catch { }
             lock (RefLock)
             {
-                int id = _nextRef++;
+                int id;
+                if (key == null || !RefById.TryGetValue(key, out id))
+                {
+                    id = _nextRef++;
+                    if (key != null)
+                    {
+                        RefById[key] = id;
+                        IdByRef[id] = key;
+                    }
+                    if (Refs.Count >= MostRefs)
+                    {
+                        List<int> old = new List<int>(Refs.Keys);
+                        old.Sort();
+                        for (int i = 0; i < MostRefs / 3; i++)
+                        {
+                            string gone;
+                            Refs.Remove(old[i]);
+                            if (IdByRef.TryGetValue(old[i], out gone)) RefById.Remove(gone);
+                            IdByRef.Remove(old[i]);
+                        }
+                    }
+                }
                 Refs[id] = el;
                 return id;
             }
         }
 
-        private static void ClearRefs()
+        // A new session starts to count from 1 again.
+        internal static void ClearRefs()
         {
             lock (RefLock)
             {
                 Refs.Clear();
+                RefById.Clear();
+                IdByRef.Clear();
+                _nextRef = 1;
             }
         }
 
@@ -2569,13 +2429,7 @@ namespace ComedyComputer
             return prog;
         }
 
-        private static Dictionary<string, object> ExtractElementInfo(
-            AutomationElement el,
-            int refId,
-            int? parentRef,
-            int depth,
-            bool useCached,
-            out bool isInteractive)
+        internal static Dictionary<string, object> ExtractElementInfo(AutomationElement el, int refId, bool useCached)
         {
             string typeName = FormatControlType(SafeProp(el, AutomationElement.ControlTypeProperty, useCached));
             string name = SafeStringProp(el, AutomationElement.NameProperty, useCached);
@@ -2621,13 +2475,8 @@ namespace ComedyComputer
             if (hasRange) patterns.Add("rangevalue");
             if (hasText) patterns.Add("text");
 
-            isInteractive = hasInvoke || hasToggle || hasValue || hasExpand || hasSelect || hasRange
-                || focused || InteractiveTypes.Contains(typeName);
-
             Dictionary<string, object> info = new Dictionary<string, object>();
             if (refId > 0) info["ref"] = refId;
-            if (parentRef.HasValue) info["parent"] = parentRef.Value;
-            if (depth >= 0) info["depth"] = depth;
             info["type"] = typeName;
             info["name"] = name;
             info["automationId"] = autoId;
@@ -2640,13 +2489,16 @@ namespace ComedyComputer
             info["offscreen"] = offscreen;
             info["focused"] = focused;
             info["password"] = password;
+            string help = SafeStringProp(el, AutomationElement.HelpTextProperty, useCached); // a tooltip or a hint in the box
+            if (help.Length > 0) info["help"] = help.Length > 200 ? help.Substring(0, 200) : help;
+            if (hasValue && SafeBoolProp(el, ValuePattern.IsReadOnlyProperty, useCached, false)) info["readonly"] = true;
 
             // Never expose password box values over IPC.
             if (!password)
             {
                 if (hasValue)
                 {
-                    object valObj = SafeProp(el, ValuePattern.ValueProperty, false);
+                    object valObj = SafeProp(el, ValuePattern.ValueProperty, useCached);
                     if (valObj != null && valObj != AutomationElement.NotSupported)
                     {
                         string valStr = Convert.ToString(valObj) ?? "";
@@ -2732,199 +2584,6 @@ namespace ComedyComputer
             return IntPtr.Zero;
         }
 
-        public static Dictionary<string, object> ElementTree(Dictionary<string, object> args)
-        {
-            int maxDepth = Args.GetInt(args, "depth", 6);
-            if (maxDepth < 0) maxDepth = 0;
-            if (maxDepth > 12) maxDepth = 12;
-
-            int maxElements = Args.GetInt(args, "max", 300);
-            if (maxElements < 1) maxElements = 1;
-            if (maxElements > 5000) maxElements = 5000;
-
-            bool interactiveOnly = Args.GetBool(args, "interactive_only", false);
-
-            ClearRefs();
-
-            object stateLock = new object();
-            List<object> collected = new List<object>();
-            Dictionary<string, object> windowInfo = null;
-            bool truncated = false;
-            string workerError = null;
-            CancelFlag cancel = new CancelFlag();
-
-            Thread t = new Thread(delegate()
-            {
-                try
-                {
-                    Stopwatch sw = Stopwatch.StartNew();
-                    CacheRequest cr = BuildCacheRequest();
-                    AutomationElement root = null;
-                    IntPtr targetHwnd = IntPtr.Zero;
-
-                    if (Args.Has(args, "hwnd"))
-                    {
-                        long hv = Args.GetLong(args, "hwnd", 0);
-                        targetHwnd = new IntPtr(hv);
-                        if (targetHwnd == IntPtr.Zero || !Win32.IsWindow(targetHwnd))
-                        {
-                            workerError = "Window not found: " + hv;
-                            return;
-                        }
-                        root = AutomationElement.FromHandle(targetHwnd);
-                    }
-                    else if (Args.Has(args, "point"))
-                    {
-                        Dictionary<string, object> pt = Args.GetDict(args, "point");
-                        if (pt == null)
-                        {
-                            workerError = "point must be an object with x and y";
-                            return;
-                        }
-                        double px = Args.GetDouble(pt, "x", 0);
-                        double py = Args.GetDouble(pt, "y", 0);
-                        root = AutomationElement.FromPoint(new System.Windows.Point(px, py));
-                        targetHwnd = ResolveTopHwnd(root);
-                    }
-                    else
-                    {
-                        targetHwnd = WindowOps.GetEffectiveForegroundHwnd();
-                        if (targetHwnd != IntPtr.Zero)
-                        {
-                            root = AutomationElement.FromHandle(targetHwnd);
-                        }
-                        else
-                        {
-                            try
-                            {
-                                root = AutomationElement.FocusedElement;
-                                targetHwnd = ResolveTopHwnd(root);
-                            }
-                            catch { }
-                        }
-                    }
-
-                    if (targetHwnd != IntPtr.Zero && Win32.IsWindow(targetHwnd))
-                    {
-                        Dictionary<string, object> wi = WindowOps.BuildWindowInfo(targetHwnd, WindowOps.GetEffectiveForegroundHwnd(), 0, null, null);
-                        lock (stateLock) { windowInfo = wi; }
-                    }
-
-                    if (root == null) return;
-
-                    bool rootCached = false;
-                    try
-                    {
-                        root = root.GetUpdatedCache(cr);
-                        rootCached = true;
-                    }
-                    catch { }
-
-                    TreeWalker walker = TreeWalker.ControlViewWalker;
-                    Queue<TreeQueueNode> q = new Queue<TreeQueueNode>();
-                    TreeQueueNode rootNode = new TreeQueueNode();
-                    rootNode.Element = root;
-                    rootNode.Depth = 0;
-                    rootNode.ParentRef = null;
-                    q.Enqueue(rootNode);
-                    bool first = true;
-
-                    while (q.Count > 0 && !cancel.Cancelled)
-                    {
-                        if (sw.ElapsedMilliseconds >= UiaSoftDeadlineMs)
-                        {
-                            lock (stateLock) { truncated = true; }
-                            cancel.Cancelled = true;
-                            break;
-                        }
-
-                        TreeQueueNode cur = q.Dequeue();
-                        bool useCached = first ? rootCached : true;
-                        first = false;
-
-                        bool isInteractive;
-                        Dictionary<string, object> info;
-                        try
-                        {
-                            info = ExtractElementInfo(cur.Element, 0, cur.ParentRef, cur.Depth, useCached, out isInteractive);
-                        }
-                        catch
-                        {
-                            continue;
-                        }
-
-                        int? nextParentRef = cur.ParentRef;
-                        if (!interactiveOnly || isInteractive)
-                        {
-                            int countNow;
-                            lock (stateLock) { countNow = collected.Count; }
-                            if (countNow >= maxElements)
-                            {
-                                lock (stateLock) { truncated = true; }
-                                break;
-                            }
-                            int refId = RegisterRef(cur.Element);
-                            info["ref"] = refId;
-                            if (cur.ParentRef.HasValue) info["parent"] = cur.ParentRef.Value;
-                            else info["parent"] = null;
-                            lock (stateLock) { collected.Add(info); }
-                            nextParentRef = refId;
-                        }
-
-                        if (cur.Depth < maxDepth)
-                        {
-                            AutomationElement child = null;
-                            try { child = walker.GetFirstChild(cur.Element, cr); }
-                            catch { child = null; }
-
-                            while (child != null && !cancel.Cancelled)
-                            {
-                                if (sw.ElapsedMilliseconds >= UiaSoftDeadlineMs)
-                                {
-                                    lock (stateLock) { truncated = true; }
-                                    cancel.Cancelled = true;
-                                    break;
-                                }
-                                TreeQueueNode childNode = new TreeQueueNode();
-                                childNode.Element = child;
-                                childNode.Depth = cur.Depth + 1;
-                                childNode.ParentRef = nextParentRef;
-                                q.Enqueue(childNode);
-
-                                try { child = walker.GetNextSibling(child, cr); }
-                                catch { child = null; }
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    workerError = ex.Message;
-                }
-            });
-            t.IsBackground = true;
-            t.Start();
-
-            bool finished = t.Join(UiaTimeoutMs);
-            bool timedOut = !finished || cancel.Cancelled;
-            if (!finished) cancel.Cancelled = true;
-
-            if (workerError != null) throw new Exception(workerError);
-
-            Dictionary<string, object> res = new Dictionary<string, object>();
-            lock (stateLock)
-            {
-                res["window"] = windowInfo;
-                res["elements"] = new List<object>(collected);
-                res["truncated"] = truncated || timedOut;
-            }
-            if (timedOut)
-            {
-                res["warning"] = "UI Automation timed out after " + (UiaTimeoutMs / 1000) + "s; returning partial results";
-            }
-            return res;
-        }
-
         public static Dictionary<string, object> ElementAt(Dictionary<string, object> args)
         {
             if (!Args.Has(args, "x") || !Args.Has(args, "y"))
@@ -2933,58 +2592,171 @@ namespace ComedyComputer
             }
             double x = Args.GetDouble(args, "x", 0);
             double y = Args.GetDouble(args, "y", 0);
+            if (Args.GetBool(args, "fresh", false)) ClearRefs();
 
             return RunSingleElementQuery(delegate()
             {
-                AutomationElement el = AutomationElement.FromPoint(new System.Windows.Point(x, y));
-                if (el == null) return null;
-                CacheRequest cr = BuildCacheRequest();
-                bool cached = false;
-                try { el = el.GetUpdatedCache(cr); cached = true; } catch { }
-                int refId = RegisterRef(el);
-                bool unused;
-                return ExtractElementInfo(el, refId, null, -1, cached, out unused);
-            });
+                // near: the thing one can use at this point, or the one it only just misses (that many pixels away).
+                if (Args.Has(args, "near")) return Controls.NextTo((int)Math.Round(x), (int)Math.Round(y), Args.GetInt(args, "near", 0));
+                return Fresh(AutomationElement.FromPoint(new System.Windows.Point(x, y)));
+            }, Args.GetInt(args, "limit_ms", UiaTimeoutMs));
+        }
+
+        // An element as it is now, in one request, with its number.
+        private static Dictionary<string, object> Fresh(AutomationElement el)
+        {
+            if (el == null) return null;
+            bool cached = false;
+            try { el = el.GetUpdatedCache(BuildCacheRequest()); cached = true; } catch { }
+            return ExtractElementInfo(el, RegisterRef(el), cached);
         }
 
         public static Dictionary<string, object> FocusedElement()
         {
             return RunSingleElementQuery(delegate()
             {
-                AutomationElement el = AutomationElement.FocusedElement;
-                if (el == null) return null;
-                CacheRequest cr = BuildCacheRequest();
-                bool cached = false;
-                try { el = el.GetUpdatedCache(cr); cached = true; } catch { }
-                int refId = RegisterRef(el);
-                bool unused;
-                return ExtractElementInfo(el, refId, null, -1, cached, out unused);
-            });
+                return Fresh(AutomationElement.FocusedElement);
+            }, UiaTimeoutMs);
         }
 
-        private static Dictionary<string, object> RunSingleElementQuery(Func<Dictionary<string, object>> work)
+        // Where a control is right now, before it is clicked: { ref, reveal } -> { element, x, y } with the point to
+        // click, or { gone: true }. A control that is out of view is scrolled into it first (reveal). covered: what is
+        // in front of it at every place tried.
+        public static Dictionary<string, object> ElementBox(Dictionary<string, object> args)
+        {
+            int refId = Args.GetInt(args, "ref", 0);
+            AutomationElement el = LookupRef(refId);
+            if (el == null) throw new Exception("Element ref " + refId + " not found (re-run element_tree, element_at, focused_element, or find)");
+            bool reveal = Args.GetBool(args, "reveal", true);
+            Dictionary<string, object> res = new Dictionary<string, object>();
+            RunSingleElementQuery(delegate()
+            {
+                Dictionary<string, object> info;
+                try
+                {
+                    info = ExtractElementInfo(el.GetUpdatedCache(BuildCacheRequest()), refId, true);
+                    object pat;
+                    if (reveal && (bool)info["offscreen"] && el.TryGetCurrentPattern(ScrollItemPattern.Pattern, out pat))
+                    {
+                        ((ScrollItemPattern)pat).ScrollIntoView();
+                        res["scrolled"] = true;
+                        // Until it stopped moving (a page may glide there).
+                        for (int i = 0; i < 12; i++)
+                        {
+                            Thread.Sleep(60);
+                            Dictionary<string, object> next = ExtractElementInfo(el.GetUpdatedCache(BuildCacheRequest()), refId, true);
+                            bool still = !(bool)next["offscreen"] && Equals(next["x"], info["x"]) && Equals(next["y"], info["y"]);
+                            info = next;
+                            if (still) break;
+                        }
+                    }
+                }
+                catch (ElementNotAvailableException)
+                {
+                    res["gone"] = true;
+                    return null;
+                }
+                res["element"] = info;
+                int x = (int)info["x"], y = (int)info["y"], w = (int)info["width"], h = (int)info["height"];
+                res["x"] = x + w / 2;
+                res["y"] = y + h / 2;
+                IntPtr top = ResolveTopHwnd(el);
+                if (top != IntPtr.Zero) res["hwnd"] = top.ToInt64();
+                if (w <= 0 || h <= 0 || (bool)info["offscreen"]) return null;
+
+                // The middle, unless something is in front of it there or the control has a hole in the middle (a link
+                // over two lines): then another place on it.
+                int[] xs = new int[] { x + w / 2, x + Math.Min(w / 2, Math.Max(4, h / 2)), x + w - Math.Min(w / 2, Math.Max(4, h / 2)), x + w / 4 };
+                int[] ys = new int[] { y + h / 2, y + h / 4, y + h - h / 4, y + h / 2 };
+                Dictionary<string, object> inFront = null;
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    Dictionary<string, object> there = InFront(el, top, xs[i], ys[i]);
+                    if (there == null)
+                    {
+                        res["x"] = xs[i];
+                        res["y"] = ys[i];
+                        return null;
+                    }
+                    if (inFront == null) inFront = there;
+                }
+                res["covered"] = inFront;
+                return null;
+            }, UiaTimeoutMs);
+            return res;
+        }
+
+        // What is in front of an element at a point: a window, or another part of the same window. Null: nothing.
+        private static Dictionary<string, object> InFront(AutomationElement el, IntPtr top, int x, int y)
+        {
+            Win32.POINT p = new Win32.POINT();
+            p.X = x;
+            p.Y = y;
+            IntPtr root = Win32.GetAncestor(Win32.WindowFromPoint(p), Win32.GA_ROOT);
+            if (root != IntPtr.Zero && top != IntPtr.Zero && root != top)
+            {
+                Dictionary<string, object> win = WindowOps.BuildWindowInfo(root, IntPtr.Zero, 0, null, null);
+                win["kind"] = "window";
+                return win;
+            }
+            try
+            {
+                AutomationElement at = AutomationElement.FromPoint(new System.Windows.Point(x, y));
+                AutomationElement a = at;
+                for (int i = 0; i < 12 && a != null; i++)
+                {
+                    if (Automation.Compare(a, el)) return null;
+                    a = TreeWalker.ControlViewWalker.GetParent(a);
+                }
+                // Around the element instead of in front of it: this app does not say what is at a point exactly.
+                a = el;
+                for (int i = 0; i < 12 && a != null && at != null; i++)
+                {
+                    if (Automation.Compare(a, at)) return null;
+                    a = TreeWalker.ControlViewWalker.GetParent(a);
+                }
+                Dictionary<string, object> info = at == null ? null : Fresh(at);
+                if (info != null) info["kind"] = "element";
+                return info;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        // What UI Automation answers for a window that runs as administrator, while Comedy Harness does not.
+        public const string DeniedWords = "This window runs as administrator, so Windows lets no other program see or use its controls";
+        public static bool IsDenied(Exception ex)
+        {
+            return ex is UnauthorizedAccessException || Marshal.GetHRForException(ex) == unchecked((int)0x80070005);
+        }
+
+        private static Dictionary<string, object> RunSingleElementQuery(Func<Dictionary<string, object>> work, int limitMs)
         {
             Dictionary<string, object> result = null;
             string error = null;
+            bool denied = false;
             Thread t = new Thread(delegate()
             {
                 try { result = work(); }
-                catch (Exception ex) { error = ex.Message; }
+                catch (Exception ex) { denied = IsDenied(ex); error = ex.Message; }
             });
             t.IsBackground = true;
             t.Start();
 
-            if (!t.Join(UiaTimeoutMs))
+            if (!t.Join(limitMs))
             {
                 Dictionary<string, object> partial = new Dictionary<string, object>();
                 partial["element"] = null;
-                partial["warning"] = "UI Automation timed out after " + (UiaTimeoutMs / 1000) + "s";
+                partial["warning"] = "UI Automation timed out after " + (limitMs / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "s";
                 return partial;
             }
-            if (error != null) throw new Exception(error);
+            if (error != null && !denied) throw new Exception(error);
 
             Dictionary<string, object> res = new Dictionary<string, object>();
             res["element"] = result;
+            if (denied) res["warning"] = DeniedWords;
             return res;
         }
 
@@ -3011,11 +2783,7 @@ namespace ComedyComputer
                 {
                     // Snapshot pre-action info in case invoking closes the control/dialog.
                     Dictionary<string, object> before = null;
-                    try
-                    {
-                        bool u;
-                        before = ExtractElementInfo(el, refId, null, -1, false, out u);
-                    }
+                    try { before = ExtractElementInfo(el.GetUpdatedCache(BuildCacheRequest()), refId, true); }
                     catch { }
 
                     switch (action)
@@ -3118,10 +2886,7 @@ namespace ComedyComputer
                     Thread.Sleep(25);
                     try
                     {
-                        CacheRequest cr = BuildCacheRequest();
-                        AutomationElement updated = el.GetUpdatedCache(cr);
-                        bool u;
-                        refreshed = ExtractElementInfo(updated, refId, null, -1, true, out u);
+                        refreshed = ExtractElementInfo(el.GetUpdatedCache(BuildCacheRequest()), refId, true);
                     }
                     catch
                     {
@@ -3149,193 +2914,6 @@ namespace ComedyComputer
             Dictionary<string, object> res = new Dictionary<string, object>();
             res["element"] = refreshed;
             return res;
-        }
-
-        public static Dictionary<string, object> FindElements(Dictionary<string, object> args)
-        {
-            string queryText = Args.GetString(args, "text", "").Trim();
-            string queryType = Args.GetString(args, "type", "").Trim();
-            if (queryType.StartsWith("ControlType.", StringComparison.OrdinalIgnoreCase))
-            {
-                queryType = queryType.Substring("ControlType.".Length);
-            }
-
-            object stateLock = new object();
-            List<FindMatch> matches = new List<FindMatch>();
-            string workerError = null;
-            CancelFlag cancel = new CancelFlag();
-
-            Thread t = new Thread(delegate()
-            {
-                try
-                {
-                    Stopwatch sw = Stopwatch.StartNew();
-                    IntPtr targetHwnd;
-                    if (Args.Has(args, "hwnd"))
-                    {
-                        long hv = Args.GetLong(args, "hwnd", 0);
-                        targetHwnd = new IntPtr(hv);
-                        if (targetHwnd == IntPtr.Zero || !Win32.IsWindow(targetHwnd))
-                        {
-                            workerError = "Window not found: " + hv;
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        targetHwnd = WindowOps.GetEffectiveForegroundHwnd();
-                    }
-
-                    if (targetHwnd == IntPtr.Zero) return;
-                    AutomationElement root = AutomationElement.FromHandle(targetHwnd);
-                    if (root == null) return;
-
-                    CacheRequest cr = BuildCacheRequest();
-                    bool rootCached = false;
-                    try { root = root.GetUpdatedCache(cr); rootCached = true; } catch { }
-
-                    TreeWalker walker = TreeWalker.ControlViewWalker;
-                    Queue<TreeQueueNode> q = new Queue<TreeQueueNode>();
-                    TreeQueueNode rn = new TreeQueueNode();
-                    rn.Element = root;
-                    rn.Depth = 0;
-                    q.Enqueue(rn);
-
-                    int visited = 0;
-                    bool first = true;
-
-                    while (q.Count > 0 && !cancel.Cancelled && visited < 1500)
-                    {
-                        if (sw.ElapsedMilliseconds >= UiaSoftDeadlineMs)
-                        {
-                            cancel.Cancelled = true;
-                            break;
-                        }
-
-                        TreeQueueNode cur = q.Dequeue();
-                        bool useCached = first ? rootCached : true;
-                        first = false;
-                        visited++;
-
-                        bool unused;
-                        Dictionary<string, object> info;
-                        try
-                        {
-                            info = ExtractElementInfo(cur.Element, 0, null, cur.Depth, useCached, out unused);
-                        }
-                        catch
-                        {
-                            continue;
-                        }
-
-                        string typeName = Convert.ToString(info["type"] ?? "");
-                        bool typeOk = string.IsNullOrEmpty(queryType)
-                            || string.Equals(typeName, queryType, StringComparison.OrdinalIgnoreCase);
-
-                        if (typeOk)
-                        {
-                            int score = ScoreMatch(info, queryText);
-                            if (score > 0 || string.IsNullOrEmpty(queryText))
-                            {
-                                bool enabled = info.ContainsKey("enabled") && (bool)info["enabled"];
-                                bool offscreen = info.ContainsKey("offscreen") && (bool)info["offscreen"];
-                                if (enabled) score += 20;
-                                if (!offscreen) score += 20;
-
-                                FindMatch fm = new FindMatch();
-                                fm.Element = cur.Element;
-                                fm.Info = info;
-                                fm.Score = score;
-                                lock (stateLock) { matches.Add(fm); }
-                            }
-                        }
-
-                        if (cur.Depth < 10)
-                        {
-                            AutomationElement child = null;
-                            try { child = walker.GetFirstChild(cur.Element, cr); } catch { child = null; }
-                            while (child != null && !cancel.Cancelled)
-                            {
-                                if (sw.ElapsedMilliseconds >= UiaSoftDeadlineMs)
-                                {
-                                    cancel.Cancelled = true;
-                                    break;
-                                }
-                                TreeQueueNode cn = new TreeQueueNode();
-                                cn.Element = child;
-                                cn.Depth = cur.Depth + 1;
-                                q.Enqueue(cn);
-                                try { child = walker.GetNextSibling(child, cr); } catch { child = null; }
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    workerError = ex.Message;
-                }
-            });
-            t.IsBackground = true;
-            t.Start();
-
-            bool finished = t.Join(UiaTimeoutMs);
-            bool timedOut = !finished || cancel.Cancelled;
-            if (!finished) cancel.Cancelled = true;
-
-            if (workerError != null) throw new Exception(workerError);
-
-            List<FindMatch> snapshot;
-            lock (stateLock)
-            {
-                snapshot = new List<FindMatch>(matches);
-            }
-
-            snapshot.Sort(delegate(FindMatch a, FindMatch b)
-            {
-                return b.Score.CompareTo(a.Score);
-            });
-
-            int take = Math.Min(20, snapshot.Count);
-            List<object> top = new List<object>(take);
-            for (int i = 0; i < take; i++)
-            {
-                int refId = RegisterRef(snapshot[i].Element);
-                snapshot[i].Info["ref"] = refId;
-                top.Add(snapshot[i].Info);
-            }
-
-            Dictionary<string, object> res = new Dictionary<string, object>();
-            res["elements"] = top;
-            if (timedOut)
-            {
-                res["warning"] = "UI Automation search timed out after " + (UiaTimeoutMs / 1000) + "s; returning partial matches";
-            }
-            return res;
-        }
-
-        private static int ScoreMatch(Dictionary<string, object> info, string query)
-        {
-            if (string.IsNullOrEmpty(query)) return 1;
-            string name = Convert.ToString(info["name"] ?? "");
-            string autoId = Convert.ToString(info["automationId"] ?? "");
-            string val = info.ContainsKey("value") ? Convert.ToString(info["value"] ?? "") : "";
-
-            if (name.Length > 0)
-            {
-                if (string.Equals(name, query, StringComparison.OrdinalIgnoreCase)) return 100;
-                if (name.StartsWith(query, StringComparison.OrdinalIgnoreCase)) return 75;
-                if (name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) return 50;
-            }
-            if (autoId.Length > 0)
-            {
-                if (string.Equals(autoId, query, StringComparison.OrdinalIgnoreCase)) return 45;
-                if (autoId.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) return 35;
-            }
-            if (val.Length > 0 && val.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return 25;
-            }
-            return 0;
         }
     }
 
@@ -3591,6 +3169,35 @@ namespace ComedyComputer
 
     internal static class Win32
     {
+        // Windows runs a program nobody looks at on its slow, saving cores. This one does its work while its own window is
+        // away, with the user watching the result: it says that it wants the normal speed.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PowerThrottling
+        {
+            public uint Version;
+            public uint ControlMask;
+            public uint StateMask;
+        }
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetProcessInformation(IntPtr process, int kind, ref PowerThrottling info, int size);
+
+        public static void KeepFullSpeed()
+        {
+            try
+            {
+                PowerThrottling p = new PowerThrottling();
+                p.Version = 1;
+                p.ControlMask = 1; // PROCESS_POWER_THROTTLING_EXECUTION_SPEED, with its state left at 0: off
+                SetProcessInformation(GetCurrentProcess(), 4, ref p, Marshal.SizeOf(typeof(PowerThrottling)));
+            }
+            catch { } // Windows before 10 (1709) has no such switch
+        }
+
         public const uint MONITORINFOF_PRIMARY = 1;
         public const int LOGPIXELSX = 88;
         public const int SM_XVIRTUALSCREEN = 76;
@@ -3609,6 +3216,7 @@ namespace ComedyComputer
         public const long WS_EX_TOOLWINDOW = 0x00000080;
         public const int DWMWA_CLOAKED = 14;
         public const uint GA_ROOT = 2;
+        public const uint GW_OWNER = 4;
 
         public const int SW_MAXIMIZE = 3;
         public const int SW_MINIMIZE = 6;
@@ -3944,6 +3552,9 @@ namespace ComedyComputer
 
         [DllImport("user32.dll")]
         public static extern IntPtr GetAncestor(IntPtr hwnd, uint gaFlags);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLong")]
         private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);

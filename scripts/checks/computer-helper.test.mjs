@@ -192,6 +192,47 @@ test('computer helper: default non-intrusive suite', { skip: !IS_WIN && 'Windows
       await helper.call('watch', { on: false });
     });
 
+    await t.test('settle waits until an area is still, and the picture can be made from its last look', async () => {
+      const area = { x: curPos.x - (curPos.x % 8), y: curPos.y - (curPos.y % 8), width: 200, height: 120, thumb: { width: 50, height: 30 } };
+      const before = await helper.call('settle', { ...area, before: true });
+      assert.equal(Buffer.from(before.thumb, 'base64').length, 1500);
+      const after = await helper.call('settle', { ...area, min_ms: 1, quiet_ms: 30, nothing_ms: 60, max_ms: 600 });
+      assert.equal(Buffer.from(after.thumb, 'base64').length, 1500);
+      assert.equal(typeof after.settled, 'boolean'); assert.equal(typeof after.moved, 'boolean'); assert.ok(after.looks >= 1 && after.ms >= 1);
+      for (const last of [true, true, false]) { // the second time there is no last look left: it takes a new one
+        const pic = await helper.call('capture', { x: area.x + 20, y: area.y + 20, width: 100, height: 60, format: 'png', cursor: false, last });
+        assert.deepEqual([pic.width, pic.height], [100, 60]); assert.equal(Buffer.from(pic.data, 'base64').subarray(1, 4).toString(), 'PNG');
+      }
+    });
+
+    await t.test('text: words with their places, where Windows can read them', async () => {
+      const r = await helper.call('text', { x: 0, y: 0, width: 800, height: 400, scale: 1.5 }).catch((e) => { assert.match(e.message, /not part of this helper|language|recogni/i); return null; });
+      if (!r) return;
+      assert.ok(Array.isArray(r.lines));
+      for (const l of r.lines.slice(0, 5)) { assert.equal(typeof l.text, 'string'); assert.ok(l.x >= -2 && l.y >= -2 && l.x + l.width <= 804 && l.y + l.height <= 404, JSON.stringify(l)); assert.ok(l.words.length > 0); }
+    });
+
+    await t.test('the controls of the front window: numbers from 1 on, kept while they are there, and looked up again', async () => {
+      const list = await helper.call('element_tree', { interactive_only: true, texts: true, fresh: true, max: 60 });
+      assert.ok(Array.isArray(list.elements));
+      const controls = list.elements.filter((e) => e.usable !== false);
+      for (const e of list.elements) if (e.usable === false) { assert.equal(e.ref, undefined, 'a text needs no number'); assert.ok(e.name); }
+      if (!controls.length) return; // a session without a desktop
+      assert.equal(Math.min(...controls.map((e) => e.ref)), 1);
+      const again = await helper.call('element_tree', { interactive_only: true, max: 60, hwnd: list.window.hwnd }); const same = again.elements.filter((e) => controls.some((c) => c.ref === e.ref && c.type === e.type));
+      assert.ok(same.length >= controls.length / 2, `${same.length} of ${controls.length} kept their number`);
+      const box = await helper.call('element_box', { ref: controls[0].ref, reveal: false }); assert.ok(box.gone || box.element);
+      if (box.element?.width > 0 && !box.element.offscreen) assert.ok(box.x >= box.element.x && box.x <= box.element.x + box.element.width);
+      await assert.rejects(() => helper.call('element_box', { ref: 987654 }), /not found/);
+    });
+
+    await t.test('cancel stops input that is still waiting its turn: not one key is pressed', async () => {
+      const busy = helper.call('settle', { x: 0, y: 0, width: 64, height: 64, thumb: { width: 8, height: 8 }, min_ms: 200, nothing_ms: 300 });
+      const keys = helper.call('key', { keys: ['f24'], repeat: 5 }); const stop = helper.call('cancel');
+      await stop; await busy;
+      assert.deepEqual([(await keys).pressed, (await keys).stopped], [0, true]);
+    });
+
     await t.test('unknown command returns an error', async () => {
       await assert.rejects(
         () => helper.call('definitely_not_a_real_command'),

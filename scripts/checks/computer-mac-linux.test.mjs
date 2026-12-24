@@ -15,7 +15,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encodePng, decodePng, resize, grayThumb, processCapture, addRulers, RULER_LEFT, RULER_TOP, blank } from '../../lib/computer/imaging.js';
 import { createGenericHandle } from '../../lib/computer/backends/generic.js';
 import { createMacNative, permissionMessage } from '../../lib/computer/backends/darwin.js';
-import { createX11Native, linuxSession } from '../../lib/computer/backends/linux.js';
+import { createX11Native, linuxSession, withControls } from '../../lib/computer/backends/linux.js';
+import { openControls, atPoint } from '../../lib/computer/atspi.js';
+import { createComputer } from '../../lib/computer/index.js';
 import { connectX11, parseDisplay, readXauth } from '../../lib/computer/x11.js';
 import { marshal, unmarshal, encodeMessage, decodeMessage, connectBus, busAddress, splitSig } from '../../lib/computer/dbus.js';
 import { createPortalNative } from '../../lib/computer/portal.js';
@@ -332,4 +334,100 @@ test('Wayland: the portals over a stand-in session bus: one approval, the screen
   assert.equal(part.width, 10); assert.equal(part.rgba[0], 1290 % 256, 'cut from the whole desktop at the right place');
   assert.deepEqual(await native.cursor(), { x: 1300, y: 10 }, 'where the AI last put the pointer');
   await native.close();
+});
+
+// ---------------------------------------------------------------- the controls of other apps
+// A stand-in for both buses at once: the session bus, which says where the accessibility bus is, and that one, with one
+// app: a mail window with a label and a nameless box, a check box, a button, and a list whose end is out of view.
+async function fakeA11y() {
+  const bits = (...n) => { const w = [0, 0]; for (const i of n) w[i >> 5] = (w[i >> 5] | (1 << (i & 31))) >>> 0; return w; };
+  const seen = [8, 24, 25, 30]; const ROOTP = '/org/a11y/atspi/accessible/root';
+  const o = {
+    [ROOTP]: { role: 'application', name: 'Mail', st: seen, ext: [0, 0, 0, 0], kids: ['/other', '/w'] },
+    '/other': { role: 'frame', name: 'Contacts', st: seen, ext: [0, 0, 300, 300], kids: ['/x'] }, '/x': { role: 'push button', name: 'Elsewhere', st: seen, ext: [5, 5, 50, 20], kids: [] },
+    '/w': { role: 'frame', name: 'New mail', st: [...seen, 1], ext: [100, 50, 900, 700], kids: ['/panel', '/list'] }, '/panel': { role: 'panel', name: '', st: seen, ext: [100, 50, 900, 200], kids: ['/label', '/box', '/check', '/send'] },
+    '/label': { role: 'label', name: 'To', st: seen, ext: [110, 60, 40, 20], kids: [] }, '/box': { role: 'entry', name: '', st: [...seen, 7, 12], ext: [160, 60, 300, 24], kids: [], text: 'ada@' }, '/check': { role: 'check box', name: 'Urgent', st: seen, ext: [110, 100, 90, 20], kids: [] },
+    '/send': { role: 'push button', name: 'Send', st: seen, ext: [800, 60, 80, 30], kids: ['/sendtext'], actions: ['showmenu', 'click'] }, '/sendtext': { role: 'label', name: 'Send', st: seen, ext: [810, 64, 40, 20], kids: [] },
+    '/list': { role: 'list', name: '', st: seen, ext: [100, 260, 900, 490], kids: ['/note', '/imprint'] }, '/note': { role: 'label', name: 'We answer in a day.', st: seen, ext: [110, 270, 300, 20], kids: [] }, '/imprint': { role: 'link', name: 'Imprint', st: [8, 24], ext: [110, 2000, 60, 20], kids: ['/deep'], actions: ['jump'] }, '/deep': { role: 'label', name: 'Imprint', st: [8, 24], ext: [110, 2000, 60, 20], kids: [] },
+  };
+  const did = []; let enabled = false; let port = 0;
+  const server = net.createServer((sock) => {
+    let buf = Buffer.alloc(0); let authed = false; let serial = 100;
+    sock.on('error', () => {});
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (!authed) { if (buf.includes('AUTH EXTERNAL') && !sock.saidOk) { sock.saidOk = true; sock.write('OK 0123456789abcdef\r\n'); } const i = buf.indexOf('BEGIN\r\n'); if (i < 0) return; buf = buf.subarray(i + 7); authed = true; }
+      for (;;) {
+        const got = decodeMessage(buf); if (!got) break; buf = buf.subarray(got.size); const m = got.msg; const b = m.body;
+        const ret = (signature = '', body = []) => sock.write(encodeMessage({ serial: ++serial, type: 2, replySerial: m.serial, destination: ':1.9', signature, body })); const no = () => sock.write(encodeMessage({ serial: ++serial, type: 3, replySerial: m.serial, errorName: 'org.x.No', signature: 's', body: ['no'] }));
+        if (m.member === 'Hello') { ret('s', [':1.9']); continue; } if (m.member === 'GetAddress') { ret('s', [`tcp:host=127.0.0.1,port=${port}`]); continue; } if (m.member === 'GetConnectionUnixProcessID') { ret('u', [777]); continue; }
+        if (b[0] === 'org.a11y.Status') { if (m.member === 'Set') { enabled = b[2]; did.push(`enabled ${enabled}`); ret(); } else ret('v', [['b', enabled]]); continue; }
+        if (m.destination === 'org.a11y.atspi.Registry') { ret('a(so)', [[[':1.7', ROOTP]]]); continue; }
+        const e = o[m.path]; if (!e) { no(); continue; }
+        if (m.member === 'GetChildren') ret('a(so)', [e.kids.map((k) => [':1.7', k])]); else if (m.member === 'GetRoleName') ret('s', [e.role]); else if (m.member === 'GetState') ret('au', [bits(...e.st)]); else if (m.member === 'GetExtents') ret('(iiii)', [e.ext]);
+        else if (m.member === 'Get') { if (b[1] === 'Name') ret('v', [['s', e.name]]); else if (b[1] === 'Description') ret('v', [['s', '']]); else no(); } else if (m.member === 'GetText' && e.text != null) ret('s', [e.text]);
+        else if (m.member === 'ScrollTo') { for (const p of ['/imprint', '/deep']) o[p] = { ...o[p], st: seen, ext: [110, 700, 60, 20] }; did.push(`scroll ${m.path}`); ret('b', [true]); } else if (m.member === 'GetActions' && e.actions) ret('a(sss)', [e.actions.map((a) => [a, '', ''])]);
+        else if (m.member === 'DoAction') { did.push(`action ${m.path} ${e.actions[b[0]]}`); if (m.path === '/check') e.st = [...seen, 4]; ret('b', [true]); } else if (m.member === 'GrabFocus') { did.push(`focus ${m.path}`); ret('b', [true]); } else if (m.member === 'SetTextContents') { e.text = b[0]; did.push(`text ${b[0]}`); ret('b', [true]); } else no();
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); port = server.address().port; closers.push(() => server.close());
+  return { o, did, address: `tcp:host=127.0.0.1,port=${port}`, seen };
+}
+
+test('Linux: the controls of the window in front over AT-SPI, their fresh places, pressing, writing, and off again', async () => {
+  const a = await fakeA11y(); const c = await openControls({ address: a.address }); assert.deepEqual(a.did, ['enabled true'], 'apps describe themselves only while this is on');
+  const t = await c.elementTree({ interactive_only: true, texts: true }); assert.equal(t.window.title, 'New mail'); assert.equal(t.more, true, 'a part is out of view');
+  assert.deepEqual(t.elements.map((e) => [e.ref, e.type, e.name, e.usable]), [[undefined, 'Text', 'To', false], [1, 'Edit', 'To', undefined], [2, 'CheckBox', 'Urgent', undefined], [3, 'Button', 'Send', undefined], [undefined, 'Text', 'We answer in a day.', false]], 'the box is called what stands before it; the word on the button is not said twice; the other window is left out');
+  assert.equal(t.elements[1].value, 'ada@'); assert.equal(t.elements[1].focused, true); assert.equal(t.elements[2].toggle, 'off'); assert.deepEqual([t.elements[3].x, t.elements[3].y, t.elements[3].width, t.elements[3].height], [800, 60, 80, 30]);
+  assert.equal((await c.focusedElement()).element.type, 'Edit');
+  const f = await c.find({ text: 'imprint' }); assert.equal(f.where, 'out of view'); assert.deepEqual(f.elements.map((e) => [e.type, e.offscreen]), [['Hyperlink', true]]);
+  const box = await c.elementBox({ ref: f.elements[0].ref, reveal: true }); assert.deepEqual([box.x, box.y, box.scrolled, box.element.offscreen], [140, 710, true, false]);
+  assert.equal((await c.elementAt({ x: 795, y: 70, near: 8 })).element.off_by, 5); assert.equal((await c.elementAt({ x: 810, y: 70, near: 8 })).element.name, 'Send'); assert.equal((await c.elementAt({ x: 600, y: 400, near: 8 })).element.usable, false);
+  await c.element({ ref: 3, action: 'invoke' }); await c.element({ ref: 1, action: 'set_value', value: 'ada@example.com' }); await c.element({ ref: 1, action: 'focus' }); assert.deepEqual(a.did.slice(-3), ['action /send click', 'text ada@example.com', 'focus /box'], 'the action that clicks, not the first one');
+  a.o['/send'].st = [6]; assert.deepEqual(await c.elementBox({ ref: 3 }), { gone: true }); await assert.rejects(c.element({ ref: 99, action: 'invoke' }), /list them again/);
+  assert.equal((await c.elementTree({ fresh: true })).elements[0].ref, 1, 'numbers start again with a session');
+  await c.close(); assert.equal(a.did.at(-1), 'enabled false', 'as it was before');
+  assert.equal(atPoint([{ x: 0, y: 0, width: 100, height: 100, name: 'big' }, { x: 10, y: 10, width: 10, height: 10, name: 'small' }], 12, 12).name, 'small'); assert.equal(atPoint([], 1, 1, 9), null);
+  // A desktop without the service works as before.
+  const plain = { screens: 1, close: () => {} }; assert.equal(await withControls(plain, { env: {}, open: async () => { throw new Error('no bus'); } }), plain);
+});
+
+test('Wayland: no app says where its controls are, so they are pressed and focused without the mouse', async () => {
+  const a = await fakeA11y(); const mouse = []; const typed = [];
+  const portal = { id: 'wayland', screens: async () => [{ index: 0, x: 0, y: 0, width: 1280, height: 720, workArea: { x: 0, y: 0, width: 1280, height: 720 }, scale: 1 }], grab: async (b) => blank(b.width, b.height), cursor: async () => ({ x: 1, y: 1 }), mouse: async (m) => { mouse.push(m.action); }, key: async () => {}, type: async (t) => { typed.push(t.text); }, close: async () => {} };
+  const native = await withControls(portal, { env: { DBUS_SESSION_BUS_ADDRESS: a.address }, placed: false }); assert.deepEqual([(await native.foreground()).title, (await native.foreground()).pid, (await native.foreground()).process], ['New mail', 777, 'Mail']);
+  const c = createComputer({ selfPids: [4242], start: async () => createGenericHandle(native, { os: 'Linux (Wayland)' }) }); const ctx = { sessionId: 'w', sight: { sees: true, points: 'px', local: false } };
+  try {
+    const list = await c.run({ action: 'elements' }, ctx); assert.match(list.text, /\[1\] Edit "To", focused, value "ada@"\n\[2\] CheckBox "Urgent", unchecked\n\[3\] Button "Send"/, 'no made-up positions'); assert.match((await c.run({ action: 'screenshot' }, ctx)).text, /Front window: "New mail" \(Mail\)/);
+    assert.match((await c.run({ action: 'click', target: 'Send' }, ctx)).text, /^Clicked Button "Send"\./); await c.run({ action: 'type', target: 'To', text: 'hi' }, ctx); assert.deepEqual(a.did.slice(-2), ['action /send click', 'focus /box']); assert.deepEqual(typed, ['hi']); assert.deepEqual(mouse, [], 'the mouse stayed where it was');
+    await assert.rejects(c.run({ action: 'double_click', target: 'Send' }, ctx), /does not tell where a control is/); await c.run({ action: 'click', coordinate: [10, 10] }, ctx); assert.deepEqual(mouse, ['click'], 'a position still works');
+  } finally { await c.close(); }
+  for (let i = 0; i < 40 && a.did.at(-1) !== 'enabled false'; i++) await new Promise((r) => setTimeout(r, 25));
+  assert.equal(a.did.at(-1), 'enabled false');
+});
+
+// The macOS helper itself, with stand-ins for the system's scripting objects.
+function fakeMac(kids, { bulk = true } = {}) {
+  const PROPS = ['role', 'subrole', 'name', 'title', 'description', 'position', 'size', 'value', 'enabled', 'focused', 'selected']; const st = { asked: 0, did: [] };
+  const elem = (f) => {
+    const children = (f.kids || []).map(elem); const e = { actions: { byName: (n) => ({ perform: () => { st.did.push(`${n} ${f.name}`); f.act?.(n); } }) } };
+    for (const p of PROPS) e[p] = () => { st.asked++; if (f.gone) throw new Error('Invalid index.'); return f[p] ?? null; };
+    e.uiElements = () => { st.asked++; return children; }; for (const p of PROPS) Object.defineProperty(e.uiElements, p, { value: () => { st.asked++; if (!bulk) throw new Error('not here'); return f.kids.map((k) => k[p] ?? null); } });
+    return e;
+  };
+  const win = { ...elem({ role: 'AXWindow', name: 'New mail', position: [100, 50], size: [900, 700], kids }) }; const proc = { windows: () => [win], unixId: 300 };
+  const stub = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : stub), apply: () => stub });
+  const box = vm.createContext({ ObjC: { import() {}, unwrap: (x) => x }, $: new Proxy(function () {}, { get: (_, k) => (k === 'NSWorkspace' ? { sharedWorkspace: { frontmostApplication: { processIdentifier: 300, localizedName: 'Mail' } } } : stub), apply: () => stub }), Application: () => ({ processes: { whose: () => () => [proc] } }), delay() {} });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'lib', 'computer', 'mac-helper.jxa'), 'utf8'), box); return { st, call: (cmd, args = {}) => JSON.parse(JSON.stringify(box.handle({ cmd, ...args }))) };
+}
+test('macOS: the helper reads a group of controls at once, leaves out what is out of view, and looks again before a click', () => {
+  const imprint = { role: 'AXLink', name: 'Imprint', position: [110, 2000], size: [60, 20], enabled: true }; imprint.act = () => { imprint.position = [110, 600]; };
+  const send = { role: 'AXButton', title: 'Send', position: [800, 60], size: [80, 30], enabled: true, kids: [{ role: 'AXStaticText', value: 'Send', position: [810, 64], size: [40, 20] }] };
+  const kids = [{ role: 'AXGroup', position: [100, 50], size: [900, 200], kids: [{ role: 'AXStaticText', value: 'Write to us', position: [110, 60], size: [90, 20] }, { role: 'AXCheckBox', name: 'Urgent', value: 1, position: [110, 100], size: [90, 20], enabled: true }, { role: 'AXTextField', subrole: 'AXSecureTextField', name: 'Password', value: 'secret', position: [110, 130], size: [90, 20], enabled: true }, send] }, imprint];
+  const m = fakeMac(kids); const t = m.call('tree', { interactive_only: true, texts: true, fresh: true });
+  assert.deepEqual(t.elements.map((e) => [e.ref, e.type, e.name]), [[undefined, 'Text', 'Write to us'], [1, 'CheckBox', 'Urgent'], [2, 'Edit', 'Password'], [3, 'Button', 'Send']]); assert.equal(t.elements[0].usable, false); assert.equal(t.elements[1].toggle, 'on'); assert.equal(t.elements[2].password, true); assert.equal(t.elements[2].value, undefined, 'never what is in a password box'); assert.equal(t.more, true); assert.equal(t.window.title, 'New mail');
+  const one = fakeMac(kids, { bulk: false }); assert.deepEqual(one.call('tree', { interactive_only: true, texts: true, fresh: true }), t, 'the same where an app does not allow that'); assert.ok(m.st.asked < one.st.asked, `${m.st.asked} requests instead of ${one.st.asked}`);
+  const f = m.call('find', { text: 'impr' }); assert.equal(f.where, 'out of view'); assert.equal(f.elements[0].offscreen, true); const b = m.call('box', { ref: f.elements[0].ref, reveal: true }); assert.deepEqual([b.x, b.y, b.scrolled], [140, 610, true]); assert.deepEqual(m.st.did, ['AXScrollToVisible Imprint']);
+  send.position = [500, 60]; assert.equal(m.call('box', { ref: 3 }).x, 540, 'where it is now'); send.gone = true; assert.deepEqual(m.call('box', { ref: 3 }), { gone: true }); assert.throws(() => m.call('box', { ref: 77 }), /list them again/); assert.equal(m.call('tree', { fresh: true }).elements[0].ref, 1);
 });

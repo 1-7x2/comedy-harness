@@ -2,6 +2,7 @@
 // Preview Dev-Server, Desktop Utility, Session Loop, and Plan/Agent tools.
 // Imported by both public/app.js (desktop/browser UI) and cli.js (terminal CLI) so every AI
 // gets identical schemas across both surfaces.
+import { POINT_WORDS } from './pointing.js';
 import { RATIOS } from './mediaratio.js';
 import { FILE_TOOLS } from './filetools.js';
 import { PREVIEW_SERVER } from './toolchoice.js';
@@ -566,33 +567,35 @@ export const EXTRA_TOOL_DEFS = [
   {
     name: 'computer',
     description: "Use the user's computer (Windows, macOS or Linux) like a person: see the screen, click, type, press keys, scroll, drag, switch windows. "
-      + 'On a Mac, cmd is the Command key (cmd+c copies, cmd+v pastes); on Wayland Linux there is no window list, so work from screenshots. '
-      + 'On Windows a bar at the top tells the user you are working (they can pause, take over, or stop you with Esc) and Comedy Harness waits in a small corner window, left out of your screenshots (it moves aside when you click under it), until you call done. '
-      + 'Coordinates are screen units: the pixels of your full-screen screenshot. Start with screenshot, or open_app to open an app by name (text: "Discord"; one that is already open comes to the front). '
-      + 'Every action reports what changed: a close-up of the changed area, the whole screen when a lot changed or a window opened, or no picture when nothing changed. So you only need a screenshot when you want to look around. '
-      + 'zoom looks closer at an area (magnified, with rulers in screen units); measure gives the exact margins of what is inside an area (centring, alignment). '
-      + 'find (words to positions and refs) and elements (the controls of a window as a list) work without good eyesight; click, zoom and measure take a ref. '
-      + 'Never type passwords or solve CAPTCHAs: ask_help asks the user and waits until they click Done. Call done when you finish. Guide: find_guide computer-use.',
+      + 'Start with open_app (text: the app\'s name, like "Discord"; one that is open comes to the front) or with screenshot. '
+      + 'Say what to use with target (the words on the control: "Save") or ref (its number in a list): both are looked up right before the click. '
+      + `${POINT_WORDS.px} `
+      + 'Every action waits until the screen is still and tells what it changed, so take no screenshot after it. then does the next steps in the same call. '
+      + 'find says where words are, elements lists the controls of a window, zoom looks closer, measure gives exact margins (centring, alignment). '
+      + 'The user sees a bar while you work and can pause you, take over, or stop you with Esc. Comedy Harness waits in a small corner window, left out of your pictures, until you call done. '
+      + 'On a Mac, cmd is the Command key. Never type passwords or solve CAPTCHAs: ask_help asks the user and waits until they click Done. Call done when you finish. Guide: find_guide computer-use.',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['screenshot', 'zoom', 'measure', 'click', 'double_click', 'triple_click', 'right_click', 'middle_click', 'move', 'drag', 'scroll', 'type', 'key', 'wait', 'find', 'elements', 'element', 'windows', 'focus_window', 'window', 'open_app', 'screens', 'cursor_position', 'ask_help', 'done'] },
-        coordinate: { type: 'array', items: { type: 'number' }, description: '[x, y] in screen units: where to click, move, scroll, press (drag) or type (clicks there first).' },
-        to: { type: 'array', items: { type: 'number' }, description: 'drag: [x, y] where to let go.' },
-        region: { type: 'array', items: { type: 'number' }, description: 'zoom, measure: [x, y, width, height] in screen units. window resize: the new box.' },
-        ref: { type: 'integer', description: 'An element number from find or elements, instead of coordinate (click, zoom, measure, element, type, scroll).' },
-        text: { type: 'string', description: 'open_app: the app name ("Discord", "Calculator"), a file path or a web address. type: the text. key: keys like "enter", "ctrl+s", "alt+tab", "ctrl+a backspace" (space = one after another). find, wait: the words to look for. ask_help: what the user should do, one short sentence. element set_value: the value.' },
-        op: { type: 'string', description: 'open_app: focus (default: an open app comes to the front), restart (close it and open it again) or new (another window). element: invoke, toggle, expand, collapse, select, set_value, focus or scroll_into_view. window: minimize, maximize, restore, close, move (coordinate = new top-left) or resize (region).' },
-        window: { type: 'string', description: 'focus_window, window, elements, find: part of a window title, an app name, or an hwnd from windows.' },
+        target: { type: 'string', description: 'The words on the control to use, like "Save". For type: the box to fill (what a one-line box holds is replaced). When several controls say it, you get them with their refs.' },
+        ref: { type: 'integer', description: 'The number of a control, from a list or find. Use it like target.' },
+        coordinate: { type: 'array', items: { type: 'number' }, description: '[x, y] in screen units, without target or ref. For a place that is no control, like a spot in a picture.' },
+        to: { type: 'array', items: { type: 'number' }, description: 'drag: where to let go, [x, y] or [ref].' },
+        region: { type: 'array', items: { type: 'number' }, description: 'zoom, measure: [x, y, width, height]. In screen units. window resize: the new box.' },
+        text: { type: 'string', description: 'What to type, open or look for, or the keys. type: the text. key: "enter", "ctrl+s", "alt+tab", "ctrl+a backspace" (space = one after another). open_app: the app\'s name, a file or a web address. find, wait: words. scroll: scroll until these words are in view. ask_help: what the user should do, one short sentence. element set_value: the value.' },
+        then: { type: 'array', items: { type: 'object' }, description: 'The next actions, done in the same call. For steps you are sure of: [{"action": "type", "target": "Name", "text": "Ada"}, {"action": "key", "text": "enter"}]. It stops at one that does not work.' },
+        op: { type: 'string', description: 'window: minimize, maximize, restore, close, move (coordinate = new top left) or resize (region). open_app: focus (default), restart (close it and open it again) or new (another window). wait: gone (until the words have left the screen). element: invoke, toggle, expand, collapse, select, set_value, focus or scroll_into_view.' },
+        window: { type: 'string', description: 'Part of a window title, an app name or an hwnd. For focus_window, window, elements, find and target.' },
         direction: { type: 'string', enum: ['up', 'down', 'left', 'right'], description: 'scroll direction (default down).' },
         amount: { type: 'number', description: 'scroll: notches (default 3).' },
-        seconds: { type: 'number', description: 'wait: how long (default 2; with text, the longest to wait for it, default 15).' },
-        modifiers: { type: 'string', description: 'Keys held during a click, like "ctrl" or "shift" or "ctrl+shift".' },
+        seconds: { type: 'number', description: 'wait: how long (default 2). With text, the longest to wait for it (default 15).' },
+        modifiers: { type: 'string', description: 'Keys held during a click, like "ctrl+shift".' },
         repeat: { type: 'integer', description: 'key: press it this many times.' },
         scale: { type: 'number', description: 'zoom: the most magnification (1 to 8, default 4).' },
         grid: { type: 'boolean', description: 'screenshot: draw labelled lines every 100 screen units.' },
-        marks: { type: 'array', items: { type: 'array', items: { type: 'number' } }, description: 'screenshot, zoom: points to mark with numbered crosses, [[x, y], ...], to check where a click would land.' },
-        screenshot: { type: 'string', enum: ['auto', 'full', 'none'], description: 'After an action: auto (default: only what changed), full (the whole screen), none (no picture).' },
+        marks: { type: 'array', items: { type: 'array', items: { type: 'number' } }, description: 'screenshot, zoom: points to mark with crosses. [[x, y], ...], to check where a click would land.' },
+        screenshot: { type: 'string', enum: ['auto', 'full', 'none'], description: 'The picture after an action (default auto). auto: only what changed, full: the whole screen, none: no picture.' },
         screen: { type: 'integer', description: 'Which display to work on (0 = the main one); see screens.' },
         status: { type: 'string', description: "A few words for the user on the bar, in the user's language (for example \"Opening Settings\")." },
       },

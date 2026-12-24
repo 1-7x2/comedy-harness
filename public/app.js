@@ -21,7 +21,7 @@ import { CORE, REMEMBER_PARAMS } from '/coretools.js';
 import { OLD_TOOLS, heldBack } from '/toolchoice.js';
 import { TOOL_HINTS, foundText, searchTools } from '/findtool.js';
 import { AUTOMATION_READS, howOften, manageAutomations, scheduleOf } from '/automationtool.js';
-import { callDetail, fileToolDoing, shownCommand, toolIcon, wantsTo } from '/toolwords.js';
+import { computerPreview, callDetail, fileToolDoing, shownCommand, toolIcon, wantsTo } from '/toolwords.js';
 import { askSecretCard } from '/secretcard.js';
 import { titleFromMessages, firstAsked, isUnnamed, NEW_CHAT } from '/chattitle.js';
 import { fold } from '/chatsearch.js';
@@ -89,6 +89,7 @@ import { intentText } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
 import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
+import { fitTools, sightOf } from '/pointing.js';
 import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
 import { matchRule } from '/permrules.js';
@@ -134,7 +135,7 @@ import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.j
 import * as CG from '/chess/game.js';
 import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
 import { keepFitting } from '/fitrow.js';
-import { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
+import { estimateTokens, windowChars, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
 import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
 import { createAutomationsUi } from '/automationsui.js';
 import { createConfidence } from '/confidence.js';
@@ -750,7 +751,7 @@ const CTX_START = 16384; // an agent turn's first request (prompt and tools) fit
 const startCtx = () => Math.min(state.settings.contextLength || 8192, CTX_START);
 const ctxForChars = (model, chars, floor = 0) => Math.min(ollamaCap(model), Math.max(startCtx(), Math.ceil((Math.ceil(chars / 3) + 4096) / 8192) * 8192, floor));
 function ollamaCtx(s, model, messages, tools) {
-  const chars = JSON.stringify(messages).length + (tools?.length ? JSON.stringify(tools).length : 0);
+  const chars = windowChars(messages, tools);
   // (about 3 characters a token, code and JSON run denser, plus room for the reply)
   // A helper agent runs with its chat's window while that is loaded, so the model is not reloaded between the agent
   // and its helpers. (A chat's own old window is not kept: a model loaded again later loads at what the chat needs
@@ -794,7 +795,7 @@ async function preloadModel() {
   await refreshOllamaLoaded();
   // The window the next turn will use, or a little more (a turn that fits a bigger loaded window uses it instead of
   // reloading, ollamaCtx): the chat's messages plus about 20,000 characters of instructions, tools and new message.
-  const want = ctxForChars(m, (s.messages.length ? JSON.stringify(s.messages).length : 0) + 20000);
+  const want = ctxForChars(m, windowChars(s.messages) + 20000);
   if ((ollamaLoaded.get(m.name) || 0) >= want || state.running.size) return; // loaded big enough already
   ollamaLoaded.set(m.name, want);
   const p = ollama('/api/chat', { model: m.name, messages: [], keep_alive: OLLAMA_KEEP, options: { num_ctx: want } })
@@ -2848,6 +2849,7 @@ function videoArgPreview(tc) {
 function argPreview(tc) {
   const a = tc.args || {};
   if (VIDEO_TOOL_SET.has(tc.name)) return videoArgPreview(tc);
+  if (tc.name === 'computer') return computerPreview(a);
   return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
 }
 
@@ -4020,7 +4022,7 @@ const TOOL_GUIDE = {
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
   pick_color: '- pick_color reads exact colours from a picture\'s pixels (never guess a hex by eye): points "x,y; x,y" for the colour at each point (cleaned of JPEG noise: the flat area around it, not one pixel), find_text for a text\'s colour and what it sits on, or neither for the picture\'s colour roles (background, surfaces, accents, text, gradients) with CSS variables. formats "all" for every format (HSL, OKLCH, CMYK, SwiftUI, Flutter…).',
   open_application: '- open_application opens an app by the name the Start menu, Launchpad or app menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
-  computer: '- computer works on the user\'s own desktop (Windows, macOS or Linux) and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click/type/key. Take a screenshot when you need to look.',
+  computer: '- computer works on the user\'s own desktop (Windows, macOS or Linux) and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click (target: the words on it, or ref: its number), type and key. Every result tells what changed; take a screenshot to look around.',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
@@ -5154,7 +5156,7 @@ function durableFor(s, m) {
 
 // The tools as they go on the wire: schemas compacted for the model (public/schema.js: tiny for local models, lean
 // for cloud ones). Everything else (call repair, find_tool, the prompt's catalog) keeps the full definitions.
-const wireTools = (tools, model) => compactTools(tools, schemaProfile(model, state.settings.schemaProfile));
+const wireTools = (tools, model) => compactTools(fitTools(tools, model, hasCap(model, 'vision')), schemaProfile(model, state.settings.schemaProfile));
 async function* sseData(res) {
   for await (const line of readLines(res)) {
     if (!line.startsWith('data:')) continue;
@@ -6432,7 +6434,7 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (server.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
+    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), sight: sightOf(physicalModelFor(s), hasCap(physicalModelFor(s), 'vision'), isLocalModel(physicalModelFor(s))), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needs) tc.needs = res.needs; // (a program the tool works with, to download first)
     if (res.needsConfirmation && (!approval || res.needs)) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
@@ -6458,7 +6460,7 @@ async function executeToolInner(s, tc, run, asst) {
         if (sheet) { res.shot = sheet; res.shotNote = `For "${res.webImages.query}": ${SHEET_NOTE.slice(1, -1)}`; res.output += '\n\n(A sheet of them, numbered like this list, comes with the next message: look before you choose.)'; return res; }
       }
     }
-    if (res.shot) {
+    if (res.shot && tc.name !== 'computer') { // (computer tells what is on the screen itself, exactly and at once)
       const curModel = modelInfo(s.model) || activeModel();
       res.shotSight = await silentShotVision(res.shot, { native: hasCap(curModel, 'vision'), name: `${tc.name}.png`, signal: run.ac.signal });
     }

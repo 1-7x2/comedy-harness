@@ -38,6 +38,16 @@ export function wantsTo(name, args = {}, mcp = null) {
   if (name === 'manage_mcp') return `${{ add: 'add and start', connect: 'start', remove: 'remove' }[args.action] || args.action} the MCP server “${args.name || ''}”`;
   return `use ${name}`;
 }
+// What a step on the computer does, for its card: "click Save", "type Ada → First name", "key ctrl+s". "+ 3": that many
+// more steps in the same call.
+export function computerPreview(a = {}) {
+  const short = (x) => { const s = String(x ?? '').replace(/\s+/g, ' ').trim(); return s.length > 60 ? `${s.slice(0, 59)}…` : s; };
+  const act = String(a.action || '');
+  const where = a.target || (a.ref != null && a.ref !== '' ? `[${a.ref}]` : Array.isArray(a.coordinate) ? a.coordinate.join(', ') : '');
+  const said = act === 'window' ? `${a.op || ''} ${a.window || ''}` : ['focus_window', 'elements'].includes(act) ? a.window : /click$|^move$|^drag$/.test(act) ? (where ? '' : a.text) : a.text;
+  const more = Array.isArray(a.then) ? a.then.length : 0;
+  return [act, [said, where].map(short).filter(Boolean).join(' → '), more ? `+ ${more}` : ''].filter(Boolean).join(' ');
+}
 // What the card shows of a command: the folder it runs in first, when that isn't the working folder.
 export const shownCommand = (a = {}) => `${a.cwd ? `> cd ${a.cwd}\n` : ''}> ${a.command}`;
 

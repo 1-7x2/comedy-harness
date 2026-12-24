@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import {
   changedFiles, createdFiles, shipTurn, buildCheckDue, buildCheckText, shipCheckDue, shipGap, shipNudgeText, shipNote,
   steerDue, steerCheck, sweepDue, sweepFiles, reviewDue, reviewVerdict, unfinishedCheck, emptyAnswerNote, withReport,
-  guardedRun, callGroup, SKIP, appRequest, shipRequest, pageAt, isBusyError, busyWait, runTurnLoop,
+  guardedRun, callGroup, SKIP, appRequest, shipRequest, pageAt, isBusyError, isBrokenCall, busyWait, runTurnLoop,
   prepareTurn, findLinks, searchFirstQuery, recallWanted, recallIsAnswer, pagesText,
 } from '../../public/turnloop.js';
 import { reportFacts } from '../../public/report.js';
@@ -244,6 +244,17 @@ test('the loop: a busy provider is waited out, a steer sent during the last repl
   const loop = scripted(Array.from({ length: 3 }, () => ({ toolCalls: [tcall('read_file', { path: `${Math.random()}` })] })));
   await runTurnLoop(loop, { maxSteps: 3, asked: 'x', askedPlain: 'x' });
   assert.deepEqual(loop.ev.at(-1), ['limit', 3]);
+});
+
+test('the loop: a tool call that cannot be read is written again, with what was wrong, and not for ever', async () => {
+  const broken = () => new Error('invalid arguments in call to tool "computer": unexpected end of JSON input\nrepair failed to produce valid JSON arguments'); // Ollama's own words, from gemma4:e4b
+  assert.equal(isBrokenCall(broken()), true); assert.equal(isBrokenCall(new Error("error parsing tool call: raw='{\"a\":', err=unexpected end")), true); for (const m of ['model not found', '429 Too Many Requests', 'fetch failed']) assert.equal(isBrokenCall(new Error(m)), false, m);
+  const seen = []; const watch = (h) => { const stream = h.stream; h.request = () => [{ role: 'user', content: 'fill in the form' }]; h.stream = async (reply, req) => { seen.push(req); return stream(reply, req); }; return h; };
+  const host = watch(scripted([async (reply) => { reply.content = 'I will'; throw broken(); }, { toolCalls: [tcall('read_file', { path: 'a.js' })] }, { content: 'Done.' }]));
+  await runTurnLoop(host, { maxSteps: 5, asked: 'x', askedPlain: 'x', nudges: 6 });
+  assert.equal(seen[0].length, 1); assert.match(seen[1].at(-1).content, /^\[Comedy Harness, not typed by the user: your last tool call could not be read \(invalid arguments in call to tool "computer": unexpected end of JSON input\)\. Write it again/); assert.equal(seen[1].at(-1).role, 'user'); assert.equal(seen[2].length, 1, 'the note is not kept');
+  assert.deepEqual(host.ev.filter((e) => e[0] === 'reply').map((e) => [e[1], e[2]]), [['', 'read_file'], ['Done.', '']], 'the half reply is gone');
+  const never = scripted([broken(), broken(), broken(), { content: 'x' }]); await assert.rejects(runTurnLoop(never, { maxSteps: 5, asked: 'x', askedPlain: 'x' }), /invalid arguments/);
 });
 
 test('the loop: a factual answer with made-up names is done again once, then marked', async () => {
