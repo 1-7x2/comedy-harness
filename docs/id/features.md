@@ -17,7 +17,7 @@
 
 Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf, dokumen, dan catatan Obsidian. Halaman lain berisi detailnya.
 
-**Di halaman ini:** [Apa yang dilakukannya](#what-it-does) · [Setiap obrolan berdiri sendiri](#every-conversation-is-its-own) · [Mencabangkan obrolan, dan mode fokus](#fork-a-chat-and-focus-mode) · [Memori](#memory) · [Membaca dokumen dan notebook](#reading-documents-and-notebooks) · [Catatan Obsidian](#obsidian-notes) · [Pintasan](#shortcuts)
+**Di halaman ini:** [Apa yang dilakukannya](#what-it-does) · [Setiap obrolan berdiri sendiri](#every-conversation-is-its-own) · [Mencabangkan obrolan, dan mode fokus](#fork-a-chat-and-focus-mode) · [Personalisasi](#personalization) · [Memori](#memory) · [Membaca dokumen dan notebook](#reading-documents-and-notebooks) · [Catatan Obsidian](#obsidian-notes) · [Pintasan](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -60,6 +60,18 @@ Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf,
 - **Cabangkan Obrolan**: `/fork` (seluruh obrolan), tombol **Cabangkan** di pesanmu, klik kanan sebuah pesan → **Cabangkan Obrolan dari Sini**, atau **Cabangkan Obrolan** di menu judul (klik kanan judul obrolan atau chip folder). Obrolan baru yang dinamai seperti obrolan lama dengan tambahan "(cabang)" akan terbuka, berisi pesan sampai titik itu (dari sebuah pesan: sampai akhir gilirannya) dan pengaturan obrolan: folder, lingkungan, mode checkout, model, mode, berpikir, izin, dan folder tambahan. Obrolan aslinya tetap seperti semula.
 - **Mode Fokus**: `/focus`, tombol di bilah atas, atau `Alt+Shift+F`. Hanya obrolan dan kotak pesan: bilah samping, panel samping, tombol kembali, maju, cari, dan panel, pengukur konteks, dan pil PR menyingkir; judul obrolan dan tombol Fokus tetap ada. Aplikasi mengingat pilihan ini setelah dimulai ulang.
 
+<a id="personalization"></a>
+
+## Personalisasi
+
+**Personalisasi** di bilah samping menentukan cara AI menulis kepadamu dan siapa kamu baginya.
+
+- **Gaya dan Nada Dasar**: tujuh yang bawaan, atau milikmu sendiri dengan **Tambah Nada Buatanmu…**: sebuah nama, seperti "Blak-blakan", dan bagaimana bunyinya kalau kamu mau menjelaskan lebih.
+- **Kehangatan**, **Antusiasme**, **Emoji**, **Judul dan Daftar**, dan **Jawaban Visual** menaikkan atau menurunkan satu hal.
+- **Instruksi Kustom**, **Nama Panggilan**, **Kata Ganti**, **Pekerjaan**, dan **Lebih Lanjut Tentang Kamu**. Saat sebuah model menulis tentangmu, ia memakai nama panggilanmu dan they/them, sampai kamu mau yang lain: cukup "panggil aku Rafi" atau "my pronouns are she/her" di obrolan mana pun.
+
+Ini bagian dari prompt sistem setiap model (`public/personalization.js`), dengan pengingat singkat di samping pesan terbarumu, jadi obrolan panjang tidak melunturkannya dan pemadatan tidak menghilangkan apa pun. Di terminal, `comedy personalization` dan `/about-me` melakukan hal yang sama.
+
 <a id="memory"></a>
 
 ## Memori
@@ -68,16 +80,18 @@ Yang disimpan dari satu obrolan ke obrolan berikutnya ada di tiga tempat terpisa
 
 | Memori | Isinya | Siapa yang menulisnya |
 | --- | --- | --- |
-| **Info Tersimpan** | Yang perlu diketahui setiap obrolan: fakta tentangmu, nada yang kamu suka, aturan tetap | Kamu, atau AI saat kamu bilang "ingat bahwa…". Isinya tetap persis seperti saat ditulis; tidak ada yang menggabungkan atau menulis ulang. |
-| **Dari Obrolan** | Preferensimu, proyekmu, dan topik yang sering kamu bahas lagi | Dipelajari dari yang kamu katakan di obrolanmu, dan dirapikan sendiri. Setiap obrolan mendapatkannya, dan tetap ada saat kamu menghapus obrolan asalnya. Matikan **Selalu Sertakan** pada sebuah memori, dan memori itu hanya dipakai saat cocok serta ikut hilang bersama obrolannya. |
+| **Ringkasan Memori** | Siapa kamu, dalam satu halaman: tentang kamu, pekerjaan dan proyek, yang kamu minati, jawaban yang kamu suka, yang sedang terjadi | Setiap pesan yang mengatakan sesuatu yang bertahan tentangmu mengubahnya, satu baris demi satu baris (`public/memorysummary.js`). Yang kamu tulis di sana, atau kamu minta AI ingat, tetap kata demi kata. |
+| **Dari Obrolan** | Hal-hal kecil: selera, orang, kebiasaan, tanggal | Dipelajari dari yang kamu katakan di obrolanmu, dan dirapikan sendiri. Yang terus muncul pindah ke Ringkasan Memori. Setiap obrolan mendapatkannya, dan tetap ada saat kamu menghapus obrolan asalnya. Matikan **Selalu Sertakan** pada sebuah memori, dan memori itu hanya dipakai saat cocok serta ikut hilang bersama obrolannya. |
 | **Memori Proyek** | Catatan tentang satu folder atau repositori Git: keputusan, cara kerja, letak berbagai hal, pelajaran | AI saat bekerja di sana (`project_memory`), dan kamu. Semua worktree sebuah repositori memakainya bersama. Bentuknya file Markdown di folder data, bukan di repositorimu. |
 
 Yang dikatakan di sebuah obrolan tetap ada di konteks obrolan itu sendiri, yang tetap bekerja walau ketiganya dimatikan.
 
 - **Tanya saja.** "Apa yang kamu ingat tentangku?", "Apa kamu memakai sesuatu dari obrolan lain?" atau "Lupakan bahwa aku pakai yarn" bisa dipakai di obrolan mana pun.
+- **Bilang saja.** Di bawah ringkasan kamu bisa menulis "Aku pindah ke Osaka" atau "Lupakan kucingku". Setiap perubahan dicocokkan dengan kata-katamu, dan **Urungkan** membatalkannya.
+- **Tanyakan Kabarnya**: saat obrolan baru dimulai dengan sapaan, AI mungkin menanyakan sesuatu yang sedang terjadi, sekali untuk setiap hal.
 - **Riwayat** mendaftar apa yang ditambahkan, diubah, dan dihapus dalam 30 hari terakhir, dan oleh siapa. **Kembalikan** membatalkan perubahan atau penghapusan.
 - **Belajar dari Obrolan** (`lib/learnmemory.js`) hanya membaca kata-katamu sendiri, saat tidak ada yang berjalan, dengan model obrolanmu. Yang tampak seperti kata sandi, kunci, atau token tidak pernah disimpan.
-- **Ekspor dan impor.** Menu di jendela Memori menyimpan Info Tersimpan dan Dari Obrolan sebagai satu file dan catatan sebuah proyek sebagai file lain, dan membaca keduanya kembali.
+- **Ekspor dan impor.** Menu di jendela Memori menyimpan Ringkasan Memori dan Dari Obrolan sebagai satu file dan catatan sebuah proyek sebagai file lain, dan membaca keduanya kembali.
 - **Di terminal**, `comedy memory` dan `/memory` melakukan hal yang sama (`comedy memory help` mendaftar semuanya).
 
 <a id="reading-documents-and-notebooks"></a>

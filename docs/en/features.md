@@ -17,7 +17,7 @@
 
 Everything Comedy Harness does, at a glance, plus how chats, drafts, documents and Obsidian notes work. The other pages have the details.
 
-**On this page:** [What it does](#what-it-does) · [Every chat is its own](#every-conversation-is-its-own) · [Fork a chat, and Focus mode](#fork-a-chat-and-focus-mode) · [Memory](#memory) · [Reading documents and notebooks](#reading-documents-and-notebooks) · [Obsidian notes](#obsidian-notes) · [Shortcuts](#shortcuts)
+**On this page:** [What it does](#what-it-does) · [Every chat is its own](#every-conversation-is-its-own) · [Fork a chat, and Focus mode](#fork-a-chat-and-focus-mode) · [Personalization](#personalization) · [Memory](#memory) · [Reading documents and notebooks](#reading-documents-and-notebooks) · [Obsidian notes](#obsidian-notes) · [Shortcuts](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -60,6 +60,18 @@ Everything Comedy Harness does, at a glance, plus how chats, drafts, documents a
 - **Fork Chat**: `/fork` (the whole chat), the **Fork** button on your messages, right-click a message → **Fork Chat from Here**, or **Fork Chat** in the title menu (right-click the chat title or the folder chip). A new chat named after the old one with "(fork)" opens, with the messages up to that point (from a message: to the end of its turn) and the chat's setup: folder, environment, checkout mode, model, mode, thinking, permission and extra folders. The original stays as it was.
 - **Focus Mode**: `/focus`, the button in the top bar, or `Alt+Shift+F`. Just the chat and the message box: the sidebar, the side pane, the back, forward, search and panel buttons, the context meter and the PR pill step aside; the chat title and the Focus button stay. The app remembers it after a restart.
 
+<a id="personalization"></a>
+
+## Personalization
+
+**Personalization** in the sidebar says how the AI writes to you and who you are to it.
+
+- **Base Style and Tone**: seven built-in ones, or a tone of your own with **Add Your Own Tone…**: a name, like "Blunt", and how it sounds if you want to say more.
+- **Warmth**, **Enthusiasm**, **Emoji**, **Headings and Lists** and **Visual Answers** turn one thing up or down.
+- **Custom Instructions**, **Nickname**, **Pronouns**, **Occupation** and **More About You**. When a model writes about you, it uses your nickname and they/them, until you want something else: "call me Rafi" or "my pronouns are she/her" in any chat is enough.
+
+It is part of every model’s system prompt (`public/personalization.js`), with a short reminder beside your newest message, so a long chat doesn’t wear it off and compacting takes nothing away. In the terminal, `comedy personalization` and `/about-me` do the same.
+
 <a id="memory"></a>
 
 ## Memory
@@ -68,16 +80,18 @@ What is kept from one chat to the next is in three separate places, so you and t
 
 | Memory | What is in it | Who writes it |
 | --- | --- | --- |
-| **Saved Info** | What every chat should know: facts about you, the tone you like, standing rules | You, or the AI when you say "remember that…". It stays exactly as it was written; nothing merges or rewrites it. |
-| **From Chats** | Your preferences, your projects and the topics you come back to | It is learned from what you say in your chats, and tidied by itself. Every chat gets it, and it stays when you delete the chat it came from. Turn off **Always Include** for a memory, and it is used only when it fits and goes with its chats. |
+| **Memory Summary** | Who you are, on one page: about you, work and projects, what you’re into, how you like answers, what is going on right now | Every message that says something lasting about you changes it, one line at a time (`public/memorysummary.js`). What you write there, or ask the AI to remember, stays word for word. |
+| **From Chats** | The small things: tastes, people, habits, dates | It is learned from what you say in your chats, and tidied by itself. What keeps coming up moves to the Memory Summary. Every chat gets it, and it stays when you delete the chat it came from. Turn off **Always Include** for a memory, and it is used only when it fits and goes with its chats. |
 | **Project Memory** | Notes about one folder or Git repository: decisions, ways of working, where things are, lessons | The AI while it works there (`project_memory`), and you. All worktrees of a repository share them. They are Markdown files in the data folder, not in your repository. |
 
 What is said in a chat stays in that chat's own context, which works with all three turned off.
 
 - **Just ask.** "What do you remember about me?", "Did you use something from another chat?" or "Forget that I use yarn" work in any chat.
+- **Tell it.** Under the summary you can write "I moved to Osaka" or "Forget my cat". Each change is checked against your words, and **Undo** takes it back.
+- **Ask How Things Went**: when a new chat begins with a hello, the AI may ask about something that was going on, once for each thing.
 - **History** lists what was added, changed and deleted in the last 30 days, and by whom. **Put Back** undoes a change or a deletion.
 - **Learn from Chats** (`lib/learnmemory.js`) reads only your own words, while nothing runs, with your chat's own model. What looks like a password, a key or a token is never kept.
-- **Export and import.** The menu in the Memory window saves Saved Info and From Chats as one file and a project's notes as another, and reads both back in.
+- **Export and import.** The menu in the Memory window saves Memory Summary and From Chats as one file and a project's notes as another, and reads both back in.
 - **In the terminal**, `comedy memory` and `/memory` do the same (`comedy memory help` lists it all).
 
 <a id="reading-documents-and-notebooks"></a>

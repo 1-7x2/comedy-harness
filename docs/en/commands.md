@@ -136,7 +136,8 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word | the topic | ✓ | ✓ | ✓ |
 | `/vault` | Choose your Obsidian vault (Settings → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | What is kept from one chat to the next: /memory [saved\|chats\|project\|history], or /memory add &lt;text&gt; | add, and what to remember | ✓ | ✓ |  |
+| `/about-me` | How the AI writes to you and what it calls you | Terminal: tone, nickname, pronouns, instructions… and what to set | ✓ | ✓ |  |
+| `/memory` | What is kept from one chat to the next: /memory [summary\|chats\|project\|history], or /memory add &lt;text&gt; | add, and what to remember | ✓ | ✓ |  |
 | `/learn` | Save lessons or a skill from this chat | what to look at | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

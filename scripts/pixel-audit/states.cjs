@@ -57,6 +57,9 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     })(),
     S('customizations', [click('#open-customizations', 100), until('#modal [data-ctab]')], '#modal'),
     S('memory', [click('#open-memory', 700)], '#modal'),
+    S('memory-how', [click('#open-memory', 700), click('.mw-foot [data-do="options"]', 500)], '#modal'),
+    S('personalization', [click('#open-personalization', 700)], '#modal'), S('personalization-end', [click('#open-personalization', 700), [`document.querySelector('#modal').scrollTop = 9999`, 400]], '#modal'),
+    S('personalization-menu', [click('#open-personalization', 700), click('#pz-style', 400)], '#pop'), S('personalization-tone', [click('#open-personalization', 700), click('[data-do="tone-edit"]', 400)], '#modal'),
     ...(() => {
       const tab = (t) => click(`.mw-tabs [data-tab="${t}"]`, 700); const at = (...steps) => [plan, click('#open-memory', 700), ...steps]; const add = click('.mw-add button, button.mw-add', 500);
       return [S('memory-form', at(add), '#modal'), S('memory-chats', at(tab('chats')), '#modal'), S('memory-chats-form', at(tab('chats'), add), '#modal'), S('memory-learn', at(tab('chats'), click('.mw-foot [data-do="options"]', 500)), '#modal'),

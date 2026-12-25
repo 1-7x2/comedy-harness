@@ -17,7 +17,7 @@
 
 Tudo o que o Comedy Harness faz, num relance, e também como funcionam as conversas, os rascunhos, os documentos e as notas do Obsidian. As outras páginas trazem os detalhes.
 
-**Nesta página:** [O que ele faz](#what-it-does) · [Cada conversa é independente](#every-conversation-is-its-own) · [Ramificar uma conversa e o modo foco](#fork-a-chat-and-focus-mode) · [Memória](#memory) · [Ler documentos e notebooks](#reading-documents-and-notebooks) · [Notas do Obsidian](#obsidian-notes) · [Atalhos](#shortcuts)
+**Nesta página:** [O que ele faz](#what-it-does) · [Cada conversa é independente](#every-conversation-is-its-own) · [Ramificar uma conversa e o modo foco](#fork-a-chat-and-focus-mode) · [Toque Pessoal](#personalization) · [Memória](#memory) · [Ler documentos e notebooks](#reading-documents-and-notebooks) · [Notas do Obsidian](#obsidian-notes) · [Atalhos](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -60,6 +60,18 @@ Tudo o que o Comedy Harness faz, num relance, e também como funcionam as conver
 - **Ramificar Conversa**: `/fork` (a conversa inteira), o botão **Ramificar** nas suas mensagens, clique com o botão direito em uma mensagem → **Copiar a Conversa a Partir Daqui**, ou **Ramificar Conversa** no menu do título (clique com o botão direito no título da conversa ou no chip da pasta). Abre uma nova conversa com o nome da antiga seguido de “(cópia)”, com as mensagens até aquele ponto (a partir de uma mensagem: até o fim do turno dela) e a configuração da conversa: pasta, ambiente, modo de checkout, modelo, modo, raciocínio, permissão e pastas extras. A original fica como estava.
 - **Modo Foco**: `/focus`, o botão na barra superior, ou `Alt+Shift+F`. Só a conversa e a caixa de mensagem: a barra lateral, o painel lateral, os botões de voltar, avançar, pesquisar e painel, o medidor de contexto e a pílula de PR saem de cena; o título da conversa e o botão do modo foco ficam. O app se lembra dele depois de reiniciar.
 
+<a id="personalization"></a>
+
+## Toque Pessoal
+
+**Toque Pessoal**, na barra lateral, diz como a IA escreve para você e quem você é para ela.
+
+- **Estilo e Tom Base**: sete já incluídos, ou um seu com **Adicionar Seu Próprio Tom…**: um nome, como "Direto", e como ele soa se você quiser dizer mais.
+- **Calor Humano**, **Entusiasmo**, **Emoji**, **Títulos e Listas** e **Respostas Visuais** aumentam ou diminuem uma coisa só.
+- **Instruções Personalizadas**, **Apelido**, **Pronomes**, **Ocupação** e **Mais Sobre Você**. Quando um modelo escreve sobre você, usa seu apelido e they/them, até você querer outra coisa: basta "me chame de Rafi" ou "my pronouns are she/her" em qualquer conversa.
+
+Faz parte do prompt de sistema de cada modelo (`public/personalization.js`), com um lembrete curto ao lado da sua mensagem mais recente, então uma conversa longa não desgasta isso e a compactação não tira nada. No terminal, `comedy personalization` e `/about-me` fazem o mesmo.
+
 <a id="memory"></a>
 
 ## Memória
@@ -68,16 +80,18 @@ O que é guardado de uma conversa para a outra fica em três lugares separados, 
 
 | Memória | O que contém | Quem escreve |
 | --- | --- | --- |
-| **Informações Salvas** | O que toda conversa deve saber: fatos sobre você, o tom de que você gosta, regras fixas | Você, ou a IA quando você diz "lembre que…". Fica exatamente como foi escrito; nada junta nem reescreve. |
-| **Das Conversas** | Suas preferências, seus projetos e os assuntos a que você volta | É aprendido do que você diz nas suas conversas e organizado sozinho. Toda conversa recebe isso, e fica mesmo quando você exclui a conversa de onde veio. Desligue **Sempre Incluir** em uma memória, e ela só é usada quando faz sentido e some junto com as conversas dela. |
+| **Resumo da Memória** | Quem você é, em uma página: sobre você, trabalho e projetos, do que você gosta, como você gosta das respostas, o que está acontecendo agora | Cada mensagem que diz algo duradouro sobre você o muda, uma linha de cada vez (`public/memorysummary.js`). O que você escreve ali, ou pede para a IA lembrar, fica palavra por palavra. |
+| **Das Conversas** | As pequenas coisas: gostos, pessoas, hábitos, datas | É aprendido do que você diz nas suas conversas e organizado sozinho. O que aparece várias vezes passa para o Resumo da Memória. Toda conversa recebe isso, e fica mesmo quando você exclui a conversa de onde veio. Desligue **Sempre Incluir** em uma memória, e ela só é usada quando faz sentido e some junto com as conversas dela. |
 | **Memória do Projeto** | Notas sobre uma pasta ou um repositório Git: decisões, jeitos de trabalhar, onde ficam as coisas, lições | A IA enquanto trabalha ali (`project_memory`), e você. Todos os worktrees de um repositório as compartilham. São arquivos Markdown na pasta de dados, não no seu repositório. |
 
 O que é dito numa conversa fica no contexto dela mesma, que funciona mesmo com os três desligados.
 
 - **É só perguntar.** "O que você lembra sobre mim?", "Você usou algo de outra conversa?" ou "Esqueça que eu uso yarn" funcionam em qualquer conversa.
+- **Diga a ela.** Embaixo do resumo você pode escrever "Eu me mudei para Osaka" ou "Esqueça meu gato". Cada mudança é comparada com as suas palavras, e **Desfazer** volta atrás.
+- **Perguntar Como Foi**: quando uma conversa nova começa com um oi, a IA pode perguntar sobre algo que estava acontecendo, uma vez para cada coisa.
 - **Histórico** lista o que foi adicionado, alterado e excluído nos últimos 30 dias, e por quem. **Recuperar** desfaz uma alteração ou exclusão.
 - **Aprender com as Conversas** (`lib/learnmemory.js`) lê só as suas próprias palavras, enquanto nada está em execução, com o modelo da sua conversa. O que parece uma senha, uma chave ou um token nunca é guardado.
-- **Exportar e importar.** O menu da janela Memória salva Informações Salvas e Das Conversas em um arquivo e as notas de um projeto em outro, e lê os dois de volta.
+- **Exportar e importar.** O menu da janela Memória salva Resumo da Memória e Das Conversas em um arquivo e as notas de um projeto em outro, e lê os dois de volta.
 - **No terminal**, `comedy memory` e `/memory` fazem o mesmo (`comedy memory help` lista tudo).
 
 <a id="reading-documents-and-notebooks"></a>

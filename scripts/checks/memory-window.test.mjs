@@ -75,7 +75,7 @@ const settings = (a) => a.api('/api/settings');
 test('Memory: a tab for each kind with its own switch, and what is turned off stays', { timeout: 150000 }, async (t) => {
   const a = await open(t); if (!a) return;
   const tabs = await a.js("[...$$('button, a')].find((b) => shown(b) && b.textContent.trim() === 'Memory').click(); await until(() => $$('.mw-tabs button').length === 4 && $$('.mw-row').length); return $$('.mw-tabs button').map((b) => b.textContent.trim());");
-  assert.deepEqual(tabs, ['Saved Info (2)', 'From Chats (2)', 'Project Memory (2)', 'History']);
+  assert.deepEqual(tabs, ['Memory Summary (2)', 'From Chats (2)', 'Project Memory (2)', 'History']);
   assert.deepEqual(await a.js("return $$('.mw-row .mw-text').map((x) => x.textContent);"), ['Short answers, please.', 'I’m a teacher.'], 'the newest first, one line each');
   for (const [tab, key, first] of [['saved', 'memSaved', 'Short answers, please.'], ['chats', 'memChats', 'Works night shifts'], ['project', 'memProject', 'No build step']]) {
     const got = await a.js(`$('.mw-tabs [data-tab=${tab}]').click(); await until(() => $('.mw-top [data-kind=${key}]')); const box = $('.mw-top [data-kind=${key}]'); const was = box.checked; box.click(); await until(() => $('.mw-panes').classList.contains('off')); const text = $('.mw-top small').textContent; const rows = $$('.mw-row .mw-text').map((x) => x.textContent); return { was, text, rows };`);
@@ -86,7 +86,7 @@ test('Memory: a tab for each kind with its own switch, and what is turned off st
 
 test('Memory: add, a repeat refused in words, change, delete with Undo, and Put Back from the History', { timeout: 150000 }, async (t) => {
   const a = await open(t); if (!a) return; const saved = async () => (await settings(a)).savedInfo.map((x) => x.text);
-  await a.js("$('.mw-tabs [data-tab=saved]').click(); await until(() => /^Saved Info/.test($('.mw-tabs .on').textContent) && shown($('.mw-add'))); return true;");
+  await a.js("$('.mw-tabs [data-tab=saved]').click(); await until(() => /^Memory Summary/.test($('.mw-tabs .on').textContent) && shown($('.mw-add'))); return true;");
   const write = (text) => a.js(`const f = await until(() => $('#mw-text')); f.value = ${JSON.stringify(text)}; f.dispatchEvent(new Event('input', { bubbles: true })); $('.mw-form [data-do=save]').click(); return true;`);
   await a.js("(button('Add', $('.mw-add')) || $('.mw-add')).click(); return true;"); await write('short answers please');
   assert.match(await a.js("return (await until(() => $('.mw-err')?.textContent));"), /in there already/); await write('Metric units.\nNever inches.');

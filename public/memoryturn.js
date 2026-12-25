@@ -3,13 +3,16 @@
 // They live on the server (lib/memorycenter.js), where a terminal and an editor change them too, so what is sent there is
 // one change at a time, never a whole list from this page.
 import { t as T } from '/i18n.js';
-import { CORE_CHARS_LEAN, MEMORY_PROMPT, askedToKeep, canForget, canReplace, formatMemoriesPrompt, memoryGate, parseMemoryReply, selectMemoriesForPrompt, vetMemory } from '/memory.js';
+import { CORE_CHARS, CORE_CHARS_LEAN, askedToKeep, formatMemoriesPrompt, selectMemoriesForPrompt } from '/memory.js';
 import { MEMORY_SYSTEMS, aboutMemoryNote, aboutThisProject, asksAboutMemory, changesProjectMemory, memoryOn, projectAction, projectMemoryPrompt, savedInfoPrompt } from '/memorykinds.js';
+import { MEMORY_USE, MEMORY_USE_LEAN, askAboutNote, readForMemory, toAskAbout } from '/memorysummary.js';
+import { calledAs, normalizePersonalization } from '/personalization.js';
+import { isTalk } from '/projectdocs.js';
 
 const READS = ['memory_list', 'memory_read']; const KEEPS = new Set(['remember', 'memory_write', 'memory_forget']);
 export const MEMORY_TOOLS = new Set([...READS, ...KEEPS, 'project_memory']);
 
-export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUserMsg, mdi, state, toast, userWords, onChange = () => {} }) {
+export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUserMsg, mdi, putSettings, state, toast, undoToast, userWords, onChange = () => {} }) {
   const notes = new Map(); // folder -> { key, name, notes }: its project's notes, as they were before the last turn there
   const parts = new Map(); // chat -> what its last prompt had of each kind (/context counts it)
   const on = (id) => memoryOn(state.settings, id);
@@ -41,7 +44,7 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
   }
   const canSaveAny = () => on('saved') || on('chats');
   // From Chats: the ones that are always included, and what fits these words. small: a model on this PC, in any mode.
-  const picked = (s, text, small) => (on('chats') ? selectMemoriesForPrompt(learned(s), text, { workspace: placeOf(s), ...(small ? { coreChars: CORE_CHARS_LEAN } : {}) }) : { items: [], omitted: 0 });
+  const picked = (s, text, small) => (on('chats') ? selectMemoriesForPrompt(learned(s), text, { workspace: placeOf(s), coreChars: small ? CORE_CHARS_LEAN : CORE_CHARS }) : { items: [], omitted: 0 });
 
   // The parts of the prompt, in the order the user's own words come first.
   function memoryPrompt(s, { lean = false, small = lean, tools = [] } = {}) {
@@ -54,7 +57,8 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
       project: at && (has || (asks && at.notes.length)) ? projectMemoryPrompt({ name: at.name, notes: at.notes, query: text, lean, canRead: has, canSave: has && s.mode !== 'plan' }) : '',
       about: asks ? aboutMemoryNote(state.settings) : '',
     };
-    parts.set(s.id, p); return [p.saved, p.chats, p.project, p.about].filter(Boolean);
+    parts.set(s.id, p); const use = p.saved || p.chats ? (small ? MEMORY_USE_LEAN : MEMORY_USE) : '';
+    return [p.saved, p.chats, use, p.project, p.about].filter(Boolean);
   }
   const lastMemory = (s) => parts.get(s.id) || { pick: { items: [], omitted: 0 }, savedCount: 0, notesCount: 0, saved: '', chats: '', project: '' };
   // A helper agent's own file says what it gets: memory: user (about the user) or project (its project's notes too).
@@ -68,7 +72,7 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
   // A call of one of the tools. What can't work is said before the user is asked; refused() asks when the rules say so.
   async function runMemoryTool(s, tc, { signal, refused }) {
     const args = tc.args || {}; const reads = READS.includes(tc.name) || (tc.name === 'project_memory' && !changesProjectMemory(args));
-    // (a helper's task and an automation's prompt aren't the user speaking now: Saved Info stays as it is)
+    // (a helper's task and an automation's prompt aren't the user speaking now: Memory Summary stays as it is)
     const body = { name: tc.name, args, workspace: placeOf(s), userText: s.subagent || s.automation ? '' : said(s), chat: s.id, readOnly: s.mode === 'plan' };
     try {
       if (!reads) { const r = await post('/api/memory/tool', { ...body, check: true }, signal); if (!r.ok) return r; }
@@ -77,49 +81,50 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
       return r;
     } catch (e) { if (e.name === 'AbortError') throw e; return { ok: false, output: `Error: ${e.message}` }; }
   }
+  // A new chat that starts with a hello: something in the summary whose day has come, to ask about. Once ever for each, and
+  // it stays with that message, so the prompt is the same when it is built again.
+  function checkIn(s) {
+    const m = lastUserMsg(s); if (!m || s.subagent || s.automation) return ''; if (m.checkIn !== undefined) return m.checkIn;
+    const x = on('saved') && state.settings.memCheckIn !== false && s.messages.filter((y) => y.role === 'user').length === 1 && isTalk(userWords(m)) ? toAskAbout(state.settings.savedInfo) : null;
+    if (x) { x.askedAt = Date.now(); post('/api/memory/saved', { action: 'asked', id: x.id }).catch(() => {}); }
+    m.checkIn = x ? askAboutNote(x) : ''; return m.checkIn;
+  }
   const savedByAi = (s, from) => s.messages.slice(s.messages.indexOf(from) + 1).some((m) => (m.toolCalls || []).some((c) => (KEEPS.has(c.name) || (c.name === 'project_memory' && changesProjectMemory(c.args)))
     && s.messages.some((r) => r.role === 'tool' && r.toolCallId === c.id && r.ok !== false)));
 
+  // "Call me Rafi", "my pronouns are she/her": from now on, in every chat. They stand in Personalization, and can be undone.
+  async function calledNow(userText) {
+    const was = normalizePersonalization(state.settings.personalization); const said = calledAs(userText); const next = normalizePersonalization({ ...was, ...said });
+    if (!was.on || (next.nickname === was.nickname && next.pronouns === was.pronouns)) return false;
+    await putSettings({ personalization: next });
+    undoToast(T('From now on the AI calls you: {0}', [next.nickname, next.pronouns].filter(Boolean).join(', ')), () => putSettings({ personalization: { ...normalizePersonalization(state.settings.personalization), nickname: was.nickname, pronouns: was.pronouns } }));
+    return true;
+  }
   // After a reply: what the user's message plainly asks to have kept is kept in their words (no model needed). Else, when
-  // learning is on, a model is asked what the message says about them that lasts; questions, searches and one-off tasks
+  // learning is on, a model is asked what the message says about them that lasts (readForMemory); questions, searches and one-off tasks
   // are dropped by memoryGate() before that.
   async function autoMemory(s, model) {
     if (s.subagent || s.automation || String(s.title).startsWith('\u23F1')) return; // \u23F1 = automation chats from older versions
     const lastUser = lastUserMsg(s); if (!lastUser || lastUser.memChecked) return;
-    lastUser.memChecked = true; if (savedByAi(s, lastUser)) return;
-    const userText = userWords(lastUser).slice(0, 4000); const short = (t) => String(t).replace(/\s+/g, ' ').slice(0, 80);
+    lastUser.memChecked = true; const userText = userWords(lastUser).slice(0, 4000); const called = await calledNow(userText).catch(() => false); if (savedByAi(s, lastUser)) return;
+    const short = (t) => String(t).replace(/\s+/g, ' ').slice(0, 80);
     try {
       if (askedToKeep(userText).length) {
         const { kept } = await post('/api/memory/asked', { userText, workspace: placeOf(s), chat: s.id });
-        for (const k of kept) toast(T(k.kind === 'saved' ? 'Added to Saved Info: {0}' : 'Saved to Project Memory: {0}', short(k.text)));
+        for (const k of kept) toast(T(k.kind === 'saved' ? 'Added to Memory Summary: {0}' : 'Saved to Project Memory: {0}', short(k.text)));
         if (kept.length) { await loadMemory(s); onChange(); return; }
       }
-      const gate = memoryGate(userText.slice(0, 2000)); if (!gate.ok || !on('chats') || !state.settings.autoMemory) return;
-      // (Saved Info stands in the list too: what the user wrote there needs no learning, and may be forgotten when they say so)
-      const list = [...(state.settings.memories || []).filter((x) => !x.project), ...(on('saved') ? (state.settings.savedInfo || []).map((x) => ({ ...x, own: true })) : [])];
-      const out = await complete(model, [
-        { role: 'system', content: MEMORY_PROMPT },
-        { role: 'user', content: `Known memories:\n${list.map((x, i) => `${i + 1}. ${x.text}`).join('\n') || '(none)'}\n\nThe user's latest message:\n"""\n${userText.slice(0, 2000)}\n"""` },
-      ]);
-      let changed = false;
-      for (const it of parseMemoryReply(out).slice(0, 2)) {
-        const forget = list[Math.trunc(Number(it.forget)) - 1];
-        if (it.forget !== undefined) {
-          if (!forget || !canForget(forget.text, gate)) continue;
-          const r = await post('/api/memory/tool', { name: 'memory_forget', args: { id: forget.id }, userText, chat: s.id });
-          if (r.ok) { changed = true; toast(T('Forgot: {0}', short(forget.text))); }
-          continue;
-        }
-        const v = vetMemory(it, { userText, gate, source: 'auto' }); if (!v.ok) continue;
-        if (placeOf(s) && on('project') && aboutThisProject(v.text)) {
-          const r = await post('/api/memory/tool', { name: 'remember', args: { text: v.text, category: v.category, scope: 'project' }, workspace: placeOf(s), userText, chat: s.id });
-          if (r.ok) { changed = true; toast(T('Saved to Project Memory: {0}', short(v.text))); }
-          continue;
-        }
-        const old = list[Math.trunc(Number(it.replaces)) - 1];
-        const r = await post('/api/memory/chats', { action: 'add', id: old && !old.own && canReplace(old.text, v.text) ? old.id : '', text: v.text, category: v.category, source: 'auto', chat: s.id, asked: gate.explicit, core: true });
-        if (r.ok) { changed = true; toast(T(r.action === 'added' ? 'Remembered: {0}' : 'Updated memory: {0}', short(v.text))); }
+      if (!state.settings.autoMemory || !(on('saved') || on('chats'))) return;
+      const ops = (await readForMemory({ userText, savedInfo: state.settings.savedInfo, memories: state.settings.memories, on: { saved: on('saved'), chats: on('chats') }, complete: (msgs) => complete(model, msgs) }))
+        .filter((op) => !(called && (/\b(?:name|named|called|goes by|pronouns?)\b/i.test(op.text) || op.text.length < 24 && op.text.includes(normalizePersonalization(state.settings.personalization).nickname || '\u0000')))); // (that is the nickname now)
+      let changed = false; const mine = [];
+      for (const op of ops) {
+        if (op.do === 'forget' || !placeOf(s) || !on('project') || !aboutThisProject(op.text)) { mine.push(op); continue; }
+        const r = await post('/api/memory/tool', { name: 'remember', args: { text: op.text, scope: 'project' }, workspace: placeOf(s), userText, chat: s.id });
+        if (r.ok) { changed = true; toast(T('Saved to Project Memory: {0}', short(op.text))); }
       }
+      const { done } = mine.length ? await post('/api/memory/update', { ops: mine, chat: s.id }) : { done: [] };
+      for (const [what, text] of [['added', 'Remembered: {0}'], ['updated', 'Updated memory: {0}'], ['forgot', 'Forgot: {0}']]) { const list = done.filter((d) => d.what === what); if (list.length) { changed = true; toast(T(text, list.map((d) => short(d.text)).join(' · '))); } } // (one notice, however many)
       if (changed) { await loadMemory(s); onChange(); }
     } catch { /* a memory that couldn't be kept never gets in the way of the chat */ }
   }
@@ -133,14 +138,14 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
   // The line in the chat for something that was kept: what was kept, as it was kept. A click opens the Memory window there.
   function memoryLine(tc, res) {
     const a = tc.args || {}; const act = tc.name === 'project_memory' ? projectAction(a) : 'save'; if (act === 'list' || !res) return '';
-    const [, there, own] = /^(?:Added to Saved Info, in the user’s own words|(That is in Saved Info already)): ([\s\S]+)$/.exec(res.content || '') || []; const name = tc.name === 'project_memory' ? String(a.name || '') : /project note "([^"]+)"/.exec(res.content || '')?.[1];
+    const [, there, own] = /^(?:Added to (?:Saved Info|Memory Summary), in the user’s own words|(That is in (?:Saved Info|the Memory Summary) already)): ([\s\S]+)$/.exec(res.content || '') || []; const name = tc.name === 'project_memory' ? String(a.name || '') : /project note "([^"]+)"/.exec(res.content || '')?.[1];
     const tab = own ? 'saved' : name ? 'project' : 'chats'; const what = String(own || (tab === 'project' && act !== 'save' ? name : a.description || a.text || name) || '').slice(0, 160);
-    const text = res.ok === false ? (act === 'read' ? '' : T('Couldn’t save a memory')) : act === 'read' ? T('Read from Project Memory: {0}', '\u0001') : act === 'delete' ? T('Deleted from Project Memory: {0}', '\u0001') : own ? T(there ? 'In Saved Info already: {0}' : 'Added to Saved Info: {0}', '\u0001') : tab === 'project' ? T('Saved to Project Memory: {0}', '\u0001') : T('Remembered: {0}', '\u0001');
+    const text = res.ok === false ? (act === 'read' ? '' : T('Couldn’t save a memory')) : act === 'read' ? T('Read from Project Memory: {0}', '\u0001') : act === 'delete' ? T('Deleted from Project Memory: {0}', '\u0001') : own ? T(there ? 'In Memory Summary already: {0}' : 'Added to Memory Summary: {0}', '\u0001') : tab === 'project' ? T('Saved to Project Memory: {0}', '\u0001') : T('Remembered: {0}', '\u0001');
     if (!text) return '';
     return `<div class="tool-line mem-line"${res.ok === false ? '' : ` role="button" tabindex="0" data-memory="${tab}" data-memory-id="${esc(tab === 'project' ? name : '')}" title="${esc(T('Open Memory'))}"`}>${ic('brain', 'inl')}<span>${esc(text).replace('\u0001', `<span class="notranslate">${mdi(what)}</span>`)}</span></div>`;
   }
   // The user's own spellings of names, for a search or an answer (nameSources).
   const memoryWords = () => [...(on('saved') ? state.settings.savedInfo || [] : []), ...(on('chats') ? state.settings.memories || [] : [])].map((x) => x.text);
 
-  return { autoMemory, canSaveAny, hasNotes, helperMemory, lastMemory, loadMemory, memoryLine, memoryNames, memoryPrompt, memoryThing, memoryWords, placeOf, runMemoryTool };
+  return { autoMemory, canSaveAny, checkIn, hasNotes, helperMemory, lastMemory, loadMemory, memoryLine, memoryNames, memoryPrompt, memoryThing, memoryWords, placeOf, runMemoryTool };
 }

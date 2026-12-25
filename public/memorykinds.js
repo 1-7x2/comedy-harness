@@ -2,17 +2,19 @@
 // switch and its own rules for who may change it. In one list a model couldn't tell the user's own words from something
 // it had guessed itself, and tidying up rewrote what the user had written.
 //
-//   saved    Saved Info: what the user wrote down for every chat, word for word (settings.savedInfo). Nothing rewrites it.
-//   chats    From Chats: what was learned about the user in their chats (settings.memories, public/memory.js): merged,
+//   saved    Memory Summary: who the user is, on one page (settings.savedInfo, public/memorysummary.js): lines the app keeps
+//            up to date with every message, and what the user wrote down themselves, word for word. Nothing rewrites that.
+//   chats    From Chats: the small things, like tastes, people and habits (settings.memories, public/memory.js): merged,
 //            tidied, and gone when the chats it came from are deleted.
 //   project  Project Memory: notes the AI keeps while it works in one folder or repository (lib/projectmemory.js).
 //
 // What is in the chat itself is none of these: it is the context window, and it works with all three turned off.
 // The page, the server and the terminal use the same rules, all from here.
 import { askedToKeep, memoryGate, memSimilar, rankMemoriesBM25 } from './memory.js';
+import { isOwn, saidAt, sectionOf, summarySections } from './memorysummary.js';
 
 export const MEMORY_SYSTEMS = [
-  { id: 'saved', key: 'memSaved', name: 'Saved Info' },
+  { id: 'saved', key: 'memSaved', name: 'Memory Summary' },
   { id: 'chats', key: 'memChats', name: 'From Chats' },
   { id: 'project', key: 'memProject', name: 'Project Memory' },
 ];
@@ -25,7 +27,7 @@ const oneLine = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
 // The day something was saved, where the user is (at two in the morning UTC still says yesterday).
 export const day = (at) => { const d = new Date(Number(at) || 0); return Number(at) && !Number.isNaN(+d) ? [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') : ''; };
 
-// ------------------------------------------------------------------ Saved Info
+// ------------------------------------------------------------------ Memory Summary: the user's own lines in it
 export const SAVED_MAX = 2000; // characters in one entry
 export const SAVED_COUNT = 100;
 export const SAVED_TOTAL = 12000; // all of them together: they go into every chat, whole
@@ -41,7 +43,8 @@ export function normalizeSaved(list) {
     let id = String(x?.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
     if (!id || seen.has(id)) id = `s${Math.random().toString(36).slice(2, 10)}`;
     seen.add(id);
-    return { id, text, created: Number(x?.created) || Date.now(), ...(Number(x?.updated) ? { updated: Number(x.updated) } : {}), ...(x?.muted ? { muted: true } : {}), ...(x?.by === 'agent' ? { by: 'agent' } : {}) };
+    return { id, text, created: Number(x?.created) || Date.now(), ...(Number(x?.updated) ? { updated: Number(x.updated) } : {}), ...(x?.muted ? { muted: true } : {}), ...(['agent', 'auto'].includes(x?.by) ? { by: x.by } : {}),
+      ...(/^(?:you|work|likes|answers|now)$/.test(x?.section) ? { section: x.section } : {}), ...(Number(x?.seen) > 1 ? { seen: Math.trunc(Number(x.seen)) } : {}), ...(Number(x?.last) ? { last: Number(x.last) } : {}), ...(Number(x?.askedAt) ? { askedAt: Number(x.askedAt) } : {}), ...(Array.isArray(x?.chats) && x.chats.length ? { chats: x.chats.map(String).slice(-20) } : {}) };
   }).filter(Boolean);
 }
 const plain = (t) => cleanSaved(t).toLowerCase().replace(/[\s.,;:!?¡¿…'’"“”()-]+/g, ' ').trim();
@@ -69,7 +72,7 @@ export function asksToChange(userText) {
   const t = String(userText || ''); const gate = memoryGate(t);
   return gate.explicit || gate.parts.some((p) => p.kind === 'forget') || /\b(?:change|update|edit|replace|remove|delete|fix|correct|rewrite|forget|clear)\b/i.test(t) || DROP_IT.test(t) || KEEP_IT.test(t);
 }
-// An AI may put something into Saved Info only in the user's own words: the text has to stand in their message as it is.
+// The remember tool may put something among them only in the user's own words: the text has to stand in their message as it is.
 // (Quotes and spacing may differ; the user's own spelling is what is kept.)
 const flat = (t) => String(t || '').normalize('NFC').replace(/[“”„«»]/g, '"').replace(/[‘’‚`´]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 export function inTheirWords(text, userText) {
@@ -77,12 +80,12 @@ export function inTheirWords(text, userText) {
   return want.length >= 4 && said.includes(want);
 }
 export function keepForAgent(text, { userText = '', list = [], id = '' } = {}) {
-  if (!asksToKeep(userText) && !(id && asksToChange(userText))) return { ok: false, reason: 'Saved Info is the user’s own: it changes only when their latest message asks for it. What you learned about them yourself goes to remember without scope' };
+  if (!asksToKeep(userText) && !(id && asksToChange(userText))) return { ok: false, reason: 'What stands in the Memory Summary in the user’s own words is theirs: it changes only when their latest message asks for it. What you learned about them yourself goes to remember without scope' };
   // (put in the AI's own words: when they asked for just that, what they wrote is what is kept)
   if (!inTheirWords(text, userText)) text = askedToKeep(userText).map((t) => ({ t, by: memSimilar(t, text) })).sort((a, b) => b.by - a.by).find((x) => x.by >= 0.4)?.t || '';
-  if (!text) return { ok: false, reason: 'Saved Info holds the user’s exact words. Give text copied from their latest message, or save your own wording with remember without scope' };
-  const problem = savedProblem(text, list, id); if (problem?.code === 'twice') return { ok: false, same: true, text: cleanSaved(text), reason: 'it is in Saved Info already' };
-  if (problem) return { ok: false, reason: { empty: 'there is no text', long: `it is ${problem.n} characters long and one entry holds ${problem.max}`, count: `Saved Info is full (${problem.max} entries)`, total: `Saved Info is full (${problem.max} characters together)` }[problem.code] };
+  if (!text) return { ok: false, reason: 'With scope saved, the Memory Summary holds the user’s exact words. Give text copied from their latest message, or save your own wording with remember without scope' };
+  const problem = savedProblem(text, list, id); if (problem?.code === 'twice') return { ok: false, same: true, text: cleanSaved(text), reason: 'it is in the Memory Summary already' };
+  if (problem) return { ok: false, reason: { empty: 'there is no text', long: `it is ${problem.n} characters long and one entry holds ${problem.max}`, count: `the Memory Summary is full (${problem.max} entries)`, total: `the Memory Summary is full (${problem.max} characters together)` }[problem.code] };
   return { ok: true, text: cleanSaved(text) };
 }
 
@@ -90,12 +93,12 @@ export function keepForAgent(text, { userText = '', list = [], id = '' } = {}) {
 const THIS_PROJECT = /\b(?:this|the) (?:project|repo(?:sitory)?|codebase)\b|\bpro(?:y|j)ek ini\b|\beste (?:proyecto|projeto|repositorio|reposit[oó]rio)\b|\bce (?:projet|d[ée]p[oô]t)\b|\bdiese[smnr]? (?:projekt|repo)|(?:этот|этом|этого|этому) (?:проект|репозитори)|(?:这个|這個|本)(?:项目|專案|仓库)|この(?:プロジェクト|リポジトリ)|이 (?:프로젝트|저장소)/iu;
 export const aboutThisProject = (text) => THIS_PROJECT.test(String(text || ''));
 // Where something they asked to have kept goes, when nobody said: what is about them, or how they want to be answered, is
-// Saved Info; "the tests need Docker" in a project's chat is about the project.
+// the Memory Summary; "the tests need Docker" in a project's chat is about the project.
 const ABOUT_THEM = /\b(?:i|i['’]?m|i['’]ve|me|my|mine|we|our|us)\b|^(?:always|never|from now on|when(?:ever)?|call|answer|reply|respond|speak|use|avoid|prefer|don['’]?t|do not|no)\b/i;
 // said: the whole message. A kind they named ("save to project memory: …", "remember for this project that…") is the one.
 const NAMES_PROJECT = new RegExp(`\\b(?:project|repo)(?:['’]s)? memory\\b|memori (?:proyek|projek)|memoria del proyecto|mem[oó]ria do projeto|m[eé]moire du projet|projektged(?:ä|ae)chtnis|память проекта|(?:项目|專案)(?:记忆|記憶)|プロジェクトの?(?:メモリ|記憶)|프로젝트 ?(?:메모리|기억)|für dieses projekt|para (?:este|esse) pro(?:y|j)e[ct]to|${THIS_PROJECT.source}`, 'iu');
 export function keepsWhere(text, { project = false, said = '' } = {}) {
-  const around = String(said).replace(text, ' '); if (!project || /\bsaved info\b/i.test(around)) return 'saved';
+  const around = String(said).replace(text, ' '); if (!project || /\b(?:saved info|memory summary)\b/i.test(around)) return 'saved';
   return NAMES_PROJECT.test(around) || aboutThisProject(text) || (memoryGate(text).english && !ABOUT_THEM.test(String(text).trim())) ? 'project' : 'saved';
 }
 
@@ -107,18 +110,26 @@ const SAYS_WHEN = new RegExp(`(?<!\\p{L})(?:${['today|tonight|tomorrow|yesterday
   'hoje|amanhã|ontem|atualmente|est[ea] (?:semana|mês|ano)|(?:semana|mês|ano) (?:que vem|passad[oa])|próxim[oa] (?:semana|mês|ano)',
   'hari ini|besok|lusa|kemarin|saat ini|sekarang|(?:minggu|bulan|tahun) (?:ini|depan|lalu)',
   'сегодня|завтра|вчера|сейчас|(?:этой|следующей|прошлой) неделе|(?:этом|следующем|прошлом) (?:месяце|году)'].join('|')})(?!\\p{L})|今日|明日|昨日|今週|来週|今月|来月|今年|来年|現在|오늘|내일|어제|이번 ?(?:주|달)|다음 ?(?:주|달)|올해|내년|지금|현재|今天|明天|昨天|本周|[这下]周|[这下]个?(?:月|星期)|明年|现在|目前`, 'iu');
-// The part of the prompt for it. Whole entries in the user's order; what doesn't fit is said, never cut in the middle.
+// The part of the prompt for it: the app's lines by section, then their own words, whole and in their order; what doesn't
+// fit is said, never cut in the middle. Their own words get the room first.
 // canList: the chat has memory_list to see the rest with.
 export function savedInfoPrompt(list, { lean = false, canList = true } = {}) {
   const live = (list || []).filter((x) => x && !x.muted && cleanSaved(x.text));
   if (!live.length) return '';
-  const max = lean ? SAVED_TOTAL_LEAN : SAVED_TOTAL; const lines = []; let used = 0; let left = 0;
-  for (const x of live) {
+  const max = lean ? SAVED_TOTAL_LEAN : SAVED_TOTAL; const lines = []; let used = 0; let left = 0; const own = (x) => sectionOf(x) === 'own';
+  for (const x of live.filter(own)) {
     const t = cleanSaved(x.text);
     if (used + t.length > max && lines.length) { left++; continue; }
     used += t.length; lines.push(`- ${t.replace(/\n/g, '\n  ')}${SAYS_WHEN.test(t) && day(x.updated || x.created) ? ` (written on ${day(x.updated || x.created)})` : ''}`);
   }
-  return `Saved Info: what the user wrote down for every chat, in their own words. Follow it as if they had just said it; what they say in this chat wins:\n${lines.join('\n')}${left ? `\n(${left} more${canList ? ': memory_list shows them' : ' didn’t fit'}.)` : ''}`;
+  const parts = [];
+  for (const { section, lines: list2 } of summarySections(live.filter((x) => !own(x)))) {
+    const fit = list2.filter((x) => { const n = cleanSaved(x.text).length; if (used + n > max) { left++; return false; } used += n; return true; });
+    if (fit.length) parts.push(`${section.head}:\n${fit.map((x) => `- ${cleanSaved(x.text).replace(/\n/g, '\n  ')}${(section.id === 'now' || (isOwn(x) && SAYS_WHEN.test(x.text))) && day(saidAt(x)) ? ` (said on ${day(saidAt(x))})` : ''}`).join('\n')}`);
+  }
+  const more = left ? `\n(${left} more${canList ? ': memory_list shows them' : ' didn’t fit'}.)` : ''; const theirs = 'Follow it as if they had just said it; what they say in this chat wins:';
+  if (!parts.length) return `Memory Summary: what the user wrote down for every chat, in their own words. ${theirs}\n${lines.join('\n')}${more}`;
+  return `Memory Summary: what you know about the user from all your chats with them${lines.length ? ', and what they wrote down in their own words' : ''}.\n${parts.join('\n')}${lines.length ? `\nIn their own words. ${theirs}\n${lines.join('\n')}` : ''}${more}`;
 }
 
 // ------------------------------------------------------------------ Project Memory: one note per topic, a Markdown file each
@@ -202,7 +213,7 @@ export const changesProjectMemory = (a) => ['save', 'delete'].includes(projectAc
 // "What do you know about me?", "did you use my earlier chats?", "forget that I moved", in the app's ten languages. Words
 // that also mean a computer's memory ("memory leak", "fuga de memoria") don't count by themselves.
 const ABOUT_MEMORY = new RegExp([
-  "\\b(?:your|saved|stored|long[- ]term|project) memor(?:y|ies)\\b|\\bmemories\\b|\\bsaved info\\b|\\bwhat (?:do|did|have|else do) (?:you|u) (?:know|remember|learn(?:ed|t)?|saved?|stored?|kept|keep)\\b[^.!?\\n]{0,40}\\b(?:me|my|us|this)\\b",
+  "\\b(?:your|saved|stored|long[- ]term|project) memor(?:y|ies)\\b|\\bmemories\\b|\\bsaved info\\b|\\bmemory summary\\b|\\bwhat (?:do|did|have|else do) (?:you|u) (?:know|remember|learn(?:ed|t)?|saved?|stored?|kept|keep)\\b[^.!?\\n]{0,40}\\b(?:me|my|us|this)\\b",
   "\\b(?:do|did|don'?t|didn'?t) (?:you|u) (?:still )?remember\\b|\\b(?:you|u) remember (?:about )?(?:me|my|that i|when i)\\b|(?<!n['’]?t |not |never )\\bforget (?:that i|that my|what i|everything (?:about|you)|about my|my|the fact)\\b",
   "\\b(?:past|earlier|previous|old|other|another|a different) (?:chats?|conversations?)\\b[^.!?\\n]{0,30}\\b(?:use|used|using|from|info|information)\\b|\\b(?:use|used|using|from) (?:info(?:rmation)? from )?(?:my |our |the )?(?:past|earlier|previous|old|other|another|a different) (?:chats?|conversations?)\\b",
   "\\b(?:ingatanmu|ingatan kamu|memorimu|lupakan)\\b|\\b(?:kamu|kau|anda) (?:masih )?(?:ingat|tahu)\\b[^.!?\\n]{0,30}\\b(?:aku|saya|ku|tentangku)\\b", // Indonesian
@@ -223,21 +234,21 @@ export const asksAboutMemory = (text) => { const t = String(text || ''); return 
 // What the model is told then: what it has is what stands in its prompt, and how the user changes it.
 export function aboutMemoryNote(settings, { terminal = false } = {}) {
   const off = MEMORY_SYSTEMS.filter((x) => !memoryOn(settings, x.id)).map((x) => x.name);
-  return `The user’s message is about what you remember. Be exact: you have what stands above (Saved Info, what you remember about the user, Project Memory), what memory_list shows, and an earlier chat only when search_chats or an attachment shows it. Say plainly which of it you used and where it is from, and never claim to remember anything else. When they ask to change or delete something, do it now: memory_list for its id, then remember with that id or memory_forget (a project note: project_memory). They can also see, edit and turn off each kind ${terminal ? 'with /memory' : 'in Memory in the sidebar'}.${off.length ? ` Turned off by the user, so you have nothing from it: ${off.join(', ')}.` : ''}`;
+  return `The user’s message is about what you remember. Be exact: you have what stands above (the Memory Summary, what you remember about the user, Project Memory), what memory_list shows, and an earlier chat only when search_chats or an attachment shows it. Say plainly which of it you used and where it is from, and never claim to remember anything else. When they ask to change or delete something, do it now: memory_list for its id, then remember with that id or memory_forget (a project note: project_memory). They can also see, edit and turn off each kind ${terminal ? 'with /memory' : 'in Memory in the sidebar'}.${off.length ? ` Turned off by the user, so you have nothing from it: ${off.join(', ')}.` : ''}`;
 }
 
 // ------------------------------------------------------------------ what memory_list says: every kind under its own heading
 export function memoryListText({ saved = null, chats = null, notes = null, project = '', off = [] } = {}) {
   const parts = [];
-  if (saved) parts.push(`Saved Info (the user’s own words, for every chat; it changes only when they ask):\n${saved.map((x) => `${x.id}${x.muted ? ' [paused]' : ''} ${cleanSaved(x.text).replace(/\n/g, '\n  ')}`).join('\n') || '(empty)'}`);
-  if (chats) parts.push(`From chats (what was learned about the user, for every chat):\n${chats.map((x) => `${x.id} [${x.category}${x.project ? ', this project' : ''}] ${x.text}`).join('\n') || '(empty)'}`);
+  if (saved) parts.push(`Memory Summary (who the user is, for every chat; the lines without a mark are their own words, and change only when they ask):\n${saved.map((x) => `${x.id}${x.muted ? ' [paused]' : ''}${isOwn(x) ? '' : ' [learned]'} ${cleanSaved(x.text).replace(/\n/g, '\n  ')}`).join('\n') || '(empty)'}`);
+  if (chats) parts.push(`From chats (small things about the user, for every chat):\n${chats.map((x) => `${x.id} [${x.category}${x.project ? ', this project' : ''}] ${x.text}`).join('\n') || '(empty)'}`);
   if (notes) parts.push(`Project memory${project ? ` (only ${project})` : ''}; read one whole with project_memory:\n${notes.map(noteLine).join('\n') || '(empty)'}`);
   for (const id of off) parts.push(`${SYSTEM[id].name}: turned off by the user.`);
   return parts.join('\n\n');
 }
 
 // ------------------------------------------------------------------ from one list to three (once, when an older version's settings are read)
-// What the user typed themselves becomes Saved Info as it stands. What was learned stays. What belonged to one folder is
+// What the user typed themselves becomes the Memory Summary's own words as it stands. What was learned stays. What belonged to one folder is
 // handed back on its own: it becomes that project's notes (lib/projectmemory.js needs Git for it, so a moment later).
 export function splitMemories(memories, savedInfo = []) {
   const saved = [...(savedInfo || [])]; const chats = []; const project = [];

@@ -5954,3 +5954,95 @@
 6084	Mostrar el Registro de Fallos
 6085	Qué hizo que Comedy Harness fallara: cuándo, en qué sistema y en qué parte del código. El registro se queda en este PC.
 6086	Comedy Harness no ha fallado hasta ahora, así que todavía no hay un registro de fallos.
+6087	Toque Personal
+6088	Toque Personal…
+6089	Cómo te escribe la IA y quién eres para ella. Forma parte de las instrucciones propias de cada modelo, en todos los chats, también después de compactar un chat largo.
+6090	Desactivado, todo se queda aquí y ningún chat lo recibe.
+6091	Estilo y Tono Base
+6092	Cómo suenan las respuestas
+6093	Claro y amable, con un poco de humor
+6094	Profesional
+6095	Pulido y exacto
+6096	Amistoso
+6097	Cálido y conversador
+6098	Franco
+6099	Sincero y alentador
+6100	Peculiar
+6101	Juguetón y lleno de ideas
+6102	Eficiente
+6103	Breve y al grano
+6104	Cínico
+6105	Seco y sarcástico
+6106	Calidez
+6107	Qué tan amables suenan las respuestas
+6108	Más cercano y personal
+6109	Directo y neutro
+6110	Entusiasmo
+6111	Cuánta energía tienen las respuestas
+6112	Más animado y emocionado
+6113	Tranquilo y sereno
+6114	Emoji
+6115	Con qué frecuencia usan emoji las respuestas
+6116	Unos pocos en cada respuesta
+6117	Ninguno, salvo que los pidas
+6118	Títulos y Listas
+6119	Con qué frecuencia usan títulos y listas las respuestas
+6120	Títulos, listas y tablas
+6121	Párrafos en lugar de listas
+6122	Respuestas Visuales
+6123	Imágenes, diagramas y cosas en las que hacer clic dentro de una respuesta
+6124	Solo texto, salvo que pidas más
+6125	Sencillo
+6126	Menos
+6127	Agregar Tu Propio Tono…
+6128	Cómo Suena (opcional)
+6129	p. ej. Tajante, Narcisista
+6130	p. ej. Lo dice sin rodeos ni adornos y nunca pide perdón. Vacío: decide solo el nombre.
+6131	Guardar Tono
+6132	Editar Tono
+6133	Eliminar Tono
+6134	Ponle un nombre al tono.
+6135	Ya hay un tono con ese nombre.
+6136	¿Restablecer Toque Personal?
+6137	El tono, su configuración, tus instrucciones personalizadas y lo que escribiste sobre ti quedan vacíos. Tus propios tonos se conservan.
+6138	Restablecer
+6139	Restablecer…
+6140	Apodo
+6141	¿Cómo debe llamarte la IA?
+6142	Pronombres
+6143	they/them, salvo que escribas otros aquí
+6144	Ocupación
+6145	¿A qué te dedicas?
+6146	Más Sobre Ti
+6147	Lo que te gusta, lo que te importa, lo que hay que tener en cuenta
+6148	A partir de ahora la IA te llama: {0}
+6149	Cómo te escribe la IA y cómo te llama
+6150	Resumen de la Memoria
+6151	Resumen de la Memoria ({0})
+6152	Quién eres, en una página. Cada mensaje que dice algo duradero sobre ti lo mantiene al día. Lo que escribes aquí se queda palabra por palabra.
+6153	Las cosas pequeñas que mencionas: gustos, personas, hábitos, fechas. Lo que aparece una y otra vez pasa al Resumen de la Memoria. Se conservan aunque se eliminen sus chats, salvo que desactives Incluir Siempre.
+6154	Trabajo y Proyectos
+6155	Lo Que Te Interesa
+6156	Cómo Te Gustan las Respuestas
+6157	Lo Que Pasa Ahora
+6158	En Tus Propias Palabras
+6159	Gustos
+6160	Personas
+6161	Hábitos
+6162	Fechas
+6163	Datos
+6164	Aquí todavía no hay nada. Se va llenando mientras chateas, con el aprendizaje activado, y puedes escribir tus propias líneas.
+6165	Escribirlo a Partir de Mis Chats
+6166	Se escribió 1 línea sobre ti
+6167	Se escribieron {0} líneas sobre ti
+6168	Dile qué agregar, cambiar u olvidar
+6169	No hay nada que cambiar en lo que escribiste. Agregar… lo guarda palabra por palabra.
+6170	Preguntar Cómo Te Fue
+6171	Cuando empiezas un chat nuevo con un saludo, la IA puede preguntar por algo que estaba pasando, una vez por cada cosa.
+6172	El Resumen de la Memoria está lleno: entre todas las entradas caben {0} caracteres.
+6173	Guardar el Resumen de la Memoria y De los Chats en un solo archivo.
+6174	Se eliminará todo lo que hay en el Resumen de la Memoria ({0}), y también su historial. Esto no se puede deshacer.
+6175	Agregado al Resumen de la Memoria: {0}
+6176	Ya está en el Resumen de la Memoria: {0}
+6177	Lo que se conserva de un chat a otro: /memory [summary|chats|project|history], o /memory add <text>
+6178	tone, nickname, pronouns, instructions… y qué poner

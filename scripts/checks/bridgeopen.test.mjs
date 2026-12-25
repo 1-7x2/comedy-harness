@@ -172,6 +172,15 @@ test('Open app on a real server: the browser version answers with its page, and 
   } finally { h?.host.kill(); child.kill(); }
 });
 
+// 2026-12-25: the pixel audit's server runs on copied settings, and with "Your Browser" on in them it registered itself
+// in the user's real browsers in place of their app. Read from the files: a real try would write the registry.
+test('a test server on copied settings never registers itself in the user’s real browsers', () => {
+  const server = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const starts = server.split('\n').filter((l, i, all) => /^\s*setupBridge\(/.test(l) && /COMEDY_BRIDGE_AUTO !== '0'/.test(all[i - 1]));
+  assert.equal(starts.length, 1, 'the start of the server asks COMEDY_BRIDGE_AUTO first');
+  assert.match(fs.readFileSync(path.join(ROOT, 'scripts', 'pixel-audit', 'test-server.mjs'), 'utf8'), /process\.env\.COMEDY_BRIDGE_AUTO = '0';/);
+});
+
 test('bridge host: an extension older than the copy on disk is told to reload', async () => {
   const data = tmp();
   fs.mkdirSync(path.join(data, 'browser-extension'), { recursive: true });

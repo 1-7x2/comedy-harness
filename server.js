@@ -172,6 +172,7 @@ import { createProjectMemory } from './lib/projectmemory.js';
 import { createChatLearner } from './lib/learnmemory.js';
 import { createMemoryCenter } from './lib/memorycenter.js';
 import { memoryOn, normalizeSaved, splitMemories } from './public/memorykinds.js';
+import { PERSONALIZATION, normalizePersonalization } from './public/personalization.js';
 import { createOllamaCalls } from './lib/ollamacalls.js';
 import { createOpenIde } from './lib/openide.js';
 import { createFolderWindow } from './lib/folderwindow.js';
@@ -266,7 +267,6 @@ const BUILTIN_SKILLS = [
 const ORIGINAL_SKILLS = ['review', 'explain', 'tidy']; // shipped before seenSkills existed
 
 const DEFAULT_SETTINGS = {
-  userName: (() => { try { return os.userInfo().username || 'Friend'; } catch { return 'Friend'; } })(),
   apiKeys: {},                   // provider id -> API key (never exported, never sent to the page)
   providerUrls: {},              // provider id -> base URL override
   extraModels: {},               // provider id -> [model ids typed in by hand]
@@ -296,7 +296,8 @@ const DEFAULT_SETTINGS = {
   },
   contextLength: 8192,           // Ollama num_ctx
   think: 'on',                   // 'off' | 'on' | 'low' | 'medium' | 'high'
-  instructions: '',              // custom instructions appended to the system prompt
+  personalization: PERSONALIZATION, // how the AI writes and who the user is to it: tone, dials, nickname, pronouns… (public/personalization.js)
+  instructions: '',              // Personalization's custom instructions, part of the system prompt
   theme: 'dark',                 // the app is dark only
   defaultWorkspace: '',          // none: new chats start in No project (the app's own folder was the old default)
   autoTitle: true,
@@ -310,11 +311,12 @@ const DEFAULT_SETTINGS = {
   automations: [],               // scheduled prompts, run while the app is open
   automationWake: true,          // wake the PC (Windows scheduled task) for the next automation by default
   // The three kinds of memory (public/memorykinds.js), each with its own switch. Project Memory is files: <data>/project-memory.
-  savedInfo: [],                 // Saved Info, the user's own words for every chat: { id, text, created, updated?, muted? }
+  savedInfo: [],                 // Memory Summary, line by line: { id, text, created, updated?, muted?, by?: 'agent' | 'auto', section?, seen?, last?, chats? } (public/memorysummary.js)
   memSaved: true,
   memories: [],                  // From Chats, what was learned: { id, text, category, source, created, muted, chats? (the chats it came from) }
   memChats: true,
   memProject: true,
+  memCheckIn: true,              // asks once how something in the summary went, when a new chat starts with a hello (public/memorysummary.js toAskAbout)
   memoryTidy: true,              // tidy memories once a day by themselves (merge duplicates, drop outdated ones)
   memoryConsolidation: true,     // idle-time Auto-Dream memory consolidation (lib/memorystore.js)
   otlpEndpoint: '',              // opt-in OTLP/HTTP JSON trace collector URL (lib/telemetry.js)
@@ -443,8 +445,10 @@ function loadSettings() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { /* first run */ }
   // cloudAuth, cacheWarmer, geminiExplicitCache, mediaGen: removed features, dropped from old settings files.
-  const { airplane, deepseekKey, deepseekBaseUrl, cloudAuth: _cloudAuth, cacheWarmer: _warmer, geminiExplicitCache: _gcache, mediaGen: _mediaGen, ...rest } = saved || {};
+  // userName: the greeting's name, which is the Nickname in Personalization now (below).
+  const { airplane, userName: greeted, deepseekKey, deepseekBaseUrl, cloudAuth: _cloudAuth, cacheWarmer: _warmer, geminiExplicitCache: _gcache, mediaGen: _mediaGen, ...rest } = saved || {};
   const s = { ...DEFAULT_SETTINGS, ...rest };
+  s.personalization = normalizePersonalization(s.personalization);
   // Never share the mutable defaults.
   s.apiKeys = { ...(s.apiKeys || {}) }; s.providerUrls = { ...(s.providerUrls || {}) }; s.extraModels = { ...(s.extraModels || {}) }; s.searchKeys = { ...(s.searchKeys || {}) }; s.modelPricing = { ...(s.modelPricing || {}) };
   s.providerOAuth = { ...(s.providerOAuth || {}) }; s.oauthTokens = { ...(s.oauthTokens || {}) };
@@ -486,6 +490,14 @@ function loadSettings() {
   };
   s.skills = [...(s.skills || [])];
   let changed = false;
+  // 2026-12-25: "Your Name (for greeting)" is the Nickname. The name of the account on this PC, which stood there by itself,
+  // is nothing anybody asked to be called.
+  if (saved && 'userName' in saved) {
+    let account = ''; try { account = os.userInfo().username; } catch { /* no account name */ }
+    const name = String(greeted || '').trim();
+    if (name && ![account, 'Friend'].includes(name) && !s.personalization.nickname) s.personalization = normalizePersonalization({ ...s.personalization, nickname: name });
+    changed = true;
+  }
   // 2026-12-07: these features from roadmap round 1 became on by default. Installs that saved them while they were
   // still off get them switched on once; newDefaultsOn marks that, so turning one off afterwards sticks.
   if (saved && !saved.newDefaultsOn) {
@@ -494,7 +506,7 @@ function loadSettings() {
   }
   // 2026-12-23: and learning from chats, with the three kinds of memory.
   if (saved && Number(saved.newDefaultsOn || 0) < 2) { if (s.autoMemory === false) s.autoMemory = true; changed = true; }
-  // One list of memories became three kinds: what the user had typed is Saved Info now, word for word. A folder's own
+  // One list of memories became three kinds: what the user had typed is Memory Summary now, word for word. A folder's own
   // become its project's notes once the server runs (moveProjectMemories). A copy of the list as it was stays.
   if (saved && !saved.memoryKinds) {
     const list = Array.isArray(s.memories) ? s.memories : [];
@@ -871,7 +883,7 @@ async function supportBundle() {
     crashDumps: crashDumps(process.env.COMEDY_CRASH_DUMPS).slice(-20).map((d) => `${path.basename(d.file)} (${d.at.toISOString()})`),
   };
   // Settings with the personal parts left out: memories, instructions, names, folders, MCP command lines.
-  const { memories, savedInfo, instructions, userName, projects, keys, searchKeyHints, customizations, skills, automations, ...rest } = pub;
+  const { memories, savedInfo, instructions, personalization, projects, keys, searchKeyHints, customizations, skills, automations, ...rest } = pub;
   const safeSettings = { ...rest, defaultWorkspace: base(rest.defaultWorkspace), obsidianVault: base(rest.obsidianVault), memories: `(${(memories || []).length} left out)`, savedInfo: `(${(savedInfo || []).length} left out)`, instructions: instructions ? `(${String(instructions).length} characters left out)` : '', projects: (projects || []).map((p) => base(p.path)), skills: (skills || []).map((k) => k.name), automations: (automations || []).length };
   const approvalsTail = tail(path.join(DATA, 'approvals.jsonl'), 60000).split('\n').filter(Boolean).map((l) => { try { const j = JSON.parse(l); return JSON.stringify({ at: j.at, tool: j.tool, decision: j.decision, by: j.by }); } catch { return ''; } }).filter(Boolean).join('\n');
   const files = [
@@ -1449,7 +1461,7 @@ const {
   addMemoryItem, applyTidy, deleteMemoryItem, exportMemoriesPayload, importMemoriesText, listMemories, tidyMemories,
 } = createMemories({ getSettings: () => settings, newId, saveSettings, serverLlm });
 // Learning from the chats in the background, and all three kinds of memory in one place: lib/learnmemory.js, lib/memorycenter.js
-const chatLearner = createChatLearner({ dataDir: DATA, getSettings: () => settings, saveSettings, keeper: memoryKeeper, history: memoryHistory, allChats: () => allSessions(), pathOf: pathTo, complete: (model, messages) => serverLlm(model, messages, { timeout: 180000 }) /* (no JSON mode: that allows one object only, and this asks for a list) */, canRun: () => canRunBackgroundLlm(), newId, always: true });
+const chatLearner = createChatLearner({ dataDir: DATA, getSettings: () => settings, saveSettings, keeper: memoryKeeper, history: memoryHistory, allChats: () => allSessions(), pathOf: pathTo, complete: (model, messages) => serverLlm(model, messages, { timeout: 180000 }) /* (no JSON mode: that allows one object only, and this asks for a list) */, canRun: () => canRunBackgroundLlm(), summary: () => memoryCenter, newId, always: true });
 const memoryCenter = createMemoryCenter({ getSettings: () => settings, saveSettings, newId, keeper: memoryKeeper, history: memoryHistory, project: projectMemory, learner: chatLearner, addMemoryItem, exportMemoriesPayload, importMemoriesText });
 // (once, after the update that made three kinds of the one list)
 async function moveProjectMemories() {
@@ -3861,7 +3873,7 @@ async function handleApi(req, res, url) {
         if (v && typeof v === 'object') settings.customizations = { ...settings.customizations, ...v, mcpServers: settings.customizations.mcpServers, mcpTrusted: settings.customizations.mcpTrusted, mcpOauth: settings.customizations.mcpOauth, pluginConfig: settings.customizations.pluginConfig, modStorage: settings.customizations.modStorage };
         continue;
       }
-      settings[k] = k === 'savedInfo' ? normalizeSaved(v) : v;
+      settings[k] = k === 'savedInfo' ? normalizeSaved(v) : k === 'personalization' ? normalizePersonalization(v) : v;
     }
     await saveSettings({ memoryBy: String(body.memoryBy || 'you') });
     if ('phoneApprovals' in body || 'phonePort' in body) await syncPhone().catch(() => {}); // (a reset turns the phone page off too)
@@ -4628,7 +4640,7 @@ server.on('listening', () => {
   // registry keys point at the manifest file, which stays where it was. Only when the user already set it up.
   setTimeout(() => {
     try {
-      if (settings.userBrowser || fs.existsSync(path.join(DATA, 'browser-bridge', 'com.comedy.harness.json'))) {
+      if (process.env.COMEDY_BRIDGE_AUTO !== '0' && (settings.userBrowser || fs.existsSync(path.join(DATA, 'browser-bridge', 'com.comedy.harness.json')))) { // (0: a test server on copied settings took the user's own browser away from their app)
         setupBridge({ data: DATA, root: ROOT, node: systemNode() });
         writeBridgePort(DATA, PORT, APP_LAUNCH);
       }

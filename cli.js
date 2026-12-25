@@ -20,6 +20,8 @@ import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from './public/e
 import { chatModeTools } from './public/toolparity.js';
 import { MEMORY_TOOLS } from './lib/memorycenter.js';
 import { createCliMemory } from './lib/cli/memory.js';
+import { managePersonalization } from './lib/cli/personalization.js';
+import { hasPersonal, keepToStyle, personalizationNote, personalizationPrompt, whoRule } from './public/personalization.js';
 import { envLine } from './public/os.js';
 import { TONE_GUIDE, toneNote, stripToneTags } from './public/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from './public/datenote.js';
@@ -106,7 +108,7 @@ import { unsealAhead } from './lib/secrets.js';
 import { noteCrash, watchCrashes } from './lib/crashlog.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'schedule', 'automations']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'personalization', 'schedule', 'automations']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -1468,6 +1470,10 @@ let cliHeard = ''; // the user's words of this turn ('' when a schedule, a loop 
 const cliMem = createCliMemory({ srv, askOn: (rl) => askOn(rl), realStdout: (t) => realStdout(t), off: () => !!CLI_PROFILE, said: () => [cliHeard, ...cliSaid].filter(Boolean).join('\n\n') });
 // After a reply: what the message plainly asked to have kept and the AI didn't save is kept in the user's words.
 const cliKeepAsked = async (workspace, rec) => { for (const k of await cliMem.keepAsked({ ws: workspace, chat: rec?.id || '', log: cliTurnLogs.flat() })) { console.log(`${C.dim}(${k.line})${C.reset}`); emit({ type: 'system', subtype: 'memory', kind: k.kind, text: k.text }); } };
+// "Call me Rafi" at once; what else a message says about them is read while they type the next one, and said then.
+let cliLearning = null;
+const cliSaysMemory = (lines) => { for (const t of lines) { console.log(`${C.dim}(${t})${C.reset}`); emit({ type: 'system', subtype: 'memory', kind: 'saved', text: t }); } };
+const cliLearn = async (model, rec, live) => { cliSaysMemory(await cliMem.calledNow()); if (live) cliLearning = cliMem.learn({ chat: rec?.id || '', log: cliTurnLogs.flat(), complete: async (msgs) => String((await callCliModel(model, msgs, [], { effort: 'off' })).content || '') }); };
 const cliHear = async (typed, workspace) => { cliSaid = []; cliTurnLogs = []; cliHeard = /^\[/.test(typed) || process.env.COMEDY_RUN_BY === 'automation' ? '' : String(typed || ''); await cliMem.load(workspace); };
 // The terminal’s own screens for keys, local models, chats and automations (/keys, /models, /sessions, /schedule): lib/cli/managers.js
 const { cliManageAutomations, cliManageSessions, cliManageOllama, cliManageKeys } = createCliManagers({
@@ -1790,7 +1796,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
       const where = wt ? `${wt.path} (your own Git copy of the project, on the branch ${wt.branch}, from its last commit; change files only there)` : workspace;
       if (!isBg) console.log(`  ${C.accent}\u25cf${C.reset} ${C.bold}${C.text}delegate_task${C.reset}${def ? ` ${C.accentSoft}${def.name}${C.reset}` : ''} ${C.muted}${task.split('\n')[0].slice(0, 120)}${C.reset}${wt ? ` ${C.faint}(worktree: ${wt.branch})${C.reset}` : ''}`);
       const mems = cliMem.helperPrompt(def?.memory, task, workspace);
-      const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} of Comedy Harness CLI with your own fresh context. Working folder: ${where}. Do this one task completely with your tools, check it, then end with a short report of what you did and found (the agent that sent you reads it).\n${aiLanguageLine(srv.settings.language) || ''}${def?.body ? `\n\nYour own instructions:\n${def.body}` : ''}${mems ? `\n\n${mems}` : ''}`;
+      const sys = `You are ${def ? `the "${def.name}" helper agent` : 'a helper agent'} of Comedy Harness CLI with your own fresh context. Working folder: ${where}. Do this one task completely with your tools, check it, then end with a short report of what you did and found (the agent that sent you reads it).\n${whoRule(CLI_PROFILE ? {} : srv.settings)}\n${aiLanguageLine(srv.settings.language) || ''}${def?.body ? `\n\nYour own instructions:\n${def.body}` : ''}${mems ? `\n\n${mems}` : ''}`;
       // Its tools: the file's list, less the ones it may not use and other MCP servers' tools; its preset never above ours.
       const slug = (x) => String(x).toLowerCase().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
       let only = def?.tools || null;
@@ -2592,6 +2598,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       // Today's date goes with the newest user message (public/datenote.js), not the system prompt, so the prompt prefix stays stable.
       const notes = [wantsDate && dateNote(), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts)].filter(Boolean);
       if (notes.length) addToLastUser(view, notes.join('\n\n'));
+      const personal = helper || CLI_PROFILE ? '' : personalizationNote(srv.settings); const end = view.at(-1); // (beside the newest message, as in the app)
+      if (personal && end) view[view.length - 1] = { ...end, content: Array.isArray(end.content) ? [...end.content, { type: 'text', text: personal }] : `${end.content || ''}\n\n${personal}` };
       // A picture a tool took or looked at again this turn goes to a model that sees as a real picture, right after
       // its result (as the app sends it, buildMessages in public/app.js); a blind model got the vision report instead.
       let sent = view;
@@ -2726,7 +2734,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       }
     },
     activate: (names) => { for (const n of names) cliActivate(n); },
-    fixNames: (text) => fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')),
+    fixNames: (text) => keepToStyle(fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')), helper || CLI_PROFILE ? {} : srv.settings, { asked: cliGoals }),
     evidence: () => [t.found || '', ...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].filter(Boolean).join('\n\n'),
     redo: (kind, v) => { redo[kind] = v; },
     recallLatest: () => t.recallLatest || null,
@@ -3029,6 +3037,7 @@ async function main() {
     const r = await cliMem.manage(opts.rest, { workspace, category: opts.category || '', project: !!opts.project, yes: !!opts.yes, useStdin: !!opts.stdin });
     process.exit(r.ok ? 0 : 1);
   }
+  if (cmd === 'personalization') process.exit((await managePersonalization(srv, opts.rest)).ok ? 0 : 1);
   if (cmd === 'sessions') {
     const r = await cliManageSessions(opts.rest, { workspace, all: !!opts.all, archived: !!opts.archived });
     process.exit(r.ok ? 0 : 1);
@@ -3307,8 +3316,7 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     const hints = [ui && 'good-ui', building && 'update-and-installer', /\b(tests?|pytest|jest|vitest|failing)\b/i.test(text) && 'honest-testing', /\b(whole|entire|this)\s+(project|codebase|repo)\b/i.test(text) && 'big-projects', REA_WORDS.test(text) && 'reverse-engineer-anything'].filter((n) => n && names.includes(n));
     const later = mode === 'chat' ? [] : cliLater(cliModeTools(mode, workspace, { rec }));
     const find = mode === 'chat' || cliReact ? '' : `${later.length ? `More tools load when you call them by name (or search with find_tool; with no query it lists every tool you have): ${cliCatalog(later)}.\n` : ''}Step-by-step guides load with find_guide when a job needs one: ${names.join(', ')}.${hints.length ? ` This task calls for ${hints.map((h) => `"${h}"`).join(' and ')}: load ${hints.length > 1 ? 'them' : 'it'} with find_guide before you start.` : ''}\n`; // (a ReAct model has only its everyday set: the JSON protocol lists them, no catalog to load from)
-    // What the app's agents get too: the mode's own line, teamwork, the memories, the project's rules files and the
-    // user's custom instructions (before, the terminal knew none of them).
+    // What the app's agents get too: the mode's own line, teamwork, the memories and the project's rules files.
     const cm = modeFor(workspace, mode); // a custom mode (lib/modes.js): its own line and extra system prompt
     const modeLine = mode === 'goal' ? 'GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked). A step that is no longer needed can be taken off or skipped with todo_write.'
       : mode === 'boost' ? 'BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.'
@@ -3321,10 +3329,10 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     const memText = cliMem.prompt(text, { ws: workspace, mode, lean, small: local, tools: cliModeTools(mode, workspace, { rec }).map((t) => t.name).filter((n) => !cliReact || (n === 'project_memory' && cliMem.hasNotes(workspace))) }).join('\n\n');
     const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
     const rulesText = instr.content ? `Project & Customizations instructions (${instr.name}):\n${instr.content}` : '';
-    const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
+    const personal = personalizationPrompt(CLI_PROFILE ? {} : srv.settings); // (last, nearest to the chat, as in the app; built again for every turn)
     const extraFoldersLine = rec?.session?.addedFolders?.length ? `Extra folders added to this chat (you may read files inside them with full paths): ${rec.session.addedFolders.join(', ')}.` : '';
     const styleLine = OUTPUT_STYLES[cliStyle] || '';
-    const extras = [modeLine, cm?.body, helpersLine, team, memText, notes.brief, mode === 'chat' ? '' : docs.text, rulesText, custom, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
+    const extras = [modeLine, cm?.body, helpersLine, team, memText, notes.brief, mode === 'chat' ? '' : docs.text, rulesText, extraFoldersLine, styleLine].filter(Boolean).join('\n\n');
     return `You are Comedy Harness CLI, an expert AI coding & research agent.
 Working folder: ${workspace}. Mode: ${mode}.${perm === 'sandbox' ? ' Permission preset: Sandbox (files and commands stay inside the working folder).' : ''}${pcEnv}
 ${srv.settings.permissions?.askBeforeDownload !== false
@@ -3334,7 +3342,7 @@ ${work}${find}${lookup}${brain}${asksAbout(text) ? `${abilityNote({ mode, tools:
 ${mcpLine({ canManage: !['chat', 'plan'].includes(mode), servers: cliMcpSummary() })}${cliBuiltInNotes(mode)}
 ${toneLine ? `${toneLine}\n` : ''}${LANGUAGE_RULE}${aiLanguageLine(srv.settings.language) ? `\n${aiLanguageLine(srv.settings.language)}` : ''}
 ${ship ? `\n${ship}\n` : ''}${['chat', 'plan'].includes(mode) ? '' : `${local ? SWITCH_RULE_LEAN : SWITCH_RULE}\n${scratchRule(srv.scratchDirFor(CLI_RUN.chatId || 'cli'), local)}\n${local ? NOTES_RULE_LEAN : NOTES_RULE}\n`}${copyLine ? `${copyLine}\n` : ''}${ratioInfo(cliRatio) || !local ? `${ratioPromptLine(cliRatio)}\n` : ''}
-${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}${visionLine ? `\n\n${visionLine}` : ''}`;
+${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extras}` : ''}${visionLine ? `\n\n${visionLine}` : ''}\n\n${personal}`;
   };
   // The hidden plugins read each message with what was said before it (the user's own words, not the notes).
   const said = [];
@@ -3732,7 +3740,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       try { const pr = await srv.pickColors(imgAtts.slice(-4), { texts: true }); if (pr?.text) turn.content += colorPickNote(pr.text.replace(/^[^\n]*\n\n/, ''), { question: typed }); } catch { /* never stops a turn */ }
     }
     if (hookNotes.length) turn.content = `${turn.content}\n\n[Note from the user's hooks, for this message:\n${hookNotes.join('\n\n').slice(0, 8000)}]`;
-    await cliHear(typed, workspace); // Saved Info, From Chats and Project Memory as they are now
+    if (cliLearning) { cliSaysMemory(await cliLearning); cliLearning = null; }
+    await cliHear(typed, workspace); // Memory Summary, From Chats and Project Memory as they are now
     if (cliMem.hasNotes(workspace) || turnModel.provider !== 'ollama') cliActivate('project_memory'); // (a small model gets it once the project has notes, or when the words ask for it)
     await loadNotes(typed);
     await loadDocs(typed);
@@ -3741,6 +3750,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (mode !== 'chat') await answered(srv.pcTools); // (known already, unless the chat began in Chat mode)
     const sysPrompt = sysPromptFor(typed, turn.heard, turnModel);
     messages[0].content = turn.joke ? `${sysPrompt}\n\n${jokeGuide}` : sysPrompt;
+    const ask = await cliMem.checkIn(!(rec.session.messages || []).some((m) => m.role === 'user')); if (ask) turn.content += `\n\n${ask}`;
     if (cliInjected.length) turn.content = injectedPrefix(cliInjected.splice(0, cliInjected.length)) + turn.content; // /inject while idle
     // Picture numbers (public/plugins/imagetags.js): this message's pictures come after the chat's earlier ones, keep
     // their number in the saved chat, and "image 2" / "images 4-9" get a note saying which pictures those are.
@@ -3781,7 +3791,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     });
     try {
       await runCliTurn(turnArgs()); // (your Stop hooks run inside the turn, public/turnloop.js, as in the app)
-      if (!turnAc.signal.aborted) await cliKeepAsked(workspace, rec);
+      if (!turnAc.signal.aborted) { await cliKeepAsked(workspace, rec); await cliLearn(turnModel, rec, interactive); }
       await logNotes(typed, !!turnAc.signal.aborted); // the job goes into the project's log in Obsidian
     } catch (e) {
       turnErr = e;
@@ -4341,12 +4351,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const catalogText = later.length ? cliCatalog(later) : '';
           const rules = instr.content && sys.includes(instr.content) ? estimateTokens(instr.content) : 0;
           const custom = !CLI_PROFILE && srv.settings.instructions?.trim() && sys.includes(srv.settings.instructions.trim()) ? estimateTokens(srv.settings.instructions) : 0;
+          const personal = !CLI_PROFILE && hasPersonal(srv.settings) ? Math.max(0, estimateTokens(personalizationPrompt(srv.settings)) - custom) : 0;
           const inSys = (t) => (t && sys.includes(t) ? estimateTokens(t) : 0); const [saved, memories, projectNotes] = [inSys(mem.saved), inSys(mem.chats), mem.notesCount ? inSys(mem.project) : 0]; // (an empty notebook's one paragraph counts as instructions)
           const summary = cliSummary && sys.includes(cliSummary) ? estimateTokens(cliSummary) : 0;
           const keptTok = kept && sys.includes(kept) ? estimateTokens(kept) : 0;
           const catalog = catalogText && sys.includes(catalogText) ? estimateTokens(catalogText) : 0;
           const sysTok = estimateTokens(sys);
-          const base = Math.max(0, sysTok - (rules + custom + saved + memories + projectNotes + summary + keptTok + catalog));
+          const base = Math.max(0, sysTok - (rules + custom + personal + saved + memories + projectNotes + summary + keptTok + catalog));
           const body = messages.filter((m) => m.role !== 'system');
           const count = { user: 0, assistant: 0, tool: 0, images: 0 };
           const sum = { user: 0, assistant: 0, tool: 0, images: 0 };
@@ -4365,8 +4376,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const fmt = (n) => Math.round(n).toLocaleString('en-US');
           const pctOf = (n) => `${(Math.round((n / Math.max(1, limit)) * 1000) / 10).toLocaleString('en-US')}%`;
           const rows = [
-            ['Base Instructions', base], ['Project Rules and Instructions', rules], ['Your Custom Instructions', custom],
-            [`Saved Info (${mem.savedCount})`, saved], [`Memories (${mem.pick.items.length})`, memories], [`Project Memory (${mem.notesCount})`, projectNotes],
+            ['Base Instructions', base], ['Project Rules and Instructions', rules], ['Your Custom Instructions', custom], ['Personalization', personal],
+            [`Memory Summary (${mem.savedCount})`, saved], [`Memories (${mem.pick.items.length})`, memories], [`Project Memory (${mem.notesCount})`, projectNotes],
             ['Summary of Compacted Messages', summary], ['Kept Word for Word at Compaction', keptTok], [`Tools Ready (${tools.length})`, toolsTok], [`Tools to Load When Needed (${later.length})`, catalog],
             [`Your Messages (${count.user})`, sum.user], [`AI Replies (${count.assistant})`, sum.assistant], [`Tool Results (${count.tool})`, sum.tool], [`Pictures (${count.images})`, sum.images],
             ['Room Kept for the Reply', room],
@@ -4860,6 +4871,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return say(`Pictures and videos in this chat: ${cliRatio} (${ratioInfo(cliRatio).name}).`, `Pictures and videos in this chat: ${C.accent}${cliRatio}${C.reset} (${ratioInfo(cliRatio).name}).`);
           }
           return say(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
+        }
+        case '/about-me': {
+          const parts = arg ? [...arg.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]) : ['show'];
+          return (await managePersonalization(srv, parts, { say, sayErr })).out || { handled: true, reply: '' };
         }
         case '/memory': {
           const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['list'];

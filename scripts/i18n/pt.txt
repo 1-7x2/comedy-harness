@@ -5954,3 +5954,95 @@
 6084	Mostrar o Registro de Travamentos
 6085	O que fez o Comedy Harness travar: quando, em qual sistema e em que parte do código. O registro fica neste PC.
 6086	O Comedy Harness ainda não travou, então ainda não há registro de travamentos.
+6087	Toque Pessoal
+6088	Toque Pessoal…
+6089	Como a IA escreve para você e quem você é para ela. Faz parte das instruções próprias de cada modelo, em toda conversa, também depois que uma conversa longa é compactada.
+6090	Desligado, tudo fica aqui e nenhuma conversa recebe.
+6091	Estilo e Tom Base
+6092	Como as respostas soam
+6093	Claro e simpático, com um pouco de humor
+6094	Profissional
+6095	Polido e exato
+6096	Amigável
+6097	Caloroso e falante
+6098	Franco
+6099	Sincero e encorajador
+6100	Peculiar
+6101	Brincalhão e cheio de ideias
+6102	Eficiente
+6103	Curto e direto ao ponto
+6104	Cínico
+6105	Seco e sarcástico
+6106	Calor Humano
+6107	Quão amigáveis as respostas soam
+6108	Mais gentil e pessoal
+6109	Objetivo e neutro
+6110	Entusiasmo
+6111	Quanta energia as respostas têm
+6112	Mais animado e empolgado
+6113	Calmo e sereno
+6114	Emoji
+6115	Com que frequência as respostas usam emoji
+6116	Alguns em cada resposta
+6117	Nenhum, a não ser que você peça
+6118	Títulos e Listas
+6119	Com que frequência as respostas usam títulos e listas
+6120	Títulos, listas e tabelas
+6121	Parágrafos em vez de listas
+6122	Respostas Visuais
+6123	Imagens, diagramas e coisas para clicar dentro de uma resposta
+6124	Só texto, a não ser que você peça mais
+6125	Simples
+6126	Menos
+6127	Adicionar Seu Próprio Tom…
+6128	Como Ele Soa (opcional)
+6129	ex.: Direto, Narcisista
+6130	ex.: Fala sem rodeios, sem enfeitar, e nunca pede desculpas. Vazio: só o nome decide.
+6131	Salvar Tom
+6132	Editar Tom
+6133	Excluir Tom
+6134	Dê um nome ao tom.
+6135	Já existe um tom com esse nome.
+6136	Redefinir Toque Pessoal?
+6137	O tom, seus ajustes, suas instruções personalizadas e o que você escreveu sobre você ficam vazios. Seus próprios tons continuam.
+6138	Redefinir
+6139	Redefinir…
+6140	Apelido
+6141	Como a IA deve chamar você?
+6142	Pronomes
+6143	they/them, a não ser que você escreva outros aqui
+6144	Ocupação
+6145	O que você faz?
+6146	Mais Sobre Você
+6147	Do que você gosta, o que importa para você, o que ter em mente
+6148	A partir de agora a IA chama você de: {0}
+6149	Como a IA escreve para você e como chama você
+6150	Resumo da Memória
+6151	Resumo da Memória ({0})
+6152	Quem você é, em uma página. Cada mensagem que diz algo duradouro sobre você o mantém em dia. O que você escreve aqui fica palavra por palavra.
+6153	As pequenas coisas que você menciona: gostos, pessoas, hábitos, datas. O que aparece várias vezes passa para o Resumo da Memória. Elas ficam mesmo quando as conversas são excluídas, a não ser que você desligue Sempre Incluir.
+6154	Trabalho e Projetos
+6155	Do Que Você Gosta
+6156	Como Você Gosta das Respostas
+6157	O Que Está Acontecendo Agora
+6158	Nas Suas Próprias Palavras
+6159	Gostos
+6160	Pessoas
+6161	Hábitos
+6162	Datas
+6163	Fatos
+6164	Ainda não há nada aqui. Vai se enchendo enquanto você conversa, com o aprendizado ligado, e você pode escrever suas próprias linhas.
+6165	Escrever a Partir das Minhas Conversas
+6166	1 linha escrita sobre você
+6167	{0} linhas escritas sobre você
+6168	Diga o que adicionar, mudar ou esquecer
+6169	Não há nada para mudar no que você escreveu. Adicionar… guarda palavra por palavra.
+6170	Perguntar Como Foi
+6171	Quando você começa uma conversa com um oi, a IA pode perguntar sobre algo que estava acontecendo, uma vez para cada coisa.
+6172	O Resumo da Memória está cheio: juntas, as entradas comportam {0} caracteres.
+6173	Salvar o Resumo da Memória e Das Conversas em um só arquivo.
+6174	Tudo no Resumo da Memória ({0}) será excluído, e o histórico também. Isso não pode ser desfeito.
+6175	Adicionado ao Resumo da Memória: {0}
+6176	Já está no Resumo da Memória: {0}
+6177	O que fica de uma conversa para a outra: /memory [summary|chats|project|history], ou /memory add <text>
+6178	tone, nickname, pronouns, instructions… e o que definir

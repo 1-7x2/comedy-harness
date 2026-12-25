@@ -136,7 +136,8 @@
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Заметка Obsidian: /note тема, /note add "текст" to Заметка, /note link A and B, /note search слово | тема | ✓ | ✓ | ✓ |
 | `/vault` | Выбрать хранилище Obsidian (Настройки → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Что сохраняется от чата к чату: /memory [saved\|chats\|project\|history] или /memory add &lt;text&gt; | add и что запомнить | ✓ | ✓ |  |
+| `/about-me` | Как ИИ пишет вам и как вас называет | Терминал: tone, nickname, pronouns, instructions… и что задать | ✓ | ✓ |  |
+| `/memory` | Что сохраняется из чата в чат: /memory [summary\|chats\|project\|history] или /memory add &lt;text&gt; | add и что запомнить | ✓ | ✓ |  |
 | `/learn` | Сохранить уроки или навык из этого чата | на что посмотреть | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

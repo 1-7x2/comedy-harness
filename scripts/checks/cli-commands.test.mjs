@@ -554,6 +554,7 @@ async function runTerminalReplTest() {
     track('/delete no-such-chat'),
     track('/models'),
     track('/keys'),
+    track('/about-me'),
     track('/memory'),
     track('/tools'),
     track('/new'),

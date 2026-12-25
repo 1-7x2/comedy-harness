@@ -5952,3 +5952,95 @@
 6084	Tampilkan Log Crash
 6085	Apa yang membuat Comedy Harness crash: kapan, di sistem apa, dan di bagian kode mana. Log ini tetap di PC ini.
 6086	Sejauh ini Comedy Harness belum pernah crash, jadi belum ada log crash.
+6087	Personalisasi
+6088	Personalisasi…
+6089	Cara AI menulis kepadamu, dan siapa kamu baginya. Ini bagian dari instruksi setiap model, di setiap obrolan, juga setelah obrolan panjang dipadatkan.
+6090	Kalau dimatikan, semuanya tetap di sini dan tidak ada obrolan yang mendapatkannya.
+6091	Gaya dan Nada Dasar
+6092	Bagaimana jawaban terdengar
+6093	Jelas dan ramah, dengan sedikit humor
+6094	Profesional
+6095	Rapi dan tepat
+6096	Ramah
+6097	Hangat dan suka mengobrol
+6098	Terus Terang
+6099	Jujur dan menyemangati
+6100	Unik
+6101	Jenaka dan penuh ide
+6102	Efisien
+6103	Singkat dan langsung ke intinya
+6104	Sinis
+6105	Datar dan sarkastis
+6106	Kehangatan
+6107	Seberapa ramah jawaban terdengar
+6108	Lebih baik hati dan pribadi
+6109	Apa adanya
+6110	Antusiasme
+6111	Seberapa bersemangat jawaban
+6112	Lebih hidup dan bersemangat
+6113	Tenang dan datar
+6114	Emoji
+6115	Seberapa sering jawaban memakai emoji
+6116	Beberapa di setiap jawaban
+6117	Tidak ada, kecuali kamu memintanya
+6118	Judul dan Daftar
+6119	Seberapa sering jawaban memakai judul dan daftar
+6120	Judul, daftar, dan tabel
+6121	Paragraf, bukan daftar
+6122	Jawaban Visual
+6123	Gambar, diagram, dan hal yang bisa diklik di dalam jawaban
+6124	Teks saja, kecuali kamu meminta lebih
+6125	Sederhana
+6126	Lebih Sedikit
+6127	Tambah Nada Buatanmu…
+6128	Bagaimana Bunyinya (opsional)
+6129	mis. Blak-blakan, Narsistik
+6130	mis. Bicara langsung tanpa basa-basi, dan tidak pernah minta maaf. Kosong: namanya saja yang menentukan.
+6131	Simpan Nada
+6132	Edit Nada
+6133	Hapus Nada
+6134	Beri nama untuk nada ini.
+6135	Sudah ada nada dengan nama itu.
+6136	Setel ulang Personalisasi?
+6137	Nada, pengaturannya, instruksi kustommu, dan yang kamu tulis tentang dirimu dikosongkan. Nada buatanmu sendiri tetap ada.
+6138	Setel Ulang
+6139	Setel Ulang…
+6140	Nama Panggilan
+6141	AI harus memanggilmu apa?
+6142	Kata Ganti
+6143	they/them, kecuali kamu menulis yang lain di sini
+6144	Pekerjaan
+6145	Apa kegiatanmu?
+6146	Lebih Lanjut Tentang Kamu
+6147	Yang kamu suka, yang penting bagimu, yang perlu diingat
+6148	Mulai sekarang AI memanggilmu: {0}
+6149	Cara AI menulis kepadamu dan memanggilmu
+6150	Ringkasan Memori
+6151	Ringkasan Memori ({0})
+6152	Siapa kamu, dalam satu halaman. Setiap pesan yang mengatakan sesuatu yang bertahan tentangmu membuatnya tetap terbaru. Yang kamu tulis sendiri di sini tetap kata demi kata.
+6153	Hal-hal kecil yang kamu sebut: selera, orang, kebiasaan, tanggal. Yang terus muncul pindah ke Ringkasan Memori. Semuanya tetap ada saat obrolannya dihapus, kecuali kamu mematikan Selalu Sertakan.
+6154	Pekerjaan dan Proyek
+6155	Yang Kamu Minati
+6156	Jawaban yang Kamu Suka
+6157	Yang Sedang Terjadi
+6158	Dengan Kata-Katamu Sendiri
+6159	Selera
+6160	Orang
+6161	Kebiasaan
+6162	Tanggal
+6163	Fakta
+6164	Belum ada apa-apa di sini. Ini terisi saat kamu mengobrol, selama pembelajaran menyala, dan kamu bisa menulis barismu sendiri.
+6165	Tulis dari Obrolanku
+6166	1 baris tentangmu ditulis
+6167	{0} baris tentangmu ditulis
+6168	Beri tahu apa yang perlu ditambah, diubah, atau dilupakan
+6169	Tidak ada yang perlu diubah dari yang kamu tulis. Tambah… menyimpannya kata demi kata.
+6170	Tanyakan Kabarnya
+6171	Saat kamu memulai obrolan baru dengan sapaan, AI mungkin menanyakan sesuatu yang sedang terjadi, sekali untuk setiap hal.
+6172	Ringkasan Memori sudah penuh: semua entrinya bersama-sama memuat {0} karakter.
+6173	Simpan Ringkasan Memori dan Dari Obrolan ke satu file.
+6174	Semua yang ada di Ringkasan Memori ({0}) akan dihapus, begitu juga riwayatnya. Ini tidak bisa dibatalkan.
+6175	Ditambahkan ke Ringkasan Memori: {0}
+6176	Sudah ada di Ringkasan Memori: {0}
+6177	Yang disimpan dari satu obrolan ke obrolan berikutnya: /memory [summary|chats|project|history], atau /memory add <text>
+6178	tone, nickname, pronouns, instructions… dan isinya

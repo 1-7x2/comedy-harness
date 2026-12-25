@@ -136,7 +136,8 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian ノート：/note テーマ、/note add "文章" to ノート、/note link A and B、/note search 語句 | トピック | ✓ | ✓ | ✓ |
 | `/vault` | Obsidian の保管庫を選ぶ（設定 → Obsidian） |  | ✓ | ✓ |  |
-| `/memory` | チャットをまたいで残るもの：/memory [saved\|chats\|project\|history]、または /memory add &lt;text&gt; | add と、覚えること | ✓ | ✓ |  |
+| `/about-me` | AI があなたにどう書き、どう呼ぶか | ターミナル: tone、nickname、pronouns、instructions…と、その内容 | ✓ | ✓ |  |
+| `/memory` | チャットをまたいで残るもの：/memory [summary\|chats\|project\|history]、または /memory add &lt;text&gt; | add と、覚えること | ✓ | ✓ |  |
 | `/learn` | このチャットから学んだことやスキルを保存 | 見てほしいところ | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

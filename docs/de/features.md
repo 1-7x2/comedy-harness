@@ -17,7 +17,7 @@
 
 Alles, was Comedy Harness kann, auf einen Blick, dazu wie Chats, Entwürfe, Dokumente und Obsidian-Notizen funktionieren. Die Details stehen auf den anderen Seiten.
 
-**Auf dieser Seite:** [Was es kann](#what-it-does) · [Jeder Chat steht für sich](#every-conversation-is-its-own) · [Einen Chat abzweigen und der Fokusmodus](#fork-a-chat-and-focus-mode) · [Gedächtnis](#memory) · [Dokumente und Notebooks lesen](#reading-documents-and-notebooks) · [Obsidian-Notizen](#obsidian-notes) · [Tastenkürzel](#shortcuts)
+**Auf dieser Seite:** [Was es kann](#what-it-does) · [Jeder Chat steht für sich](#every-conversation-is-its-own) · [Einen Chat abzweigen und der Fokusmodus](#fork-a-chat-and-focus-mode) · [Personalisierung](#personalization) · [Gedächtnis](#memory) · [Dokumente und Notebooks lesen](#reading-documents-and-notebooks) · [Obsidian-Notizen](#obsidian-notes) · [Tastenkürzel](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -60,6 +60,18 @@ Alles, was Comedy Harness kann, auf einen Blick, dazu wie Chats, Entwürfe, Doku
 - **Chat Abzweigen**: `/fork` (der ganze Chat), die Schaltfläche **Abzweigen** an deinen Nachrichten, Rechtsklick auf eine Nachricht → **Chat Ab Hier Abzweigen** oder **Chat Abzweigen** im Titelmenü (Rechtsklick auf den Chat-Titel oder den Ordner-Chip). Es öffnet sich ein neuer Chat, benannt nach dem alten mit dem Zusatz „(fork)“, mit den Nachrichten bis zu dieser Stelle (bei einer Nachricht: bis zum Ende ihres Durchgangs) und der Einrichtung des Chats: Ordner, Umgebung, Checkout-Modus, Modell, Modus, Denken, Berechtigung und zusätzliche Ordner. Das Original bleibt, wie es war.
 - **Fokusmodus**: `/focus`, die Schaltfläche in der oberen Leiste oder `Alt+Shift+F`. Nur der Chat und das Nachrichtenfeld: die Seitenleiste, der Seitenbereich, die Schaltflächen für Zurück, Vor, Suche und Bereiche, die Kontextanzeige und die PR-Pille treten zur Seite; der Chat-Titel und die Fokus-Schaltfläche bleiben. Die App merkt es sich über einen Neustart hinaus.
 
+<a id="personalization"></a>
+
+## Personalisierung
+
+**Personalisierung** in der Seitenleiste sagt, wie die KI dir schreibt und wer du für sie bist.
+
+- **Grundstil und Ton**: sieben eingebaute, oder mit **Eigenen Ton Hinzufügen…** ein eigener: ein Name wie „Schroff“ und, wenn du mehr sagen willst, wie er klingt.
+- **Wärme**, **Begeisterung**, **Emoji**, **Überschriften und Listen** und **Visuelle Antworten** drehen jeweils eine Sache auf oder ab.
+- **Eigene Anweisungen**, **Spitzname**, **Pronomen**, **Beruf** und **Mehr Über Dich**. Wenn ein Modell über dich schreibt, nimmt es deinen Spitznamen und they/them, bis du etwas anderes willst: „nenn mich Rafi“ oder „my pronouns are she/her“ in irgendeinem Chat reicht.
+
+Es gehört zum Systemprompt jedes Modells (`public/personalization.js`), mit einer kurzen Erinnerung neben deiner neuesten Nachricht. So nutzt es sich in langen Chats nicht ab, und das Verdichten nimmt nichts weg. Im Terminal können `comedy personalization` und `/about-me` dasselbe.
+
 <a id="memory"></a>
 
 ## Gedächtnis
@@ -68,16 +80,18 @@ Was von einem Chat zum nächsten behalten wird, liegt an drei getrennten Orten, 
 
 | Gedächtnis | Was darin steht | Wer es schreibt |
 | --- | --- | --- |
-| **Gespeicherte Infos** | Was jeder Chat wissen soll: Fakten über dich, der Ton, den du magst, feste Regeln | Du, oder die KI, wenn du „Merk dir, dass …“ sagst. Es bleibt genau so, wie es geschrieben wurde; nichts führt es zusammen oder schreibt es um. |
-| **Aus Chats** | Deine Vorlieben, deine Projekte und die Themen, auf die du zurückkommst | Es wird aus dem gelernt, was du in deinen Chats sagst, und von selbst aufgeräumt. Jeder Chat bekommt es, und es bleibt, wenn du den Chat löschst, aus dem es kommt. Schaltest du bei einer Erinnerung **Immer Mitgeben** aus, wird sie nur genutzt, wenn sie passt, und verschwindet mit ihren Chats. |
+| **Gedächtnis-Zusammenfassung** | Wer du bist, auf einer Seite: über dich, Arbeit und Projekte, was du magst, wie du Antworten magst, was gerade los ist | Jede Nachricht, die etwas Bleibendes über dich sagt, ändert sie, Zeile für Zeile (`public/memorysummary.js`). Was du dort schreibst oder die KI sich merken lässt, bleibt Wort für Wort. |
+| **Aus Chats** | Die kleinen Dinge: Vorlieben, Menschen, Gewohnheiten, Termine | Es wird aus dem gelernt, was du in deinen Chats sagst, und von selbst aufgeräumt. Was immer wieder vorkommt, wandert in die Gedächtnis-Zusammenfassung. Jeder Chat bekommt es, und es bleibt, wenn du den Chat löschst, aus dem es kommt. Schaltest du bei einer Erinnerung **Immer Mitgeben** aus, wird sie nur genutzt, wenn sie passt, und verschwindet mit ihren Chats. |
 | **Projektgedächtnis** | Notizen zu einem Ordner oder Git-Repository: Entscheidungen, Arbeitsweisen, wo was liegt, Lehren | Die KI, während sie dort arbeitet (`project_memory`), und du. Alle Worktrees eines Repositorys teilen sie sich. Es sind Markdown-Dateien im Datenordner, nicht in deinem Repository. |
 
 Was in einem Chat gesagt wird, bleibt im eigenen Kontext dieses Chats, und der funktioniert auch, wenn alle drei ausgeschaltet sind.
 
 - **Frag einfach.** „Was weißt du über mich?“, „Hast du etwas aus einem anderen Chat benutzt?“ oder „Vergiss, dass ich yarn benutze“ funktionieren in jedem Chat.
+- **Sag es ihr.** Unter der Zusammenfassung kannst du „Ich bin nach Osaka gezogen“ oder „Vergiss meine Katze“ schreiben. Jede Änderung wird mit deinen Worten verglichen, und **Rückgängig** nimmt sie zurück.
+- **Nachfragen, Wie Es War**: Beginnt ein neuer Chat mit einem Hallo, fragt die KI vielleicht nach etwas, das gerade los war, zu jeder Sache einmal.
 - **Verlauf** listet auf, was in den letzten 30 Tagen hinzukam, geändert und gelöscht wurde und von wem. **Zurückholen** macht eine Änderung oder Löschung rückgängig.
 - **Aus Chats Lernen** (`lib/learnmemory.js`) liest nur deine eigenen Worte, während nichts läuft, mit dem Modell deines Chats. Was wie ein Passwort, ein Schlüssel oder ein Token aussieht, wird nie behalten.
-- **Exportieren und importieren.** Das Menü im Gedächtnisfenster speichert Gespeicherte Infos und Aus Chats als eine Datei, die Notizen eines Projekts als eine andere, und liest beide wieder ein.
+- **Exportieren und importieren.** Das Menü im Gedächtnisfenster speichert Gedächtnis-Zusammenfassung und Aus Chats als eine Datei, die Notizen eines Projekts als eine andere, und liest beide wieder ein.
 - **Im Terminal** können `comedy memory` und `/memory` dasselbe (`comedy memory help` listet alles auf).
 
 <a id="reading-documents-and-notebooks"></a>

@@ -17,7 +17,7 @@
 
 Tout ce que fait Comedy Harness, en un coup d’œil, ainsi que le fonctionnement des discussions, des brouillons, des documents et des notes Obsidian. Les autres pages donnent les détails.
 
-**Sur cette page :** [Ce qu’il fait](#what-it-does) · [Chaque discussion est indépendante](#every-conversation-is-its-own) · [Dupliquer une discussion, et le mode concentration](#fork-a-chat-and-focus-mode) · [Mémoire](#memory) · [Lire des documents et des notebooks](#reading-documents-and-notebooks) · [Notes Obsidian](#obsidian-notes) · [Raccourcis](#shortcuts)
+**Sur cette page :** [Ce qu’il fait](#what-it-does) · [Chaque discussion est indépendante](#every-conversation-is-its-own) · [Dupliquer une discussion, et le mode concentration](#fork-a-chat-and-focus-mode) · [Touche Personnelle](#personalization) · [Mémoire](#memory) · [Lire des documents et des notebooks](#reading-documents-and-notebooks) · [Notes Obsidian](#obsidian-notes) · [Raccourcis](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -60,6 +60,18 @@ Tout ce que fait Comedy Harness, en un coup d’œil, ainsi que le fonctionnemen
 - **Dupliquer la Discussion** : `/fork` (toute la discussion), le bouton **Dupliquer** sur vos messages, clic droit sur un message → **Copier la Discussion Jusqu’ici**, ou **Dupliquer la Discussion** dans le menu du titre (clic droit sur le titre de la discussion ou sur la pastille du dossier). Une nouvelle discussion portant le nom de l’ancienne suivi de « (copie) » s’ouvre, avec les messages jusqu’à ce point (depuis un message : jusqu’à la fin de son tour) et la configuration de la discussion : dossier, environnement, mode de checkout, modèle, mode, réflexion, autorisation et dossiers supplémentaires. L’original reste tel quel.
 - **Mode Concentration** : `/focus`, le bouton de la barre du haut, ou `Alt+Shift+F`. Seulement la discussion et la zone de message : la barre latérale, le panneau latéral, les boutons précédent, suivant, recherche et panneau, la jauge de contexte et la pastille PR s’effacent ; le titre de la discussion et le bouton Concentration restent. L’application s’en souvient après un redémarrage.
 
+<a id="personalization"></a>
+
+## Touche Personnelle
+
+**Touche Personnelle**, dans la barre latérale, dit comment l’IA vous écrit et qui vous êtes pour elle.
+
+- **Style et Ton de Base** : sept tons intégrés, ou le vôtre avec **Ajouter Votre Propre Ton…** : un nom, comme « Brusque », et comment il sonne si vous voulez en dire plus.
+- **Chaleur**, **Enthousiasme**, **Emoji**, **Titres et Listes** et **Réponses Visuelles** montent ou baissent une seule chose.
+- **Instructions Personnalisées**, **Surnom**, **Pronoms**, **Profession** et **En Savoir Plus sur Vous**. Quand un modèle écrit à votre sujet, il utilise votre surnom et they/them, jusqu’à ce que vous vouliez autre chose : « appelle-moi Rafi » ou « my pronouns are she/her » dans n’importe quelle discussion suffit.
+
+Cela fait partie du prompt système de chaque modèle (`public/personalization.js`), avec un court rappel à côté de votre dernier message : une longue discussion ne l’use pas, et le compactage n’enlève rien. Dans le terminal, `comedy personalization` et `/about-me` font la même chose.
+
 <a id="memory"></a>
 
 ## Mémoire
@@ -68,16 +80,18 @@ Ce qui est gardé d’une discussion à l’autre se trouve à trois endroits s�
 
 | Mémoire | Ce qu’elle contient | Qui l’écrit |
 | --- | --- | --- |
-| **Infos Enregistrées** | Ce que chaque discussion doit savoir : des faits sur vous, le ton que vous aimez, des règles permanentes | Vous, ou l’IA quand vous dites « retiens que… ». Le texte reste exactement tel qu’il a été écrit ; rien ne le fusionne ni ne le réécrit. |
-| **Tiré des Discussions** | Vos préférences, vos projets et les sujets auxquels vous revenez | C’est appris de ce que vous dites dans vos discussions, et rangé tout seul. Chaque discussion le reçoit, et cela reste quand vous supprimez la discussion d’où cela vient. Désactivez **Toujours Inclure** pour un souvenir : il ne sert alors que quand c’est utile, et disparaît avec ses discussions. |
+| **Résumé de la Mémoire** | Qui vous êtes, sur une page : sur vous, travail et projets, ce que vous aimez, comment vous aimez les réponses, ce qui se passe en ce moment | Chaque message qui dit quelque chose de durable sur vous le change, une ligne à la fois (`public/memorysummary.js`). Ce que vous y écrivez, ou demandez à l’IA de retenir, reste mot pour mot. |
+| **Tiré des Discussions** | Les petites choses : goûts, personnes, habitudes, dates | C’est appris de ce que vous dites dans vos discussions, et rangé tout seul. Ce qui revient souvent passe dans le Résumé de la Mémoire. Chaque discussion le reçoit, et cela reste quand vous supprimez la discussion d’où cela vient. Désactivez **Toujours Inclure** pour un souvenir : il ne sert alors que quand c’est utile, et disparaît avec ses discussions. |
 | **Mémoire du Projet** | Des notes sur un dossier ou un dépôt Git : décisions, façons de travailler, où se trouvent les choses, leçons | L’IA pendant qu’elle y travaille (`project_memory`), et vous. Tous les worktrees d’un dépôt les partagent. Ce sont des fichiers Markdown dans le dossier de données, pas dans votre dépôt. |
 
 Ce qui est dit dans une discussion reste dans le contexte de cette discussion, qui fonctionne même avec les trois désactivés.
 
 - **Demandez, tout simplement.** « Que sais-tu de moi ? », « As-tu utilisé quelque chose d’une autre discussion ? » ou « Oublie que j’utilise yarn » fonctionnent dans toute discussion.
+- **Dites-le-lui.** Sous le résumé, vous pouvez écrire « J’ai déménagé à Osaka » ou « Oublie mon chat ». Chaque changement est comparé à vos mots, et **Annuler** le retire.
+- **Demander des Nouvelles** : quand une nouvelle discussion commence par un bonjour, l’IA peut demander des nouvelles d’une chose en cours, une fois pour chacune.
 - **Historique** liste ce qui a été ajouté, modifié et supprimé ces 30 derniers jours, et par qui. **Rétablir** annule une modification ou une suppression.
 - **Apprendre des Discussions** (`lib/learnmemory.js`) ne lit que vos propres mots, pendant que rien ne tourne, avec le modèle de votre discussion. Ce qui ressemble à un mot de passe, une clé ou un jeton n’est jamais gardé.
-- **Exporter et importer.** Le menu de la fenêtre Mémoire enregistre Infos Enregistrées et Tiré des Discussions dans un fichier, les notes d’un projet dans un autre, et relit les deux.
+- **Exporter et importer.** Le menu de la fenêtre Mémoire enregistre Résumé de la Mémoire et Tiré des Discussions dans un fichier, les notes d’un projet dans un autre, et relit les deux.
 - **Dans le terminal**, `comedy memory` et `/memory` font la même chose (`comedy memory help` liste tout).
 
 <a id="reading-documents-and-notebooks"></a>
