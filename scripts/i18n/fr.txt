@@ -5110,7 +5110,7 @@
 5237	Rechercher dans vos discussions précédentes
 5238	Lire une partie d’une discussion précédente
 5239	Lire les notes gardées par d’autres discussions : objectif, décisions et état
-5240	Utiliser votre ordinateur : voir l’écran, cliquer, écrire et appuyer sur des touches
+5240	Utiliser votre ordinateur : voir l’écran, cliquer, faire défiler, écrire et appuyer sur des touches
 5241	Faire une capture de votre écran (demande à chaque fois)
 5242	Ouvrir une application, un fichier ou une adresse web
 5243	Lister les fenêtres ouvertes
@@ -6047,3 +6047,86 @@
 6176	Déjà dans le Résumé de la Mémoire : {0}
 6177	Ce qui est gardé d’une discussion à l’autre : /memory [summary|chats|project|history], ou /memory add <text>
 6178	tone, nickname, pronouns, instructions… et quoi mettre
+6179	Tout Exporter
+6180	Tout Importer
+6181	Tout ce que Comedy Harness a sur ce PC, dans un seul fichier. Emportez-le sur un autre PC et ouvrez-le là-bas avec Tout Importer.
+6182	Touche personnelle, instructions, projets, automatisations, plugins, vos propres agents et hooks
+6183	Résumé de la Mémoire, Tiré des Discussions et Mémoire du Projet
+6184	Avec leurs images, les messages non envoyés et Supprimés Récemment
+6185	Ce que l’IA a fait pour vous, dans {0}
+6186	Choisissez un coffre, puis les notes et dossiers à emporter
+6187	Verrouillés par un mot de passe. Il vous le faudra à nouveau pour les importer.
+6188	Notes Obsidian
+6189	Clés API et Connexions
+6190	marqué comme privé
+6191	paramètres propres à Obsidian
+6192	Ce dossier est vide
+6193	Mot de Passe
+6194	Au moins 8 caractères. Notez-le : sans lui, personne ne peut ouvrir les clés, pas même vous.
+6195	Jusqu’à {0}.
+6196	Seules les clés sont verrouillées. Quiconque a le fichier peut lire tout le reste.
+6197	Le fichier n’est pas verrouillé : quiconque l’a peut lire ce qu’il contient.
+6198	Coffre
+6199	Aucun coffre trouvé sur ce PC
+6200	Il n’y a pas de fenêtre de choix de dossier sur ce PC
+6201	Choisissez d’abord un coffre, ou désactivez Notes Obsidian.
+6202	Vous pouvez continuer à travailler pendant ce temps.
+6203	Préparation…
+6204	Impossible de l’enregistrer : {0}
+6205	Exporté → {0}
+6206	Le téléchargement est terminé. Votre navigateur montre où il se trouve.
+6207	Sur l’autre PC, ouvrez Comedy Harness et choisissez Tout Importer dans la barre du haut.
+6208	Importe un fichier de Tout Exporter. Ce que vous avez reste : un fichier du même nom est placé à côté du vôtre, et de deux versions d’une discussion, la plus récente l’emporte.
+6209	Déposez le fichier ici, ou cliquez pour le choisir
+6210	Lecture du fichier…
+6211	Ils remplacent ceux d’ici. Une copie de ceux-ci est gardée.
+6212	Ajouté à ce qui est retenu ici
+6213	Ajoutées à celles d’ici
+6214	Dans le dossier Comedy Harness de Documents
+6215	Demande le mot de passe avec lequel elles ont été verrouillées. Les clés que vous avez ici restent.
+6216	Où Elles Vont
+6217	Un coffre que vous avez déjà, ou un nouveau dossier.
+6218	Il apporte de quoi lancer des programmes sur ce PC : {0}. N’importez qu’un fichier que vous avez fait vous-même.
+6219	1 automatisation
+6220	{0} automatisations
+6221	Une IA travaille encore. Importez quand elle aura fini, car Comedy Harness se recharge ensuite.
+6222	Saisissez le mot de passe, ou désactivez les clés.
+6223	Laissez cette fenêtre ouverte jusqu’à la fin.
+6224	nouveaux : {0}
+6225	déjà ici : {0}
+6226	placés à côté des vôtres : {0}
+6227	mis à jour : {0}
+6228	Maintenant ceux du fichier
+6229	Importé
+6230	Cela s’est arrêté avant la fin : {0}
+6231	Comedy Harness se recharge quand vous appuyez sur Terminé, et vous voyez tout.
+6232	Il faut au moins {0} souvenirs
+6233	1 entrée
+6234	{0} entrées
+6235	1 fichier n’a pas pu être lu, il n’est donc pas dans l’export
+6236	{0} fichiers n’ont pas pu être lus, ils ne sont donc pas dans l’export
+6237	1 élément n’a pas pu être importé
+6238	{0} éléments n’ont pas pu être importés
+6239	Le mot de passe doit avoir au moins 8 caractères.
+6240	Ce n’est pas le mot de passe avec lequel ce fichier a été fait.
+6241	Les clés de ce fichier ne peuvent pas être lues ici.
+6242	Ce n’est pas un fichier de Tout Exporter.
+6243	Ce fichier est endommagé, rien n’a donc été importé.
+6244	Ce fichier vient d’un Comedy Harness plus récent. Mettez d’abord celui-ci à jour.
+6245	Il n’y a pas assez de place sur ce PC : il faut {0}, et {1} sont libres.
+6246	Ce fichier n’est plus là. Choisissez-le à nouveau.
+6247	Il manque un morceau du fichier. Choisissez-le à nouveau.
+6248	Ce dossier n’est pas dans le coffre.
+6249	Ce dossier ne peut pas être ouvert.
+6250	Choisissez le dossier où vont les notes.
+6251	Choisissez au moins une chose à exporter.
+6252	Choisissez au moins une chose à importer.
+6253	Une importation est déjà en cours.
+6254	Son nom ne peut pas être utilisé ici
+6255	Il mène hors de son dossier
+6256	Ce n’est pas une discussion
+6257	Ses fichiers ne sont pas dans l’export
+6258	Il n’est pas dit de quel dossier il s’agit
+6259	Filtrer par nom
+6260	Aucune note ni aucun dossier ne porte ce nom
+6261	N’importez qu’un fichier que vous avez fait vous-même.

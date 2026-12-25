@@ -5109,7 +5109,7 @@
 5237	Buscar en tus chats anteriores
 5238	Leer una parte de un chat anterior
 5239	Leer las notas de otros chats: meta, decisiones y estado
-5240	Usar tu computadora: ver la pantalla, hacer clic, escribir y pulsar teclas
+5240	Usar tu computadora: ver la pantalla, hacer clic, desplazarse, escribir y pulsar teclas
 5241	Hacer una captura de tu pantalla (pregunta cada vez)
 5242	Abrir una app, un archivo o una dirección web
 5243	Ver las ventanas abiertas
@@ -6046,3 +6046,86 @@
 6176	Ya está en el Resumen de la Memoria: {0}
 6177	Lo que se conserva de un chat a otro: /memory [summary|chats|project|history], o /memory add <text>
 6178	tone, nickname, pronouns, instructions… y qué poner
+6179	Exportar Todo
+6180	Importar Todo
+6181	Todo lo que Comedy Harness tiene en esta PC, en un solo archivo. Llévalo a otra PC y ábrelo allí con Importar Todo.
+6182	Toque personal, instrucciones, proyectos, automatizaciones, plugins, tus propios agentes y hooks
+6183	Resumen de la Memoria, De los Chats y Memoria del Proyecto
+6184	Con sus imágenes, los mensajes sin enviar y Eliminados Recientemente
+6185	Lo que la IA hizo para ti, en {0}
+6186	Elige una bóveda, y las notas y carpetas que quieres llevar
+6187	Protegidas con una contraseña. La necesitas otra vez al importarlas.
+6188	Notas de Obsidian
+6189	Claves de API e Inicios de Sesión
+6190	marcada como privada
+6191	configuración propia de Obsidian
+6192	Esta carpeta está vacía
+6193	Contraseña
+6194	Al menos 8 caracteres. Anótala: sin ella nadie puede abrir las claves, ni siquiera tú.
+6195	Hasta {0}.
+6196	Solo las claves están protegidas. Quien tenga el archivo puede leer todo lo demás.
+6197	El archivo no está protegido: quien lo tenga puede leer lo que contiene.
+6198	Bóveda
+6199	No se encontró ninguna bóveda en esta PC
+6200	En esta PC no hay ventana para elegir carpetas
+6201	Elige primero una bóveda, o desactiva Notas de Obsidian.
+6202	Puedes seguir trabajando mientras tanto.
+6203	Preparando…
+6204	No se pudo guardar: {0}
+6205	Exportado → {0}
+6206	La descarga terminó. Tu navegador muestra dónde está.
+6207	En la otra PC, abre Comedy Harness y elige Importar Todo en la barra de arriba.
+6208	Trae un archivo de Exportar Todo. Lo que tienes se queda: un archivo con el mismo nombre se pone junto al tuyo, y de dos versiones de un chat gana la más nueva.
+6209	Suelta el archivo aquí, o haz clic para elegirlo
+6210	Leyendo el archivo…
+6211	Reemplazan a la de aquí. Se guarda una copia de la anterior.
+6212	Se agrega a lo que se recuerda aquí
+6213	Se suman a los de aquí
+6214	A la carpeta Comedy Harness en Documentos
+6215	Necesita la contraseña con la que se protegieron. Las claves que tienes aquí se quedan.
+6216	A Dónde Van
+6217	Una bóveda que ya tienes, o una carpeta nueva.
+6218	Trae cosas que pueden ejecutar programas en esta PC: {0}. Importa solo un archivo que hiciste tú.
+6219	1 automatización
+6220	{0} automatizaciones
+6221	Una IA sigue trabajando. Importa cuando termine, porque después Comedy Harness se vuelve a cargar.
+6222	Escribe la contraseña, o desactiva las claves.
+6223	Deja esta ventana abierta hasta que termine.
+6224	nuevos: {0}
+6225	ya estaban aquí: {0}
+6226	puestos junto a los tuyos: {0}
+6227	actualizados: {0}
+6228	Ahora es la del archivo
+6229	Importado
+6230	Se detuvo antes de terminar: {0}
+6231	Comedy Harness se vuelve a cargar cuando pulsas Listo, y así lo ves todo.
+6232	Necesita al menos {0} recuerdos
+6233	1 entrada
+6234	{0} entradas
+6235	1 archivo no se pudo leer, así que no está en la exportación
+6236	{0} archivos no se pudieron leer, así que no están en la exportación
+6237	1 cosa no se pudo importar
+6238	{0} cosas no se pudieron importar
+6239	La contraseña necesita al menos 8 caracteres.
+6240	Esa no es la contraseña con la que se hizo este archivo.
+6241	Las claves de este archivo no se pueden leer aquí.
+6242	Este no es un archivo de Exportar Todo.
+6243	Este archivo está dañado, así que no se importó nada.
+6244	Este archivo lo hizo un Comedy Harness más nuevo. Actualiza este primero.
+6245	No hay suficiente espacio en esta PC: necesita {0} y hay {1} libres.
+6246	Ese archivo ya no está aquí. Elígelo de nuevo.
+6247	Falta una parte del archivo. Elígelo de nuevo.
+6248	Esa carpeta no está en la bóveda.
+6249	Esa carpeta no se puede abrir.
+6250	Elige la carpeta a la que van las notas.
+6251	Elige al menos una cosa para exportar.
+6252	Elige al menos una cosa para importar.
+6253	Ya hay una importación en curso.
+6254	Su nombre no se puede usar aquí
+6255	Lleva fuera de su carpeta
+6256	No es un chat
+6257	Sus archivos no están en la exportación
+6258	No dice de qué carpeta se trata
+6259	Filtrar por nombre
+6260	Ninguna nota ni carpeta se llama así
+6261	Importa solo un archivo que hiciste tú.

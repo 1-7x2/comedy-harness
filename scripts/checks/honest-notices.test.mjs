@@ -187,3 +187,17 @@ test('no clipboard write is followed by a notice before it finishes', () => {
     assert.match(src, /Couldn’t copy/, `${f} says when a copy fails`);
   }
 });
+
+test('what the server writes while it is saved (Export All) is told apart like any other file', async () => {
+  const { saveFrom } = await import('../../public/savefile.js');
+  const main = read('electron/main.js'); const at = main.indexOf("win.webContents.session.on('will-download'"); const code = main.slice(at, main.indexOf('\n    });\n', at) + 9);
+  const sent = []; const app = { isDestroyed: () => false, webContents: { send: (ch, info) => sent.push(info) } }; let handler;
+  new Function('win', 'BrowserWindow', 'appWindows', 'path', code)({ webContents: { session: { on: (_n, fn) => { handler = fn; } } } }, { fromWebContents: () => app }, new Set([app]), path.posix);
+  const end = (url, state) => { let done; handler({}, { getURL: () => url, getSavePath: () => '/home/me/all.zip', once: (_n, fn) => { done = fn; } }, 'app'); done?.({}, state); };
+  end('http://127.0.0.1:7778/export-all/abc', 'completed'); end('http://127.0.0.1:7778/other/abc', 'completed'); end('https://example.org/export-all/abc', 'completed'); assert.deepEqual(sent.map((x) => x.url), ['http://127.0.0.1:7778/export-all/abc']);
+  // The page's half: the address as the system names it, and each way it can end
+  for (const [info, want] of [[{ state: 'completed', name: 'all.zip', path: '/home/me/all.zip' }, { saved: true, name: 'all.zip', path: '/home/me/all.zip' }], [{ state: 'cancelled' }, { saved: false, name: 'x.zip', path: '' }], [{ state: 'interrupted' }, { saved: false, name: 'x.zip', path: '', failed: true }]]) {
+    let tell; const clicks = []; const doc = { createElement: () => ({ click() { clicks.push(this.href); }, remove() {} }), body: { append() {} } };
+    const p = saveFrom('/export-all/abc', 'x.zip', { desktop: { onSaved: (fn) => { tell = fn; } }, doc, base: 'http://127.0.0.1:7778/?chat=1' }); assert.deepEqual(clicks, ['http://127.0.0.1:7778/export-all/abc']); tell({ url: clicks[0], ...info }); assert.deepEqual(await p, want);
+  }
+});

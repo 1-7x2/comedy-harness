@@ -1,7 +1,8 @@
 # Tests and builds Comedy Harness on Windows, Linux and macOS, and makes the releases.
-#   Windows  Comedy Harness-win32-x64.zip (portable) and Comedy Harness Setup <version>.exe (a setup program with the app's icon)
-#   Linux    Comedy Harness-linux-x64.zip (portable), comedy-harness_<version>_amd64.deb and comedy-harness-<version>-linux-x64.tar.gz
-#   macOS    Comedy Harness-darwin-{x64,arm64}.zip (portable) and Comedy Harness-<version>-{x64,arm64}.dmg
+# Every file is called comedy-harness-<version>-<system>-<processor>.<type> (releaseFilename in scripts/installer/common.mjs):
+#   Windows  -windows-x64.exe (a setup program with the app's icon) and -windows-x64.zip (portable)
+#   Linux    -linux-x64.deb, -linux-x64.tar.gz (with a setup in it) and -linux-x64.zip (portable)
+#   macOS    -macos-arm64.dmg, -macos-x64.dmg, and the same two as .zip (portable)
 #   Release  SHA256SUMS covering every uploaded release file (used by lib/selfupdate.js)
 #
 # Every merge to main is a release: the full test suite runs on all three systems (Windows, Linux, macOS), the setups
@@ -123,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ["windows-latest", "ubuntu-24.04", "macos-15"]
+        os: ["windows-latest", "ubuntu-latest", "macos-latest"] # (the newest of each, by itself: macOS 26 and Ubuntu 26.04 in December 2026)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -171,7 +172,7 @@ jobs:
       - run: npm ci
       - run: npm run package
       - name: Zip the app
-        run: Compress-Archive -Path "dist/Comedy Harness-win32-x64/*" -DestinationPath "dist/Comedy Harness-win32-x64.zip"
+        run: Compress-Archive -Path "dist/Comedy Harness-win32-x64/*" -DestinationPath "dist/comedy-harness-$env:COMEDY_VERSION-windows-x64.zip"
       - name: Build Windows installer
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         run: npm run installer
@@ -184,7 +185,7 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'Comedy Harness'
           # A copy: the uninstall deletes the setup file the app was installed from, and the build's own one must stay.
           $setup = Join-Path $env:RUNNER_TEMP 'Comedy Harness Setup.exe'
-          Copy-Item (Get-Item "dist/Comedy Harness Setup *.exe").FullName $setup
+          Copy-Item (Get-Item "dist/comedy-harness-*-windows-x64.exe").FullName $setup
           $p = Start-Process $setup -ArgumentList '/S', "`"/D=$dir`"" -PassThru; $p.WaitForExit()
           if ($p.ExitCode -ne 0) { throw "The setup ended with code $($p.ExitCode)." }
           $exe = Join-Path $dir 'Comedy Harness.exe'
@@ -213,8 +214,8 @@ jobs:
         with:
           name: Comedy-Harness-windows
           path: |
-            dist/Comedy Harness-win32-x64.zip
-            dist/Comedy Harness Setup *.exe
+            dist/comedy-harness-*.zip
+            dist/comedy-harness-*.exe
           retention-days: 3
 
   linux:
@@ -233,7 +234,7 @@ jobs:
           COMEDY_CORE_TEST_DIR=/tmp/cores node --test scripts/checks/nodump.test.mjs
       - run: npm run package:linux
       - name: Zip the app
-        run: cd dist && zip -r "Comedy Harness-linux-x64.zip" "Comedy Harness-linux-x64"
+        run: cd dist && zip -r "comedy-harness-$COMEDY_VERSION-linux-x64.zip" "Comedy Harness-linux-x64"
       - name: Build Linux installers
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         run: npm run installer:linux
@@ -247,9 +248,9 @@ jobs:
         with:
           name: Comedy-Harness-linux
           path: |
-            dist/Comedy Harness-linux-x64.zip
-            dist/comedy-harness_*.deb
-            dist/comedy-harness-*-linux-*.tar.gz
+            dist/comedy-harness-*.zip
+            dist/comedy-harness-*.deb
+            dist/comedy-harness-*.tar.gz
           retention-days: 3
 
   macos:
@@ -268,8 +269,8 @@ jobs:
       - run: npm run package:mac
       - name: Zip the apps
         run: |
-          ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-x64/Comedy Harness.app" "dist/Comedy Harness-darwin-x64.zip"
-          ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-arm64/Comedy Harness.app" "dist/Comedy Harness-darwin-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-x64/Comedy Harness.app" "dist/comedy-harness-$COMEDY_VERSION-macos-x64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "dist/Comedy Harness-darwin-arm64/Comedy Harness.app" "dist/comedy-harness-$COMEDY_VERSION-macos-arm64.zip"
       - name: Build macOS installers
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         run: npm run installer:mac

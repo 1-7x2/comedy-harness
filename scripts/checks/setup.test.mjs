@@ -1277,3 +1277,33 @@ test('the guides\' step numbers sit in the exact middle of their circles: a real
   assert.match(page, /g\.steps\.filter\(\(st\) => !st\.only \|\| st\.only === guideOs\)\.map\(\(st, i\) => stepHtml\(st, ollamaInfo, i \+ 1\)\)/, 'counted after the other systems\' steps are left out');
   assert.match(page, /g\.steps\.map\(\(st, i\) => useStepHtml\(st, i \+ 1\)\)/, 'the guide inside the app');
 });
+
+test('a check of the uninstaller never reaches the folders of the person who runs it', async () => {
+  // Until 2026-12-25 a check that named only the app's folders deleted the real Documents\Comedy Harness and ~/.comedy. Here
+  // stand-ins play the real ones: a home folder, a Documents, a temp folder and an AppData of this check's own.
+  const base = path.join(tmp, 'real-pc'); const home = path.join(base, 'home'); const temp = path.join(base, 'temp'); const local = path.join(base, 'local');
+  const theirs = [mk(path.join(home, 'Documents', 'Comedy Harness', 'Images', 'cat.png')), mk(path.join(home, '.comedy', 'agents', 'poet.md')), mk(path.join(temp, 'comedy-worktrees', 'w', 'work.txt')), mk(path.join(local, 'Comedy Harness', 'bin', 'helper.exe'))];
+  const env = { USERPROFILE: home, HOME: home, TEMP: temp, TMP: temp, TMPDIR: temp, LOCALAPPDATA: local, COMEDY_OUTPUT_DIR: undefined }; const was = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  const put = (o) => { for (const [k, v] of Object.entries(o)) if (v === undefined) delete process.env[k]; else process.env[k] = v; };
+  const pc = fakePc('careless'); put(env);
+  try {
+    assert.equal(os.homedir(), home); const started = []; const { createSetup } = await import('../../lib/setup/index.js');
+    const handle = createSetup({ dataDir: pc.data, mode: 'uninstall', appDir: pc.app, userData: pc.userData, system: false, startFinish: (paths) => { started.push(paths); } });
+    await handle(Object.assign((async function* () { yield Buffer.from(JSON.stringify({ keep: [] })); })(), { method: 'POST', url: '/api/setup/uninstall' }), { writeHead: () => {}, end: () => {} }, new URL('/api/setup/uninstall', 'http://127.0.0.1'));
+    for (let i = 0; i < 1000 && !started.length; i++) await new Promise((r) => setTimeout(r, 30));
+    assert.equal(started.length, 1); for (const f of theirs) { assert.ok(fs.existsSync(f), `${f} is still there`); assert.ok(!started[0].some((p) => f.startsWith(p)), 'and doesn’t go later either'); }
+    assert.ok(!fs.existsSync(path.join(pc.data, 'sessions')), 'its own made-up folders do go');
+  } finally { put(was); }
+});
+
+test('without Chats, everything from them goes, and on Windows the small programs it built for itself go too', async () => {
+  const pc = fakePc('all-chats'); const chats = ['deleted-chats', 'tasks', 'sounds', 'recall-vectors.json', 'approvals.jsonl']; const again = ['web-images', 'import', 'bin', 'pty', 'engines.json', 'version.json'];
+  for (const n of [...chats, ...again]) mk(/\./.test(n) ? path.join(pc.data, n) : path.join(pc.data, n, 'x.json'), '{}'); mk(path.join(pc.data, 'settings-before-import.json'), '{}');
+  const helper = mk(path.join(pc.home, 'AppData', 'Local', 'Comedy Harness', 'bin', 'comedy-computer-1.exe'));
+  const plan = await uninstallPlan({ dataDir: pc.data, installDir: pc.app, home: pc.home, userData: pc.userData, outputDir: pc.output, worktrees: path.join(pc.base, 'none') });
+  const names = (list, id) => list.find((g) => g.id === id).paths.map((p) => path.basename(p));
+  for (const n of chats) assert.ok(names(plan.keep, 'chats').includes(n), `${n} is part of the chats`); for (const n of again) assert.ok(names(plan.remove, 'tools').includes(n), `${n} is made again by itself`);
+  assert.deepEqual(names(plan.keep, 'settings').sort(), ['settings-before-import.json', 'settings.json', 'trust.json']);
+  const r = await runUninstall(plan, { keep: ['settings', 'files', 'own'] }, { home: pc.home, system: false }); assert.deepEqual(fs.readdirSync(pc.data).sort(), ['settings-before-import.json', 'settings.json', 'trust.json'], r.log.join('\n'));
+  if (WIN) { assert.ok(!fs.existsSync(helper)); assert.ok(!fs.existsSync(path.join(pc.home, 'AppData', 'Local', 'Comedy Harness')), 'and the empty folder around them'); assert.equal((await uninstallPlan({ dataDir: path.join(pc.base, 'elsewhere'), home: pc.home, userData: pc.userData })).helpers, '', 'another copy’s data folder doesn’t take them along'); }
+});

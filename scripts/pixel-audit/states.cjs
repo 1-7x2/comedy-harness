@@ -56,6 +56,14 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
       return [S('keys-edited', [click('#open-settings', 600), click('#s-keys', 600), press('findInPage', { key: 'k', ctrlKey: true }), press('rewind', { key: 'Backspace' }), press('fast', { key: 'Control', ctrlKey: true })], '#keys-modal')];
     })(),
     S('customizations', [click('#open-customizations', 100), until('#modal [data-ctab]')], '#modal'),
+    // Export All and Import All: the rows, the notes of a vault (make-testdata.cjs has one), the password, and what an export of
+    // this very server holds (it is only looked at: nothing is imported).
+    ...(() => {
+      const open = [click('#export-all', 100), until('.ev-part')]; const end = [`document.querySelector('#modal').scrollTop = 9999`, 400];
+      const bring = [`(async () => { const r = await (await fetch('/api/everything/export', { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: '{"keys":true,"password":"pixel-audit"}' })).json(); const f = new File([await (await fetch(r.url)).blob()], r.name); const d = new DataTransfer(); d.items.add(f); const i = document.querySelector('#modal input[type=file]'); i.files = d.files; i.dispatchEvent(new Event('change')); })()`, 100];
+      return [S('export-all', open, '#modal'), S('export-all-vault', [...open, click('[data-part=vault]', 100), until('.ev-tree .cp-row'), click('[data-open]', 500), end], '#modal'), S('export-all-keys', [...open, click('[data-part=keys]', 400), end], '#modal'),
+        S('import-all', [click('#import-all', 500)], '#modal'), S('import-all-pick', [click('#import-all', 500), bring, until('.ev-part', 20000)], '#modal')];
+    })(),
     S('memory', [click('#open-memory', 700)], '#modal'),
     S('memory-how', [click('#open-memory', 700), click('.mw-foot [data-do="options"]', 500)], '#modal'),
     S('personalization', [click('#open-personalization', 700)], '#modal'), S('personalization-end', [click('#open-personalization', 700), [`document.querySelector('#modal').scrollTop = 9999`, 400]], '#modal'),

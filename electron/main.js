@@ -227,7 +227,7 @@ if (updateStatus) {
     // ended, and under which name.
     win.webContents.session.on('will-download', (_e, item, wc) => {
       const url = item.getURL(); const w = wc && BrowserWindow.fromWebContents(wc);
-      if (!url.startsWith('blob:') || !w || !appWindows.has(w)) return;
+      if (!/^(?:blob:|http:\/\/127\.0\.0\.1:\d+\/export-all\/)/.test(url) || !w || !appWindows.has(w)) return; // (export-all: what Export All saves, written by the server)
       item.once('done', (_ev, state) => {
         const file = state === 'completed' ? item.getSavePath() : '';
         if (!w.isDestroyed()) w.webContents.send('ch:saved', { url, state, path: file, name: path.basename(file) });

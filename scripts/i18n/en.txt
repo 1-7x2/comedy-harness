@@ -5123,7 +5123,7 @@
 5237	Search your earlier chats
 5238	Read a part of an earlier chat
 5239	Read the notes other chats kept: goal, decisions and state
-5240	Use your computer: see the screen, click, type and press keys
+5240	Use your computer: see the screen, click, scroll, type and press keys
 5241	Take one screenshot of your screen (asks every time)
 5242	Open an app, a file or a web address
 5243	List the open windows
@@ -6060,3 +6060,86 @@
 6176	In Memory Summary already: {0}
 6177	What is kept from one chat to the next: /memory [summary|chats|project|history], or /memory add <text>
 6178	tone, nickname, pronouns, instructions… and what to set
+6179	Export All
+6180	Import All
+6181	Everything Comedy Harness has on this PC, in one file. Take it to another PC and open it there with Import All.
+6182	Personalization, instructions, projects, automations, plugins, your own agents and hooks
+6183	Memory Summary, From Chats and Project Memory
+6184	With their pictures, unsent messages and Recently Deleted
+6185	What the AI made for you, in {0}
+6186	Pick a vault, and the notes and folders to take along
+6187	Locked with a password. You need it again when you import them.
+6188	Obsidian Notes
+6189	API Keys and Sign-Ins
+6190	marked as private
+6191	Obsidian’s own settings
+6192	This folder is empty
+6193	Password
+6194	At least 8 characters. Write it down: without it nobody can open the keys, not even you.
+6195	Up to {0}.
+6196	Only the keys are locked. Who has the file can read everything else in it.
+6197	The file isn’t locked: who has it can read what is in it.
+6198	Vault
+6199	No vault was found on this PC
+6200	There is no folder window on this PC
+6201	Pick a vault first, or turn Obsidian Notes off.
+6202	You can go on working meanwhile.
+6203	Preparing…
+6204	It couldn’t be saved: {0:t}
+6205	Exported → {0}
+6206	The download is complete. Your browser shows where it is.
+6207	On the other PC, open Comedy Harness and pick Import All in the bar at the top.
+6208	Brings in a file from Export All. What you have stays: a file with the same name is put beside yours, and of two versions of a chat the newer one wins.
+6209	Drop the file here, or click to choose
+6210	Reading the file…
+6211	They take the place of the ones here. A copy of those is kept.
+6212	Added to what is remembered here
+6213	Added to the ones here
+6214	Into the Comedy Harness folder in Documents
+6215	Needs the password they were locked with. Keys you have here stay.
+6216	Where They Go
+6217	A vault you have already, or a new folder.
+6218	It brings what can run programs on this PC: {0}. Only import a file you made yourself.
+6219	1 automation
+6220	{0} automations
+6221	An AI is still working. Import when it is done, because Comedy Harness loads again afterwards.
+6222	Type the password, or turn the keys off.
+6223	Leave this window open until it is done.
+6224	{0} new
+6225	{0} already here
+6226	{0} put beside yours
+6227	{0} updated
+6228	Now the ones from the file
+6229	Imported
+6230	It stopped before the end: {0:t}
+6231	Comedy Harness loads again when you press Done, so you see all of it.
+6232	Needs at least {0} memories
+6233	1 entry
+6234	{0} entries
+6235	1 file couldn’t be read, so it isn’t in the export
+6236	{0} files couldn’t be read, so they aren’t in the export
+6237	1 thing couldn’t be imported
+6238	{0} things couldn’t be imported
+6239	The password needs at least 8 characters.
+6240	That isn’t the password this file was made with.
+6241	The keys in this file can’t be read here.
+6242	This isn’t a file from Export All.
+6243	This file is damaged, so nothing was imported.
+6244	A newer Comedy Harness made this file. Update this one first.
+6245	There isn’t enough space on this PC: it needs {0}, and {1} are free.
+6246	That file isn’t here anymore. Pick it again.
+6247	A piece of the file is missing. Pick it again.
+6248	That folder isn’t in the vault.
+6249	That folder can’t be opened.
+6250	Pick the folder the notes go to.
+6251	Pick at least one thing to export.
+6252	Pick at least one thing to import.
+6253	An import is running already.
+6254	Its name can’t be used here
+6255	It leads out of its folder
+6256	It isn’t a chat
+6257	Its files aren’t in the export
+6258	It doesn’t say which folder it is about
+6259	Filter by name
+6260	No note or folder is called that
+6261	Only import a file you made yourself.

@@ -43,10 +43,10 @@ Das lädt das Setup der neuesten Version herunter, prüft es und öffnet es. Fü
 
 | Plattform | Download |
 | --- | --- |
-| Windows | `Comedy.Harness.Setup.<version>.exe` (Installationsprogramm) oder `Comedy.Harness-win32-x64.zip` (portabel) |
-| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` oder `Comedy.Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` oder `Comedy.Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` oder `Comedy.Harness-linux-x64.zip` |
+| Windows | `comedy-harness-<version>-windows-x64.exe` (Installationsprogramm) oder `comedy-harness-<version>-windows-x64.zip` (portabel) |
+| macOS (Apple Silicon) | `comedy-harness-<version>-macos-arm64.dmg` oder `comedy-harness-<version>-macos-arm64.zip` |
+| macOS (Intel) | `comedy-harness-<version>-macos-x64.dmg` oder `comedy-harness-<version>-macos-x64.zip` |
+| Linux | `comedy-harness-<version>-linux-x64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` oder `comedy-harness-<version>-linux-x64.zip` |
 
 Die Setups sind noch nicht codesigniert, deshalb warnen Windows oder macOS dich beim ersten Öffnen eventuell. `SHA256SUMS` in jedem Release listet die Prüfsumme jeder Datei.
 

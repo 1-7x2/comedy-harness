@@ -29,6 +29,14 @@ export function debianVersion(raw) {
   return /^\d/.test(s) ? s : `0.0.0+${s || '0'}`;
 }
 
+// Every file of a release is called the same way, on every system: comedy-harness-<version>-<system>-<processor>.<type>,
+// like comedy-harness-1.0.51-windows-x64.exe. No capitals and no spaces: GitHub turns a space into a dot, so the file you
+// downloaded had another name than the one that was built. system: windows, macos or linux (apps that are installed find
+// their update by that word, pickPlatformAsset in lib/selfupdate.js); arch: x64 or arm64.
+export function releaseFilename(version, system, arch, type) {
+  return `${PKG_NAME}-${cleanVersion(version)}-${system}-${arch === 'arm64' || arch === 'aarch64' ? 'arm64' : 'x64'}.${type}`;
+}
+
 // Resolve build version from explicit --version, build/version.json (written by scripts/stamp-version.mjs),
 // GITHUB_REF_NAME (when building a v* release tag), or package.json.
 export function resolveVersion({ root = REPO_ROOT, versionOverride = '', env = process.env } = {}) {

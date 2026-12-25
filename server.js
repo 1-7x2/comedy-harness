@@ -267,10 +267,10 @@ const BUILTIN_SKILLS = [
 const ORIGINAL_SKILLS = ['review', 'explain', 'tidy']; // shipped before seenSkills existed
 
 const DEFAULT_SETTINGS = {
-  apiKeys: {},                   // provider id -> API key (never exported, never sent to the page)
+  apiKeys: {},                   // provider id -> API key (never sent to the page, never in an export of chats; Export All takes keys along only when asked, locked with a password)
   providerUrls: {},              // provider id -> base URL override
   extraModels: {},               // provider id -> [model ids typed in by hand]
-  searchKeys: {},                // optional web search API keys: { tavily, brave, exa, kagi, perplexity } (never exported)
+  searchKeys: {},                // optional web search API keys: { tavily, brave, exa, kagi, perplexity } (as apiKeys)
   openInEditor: '',              // the project panel's Open in: the editor picked last (lib/projectpanel.js)
   projectPanelHidden: [],        // the project panel's rows turned off (Choose What to Show)
   projectScripts: {},            // project folder (lower case on Windows/macOS) -> [{ id, name, command, icon, onWorktree }]
@@ -441,9 +441,10 @@ function normalizeInternet(v) {
   if (v === 'deny') return 'off';
   return 'on'; // 'on', the old 'allow' / 'ask', or missing: all URLs
 }
-function loadSettings() {
-  let saved = null;
-  try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { /* first run */ }
+// given: settings from somewhere else (Import All), made right the same way; nothing is read or written then.
+function loadSettings(given = null) {
+  let saved = given;
+  if (!given) { try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { /* first run */ } }
   // cloudAuth, cacheWarmer, geminiExplicitCache, mediaGen: removed features, dropped from old settings files.
   // userName: the greeting's name, which is the Nickname in Personalization now (below).
   const { airplane, userName: greeted, deepseekKey, deepseekBaseUrl, cloudAuth: _cloudAuth, cacheWarmer: _warmer, geminiExplicitCache: _gcache, mediaGen: _mediaGen, ...rest } = saved || {};
@@ -543,7 +544,7 @@ function loadSettings() {
     changed = true;
   }
   s.seenSkills = [...seen];
-  if (changed && saved) { try { atomicWriteSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* saved on the next change */ } }
+  if (changed && saved && !given) { try { atomicWriteSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* saved on the next change */ } }
   return s;
 }
 let settings = loadSettings();
@@ -636,6 +637,17 @@ async function saveSettings(opts) {
   if (process.platform !== 'win32') { try { fs.chmodSync(SETTINGS_FILE, 0o600); } catch { /* ignore */ } }
   memoryKeeper.saved();
   memoryStore.syncFromList(settings.memories || []).catch(() => {});
+}
+
+// Import All (lib/everything.js): other settings take the place of the ones in use, in the same object, because much of the
+// server holds on to it. What was worked out from the old ones is worked out again.
+async function replaceSettings(next) {
+  const clean = loadSettings(next);
+  for (const k of Object.keys(settings)) if (!(k in clean)) delete settings[k];
+  Object.assign(settings, clean);
+  await saveSettings({ memoryBy: 'import' });
+  rulesCache.clear(); skillListCache.clear(); engineCache = null; clearGhCache();
+  setTimeout(() => syncWakeTask().catch(() => {}), 500); // (the wake-up task follows the next automation)
 }
 
 // The page never sees API keys: only which providers have one, and its last 4 characters.
@@ -1951,7 +1963,7 @@ const loadRoutes = () => routeFiles ||= Promise.all([
   import('./lib/routes/phone.js'), import('./lib/routes/models.js'), import('./lib/routes/turn.js'), import('./lib/routes/git.js'),
   import('./lib/routes/environments.js'), import('./lib/routes/obsidian.js'), import('./lib/routes/files.js'), import('./lib/routes/addons.js'),
   import('./lib/routes/chats.js'), import('./lib/routes/running.js'), import('./lib/routes/upkeep.js'), import('./lib/routes/project.js'),
-  import('./lib/routes/memory.js'),
+  import('./lib/routes/memory.js'), import('./lib/routes/everything.js'), import('./lib/everything.js'),
 ]).then((files) => Object.assign({}, ...files));
 let handleModelRoutes = null; // lib/routes/models.js (made on the first request, once everything it uses exists)
 // Approve from your phone (lib/phone.js): off by default; only the app's own server opens its port (not a CLI).
@@ -3190,6 +3202,12 @@ function registerMedia(file) {
   while (set.size > 3000) set.delete(set.values().next().value);
   try { fs.writeFileSync(MEDIA_LIST, JSON.stringify([...set])); } catch { /* the card just cannot preview it */ }
 }
+// Export All and Import All, loaded the first time their window opens.
+let everythingP = null;
+const everythingUse = () => (everythingP ||= loadRoutes().then(({ createEverything }) => createEverything({
+  dataDir: DATA, version: APP_VERSION, filesRoot: outputRoot, shared: sharedFoldersMine, getSettings: () => settings, defaults: DEFAULT_SETTINGS, replaceSettings, saveSettings,
+  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, registerMedia, mediaKnown,
+})));
 // the saved screenshots: lib/shotstore.js
 const { dropShots, saveShot, withShotKept } = createShotStore({ dataDir: DATA, logLine, registerMedia, sharedFoldersMine });
 Object.assign(tools, mediaTools({
@@ -3672,6 +3690,7 @@ let handleUpkeepRoutes = null;
 let handleRunningRoutes = null;
 let handleChatRoutes = null;
 let handleMemoryRoutes = null;
+let handleEverythingRoutes = null;
 let handleAddonRoutes = null;
 let handleFileRoutes = null;
 async function handleApi(req, res, url) {
@@ -3696,7 +3715,7 @@ async function handleApi(req, res, url) {
   const {
     createPhoneRoutes, createModelRoutes, createTurnRoutes, createGitRoutes, createEnvironmentRoutes, createObsidianRoutes,
     createFileRoutes, createAddonRoutes, createChatRoutes, createRunningRoutes, createUpkeepRoutes, createProjectRoutes,
-    createMemoryRoutes,
+    createMemoryRoutes, createEverythingRoutes,
   } = await loadRoutes();
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
@@ -3733,6 +3752,8 @@ async function handleApi(req, res, url) {
   if (await handleChatRoutes(req, res, url) !== false) return; // the saved chats: lists, trash, drafts, checkpoints, search, export, notes (lib/routes/chats.js)
   handleMemoryRoutes ||= createMemoryRoutes({ center: memoryCenter, learner: chatLearner, project: projectMemory, send, readBody });
   if (await handleMemoryRoutes(req, res, url) !== false) return; // the three kinds of memory: the window, the tools, history, import and export (lib/routes/memory.js)
+  handleEverythingRoutes ||= createEverythingRoutes({ everything: await everythingUse(), getSettings: () => settings, isFullPath, readBody, send });
+  if (await handleEverythingRoutes(req, res, url) !== false) return; // Export All and Import All (lib/routes/everything.js)
   handleRunningRoutes ||= createRunningRoutes({
     agentsFor, APP_LAUNCH, automationsView, backgroundTasks, browserInteract, browserView, cleanTurn, cliEnv,
     commandPolicy, computerUse, dataDir: DATA, getBrowserState, getComputerP: () => computerP, getPORT: () => PORT,
@@ -4238,7 +4259,7 @@ const server = http.createServer(async (req, res) => {
     if (!trusted(req)) return send(res, 403, { error: 'requests from other sites are not allowed' });
     // The page's own files. They don't wait for the saved keys (most of a second on Windows), so the page loads meanwhile;
     // everything else does. A new address of another kind has to be added here.
-    if (!/^\/(?:api|oauth|mods|web-image)\//.test(url.pathname)) return await serveStatic(req, res, url);
+    if (!/^\/(?:api|oauth|mods|web-image|export-all)\//.test(url.pathname)) return await serveStatic(req, res, url);
     await keysReady;
     // A mod's worker script (public/mods.js): its code after the small API, with a policy that lets it reach nothing.
     const modm = url.pathname.match(/^\/mods\/([\w.:%-]+)\/worker\.js$/);
@@ -4288,6 +4309,13 @@ const server = http.createServer(async (req, res) => {
       if (!pic) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'content-type': pic.type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin' });
       return fs.createReadStream(pic.path).on('error', () => res.end()).pipe(res);
+    }
+    // What Export All saves (lib/everything.js): a download can't send the app's header either. The address works once, for
+    // the page that asked for it.
+    const all = url.pathname.match(/^\/export-all\/([a-f0-9]{32})$/);
+    if (all && req.method === 'GET') {
+      if (/^(?:same-origin|none)$/.test(req.headers['sec-fetch-site'] || 'none') && await (await everythingUse()).send(all[1], res)) return;
+      res.writeHead(404); return res.end();
     }
     if (url.pathname.startsWith('/api/')) {
       // Every API call carries the app's header, reads too: a page or program that only knows the address (a

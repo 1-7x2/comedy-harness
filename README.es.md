@@ -43,10 +43,10 @@ Descarga el instalador de la versión más reciente, lo comprueba y lo abre. Eje
 
 | Plataforma | Descarga |
 | --- | --- |
-| Windows | `Comedy.Harness.Setup.<version>.exe` (instalador) o `Comedy.Harness-win32-x64.zip` (portátil) |
-| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` o `Comedy.Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` o `Comedy.Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` o `Comedy.Harness-linux-x64.zip` |
+| Windows | `comedy-harness-<version>-windows-x64.exe` (instalador) o `comedy-harness-<version>-windows-x64.zip` (portátil) |
+| macOS (Apple Silicon) | `comedy-harness-<version>-macos-arm64.dmg` o `comedy-harness-<version>-macos-arm64.zip` |
+| macOS (Intel) | `comedy-harness-<version>-macos-x64.dmg` o `comedy-harness-<version>-macos-x64.zip` |
+| Linux | `comedy-harness-<version>-linux-x64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` o `comedy-harness-<version>-linux-x64.zip` |
 
 Los instaladores todavía no tienen firma de código, así que Windows o macOS pueden mostrarte una advertencia la primera vez que abras uno. `SHA256SUMS` en cada versión lista la suma de comprobación de cada archivo.
 

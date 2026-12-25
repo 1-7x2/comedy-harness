@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { setupFilename } from '../installer/windows.mjs';
 import { dmgFilename } from '../installer/macos.mjs';
 import { debFilename, tarFilename } from '../installer/linux.mjs';
-import { formatBytes } from '../installer/common.mjs';
+import { formatBytes, releaseFilename } from '../installer/common.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Smaller than this is a broken build: every file holds the whole app, about 100 MB or more.
@@ -19,9 +19,9 @@ const MIN_BYTES = 40 * 1024 * 1024;
 
 export function releaseFiles(version) {
   return {
-    windows: ['Comedy Harness-win32-x64.zip', setupFilename(version)],
-    linux: ['Comedy Harness-linux-x64.zip', debFilename(version, 'x64'), tarFilename(version, 'x64')],
-    macos: ['Comedy Harness-darwin-x64.zip', 'Comedy Harness-darwin-arm64.zip', dmgFilename(version, 'x64'), dmgFilename(version, 'arm64')],
+    windows: [releaseFilename(version, 'windows', 'x64', 'zip'), setupFilename(version)],
+    linux: [releaseFilename(version, 'linux', 'x64', 'zip'), debFilename(version, 'x64'), tarFilename(version, 'x64')],
+    macos: [releaseFilename(version, 'macos', 'x64', 'zip'), releaseFilename(version, 'macos', 'arm64', 'zip'), dmgFilename(version, 'x64'), dmgFilename(version, 'arm64')],
   };
 }
 
@@ -45,11 +45,9 @@ function sha256(file) {
 }
 const describe = (file) => ({ name: path.basename(file), size: fs.statSync(file).size, sha256: sha256(file) });
 
-// GitHub turns the spaces in an uploaded file's name into dots.
-const onGitHub = (name) => name.replace(/ /g, '.');
 export function releaseNotes(version) {
   const f = releaseFiles(version);
-  const row = (name, setup, portable) => `| ${name} | ${setup.map((n) => `\`${onGitHub(n)}\``).join(' or ')} | \`${onGitHub(portable)}\` |`;
+  const row = (name, setup, portable) => `| ${name} | ${setup.map((n) => `\`${n}\``).join(' or ')} | \`${portable}\` |`;
   return [
     '### Downloads', '',
     '| Platform | Setup | Portable |', '| --- | --- | --- |',

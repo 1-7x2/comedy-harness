@@ -62,6 +62,8 @@
     <symbol id="i-pencil" viewBox="-0.25 0.25 24 24"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/><path d="M13 7l4 4"/></symbol>
     <symbol id="i-download" viewBox="0 -0.5 24 24"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M5 19.5h14"/></symbol>
     <symbol id="i-upload" viewBox="0 -0.25 24 24"><path d="M12 15.5v-11M7 9l5-5 5 5M5 19.5h14"/></symbol>
+    <!-- the bar's Import All: i-download turned round, as tall as it, so the two stand level beside each other -->
+    <symbol id="i-upload-bar" viewBox="0 -0.5 24 24"><path d="M12 15V3.5M7 8.5l5-5 5 5M5 19.5h14"/></symbol>
     <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
     <symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
     <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/></symbol>
@@ -231,6 +233,9 @@
         <button class="pr-pill hidden" id="pr-pill" type="button" title="Pull Request for This Branch"></button>
         <!-- Update: only when GitHub's main branch is newer and every check on it passed (lib/selfupdate.js). -->
         <button class="up-pill hidden" id="update-btn" type="button" title="A newer Comedy Harness is ready"><svg class="ic"><use href="#i-download"/></svg><span>Update</span></button>
+        <!-- Everything on this PC into one file, and back (public/everythingwindow.js) -->
+        <button class="icon-btn" id="import-all" type="button" title="Import All"><svg class="ic"><use href="#i-upload-bar"/></svg></button>
+        <button class="icon-btn" id="export-all" type="button" title="Export All"><svg class="ic"><use href="#i-download"/></svg></button>
         <button class="icon-btn" id="focus-btn" type="button" title="Focus Mode (Alt+Shift+F)" aria-pressed="false"><svg class="ic"><use href="#i-focus"/></svg></button>
         <div class="token-meter" id="token-meter" title="Context Used"><div class="bar"><span id="token-fill"></span></div><small id="token-label">0</small><small id="compact-left"></small></div>
         <button class="icon-btn" id="toggle-panel" title="Tasks, Artifacts, Agents, Terminals, Files &amp; Browser"><svg class="ic"><use href="#i-check"/></svg><span class="aux-dot hidden" id="aux-dot"></span></button>

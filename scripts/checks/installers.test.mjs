@@ -133,7 +133,7 @@ test('installer common: argument parsing and version resolution', () => {
 });
 
 test('Windows installer templates: .sed, install.cmd, install.ps1, uninstall.cmd', () => {
-  assert.equal(setupFilename('1.2.3'), 'Comedy Harness Setup 1.2.3.exe');
+  assert.equal(setupFilename('1.2.3'), 'comedy-harness-1.2.3-windows-x64.exe');
 
   const sed = renderSed({
     stageDir: 'C:\\Temp\\stage dir',
@@ -191,8 +191,8 @@ test('Windows installer templates: .sed, install.cmd, install.ps1, uninstall.cmd
 });
 
 test('macOS installer helpers: filenames, hdiutil args, targets, and non-macOS stop message', () => {
-  assert.equal(dmgFilename('1.0.0', 'x64'), 'Comedy Harness-1.0.0-x64.dmg');
-  assert.equal(dmgFilename('1.0.0', 'arm64'), 'Comedy Harness-1.0.0-arm64.dmg');
+  assert.equal(dmgFilename('1.0.0', 'x64'), 'comedy-harness-1.0.0-macos-x64.dmg');
+  assert.equal(dmgFilename('1.0.0', 'arm64'), 'comedy-harness-1.0.0-macos-arm64.dmg');
   assert.equal(inferMacArch('/tmp/dist/Comedy Harness-darwin-arm64'), 'arm64');
   assert.equal(inferMacArch('/tmp/dist/Comedy Harness-darwin-x64/Comedy Harness.app'), 'x64');
   assert.ok(resolveAppBundlePath('/tmp/dist/Comedy Harness-darwin-x64').endsWith('Comedy Harness.app'));
@@ -206,13 +206,13 @@ test('macOS installer helpers: filenames, hdiutil args, targets, and non-macOS s
 
   const targets = resolveMacTargets({ root: '/repo', out: '/repo/dist', version: '1.2.0' });
   assert.deepEqual(targets.map((t) => t.arch), ['x64', 'arm64']);
-  assert.ok(targets[0].outPath.endsWith('Comedy Harness-1.2.0-x64.dmg'));
-  assert.ok(targets[1].outPath.endsWith('Comedy Harness-1.2.0-arm64.dmg'));
+  assert.ok(targets[0].outPath.endsWith('comedy-harness-1.2.0-macos-x64.dmg'));
+  assert.ok(targets[1].outPath.endsWith('comedy-harness-1.2.0-macos-arm64.dmg'));
 
   const single = resolveMacTargets({ root: '/repo', app: '/custom/Comedy Harness-darwin-arm64', out: '/out', version: '1.2.0' });
   assert.equal(single.length, 1);
   assert.equal(single[0].arch, 'arm64');
-  assert.ok(single[0].outPath.endsWith('Comedy Harness-1.2.0-arm64.dmg'));
+  assert.ok(single[0].outPath.endsWith('comedy-harness-1.2.0-macos-arm64.dmg'));
 
   if (process.platform !== 'darwin') {
     assert.throws(() => buildMacInstallers(), /hdiutil.*only available on macOS/i);
@@ -270,7 +270,7 @@ test('macOS installer helpers: filenames, hdiutil args, targets, and non-macOS s
 test('Linux installer templates: launcher, .desktop, control, postinst, user install/uninstall.sh, AppImage notice', () => {
   assert.equal(debArchFor('x64'), 'amd64');
   assert.equal(debArchFor('arm64'), 'arm64');
-  assert.equal(debFilename('1.0.0', 'x64'), 'comedy-harness_1.0.0_amd64.deb');
+  assert.equal(debFilename('1.0.0', 'x64'), 'comedy-harness-1.0.0-linux-x64.deb');
   assert.equal(tarFilename('1.0.0', 'x64'), 'comedy-harness-1.0.0-linux-x64.tar.gz');
 
   const launcher = renderLauncher();
@@ -401,11 +401,11 @@ test('CI workflow build.yml wires tag/manual-only installers, keeps portable zip
   assert.match(yml, /run: npm run installer\b/);
   assert.match(yml, /run: npm run installer:linux\b/);
   assert.match(yml, /run: npm run installer:mac\b/);
-  assert.match(yml, /dist\/Comedy Harness-win32-x64\.zip/);
-  assert.match(yml, /dist\/Comedy Harness Setup \*\.exe/);
-  assert.match(yml, /dist\/Comedy Harness-linux-x64\.zip/);
-  assert.match(yml, /dist\/comedy-harness_\*\.deb/);
-  assert.match(yml, /dist\/comedy-harness-\*-linux-\*\.tar\.gz/);
+  assert.match(yml, /dist\/comedy-harness-\$env:COMEDY_VERSION-windows-x64\.zip/);
+  assert.match(yml, /dist\/comedy-harness-\*\.exe/);
+  assert.match(yml, /comedy-harness-\$COMEDY_VERSION-linux-x64\.zip/);
+  assert.match(yml, /dist\/comedy-harness-\*\.deb/);
+  assert.match(yml, /dist\/comedy-harness-\*\.tar\.gz/);
   assert.match(yml, /dist\/\*\.dmg/);
   assert.match(yml, /Generate SHA256SUMS/);
   assert.match(yml, /setups\/SHA256SUMS/);
@@ -553,7 +553,7 @@ test('every Windows build tries its setup for real: a quiet install, then the qu
   const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8').replace(/\r\n/g, '\n');
   const step = yml.slice(yml.indexOf('- name: Try the Windows setup'), yml.indexOf('- name: List what was built', yml.indexOf('- name: Try the Windows setup')));
   assert.ok(step.length > 100, 'the step is there, before the list of what was built');
-  assert.match(step, /Copy-Item \(Get-Item "dist\/Comedy Harness Setup \*\.exe"\)\.FullName \$setup/, 'a copy: the uninstall deletes the file it was installed from');
+  assert.match(step, /Copy-Item \(Get-Item "dist\/comedy-harness-\*-windows-x64\.exe"\)\.FullName \$setup/, 'a copy: the uninstall deletes the file it was installed from');
   assert.match(step, /-ArgumentList '\/S', "`"\/D=\$dir`""/);
   assert.match(step, /\$entry\.DisplayVersion -ne \$env:COMEDY_VERSION/);
   assert.match(step, /-ArgumentList '--uninstall', '--silent'/);

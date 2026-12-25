@@ -76,3 +76,18 @@ test('every README and install guide has both lines, and the files they name are
   // PowerShell reads a script without a mark in the PC's own alphabet: only plain letters in it.
   assert.match(fs.readFileSync(path.join(ROOT, 'install.ps1'), 'latin1'), /^[\x09\x0a\x0d\x20-\x7e]*$/);
 });
+// The names since 1.0.51: comedy-harness-<version>-<system>-<processor>.<type>. The ones above are of older releases, and the
+// two commands take both: they are read from main, where they can be newer than the newest release for a while.
+const NEW = ['windows-x64.exe', 'windows-x64.zip', 'macos-arm64.dmg', 'macos-arm64.zip', 'macos-x64.dmg', 'macos-x64.zip', 'linux-x64.deb', 'linux-x64.tar.gz', 'linux-x64.zip'].map((n) => `comedy-harness-9.9.9-${n}`);
+test('Windows: the line in the README finds the setup by its new name too', { skip: !WIN && 'PowerShell on Windows' }, async () => {
+  const r = await release({ names: NEW }); try {
+    const w = await ps(r.at); assert.match(w.text, /Downloading Comedy Harness 9\.9\.9/); assert.match(w.text, /Downloaded and checked: .*comedy-harness-9\.9\.9-windows-x64\.exe/); assert.deepEqual(r.asked, ['install.ps1', 'SHA256SUMS', 'comedy-harness-9.9.9-windows-x64.exe']);
+  } finally { r.close(); }
+});
+test('macOS and Linux: the line in the README finds the setup by its new name too', { skip: !sh && 'no sh here' }, async () => {
+  const r = await release({ names: NEW }); try {
+    for (const [env, file] of [[{}, 'linux-x64.tar.gz'], [{ COMEDY_INSTALL_OS: 'Darwin', COMEDY_INSTALL_ARCH: 'arm64' }, 'macos-arm64.dmg'], [{ COMEDY_INSTALL_OS: 'Darwin', COMEDY_INSTALL_ARCH: 'x86_64' }, 'macos-x64.dmg']]) {
+      const l = await unix(r.at, env); assert.equal(l.code, 0, l.text); assert.match(l.text, /Downloading Comedy Harness 9\.9\.9…/); assert.ok(l.text.includes(`Downloaded and checked: comedy-harness-9.9.9-${file}`), l.text);
+    }
+  } finally { r.close(); }
+});

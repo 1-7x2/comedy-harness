@@ -98,7 +98,7 @@ test('build.yml wires the big job output into the tests condition, and keeps the
   const tests = w.slice(w.indexOf('\n  tests:'), w.indexOf('\n  windows:'));
   assert.match(tests, /needs: big/);
   assert.match(tests, /if: github\.event_name != 'pull_request' \|\| needs\.big\.outputs\.big == 'true'/, 'not a pull request, or a big one');
-  assert.match(tests, /os: \["windows-latest", "ubuntu-24\.04", "macos-15"\]/, 'the same three systems as after a merge');
+  assert.match(tests, /os: \["windows-latest", "ubuntu-latest", "macos-latest"\]/, 'the same three systems as after a merge');
 
   const release = w.slice(w.indexOf('\n  release:'));
   assert.match(release, /needs: \[plan, tests, windows, linux, macos\]/, 'the release job is unchanged');

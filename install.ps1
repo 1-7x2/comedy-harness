@@ -15,13 +15,15 @@
     Get-ChildItem -LiteralPath $temp -Directory -Filter 'comedy-harness-install-*' -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
     $sums = (Invoke-WebRequest "$from/SHA256SUMS" -UseBasicParsing).Content
     if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
-    $hit = [regex]::Match($sums, '(?m)^([0-9a-fA-F]{64}) [ *](Comedy Harness Setup (\d+(?:\.\d+)+)\.exe)\r?$')
+    # (The second name is the one of releases up to 1.0.50.)
+    $hit = [regex]::Match($sums, '(?m)^([0-9a-fA-F]{64}) [ *](comedy-harness-(\d+(?:\.\d+)+)-windows-x64\.exe)\r?$')
+    if (-not $hit.Success) { $hit = [regex]::Match($sums, '(?m)^([0-9a-fA-F]{64}) [ *](Comedy Harness Setup (\d+(?:\.\d+)+)\.exe)\r?$') }
     if (-not $hit.Success) { throw 'the newest release has no setup for Windows' }
     $sum = $hit.Groups[1].Value; $name = $hit.Groups[2].Value; $version = $hit.Groups[3].Value
     $dir = Join-Path $temp ('comedy-harness-install-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $null = New-Item -ItemType Directory -Path $dir
     $file = Join-Path $dir $name
-    $url = "$from/" + ($name -replace ' ', '.') # (GitHub writes the spaces of a file's name as dots)
+    $url = "$from/" + ($name -replace ' ', '.') # (GitHub writes the spaces of an older file's name as dots)
     Write-Host ("Downloading Comedy Harness $version" + [char]0x2026)
     $curl = Join-Path $env:SystemRoot 'System32\curl.exe' # (comes with Windows, and shows how far it is)
     if (Test-Path -LiteralPath $curl) { & $curl -fL --retry 3 --progress-bar -o $file $url; if ($LASTEXITCODE -ne 0) { throw "the download stopped (curl $LASTEXITCODE)" } }

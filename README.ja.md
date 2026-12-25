@@ -43,10 +43,10 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 | プラットフォーム | ダウンロード |
 | --- | --- |
-| Windows | `Comedy.Harness.Setup.<version>.exe`（インストーラー）または `Comedy.Harness-win32-x64.zip`（ポータブル版） |
-| macOS（Apple Silicon） | `Comedy.Harness-<version>-arm64.dmg` または `Comedy.Harness-darwin-arm64.zip` |
-| macOS（Intel） | `Comedy.Harness-<version>-x64.dmg` または `Comedy.Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` または `Comedy.Harness-linux-x64.zip` |
+| Windows | `comedy-harness-<version>-windows-x64.exe`（インストーラー）または `comedy-harness-<version>-windows-x64.zip`（ポータブル版） |
+| macOS（Apple Silicon） | `comedy-harness-<version>-macos-arm64.dmg` または `comedy-harness-<version>-macos-arm64.zip` |
+| macOS（Intel） | `comedy-harness-<version>-macos-x64.dmg` または `comedy-harness-<version>-macos-x64.zip` |
+| Linux | `comedy-harness-<version>-linux-x64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` または `comedy-harness-<version>-linux-x64.zip` |
 
 セットアップはまだコード署名されていないため、初めて開くときに Windows や macOS が警告を出すことがあります。各リリースの `SHA256SUMS` に全ファイルのチェックサムが載っています。
 

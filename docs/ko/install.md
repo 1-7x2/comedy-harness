@@ -75,14 +75,20 @@ Windows 설치 프로그램, 디스크 이미지에서 연 macOS 앱, Linux 압�
 
 운영 체제마다 `scripts/installer/` 아래에 선택 사항인 독립 설치 프로그램 스크립트가 있으며, 운영 체제에 기본으로 들어 있는 도구만 씁니다(NSIS, WiX, Inno Setup, `appimagetool`을 다운로드하지 않음). 이 스크립트는 이미 패키징된 앱 폴더를 받아서(`--app <dir>`, `--out <dir>`) 작업하며, `electron-packager`를 직접 실행하지는 않습니다.
 
-- **Windows:** `npm run installer`는 `dist/Comedy Harness Setup <version>.exe`를 빌드합니다. 앱 아이콘과 버전을 가진 작은 설치 프로그램으로, Windows에 들어 있는 C# 컴파일러(.NET Framework 4)로 컴파일되고, 그 뒤에 패키징된 앱이 zip 하나로 붙어 있습니다. 열면 앱 아이콘이 있는 작은 창 뒤에서 앱을 임시 폴더에 풀고, 거기서 설치 창을 엽니다. 설치 창이 직접 앱을 `%LOCALAPPDATA%\Programs\Comedy Harness`에 넣고(`lib/setup/place.js`, 스크립트 없음, 관리자 확인 없음), 시작 메뉴 바로 가기(바탕 화면 바로 가기는 선택)와 **설치된 앱** 항목을 만듭니다. 기존 설치 위에서 더 새 설치 프로그램을 실행하면 그 자리에서 업데이트되고, 앱은 시작할 때마다 설치된 앱의 버전을 최신으로 유지합니다(**지금 업데이트** 후에도). 창 없이 또는 스크립트로 실행하려면: `"Comedy Harness Setup <version>.exe" /S`(이전에 설치한 곳, 없으면 기본 폴더)에 `/D=<dir>`와 `/DESKTOP` 또는 `/NODESKTOP`을 붙입니다. `/Q`도 됩니다. 창 없는 제거는 `"<dir>\Comedy Harness.exe" --uninstall --silent`입니다.
-- **macOS:** `npm run installer:mac`(macOS에서 실행)은 `hdiutil`로 `dist/Comedy Harness-<version>-x64.dmg`와 `dist/Comedy Harness-<version>-arm64.dmg`를 빌드하며, 여기에는 `Comedy Harness.app`과 `/Applications` 링크가 들어 있습니다. `.dmg`를 열고 앱을 응용 프로그램(Applications) 폴더로 끌어다 놓으세요. 앱과 디스크 이미지에는 앱 아이콘이 표시됩니다(`build/icon.icns`, `npm run icon`으로 만듦). 이전에는 Mac 앱에 Electron 아이콘이 있었습니다.
+- **Windows:** `npm run installer`는 `dist/comedy-harness-<version>-windows-x64.exe`를 빌드합니다. 앱 아이콘과 버전을 가진 작은 설치 프로그램으로, Windows에 들어 있는 C# 컴파일러(.NET Framework 4)로 컴파일되고, 그 뒤에 패키징된 앱이 zip 하나로 붙어 있습니다. 열면 앱 아이콘이 있는 작은 창 뒤에서 앱을 임시 폴더에 풀고, 거기서 설치 창을 엽니다. 설치 창이 직접 앱을 `%LOCALAPPDATA%\Programs\Comedy Harness`에 넣고(`lib/setup/place.js`, 스크립트 없음, 관리자 확인 없음), 시작 메뉴 바로 가기(바탕 화면 바로 가기는 선택)와 **설치된 앱** 항목을 만듭니다. 기존 설치 위에서 더 새 설치 프로그램을 실행하면 그 자리에서 업데이트되고, 앱은 시작할 때마다 설치된 앱의 버전을 최신으로 유지합니다(**지금 업데이트** 후에도). 창 없이 또는 스크립트로 실행하려면: `"comedy-harness-<version>-windows-x64.exe" /S`(이전에 설치한 곳, 없으면 기본 폴더)에 `/D=<dir>`와 `/DESKTOP` 또는 `/NODESKTOP`을 붙입니다. `/Q`도 됩니다. 창 없는 제거는 `"<dir>\Comedy Harness.exe" --uninstall --silent`입니다.
+- **macOS:** `npm run installer:mac`(macOS에서 실행)은 `hdiutil`로 `dist/comedy-harness-<version>-macos-x64.dmg`와 `dist/comedy-harness-<version>-macos-arm64.dmg`를 빌드하며, 여기에는 `Comedy Harness.app`과 `/Applications` 링크가 들어 있습니다. `.dmg`를 열고 앱을 응용 프로그램(Applications) 폴더로 끌어다 놓으세요. 앱과 디스크 이미지에는 앱 아이콘이 표시됩니다(`build/icon.icns`, `npm run icon`으로 만듦). 이전에는 Mac 앱에 Electron 아이콘이 있었습니다.
 - **Linux:** `npm run installer:linux`(Linux에서 실행)는 Debian/Ubuntu용 `.deb`(`dpkg-deb`: `/opt/comedy-harness/`에 설치, `ulimit`로 코어 덤프를 끈 `/usr/bin/comedy-harness` 런처, `.desktop` 항목, hicolor 아이콘, `chrome-sandbox`를 `root:4755`로 설정하는 `postinst` 스크립트)와 `install.sh` / `uninstall.sh`가 든 사용자별 `.tar.gz`(`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, 아이콘 — root 권한 불필요; Ubuntu 24.04 이상에서는 `install.sh`가 출력하는 `chrome-sandbox` 안내를 보세요)를 빌드합니다. `.tar.gz`에서는 **Comedy Harness Setup**을 두 번 클릭하면 터미널 없이 설치 창이 열립니다. `.deb`에는 AppStream 데이터(`/usr/share/metainfo`)가 들어 있어, 열리는 소프트웨어 설치 프로그램에 앱의 이름과 아이콘이 표시됩니다. AppImage는 `appimagetool`을 다운로드해야 하므로 빌드하지 않습니다.
 - **업데이트:** GitHub Releases에는 포터블 `.zip` 압축 파일(내장 자동 업데이트 기능이 우선 사용)과 위의 설치 프로그램이 `SHA256SUMS`와 함께 올라갑니다.
 
 <a id="moving-to-another-device"></a>
 
 ## 다른 기기로 옮기기
+
+**한 번에 모두:** 위쪽 막대의 **모두 내보내기**는 파일 하나, `comedy-harness-everything-YYYY-MM-DD.zip`를 저장합니다. 설정과 개인 맞춤, 메모리, 채팅과 그 이미지, `Documents\Comedy Harness`, 플러그인, 직접 만든 에이전트와 훅이 들어갑니다. 원하면 Obsidian 보관소의 노트(어떤 것을 넣을지 고릅니다)와 비밀번호로 잠근 API 키도 함께 갑니다. 다른 기기에서는 시스템이 달라도 **모두 가져오기**로 그 파일을 여세요.
+
+그곳에 있는 것은 바뀌지 않습니다. 이름이 같은 파일은 “이름 (imported)”으로 옆에 놓입니다. 설정만 파일의 값을 쓰고, 이전 설정의 사본은 데이터 폴더에 `settings-before-import.json`으로 남습니다. 내려받은 도구와 모델, 로그, 실행 취소용 사본, 신뢰한 폴더, 연결한 휴대폰은 파일에 들어 있지 않습니다. 프로그램을 실행하는 것(훅, 자동화, MCP 서버)이 들어 있을 수 있으니 직접 만든 파일만 가져오세요.
+
+**채팅만:**
 
 1. **⇅ 가져오기 / 내보내기 → 내보내기 → 모든 채팅**을 누르면 `comedy-harness-export-YYYY-MM-DD.json`이 저장됩니다.
 2. 그 파일을 다른 기기로 복사합니다(USB, 이메일, 클라우드 드라이브 등).

@@ -1,4 +1,4 @@
-// Builds macOS .dmg disk images ("Comedy Harness-<version>-<arch>.dmg") containing Comedy Harness.app
+// Builds macOS .dmg disk images (comedy-harness-<version>-macos-<arch>.dmg) containing Comedy Harness.app
 // and an /Applications symlink, using macOS's built-in hdiutil and ditto (no downloads).
 // Takes already-packaged folders (never runs electron-packager). Stops clearly on non-macOS systems.
 import fs from 'node:fs';
@@ -8,14 +8,14 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   REPO_ROOT, PRODUCT_NAME,
-  cleanVersion, resolveVersion, parseInstallerArgs, formatBytes,
+  cleanVersion, releaseFilename, resolveVersion, parseInstallerArgs, formatBytes,
 } from './common.mjs';
 
 export const APP_BUNDLE = `${PRODUCT_NAME}.app`;
 export const SUPPORTED_ARCHES = ['x64', 'arm64'];
 
 export function dmgFilename(version, arch) {
-  return `${PRODUCT_NAME}-${cleanVersion(version)}-${arch}.dmg`;
+  return releaseFilename(version, 'macos', arch, 'dmg');
 }
 
 export function inferMacArch(appPath, fallback = '') {

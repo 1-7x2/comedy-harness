@@ -5107,7 +5107,7 @@
 5237	Cari di obrolanmu sebelumnya
 5238	Baca satu bagian dari obrolan sebelumnya
 5239	Baca catatan dari obrolan lain: tujuan, keputusan, dan keadaan
-5240	Pakai komputermu: lihat layar, klik, ketik, dan tekan tombol
+5240	Pakai komputermu: lihat layar, klik, gulir, ketik, dan tekan tombol
 5241	Ambil satu tangkapan layarmu (bertanya setiap kali)
 5242	Buka aplikasi, file, atau alamat web
 5243	Tampilkan jendela yang terbuka
@@ -6044,3 +6044,86 @@
 6176	Sudah ada di Ringkasan Memori: {0}
 6177	Yang disimpan dari satu obrolan ke obrolan berikutnya: /memory [summary|chats|project|history], atau /memory add <text>
 6178	tone, nickname, pronouns, instructions… dan isinya
+6179	Ekspor Semua
+6180	Impor Semua
+6181	Semua yang dimiliki Comedy Harness di PC ini, dalam satu file. Bawa ke PC lain dan buka di sana dengan Impor Semua.
+6182	Personalisasi, instruksi, proyek, otomatisasi, plugin, agen dan hook buatanmu
+6183	Ringkasan Memori, Dari Obrolan, dan Memori Proyek
+6184	Dengan gambarnya, pesan yang belum dikirim, dan Baru Dihapus
+6185	Yang dibuat AI untukmu, di {0}
+6186	Pilih vault, lalu catatan dan folder yang mau dibawa
+6187	Dikunci dengan kata sandi. Kamu perlu kata sandi itu lagi saat mengimpornya.
+6188	Catatan Obsidian
+6189	Kunci API dan Login
+6190	ditandai pribadi
+6191	pengaturan milik Obsidian
+6192	Folder ini kosong
+6193	Kata Sandi
+6194	Minimal 8 karakter. Catat: tanpa itu tidak ada yang bisa membuka kuncinya, termasuk kamu.
+6195	Maksimal {0}.
+6196	Hanya kuncinya yang dikunci. Siapa pun yang punya filenya bisa membaca isi lainnya.
+6197	Filenya tidak dikunci: siapa pun yang punya bisa membaca isinya.
+6198	Vault
+6199	Tidak ada vault yang ditemukan di PC ini
+6200	Tidak ada jendela pilih folder di PC ini
+6201	Pilih vault dulu, atau matikan Catatan Obsidian.
+6202	Kamu bisa terus bekerja sementara ini.
+6203	Menyiapkan…
+6204	Tidak bisa disimpan: {0}
+6205	Diekspor → {0}
+6206	Unduhan selesai. Browsermu menunjukkan tempatnya.
+6207	Di PC lain, buka Comedy Harness dan pilih Impor Semua di bilah atas.
+6208	Memasukkan file dari Ekspor Semua. Yang kamu punya tetap ada: file dengan nama sama ditaruh di samping milikmu, dan dari dua versi obrolan, yang lebih baru yang dipakai.
+6209	Lepas file di sini, atau klik untuk memilihnya
+6210	Membaca file…
+6211	Menggantikan yang ada di sini. Salinan yang lama disimpan.
+6212	Ditambahkan ke yang diingat di sini
+6213	Ditambahkan ke yang ada di sini
+6214	Ke folder Comedy Harness di Dokumen
+6215	Perlu kata sandi yang dipakai untuk menguncinya. Kunci yang ada di sini tetap.
+6216	Ke Mana Ditaruh
+6217	Vault yang sudah kamu punya, atau folder baru.
+6218	File ini membawa hal yang bisa menjalankan program di PC ini: {0}. Impor hanya file yang kamu buat sendiri.
+6219	1 otomatisasi
+6220	{0} otomatisasi
+6221	AI masih bekerja. Impor setelah selesai, karena Comedy Harness dimuat ulang sesudahnya.
+6222	Ketik kata sandinya, atau matikan kuncinya.
+6223	Biarkan jendela ini terbuka sampai selesai.
+6224	{0} baru
+6225	{0} sudah ada di sini
+6226	{0} ditaruh di samping milikmu
+6227	{0} diperbarui
+6228	Sekarang dari file itu
+6229	Diimpor
+6230	Berhenti sebelum selesai: {0}
+6231	Comedy Harness dimuat ulang saat kamu menekan Selesai, jadi semuanya terlihat.
+6232	Perlu minimal {0} memori
+6233	1 entri
+6234	{0} entri
+6235	1 file tidak bisa dibaca, jadi tidak ada di ekspor
+6236	{0} file tidak bisa dibaca, jadi tidak ada di ekspor
+6237	1 hal tidak bisa diimpor
+6238	{0} hal tidak bisa diimpor
+6239	Kata sandinya perlu minimal 8 karakter.
+6240	Itu bukan kata sandi yang dipakai saat file ini dibuat.
+6241	Kunci di file ini tidak bisa dibaca di sini.
+6242	Ini bukan file dari Ekspor Semua.
+6243	File ini rusak, jadi tidak ada yang diimpor.
+6244	File ini dibuat Comedy Harness yang lebih baru. Perbarui yang ini dulu.
+6245	Ruang di PC ini tidak cukup: perlu {0}, dan yang kosong {1}.
+6246	File itu sudah tidak ada di sini. Pilih lagi.
+6247	Ada bagian file yang hilang. Pilih lagi.
+6248	Folder itu tidak ada di vault.
+6249	Folder itu tidak bisa dibuka.
+6250	Pilih folder tujuan catatannya.
+6251	Pilih minimal satu hal untuk diekspor.
+6252	Pilih minimal satu hal untuk diimpor.
+6253	Sudah ada impor yang berjalan.
+6254	Namanya tidak bisa dipakai di sini
+6255	Mengarah ke luar foldernya
+6256	Ini bukan obrolan
+6257	File-filenya tidak ada di ekspor
+6258	Tidak disebutkan ini tentang folder yang mana
+6259	Filter menurut nama
+6260	Tidak ada catatan atau folder bernama itu
+6261	Impor hanya file yang kamu buat sendiri.

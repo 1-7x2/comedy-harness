@@ -1,4 +1,4 @@
-// Builds the per-user Windows setup ("Comedy Harness Setup <version>.exe"): a small program with the app's icon and
+// Builds the per-user Windows setup (comedy-harness-<version>-windows-x64.exe): a small program with the app's icon and
 // version, written in C# and compiled with the C# compiler that comes with Windows (.NET Framework 4), followed by the
 // packaged app as one zip. Opened, it unpacks the app into a temporary folder behind a small window with the app's
 // icon and starts the setup window from there (electron/setupmode.js), which puts the app in its folder itself
@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   REPO_ROOT, PRODUCT_NAME, PUBLISHER, HOMEPAGE,
-  toCRLF, cleanVersion, resolveVersion, parseInstallerArgs, formatBytes,
+  toCRLF, cleanVersion, releaseFilename, resolveVersion, parseInstallerArgs, formatBytes,
 } from './common.mjs';
 import { APP_FILES, unknownFiles } from '../../lib/setup/appfiles.js';
 import { WINDOW_CS, WINDOW_USINGS } from '../../lib/smallwindow.js';
@@ -24,7 +24,7 @@ export const EXE_NAME = 'Comedy Harness.exe';
 export const DEFAULT_WIN_APP_DIR = path.join(REPO_ROOT, 'dist', 'Comedy Harness-win32-x64');
 
 export function setupFilename(version) {
-  return `${PRODUCT_NAME} Setup ${cleanVersion(version)}.exe`;
+  return releaseFilename(version, 'windows', 'x64', 'exe');
 }
 
 export function sanitizeDisplayName(name) {

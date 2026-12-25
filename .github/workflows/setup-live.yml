@@ -27,9 +27,9 @@ jobs:
         include:
           - os: windows-latest
             apps: obsidian gh
-          - os: macos-15
+          - os: macos-latest
             apps: ollama obsidian gh
-          - os: ubuntu-24.04
+          - os: ubuntu-latest
             apps: obsidian gh
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -53,4 +53,5 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get remove -y git git-man >/dev/null 2>&1 || true
-          sudo -E env "PATH=$PATH" node scripts/setup-live.mjs git ${{ matrix.apps }}
+          # (By name: the sudo of Ubuntu 26.04 ignores -E, and without GITHUB_ACTIONS the script installs nothing.)
+          sudo env "PATH=$PATH" "GITHUB_ACTIONS=$GITHUB_ACTIONS" "COMEDY_GITHUB_TOKEN=$COMEDY_GITHUB_TOKEN" node scripts/setup-live.mjs git ${{ matrix.apps }}
