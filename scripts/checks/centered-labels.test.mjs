@@ -22,7 +22,8 @@ const PAGE = `<!doctype html><html lang="en" data-theme="dark"><head><meta chars
   <button class="btn" id="place">${ICON}<span>Shop</span>${ICON}</button>
   <script type="module">import { screenPixels, centerInk } from '/center.js'; screenPixels(); centerInk('.btn, .count'); window.ready = true;</script></body></html>`;
 
-test('at 125%: a number has the same empty space on both sides of its pill, and every button is a whole number of pixels wide', { timeout: 90000 }, async (t) => {
+// A Mac's letters have grey edges, Windows' have coloured ones (ClearType). The second round draws them grey and says it is a Mac.
+for (const mac of [false, true]) test(`at 125%${mac ? ', with the letters of a Mac' : ''}: a number has the same empty space on both sides of its pill, and every button is a whole number of pixels wide`, { timeout: 90000 }, async (t) => {
   const exe = findBrowser(); if (!exe) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-labels-'));
   const server = http.createServer((req, res) => {
@@ -30,12 +31,13 @@ test('at 125%: a number has the same empty space on both sides of its pill, and 
     res.writeHead(200, { 'content-type': `${kind}; charset=utf-8` }); res.end(req.url === '/' ? PAGE : file(`public${req.url}`));
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  const child = spawn(exe, ['--headless=new', ONE_PROCESS, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-gpu', '--force-device-scale-factor=1.25', '--window-size=1200,700', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  const child = spawn(exe, ['--headless=new', ONE_PROCESS, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-gpu', ...(mac ? ['--disable-lcd-text'] : []), '--force-device-scale-factor=1.25', '--window-size=1200,700', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
   try {
     const wsUrl = await new Promise((ok, no) => { let said = ''; const timer = setTimeout(() => no(new Error('the browser did not start')), 40000); child.stderr.on('data', (d) => { said += d; const m = /DevTools listening on (ws:\S+)/.exec(said); if (m) { clearTimeout(timer); ok(m[1]); } }); child.on('exit', (c) => no(new Error(`the browser ended (${c})`))); });
     const cdp = connectCdp(wsUrl, { timeoutMs: 30000 }); await cdp.ready;
     const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' }); const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     const js = async (code) => { const r = await cdp.send('Runtime.evaluate', { expression: `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`, awaitPromise: true, returnByValue: true }, sessionId); assert.ok(!r.exceptionDetails, r.exceptionDetails?.exception?.description); return r.result.value; };
+    if (mac) await cdp.send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel' }, sessionId);
     await cdp.send('Page.enable', {}, sessionId); await cdp.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` }, sessionId);
     assert.equal(await js('for (let i = 0; i < 200 && !window.ready; i++) await wait(50); await document.fonts.ready; await wait(900); return devicePixelRatio;'), 1.25);
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }, sessionId);

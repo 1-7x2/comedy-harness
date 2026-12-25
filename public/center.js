@@ -108,7 +108,12 @@ function opticalCentre(el) {
 // only the red third shows, so the "1" beside Automations stood a third of a pixel to the right in its pill: 11 empty
 // pixels on its left, 10 on its right. A canvas that can't be see-through paints text exactly like the page. So the label is
 // painted there at its real size, in its own colours, at all four places, and it starts where both sides look the same.
-const realCtx = document.createElement('canvas').getContext('2d', { alpha: false, willReadFrequently: true });
+// A Mac draws the page's letters with grey edges (style.css asks for it with -webkit-font-smoothing, which only counts there),
+// but such a canvas with coloured ones: the numbers stood half a pixel too far left. So there the canvas is part of the page,
+// to follow its letters, and may be see-through, which never has coloured edges.
+const MAC = /^(Mac|iP(hone|ad|od))/i.test(navigator.platform || ''); const realCanvas = document.createElement('canvas');
+if (MAC) { realCanvas.style.cssText = 'position:fixed;width:0;height:0;visibility:hidden'; document.documentElement.append(realCanvas); }
+const realCtx = realCanvas.getContext('2d', { alpha: MAC, willReadFrequently: true });
 const sideCache = new Map();
 // The colours behind a text, from the first one that isn't see-through up to the nearest.
 function behind(el) {
