@@ -2750,8 +2750,8 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
    AI (under its card), and why an approval card always asks (a click that sends, deletes, buys…; a download's folder). */
 .data-flag { display: flex; gap: var(--gap-5); margin: -2px 0 8px 4px; font-size: 12.5px; line-height: normal; color: var(--accent-2); }
 .data-flag .ic { flex: none; }
-.approval .a-why { display: flex; align-items: flex-start; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
-.approval .a-why .ic { width: var(--odd-15); height: var(--odd-15); flex: none; margin-top: var(--dp, 1px); color: var(--accent-2); }
+.approval .a-why { display: flex; align-items: baseline; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.approval .a-why .ic { position: relative; top: round(calc(var(--odd-15) / 2 - .35em), var(--dp, 1px)); /* (level with the first line's capitals) */ width: var(--odd-15); height: var(--odd-15); flex: none; color: var(--accent-2); }
 /* ---- Message box round (2026-12-10): the queue above the box, quotes ("Ask About This"), the Draft tag, Retry with
    another model, and the lit words of Find in this chat and of a quote's source. Whole screen pixels at 125%. */
 .queue-list { max-width: 800px; margin: 0 auto var(--gap-6); padding: var(--gap-5); border: var(--dp, 1px) solid var(--line-2); border-radius: 14px; background: var(--raise); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); }

@@ -84,6 +84,7 @@ test('an icon in a line of text is a whole number of pixels high and level with 
   for (const sel of ['.ic.inl {', '.md-box {']) { const r = rule(sel); assert.ok(r.includes('width: var(--odd-17); height: var(--odd-17);') && r.includes(`vertical-align: ${level};`), sel); }
   // The middle of the capitals over the baseline, in rows of a screen at 125%, and the middle of the icon: the same, for each size with an odd number of rows.
   for (const [size, rows] of Object.entries(ROWS)) if (rows % 2 && size >= 12 && size <= 15) assert.equal(8.5 + Math.round(0.35 * size * 1.25 - 8.5), rows / 2, `${size}px`);
+  assert.match(rule('.approval .a-why {'), /align-items: baseline; [^}]*font-size: 12\.5px;/); assert.match(rule('.approval .a-why .ic {'), /top: round\(calc\(var\(--odd-15\) \/ 2 - \.35em\), var\(--dp, 1px\)\);/); assert.equal(7.5 - Math.round(7.5 - 0.35 * 12.5 * 1.25), ROWS[12.5] / 2, 'why the permission card asks');
   assert.match(rule('.ask-card .ask-opt {'), /align-items: baseline;/); const mark = rule('.ask-card .ask-mark {'); assert.match(mark, /--m: round\(13px, var\(--dp2, 2px\)\);/); assert.match(mark, /position: relative; top: round\(calc\(var\(--m\) \/ 2 - \.35em\), var\(--dp, 1px\)\); width: var\(--m\); height: var\(--m\); font-size: 13\.5px;/);
   assert.match(rule('.ask-card .ask-label {'), /font-size: 13\.5px;/); assert.equal(8 - Math.round(8 - 0.35 * 13.5 * 1.25), ROWS[13.5] / 2); assert.match(rule('.ask-card .ask-mark .ic {'), /position: absolute;/, 'a tick that takes room would move the mark');
 });
