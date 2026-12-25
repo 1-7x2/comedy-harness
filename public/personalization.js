@@ -60,7 +60,7 @@ export const nicknameOf = (settings) => chosen(settings).nickname;
 // What the app's own prompt leaves out or says differently, so that nothing in it speaks against a choice.
 export function promptStyle(settings) {
   const p = chosen(settings);
-  return { ownVoice: !p.style, emoji: p.emoji === MORE, paragraphs: p.lists === LESS, plain: p.visuals === LESS };
+  return { ownVoice: !(p.style || p.warmth === LESS || p.enthusiasm === LESS), emoji: p.emoji === MORE, paragraphs: p.lists === LESS, plain: p.visuals === LESS };
 }
 
 // How to speak of the user, in every prompt of every model, also when nothing else is set and when it is turned off.

@@ -128,6 +128,9 @@ test('a first summary, from the chats and the details there are, once, and only 
   const said = '[{"text":"Nurse in Osaka","kind":"work","from":[2]},{"text":"Has a cat named Miso","kind":"about","from":[1]},{"text":"Astronaut on Mars","kind":"work","from":[2]}]';
   const { learner, s, lines } = rig('build', { chats, settings: { memories: [{ id: 'm', text: 'Has a cat named Miso', category: 'person', source: 'auto', created: 1, chats: ['c2'] }] }, reply: async (msgs) => (/Write the summary/.test(msgs[0].content) ? said : '[]') });
   assert.equal((await learner.status()).canBuild, true); assert.deepEqual(await learner.build(), { ok: true, added: 2 }); assert.deepEqual(lines(), ['work: Nurse in Osaka', 'you: Has a cat named Miso']); assert.deepEqual(s.savedInfo[0].chats, ['c1']); assert.equal(s.memories.length, 0, 'in one place only'); assert.equal((await learner.status()).canBuild, false);
+  // by itself once, while nothing runs; a model that fails is asked again hours later, not at every look
+  let n = 0; const r = rig('build2', { chats: [...chats, { ...chats[0], id: 'c3' }], reply: async (msgs) => { if (!/Write the summary/.test(msgs[0].content)) return '[]'; n++; if (n === 1) throw new Error('busy'); return said; } });
+  r.tick(11 * 60_000); assert.equal((await r.learner.tick()).ok, false); r.tick(6 * 60_000); assert.deepEqual(await r.learner.tick(), { skipped: 'recent' }); assert.equal(n, 1); r.tick(4 * 3600_000); assert.equal((await r.learner.tick()).added, 1); r.tick(4 * 3600_000); await r.learner.tick(); assert.equal(n, 2, 'never again');
 });
 
 test('a file takes the sections along, and an older one still reads', async () => {

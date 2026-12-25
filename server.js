@@ -4640,7 +4640,7 @@ server.on('listening', () => {
   // registry keys point at the manifest file, which stays where it was. Only when the user already set it up.
   setTimeout(() => {
     try {
-      if (settings.userBrowser || fs.existsSync(path.join(DATA, 'browser-bridge', 'com.comedy.harness.json'))) {
+      if (process.env.COMEDY_BRIDGE_AUTO !== '0' && (settings.userBrowser || fs.existsSync(path.join(DATA, 'browser-bridge', 'com.comedy.harness.json')))) { // (0: a test server on copied settings took the user's own browser away from their app)
         setupBridge({ data: DATA, root: ROOT, node: systemNode() });
         writeBridgePort(DATA, PORT, APP_LAUNCH);
       }

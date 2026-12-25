@@ -14,4 +14,7 @@ process.env.COMEDY_LSP_AUTO = '0';
 process.env.COMEDY_OBSIDIAN_DATA_BASE = path.join(os.tmpdir(), 'comedy-pixel-audit', 'appdata');
 // And never start model servers saved in copied settings (lib/serverstart.js): a Strata model fills the GPU.
 process.env.COMEDY_ENGINE_AUTO = '0';
+// And never become the host of the user's own browser extension: with copied settings (userBrowser) it wrote itself into
+// Chrome's and Edge's registry, and their Your Browser was connected to this folder until the real app started again.
+process.env.COMEDY_BRIDGE_AUTO = '0';
 await import(pathToFileURL(path.join(here, '..', '..', 'server.js')).href);
