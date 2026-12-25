@@ -69,6 +69,37 @@ test('a key cap centers its letters on the face, above the darker lip at its bot
   assert.match(read('scripts/pixel-audit/eaudit.cjs'), /if \(r\.lip\) for \(const m of \[r\.text, r\.icon, r\.orig\]\)/);
 });
 
+// (In a real browser: number-shapes.test.mjs.)
+test('a number in a round shape needs no list: its shape has the right number of pixels, and center.js finds it', () => {
+  const css = read('public/style.css'); const at125 = (v) => pixels(css.replaceAll('var(--dp, 1px)', 'var(--dp)').replaceAll('var(--dp2, 2px)', 'var(--dp2)'), v.replaceAll('var(--dp, 1px)', 'var(--dp)').replaceAll('var(--dp2, 2px)', 'var(--dp2)'));
+  assert.ok(!/^const OPTICAL = '([^']+)';/m.exec(read('public/app.js'))[1].split(', ').includes('.count')); assert.ok(!/centerInk\('[^']*\.(?:dot|step-n)/.test(read('public/setup.js')));
+  assert.match(read('public/center.js'), /for \(const e of r\.querySelectorAll\(controls\)\) els\.add\(e\); numbersIn\(r, controls, els\);/);
+  for (const [sel, size, prop] of [['.count', 10.5, 'height'], ['.gh-step-num', 11, 'height'], ['.gu-no', 12.5, 'height'], ['.ask-card.many .ask-tab .ask-n', 10.5, 'height']]) {
+    const rule = [...css.matchAll(new RegExp(`\\n${sel.replace(/[.]/g, '\\.')} \\{([^}]+)\\}`, 'g'))].map((m) => m[1]).findLast((r) => r.includes(`${prop}:`)); const h = at125(new RegExp(`[\\s;]${prop}:\\s*([^;]+);`).exec(rule)[1]);
+    assert.equal(h % 1, 0, `${sel}: ${h} is a whole number`); assert.equal(h % 2, ROWS[size] % 2, `${sel}: ${h} pixels high for ${ROWS[size]} pixel digits`); }
+});
+
+test('an icon in a line of text is a whole number of pixels high and level with the capitals, and so are the marks beside an answer', () => {
+  const css = read('public/style.css'); const rule = (start) => { const at = css.indexOf(`\n${start}`); assert.ok(at >= 0, start); return css.slice(at, css.indexOf('}', at)); }; const level = 'round(calc(.35em - var(--odd-17) / 2), var(--dp, 1px))';
+  for (const sel of ['.ic.inl {', '.md-box {']) { const r = rule(sel); assert.ok(r.includes('width: var(--odd-17); height: var(--odd-17);') && r.includes(`vertical-align: ${level};`), sel); }
+  // The middle of the capitals over the baseline, in rows of a screen at 125%, and the middle of the icon: the same, for each size with an odd number of rows.
+  for (const [size, rows] of Object.entries(ROWS)) if (rows % 2 && size >= 12 && size <= 15) assert.equal(8.5 + Math.round(0.35 * size * 1.25 - 8.5), rows / 2, `${size}px`);
+  assert.match(rule('.ask-card .ask-opt {'), /align-items: baseline;/); const mark = rule('.ask-card .ask-mark {'); assert.match(mark, /--m: round\(13px, var\(--dp2, 2px\)\);/); assert.match(mark, /position: relative; top: round\(calc\(var\(--m\) \/ 2 - \.35em\), var\(--dp, 1px\)\); width: var\(--m\); height: var\(--m\); font-size: 13\.5px;/);
+  assert.match(rule('.ask-card .ask-label {'), /font-size: 13\.5px;/); assert.equal(8 - Math.round(8 - 0.35 * 13.5 * 1.25), ROWS[13.5] / 2); assert.match(rule('.ask-card .ask-mark .ic {'), /position: absolute;/, 'a tick that takes room would move the mark');
+});
+
+test('a finished step of the setup and the uninstaller has the check mark of their last page', () => {
+  const rule = (sel) => SETUP.slice(SETUP.indexOf(`\n${sel} {`), SETUP.indexOf('}', SETUP.indexOf(`\n${sel} {`))); const big = rule('.done-mark'), small = rule('.rail-step.past .dot');
+  for (const look of ['rgba(60, 207, 130, .14)', 'rgba(60, 207, 130, .6)', 'color: var(--ok)']) { assert.ok(big.includes(look), look); assert.ok(small.includes(look), look); }
+  assert.match(rule('.done-mark svg'), /stroke-width: 2\.2;/); const tick = rule('.rail-step.past .dot svg'); assert.match(tick, /stroke-width: 2\.2;/); assert.equal(pixels(SETUP, /height: ([^;]+);/.exec(tick)[1]), 18);
+});
+
+test('behind the setup guide the whole window is blurred, as behind every dialog, and the window\'s buttons stay on top', () => {
+  const css = read('public/style.css'); const rule = (id) => new RegExp(`\\n#${id} \\{([^}]+)\\}`).exec(css)[1]; const layer = (id) => Number(/z-index: (\d+)/.exec(rule(id))[1]);
+  for (const id of ['modal-backdrop', 'setup-overlay']) { assert.match(rule(id), /position: fixed; inset: 0;/, id); assert.match(rule(id), /background: rgba\(8, 6, 4, \.5\); backdrop-filter: blur\(3px\);/, id); }
+  assert.ok(layer('win-ctl') > layer('setup-overlay'));
+});
+
 test('the update windows place their text by its letters, not by its line', () => {
   assert.match(WINDOW_CS, /static int\[\] Edges\(string text, Font f, int w, int h, TextFormatFlags how\)/); assert.equal(WINDOW_CS.match(/TextRenderer\.DrawText\(g, (?:head|line), (?:big|small), Middle\(/g)?.length, 3, 'every line of text');
   const ps = renderUpdateWindowPs1({ info: updateWindowInfo({ version: '1.0.0' }), statusFile: 'C:\\x.status', iconDir: 'C:\\x' }); assert.match(ps, /DrawText\(g, Text, Font, Splash\.Middle\(Text, Font, ClientRectangle, How\)/); assert.match(ps, /b\.Size = Splash\.Even\(/);

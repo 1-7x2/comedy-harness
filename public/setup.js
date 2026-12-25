@@ -10,7 +10,7 @@ import { GUIDES } from '/setupguides.js';
 import { USE_GUIDES } from '/useguides.js';
 
 screenPixels();
-centerInk('.btn, .tabs button, .os button, .copy, .tag, .brand-tag, .v-b, .try, .dot:has(> b), .step-n'); // (a number is centred in its circle, not in the thin box around the digit)
+centerInk('.btn, .tabs button, .os button, .copy, .tag, .brand-tag, .v-b, .try');
 
 const where = new URLSearchParams(location.search).get('in') || 'setup';
 const token = location.hash.slice(1);
