@@ -5,12 +5,12 @@
 //   ?in=uninstall   the uninstaller: what goes, what you keep, removing, done
 // Text is English here and translated on screen by public/i18n.js like the rest of the app.
 import { screenPixels, centerInk } from '/center.js';
-import { setLanguage, t, tr, LANGS } from '/i18n.js';
+import { setLanguage, t, tl, tr, dec, byteUnit, LANGS } from '/i18n.js';
 import { GUIDES } from '/setupguides.js';
 import { USE_GUIDES } from '/useguides.js';
 
 screenPixels();
-centerInk('.btn, .tabs button, .os button, .copy, .tag, .brand-tag, .v-b, .try, .dot > b, .step-n > b');
+centerInk('.btn, .tabs button, .os button, .copy, .tag, .brand-tag, .v-b, .try, .dot:has(> b), .step-n'); // (a number is centred in its circle, not in the thin box around the digit)
 
 const where = new URLSearchParams(location.search).get('in') || 'setup';
 const token = location.hash.slice(1);
@@ -22,7 +22,7 @@ async function api(p, body) {
   if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
   return j;
 }
-const size = (n) => (!n ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+const size = (n) => (!n ? '' : n >= 1e9 ? `${dec(n / 1e9)} ${byteUnit('GB')}` : n >= 1e6 ? `${Math.round(n / 1e6)} ${byteUnit('MB')}` : `${Math.max(1, Math.round(n / 1e3))} ${byteUnit('KB')}`);
 const ICONS = {
   check: '<path d="M5 12.25l4.5 4.5L19 7.25"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 7.25a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   note: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', newfolder: '<path d="M3 7.25a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.75v5M9.5 13.25h5"/>',
@@ -186,13 +186,13 @@ function alertBox(text) { const n = document.createElement('div'); n.className =
 // ---------------------------------------------------------------- installing
 const STEP_NAME = { files: 'Comedy Harness', tools: 'Its Built-In Tools', commands: 'The comedy command and the code copy for the terminal', 'app:ollama': 'Ollama', 'app:obsidian': 'Obsidian', 'app:git': 'Git', 'app:gh': 'GitHub CLI',
   links: 'Shortcuts, Links and Connections', apps: 'The Programs You Ticked', finish: 'The app’s own folder, once this window closes' };
-const STATE = { waiting: 'Waiting', running: 'Working…', done: 'Done', failed: 'Didn’t work' };
+const STATE = { running: 'Working…', done: 'Done', failed: 'Didn’t work' };
 function rowHtml(s, job) {
   const pct = s.total ? Math.min(100, Math.round((s.got / s.total) * 100)) : 0;
   const tools = s.id === 'tools' && job.tools ? `<div class="subtools notranslate">${job.tools.map((x) => `<span class="${x.state === 'ready' ? 'ok' : x.state === 'failed' ? 'bad' : x.state === 'installing' ? 'run' : ''}" title="${esc(x.error)}">${esc(x.name)}</span>`).join('')}</div>` : '';
   const dls = s.id === 'tools' && s.state === 'running' && job.downloads?.length ? job.downloads.map((d) => `<div class="meter ${d.total ? '' : 'wait'}"><i style="width:${d.total ? Math.round((d.got / d.total) * 100) : 30}%"></i></div>`).join('') : '';
   return `<div class="p-row"><div class="p-head">${s.state === 'running' ? '<span class="spin"></span>' : ''}<b>${esc(STEP_NAME[s.id] || s.id)}</b>
-      <span class="p-state ${s.state === 'done' ? 'ok' : s.state === 'failed' ? 'bad' : ''}">${s.state === 'running' && s.total ? esc(t('{0} of {1}', size(s.got), size(s.total))) : esc(STATE[s.state] || '')}</span></div>
+      <span class="p-state ${s.state === 'done' ? 'ok' : s.state === 'failed' ? 'bad' : ''}">${s.state === 'running' && s.total ? esc(t('{0} of {1}', size(s.got), size(s.total))) : esc(s.state === 'waiting' ? tl('waiting') : STATE[s.state] || '')}</span></div>
     ${s.state === 'running' && s.id.startsWith('app:') ? `<div class="meter ${s.total && s.phase !== 'install' ? '' : 'wait'}"><i style="width:${s.total && s.phase !== 'install' ? pct : 30}%"></i></div>` : ''}${dls}${tools}
     ${s.error ? `<div class="p-err"><span class="notranslate">${esc(said(s.error))}</span>${s.page ? ` <a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(t('Get It from {0}', new URL(s.page).host))}</a>` : ''}</div>` : ''}</div>`;
 }
@@ -233,7 +233,7 @@ function pic(name) {
       <span class="v-t">Open folder as vault</span><span class="v-b">Open</span><span class="v-s">Choose an existing folder of Markdown files.</span></div></div>`;
   if (name === 'folder' || name === 'note') {
     return `<div class="pic"><div class="tb"><i></i><i></i><i></i><span class="notranslate">Obsidian</span></div><div class="obs notranslate">
-      <div class="files"><div class="icons"><span class="${name === 'note' ? 'hl' : ''}" title="New Note">${ic('newnote')}</span><span class="${name === 'folder' ? 'hl' : ''}" title="New folder">${ic('newfolder')}</span><span>${ic('sort')}</span></div>
+      <div class="files"><div class="icons"><span class="${name === 'note' ? 'hl' : ''}" title="New note">${ic('newnote')}</span><span class="${name === 'folder' ? 'hl' : ''}" title="New folder">${ic('newfolder')}</span><span>${ic('sort')}</span></div>
         <div class="f notranslate">${ic('folder')} Projects</div><div class="f notranslate on">Shopping</div><div class="f notranslate">Ideas</div></div>
       <div class="note notranslate"><div class="h">Shopping</div>- [ ] Tomatoes<br>- [x] Bread<br>See also <span class="ln">[[Ideas]]</span> <span class="tg">#home</span></div></div></div>`;
   }
@@ -376,7 +376,7 @@ function renderWhat(el) {
   const losing = plan.keep.filter((g) => !choice.keep.has(g.id));
   el.innerHTML = `<h1>Uninstall Comedy Harness</h1>
     <p class="lead">Everything Comedy Harness put on this PC is removed. What you can’t get back once it is deleted is kept, unless you untick it.</p>
-    ${plan.others ? `<div class="note-box">${esc(t('Comedy Harness is still open ({0} windows or helpers). Close it first, or let the uninstaller do it.', plan.others))} <button class="btn small" id="close-others">Close It</button></div>` : ''}
+    ${plan.others ? `<div class="note-box">${esc(plan.others === 1 ? t('Comedy Harness is still open (1 window or helper). Close it first, or let the uninstaller do it.') : t('Comedy Harness is still open ({0} windows or helpers). Close it first, or let the uninstaller do it.', plan.others))} <button class="btn small" id="close-others">Close It</button></div>` : ''}
     <h2>Goes</h2><div class="list">${plan.remove.map((g) => groupRow(g)).join('')}
       <div class="item"><span class="mark">${ic('x')}</span><span class="what"><b>Shortcuts, Links and Connections</b><p>Its shortcuts and entry in Installed apps, start at login, comedy:// links, its connections in your IDEs and browsers, and the comedy command.</p></span></div>
       ${plan.source ? '<div class="note-box">This copy runs from a source folder with Git, so that folder stays.</div>' : ''}

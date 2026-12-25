@@ -213,24 +213,32 @@ export function percentOfInEnglish(text, lang) {
 }
 
 // ---- answers for the reader
-// A result of the calculator in the reader's language: { input, result }. say: the app's dictionary for that language
-// (public/i18n.js localize), for the few results that are words ("True", "No solution").
+// A result of the calculator in the reader's language: { input, result, steps }. say: the app's dictionary for that language
+// (public/i18n.js localize), for what is words ("True", "No solution", the steps).
 export function showCalc(r, lang, say = (x) => x) {
-  const l = baseLang(lang);
-  if (l === 'en') return { input: r.input, result: r.result };
-  if (r.unit) return { input: unitText(r.unit.x, r.unit.from, l), result: unitText(r.unit.y, r.unit.to, l) };
-  const num = (x) => writeNumbers(x, l);
+  const l = baseLang(lang); const given = (r.steps || []).filter((x) => x !== `${r.input} = ${r.result}`); // (that one is the answer itself)
+  if (l === 'en') return { input: r.input, result: r.result, steps: given };
+  const num = (x) => writeNumbers(x, l); const words = (x) => (/\p{L}{2}/u.test(x) ? say(x) : x);
+  if (r.unit) {
+    const { x, from, y, to, each } = r.unit; const input = unitText(x, from, l); const result = unitText(y, to, l);
+    const how = each ? [`${unitText(1, from, l)} = ${unitText(each, to, l)}`] : given.slice(0, -1).map((s) => num(words(s.replace(/ (degrees|radians|gradians|turns?)\b/g, (m, u) => (u === 'degrees' ? '°' : ` ${SYMBOLS[u] || SYMBOLS.turns}`)))));
+    return { input, result, steps: [...new Set([...how, `${input} = ${result}`])] };
+  }
+  const based = /^(-?[0-9A-Z]+) \((\w+(?: \d+)?)\) in (\w+(?: \d+)?)$/.exec(r.input); // "FF (hexadecimal) in decimal": FF₁₆ = 255₁₀
+  if (based) return { input: based[1] + baseMark(based[2]), result: r.result + baseMark(based[3]), steps: given.map((s) => s.replace(/^(\w+(?: \d+)?): (.+)$/, (m, name, n) => n + baseMark(name))) };
   let input = String(r.input)
     .replace(/^(.+)% off (.+)$/, '$2 − $1%').replace(/^(.+) (increased|decreased) by (.+)%$/, (m, a, how, p) => `${a} ${how === 'increased' ? '+' : '−'} ${p}%`)
-    .replace(/% of /g, '% × ').replace(/^average\((.+)\)$/, (m, x) => `(${x.split(/,\s+/).join(' + ')}) ÷ ${x.split(/,\s+/).length}`).replace(/^sum\((.+)\)$/, (m, x) => x.split(/,\s+/).join(' + '))
+    .replace(/% of /g, '% × ').replace(/^average\((.+)\)$/, (m, x) => `(${x.split(/,\s+/).join(' + ')}) ÷ ${x.split(/,\s+/).length}`).replace(/^sum\((.+)\)$/, (m, x) => x.split(/,\s+/).join(' + ')).replace(/^median\((.+)\)$/, 'median of $1')
     .replace(/\bsqrt ?\(?(\d+(?:\.\d+)?)\)?/g, '√$1').replace(/\bcbrt ?\(?(\d+(?:\.\d+)?)\)?/g, '∛$1').replace(/ \^ ?/g, '^');
   input = input.replace(/(?<![\d.,])\d{4,}(?![\d,])/g, (d) => d.replace(/\B(?=(\d{3})+$)/g, ',')); // long numbers get their thousands marks back
   const result = String(r.result).replace(/^(.+) \(about (.+)\)$/, '$1 ≈ $2').replace(/ or (?=[a-z] = )/g, '; ');
-  return { input: num(input), result: num(/\p{L}{2}/u.test(result) ? say(result) : result) };
+  return { input: num(/\p{L}{3}/u.test(input) ? say(input) : input), result: num(words(result)), steps: given.map((s) => num(words(s.replace(/% of /g, '% × ').replace(/ or (?=[a-z] = )/g, '; ')))) };
 }
+const BASES = { binary: 2, octal: 8, decimal: 10, hexadecimal: 16 };
+const baseMark = (name) => String(BASES[name.toLowerCase()] || /\d+/.exec(name)?.[0] || '').replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]);
 function unitText(x, unit, lang) {
   const intl = INTL_UNITS[unit];
   if (intl) { try { return new Intl.NumberFormat(lang, { style: 'unit', unit: intl, unitDisplay: 'long', maximumSignificantDigits: 12 }).format(x); } catch { /* below */ } }
-  return `${new Intl.NumberFormat(lang, { maximumSignificantDigits: 12 }).format(x)} ${SYMBOLS[unit] || unit}`;
+  return `${new Intl.NumberFormat(lang, { maximumSignificantDigits: 12 }).format(x)} ${SYMBOLS[unit] || unit}`.replace(' °', '°');
 }
 export const CALC_LANGS = ['en', ...Object.keys(WORDS)];

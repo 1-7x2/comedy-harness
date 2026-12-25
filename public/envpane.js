@@ -4,7 +4,7 @@
 // Running a setup script and deleting an environment ask first (ctx.confirmDialog).
 // ctx: { ws, api, esc, T, toast, confirmDialog, openModal, closeModal, applyEnvironment?, pickFolder? }
 
-import { dateLocale, tl as Tl } from './i18n.js';
+import { dateLocale, many, tl as Tl, tr } from './i18n.js';
 import { osWords, hasWsl } from './os.js';
 const enc = encodeURIComponent;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
@@ -15,7 +15,22 @@ const errHtml = (esc, msg) => `<div class="err" style="margin:6px 0;font-size:12
 // The view stays put across the confirm dialogs that take the modal's place.
 const S = { envs: [], defaultId: '', draft: null, tests: {}, outputs: {}, discover: null, discoverWs: null };
 
-const typeLabel = (T, t) => ({ local: T('Local'), worktree: T('Git Worktree'), ssh: T('SSH'), wsl: T('WSL') }[t] || t);
+const typeLabel = (T, t) => ({ local: T('Local'), worktree: T('Git Worktree'), ssh: T('SSH'), wsl: T('WSL'), docker: 'Docker', devcontainer: 'Dev Container' }[t] || t);
+// What the test of an environment found (testEnvironment in lib/environments.js), in the app's words and language. What ssh, WSL
+// or the container itself answered stays as it is.
+const FOUND = [
+  [/^No folder path configured\.$/, 'No folder chosen yet'], [/^(?:Host f|F)older does not exist: (.+)$/s, 'This folder isn’t there: {0}'], [/^Not a folder: (.+)$/s, 'This is a file, not a folder: {0}'],
+  [/^Worktree environments require/, 'A worktree needs a Git repository, and this folder isn’t one.'], [/^Git repository has no commits/, 'This Git repository has no commit yet. Make one first.'],
+  [/^Ready \((.+)\)$/s, 'Ready ({0})'], [/^Folder ready: (.+)$/s, 'The folder is ready: {0}'], [/^Connected \((.+)\)$/s, 'Connected ({0})'], [/^Invalid SSH host/, 'That isn’t an SSH address. Write it like user@host:/path/to/folder.'],
+  [/^(SSH|WSL) exited with code (.+)$/, '{0} ended with exit code {1}'], [/^(Container) exec exited with code (.+)$/, '{0} ended with exit code {1}'],
+  [/^No WSL distribution/, 'Choose a WSL distribution first'], [/^WSL distribution "(.+)" is not installed\.$/, 'The WSL distribution “{0}” isn’t installed.'], [/^WSL ready \((.+)\)$/s, 'WSL is ready ({0})'],
+  [/^No container name/, 'Write the container’s name or an image first'], [/^Container ready \((.+)\)$/s, 'The container is ready ({0})'], [/^(\S+) ready \((.+); container not started yet\)$/s, '{0} is ready ({1}). The container starts when it is needed.'],
+  [/^Container "(.+)" is not running/s, 'The container “{0}” isn’t running, and there is no image to start one from.'],
+];
+export function foundText(message, T) {
+  const m = String(message || ''); for (const [re, text] of FOUND) { const hit = re.exec(m); if (hit) return T(text, ...hit.slice(1)); }
+  return T(m);
+}
 const netLabels = (T) => [['inherit', T('Same as Settings')], ['all', T('All Sites')], ['allowlist', T('Allowed Sites Only')], ['off', T('Off')]];
 const permLabels = (T) => [['inherit', T('Same as Settings')], ['ask', T('Ask Every Time')], ['reads', T('Auto-Read')], ['workspace', T('Workspace Write')], ['sandbox', T('Sandbox')], ['auto', T('Auto')], ['dontask', T("Don’t Ask")], ['all', T('Turbo')]];
 
@@ -115,7 +130,7 @@ function cardHtml(ctx, e) {
     <p class="mono notranslate">${esc(where || '—')}</p>
     ${more ? `<p class="mono notranslate env-more-folders">${(e.folders || []).map((f) => `+ ${esc(f)}`).join('<br>')}</p>` : ''}
     <p>${facts.map(esc).join(' · ')}</p>
-    ${test ? `<p class="env-test" style="display:flex;gap:var(--gap-5);align-items:flex-start;color:${test.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(test.ok ? 'circle-check' : 'alert', 13)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(test.message || '')}</span></p>` : ''}
+    ${test ? `<p class="env-test" style="display:flex;gap:var(--gap-5);align-items:flex-start;color:${test.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(test.ok ? 'circle-check' : 'alert', 13)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(foundText(test.message, T))}</span></p>` : ''}
     ${out ? `<pre class="task-log env-output notranslate" style="margin:0">${esc(out)}</pre>` : ''}
     <div class="aux-actions">
       ${ctx.applyEnvironment ? `<button type="button" class="aux-mini primary" data-ea="use">${esc(T('Use Here'))}</button>` : ''}
@@ -196,7 +211,7 @@ async function fillDiscover(ctx, el, force = false) {
   const hasWsl = (x) => S.envs.some((e) => e.type === 'wsl' && String(e.wsl?.distro || '').toLowerCase() === x.name.toLowerCase());
   const added = `<span class="cust-badge">${esc(T('Added'))}</span>`;
   const row = (inner, action) => `<div class="aux-card env-disc" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px">${inner}${action}</div>`;
-  const wslNote = /not installed/i.test(wsl.error || '') ? T('WSL isn’t installed on this PC.') : /no wsl distributions/i.test(wsl.error || '') ? T('No WSL distributions are installed.') : (wsl.error || T('WSL isn’t available.'));
+  const wslNote = wsl.error ? tr(wsl.error) : T('WSL isn’t available.');
   box.innerHTML = `<div style="display:flex;flex-direction:column;gap:var(--gap-5)">
     <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:2px">${ic('terminal')}${esc(T('SSH Hosts in ~/.ssh/config'))}</div>
     ${hosts.length ? hosts.map((h, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(h.alias)}</span><div class="muted mono notranslate" style="font-size:11.5px;overflow-wrap:anywhere">${esc(`${h.user ? `${h.user}@` : ''}${h.hostName || h.alias}${h.port && h.port !== 22 ? `:${h.port}` : ''}`)}</div></div>`, hasSsh(h) ? added : `<button type="button" class="aux-mini" data-ssh="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add SSH Environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(T('No host aliases found in ~/.ssh/config.'))}</div>`}
@@ -354,7 +369,7 @@ function envEdit(ctx) {
       const r = await ctx.api('/api/environments/_draft/test', { method: 'POST', body: JSON.stringify(body) }).catch((err) => ({ ok: false, message: err.message }));
       tb.disabled = false;
       if (!box.isConnected) return;
-      box.innerHTML = `<span style="display:inline-flex;gap:var(--gap-6);align-items:flex-start;color:${r.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(r.ok ? 'circle-check' : 'alert', 14)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(r.message || r.error || '')}</span></span>`;
+      box.innerHTML = `<span style="display:inline-flex;gap:var(--gap-6);align-items:flex-start;color:${r.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(r.ok ? 'circle-check' : 'alert', 14)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(foundText(r.message || r.error, T))}</span></span>`;
     };
     el.querySelector('[data-ee=save]').onclick = async () => {
       const body = build(); if (!body) return;
@@ -376,7 +391,7 @@ function envEdit(ctx) {
 export async function openDoctorModal(ctx) {
   const { esc, T } = ctx;
   let report = null; let busy = false;
-  const NAMES = { node: ['Node.js', false], git: ['Git', false], github: ['GitHub', false], ollama: ['Ollama', false], ssh: [T('SSH Config'), true], wsl: ['WSL', false], codegraph: ['CodeGraph', false], rtk: [T('RTK Plugin'), true], rea: ['REA', false], sandbox: [T('OS Sandbox'), true], coredump: [T('Core Dumps'), true], extensions: [T('Workspace & Extensions'), true] };
+  const NAMES = { node: ['Node.js', false], git: ['Git', false], github: ['GitHub', false], ollama: ['Ollama', false], ssh: [T('SSH Config'), true], wsl: ['WSL', false], codegraph: ['CodeGraph', false], rtk: [T('RTK Plugin'), true], rea: ['REA', false], sandbox: [T('Operating System Sandbox'), true], coredump: [T('Core Dumps'), true], extensions: [T('Workspace & Extensions'), true] };
   // ok: green; warn: the accent (never yellow); info: gray.
   const STATUS = { ok: [T('OK'), 'circle-check', 'color:var(--ok)'], warn: [T('Warning'), 'alert', 'color:var(--accent)'], info: [T('Info'), 'circle', 'color:var(--muted)'] };
   const fixHtml = (s) => esc(s).replace(/`([^`]+)`/g, '<code class="notranslate">$1</code>');
@@ -386,16 +401,19 @@ export async function openDoctorModal(ctx) {
     return `<div class="aux-card doctor-row doctor-${esc(c.status || 'info')}" style="flex-direction:row;align-items:flex-start;gap:var(--gap-10);padding:9px 12px">
       <span class="doctor-icon" style="display:inline-flex;margin-top:2px;${color}">${ic(icon, 16)}</span>
       <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:var(--gap-7);flex-wrap:wrap"><b class="${translatable ? '' : 'notranslate'}" style="font-size:13px">${esc(name)}</b><span class="cust-badge doctor-badge"${c.status === 'warn' ? ' style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))"' : ''}>${esc(label)}</span></div>
-      ${c.detail ? `<div class="notranslate" style="font-size:12.5px;color:var(--muted);overflow-wrap:anywhere">${esc(T(c.detail))}</div>` : ''}
-      ${c.fix ? `<div class="doctor-fix" style="font-size:12.5px;margin-top:3px;display:flex;gap:var(--gap-5);align-items:flex-start">${ic('arrow-right', 13)}<span>${fixHtml(c.fix)}</span></div>` : ''}
+      ${c.detail ? `<div class="notranslate" style="font-size:12.5px;color:var(--muted);overflow-wrap:anywhere">${esc(tr(c.detail))}</div>` : ''}
+      ${c.fix ? `<div class="doctor-fix" style="font-size:12.5px;margin-top:3px;display:flex;gap:var(--gap-5);align-items:flex-start">${ic('arrow-right', 13)}<span>${fixHtml(tr(c.fix))}</span></div>` : ''}
       ${c.id === 'github' && c.status !== 'ok' && ctx.openGhSetup ? `<div style="margin-top:6px"><button type="button" class="aux-mini primary" data-dr="ghsetup">${esc(T('GitHub CLI Setup Guide…'))}</button></div>` : ''}</div></div>`;
+  };
+  const counts = () => {
+    const checks = report?.checks || [];
+    const ok = checks.filter((c) => c.status === 'ok').length; const warn = checks.filter((c) => c.status === 'warn').length;
+    return warn ? many(warn, '{1} ready · {0} needs attention', '{1} ready · {0} need attention', ok) : T('{0} ready · nothing needs attention', ok);
   };
   const summary = () => {
     if (!report || report.error) return '';
-    const checks = report.checks || [];
-    const ok = checks.filter((c) => c.status === 'ok').length; const warn = checks.filter((c) => c.status === 'warn').length;
     const when = report.checkedAt ? new Date(report.checkedAt).toLocaleTimeString(dateLocale()) : '';
-    return `${esc(warn ? T('{0} ready · {1} need attention', ok, warn) : T('{0} ready · nothing needs attention', ok))}${when ? ` · ${esc(T('checked at {0}', when))}` : ''}`;
+    return `${esc(counts())}${when ? ` · ${esc(T('checked at {0}', when))}` : ''}`;
   };
   const textReport = () => {
     const checks = report?.checks || [];
@@ -404,9 +422,9 @@ export async function openDoctorModal(ctx) {
       T('Comedy Harness Setup Check'),
       report?.checkedAt ? T('Checked: {0}', new Date(report.checkedAt).toLocaleString(dateLocale())) : '',
       report?.workspace ? T('Folder: {0}', report.workspace) : '',
-      report?.summary || '',
+      report?.checks ? counts() : '',
       '',
-      ...checks.flatMap((c) => [`${tag(c.status)} ${(NAMES[c.id] || [c.name])[0]}: ${c.detail || ''}`, ...(c.fix ? [`    ${T('Fix: {0}', c.fix)}`] : [])]),
+      ...checks.flatMap((c) => [`${tag(c.status)} ${(NAMES[c.id] || [c.name])[0]}: ${tr(c.detail || '')}`, ...(c.fix ? [`    ${T('Fix: {0}', tr(c.fix))}`] : [])]),
     ].filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
   };
   const render = () => {

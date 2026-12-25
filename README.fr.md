@@ -66,16 +66,16 @@ Comedy Harness propose cinq modes, que vous choisissez à côté de la zone de m
 - **Plan** - lecture seule : explore, puis termine par un plan que vous validez
 - **Objectif** - `/goal` : continue de travailler et de vérifier jusqu’à ce que l’objectif soit atteint
 - **Boost** - `/boost` : une rigueur architecturale approfondie pour les changements importants ou délicats
-- **Discussion** - conversation et outils web uniquement
+- **Discussion** - discuter et outils web uniquement
 
-Le travail d’équipe est toujours actif : des sous-agents assistants travaillent en même temps, vous pouvez écrire vos propres agents assistants en Markdown, un assistant peut travailler dans sa propre copie Git, et un assistant relecteur vérifie les fichiers modifiés avant que l’agent ne termine. En savoir plus sur les [agents](docs/fr/agents.md).
+Le travail d’équipe est toujours actif : des assistants travaillent en même temps, vous pouvez écrire vos propres agents assistants en Markdown, un assistant peut travailler dans sa propre copie Git, et un assistant relecteur vérifie les fichiers modifiés avant que l’agent ne termine. En savoir plus sur les [agents](docs/fr/agents.md).
 
 ### Ce qu’il fait
 
 - **Outils intégrés** : [REA](docs/fr/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/fr/tools.md#codegraph-built-in-a-map-of-the-projects-code), les [serveurs MCP](docs/fr/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), un [onglet Navigateur](docs/fr/tools.md#the-browser-tab-shared-with-the-ai) que vous partagez avec l’IA, des [tâches en arrière-plan](docs/fr/tools.md#background-tasks-what-runs-and-ran-in-a-chat) que tous les modèles peuvent relire, l’[utilisation de l’ordinateur](docs/fr/tools.md#computer-use-the-ai-works-on-your-windows-desktop) et un [studio multimédia](docs/fr/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) pour les images, les sons, les vidéos et la 3D
 - **Plugins cachés** pour tous les modèles : [la vision intégrée](docs/fr/plugins.md#hidden-plugin-built-in-vision), [le sélecteur de couleur](docs/fr/plugins.md#hidden-plugin-the-colour-picker), [les images de vidéo](docs/fr/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [l’ouïe](docs/fr/plugins.md#hidden-plugin-hearing) et [les jeux de mots et les blagues](docs/fr/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **Mémoire** en trois parties, chacune avec son interrupteur : [Infos Enregistrées, Tiré des Discussions et Mémoire du Projet](docs/fr/features.md#memory)
-- **Projets** : [environnements Local, Git Worktree, SSH et WSL](docs/fr/git.md#environments-local-git-worktree-ssh-and-wsl), [Git et GitHub](docs/fr/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) avec les pull requests, les tickets, Actions et le suivi de PR, et les [notes Obsidian](docs/fr/features.md#obsidian-notes)
+- **Projets** : [environnements Local, Git Worktree, SSH et WSL](docs/fr/git.md#environments-local-git-worktree-ssh-and-wsl), [Git et GitHub](docs/fr/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) avec les pull requests, les tickets, Actions et le Suivi de PR, et les [notes Obsidian](docs/fr/features.md#obsidian-notes)
 - **Prudente par défaut** : [les fichiers Markdown du projet lus en premier](docs/fr/agents.md#rules-files), [sa propre branche, toute la suite de tests, une question avant une pull request et le résultat de la CI après](docs/fr/git.md#the-ais-own-branch-tests-and-pull-requests), [un minuteur pendant qu’elle attend](docs/fr/agents.md#waiting-with-a-timer) et [une trace du raisonnement pour chaque réponse](docs/fr/agents.md#the-reasoning-loop-and-its-trace), avec n’importe quel modèle
 - **Sécurité** : [préréglages d’autorisation, limites strictes et le Sandbox](docs/fr/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [règles de travail honnête](docs/fr/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (pas de triche sur les tests) et l’[annulation des modifications de fichiers faites par l’IA](docs/fr/agents.md#undo-the-ais-file-changes)
 - **En attendant** : [Block Cascade](docs/fr/features.md#what-it-does) dans l’application et le [terminal](docs/fr/cli.md#terminal-cli), et des [échecs](docs/fr/features.md#what-it-does) contre votre modèle avec une analyse complète de la partie
@@ -93,7 +93,7 @@ Voir [toutes les fonctionnalités](docs/fr/features.md#what-it-does).
 | [Modèles et fournisseurs](docs/fr/models.md) | Les fournisseurs, les serveurs de modèles locaux, les prix, l’appel d’outils avec les petits modèles |
 | [Outils intégrés](docs/fr/tools.md) | REA, CodeGraph, MCP, l’onglet Navigateur, l’utilisation de l’ordinateur, le studio multimédia et plus encore |
 | [Plugins cachés](docs/fr/plugins.md) | Vision, sélecteur de couleur, images de vidéo, ouïe, jeux de mots et blagues |
-| [Environnements, Git et GitHub](docs/fr/git.md) | Local, Git Worktree, SSH, WSL, pull requests, tickets, Actions, suivi de PR |
+| [Environnements, Git et GitHub](docs/fr/git.md) | Local, Git Worktree, SSH, WSL, pull requests, tickets, Actions, Suivi de PR |
 | [Autorisations et sécurité](docs/fr/permissions.md) | Préréglages, limites strictes, le Sandbox, faire confiance à un dossier |
 | [CLI du terminal et commandes](docs/fr/cli.md) | La CLI, les commandes slash, `!command`, la passation et l’export |
 | [Commandes slash](docs/fr/commands.md) | Toutes les commandes `/` et où chacune fonctionne |

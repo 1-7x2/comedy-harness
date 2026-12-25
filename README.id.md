@@ -66,17 +66,17 @@ Comedy Harness punya lima mode yang bisa kamu ganti di sebelah kotak pesan:
 - **Rencana** - hanya-baca: melihat-lihat dulu dan diakhiri dengan rencana untuk kamu setujui
 - **Goal** - `/goal`: terus bekerja dan memeriksa sampai tujuannya tercapai
 - **Boost** - `/boost`: ketelitian arsitektural yang mendalam untuk perubahan besar atau rumit
-- **Obrolan** - hanya percakapan dan alat web
+- **Obrolan** - hanya mengobrol dan alat web
 
-Kerja tim selalu aktif: subagen pembantu bekerja pada saat yang sama, kamu bisa menulis agen pembantumu sendiri dalam Markdown, pembantu bisa bekerja di salinan Git-nya sendiri, dan pembantu peninjau memeriksa file yang diubah sebelum agen selesai. Pelajari lebih lanjut tentang [agen](docs/id/agents.md).
+Kerja tim selalu aktif: pembantu bekerja pada saat yang sama, kamu bisa menulis agen pembantumu sendiri dalam Markdown, pembantu bisa bekerja di salinan Git-nya sendiri, dan pembantu peninjau memeriksa file yang diubah sebelum agen selesai. Pelajari lebih lanjut tentang [agen](docs/id/agents.md).
 
 ### Apa yang dilakukannya
 
 - **Alat bawaan**: [REA](docs/id/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/id/tools.md#codegraph-built-in-a-map-of-the-projects-code), [server MCP](docs/id/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [tab Browser](docs/id/tools.md#the-browser-tab-shared-with-the-ai) yang kamu pakai bersama AI, [tugas latar belakang](docs/id/tools.md#background-tasks-what-runs-and-ran-in-a-chat) yang bisa dibaca lagi oleh setiap model, [computer use](docs/id/tools.md#computer-use-the-ai-works-on-your-windows-desktop) dan [studio media](docs/id/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) untuk gambar, suara, video, dan 3D
 - **Plugin tersembunyi** untuk setiap model: [penglihatan bawaan](docs/id/plugins.md#hidden-plugin-built-in-vision), [pemilih warna](docs/id/plugins.md#hidden-plugin-the-colour-picker), [frame video](docs/id/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [pendengaran](docs/id/plugins.md#hidden-plugin-hearing) dan [permainan kata dan lelucon](docs/id/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **Memori** dalam tiga bagian, masing-masing dengan sakelarnya sendiri: [Info Tersimpan, Dari Obrolan, dan Memori Proyek](docs/id/features.md#memory)
-- **Proyek**: [lingkungan Local, Git Worktree, SSH, dan WSL](docs/id/git.md#environments-local-git-worktree-ssh-and-wsl), [Git dan GitHub](docs/id/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) dengan pull request, isu, Actions, dan PR Watch, serta [catatan Obsidian](docs/id/features.md#obsidian-notes)
-- **Hati-hati sejak awal**: [file Markdown proyek dibaca lebih dulu](docs/id/agents.md#rules-files), [branch sendiri, semua tes, pertanyaan sebelum pull request, dan hasil CI sesudahnya](docs/id/git.md#the-ais-own-branch-tests-and-pull-requests), [pengatur waktu selama menunggu](docs/id/agents.md#waiting-with-a-timer), dan [jejak penalaran untuk setiap jawaban](docs/id/agents.md#the-reasoning-loop-and-its-trace), dengan model apa pun
+- **Proyek**: [lingkungan Lokal, Git Worktree, SSH, dan WSL](docs/id/git.md#environments-local-git-worktree-ssh-and-wsl), [Git dan GitHub](docs/id/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) dengan pull request, isu, Tindakan, dan Pemantauan PR, serta [catatan Obsidian](docs/id/features.md#obsidian-notes)
+- **Hati-hati sejak awal**: [file Markdown proyek dibaca lebih dulu](docs/id/agents.md#rules-files), [cabang sendiri, semua tes, pertanyaan sebelum pull request, dan hasil CI sesudahnya](docs/id/git.md#the-ais-own-branch-tests-and-pull-requests), [pengatur waktu selama menunggu](docs/id/agents.md#waiting-with-a-timer), dan [jejak penalaran untuk setiap jawaban](docs/id/agents.md#the-reasoning-loop-and-its-trace), dengan model apa pun
 - **Keamanan**: [preset izin, batas keras, dan Sandbox](docs/id/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [aturan kerja jujur](docs/id/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (tidak curang di tes) dan [urung untuk perubahan file oleh AI](docs/id/agents.md#undo-the-ais-file-changes)
 - **Sambil menunggu**: [Block Cascade](docs/id/features.md#what-it-does) di aplikasi dan [terminal](docs/id/cli.md#terminal-cli), serta [catur](docs/id/features.md#what-it-does) melawan modelmu dengan ulasan permainan yang lengkap
 - **Di Mana saja**: aplikasi desktop, versi browser, dan [CLI terminal](docs/id/cli.md#terminal-cli), dalam 10 bahasa, di Windows, macOS, dan Linux
@@ -93,11 +93,11 @@ Lihat [semua fitur](docs/id/features.md#what-it-does).
 | [Model dan penyedia](docs/id/models.md) | Penyedia, server model lokal, harga, pemanggilan alat dengan model kecil |
 | [Alat bawaan](docs/id/tools.md) | REA, CodeGraph, MCP, tab Browser, computer use, studio media, dan lainnya |
 | [Plugin tersembunyi](docs/id/plugins.md) | Penglihatan, pemilih warna, frame video, pendengaran, permainan kata dan lelucon |
-| [Lingkungan, Git, dan GitHub](docs/id/git.md) | Local, Git Worktree, SSH, WSL, pull request, isu, Actions, PR Watch |
+| [Lingkungan, Git, dan GitHub](docs/id/git.md) | Lokal, Git Worktree, SSH, WSL, pull request, isu, Tindakan, Pemantauan PR |
 | [Izin dan keamanan](docs/id/permissions.md) | Preset, batas keras, Sandbox, memercayai sebuah folder |
 | [CLI terminal dan perintah](docs/id/cli.md) | CLI, perintah slash, `!command`, handoff dan ekspor |
 | [Perintah slash](docs/id/commands.md) | Semua perintah `/` dan di mana masing-masing berfungsi |
-| [Hook, ekstensi, dan penyimpanan](docs/id/extend.md) | Hook, ekstensi, webhook, channel, penyimpanan dan jejak |
+| [Hook, ekstensi, dan penyimpanan](docs/id/extend.md) | Hook, ekstensi, webhook, saluran, penyimpanan dan jejak |
 | [Yang baru dan riwayat](docs/id/changelog.md) | Putaran terbaru, bagaimana ini dibangun |
 
 ### Berkontribusi

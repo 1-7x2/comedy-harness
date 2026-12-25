@@ -43,7 +43,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 **데스크톱 앱:** 시작 메뉴나 바탕 화면(Windows), 응용 프로그램(macOS), 앱 목록(Linux)에서 **Comedy Harness**를 여세요. 포터블 zip은 설치가 필요 없습니다. 원하는 곳이나 USB 메모리에 압축을 풀고 그 안의 `Comedy Harness.exe`를 여세요.
 
-**브라우저 버전:** 터미널에서 `comedy serve`를 입력하고 http://127.0.0.1:7777 을 여세요. 앱과 같은 채팅과 설정으로 작업합니다.
+**브라우저 버전:** 터미널에서 `comedy serve`를 입력하고 http://127.0.0.1:7777 을 여세요. 앱과 같은 채팅과 설정으로 작업합니다. Windows가 이 포트를 잡아 두고 있으면 비어 있는 포트를 쓰고, 터미널에 주소가 나옵니다.
 
 **터미널 CLI(내장):** 사이드바 아래쪽의 `>_` 버튼을 누르거나 `/cli`를 입력하면 별도 창에서 열리며, 앱과 같은 채팅과 설정으로 작업합니다. 터미널에서는 대화형 채팅에 `comedy`를 쓰거나, `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help` 같은 CLI 명령을 쓰면 됩니다.
 
@@ -51,9 +51,9 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 **업데이트:** GitHub에 지금 쓰는 사본보다 새로운 릴리스가 있고 그 릴리스의 검사가 모두 통과하면, 집중 모드 왼쪽에 **업데이트** 버튼이 나타납니다(CLI의 배너에는 `Update Now (run 'comedy upgrade' to update version)`가 표시됩니다). 아직 릴리스에 들어가지 않은 `main` 브랜치의 변경은 아무것도 표시하지 않습니다.
 
-**업데이트 후** Comedy Harness는 Windows, macOS, Linux에서 스스로 다시 열립니다. 앱이 다시 열릴 때까지 작은 창이 무엇을 하고 있는지 보여 줍니다. 업데이트가 실패하면 쓰던 버전이 대신 열립니다. 설치된 사본은 새 릴리스를 내려받아 확인하고 교체한 뒤 다시 열립니다. 쓸 수 없는 위치에 있는 사본(시스템 패키지, AppImage)이나 폴더에 다른 파일도 들어 있는 사본은 파일이 어디 있는지 알려 줍니다.
+**업데이트 후** Comedy Harness는 Windows, macOS, Linux에서 스스로 다시 열립니다. 앱이 다시 열릴 때까지 작은 창이 무엇을 하고 있는지 보여 줍니다. 업데이트가 실패하면 쓰던 버전이 대신 열립니다. 설치된 사본은 새 릴리스를 다운로드해 확인하고 교체한 뒤 다시 열립니다. 쓸 수 없는 위치에 있는 사본(시스템 패키지, AppImage)이나 폴더에 다른 파일도 들어 있는 사본은 파일이 어디 있는지 알려 줍니다.
 
-**소스 폴더에서:** Windows에서는 `update.bat`이 Comedy Harness를 닫고 폴더에 있는 코드로 앱을 빌드합니다. 먼저 `git pull`을 실행하거나, 둘 다 하려면 `update.bat pull`을 쓰세요. 이 컴퓨터에 Comedy Harness가 설치되어 있으면 설치된 사본도 새 빌드로 바뀌므로, 시작 메뉴에서도 같은 버전이 열립니다. 설치된 사본이 더 새것이거나, 열려 있거나, 폴더가 `main`이 아닌 브랜치에 있으면 설치된 사본은 그대로 둡니다. macOS와 Linux에서는 `npm run package:mac` 또는 `npm run package:linux`로 앱을 빌드한 다음 `node scripts/installer/installed.mjs`를 실행하면 설치된 사본이 업데이트됩니다.
+**소스 폴더에서:** Windows에서는 `update.bat`이 Comedy Harness를 닫고 폴더에 있는 코드로 앱을 빌드합니다. 먼저 `git pull`을 실행하거나, 둘 다 하려면 `update.bat pull`을 쓰세요. 이 PC에 Comedy Harness가 설치되어 있으면 설치된 사본도 새 빌드로 바뀌므로, 시작 메뉴에서도 같은 버전이 열립니다. 설치된 사본이 더 새것이거나, 열려 있거나, 폴더가 `main`이 아닌 브랜치에 있으면 설치된 사본은 그대로 둡니다. macOS와 Linux에서는 `npm run package:mac` 또는 `npm run package:linux`로 앱을 빌드한 다음 `node scripts/installer/installed.mjs`를 실행하면 설치된 사본이 업데이트됩니다.
 
 **로딩 화면:** 앱이 열리는 동안 설정, 채팅, 모델, 도구, 인터넷 연결이 모두 있고 작동하는지 확인합니다. **건너뛰기**(또는 Esc)를 누르면 바로 닫힙니다. **설정 → 일반**에서 끌 수 있습니다.
 
@@ -73,11 +73,11 @@ Windows 설치 프로그램, 디스크 이미지에서 연 macOS 앱, Linux 압�
 
 ## 설치 프로그램 빌드와 사용
 
-운영 체제마다 `scripts/installer/` 아래에 선택 사항인 독립 설치 프로그램 스크립트가 있으며, 운영 체제에 기본으로 들어 있는 도구만 씁니다(NSIS, WiX, Inno Setup, `appimagetool`을 내려받지 않음). 이 스크립트는 이미 패키징된 앱 폴더를 받아서(`--app <dir>`, `--out <dir>`) 작업하며, `electron-packager`를 직접 실행하지는 않습니다.
+운영 체제마다 `scripts/installer/` 아래에 선택 사항인 독립 설치 프로그램 스크립트가 있으며, 운영 체제에 기본으로 들어 있는 도구만 씁니다(NSIS, WiX, Inno Setup, `appimagetool`을 다운로드하지 않음). 이 스크립트는 이미 패키징된 앱 폴더를 받아서(`--app <dir>`, `--out <dir>`) 작업하며, `electron-packager`를 직접 실행하지는 않습니다.
 
 - **Windows:** `npm run installer`는 `dist/Comedy Harness Setup <version>.exe`를 빌드합니다. 앱 아이콘과 버전을 가진 작은 설치 프로그램으로, Windows에 들어 있는 C# 컴파일러(.NET Framework 4)로 컴파일되고, 그 뒤에 패키징된 앱이 zip 하나로 붙어 있습니다. 열면 앱 아이콘이 있는 작은 창 뒤에서 앱을 임시 폴더에 풀고, 거기서 설치 창을 엽니다. 설치 창이 직접 앱을 `%LOCALAPPDATA%\Programs\Comedy Harness`에 넣고(`lib/setup/place.js`, 스크립트 없음, 관리자 확인 없음), 시작 메뉴 바로 가기(바탕 화면 바로 가기는 선택)와 **설치된 앱** 항목을 만듭니다. 기존 설치 위에서 더 새 설치 프로그램을 실행하면 그 자리에서 업데이트되고, 앱은 시작할 때마다 설치된 앱의 버전을 최신으로 유지합니다(**지금 업데이트** 후에도). 창 없이 또는 스크립트로 실행하려면: `"Comedy Harness Setup <version>.exe" /S`(이전에 설치한 곳, 없으면 기본 폴더)에 `/D=<dir>`와 `/DESKTOP` 또는 `/NODESKTOP`을 붙입니다. `/Q`도 됩니다. 창 없는 제거는 `"<dir>\Comedy Harness.exe" --uninstall --silent`입니다.
 - **macOS:** `npm run installer:mac`(macOS에서 실행)은 `hdiutil`로 `dist/Comedy Harness-<version>-x64.dmg`와 `dist/Comedy Harness-<version>-arm64.dmg`를 빌드하며, 여기에는 `Comedy Harness.app`과 `/Applications` 링크가 들어 있습니다. `.dmg`를 열고 앱을 응용 프로그램(Applications) 폴더로 끌어다 놓으세요. 앱과 디스크 이미지에는 앱 아이콘이 표시됩니다(`build/icon.icns`, `npm run icon`으로 만듦). 이전에는 Mac 앱에 Electron 아이콘이 있었습니다.
-- **Linux:** `npm run installer:linux`(Linux에서 실행)는 Debian/Ubuntu용 `.deb`(`dpkg-deb`: `/opt/comedy-harness/`에 설치, `ulimit`로 코어 덤프를 끈 `/usr/bin/comedy-harness` 런처, `.desktop` 항목, hicolor 아이콘, `chrome-sandbox`를 `root:4755`로 설정하는 `postinst` 스크립트)와 `install.sh` / `uninstall.sh`가 든 사용자별 `.tar.gz`(`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, 아이콘 — root 권한 불필요; Ubuntu 24.04 이상에서는 `install.sh`가 출력하는 `chrome-sandbox` 안내를 보세요)를 빌드합니다. `.tar.gz`에서는 **Comedy Harness Setup**을 두 번 클릭하면 터미널 없이 설치 창이 열립니다. `.deb`에는 AppStream 데이터(`/usr/share/metainfo`)가 들어 있어, 열리는 소프트웨어 설치 프로그램에 앱의 이름과 아이콘이 표시됩니다. AppImage는 `appimagetool`을 내려받아야 하므로 빌드하지 않습니다.
+- **Linux:** `npm run installer:linux`(Linux에서 실행)는 Debian/Ubuntu용 `.deb`(`dpkg-deb`: `/opt/comedy-harness/`에 설치, `ulimit`로 코어 덤프를 끈 `/usr/bin/comedy-harness` 런처, `.desktop` 항목, hicolor 아이콘, `chrome-sandbox`를 `root:4755`로 설정하는 `postinst` 스크립트)와 `install.sh` / `uninstall.sh`가 든 사용자별 `.tar.gz`(`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, 아이콘 — root 권한 불필요; Ubuntu 24.04 이상에서는 `install.sh`가 출력하는 `chrome-sandbox` 안내를 보세요)를 빌드합니다. `.tar.gz`에서는 **Comedy Harness Setup**을 두 번 클릭하면 터미널 없이 설치 창이 열립니다. `.deb`에는 AppStream 데이터(`/usr/share/metainfo`)가 들어 있어, 열리는 소프트웨어 설치 프로그램에 앱의 이름과 아이콘이 표시됩니다. AppImage는 `appimagetool`을 다운로드해야 하므로 빌드하지 않습니다.
 - **업데이트:** GitHub Releases에는 포터블 `.zip` 압축 파일(내장 자동 업데이트 기능이 우선 사용)과 위의 설치 프로그램이 `SHA256SUMS`와 함께 올라갑니다.
 
 <a id="moving-to-another-device"></a>
@@ -102,7 +102,7 @@ Windows 설치 프로그램, 디스크 이미지에서 연 macOS 앱, Linux 압�
 
 - `sessions/*.json`: 채팅마다 파일 하나(앱과 터미널 CLI의 채팅)
 - `checkpoints/<chat>/`: AI가 바꾸기 전 파일의 사본(되돌리기와 `/rewind`용)
-- `settings.json`: API 키를 포함한 설정(키는 이 컴퓨터에만 있으며 내 Windows 계정으로 암호화됩니다). 예전의 단일 DeepSeek 키는 새 키 목록으로 자동으로 옮겨집니다
+- `settings.json`: API 키를 포함한 설정(키는 이 PC에만 있으며 내 Windows 계정으로 암호화됩니다). 예전의 단일 DeepSeek 키는 새 키 목록으로 자동으로 옮겨집니다
 
 데스크톱 앱 창은 7778 포트가 사용 중이면 다른 포트에서 계속 작동합니다. 개발자 도구는 F12로 열고, Ctrl+R로 새로 고칩니다.
 

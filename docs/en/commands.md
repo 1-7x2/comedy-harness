@@ -66,10 +66,10 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/mode` | Switch mode, your own ones too: /mode &lt;name&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
 | `/plan` | Switch to Plan Mode | what to plan | ✓ | ✓ | ✓ |
 | `/agent` | Switch to Agent Mode | what to do | ✓ | ✓ | ✓ |
-| `/chat` | Switch to Chat Mode (no file/cmd tools) | your message | ✓ | ✓ | ✓ |
-| `/goal` | Autonomous multi-step Goal Mode (optional prompt) | the goal | ✓ | ✓ | ✓ |
-| `/boost` | High-rigor deep reasoning Boost Mode (optional prompt) | what to do | ✓ | ✓ | ✓ |
-| `/grill-me` | Interactive architecture/design interview to resolve decisions | the subject | ✓ | ✓ | ✓ |
+| `/chat` | Switch to Chat Mode (no file edits or commands) | your message | ✓ | ✓ | ✓ |
+| `/goal` | Switch to Goal Mode: it works step by step until the goal is done | the goal | ✓ | ✓ | ✓ |
+| `/boost` | Switch to Boost Mode: it plans first, thinks longer and checks its own work | what to do | ✓ | ✓ | ✓ |
+| `/grill-me` | Answer questions about your plan until every decision is made | the subject | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Thinking: /think off\|on\|low\|medium\|high | off, on, low, medium or high | ✓ | ✓ | ✓ |
 | `/fast` | Fast Mode: the fast model from Settings, or thinking off (again: back) |  | ✓ | ✓ | ✓ |
 | `/model` | Choose the model for this chat: /model &lt;name&gt; | a model’s name | ✓ | ✓ | ✓ |
@@ -93,7 +93,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/deep-research` | Research a question in depth: /deep-research topic | the question | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: inspect an app, file or page (no text: the REA tab) | an app, file or page | ✓ | ✓ |  |
 | `/ide` | Open this project in your editor or file manager |  | ✓ | ✓ |  |
-| `/doctor` | Setup check: tools, Git, GitHub and environments |  | ✓ | ✓ |  |
+| `/doctor` | Check your tools, Git, GitHub and environments |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Environments: folders, worktrees and remote machines | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Check every skill: what is wrong or worth knowing |  | ✓ | ✓ |  |
 
@@ -117,7 +117,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/folder` | Change the working folder | a folder | ✓ | ✓ |  |
 | `/add-dir` | Let this chat work in another folder too: /add-dir [path] | a folder | ✓ | ✓ |  |
 | `/attach` | Attach a file to your next message: /attach &lt;file&gt; (/attach clear takes them away) | a file |  | ✓ |  |
-| `/browser` | Open the browser pane, or go to an address | an address, or words to search for | ✓ |  |  |
+| `/browser` | Open the Browser tab, or go to an address | an address, or words to search for | ✓ |  |  |
 | `/fetch` | Read a web page: /fetch &lt;address&gt; | an address (required) |  | ✓ |  |
 | `/click` | Open a link of the page you read last: /click &lt;number or text&gt; | a number or text (required) |  | ✓ |  |
 | `/terminal` | Open a terminal in the working folder (Terms tab) |  | ✓ |  |  |
@@ -137,7 +137,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/note`, `/notes`, `/obsidian` | Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word | the topic | ✓ | ✓ | ✓ |
 | `/vault` | Choose your Obsidian vault (Settings → Obsidian) |  | ✓ | ✓ |  |
 | `/memory` | What is kept from one chat to the next: /memory [saved\|chats\|project\|history], or /memory add &lt;text&gt; | add, and what to remember | ✓ | ✓ |  |
-| `/learn` | Save reusable lessons or SKILL.md from this session | what to look at | ✓ | ✓ | ✓ |
+| `/learn` | Save lessons or a skill from this chat | what to look at | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
 

@@ -31,7 +31,7 @@ export function kindOf(n, text, kinds = readKinds()) {
   if (!first) return 'detail';
   if (first[0] !== first[0].toUpperCase()) return 'detail';
   if (/^[·{(,…]/.test(text) && !/^\{\d+\} \p{Lu}/u.test(text)) return 'detail';
-  return TALKS.test(text) || wordCount(text) > LABEL_WORDS ? 'talk' : 'label';
+  return TALKS.test(text.replace(/\s*\([^()]*\)/g, '') || text) || wordCount(text) > LABEL_WORDS ? 'talk' : 'label'; // (what is in brackets always talks)
 }
 
 // Words and signs written one way only, in English: [what is wrong, how to write it].
@@ -39,8 +39,11 @@ const ONE_WAY = [
   [/\p{L}'\p{L}|\p{L}'(?=\s|$)/u, 'the apostrophe ’'],
   [/\b(?:[Cc]ould|[Dd]id|[Dd]oes|[Dd]o|[Ii]s|[Aa]re|[Ww]as|[Ww]ere|[Hh]as|[Hh]ave|[Hh]ad|[Ww]ould|[Ss]hould|[Ww]ill) not\b|\b[Cc]annot\b/, 'the short form (couldn’t, didn’t, can’t)'],
   [/\b(?:colour|grey|favourite|behaviour|centre)/i, 'the American spelling (color, gray)'],
-  [/\bconversations?\b/i, '“chat”'],
+  [/\bconversations?\b/i, '“chat”'], [/\bthis computer\b/i, '“this PC”'], [/\bsub-?agents?\b/i, '“helper”'],
+  [/(?:n’t|\bno(?:t|body|thing)?)\b[^.]*\bany more\b(?! \p{L})/u, '“anymore” (the time; “any more” is an amount)'],
 ];
+// "1 file(s)": a text for one and a text for more instead (`many` in public/i18n.js picks the right one).
+const EITHER = /(?<!http)(?<=\p{L})[(（](?:e?s|e|e?n|er|x|nen|[аиыя]|ов)[)）]/u;
 // Names, and how they are written wrong. Where a person reads them, so not inside a command, an address or a file name.
 const NAMES = {
   Anthropic: 'anthropic', CodeGraph: 'codegraph|Codegraph|Code Graph', 'Comedy Agent': 'ComedyAgent|Comedyagent|comedyagent|Comedy agent|comedy agent', 'Comedy Harness': 'ComedyHarness|Comedy harness|comedy harness', DeepSeek: 'Deepseek|deepseek',
@@ -49,20 +52,98 @@ const NAMES = {
 };
 const WRONG_NAMES = Object.entries(NAMES).map(([name, wrong]) => [new RegExp(`(?<![\\p{L}\\p{N}_./@:\\\\-])(?:${wrong})(?![\\p{L}\\p{N}_/@:\\\\-]|\\.\\p{L})`, 'u'), name]);
 export const wrongName = (text) => WRONG_NAMES.find(([re]) => re.test(text.replace(/`[^`]*`/g, '')))?.[1] || '';
+// One word for one thing in the other languages as well: [another word for it, the one that language uses, and in the English what
+// makes the other one right after all]. In Spanish, "borrar" is Clear and "eliminar" is Delete.
+const SKILL = '(?<![./@])skills?(?![\\p{L}:./])'; const THEIRS = /Installed apps|from Applications/; // (pages of Windows and macOS)
+const TYPED = /issues, actions, repos|issues\|actions|Repository permissions/; const GIT_MERGE = /git merge|merge or rebase/; // (what to type, and GitHub's own page)
+const ONE_WORD = {
+  // (the keys too: public/keys.js draws them with the same words)
+  de: [['Ctrl(?!\\p{L})', 'Strg'], ['Shift(?!\\p{L})', 'Umschalt'], ['Eingabetaste', 'Enter'], [SKILL, 'Fähigkeit'], ['(?<![./@<-])tools?(?![\\p{L}:./>])', 'Werkzeug'], ['bildschirmfoto', 'Screenshot'], ['tresor', 'Vault'], ['language[ -]?server', 'Sprachserver'], ['(?<!-)checks?(?!\\p{L})', 'Prüfung']],
+  es: [['Mayús(?!\\p{L})', 'Shift'], ['Intro(?!\\p{L})', 'Enter'], ['añad', 'agregar'], ['borr(?!ador)', 'eliminar', /\bclear/i], ['claves? API', 'clave de API'], ['ajustes', 'configuración', /adjust/i], ['aplicaci', 'app', THEIRS], ['apag|encend', 'activar, desactivar', /\bPC on\b/], ['videos?(?!\\p{L})', 'vídeo'], [SKILL, 'habilidad'],
+    ['presion', 'pulsar'], ['por defecto', 'de forma predeterminada'], ['costes?(?!\\p{L})', 'costo'], ['issues?(?!\\p{L})', 'incidencia', TYPED], ['vigil', 'seguir']],
+  fr: [['Enter(?!\\p{L})', 'Entrée'], ['Esc(?!\\p{L})', 'Échap'], ['Shift(?!\\p{L})', 'Maj'], ['réglage', 'paramètre'], ['clés? d’API', 'clé API'], ['applis?(?!\\p{L})', 'application'], [SKILL, 'compétence'], ['issues?(?!\\p{L})', 'ticket', TYPED], ['surveill', 'suivre'], ['étiquet', 'tag', /label/i], ['utilisateur du sandbox', 'bac à sable']],
+  id: [['ingatan', 'memori'], ['berkas', 'file'], ['(?<![./])branch(?!\\p{L})', 'cabang'], ['restart', 'mulai ulang'], ['(?:di)?nonaktif', 'mati'], [SKILL, 'keahlian'], ['otomasi', 'otomatisasi'],
+    ['issues?(?!\\p{L})', 'isu', TYPED], ['alur kerja', 'workflow'], ['galat', 'kesalahan, bug'], ['daring|luring', 'online, offline'], ['(?:meny|s)aring', 'filter'], ['aksi(?!\\p{L})', 'tindakan'], ['penghapus instalasi', 'pencopot pemasangan'], ['(?:di-)?merge(?!\\p{L})', 'gabung', GIT_MERGE]],
+  ja: [['記憶', 'メモリー', /rememb/i], ['自動化', 'オートメーション'], ['索引', 'インデックス'], ['目標', 'ゴール'], ['issues?(?![a-z])', 'イシュー', TYPED]],
+  ko: [['그림|사진', '이미지', /photo|portrait/i], ['제공자|공급자', '제공업체'], ['아티팩트', '결과물'], ['비디오', '동영상'], ['내려받', '다운로드'], ['색인', '인덱싱'], ['라벨', '레이블'], ['리뷰', '검토'], ['일시 ?중지', '일시 정지']],
+  pt: [['apag', 'excluir'], ['busc(?:ar|ando|as?)(?!\\p{L})', 'pesquisar', /fetch|review|audit|facts/i], ['aplicativ', 'app', THEIRS], ['desativ', 'desligar'], [SKILL, 'habilidade'],
+    ['issues?(?!\\p{L})', 'problema', TYPED], ['embutid', 'integrado'], ['(?:às?|(?:[dn]|pel)?as?|uma|novas?|outras?|n?est?s?as?|própria|sua|minha|nenhuma|todas) branch', 'o branch'], ['merge(?!\\p{L})', 'mesclar', GIT_MERGE], ['monitora', 'acompanhar']],
+  ru: [['поставщик', 'провайдер'], ['ключ\\p{L}* API', 'API-ключ'], ['скриншот', 'снимок экрана'], ['отключ', 'выключить', /disconnect|for good/i], ['промпт', 'запрос'], ['учётн\\p{L}* запис', 'аккаунт', /sandbox|only your account can read/i]],
+  'zh-CN': [['服务商|提供方', '提供商'], ['账户|帐户', '账号', /windows/i], ['智能体', '代理'], ['工件|作品', '产物'], ['沙盒', '沙箱'], ['与密钥', '和密钥']],
+};
+export const otherWord = (text, lang, en = '') => (ONE_WORD[lang] || []).find(([other, , fits]) => !fits?.test(en) && new RegExp(/^(?:ja|ko|zh)/.test(lang) ? other : `(?<![\\p{L}\\p{N}_])(?:${other})`, 'iu').test(text.replace(/`[^`]*`/g, '')))?.[1] || '';
+// A word in capitals that the English doesn't have: it shouts, or it is an abbreviation nobody knows.
+const SHORT_FORMS = new Set(['WLAN', 'IBAN', 'ZIP', 'MOD']);
+export const shouted = (text, en = '') => (text.replace(/`[^`]*`/g, '').match(/(?<![\p{L}\p{N}_$./{-])\p{Lu}{3,}(?![\p{L}\p{N}_./])/gu) || []).find((w) => !SHORT_FORMS.has(w) && !en.includes(w)) || '';
 // How each language speaks to the person who reads: one way, everywhere. [the other way, the one to use].
 const ADDRESS = {
-  de: [/(?<=\p{Ll}[,;]? )(?:Sie|Ihnen|Ihr(?:e[mnrs]?)?)(?!\p{L})/u, 'du, dein'], es: [/(?<!\p{L})(?:usted|ustedes)(?!\p{L})/iu, 'tú, tu'], fr: [/(?<![\p{L}’-])(?:tu|toi|te|tes)(?![\p{L}’])|(?<!\p{L})t’\p{L}/iu, 'vous, votre'],
+  de: [/(?<=\p{Ll}[,;]? )(?:Sie|Ihnen|Ihr(?:e[mnrs]?)?)(?!\p{L})/u, 'du, dein'], es: [/(?<!\p{L})(?:usted|ustedes)(?!\p{L})/iu, 'tú, tu'], fr: [/(?<![\p{L}’-])(?:tu|toi|te|tes)(?![\p{L}’])|(?<!\p{L})t’\p{L}|(?<!\p{L})(?!(?:re)?faites-|dites-)\p{L}+(?:es?|s)-(?:le|la|les|en|y|moi)(?!\p{L})|(?:^|[.!?:;]\s)(?:Définis|Choisis|Saisis|Remplis|Écris|Lis|Mets|Fais|Dis|Réponds|Attends|Prends|Reviens|Résous)(?!\p{L})/iu, 'vous, votre'],
   id: [/(?<!\p{L})Anda(?!\p{L})/u, 'kamu, -mu'], ko: [/(?:(?![세까나가])[가-힣]요)(?=[.!]|\s*$|\s*[·(:,)])/u, 'the formal ending (-습니다)'], pt: [/(?<!\p{L})(?:tu|teu|tua|teus|tuas)(?!\p{L})/iu, 'você, seu'],
   ru: [/(?<!\p{L})(?:ты|тебя|тебе|тобой|тво\p{L}{1,3})(?!\p{L})/iu, 'вы, ваш'], 'zh-CN': [/您/, '你'],
 };
-const KO_NOUNS = /(?:필|중|주|수)요/g; // "필요" (need), "중요" (important): they end like the casual form
+const KO_NOUNS = /(?:필|중|주|수)요|아니요/g; // "필요" (need), "중요" (important), "아니요" (no): they end like the casual form
 export const otherAddress = (text, lang, kind) => { const a = ADDRESS[lang]; return a && !(lang === 'de' && kind === 'label') && a[0].test(lang === 'ko' ? text.replace(KO_NOUNS, '') : text) ? a[1] : ''; };
+// Russian: "нажми" where the app says "нажмите" everywhere else. polite: the verbs of all its texts, as they are without -те.
+export const politeVerbs = (texts) => new Set([...texts].flatMap((t) => [...t.matchAll(/(?<!\p{L})(\p{L}+[ийь])те(?:сь)?(?!\p{L})/giu)].map((m) => m[1].toLowerCase())));
+export const familiar = (text, polite) => (text.match(/\p{L}+/gu) || []).find((w) => polite.has(w.toLowerCase())) || '';
 // A short note about a state or a result ("No chats yet", "Thread resolved") has no full stop.
 export const isNote = (text) => /^(?:No|Nothing|Couldn’t|Not)\b[^.?!:]*\.$/.test(text) && !/^(?:No|Nothing)\b.*\b(?:is|are|was|were|has|could|can)\b/.test(text) && wordCount(text) <= LABEL_WORDS;
 // Short times have no space ("5m", "5mnt"); a size does ("10 MB").
 const UNITS = { en: 's|ms|m|h|d|w|mo|y|min|sec', id: 'dtk|md|mnt|j|hr|mgg|bln|thn', de: 'ms|Sek|Min|Std|Tg', es: 'seg|s|ms|min|h', fr: 'sec|s|ms|min|h', pt: 'seg|s|ms|min|h', ru: 'с|мс|мин|ч', ja: '秒|分|ms', ko: '초|분|ms', 'zh-CN': '秒|分钟|毫秒' };
-const spacedUnit = (lang) => new RegExp(`\\{\\d+\\}[ \\u00a0\\u202f](?:${UNITS[lang] || UNITS.en})(?![\\p{L}’'])`, 'u');
+const spacedUnit = (lang) => new RegExp(`\\{(\\d+)\\}[ \\u00a0\\u202f](${UNITS[lang] || UNITS.en})(?![\\p{L}’'])`, 'gu');
+// ("с" in Russian is a second, and also "with" and "from": a time only where the English has one)
+export const spacedTime = (text, lang, en = '') => (en && /^(?:ja|zh)/.test(lang) ? false : [...text.matchAll(spacedUnit(lang))].some(([, n, unit]) => unit !== 'с' || new RegExp(`\\{${n}(?::t)?\\} ?s(?:ec(?:ond)?s?)?(?!\\p{L})`, 'u').test(en)));
+// Japanese and Chinese have one word for "5m" and "5 minutes", so the English says which it is: no space where it is short, one
+// where it is written out. Gives what is wrong, or ''.
+export function timeSpace(text, lang, en) {
+  for (const [, n, gap] of /^(?:ja|zh)/.test(lang) ? text.matchAll(/\{(\d+)\}( ?)(?:毫秒|秒|分钟|分(?!の)|小时|時間)/gu) : []) {
+    const [, unit = ''] = new RegExp(`\\{${n}(?::t)?\\} ?(\\p{L}+)`, 'u').exec(en) || [];
+    if (gap && /^(?:s|ms|m|h|min|sec)$/.test(unit)) return 'no space between a number and a short time';
+    if (!gap && /^(?:second|minute|hour)s?$/.test(unit)) return 'a space between the number and a time that is written out in English';
+  }
+  return '';
+}
+// "60MB", "{0}MB": a size keeps its space in every language.
+export const gluedSize = (text) => (text.replace(/`[^`]*`/g, '').match(/(?:\d|\{\d+\})(?:[KMGT]B|[KMG]o|[КМГ]Б)(?![A-Za-zА-я])/u) || [''])[0];
+// "Dateiänderungen Rückgängig Machen (rewind)": a word in brackets that is still English in every language was forgotten.
+const AS_IT_IS = new Set(['cron', 'localhost', 'strata', 'libsecret', 'user']); // names, and what is typed
+export const leftInBrackets = (en, texts) => (texts.length ? [...en.matchAll(/\(([a-z]{3,}(?: [a-z]+)*)\)/g)].map((m) => m[1]) : []).find((w) => !AS_IT_IS.has(w) && texts.every((x) => new RegExp(`[(（]${w}[)）]`).test(x))) || '';
+// "{0}с origin": the space between {0} and the next word is gone, though the English has one. A time is written like that ("{0}ч").
+export function gluedSlot(text, lang, en = '') {
+  if (/^(?:ja|ko|zh)/.test(lang)) return '';
+  for (const [all, before, n, after] of text.matchAll(/(\p{L}?)\{(\d+)\}(\p{L}*)/gu)) {
+    const [, left, right] = new RegExp(`(.?)\\{${n}(?::t)?\\}(.{0,9})`, 'u').exec(en) || ['', '', ''];
+    if ((after && /^ \p{L}/u.test(right) && !/^ (?:ms|sec|min|h|day|week|month|year)/.test(right)) || (before && left === ' ')) return all;
+  }
+  return '';
+}
 const STOP = /[.。]$/;
+
+// The signs a language writes with: its own quote marks, full-width ones in Chinese and Japanese, and in Korean a bracket right
+// behind the word. Gives the text as it should be. Code in `…`, TODO(user), provider:model and JSON stay as they are typed.
+const QUOTES = { de: ['„', '“'], es: ['“', '”'], fr: ['« ', ' »'], id: ['“', '”'], ja: ['「', '」'], ko: ['“', '”'], pt: ['“', '”'], ru: ['«', '»'], 'zh-CN': ['“', '”'] };
+const OWN = '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー'; const END = `${OWN}）」”}\uE000`;
+const re = (s) => new RegExp(s, 'gu');
+// "この PCで": Japanese and Chinese keep a space between their own letters and Latin ones ("この PC で"). Gives the two letters.
+export const gluedLatin = (text, lang) => (/^(?:ja|zh)/.test(lang) ? (text.replace(/`[^`]*`|\\n/g, ' ').match(new RegExp(`[A-Za-z][${OWN}]|[${OWN}][A-Za-z]`, 'u')) || [''])[0] : '');
+const WIDE = [ // [half-width, how it is written] in Chinese and Japanese
+  [re(`(?: |(?<![A-Za-z0-9_.*/\\]]))\\((?=[^()]*[\\p{L}\\p{N}{%@←→\uE000])([^()]*(?:\\([^()]*\\)[^()]*)*)\\) ?(?=(\\S?))`), (all, inside, next) => `（${inside}）${/ $/.test(all) && /[·—–→|/+&]/.test(next) ? ' ' : ''}`],
+  [re(`(?<=[${END}]) ?: (?=\\S)|(?<=[${END}]) ?:$|(?<=[A-Za-z0-9]): (?=[${OWN}「“（{])|(?<=[${OWN}]):(?=\\\\n|\\*\\*|[{「“])`), '：'],
+  [re(`(?<=[${END}])\\?(?: (?=[${OWN}]))?`), '？'], [re(`(?<=[${END}])!`), '！'],
+];
+export function ownSigns(text, lang, en = '') {
+  const [open, close] = QUOTES[lang] || []; if (!open) return text;
+  const code = []; let s = text.replace(/`[^`]*`/g, (c) => `\uE000${code.push(c) - 1}\uE001`);
+  if (!en.includes('"')) s = s.replace(/"([^"]*)"/g, `${open}$1${close}`);
+  if (lang === 'es') s = s.replace(/«\s*([^«»]*?)\s*»/g, '“$1”');
+  if (lang === 'ko') s = s.replace(/(?<=[\p{L}\p{N}}”%)\uE001]) \((?=[^()]*[\p{L}\p{N}{%@←→\uE000])/gu, '(');
+  if (/^(?:ja|zh)/.test(lang)) {
+    if (!en.includes('"')) for (const [half, wide] of WIDE) s = s.replace(half, wide);
+    const [comma, gaps] = lang === 'ja' ? ['、', '「」'] : ['，', '“”'];
+    s = s.replace(re(`(?<=[${OWN}）」”}]), ?(?=[${OWN}{「“])`), comma).replace(re(`(?<=[${OWN}]) (?=${gaps[0]})|(?<=${gaps[1]}) (?=[${OWN}])`), '');
+  }
+  return s.replace(/\uE000(\d+)\uE001/g, (all, i) => code[i]);
+}
 
 // Without what somebody else wrote: code, bold, quotes, {0}, a path or an address.
 const ownWords = (s) => s.replace(/`[^`]*`|\*\*[^*]*\*\*|“[^”]*”|„[^“]*“|«[^»]*»/g, ' _ ').replace(/\{\d+(?::t)?\}|\S*[_=/\\]\S*/g, ' _ ');
@@ -125,8 +206,10 @@ export function tabNames(en, texts) {
 
 // Every problem, as { lang, n, text, want, why }.
 export function problems(codes) {
-  const kinds = readKinds(); const en = readTexts('en'); const out = []; const typed = readLine('typed'); const free = readLine('free');
+  const kinds = readKinds(); const en = readTexts('en'); const out = []; const typed = readLine('typed'); const free = readLine('free'); const theirs = readLine('theirs');
   const add = (lang, n, text, why, want = '') => out.push({ lang, n, text, why, want });
+  const all = codes.map((code) => readTexts(code));
+  const polite = codes.includes('ru') ? politeVerbs(readTexts('ru').values()) : new Set();
   const labels = new Set([...en].filter(([n, s]) => kindOf(n, s, kinds) === 'label').map(([, s]) => s.replace(/\s*\([^)]*\)$|…$/g, '')));
   for (const n of [...kinds.keys(), ...typed, ...free, ...readLine('theirs')]) if (!en.has(n)) add('en', n, '', 'kinds.tsv names a text that is not in en.txt');
   for (const [n, s] of en) {
@@ -135,8 +218,11 @@ export function problems(codes) {
     for (const [re, want] of ONE_WAY) if (re.test(s.replace(/`[^`]*`/g, ''))) add('en', n, s, `write ${want}`);
     if (!typed.has(n) && wrongName(s)) add('en', n, s, `a name is written as its owner writes it; a text that shows what to type goes on a typed line of kinds.tsv`, wrongName(s));
     if (isNote(s)) add('en', n, s, 'a short note has no full stop', s.slice(0, -1));
-    if (spacedUnit('en').test(s)) add('en', n, s, 'no space between a number and a short time');
-    for (const m of s.matchAll(/(?:Settings|Customizations) → ([^→().,;:]+)/g)) {
+    if (spacedTime(s, 'en')) add('en', n, s, 'no space between a number and a short time');
+    if (EITHER.test(s)) add('en', n, s, 'one text for 1 and one for more, not “(s)”');
+    if (gluedSize(s)) add('en', n, s, `a size keeps its space: ${gluedSize(s)}`);
+    const left = typed.has(n) ? '' : leftInBrackets(s, all.map((t) => t.get(n)).filter(Boolean)); if (left) add('en', n, s, `“(${left})” is still English in every language: translate it, or leave it out`);
+    for (const m of theirs.has(n) ? [] : s.matchAll(/(?:Settings|Customizations) → ([^→().,;:]+)/g)) {
       const name = m[1].trim(); if (![...labels].some((l) => name === l || name.startsWith(`${l} `) || name.startsWith(`${l}”`))) add('en', n, s, `“${name}” is not written as on its button`);
     }
   }
@@ -148,10 +234,17 @@ export function problems(codes) {
     const kind = kindOf(n, s, kinds); if (kind === 'name') continue;
     if (kind === 'label' && tr !== titleCase(tr, code)) add(code, n, tr, 'a label is written like the English one, every word with a capital', titleCase(tr, code));
     if (STOP.test(tr) && !s.includes('.') && kind !== 'detail' && !/\p{L}\.$/u.test(s) && !/(?:^|\s)\p{L}{1,4}\.$/u.test(tr)) add(code, n, tr, 'the English has no full stop');
-    if (spacedUnit(code).test(tr)) add(code, n, tr, 'no space between a number and a short time');
+    if (spacedTime(tr, code, s) || timeSpace(tr, code, s)) add(code, n, tr, timeSpace(tr, code, s) || 'no space between a number and a short time');
+    if (gluedSize(tr)) add(code, n, tr, `a size keeps its space: ${gluedSize(tr)}`);
+    if (gluedSlot(tr, code, s) || gluedLatin(tr, code)) add(code, n, tr, `a space is missing at ${gluedSlot(tr, code, s) || gluedLatin(tr, code)}`);
     if (!typed.has(n) && wrongName(tr)) add(code, n, tr, 'a name is written as its owner writes it', wrongName(tr));
+    if (code === 'ru' && !free.has(n) && familiar(tr, polite)) add(code, n, tr, `speak to the reader one way: ${familiar(tr, polite)}те (what you say to the AI goes on a free line of kinds.tsv)`);
     if (!free.has(n) && otherAddress(tr, code, kind)) add(code, n, tr, `speak to the reader one way: ${otherAddress(tr, code, kind)} (a joke or what you say to the AI goes on a free line of kinds.tsv)`);
     if (/\p{L}'\p{L}/u.test(tr.replace(/`[^`]*`/g, ''))) add(code, n, tr, 'write the apostrophe ’');
+    if (EITHER.test(tr)) add(code, n, tr, 'one text for 1 and one for more, not “(s)”');
+    if (ownSigns(tr, code, s) !== tr) add(code, n, tr, 'write it with the signs of this language', ownSigns(tr, code, s));
+    if (otherWord(tr, code, s)) add(code, n, tr, `one word for one thing: this language says “${otherWord(tr, code, s)}”`);
+    if (kind !== 'label' && shouted(tr, s)) add(code, n, tr, `“${shouted(tr, s)}” is in capitals, and the English has no such word`);
   }
   return out;
 }

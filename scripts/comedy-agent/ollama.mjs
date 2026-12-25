@@ -129,13 +129,19 @@ async function fetchJson(url, { method = 'GET', body, headers = {}, timeoutMs = 
   }
 }
 
+// Why a server gave no answer, for a person ("fetch failed" says nothing).
+function whyNot(err) {
+  if ((err?.cause?.code || err?.code) === 'ECONNREFUSED') return 'nothing answers there';
+  return /Timeout|Abort/.test(err?.name || '') || /timed? ?out|aborted/i.test(err?.message || '') ? 'it took too long' : err?.message || String(err);
+}
+
 export async function checkHealth(baseUrl = DEFAULT_OLLAMA_URL, { timeoutMs = 4000, fetchImpl = fetch } = {}) {
   const clean = normalizeOllamaUrl(baseUrl);
   try {
     const data = await fetchJson(`${clean}/api/version`, { timeoutMs, fetchImpl });
     return { ok: true, version: String(data?.version || ''), baseUrl: clean, error: '' };
   } catch (err) {
-    return { ok: false, version: '', baseUrl: clean, error: err?.message || String(err) };
+    return { ok: false, version: '', baseUrl: clean, error: whyNot(err) };
   }
 }
 

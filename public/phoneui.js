@@ -1,5 +1,6 @@
 // Waiting for an OK, here or on the phone, and the phone’s part of Settings, moved out of public/app.js.
 import { t as T } from '/i18n.js';
+import { MUST_ASK_TEXT } from '/askcards.js';
 import { askSpecs } from '/turnend.js';
 
 export function createPhoneUi({
@@ -38,7 +39,7 @@ export function createPhoneUi({
   function phoneSummary(tc) {
     const a = tc.args || {};
     const main = a.command ?? a.path ?? a.url ?? a.query ?? a.text ?? '';
-    return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 500) + (tc.mustAskNote ? `\n${tc.mustAskNote}` : '');
+    return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 500) + (tc.mustAsk ? `\n${[tc.mustAskLabel, T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form)].filter(Boolean).join(' · ')}` : '');
   }
   // Settings → Permissions → Approve from Your Phone: on at once (it opens the page's port), with the QR code, the code,
   // and the paired phones.

@@ -528,8 +528,8 @@ export async function wakeStrata(conf = {}, {
     return {
       ok: false,
       error: cli
-        ? `No saved Strata profile serves ${where}. Save a profile in Strata first.`
-        : `Strata CLI was not found on this PC${platform === 'win32' ? ` and Scheduled Task "${task}" is not installed` : ''}.`,
+        ? `No saved Strata profile serves ${where}. Save one in Strata, then pick the model again.`
+        : 'Strata’s command line (strata) isn’t on this PC.',
     };
   } catch (e) {
     return { ok: false, error: `Strata couldn’t be started: ${String(e?.stderr || e?.message || e).trim().slice(0, 300)}` };
@@ -577,7 +577,7 @@ export async function prepareStrataStart(conf, {
     exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { timeout: 60000 });
     return { ok: true, profile, task, script, atLogon };
   } catch (e) {
-    return { ok: false, profile, error: `The Scheduled Task “${task}” couldn’t be made (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}). Reviews by the runner service can't start Strata; start it yourself before a review.` };
+    return { ok: false, profile, error: `The Scheduled Task “${task}” couldn’t be made (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}). Reviews by the runner service can’t start Strata: start it yourself before a review.` };
   }
 }
 

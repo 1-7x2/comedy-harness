@@ -15,9 +15,9 @@
 
 # 環境、Git と GitHub
 
-チャットがどこで作業するか（この PC、Git ワークツリー、SSH、WSL）と、Git と GitHub のツールです：ブランチ、プルリクエスト、イシュー、Actions、PR 監視。
+チャットがどこで作業するか（この PC、Git ワークツリー、SSH、WSL）と、Git と GitHub のツールです：ブランチ、プルリクエスト、イシュー、アクション、PR 監視。
 
-**このページの内容：** [環境：ローカル、Git Worktree、SSH、WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git と GitHub：ブランチ、プルリクエスト、イシュー、Actions、PR 監視](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 専用のブランチ、テスト、プルリクエスト](#the-ais-own-branch-tests-and-pull-requests)
+**このページの内容：** [環境：ローカル、Git Worktree、SSH、WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git と GitHub：ブランチ、プルリクエスト、イシュー、アクション、PR 監視](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 専用のブランチ、テスト、プルリクエスト](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -26,7 +26,7 @@
 AI が作業する名前付きの場所で、それぞれに専用の変数とセットアップスクリプトがあります（`lib/environments.js`、`lib/wsl.js`）。`settings.json` に保存されます。
 
 - **4 つの種類。** **ローカル**（この PC のフォルダー）、**Git Worktree**（Git リポジトリ。ベースブランチと、ブランチのプレフィックス（既定は `comedy/`）付き）、**SSH**（ホスト、ユーザー、ポート、鍵ファイル、リモートのフォルダー。SSH フォルダーと同じで、`ssh://user@host/path`）、そして **WSL**（ディストリビューションと Linux のフォルダー：`wsl://<distro>/path`）。WSL のフォルダーでは、`list_dir`、`read_file`、`write_file`、`edit_file`、`multi_edit`、`search_files`、`run_command` が、`wsl.exe` を通じてディストリビューション内で実行されます。そのほかのツールには、Windows のフォルダーが必要です。
-- **自動で見つかります。** `discover` は、`~/.ssh/config`（とそれが `Include` するファイル。読み取りのみで、変更はしません）のホストエイリアス、インストールされている WSL ディストリビューション（`wsl --list --verbose`）、そしてフォルダーの Git ブランチ、デフォルトブランチ、リモートを一覧します。
+- **自動で見つかります。** `discover` は、`~/.ssh/config`（とそれが `Include` するファイル。読み取りのみで、変更はしません）のホストエイリアス、インストールされている WSL ディストリビューション（`wsl --list --verbose`。Docker Desktop と Rancher Desktop 専用のものは除きます）、そしてフォルダーの Git ブランチ、デフォルトブランチ、リモートを一覧します。
 - **変数。** 環境の `KEY=value` のペアは、チャットのフォルダーがその環境のフォルダーであるときに、一緒に渡されます：この PC での `run_command`、WSL と SSH 経由（そこでは各コマンドの前の `export` 行として）、プレビューサーバー、そしてそのセットアップスクリプトに。名前には、文字、数字、`_` が使えます。Sandbox のコマンドには、決して渡されません。
 - **セットアップスクリプト。** 各環境にひとつ持たせることができます。環境内（Windows では PowerShell、SSH と WSL ではシェル）で実行され、5 分で停止します。なければ、フォルダー内の `.comedy/setup.ps1`、`.comedy/setup.cmd`、`.comedy/setup.sh` が使われます。
 - **テスト**は、準備ができているかを確認します：フォルダーが存在する（ワークツリーの場合は、少なくとも 1 つのコミットがあるリポジトリ）、または SSH や WSL で `uname` と `pwd` が応答する。
@@ -35,16 +35,16 @@ AI が作業する名前付きの場所で、それぞれに専用の変数と�
 - **追加フォルダー。** `add_dir` を指定した `manage_environment` は、**＋ → フォルダーを追加**と同じように、チャットにフォルダーを追加します：AI は、毎回確認せずにそれを読めます（書き込みは引き続き確認が入ります）。
 - **ひとつの環境に、さらに多くのフォルダーを。** ローカルまたは Git Worktree の環境は、メインのフォルダーのほかに、最大 20 のフォルダーを保持できます（編集時の**ほかのフォルダー → フォルダーを追加**、または `manage_environment` の `folders`）。**ここで使う**は、それらすべてを、**＋ → フォルダーを追加**と同じようにチャットに追加します。
 - **ピン留め。** 環境のカードの**ピン留め**は、それを環境リスト（と `manage_environment list`）の一番上に、ピンの印付きで固定します。編集してもピン留めは保たれ、**ピン留めを外す**で外れます。
-- **アプリでは：**サイドバーの**環境**ボタン、入力欄の**環境**チップ（チャットの環境と、追加フォルダーの `+n` を表示します）、フォルダーメニュー、チェックアウトメニュー、タイトルメニュー（チャットのタイトルかフォルダーチップを右クリック）の**環境…**、または `/env`。**ここで使う**は、ひとつをチャットに適用します：そのフォルダーがチャットの作業フォルダーになり、Git Worktree の環境は Git Worktree のチェックアウトモードを設定し（ほかは Local Checkout）、「設定と同じ」以外の既定の権限は、チャットの権限になります。
+- **アプリでは：**サイドバーの**環境**ボタン、入力欄の**環境**チップ（チャットの環境と、追加フォルダーの `+n` を表示します）、フォルダーメニュー、チェックアウトメニュー、タイトルメニュー（チャットのタイトルかフォルダーチップを右クリック）の**環境…**、または `/env`。**ここで使う**は、ひとつをチャットに適用します：そのフォルダーがチャットの作業フォルダーになり、Git Worktree の環境は Git Worktree のチェックアウトモードを設定し（ほかはローカルチェックアウト）、「設定と同じ」以外の既定の権限は、チャットの権限になります。
 - **ほかには：**AI に頼むこと（「~/app に Ubuntu の WSL 環境を追加して」）もできます。AI は `manage_environment`（`list`、`get`、`discover`、`create`、`update`、`delete`、`test`、`run_setup`、`set_default`、`add_dir`）を使います。ターミナル CLI：`comedy env` は一覧を表示し、`comedy env discover`、`comedy env test <name or id>`、そして REPL の `/env`（`/env discover`）があります。
 
 <a id="git-and-github-branches-pull-requests-issues-actions-and-pr-watch"></a>
 
-## Git と GitHub：ブランチ、プルリクエスト、イシュー、Actions、PR 監視
+## Git と GitHub：ブランチ、プルリクエスト、イシュー、アクション、PR 監視
 
 ファイルペインの Git ボックスと GitHub ウィンドウです（`public/gitpane.js`、`lib/git.js`、`lib/github.js`、`lib/prwatch.js`）。GitHub を変更するもの、プッシュ、作業を捨てるものは、先に確認します。
 
-- **既定では GitHub CLI（`gh`）。設定で任意。** 既定では（**設定 → モデルとキー**の `Use GitHub CLI (gh) by default`）、Comedy Harness は、GitHub ツール（`gh auth token`。メモリー内に保持され、ページに公開されることはありません）と、GitHub の HTTPS の `git push` / `git pull` / `git clone`（`gh auth git-credential` 経由。AI が `run_command` で実行したコマンドも含む）を、GitHub CLI を通じて認証します。シェルの再起動前でも、Windows の標準のインストールフォルダーにある `gh` を検出します。`gh` がまだインストールされていない、またはサインインしていない場合、Comedy Harness は、コピーできる、OS ごとのセットアップのチュートリアルを表示します（Windows では：`winget install --id GitHub.cli`、`& "C:\Program Files\GitHub CLI\gh.exe" auth login`、`auth setup-git`、`auth status`）。GitHub CLI は任意です：**設定 → モデルとキー**か GitHub ウィンドウでオフにすると、代わりに、パーソナルアクセストークン（この PC に封印されます）、`GITHUB_TOKEN` / `GH_TOKEN`、または Git 自身の認証情報が使われます。
+- **既定では GitHub CLI（`gh`）。設定で任意。** 既定では（**設定 → モデルとキー**の **既定で GitHub CLI（gh）を使用する**）、Comedy Harness は、GitHub ツール（`gh auth token`。メモリー内に保持され、ページに公開されることはありません）と、GitHub の HTTPS の `git push` / `git pull` / `git clone`（`gh auth git-credential` 経由。AI が `run_command` で実行したコマンドも含む）を、GitHub CLI を通じて認証します。シェルの再起動前でも、Windows の標準のインストールフォルダーにある `gh` を検出します。`gh` がまだインストールされていない、またはサインインしていない場合、Comedy Harness は、コピーできる、OS ごとのセットアップのチュートリアルを表示します（Windows では：`winget install --id GitHub.cli`、`& "C:\Program Files\GitHub CLI\gh.exe" auth login`、`auth setup-git`、`auth status`）。GitHub CLI は任意です：**設定 → モデルとキー**か GitHub ウィンドウでオフにすると、代わりに、パーソナルアクセストークン（この PC に封印されます）、`GITHUB_TOKEN` / `GH_TOKEN`、または Git 自身の認証情報が使われます。
 - **ブランチ。** ブランチ切り替えは、切り替え（`origin` にしかないブランチは、それを追跡するようにチェックアウトされます）、作成、削除（マージされていない作業の強制削除は、再び確認します）、そして `origin` の最新のデフォルトブランチを現在のブランチにマージします。
 - 2 つのリストの横に **すべてステージ** と **すべてステージ解除** があり（マージ競合中のファイルは含まれません）、メッセージ欄で Ctrl+Enter を押すとコミットします。Git の作業中はボタンが待つので、もう一度クリックしても二重にコミットされません。
 - **スタッシュ**：保存（未追跡のファイルも）、ファイルごとの中身の確認、**適用**（変更を復元してスタッシュは残す）、pop、drop。メッセージ欄のブランチメニューには検索と **すべてのブランチ…** があります。

@@ -3,7 +3,7 @@
     "message": "Permite que o Comedy Harness leia e aja nas abas deste navegador quando você permitir no app."
   },
   "connected": {
-    "message": "Conectado ao Comedy Harness."
+    "message": "Conectado ao Comedy Harness"
   },
   "notConnected": {
     "message": "Não conectado. No Comedy Harness, abra Configurações → Seu Navegador…, clique em Configurar e reinicie este navegador."

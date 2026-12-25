@@ -43,7 +43,7 @@ Perintah ini mengunduh setup dari rilis terbaru, memeriksanya dengan SHA-256-nya
 
 **Aplikasi desktop:** buka **Comedy Harness** dari menu Start atau desktop (Windows), dari Applications (macOS), atau dari daftar aplikasimu (Linux). Zip portabel tidak perlu penyiapan: ekstrak di mana saja, atau ke USB stick, lalu buka `Comedy Harness.exe` di dalamnya.
 
-**Versi browser:** ketik `comedy serve` di terminal lalu buka http://127.0.0.1:7777. Versi ini bekerja dengan obrolan dan pengaturan yang sama seperti aplikasi.
+**Versi browser:** ketik `comedy serve` di terminal lalu buka http://127.0.0.1:7777. Versi ini bekerja dengan obrolan dan pengaturan yang sama seperti aplikasi. Kalau Windows menahan port itu, versi ini memakai port yang bebas, dan terminal menampilkan alamatnya.
 
 **CLI terminal (bawaan):** klik tombol `>_` di bagian bawah bilah samping atau ketik `/cli` untuk membukanya di jendelanya sendiri, dengan obrolan dan pengaturan yang sama seperti aplikasi. Dari terminal: `comedy` untuk obrolan interaktif, atau perintah CLI apa pun seperti `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
@@ -51,9 +51,9 @@ Perintah ini mengunduh setup dari rilis terbaru, memeriksanya dengan SHA-256-nya
 
 **Memperbarui:** saat GitHub punya rilis yang lebih baru dari salinanmu dan semua pemeriksaannya hijau, tombol **Perbarui** muncul di sebelah kiri mode fokus (dan banner CLI menampilkan `Update Now (run 'comedy upgrade' to update version)`). Perubahan di cabang `main` yang belum masuk rilis tidak menampilkan apa-apa.
 
-**Setelah pembaruan**, Comedy Harness terbuka lagi sendiri, di Windows, macOS, dan Linux. Sebuah jendela kecil menunjukkan apa yang sedang dikerjakan sampai aplikasi terbuka lagi. Jika pembaruan gagal, versi yang kamu punya yang dibuka. Salinan yang terpasang mengunduh rilis baru, memeriksanya, memasangnya, lalu terbuka lagi; salinan yang tidak bisa ditulisi (paket sistem, AppImage), atau yang foldernya juga berisi berkas lain, memberi tahu di mana berkasnya.
+**Setelah pembaruan**, Comedy Harness terbuka lagi sendiri, di Windows, macOS, dan Linux. Sebuah jendela kecil menunjukkan apa yang sedang dikerjakan sampai aplikasi terbuka lagi. Jika pembaruan gagal, versi yang kamu punya yang dibuka. Salinan yang terpasang mengunduh rilis baru, memeriksanya, memasangnya, lalu terbuka lagi; salinan yang tidak bisa ditulisi (paket sistem, AppImage), atau yang foldernya juga berisi file lain, memberi tahu di mana filenya.
 
-**Dari folder sumber:** di Windows, `update.bat` menutup Comedy Harness dan membangun aplikasi dari kode di folder itu. Jalankan `git pull` dulu, atau pakai `update.bat pull` untuk melakukan keduanya. Jika Comedy Harness juga terpasang di komputer ini, salinan yang terpasang ikut mendapat hasil build yang baru, jadi menu Start membuka versi yang sama. Salinan yang terpasang dibiarkan apa adanya jika lebih baru, jika sedang terbuka, atau jika foldernya ada di cabang selain `main`. Di macOS dan Linux, bangun aplikasinya dengan `npm run package:mac` atau `npm run package:linux`, lalu jalankan `node scripts/installer/installed.mjs` untuk memperbarui salinan yang terpasang.
+**Dari folder sumber:** di Windows, `update.bat` menutup Comedy Harness dan membangun aplikasi dari kode di folder itu. Jalankan `git pull` dulu, atau pakai `update.bat pull` untuk melakukan keduanya. Jika Comedy Harness juga terpasang di PC ini, salinan yang terpasang ikut mendapat hasil build yang baru, jadi menu Start membuka versi yang sama. Salinan yang terpasang dibiarkan apa adanya jika lebih baru, jika sedang terbuka, atau jika foldernya ada di cabang selain `main`. Di macOS dan Linux, bangun aplikasinya dengan `npm run package:mac` atau `npm run package:linux`, lalu jalankan `node scripts/installer/installed.mjs` untuk memperbarui salinan yang terpasang.
 
 **Layar pemuatan:** saat aplikasi dibuka, aplikasi memeriksa apakah pengaturan, chat, model, alat, dan koneksi internetmu ada dan berfungsi. **Lewati** (atau Esc) langsung menutupnya; matikan di **Pengaturan → Umum**.
 
@@ -67,7 +67,7 @@ Penyiapan Windows, aplikasi macOS yang dibuka dari image disk-nya, dan, di Linux
 
 Setelah itu ada panduan untuk Ollama (menjalankannya, mengunduh model, mengobrol di terminal), Obsidian (vault, folder, catatan, Markdown), dan GitHub (akun, `gh auth login`, `gh auth setup-git`, nama dan email-mu), dengan langkah untuk Windows, macOS, dan Linux. **Pengaturan → Umum → Panduan Penyiapan…** membuka panduan lain, di dalam aplikasi: cara memakai Ollama, Obsidian, dan GitHub di Comedy Harness (apa yang diklik, dan pertanyaan untuk dicoba yang langsung masuk ke kotak pesan), dengan tombol **Pasang** untuk program yang belum ada di PC. Salinan yang tidak lewat penyiapan (zip portabel, `.deb`) menampilkan panduan itu saat pertama kali dibuka. Penyiapan juga bisa memasukkan perintah `comedy` dan `gh` ke terminalmu, dan aplikasi yang terpasang menyimpan salinan biasa kodenya di folder data, sehingga CLI terminal dan koneksi IDE tetap jalan tanpa folder sumber.
 
-**Mencopot pemasangan** (Aplikasi terpasang, atau **Pengaturan → Umum → Copot Pemasangan Comedy Harness…**) membuka jendela pencopot pemasangan. Ia menghapus semua yang dipasang Comedy Harness di PC: folder aplikasi, file penyiapan yang dipakai untuk memasangnya, program yang diunduhnya, cache, pintasan dan entri Aplikasi terpasang, mulai saat masuk, tautan `comedy://`, koneksi di IDE dan browser, serta perintah `comedy`. Yang tidak bisa dikembalikan setelah dihapus tetap disimpan, kecuali kamu menghapus centangnya: obrolanmu, pengaturan dan kuncimu, file yang dibuat AI untukmu, skill dan aturanmu sendiri di `~/.comedy`, dan pekerjaan yang belum selesai di salinan worktree Git. Program yang dipasang penyiapan (Ollama dengan modelnya, Obsidian, Git) hanya dihapus bila kamu mencentangnya; vault Obsidian dan proyekmu tidak pernah disentuh. Folder aplikasi itu sendiri hilang sesaat setelah jendelanya ditutup. Pencopotan tanpa jendela menyimpan semua yang tidak bisa dikembalikan: `"<dir>\Comedy Harness.exe" --uninstall --silent` (pemasangan yang lebih lama juga punya `"<dir>\uninstall.cmd" /S`).
+**Mencopot pemasangan** (Aplikasi terpasang, atau **Pengaturan → Umum → Copot Pemasangan Comedy Harness…**) membuka jendela pencopot pemasangan. Ia menghapus semua yang dipasang Comedy Harness di PC: folder aplikasi, file penyiapan yang dipakai untuk memasangnya, program yang diunduhnya, cache, pintasan dan entri Aplikasi terpasang, mulai saat masuk, tautan `comedy://`, koneksi di IDE dan browser, serta perintah `comedy`. Yang tidak bisa dikembalikan setelah dihapus tetap disimpan, kecuali kamu menghapus centangnya: obrolanmu, pengaturan dan kuncimu, file yang dibuat AI untukmu, keahlian dan aturanmu sendiri di `~/.comedy`, dan pekerjaan yang belum selesai di salinan worktree Git. Program yang dipasang penyiapan (Ollama dengan modelnya, Obsidian, Git) hanya dihapus bila kamu mencentangnya; vault Obsidian dan proyekmu tidak pernah disentuh. Folder aplikasi itu sendiri hilang sesaat setelah jendelanya ditutup. Pencopotan tanpa jendela menyimpan semua yang tidak bisa dikembalikan: `"<dir>\Comedy Harness.exe" --uninstall --silent` (pemasangan yang lebih lama juga punya `"<dir>\uninstall.cmd" /S`).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -84,7 +84,7 @@ Setiap OS punya skrip installer mandiri opsional di `scripts/installer/` yang ha
 
 ## Pindah ke perangkat lain
 
-1. **⇅ Impor / Ekspor → Ekspor → Semua obrolan** menyimpan `comedy-harness-export-YYYY-MM-DD.json`.
+1. **⇅ Impor / Ekspor → Ekspor → Semua Obrolan** menyimpan `comedy-harness-export-YYYY-MM-DD.json`.
 2. Salin file itu ke perangkat lain (USB, email, cloud drive…).
 3. Di perangkat lain: **⇅ Impor / Ekspor → Impor**, lalu jatuhkan file itu ke sana.
 
@@ -102,7 +102,7 @@ Setiap folder data berisi:
 
 - `sessions/*.json`: satu file per obrolan (milik aplikasi dan milik CLI terminal)
 - `checkpoints/<chat>/`: salinan file sebelum AI mengubahnya (untuk Kembalikan dan `/rewind`)
-- `settings.json`: pengaturan, termasuk kunci API-mu (kunci tetap di komputer ini, dienkripsi dengan akun Windows-mu). Kunci DeepSeek tunggal yang lama dipindahkan ke daftar kunci baru secara otomatis
+- `settings.json`: pengaturan, termasuk kunci API-mu (kunci tetap di PC ini, dienkripsi dengan akun Windows-mu). Kunci DeepSeek tunggal yang lama dipindahkan ke daftar kunci baru secara otomatis
 
 Jendela aplikasi desktop tetap berjalan di port lain jika 7778 sedang dipakai. Developer tools-nya terbuka dengan F12, dan Ctrl+R memuat ulang aplikasi.
 

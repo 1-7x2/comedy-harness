@@ -33,7 +33,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/retry` | Die letzte Nachricht noch einmal beantworten. Die alte Antwort bleibt als Zweig |  | ✓ | ✓ | ✓ |
 | `/edit` | Deine letzte Nachricht ändern und noch einmal senden | der neue Text | ✓ | ✓ |  |
 | `/btw` | Eine Nebenfrage zu diesem Chat (wird nicht übernommen) | deine Frage (erforderlich) | ✓ | ✓ | ✓ |
-| `/steer` | Während die KI arbeitet: Sie liest das bei ihrem nächsten Schritt, ohne Stopp (Ctrl+Enter) | was anders werden soll (erforderlich) | ✓ | ✓ |  |
+| `/steer` | Während die KI arbeitet: Sie liest das bei ihrem nächsten Schritt, ohne Stopp (Strg+Enter) | was anders werden soll (erforderlich) | ✓ | ✓ |  |
 | `/inject` | Kontext für den nächsten Schritt der KI oder deine nächste Nachricht, ohne eigenen Durchgang | der Kontext (erforderlich) | ✓ | ✓ |  |
 | `/recap` | Eine kurze Zusammenfassung dieses Chats: was erledigt ist und was noch fehlt |  | ✓ | ✓ | ✓ |
 | `/context` | Was das Kontextfenster füllt, Teil für Teil |  | ✓ | ✓ | ✓ |
@@ -66,10 +66,10 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/mode` | Modus wechseln, auch deine eigenen: /mode &lt;Name&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
 | `/plan` | In den Plan-Modus wechseln | was geplant werden soll | ✓ | ✓ | ✓ |
 | `/agent` | In den Agent-Modus wechseln | was zu tun ist | ✓ | ✓ | ✓ |
-| `/chat` | In den Chat-Modus wechseln (ohne Datei-/Befehlswerkzeuge) | deine Nachricht | ✓ | ✓ | ✓ |
-| `/goal` | Autonomer mehrstufiger Ziel-Modus (Prompt optional) | das Ziel | ✓ | ✓ | ✓ |
-| `/boost` | Boost-Modus mit gründlichem, tiefem Nachdenken (Prompt optional) | was zu tun ist | ✓ | ✓ | ✓ |
-| `/grill-me` | Interaktives Architektur-/Design-Interview, um Entscheidungen zu klären | das Thema | ✓ | ✓ | ✓ |
+| `/chat` | In den Chat-Modus wechseln (keine Dateiänderungen oder Befehle) | deine Nachricht | ✓ | ✓ | ✓ |
+| `/goal` | In den Ziel-Modus wechseln: arbeitet Schritt für Schritt, bis das Ziel erreicht ist | das Ziel | ✓ | ✓ | ✓ |
+| `/boost` | In den Boost-Modus wechseln: plant zuerst, denkt länger nach und prüft die eigene Arbeit | was zu tun ist | ✓ | ✓ | ✓ |
+| `/grill-me` | Fragen zu deinem Vorhaben beantworten, bis alle Entscheidungen getroffen sind | das Thema | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Denken: /think off\|on\|low\|medium\|high | off, on, low, medium oder high | ✓ | ✓ | ✓ |
 | `/fast` | Schnellmodus: das schnelle Modell aus den Einstellungen oder Denken aus (nochmal: zurück) |  | ✓ | ✓ | ✓ |
 | `/model` | Das Modell für diesen Chat wählen: /model &lt;name&gt; | der Name eines Modells | ✓ | ✓ | ✓ |
@@ -93,9 +93,9 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/deep-research` | Eine Frage gründlich recherchieren: /deep-research Thema | die Frage | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: eine App, Datei oder Seite untersuchen (ohne Text: der REA-Tab) | eine App, Datei oder Seite | ✓ | ✓ |  |
 | `/ide` | Dieses Projekt im Editor oder Dateimanager öffnen |  | ✓ | ✓ |  |
-| `/doctor` | Einrichtungsprüfung: Werkzeuge, Git, GitHub und Umgebungen |  | ✓ | ✓ |  |
+| `/doctor` | Werkzeuge, Git, GitHub und Umgebungen prüfen |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Umgebungen: Ordner, Worktrees und entfernte Rechner | Terminal: discover | ✓ | ✓ |  |
-| `/skill-doctor` | Alle Skills prüfen: was falsch ist oder gut zu wissen |  | ✓ | ✓ |  |
+| `/skill-doctor` | Alle Fähigkeiten prüfen: was falsch ist oder gut zu wissen |  | ✓ | ✓ |  |
 
 <a id="git"></a>
 
@@ -117,7 +117,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/folder` | Arbeitsordner wechseln | ein Ordner | ✓ | ✓ |  |
 | `/add-dir` | Diesen Chat auch in einem anderen Ordner arbeiten lassen: /add-dir [Pfad] | ein Ordner | ✓ | ✓ |  |
 | `/attach` | Eine Datei an deine nächste Nachricht hängen: /attach &lt;file&gt; (/attach clear nimmt sie weg) | eine Datei |  | ✓ |  |
-| `/browser` | Den Browser-Bereich öffnen oder zu einer Adresse gehen | eine Adresse oder Suchwörter | ✓ |  |  |
+| `/browser` | Den Tab „Browser“ öffnen oder zu einer Adresse gehen | eine Adresse oder Suchwörter | ✓ |  |  |
 | `/fetch` | Eine Webseite lesen: /fetch &lt;address&gt; | eine Adresse (erforderlich) |  | ✓ |  |
 | `/click` | Einen Link der zuletzt gelesenen Seite öffnen: /click &lt;number or text&gt; | eine Nummer oder Text (erforderlich) |  | ✓ |  |
 | `/terminal` | Ein Terminal im Arbeitsordner öffnen (Tab „Terminals“) |  | ✓ |  |  |
@@ -137,7 +137,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/note`, `/notes`, `/obsidian` | Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort | das Thema | ✓ | ✓ | ✓ |
 | `/vault` | Deinen Obsidian-Vault wählen (Einstellungen → Obsidian) |  | ✓ | ✓ |  |
 | `/memory` | Was von einem Chat zum nächsten bleibt: /memory [saved\|chats\|project\|history] oder /memory add &lt;text&gt; | add und was gemerkt werden soll | ✓ | ✓ |  |
-| `/learn` | Wiederverwendbare Erkenntnisse oder eine SKILL.md aus dieser Sitzung speichern | was angesehen werden soll | ✓ | ✓ | ✓ |
+| `/learn` | Erkenntnisse oder eine Fähigkeit aus diesem Chat speichern | was angesehen werden soll | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
 
@@ -162,7 +162,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/skills` | Alle Fähigkeiten und Befehle, die du nutzen kannst |  | ✓ | ✓ |  |
 | `/customizations` | Anpassungen Öffnen (Fähigkeiten, Regeln, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Fähigkeiten und Anpassungen neu laden |  | ✓ | ✓ | ✓ |
-| `/focus` | Fokusmodus an oder aus (Alt+Shift+F) |  | ✓ |  |  |
+| `/focus` | Fokusmodus an oder aus (Alt+Umschalt+F) |  | ✓ |  |  |
 | `/cli` | Terminal-CLI in einem neuen Fenster öffnen (dieselben Chats) |  | ✓ |  |  |
 | `/offline` | Was ohne Internet nicht geht |  | ✓ | ✓ |  |
 | `/update` | Plugins aktualisieren und MCP-Server neu starten |  | ✓ | ✓ |  |

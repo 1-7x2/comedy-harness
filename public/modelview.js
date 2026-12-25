@@ -8,8 +8,8 @@ const loadThree = () => (three ||= new Promise((ok, no) => {
   if (window.THREE) { ok(window.THREE); return; }
   const s = document.createElement('script');
   s.src = '/vendor/three.min.js';
-  s.onload = () => (window.THREE ? ok(window.THREE) : no(new Error('Three.js did not start.')));
-  s.onerror = () => { three = null; s.remove(); no(new Error('Three.js could not be loaded.')); };
+  s.onload = () => (window.THREE ? ok(window.THREE) : no(new Error('Three.js didn’t start.')));
+  s.onerror = () => { three = null; s.remove(); no(new Error('Three.js couldn’t be loaded.')); };
   document.head.append(s);
 }));
 
@@ -26,7 +26,7 @@ async function parse(THREE, bytes, ext) {
     return { object: new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#cfd3da', roughness: 0.45, metalness: 0.05 })), animations: [] };
   }
   if (ext === 'obj') return { object: new THREE.OBJLoader().parse(new TextDecoder().decode(bytes)), animations: [] };
-  throw new Error(`A .${ext} file cannot be shown in 3D here.`);
+  throw new Error(`A .${ext} file can’t be shown in 3D here.`);
 }
 
 // host: the element to draw in (its content is replaced). bytes: the file (an ArrayBuffer). hint: the tooltip.

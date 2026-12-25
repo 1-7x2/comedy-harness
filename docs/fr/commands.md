@@ -17,7 +17,7 @@
 
 Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée : leurs autres noms, ce qui peut les suivre et où chacune fonctionne (l’application, la CLI du terminal ou un IDE connecté via ACP). Tapez `/` dans la zone de message ou appuyez sur Tab dans la discussion du terminal pour en chercher et en choisir une, ou lancez `/help` dans une discussion. Voir [CLI du terminal et commandes](cli.md) pour `!command`, les options du shell et les outils de discussion.
 
-**Sur cette page :** [Discussions](#chats) · [Modes et Modèles](#modes) · [Code](#code) · [Git et GitHub](#git) · [Fichiers, Images et Documents](#files) · [Notes et Mémoire](#notes) · [Travaille Tout Seul](#auto) · [App et Terminal](#app) · [Chiffres et Détente](#fun) · [Prompts Enregistrés](#saved-prompts)
+**Sur cette page :** [Discussions](#chats) · [Modes et Modèles](#modes) · [Code](#code) · [Git et GitHub](#git) · [Fichiers, Images et Documents](#files) · [Notes et Mémoire](#notes) · [Travaille Tout Seul](#auto) · [Application et Terminal](#app) · [Chiffres et Détente](#fun) · [Prompts Enregistrés](#saved-prompts)
 
 <a id="chats"></a>
 
@@ -33,7 +33,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/retry` | Répondre à nouveau au dernier message. L’ancienne réponse reste comme branche |  | ✓ | ✓ | ✓ |
 | `/edit` | Modifier votre dernier message et le renvoyer | le nouveau texte | ✓ | ✓ |  |
 | `/btw` | Une question annexe sur cette discussion (pas ajoutée) | votre question (obligatoire) | ✓ | ✓ | ✓ |
-| `/steer` | Pendant que l’IA travaille : elle le lit à sa prochaine étape, sans l’arrêter (Ctrl+Enter) | ce qu’il faut changer (obligatoire) | ✓ | ✓ |  |
+| `/steer` | Pendant que l’IA travaille : elle le lit à sa prochaine étape, sans l’arrêter (Ctrl+Entrée) | ce qu’il faut changer (obligatoire) | ✓ | ✓ |  |
 | `/inject` | Contexte pour la prochaine étape de l’IA, ou pour votre prochain message, sans tour à lui seul | le contexte (obligatoire) | ✓ | ✓ |  |
 | `/recap` | Un court récapitulatif de cette discussion : ce qui est fait et ce qui reste |  | ✓ | ✓ | ✓ |
 | `/context` | Ce qui remplit la fenêtre de contexte, partie par partie |  | ✓ | ✓ | ✓ |
@@ -41,11 +41,11 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/status` | Modèle, mode, dossier, branche, suivi de PR et boucles |  | ✓ | ✓ | ✓ |
 | `/insights` | Un rapport sur vos discussions : activité, outils, modèles, projets | nombre de jours, comme 30 | ✓ | ✓ | ✓ |
 | `/rename`, `/title` | Renommer cette discussion : /rename Nouveau nom | le nouveau nom | ✓ | ✓ | ✓ |
-| `/tag` | Étiqueter cette discussion : /tag work (/tag -work l’enlève) | une étiquette | ✓ | ✓ |  |
+| `/tag` | Taguer cette discussion : /tag work (/tag -work l’enlève) | un tag | ✓ | ✓ |  |
 | `/archive` | Masquer cette discussion dans les listes sans la supprimer |  | ✓ | ✓ |  |
 | `/unarchive` | Remettre une discussion archivée dans les listes |  | ✓ | ✓ |  |
 | `/pin`, `/unpin` | Épingler ou détacher cette discussion |  |  | ✓ |  |
-| `/search` | Chercher des discussions par mots ou #étiquette : /search &lt;query&gt; | mots ou #étiquette (obligatoire) |  | ✓ |  |
+| `/search` | Chercher des discussions par mots ou #tag : /search &lt;query&gt; | mots ou #tag (obligatoire) |  | ✓ |  |
 | `/delete` | Déplacer une discussion dans Supprimés Récemment : /delete [id] |  |  | ✓ |  |
 | `/fork` | Dupliquer cette discussion dans une nouvelle |  | ✓ | ✓ |  |
 | `/copy` | Copier la dernière réponse |  | ✓ | ✓ |  |
@@ -66,15 +66,15 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/mode` | Changer de mode, y compris les vôtres : /mode &lt;nom&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
 | `/plan` | Passer en Mode Plan | ce qu’il faut planifier | ✓ | ✓ | ✓ |
 | `/agent` | Passer en Mode Agent | ce qu’il faut faire | ✓ | ✓ | ✓ |
-| `/chat` | Passer en Mode Discussion (sans outils fichiers/commandes) | votre message | ✓ | ✓ | ✓ |
-| `/goal` | Mode Objectif autonome en plusieurs étapes (prompt facultatif) | l’objectif | ✓ | ✓ | ✓ |
-| `/boost` | Mode Boost de raisonnement approfondi et rigoureux (prompt facultatif) | ce qu’il faut faire | ✓ | ✓ | ✓ |
-| `/grill-me` | Entretien interactif d’architecture/conception pour trancher les décisions | le sujet | ✓ | ✓ | ✓ |
+| `/chat` | Passer en Mode Discussion (aucune modification de fichier ni commande) | votre message | ✓ | ✓ | ✓ |
+| `/goal` | Passer en Mode Objectif : travaille étape par étape jusqu’à ce que l’objectif soit atteint | l’objectif | ✓ | ✓ | ✓ |
+| `/boost` | Passer en Mode Boost : planifie d’abord, réfléchit plus longtemps et vérifie son propre travail | ce qu’il faut faire | ✓ | ✓ | ✓ |
+| `/grill-me` | Répondre à des questions sur votre projet jusqu’à ce que tout soit décidé | le sujet | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Réflexion : /think off\|on\|low\|medium\|high | off, on, low, medium ou high | ✓ | ✓ | ✓ |
 | `/fast` | Mode Rapide : le modèle rapide des Paramètres, ou réflexion coupée (à nouveau : retour) |  | ✓ | ✓ | ✓ |
 | `/model` | Choisir le modèle de cette discussion : /model &lt;name&gt; | le nom d’un modèle | ✓ | ✓ | ✓ |
 | `/models` | Gérer les modèles Ollama locaux |  | ✓ | ✓ |  |
-| `/keys` | Gérer les clés d’API enregistrées : /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
+| `/keys` | Gérer les clés API enregistrées : /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
 | `/perm` | Ce que l’IA peut faire sans demander : /perm ask, reads, workspace, sandbox, auto, dontask ou turbo | ask, reads, workspace, sandbox, auto, dontask ou turbo | ✓ | ✓ | ✓ |
 | `/style` | Comment les réponses sont écrites : /style concise, explanatory, learning ou default | concise, explanatory, learning ou default | ✓ | ✓ | ✓ |
 
@@ -91,11 +91,11 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/e2e` | Tests de bout en bout : /e2e les lance, /e2e ce qu’il faut tester en écrit un | ce qu’il faut tester | ✓ | ✓ | ✓ |
 | `/init` | Créer ou mettre à jour le fichier d’instructions du projet |  | ✓ | ✓ | ✓ |
 | `/deep-research` | Approfondir une question : /deep-research sujet | la question | ✓ | ✓ | ✓ |
-| `/rea` | Reverse Engineer Anything : inspecter une appli, un fichier ou une page (sans texte : l’onglet REA) | une app, un fichier ou une page | ✓ | ✓ |  |
+| `/rea` | Reverse Engineer Anything : inspecter une application, un fichier ou une page (sans texte : l’onglet REA) | une application, un fichier ou une page | ✓ | ✓ |  |
 | `/ide` | Ouvrir ce projet dans votre éditeur ou gestionnaire de fichiers |  | ✓ | ✓ |  |
-| `/doctor` | Vérification de la configuration : outils, Git, GitHub et environnements |  | ✓ | ✓ |  |
+| `/doctor` | Vérifier vos outils, Git, GitHub et vos environnements |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Environnements : dossiers, worktrees et machines distantes | Terminal: discover | ✓ | ✓ |  |
-| `/skill-doctor` | Vérifier chaque skill : ce qui ne va pas ou bon à savoir |  | ✓ | ✓ |  |
+| `/skill-doctor` | Vérifier chaque compétence : ce qui ne va pas ou bon à savoir |  | ✓ | ✓ |  |
 
 <a id="git"></a>
 
@@ -117,7 +117,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/folder` | Changer le dossier de travail | un dossier | ✓ | ✓ |  |
 | `/add-dir` | Laisser cette discussion travailler aussi dans un autre dossier : /add-dir [chemin] | un dossier | ✓ | ✓ |  |
 | `/attach` | Joindre un fichier à votre prochain message : /attach &lt;file&gt; (/attach clear les enlève) | un fichier |  | ✓ |  |
-| `/browser` | Ouvrir le panneau du navigateur ou aller à une adresse | une adresse, ou des mots à chercher | ✓ |  |  |
+| `/browser` | Ouvrir l’onglet Navigateur ou aller à une adresse | une adresse, ou des mots à chercher | ✓ |  |  |
 | `/fetch` | Lire une page web : /fetch &lt;address&gt; | une adresse (obligatoire) |  | ✓ |  |
 | `/click` | Ouvrir un lien de la dernière page lue : /click &lt;number or text&gt; | un numéro ou du texte (obligatoire) |  | ✓ |  |
 | `/terminal` | Ouvrir un terminal dans le dossier de travail (onglet Terminaux) |  | ✓ |  |  |
@@ -137,7 +137,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/note`, `/notes`, `/obsidian` | Note Obsidian : /note sujet, /note add "texte" to Note, /note link A and B, /note search mot | le sujet | ✓ | ✓ | ✓ |
 | `/vault` | Choisir votre coffre Obsidian (Paramètres → Obsidian) |  | ✓ | ✓ |  |
 | `/memory` | Ce qui est gardé d’une discussion à l’autre : /memory [saved\|chats\|project\|history], ou /memory add &lt;text&gt; | add, et ce qu’il faut retenir | ✓ | ✓ |  |
-| `/learn` | Enregistrer des leçons réutilisables ou un SKILL.md de cette session | ce qu’il faut regarder | ✓ | ✓ | ✓ |
+| `/learn` | Enregistrer des leçons ou une compétence de cette discussion | ce qu’il faut regarder | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
 
@@ -153,7 +153,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 
 <a id="app"></a>
 
-## App et Terminal
+## Application et Terminal
 
 | Commande | Ce qu’elle fait | Ce qui peut suivre | Application | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
@@ -162,11 +162,11 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/skills` | Toutes les compétences et commandes disponibles |  | ✓ | ✓ |  |
 | `/customizations` | Ouvrir les Personnalisations (Compétences, Règles, REA, MCP) |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | Recharger les compétences et personnalisations |  | ✓ | ✓ | ✓ |
-| `/focus` | Activer ou désactiver le Mode Concentration (Alt+Shift+F) |  | ✓ |  |  |
+| `/focus` | Activer ou désactiver le Mode Concentration (Alt+Maj+F) |  | ✓ |  |  |
 | `/cli` | Ouvrir la CLI du terminal dans une nouvelle fenêtre (mêmes discussions) |  | ✓ |  |  |
 | `/offline` | Ce qui ne marche pas sans internet |  | ✓ | ✓ |  |
 | `/update` | Mettre à jour les plugins et redémarrer les serveurs MCP |  | ✓ | ✓ |  |
-| `/login` | Se connecter à un fournisseur avec votre propre app OAuth : /login &lt;provider&gt; | un fournisseur |  | ✓ |  |
+| `/login` | Se connecter à un fournisseur avec votre propre application OAuth : /login &lt;provider&gt; | un fournisseur |  | ✓ |  |
 | `/logout` | Se déconnecter d’un fournisseur : /logout &lt;provider&gt; | un fournisseur |  | ✓ |  |
 | `/statusline` | Afficher la première ligne d’une commande au-dessus de l’invite : /statusline &lt;command&gt; (ou off) | une commande, ou off |  | ✓ |  |
 | `/vim` | Touches Vim sur la ligne de saisie, activées ou non |  |  | ✓ |  |

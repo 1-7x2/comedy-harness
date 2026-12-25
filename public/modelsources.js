@@ -245,7 +245,7 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
     el.querySelector('#si-prov').onchange = (e) => openProviderSignInModal(ctx, { provider: e.target.value });
     const rm = el.querySelector('[data-x=remove]');
     if (rm) rm.onclick = async () => {
-      if (!(await ctx.confirmDialog(T('Remove the OAuth app for {0}?', name(pick)), T('Its settings and any sign-in tokens are deleted from this computer.'), T('Remove')))) { openProviderSignInModal(ctx, { provider: pick }); return; }
+      if (!(await ctx.confirmDialog(T('Remove the OAuth app for {0}?', name(pick)), T('Its settings and any sign-in tokens are deleted from this PC.'), T('Remove')))) { openProviderSignInModal(ctx, { provider: pick }); return; }
       await api('/api/provider-oauth/config', { method: 'POST', body: JSON.stringify({ provider: pick, config: null }) });
       await ctx.refreshSettings();
       await ctx.reloadModels(); openProviderSignInModal(ctx);

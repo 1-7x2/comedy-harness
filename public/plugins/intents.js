@@ -13,7 +13,7 @@
 // Languages written without spaces between words (Japanese, Chinese, Korean with its particles) match anywhere;
 // the others match whole words. Words that are also common English words are left out on purpose ("map", "note").
 
-import { detectLang } from './lang.js';
+import { detectLang, isStopword } from './lang.js';
 
 const LEX = {
   id: {
@@ -28,7 +28,7 @@ const LEX = {
     'do you have': '(kamu|anda|lu|lo) (punya|ada)|apakah (kamu|anda) punya',
     tools: 'alat~|perkakas', features: 'fitur~', plugins: 'plugin~|pengaya', skills: 'keahlian~|kemampuan~',
     see: 'lihat~|liat~|melihat', remember: 'ingat~|inget~|mengingat', search: 'cari~|mencari|nyari~|telusuri', read: 'baca~|membaca',
-    open: 'buka~|membuka', use: 'pakai~|pake~|gunakan|menggunakan', run: 'jalankan|jalanin|menjalankan', install: 'instal~|pasang~|menginstal',
+    open: 'buka~|membuka', use: 'pakai~|pake~|gunakan|menggunakan', run: 'jalankan|jalanin|menjalankan', install: 'install?(kan|in|asi)?|pasang~|menginstal',
     make: 'buat~|bikin~|membuat|ciptakan', write: 'tulis~|menulis', edit: 'ubah~|mengubah|sunting', fix: 'perbaiki|benerin|betulkan|memperbaiki|benahi',
     delete: 'hapus~|menghapus', check: 'cek~|periksa~|memeriksa|ngecek',
     file: 'berkas', folder: 'direktori', code: 'kode~|koding|ngoding', app: 'aplikasi~', website: 'situs~|laman web', project: 'proyek~', error: 'galat|eror~',
@@ -202,27 +202,52 @@ function rules() {
   return RULES;
 }
 
+// English words and names that are also in the lists above, or begin like a word there: "presentation" is French too,
+// "palette" and "installed" fit an Indonesian stem, "such" is German for "search", "USA" and "Lee" are Spanish for "use" and
+// "read". They say nothing about the language ("Create a presentation about cheese" was answered in French), and in an English
+// message they mean what they say ("throw the pieces away" flipped a coin).
+const ENGLISH_TOO = new RegExp(`^(?:${['plugins?', 'install\\w*', 'palettes?', 'presentations?', 'slides', 'applications?', 'pieces?', 'reverse\\s+engineering', 'such', 'lies', 'faces', 'cores', 'tens', 'rode',
+  'pastas?', 'souvenirs?', 'lance\\w*', 'lancas\\w*', 'lanzarote', 'genera', 'mach', 'leia', 'lee', 'usa', 'ver', 'kali', 'cree', 'des', 'faire', 'jetted', 'bikinis?', 'construing',
+  'cari(?:ng|b|c|es|llon)\\w*', 'tira(?:de|mi|na)\\w*', 'rolando'].join('|')})$`, 'i');
+// Words only an English message has, for telling one with a foreign name in it ("a report about Zürich") from a foreign one.
+const ENGLISH = new Set('the and are were you your what why how this that these those with have don\'t i\'m it\'s of to for my does did can could would should from they she there their our please pls thanks who when where which about into create make build write show give find tell need want get put read search throw toss flip'.split(' '));
+// Little words that lang.js leaves out, for telling whose word "slides" is in "slides sobre gatos".
+const LITTLE = { de: 'im nach von aus bei zum zur vom', es: 'sobre desde hasta', pt: 'sobre pelo pela ao', fr: 'au aux cet chez', id: 'tentang pada oleh' };
+const wordsOf = (t) => new Set(String(t).toLowerCase().replace(/’/g, "'").match(/[\p{L}']+/gu) || []);
+const english = (words) => [...words].filter((w) => ENGLISH.has(w)).length;
+
 const memo = new Map();
 function read(text) {
   const t = String(text || '');
   if (t.length > 3000) return { said: t, lang: '', hits: 0 }; // a paste or code: the checks skip long messages anyway
   if (memo.has(t)) return memo.get(t);
+  // Which language: the one with the most of its own words in the message (each language checked on its own, as
+  // Spanish and Italian share "dado"); a tie goes to the language the little words point to. A word that is English too
+  // counts only next to a sure one or a little word of that language ("presentation sur les chats"), and a message with
+  // more English words than that is English.
+  const sure = {}; const both = {}; const seen = new Set();
+  for (const r of rules()) {
+    if (!finds(r, t)) continue;
+    const re = exact(r); re.lastIndex = 0; const found = [...t.matchAll(re)].map((m) => m[0].trim()); if (!found.length) continue;
+    for (const w of found) seen.add(w.toLowerCase());
+    const list = found.every((w) => ENGLISH_TOO.test(w)) ? both : sure; list[r.lang] = (list[r.lang] || 0) + 1;
+  }
+  let top = '';
+  if (seen.size) {
+    const all = wordsOf(t); const guess = detectLang(t);
+    const little = (l) => [...all].filter((w) => !seen.has(w) && !ENGLISH.has(w) && ((isStopword(w, l) && !isStopword(w, 'en')) || (LITTLE[l] || '').split(' ').includes(w))).length;
+    const own = {}; for (const l of new Set([...Object.keys(sure), ...Object.keys(both)])) own[l] = (sure[l] || 0) + (both[l] && (sure[l] || guess === l || little(l)) ? both[l] : 0);
+    const best = Math.max(0, ...Object.values(own));
+    if (best && best >= english(all)) {
+      const tied = Object.keys(own).filter((l) => own[l] === best);
+      top = tied.includes(guess) ? guess : tied.sort((a, b) => little(b) - little(a))[0];
+    }
+  }
   let out = t.replace(/？/g, '?').replace(/！/g, '!').replace(/。/g, '. ').replace(/，/g, ', ');
   const words = [];
   // Swapped words become markers first, so a later rule never matches inside English already put in.
-  for (const r of rules()) if (finds(r, out)) out = out.replace(exact(r), () => { words.push(r.en); return ` \u0001${words.length - 1}\u0002 `; });
+  for (const r of rules()) if (finds(r, out)) out = out.replace(exact(r), (w) => { if (!top && ENGLISH_TOO.test(w.trim())) return w; words.push(r.en); return ` \u0001${words.length - 1}\u0002 `; });
   const said = words.length ? out.replace(/\u0001(\d+)\u0002/g, (m, i) => words[i]).replace(/[ \t]{2,}/g, ' ').trim() : t;
-  // Which language: the one with the most of its own words in the message (each language checked on its own, as
-  // Spanish and Italian share "dado"); a tie goes to the language the little words point to.
-  let top = '';
-  if (words.length) {
-    const own = {};
-    for (const r of rules()) { if (!finds(r, t)) continue; const re = exact(r); re.lastIndex = 0; if (re.test(t)) own[r.lang] = (own[r.lang] || 0) + 1; re.lastIndex = 0; }
-    const best = Math.max(0, ...Object.values(own));
-    const tied = Object.keys(own).filter((l) => own[l] === best);
-    const guess = detectLang(t);
-    top = tied.includes(guess) ? guess : tied[0] || '';
-  }
   const res = { said, lang: top, hits: words.length };
   if (memo.size > 300) memo.clear();
   memo.set(t, res);
@@ -232,5 +257,13 @@ function read(text) {
 export const intentText = (text) => read(text).said;
 // The language the swapped words came from ('id', 'ja', 'es'…), or '' when none were.
 export const intentLang = (text) => read(text).lang;
+// The language a request is written in, for an answer or a file in the same one. intentLang knows short requests ("buat
+// presentasi tentang keju"); an English sentence with a foreign name in it ("a presentation about Käse") stays English.
+export function writtenIn(text) {
+  const own = intentLang(text); if (own) return own;
+  const guess = detectLang(text); if (guess === 'en') return guess;
+  const words = wordsOf(text); const n = english(words);
+  return n >= 2 && n > [...words].filter((w) => isStopword(w, guess) && !isStopword(w, 'en')).length ? 'en' : guess;
+}
 // For tests: every language with words here.
 export const INTENT_LANGS = Object.keys(LEX);

@@ -65,17 +65,17 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 - **エージェント** - 既定のモード。ファイルの読み取り・書き込み・編集、コマンドの実行、ブラウザーの操作を行い、作業をヘルパーエージェントに任せます
 - **プラン** - 読み取り専用。周りを調べたうえで、承認してもらうためのプランを出して終わります
 - **ゴール** - `/goal`：目標を達成するまで作業と確認を続けます
-- **Boost** - `/boost`：大きな変更や難しい変更のための、設計レベルの徹底した厳密さ
+- **ブースト** - `/boost`：大きな変更や難しい変更のための、設計レベルの徹底した厳密さ
 - **チャット** - 会話とウェブツールのみ
 
-チームワークは常にオンです。ヘルパーのサブエージェントが同時に作業し、自分のヘルパーエージェントを Markdown で書くことができ、ヘルパーは専用の Git コピーで作業でき、エージェントが終える前にレビュー担当のヘルパーが変更されたファイルを確認します。詳しくは[エージェント](docs/ja/agents.md)をご覧ください。
+チームワークは常にオンです。ヘルパーが同時に作業し、自分のヘルパーエージェントを Markdown で書くことができ、ヘルパーは専用の Git コピーで作業でき、エージェントが終える前にレビュー担当のヘルパーが変更されたファイルを確認します。詳しくは[エージェント](docs/ja/agents.md)をご覧ください。
 
 ### できること
 
 - **組み込みツール**：[REA](docs/ja/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/ja/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP サーバー](docs/ja/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、AI と共有する[ブラウザータブ](docs/ja/tools.md#the-browser-tab-shared-with-the-ai)、どのモデルも読み返せる[バックグラウンドタスク](docs/ja/tools.md#background-tasks-what-runs-and-ran-in-a-chat)、[コンピューター操作](docs/ja/tools.md#computer-use-the-ai-works-on-your-windows-desktop)、そして画像・サウンド・動画・3D のための[メディアスタジオ](docs/ja/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
 - **隠しプラグイン**（すべてのモデルで動作）：[内蔵ビジョン](docs/ja/plugins.md#hidden-plugin-built-in-vision)、[カラーピッカー](docs/ja/plugins.md#hidden-plugin-the-colour-picker)、[動画フレーム](docs/ja/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[聴覚](docs/ja/plugins.md#hidden-plugin-hearing)、[言葉遊びとジョーク](docs/ja/plugins.md#hidden-plugins-wordplay-and-jokes)
 - 3 つに分かれ、それぞれにスイッチがある**メモリー**：[保存した情報、チャットから、プロジェクトメモリー](docs/ja/features.md#memory)
-- **プロジェクト**：[ローカル、Git Worktree、SSH、WSL の環境](docs/ja/git.md#environments-local-git-worktree-ssh-and-wsl)、プルリクエスト・イシュー・Actions・PR 監視を備えた [Git と GitHub](docs/ja/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)、そして [Obsidian ノート](docs/ja/features.md#obsidian-notes)
+- **プロジェクト**：[ローカル、Git Worktree、SSH、WSL の環境](docs/ja/git.md#environments-local-git-worktree-ssh-and-wsl)、プルリクエスト・イシュー・アクション・PR 監視を備えた [Git と GitHub](docs/ja/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)、そして [Obsidian ノート](docs/ja/features.md#obsidian-notes)
 - **最初から慎重**: [プロジェクトの Markdown ファイルを最初に読む](docs/ja/agents.md#rules-files)、[専用のブランチ、テスト一式、プルリクエスト前の質問、そのあとの CI の結果](docs/ja/git.md#the-ais-own-branch-tests-and-pull-requests)、[待つ間のタイマー](docs/ja/agents.md#waiting-with-a-timer)、[すべての回答の推論トレース](docs/ja/agents.md#the-reasoning-loop-and-its-trace)。どのモデルでも同じです
 - **安全性**：[権限プリセット、ハードリミット、Sandbox](docs/ja/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[誠実な作業ルール](docs/ja/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（テストでのごまかし禁止）、[AI によるファイル変更の取り消し](docs/ja/agents.md#undo-the-ais-file-changes)
 - **待っている間に**：アプリと[ターミナル](docs/ja/cli.md#terminal-cli)で [Block Cascade](docs/ja/features.md#what-it-does)、そしてあなたのモデルとの[チェス](docs/ja/features.md#what-it-does)。対局の振り返りも付いています
@@ -93,7 +93,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 | [モデルとプロバイダー](docs/ja/models.md) | プロバイダー、ローカルのモデルサーバー、料金、小さなモデルでのツール呼び出し |
 | [組み込みツール](docs/ja/tools.md) | REA、CodeGraph、MCP、ブラウザータブ、コンピューター操作、メディアスタジオなど |
 | [隠しプラグイン](docs/ja/plugins.md) | ビジョン、カラーピッカー、動画フレーム、聴覚、言葉遊びとジョーク |
-| [環境、Git と GitHub](docs/ja/git.md) | ローカル、Git Worktree、SSH、WSL、プルリクエスト、イシュー、Actions、PR 監視 |
+| [環境、Git と GitHub](docs/ja/git.md) | ローカル、Git Worktree、SSH、WSL、プルリクエスト、イシュー、アクション、PR 監視 |
 | [権限と安全](docs/ja/permissions.md) | プリセット、ハードリミット、Sandbox、フォルダーの信頼 |
 | [ターミナル CLI とコマンド](docs/ja/cli.md) | CLI、スラッシュコマンド、`!command`、引き継ぎとエクスポート |
 | [スラッシュコマンド](docs/ja/commands.md) | すべての `/` コマンドと、使える場所 |

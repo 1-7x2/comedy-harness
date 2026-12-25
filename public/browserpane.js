@@ -23,7 +23,7 @@
 
 import { BROWSER_SEARCH, searchAddress, searchEngine } from './searchengines.js';
 import { MAC, mainKey, keyName, keyCaps } from './keys.js';
-import { many } from './i18n.js';
+import { many, tl as Tl } from './i18n.js';
 import { saveFile } from './savefile.js';
 
 let C = null;
@@ -543,13 +543,13 @@ function siteMenu(anchor) {
   const allowed = (C.grants(chat) || []).some((g) => keys.includes(g));
   const conn = {
     secure: { label: 'Connection is secure', desc: 'What you send to this site is encrypted on the way.', icon: ic('lock') },
-    local: { label: 'A page on this computer', desc: 'Served by a program on this PC.', icon: ic('laptop') },
+    local: { label: 'A page on this PC', desc: 'Served by a program on this PC.', icon: ic('laptop') },
     insecure: { label: 'Not secure', desc: 'Don’t type passwords or card numbers here: they can be read on the way.', icon: ic('alert') },
   }[kind] || { label: 'Page', desc: tab.url, icon: ic('globe') };
   const items = [
     { ...conn, key: 'info' },
     { sep: true },
-    LOCAL.test(host) ? { key: 'info', label: 'The AI can use this page freely', desc: 'Pages on this computer never ask (except with Ask Every Time).', icon: ic('shield') }
+    LOCAL.test(host) ? { key: 'info', label: 'The AI can use this page freely', desc: 'Pages on this PC never ask (except with Ask Every Time).', icon: ic('shield') }
       : allowed ? { key: 'info', label: 'The AI may click and type here', desc: C.T('Allowed on {0} in this chat', host), icon: ic('shield') }
         : { key: 'info', label: 'The AI asks before clicking or typing here', desc: 'Reading the page never asks.', icon: ic('shield') },
     allowed && { key: 'revoke', label: 'Ask Again', desc: 'Take back “Allow on this site” for this chat', icon: ic('undo') },
@@ -683,7 +683,7 @@ async function resizeViewport(preset) {
   const chatId = C.chat()?.id; if (!chatId) return;
   try {
     const r = await C.api('/api/preview-servers/resize', { method: 'POST', body: JSON.stringify({ chatId, preset }) });
-    if (r?.ok === false) { C.toast(C.T('Browser: {0}', r.error || 'it didn’t work'), true); return; }
+    if (r?.ok === false) { C.toast(C.T('Browser: {0}', r.error || C.T('it didn’t work')), true); return; }
     if (preset === 'reset') dev.vp.delete(chatId); else dev.vp.set(chatId, preset);
   } catch (e) { C.toast(C.T('Browser: {0}', e.message), true); }
   paintDev();
@@ -711,7 +711,7 @@ function openLogs(server) {
       if (!open()) return;
       let lines = Array.isArray(r?.lines) ? r.lines : [];
       if (level === 'warn') lines = lines.filter((l) => /\bwarn(ing)?s?\b/i.test(l.text || ''));
-      status.textContent = r?.status === 'running' ? C.T('Running') : r?.status === 'starting' ? C.T('Starting…') : C.T('Stopped');
+      status.textContent = r?.status === 'running' ? Tl('running') : r?.status === 'starting' ? C.T('Starting…') : C.T('Stopped');
       const text = lines.map((l) => l.text).join('\n');
       if (text === lastText && out.childElementCount) return;
       lastText = text;

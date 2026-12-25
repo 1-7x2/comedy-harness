@@ -26,13 +26,13 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | Comando | Qué hace | Qué puede seguir | App | Terminal | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/new`, `/clear` | Iniciar un chat nuevo |  | ✓ | ✓ | ✓ |
-| `/compact` | Resumir los mensajes antiguos para liberar contexto. Añade qué conservar: /compact &lt;enfoque&gt; | qué conservar | ✓ | ✓ | ✓ |
-| `/handoff` | Empezar un chat nuevo a partir de un resumen breve de este: /handoff &lt;próximo objetivo&gt; | el próximo objetivo | ✓ | ✓ | ✓ |
+| `/compact` | Resumir los mensajes antiguos para liberar contexto. Agrega qué conservar: /compact &lt;enfoque&gt; | qué conservar | ✓ | ✓ | ✓ |
+| `/handoff` | Empezar un chat nuevo a partir de un resumen breve de este: /handoff &lt;próxima meta&gt; | la próxima meta | ✓ | ✓ | ✓ |
 | `/tree` | Las ramas de este chat: cambia a una, o lleva un resumen contigo | Terminal: un número, o summarize y un número | ✓ | ✓ |  |
 | `/rewind` | Deshacer los cambios de archivos de la IA hasta un mensaje | Terminal: un número de la lista | ✓ | ✓ | ✓ |
 | `/retry` | Responder de nuevo al último mensaje. La respuesta anterior queda como rama |  | ✓ | ✓ | ✓ |
 | `/edit` | Cambiar tu último mensaje y enviarlo de nuevo | el texto nuevo | ✓ | ✓ |  |
-| `/btw` | Una pregunta aparte sobre este chat (no se añade) | tu pregunta (obligatorio) | ✓ | ✓ | ✓ |
+| `/btw` | Una pregunta aparte sobre este chat (no se agrega) | tu pregunta (obligatorio) | ✓ | ✓ | ✓ |
 | `/steer` | Mientras la IA trabaja: lo lee en su siguiente paso, sin detenerla (Ctrl+Enter) | qué cambiar (obligatorio) | ✓ | ✓ |  |
 | `/inject` | Contexto para el siguiente paso de la IA, o para tu siguiente mensaje, sin un turno propio | el contexto (obligatorio) | ✓ | ✓ |  |
 | `/recap` | Un resumen breve de este chat: qué se hizo y qué falta |  | ✓ | ✓ | ✓ |
@@ -42,7 +42,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/insights` | Un informe de tus chats: actividad, herramientas, modelos, proyectos | días, como 30 | ✓ | ✓ | ✓ |
 | `/rename`, `/title` | Cambiar nombre de este chat: /rename Nuevo nombre | el nombre nuevo | ✓ | ✓ | ✓ |
 | `/tag` | Etiquetar este chat: /tag work (/tag -work la quita) | una etiqueta | ✓ | ✓ |  |
-| `/archive` | Ocultar este chat de las listas sin borrarlo |  | ✓ | ✓ |  |
+| `/archive` | Ocultar este chat de las listas sin eliminarlo |  | ✓ | ✓ |  |
 | `/unarchive` | Devolver un chat archivado a las listas |  | ✓ | ✓ |  |
 | `/pin`, `/unpin` | Fijar o soltar este chat |  |  | ✓ |  |
 | `/search` | Buscar chats por palabras o #etiqueta: /search &lt;query&gt; | palabras o #etiqueta (obligatorio) |  | ✓ |  |
@@ -66,10 +66,10 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/mode` | Cambiar de modo, también los tuyos: /mode &lt;nombre&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
 | `/plan` | Cambiar al Modo Plan | qué planear | ✓ | ✓ | ✓ |
 | `/agent` | Cambiar al Modo Agente | qué hacer | ✓ | ✓ | ✓ |
-| `/chat` | Cambiar al Modo Chat (sin herramientas de archivos/comandos) | tu mensaje | ✓ | ✓ | ✓ |
-| `/goal` | Modo Meta autónomo de varios pasos (prompt opcional) | el objetivo | ✓ | ✓ | ✓ |
-| `/boost` | Modo Boost de razonamiento profundo y riguroso (prompt opcional) | qué hacer | ✓ | ✓ | ✓ |
-| `/grill-me` | Entrevista interactiva de arquitectura/diseño para resolver decisiones | el tema | ✓ | ✓ | ✓ |
+| `/chat` | Cambiar al Modo Chat (sin editar archivos ni ejecutar comandos) | tu mensaje | ✓ | ✓ | ✓ |
+| `/goal` | Cambiar al Modo Meta: trabaja paso a paso hasta cumplir la meta | la meta | ✓ | ✓ | ✓ |
+| `/boost` | Cambiar al Modo Boost: primero planifica, piensa más tiempo y revisa su propio trabajo | qué hacer | ✓ | ✓ | ✓ |
+| `/grill-me` | Responder preguntas sobre tu plan hasta tomar todas las decisiones | el tema | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Razonamiento: /think off\|on\|low\|medium\|high | off, on, low, medium o high | ✓ | ✓ | ✓ |
 | `/fast` | Modo Rápido: el modelo rápido de Configuración, o sin razonamiento (otra vez: volver) |  | ✓ | ✓ | ✓ |
 | `/model` | Elegir el modelo de este chat: /model &lt;name&gt; | el nombre de un modelo | ✓ | ✓ | ✓ |
@@ -93,9 +93,9 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/deep-research` | Investigar un tema a fondo: /deep-research tema | la pregunta | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: inspeccionar una app, archivo o página (sin texto: la pestaña REA) | una app, un archivo o una página | ✓ | ✓ |  |
 | `/ide` | Abrir este proyecto en tu editor o gestor de archivos |  | ✓ | ✓ |  |
-| `/doctor` | Comprobación de configuración: herramientas, Git, GitHub y entornos |  | ✓ | ✓ |  |
+| `/doctor` | Comprobar tus herramientas, Git, GitHub y entornos |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Entornos: carpetas, worktrees y máquinas remotas | Terminal: discover | ✓ | ✓ |  |
-| `/skill-doctor` | Revisar cada skill: qué falla o conviene saber |  | ✓ | ✓ |  |
+| `/skill-doctor` | Revisar cada habilidad: qué falla o conviene saber |  | ✓ | ✓ |  |
 
 <a id="git"></a>
 
@@ -117,10 +117,10 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/folder` | Cambiar la carpeta de trabajo | una carpeta | ✓ | ✓ |  |
 | `/add-dir` | Dejar que este chat trabaje también en otra carpeta: /add-dir [ruta] | una carpeta | ✓ | ✓ |  |
 | `/attach` | Adjuntar un archivo a tu próximo mensaje: /attach &lt;file&gt; (/attach clear los quita) | un archivo |  | ✓ |  |
-| `/browser` | Abrir el panel del navegador o ir a una dirección | una dirección, o palabras para buscar | ✓ |  |  |
+| `/browser` | Abrir la pestaña Navegador o ir a una dirección | una dirección, o palabras para buscar | ✓ |  |  |
 | `/fetch` | Leer una página web: /fetch &lt;address&gt; | una dirección (obligatorio) |  | ✓ |  |
 | `/click` | Abrir un enlace de la última página leída: /click &lt;number or text&gt; | un número o texto (obligatorio) |  | ✓ |  |
-| `/terminal` | Abrir un terminal en la carpeta de trabajo (pestaña Terminales) |  | ✓ |  |  |
+| `/terminal` | Abrir una terminal en la carpeta de trabajo (pestaña Terminales) |  | ✓ |  |  |
 | `/ocr`, `/readtext` | Leer el texto de las imágenes adjuntas | Terminal: un archivo de imagen | ✓ | ✓ | ✓ |
 | `/palette`, `/colors`, `/colours` | Paleta de colores de las imágenes adjuntas | Terminal: un archivo de imagen | ✓ | ✓ | ✓ |
 | `/ratio` | Formato de imagen y vídeo para este chat: /ratio 16:9, /ratio 9:16, /ratio default | 16:9, 9:16, 1:1… o default | ✓ | ✓ |  |
@@ -137,7 +137,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/note`, `/notes`, `/obsidian` | Nota de Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palabra | el tema | ✓ | ✓ | ✓ |
 | `/vault` | Elegir tu bóveda de Obsidian (Configuración → Obsidian) |  | ✓ | ✓ |  |
 | `/memory` | Lo que se guarda de un chat al siguiente: /memory [saved\|chats\|project\|history], o /memory add &lt;text&gt; | add, y lo que hay que recordar | ✓ | ✓ |  |
-| `/learn` | Guardar lecciones reutilizables o un SKILL.md de esta sesión | qué mirar | ✓ | ✓ | ✓ |
+| `/learn` | Guardar lecciones o una habilidad de este chat | qué mirar | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
 
@@ -170,7 +170,7 @@ Todos los comandos `/` de Comedy Harness, desde una sola lista compartida: sus o
 | `/logout` | Cerrar sesión en un proveedor: /logout &lt;provider&gt; | un proveedor |  | ✓ |  |
 | `/statusline` | Mostrar la primera línea de un comando encima del prompt: /statusline &lt;command&gt; (u off) | un comando, u off |  | ✓ |  |
 | `/vim` | Teclas de Vim en la línea de entrada, sí o no |  |  | ✓ |  |
-| `/exit`, `/quit` | Salir del chat del terminal |  |  | ✓ |  |
+| `/exit`, `/quit` | Salir del chat de la terminal |  |  | ✓ |  |
 
 <a id="fun"></a>
 

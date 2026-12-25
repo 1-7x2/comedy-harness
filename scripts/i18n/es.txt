@@ -2,7 +2,7 @@
 1	Sin conexión a internet. Los modelos locales siguen funcionando.
 2	Cerrar
 3	Nuevo Chat (Ctrl+N)
-4	Buscar Chats · Ctrl K
+4	Buscar Chats · Ctrl+K
 5	Filtrar Proyectos
 6	Agregar Carpeta de Proyecto
 7	Agrupar Chats por Fecha o Carpeta
@@ -18,7 +18,7 @@
 17	Buscar Chats (Ctrl+K)
 18	Haz clic para cambiar el nombre
 19	Contexto Usado
-20	Tareas, Artefactos, Subagentes, Terminales, Archivos y Navegador
+20	Tareas, Artefactos, Agentes, Terminales, Archivos y Navegador
 21	Ir al Primer Mensaje (Ctrl+Inicio)
 22	Ir al Primer Mensaje
 23	Ir al Último Mensaje (Ctrl+Fin)
@@ -33,7 +33,6 @@
 32	Enviar (Enter)
 33	Tareas
 34	Artefactos
-35	Subagentes
 36	Agentes
 37	Terminales y Tareas en Segundo Plano
 38	Terminales
@@ -44,7 +43,7 @@
 43	Cerrar Panel
 44	Minimizar
 45	Maximizar
-46	SIN CONEXIÓN
+46	Sin Conexión
 47	Nuevo Chat
 48	Automatizaciones
 49	Personalizaciones
@@ -97,8 +96,8 @@
 96	Sin Modelo
 97	Filtrar Modelos…
 98	Modelos en la Nube
-99	Agrega una clave API en Configuración → ({0} proveedores)
-100	Ollama · En Esta Computadora
+99	Agrega una clave de API en Configuración ({0} proveedores)
+100	Ollama · En Este PC
 101	Aún no hay modelos locales. Consigue uno →
 102	No se puede conectar con Ollama en {0}
 103	Este modelo no tiene control de razonamiento
@@ -106,14 +105,14 @@
 105	Deja que la IA busque en internet cuando ayude
 106	Chats Nuevos
 107	Empezar con el último modelo usado
-108	Claves API y Proveedores…
+108	Claves de API y Proveedores…
 109	Administrar Modelos Locales…
 110	No se pudo abrir el chat: {0}
-111	Tu mensaje en cola está en el cuadro: presiona Enter para enviarlo.
+111	Tu mensaje en cola está en el cuadro: pulsa Enter para enviarlo.
 112	Error al guardar: {0}
 113	¿Eliminar este chat?
 114	Sin Título
-115	“{0}” se eliminará de esta computadora. Expórtalo antes si quieres una copia.
+115	“{0}” se eliminará de este PC. Expórtalo antes si quieres una copia.
 116	Eliminar
 117	Cambiar Nombre del Chat
 118	justo ahora
@@ -123,7 +122,7 @@
 122	Eliminar Chat
 123	Aún no hay chats. Arrastra uno aquí.
 124	Haz clic para contraer
-125	Cerrado: haz clic para expandir
+125	Haz clic para expandir
 126	{0} chats ocultos
 127	{0} ({1}. Arrastra para reordenar.)
 128	Nuevo Chat en {0}
@@ -149,11 +148,11 @@
 148	Recomendado
 149	Lee, escribe, navega y ejecuta comandos según tu política
 150	Modo Meta
-151	Bucle autónomo de varios pasos hacia una meta, con verificación hasta terminar
+151	Trabaja paso a paso en una meta y comprueba hasta cumplirla
 152	Modo Boost
-153	Planificación profunda, rigor, autocrítica y ejecución de alto esfuerzo
+153	Primero planifica, piensa más tiempo y revisa su propio trabajo
 154	Modo Plan
-155	Investigación de solo lectura y luego un plan que tú apruebas
+155	Primero solo mira y luego muestra un plan que tú apruebas
 156	Modo Chat
 157	Solo conversar (más búsqueda web si está activa). Sin editar archivos ni ejecutar comandos
 159	Turbo · Ejecución Automática
@@ -172,7 +171,7 @@
 176	Carpeta de Trabajo: {0}
 177	Preguntar Siempre
 178	Permiso: {0} · Guardia de Descargas: {1}
-179	Ventana en esta PC: {0}
+179	Ventana en este PC: {0}
 180	No queda espacio
 181	Este chat: {0}
 182	Contexto: {0} / {1} tokens{2}{3}{4}
@@ -242,13 +241,13 @@
 253	Hagamos algo
 254	Qué gusto verte{0}. ¿Qué sigue?
 255	Las respuestas vienen de {0}
-256	Corre en esta computadora
+256	Corre en este PC
 257	sin modelo
 258	Ollama está corriendo pero no tiene modelos. Abre
 259	Modelos Locales
 260	para conseguir uno,
 261	Inicia Ollama,
-262	Aún no hay modelos disponibles. {0} o agrega una clave API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {1} más) en
+262	Aún no hay modelos disponibles. {0} o agrega una clave de API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {1} más) en
 263	Configuración → Modelos y Claves
 264	Recorrer este proyecto
 265	Inspeccionar enlace / sitio
@@ -306,9 +305,9 @@
 317	leer un archivo de imagen
 318	ver un archivo de imagen
 319	ejecutar {0} de REA
-320	usar {0} del servidor MCP "{1}"
-321	agregar e iniciar
-322	{0} el servidor MCP "{1}"
+320	usar {0} del servidor MCP “{1}”
+321	agregar e iniciar el servidor MCP “{0}”
+322	iniciar el servidor MCP “{0}”
 323	mirar fuera de la carpeta de trabajo con {0} de REA
 324	{0} fuera de la carpeta de trabajo
 325	Permitir Siempre REA Fuera de la Carpeta en Este Chat
@@ -341,8 +340,8 @@
 352	{0} no admite herramientas. Cambia al Modo Chat con la búsqueda web desactivada, o elige un modelo con la insignia “herramientas”.
 353	Ollama no está corriendo. Inicia la app de Ollama y vuelve a intentarlo.
 354	{0} dice que la cuenta no tiene crédito o cuota{1}. {2}
-355	{0}: revisa tu clave API de {1} en Configuración → Modelos y Claves.
-356	{0} está limitando las solicitudes. Espera un momento y presiona Reintentar. ({1})
+355	{0}. Revisa tu clave de API de {1} en Configuración → Modelos y Claves.
+356	{0} está limitando las solicitudes. Espera un momento y pulsa Reintentar. ({1})
 357	{0} no conoce el modelo “{1}”. Elige otro modelo. ({2})
 358	No se pudo crear la presentación
 359	No se pudo crear el documento
@@ -354,22 +353,19 @@
 365	¿Qué dado tiro? Elige uno o escribe el tuyo, como `2d6+3`.
 366	Todavía no hay ninguna imagen. Adjunta la que quieres que lea (arrástrala, pégala o usa el botón +) y envíala.
 367	Todavía no hay ninguna imagen. Adjunta la que quieres para sacar sus colores (arrástrala, pégala o usa el botón +) y envíala.
-368	Imagen "{0}": la visión integrada no pudo abrirla ({1}).
+368	Imagen “{0}”: la visión integrada no pudo abrirla ({1}).
 369	(No se encontró texto legible.)
 370	{0} no devolvió contenido utilizable. Inténtalo de nuevo o elige un modelo más grande para archivos largos
 371	Actualizado.
 372	, y REA revisó dónde guarda Obsidian esa lista
 373	(su lista de bóvedas está vacía{0})
-374	una bóveda
-375	de nuevo
-376	La carpeta de tu bóveda `{0}` no se puede usar ({1}). Elige {2} arriba y continúo.
 377	(encontrada con ayuda de REA)
 378	Tu app de Obsidian tiene {0} bóvedas{1}. ¿En cuál guardo las notas? Elígela arriba o dime su nombre y sigo con tu pedido.
 379	¿En qué bóveda de Obsidian guardo las notas? Elígela arriba y sigo con tu pedido.
-380	unos 340 MB
+380	unos {0} MB
 381	Puedo hacerlo por ti: **Instalar Obsidian** arriba descarga su instalador desde obsidian.md ({0}) y lo instala con winget. O puedes
 382	Puedes
-383	No encontré Obsidian ni ninguna bóveda de Obsidian en esta PC. Las notas son para Obsidian, así que primero instálalo. {0} descargarlo tú desde [obsidian.md](https://obsidian.md/download). Después hago la nota.
+383	No encontré Obsidian ni ninguna bóveda de Obsidian en este PC. Las notas son para Obsidian, así que primero instálalo. {0} descargarlo tú desde [obsidian.md](https://obsidian.md/download). Después hago la nota.
 384	Obsidian está instalado, pero todavía no tiene bóveda{0}. Crea una primero: abre Obsidian y elige **Create new vault** (**Abrir Obsidian** arriba). Avísame cuando esté y hago la nota.
 385	winget no terminó
 386	Obsidian ya está instalado.
@@ -402,13 +398,13 @@
 413	Copiado: {0}
 414	En cola: se envía en cuanto termine esta respuesta.
 415	Un momento, sigo leyendo tus archivos…
-416	Todavía no hay modelo disponible. Agrega una clave API en Configuración → Modelos y Claves, o inicia Ollama.
+416	Todavía no hay modelo disponible. Agrega una clave de API en Configuración → Modelos y Claves, o inicia Ollama.
 417	{0} no puede ver imágenes. Activa la visión integrada en el adjunto o elige un modelo con la insignia “visión”.
 418	{0} no puede ver imágenes, así que la visión integrada de Comedy Harness las describirá (no es 100% exacta).
 419	Detener (Esc)
 420	Editando un mensaje: al enviar se reemplaza este y todo lo que sigue · Esc para cancelar
 421	En cola: “{0}” se envía cuando termine esta respuesta · Esc detiene la respuesta
-422	Trabajando… presiona Esc para sacarlo del escenario · Enter pone en cola tu siguiente mensaje
+422	Trabajando… pulsa Esc para sacarlo del escenario · Enter pone en cola tu siguiente mensaje
 423	Enter para enviar · Shift+Enter para una línea nueva
 424	Enter para enviar · suelta archivos donde quieras · / para acciones · @ para archivos, habilidades, reglas y chats
 425	Iniciar un chat nuevo
@@ -416,17 +412,17 @@
 427	Tokens usados en este chat (y el costo, cuando el proveedor lo informa)
 428	Cambiar al Modo Plan
 429	Cambiar al Modo Agente
-430	Modo Meta autónomo de varios pasos (prompt opcional)
-431	Modo Boost de razonamiento profundo y riguroso (prompt opcional)
-432	Entrevista interactiva de arquitectura/diseño para resolver decisiones
-433	Abrir el panel del navegador o ir a una dirección
-434	Guardar lecciones reutilizables o un SKILL.md de esta sesión
+430	Cambiar al Modo Meta: trabaja paso a paso hasta cumplir la meta
+431	Cambiar al Modo Boost: primero planifica, piensa más tiempo y revisa su propio trabajo
+432	Responder preguntas sobre tu plan hasta tomar todas las decisiones
+433	Abrir la pestaña Navegador o ir a una dirección
+434	Guardar lecciones o una habilidad de este chat
 435	Programar una automatización recurrente
 436	Abrir Personalizaciones (Habilidades, Reglas, REA, MCP)
 437	Agregar o administrar proyectos
 438	Reverse Engineer Anything: inspeccionar una app, archivo o página (sin texto: la pestaña REA)
 439	Abrir este proyecto en tu editor o gestor de archivos
-440	Cambiar al Modo Chat (sin herramientas de archivos/comandos)
+440	Cambiar al Modo Chat (sin editar archivos ni ejecutar comandos)
 441	Razonamiento: /think off|on|low|medium|high
 442	Cambiar nombre de este chat: /title Nuevo nombre
 443	Descargar este chat (JSON, reimportable)
@@ -522,12 +518,12 @@
 534	Agregar {0}
 535	Todavía ninguno. Elige uno arriba y pega su clave.
 536	Tavily: guardada ({0})
-537	Clave API de Tavily
+537	Clave de API de Tavily
 538	Brave Search: guardada ({0})
-539	Clave API de Brave Search
+539	Clave de API de Brave Search
 540	Quitar Claves de Búsqueda
 541	Proveedor
-542	Clave API de {0}{1}
+542	Clave de API de {0}{1}
 543	URL Base
 544	IDs de Modelos Adicionales
 545	(opcional, separados por comas)
@@ -537,23 +533,19 @@
 549	URL de Ollama
 550	Longitud de Contexto
 551	Cuánto de un chat pueden recordar y usar los modelos locales al responder.
-552	Dónde empieza la ventana de cada chat (el
-553	Ajuste propio de Ollama
-554	cabe en la GPU
-555	demasiado grande para la GPU con una ventana larga: una parte corre en la CPU
-556	corre en la CPU
+552	Dónde empieza la ventana de cada chat (el {0} de Ollama), nunca más allá de lo que admite el propio modelo. Crece solo a medida que el chat se alarga, hasta lo que cabe en este PC para cada modelo; súbelo para ir más allá. Más grande recuerda más, pero usa más memoria y es más lento.
 557	(máximo del modelo {0})
 558	{0}, {1} GiB
 559	no se encontró GPU
 560	según lo detectó Ollama
 561	de nvidia-smi
 562	Valor predeterminado de Ollama aquí: {0}k (muy poco para trabajo de agente, así que se respeta un número mayor en la configuración de Ollama, uno menor no).
-563	Esta PC: {0}{1}, {2} GB de RAM.{3}
-564	Pega primero una clave API de {0}.
+563	Este PC: {0}{1}, {2} GB de RAM.{3}
+564	Pega primero una clave de API de {0}.
 565	{0} guardado · {1} modelos
 566	Haz una nota sobre cómo cuidar plantas de tomate
 567	Crea una nota llamada Revisión semanal en la carpeta Diario, con la etiqueta revisión
-568	Agrega "comprar estacas de 2 m" a mi nota Plan del huerto
+568	Agrega “comprar estacas de 2 m” a mi nota Plan del huerto
 569	Agrega una sección sobre la poda a mi nota Cuidado de tomates
 570	Enlaza Cuidado de Tomates y Plan del Huerto
 571	Busca albahaca en mis notas
@@ -577,8 +569,7 @@
 589	Funciona con todos los modelos, también los locales pequeños: la app guarda el archivo y el modelo solo escribe el texto. Si ya existe una nota con ese nombre, se te pregunta si agregar a ella, conservar ambas o reemplazarla.
 590	Esa carpeta no se puede usar.
 591	Bóveda “{0}”, vinculada a tu app de Obsidian.
-592	(tiene una carpeta .obsidian, pero Obsidian no la tiene abierta como bóveda)
-593	Obsidian no está instalado en esta PC.
+593	Obsidian no está instalado en este PC.
 594	Página de Descarga
 595	Bóvedas en Tu Obsidian:
 596	Buscar Idiomas
@@ -610,16 +601,15 @@
 623	Ejecuta comandos y ediciones automáticamente. Igual pregunta antes de descargar si la Guardia de Descargas está activa.
 624	Preguntar Fuera del Espacio de Trabajo
 625	Permitir Leer Fuera
-626	Activado (todas las URL)
-627	Solo Dominios Permitidos
-628	Valores globales. Consejo: puedes ajustar el ajuste activo y la Guardia de Descargas cuando quieras desde el
+626	Activado (todos los sitios)
+628	Valores globales. Consejo: puedes cambiar el ajuste activo y la Guardia de Descargas cuando quieras desde el
 629	botón de Permisos junto al cuadro del chat
 630	Guardia de Descargas
 631	: Pedir siempre una confirmación explícita antes de descargar algo o instalar paquetes.
 632	Política de Archivos Externos
 633	Política de Internet / Navegador
 634	— un espacio de trabajo para modelos de IA locales y en la nube, con proyectos, personalizaciones, permisos junto al chat, un navegador interactivo, Reverse Engineer Anything (REA) y una versión de terminal.
-635	Sin cuentas. Tus chats y configuración viven en archivos JSON simples en esta computadora:
+635	Sin cuentas. Tus chats y configuración viven en archivos JSON simples en este PC:
 636	La CLI de terminal viene incluida: haz clic en
 637	abajo en la barra lateral, escribe
 638	, o ejecuta
@@ -632,7 +622,7 @@
 645	Comprobando modelos…
 646	Claves de búsqueda quitadas
 647	¿Quitar {0}?
-648	Su clave API, URL base y modelos adicionales se borran de esta computadora. Los chats que usaron sus modelos se quedan.
+648	Su clave de API, URL base y modelos adicionales se eliminan de este PC. Los chats que usaron sus modelos se quedan.
 649	CLI de terminal abierta en una ventana nueva
 650	No se pudo abrir la CLI: {0}
 651	Configuración guardada
@@ -641,7 +631,7 @@
 655	Guarda tus chats en un archivo. Cópialo a otro dispositivo (USB, correo, nube…) e impórtalo allí. Sin iniciar sesión.
 656	Todos los Chats ({0})
 657	Elegir Chats…
-658	Incluir configuración (instrucciones, permisos, habilidades, memoria). Las claves API y las URL de proveedores nunca se exportan.
+658	Incluir configuración (instrucciones, permisos, habilidades, memoria). Las claves de API y las URL de proveedores nunca se exportan.
 659	Chat Actual Como Markdown
 660	Suelta
 661	archivos de exportación aquí, o haz clic para elegir
@@ -662,9 +652,9 @@
 677	Se te pedirá confirmar antes de descargar nada. Los modelos suelen pesar varios GB.
 678	Ahora usando {0}
 679	¿Eliminar {0}?
-680	Los archivos del modelo se borrarán de esta computadora. Puedes volver a descargarlo después.
+680	Los archivos del modelo se eliminarán de este PC. Puedes volver a descargarlo después.
 681	¿Descargar “{0}”?
-682	Esto descarga el modelo de la biblioteca de Ollama (ollama.com) a esta computadora. Puede pesar varios gigabytes y tardar un rato.
+682	Esto descarga el modelo de la biblioteca de Ollama (ollama.com) a este PC. Puede pesar varios gigabytes y tardar un rato.
 683	Sí, Descargarlo
 684	Iniciando la descarga de {0}…
 685	{0} está listo.
@@ -690,7 +680,7 @@
 705	Internet y Navegador
 706	Búsqueda web, enlaces y navegación
 707	Activado
-708	Lista
+708	Algunos Sitios
 709	Listas Permitidas…
 710	Restablecer Permisos del Chat ({0})
 711	Restablecer permisos de herramientas del chat
@@ -704,24 +694,22 @@
 719	Agregar / Administrar Proyectos…
 720	Trabajar directamente en la carpeta del proyecto seleccionado
 721	Git Worktree (aislado)
-722	Crea un git worktree + rama dedicados en temp para aislamiento en paralelo
+722	Trabajar en una copia de Git aparte del proyecto, en su propia rama
 723	Nueva Rama de Git
-724	Crea y cambia a una nueva rama de git en este espacio de trabajo
+724	Crear una rama nueva en la carpeta del proyecto y cambiar a ella
 725	Nombre de la Rama para {0}
-726	Cambiado a {0}{1}
 727	Sin proyecto: este chat no tiene carpeta para abrir. Elige una primero en el menú de carpetas.
 728	Abierto en {0}: {1}
 729	No se pudo abrir el IDE: {0}
 730	Abrir en Antigravity IDE
 731	Abrir en VS Code
-732	Abrir Carpeta en el Explorador
 733	Copiar la Ruta de la Carpeta de Trabajo
 734	Sin proyecto: este chat no tiene carpeta de trabajo.
 735	Ruta copiada
 736	Abrir Personalizaciones…
 737	Agregar Proyecto…
 738	Exportar Chat Como Markdown
-739	Por defecto, el nombre de la carpeta
+739	De forma predeterminada, el nombre de la carpeta
 740	Agregar Proyecto
 741	Fija una carpeta en
 742	con chats anidados, reglas y permisos por proyecto.
@@ -742,7 +730,7 @@
 757	Quitar Proyecto
 758	Guardado: {0}
 759	¿Quitar “{0}” de Proyectos?
-760	No se borra nada. Sus chats vuelven a Chats.
+760	No se elimina nada. Sus chats vuelven a Chats.
 761	No se pudo quitar el proyecto: {0}
 762	Se quitó “{0}” de Proyectos
 763	No se pudo guardar el nuevo orden: {0}
@@ -759,8 +747,7 @@
 774	Administrar Habilidades de Prompts /barra ({0})
 775	Escribe reglas del espacio de trabajo que se leen automáticamente en cada ejecución…
 776	+ Nueva Regla Global
-777	Archivo de Reglas del Espacio de Trabajo (
-778	en {0})
+777	Archivo de Reglas del Espacio de Trabajo ({0} en {1})
 779	Guardar COMEDY.md
 780	Instalado · {0}
 781	No Instalado
@@ -791,8 +778,8 @@
 809	Todavía no hay servidores MCP. Haz clic en + Agregar Servidor MCP para agregar uno.
 810	+ Agregar Servidor MCP
 811	Administrar Ollama Local y Claves en la Nube
-812	Los servidores MCP (Model Context Protocol) le dan más herramientas a cada IA. Agrega uno con la línea de comandos de su README (como
-813	Nuevo slug de SKILL.md (p. ej., code-review)
+812	Los servidores MCP (Model Context Protocol) le dan más herramientas a cada IA. Agrega uno con la línea de comandos de su README (como {0}) o su URL; cualquier IA también puede agregar uno sola con tu OK. Sus herramientas se llaman mcp_<server>_<tool> y preguntan antes de ejecutarse, salvo en Turbo.
+813	Nombre (como code-review)
 814	Descripción Breve
 815	Instrucciones de la Habilidad (Markdown)
 816	Habilidad: {0}
@@ -802,12 +789,11 @@
 820	Texto de la Regla
 821	Iniciando REA y leyendo sus herramientas…
 822	REA {0}: {1} herramientas listas.
-823	REA no está instalado en esta computadora.
+823	REA no está instalado en este PC.
 824	¿Descargar primero?
 825	Iniciar “{0}” ejecuta {1}, que puede descargarlo la primera vez. ¿Conectar ahora?
 826	Iniciando {0}…
 827	{0}: {1} herramientas listas
-828	{0} no se inició: {1}{2}
 829	Línea de comandos que lo inicia, o su URL (como npx -y @modelcontextprotocol/server-memory)
 830	. Vacío conserva {0}
 831	Nombre del Servidor MCP (corto, como memory o github)
@@ -893,7 +879,7 @@
 911	Analizando
 912	Leyendo
 913	el texto de la imagen
-914	más de cerca en {0}
+914	más de cerca {0}
 915	la imagen
 916	Creando
 917	Escribiendo
@@ -933,17 +919,16 @@
 952	Todavía no se recuerda nada. Agrega algo, activa la memoria automática o simplemente dile al agente “recuerda que…”.
 953	Olvidar Todo
 954	Guardar Tus Recuerdos en un Archivo
-955	Agregar recuerdos desde un archivo de memoria. No se borra nada de lo que tienes.
+955	Agregar recuerdos desde un archivo de memoria. No se elimina nada de lo que tienes.
 956	Cosas que Comedy Harness recuerda de ti en todos los chats. Se agregan a cada chat y viajan con tu configuración al exportar.
 957	Memoria Automática
 958	Guarda cosas duraderas que cuentas sobre ti: datos, preferencias y reglas fijas (“siempre…”, “de ahora en adelante…”). Las preguntas, búsquedas y tareas puntuales nunca se guardan y no cuestan una llamada extra al modelo.
 959	Agregar Recuerdo
 960	, {0} omitidos
-961	Recuerdos importados: {0} nuevos, {1} actualizados{2}
 962	No hay recuerdos nuevos en ese archivo
 963	No se pudo importar: {0}
 964	¿Olvidar todo?
-965	Se borrarán los {0} recuerdos. Esto no se puede deshacer.
+965	Se eliminarán los {0} recuerdos. Esto no se puede deshacer.
 966	Certeza de tokens del modelo {0}%
 967	{0}% de las palabras tuvieron poca certeza
 968	Usa lenguaje vacilante ({0}x)
@@ -966,10 +951,9 @@
 985	¿De qué debe tratar el documento? Dime el tema y qué tipo es (informe, carta, memo, ensayo…), o pega el texto que quieres convertir en documento.
 986	¿Qué debe registrar la hoja de cálculo? Dime para qué es (un presupuesto, un horario, un inventario…) o pega los datos.
 987	**{0} caras, {1} cruces** en {2} lanzamientos.
-988	, descartado {0}
 989	Lo más alto posible.
 990	Lo más bajo posible.
-991	Sacaste **{0}** con {1}{2}.{3}
+991	Sacaste **{0}** con {1}.{2}
 992	Los colores principales son {0}. En conjunto se ve {1}. Haz clic en un color arriba para copiar su código, o copia toda la paleta como CSS, JSON o paleta de GIMP.
 993	No encontré texto legible en esa imagen.
 994	Tirada de Dados
@@ -993,7 +977,6 @@
 1012	nombrado a partir de tu pedido
 1013	Nueva Carpeta de Proyecto: {0}
 1014	No se eligió ninguna carpeta, así que el proyecto va en la carpeta Projects de Comedy Harness: {0}
-1015	Abrir en el Explorador
 1016	+{0} más
 1017	· rango de {0} a {1}
 1018	Tirada {0}
@@ -1039,10 +1022,8 @@
 1058	Leída
 1059	Guardada
 1060	Ya está en {0} · todavía no se escribió nada
-1061	Se encontraron {0} notas
 1062	No se encontraron notas
 1063	Nivel Superior
-1064	{0} notas · {2} carpetas
 1065	la única bóveda de tu Obsidian ·
 1066	Esta carpeta no está en la lista de bóvedas de Obsidian, así que las notas no aparecerán en Obsidian hasta que la abras allí:
 1068	en la pantalla de inicio de Obsidian.
@@ -1059,10 +1040,10 @@
 1079	Elegir Otra Carpeta…
 1080	Elegir Carpeta de la Bóveda…
 1081	Obsidian no está instalado
-1082	no se encontró ninguna bóveda en esta PC
+1082	no se encontró ninguna bóveda en este PC
 1083	Instalar Obsidian
 1084	descarga su instalador desde obsidian.md ({0}) y lo instala con winget.
-1085	Busqué bóvedas de Obsidian en esta PC y no encontré ninguna, y Obsidian tampoco está instalado. Las notas se guardan como archivos Markdown en una bóveda de Obsidian, así que primero instala Obsidian.
+1085	Busqué bóvedas de Obsidian en este PC y no encontré ninguna, y Obsidian tampoco está instalado. Las notas se guardan como archivos Markdown en una bóveda de Obsidian, así que primero instala Obsidian.
 1086	Instalar Obsidian ({0})
 1087	obsidian.md/download en tu navegador
 1088	Usar una Carpeta de Todos Modos…
@@ -1097,9 +1078,9 @@
 1118	a la nota
 1119	Enlazando
 1120	las notas
-1121	tu bóveda
-1122	en toda tu bóveda
-1123	bóvedas de Obsidian en esta PC
+1121	en tu bóveda
+1122	toda tu bóveda
+1123	bóvedas de Obsidian en este PC
 1124	Preguntando a REA
 1125	dónde guarda Obsidian sus bóvedas (lee la app instalada, no ejecuta nada)
 1126	Instalando
@@ -1135,7 +1116,7 @@
 1156	Imagen
 1157	Imagen: {0}
 1158	Marcar la Imagen
-1159	Las imágenes enviadas solo se pueden ver. Para cambiar una, presiona Editar en tu mensaje.
+1159	Las imágenes enviadas solo se pueden ver. Para cambiar una, pulsa Editar en tu mensaje.
 1160	Cerrar (Esc)
 1161	Herramientas de Marcado
 1162	Lápiz
@@ -1157,7 +1138,6 @@
 1178	{0} hasta la compactación automática
 1179	todavía no se usó nada
 1180	({0} en caché)
-1181	{0} de entrada{1} · {2} de salida · {3} llamadas al modelo{5}
 1182	División por cero
 1183	No es un número: {0}
 1184	Eso no está definido (no es un número)
@@ -1169,13 +1149,13 @@
 1190	Esa ecuación está más allá de lo que puedo resolver exactamente
 1191	No se puede usar la incógnita dentro de {0}
 1192	{0} necesita números enteros
-1193	tan no está definida en ese ángulo
+1193	{0} no está definida en ese ángulo
 1194	ln necesita un número positivo
 1195	log necesita un número positivo
 1196	Combinaciones
 1197	Permutaciones
-1198	No puedo leer "{0}"
-1199	Se esperaba "{0}"
+1198	No puedo leer “{0}”
+1199	Se esperaba “{0}”
 1200	un divisor
 1201	un exponente
 1202	un factorial
@@ -1183,8 +1163,8 @@
 1204	La expresión está incompleta
 1205	{0} necesita un valor
 1206	Solo puedo resolver una incógnita a la vez
-1207	No sé qué significa "{0}" aquí
-1208	"{0}" inesperado
+1207	No sé qué significa “{0}” aquí
+1208	“{0}” inesperado
 1209	nuevos,
 1210	actualizados,
 1211	ya estaban al día.
@@ -1192,7 +1172,6 @@
 1213	local
 1214	Consíguela en {0}.
 1215	(opcional)
-1216	), nunca más allá de lo que admite el propio modelo. Crece solo a medida que el chat se alarga, hasta lo que cabe en esta PC para cada modelo; súbelo para ir más allá. Más grande recuerda más, pero usa más memoria y es más lento.
 1217	{0}, cabe en la GPU
 1218	{0}, demasiado grande para la GPU con una ventana larga: una parte corre en la CPU
 1219	{0}, corre en la CPU
@@ -1217,7 +1196,6 @@
 1238	Importa un archivo de exportación de Comedy Harness. Los chats que ya tienes se conservan; si existen ambas versiones, gana la más nueva.
 1239	Las ediciones se quedan dentro del proyecto; rutas externas, descargas y comandos preguntan.
 1240	Esfuerzo
-1241	) o su URL; cualquier IA también puede agregar uno sola con tu OK. Sus herramientas se llaman mcp_<server>_<tool> y preguntan antes de ejecutarse, salvo en Turbo.
 1242	Reverse Engineer Anything {0}, integrado
 1243	**Cara.**
 1244	**Cruz.**
@@ -1229,9 +1207,9 @@
 1250	revisor
 1251	falló
 1252	hecho
-1253	Dominios Permitidos (se usan cuando el modo de Internet = Lista)
-1254	Agrega claves de todos los proveedores que quieras; sus modelos aparecen en el selector de modelos. Las claves se quedan en la carpeta de datos de esta computadora, solo se envían a ese proveedor y nunca se exportan.
-1255	Se detectó una barrera anti-bot / CAPTCHA. No intentes saltarla; pide al usuario que inicie sesión o pase la verificación manualmente.
+1253	Sitios Permitidos (se usan con “Solo Sitios Permitidos”)
+1254	Agrega claves de todos los proveedores que quieras; sus modelos aparecen en el selector de modelos. Las claves se quedan en la carpeta de datos de este PC, solo se envían a ese proveedor y nunca se exportan.
+1255	Esta página comprueba que eres una persona (CAPTCHA). Pasa la comprobación o inicia sesión por tu cuenta; la IA no la evita.
 1256	Políticas Globales de Comandos y Dominios
 1257	Encabezados Que Necesita, Opcional (Authorization: Bearer …; separa con
 1258	Variables Que Necesita, Opcional (KEY=value; separa con
@@ -1275,8 +1253,8 @@
 1296	No se pudo dibujar este diagrama
 1297	Los archivos y los comandos se quedan dentro del proyecto, y los comandos se ejecutan sin tus claves. Los comandos y las descargas preguntan.
 1298	En cola ({0} en espera): se envían uno a uno cuando termine esta respuesta.
-1299	En cola: «{0}» y {1} más se envían cuando termine esta respuesta · ↑ edita el último · Esc detiene la respuesta
-1300	En cola: «{0}» se envía cuando termine esta respuesta · ↑ lo edita · Esc detiene la respuesta
+1299	En cola: “{0}” y {1} más se envían cuando termine esta respuesta · ↑ edita el último · Esc detiene la respuesta
+1300	En cola: “{0}” se envía cuando termine esta respuesta · ↑ lo edita · Esc detiene la respuesta
 1301	Deshacer Todos los Cambios de Archivos
 1302	Revertir
 1303	No se guardó ninguna copia de {0}, así que no se puede restaurar (los cambios hechos por comandos no se incluyen).
@@ -1309,22 +1287,22 @@
 1330	Deshacer Cambios de Archivos Desde Aquí…
 1331	Reglas de Permisos (una por línea: deny, ask o allow, una herramienta y sobre qué se usa)
 1332	No es una regla: {0} (escribe deny, ask o allow y luego una herramienta, como deny read_file(**/.env)).
-1333	Primero rellena «{0}».
+1333	Primero rellena “{0}”.
 1334	Guardar Para
 1335	Este Proyecto (.agents/skills)
 1336	Todos Mis Proyectos (~/.agents/skills)
 1337	Nueva Regla
 1338	Editar {0}
-1339	Añadir Servidor MCP
-1340	Variables (KEY=value) o cabeceras (Authorization: Bearer …) que necesita, opcional; sepáralas con «; ». Vacío conserva {0}
-1341	Variables (KEY=value) o cabeceras (Authorization: Bearer …) que necesita, opcional; sepáralas con «; »
+1339	Agregar Servidor MCP
+1340	Variables (KEY=value) o cabeceras (Authorization: Bearer …) que necesita, opcional; sepáralas con “;”. Vacío conserva {0}
+1341	Variables (KEY=value) o cabeceras (Authorization: Bearer …) que necesita, opcional; sepáralas con “;”
 1342	Esperando tu OK: {0}
-1343	Necesita tu OK en «{0}»
-1344	Listo en «{0}»
+1343	Necesita tu OK en “{0}”
+1344	Listo en “{0}”
 1345	Avisarme cuando una respuesta termine o necesite mi OK mientras Comedy Harness esté en segundo plano
 1346	Elige una Carpeta de Trabajo
 1347	Elige la Carpeta de Tu Bóveda de Obsidian
-1348	Añadir una Carpeta a Este Chat
+1348	Agregar una Carpeta a Este Chat
 1349	Un hook detuvo este mensaje: {0}
 1350	tuyas, todos los proyectos
 1351	una carpeta superior
@@ -1362,11 +1340,11 @@
 1386	Libre
 1387	Faltan {0} para la compactación automática. Son estimaciones (unos 3 caracteres por token); el proveedor cuenta con exactitud. Los resultados antiguos de herramientas se acortan a notas de una línea, y la compactación pasa los mensajes más antiguos al resumen.
 1388	Pregunta Aparte
-1389	No se añade al chat
+1389	No se agrega al chat
 1390	No se pudo responder: {0}
 1391	Pregúntalo así: /btw ¿qué devuelve esta función?
 1392	Qué llena la ventana de contexto, parte por parte
-1393	Una pregunta aparte sobre este chat (no se añade)
+1393	Una pregunta aparte sobre este chat (no se agrega)
 1394	La copia nueva empieza en el último commit: {0} cambios sin commit de la carpeta no están en ella.
 1395	Ramas de Ayudantes ({0})
 1396	Se eliminan esta rama de ayudante y sus cambios. Fusiónala antes si los quieres (git merge {0}).
@@ -1374,7 +1352,7 @@
 1398	Personalizada (cron)
 1399	Cron: {0}
 1400	Una vez: {0}
-1401	La automatización «{0}» falló: {1}
+1401	La automatización “{0}” falló: {1}
 1402	Ejecuta un prompt según un horario en un chat nuevo. Lo ejecuta el servidor de Comedy Harness, así que sigue aunque la página se cierre o se recargue.
 1403	Fecha y Hora
 1404	Cron (minuto hora día mes día de la semana)
@@ -1396,10 +1374,10 @@
 1421	copia de Git propia
 1422	Todavía no hay agentes ayudantes aquí
 1423	Auto · Comprobación de Seguridad
-1424	Reglas de Workspace, pero una comprobación de seguridad revisa todo lo que preguntaría: los pasos seguros se ejecutan, los peligrosos se rechazan y los dudosos te preguntan. Las descargas siempre preguntan.
+1424	Reglas de “Espacio de Trabajo”, pero una comprobación de seguridad revisa todo lo que preguntaría: los pasos seguros se ejecutan, los peligrosos se rechazan y los dudosos te preguntan. Las descargas siempre preguntan.
 1425	No Preguntar
 1426	No Preguntar · Nunca Espera
-1427	Reglas de Workspace, pero todo lo que preguntaría se rechaza. Para ejecuciones sin nadie mirando.
+1427	Reglas de “Espacio de Trabajo”, pero todo lo que preguntaría se rechaza. Para ejecuciones sin nadie mirando.
 1428	También se aplica, desde la directiva administrada de tu organización ({0}):
 1429	También se aplica, desde la configuración local de este proyecto ({0}):
 1430	Turbo está desactivado por la directiva administrada.
@@ -1420,8 +1398,7 @@
 1445	Mostrar u Ocultar la Barra Lateral
 1446	Mostrar u Ocultar el Panel Lateral
 1447	Abrir Configuración
-1448	Deshacer Cambios de Archivos (rewind)
-1449	Modo Rápido Sí o No
+1449	Activar o Desactivar el Modo Rápido
 1450	Buscar en la Página
 1451	Usado dos veces: {0}
 1452	Modo Rápido activado: {0}
@@ -1439,18 +1416,17 @@
 1464	Solo {0}
 1465	solo {0}
 1466	Ordenar solas una vez al día
-1467	Un modelo une los recuerdos que dicen lo mismo y quita los que están desfasados. Ordenar muestra antes qué cambiaría.
 1468	Ordenar…
 1469	Ordenando…
 1470	Nada que ordenar: no hay recuerdos repetidos ni desfasados.
-1471	Unir
+1471	Fusionar
 1472	¿Ordenar los recuerdos?
 1473	Aplicar
 1474	Un resumen breve de este chat: qué se hizo y qué falta
 1475	Un informe de tus chats: actividad, herramientas, modelos, proyectos
 1476	Tus Chats de los Últimos {0} Días
 1477	{0} chats, {1} mensajes tuyos, {2} respuestas, unos {3} tokens, {4} archivos cambiados.
-1478	Coste informado por los proveedores: ${0}
+1478	Costo informado por los proveedores: ${0}
 1479	De Qué Trataban
 1480	Herramienta
 1481	Llamadas
@@ -1479,7 +1455,7 @@
 1505	Una tarea programada de Windows de tu cuenta despierta el PC (e inicia Comedy Harness) para la próxima automatización, aunque Comedy Harness esté cerrado. Sigue a las automatizaciones y se elimina al desactivar esto.
 1506	El PC despertará para la próxima automatización: {0}
 1507	Despertar el PC está desactivado.
-1508	Este servidor pide que inicies sesión. «Iniciar sesión» abre su página de inicio de sesión en tu navegador.
+1508	Este servidor pide que inicies sesión. “Iniciar Sesión” abre su página de inicio de sesión en tu navegador.
 1509	Iniciar Sesión
 1510	Cerrar Sesión
 1511	sesión iniciada
@@ -1488,9 +1464,9 @@
 1514	Inicia sesión en {0} en tu navegador. Se conectará cuando termines.
 1515	{0} no se inició: {1}
 1516	¿Permitir esta herramienta?
-1517	La página del servidor MCP «{0}» quiere ejecutar su herramienta {1} con: {2}
+1517	La página del servidor MCP “{0}” quiere ejecutar su herramienta {1} con: {2}
 1518	¿Abrir este enlace?
-1519	La página del servidor MCP «{0}» quiere abrir {1} en tu navegador.
+1519	La página del servidor MCP “{0}” quiere abrir {1} en tu navegador.
 1520	La página puso un mensaje en el cuadro: envíalo si estás de acuerdo.
 1521	{0} te pregunta
 1522	Al abrirla verás la página en tu navegador. Continúa solo si confías en este servidor.
@@ -1505,15 +1481,15 @@
 1531	Sesión iniciada
 1532	No se pudo iniciar sesión
 1533	Puedes cerrar esta pestaña y volver a Comedy Harness: el servidor se conecta ahora con tu sesión.
-1534	Revisar cada skill: qué falla o conviene saber
+1534	Revisar cada habilidad: qué falla o conviene saber
 1535	Problema
-1536	Revisión de Skills
-1537	{0} skills, {1} hallazgos ({2} problemas).
-1538	Todas las skills están bien.
-1539	Revisar Skills
+1536	Revisión de Habilidades
+1537	{0} habilidades, {1} hallazgos ({2} problemas).
+1538	Todas las habilidades están bien.
+1539	Revisar Habilidades
 1540	Ajustar
 1541	Ajustar {0}
-1542	Descripción (la IA elige skills según ella)
+1542	Descripción (la IA elige habilidades según ella)
 1543	La IA puede usarla por su cuenta
 1544	No, Solo Cuando la Nombre
 1545	Modelo Cuando la Nombras (proveedor:modelo, vacío: el del chat)
@@ -1530,41 +1506,41 @@
 1556	hooks
 1557	solo si se nombra
 1558	ajustada
-1559	No tiene descripción, así que la IA no sabe cuándo encaja. Añade "description:" a su front matter.
-1560	Su descripción ("{0}") es muy corta: di qué hace la guía y cuándo usarla.
+1559	No tiene descripción, así que la IA no sabe cuándo encaja. Agrega "description:" a su front matter.
+1560	Su descripción (“{0}”) es muy corta: di qué hace la guía y cuándo usarla.
 1561	Su descripción tiene {0} caracteres: mantenla por debajo de 1024 (el cuerpo es para los detalles).
 1562	La guía no tiene texto después de su front matter.
 1563	La guía tiene {0} caracteres; solo se leen los primeros {1}. Mueve detalles a archivos junto a ella y enlázalos.
-1564	Su nombre difiere de su carpeta ({0}). Se encuentra por "{1}".
+1564	Su nombre difiere de su carpeta ({0}). Se encuentra por “{1}”.
 1565	Los nombres funcionan mejor en minúsculas, dígitos y guiones (como code-review).
 1566	Front matter que Comedy Harness no usa: {0}.
-1567	"{0}" en sus listas de herramientas no es una herramienta de Comedy Harness (nombres como run_command, read_file, edit_file; también se entienden Bash, Read y Edit).
+1567	“{0}” en sus listas de herramientas no es una herramienta de Comedy Harness (nombres como run_command, read_file, edit_file; también se entienden Bash, Read y Edit).
 1568	{0}: las entradas acotadas con (…) se omiten; Comedy Harness solo concede o quita herramientas completas.
 1569	allowed-tools se ignora aquí: la guía de un proyecto no puede dejar que las herramientas se ejecuten sin preguntar. Cópiala a tus guías (~/.agents/skills) para usarlo.
-1570	Su modelo "{0}" no lo conoce Comedy Harness (escríbelo como proveedor:modelo, p. ej. ollama:qwen2.5-coder:7b).
-1571	effort "{0}" no es off, on, low, medium ni high.
+1570	Su modelo “{0}” no lo conoce Comedy Harness (escríbelo como proveedor:modelo, p. ej. ollama:qwen2.5-coder:7b).
+1571	effort “{0}” no es off, on, low, medium ni high.
 1572	Nombra un agente ayudante pero no tiene "context: fork", así que el agente no se usa.
-1573	Su agente ayudante "{0}" no existe (Personalizaciones → Agentes Ayudantes); lo ejecuta el ayudante general.
+1573	Su agente ayudante “{0}” no existe (Personalizaciones → Agentes Ayudantes); lo ejecuta el ayudante general.
 1574	Ejecuta líneas !`comando` al cargarse: solo si los comandos pueden ejecutarse sin preguntar en ese chat; si no, se muestran como no ejecutadas.
 1575	Su hooks.json se aplica mientras la guía está en uso.
 1576	Su hooks.json se aplica mientras la guía está en uso, cuando lo permitas (como los hooks del proyecto).
 1577	Su hooks.json no se puede leer: {0}.
 1578	Está desactivada (Personalizaciones → Habilidades).
-1579	Se usa la guía propia de Comedy Harness "{0}"; la copia en {1} no se lee.
-1580	Dos guías se llaman "{0}": {1} queda oculta por {2}. Cambia el nombre de una.
+1579	Se usa la guía propia de Comedy Harness “{0}”; la copia en {1} no se lee.
+1580	Dos guías se llaman “{0}”: {1} queda oculta por {2}. Cambia el nombre de una.
 1581	Un comando del plugin {0}
 1582	Un comando del mod {0}
 1583	Ningún mod ha mostrado nada aquí todavía.
 1584	Mods
 1585	Plugins ({0})
 1586	comandos: {0}
-1587	skills: {0}
+1587	habilidades: {0}
 1588	agentes ayudantes: {0}
 1589	servidores MCP: {0}
 1590	mods: {0}
 1591	Instalar Plugin
-1592	Añadir Marketplace
-1593	Un plugin agrupa skills, comandos de barra, agentes ayudantes, hooks, servidores MCP y mods. Instálalo desde una carpeta, un .zip, un repositorio Git, GitHub (owner/repo), npm (npm:nombre) o un marketplace; un paquete MCP (.mcpb o .dxt) se instala como servidor MCP.
+1592	Agregar Marketplace
+1593	Un plugin agrupa habilidades, comandos de barra, agentes ayudantes, hooks, servidores MCP y mods. Instálalo desde una carpeta, un .zip, un repositorio Git, GitHub (owner/repo), npm (npm:nombre) o un marketplace; un paquete MCP (.mcpb o .dxt) se instala como servidor MCP.
 1594	Paquete MCP
 1595	plugin
 1596	Actualizar
@@ -1576,9 +1552,9 @@
 1602	Aún no hay mods
 1603	Una carpeta, un archivo .zip / .mcpb, una URL de Git, GitHub owner/repo o npm:paquete
 1604	Siguiente
-1605	Añadir
+1605	Agregar
 1606	Dónde está su marketplace.json: una carpeta, una URL de Git o GitHub owner/repo
-1607	Se borran sus archivos y ajustes. Puedes instalarlo de nuevo más tarde.
+1607	Se eliminan sus archivos y su configuración. Puedes instalarlo de nuevo más tarde.
 1608	¿Descargar este plugin?
 1609	Obtener {0} lo descarga. No se instala nada hasta que veas lo que contiene.
 1610	Obteniendo {0}…
@@ -1587,7 +1563,7 @@
 1613	ahora {0}
 1614	Servidor MCP:
 1615	Comandos:
-1616	Skills:
+1616	Habilidades:
 1617	Agentes Ayudantes:
 1618	Hooks (comandos que ejecutan):
 1619	Servidores MCP:
@@ -1597,12 +1573,12 @@
 1623	{0} instalado
 1624	¿Descargar este marketplace?
 1625	Obtener {0} descarga su lista de plugins (aún no se instala ninguno).
-1626	No se pudo añadir el marketplace: {0}
-1627	Añadido {0}: {1} plugins
+1626	No se pudo agregar el marketplace: {0}
+1627	Agregado {0}: {1} plugins
 1628	instalado
 1629	No hay plugins en la lista
 1630	Guardar un Paquete de Soporte
-1631	Un zip con versiones, ajustes sin partes personales y los registros de errores, para compartir si quieres ayuda. No se envía nada.
+1631	Un zip con versiones, la configuración sin partes personales y los registros de errores, para compartir si quieres ayuda. No se envía nada.
 1632	Paquete de soporte guardado: {0}
 1633	Inteligencia de Código…
 1634	Inteligencia de Código
@@ -1634,10 +1610,10 @@
 1660	El agente sigue trabajando.
 1661	Cerrar ahora lo detiene a mitad. ¿Cerrar de todos modos?
 1662	Pregunta lo que sea…
-1663	Enter inicia un chat nuevo · Mayús+Enter para nueva línea · Esc cierra
+1663	Enter inicia un chat nuevo · Shift+Enter para nueva línea · Esc cierra
 1664	Ese chat no está aquí.
 1665	El enlace puso un mensaje en el cuadro: envíalo si quieres.
-1666	Anterior (Mayús+Enter)
+1666	Anterior (Shift+Enter)
 1667	Siguiente (Enter)
 1668	Sin resultados
 1669	Abrir en una Ventana Nueva
@@ -1661,7 +1637,7 @@
 1687	Haz clic en un elemento de la página para ponerlo en tu mensaje
 1688	Elegir Elemento
 1689	Haz clic en un elemento de la página (Esc cancela).
-1690	Instala node-pty (unos 10 MB) para que los terminales ejecuten programas a pantalla completa y colores.
+1690	Instala node-pty (unos 10 MB) para que las terminales ejecuten programas a pantalla completa y colores.
 1691	Instalar Soporte de Terminal
 1692	terminado
 1693	terminal
@@ -1671,7 +1647,7 @@
 1697	Instalando el soporte de terminal…
 1698	Soporte de terminal instalado: los nuevos terminales son reales.
 1699	El shell terminó.
-1700	Abrir un terminal en la carpeta de trabajo (pestaña Terminales)
+1700	Abrir una terminal en la carpeta de trabajo (pestaña Terminales)
 1701	Preparar
 1702	Quitar de Preparados
 1703	Descartar
@@ -1692,7 +1668,7 @@
 1718	Commit ({0})
 1719	Commits Recientes
 1720	¿Descartar los cambios en {0}?
-1721	El archivo nuevo se borra. No se puede deshacer.
+1721	El archivo nuevo se elimina. No se puede deshacer.
 1722	El archivo vuelve a su último estado confirmado. No se puede deshacer.
 1723	¿Descartar esta parte?
 1724	Estas líneas vuelven a como estaban en el commit. No se puede deshacer.
@@ -1733,11 +1709,11 @@
 1759	Publicar
 1760	Comentario publicado
 1761	Revisa este pull request: qué cambia, si es correcto y qué debería arreglarse antes de fusionarlo.
-1762	Sobre el artefacto «{0}»:
+1762	Sobre el artefacto “{0}”:
 1763	Comentar
 1764	No se pudo crear la página
-1765	¿Dejar que «{0}» pregunte a la IA?
-1766	Imprímela desde la pestaña nueva (Ctrl+P) y elige «Guardar como PDF».
+1765	¿Dejar que “{0}” pregunte a la IA?
+1766	Imprímela desde la pestaña nueva (Ctrl+P) y elige “Guardar como PDF”.
 1767	Guardar Como PDF
 1768	Guardar Esta Respuesta Como
 1769	Mostrar Imagen de {0}
@@ -1755,7 +1731,7 @@
 1781	Configurado, pero aún no hay ningún navegador conectado.
 1782	No configurado
 1783	Abre la página de extensiones del navegador (chrome://extensions, edge://extensions) y activa el modo de desarrollador.
-1784	Pulsa «Cargar descomprimida» y elige esta carpeta:
+1784	Pulsa “Cargar descomprimida” y elige esta carpeta:
 1785	Reinicia el navegador.
 1786	El puente necesita Node.js en este PC (nodejs.org) para ejecutar su pequeño ayudante.
 1787	Configurar de Nuevo
@@ -1769,13 +1745,13 @@
 1795	Pruebas de extremo a extremo: /e2e las ejecuta, /e2e qué probar escribe una
 1796	Carpeta SSH…
 1797	Carpeta SSH
-1798	Trabaja en una carpeta de otro ordenador por SSH, con el ssh de este PC y tus claves. La IA puede leer, buscar y cambiar archivos allí y ejecutar comandos allí. Cuando ssh necesita una contraseña o frase de paso, se pregunta aquí y no se guarda.
+1798	Trabaja en una carpeta de otra computadora por SSH, con el ssh de este PC y tus claves. La IA puede leer, buscar y cambiar archivos allí y ejecutar comandos allí. Cuando ssh necesita una contraseña o frase de paso, se pregunta aquí y no se guarda.
 1799	Dónde (usuario@host:/ruta/al/proyecto)
 1800	Comprobar
 1801	Conectando…
 1802	Responde: {0}
 1803	No respondió.
-1804	Se añadió {0}
+1804	Se agregó {0}
 1805	Sandbox del Sistema Operativo
 1806	en el ajuste Sandbox, los comandos también se ejecutan en la sandbox del propio sistema operativo (Windows: un usuario aparte con pocos permisos; Linux: bubblewrap; macOS: sandbox-exec), así que no pueden llegar a tus archivos ni a las claves y archivos .env del proyecto.
 1807	Secretos en los Comandos (fuera de Sandbox)
@@ -1786,13 +1762,13 @@
 1812	El usuario de la sandbox está listo. No bloquea la red.
 1813	El usuario de la sandbox de Windows aún no está configurado.
 1814	{0} está instalado.
-1815	{0} no está instalado en este equipo.
+1815	{0} no está instalado en este PC.
 1816	Configurar (administrador)
 1817	Probar
 1818	¿Configurar el usuario de la sandbox de Windows?
 1819	Windows pide una vez permisos de administrador (su aviso de UAC) para crear un usuario local, ComedySandbox, con pocos permisos y una contraseña aleatoria que solo esta app puede leer. Los comandos del ajuste Sandbox se ejecutan entonces como ese usuario.
 1820	¿Quitar el usuario de la sandbox?
-1821	Windows pide permisos de administrador para borrar el usuario ComedySandbox y sus archivos. La sandbox del sistema se desactiva.
+1821	Windows pide permisos de administrador para eliminar el usuario ComedySandbox y sus archivos. La sandbox del sistema se desactiva.
 1822	La sandbox funciona: un comando dentro no pudo leer tu carpeta personal.
 1823	La comprobación de la sandbox falló: {0}
 1824	Esperando a Windows (responde a su aviso de administrador)…
@@ -1804,8 +1780,8 @@
 1830	Los comandos se ejecutan como el usuario ComedySandbox, así que cada uno tarda un poco más en empezar.
 1831	El primer comando en un proyecto da a ese usuario acceso a la carpeta del proyecto. Lo conserva hasta que quites el usuario de la sandbox.
 1832	En PowerShell el proyecto aparece como la unidad ComedyWork:\.
-1833	No bloquea la red: el ajuste de Internet sigue decidiendo qué alcanzan las herramientas web de la IA.
-1834	Los comandos no ven tu carpeta personal (solo herramientas como nvm o cargo), así que no se usan las cachés y ajustes guardados allí (npm, git).
+1833	No bloquea la red: la configuración de Internet sigue decidiendo qué alcanzan las herramientas web de la IA.
+1834	Los comandos no ven tu carpeta personal (solo herramientas como nvm o cargo), así que no se usan las cachés y la configuración guardadas allí (npm, git).
 1835	Con Internet en Desactivado, los comandos tampoco tienen red.
 1836	Configurado y activado para el ajuste Sandbox.
 1837	Pulsa las teclas…
@@ -1855,31 +1831,31 @@
 1881	Copiar Dirección
 1882	Leer el Texto de la Página
 1883	Su texto principal, sin menús, encabezado ni pie
-1884	Añadir una Captura a Tu Mensaje
+1884	Agregar una Captura a Tu Mensaje
 1885	Herramientas para Desarrolladores
 1886	Borrar Inicios de Sesión y Datos de Sitios…
 1887	Cerrar Todas las Pestañas
 1888	Dirección copiada
-1889	Captura añadida a tu mensaje
+1889	Captura agregada a tu mensaje
 1890	¿Borrar inicios de sesión y datos de sitios?
 1891	Se cerrará tu sesión en todos los sitios de la pestaña Navegador, y se eliminarán sus datos guardados y la caché. Las pestañas abiertas siguen abiertas.
 1892	Borrar
 1893	Inicios de sesión y datos de sitios borrados
 1894	La conexión es segura
 1895	Lo que envías a este sitio va cifrado.
-1896	Una página de este equipo
+1896	Una página de este PC
 1897	La sirve un programa de este PC.
 1898	No es seguro
 1899	No escribas contraseñas ni números de tarjeta aquí: se pueden leer por el camino.
 1900	Página
 1901	La IA puede usar esta página libremente
-1902	Las páginas de este equipo nunca preguntan (salvo con Preguntar Siempre).
+1902	Las páginas de este PC nunca preguntan (salvo con Preguntar Siempre).
 1903	La IA puede hacer clic y escribir aquí
 1904	Permitido en {0} en este chat
 1905	La IA pregunta antes de hacer clic o escribir aquí
 1906	Leer la página nunca pregunta.
 1907	Volver a Preguntar
-1908	Retirar «Permitir en este sitio» para este chat
+1908	Retirar “Permitir en este sitio” para este chat
 1909	La IA vuelve a preguntar en {0}.
 1910	Arrastra para cambiar el tamaño
 1911	hacer clic y escribir en {0}
@@ -1900,7 +1876,7 @@
 1926	Abrir Enlace en una Pestaña Nueva
 1927	Abre un chat con una carpeta de proyecto para indexar su código.
 1928	CodeGraph indexa un proyecto, no toda tu carpeta personal ni una unidad. Abre una carpeta de proyecto.
-1929	La carpeta de este chat está en otro ordenador, así que CodeGraph no puede indexarla desde aquí.
+1929	La carpeta de este chat está en otra computadora, así que CodeGraph no puede indexarla desde aquí.
 1930	CodeGraph no está instalado.
 1931	CodeGraph no pudo hacerlo: {0}
 1932	No está instalado, así que la IA busca en el código como siempre. Para usarlo, instala CodeGraph (npm install -g @colbymchenry/codegraph) y vuelve a abrir esta pestaña.
@@ -1919,7 +1895,7 @@
 1945	CodeGraph indexó {0} archivos.
 1946	CodeGraph indexó este proyecto.
 1947	¿Quitar el índice de CodeGraph?
-1948	Se borra la carpeta .codegraph de {0}. Tu código no se toca y puedes volver a indexarlo más tarde.
+1948	Se elimina la carpeta .codegraph de {0}. Tu código no se toca y puedes volver a indexarlo más tarde.
 1949	Quitando el índice…
 1950	Se quitó el índice de CodeGraph.
 1951	Tus Mensajes
@@ -1938,9 +1914,9 @@
 1964	Stash
 1965	GitHub
 1966	Commit y Push
-1967	Añadir un Comentario de Revisión
+1967	Agregar un Comentario de Revisión
 1968	¿Qué debería cambiar la IA en esta línea?
-1969	Añadir Comentario
+1969	Agregar Comentario
 1970	Por favor, atiende estos comentarios de revisión sobre mis cambios sin commit:
 1971	línea eliminada
 1972	preparado
@@ -2009,8 +1985,8 @@
 2035	Sesión iniciada mediante token
 2036	No has iniciado sesión en GitHub
 2037	Token de GitHub
-2038	O ejecuta «gh auth login» en un terminal. Un token permanece sellado en este PC.
-2039	O instala la CLI de GitHub y ejecuta «gh auth login». Un token permanece sellado en este PC.
+2038	O ejecuta “gh auth login” en una terminal. Un token permanece sellado en este PC.
+2039	O instala la CLI de GitHub y ejecuta “gh auth login”. Un token permanece sellado en este PC.
 2040	Borrador
 2041	Fusionado
 2042	Cerrado
@@ -2042,7 +2018,7 @@
 2068	1 respuesta
 2069	{0} respuestas
 2070	Resuelto
-2071	añadido
+2071	agregado
 2072	eliminado
 2073	modificado
 2074	renombrado
@@ -2185,11 +2161,11 @@
 2214	Clonar {0}
 2215	Carpeta de Destino
 2216	Rama (vacío: la rama predeterminada)
-2217	Añadirlo Como Proyecto
+2217	Agregarlo Como Proyecto
 2218	Clonar
 2219	Clonando {0}…
 2220	Clonado en {0}
-2221	Clonado en {0} y añadido como proyecto.
+2221	Clonado en {0} y agregado como proyecto.
 2222	Local
 2223	SSH
 2224	WSL
@@ -2202,7 +2178,7 @@
 2231	Nuevo Entorno
 2232	Guardar Carpeta Actual
 2233	Guardados ({0})
-2234	Aún no hay entornos. Añade uno o guarda la carpeta actual.
+2234	Aún no hay entornos. Agrega uno o guarda la carpeta actual.
 2235	Detectados en Este PC
 2236	Buscando hosts SSH y distribuciones de WSL…
 2237	1 variable
@@ -2228,16 +2204,16 @@
 2257	{0} es ahora el entorno predeterminado.
 2258	Sin entorno predeterminado
 2259	El entorno, sus variables y su script de configuración se quitan de Comedy Harness. Los archivos en el disco no se tocan.
-2260	Añadido
+2260	Agregado
 2261	WSL no está instalado en este PC.
 2262	No hay distribuciones de WSL instaladas.
 2263	WSL no está disponible.
 2264	Hosts SSH en ~/.ssh/config
-2265	Añadir Entorno SSH
+2265	Agregar Entorno SSH
 2266	No se encontraron alias de host en ~/.ssh/config.
 2267	Distribuciones de WSL
 2268	WSL {0}
-2269	Añadir Entorno WSL
+2269	Agregar Entorno WSL
 2270	Buscar de Nuevo
 2271	Una carpeta en este PC. La IA trabaja directamente en ella.
 2272	Un repositorio Git en este PC. Cada chat tiene su propia rama y copia de trabajo, para que el trabajo en paralelo nunca choque.
@@ -2276,9 +2252,8 @@
 2305	Entorno
 2306	Configuración de SSH
 2307	Plugin de RTK
-2308	Sandbox del Sistema
 2309	Espacio de Trabajo y Extensiones
-2310	{0} listos · {1} requieren atención
+2310	{1} listos · {0} requieren atención
 2311	{0} listos · nada requiere atención
 2312	comprobado a las {0}
 2313	Comprobación de Configuración de Comedy Harness
@@ -2332,7 +2307,7 @@
 2361	Deshacer Este Deshacer
 2362	La IA no cambió ningún archivo a partir de este mensaje.
 2363	¿Rebobinar el chat?
-2364	El chat regresa a «{0}». Lo que viene después se conserva como una rama a la que puedes volver. Los archivos no se cambian.
+2364	El chat regresa a “{0}”. Lo que viene después se conserva como una rama a la que puedes volver. Los archivos no se cambian.
 2365	Rebobinado hasta tu mensaje
 2366	Pull requests de GitHub: /pr, /pr 12, /pr issues|actions|repos
 2367	Seguir el PR de esta rama y arreglar comprobaciones fallidas automáticamente: /autofix-pr [número]
@@ -2341,7 +2316,7 @@
 2370	Ramas de Git: /branch las abre, /branch nombre cambia de rama
 2371	Mostrar los archivos modificados (pestaña Archivos)
 2372	Dejar que este chat trabaje también en otra carpeta: /add-dir [ruta]
-2373	Comprobación de configuración: herramientas, Git, GitHub y entornos
+2373	Comprobar tus herramientas, Git, GitHub y entornos
 2374	Activar o desactivar el Modo Concentración (Alt+Shift+F)
 2375	Revisar los cambios en busca de bugs
 2376	Auditar los cambios en busca de problemas de seguridad
@@ -2407,7 +2382,7 @@
 2436	Móvil (375×812)
 2437	Restablecer Área de Visualización
 2438	No se encontró ningún servidor de desarrollo
-2439	Añade uno a .comedy/launch.json o pide a la IA que lo configure
+2439	Agrega uno a .comedy/launch.json o pide a la IA que lo configure
 2440	Actualizar la Lista
 2441	{0} ya está en ejecución.
 2442	{0} está en ejecución.
@@ -2438,21 +2413,21 @@
 2467	Configurar GitHub CLI (gh)
 2468	GitHub CLI ({0}) está instalado y con sesión iniciada.
 2469	GitHub CLI ({0}) está instalado en este PC, pero aún no has iniciado sesión.
-2470	Comedy Harness usa GitHub CLI por defecto para que las herramientas de GitHub y git push/pull funcionen sin contraseñas ni tokens extra.
+2470	Comedy Harness usa GitHub CLI de forma predeterminada para que las herramientas de GitHub y git push/pull funcionen sin contraseñas ni tokens extra.
 2471	Copiar Comando
 2472	Volver a Comprobar
 2473	Usar Sin GitHub CLI
-2474	GitHub CLI es opcional. Desactívalo aquí o en Configuración → Modelos y Claves para usar un token personal o las credenciales propias de Git.
+2474	GitHub CLI es opcional. Desactívalo aquí o en Configuración → Modelos y Claves para usar un token de acceso personal o las credenciales propias de Git.
 2476	Configuración de GitHub CLI
 2477	GitHub CLI está instalado, pero aún no has iniciado sesión.
-2478	Todavía no se detecta GitHub CLI.
+2478	Todavía no se encuentra GitHub CLI.
 2479	GitHub CLI ahora es opcional. Puedes usar un token o las credenciales propias de Git.
 2480	Usar GitHub CLI
 2481	GitHub CLI (gh) aún no está configurado.
 2482	Guía de Configuración…
 2483	GitHub CLI está desactivado. El token queda protegido en este PC, o puedes volver a activar GitHub CLI.
-2484	Usar GitHub CLI (gh) por defecto
-2485	Recomendado: inicia sesión una sola vez para pull requests, issues, Actions y git push/pull. Desactívalo para usar un token personal o las credenciales propias de Git.
+2484	Usar GitHub CLI (gh) de forma predeterminada
+2485	Recomendado: inicias sesión una sola vez para pull requests, incidencias, Acciones, y git push y pull. Desactívalo para usar un token de acceso personal o las credenciales propias de Git.
 2486	Comprobando GitHub CLI…
 2487	Token de GitHub: guardado ({0})
 2488	Token de Acceso Personal de GitHub (opcional)
@@ -2480,7 +2455,7 @@
 2510	Reanudar
 2511	Tomar el Control
 2512	En Pausa
-2513	Comedy Harness está usando tu ordenador
+2513	Comedy Harness está usando tu computadora
 2514	Tienes el control
 2515	La IA necesita tu ayuda
 2516	La IA espera. Haz clic en Reanudar cuando estés listo.
@@ -2525,8 +2500,8 @@
 2555	Ocultar Hasta la Próxima Vez
 2556	Hay una versión más reciente de Comedy Harness: 1 cambio nuevo, todas las comprobaciones superadas
 2557	Hay una versión más reciente de Comedy Harness: {0} cambios nuevos, todas las comprobaciones superadas
-2558	La carpeta de origen está en la rama «{0}». Cámbiala primero a main y luego actualiza.
-2559	La carpeta de origen tiene cambios sin confirmar. Haz commit o stash primero y luego actualiza.
+2558	La carpeta de origen está en la rama “{0}”. Cámbiala primero a main y luego actualiza.
+2559	La carpeta de origen tiene cambios sin commit. Haz commit o stash primero y luego actualiza.
 2560	Esta copia no tiene al lado una carpeta de origen con Git, así que no puede actualizarse sola. Descarga la versión más reciente de GitHub.
 2561	Actualizar Comedy Harness
 2562	1 cambio nuevo en la rama main de GitHub, y todas las comprobaciones se superaron.
@@ -2544,7 +2519,7 @@
 2574	Los 36 proveedores en la nube y los modelos en la nube de Ollama. Los modelos de este PC siguen funcionando.
 2575	Búsqueda web y páginas web
 2576	La búsqueda web, leer páginas, la pestaña Navegador en sitios web y buscar datos antes de responder.
-2577	Pull requests, issues, comprobaciones, la vigilancia de PR, git push y pull, y la comprobación de actualizaciones.
+2577	Pull requests, incidencias, comprobaciones, el seguimiento de PR, git push y pull, y la comprobación de actualizaciones.
 2578	Tu navegador en sitios web
 2579	La extensión sigue conectándose, pero los sitios web no cargarán.
 2580	Servidores MCP en línea e inicios de sesión
@@ -2552,7 +2527,7 @@
 2582	Descargas e instalaciones
 2583	Las descargas de modelos de Ollama, la instalación y actualización de plugins, los servidores de lenguaje y los paquetes que instala la IA.
 2584	Carpetas y entornos SSH
-2585	Salvo que el otro equipo esté en tu red local.
+2585	Salvo que la otra computadora esté en tu red local.
 2586	Automatizaciones con modelos en la nube
 2587	Volverán a ejecutarse cuando vuelvas a estar en línea. Las que usan un modelo local siguen funcionando.
 2588	Modelos en este PC (Ollama)
@@ -2561,7 +2536,7 @@
 2591	Leer texto en imágenes y la visión integrada
 2592	Notas de Obsidian, recuerdos y tus chats
 2593	REA, CodeGraph e inteligencia de código
-2594	Uso del ordenador, vistas previas locales y pruebas
+2594	Uso de la computadora, vistas previas locales y pruebas
 2595	Conexión con el IDE (ACP)
 2596	Buscar en GitHub una versión más reciente de Comedy Harness. El botón Actualizar solo aparece cuando todas sus comprobaciones se superaron.
 2597	Tu IDE puede usar Comedy Harness como su agente de IA, con los mismos chats, modelos y aprobaciones.
@@ -2578,7 +2553,7 @@
 2608	Desconectar
 2609	Instalar Extensión…
 2610	¿Instalar la extensión ACP Client?
-2611	{0} necesita la extensión «ACP Client» (formulahendry.acp-client) para comunicarse con Comedy Harness. Se descargará del marketplace de extensiones del editor (una descarga pequeña) y luego se conectará.
+2611	{0} necesita la extensión “ACP Client” (formulahendry.acp-client) para comunicarse con Comedy Harness. Se descargará del marketplace de extensiones del editor (una descarga pequeña) y luego se conectará.
 2612	Descargar e Instalar
 2613	Instalando la extensión en {0}…
 2614	Conectado a {0}
@@ -2602,15 +2577,15 @@
 2632	Para conectar IDE hace falta la carpeta de origen de Comedy Harness (con cli.js) en este PC.
 2633	Para conectar IDE hace falta Node.js en este PC (nodejs.org).
 2634	No se encontró ese IDE en este PC.
-2635	No se encontró la línea de comandos de este editor, así que la extensión no se puede instalar desde aquí. Instala «ACP Client» desde su vista de Extensiones.
-2636	La extensión no se instaló. Prueba desde la vista de Extensiones del editor (busca «ACP Client»).
-2637	Sin respuesta en 15 segundos
+2635	No se encontró la línea de comandos de este editor, así que la extensión no se puede instalar desde aquí. Instala “ACP Client” desde su vista de Extensiones.
+2636	La extensión no se instaló. Prueba desde la vista de Extensiones del editor (busca “ACP Client”).
+2637	tardó más de 15 segundos
 2638	No está registrado
 2639	Ya está al día
-2640	No se toca un vault privado («DO NOT READ»).
+2640	No se toca una bóveda privada (“DO NOT READ”).
 2641	Instalar Plugin…
 2642	¿Instalar el plugin Agent Client?
-2643	{0} necesita el plugin de la comunidad «Agent Client» (de RAIT-09) para hablar con Comedy Harness. Se descarga de GitHub (aprox. 1 MB) en esta bóveda, se activa y luego se conecta.
+2643	{0} necesita el plugin de la comunidad “Agent Client” (de RAIT-09) para hablar con Comedy Harness. Se descarga de GitHub (aprox. 1 MB) en esta bóveda, se activa y luego se conecta.
 2644	Instalando el plugin Agent Client en {0}…
 2645	Instalando…
 2646	Cuando Obsidian pregunte si confías en el autor de esta bóveda, confía en él para que el plugin pueda ejecutarse.
@@ -2621,17 +2596,17 @@
 2651	Al plugin descargado le falta main.js.
 2652	No se pudo descargar el plugin Agent Client: {0}
 2653	No se pudo descargar el plugin Agent Client ({0}: HTTP {1}).
-2654	La descarga no es el plugin Agent Client (id "{0}").
+2654	La descarga no es el plugin Agent Client (id “{0}”).
 2655	Instalado, pero no se pudo leer {0}, así que el plugin no está activado.
 2656	no cargado
 2657	Usados Recientemente
 2658	Auto Router
-2659	en esta computadora
+2659	en este PC
 2660	No hay modelos cargados
 2661	Todavía no hay nada que traspasar
-2662	Traspaso a un Chat Nuevo
+2662	Traspasar a un Chat Nuevo
 2663	Un chat nuevo en la misma carpeta empieza con un resumen breve de este. Edítalo antes de enviarlo.
-2664	Próximo Objetivo
+2664	Próxima Meta
 2665	Qué debe hacer el chat nuevo a continuación
 2666	Agregar un resumen escrito por el modelo
 2667	Una llamada más al modelo
@@ -2670,7 +2645,7 @@
 2700	Etiquetar los Chats Seleccionados
 2701	Etiqueta
 2702	¿Eliminar {0} chats?
-2703	Se eliminarán de esta computadora. Expórtalos antes si quieres una copia.
+2703	Se eliminarán de este PC. Expórtalos antes si quieres una copia.
 2704	{0} chats eliminados
 2705	Ocultar Archivados
 2706	Mostrar Archivados ({0})
@@ -2701,7 +2676,7 @@
 2731	Terminales (@terminal)
 2732	Esa terminal todavía no tiene nada que mostrar.
 2733	Aquí no hay ningún modo llamado {0}.
-2735	Servidores de Modelos en Esta PC…
+2735	Servidores de Modelos en Este PC…
 2737	Iniciar Sesión en un Proveedor…
 2738	Precios y Gastos…
 2739	Exa: guardada ({0})
@@ -2712,15 +2687,14 @@
 2744	Clave de API de Perplexity
 2745	URL de SearXNG
 2746	SearXNG: tu propia instancia (formato JSON activado), se usa primero si está definida.
-2747	La búsqueda web funciona sin clave (DuckDuckGo, luego Wikipedia). Una clave da mejores resultados y ayuda donde DuckDuckGo está bloqueado. Planes gratuitos en tavily.com y brave.com/search/api. {31}{32}
 2748	Carpeta de Comedy Harness
-2749	Los archivos que crea un chat en “Sin Proyecto” van aquí, ordenados en Imágenes, Documentos, Videos, Sonidos, 3D y Proyectos. Los borradores se quedan en el borrador de cada chat hasta que los conserves.
+2749	Los archivos que crea un chat en “Sin Proyecto” van aquí, ordenados en Imágenes, Documentos, Vídeos, Sonidos, 3D y Proyectos. Los borradores se quedan en el borrador de cada chat hasta que los conserves.
 2750	Mantener las terminales activas cuando la app se recarga
-2751	Los shells del panel Terminales y lo que imprimieron viven en un pequeño programa en segundo plano, así que sobreviven a un reinicio. Al desactivarlo se cierran.
+2751	Las terminales de la pestaña Terminales y lo que imprimieron viven en un pequeño programa en segundo plano, así que sobreviven a un reinicio. Al desactivarlo se cierran.
 2752	Almacenamiento y Trazas…
 2753	Webhooks…
 2754	Carpetas de Proyecto
-2755	Los hooks, servidores MCP, extensiones y ajustes propios de una carpeta solo se ejecutan después de que confíes en ella.
+2755	Los hooks, servidores MCP, extensiones y configuración propios de una carpeta solo se ejecutan después de que confíes en ella.
 2756	Carpetas de Confianza…
 2757	Limpiar Permisos de Carpetas del Sandbox
 2758	No se pudieron limpiar algunas carpetas: {0}
@@ -2728,7 +2702,7 @@
 2760	El usuario del sandbox ya no tiene acceso a {0} carpetas.
 2761	El usuario del sandbox no tiene acceso a ninguna carpeta que quitar.
 2762	Formato
-2763	JSON (para importar aquí o en otra PC)
+2763	JSON (para importar aquí o en otro PC)
 2764	Exportar Como HTML (sin conexión)
 2765	Exportar Como Markdown
 2766	Ocultar secretos y rutas personales
@@ -2748,7 +2722,7 @@
 2782	Nada que consolidar: no hay repetidos, contradicciones ni recuerdos caducados.
 2783	Conservar el más nuevo
 2784	¿Consolidar los recuerdos?
-2785	no está en esta PC
+2785	no está en este PC
 2786	configuración encontrada, programa no instalado
 2787	Revisar errores en cada archivo cambiado
 2788	Cuando la IA cambia un archivo, los errores y avisos del servidor de lenguaje vuelven con el cambio, para que pueda corregirlos de inmediato.
@@ -2759,22 +2733,22 @@
 2793	Este proyecto activa el formato.
 2794	Este proyecto desactiva el formato.
 2795	Más Servidores de Lenguaje (JSON)
-2796	Un servidor en esta PC para otro lenguaje, o ajustes para uno integrado ({ "py": { "disabled": true } }). Comedy Harness nunca los descarga.
+2796	Un servidor en este PC para otro lenguaje, o la configuración de uno integrado ({ "py": { "disabled": true } }). Comedy Harness nunca los descarga.
 2797	Instalar Servidores de TypeScript y Python
 2798	Más servidores de lenguaje: eso no es un objeto JSON.
 2799	Compatible con OpenAI
 2800	Cargar
 2801	1 modelo
 2802	detenido
-2803	Servidores de Modelos en Esta PC
-2804	Además de Ollama: LM Studio, llama.cpp y vLLM se encuentran en sus puertos habituales. Sus modelos aparecen en el selector de modelos y nunca salen de esta PC.
+2803	Servidores de Modelos en Este PC
+2804	Además de Ollama: LM Studio, llama.cpp y vLLM se encuentran en sus puertos habituales. Sus modelos aparecen en el selector de modelos y nunca salen de este PC.
 2805	Buscar LM Studio, llama.cpp y vLLM en sus puertos habituales
 2806	En Marcha Ahora
 2807	No se encontró ninguno. Inicia el servidor de LM Studio, llama-server o vLLM y vuelve a buscar.
 2808	Agregar un Servidor
-2809	Cualquier servidor de esta PC que hable la API de OpenAI. No se usan direcciones fuera de esta PC.
+2809	Cualquier servidor de este PC que hable la API de OpenAI. No se usan direcciones fuera de este PC.
 2810	Buscar de Nuevo
-2811	Usa una dirección de esta PC, como http://127.0.0.1:5000.
+2811	Usa una dirección de este PC, como http://127.0.0.1:5000.
 2812	Descargando de la memoria…
 2813	{0} cargado
 2814	{0} descargado de la memoria
@@ -2785,7 +2759,7 @@
 2837	Termina de iniciar sesión en tu navegador…
 2838	Sin Sesión Iniciada
 2839	Iniciar Sesión en un Proveedor
-2840	Para proveedores que ofrecen iniciar sesión en lugar de (o además de) una clave de API. Comedy Harness no tiene una app OAuth propia: registra una en los ajustes de desarrollador del proveedor con la dirección de abajo y luego introdúcela aquí. El token se cifra en esta PC y se usa como la clave de ese proveedor.
+2840	Para proveedores que ofrecen iniciar sesión en lugar de (o además de) una clave de API. Comedy Harness no tiene una app OAuth propia: registra una en la configuración de desarrollador del proveedor con la dirección de abajo y luego introdúcela aquí. El token se cifra en este PC y se usa como la clave de ese proveedor.
 2841	Dirección de Redirección de Tu App OAuth
 2842	Tus Inicios de Sesión
 2843	ID de Cliente
@@ -2797,7 +2771,7 @@
 2849	Quitar Esta App
 2850	Guardar App
 2851	¿Quitar la app OAuth de {0}?
-2852	Sus ajustes y los tokens de sesión se eliminan de esta computadora.
+2852	Su configuración y los tokens de sesión se eliminan de este PC.
 2853	Guardada. Inicia sesión desde la lista.
 2854	Sesión cerrada en {0}
 2855	Precios y Gastos
@@ -2822,12 +2796,12 @@
 2876	{0} más antiguos que el límite
 2877	Última limpieza {0}: {1} quitados, {2} liberados.
 2878	Almacenamiento y Trazas
-2879	Lo que Comedy Harness guarda en esta PC. Las salidas de comandos, puntos de control, snapshots y capturas de pantalla más antiguos que el límite de abajo se quitan solos una vez al día. Los chats nunca se quitan.
+2879	Lo que Comedy Harness guarda en este PC. Las salidas de comandos, puntos de control, snapshots y capturas de pantalla más antiguos que el límite de abajo se quitan solos una vez al día. Los chats nunca se quitan.
 2880	Almacenamiento Usado
 2881	Recuperable
 2882	Conservar Archivos Durante (días)
 2883	Endpoint de Trazas OTLP (opcional)
-2884	Los tiempos de cada turno se quedan en esta PC para /insights. Con un endpoint (OTLP sobre HTTP, JSON), los mismos spans también se envían allí, para Jaeger, Grafana Tempo u Honeycomb. Déjalo vacío para que se queden solo aquí.
+2884	Los tiempos de cada turno se quedan en este PC para /insights. Con un endpoint (OTLP sobre HTTP, JSON), los mismos spans también se envían allí, para Jaeger, Grafana Tempo u Honeycomb. Déjalo vacío para que se queden solo aquí.
 2885	Limpiar Ahora
 2886	Conservar archivos durante: escribe un número de días de 1 a 3650.
 2887	El endpoint de trazas debe empezar por http:// o https://.
@@ -2855,8 +2829,8 @@
 2910	Webhooks
 2911	Un listener aparte para GitHub, Stripe y otros servicios. Un POST firmado a una de sus rutas avisa a un chat, ejecuta una automatización o ejecuta un prompt. Está desactivado hasta que lo actives.
 2912	Escuchar webhooks
-2913	Esto expone el listener más allá de esta PC. Dale un secreto a cada regla.
-2914	127.0.0.1 es solo esta PC. Para un servicio en internet, apunta un túnel (cloudflared, ngrok) a este puerto.
+2913	Esto expone el listener más allá de este PC. Dale un secreto a cada regla.
+2914	127.0.0.1 es solo este PC. Para un servicio en internet, apunta un túnel (cloudflared, ngrok) a este puerto.
 2915	Reglas
 2916	Todavía no hay reglas. Una solicitud a una ruta sin regla recibe un 404.
 2917	Entregas Recientes
@@ -2864,8 +2838,8 @@
 2919	Agregar una Regla
 2920	Regla de Webhook
 2921	El puerto debe ser un número entero de 0 a 65535.
-2922	Dale un secreto a cada regla antes de escuchar más allá de esta PC.
-2923	¿Escuchar más allá de esta PC?
+2922	Dale un secreto a cada regla antes de escuchar más allá de este PC.
+2923	¿Escuchar más allá de este PC?
 2924	Otras computadoras de la red pueden llegar a {0}:{1}. Solo las solicitudes firmadas ejecutan una regla, salvo que una regla acepte solicitudes sin firmar.
 2925	Escuchar
 2926	Guardado. Escuchando en {0}
@@ -2878,7 +2852,7 @@
 2933	sus servidores MCP fueron aprobados
 2934	Revocar la Confianza
 2935	Carpetas de Confianza
-2936	En una carpeta de confianza pueden ejecutarse los hooks, servidores MCP, extensiones y ajustes del propio proyecto. Una carpeta sin confianza pregunta la primera vez que un chat la abre. Las carpetas restringidas se abren con todo eso desactivado.
+2936	En una carpeta de confianza pueden ejecutarse los hooks, servidores MCP, extensiones y la configuración del propio proyecto. Una carpeta sin confianza pregunta la primera vez que un chat la abre. Las carpetas restringidas se abren con todo eso desactivado.
 2937	Todavía no hay carpetas. Cada carpeta pregunta la primera vez que un chat la abre.
 2938	¿Revocar la confianza?
 2939	{0} volverá a preguntar la próxima vez que un chat la abra. Sus hooks, servidores MCP y extensiones se detienen hasta entonces.
@@ -2907,7 +2881,6 @@
 2971	Hay un token definido ({0})
 2972	Sin token: solo repositorios públicos. Define uno en Configuración → Modelos y Claves, o con la CLI propia de la forja.
 2973	Extensiones
-2974	(gen. {0})
 2975	Todavía no hay extensiones
 2976	Sidecars
 2977	Todavía no hay sidecars. Un sidecar es un manifiesto .json en .comedy/sidecars o ~/.comedy/sidecars.
@@ -2921,13 +2894,13 @@
 2985	Ejecuta un programa en tu PC.
 2986	Registros: {0}
 2987	Todavía no se ha registrado nada
-2988	Recargado (gen. {0}): {1} extensión(es), {2} herramienta(s), {3} comando(s).
+2988	Recargado: {0}
 2989	Eliminado
 2990	Cambiado
 2991	Renombrado
 2992	Entregado
 2993	Entregables
-2994	{0} archivo(s) cambiado(s) en este turno
+2994	{0} archivos cambiados en este turno
 2995	Revisar
 2996	{0} líneas más
 2997	Cambios Desde Tu Último Mensaje ({0})
@@ -2942,9 +2915,9 @@
 3006	Vaciar el Borrador
 3007	Conservado como {0}
 3008	¿Vaciar el borrador?
-3009	Los {0} archivo(s) de borrador del borrador de este chat se eliminan. Los archivos que conservaste se quedan.
+3009	Se eliminan los {0} archivos del borrador de este chat. Los archivos que conservaste se quedan.
 3010	Cambios en {0}
-3011	{0} archivo(s) cambiado(s) desde que esta rama salió de la actual.
+3011	{0} archivos cambiados desde que esta rama salió de la actual.
 3012	Esta rama no tiene cambios que la actual no tenga.
 3013	El diff se corta aquí.
 3014	Fusionar en la Rama Actual
@@ -2954,11 +2927,11 @@
 3018	Que la IA los Resuelva
 3019	la rama actual
 3020	¿Fusionar {0}?
-3021	Sus cambios se fusionan en {0}. Los cambios sin confirmar del proyecto detienen la fusión.
-3022	Primero confirma o guarda en stash tus {0} cambio(s) sin confirmar y luego fusiona.
-3023	Resuelve los conflictos de fusión al fusionar {0} en {1} en: {2}. Conserva lo que querían ambos lados, quita los marcadores de conflicto, añade los archivos al área de preparación y termina la fusión con git commit.
-3024	La fusión está abierta con conflictos en {0} archivo(s). Arréglalos y luego confirma.
-3025	{0} seleccionado(s)
+3021	Sus cambios se fusionan en {0}. Los cambios sin commit del proyecto detienen la fusión.
+3022	Primero haz commit o stash de tus {0} cambios sin commit y luego fusiona.
+3023	Resuelve los conflictos de fusión al fusionar {0} en {1} en: {2}. Conserva lo que querían ambos lados, quita los marcadores de conflicto, agrega los archivos al área de preparación y termina la fusión con git commit.
+3024	La fusión está abierta con conflictos en {0} archivos. Arréglalos y luego haz commit.
+3025	{0} seleccionados
 3026	salida {0}
 3027	Aviso de gasto: {0} de {1} del límite usado.
 3028	Aquí no hay cambios de archivos que deshacer
@@ -2969,10 +2942,10 @@
 3033	habilidades que ejecutan comandos: {0}
 3034	una configuración de lanzamiento
 3035	¿Confiar en esta carpeta de proyecto?
-3036	Esta carpeta contiene ajustes de proyecto que pueden ejecutar comandos en esta PC: {0}. Confía solo en carpetas en las que confíes.
-3037	Restringida (solo lectura): la IA puede leer la carpeta, pero no puede cambiar archivos ni ejecutar comandos allí, y no se inicia ningún ajuste propio de la carpeta.
+3036	Esta carpeta contiene una configuración de proyecto que puede ejecutar comandos en este PC: {0}. Confía solo en carpetas en las que confíes.
+3037	Restringida (solo lectura): la IA puede leer la carpeta, pero no puede cambiar archivos ni ejecutar comandos allí, y no se inicia nada de su propia configuración.
 3038	Restringida (solo lectura)
-3039	Confiar Durante Esta Sesión
+3039	Confiar Hasta Que Se Cierre la App
 3040	Confiar de Forma Permanente
 3041	!command se ejecuta en la carpeta de proyecto del chat. Elige primero una carpeta para este chat.
 3042	¿Ejecutar este comando?
@@ -2980,13 +2953,13 @@
 3044	encontrado
 3047	{0} reinicios
 3048	{0} modelos
-3050	Resumir los mensajes antiguos para liberar contexto. Añade qué conservar: /compact <enfoque>
-3051	Empezar un chat nuevo a partir de un resumen breve de este: /handoff <próximo objetivo>
+3050	Resumir los mensajes antiguos para liberar contexto. Agrega qué conservar: /compact <enfoque>
+3051	Empezar un chat nuevo a partir de un resumen breve de este: /handoff <próxima meta>
 3052	Cambiar de modo, también los tuyos: /mode <nombre>
 3064	Detalles de Modelos de models.dev
 3065	Actualizar precios y tamaños de contexto. La última copia guardada sigue funcionando.
 3066	GitLab, Gitea y Forgejo
-3067	Pull requests, issues y checks allí, salvo que el servidor esté en tu red local.
+3067	Pull requests, incidencias y comprobaciones allí, salvo que el servidor esté en tu red local.
 3068	Webhooks y Apps de Chat
 3069	Los servicios y apps de mensajería de internet no pueden llegar a Comedy Harness. Los de este PC o de tu red local sí.
 3070	Modelos en este PC (Ollama, LM Studio, llama.cpp, vLLM)
@@ -3008,16 +2981,16 @@
 3086	Viene con {0}
 3087	Instalar los Que Faltan ({0})
 3088	Instalar solos los que faltan
-3089	Unos segundos después de que se abre la app, un programa que le falta a esta PC se descarga en la carpeta de datos de Comedy Harness. Uno que instalaste tú se usa tal cual. El botón Actualizar los pone todos al día.
+3089	Unos segundos después de que se abre la app, un programa que le falta a este PC se descarga en la carpeta de datos de Comedy Harness. Uno que instalaste tú se usa tal cual. El botón Actualizar los pone todos al día.
 3090	Cuando el proyecto tiene el archivo de configuración de un formateador, se usa la copia del propio proyecto; si no, la tuya; si no, la de Comedy Harness. Un proyecto puede activarlo o desactivarlo en .comedy/settings.local.json.
 3091	HTML, CSS y JSON
-3092	una PC x64
-3093	una PC compatible
+3092	un PC x64
+3093	un PC compatible
 3094	Los servidores MCP ({0}) buscan versiones más nuevas y las descargan.
 3095	Todo ya está al día: {0}
-3096	Reiniciados (programas de esta PC, sin nada que buscar): {0}
+3096	Reiniciados (programas de este PC, sin nada que buscar): {0}
 3097	Sobre Qué Funcionan
-3098	Se descarga solo para un servidor de lenguaje de arriba que lo necesite, cuando esta PC no tiene uno.
+3098	Se descarga solo para un servidor de lenguaje de arriba que lo necesite, cuando este PC no tiene uno.
 3099	No Hace Falta
 3100	Descargando
 3101	Comprobando
@@ -3061,18 +3034,18 @@
 3139	pósteres, portadas de libros, Pinterest
 3140	publicaciones de Instagram y del feed
 3141	títulos de película, escenas ultrapanorámicas
-3142	Haz clic en cualquier parte del plan para añadirle una nota.
+3142	Haz clic en cualquier parte del plan para agregarle una nota.
 3143	Enviar Mis Notas ({0})
 3144	Quitar Nota
 3145	¿Qué debería cambiar aquí?
-3146	Añadir Nota
+3146	Agregar Nota
 3147	Revisa el plan, por favor. Mis notas:
-3148	Sobre «{0}»: {1}
+3148	Sobre “{0}”: {1}
 3149	Sugerir mi próximo mensaje
 3150	Texto gris en el cuadro vacío tras una respuesta. Tab lo pone en el cuadro. Una breve llamada extra al modelo.
 3151	También con modelos locales
-3152	Desactivado por defecto: tu propio ordenador escribe una respuesta corta más después de cada respuesta.
-3153	Abrir en el Panel Artefactos
+3152	Desactivado de forma predeterminada: tu propio PC escribe una respuesta corta más después de cada respuesta.
+3153	Abrir en la Pestaña Artefactos
 3154	vídeo de más de 200 MB
 3160	Imágenes
 3161	Vídeos
@@ -3087,18 +3060,18 @@
 3173	Después quedó algo de acceso a carpetas sin retirar.
 3174	Los usuarios de la sandbox de Windows aún no están configurados.
 3175	No se encontró .NET Framework 4 (csc.exe), así que no se puede crear el programa auxiliar de la sandbox.
-3176	Lista, pero configurada por una versión anterior: el Firewall de Windows aún no bloquea su red. Configúrala de nuevo para añadir la regla del firewall y el usuario de Internet Activado.
+3176	Lista, pero configurada por una versión anterior: el Firewall de Windows aún no bloquea su red. Configúrala de nuevo para agregar la regla del firewall y el usuario de Internet Activado.
 3177	Lista, pero el Firewall de Windows está desactivado, así que su red no se bloquea.
-3178	Lista. El Firewall de Windows bloquea su internet con Internet en Desactivado o Solo Dominios Permitidos.
+3178	Lista. El Firewall de Windows bloquea su internet con Internet en Desactivado o Solo Sitios Permitidos.
 3179	Los comandos se ejecutan como otro usuario de Windows (ComedySandbox, o ComedySandboxNet con Internet Activado), iniciados directamente por un pequeño programa auxiliar. Al detener un comando se detiene todo lo que inició.
 3180	El primer comando en un proyecto da a ese usuario acceso a la carpeta del proyecto. Comedy Harness se lo retira al cerrarse.
-3181	Internet Desactivado: se bloquea toda conexión, incluso de programas que ignoran la configuración del proxy. Solo dominios permitidos: solo los sitios permitidos, a través del proxy local de Comedy Harness. Internet Activado: sin bloqueo.
-3182	Las conexiones a este mismo equipo (localhost) no se bloquean: el Firewall de Windows no las filtra.
+3181	Internet Desactivado: se bloquea toda conexión, incluso de programas que ignoran la configuración del proxy. Solo Sitios Permitidos: solo los sitios de tu lista, a través del proxy local de Comedy Harness. Internet Activado: sin bloqueo.
+3182	Las conexiones a este mismo PC (localhost) no se bloquean: el Firewall de Windows no las filtra.
 3183	Configurar de Nuevo (administrador)
 3184	¿Configurar los usuarios de la sandbox de Windows?
 3185	Windows pide una vez permisos de administrador (su aviso de UAC) para crear dos usuarios locales con pocos permisos y contraseñas aleatorias que solo esta app puede leer (ComedySandbox, y ComedySandboxNet para Internet Activado), y una regla del Firewall de Windows que bloquea el internet de ComedySandbox. Los comandos del ajuste Sandbox se ejecutan entonces como esos usuarios.
 3186	¿Quitar los usuarios de la sandbox?
-3187	Windows pide permisos de administrador para borrar los usuarios ComedySandbox y ComedySandboxNet, sus archivos y la regla del firewall. La sandbox del sistema se desactiva.
+3187	Windows pide permisos de administrador para eliminar los usuarios ComedySandbox y ComedySandboxNet, sus archivos y la regla del firewall. La sandbox del sistema se desactiva.
 3188	La sandbox funciona: todas las comprobaciones se superaron.
 3189	Los usuarios de la sandbox existen, pero esta copia de Comedy Harness no tiene su contraseña. Configura de nuevo para darles contraseñas nuevas.
 3190	no tiene texto que leer
@@ -3112,7 +3085,7 @@
 3198	{0} fotogramas, {1} por segundo, cada uno con la etiqueta que ve la IA debajo.
 3199	{0} se veían igual que el fotograma anterior, así que no se envían de nuevo.
 3200	Mostrar los vídeos a la IA fotograma a fotograma (5 por segundo)
-3201	Cada fotograma lleva una etiqueta como «clip.mp4 fotograma #12». Los fotogramas que se ven iguales se envían una vez y el resto se agrupa en pocas imágenes, para que siga siendo ligero. Desactivado: 8 fotogramas fijos.
+3201	Cada fotograma lleva una etiqueta como “clip.mp4 fotograma #12”. Los fotogramas que se ven iguales se envían una vez y el resto se agrupa en pocas imágenes, para que siga siendo ligero. Desactivado: 8 fotogramas fijos.
 3202	Imagen del Sonido
 3203	La imagen del sonido que la IA recibe con su Hoja de sonido: forma de onda, espectrograma con la línea de tono y sonoridad a lo largo del tiempo.
 3204	sonido de más de 200 MB
@@ -3134,13 +3107,12 @@
 3220	Algo salió mal al cargarla.
 3221	hacer una copia desechable del proyecto para pruebas
 3222	Compactar los chats con modelos de API a los 400k tokens
-3223	Los chats largos resumen sus mensajes más antiguos a los 400k tokens en vez de al 80 % de la ventana del modelo, así cada mensaje envía menos. Los modelos locales mantienen su propia ventana.
+3223	Los chats largos resumen sus mensajes más antiguos a los 400k tokens en vez de al 80% de la ventana del modelo, así cada mensaje envía menos. Los modelos locales mantienen su propia ventana.
 3224	Desactivado: un chat con un modelo de 1M tokens crece hasta unos 800k tokens antes de compactarse, y cada mensaje vuelve a enviarlo todo. Tu factura de la API puede ser mucho más alta.
 3225	Tarea Sugerida
 3226	Bifurca este chat
 3227	Empieza de cero
 3228	Hacerlo Aquí
-3229	Iniciar Sesión
 3230	Abrir Este Chat
 3231	Elegiste hacerlo aquí
 3232	Descartada
@@ -3148,7 +3120,7 @@
 3234	No está abierto en esta ventana
 3235	Esperando tu visto bueno
 3236	Terminado
-3237	El chat «{0}» terminó
+3237	El chat “{0}” terminó
 3238	{0} superadas
 3239	{0} fallidas
 3240	{0} pendientes
@@ -3159,7 +3131,7 @@
 3245	Cómo Se Ve Ahora
 3246	{0} de {1} hechas
 3247	Cambiado: {0}.
-3248	Añadido: {0}.
+3248	Agregado: {0}.
 3249	Eliminado: {0}.
 3250	Pruebas: {0} correctas, {1} con fallos, {2} pendientes.
 3251	Comandos ejecutados: {0}. Fallaron: {1}.
@@ -3180,7 +3152,7 @@
 3266	Lo que descargue va a una carpeta nueva propia en el borrador de este chat, no a tu proyecto.
 3267	Este clic compra algo, así que siempre espera tu sí.
 3268	Este clic envía o publica algo, así que siempre espera tu sí.
-3269	Este clic borra algo para siempre, así que siempre espera tu sí.
+3269	Este clic elimina algo para siempre, así que siempre espera tu sí.
 3270	Este clic acepta condiciones o da un permiso, así que siempre espera tu sí.
 3271	Este clic crea una cuenta, así que siempre espera tu sí.
 3272	Este clic mueve dinero, así que siempre espera tu sí.
@@ -3242,15 +3214,15 @@
 3328	Teléfono
 3329	Sin comprobar
 3330	Comprobar Proveedores
-3331	Envía un turno real de dos pasos a cada proveedor con clave, como lo haría un chat: una llamada a una herramienta y luego una respuesta a partir de su resultado. Comprueba el streaming, las llamadas a herramientas, el uso, los tokens en caché y el coste, y gasta unos pocos miles de tokens por proveedor.
-3332	Ningún proveedor en la nube tiene clave todavía: añade una en Configuración → Modelos y Claves.
+3331	Envía un turno real de dos pasos a cada proveedor con clave, como lo haría un chat: una llamada a una herramienta y luego una respuesta a partir de su resultado. Comprueba el streaming, las llamadas a herramientas, el uso, los tokens en caché y el costo, y gasta unos pocos miles de tokens por proveedor.
+3332	Ningún proveedor en la nube tiene clave todavía: agrega una en Configuración → Modelos y Claves.
 3333	Streaming
 3334	Llamada a Herramienta
 3335	Uso
 3336	Respuesta a Partir del Resultado
 3337	Tokens en Caché
 3338	Razonamiento
-3339	Coste
+3339	Costo
 3340	Fragmentos recibidos: {0}
 3341	Ninguna llamada a herramienta
 3342	Tokens: {0} de entrada, {1} de salida
@@ -3258,7 +3230,7 @@
 3344	No se llegó
 3345	Tokens en caché en el segundo paso: {0}
 3346	No se informó de ninguno
-3347	Se rechazó el ajuste de razonamiento: se envió de nuevo sin él
+3347	Se rechazó la configuración de razonamiento: se envió de nuevo sin ella
 3348	Razonamiento: {0} caracteres
 3349	Sin texto de razonamiento
 3350	Precio desconocido
@@ -3284,7 +3256,7 @@
 3370	Esa petición ya se respondió.
 3371	Aquí solo se puede leer un chat que espera tu OK.
 3372	No se encontró el chat
-3373	Aprobar desde tu teléfono está desactivado.
+3373	Aprobar Desde Tu Teléfono está desactivado.
 3374	No hay ningún puerto libre para la página del teléfono.
 3375	Aprobar desde tu teléfono en la misma Wi-Fi
 3376	Sin proyecto: este chat trabaja en la carpeta compartida de Comedy Harness ({0}). Los comandos y archivos van ahí, y una app recibe su propia carpeta en Projects. Elige una carpeta para trabajar en un proyecto.
@@ -3298,7 +3270,7 @@
 3384	Acciones del Script
 3385	Acciones del Proyecto
 3386	Elegir Acción del Proyecto
-3387	Añadir Script del Proyecto
+3387	Agregar Script del Proyecto
 3388	Sin Rama
 3389	Acciones de Git
 3390	…y {0} más
@@ -3339,7 +3311,7 @@
 3426	nuevo
 3427	Pestaña Archivos
 3428	Haz checkout de una rama antes de hacer commit o push.
-3429	Añade un remoto “origin” antes de hacer push.
+3429	Agrega un remoto “origin” antes de hacer push.
 3430	La rama está al día. No hay nada que hacer.
 3431	Aún no hay commits para hacer push
 3432	Sincronizar Rama
@@ -3372,8 +3344,7 @@
 3459	Fuente:
 3460	Intentar de Nuevo
 3461	{0} de {1} correctas
-3462	Buscando imágenes
-3463	Se buscaron imágenes de «{0}»
+3463	Se buscaron imágenes de “{0}”
 3464	La versión más reciente en GitHub tiene 1 cambio que aún no tienes, y todas sus comprobaciones pasaron.
 3465	La versión más reciente en GitHub tiene {0} cambios que aún no tienes, y todas sus comprobaciones pasaron.
 3466	No hay ninguna actualización lista: una versión más nueva en GitHub necesita antes todas las comprobaciones en verde.
@@ -3397,19 +3368,19 @@
 3484	Para recibir una notificación en el teléfono cuando la IA necesite tu visto bueno, abre {0} en él y sigue los dos pasos (Android, con la app gratuita ntfy). Sin ella, las peticiones solo se ven mientras esa página está abierta.
 3485	Sirve una vez y caduca en {0}.
 3486	El código ha caducado.
-3487	Ya hay una partida en marcha en este chat. Termínala o pulsa primero «Terminar Partida».
+3487	Ya hay una partida en marcha en este chat. Termínala o pulsa primero “Terminar Partida”.
 3489	Configúralo en pocos clics
 3490	Configurar en {0}
 3491	Configura el puente, copia la carpeta de abajo y abre la página de extensiones de ese navegador.
 3492	En esa página, activa el modo de desarrollador.
-3493	Pulsa «Cargar descomprimida», pega la carpeta (ya está copiada) y elígela:
+3493	Pulsa “Cargar descomprimida”, pega la carpeta (ya está copiada) y elígela:
 3494	Esto se pone verde solo cuando la extensión se conecta. Si no lo hace en un minuto, reinicia el navegador.
 3496	Carpeta copiada
 3497	El navegador está conectado.
 3498	Sin Reloj
 3499	{0}min
 3500	Jugar al Ajedrez
-3501	Hola, soy {0}. Elige un tiempo y tu color, y pulsa «Empezar Partida».
+3501	Hola, soy {0}. Elige un tiempo y tu color, y pulsa “Empezar Partida”.
 3502	Tu Color
 3503	Al Azar
 3504	¡Buena partida!
@@ -3425,7 +3396,7 @@
 3514	Descargar la Partida (PGN)
 3515	Girar el Tablero
 3516	No se pudo obtener una jugada del modelo: {0}
-3517	Espera a que termine la respuesta y pulsa «Empezar Partida».
+3517	Espera a que termine la respuesta y pulsa “Empezar Partida”.
 3518	¿Terminar la partida?
 3519	La partida termina aquí y cuenta como victoria para {0}.
 3520	Partida copiada (PGN)
@@ -3455,8 +3426,8 @@
 3544	Se acabó el tiempo.
 3545	Esa jugada no es legal.
 3546	No es el turno de ese bando.
-3549	{0} abierto. La carpeta está copiada: activa allí el modo de desarrollador y luego «Cargar descomprimida».
-3550	{0} abierto. Activa allí el modo de desarrollador y luego «Cargar descomprimida».
+3549	{0} abierto. La carpeta está copiada: activa allí el modo de desarrollador y luego “Cargar descomprimida”.
+3550	{0} abierto. Activa allí el modo de desarrollador y luego “Cargar descomprimida”.
 3551	Juega al ajedrez contra el modelo de este chat: /chess, /chess black 5, /chess 3+2, /chess no timer
 3552	Empezar Partida
 3553	Desactivar los Sonidos
@@ -3515,7 +3486,7 @@
 3606	Strata en Este PC
 3607	No se encontró la línea de comandos de Strata (strata) en este PC.
 3608	Ningún perfil guardado de Strata usa este puerto. Guarda uno en Strata primero.
-3609	No se pudo saber qué programa atiende este puerto. Vuelve a añadir el servidor con su comando de inicio.
+3609	No se pudo saber qué programa atiende este puerto. Vuelve a agregar el servidor con su comando de inicio.
 3610	Este servidor no tiene comando de inicio.
 3611	Versión {0}
 3612	Lo que la IA pensó, hizo y vio, paso a paso
@@ -3544,7 +3515,7 @@
 3635	Temporizador de {0}
 3636	Quedan {0}
 3637	despertando…
-3638	{0} % hecho
+3638	{0}% hecho
 3639	Despertar Ahora
 3640	poniendo nombre a la rama
 3641	deshaciendo cambios
@@ -3563,7 +3534,7 @@
 3655	{0} en este PC
 3656	1 proveedor en la nube
 3657	El servidor de modelos está arrancando
-3658	Aún no hay modelos: añade uno en Configuración
+3658	Aún no hay modelos: agrega uno en Configuración
 3659	Git y 1 servidor MCP
 3660	Git y {0} servidores MCP
 3661	Git encontrado
@@ -3575,7 +3546,7 @@
 3667	Listo. Mira la nota de arriba.
 3668	Algo necesita tu atención
 3669	Continuar de Todos Modos
-3670	Aplicación
+3670	App
 3671	Configuración y Datos
 3672	Modelos
 3673	Herramientas
@@ -3593,8 +3564,8 @@
 3685	Ese nombre no se puede usar: ya existe o Git no lo permite.
 3686	Las otras ramas de aquí son como {0}. Aun así puedes usar este nombre.
 3687	¿Cambiar el nombre de esta rama?
-3688	El pull request #{0} está abierto para «{1}». GitHub lo cierra cuando su rama cambia de nombre, así que habría que abrirlo de nuevo.
-3689	Ahora se llama {0}. El nombre anterior sigue en el remoto hasta que subas esta rama y lo borres allí.
+3688	El pull request #{0} está abierto para “{1}”. GitHub lo cierra cuando su rama cambia de nombre, así que habría que abrirlo de nuevo.
+3689	Ahora se llama {0}. El nombre anterior sigue en el remoto hasta que subas esta rama y lo elimines allí.
 3690	Ahora se llama {0}
 3691	No hay otras ramas
 3692	Descargado y comprobado. Comedy Harness se cierra ahora, lo instala y se vuelve a abrir.
@@ -3615,7 +3586,7 @@
 3707	En un proyecto Git, la IA trabaja en una rama nueva en lugar de main. Le pone un nombre adecuado antes de un pull request, y puedes cambiarlo en el cuadro de mensaje.
 3708	Sin terminar: todos los cambios en {0} fallaron, así que está como antes.
 3709	Ubicación
-3710	Qué Añadir
+3710	Qué Agregar
 3711	Cómo Usarlos
 3712	Qué Pasará
 3713	Quitando
@@ -3630,7 +3601,7 @@
 3722	Ejecuta modelos de IA en este PC, gratis y en privado. Comedy Harness lo usa para cada modelo local.
 3723	Notas como archivos Markdown sencillos en una carpeta tuya. Cualquier IA de Comedy Harness puede escribir notas ahí.
 3724	Guarda el historial de tus proyectos. Comedy Harness lo usa para deshacer, para los worktrees y para la pestaña Git.
-3725	GitHub desde la terminal: inicia sesión una vez y Comedy Harness puede trabajar con tus pull requests, issues y comprobaciones.
+3725	GitHub desde la terminal: inicia sesión una vez y Comedy Harness puede trabajar con tus pull requests, incidencias y comprobaciones.
 3726	Sobre lo que corren REA, los servidores de lenguaje y muchos servidores MCP, cuando este PC no tiene una versión lo bastante nueva.
 3727	Reverse Engineer Anything: las herramientas que desmontan apps, archivos y páginas.
 3728	Un mapa del código de un proyecto, para que la IA encuentre el sitio correcto a la primera.
@@ -3661,7 +3632,7 @@
 3753	En Este PC
 3754	Ollama está funcionando
 3755	Ollama aún no está funcionando
-3756	Los comandos no se añadieron a la terminal, así que escribe gh con su ruta completa: {0}
+3756	Los comandos no se agregaron a la terminal, así que escribe gh con su ruta completa: {0}
 3757	Cómo Usar {0}
 3758	Siguiente: {0}
 3759	Aún hay algunas descargas en curso. Si abres Comedy Harness ahora, las termina por sí solo.
@@ -3679,7 +3650,7 @@
 3771	Tus Chats
 3772	Cada chat, con sus borradores, puntos de control y memoria.
 3773	Tu Configuración y Tus Claves
-3774	Las claves API de tus proveedores, los modelos, los permisos y todo lo que ajustaste.
+3774	Las claves de API de tus proveedores, los modelos, los permisos y todo lo que ajustaste.
 3775	Archivos Que la IA Hizo para Ti
 3776	Imágenes, documentos, proyectos y las copias de tus archivos de antes de que la IA los cambiara.
 3777	Tus Propias Habilidades, Reglas y Complementos
@@ -3687,7 +3658,7 @@
 3779	Trabajo Sin Terminar en Copias Worktree de Git
 3780	Copias de tus proyectos donde trabajó un ayudante, con cambios que quizá aún no están en tu proyecto.
 3781	Ollama y Sus Modelos
-3782	Los modelos descargados también se borran.
+3782	Los modelos descargados también se eliminan.
 3783	Tus bóvedas y notas se quedan.
 3784	Tus proyectos y su historial se quedan.
 3785	Mirando qué dejó Comedy Harness en este PC…
@@ -3699,9 +3670,9 @@
 3791	Quitar Todo Esto También
 3792	Conservarlo Todo
 3793	Programas Que Instaló la Instalación
-3794	Esto borra para siempre: {0}. Pulsa Desinstalar otra vez para seguir.
+3794	Esto elimina para siempre: {0}. Pulsa Desinstalar otra vez para seguir.
 3795	Desinstalar Comedy Harness
-3796	Se quita todo lo que Comedy Harness puso en este PC. Lo que no se puede recuperar una vez borrado se conserva, salvo que lo desmarques.
+3796	Se quita todo lo que Comedy Harness puso en este PC. Lo que no se puede recuperar una vez eliminado se conserva, salvo que lo desmarques.
 3797	Se Va
 3798	Sus accesos directos y su entrada en Aplicaciones instaladas, el inicio con la sesión, los enlaces comedy://, sus conexiones en tus IDE y navegadores, y el comando comedy.
 3799	Desinstalar
@@ -3714,21 +3685,21 @@
 3806	La instalación no pudo empezar
 3807	Ollama ejecuta modelos de IA en este PC, gratis y sin enviar tus chats a ninguna parte. Comedy Harness lo usa para cada modelo local.
 3808	Iniciar Ollama
-3809	Ollama se inicia solo después de instalarse y espera en la bandeja, abajo a la derecha junto al reloj. Si no está ahí, abre el menú Inicio, escribe Ollama y pulsa Intro.
+3809	Ollama se inicia solo después de instalarse y espera en la bandeja, abajo a la derecha junto al reloj. Si no está ahí, abre el menú Inicio, escribe Ollama y pulsa Enter.
 3810	Comedy Harness también inicia Ollama por sí solo cuando no está funcionando, así que casi siempre no hay nada que hacer.
 3811	Abre Ollama desde Aplicaciones. Aparece una pequeña llama en la barra de menús, arriba en la pantalla. La primera vez, Ollama pide instalar su herramienta de línea de comandos: di que sí, para que los comandos de abajo funcionen en Terminal.
 3812	El instalador dejó Ollama como un servicio que arranca con el PC. Para ver si funciona, o para iniciarlo a mano cuando no:
 3813	Abrir una Terminal
-3814	Pulsa la tecla Windows, escribe Terminal y pulsa Intro. (En Windows 10, escribe PowerShell.)
+3814	Pulsa la tecla Windows, escribe Terminal y pulsa Enter. (En Windows 10, escribe PowerShell.)
 3815	Pulsa ⌘ Espacio, escribe Terminal y pulsa Retorno.
 3816	Pulsa Ctrl+Alt+T, o busca Terminal entre tus apps.
 3817	Comprobar Que Ollama Responde
-3818	Escribe esto y pulsa Intro. Muestra la versión cuando Ollama está listo.
+3818	Escribe esto y pulsa Enter. Muestra la versión cuando Ollama está listo.
 3819	Descargar un Modelo
 3820	Un modelo es la propia IA. gemma4:e4b es un buen primero: usa bien las herramientas en el Modo Agente y necesita unos 6 GB. Los más pequeños van bien en un PC con menos memoria.
 3821	Descarga uno aquí, o escribe el comando en la terminal:
 3822	Hablar con Él en la Terminal
-3823	Escribe un mensaje y pulsa Intro. /bye termina el chat.
+3823	Escribe un mensaje y pulsa Enter. /bye termina el chat.
 3824	Ver y Quitar Modelos
 3825	los modelos de este PC
 3826	los cargados ahora mismo
@@ -3740,7 +3711,7 @@
 3832	Crear una Bóveda
 3833	Junto a “Create new vault”, pulsa “Create”. Ponle un nombre a la bóveda, elige dónde va su carpeta (Documentos es un buen sitio) y pulsa “Create” otra vez.
 3834	Crear una Carpeta
-3835	En la lista de archivos de la izquierda, pulsa el botón Nueva carpeta de arriba (o haz clic derecho en la lista y elige Nueva carpeta), escribe su nombre y pulsa Intro.
+3835	En la lista de archivos de la izquierda, pulsa el botón Nueva carpeta de arriba (o haz clic derecho en la lista y elige Nueva carpeta), escribe su nombre y pulsa Enter.
 3836	Pulsa el botón Nueva nota que está al lado, o {0}. Escribe un nombre arriba y escribe debajo. Obsidian guarda mientras escribes.
 3837	Escribir en Markdown
 3838	Para empezar bastan unos pocos signos:
@@ -3757,25 +3728,25 @@
 3849	abrir un enlace en una pestaña nueva
 3850	Conectarlo con Comedy Harness
 3851	En Comedy Harness, abre Configuración → Obsidian y elige la carpeta de la bóveda (Comedy Harness muestra las bóvedas que conoce Obsidian). Después pide a cualquier IA que “haga una nota sobre…” y llegará a tu bóveda. Una carpeta llamada DO NOT READ nunca se abre.
-3852	Con Git y GitHub CLI, tú y Comedy Harness podéis guardar el historial de un proyecto, compartirlo en GitHub y trabajar con pull requests, issues y comprobaciones.
+3852	Con Git y GitHub CLI, tú y Comedy Harness pueden guardar el historial de un proyecto, compartirlo en GitHub y trabajar con pull requests, incidencias y comprobaciones.
 3853	Crear una Cuenta de GitHub
 3854	Es gratis. Sáltate esto si ya tienes una.
 3855	Abrir github.com/signup
-3856	Pulsa la tecla Windows, escribe Terminal y pulsa Intro. Una terminal que ya estaba abierta antes de la instalación aún no conoce los comandos nuevos: abre una nueva.
+3856	Pulsa la tecla Windows, escribe Terminal y pulsa Enter. Una terminal que ya estaba abierta antes de la instalación aún no conoce los comandos nuevos: abre una nueva.
 3857	Iniciar Sesión en GitHub
-3858	Escribe esto y pulsa Intro, luego responde a sus preguntas con las flechas e Intro:
-3859	Muestra un código de un solo uso. Pulsa Intro y pega el código en la página de GitHub que se abre. Después pulsa Authorize.
+3858	Escribe esto y pulsa Enter, luego responde a sus preguntas con las flechas y Enter:
+3859	Muestra un código de un solo uso. Pulsa Enter y pega el código en la página de GitHub que se abre. Después pulsa Authorize.
 3860	Dejar Que Git Use la Sesión
 3861	Decirle a Git Quién Eres
-3862	Git escribe este nombre y este correo en cada cambio que guardas. Usa el correo de tu cuenta de GitHub, o la dirección privada que GitHub te da en sus ajustes de correo.
+3862	Git escribe este nombre y este correo en cada cambio que guardas. Usa el correo de tu cuenta de GitHub, o la dirección privada que GitHub te da en su configuración de correo.
 3863	Comprobarlo
 3864	Muestra tu cuenta cuando has iniciado sesión.
 3865	Algunas Cosas para Probar
 3866	un repositorio privado nuevo, copiado a este PC
 3867	una copia de uno que ya existe
 3868	un pull request desde la rama en la que estás
-3869	las issues abiertas
-3870	La pestaña Git, los pull requests y PR Watch usan esta sesión, así que no hay nada más que configurar.
+3869	las incidencias abiertas
+3870	La pestaña Git, los pull requests y el Seguimiento de PR usan esta sesión, así que no hay nada más que configurar.
 3871	Guía de Configuración
 3872	Desinstalar Comedy Harness…
 3873	¿Desinstalar Comedy Harness?
@@ -3838,12 +3809,12 @@
 3930	se detuvo: {0}
 3931	se quitó el paquete comedy-harness
 3932	no se quitó el paquete comedy-harness: {0}
-3933	se quitó «Iniciar al iniciar sesión»
+3933	se quitó “Iniciar al iniciar sesión”
 3934	Iniciar al iniciar sesión: {0}
 3935	Descargado y comprobado: {0}. Instálalo tú: la carpeta de Comedy Harness también contiene otros archivos, y una actualización sustituye la carpeta entera.
 3936	Razonamiento y Búsqueda
 3937	Buscó en la web
-3938	Buscando en la web «{0}»
+3938	Buscando en la web “{0}”
 3939	Fuentes leídas
 3940	{0} sitios
 3941	1 sitio
@@ -3864,7 +3835,7 @@
 3956	Se eliminó “{0}”
 3957	Ya no se ejecutará. Los chats de sus ejecuciones anteriores se conservan.
 3958	Sus complementos dejan de mostrarse. Los que instalaste desde ahí se conservan.
-3959	Se eliminan su configuración y las claves guardadas para él. Puedes volver a añadirlo después.
+3959	Se eliminan su configuración y las claves guardadas para él. Puedes volver a agregarlo después.
 3960	Comedy Harness deja de buscar este servidor. El programa y sus modelos se quedan en este PC.
 3961	La carpeta ya no existe, así que no se ejecuta:
 3962	Elegir una Carpeta…
@@ -3880,7 +3851,7 @@
 3972	comparación
 3973	matemáticas
 3974	qué conservar
-3975	el próximo objetivo
+3975	la próxima meta
 3976	Responder de nuevo al último mensaje. La respuesta anterior queda como rama
 3977	Cambiar tu último mensaje y enviarlo de nuevo
 3978	el texto nuevo
@@ -3891,7 +3862,7 @@
 3983	el nombre nuevo
 3984	Etiquetar este chat: /tag work (/tag -work la quita)
 3985	una etiqueta
-3986	Ocultar este chat de las listas sin borrarlo
+3986	Ocultar este chat de las listas sin eliminarlo
 3987	Devolver un chat archivado a las listas
 3988	Guardar este chat como archivo: /export json (completo), /export md o /export html
 3989	json, md o html
@@ -3903,7 +3874,7 @@
 3995	qué planear
 3996	qué hacer
 3997	tu mensaje
-3998	el objetivo
+3998	la meta
 3999	el tema
 4000	off, on, low, medium o high
 4001	Elegir el modelo de este chat: /model <name>
@@ -3943,7 +3914,7 @@
 4035	Mostrar la primera línea de un comando encima del prompt: /statusline <command> (u off)
 4036	un comando, u off
 4037	Teclas de Vim en la línea de entrada, sí o no
-4038	Salir del chat del terminal
+4038	Salir del chat de la terminal
 4039	una cuenta, como 15% of 240
 4040	d20, 2d6+3…
 4041	cuántas
@@ -3971,7 +3942,7 @@
 4063	{0} modelos coinciden con {1}. Escribe más del nombre.
 4064	No hay ningún modelo llamado {0}.
 4065	Modelo: {0}
-4066	{0} es un comando del chat del terminal, no de esta ventana.
+4066	{0} es un comando del chat de la terminal, no de esta ventana.
 4067	No existe {0}. ¿Querías decir una de estas?
 4068	No hay ningún comando llamado {0}.
 4069	Enviarlo a la IA tal cual
@@ -3981,16 +3952,16 @@
 4073	los {0} mensajes más nuevos de {1}, el resto resumido
 4074	el chat entero, 1 mensaje
 4075	el chat entero, {0} mensajes
-4076	Lo que escribas después del comando se añade al final de este prompt. Para ponerlo en otro lugar, escribe ahí $ARGUMENTS.
-4077	Añadir $ARGUMENTS
+4076	Lo que escribas después del comando se agrega al final de este prompt. Para ponerlo en otro lugar, escribe ahí $ARGUMENTS.
+4077	Agregar $ARGUMENTS
 4078	Busca un comando por su nombre o lo que hace
 4079	No hay ningún comando así. Prueba con otra palabra.
 4080	Los que más usas
 4081	De Plugins, Mods y Extensiones
 4082	De Servidores MCP
 4083	lo que va en el prompt
-4084	algo que añadir
-4085	Intro para enviar · suelta archivos donde quieras · / para acciones · @ para archivos, notas, habilidades, chats
+4084	algo que agregar
+4085	Enter para enviar · suelta archivos donde quieras · / para acciones · @ para archivos, notas, habilidades, chats
 4086	prompt
 4087	un número, o summarize y un número
 4088	save y un nombre de archivo
@@ -4003,7 +3974,7 @@
 4095	Mostrar el Texto Oculto
 4096	Volver al Texto
 4097	buscar archivos por su nombre
-4098	buscando archivos «{0}»
+4098	buscando archivos “{0}”
 4099	la lista de herramientas
 4100	(sin resultado)
 4101	/compact lo hace ahora
@@ -4027,8 +3998,8 @@
 4119	1 turno
 4120	1 palabra
 4121	Un modelo en este PC: no hay nada que pagar.
-4122	Añade uno, o activa el catálogo models.dev en Configuración → Modelos y Claves → Precios y Gastos. La cifra real está en el panel del proveedor.
-4123	Añadido a **{0}**.
+4122	Agrega uno, o activa el catálogo models.dev en Configuración → Modelos y Claves → Precios y Gastos. La cifra real está en el panel del proveedor.
+4123	Agregado a **{0}**.
 4124	Permitir Siempre {0} en Este Chat
 4125	Permitir Siempre {0} Fuera de la Carpeta en Este Chat
 4126	Cualquier servidor compatible con la API Chat Completions de OpenAI: {0}.
@@ -4042,7 +4013,7 @@
 4134	Falló tras 1 reinicio
 4135	¿Eliminar 1 chat?
 4136	1 chat eliminado
-4137	Download Guard sigue preguntando antes de instalar o descargar algo.
+4137	La Guardia de Descargas sigue preguntando antes de instalar o descargar algo.
 4138	Ahora cada una muestra la otra en “Related”.
 4139	1 recuerdo exportado → {1}
 4140	Exportado de Comedy Harness el {0}
@@ -4060,8 +4031,8 @@
 4152	No queda espacio antes de que los mensajes antiguos se compacten solos
 4153	No válidos: {0}.
 4154	Todavía no hay nada de más de 1 día.
-4155	Ollama está en marcha, pero no tiene modelos. Abre **Modelos Locales** para conseguir uno, o añade una clave API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y Claves**.
-4156	Inicia Ollama, o añade una clave API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y Claves**.
+4155	Ollama está en marcha, pero no tiene modelos. Abre **Modelos Locales** para conseguir uno, o agrega una clave de API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y Claves**.
+4156	Inicia Ollama, o agrega una clave de API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y Claves**.
 4157	Carpeta del Proyecto:
 4158	Leyó el texto de la imagen
 4159	Leyó el texto de {0} imágenes
@@ -4074,7 +4045,7 @@
 4166	La conexión se cortó a mitad de la respuesta: sigue donde se quedó en {0}seg.
 4167	Se cortó la conexión: se reintenta en {0}seg.
 4168	La última ejecución
-4169	La copia nueva parte del último commit: 1 cambio sin confirmar de la carpeta no está en ella.
+4169	La copia nueva parte del último commit: 1 cambio sin commit de la carpeta no está en ella.
 4170	Este chat:
 4171	Este comando parece una descarga:
 4172	Esto estima lo seguro que está el modelo, no si tiene razón. La IA puede equivocarse.
@@ -4150,7 +4121,7 @@
 4242	Buscando hosts SSH…
 4243	Comandos que preparan este entorno, como instalar paquetes. Se ejecutan en bash.
 4244	Acerca de {0}
-4245	Ajustes…
+4245	Configuración…
 4246	Ocultar {0}
 4247	Ocultar Otros
 4248	Mostrar Todo
@@ -4165,7 +4136,7 @@
 4257	Últimos 30 Días
 4258	Fijar Arriba
 4259	La IA aún está trabajando en él. Eliminar el chat la detiene.
-4260	«{0}» está en Eliminados Recientemente
+4260	“{0}” está en Eliminados Recientemente
 4261	Esperan 30 días en Eliminados Recientemente, donde puedes recuperarlos.
 4262	Eliminados Recientemente ({0})
 4263	Eliminados Recientemente
@@ -4180,7 +4151,7 @@
 4272	Llegó aquí {0}
 4273	queda 1 día
 4274	quedan {0} días
-4275	se borra hoy
+4275	se elimina hoy
 4276	Eliminar Ahora
 4277	Los chats eliminados esperan aquí 30 días, en este PC. Después desaparecen para siempre.
 4278	Filtrar por título
@@ -4202,13 +4173,13 @@
 4294	Enlace copiado
 4295	Mensajes Recientes
 4296	Mensajes Recientes…
-4297	Los últimos {0} mensajes que aparecieron en la esquina, los más nuevos primero. Se borran al cerrar Comedy Harness.
+4297	Los últimos {0} mensajes que aparecieron en la esquina, los más nuevos primero. Se eliminan al cerrar Comedy Harness.
 4298	Aún no hay mensajes
 4299	Copiar Todo
 4304	Quitar de Usados Recientemente
 4305	Ningún modelo coincide
 4306	Ninguna rama coincide
-4307	El navegador no dice dónde está «{0}». Elígela en la ventana que se abre.
+4307	El navegador no dice dónde está “{0}”. Elígela en la ventana que se abre.
 4308	recortado: primeras {0} de {1} letras
 4309	1 página escaneada
 4310	{0} páginas escaneadas
@@ -4225,7 +4196,7 @@
 4322	no se pudo escribir la entrada en Aplicaciones instaladas
 4323	no se pudo crear el acceso directo del menú Inicio
 4324	falta {0} en la instalación
-4325	la instalación no puede instalar la aplicación sobre sí misma
+4325	la instalación no puede instalar la app sobre sí misma
 4326	{0} en Comedy Harness
 4327	{0} aún no está en este PC.
 4328	las herramientas no se iniciaron
@@ -4234,22 +4205,22 @@
 4331	Elige un Modelo Local
 4332	Abre el menú de modelos junto al cuadro de mensaje. Tus modelos de Ollama aparecen ahí con los demás, y un chat nuevo empieza con el que usaste por última vez.
 4333	Consigue Más Modelos
-4334	Descarga uno aquí, o escribe /models en el cuadro de mensaje: muestra los modelos de este PC, trae nuevos de la biblioteca de Ollama y libera memoria con «Descargar de memoria».
+4334	Descarga uno aquí, o escribe /models en el cuadro de mensaje: muestra los modelos de este PC, trae nuevos de la biblioteca de Ollama y libera memoria con “Descargar de memoria”.
 4335	Deja Que Haga el Trabajo
 4336	En el Modo Agente, un modelo lee y cambia archivos, ejecuta comandos y busca en la web por ti. Los modelos que manejan bien las herramientas, como gemma4:e4b, son los más adecuados; uno pequeño sigue respondiendo bien en el Modo Chat.
 4337	Nada que iniciar ni detener
 4338	Comedy Harness inicia Ollama cuando se necesita un modelo local. Al cerrar la app, vuelve a detener Ollama si fue la app quien lo inició.
-4339	Conecta tu bóveda de Obsidian una vez, y cada IA de Comedy Harness podrá escribir tus notas, añadirles cosas y enlazarlas.
+4339	Conecta tu bóveda de Obsidian una vez, y cada IA de Comedy Harness podrá escribir tus notas, agregarles cosas y enlazarlas.
 4340	Conecta Tu Bóveda
 4341	En Configuración → Obsidian, elige la carpeta que abriste en Obsidian. Un proyecto también puede tener su propia bóveda, en su Configuración del Proyecto.
 4342	Abrir Configuración → Obsidian
 4343	Pide una Nota
 4344	Pídela en cualquier chat con tus propias palabras, o empieza con /note. Indica una carpeta, etiquetas o notas que enlazar cuando las quieras.
 4345	Abre Lo Que Escribió
-4346	Cada nota que escribe recibe una tarjeta en el chat con «Abrir en Obsidian» y «Mostrar en la Carpeta».
+4346	Cada nota que escribe recibe una tarjeta en el chat con “Abrir en Obsidian” y “Mostrar en la Carpeta”.
 4347	Tus Notas Siguen Siendo Tuyas
 4348	No se escribe nada fuera de la bóveda, una nota con el mismo nombre nunca se reemplaza sin preguntarte, y una carpeta llamada DO NOT READ nunca se abre.
-4349	Con GitHub CLI conectado, la IA puede guardar tu trabajo en una rama, abrir pull requests y vigilar sus comprobaciones.
+4349	Con GitHub CLI conectado, la IA puede guardar tu trabajo en una rama, abrir pull requests y seguir sus comprobaciones.
 4350	Inicia Sesión una Vez
 4351	En Configuración → Modelos y Claves, bajo GitHub, se indica si GitHub CLI tiene la sesión iniciada. Si no, escribe esto una vez en una terminal y responde sus preguntas:
 4352	Abrir Configuración → Modelos y Claves
@@ -4259,9 +4230,9 @@
 4356	Pídelo en el chat: la IA guarda los cambios, los envía a GitHub y abre el pull request.
 4357	Abre un pull request con estos cambios
 4358	Crea un repositorio privado de GitHub para este proyecto
-4359	Deja Que Vigile las Comprobaciones
-4360	Pídele que vigile el pull request: sigue las comprobaciones y revisiones, puede arreglar una comprobación que falle y, si quieres, archiva el chat cuando se fusiona.
-4361	Vigila este pull request y arregla las comprobaciones si fallan
+4359	Deja Que Siga las Comprobaciones
+4360	Pídele que siga el pull request: mira las comprobaciones y revisiones, puede arreglar una comprobación que falle y, si quieres, archiva el chat cuando se fusiona.
+4361	Sigue este pull request y arregla las comprobaciones si fallan
 4362	Actualizado
 4363	Enviado: la IA lo lee al terminar el paso en el que está
 4364	Se quitó #{0}
@@ -4280,7 +4251,7 @@
 4377	Abrir GitHub
 4378	Los archivos y las citas se envían cuando termine esta respuesta. Tu mensaje se queda en el cuadro: pulsa Enter entonces, o quítalos para enviar ahora solo el texto.
 4379	La IA espera primero tu OK. Después lee tu mensaje.
-4380	«{0}» llega a la IA después de este paso · ↑ lo edita · Esc detiene la respuesta
+4380	“{0}” llega a la IA después de este paso · ↑ lo edita · Esc detiene la respuesta
 4381	Trabajando… Esc la saca del escenario · Enter le envía un mensaje: lo lee después de este paso
 4382	Detener la Respuesta
 4383	Todos los atajos se pueden cambiar en Configuración → General → Atajos de Teclado.
@@ -4288,17 +4259,17 @@
 4385	no disponible ahora
 4386	Leer lo que envío mientras trabaja justo después de su paso actual
 4387	La IA termina lo que está haciendo, luego lee tu mensaje y pone las peticiones nuevas en su lista de tareas. Desactivado: tu mensaje espera hasta que termine toda la respuesta.
-4388	Ninguno: se apaga el pensamiento
-4389	Cómo escribe cada IA sus respuestas: Conciso las mantiene cortas; Explicativo explica sus decisiones mientras trabaja; Aprendizaje deja partes pequeñas para que las escribas tú, marcadas TODO(user). /fast cambia al modelo rápido (o apaga el pensamiento si no hay ninguno) y vuelve. Los modelos de respaldo toman el relevo, en orden, cuando el modelo del chat falla antes de responder.
+4388	Ninguno: se desactiva el razonamiento
+4389	Cómo escribe cada IA sus respuestas: Conciso las mantiene cortas; Explicativo explica sus decisiones mientras trabaja; Aprendizaje deja partes pequeñas para que las escribas tú, marcadas TODO(user). /fast cambia al modelo rápido (o desactiva el razonamiento si no hay ninguno) y vuelve. Los modelos de respaldo toman el relevo, en orden, cuando el modelo del chat falla antes de responder.
 4390	Avisarme cuando termine una respuesta o una automatización, o algo necesite mi OK, mientras Comedy Harness esté en segundo plano
 4391	Buscar en Configuración
 4392	Permitir Notificaciones
 4393	Tu navegador las bloquea: permite las notificaciones para esta página en la configuración del sitio.
 4394	Este navegador no tiene notificaciones.
 4395	clave de API y URL base
-4396	Ningún ajuste coincide
+4396	Ninguna configuración coincide
 4397	Herramientas ({0})
-4398	Lo que {0} puede usar en este chat, en {1}. Las herramientas «Listo» van con cada mensaje; las demás se cargan solas cuando la IA las necesita.
+4398	Lo que {0} puede usar en este chat, en {1}. Las herramientas “Listo” van con cada mensaje; las demás se cargan solas cuando la IA las necesita.
 4399	1 más no está disponible aquí: aparece en gris, con el motivo.
 4400	{0} más no están disponibles aquí: aparecen en gris, con el motivo.
 4401	Buscar herramientas por nombre o por lo que hacen
@@ -4314,12 +4285,12 @@
 4411	1 hora
 4412	{0} horas
 4413	se detuvo tras {0}, su límite de tiempo
-4414	«{0}» terminó
-4415	«{0}» falló
+4414	“{0}” terminó
+4415	“{0}” falló
 4416	Hora
 4417	Días
 4418	El Modelo Predeterminado
-4419	Nivel de Pensamiento
+4419	Nivel de Razonamiento
 4420	Como en un Chat Nuevo
 4421	Límite de Tiempo
 4422	Una ejecución que supera su límite de tiempo se detiene.
@@ -4341,7 +4312,7 @@
 4438	Esperar a que termine la respuesta
 4439	Modelo de Respaldo {0}
 4440	Elige un Modelo…
-4441	Añadir un Modelo
+4441	Agregar un Modelo
 4442	Editar Servidor
 4443	Comprobar Todos
 4444	lo descarga de la propia página de GitHub de Obsidian, lo comprueba y lo instala.
@@ -4364,7 +4335,6 @@
 4461	GitHub y Otros Servicios de Código
 4462	Imágenes, Sonido, Vídeo y Archivos de Office
 4463	Notas, Memoria y Chats Anteriores
-4464	Este Ordenador
 4465	Planificación, Ayudantes y Tiempos
 4466	Cálculos y Juegos
 4467	Herramientas y Guías
@@ -4402,7 +4372,7 @@
 4499	Elige Tu Archivo de Clave SSH
 4500	Preparar Todo
 4501	Quitar Todo de Preparados
-4502	Confirmar los Archivos Preparados (Ctrl+Enter)
+4502	Hacer Commit de los Archivos Preparados (Ctrl+Enter)
 4503	Ocultar los Cambios
 4504	Traer estos cambios de vuelta y conservar el stash
 4505	Los cambios están de vuelta. El stash sigue aquí.
@@ -4477,13 +4447,13 @@
 4574	Mira primero lo que diría Comedy Agent, o publica sus notas y su resumen en un pull request.
 4575	Recargar PRs
 4576	Destino
-4577	Cambios en Esta Carpeta (esta rama y lo que no está confirmado, comparado con main)
+4577	Cambios en Esta Carpeta (esta rama y lo que no tiene commit, comparado con main)
 4578	Vista Previa de Prueba
 4579	Publicar Revisión en el PR de GitHub
 4580	Progreso
 4581	Inactivo
 4582	Revisión Renderizada
-4583	Guardar Ajustes
+4583	Guardar Configuración
 4584	Nombres de Usuario de los Modelos (lo que muestra GitHub)
 4585	Dale a un modelo un nombre corto, como comedy-4b. Las revisiones, comentarios y commits en GitHub mostrarán ese nombre en lugar del completo. También funciona con Strata detenido.
 4586	Modelo (de la lista, o cualquier nombre)
@@ -4498,7 +4468,7 @@
 4595	Actualizar Strata
 4596	Dirección del Servidor de Modelos
 4597	Probar
-4598	Dirección de Strata (déjala vacía para apagar Strata)
+4598	Dirección de Strata (déjala vacía para desactivar Strata)
 4599	Probar Strata
 4600	Perfil de Strata
 4601	Automático (el de este puerto)
@@ -4517,13 +4487,13 @@
 4614	Profundo (cuatro revisores con herramientas)
 4615	Solo Automático (comprobaciones, sin modelo)
 4616	Herramientas para el Revisor
-4617	Automático (activo en Profundo, apagado en Híbrido)
+4617	Automático (activo en Profundo, desactivado en Híbrido)
 4618	Activo (cuando el modelo puede usar herramientas)
-4619	Apagado (lo más rápido: solo los cambios y el código a su alrededor)
-4620	Corrige problemas confirmados y comprobaciones fallidas en la rama del pull request (un modelo pequeño tiene que confirmarlos dos veces). Apagado: ningún pull request se corrige solo. Para uno concreto, usa la etiqueta “no auto-fix” en GitHub, o “no review” para dejarlo fuera del todo.
-4621	Automático (apagado en revisiones, activo en correcciones)
+4619	Desactivado (lo más rápido: solo los cambios y el código a su alrededor)
+4620	Corrige problemas confirmados y comprobaciones fallidas en la rama del pull request (un modelo pequeño tiene que confirmarlos dos veces). Desactivado: ningún pull request se corrige solo. Para uno concreto, usa la etiqueta “no auto-fix” en GitHub, o “no review” para dejarlo fuera del todo.
+4621	Automático (desactivado en revisiones, activo en correcciones)
 4622	Activo (para modelos que pueden pensar)
-4623	Apagado (lo más rápido)
+4623	Desactivado (lo más rápido)
 4624	Ventana de Contexto
 4625	Automático (se ajusta a los cambios y al modelo)
 4626	Temperatura (0 a 2)
@@ -4539,7 +4509,7 @@
 4636	Puerto de Esta App (desde su próximo inicio)
 4637	Carpeta del Runner (vacía: se encuentra sola)
 4638	C:\actions-runner o ~/actions-runner
-4639	Guardar Todos los Ajustes
+4639	Guardar Toda la Configuración
 4640	App de GitHub Comedy Agent
 4641	Crea una App de GitHub privada en dos clics: las revisiones, notas, commits y pull requests vienen entonces de comedy-agent[bot], y las comprobaciones se ejecutan en ellos.
 4642	Nombre de la App de GitHub
@@ -4554,7 +4524,7 @@
 4651	Continuar
 4652	Servidor de Modelos {0}
 4653	Servidor de Modelos en Línea
-4654	Strata: apagado
+4654	Strata: desactivado
 4655	Strata · {0} modelo
 4656	Strata · {0} modelos
 4657	Strata en {0}
@@ -4565,13 +4535,13 @@
 4662	El servidor de modelos no responde en {0}
 4663	Todavía no hay modelos
 4664	Vacía el cuadro de búsqueda para ver todos los modelos.
-4665	Descarga un modelo con tu servidor de modelos, guarda un perfil de Strata o guarda una clave de API en Ajustes. Luego pulsa Actualizar.
+4665	Descarga un modelo con tu servidor de modelos, guarda un perfil de Strata o guarda una clave de API en Configuración. Luego pulsa Actualizar.
 4666	Seleccionado
 4667	En VRAM ({0})
 4668	Detenido (perfil guardado)
 4669	GitHub muestra este nombre en lugar del nombre completo del modelo. Haz clic para cambiarlo.
 4670	Iniciar el perfil de Strata {0} en segundo plano
-4671	@ Renombrar
+4671	@ Cambiar Nombre
 4672	@ Nombre de Usuario
 4673	El nombre que muestra GitHub en lugar del nombre completo de este modelo
 4674	Activo
@@ -4587,7 +4557,7 @@
 4684	Todavía no hay nombres de usuario. Elige un modelo arriba, o haz clic en @ Nombre de Usuario en su tarjeta.
 4685	Haz clic para cambiarlo
 4686	{0} vuelve a mostrar su nombre completo en GitHub
-4687	Strata Está Apagado
+4687	Strata Está Desactivado
 4688	Escribe su dirección arriba para usarlo.
 4689	Strata en Marcha
 4690	Strata en Marcha · Inicio Automático Listo
@@ -4596,13 +4566,13 @@
 4693	{0} · perfil {1}
 4694	{0} · Strata no está instalado aquí
 4695	Actualizar Inicio Automático
-4696	Strata está apagado: no tiene dirección.
+4696	Strata está desactivado: no tiene dirección.
 4697	Strata se inicia en segundo plano cuando inicias sesión, con el perfil {0}. Si se detiene después, Comedy Agent lo despierta.
 4698	Strata: {0}
-4699	Apagado en Ajustes
+4699	Desactivado en Configuración
 4700	Automático ({0})
 4701	{0} vuelve a usar el modelo de Todos los Roles
-4702	Todos los ajustes de Comedy Agent, guardados en {0}. El runner de este PC los lee en cada revisión.
+4702	Toda la configuración de Comedy Agent, guardada en {0}. El runner de este PC la lee en cada revisión.
 4703	{0} tokens (personalizado)
 4704	Conecta este PC a GitHub como runner: los pull requests se revisan entonces aquí, y los comentarios a {0} se responden aquí, con los modelos que elegiste.
 4705	Automático ({0})
@@ -4644,7 +4614,7 @@
 4741	Strata responde ({0} modelo cargado)
 4742	Strata responde ({0} modelos cargados)
 4743	Strata no responde en {0}
-4744	Los ajustes volvieron a sus valores predeterminados. El nombre del bot y los nombres de usuario se quedaron.
+4744	La configuración volvió a sus valores predeterminados. El nombre del bot y los nombres de usuario se quedaron.
 4745	Guardado en GitHub: {0}
 4746	Borrado: {0}
 4747	GitHub se abre en tu navegador. Pulsa Actualizar aquí cuando termines.
@@ -4652,13 +4622,13 @@
 4749	{0} ctx
 4750	Servidor de Modelos Sin Conexión
 4751	Strata: detenido
-4752	No hay dirección de Strata en Ajustes
+4752	No hay dirección de Strata en Configuración
 4753	Nube
 4754	PC + Nube
 4755	Ninguno todavía
 4756	Ningún modelo elegido
 4757	Corrección Automática
-4758	Inícialo en este PC, o guarda una clave de API en Ajustes, y luego pulsa Actualizar.
+4758	Inícialo en este PC, o guarda una clave de API en Configuración, y luego pulsa Actualizar.
 4759	Escrito a mano: no está en la lista del proveedor
 4760	Cargado
 4761	Perfil: {0}
@@ -4675,7 +4645,7 @@
 4772	Para: {0}
 4773	Sin Clave
 4774	¿Quitar la clave de {0}?
-4775	Comedy Agent olvida la clave, y los roles que usan un modelo de {0} vuelven a automático. La clave en sí sigue siendo válida: bórrala en {1} para desactivarla del todo.
+4775	Comedy Agent olvida la clave, y los roles que usan un modelo de {0} vuelven a automático. La clave en sí sigue siendo válida: elimínala en {1} para desactivarla del todo.
 4776	El inicio automático todavía no está configurado
 4777	Strata en Marcha · {0}
 4778	Strata Detenido · {0}
@@ -4703,16 +4673,16 @@
 4800	Híbrido
 4801	Profundo
 4802	La corrección automática está activa
-4803	La corrección automática está apagada
+4803	La corrección automática está desactivada
 4804	Strata se inicia solo cuando inicias sesión
 4805	Strata ya no se inicia cuando inicias sesión
 4806	Las revisiones despiertan a Strata cuando lo necesitan
 4807	Las revisiones no despiertan a Strata
-4808	Todos los ajustes guardados
-4809	¿Restablecer los ajustes?
-4810	Las direcciones de los servidores, el modo de revisión, los ajustes del modelo y el puerto vuelven a sus valores predeterminados. El nombre del bot, los nombres de usuario y las claves de API se quedan.
+4808	Toda la configuración guardada
+4809	¿Restablecer la configuración?
+4810	Las direcciones de los servidores, el modo de revisión, la configuración del modelo y el puerto vuelven a sus valores predeterminados. El nombre del bot, los nombres de usuario y las claves de API se quedan.
 4811	¿Borrar las variables de GitHub?
-4812	COMEDY_AGENT_MODEL y COMEDY_AGENT_REVIEW_MODE se borran del repositorio, así que cada revisión usa los ajustes de esta app.
+4812	COMEDY_AGENT_MODEL y COMEDY_AGENT_REVIEW_MODE se eliminan del repositorio, así que cada revisión usa la configuración de esta app.
 4813	No hay variables de GitHub que borrar
 4814	No se encontró ningún repositorio de GitHub
 4815	Escribe primero la dirección de Strata.
@@ -4720,13 +4690,13 @@
 4817	Ya hay una revisión en marcha.
 4818	Los cambios en una carpeta no tienen pull request donde publicar: elige primero un pull request.
 4819	Detenido por el usuario
-4820	Guarda primero una clave de API para {0} (Ajustes, claves de API).
+4820	Guarda primero una clave de API para {0} (Configuración → Claves de API).
 4821	El servidor de modelos no responde en {0}: {1}
-4822	Strata no está en marcha en {0}, e iniciarlo está apagado en los Ajustes de la app Comedy Agent.
+4822	Strata no está en marcha en {0}, e iniciarlo está desactivado en la Configuración de la app Comedy Agent.
 4823	Strata no está en marcha en {0}, y Comedy Agent no puede iniciarlo: {1}.
 4824	No se pudo iniciar Strata ({0}).
 4825	No se pudo iniciar Strata: {0}
-4826	Strata no tiene dirección en Ajustes.
+4826	Strata no tiene dirección en Configuración.
 4827	Comedy Agent no puede iniciar Strata: {0}.
 4828	Comedy Agent no puede detener Strata: {0}.
 4829	La línea de comandos de Strata (strata) no está en este PC.
@@ -4803,8 +4773,8 @@
 4901	App Registrada
 4902	Configuración Fallida
 4903	Esta configuración ya no está abierta
-4904	GitHub volvió por una configuración que esta PC no está esperando. Empieza la configuración otra vez.
-4905	GitHub volvió por una configuración que esta PC no está esperando. Empiézala otra vez en la pestaña Configuración de GitHub.
+4904	GitHub volvió por una configuración que este PC no está esperando. Empieza la configuración otra vez.
+4905	GitHub volvió por una configuración que este PC no está esperando. Empiézala otra vez en la pestaña Configuración de GitHub.
 4906	{0} está registrada
 4907	No se pudo terminar de crear la App de GitHub
 4908	Los secretos están guardados en {0}.
@@ -4812,7 +4782,7 @@
 4910	Los secretos del repositorio no se pudieron guardar con GitHub CLI ({0}). Configura {1} y {2} tú mismo.
 4911	La variable del repositorio {0} no se pudo configurar ({1}).
 4912	No se encontró ningún repositorio de GitHub, así que los secretos no se guardaron en GitHub.
-4913	El archivo de configuración de esta PC no se pudo actualizar ({0}).
+4913	El archivo de configuración de este PC no se pudo actualizar ({0}).
 4914	Elige un modelo por turno según tarea, visión, herramientas y estado sin conexión
 4915	Gráfico
 4916	Tabla
@@ -4854,9 +4824,9 @@
 4952	mirar dentro de un archivo de base de datos
 4953	modificar un recuerdo
 4954	eliminar un recuerdo
-4955	trabajar en un Git worktree aparte
+4955	trabajar en un worktree de Git aparte
 4956	modificar un documento
-4957	modificar un archivo de sonido o video
+4957	modificar un archivo de sonido o vídeo
 4958	enviar una solicitud a {0}
 4959	un sitio web
 4960	modificar una automatización
@@ -4866,7 +4836,7 @@
 4964	eliminar una automatización
 4965	ver tus automatizaciones
 4966	eliminar su worktree y todo lo que cambió allí
-4967	salir de su Git worktree
+4967	salir de su worktree de Git
 4968	moviendo {0}
 4969	copiando {0}
 4970	eliminando {0}
@@ -4881,7 +4851,7 @@
 4979	También se guarda en tu proyecto, en el archivo {0}.
 4980	Git no ignora este archivo. No hagas commit de él, u otras personas podrán leer la clave.
 4981	Usar
-4982	Esto necesita FFmpeg, un programa gratuito para sonido y video. Se descarga una vez (unos {0} MB) y se guarda en la carpeta de Comedy Harness.
+4982	Esto necesita FFmpeg, un programa gratuito para sonido y vídeo. Se descarga una vez (unos {0} MB) y se guarda en la carpeta de Comedy Harness.
 4983	Esta es la rama principal. Le dijiste a la IA que trabaje aquí, así que no crea una nueva.
 4984	1 página
 4985	{0} páginas
@@ -4911,10 +4881,10 @@
 5009	Memoria del Proyecto ({0})
 5010	Lo que se guarda de un chat al siguiente. Lo que dices en un chat queda en el contexto de ese chat, que funciona aunque todo esto esté desactivado.
 5011	Lo que todos los chats deben saber, palabra por palabra como lo escribiste. La IA solo agrega algo cuando le pides que lo recuerde.
-5012	Lo que se aprendió de ti en tus chats. Se usa cuando viene al caso y se borra con sus chats, salvo que lo hayas cambiado o fijado.
+5012	Lo que se aprendió de ti en tus chats. Lo recibe cada chat, y se conserva aunque se eliminen sus chats, salvo que desactives Incluir Siempre.
 5013	Notas que la IA guarda mientras trabaja en una carpeta o un repositorio de Git, para los próximos chats de allí. La terminal y tus editores usan las mismas.
 5014	Desactivado: ningún chat recibe nada de aquí y no se agrega nada.
-5015	Lo que se agregó, cambió y borró en los últimos {0} días. Lo cambiado o borrado se puede recuperar.
+5015	Lo que se agregó, cambió y eliminó en los últimos {0} días. Lo cambiado o eliminado se puede recuperar.
 5016	Sobre Ti
 5017	Preferencias
 5018	Temas a los Que Vuelves
@@ -4930,7 +4900,7 @@
 5028	aprendido de tus chats
 5029	por la limpieza diaria
 5030	por Auto-Dream
-5031	se borró su chat
+5031	se eliminó su chat
 5032	de un archivo
 5033	por una actualización de Comedy Harness
 5034	recuperado
@@ -4959,7 +4929,7 @@
 5057	Usar en los Chats
 5058	Si lo desactivas, se queda aquí y ningún chat lo recibe.
 5059	Incluir Siempre
-5060	En todos los chats, no solo cuando encaja con lo que preguntas. También se conserva aunque se borren sus chats.
+5060	En todos los chats, no solo cuando encaja con lo que preguntas. También se conserva aunque se eliminen sus chats.
 5061	Recuperar
 5062	Recuperado: {0}
 5063	Antes
@@ -4985,20 +4955,20 @@
 5083	Qué contiene y cuándo importa
 5084	Agregar…
 5085	Buscar
-5086	Agregar notas desde un archivo o desde archivos Markdown. No se borra nada de lo que tienes.
+5086	Agregar notas desde un archivo o desde archivos Markdown. No se elimina nada de lo que tienes.
 5087	Guardar las notas de este proyecto en un archivo.
 5088	Guardar Información Guardada y De los Chats en un solo archivo.
 5089	Borrar el Historial…
 5090	Borrar el Historial
 5091	¿Borrar el historial?
 5092	Tus recuerdos se quedan, pero ya no se podrá recuperar nada de los últimos {0} días.
-5093	Borrar Todas las Notas…
-5094	Borrar Todas las Notas
-5095	¿Borrar todas las notas?
-5096	Se borrarán todas las notas sobre {0} ({1}), y también su historial. Esto no se puede deshacer.
+5093	Eliminar Todas las Notas…
+5094	Eliminar Todas las Notas
+5095	¿Eliminar todas las notas?
+5096	Se eliminarán todas las notas sobre {0} ({1}), y también su historial. Esto no se puede deshacer.
 5097	Olvidar Todo…
-5098	Se borrará todo lo que hay en Información Guardada ({0}), y también su historial. Esto no se puede deshacer.
-5099	Se borrará todo lo aprendido de tus chats ({0}), y también su historial. Esto no se puede deshacer.
+5098	Se eliminará todo lo que hay en Información Guardada ({0}), y también su historial. Esto no se puede deshacer.
+5099	Se eliminará todo lo aprendido de tus chats ({0}), y también su historial. Esto no se puede deshacer.
 5100	1 nota exportada → {1}
 5101	{0} notas exportadas → {1}
 5102	No hay nada nuevo en ese archivo
@@ -5009,11 +4979,11 @@
 5107	Ya está en Información Guardada: {0}
 5108	Guardado en Memoria del Proyecto: {0}
 5109	Leído de Memoria del Proyecto: {0}
-5110	Borrado de Memoria del Proyecto: {0}
+5110	Eliminado de Memoria del Proyecto: {0}
 5111	Abrir Memoria
 5112	Memoria…
 5113	Notas que la IA guarda mientras trabaja aquí
-5114	borrar una nota sobre este proyecto
+5114	eliminar una nota sobre este proyecto
 5115	Antes de ese:\n{0}
 5116	Están en la barra lateral, si quieres abrir alguno.
 5117	Lo que la IA puede usar en este chat
@@ -5048,10 +5018,935 @@
 5146	Los primeros {0} caracteres ya no se conservan.
 5147	Aquí aparecen los comandos que el agente ejecuta en este chat, con lo que mostraron. La IA también puede volver a leerlos más tarde.
 5148	¿Borrar las tareas terminadas?
-5149	También se borra lo que mostraron, así que ni tú ni la IA pueden volver a leerlo.
+5149	También se elimina lo que mostraron, así que ni tú ni la IA pueden volver a leerlo.
 5150	Revisé lo que se ejecutó antes
 5151	lo que mostró un comando anterior
 5152	lo que se ejecutó antes
 5153	Lo que se ejecuta y se ejecutó en este chat, y lo que mostró (pestaña Terminales)
 5154	un id, stop <id> o clear
 5155	solo cuando algo se ejecutó en este chat, o cuando preguntas por ello
+5156	Ver qué hay en una carpeta
+5157	Leer un archivo o un documento
+5158	Buscar archivos por su nombre
+5159	Buscar dentro de los archivos
+5160	Crear un archivo nuevo
+5161	Cambiar una parte de un archivo
+5162	Cambiar varias partes de un archivo
+5163	Cambiar, mover o crear varios archivos a la vez
+5164	Cambiar celdas de un cuaderno de Jupyter
+5165	Leer varios archivos y páginas a la vez
+5166	Mostrar archivos en el chat para que los abras
+5167	Deshacer o rehacer lo que cambió este chat
+5168	Mover o renombrar un archivo o una carpeta
+5169	Copiar un archivo o una carpeta
+5170	Eliminar un archivo o una carpeta (se puede deshacer)
+5171	Ejecutar un comando
+5172	Iniciar programas en segundo plano, leer lo que escriben y detenerlos
+5173	Consultar qué se ejecutó antes en un chat y qué mostró
+5174	Esperar a una hora, una tarea en segundo plano, la salida de un comando o un archivo
+5175	Leer lo que muestra tu terminal
+5176	Hacer muchos pasos de una vez con JavaScript o ejecutar un flujo
+5177	Probar una app web de principio a fin, como lo haría una persona
+5178	Encontrar errores, definiciones y usos en el código
+5179	Renombrar una función, clase o variable en todo el código
+5180	Resumir un proyecto: sus archivos principales y qué contienen
+5181	Mirar dentro de un archivo de base de datos SQLite
+5182	Probar algo arriesgado en una copia desechable del proyecto
+5183	Crear un instalador y un update.bat para una app
+5184	Trabajar en una copia de Git aparte del proyecto
+5185	Salir de la copia de Git; sus cambios van a una rama
+5186	Dar a la rama un nombre adecuado antes de un pull request
+5187	Configurar dónde se ejecutan los chats: Local, Worktree, SSH, WSL o Docker
+5188	Pedirte una contraseña o clave sin verla
+5189	Buscar en la web
+5190	Leer una página web
+5191	Enviar una solicitud a una API
+5192	Buscar imágenes en la web y mostrarlas con su fuente
+5193	Abrir páginas en el navegador integrado, hacer clic y rellenar formularios
+5194	Usar tu propio navegador, donde ya iniciaste sesión
+5195	Iniciar o detener el servidor de desarrollo del proyecto y leer sus registros
+5196	Abrir, leer, revisar y fusionar pull requests en GitHub
+5197	Abrir, leer y cambiar incidencias en GitHub
+5198	Esperar las comprobaciones de GitHub, leer por qué falló una y repetirla
+5199	Seguir las comprobaciones y revisiones de un pull request y arreglar lo que falle
+5200	Ver, buscar o clonar repositorios en GitHub
+5201	Abrir, leer, revisar y fusionar pull requests en GitLab, Gitea, Forgejo o GitHub
+5202	Abrir, leer y cambiar incidencias en GitLab, Gitea, Forgejo o GitHub
+5203	Esperar las comprobaciones de GitLab, Gitea, Forgejo o GitHub y leer por qué falló una
+5204	Ver, buscar o clonar repositorios en GitLab, Gitea, Forgejo o GitHub
+5205	Dibujar una imagen, un logotipo o un icono de app
+5206	Crear un efecto de sonido, una canción o una frase hablada
+5207	Crear una animación o un vídeo con sonido
+5208	Crear una imagen, un vídeo o un modelo en 3D
+5209	Crear un archivo de PowerPoint
+5210	Crear un archivo de Word
+5211	Crear un archivo de Excel
+5212	Cambiar un archivo de Word, Excel o PowerPoint
+5213	Crear un PDF de una página, un archivo o un texto
+5214	Recortar, redimensionar, girar, convertir o reducir una imagen
+5215	Cortar, unir, convertir o reducir archivos de sonido y vídeo
+5216	Crear una página, un diagrama, un gráfico, una tabla o un informe como artefacto
+5217	Mirar una imagen, ampliarla, medirla o compararla
+5218	Volver a mirar una imagen anterior de este chat
+5219	Leer colores exactos en una imagen
+5220	Leer el texto de una imagen
+5221	Encontrar los colores principales de una imagen
+5222	Escuchar con más atención una parte de un sonido o comparar dos
+5223	Mirar un momento de un vídeo a tamaño completo
+5224	Recorrer una parte corta de un vídeo fotograma a fotograma
+5225	Comparar dos momentos de un vídeo
+5226	Crear una nota en Obsidian
+5227	Agregar texto a una nota de Obsidian
+5228	Leer una nota de Obsidian
+5229	Buscar en tu bóveda de Obsidian
+5230	Ver las carpetas de tu bóveda de Obsidian
+5231	Enlazar notas en Obsidian
+5232	Guardar un recuerdo o cambiar uno
+5233	Ver los recuerdos guardados
+5234	Leer un recuerdo guardado
+5235	Olvidar un recuerdo
+5236	Guardar notas sobre este proyecto para chats futuros
+5237	Buscar en tus chats anteriores
+5238	Leer una parte de un chat anterior
+5239	Leer las notas de otros chats: meta, decisiones y estado
+5240	Usar tu computadora: ver la pantalla, hacer clic, escribir y pulsar teclas
+5241	Hacer una captura de tu pantalla (pregunta cada vez)
+5242	Abrir una app, un archivo o una dirección web
+5243	Ver las ventanas abiertas
+5244	Leer el portapapeles
+5245	Copiar texto al portapapeles
+5246	Enviarte una notificación de escritorio
+5247	Llevar una lista de tareas
+5248	Hacerte una pregunta
+5249	Mostrarte un plan para que lo apruebes
+5250	Cambiar a Modo Plan, que solo lee
+5251	Mostrarte el plan y salir de Modo Plan
+5252	Dar una parte del trabajo a un agente ayudante
+5253	Enviar un mensaje a otro ayudante del equipo
+5254	Compartir una lista de tareas con el equipo de ayudantes
+5255	Ver los ayudantes en marcha
+5256	Iniciar otro chat para una tarea aparte al mismo tiempo
+5257	Pasar un trabajo en marcha a su propio chat para responder otra cosa aquí
+5258	Terminar el trabajo con un resumen y una pregunta sobre el siguiente paso
+5259	Poner un separador en el chat cuando empieza la siguiente parte del trabajo
+5260	Ejecutar un prompt más tarde o de forma repetida, o seguir en este chat más tarde
+5261	Ver, cambiar, pausar, ejecutar o eliminar tus automatizaciones
+5262	Repetir un prompt en este chat mientras está abierto
+5263	Ver los bucles de este chat
+5264	Detener un bucle de este chat
+5265	Hacer cálculos exactos
+5266	Lanzar dados
+5267	Empezar una partida de ajedrez
+5268	Encontrar la herramienta adecuada y cargarla
+5269	Cargar una guía paso a paso
+5270	Guardar una habilidad, una guía para chats futuros
+5271	Agregar, conectar o quitar servidores MCP
+5272	Ver o leer lo que ofrece un servidor MCP
+5273	Lo que la IA lee sobre esto: {0}
+5274	{1} listos · {0} requiere atención
+5275	1 extensión
+5276	{0} extensiones
+5277	1 comando
+5278	{0} comandos
+5279	1 archivo cambiado en este turno
+5280	Se elimina el archivo del borrador de este chat. Los archivos que conservaste se quedan.
+5281	1 archivo cambiado desde que esta rama salió de la actual.
+5282	Primero haz commit o stash de tu cambio sin commit y luego fusiona.
+5283	La fusión está abierta con conflictos en 1 archivo. Arréglalos y luego haz commit.
+5284	1 seleccionado
+5285	Esta carpeta no existe: {0}
+5286	Esto es un archivo, no una carpeta: {0}
+5287	Aún no has elegido una carpeta
+5288	Un worktree necesita un repositorio Git, y esta carpeta no lo es.
+5289	Este repositorio Git aún no tiene ningún commit. Haz uno primero.
+5290	Listo ({0})
+5291	La carpeta está lista: {0}
+5292	Esa no es una dirección SSH. Escríbela así: user@host:/path/to/folder.
+5293	{0} terminó con el código de salida {1}
+5294	Conectado ({0})
+5295	Elige primero una distribución de WSL
+5296	La distribución de WSL “{0}” no está instalada.
+5297	WSL está listo ({0})
+5298	Docker o Podman no está instalado en este PC.
+5299	Escribe primero el nombre del contenedor o una imagen
+5300	El contenedor está listo ({0})
+5301	{0} está listo ({1}). El contenedor se inicia cuando hace falta.
+5302	El contenedor “{0}” no está en marcha y no hay ninguna imagen con la que iniciarlo.
+5303	La carpeta {0} no existe.
+5304	El archivo comprimido pesa más de 200 MB.
+5305	La descarga falló: HTTP {0} ({1})
+5306	Git no pudo copiar el repositorio: {0}
+5307	“{0}” no es el nombre de un paquete npm.
+5308	npm no pudo obtener el paquete: {0}
+5309	Un plugin viene de una carpeta, un .zip, un enlace, GitHub (owner/repo) o npm (npm:nombre).
+5310	Esto no es un plugin: no tiene plugin.json ni manifest.json.
+5311	El nombre del plugin “{0}” no sirve: solo se permiten letras, cifras, . _ y -.
+5312	Esto no es un marketplace: no tiene un marketplace.json con una lista de plugins.
+5313	Esto no es un archivo .zip.
+5314	El archivo .zip está dañado.
+5315	El archivo comprimido quiere escribir fuera de su propia carpeta, así que se rechazó: {0}
+5316	Ese marketplace ya no está.
+5317	Ese mod ya no está.
+5318	Este inicio de sesión es demasiado antiguo. Empiézalo otra vez.
+5319	Se detuvo el inicio de sesión.
+5320	El inicio de sesión no terminó a tiempo.
+5321	El servidor de inicio de sesión rechazó a Comedy Harness (HTTP {0}).
+5322	Este servidor no permite que Comedy Harness se registre, y no hay ningún ID de cliente configurado para él.
+5323	Ese servidor no inicia sesión por la web.
+5324	El servidor no envió una lista de modelos.
+5325	{0} funciona con un solo modelo, así que no puede cargar otro.
+5326	{0} funciona con un solo modelo, así que no puede descargarlo de la memoria.
+5327	{0} no puede cargar modelos desde aquí.
+5328	{0} no puede descargar modelos de la memoria desde aquí.
+5329	LM Studio no pudo cargar el modelo (HTTP {0})
+5330	LM Studio no pudo descargar el modelo de la memoria (HTTP {0})
+5331	No hay ningún servidor de modelos “{0}” en marcha en este PC.
+5332	Proveedor desconocido: “{0}”.
+5333	“{0}”: ya no es un servidor de modelos de este PC (Configuración → Modelos y Claves → Servidores de Modelos en Este PC).
+5334	Aún no hay clave de API de {0}. Agrega una en Configuración → Modelos y Claves (se queda en este PC).
+5335	Completa {0} en la URL base de {1} (Configuración → Modelos y Claves).
+5336	La URL base de {0} no es una dirección http(s) válida.
+5337	{0} no envió una lista de modelos. Escribe los ID de los modelos a mano.
+5338	{0} no está en la lista de sitios permitidos (Configuración → Permisos).
+5339	El catálogo models.dev está desactivado (Configuración → Modelos y Claves → Precios y Gastos).
+5340	Un commit necesita un mensaje.
+5341	Conflictos de fusión en 1 archivo: {0}
+5342	Conflictos de fusión en {0} archivos: {1}
+5343	Nombre de rama no válido.
+5344	No hay ninguna rama que renombrar
+5345	No hay ninguna rama local “{0}”.
+5346	Ya existe una rama llamada “{0}”.
+5347	Esta carpeta no es un repositorio Git.
+5348	Esta carpeta no es un repositorio Git, así que no tiene ramas ni worktrees.
+5349	Sin historial común con {0}: {1}
+5350	No se encontró ningún repositorio de GitHub para esta carpeta
+5351	No se encontró ningún pull request para esta rama
+5352	Esta carpeta no tiene ningún remoto en GitHub, GitLab, Gitea o Forgejo.
+5353	Ese chat ya no está en Eliminados Recientemente.
+5354	Ese chat ya está en la lista.
+5355	Ese chat ya no está.
+5356	Ese entorno ya no está.
+5357	Ese proyecto ya no está.
+5358	La carpeta del proyecto ya no está.
+5359	Escribe la carpeta SSH así: user@host:/path/to/project (o ssh://user@host/path).
+5360	ssh no está instalado en este PC (Windows: Configuración → Características opcionales → Cliente OpenSSH).
+5361	No se pudo iniciar el contenedor {0}
+5362	No se pudo crear el contenedor {0} a partir de la imagen {1}
+5363	Esta respuesta ya no se conserva en el servidor.
+5364	Esto necesita la app de escritorio, o Edge, Chrome o Chromium en este PC.
+5365	Un artefacto guarda como máximo 1 MB de datos.
+5366	Ese agente en segundo plano ya no está.
+5367	Todavía está en marcha: detenlo primero.
+5368	Ese recuerdo ya no está.
+5369	Eso ya no está en el historial.
+5370	Escribe algo primero
+5371	Esa carpeta ya no existe.
+5372	Eso es un archivo, no una carpeta.
+5373	Esa nota ya no está (se movió, se renombró o se eliminó).
+5374	Parece que Obsidian no está instalado: nada abre los enlaces obsidian://. Usa Mostrar en la Carpeta en su lugar.
+5375	El archivo ya no está.
+5376	El archivo pesa más de 300 MB.
+5377	Abre una terminal y ejecuta: {0}
+5378	Es demasiado de una vez (más de 24 MB).
+5379	quitar el servidor MCP “{0}”
+5380	ver tus servidores MCP
+5381	modificar un cuaderno de Jupyter
+5382	leer varios archivos y páginas a la vez
+5383	esperar algo
+5384	leer lo que muestra tu terminal
+5385	ejecutar JavaScript que usa sus herramientas
+5386	probar una app web de principio a fin
+5387	consultar algo en el código
+5388	ver cómo está organizado el proyecto
+5389	crear un instalador para una app
+5390	buscar en la web
+5391	buscar imágenes en la web
+5392	usar tu propio navegador
+5393	dibujar una imagen
+5394	crear un sonido
+5395	crear un vídeo
+5396	crear algo en 3D
+5397	crear un artefacto
+5398	crear una nota en Obsidian
+5399	agregar texto a una nota de Obsidian
+5400	leer una nota de Obsidian
+5401	buscar en tu bóveda de Obsidian
+5402	ver las carpetas de tu bóveda de Obsidian
+5403	enlazar notas en Obsidian
+5404	ver tu pantalla y usar tu ratón y tu teclado
+5405	hacer una captura de tu pantalla
+5406	abrir una app, un archivo o una dirección web
+5407	ver las ventanas abiertas
+5408	leer el portapapeles
+5409	copiar texto al portapapeles
+5410	dar una parte del trabajo a un agente ayudante
+5411	hacer cálculos exactos
+5412	lanzar dados
+5413	lanzar una moneda
+5414	empezar una partida de ajedrez
+5415	ver lo que ofrece un servidor MCP
+5416	iniciar el servidor de desarrollo del proyecto
+5417	detener el servidor de desarrollo del proyecto
+5418	ver el servidor de desarrollo del proyecto
+5419	ver la página del proyecto
+5420	hacer clic y escribir en la página del proyecto
+5421	ejecutar su propio JavaScript en la página del proyecto
+5422	seguir un pull request
+5423	abrir un pull request
+5424	modificar un pull request
+5425	fusionar un pull request
+5426	comentar en un pull request
+5427	revisar un pull request
+5428	cambiar a la rama de un pull request
+5429	ver pull requests
+5430	abrir una incidencia
+5431	modificar una incidencia
+5432	comentar en una incidencia
+5433	ver incidencias
+5434	repetir las comprobaciones que fallaron
+5435	iniciar un flujo de GitHub
+5436	ver las comprobaciones
+5437	clonar un repositorio
+5438	buscar repositorios
+5439	agregar un entorno
+5440	modificar un entorno
+5441	eliminar un entorno
+5442	ejecutar el script de configuración de un entorno
+5443	leer también otra carpeta
+5444	ver tus entornos
+5445	Modo Concentración
+5446	Muy Bajo
+5447	Entrada de la Terminal
+5448	Límite de gasto alcanzado. Este chat está en pausa: sube el límite en Configuración o cambia a un modelo local.
+5449	“{0}” no es un intervalo. Escribe uno como 30s, 5m, 15m o 1h.
+5450	“{0}” no está en la lista de bóvedas de Obsidian. Las notas funcionan igual; para verlas en Obsidian, abre la carpeta allí: “Open folder as vault”.
+5451	Three.js no se inició.
+5452	No se pudo cargar Three.js.
+5453	Un archivo .{0} no se puede mostrar en 3D aquí.
+5454	Explora la carpeta de trabajo, lee los archivos clave y explica la arquitectura.
+5455	Usa web_interact para abrir una página web, extraer su contenido principal y sus enlaces, y resumirla.
+5456	Usa REA (Reverse Engineer Anything) en una app o un archivo: pregúntame cuál y luego explica con qué está hecho y cómo funciona.
+5457	/goal Revisa este proyecto en busca de errores o mejoras y corrígelos de forma limpia.
+5458	El sellado de claves está desactivado (COMEDY_PLAIN_KEYS=1): las claves de API y los tokens guardados están sin cifrar en settings.json.
+5459	No se encontró el programa “security” de macOS en el PATH, así que las claves de API y los tokens guardados están sin cifrar en settings.json.
+5460	No se encontró “secret-tool” (libsecret) en el PATH, así que las claves de API y los tokens guardados están sin cifrar en settings.json. Instala libsecret-tools (y un servicio Secret Service) para protegerlos.
+5461	sistema de numeración
+5462	estadística
+5463	número
+5464	{0}% de propina sobre {1}
+5465	{0}% de propina sobre {1}, entre {2}
+5466	cambio porcentual de {0} a {1}
+5467	{0} como porcentaje de {1}
+5468	es {0} primo
+5469	factores primos de {0}
+5470	moda de {0}
+5471	rango de {0}
+5472	desviación estándar de {0}
+5473	varianza de {0}
+5474	número primo n.º {0}
+5475	número de Fibonacci n.º {0}
+5476	propina {0}, total {1}
+5477	{0} por persona (propina {1}, total {2})
+5478	{0}% (un aumento)
+5479	{0}% (una disminución)
+5480	Sin soluciones reales (complejas: {0})
+5481	Sin soluciones reales
+5482	Sin solución
+5483	Infinitas soluciones
+5484	Se cumple para cualquier valor de {0}
+5485	Sí, {0} es primo
+5486	No, {0} no es primo
+5487	Sin moda
+5488	{0} (población) o {1} (muestra)
+5489	Verdadero
+5490	Falso
+5491	Descuento: {0}
+5492	Propina: {0}
+5493	En total: {0}
+5494	Cada uno de los {0} paga {1}
+5495	Cambio: {0}
+5496	Forma estándar: {0}
+5497	Discriminante: {0}
+5498	El discriminante es negativo, así que no hay raíces reales.
+5499	Una raíz doble: {0}
+5500	Pasar todo a un lado: {0}
+5501	Todas las soluciones son complejas.
+5502	Otra solución es compleja.
+5503	Otras {0} soluciones son complejas.
+5504	Los dos lados nunca pueden ser iguales.
+5505	Los dos lados siempre son iguales.
+5506	No tiene más divisores que 1 y él mismo.
+5507	Los primos son números enteros mayores que 1.
+5508	Exactamente {0}
+5509	{0}: {1} veces
+5510	Cada número aparece una vez.
+5511	Media: {0}
+5512	Población (÷ {0}): {1}
+5513	Muestra (÷ {0}): {1}
+5514	Se cuenta desde 2, 3, 5, 7…
+5515	Cada número es la suma de los dos anteriores: 1, 1, 2, 3, 5…
+5516	Los ángulos están en grados.
+5517	Los ángulos están en radianes.
+5518	{0} ecuaciones, {1} incógnitas: se elimina una incógnita cada vez.
+5519	Las ecuaciones no fijan una única respuesta para cada incógnita.
+5520	Lado izquierdo = {0}
+5521	Lado derecho = {0}
+5522	Se buscó dónde son iguales los dos lados, entre −1,000,000 y 1,000,000.
+5523	No encontré ninguna operación ahí.
+5524	Esas dos unidades miden cosas distintas, así que no se puede convertir una en otra.
+5525	Variables: {0}
+5526	“{0}” no está en la lista de bóvedas de Obsidian (tiene una carpeta .obsidian, pero Obsidian no la tiene abierta como bóveda). Las notas funcionan igual; para verlas en Obsidian, abre la carpeta allí: “Open folder as vault”.
+5527	Las combinaciones necesitan números enteros
+5528	Las permutaciones necesitan números enteros
+5529	Para eso hacen falta al menos dos números
+5530	{0} necesita un número de −1 a 1
+5531	{0} necesita un número de 1 o más
+5532	{0} necesita un número entre −1 y 1
+5533	Falta un número después de “{0}^”
+5534	Ahí sigue estando la incógnita “{0}”. Da una ecuación para resolver, como 2{0} + 3 = 11.
+5535	Da una expresión o una pregunta corta de matemáticas.
+5536	Puedo resolver ecuaciones, pero no inecuaciones con una incógnita.
+5537	Ese número es demasiado grande para calcularlo.
+5538	mediana de {0}
+5539	Sacaste **{0}** con {1} ({2}).
+5540	Sacaste **{0}** con {1} ({2}, descartado {3}).
+5541	No se entiende la tirada “{0}”. Usa formas como d20, 2d6, 3d6+2, 4d6kh3 (cuentan los 3 más altos), 2d20kl1 (cuenta el más bajo) o d100.
+5542	Lanza entre 1 y 200 dados a la vez.
+5543	Un dado necesita entre 2 y 100.000 caras.
+5544	**{0}** ({1}, {2} %)
+5545	Oscuro
+5546	Luminoso
+5547	Luz equilibrada
+5548	Suave
+5549	Vibrante
+5550	Contraste alto
+5551	Contraste bajo
+5552	Monocromático
+5553	Pastel
+5554	Neón
+5555	Cálido
+5556	Frío (de verde a cian)
+5557	Frío (de azul a violeta)
+5558	arte de píxeles, un icono o un sprite
+5559	un documento o una página de texto
+5560	una captura de una app, un sitio web o un chat
+5561	un gráfico plano (logotipo, cartel, diagrama o dibujo) con algo de texto
+5562	un gráfico plano (logotipo, icono, diagrama o dibujo)
+5563	una foto, una pintura o una obra de tonos suaves con texto
+5564	una foto, una pintura o una obra de tonos suaves (degradados, sin zonas planas)
+5565	una imagen con texto (ilustración, cartel, juego o contenido mixto)
+5566	una imagen (ilustración, juego, render o una mezcla)
+5567	lo principal arriba a la izquierda
+5568	lo principal arriba
+5569	lo principal arriba a la derecha
+5570	lo principal a la izquierda
+5571	lo principal en el centro
+5572	lo principal a la derecha
+5573	lo principal abajo a la izquierda
+5574	lo principal abajo
+5575	lo principal abajo a la derecha
+5576	sobre todo {0} y {1}
+5577	sobre todo {0}
+5578	1 línea de texto
+5579	{0} líneas de texto
+5580	no se pudo abrir
+5581	Windows no pudo abrirlo
+5582	macOS no pudo abrirlo
+5583	necesita una contraseña
+5584	Comedy Harness no conoce este tipo de imagen
+5585	supera los {0} MB
+5586	No se pudo abrir la imagen: {0}
+5587	No se pudo abrir ninguna de las imágenes.
+5588	No hay ninguna imagen que leer.
+5589	{0} no es un archivo de imagen.
+5590	Esa imagen supera los 30 MB.
+5591	Ese archivo ya no está (se movió o se eliminó).
+5592	negro
+5593	blanco
+5594	gris
+5595	gris oscuro
+5596	gris muy oscuro
+5597	gris claro
+5598	marrón
+5599	marrón oscuro
+5600	crema
+5601	beige
+5602	canela
+5603	verde oliva
+5604	rosa pálido
+5605	rosa
+5606	azul marino
+5607	rojo oscuro
+5608	verde
+5609	verde oscuro
+5610	verde claro
+5611	verde grisáceo
+5612	azul
+5613	azul oscuro
+5614	azul claro
+5615	azul grisáceo
+5616	índigo
+5617	índigo oscuro
+5618	índigo claro
+5619	índigo grisáceo
+5620	magenta
+5621	magenta oscuro
+5622	magenta grisáceo
+5623	verde azulado
+5624	verde azulado oscuro
+5625	verde azulado claro
+5626	verde azulado grisáceo
+5627	morado
+5628	morado oscuro
+5629	morado claro
+5630	morado grisáceo
+5631	cian
+5632	cian oscuro
+5633	cian claro
+5634	cian grisáceo
+5635	rojo
+5636	rojo grisáceo
+5637	naranja
+5638	naranja oscuro
+5639	naranja claro
+5640	naranja grisáceo
+5641	amarillo
+5642	amarillo oscuro
+5643	amarillo claro
+5644	amarillo grisáceo
+5645	azul cielo
+5646	azul cielo oscuro
+5647	azul cielo claro
+5648	azul cielo grisáceo
+5649	verde amarillento
+5650	verde amarillento claro
+5651	verde amarillento grisáceo
+5652	magenta rosado
+5653	magenta rosado oscuro
+5654	magenta rosado grisáceo
+5655	rojo rosado
+5656	rojo rosado oscuro
+5657	rojo rosado grisáceo
+5658	rojo anaranjado
+5659	rojo anaranjado oscuro
+5660	rojo anaranjado claro
+5661	rojo anaranjado grisáceo
+5662	ámbar
+5663	ámbar oscuro
+5664	ámbar claro
+5665	ámbar grisáceo
+5666	No se encontró Git en PATH
+5667	Instala Git para Windows para usar diferencias, ramas, worktrees y las herramientas de PR.
+5668	Ejecuta `xcode-select --install` (o `brew install git`) para usar diferencias, ramas, worktrees y las herramientas de PR.
+5669	Instala Git con tu gestor de paquetes (`sudo apt install git`) para usar diferencias, ramas, worktrees y las herramientas de PR.
+5670	Ejecuta `{0}`, luego `{1}` (y `{2}`). O desactiva “Usar GitHub CLI (gh) de forma predeterminada” en Configuración → Modelos y Claves.
+5671	Ejecuta `{0}` (y `{1}`). O desactiva “Usar GitHub CLI (gh) de forma predeterminada” en Configuración → Modelos y Claves.
+5672	Agrega un token de GitHub en Configuración → Modelos y Claves, o activa GitHub CLI (`gh`).
+5673	Sesión iniciada ({0})
+5674	gh {0} está instalado, pero sin sesión iniciada (hace falta de forma predeterminada; es opcional en Configuración)
+5675	GitHub CLI (gh) no está instalado (hace falta de forma predeterminada; es opcional en Configuración)
+5676	GitHub CLI está desactivado en Configuración: los repositorios públicos funcionan; para los demás, agrega un token
+5677	En ejecución ({0})
+5678	No está en ejecución en {0}
+5679	Inicia Ollama o elige un proveedor en la nube en Configuración → Modelos y Claves.
+5680	1 host en ~/.ssh/config
+5681	{0} hosts en ~/.ssh/config
+5682	No hay hosts en ~/.ssh/config
+5683	1 distribución: {0}
+5684	{0} distribuciones: {1}
+5685	WSL no respondió.
+5686	Instalado
+5687	indexado (1 archivo)
+5688	indexado ({0} archivos)
+5689	sin indexar aquí
+5690	{0} (activado)
+5691	{0} (desactivado)
+5692	{0} (1 herramienta)
+5693	{0} ({1} herramientas)
+5694	Sin configurar (opcional, en Configuración → Permisos)
+5695	Lista ({0} + programa auxiliar, el firewall del sistema bloquea la red)
+5696	Lista ({0} + programa auxiliar, el bloqueo de red del firewall aún no está configurado)
+5697	Lista ({0} + programa auxiliar, el Firewall de Windows está desactivado, así que el bloqueo de red no funciona)
+5698	Lista ({0} + programa auxiliar)
+5699	Lista ({0}, el sistema puede bloquear la red)
+5700	El usuario de la sandbox existe, pero no se encontró .NET Framework 4 (csc.exe), que crea su programa auxiliar
+5701	Configura de nuevo la sandbox (Configuración → Permisos, o `comedy sandbox install`) para que el Firewall de Windows pueda bloquear su internet.
+5702	Activa el Firewall de Windows Defender para que Internet Desactivado también valga para lo que se ejecuta en la sandbox.
+5703	Desactivados (sin archivos de volcado, depuradores bloqueados)
+5704	Desactivados (límite de archivos de volcado: 0)
+5705	Activados (los volcados de memoria no están bloqueados del todo)
+5706	No hay un compilador de C en este PC
+5707	Las herramientas de línea de comandos de Xcode no están instaladas
+5708	1 entorno
+5709	{0} entornos
+5710	1 servidor MCP
+5711	{0} servidores MCP
+5712	1 hook
+5713	{0} hooks
+5714	Ese punto de control ya no está.
+5715	Esta parte del cambio ya no está.
+5716	La vista previa es demasiado antigua. Vuelve a obtener el plugin.
+5717	Mientras tanto, esta extensión cambió o se quitó. Revísala de nuevo primero.
+5718	Mientras tanto, este sidecar cambió o se quitó. Revísalo de nuevo primero.
+5719	Ese panel ya no está.
+5720	Esa automatización ya no está.
+5721	Esta automatización ya está en marcha.
+5722	No se encontró Chrome, Edge, Brave, Chromium ni Vivaldi. Abre el navegador una vez y configúralo de nuevo.
+5723	Ese navegador no se encontró en este PC.
+5724	No se encontró {0} en este PC.
+5725	la descarga no coincidía con su suma de verificación
+5726	su versión más reciente ({0}) no tiene un archivo para este PC
+5727	la versión {0} no tiene un archivo para este PC
+5728	{0} no tiene un archivo para este PC
+5729	download.eclipse.org no indica ninguna versión de jdtls
+5730	a la versión de jdtls le falta el lanzador
+5731	a {0} le falta el programa {1}
+5732	{0} no terminó en {1} minutos
+5733	no se pudo configurar {0}
+5734	necesita Go
+5735	necesita el .NET SDK
+5736	necesita {0}, que no se pudo instalar
+5737	la descarga no terminó
+5738	La descarga no terminó.
+5739	la actualización no terminó
+5740	no terminó
+5741	No terminó.
+5742	winget no terminó.
+5743	se descargó, pero no se encontró
+5744	Los servidores de lenguaje se descargaron, pero no se encontraron.
+5745	El instalador tardó demasiado y se detuvo.
+5746	winget (el gestor de paquetes de Windows) no está en este PC. Descarga Obsidian desde {0}.
+5747	La suma SHA-256 de {0} no coincide: se esperaba {1} y llegó {2}. Descarga rechazada.
+5748	REA no se inició: {0}
+5749	REA {0}: {1}
+5750	no se encontró “{0}” en este PC
+5751	{0} no pudo iniciarse: {1}
+5752	{0} se detuvo (código de salida {1})
+5753	{0} se detuvo (código de salida {1}): {2}
+5754	{0} se detuvo
+5755	{0} cerró la conexión
+5756	{0}: sin conexión tras {1}s
+5757	{0} respondió HTTP {1}
+5758	{0} respondió HTTP {1} (necesita iniciar sesión, una clave de API o un token)
+5759	{0} respondió HTTP {1} (necesita iniciar sesión, una clave de API o un token): {2}
+5760	{0} respondió HTTP {1} (necesita iniciar sesión, una clave de API o un token). Si usa OAuth, pulsa Iniciar Sesión en Personalizaciones → MCP y Modelos Locales.
+5761	{0} respondió HTTP {1}, pero no con un flujo de eventos (no es el transporte SSE antiguo)
+5762	{0} respondió con algo que no es JSON-RPC: {1}
+5763	{0} no indicó ninguna dirección
+5764	Pide un CAPTCHA u otra comprobación que solo puedes hacer tú.
+5765	Necesita una clave o un inicio de sesión: agrégalo como variable o encabezado en Editar.
+5766	Instala primero ese programa y luego pulsa Conectar otra vez.
+5767	no se pudo leer {0}: {1}
+5768	no es un archivo de configuración
+5769	“{0}” en {1} no es una lista de opciones, así que no se cambió nada.
+5770	“{0}” en {1} no es una lista, así que no se cambió nada.
+5771	Esa bóveda es privada (“DO NOT READ”), así que no se cambió nada en ella.
+5772	se detuvo (código de salida {0})
+5773	su respuesta no es ACP ({0})
+5774	imagen o vídeo adjunto
+5775	pregunta rápida
+5776	tarea de programación
+5777	mensaje largo
+5778	equilibrado
+5779	tu propia regla
+5780	caducado
+5781	desactualizado
+5782	sobre algo que hacías hace más de {0} días
+5783	más recuerdos de los que caben
+5784	ejecutando 1 comprobación
+5785	Cada minuto
+5786	Comedy Harness sigue abierto (1 ventana o ayudante). Ciérralo primero, o deja que lo haga el desinstalador.
+5787	PR #{0}: comprobaciones fallidas: {1}
+5788	1 proveedor
+5789	{0} proveedores
+5790	1 modelo virtual
+5791	{0} modelos virtuales
+5792	1 forma de compactar
+5793	{0} formas de compactar
+5794	1 panel
+5795	{0} paneles
+5796	1 chat oculto
+5797	1 paso completado
+5798	1 imagen · haz clic en un color para copiarlo
+5799	Texto Leído (1 línea)
+5800	Se encontró 1 nota
+5801	1 nota
+5802	{0} notas
+5803	1 carpeta
+5804	{0} carpetas
+5805	Conectado · 1 herramienta
+5806	Listo · 1 herramienta (se inicia cuando una IA la usa)
+5807	{0} guardado · 1 modelo
+5808	Compactado automáticamente: 1 mensaje antiguo se plegó en un resumen para liberar contexto (unos {0}k → {1}k de {2}k tokens){3}
+5809	Se encontraron {0} notas
+5810	Clave de {0} guardada: 1 modelo está en la lista de Modelos
+5811	El servidor de modelos responde (versión {0}, 1 modelo)
+5813	1 modelo en la nube más coincide: escribe más del nombre.
+5814	Crear escenas, logotipos y modelos 3D que parecen fotografiados
+5815	Arreglar lo que frena un pull request: comprobaciones fallidas, conflictos, comentarios de revisión
+5816	Orientarse en un proyecto muy grande sin leerlo entero
+5817	Pensar a fondo en un problema difícil, desde varios ángulos
+5818	Hacer muchos pasos de una vez con un pequeño script
+5819	Buscar bugs reales en tus cambios o en un pull request, sin cambiar nada
+5820	Usar tu PC con ratón y teclado, y dejarte a ti las contraseñas
+5821	Investigar una pregunta en muchos sitios web y escribir un informe breve con sus fuentes
+5822	Probar una app web como la usa una persona y arreglar lo que falle
+5823	Crear vídeos de varias escenas, con transiciones, efectos y movimientos de cámara
+5824	Consultar todas las transiciones y efectos que puede tener un vídeo
+5825	Trabajar con Git y GitHub de forma segura, y preguntar antes de cualquier cosa que otros puedan ver
+5826	Dividir un objetivo grande en tareas pequeñas y seguir hasta terminarlas todas
+5827	Crear páginas y apps que se vean bien y sean fáciles de usar
+5828	Hacerte una pregunta a la vez hasta que el plan quede claro
+5829	Hacer que las pruebas fallidas pasen de forma honesta y escribir otras nuevas y buenas
+5830	Conocer un proyecto y anotar cómo se compila y se prueba
+5831	Usar sitios web como tú: abrir enlaces, rellenar formularios, hacer clic en botones
+5832	Responder con gráficos, tablas, botones e imágenes en el propio chat
+5833	Entender chistes y juegos de palabras, y hacer los suyos
+5834	Crear imágenes, iconos, sonidos, música, vídeos y 3D
+5835	Escribir, buscar y enlazar notas en tu bóveda de Obsidian
+5836	Hacer rápido y ligero lo que crea la IA, y medirlo
+5837	Dibujar imágenes que se vean terminadas: luz, sombra, profundidad y detalle
+5838	Iniciar tu app web y verla como en un teléfono, una tableta y un PC
+5839	Mirar dentro de apps, archivos y páginas web y explicar cómo funcionan
+5840	Iniciar lo que creó la IA y comprobar que de verdad funciona
+5841	Preparar un trabajo que se ejecute solo, por ejemplo cada mañana
+5842	Buscar fallos de seguridad en tus cambios o en un pull request
+5843	Simplificar el código sin cambiar lo que hace
+5844	Cambiar solo el lugar correcto de un archivo en vez de escribirlo todo de nuevo
+5845	Dar a cada app que crea la IA un instalador y una actualización con un clic
+5846	Demostrar que un cambio funciona antes de decir que está listo
+5847	Crear animaciones que se vean bien: ritmo, movimiento, luz y sonido
+5848	Mostrar algo como una página que puedes usar: gráficos, calculadoras, diagramas
+5849	Filtrar
+5850	{0}, configuración propia de Ollama
+5851	El servidor MCP “{0}”
+5852	La IA lee: {0}
+5853	En Segundo Plano: {0}
+5854	Resúmeme este chat: qué pedí, qué se hizo (archivos cambiados, comandos ejecutados), qué está terminado y qué falta. Unos pocos puntos cortos.
+5855	sarcástico
+5856	en broma
+5857	medio en broma
+5858	en serio
+5859	no va en serio
+5860	con buen humor
+5861	sincero
+5862	pregunta sincera
+5863	tono positivo
+5864	tono negativo
+5865	tono neutro
+5866	sin enfado
+5867	no va por nadie de aquí
+5868	no va por ti
+5869	va por ti
+5870	retórico
+5871	tomando el pelo
+5872	broma privada
+5873	platónico
+5874	romántico
+5875	texto copiado de internet
+5876	letra de una canción
+5877	literalmente
+5878	en sentido figurado
+5879	hipérbole
+5880	exagerando
+5881	falso
+5882	amenaza (casi siempre en broma)
+5883	cebo de clics
+5884	citando a alguien
+5885	fuera de tema
+5886	con algo de enfado
+5887	sin obligación
+5888	sin ánimo de ofender
+5889	sin tono pasivo-agresivo
+5890	pasivo-agresivo
+5891	con sentido positivo
+5892	con sentido negativo
+5893	una referencia
+5894	Respuesta: {0}
+5895	{0} rechazó la clave de API (HTTP {1}). Guárdala otra vez en la app Comedy Agent (Configuración → Claves de API).
+5896	{0} dice que a esta clave no le queda saldo (HTTP {1}).
+5897	{0} no tiene este modelo, o esta clave no puede usarlo (HTTP 404).
+5898	{0} está limitando cuántas solicitudes puede enviar esta clave (HTTP 429).
+5899	{0} respondió con un error (HTTP {1}).
+5900	La dirección de {0} envía las solicitudes a otro sitio, y Comedy Agent no lleva la clave hasta allí. Guarda la clave otra vez con la dirección correcta.
+5901	{0} no responde.
+5902	{0} no responde ({1}).
+5903	{0} no tiene una lista de modelos para comprobar la clave: lo dirá la primera revisión.
+5904	No se puede abrir la clave guardada ({0}). Guárdala otra vez.
+5905	no la guardó Comedy Agent
+5906	se cifró en un PC con Windows
+5907	No hay ninguna clave de API para {0} en este PC, así que {1} no puede funcionar. Guarda una en la app Comedy Agent (Configuración → Claves de API).
+5908	No se puede abrir la clave de API de {0} ({1}), así que {2} no puede funcionar. Guárdala otra vez en la app Comedy Agent (Configuración → Claves de API).
+5909	El modelo “{0}” no está en este PC. Lo que hay aquí: {1}
+5910	No se encontró la línea de comandos de Strata (strata) en este PC, así que las revisiones no pueden iniciar Strata. Inícialo antes de una revisión.
+5911	No se pudo crear la tarea programada “{0}” ({1}). Las revisiones del servicio del runner no pueden iniciar Strata: inícialo antes de una revisión.
+5912	Strata se inició ({0}), pero no estaba listo después de {1} minutos.
+5913	Strata se inició ({0}), pero no estaba listo después de {1} minutos (la tarea solo funciona mientras tienes la sesión de Windows iniciada).
+5914	ahí no responde nada
+5915	tardó demasiado
+5916	otro programa está usando este puerto
+5917	este PC no permite este puerto
+5918	el puerto tiene que ser un número de hasta 65535
+5919	una imagen
+5920	un sonido
+5921	un vídeo
+5922	algo en 3D
+5923	un tablero de ajedrez
+5924	en tu pantalla
+5925	tu pantalla
+5926	las ventanas abiertas
+5927	abriendo una app
+5928	el portapapeles
+5929	copiando texto al portapapeles
+5930	en tu navegador
+5931	en el servidor de desarrollo del proyecto
+5932	probando la app de principio a fin
+5933	cómo está organizado el proyecto
+5934	consultando algo en el código
+5935	ejecutando JavaScript
+5936	haciendo una copia del proyecto para pruebas
+5937	en un worktree de Git aparte
+5938	en tus entornos
+5939	tu terminal
+5940	en pull requests
+5941	en incidencias
+5942	en repositorios
+5943	en tus notas
+5944	sus recuerdos
+5945	eliminando un recuerdo
+5946	enviándote una notificación
+5947	mostrándote un archivo
+5948	lo que ofrece un servidor MCP
+5949	un mensaje a otro ayudante
+5950	en la lista de tareas del equipo
+5951	los ayudantes en marcha
+5952	iniciando otro chat
+5953	terminando el trabajo
+5954	un prompt que se repite
+5955	en los prompts que se repiten
+5956	haciendo clic y escribiendo en la página
+5957	mirando la página
+5958	leyendo la página
+5959	esperando la página
+5960	ejecutando JavaScript en la página
+5961	iniciando {0}
+5962	deteniendo {0}
+5963	escribiendo en {0}
+5964	mirando los programas en segundo plano
+5965	creando {0}
+5966	la habilidad “{0}”
+5967	una habilidad
+5968	la guía “{0}”
+5969	una guía
+5970	el artefacto “{0}”
+5971	un artefacto
+5972	la presentación “{0}”
+5973	una presentación
+5974	el documento “{0}”
+5975	un documento
+5976	la hoja de cálculo “{0}”
+5977	una hoja de cálculo
+5978	mirando en la carpeta
+5979	cambiando un nombre en el código
+5980	una nota sobre este proyecto
+5981	sus notas sobre este proyecto
+5982	una automatización
+5983	los colores de la imagen
+5984	en tus servidores MCP
+5985	El plan está aprobado. Adelante, impleméntalo paso a paso.
+5986	Revisa el plan, por favor:
+5987	Despertar: {0}
+5988	trabaja en su propia copia de Git, en la rama {0}
+5989	su modelo {0} no está disponible aquí, así que usa {1}
+5990	se resumió 1 mensaje anterior
+5991	se resumieron {0} mensajes anteriores
+5992	no conocía “{0}”, así que buscó “{1}” en la web
+5993	Revisa los archivos que cambiaron: {0}
+5994	(configurado)
+5995	Encabezados: {0}
+5996	Integrado. Cada IA encuentra sola las herramientas de REA cuando una tarea las necesita (se llaman rea_…), y la guía reverse-engineer-anything explica cómo usarlas. Menciona REA o pide hacer ingeniería inversa de una app, archivo o página.
+5997	La carpeta de tu bóveda `{0}` no se puede usar. {1} Elige una bóveda arriba y continúo.
+5998	La carpeta de tu bóveda `{0}` no se puede usar. {1} Elígela de nuevo arriba y continúo.
+5999	{0} respondió HTTP {1}: {2}
+6000	{0} respondió HTTP {1} (la sesión terminó)
+6001	{0} respondió HTTP {1} (la sesión terminó): {2}
+6002	Se probó: {0}.
+6003	Esto continúa el trabajo del chat “{0}” ({1}).
+6004	Esto continúa el trabajo del chat “{0}”.
+6005	Esto continúa el trabajo de un chat anterior.
+6006	Próxima meta: {0}
+6007	Continúa el trabajo.
+6008	Primero: {0}
+6009	Resumen del chat anterior
+6010	Lo que se pidió
+6011	Decisiones clave
+6012	Archivos que cambiaron
+6013	Comandos que se ejecutaron
+6014	Problemas pendientes (pasos fallidos)
+6015	Dónde quedó
+6016	Empieza con la próxima meta. Los archivos de arriba ya existen: léelos antes de cambiarlos.
+6017	Empieza con la próxima meta.
+6018	[borrador recortado]
+6019	se inicia cuando inicias sesión y cuando una revisión lo necesita
+6020	se inicia cuando una revisión lo necesita
+6021	se inicia cuando inicias sesión
+6022	no configurado
+6023	desactivado
+6024	{0} (guardado)
+6025	en línea
+6026	ocupado
+6027	Tarea Programada
+6028	Iniciado a Mano
+6029	Strata se inicia en segundo plano cuando inicias sesión. Si se detiene después, Comedy Agent lo despierta.
+6030	Iniciando Strata en segundo plano. Pulsa Actualizar en un momento.
+6031	Iniciando Strata en segundo plano…
+6032	El código que lee una revisión o corrección (los cambios de cada pull request, y archivos a su alrededor) se envía a {0}.
+6033	en espera
+6034	imágenes de “{0}”
+6035	las comprobaciones
+6036	A este archivo no le quedan cambios que revertir.
+6037	No hay ninguna versión anterior de {0} a la que volver.
+6038	El servidor de desarrollo necesita una carpeta de trabajo en este PC.
+6039	Aún no es de confianza: confía primero en esta carpeta, porque su .comedy/launch.json indica qué programa se inicia.
+6040	Esta carpeta no tiene ningún servidor de desarrollo “{0}”. Tiene: {1}.
+6041	No se encontró ningún servidor de desarrollo en esta carpeta. Se puede agregar uno en .comedy/launch.json.
+6042	El servidor de desarrollo “{0}” no tiene ningún programa que iniciar (runtimeExecutable en .comedy/launch.json).
+6043	El puerto {0} ya lo usa el servidor de desarrollo “{1}” ({2}). Detén ese primero.
+6044	El servidor de desarrollo “{0}” no está en marcha.
+6045	No se encontró el servidor de desarrollo “{0}”. Puede que se haya detenido.
+6046	La terminal no se inició a tiempo. Vuelve a intentarlo.
+6047	No se pudo abrir la terminal.
+6048	El puente del navegador necesita su pequeño programa para Windows, y falta (lib/bridge-launcher.exe).
+6049	Este servidor no tiene dirección.
+6050	JSON no válido: {0}
+6051	El manifiesto no es un objeto JSON.
+6052	Un sidecar no puede llamarse “{0}” (valen letras, números y _ . : -).
+6053	Al manifiesto le falta “command”.
+6054	No hay ningún sidecar “{0}”.
+6055	El manifiesto del sidecar “{0}” tiene un error: {1}
+6056	El sidecar “{0}” aún no está aprobado. Apruébalo primero.
+6057	El sidecar “{0}” está desactivado.
+6058	Suma SHA-256 no válida para {0}: “{1}”.
+6059	La suma SHA-256 de {0} no coincide: se esperaba {1} y llegó {2}. Instalación rechazada.
+6060	Ahora mismo no hay ninguna actualización que instalar.
+6061	La versión más reciente ahora es {0}, no {1}. Pulsa Actualizar otra vez.
+6062	La respuesta de models.dev no es una lista de modelos.
+6063	La pestaña Navegador necesita Edge, Chrome o Chromium en este PC.
+6064	El navegador no se inició a tiempo.
+6065	El navegador se cerró antes de estar listo ({0}).
+6066	El navegador se cerró antes de estar listo ({0}). Dijo: {1}
+6067	El navegador no respondió a tiempo ({0}).
+6068	La página no se abrió: {0}
+6069	El navegador ya no está en marcha.
+6070	Introduce el ID de Cliente de tu app OAuth.
+6071	“{0}” necesita una dirección que empiece por https:// (http:// solo para una en este PC).
+6072	Rellena “URL de Autorización” para iniciar sesión en el navegador, o “URL del Código de Dispositivo” para hacerlo con un código.
+6073	Aún no hay ninguna app OAuth para {0}. Introduce primero la tuya: Configuración → Modelos y Claves → Iniciar Sesión en un Proveedor.
+6074	No se pudo iniciar sesión en {0}: {1}
+6075	No se pudo renovar la sesión en {0} ({1}). Inicia sesión de nuevo: Configuración → Modelos y Claves → Iniciar Sesión en un Proveedor, o /login {2} en la terminal.
+6076	La sesión en {0} ha caducado. Inicia sesión de nuevo: Configuración → Modelos y Claves → Iniciar Sesión en un Proveedor, o /login {1} en la terminal.
+6077	El proveedor no envió ningún código de inicio de sesión. Empieza de nuevo.
+6078	otro programa lo está usando: cierra ese programa y actualiza de nuevo
+6080	su origen contiene ahora otro plugin ({0})
+6081	La misma unidad
+6082	Razonamiento del Modelo

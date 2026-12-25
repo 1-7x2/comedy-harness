@@ -46,6 +46,20 @@ test('the finder finds them: messages, tooltips, choices, half sentences, counts
   } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
 });
 
+// 2026-12-25: some 40 texts were half English because their English half stood in a variable, or behind "||".
+test('the finder follows a word into the variable it comes from, and knows a pattern and a file name from a text', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-lang-')), 'page.js');
+  const find = (src) => { fs.writeFileSync(file, src); return missing({ files: [file] }).map((x) => x.text); };
+  try {
+    assert.deepEqual(find("const state = on ? 'The frogs are awake' : 'The frogs are asleep'; el.innerHTML = `<b>${state}</b>`;"), ['The frogs are awake', 'The frogs are asleep']);
+    assert.deepEqual(find("const why = 'the frogs are asleep'; toast(`Couldn’t update: ${why}`);"), ['Couldn’t update: the frogs are asleep']);
+    assert.deepEqual(find("toast(`Couldn’t update: ${r.error || 'the frogs are asleep'}`);"), ['Couldn’t update: the frogs are asleep'], 'what is said when there is nothing');
+    assert.deepEqual(find("const x = `Couldn’t update: ${late ? 'the frogs are asleep' : 'not found'}`;"), ['Couldn’t update: the frogs are asleep'], 'a known sentence with an unknown part, wherever it goes');
+    assert.deepEqual(find("toast(`Couldn’t update: ${on ? 'frogs.txt' : 'toads.md'}`);"), [], 'file names are no words');
+    assert.deepEqual(find("const re = /it's a (frog|toad) that says \"The frogs are asleep\"/i; toast('Settings');"), [], 'a quote in a pattern opens no text');
+  } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
+});
+
 test('one of something has its own words, in every language', () => {
   assert.equal(many(1, '1 file', '{0} files'), '1 file'); assert.equal(many('1', '1 file', '{0} files'), '1 file'); assert.equal(many(0, '1 file', '{0} files'), '0 files'); assert.equal(many(1234, '1 file', '{0} files'), '1,234 files');
   assert.equal(many(1, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', 'a.json'), 'Exported 1 memory → a.json');
@@ -113,4 +127,13 @@ test('chess moves show a small piece, and a copied game keeps the letters', () =
   assert.deepEqual(['Nf3', 'e4', 'Qxd5+', 'O-O', 'O-O-O', 'exd8=Q#', 'Rad1', 'N1f3', 'Bb5', 'bxc3', 'Kxe2'].map(figures), ['♞f3', 'e4', '♛xd5+', 'O-O', 'O-O-O', 'exd8=♛#', '♜ad1', '♞1f3', '♝b5', 'bxc3', '♚xe2']);
   const view = fs.readFileSync(path.join(ROOT, 'public', 'chessview.js'), 'utf8'); assert.equal((view.match(/figures\(/g) || []).length, 4);
   const rules = fs.readFileSync(path.join(ROOT, 'public', 'chess', 'game.js'), 'utf8'); assert.doesNotMatch(rules, /figures/, 'the PGN and what the model reads'); assert.ok(replay);
+});
+
+// 2026-12-25: a dev server and a side program were "Führt Aus" and "Выполняю" ("I am carrying out"): "Running" is what the AI is doing ("Running
+// npm test"), and so is "Waiting" ("Waiting for your answer"). A thing that runs or waits has its own word, said with tl('running').
+test('a thing that runs is not said to be doing something: its state has its own word', () => {
+  const own = strings('ru'); assert.notEqual(own.running, own.Running.toLowerCase()); assert.notEqual(own.waiting, own.Waiting.toLowerCase());
+  const DOING = /return (?:\[|l \? \[)|(?:'\w+'|\w+): \['|case '/; const wrong = [];
+  for (const f of [...fs.readdirSync(path.join(ROOT, 'public')).filter((x) => x.endsWith('.js')).map((x) => `public/${x}`), 'scripts/comedy-agent/ui/client.js']) fs.readFileSync(path.join(ROOT, f), 'utf8').split(/\r?\n/).forEach((l, i) => { if (/['`">](?:Running|Waiting)['`"<]/.test(l.replace(/\/\/ .*$/, '')) && !DOING.test(l)) wrong.push(`${f}:${i + 1} ${l.trim().slice(0, 120)}`); });
+  assert.deepEqual(wrong, [], "use tl('running') or tl('waiting')");
 });

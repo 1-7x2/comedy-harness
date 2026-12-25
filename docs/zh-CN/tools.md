@@ -38,7 +38,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 **CodeGraph**（`@colbymchenry/codegraph` 程序）在 `.codegraph/` 文件夹中保存一份项目代码的地图：它的函数、类，以及谁调用了谁。Comedy Harness 把它作为内置的 MCP 服务器运行（`lib/codegraph.js`、`lib/mcpservers.js`），所以任何 AI 都可以问它某样东西在哪里，一步就得到相关的代码，带行号和调用路径，而不必在文件中一轮轮地搜索再阅读。
 
 - **一个工具，`mcp_codegraph_explore`。** 在有索引的项目中，它从第一回合就会加载，提示中有一段简短的说明，要求先用它（CodeGraph 自己的 6.7k 字符说明对小型本地模型来说太长，所以用一段 400 个字符的说明代替）。它只读取，所以无需询问就能运行（“每次都询问”除外）。它始终在聊天自己的文件夹上工作：指向别处的路径会被改回项目。在没有索引的项目中，它会回答说没有索引，不会启动任何东西。
-- **建立索引由你决定。** 不会自动给任何东西建立索引。**自定义 → MCP → CodeGraph** 显示项目的索引（文件、符号、语言、最后一次更新的时间、之后有多少文件发生了变化），带有 **为此项目建立索引**、**更新索引**（CodeGraph 的 `sync`：只处理有变化的部分）、**重建索引**（从头开始；如果是较旧的 CodeGraph 建立的，卡片上会说明）和 **移除索引**（会先询问；你的代码不会被触碰）。子文件夹中的聊天使用它上面项目的索引，按钮也作用于那一个。它绝不会给你的主文件夹、驱动器根目录或 SSH 文件夹建立索引，主文件夹里的 `.codegraph/`（CodeGraph 自己的设置）不算作索引。
+- **建立索引由你决定。** 不会自动给任何东西建立索引。**自定义 → MCP 和本地模型 → CodeGraph** 显示项目的索引（文件、符号、语言、最后一次更新的时间、之后有多少文件发生了变化），带有 **为此项目建立索引**、**更新索引**（CodeGraph 的 `sync`：只处理有变化的部分）、**重建索引**（从头开始；如果是较旧的 CodeGraph 建立的，卡片上会说明）和 **移除索引**（会先询问；你的代码不会被触碰）。子文件夹中的聊天使用它上面项目的索引，按钮也作用于那一个。它绝不会给你的主文件夹、驱动器根目录或 SSH 文件夹建立索引，主文件夹里的 `.codegraph/`（CodeGraph 自己的设置）不算作索引。
 - **使用这台电脑上的 CodeGraph，或者自带的。** 你自己的会在 PATH 中，或在 CodeGraph 自己的每用户安装文件夹中被找到。没有的话，Comedy Harness 会像其他代码智能程序一样（见下文），把自己的一份（CodeGraph 在 GitHub 上最新的版本）安装到它的数据文件夹里。它会取代 Claude Code 设置中列出的 `codegraph` 服务器，否则那个服务器会一直等你点允许。
 - **终端 CLI：** `run` 和 REPL 中有同样的工具；`comedy codegraph` 显示文件夹的索引，`comedy codegraph index` 建立或更新它，`comedy codegraph rebuild` 把它重新来过。
 
@@ -48,7 +48,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 
 **MCP** 是 **Model Context Protocol**，一个开放标准（由 Anthropic 于 2024 年提出），通过“MCP 服务器”把 AI 应用与外部工具和数据连接起来。Comedy Harness 中的每个 AI 都知道这一点：每个提示里都有一行说明 MCP 是什么的缩写、连接了哪些服务器，而提到 MCP 的消息会得到更长的一段说明。REA 和 CodeGraph 也是 MCP 服务器（内置，见上文）；其他任何服务器的工作方式都一样（`lib/mcpservers.js`、`lib/mcp.js`）。
 
-- **服务器从哪里来。** **自定义 → MCP**（+ 添加 MCP 服务器：一个表单，填名称、服务器 README 里的命令行，比如 `npx -y @modelcontextprotocol/server-memory` 或 `node C:\path\server.js`，或者一个 URL；变量如 `API_KEY=…`，或标头如 `Authorization: Bearer …`），项目的 **`.mcp.json`**（`{"mcpServers": {"name": {"command", "args", "env"}}}` 或 `{"type": "http", "url", "headers"}`）。其他 AI 应用的设置文件（Claude Desktop、Claude Code、Antigravity）不会被读取。`${VAR}`、`${VAR:-default}` 和 `${workspaceFolder}` 会被填入；带引号的参数里的 `\"` 是一个引号。两个得出相同工具前缀的名称都能用（第二个会得到 `_2`）。
+- **服务器从哪里来。** **自定义 → MCP 和本地模型**（+ 添加 MCP 服务器：一个表单，填名称、服务器 README 里的命令行，比如 `npx -y @modelcontextprotocol/server-memory` 或 `node C:\path\server.js`，或者一个 URL；变量如 `API_KEY=…`，或标头如 `Authorization: Bearer …`），项目的 **`.mcp.json`**（`{"mcpServers": {"name": {"command", "args", "env"}}}` 或 `{"type": "http", "url", "headers"}`）。其他 AI 应用的设置文件（Claude Desktop、Claude Code、Antigravity）不会被读取。`${VAR}`、`${VAR:-default}` 和 `${workspaceFolder}` 会被填入；带引号的参数里的 `\"` 是一个引号。两个得出相同工具前缀的名称都能用（第二个会得到 `_2`）。
 - **资源、提示和图片。** 提供资源（文件、记录、页面）或提示的服务器会多得到两个工具：`mcp_<server>_resources`（列出，或按 uri 读取其中一个；模板也会列出）和 `mcp_<server>_prompts`（列出，或获取一个填好参数的提示）。工具回答中的图片会交给能看图的模型，就像截图一样。
 - **所有传输方式，以及登录。** 用命令启动的服务器（stdio；`npx`、`uvx` 和其他 `.cmd` 启动器在 Windows 上也能用）、通过 URL 访问的服务器（Streamable HTTP，带它的监听流）、较旧的 HTTP+SSE 传输，以及 WebSocket（`ws://`、`wss://`）。需要 OAuth 登录的服务器，它的卡片上会显示 **登录**（在你的浏览器中使用带 PKCE 的 OAuth 2.1）；它的令牌用 Windows 的 DPAPI 加密保存，永远不会到达页面。
 - **协议的其余部分。** 根目录（使用该服务器的聊天所在的文件夹）、采样（服务器可以向 AI 要一个答案；可在设置中关闭）、征询（服务器的问题在应用中显示为表单，在 CLI 中显示为提示）、频道（服务器的通知会进入下一轮）、以 `/mcp__server__prompt` 命令形式出现的提示，以及 **MCP Apps**：工具自己的页面显示在它的卡片下面，放在带严格策略的框架中，只通过经过检查的消息桥与应用通信。`alwaysLoad` 让一个服务器的工具始终保持加载。`comedy mcp serve` 通过 stdio 把 Comedy Harness 自己的文件、搜索和命令工具提供给另一个应用，适用同样的批准规则。
@@ -60,7 +60,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **它们的工具，对每个模型都可用。** 每个工具叫 `mcp_<server>_<tool>`（`mcp_github_create_issue`），由字母、数字和 `_` 组成，最多 64 个字符。提示用一行点出每个服务器和它的几个工具；`find_tool` 能找到它们，服务器自己的名称也可以用（`list_items`、`mcp__pantry__list_items`），点名某个服务器的消息会在模型开始之前加载它的工具。结果会被标记为来自 Comedy Harness 之外的数据，绝不当作指令；长的结果会保存到 `.comedy/outputs/`。
 - **先询问。** Comedy Harness 无法得知别的服务器的工具会做什么，所以每个工具在运行之前都会询问（“始终允许”适用于那个聊天中的那个工具）；Turbo 从不询问。计划模式只会得到服务器标记为只读的工具。停止会取消正在运行的调用。
 - **可以放心打开项目。** 项目的 `.mcp.json` 绝不会自己启动任何东西：服务器会一直等到你点击 **允许并连接**（或者 AI 用 `manage_mcp` 询问而你批准）。改了它的命令，会再次询问。变量和标头的值留在服务器一侧：页面只能看到它们的名字，导出时会省略它们。
-- **按需启动。** 服务器会先启动一次来读取它的工具列表（缓存在数据文件夹的 `mcp-catalog.json` 中），之后只有在它的某个工具被调用时才启动；安静 20 分钟后以及应用关闭时它会停止。第一次启动就要下载的服务器会等待 **连接**。自定义 → MCP 会显示每个服务器的状态（已连接、就绪、尚未连接、失败及原因、等待你的同意），带有 连接 / 重新加载工具、编辑、关闭 和 移除。
+- **按需启动。** 服务器会先启动一次来读取它的工具列表（缓存在数据文件夹的 `mcp-catalog.json` 中），之后只有在它的某个工具被调用时才启动；安静 20 分钟后以及应用关闭时它会停止。第一次启动就要下载的服务器会等待 **连接**。自定义 → MCP 和本地模型 会显示每个服务器的状态（已连接、就绪、尚未连接、失败及原因、等待你的同意），带有 连接 / 重新加载工具、编辑、关闭 和 移除。
 - **终端 CLI：** `run` 和 REPL 中有同样的工具和询问；`comedy mcp` 列出服务器，`comedy mcp connect <name>` 启动一个（或者允许项目的那个）。
 
 <a id="the-browser-tab-shared-with-the-ai"></a>
@@ -184,7 +184,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 - 在另一个聊天显示在屏幕上时它也会继续，在上一条回复还在运行时会跳过一回合，并在应用重新加载或聊天消失时结束。
 - 想要在窗口关闭时运行，请用自动化。仅限应用。
 
-**环境检查**（`/doctor`，或应用中文件夹菜单和标题菜单里的 **环境检查…**；`comedy doctor`，或 CLI REPL 中的 `/doctor`）：Node.js、Git、GitHub 登录（令牌或 `gh`）、Ollama、`~/.ssh/config` 中的主机、WSL 发行版、CodeGraph、RTK 和操作系统沙盒，缺少什么时都会给出修复方法。
+**环境检查**（`/doctor`，或应用中文件夹菜单和标题菜单里的 **环境检查…**；`comedy doctor`，或 CLI REPL 中的 `/doctor`）：Node.js、Git、GitHub 登录（令牌或 `gh`）、Ollama、`~/.ssh/config` 中的主机、WSL 发行版、CodeGraph、RTK 和操作系统沙箱，缺少什么时都会给出修复方法。
 
 **八份新指南**（`skills/`，用 `find_guide` 或点名来加载，和其他指南一样）：
 
@@ -203,7 +203,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 
 ## 文件、文档和数据
 
-这些工具在应用和终端 CLI 中的用法相同。会更改文件的工具遵循与写入文件相同的规则（聊天的权限、沙盒、路径规则），`undo_changes` 可以撤销它们的更改。
+这些工具在应用和终端 CLI 中的用法相同。会更改文件的工具遵循与写入文件相同的规则（聊天的权限、沙箱、路径规则），`undo_changes` 可以撤销它们的更改。
 
 - **移动、复制和删除**（`move_file`、`copy_file`、`delete_file`）：任何类型的文件和整个文件夹。绝不会覆盖任何内容，删除的内容会进入回收站。
 - **在代码中重命名**（`rename_symbol`）：用项目的语言服务器，在真正用到的每一处重命名函数、类或变量。
@@ -222,7 +222,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 
 AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适用。
 
-- **内置**（`lib/codetools.js`，设置 → 通用 → **代码智能…**）。那里列出的每个语言服务器、格式化工具、CodeGraph 和 RTK，只要这台电脑上缺少，就会在应用窗口打开几秒钟之后安装（`"codeToolsAuto"`，默认开启），或者用 **安装缺少的**（终端中是 `comedy lsp install`）。这个请求是窗口发出的，所以像测试套件那样自己启动的服务器，永远不会下载任何东西。你自己安装的程序会原样使用。Comedy Harness 自己的副本放在数据文件夹中：npm 的那些（TypeScript、pyright、HTML/CSS/JSON 服务器、Prettier、Biome、oxfmt）放在 `data/lsp`，而 rust-analyzer、clangd、Ruff、CodeGraph 和 RTK（它们在 GitHub 上最新的版本，GitHub 列出 SHA-256 时会据此校验）、clang-format（它的 PyPI wheel）和 jdtls（Eclipse 的构建）放在 `data/tools/<name>`。gopls 用 `go install` 构建，csharp-ls 用 `dotnet tool install` 构建。**它们靠什么运行：** 当某个语言服务器需要 Go、.NET SDK 或 Java 21+，而电脑上没有时，这些也会装上，放在 `data/tools/go`、`data/tools/dotnet` 和 `data/tools/java`：来自 go.dev 的 Go 最新稳定版、csharp-ls 最新版本所对应的 .NET SDK（来自微软的构建，用 SHA-512 校验），以及来自 Eclipse Temurin 的最新长期支持版 Java 运行时。它们体积不小（Go 约需下载 80 MB，.NET SDK 约 340 MB，Java 约 60 MB），而且只供 Comedy Harness 使用：不会往你的 PATH 里添加任何东西。关闭的语言服务器什么都不需要，所以它的工具链也不会下载。gopls 会在你 PATH 里的 Go 之后找到我们的 Go，csharp-ls 会得到 `DOTNET_ROOT`，jdtls 在你的 Java 是 21 或更新时用你的 Java 运行。使用我们的 Go 时，gopls 构建过程填充的模块和构建缓存会留在数据文件夹里，之后会被删除。它们运行期间保存的东西也留在 `data/tools` 中：在你没有 Go 的情况下，模块、构建和 gopls 缓存会放到 `data/tools/go-cache`。我们的 .NET SDK 首次运行产生的文件放到 `data/tools/dotnet-home`，并且告诉它第一次运行时不要把 `~/.dotnet/tools` 加入你的 PATH，也不要创建 HTTPS 开发证书（`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`）。在你没有 SDK 的情况下，NuGet 的缓存放到 `data/tools/dotnet-cache`。仍然会落到你用户文件夹里的，是每个 Go 和 .NET 安装都会写到那里的东西：Go 的使用计数器（在本地模式下留在这台电脑上，绝不会发送）、gopls 的小型导入索引，以及 NuGet 默认的 `NuGet.Config`。gofmt 和 `dotnet format` 随那套 Go 和 .NET SDK 一起提供；rustfmt 随 Rust 提供。安装失败的会在 6 小时后重试。顶栏中的 **更新** 按钮（圆形箭头）会把它们全部更新，连同你的 MCP 服务器和插件：Comedy Harness 自己副本的新版本（先是 Go、.NET SDK 和 Java；只有当 Go 模块代理或 NuGet 有更新的版本时，才会重新构建 gopls 和 csharp-ls），你的 CodeGraph 用 `codegraph upgrade`，winget 安装的 RTK 用 `winget upgrade`。`comedy lsp` 列出它们，`comedy lsp install` 安装缺少的。
+- **内置**（`lib/codetools.js`，设置 → 通用 → **代码智能…**）。那里列出的每个语言服务器、格式化工具、CodeGraph 和 RTK，只要这台电脑上缺少，就会在应用窗口打开几秒钟之后安装（`"codeToolsAuto"`，默认开启），或者用 **安装缺少的**（终端中是 `comedy lsp install`）。这个请求是窗口发出的，所以像测试套件那样自己启动的服务器，永远不会下载任何东西。你自己安装的程序会原样使用。Comedy Harness 自己的副本放在数据文件夹中：npm 的那些（TypeScript、pyright、HTML/CSS/JSON 服务器、Prettier、Biome、oxfmt）放在 `data/lsp`，而 rust-analyzer、clangd、Ruff、CodeGraph 和 RTK（它们在 GitHub 上最新的版本，GitHub 列出 SHA-256 时会据此校验）、clang-format（它的 PyPI wheel）和 jdtls（Eclipse 的构建）放在 `data/tools/<name>`。gopls 用 `go install` 构建，csharp-ls 用 `dotnet tool install` 构建。**它们运行所需：** 当某个语言服务器需要 Go、.NET SDK 或 Java 21+，而电脑上没有时，这些也会装上，放在 `data/tools/go`、`data/tools/dotnet` 和 `data/tools/java`：来自 go.dev 的 Go 最新稳定版、csharp-ls 最新版本所对应的 .NET SDK（来自微软的构建，用 SHA-512 校验），以及来自 Eclipse Temurin 的最新长期支持版 Java 运行时。它们体积不小（Go 约需下载 80 MB，.NET SDK 约 340 MB，Java 约 60 MB），而且只供 Comedy Harness 使用：不会往你的 PATH 里添加任何东西。关闭的语言服务器什么都不需要，所以它的工具链也不会下载。gopls 会在你 PATH 里的 Go 之后找到我们的 Go，csharp-ls 会得到 `DOTNET_ROOT`，jdtls 在你的 Java 是 21 或更新时用你的 Java 运行。使用我们的 Go 时，gopls 构建过程填充的模块和构建缓存会留在数据文件夹里，之后会被删除。它们运行期间保存的东西也留在 `data/tools` 中：在你没有 Go 的情况下，模块、构建和 gopls 缓存会放到 `data/tools/go-cache`。我们的 .NET SDK 首次运行产生的文件放到 `data/tools/dotnet-home`，并且告诉它第一次运行时不要把 `~/.dotnet/tools` 加入你的 PATH，也不要创建 HTTPS 开发证书（`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`）。在你没有 SDK 的情况下，NuGet 的缓存放到 `data/tools/dotnet-cache`。仍然会落到你用户文件夹里的，是每个 Go 和 .NET 安装都会写到那里的东西：Go 的使用计数器（在本地模式下留在这台电脑上，绝不会发送）、gopls 的小型导入索引，以及 NuGet 默认的 `NuGet.Config`。gofmt 和 `dotnet format` 随那套 Go 和 .NET SDK 一起提供；rustfmt 随 Rust 提供。安装失败的会在 6 小时后重试。顶栏中的 **更新** 按钮（圆形箭头）会把它们全部更新，连同你的 MCP 服务器和插件：Comedy Harness 自己副本的新版本（先是 Go、.NET SDK 和 Java；只有当 Go 模块代理或 NuGet 有更新的版本时，才会重新构建 gopls 和 csharp-ls），你的 CodeGraph 用 `codegraph upgrade`，winget 安装的 RTK 用 `winget upgrade`。`comedy lsp` 列出它们，`comedy lsp install` 安装缺少的。
 
 - **语言服务器**（`lib/lsp.js`，`lsp` 工具）。内置的注册表涵盖 TypeScript/JavaScript、Python、Rust、Go、C/C++、C#、Java、HTML、CSS 和 JSON。PATH 中已有的服务器（`typescript-language-server`、`pyright`、`rust-analyzer`、`gopls`、`clangd`、`csharp-ls`、`jdtls`、`vscode-*-language-server` 系列……）会被找到并使用；否则使用 Comedy Harness 自己的副本。rustup 提供的 `rust-analyzer` 替身（即使 Rust 的那一部分没有安装，也在 `~/.cargo/bin` 中）只有在真的能运行时才算数。
   - **更多服务器：** `lspServers` 设置，或者项目的 `.comedy/lsp.json`，可以添加你自己的，或者修改内置的（项目中的条目优先）。每个条目有 `command`、它的 `args` 和它负责的文件 `extensions`；`false`（或 `"disabled": true`）会关闭一个服务器：
@@ -250,14 +250,14 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
 
 - **用来阅读：** 排名、表格（点击表头即可排序，普通 Markdown 表格也可以）、分栏、网格、卡片、标签页、折叠面板、轮播、步骤、时间线、数字、进度条、柱状图和折线图。
 - **用来尝试：** 通过公式实时改变结果的滑块、数字、菜单和开关（贷款计算器、跟随滑块变化的图表），以及当场判分的测验。
-- **用来回答：** 选项、按钮和表单。您选择的内容会作为您的下一条消息公开发送；如果正在写回复，就排队等待。把指针移到按钮上，就能看到它会发送什么。
-- 您的设置会随聊天一起保存。终端、IDE、复制，以及导出为 Word、PDF、Markdown 和 HTML 时，得到的是同样内容的纯文本。小模型写得不规范的 JSON 会被修复；谁都读不懂的代码块会按原样显示。
+- **用来回答：** 选项、按钮和表单。你选择的内容会作为你的下一条消息公开发送；如果正在写回复，就排队等待。把指针移到按钮上，就能看到它会发送什么。
+- 你的设置会随聊天一起保存。终端、IDE、复制，以及导出为 Word、PDF、Markdown 和 HTML 时，得到的是同样内容的纯文本。小模型写得不规范的 JSON 会被修复；谁都读不懂的代码块会按原样显示。
 
-**网络图片**（`find_images`、`lib/webimages.js`）。AI 描述图片应该展示什么；Comedy Harness 先询问您自己的搜索来源（SearXNG、Brave），再用内置浏览器的必应图片搜索（严格的安全搜索），然后是 Openverse 和 Wikimedia Commons，只保留标题、页面或文件名与描述相符的结果。能看图的模型会先看过候选图片再选择。如果没有合适的，它会直接说明，而不是随便放一张图。
+**网络图片**（`find_images`、`lib/webimages.js`）。AI 描述图片应该展示什么；Comedy Harness 先询问你自己的搜索来源（SearXNG、Brave），再用内置浏览器的必应图片搜索（严格的安全搜索），然后是 Openverse 和 Wikimedia Commons，只保留标题、页面或文件名与描述相符的结果。能看图的模型会先看过候选图片再选择。如果没有合适的，它会直接说明，而不是随便放一张图。
 
 - 每张图片都显示所属网站，并链接到来源页面；自由许可的图片会注明作者和许可证。
-- 图片由 Comedy Harness 下载并从这台电脑显示，因此回复无法让应用访问它自己选定的地址。这台电脑或您网络中的地址会被拒绝，只保留真正的图片文件。
-- 当您想看某样东西时，小型本地模型和没有工具的模型会直接拿到已经找好的图片，应用的所有语言都适用。
+- 图片由 Comedy Harness 下载并从这台电脑显示，因此回复无法让应用访问它自己选定的地址。这台电脑或你网络中的地址会被拒绝，只保留真正的图片文件。
+- 当你想看某样东西时，小型本地模型和没有工具的模型会直接拿到已经找好的图片，应用的所有语言都适用。
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
 

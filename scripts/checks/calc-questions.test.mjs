@@ -9,6 +9,7 @@ import { needsFacts } from '../../public/textrules.js';
 import { searchFirstQuery } from '../../public/turnloop.js';
 import { showCalc } from '../../public/calclang.js';
 import { messageSteps, lineTitle } from '../../public/thoughtline.js';
+import { tr, usePack } from '../../public/i18n.js';
 
 const answer = (q) => { const r = calculate(q); return r.ok ? r.result : `error: ${r.error}`; };
 const asked = (q) => solveAll(q, { app: 'en' }).map((r) => r.result);
@@ -63,4 +64,31 @@ test('functions a pocket calculator has', () => {
 test('angles, two amounts of one kind, and more units', () => {
   for (const [q, a] of [['45 degrees in radians', '0.785398163397 radians'], ['pi/4 radians to degrees', '45 degrees'], ['how many degrees in 2 turns', '720 degrees'], ['5 feet 10 inches to cm', '177.8 centimeters'], ['5\'10" in cm', '177.8 centimeters'], ['100 kpa to psi', '14.503773773 psi'], ['1 atm to pascals', '101,325 pascals'], ['100 hp to kw', '74.5699871582 kilowatts'], ['2 ghz to mhz', '2,000 megahertz']]) assert.equal(answer(q), a, q);
   for (const lang of ['de', 'ja', 'ru']) { const c = showCalc(calculate('100 kpa to psi'), lang); assert.match(`${c.input} ${c.result}`, /100 kPa.*14[.,]503773773 psi/, lang); }
+});
+
+// 2026-12-24: "1 miles = 1.609344 kilometers", "100 years = 1 centuries", and "(-3)!" was answered with “Unexpected “)””.
+test('one of a unit is written as one, and an error says what is wrong with the sum', () => {
+  for (const [q, input, result, step] of [['1 mile to km', '1 mile to kilometers', '1.609344 kilometers', '1 mile = 1.609344 kilometers'], ['12 inches to feet', '12 inches to feet', '1 foot', '12 inches = 1 foot'], ['1 foot to inches', '1 foot to inches', '12 inches', '1 foot = 12 inches'],
+    ['100 years to centuries', '100 years to centuries', '1 century', '1 year = 0.01 centuries'], ['1 mph to km/h', '1 mile per hour to kilometers per hour', '1.609344 kilometers per hour', '1 mile per hour = 1.609344 kilometers per hour'], ['1 c to f', '1 Celsius to Fahrenheit', '33.8 Fahrenheit', '1 Celsius = 33.8 Fahrenheit']]) {
+    const r = calculate(q); assert.deepEqual([r.input, r.result], [input, result], q); assert.ok(r.steps.includes(step), `${q}: ${r.steps.join(' | ')}`); assert.equal(new Set(r.steps).size, r.steps.length, `${q}: a step comes twice`);
+  }
+  assert.equal(answer('(-3)!'), 'error: Factorial isn’t defined for negative whole numbers');
+  for (const q of ['x + 2 > 3', '3x + 2 >= 8', 'x < 5']) assert.equal(answer(q), 'error: I can solve equations, not inequalities with an unknown.', q);
+  assert.equal(answer('e > 2'), 'True'); // (Euler's number is no unknown)
+});
+
+// The card said "True", "No real solutions", "Discriminant: 1", "5 kilometers" and "average of 4, 8 and 15" in every language. The
+// four languages here are written with letters of their own, so a word in English letters is one that has no translation.
+test('the calculator\'s card is in the app\'s language to the last word', () => {
+  const cards = ['12*7.5', '20% off 80', '18% tip on 64', '18% tip on 64 split by 4 people', 'percent change from 80 to 100', 'percent change from 100 to 80', '25 is what percent of 200', 'increase 80 by 15%', 'x^2 - 5x + 6 = 0', '2x + 3 = 11', 'x^2 + 1 = 0', 'x^2 - 4x + 4 = 0', 'x^4 + 1 = 0', 'x^3 - 1 = 0', 'x^4 - 1 = 0', 'x = x', '0x = 5', 'is 97 prime', 'is 91 prime', 'is 1 prime', 'prime factors of 60', '5 km to miles', '1 mile to km', '180 degrees to radians', '0xff to binary',
+    'average of 4, 8, 15', 'median of 4, 8, 15', 'mode of 1, 2, 2', 'mode of 1, 2, 3', 'range of 1, 2, 9', 'standard deviation of 2, 4, 4, 5', 'variance of 2, 4, 4, 5', '10th prime', '10th fibonacci', 'sin(30)', 'sin(pi/6)', 'x + y = 5, x - y = 1', 'x + y = 5, 2x + 2y = 10', 'x + y = 5, x + y = 6', '3 > 2', '2 + 2 = 5', '2^x = 8', 'x^7 - x = 0',
+    'sqrt(-4)', '1/0', '(-3)!', 'x + 2 > 3', 'hello', '2 +', '3 kg to km', '5 @ 3', '(2 + 3', 'ncr(5, 2.5)', 'npr(5, 2.5)', 'gcd(2.5, 3)', 'foo(3)', 'sec(90)', 'cot(0)', 'acos(2)', 'acosh(0)', 'atanh(5)', 'stdev(5)', 'sin()', '2^x! = 5', '1/(x + 1)! = 3', 'solve x + 2', '10^400000', '5000!', '1'.repeat(500)];
+  const english = (s) => /[A-Za-z]{3,}/.test(String(s).replace(/\b(?:sin|cos|sec|cot|acos|acosh|atanh|gcd|sqrt|cbrt|rad)\b|[“「«"][^”」»"]*[”」»"]/g, '')); // (names of functions and what was typed)
+  for (const lang of ['ja', 'ko', 'ru', 'zh-CN']) {
+    usePack(lang, JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'public', 'i18n', `${lang}.json`), 'utf8')).strings);
+    try {
+      const left = cards.flatMap((q) => { const r = calculate(q); if (!r.ok) return english(tr(r.error)) ? [`${q}: ${tr(r.error)}`] : []; const c = showCalc(r, lang, (w) => tr(w)); return [tr(r.kind), c.input, c.result, ...c.steps].filter(english).map((s) => `${q}: ${s}`); });
+      assert.deepEqual(left, [], `${lang}: add the words to scripts/i18n`);
+    } finally { usePack('en'); }
+  }
 });

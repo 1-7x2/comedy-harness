@@ -1,7 +1,7 @@
 // The Memory window. A tab for each of the three kinds (public/memorykinds.js says what each is for) with its switch, and
 // one for what changed lately. On the left the entries, on the right the one that is open: read, edited or deleted there.
 // Every change goes to the server by itself (lib/routes/memory.js), so the AI, a terminal and this window can all write.
-import { many, num, t as T } from '/i18n.js';
+import { many, num, t as T, tr } from '/i18n.js';
 import { fold } from '/chatsearch.js';
 import { byDate } from '/chatgroups.js';
 import { MEM_CATS } from '/memory.js';
@@ -13,7 +13,7 @@ export const CAT_NAMES = { fact: 'About You', preference: 'Preferences', rule: '
 const CAT_ORDER = ['fact', 'preference', 'rule', 'project', 'topic', 'note'];
 const ABOUT = {
   saved: 'What every chat should know, word for word as you wrote it. The AI adds something only when you ask it to remember it.',
-  chats: 'What was learned about you in your chats. Used when it fits, and deleted with its chats unless you changed or pinned it.',
+  chats: 'What was learned about you in your chats. Every chat gets it, and it stays when its chats are deleted, unless you turn off Always Include.',
   project: 'Notes the AI keeps while it works in a folder or Git repository, for later chats there. The terminal and your editors use the same ones.',
 };
 const CHANGE = { added: 'Added', changed: 'Changed', removed: 'Deleted' }; const CHANGE_ICON = { added: 'plus', changed: 'pencil', removed: 'trash' };
@@ -39,7 +39,7 @@ export function createMemoryWindow({
   const why = (r) => ({
     empty: T('Write something first.'), long: T('That is {0} characters long, and one entry holds {1}.', num(r.n || 0), num(r.max || 0)), twice: T('That is in there already.'),
     count: T('It is full: it holds {0} entries.', num(r.max || 0)), total: T('Saved Info is full: together its entries hold {0} characters.', num(r.max || 0)), secret: T('That looks like a password, a key or a token. Memory never holds those.'),
-    gone: T('It isn’t there any more.'), name: T('Give the note a name.'), taken: T('There is a note with that name already.'), 'no-project': T('Open a chat in a project folder first.'),
+    gone: T('It isn’t there anymore.'), name: T('Give the note a name.'), taken: T('There is a note with that name already.'), 'no-project': T('Open a chat in a project folder first.'),
   }[r.code] || T('That didn’t work: {0}', r.error || ''));
 
   async function load() {
@@ -63,7 +63,7 @@ export function createMemoryWindow({
     if (view.tab === 'saved') return [{ rows: [...data.savedInfo].sort(newest).filter((x) => match(x.text)).map((x) => ({ id: x.id, text: firstLine(x.text), dim: x.muted })) }];
     if (view.tab === 'chats') {
       const list = filterMemories(data.memories, { q: view.q }).map((i) => data.memories[i]); const kind = (x) => (CAT_ORDER.includes(x.category) ? x.category : 'note');
-      return CAT_ORDER.map((c) => ({ head: T(CAT_NAMES[c]), rows: list.filter((x) => kind(x) === c).map((x) => ({ id: x.id, text: x.text, dim: x.muted, side: !x.muted && alwaysIncluded(x) ? ic('pin', 'pin') : '' })) }));
+      return CAT_ORDER.map((c) => ({ head: T(CAT_NAMES[c]), rows: list.filter((x) => kind(x) === c).map((x) => ({ id: x.id, text: x.text, dim: x.muted, side: !x.muted && alwaysIncluded(x) ? ic('pin-fill', 'pin') : '' })) }));
     }
     if (view.tab === 'project') { const list = (data.project?.notes || []).filter((x) => match(`${x.name.replace(/-/g, ' ')} ${x.description}`)); return NOTE_KINDS.map((k) => ({ head: T(NOTE_KIND_NAMES[k]), rows: list.filter((x) => x.kind === k).map((x) => ({ id: x.name, text: x.description })) })); }
     const list = log.filter((x) => match(`${x.text} ${x.before || ''} ${x.project || ''}`));
@@ -173,7 +173,7 @@ export function createMemoryWindow({
   async function save() {
     const { kind, id } = view.edit; const at = (sel) => $(sel, el)?.value ?? ''; const text = at('#mw-text'); let r;
     if (kind === 'saved') r = await call('saved', { action: id ? 'change' : 'add', id, text });
-    else if (kind === 'chats') r = await call('chats', { action: 'add', id, text, category: at('#mw-kind') });
+    else if (kind === 'chats') r = await call('chats', { action: 'add', id, text, category: at('#mw-kind'), core: true });
     else r = await call('note', { ...ref(), was: id || '', name: at('#mw-name'), description: at('#mw-line'), kind: at('#mw-kind'), text });
     if (!r.ok) { const err = $('.mw-err', el); if (err) err.textContent = why(r); return; }
     view.edit = null; view.q = ''; const q = $('#mw-search', el); if (q) q.value = '';
@@ -216,7 +216,7 @@ export function createMemoryWindow({
     if (!r.ok) { toast(r.skipped === 'already_running' ? T('Consolidation is already running.') : r.error || T('It didn’t work.'), true); return; }
     if (!r.changed) { toast(T('Nothing to consolidate: no repeats, disagreements or expired memories.')); return; }
     const lines = [...(r.merges || []).map((g) => `${T('Merge')}: ${g.from.map((t) => `“${t}”`).join(' + ')} → “${g.text}”`), ...(r.contradictions || []).map((c) => `${T('Keep the newer')}: “${c.keptText}” · ${T('Delete')}: “${c.droppedText}”`),
-      ...(r.pruned || []).map((d) => `${T('Delete')}: “${d.text}”${d.why ? ` (${d.why})` : ''}`)];
+      ...(r.pruned || []).map((d) => `${T('Delete')}: “${d.text}”${d.why ? ` (${tr(d.why)})` : ''}`)];
     if (await confirmDialog(T('Consolidate memories?'), lines.join('\n\n'), T('Apply'))) { const a = await run({ apply: true }); if (!a.ok) toast(a.error || T('It didn’t work.'), true); }
     await openMemory();
   }
@@ -238,7 +238,7 @@ export function createMemoryWindow({
     await openMemory();
   }
   async function clearLog() {
-    if (await confirmDialog(T('Clear the history?'), T('Your memories stay, but nothing from the last {0} days can be put back any more.', data.days), T('Clear History'))) await call('history', { action: 'clear' });
+    if (await confirmDialog(T('Clear the history?'), T('Your memories stay, but nothing from the last {0} days can be put back anymore.', data.days), T('Clear History'))) await call('history', { action: 'clear' });
     await openMemory();
   }
   async function exportNow() {

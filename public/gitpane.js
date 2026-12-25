@@ -9,7 +9,7 @@
 // ctx: { ws, api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, rerender, attachText, setInput,
 //        putSettings, md, chatId?, onWatchChange?, onProjectAdded? }
 import { prCheckCounts } from './checks.js';
-import { many, dateLocale, tl as Tl } from './i18n.js';
+import { many, dateLocale, tl as Tl, tr, inBrackets } from './i18n.js';
 import { cursorLater } from './bykeys.js';
 
 const enc = encodeURIComponent;
@@ -326,7 +326,7 @@ export async function renderGit(box, ctx) {
   if (sendBtn) sendBtn.onclick = () => {
     const list = [...u.comments].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
     const text = [T('Please address these review comments on my uncommitted changes:'), '', ...list.flatMap((c, i) => [
-      `${i + 1}. ${c.file}:${c.line}${c.side === 'L' ? ` (${T('removed line')})` : ''}${c.view === 's' ? ` (${T('staged')})` : ''}`,
+      `${i + 1}. ${c.file}:${c.line}${c.side === 'L' ? inBrackets(T('removed line')) : ''}${c.view === 's' ? inBrackets(T('staged')) : ''}`,
       ...(c.code.trim() ? [`   > ${c.code}`] : []),
       `   ${c.note.replace(/\n/g, '\n   ')}`,
       '',
@@ -753,7 +753,7 @@ export async function openGhSetupModal(ctx, initialGuide = null, { onDone } = {}
             onDone?.(r.auth);
             return;
           }
-          ctx.toast(r?.auth?.ghInstalled ? T('GitHub CLI is installed, not signed in yet.') : T('GitHub CLI is still not detected yet.'), true);
+          ctx.toast(r?.auth?.ghInstalled ? T('GitHub CLI is installed, not signed in yet.') : T('GitHub CLI still isn’t found.'), true);
           render();
         },
         onDisable: async () => {
@@ -784,7 +784,7 @@ function renderGhError(ctx, s, container, r) {
           ctx.toast(s.auth.auth.login ? ctx.T('Signed in as {0} via gh CLI', `@${s.auth.auth.login}`) : ctx.T('Signed in via gh CLI'));
           ghRender(ctx, s, true);
         } else {
-          ctx.toast(s.auth?.auth?.ghInstalled ? ctx.T('GitHub CLI is installed, not signed in yet.') : ctx.T('GitHub CLI is still not detected yet.'), true);
+          ctx.toast(s.auth?.auth?.ghInstalled ? ctx.T('GitHub CLI is installed, not signed in yet.') : ctx.T('GitHub CLI still isn’t found.'), true);
           btn.disabled = false;
         }
       },
@@ -969,7 +969,7 @@ async function ghPr(ctx, s, body, force = false) {
   const decision = { APPROVED: [T('Approved'), 'ok'], CHANGES_REQUESTED: [T('Changes Requested'), 'bad'], REVIEW_REQUIRED: [T('Review Required'), 'wait'] }[p.reviewDecision];
   const stateBadge = p.state === 'merged' ? badge(esc, T('Merged'), 'accent') : p.state === 'closed' ? badge(esc, T('Closed'), 'bad') : badge(esc, T('Open'), 'ok');
   const sw = (attr, on, label, title, disabled) => `<label class="check gh-switch" style="margin:0;align-items:center;gap:8px" title="${esc(title)}"><input type="checkbox" class="switch" ${attr} ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span style="font-size:12.5px">${esc(label)}</span></label>`;
-  const watchNote = watch ? `<span class="muted" style="font-size:11.5px">${watch.lastChecked ? esc(T('Checked {0}', ago(watch.lastChecked))) : ''}${watch.lastError ? ` · <span class="notranslate">${esc(watch.lastError)}</span>` : ''}</span>` : anyWatch ? `<span class="muted" style="font-size:11.5px">${esc(T('This chat watches #{0}. Watching this one replaces it.', anyWatch.number))}</span>` : '';
+  const watchNote = watch ? `<span class="muted" style="font-size:11.5px">${watch.lastChecked ? esc(T('Checked {0}', ago(watch.lastChecked))) : ''}${watch.lastError ? ` · <span class="notranslate">${esc(tr(watch.lastError))}</span>` : ''}</span>` : anyWatch ? `<span class="muted" style="font-size:11.5px">${esc(T('This chat watches #{0}. Watching this one replaces it.', anyWatch.number))}</span>` : '';
   // Threads that sit on a line are also shown under that line in the diff.
   const threadAt = new Map();
   threads.forEach((t) => { if (t.line) { const k = `${t.path}\n${t.line}`; if (!threadAt.has(k)) threadAt.set(k, []); threadAt.get(k).push(t); } });
@@ -1333,7 +1333,7 @@ async function ghNewIssue(ctx, s, body) {
 // -- Actions
 const runTone = (r) => (r.status === 'completed' ? checkTone(r.conclusion || 'success') : 'wait');
 const runLabel = (T, r) => {
-  if (r.status !== 'completed') return { in_progress: T('Running'), queued: T('Queued'), waiting: T('Waiting'), requested: T('Queued'), pending: T('Queued') }[r.status] || r.status || '';
+  if (r.status !== 'completed') return { in_progress: Tl('running'), queued: T('Queued'), waiting: Tl('waiting'), requested: T('Queued'), pending: T('Queued') }[r.status] || r.status || '';
   return { success: T('Passed'), failure: T('Failed'), cancelled: T('Cancelled'), skipped: T('Skipped'), timed_out: T('Timed Out'), action_required: T('Action Required'), neutral: T('Neutral'), startup_failure: T('Failed'), stale: T('Stale') }[r.conclusion] || r.conclusion || T('Done');
 };
 async function ghRuns(ctx, s, body, force = false) {

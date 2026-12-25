@@ -62,21 +62,21 @@ Modelos locais pelo [Ollama](https://ollama.com) (e pelo LM Studio, llama.cpp ou
 
 O Comedy Harness tem cinco modos, que você alterna ao lado da caixa de mensagem:
 
-- **Agente** - o padrão: lê, escreve e edita arquivos, executa comandos, usa o navegador e passa trabalho para agentes auxiliares
+- **Agente** - o padrão: lê, escreve e edita arquivos, executa comandos, usa o navegador e passa trabalho para agentes ajudantes
 - **Plano** - somente leitura: explora o projeto e termina com um plano para você aprovar
 - **Meta** - `/goal`: continua trabalhando e verificando até a meta ser alcançada
 - **Boost** - `/boost`: rigor arquitetural profundo para mudanças grandes ou complicadas
 - **Chat** - só conversa e ferramentas da web
 
-O trabalho em equipe está sempre ativo: subagentes auxiliares trabalham ao mesmo tempo, você pode escrever seus próprios agentes auxiliares em Markdown, um auxiliar pode trabalhar na sua própria cópia do Git, e um auxiliar revisor verifica os arquivos alterados antes de o agente terminar. Saiba mais sobre [agentes](docs/pt/agents.md).
+O trabalho em equipe está sempre ativo: os ajudantes trabalham ao mesmo tempo, você pode escrever seus próprios agentes ajudantes em Markdown, um ajudante pode trabalhar na sua própria cópia do Git, e um ajudante revisor verifica os arquivos alterados antes de o agente terminar. Saiba mais sobre [agentes](docs/pt/agents.md).
 
 ### O que ele faz
 
 - **Ferramentas integradas**: [REA](docs/pt/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/pt/tools.md#codegraph-built-in-a-map-of-the-projects-code), [servidores MCP](docs/pt/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), uma [aba Navegador](docs/pt/tools.md#the-browser-tab-shared-with-the-ai) que você compartilha com a IA, [tarefas em segundo plano](docs/pt/tools.md#background-tasks-what-runs-and-ran-in-a-chat) que qualquer modelo pode ler de novo, [uso do computador](docs/pt/tools.md#computer-use-the-ai-works-on-your-windows-desktop) e um [estúdio de mídia](docs/pt/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) para imagens, sons, vídeos e 3D
-- **Plugins ocultos** para todos os modelos: [visão integrada](docs/pt/plugins.md#hidden-plugin-built-in-vision), [o seletor de cores](docs/pt/plugins.md#hidden-plugin-the-colour-picker), [quadros de vídeo](docs/pt/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [audição](docs/pt/plugins.md#hidden-plugin-hearing) e [trocadilhos e piadas](docs/pt/plugins.md#hidden-plugins-wordplay-and-jokes)
+- **Plugins ocultos** para todos os modelos: [visão integrada](docs/pt/plugins.md#hidden-plugin-built-in-vision), [o seletor de cor](docs/pt/plugins.md#hidden-plugin-the-colour-picker), [quadros de vídeo](docs/pt/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [audição](docs/pt/plugins.md#hidden-plugin-hearing) e [trocadilhos e piadas](docs/pt/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **Memória** em três partes, cada uma com seu interruptor: [Informações Salvas, Das Conversas e Memória do Projeto](docs/pt/features.md#memory)
-- **Projetos**: [ambientes Local, Git Worktree, SSH e WSL](docs/pt/git.md#environments-local-git-worktree-ssh-and-wsl), [Git e GitHub](docs/pt/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) com pull requests, issues, Actions e Acompanhamento de PR, e [notas do Obsidian](docs/pt/features.md#obsidian-notes)
-- **Cuidadosa por padrão**: [os arquivos Markdown do projeto lidos primeiro](docs/pt/agents.md#rules-files), [sua própria branch, todos os testes, uma pergunta antes de um pull request e o resultado da CI depois](docs/pt/git.md#the-ais-own-branch-tests-and-pull-requests), [um temporizador enquanto espera](docs/pt/agents.md#waiting-with-a-timer) e [um rastro de raciocínio em cada resposta](docs/pt/agents.md#the-reasoning-loop-and-its-trace), com qualquer modelo
+- **Projetos**: [ambientes Local, Git Worktree, SSH e WSL](docs/pt/git.md#environments-local-git-worktree-ssh-and-wsl), [Git e GitHub](docs/pt/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) com pull requests, problemas, Ações e Acompanhamento de PR, e [notas do Obsidian](docs/pt/features.md#obsidian-notes)
+- **Cuidadosa por padrão**: [os arquivos Markdown do projeto lidos primeiro](docs/pt/agents.md#rules-files), [seu próprio branch, todos os testes, uma pergunta antes de um pull request e o resultado da CI depois](docs/pt/git.md#the-ais-own-branch-tests-and-pull-requests), [um temporizador enquanto espera](docs/pt/agents.md#waiting-with-a-timer) e [um rastro de raciocínio em cada resposta](docs/pt/agents.md#the-reasoning-loop-and-its-trace), com qualquer modelo
 - **Segurança**: [presets de permissão, limites rígidos e o Sandbox](docs/pt/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [regras de trabalho honesto](docs/pt/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (sem trapacear nos testes) e [desfazer as alterações de arquivos da IA](docs/pt/agents.md#undo-the-ais-file-changes)
 - **Enquanto você espera**: [Block Cascade](docs/pt/features.md#what-it-does) no app e no [terminal](docs/pt/cli.md#terminal-cli), e [xadrez](docs/pt/features.md#what-it-does) contra o seu modelo com uma revisão completa da partida
 - **Em todo lugar**: o app desktop, a versão para navegador e a [CLI de terminal](docs/pt/cli.md#terminal-cli), em 10 idiomas, no Windows, macOS e Linux
@@ -89,11 +89,11 @@ Veja [todos os recursos](docs/pt/features.md#what-it-does).
 | --- | --- |
 | [Instalar e iniciar](docs/pt/install.md) | Instalar, iniciar, a instalação e o desinstalador, mudar para outro dispositivo |
 | [Recursos](docs/pt/features.md) | Tudo num relance, conversas, documentos, notas do Obsidian, atalhos |
-| [Agentes e modos](docs/pt/agents.md) | Modos, agentes auxiliares, automações, ferramentas e guias sob demanda, regras de trabalho honesto |
+| [Agentes e modos](docs/pt/agents.md) | Modos, agentes ajudantes, automações, ferramentas e guias sob demanda, regras de trabalho honesto |
 | [Modelos e provedores](docs/pt/models.md) | Provedores, servidores de modelos locais, preços, chamada de ferramentas com modelos pequenos |
 | [Ferramentas integradas](docs/pt/tools.md) | REA, CodeGraph, MCP, a aba Navegador, uso do computador, o estúdio de mídia e mais |
-| [Plugins ocultos](docs/pt/plugins.md) | Visão, seletor de cores, quadros de vídeo, audição, trocadilhos e piadas |
-| [Ambientes, Git e GitHub](docs/pt/git.md) | Local, Git Worktree, SSH, WSL, pull requests, issues, Actions, Acompanhamento de PR |
+| [Plugins ocultos](docs/pt/plugins.md) | Visão, seletor de cor, quadros de vídeo, audição, trocadilhos e piadas |
+| [Ambientes, Git e GitHub](docs/pt/git.md) | Local, Git Worktree, SSH, WSL, pull requests, problemas, Ações, Acompanhamento de PR |
 | [Permissões e segurança](docs/pt/permissions.md) | Presets, limites rígidos, o Sandbox, confiar em uma pasta |
 | [CLI de terminal e comandos](docs/pt/cli.md) | A CLI, comandos de barra, `!command`, handoff e exportação |
 | [Comandos de barra](docs/pt/commands.md) | Todos os comandos `/` e onde cada um funciona |

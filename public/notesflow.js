@@ -1,11 +1,11 @@
 // Obsidian notes flow (vault lookup, install step, note tools and autoNotes),
 // moved out of public/app.js.
 import { NOTE_WRITE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
-import { extractJson } from '/studio.js';
+import { extractJson, studioReply, docLanguage, langName } from '/studio.js';
 import { asksAbout } from '/abilities.js';
 import { intentText } from '/plugins/intents.js';
 import { turnSearchResults, turnLinkPages } from '/ui/turnlog.js';
-import { tIn } from '/i18n.js';
+import { tIn, lang as uiLang } from '/i18n.js';
 
 export const squashName = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 export const INSTALL_NO = /^(no|nope|nah|not now|later|don'?t|do not|never|skip|tidak|gak|nggak|ga)\b|\b(myself|i'?ll do it|i will do it|sendiri)\b/i;
@@ -85,7 +85,7 @@ export function createNotesFlow({
     }
     const c = ev.studio;
     const searched = c.hunted ? ` (its vault list is empty${c.usedRea ? ', and REA checked where this Obsidian keeps that list' : ''})` : '';
-    const reply = broken ? `Your vault folder \`${broken.path}\` can’t be used (${broken.error}). Pick ${found.length ? 'a vault' : 'it again'} above, then I’ll carry on.`
+    const reply = broken ? `Your vault folder \`${broken.path}\` can’t be used. ${broken.error} ${found.length ? 'Pick a vault above, then I’ll carry on.' : 'Pick it again above, then I’ll carry on.'}`
       : found.length > 1 ? `Your Obsidian app has ${found.length} vaults${c.hunted && c.usedRea ? ' (found with REA’s help)' : ''}. Which one should notes go to? Pick it above, or tell me its name, and I’ll carry on with your request.`
         : found.length ? 'Which Obsidian vault should notes go to? Pick it above, and I’ll carry on with your request.'
           : !c.installed ? `I couldn’t find Obsidian or any Obsidian vault on this PC. Notes are made for Obsidian, so please install it first. ${c.canInstall ? `I can do it for you: ${c.via === 'release' ? '**Install Obsidian** above downloads it from Obsidian’s own GitHub page, checks it and installs it. Or you can' : `**Install Obsidian** above downloads its installer from obsidian.md (${c.size || 'about 340 MB'}) and installs it with winget. Or you can`}` : 'You can'} download it yourself from [obsidian.md](https://obsidian.md/download). After that I’ll make the note.`
@@ -118,7 +118,10 @@ export function createNotesFlow({
     // so it is also read in English, and a "what can you do?" in the same message always makes it a question.
     if (!pend && asksAbout(text) && (noteTopic(text, {}).length < 3 || noteTopic(said, {}).length < 3 || /\bwhat can you do\b/i.test(said))) return;
     const say = (reply, extra) => { studioSay(s, reply, extra); run.final = true; };
-    const ask = (reply, pending, extra) => { s.pendingStudio = pending; say(reply, extra); };
+    const result = (ev) => say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : studioReply(ev.studio, sayLangs.get(s.id)), { own: true }); // (in the chat's language)
+    const words = [pend?.words, lastUser.slash ?? text].filter(Boolean).join('\n'); // what the user wrote themselves: its language is the note's
+    const inTheirs = () => { const l = docLanguage(words, sayLangs.get(s.id) || uiLang()); return l === 'en' ? '' : `\n\nWrite it in ${langName(l)}.`; };
+    const ask = (reply, pending, extra) => { s.pendingStudio = { ...pending, words }; say(reply, extra); };
     const tools = hasCap(model, 'tools') && model.provider !== 'ollama'; // cloud models with tools write notes themselves
     let st = await vaultStatus(s.workspace, !!pend);
     let intent = null; let request = text;
@@ -156,7 +159,7 @@ export function createNotesFlow({
       if (choice) {
         const heading = choice === 'append' && pend.topic && !/^\s*#{2,6}\s/.test(String(pend.args.content || '')) ? pend.topic : undefined;
         const ev = await studioStep(s, run, 'note', '', async () => { const r = await noteTool('note_create', { ...pend.args, if_exists: choice, heading }, s, run); if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; });
-        return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}`);
+        return result(ev);
       }
     }
     // With no vault connected, a plain "create a note about…" counts too: then the vaults on this PC are looked for.
@@ -184,17 +187,17 @@ export function createNotesFlow({
         if (!r.ok) { fail = r.output; throw new Error(String(r.output).replace(/^Error: /, '')); }
         return { studio: r.meta?.studio, note: r.output };
       });
-      if (ev.ok) return say(noteReply(ev.studio, tIn(sayLangs.get(s.id))));
+      if (ev.ok) return result(ev);
       if (intent.soft && /No note called/.test(fail || '')) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); return; }
       const which = String(fail || '').match(/by "([^"]+)": (.+?)\. Ask/); // more than one note could be meant
       if (which) { const slot = pair.findIndex((x) => x.toLowerCase() === which[1].toLowerCase()); return ask(`Which **${which[1]}** do you mean?`, { kind: 'note-which', intent: { kind: 'link', pair }, slot: Math.max(0, slot), request: text }, { quick: which[2].split(', ').map((x) => x.replace(/\.md$/i, '')).slice(0, 6) }); }
-      return say(`${ev.studio.message}.`);
+      return result(ev);
     }
     if (intent.kind === 'search' || intent.kind === 'folders') {
       const what = intent.kind === 'search' ? 'note-search' : 'note-folders';
       if (intent.kind === 'search' && !intent.query) return ask(`What should I look for in **${vaultName}**? A word, a phrase, or a tag like \`#garden\`.`, { kind: 'note-topic', intent: { kind: 'search' }, request: 'Search my notes for' });
       const ev = await studioStep(s, run, what, '', async () => { const r = await noteTool(intent.kind === 'search' ? 'note_search' : 'note_folders', intent.kind === 'search' ? { query: intent.query } : {}, s, run); if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; });
-      return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}`);
+      return result(ev);
     }
     // ---- reading a note: the harness looks it up, the model answers about it
     const findNote = async (name) => {
@@ -230,7 +233,7 @@ export function createNotesFlow({
         if (!add) {
           let spec = null;
           for (let attempt = 0; attempt < 2 && !spec?.content; attempt++) {
-            const reply = await complete(model, [{ role: 'system', content: appendPrompt(name, (found?.text || '(empty)').slice(0, 3500)) }, { role: 'user', content: `${request}${attempt ? '\n\n(Your last reply had no "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
+            const reply = await complete(model, [{ role: 'system', content: appendPrompt(name, (found?.text || '(empty)').slice(0, 3500)) }, { role: 'user', content: `${request}${inTheirs()}${attempt ? '\n\n(Your last reply had no "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
             spec = extractJson(reply);
           }
           if (!spec?.content) throw new Error(`${model.name} didn’t write anything to add. Try again, or put the exact text in quotes`);
@@ -244,7 +247,7 @@ export function createNotesFlow({
         if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, ''));
         return { studio: r.meta?.studio, note: r.output };
       });
-      return say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : `${ev.studio.title}: ${ev.studio.message}.`);
+      return result(ev);
     }
     // ---- a new note
     let index = { folders: [], notes: [] };
@@ -254,7 +257,7 @@ export function createNotesFlow({
     const ev = await studioStep(s, run, 'note', '', async () => {
       let spec = null;
       for (let attempt = 0; attempt < 2 && !spec?.content; attempt++) {
-        const reply = await complete(model, [{ role: 'system', content: notePrompt(index) }, { role: 'user', content: `${material}${attempt ? '\n\n(Your last reply was not a JSON object with "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
+        const reply = await complete(model, [{ role: 'system', content: notePrompt(index) }, { role: 'user', content: `${material}${inTheirs()}${attempt ? '\n\n(Your last reply was not a JSON object with "content". Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
         spec = extractJson(reply);
       }
       if (!spec?.content || !String(spec.content).trim()) throw new Error(`${model.name} didn’t write the note. Try again, or pick a larger model`);
@@ -272,13 +275,13 @@ export function createNotesFlow({
       if (!r.ok) throw new Error(String(r.output).replace(/^Error: /, ''));
       return { studio: r.meta?.studio, note: r.output };
     });
-    if (!ev.ok) return say(`${ev.studio.title}: ${ev.studio.message}.`);
+    if (!ev.ok) return result(ev);
     if (ev.studio?.kind === 'note-exists') {
       // Added to the existing note, it goes under its own heading: what this request was about ("Pruning tomato suckers").
       const topic = noteTopic(request.replace(new RegExp(String(args.title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' '), intent).replace(/^\w/, (c) => c.toUpperCase()).slice(0, 60);
       return ask(NOTE_ASK.exists(ev.studio.title), { kind: 'note-exists', args, topic }, { quick: EXISTS_CHOICES });
     }
-    return say(noteReply(ev.studio, tIn(sayLangs.get(s.id))));
+    return result(ev);
   }
 
   return { noteTool, clearVaultCache, vaultStatus, runNoteTool, connectVault, autoNotes };

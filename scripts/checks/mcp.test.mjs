@@ -70,7 +70,7 @@ test('stdio: a .cmd on PATH (like npx.cmd) starts through cmd.exe with its argum
 });
 test('stdio: a command that does not exist says so', async () => {
   const c = new McpStdioClient({ command: 'no-such-mcp-server-xyz', name: 'ghost' });
-  await assert.rejects(c.start(5000), /not found on this computer|ENOENT|not recognized|exit code/);
+  await assert.rejects(c.start(5000), /wasn’t found on this PC|not found on this computer|ENOENT|not recognized|exit code/);
 });
 
 // ---- the Streamable HTTP client

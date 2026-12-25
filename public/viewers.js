@@ -97,7 +97,7 @@ export function createViewers({ api, $, $$, esc, ic, getState, toast, openModal,
     const state = getState();
     let net = d.fromTools ? null : await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(d.turn || '')}`).catch(() => null);
     if (!net?.files?.length) { state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return; } // (no snapshot of this turn: the Files tab has the changes)
-    openModal(`<h2>${esc(T('Changes in This Turn'))}</h2><p class="sub">${esc(T('{0} file(s) changed in this turn', net.files.length))}</p><div class="td-list">${turnDiffHtml(net, { esc, T, ic }, focus)}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
+    openModal(`<h2>${esc(T('Changes in This Turn'))}</h2><p class="sub">${esc(many(net.files.length, '1 file changed in this turn', '{0} files changed in this turn'))}</p><div class="td-list">${turnDiffHtml(net, { esc, T, ic }, focus)}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
       el.classList.add('wide');
       el.querySelector('[data-x=close]').onclick = closeModal;
       if (focus) setTimeout(() => el.querySelector('.td-file.focus')?.scrollIntoView({ block: 'start' }), 0);

@@ -407,11 +407,14 @@ export function isCoreMemory(m) {
   return false;
 }
 
-// Zero-dependency Okapi BM25 memory retrieval with a small always-included core.
+// A small model on this PC gets this many characters of the ones that are always included (as much as of Saved Info).
+export const CORE_CHARS_LEAN = 3000;
+// Zero-dependency Okapi BM25 memory retrieval with an always-included core.
 export function rankMemoriesBM25(memories, query = '', {
   topK = 6,
   coreLimit = 4,
   maxTotal = 10,
+  coreChars = Infinity,
   k1 = 1.2,
   b = 0.75,
   workspace = '',
@@ -436,18 +439,23 @@ export function rankMemoriesBM25(memories, query = '', {
   }
 
   const tsOf = (x) => Number(x.updated || x.created || 0);
+  const byItself = (x) => (isCoreMemory({ ...x, core: undefined }) ? 1 : 0); // (a name, a standing rule)
   const coreCandidates = eligible.filter((x) => isCoreMemory(x)).sort((a, z) => {
     const ca = a.core === true ? 2 : a.source === 'you' ? 1 : 0;
     const cz = z.core === true ? 2 : z.source === 'you' ? 1 : 0;
     if (cz !== ca) return cz - ca;
+    if (byItself(z) !== byItself(a)) return byItself(z) - byItself(a);
     const ra = a.category === 'rule' ? 1 : 0;
     const rz = z.category === 'rule' ? 1 : 0;
     if (rz !== ra) return rz - ra;
     return tsOf(z) - tsOf(a);
   });
-  // (The ones the user pinned all go in: coreLimit only holds back the ones that count as core by themselves.)
-  const pinned = coreCandidates.filter((x) => x.core === true).length;
-  const core = coreCandidates.slice(0, Math.max(0, pinned, Math.min(coreLimit, maxTotal)));
+  // (The ones with Always Include on all go in: coreLimit only holds back the ones that count as core by themselves.
+  // coreChars: as many as fit into it, whole. What doesn't still comes along when it fits the question.)
+  const pinned = coreCandidates.filter((x) => x.core === true).length; let left = coreChars;
+  const core = coreCandidates.slice(0, Math.max(0, pinned, Math.min(coreLimit, maxTotal))).filter((x) => {
+    const fits = x.text.length <= left; if (fits) left -= x.text.length; return fits;
+  });
   const coreIds = new Set(core.map((x) => x.id ?? x.text));
 
   const docs = eligible.map((x) => {
@@ -478,7 +486,8 @@ export function rankMemoriesBM25(memories, query = '', {
     scores.set(d.entry.id ?? d.entry.text, score);
   }
 
-  const room = Math.max(0, Math.min(topK, maxTotal - core.length));
+  // (maxTotal is for what is chosen here: many that are always included never keep out one that fits the question.)
+  const room = Math.max(0, Math.min(topK, maxTotal - core.filter((x) => x.core !== true).length));
   const rest = eligible.filter((x) => !coreIds.has(x.id ?? x.text));
   let retrieved = [];
   if (room > 0) {
@@ -491,7 +500,7 @@ export function rankMemoriesBM25(memories, query = '', {
         .map((r) => r.x);
     } else {
       retrieved = rest
-        .slice()
+        .filter((x) => x.core !== false) // (Always Include turned off: only when it fits the question)
         .sort((a, z) => {
           const pa = workspace && a.project && sameProjectScope(a.project, workspace) ? 1 : 0;
           const pz = workspace && z.project && sameProjectScope(z.project, workspace) ? 1 : 0;

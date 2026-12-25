@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { titleFromMessages } from '../../public/chattitle.js';
+import { titleFromMessages, ownText } from '../../public/chattitle.js';
 import { checkInternet, createNetWatch } from '../../lib/netcheck.js';
 import { figures, withPawn } from '../../public/chess/figures.js';
 
@@ -80,4 +80,11 @@ test('every move in the list has its piece, pawns too', () => {
   const show = (x) => withPawn(figures(x)).replace('\uFE0E', '');
   assert.deepEqual(['f5', 'e3', 'bxa6', 'exd8=Q#', 'e8=N+', 'Nf3', 'O-O', 'Bc4+'].map(show), ['♟f5', '♟e3', '♟bxa6', '♟exd8=♛#', '♟e8=♞+', '♞f3', 'O-O', '♝c4+']);
   const view = fs.readFileSync(path.join(ROOT, 'public', 'chessview.js'), 'utf8'); assert.equal((view.match(/withPawn\(figures\(/g) || []).length, 4, 'the list, the review and its sentences');
+});
+
+// 2026-12-25: "/flip" stood in your own message as "Flip a coin.", and /grill-me as a whole page written for the AI.
+test('a command stays in the chat the way you typed it', () => {
+  const page = 'Use find_guide("grill-me") to interview me about a shop.';
+  assert.equal(ownText({ role: 'user', content: page, typed: '/grill-me a shop' }), '/grill-me a shop'); assert.equal(ownText({ role: 'user', content: 'hello' }), 'hello');
+  assert.equal(ownText({ role: 'user', content: page, typed: 'x'.repeat(200) }), page, 'an older chat kept only the first 200 letters of it'); assert.equal(ownText(null), '');
 });

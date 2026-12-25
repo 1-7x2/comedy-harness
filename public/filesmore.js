@@ -40,7 +40,7 @@ export function deliverablesHtml(d, ctx) {
   const { esc, T, ic } = ctx;
   const rows = d.files.slice(0, DLV_ROWS).map((f) => `<button type="button" class="dlv-row" data-dlv-view="${esc(f.relPath)}" title="${esc(T('Show the Changes'))}">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.relPath)}</span>${f.presented ? `<span class="dlv-given">${esc(T('Handed over'))}</span>` : ''}${f.binary ? '' : badge(f)}</button>`);
   const more = d.count - rows.length; // (every one of them is in View changes, which the button opens)
-  return `<div class="dlv-card" data-dlv-turn="${esc(d.turn || '')}"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(T('{0} file(s) changed in this turn', d.count))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-view="">${esc(T('View Changes'))}</button>${ctx.undo ? `<button class="aux-mini" type="button" data-dlv-undo>${esc(T('Undo'))}</button>` : ''}</div><div class="dlv-list">${rows.join('')}${more > 0 ? `<button type="button" class="aux-mini more-btn" data-dlv-view="">${esc(T('+{0} more', more))}</button>` : ''}</div></div>`;
+  return `<div class="dlv-card" data-dlv-turn="${esc(d.turn || '')}"><div class="dlv-head">${ic('layers', 'inl')}<b>${esc(T('Deliverables'))}</b><span class="dlv-sub">${esc(many(d.count, '1 file changed in this turn', '{0} files changed in this turn'))}</span>${badge(d)}<button class="aux-mini" type="button" data-dlv-view="">${esc(T('View Changes'))}</button>${ctx.undo ? `<button class="aux-mini" type="button" data-dlv-undo>${esc(T('Undo'))}</button>` : ''}</div><div class="dlv-list">${rows.join('')}${more > 0 ? `<button type="button" class="aux-mini more-btn" data-dlv-view="">${esc(T('+{0} more', more))}</button>` : ''}</div></div>`;
 }
 // Every change one turn made, file by file (the server's net turn diff with its parts), for the View changes window.
 export function turnDiffHtml(net, ctx, focus = '') {
@@ -110,7 +110,7 @@ export async function mountNetChanges(box, ctx, s, { force = false } = {}) {
       // The index picks the part; the header makes sure it is still the same one (the file may have changed since).
       await post(ctx, '/api/snapshots/revert-hunk', { ws: d.ws, file: f.relPath, hunkIndex: h.index, hunkHeader: h.header, sessionId: s.id, turn: d.turn });
       ctx.toast(T('Reverted a part of {0}. /rewind can undo this.', f.relPath));
-    } catch (e) { ctx.toast(e.message, true); }
+    } catch (e) { ctx.toast(/^Hunk not found/.test(e.message) ? T('This part of the change isn’t there anymore.') : e.message, true); }
     mountNetChanges(box, ctx, s, { force: true });
   });
 }
@@ -139,7 +139,7 @@ export async function mountScratch(box, ctx, s) {
   });
   box.querySelector('[data-sp=open]').onclick = () => ctx.revealFolder(r.dir);
   box.querySelector('[data-sp=clear]').onclick = async () => {
-    if (!(await ctx.confirmDialog(T('Clear the scratchpad?'), T('The {0} draft file(s) in this chat’s scratchpad are deleted. Files you kept stay.', files.length), T('Clear')))) return;
+    if (!(await ctx.confirmDialog(T('Clear the scratchpad?'), many(files.length, 'The draft file in this chat’s scratchpad is deleted. Files you kept stay.', 'The {0} draft files in this chat’s scratchpad are deleted. Files you kept stay.'), T('Clear')))) return;
     await post(ctx, '/api/scratch/clear', { sessionId: s.id }).catch((e) => ctx.toast(e.message, true));
     mountScratch(box, ctx, s);
   };
@@ -152,7 +152,7 @@ export async function openBranchDiff(ctx, s, name) {
   try { d = await ctx.api(`/api/worktrees/diff?workspace=${enc(s.workspace)}&branch=${enc(name)}`); } catch (e) { ctx.toast(e.message, true); return; }
   const files = d.files || [];
   ctx.openModal(`<h2>${esc(T('Changes on {0}', name))}</h2>
-    <p class="sub">${esc(files.length ? T('{0} file(s) changed since this branch left the current one.', files.length) : T('This branch has no changes the current one doesn’t have.'))}</p>
+    <p class="sub">${esc(files.length ? many(files.length, '1 file changed since this branch left the current one.', '{0} files changed since this branch left the current one.') : T('This branch has no changes the current one doesn’t have.'))}</p>
     ${files.length ? `<div class="wt-files">${files.map((f) => `<div class="dlv-row">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.path)}</span>${f.binary ? '' : badge(f)}</div>`).join('')}</div>
     <pre class="task-log wt-diff notranslate">${ctx.diffHtml(d.diff || '')}</pre>${d.truncated ? `<div class="nc-help">${esc(T('The diff is cut off here.'))}</div>` : ''}` : ''}
     <div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button>${files.length ? `<button class="btn primary" data-x="merge">${esc(T('Merge into Current Branch'))}</button>` : ''}</div>`, (el) => {
@@ -186,7 +186,7 @@ export async function mergeBranch(ctx, s, name) {
   let r;
   try { r = await go(false); } catch (e) { ctx.toast(e.message, true); return; }
   if (r.merged) { ctx.toast(T('Merged {0} into {1}.', name, r.into || into)); ctx.rerender(); return; }
-  if (r.dirty?.length) { ctx.toast(T('Commit or stash your {0} uncommitted change(s) first, then merge.', r.dirty.length), true); return; }
+  if (r.dirty?.length) { ctx.toast(many(r.dirty.length, 'Commit or stash your uncommitted change first, then merge.', 'Commit or stash your {0} uncommitted changes first, then merge.'), true); return; }
   if (!r.conflicts?.length) { ctx.toast(r.error || T('It didn’t work.'), true); return; }
   const pick = await conflictChoice(ctx, name, r.conflicts);
   if (!pick) return;
@@ -195,5 +195,5 @@ export async function mergeBranch(ctx, s, name) {
   if (!r.inProgress) { if (r.merged) ctx.toast(T('Merged {0} into {1}.', name, r.into || into)); else ctx.toast(r.error || T('It didn’t work.'), true); return; }
   const list = (r.conflicts || []).join(', ');
   if (pick === 'ai') ctx.askAi(T('Resolve the merge conflicts from merging {0} into {1} in: {2}. Keep what both sides meant, remove the conflict markers, then stage the files and finish the merge with git commit.', name, r.into || into, list));
-  else ctx.toast(T('The merge is open with conflicts in {0} file(s). Fix them, then commit.', (r.conflicts || []).length));
+  else ctx.toast(many((r.conflicts || []).length, 'The merge is open with conflicts in 1 file. Fix them, then commit.', 'The merge is open with conflicts in {0} files. Fix them, then commit.'));
 }

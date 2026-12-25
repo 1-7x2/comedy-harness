@@ -204,7 +204,7 @@ test('setup in a few clicks: the browsers found on each system, and the extensio
   const r = openExtensionsPage('Edge', { browsers: win, run: (exe, args) => { runs.push([exe, args]); return { on() {}, unref() {} }; } });
   assert.deepEqual(r, { ok: true, browser: 'Edge', page: 'edge://extensions' });
   assert.deepEqual(runs, [['C:\\PF86\\Microsoft\\Edge\\Application\\msedge.exe', ['edge://extensions']]]);
-  assert.throws(() => openExtensionsPage('Brave', { browsers: win, run: () => { throw new Error('never'); } }), /not found/);
+  assert.throws(() => openExtensionsPage('Brave', { browsers: win, run: () => { throw new Error('never'); } }), /wasn’t found/);
 });
 
 test('extension: Open app in the popup, every message in every language, and no side panel left', () => {

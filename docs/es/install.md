@@ -43,7 +43,7 @@ Descarga el instalador de la versión más reciente, lo comprueba con su SHA-256
 
 **App de escritorio:** abre **Comedy Harness** desde el menú Inicio o el escritorio (Windows), desde Aplicaciones (macOS) o desde tus aplicaciones (Linux). El zip portátil no necesita instalación: descomprímelo donde quieras, o en una memoria USB, y abre `Comedy Harness.exe`.
 
-**Versión para navegador:** escribe `comedy serve` en una terminal y abre http://127.0.0.1:7777. Trabaja con los mismos chats y la misma configuración que la app.
+**Versión para navegador:** escribe `comedy serve` en una terminal y abre http://127.0.0.1:7777. Trabaja con los mismos chats y la misma configuración que la app. Si Windows se queda con ese puerto, toma uno libre, y la terminal muestra la dirección.
 
 **CLI de terminal (integrada):** haz clic en el botón `>_` en la parte inferior de la barra lateral o escribe `/cli` para abrirla en su propia ventana, trabajando con los mismos chats y la misma configuración que la app. Desde una terminal: `comedy` para el chat interactivo, o cualquier comando de la CLI como `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
@@ -57,7 +57,7 @@ Descarga el instalador de la versión más reciente, lo comprueba con su SHA-256
 
 **Pantalla de carga:** mientras la app se abre, comprueba que tu configuración, chats, modelos, herramientas y conexión a internet estén y funcionen. **Omitir** (o Esc) la cierra al momento; desactívala en **Configuración → General**.
 
-La app, la terminal y la versión para navegador comparten una carpeta para los chats y la configuración (ver más abajo), así que un chat creado en una aparece en las demás. Los chats se guardan mientras una respuesta todavía se está transmitiendo y otra vez al cerrar la ventana, así que un fallo o un cierre repentino pierde como mucho un par de segundos. Un chat que se cerró en medio de una respuesta lo indica cuando lo vuelves a abrir («Esta respuesta se detuvo al cerrarse Comedy Harness. Envía “continúa” para que siga.»).
+La app, la terminal y la versión para navegador comparten una carpeta para los chats y la configuración (ver más abajo), así que un chat creado en una aparece en las demás. Los chats se guardan mientras una respuesta todavía se está transmitiendo y otra vez al cerrar la ventana, así que un fallo o un cierre repentino pierde como mucho un par de segundos. Un chat que se cerró en medio de una respuesta lo indica cuando lo vuelves a abrir (“Esta respuesta se detuvo al cerrarse Comedy Harness. Envía “continúa” para que siga.”).
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -67,7 +67,7 @@ La instalación de Windows, la app de macOS abierta desde su imagen de disco y, 
 
 Después vienen las guías de Ollama (iniciarlo, descargar un modelo, hablar con él en una terminal), Obsidian (una bóveda, carpetas, notas, Markdown) y GitHub (una cuenta, `gh auth login`, `gh auth setup-git`, tu nombre y tu correo), con los pasos para Windows, macOS y Linux. **Configuración → General → Guía de Configuración…** abre otra guía, dentro de la app: cómo usar Ollama, Obsidian y GitHub en Comedy Harness (dónde hacer clic, y preguntas para probar que van directas al cuadro de mensaje), con un botón **Instalar** para un programa que aún no está en el PC. Una copia que no pasó por la instalación (un zip portátil, el `.deb`) muestra esa guía al abrirse por primera vez. La instalación también puede poner los comandos `comedy` y `gh` en tu terminal, y una app instalada guarda una copia sencilla de su código en su carpeta de datos, para que el CLI de la terminal y las conexiones con los IDE funcionen sin la carpeta del código fuente.
 
-**Desinstalar** (Aplicaciones instaladas, o **Configuración → General → Desinstalar Comedy Harness…**) abre la ventana del desinstalador. Quita todo lo que Comedy Harness puso en el PC: la carpeta de la app, el archivo de instalación con el que se instaló, los programas que descargó, sus cachés, los accesos directos y la entrada en Aplicaciones instaladas, el inicio con la sesión, los enlaces `comedy://`, sus conexiones en los IDE y navegadores, y el comando `comedy`. Lo que no se puede recuperar una vez borrado se conserva, salvo que lo desmarques: tus chats, tu configuración y tus claves, los archivos que la IA hizo para ti, tus propias habilidades y reglas en `~/.comedy`, y el trabajo sin terminar en sus copias worktree de Git. Los programas que instaló la instalación (Ollama con sus modelos, Obsidian, Git) solo se van si los marcas; tus bóvedas de Obsidian y tus proyectos nunca se tocan. La carpeta de la propia app desaparece un momento después de cerrar la ventana. La desinstalación silenciosa conserva todo lo que no se puede recuperar: `"<dir>\Comedy Harness.exe" --uninstall --silent` (una instalación más antigua también tiene `"<dir>\uninstall.cmd" /S`).
+**Desinstalar** (Aplicaciones instaladas, o **Configuración → General → Desinstalar Comedy Harness…**) abre la ventana del desinstalador. Quita todo lo que Comedy Harness puso en el PC: la carpeta de la app, el archivo de instalación con el que se instaló, los programas que descargó, sus cachés, los accesos directos y la entrada en Aplicaciones instaladas, el inicio con la sesión, los enlaces `comedy://`, sus conexiones en los IDE y navegadores, y el comando `comedy`. Lo que no se puede recuperar una vez eliminado se conserva, salvo que lo desmarques: tus chats, tu configuración y tus claves, los archivos que la IA hizo para ti, tus propias habilidades y reglas en `~/.comedy`, y el trabajo sin terminar en sus copias worktree de Git. Los programas que instaló la instalación (Ollama con sus modelos, Obsidian, Git) solo se van si los marcas; tus bóvedas de Obsidian y tus proyectos nunca se tocan. La carpeta de la propia app desaparece un momento después de cerrar la ventana. La desinstalación silenciosa conserva todo lo que no se puede recuperar: `"<dir>\Comedy Harness.exe" --uninstall --silent` (una instalación más antigua también tiene `"<dir>\uninstall.cmd" /S`).
 
 <a id="building-and-using-the-installers"></a>
 
@@ -88,7 +88,7 @@ Cada sistema operativo tiene un script instalador independiente y opcional en `s
 2. Copia ese archivo al otro dispositivo (USB, correo, nube…).
 3. En el otro dispositivo: **⇅ Importar / Exportar → Importar** y suelta el archivo.
 
-Importar nunca borra nada. Si un chat existe en los dos dispositivos, gana la copia más reciente. Si la carpeta de trabajo de un chat no existe en el dispositivo nuevo, el chip de la carpeta se pone amarillo; haz clic en él para elegir otra carpeta. Un chat guardado como HTML o Markdown se puede importar igual.
+Importar nunca elimina nada. Si un chat existe en los dos dispositivos, gana la copia más reciente. Si la carpeta de trabajo de un chat no existe en el dispositivo nuevo, el chip de la carpeta se pone amarillo; haz clic en él para elegir otra carpeta. Un chat guardado como HTML o Markdown se puede importar igual.
 
 <a id="where-things-live"></a>
 
@@ -102,7 +102,7 @@ Cada carpeta de datos contiene:
 
 - `sessions/*.json`: un archivo por chat (los de la app y los de la CLI de terminal)
 - `checkpoints/<chat>/`: copias de los archivos antes de que la IA los cambiara (para Revertir y `/rewind`)
-- `settings.json`: la configuración, incluidas tus claves API (se quedan en esta computadora, cifradas con tu cuenta de Windows). Las claves únicas de DeepSeek más antiguas se pasan automáticamente a la nueva lista de claves
+- `settings.json`: la configuración, incluidas tus claves de API (se quedan en este PC, cifradas con tu cuenta de Windows). Las claves únicas de DeepSeek más antiguas se pasan automáticamente a la nueva lista de claves
 
 La ventana de la app de escritorio sigue funcionando en otro puerto si el 7778 está ocupado. Sus herramientas de desarrollo se abren con F12, y Ctrl+R la recarga.
 

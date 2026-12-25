@@ -4,7 +4,7 @@ import { screenPixels, centerInk } from '/center.js';
 // Comedy Harness's translator and dictionaries (language.mjs): the page is written in English and shown in the language
 // the server says, like the app.
 import { setLanguage, num, t } from '/i18n.js';
-import { tl } from '/i18n.js';
+import { tl, tr } from '/i18n.js';
 
 (() => {
   'use strict';
@@ -33,12 +33,13 @@ import { tl } from '/i18n.js';
 
   // The page stays hidden until it is in its language (html.i18n-wait), but never longer than 2.5 seconds.
   setTimeout(() => document.documentElement.classList.remove('i18n-wait'), 2500);
-  let shownLang = '';
+  let shownLang = ''; let langReady = null;
   async function applyLanguage(code) {
     const want = code || shownLang || 'en';
-    if (want === shownLang) return;
-    shownLang = await setLanguage(want);
+    if (want !== shownLang) { shownLang = want; langReady = setLanguage(want).then((l) => { shownLang = l; }); }
+    return langReady;
   }
+  applyLanguage(document.documentElement.lang); // (the server writes it on the page: its first full answer can take seconds)
 
   // Text and icons in the middle of their boxes, as in Comedy Harness (public/center.js).
   screenPixels();
@@ -52,11 +53,18 @@ import { tl } from '/i18n.js';
     }
   });
 
+  // A message of the server, in the page's language. What a provider said itself ("… It said: invalid key") stays as it is.
+  function serverText(msg) {
+    const [own, ...said] = String(msg || '').split(' It said: ');
+    const mine = tr(own.replace(/(\p{L})'(\p{L})/gu, '$1’$2').replace(/ was not /g, ' wasn’t '));
+    return said.length ? `${mine} ${t('It said: {0}', said.join(' It said: '))}` : mine;
+  }
+
   function toast(msg, bad = false) {
     const root = $('toast-root');
     const el = document.createElement('div');
     el.className = `toast${bad ? ' bad' : ''}`;
-    el.textContent = msg;
+    el.textContent = serverText(msg);
     root.appendChild(el);
     setTimeout(() => el.remove(), 3800);
   }
@@ -250,10 +258,10 @@ import { tl } from '/i18n.js';
       const empty = document.createElement('div');
       empty.className = 'empty-card';
       const h = document.createElement('strong');
-      h.textContent = `The model server doesn’t answer at ${d.config.ollamaUrl}`;
+      h.textContent = t(d.ollama.error ? 'The model server doesn’t answer at {0}: {1}' : 'The model server doesn’t answer at {0}', d.config.ollamaUrl, d.ollama.error);
       const p = document.createElement('div');
       p.className = 'muted';
-      p.textContent = d.ollama.error || 'Start it on this PC, or save an API key in Settings, then press Refresh.';
+      p.textContent = 'Start it on this PC, or save an API key in Settings, then press Refresh.';
       const retry = document.createElement('button');
       retry.className = 'btn primary';
       retry.textContent = 'Try Again';
@@ -423,7 +431,8 @@ import { tl } from '/i18n.js';
     };
     sorted.forEach(addCard);
     if (q) {
-      if (cloudHits.length > MOST) addNote(`${cloudHits.length - MOST} more cloud models match: type more of the name.`);
+      const more = cloudHits.length - MOST;
+      if (more > 0) addNote(more === 1 ? '1 more cloud model matches: type more of the name.' : `${more} more cloud models match: type more of the name.`);
       return;
     }
 
@@ -438,7 +447,7 @@ import { tl } from '/i18n.js';
       name.textContent = p.name;
       const info = document.createElement('span');
       info.className = 'muted';
-      info.textContent = p.error || `${rest.length} model${rest.length === 1 ? '' : 's'}`;
+      info.textContent = p.error ? serverText(p.error) : `${rest.length} model${rest.length === 1 ? '' : 's'}`;
       const act = document.createElement('span');
       act.className = 'provider-act';
       act.textContent = open ? 'Hide' : 'Show';
@@ -494,7 +503,7 @@ import { tl } from '/i18n.js';
       hint.textContent = c.hasKey ? `•••• ${c.hint}` : 'No Key';
       const info = document.createElement('span');
       info.className = 'muted small-note';
-      info.textContent = c.error || `${c.count} model${c.count === 1 ? '' : 's'}`;
+      info.textContent = c.error ? serverText(c.error) : `${c.count} model${c.count === 1 ? '' : 's'}`;
       main.append(name, hint, info);
       const del = document.createElement('button');
       del.className = 'btn sm ghost';
@@ -537,7 +546,7 @@ import { tl } from '/i18n.js';
       const res = await api('/api/keys', { method: 'POST', body: { provider: p.id, key: $('key-value').value, baseUrl: $('key-url').value } });
       $('key-value').value = '';
       await refreshAll(false);
-      toast(res.note || `${p.name} key saved: ${res.count} models are in the list under Models`);
+      toast(res.note || (res.count === 1 ? `${p.name} key saved: 1 model is in the list under Models` : `${p.name} key saved: ${res.count} models are in the list under Models`));
     } catch (err) {
       toast(err.message, true);
     } finally {
@@ -548,10 +557,10 @@ import { tl } from '/i18n.js';
   function renderReviewMeta() {
     const d = state.data;
     if (!d) return;
-    const revModel = effectiveModelForRole('reviewer') || 'none';
+    const revModel = effectiveModelForRole('reviewer');
     const verModel = effectiveModelForRole('verifier') || revModel;
     const meta = $('review-active-meta');
-    meta.textContent = `Mode: ${modeName(d.config.reviewMode)} · Reviewer: ${formatModelLabel(revModel)} · Verifier: ${formatModelLabel(verModel)}`;
+    meta.textContent = t('Mode: {0} · Reviewer: {1} · Verifier: {2}', modeName(d.config.reviewMode), formatModelLabel(revModel) || t('none yet'), formatModelLabel(verModel) || t('none yet'));
     const target = $('pr-select').value;
     $('btn-run-post').disabled = target === 'local' || Boolean(d.jobRunning);
   }
@@ -683,7 +692,7 @@ import { tl } from '/i18n.js';
     } else {
       dot.className = `dot ${running ? 'ok' : (bg?.installed ? 'ok' : '')}`;
       const bgLabel = bg?.installed
-        ? `${bg.name} (${bg.atLogon ? 'starts when you sign in, and when a review needs it' : bg.state})`
+        ? `${bg.name} · ${bg.state === 'Disabled' ? 'turned off' : bg.atLogon ? 'starts when you sign in, and when a review needs it' : 'starts when a review needs it'}`
         : 'Auto-start isn’t set up yet';
       title.textContent = running ? `Strata Running · ${bg?.installed ? 'Auto-Start Ready' : 'Manual'}` : `Strata Stopped · ${bg?.installed ? 'Auto-Start Ready' : 'Not Installed'}`;
       detail.textContent = `${bgLabel}${bg?.profile ? ` · profile ${bg.profile}` : ''}${!info.cliFound ? ' · Strata isn’t installed here' : ''}`;
@@ -691,7 +700,7 @@ import { tl } from '/i18n.js';
 
     $('btn-strata-stop').classList.toggle('hidden', !running);
     $('btn-strata-bg-remove').classList.toggle('hidden', !bg?.installed);
-    $('btn-strata-wake').textContent = running ? 'Running' : 'Wake Now';
+    $('btn-strata-wake').textContent = running ? tl('running') : 'Wake Now';
     $('btn-strata-wake').disabled = running || !d.config.strataUrl;
     $('btn-strata-bg-install').textContent = bg?.installed ? 'Update Auto-Start' : 'Set Up Auto-Start';
 
@@ -700,7 +709,9 @@ import { tl } from '/i18n.js';
     $('strata-start-note').textContent = !d.config.strataUrl
       ? 'Strata is off: it has no address.'
       : d.config.strataStartOnBoot
-        ? `Strata starts in the background when you sign in, with the profile ${d.config.strataProfile || bg?.profile || 'on this port'}. If it stops later, Comedy Agent wakes it.`
+        ? d.config.strataProfile || bg?.profile
+          ? `Strata starts in the background when you sign in, with the profile ${d.config.strataProfile || bg.profile}. If it stops later, Comedy Agent wakes it.`
+          : 'Strata starts in the background when you sign in. If it stops later, Comedy Agent wakes it.'
         : start && !start.autoStart
           ? 'Comedy Agent doesn’t start Strata: start it yourself before a review.'
           : 'Comedy Agent starts Strata only when a review needs it.';
@@ -713,10 +724,10 @@ import { tl } from '/i18n.js';
       $('setup-strata-detail').textContent = !d.config.strataUrl
         ? 'Off in Settings'
         : !info
-          ? (running ? 'Running' : 'Checking…')
-          : `${running ? 'Running' : 'Stopped'} · ${bg?.installed ? (bg.atLogon ? 'starts when you sign in' : bg.state) : 'not set up'}${bg?.profile ? ` · ${bg.profile}` : ''}`;
+          ? (running ? tl('running') : 'Checking…')
+          : `${running ? tl('running') : 'Stopped'} · ${!bg?.installed ? 'not set up' : bg.state === 'Disabled' ? 'turned off' : bg.atLogon ? 'starts when you sign in' : 'starts when a review needs it'}${bg?.profile ? ` · ${bg.profile}` : ''}`;
       $('btn-setup-strata-wake').disabled = running || !d.config.strataUrl;
-      $('btn-setup-strata-wake').textContent = running ? 'Running' : 'Wake Now';
+      $('btn-setup-strata-wake').textContent = running ? tl('running') : 'Wake Now';
       $('btn-setup-strata-install').textContent = bg?.installed ? 'Update Auto-Start' : 'Set Up Auto-Start';
     }
   }
@@ -814,7 +825,7 @@ import { tl } from '/i18n.js';
     sel.textContent = '';
     const auto = document.createElement('option');
     auto.value = '';
-    auto.textContent = `Automatic (${now})`;
+    auto.textContent = t('Automatic ({0})', now);
     sel.appendChild(auto);
     for (const l of langs) {
       const o = document.createElement('option');
@@ -854,7 +865,7 @@ import { tl } from '/i18n.js';
     svcDot.className = `dot ${svc.running ? 'ok' : (svc.runnerFound ? 'bad' : '')}`;
     $('service-status-title').textContent = svc.serviceName ? `Service: ${svc.serviceName}` : 'Runner Service';
     $('service-status-detail').textContent = svc.runnerFound
-      ? `${svc.status || 'Not installed'} · ${svc.runnerDir}`
+      ? `${svc.running ? tl('running') : svc.installed ? 'Stopped' : svc.scheduledTask?.exists ? 'Scheduled Task' : svc.listenerRunning ? 'Started by Hand' : 'Not Installed'} · ${svc.runnerDir}`
       : 'No runner on this PC yet';
     $('btn-install-service').disabled = !svc.runnerFound;
     $('btn-install-service').textContent = svc.installed && svc.running && svc.gate?.set ? 'Check Service' : svc.installed && svc.running ? 'Lock and Check Service' : 'Install / Start Service';
@@ -895,7 +906,7 @@ import { tl } from '/i18n.js';
         left.append(dot, name);
         const right = document.createElement('span');
         right.className = 'muted';
-        right.textContent = `${r.status}${r.busy ? ' · busy' : ''} · ${(r.labels || []).join(', ')}`;
+        right.textContent = `${tl(r.status === 'online' ? 'online' : 'offline')}${r.busy ? ' · busy' : ''} · ${(r.labels || []).join(', ')}`;
         row.append(left, right);
         list.appendChild(row);
       }
@@ -999,7 +1010,7 @@ import { tl } from '/i18n.js';
       const res = await api('/api/strata/wake', { method: 'POST', body: profile ? { profile } : {} });
       if (res.alreadyReady) toast('Strata is running already.');
       else if (res.loading) toast('Strata is starting and loading its model…');
-      else toast(`Starting Strata (${res.profile || 'its usual profile'}) in the background. Press Refresh in a moment.`);
+      else toast(res.profile ? `Starting Strata (${res.profile}) in the background. Press Refresh in a moment.` : 'Starting Strata in the background. Press Refresh in a moment.');
       await refreshAll(false);
     } catch (err) {
       toast(err.message, true);
@@ -1105,7 +1116,7 @@ import { tl } from '/i18n.js';
     if (cloud && modelName !== activeModelForRole(state.role)) {
       const p = (state.data?.cloud || []).find((x) => x.id === cloud[1]);
       const who = p?.name || cloud[1];
-      const ok = await showConfirm(`Use a ${who} model?`, `The code a review or fix reads (the changes of each pull request, and files around them) is sent to ${who}${p?.hasKey ? ', which bills your key' : ` at ${p?.baseUrl || 'its address'}`}.`);
+      const ok = await showConfirm(`Use a ${who} model?`, `The code a review or fix reads (the changes of each pull request, and files around them) is sent to ${who}${p?.hasKey ? ', which bills your key' : p?.baseUrl ? ` at ${p.baseUrl}` : ''}.`);
       if (!ok) return;
     }
     try {
@@ -1119,7 +1130,7 @@ import { tl } from '/i18n.js';
         else toast(s.error, true);
       }
       if (res.strataWoke?.started) {
-        toast(`Starting Strata (${res.strataWoke.profile || 'its profile'}) in the background…`);
+        toast(res.strataWoke.profile ? `Starting Strata (${res.strataWoke.profile}) in the background…` : 'Starting Strata in the background…');
       }
     } catch (err) {
       toast(err.message, true);
@@ -1282,7 +1293,7 @@ import { tl } from '/i18n.js';
   $('btn-models-wake-strata').onclick = () => wakeStrataNow();
 
   document.querySelectorAll('#quick-mode-group .seg').forEach((btn) => {
-    btn.onclick = () => updateConfig({ reviewMode: btn.dataset.mode }, `Review Mode: ${modeName(btn.dataset.mode)}`);
+    btn.onclick = () => updateConfig({ reviewMode: btn.dataset.mode }, t('Review Mode: {0}', modeName(btn.dataset.mode)));
   });
   $('quick-autofix').onclick = () => {
     const next = !state.data?.config?.autoFix;
@@ -1342,8 +1353,9 @@ import { tl } from '/i18n.js';
     try {
       const u = $('cfg-ollama-url').value.trim();
       const res = await api(`/api/models?ollamaUrl=${encodeURIComponent(u)}`);
-      if (res.ollama.ok) toast(`The model server answers (version ${res.ollama.version}, ${res.models.filter((m) => m.server !== 'strata' && m.server !== 'cloud').length} models)`);
-      else toast(`The model server doesn’t answer: ${res.ollama.error}`, true);
+      const n = (res.models || []).filter((m) => m.server !== 'strata' && m.server !== 'cloud').length;
+      if (res.ollama.ok) toast(`The model server answers (version ${res.ollama.version}, ${n === 1 ? '1 model' : `${n} models`})`);
+      else toast(t('The model server doesn’t answer: {0}', res.ollama.error), true);
     } catch (err) {
       toast(err.message, true);
     }

@@ -2,8 +2,12 @@
 // window of their own: public/toolswindow.js.)
 import { many, num, t as T, tl as Tl, tr as trUi } from '/i18n.js';
 import { moreList } from '/morelist.js';
+import { skillAbout } from '/toolabout.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { astIsDownload } from '/shellast.js';
+
+// What a server that didn’t start needs from the person (lib/mcpservers.js whatItNeeds).
+const MCP_NEEDS = { person: 'It asks for a CAPTCHA or another check that only you can do.', key: 'It needs a key or a sign-in: add it as a variable or a header under Edit.', program: 'Install that program first, then press Connect again.' };
 
 export function createCustomizationsUi({
   $, DOWNLOAD_RE, agoText, api, backdropCloses, closeModal, confirmDialog,
@@ -102,7 +106,7 @@ export function createCustomizationsUi({
     <div class="cust-grid">${(cust.skills || []).map((k) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(k.name)}</span><input type="checkbox" class="switch" data-skill-toggle="${esc(k.name)}" ${k.enabled ? 'checked' : ''}></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl(sourceLabel(k.source || k.scope) || 'skill'))}</span></div>
-      ${k.description ? `<p class="notranslate">${esc(k.description)}</p>` : '<p>No description</p>'}
+      ${k.description ? `<p class="notranslate">${esc(skillAbout(k, T))}</p>` : '<p>No description</p>'}
       ${skillTraits(k) ? `<p class="mono" style="font-size:11px">${esc(skillTraits(k))}</p>` : ''}
       <div class="aux-actions"><button class="aux-mini" data-skill-view="${esc(k.name)}">Inspect</button><button class="aux-mini" data-skill-adjust="${esc(k.name)}">Adjust</button></div>
     </div>`).join('') || '<div class="aux-empty">No SKILL.md files found</div>'}</div>`;
@@ -121,7 +125,7 @@ export function createCustomizationsUi({
       const pendingFiles = [...new Map(hooks.filter((h) => h.source === 'project' && !h.trusted).map((h) => [h.key, h])).values()];
       const allowedFiles = [...new Map(hooks.filter((h) => h.source === 'project' && h.trusted).map((h) => [h.key, h])).values()];
       body = `<div class="aux-actions" style="margin-bottom:10px"><button class="btn small primary" id="cu-new-rule">+ New Global Rule</button></div>
-      <div class="field"><label>Workspace Rule File (<code>${esc(wsRule?.name || 'COMEDY.md')}</code> in ${esc(wsName(ws))})</label>
+      <div class="field"><label>${esc(T('Workspace Rule File ({0} in {1})', '\u0001', wsName(ws))).replace('\u0001', `<code>${esc(wsRule?.name || 'COMEDY.md')}</code>`)}</label>
         <textarea id="cu-ws-rule" placeholder="Write workspace rules read automatically on every run…">${esc(wsRule?.content || '')}</textarea>
         <div class="aux-actions"><button class="btn small" id="cu-save-ws-rule">${esc(T('Save {0}', wsRule?.name || 'COMEDY.md'))}</button></div>
       </div>
@@ -146,7 +150,7 @@ export function createCustomizationsUi({
       const count = state.reaTools?.length || rea.tools || 0;
       body = `<div class="cust-card">
         <div class="cust-card-head"><span>Reverse Engineer Anything (REA)</span><span class="cust-badge">${rea.found ? `Installed · ${esc(rea.version)}` : 'Not Installed'}</span></div>
-        <p>${rea.found ? `Built-in. Every AI finds REA’s ${count || ''} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install Missing.'))}</p>
+        <p>${rea.found ? count ? `Built-in. Every AI finds REA’s ${count} tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.` : 'Built-in. Every AI finds REA’s tools by itself when a task needs them (they are named rea_…), and the reverse-engineer-anything guide shows how to use them. Mention REA, or ask to reverse engineer an app, file or page.' : esc(T('REA gives every AI its reverse-engineering tools. Comedy Harness installs it by itself in the background; if it is still missing, open Settings → General → Code Intelligence and press Install Missing.'))}</p>
         ${rea.found ? `<p class="mono">${esc(rea.dir)}</p>` : ''}
         <div class="aux-actions"><button class="btn small" id="rea-refresh">Reload REA’s Tools</button></div>
         <div id="rea-out" class="rea-box hidden" style="margin-top:6px"></div>
@@ -156,9 +160,9 @@ export function createCustomizationsUi({
       const badge = (m) => ({ 'built-in': 'built-in', workspace: 'project .mcp.json', plugin: 'plugin' }[m.source] ||(m.addedBy === 'ai' ? 'added by an AI' : 'added here'));
       const n = (m) => (m.tools || []).length;
       const stateText = (m) => (m.source === 'built-in' && m.builtIn !== 'codegraph' ? T('Built-in: {0} tools as rea_*. See the REA tab.', num(state.reaTools?.length || 0)) : {
-        running: `Connected · ${n(m)} tools`, ready: `Ready · ${n(m)} tools (starts when an AI uses it)`, starting: 'Starting…',
+        running: many(n(m), 'Connected · 1 tool', 'Connected · {0} tools'), ready: many(n(m), 'Ready · 1 tool (starts when an AI uses it)', 'Ready · {0} tools (starts when an AI uses it)'), starting: 'Starting…',
         'not-started': 'Not started yet. Connect starts it and reads its tools.', 'not-connected': 'Not connected yet. Its first start may download it, so it waits for Connect.',
-        failed: `Failed: ${m.error || 'couldn’t start'}`, off: 'Turned Off', 'needs-auth': 'This server asks you to sign in. Sign in opens its sign-in page in your browser.',
+        failed: T('Failed: {0}', m.error || 'couldn’t start'), off: 'Turned Off', 'needs-auth': 'This server asks you to sign in. Sign In opens its sign-in page in your browser.',
         'needs-ok': 'Listed in this project’s .mcp.json. Allow it to let Comedy Harness start it.',
       }[m.state] || '');
       const actions = (m) => {
@@ -207,11 +211,11 @@ export function createCustomizationsUi({
       <button class="btn small primary" id="cu-new-mcp">+ Add MCP Server</button>
       <button class="btn small" id="cu-open-models">Manage Local Ollama &amp; Cloud Keys</button>
     </div>
-    <p class="sub" style="margin:0 0 10px">MCP (Model Context Protocol) servers give every AI more tools. Add one with the command line from its README (like <code>npx -y @modelcontextprotocol/server-memory</code>) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_&lt;server&gt;_&lt;tool&gt; and ask before they run, except in Turbo.</p>
+    <p class="sub" style="margin:0 0 10px">${esc(T('MCP (Model Context Protocol) servers give every AI more tools. Add one with the command line from its README (like {0}) or its URL; any AI can also add one itself with your OK. Their tools are named mcp_<server>_<tool> and ask before they run, except in Turbo.', '\u0001')).replace('\u0001', '<code>npx -y @modelcontextprotocol/server-memory</code>')}</p>
     <label class="check" style="margin:0 0 10px"><input type="checkbox" id="cu-mcp-sampling" ${state.settings.mcpSampling !== false ? 'checked' : ''}> <span>Let MCP servers ask the AI for an answer (sampling), with the model you used last.</span></label>
     <div class="cust-grid">${cgCard}${listed.map((m) => `<div class="cust-card">
       <div class="cust-card-head"><span class="notranslate">${esc(m.title || m.label || m.name)}</span><span class="cust-badge">${esc(Tl(badge(m)))}</span></div>
-      <p class="${m.source === 'built-in' ? '' : 'mono'}">${esc((m.source === 'built-in' ? trUi(m.command) : m.command) || m.url || '(configured)')}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  headers: ${m.headerKeys.join(', ')}`) : ''}</p>
+      <p class="${m.source === 'built-in' ? '' : 'mono'}">${esc((m.source === 'built-in' ? trUi(m.command) : m.command) || m.url || T('(configured)'))}${(m.envKeys || []).length ? esc(`  ·  ${m.envKeys.map((k) => `${k}=…`).join(' ')}`) : ''}${(m.headerKeys || []).length ? esc(`  ·  ${T('Headers: {0}', m.headerKeys.join(', '))}`) : ''}</p>
       <p>${esc(stateText(m))}${m.signedIn ? ` · ${esc(T('signed in'))}` : ''}</p>
       ${n(m) ? `<p class="mono">${moreList(m.tools.map((t, i) => `${i ? ', ' : ''}${esc(t.tool)}`), 12, `mcp:${m.name}`)}</p>` : ''}
       ${actions(m)}
@@ -256,7 +260,7 @@ export function createCustomizationsUi({
         $('#cu-slash-skills', el).onclick = () => { closeModal(); openSkills(); };
         $('#cu-new-skill', el).onclick = async () => {
           const v = await formDialog('New Skill', [
-            { key: 'name', label: 'New SKILL.md slug (e.g. code-review)', required: true },
+            { key: 'name', label: 'Name (like code-review)', required: true },
             { key: 'description', label: 'Short Description' },
             { key: 'content', label: 'Skill Instructions (Markdown)', multiline: true, mono: true, value: '# Instructions\n1. Inspect files first.\n', required: true },
             ...(ws ? [{ key: 'scope', label: 'Saved For', value: 'workspace', options: [['workspace', 'This Project (.agents/skills)'], ['user', 'All My Projects (~/.agents/skills)']] }] : []),
@@ -340,7 +344,7 @@ export function createCustomizationsUi({
         $('#rea-refresh', el).onclick = async () => {
           const out = $('#rea-out', el); out.classList.remove('hidden'); out.textContent = 'Starting REA and reading its tools…';
           const r = await loadReaTools(true);
-          out.textContent = r?.found ? (r.error ? `REA ${r.version}: ${r.error}` : `REA ${r.version}: ${r.tools.length} tools ready.`) : 'REA isn’t installed on this computer.';
+          out.textContent = r?.found ? (r.error ? T('REA {0}: {1}', r.version, r.error) : `REA ${r.version}: ${r.tools.length} tools ready.`) : 'REA isn’t installed on this PC.';
         };
       }
       if (tab === 'mcp') {
@@ -375,7 +379,8 @@ export function createCustomizationsUi({
           if (command && (astIsDownload(command) || DOWNLOAD_RE.test(command)) && !(await confirmDialog('Download first?', `Starting “${name}” runs ${command}, which may download it the first time. Connect now?`, 'Connect'))) { openCustomizationsModal('mcp'); return; }
           toast(`Starting ${name}…`);
           const r = await api('/api/mcp/connect', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ ok: false, error: e.message }));
-          toast(r.ok ? `${name}: ${(r.server.tools || []).length} tools ready` : `${name} didn’t start: ${r.error}${r.hint ? ` ${r.hint}` : ''}`);
+          const why = r.ok ? '' : T('{0} didn’t start: {1}', name, r.error || '');
+          toast(r.ok ? `${name}: ${many((r.server.tools || []).length, '1 tool ready', '{0} tools ready')}` : MCP_NEEDS[r.needs] ? `${/[.!?…。！？]$/.test(why) ? why : `${why}.`} ${T(MCP_NEEDS[r.needs])}` : why);
           await loadMcpTools(ws, { wait: 1000 });
           openCustomizationsModal('mcp');
         };

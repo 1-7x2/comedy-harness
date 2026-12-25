@@ -23,7 +23,7 @@ Local Ollama models, other model servers on this PC, 36 cloud providers, prices,
 
 ## Model providers
 
-Pick a provider in **Settings → Models & Keys**, paste its key, and its models appear in the model picker. Keys are stored only in this computer's `settings.json`, added by the local server (the page never sees them), and sent only to that provider. On Windows they are **encrypted at rest** with your Windows account (DPAPI, `lib/secrets.js`): API keys, web search keys, and the tokens in MCP servers' environment and headers. Only your Windows account on this PC can read them back, so a copied `settings.json` holds no usable keys (on another PC or account they count as missing: paste them again). Keys saved before are encrypted on the next start.
+Pick a provider in **Settings → Models & Keys**, paste its key, and its models appear in the model picker. Keys are stored only in this PC's `settings.json`, added by the local server (the page never sees them), and sent only to that provider. On Windows they are **encrypted at rest** with your Windows account (DPAPI, `lib/secrets.js`): API keys, web search keys, and the tokens in MCP servers' environment and headers. Only your Windows account on this PC can read them back, so a copied `settings.json` holds no usable keys (on another PC or account they count as missing: paste them again). Keys saved before are encrypted on the next start.
 
 | API style | Providers |
 |---|---|

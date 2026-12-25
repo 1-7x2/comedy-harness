@@ -120,7 +120,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   const k = Math.min(1, MAX_SIDE / Math.max(W0, H0));
   const W = Math.max(1, Math.round(W0 * k)); const H = Math.max(1, Math.round(H0 * k));
   const el = document.createElement('div');
-  el.id = 'img-viewer'; if (turned) el.className = 'turned'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Picture: ${name}`);
+  el.id = 'img-viewer'; if (turned) el.className = 'turned'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', name === 'Picture' ? name : `Picture: ${name}`);
   el.innerHTML = `<div class="iv-top"><span class="iv-cap" title="${esc(name)}">${esc(name)}<small>${W0} × ${H0}</small></span>
       <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark Up the Picture">${ic('pencil')}</button>` : ''}${viewerActs.copy ? `<button class="iv-btn iv-pic" data-do="copypic" title="Copy Picture">${ic('copy')}</button>` : ''}${viewerActs.save ? `<button class="iv-btn iv-pic" data-do="savepic" title="Save Picture">${ic('download')}</button>` : ''}${viewerActs.link && /^https?:\/\//i.test(source?.url || '') ? `<button class="iv-btn iv-pic" data-do="link" title="Copy Link Address">${ic('link')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
     ${many ? `<button class="iv-btn iv-turn prev" data-do="prev" title="Previous Picture (←)">${ic('arrow-left')}</button><button class="iv-btn iv-turn next" data-do="next" title="Next Picture (→)">${ic('arrow-right')}</button><span class="iv-count notranslate">${place + 1} / ${list.length}</span>` : ''}

@@ -163,7 +163,7 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     if (w && process.platform === 'win32') w.setOverlayIcon(n ? dot : null, n ? waiting(n) : '');
     if (w && n && !w.isFocused()) w.flashFrame(true);
     if (w && !n) w.flashFrame(false);
-    tray?.setToolTip(n ? `Comedy Harness — ${waiting(n)}` : 'Comedy Harness');
+    tray?.setToolTip(n ? `Comedy Harness · ${waiting(n)}` : 'Comedy Harness');
   };
 
   // ---- updates: a feed you set ({ "version": "1.2.0", "url": "https://…", "notes": "…" }); nothing else is fetched

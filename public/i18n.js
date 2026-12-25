@@ -75,8 +75,14 @@ function compile(key, out) {
     re += /\p{L}$/u.test(before) ? (last ? '(\\p{L}{0,4})' : '(\\p{L}{0,4}|[\\s\\S]*?)') : '([\\s\\S]*?)';
   }
   re += '$';
-  return { key: key.replace(/:t\}/g, '}'), re: new RegExp(re, 'u'), out, lits, groups, weight: lits.join('').length };
+  const own = lits.join('');
+  return { key: key.replace(/:t\}/g, '}'), re: new RegExp(re, 'u'), out, lits, groups, weight: own.length, count: /^\{0\} (?:(?:\p{Ll}+ )?\p{Ll}+s|in|out|left|done|failed|failing|passing|pending|skipped|selected|unresolved)$/u.test(key), loose: (own.match(/\p{L}/gu) || []).length <= 6 && !/[:“(#`]/.test(own) };
 }
+// "{0} of {1}" and "Use {0}" fit almost any English sentence ("A set of tools for…", from a plugin): with a whole sentence in its
+// slots such a pattern is not meant, and half of it would be translated. A path or a file name counts as one word.
+const wordsIn = (s) => (/[\\/]|\.\p{L}\w{0,5}$/u.test(s.trim()) ? 1 : (s.match(/\p{L}[\p{L}’'-]*/gu) || []).length);
+// "{0} notes" counts something, so "Release notes" is not meant.
+const tooLoose = (p, m) => (p.count && !/\p{N}/u.test(m[1])) || (p.loose && p.groups.reduce((n, g, i) => n + (g.ui ? 0 : wordsIn(m[i + 1] || '')), 0) >= 8);
 function makeTable(strings) {
   const dict = new Map();
   const pats = [];
@@ -97,11 +103,17 @@ export function addPack(c, strings) {
 export function usePack(c, strings) {
   if (strings) addPack(c, strings);
   code = c && LANG_MAP[c] && (c === 'en' || tables.has(c)) ? c : 'en';
-  cur = code === 'en' ? null : tables.get(code);
+  cur = code === 'en' ? null : tables.get(code); said = new Set(); saidBefore = new Set();
   setNumberLang(code); // the calculator reads and writes numbers this language's way
 }
 
-const fill = (s, args) => s.replace(/\{(\d+)\}/g, (all, i) => (args[i] === undefined ? all : String(args[i])));
+// (Japanese and Chinese put a space around a name in Latin letters: "files を". One in wide quotes has none: 「files」を.)
+const SLOT = /((?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]) )?\{(\d+)\}( (?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]))?/gu;
+const fill = (s, args) => s.replace(SLOT, (all, before = '', i, after = '') => {
+  if (args[i] === undefined) return all;
+  const v = String(args[i]).replace(/^\s+(?=[「『（【《])/, '');
+  return `${/^[「『（【《“]/.test(v) ? '' : before}${v}${/[」』）】》”]$/.test(v) ? '' : after}`;
+});
 
 // The translation of one piece of text (no surrounding spaces) in a table, or null.
 function lookup(tb, core, exactOnly = false) {
@@ -115,13 +127,13 @@ function lookup(tb, core, exactOnly = false) {
     for (const p of tb.pats) {
       if (!p.lits.every((l) => core.includes(l))) continue;
       const m = p.re.exec(core);
-      if (!m) continue;
+      if (!m || tooLoose(p, m)) continue;
       // A plain slot never spans pieces joined with " · " ("Excel · 1 sheet · 3 rows" is not "{0} rows"): the pieces are translated one by one instead.
-      if (!p.key.includes('·') && p.groups.some((g, i) => !g.ui && /\s·\s/.test(m[i + 1]))) continue;
+      if (!p.key.includes('·') && p.groups.some((g, i) => (g.ui ? /^·\s|\s·$/ : /(?:^|\s)·(?:\s|$)/).test(m[i + 1]))) continue; // ("Stopped · not set up" is not "Stopped {0}")
       const args = [];
       p.groups.forEach((g, i) => {
         const v = m[i + 1];
-        const known = g.ui ? lookupWords(tb, v.trim()) : null; // only a {n:t} slot: the app's own words
+        const known = g.ui && !(tb === cur && isSaid(v.trim())) ? lookupWords(tb, v.trim()) : null; // only a {n:t} slot: the app's own words
         args[g.n] = known === null || known === undefined ? v : v.replace(v.trim(), () => known);
       });
       hit = fill(p.out, args);
@@ -142,26 +154,43 @@ function lookupWords(tb, v) {
   }
   return lookup(tb, v);
 }
-function trIn(tb, text, exactOnly) {
+// A page shows two kinds of text: English that the code writes plainly, for the page translator below, and sentences the code
+// translated itself (t, tl, many). The second kind is left alone: read as English once more, a German "…, in" fits "{0} in"
+// (tokens in) and became "…, rein", and a Spanish "3 modelos" became "3 modeloos". So what was said last is remembered, and
+// where a sentence has a bold name in it, its pieces, as the page holds them.
+let said = new Set(); let saidBefore = new Set();
+const isSaid = (text) => said.has(text) || saidBefore.has(text);
+const PLAIN = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': '\'' };
+function say(out) {
+  if (said.size > 8000) { saidBefore = said; said = new Set(); }
+  said.add(out.trim());
+  if (/<[a-z/]/i.test(out)) for (const p of out.split(/<[^>]*>/)) if (p.trim()) said.add(p.trim().replace(/&(?:amp|lt|gt|quot|#39);/g, (x) => PLAIN[x]));
+  return out;
+}
+function trIn(tb, text, exactOnly, page = false) {
   if (!tb || !text) return text;
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
-  if (!m[2] || !/\p{L}/u.test(m[2])) return text;
-  const core = m[2].replace(/[ \t]{2,}/g, ' '); // "Search Chats  ·  Ctrl K" is written with wider gaps
+  if (!m[2] || !/\p{L}/u.test(m[2]) || (page && isSaid(m[2]))) return text;
+  const core = m[2].replace(/[ \t]{2,}/g, ' '); // "Search Chats  ·  Ctrl+K" is written with wider gaps
   // "· Warning: may contain traces of sarcasm." is that whole sentence, not "{0} of {1}".
   const after = /^·\s+/.exec(core); const whole = after && !tb.dict.has(core) ? tb.dict.get(core.slice(after[0].length)) : undefined;
-  let hit = whole !== undefined ? after[0] + whole : lookup(tb, core, exactOnly);
+  const mine = page && !tb.dict.has(core) && /(^|\s)·(\s|$)/.test(core) && core.split(/(?:^|\s)·(?:\s|$)/).some((p) => isSaid(p.trim())); // one of its pieces is done: the others are looked up one by one first
+  // Two lines that are a text each ("… answered HTTP 410: gone", then "Tried: …"): line by line, when every one is known.
+  const lines = !exactOnly && core.includes('\n') && !tb.dict.has(core) ? core.split('\n').map((l) => (/\p{L}/u.test(l) ? lookup(tb, l.trim()) : l)) : [null];
+  let hit = whole !== undefined ? after[0] + whole : mine ? null : lines.every((l) => l !== null) ? lines.join('\n') : lookup(tb, core, exactOnly);
   // Pieces joined with " · " ("· Your conversations travel by file…", "Ollama · 8 models"): each piece on its own.
   if (hit === null && !exactOnly && /(^|\s)·(\s|$)/.test(core)) {
     const parts = core.split(/((?:^|\s)·(?:\s|$))/);
-    let any = false;
+    let any = false; let unknown = false;
     const out = parts.map((p, i) => {
-      if (i % 2 || !p.trim()) return p;
+      if (i % 2 || !p.trim() || (page && isSaid(p.trim()))) return p;
       const one = lookup(tb, p.trim()) ?? lookup(tb, `· ${p.trim()}`)?.replace(/^·\s*/, '') ?? null;
-      if (one === null) return p;
+      if (one === null) { unknown = unknown || /\p{L}/u.test(p); return p; }
       any = true;
       return p.replace(p.trim(), () => one);
     });
     if (any) hit = out.join('');
+    if (mine && unknown) hit = lookup(tb, core) ?? hit; // "Arbeitet… · Esc to stop" is "{0} · Esc to stop"
   }
   return hit === null ? text : m[1] + hit + m[3];
 }
@@ -171,17 +200,21 @@ export const useMacKeys = (on = true) => { macOn = !!on; };
 const busy = () => !!cur || macOn; // is there anything to change on the page?
 const shown = (text) => (macOn && text ? macKeys(text) : text);
 // Translates a UI string into the app's language, keeping the spaces around it. Unknown text comes back as it was.
-export const tr = (text, exactOnly = false) => shown(trIn(cur, text, exactOnly));
+export function tr(text, exactOnly = false) { const out = trIn(cur, text, exactOnly, true); return out === text ? shown(text) : say(shown(out)); }
 // For text the code writes itself (a toast, a label): t('Moved “{0}” to {1}', a, b).
 export function t(en, ...args) {
-  const out = cur ? (cur.dict.get(en) ?? (/\{\d+\}/.test(en) ? cur.pats.find((p) => p.key === en)?.out : null) ?? en) : en;
-  return fill(shown(out), args);
+  const p = cur && /\{\d+\}/.test(en) ? cur.pats.find((x) => x.key === en) : null; const own = cur ? cur.dict.get(en) ?? p?.out : null;
+  // A {0:t} slot: "Couldn’t get the plugin: {0:t}" says the server's reason in this language too, when it is a known text.
+  for (const g of p?.groups || []) { const v = args[g.n]; if (g.ui && typeof v === 'string' && v.trim() && !isSaid(v.trim())) args[g.n] = lookupWords(cur, v.trim()) ?? v; }
+  const out = fill(shown(own ?? en), args);
+  return own ? say(out) : out;
 }
 // A word the code keeps in small letters ("running", "built-in", "tools"), shown by itself on a badge or as a state: it is a
 // label there, so it gets a capital (public/textcase.js).
-export const tl = (en, ...args) => fill(titleCase(t(en), code), args);
+export function tl(en, ...args) { const own = t(en); const out = fill(titleCase(own, code), args); return cur && (own !== en || cur.dict.has(en)) ? say(out) : out; }
 // A reply the harness writes into the chat, in language c (loaded with ensureLang first): each paragraph is looked
-// up whole ("You rolled **4** on 1d6." matches "You rolled **{0}** on {1}{2}.{3}"); unknown ones stay as written.
+// up whole ("3 notes match" matches "{0} notes match"); unknown ones stay as written. What a card answers doesn't need it:
+// its sentences are written in the chat's language from the start (tIn() below, studioReply and noteReply).
 export function localize(text, c) {
   const tb = c && c !== 'en' ? tables.get(c) : null;
   if (!tb || !text) return text;
@@ -213,6 +246,13 @@ export function shortTime(n, unit) {
 export const num = (n, opts) => Number(n || 0).toLocaleString(code === 'en' ? 'en-US' : code, opts);
 // With so many digits after the point: 1.5 in English, 1,5 in German.
 export const dec = (n, digits = 1) => num(n, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+// A note in brackets behind something, as the language writes it: "Shop (fork)", "店（フォーク）", "가게(포크)".
+export const inBrackets = (text) => (/^(?:ja|zh)/.test(code) ? `（${text}）` : `${code === 'ko' ? '' : ' '}(${text})`);
+// Between the parts of a list that have commas of their own: "notes, weather; hooks".
+export const semicolon = () => ({ fr: ' ; ', ja: ' / ', 'zh-CN': '；' }[code] || '; ');
+// The unit of a size: French counts octets (Ko, Mo, Go), Russian writes its own letters. The texts say it the same way.
+const BYTE_UNITS = { fr: { B: 'o', KB: 'Ko', MB: 'Mo', GB: 'Go', TB: 'To', GiB: 'Gio' }, ru: { B: 'Б', KB: 'КБ', MB: 'МБ', GB: 'ГБ', TB: 'ТБ', GiB: 'ГиБ' } };
+export const byteUnit = (unit) => BYTE_UNITS[code]?.[unit] || unit;
 // What dates and times are written in (English: the PC's own style, 24 hours or AM and PM).
 export const dateLocale = () => (code === 'en' ? [] : code);
 // The right words for one and for more: many(1, '1 file', '{0} files') is "1 file", not "1 files".
@@ -247,20 +287,21 @@ const SKIP = ['title', 'script', 'style', 'textarea', 'pre', 'code', 'kbd', 'sam
   '.made-path', '.nh-path', '.nh-snip', '.note-tags', '.note-links', '.calc-expr', '.calc-res', '.attach-chip .name', '.live-out', '[data-vault-fill]'].join(', ');
 // Only whole known labels ("New Chat", "Untitled", "helper agent"): these also show names people and tools chose.
 const ATTRS = ['title', 'placeholder', 'data-tip', 'aria-label', 'data-t', 'alt'];
-const SRC = new WeakMap(); // Text node -> [english, shown]
-const ASRC = new WeakMap(); // Element -> { attr: [english, shown] }
+const SRC = new WeakMap(); // Text node -> [english, shown, the language's table]
+const ASRC = new WeakMap(); // Element -> { attr: [english, shown, table] }
 
 // For finding text the dictionaries miss: localStorage['ch-i18n-missing'] = '1', then window.i18nMissing lists it.
 let MISSING = null;
 try { if (typeof window !== 'undefined' && globalThis.localStorage?.getItem('ch-i18n-missing') === '1') MISSING = globalThis.i18nMissing = new Set(); } catch { /* no storage */ }
 function textNode(n) {
   const was = SRC.get(n);
+  if (was && n.data === was[1] && was[2] === cur) return; // (done before)
   const src = was && n.data === was[1] ? was[0] : n.data;
   if (!/\p{L}/u.test(src)) return;
-  const out = tr(src);
-  if (MISSING && out === src) MISSING.add(src.trim());
-  if (out === src && !was) return;
-  SRC.set(n, [src, out]);
+  const own = cur && isSaid(src.trim()); const out = own ? src : tr(src);
+  if (MISSING && out === src && !own) MISSING.add(src.trim());
+  if (out === src && !was && !own) return;
+  SRC.set(n, [src, out, cur]);
   if (n.data !== out) n.data = out;
 }
 function attrsOf(el) {
@@ -270,12 +311,13 @@ function attrsOf(el) {
     const v = el.getAttribute(a);
     const map = ASRC.get(el);
     const was = map?.[a];
+    if (was && v === was[1] && was[2] === cur) continue;
     const src = was && v === was[1] ? was[0] : v;
-    const out = tr(src);
-    if (MISSING && out === src && /\p{L}{2}/u.test(src)) MISSING.add(`[${a}] ${src}`);
-    if (out === src && !was) continue;
+    const own = cur && isSaid(src.trim()); const out = own ? src : tr(src);
+    if (MISSING && out === src && !own && /\p{L}{2}/u.test(src)) MISSING.add(`[${a}] ${src}`);
+    if (out === src && !was && !own) continue;
     const m = map || {};
-    m[a] = [src, out];
+    m[a] = [src, out, cur];
     if (!map) ASRC.set(el, m);
     if (v !== out) el.setAttribute(a, out);
   }

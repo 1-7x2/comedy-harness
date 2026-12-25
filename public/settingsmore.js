@@ -5,7 +5,7 @@
 //   Trusted folders    folders whose project files (hooks, MCP servers, extensions) may run (lib/trust.js: GET/POST /api/trust)
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, back, fmtBytes, fmtDate }
 
-import { many } from './i18n.js';
+import { many, byteUnit } from './i18n.js';
 import { moreList } from './morelist.js';
 const isLoopback = (h) => /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i.test(String(h || '').trim());
 
@@ -15,7 +15,7 @@ export async function openStorageModal(ctx) {
   const st = ctx.getSettings();
   let info;
   try { info = await api('/api/storage'); } catch (e) { toast(e.message, true); return; }
-  const size = (b) => ctx.fmtBytes(b) || '0 B';
+  const size = (b) => ctx.fmtBytes(b) || `0 ${byteUnit('B')}`;
   const files = (n) => many(Number(n) || 0, '1 file', '{0} files');
   const CATS = [
     ['outputs', 'Command Outputs'], ['tasks', 'Background Tasks'], ['checkpoints', 'Checkpoints'], ['snapshots', 'Snapshots'], ['screenshots', 'Screenshots'], ['savedScreenshots', 'Screenshots in Documents'],

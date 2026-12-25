@@ -43,13 +43,13 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 **桌面应用：** 从“开始”菜单或桌面（Windows）、“应用程序”（macOS）或应用列表（Linux）打开 **Comedy Harness**。便携版 zip 不需要安装：解压到任何地方或 U 盘，然后打开其中的 `Comedy Harness.exe`。
 
-**浏览器版：** 在终端中输入 `comedy serve`，然后打开 http://127.0.0.1:7777。它与应用使用同样的聊天和设置。
+**浏览器版：** 在终端中输入 `comedy serve`，然后打开 http://127.0.0.1:7777。它与应用使用同样的聊天和设置。如果 Windows 占着这个端口，它会使用空闲端口，并在终端中显示地址。
 
 **终端 CLI（内置）：** 点击侧边栏底部的 `>_` 按钮或输入 `/cli`，即可在单独的窗口中打开它，它和应用使用同样的聊天与设置。在终端里：`comedy` 打开交互式聊天，也可以运行任意 CLI 命令，例如 `comedy run "prompt"`、`projects`、`skills`、`fetch <url>`、`rea <file>`、`serve`、`--help`。
 
 **提示中的链接：** 把链接和问题一起粘贴（`https://site.org What is this?`），代理会先打开链接，再根据页面内容回答，任何模型都适用。你输入的链接一旦确认指向真实存在的网站，就会和回答里的链接一样变成红色。
 
-**更新：** 当 GitHub 上有比您的副本更新的发布版本，而且它的每项检查都通过时，专注模式左侧会出现 **更新** 按钮（CLI 的横幅也会显示 `Update Now (run 'comedy upgrade' to update version)`）。`main` 分支上尚未发布的更改不会显示任何内容。
+**更新：** 当 GitHub 上有比你的副本更新的发布版本，而且它的每项检查都通过时，专注模式左侧会出现 **更新** 按钮（CLI 的横幅也会显示 `Update Now (run 'comedy upgrade' to update version)`）。`main` 分支上尚未发布的更改不会显示任何内容。
 
 **更新之后**，Comedy Harness 会在 Windows、macOS 和 Linux 上自动重新打开。在应用重新打开之前，会有一个小窗口显示正在做什么。如果更新失败，会打开你原来的版本。已安装的版本会下载新版本、校验、替换并重新打开；如果它无法写入自己的位置（系统软件包、AppImage），或者所在文件夹里还有其他文件，会告诉你文件在哪里。
 
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 Windows 安装程序、从磁盘映像打开的 macOS 应用，以及 Linux 压缩包里的 **Comedy Harness Setup**（或其中的 `install.sh`），都会打开同一个安装窗口（`electron/setupmode.js`、`lib/setup/`）。它先询问语言和安装文件夹，然后显示一个清单：**Ollama**、**Obsidian**、**Git** 和 **GitHub CLI**。每一项都来自其制作者的官方发布，并在运行前与 GitHub 列出的 SHA-256 核对（在 Windows 上还会核对发布者的签名）；电脑上已有的会标明。Comedy Harness 自己的工具也总会一起装进它的数据文件夹，以后不会缺东西：电脑上没有足够新的 Node.js 时会装 Node.js，还有 CodeGraph、RTK，以及语言服务器和格式化工具。REA 不在其中：应用第一次启动时会自己安装 REA。
 
-接着是指南：Ollama（启动、下载模型、在终端里和它对话）、Obsidian（库、文件夹、笔记、Markdown）和 GitHub（账户、`gh auth login`、`gh auth setup-git`、你的名字和邮箱），分别给出 Windows、macOS 和 Linux 的步骤。**设置 → 通用 → 设置指南…** 会在应用内打开另一份指南：如何在 Comedy Harness 中使用 Ollama、Obsidian 和 GitHub（该点哪里，以及可以直接放进消息框试试的问题），对于电脑上还没有的程序还有 **安装** 按钮。没有经过安装程序的副本（便携 zip、`.deb`）会在第一次启动时显示这份指南。安装程序还可以把 `comedy` 和 `gh` 命令加入终端，安装好的应用会在数据文件夹里保留一份普通的代码副本，所以没有源代码文件夹时终端 CLI 和 IDE 连接也能用。
+接着是指南：Ollama（启动、下载模型、在终端里和它对话）、Obsidian（库、文件夹、笔记、Markdown）和 GitHub（账号、`gh auth login`、`gh auth setup-git`、你的名字和邮箱），分别给出 Windows、macOS 和 Linux 的步骤。**设置 → 通用 → 设置指南…** 会在应用内打开另一份指南：如何在 Comedy Harness 中使用 Ollama、Obsidian 和 GitHub（该点哪里，以及可以直接放进消息框试试的问题），对于电脑上还没有的程序还有 **安装** 按钮。没有经过安装程序的副本（便携 zip、`.deb`）会在第一次启动时显示这份指南。安装程序还可以把 `comedy` 和 `gh` 命令加入终端，安装好的应用会在数据文件夹里保留一份普通的代码副本，所以没有源代码文件夹时终端 CLI 和 IDE 连接也能用。
 
 **卸载**（“已安装的应用”，或 **设置 → 通用 → 卸载 Comedy Harness…**）会打开卸载窗口。它会移除 Comedy Harness 放到电脑上的一切：应用文件夹、安装它用的安装文件、它下载的程序、缓存、快捷方式和“已安装的应用”条目、开机启动、`comedy://` 链接、它在 IDE 和浏览器中的连接，以及 `comedy` 命令。删除后无法找回的内容会保留，除非你取消勾选：你的聊天、设置和密钥、AI 为你做的文件、`~/.comedy` 里你自己的技能和规则，以及 Git 工作树副本中未完成的工作。安装程序安装的程序（Ollama 及其模型、Obsidian、Git）只有在你勾选时才会删除；你的 Obsidian 库和项目永远不会被动。应用自己的文件夹会在窗口关闭后片刻删除。静默卸载会保留所有无法找回的内容：`"<dir>\Comedy Harness.exe" --uninstall --silent`（较早的安装还有 `"<dir>\uninstall.cmd" /S`）。
 

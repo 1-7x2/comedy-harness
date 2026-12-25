@@ -1,6 +1,6 @@
 // What is added to a message besides text, moved out of public/app.js: whole folders, the chips above the message box, and
 // what the model can't use of it. Reading the files themselves is addFiles in public/app.js.
-import { t as T, tr as trUi, num, many } from '/i18n.js';
+import { t as T, tr as trUi, num, dec, many, inBrackets } from '/i18n.js';
 import { cutNote } from '/cuttext.js';
 import { VISION_TEXT, visionOn } from '/plugins/vision.js';
 import { numberedFrames } from '/plugins/videoframes.js';
@@ -55,7 +55,7 @@ export function createAttachments({
       Object.assign(a, { text: r.text, files: r.files, skipped: r.skipped, loading: false });
     } catch (e) {
       if (list.includes(a)) list.splice(list.indexOf(a), 1);
-      toast(`Couldn’t add ${a.name}: ${e.message}`, true);
+      toast(T('Couldn’t add {0}: {1}', a.name, e.message), true);
     }
     if (list === state.attachments) renderAttachments();
   }
@@ -108,13 +108,13 @@ export function createAttachments({
     keepDraft(); // whatever added or removed an attachment, the chat's draft follows
   }
   // A sound's length and loudness, as measured (the hearing plugin): " · 3:12 · -9.1 LUFS".
-  const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtClock(mediaLen(a.hearing.duration))}` : ''}${a.hearing.loud?.integrated != null ? ` · ${a.hearing.loud.integrated.toFixed(1)} LUFS` : ''}` : '');
+  const soundInfo = (a) => (a.hearing ? `${a.hearing.duration > 0 ? ` · ${fmtClock(mediaLen(a.hearing.duration))}` : ''}${a.hearing.loud?.integrated != null ? ` · ${dec(a.hearing.loud.integrated)} LUFS` : ''}` : '');
   // A video's frames, as the AI gets them (the video frames plugin): "62 frames".
   const framesInfo = (a) => (a.kind === 'video' && a.fps && a.frames?.length ? ` · ${many(numberedFrames(a).length, '1 frame', '{0} frames')}` : '');
   // What a text attachment says about itself: its size, or how much of it fits; and how many pages a scan has.
-  const textInfo = (a) => `${a.scan ? ` · ${esc(many(a.scan.pages, '1 scanned page', '{0} scanned pages'))}${a.scan.read < a.scan.pages ? ` (${esc(T('the first {0} are read', num(a.scan.read)))})` : ''}` : ''}${a.cut ? ` · <b class="cut-note">${esc(cutNote(a, T))}</b>` : ''}`;
+  const textInfo = (a) => `${a.scan ? ` · ${esc(many(a.scan.pages, '1 scanned page', '{0} scanned pages'))}${a.scan.read < a.scan.pages ? esc(inBrackets(T('the first {0} are read', num(a.scan.read)))) : ''}` : ''}${a.cut ? ` · <b class="cut-note">${esc(cutNote(a, T))}</b>` : ''}`;
   function attachChipInner(a, no = 0) {
-    const info = a.loading ? (a.progress === 'sound' ? ` (${T('measuring the sound…')})` : a.progress ? ` (${T('reading frames {0} of {1}…', a.progress[0], a.progress[1])})` : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? textInfo(a) || ` · ${(a.text.length / 1000).toFixed(1)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
+    const info = a.loading ? (a.progress === 'sound' ? inBrackets(T('measuring the sound…')) : a.progress ? inBrackets(T('reading frames {0} of {1}…', a.progress[0], a.progress[1])) : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? textInfo(a) || ` · ${dec(a.text.length / 1000)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
     return `
     ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
     ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>

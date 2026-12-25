@@ -492,7 +492,7 @@ export async function runCreateAppServer({
           res.writeHead(400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
           res.end(renderResultHtml({
             ok: false,
-            title: t('This setup isn’t open any more'),
+            title: t('This setup isn’t open anymore'),
             message: t('GitHub came back for a setup this PC isn’t waiting for. Start the setup again.'),
             lang: pageLang,
           }));

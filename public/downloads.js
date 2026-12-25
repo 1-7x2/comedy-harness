@@ -5,7 +5,7 @@
 //
 // While something runs, the page waits on the server for the next change (a long poll); with nothing running it asks
 // every few seconds instead, so the bar doesn't hold one of the browser's few connections to the server all the time.
-import { t as T, dec } from '/i18n.js';
+import { t as T, tr, dec, byteUnit } from '/i18n.js';
 
 // Every word here is on screen: each one is in scripts/i18n/en.txt and the nine other languages.
 const STEP = { download: 'Downloading', verify: 'Checking', unpack: 'Unpacking', install: 'Installing', build: 'Building', update: 'Updating' };
@@ -17,9 +17,9 @@ const IDLE_MS = 3000;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function size(n) {
   n = Number(n) || 0;
-  if (n >= 1024 ** 3) return `${dec(n / 1024 ** 3, 2)} GB`;
-  if (n >= 1024 ** 2) return `${dec(n / 1024 ** 2, n >= 100 * 1024 ** 2 ? 0 : 1)} MB`;
-  return `${Math.max(1, Math.round(n / 1024))} KB`;
+  if (n >= 1024 ** 3) return `${dec(n / 1024 ** 3, 2)} ${byteUnit('GB')}`;
+  if (n >= 1024 ** 2) return `${dec(n / 1024 ** 2, n >= 100 * 1024 ** 2 ? 0 : 1)} ${byteUnit('MB')}`;
+  return `${Math.max(1, Math.round(n / 1024))} ${byteUnit('KB')}`;
 }
 
 // What one row says: [what it is and where it's at, how much has come].
@@ -51,13 +51,13 @@ function rowHtml(e) {
   const running = e.state === 'running';
   const pct = running && e.step === 'download' && e.total > 0 ? Math.min(100, (e.received / e.total) * 100) : null;
   const stuck = e.state === 'failed' || e.state === 'interrupted';
-  const tip = e.state === 'interrupted' ? T('Comedy Harness closed or stopped responding before this finished. The log has the details.') : e.error || '';
+  const tip = e.state === 'interrupted' ? T('Comedy Harness closed or stopped responding before this finished. The log has the details.') : tr(e.error || '');
   return `<div class="dl-row ${esc(e.state)}" data-id="${esc(e.id)}"${tip ? ` title="${esc(tip)}"` : ''}>`
     + '<span class="dl-dot" aria-hidden="true"></span>'
     + `<span class="dl-name notranslate">${esc(e.name)}</span>`
     + `<span class="dl-what">${esc(what)}</span>`
     + (amount ? `<span class="dl-size">${esc(amount)}</span>` : '')
-    + (e.state === 'failed' && e.error ? `<span class="dl-err notranslate">${esc(e.error)}</span>` : '<span class="dl-grow"></span>')
+    + (e.state === 'failed' && e.error ? `<span class="dl-err notranslate">${esc(tr(e.error))}</span>` : '<span class="dl-grow"></span>')
     + (stuck ? `<button class="dl-btn" type="button" data-dl="log">${esc(T('View Log'))}</button>`
       + `<button class="icon-btn dl-x" type="button" data-dl="x" title="${esc(T('Hide'))}" aria-label="${esc(T('Hide'))}"><svg class="ic"><use href="#i-x"/></svg></button>` : '')
     + (running ? `<span class="dl-line${pct == null ? ' busy' : ''}" aria-hidden="true"><i${pct == null ? '' : ` style="width:${pct.toFixed(1)}%"`}></i></span>` : '')

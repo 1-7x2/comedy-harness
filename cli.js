@@ -8,6 +8,7 @@ import { AUTOMATION_READS, howOften, manageAutomations, scheduleOf } from './pub
 import { CORE, PICTURE_FILES, REMEMBER_PARAMS } from './public/coretools.js';
 import { OLD_TOOLS, heldBack } from './public/toolchoice.js';
 import { TOOL_HINTS, foundText, searchTools } from './public/findtool.js';
+import { TOOL_ABOUT } from './public/toolabout.js';
 import { mainAllowed } from './public/mainbranch.js';
 import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
 import { checkJson, jsonIn } from './public/jsonschema.js';
@@ -688,12 +689,12 @@ const cliModeTools = (mode, ws, { helper = false, rec = null } = {}) => {
     : usable;
 };
 const CLI_REA_NOTE = '[REA means Reverse Engineer Anything: the reverse-engineering toolkit built into Comedy Harness (its tools are rea_*, found with find_tool, and its guide is reverse-engineer-anything).]';
-function cliFindTool(query, allowed, lean = false, mode = '') {
+function cliFindTool(query, allowed, lean = false, mode = '', person = false) { // person: /tools prints it, so it speaks to whoever reads it there
   const q = String(query || '').trim();
   const has = (n) => allowed.some((t) => t.name === n); const held = cliHeld(allowed); const isLoaded = (n) => CLI_CORE.has(n) || cliActive.has(n);
   // With no words, or "all …": the whole list (public/toollist.js), or one group of it.
   const plugin = (name) => cliMcpServers.find((x) => x.name === name)?.plugin || '';
-  const items = allowed.map((t) => { const m = CLI_MCP.get(t.name); const x = CLI_EXT_TOOLS.get(t.name); return { name: t.name, description: t.description, hint: TOOL_HINTS[t.name] || '', loaded: isLoaded(t.name), source: t.name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: plugin(m.server) } : x ? { kind: 'extension', name: x.extension } : undefined }; });
+  const items = allowed.map((t) => { const m = CLI_MCP.get(t.name); const x = CLI_EXT_TOOLS.get(t.name); return { name: t.name, description: t.description, hint: (person && TOOL_ABOUT[t.name]) || TOOL_HINTS[t.name] || '', loaded: isLoaded(t.name), source: t.name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: plugin(m.server) } : x ? { kind: 'extension', name: x.extension } : undefined }; });
   const listed = items.filter((t) => !held.has(t.name)); const ask = listAsked(q);
   if (ask !== null) {
     const off = ask ? [] : CLI_TOOL_DEFS.filter((t) => !has(t.name) && !OLD_TOOLS.includes(t.name) && !t.name.startsWith('rea_') && !CLI_MCP.has(t.name) && !CLI_EXT_TOOLS.has(t.name)).map((t) => ({ name: t.name, why: t.name.startsWith('note_') && !cliHasVault(cliHookCtx.workspace) ? 'no Obsidian vault is connected' : ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name) && !cliWebOn() ? 'web search is off in Settings' : t.name === 'user_browser' && !srv.settings.userBrowser && !bridgeInfo({ data: srv.DATA }).setup ? 'your browser is not set up (comedy browser setup)' : 'not in this mode' }));
@@ -3312,7 +3313,7 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     // exist (the app lists them in modeNotes, public/app.js).
     const helpers = !CLI_PROFILE && agent && (!cm || modeAllowsTool(cm, 'delegate_task')) ? srv.agentsFor(workspace) : [];
     const helpersLine = helpers.length ? `Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.` : '';
-    const memText = cliMem.prompt(text, { ws: workspace, mode, lean, tools: cliModeTools(mode, workspace, { rec }).map((t) => t.name).filter((n) => !cliReact || (n === 'project_memory' && cliMem.hasNotes(workspace))) }).join('\n\n');
+    const memText = cliMem.prompt(text, { ws: workspace, mode, lean, small: local, tools: cliModeTools(mode, workspace, { rec }).map((t) => t.name).filter((n) => !cliReact || (n === 'project_memory' && cliMem.hasNotes(workspace))) }).join('\n\n');
     const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
     const rulesText = instr.content ? `Project & Customizations instructions (${instr.name}):\n${instr.content}` : '';
     const custom = !CLI_PROFILE && srv.settings.instructions?.trim() ? `The user's custom instructions:\n${srv.settings.instructions.trim()}` : '';
@@ -3603,6 +3604,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
     return msg;
   };
+  const howMany = (list, word) => `${list.length} ${word}${list.length === 1 ? '' : 's'}`; // "1 tool", "2 tools"
   // Reload everything a running chat reads: the server's extensions, skills and rules (cust), REA and MCP servers.
   // /reload (one-shot and the turn loop) and /reload-skills both use this, so neither can miss what the other refreshes.
   const reloadEverything = async ({ ide = false } = {}) => {
@@ -3633,7 +3635,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       if (cm) {
         if (cm[1] === 'reload') {
           const r = await reloadEverything();
-          const msg = `Reloaded (gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} tool(s), ${r.extensions.commands.length} command(s).`;
+          const msg = `Reloaded (gen ${r.generation}): ${howMany(r.extensions.extensions.filter((x) => x.loaded), 'extension')}, ${howMany(r.extensions.tools, 'tool')}, ${howMany(r.extensions.commands, 'command')}`;
           console.log(msg);
           emit({ type: 'assistant', text: msg });
           messages.push({ role: 'assistant', content: msg });
@@ -4970,7 +4972,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(list.map((p) => `  - ${p.name}: ${p.path}`).join('\n'));
         }
         case '/tools': { // the list the AI gets from find_tool (public/toollist.js): everything, or the ones with these words
-          const list = cliFindTool(arg ? `all ${arg}` : '', cliModeTools(mode, workspace, { rec }));
+          const list = cliFindTool(arg ? `all ${arg}` : '', cliModeTools(mode, workspace, { rec }), false, '', true);
           const text = String(list || '').replace(/(?:,| \()?\(all of them: find_tool with "all ([^"]+)"[^)]*\)/g, (_, g) => `(all of them: /tools ${g})`).replace(/ Call any of them by name: one that is not marked \(ready\) loads by itself\./, ' The ones marked (ready) go with every message; the others load when the AI needs them.').replace(/^You have /, 'The AI has ');
           return say(text, text);
         }
@@ -4986,7 +4988,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           try {
             const r = await reloadEverything({ ide: isIde });
             emit({ type: 'system', subtype: 'reloaded', generation: r.generation });
-            const summary = `(gen ${r.generation}): ${r.extensions.extensions.filter((x) => x.loaded).length} extension(s), ${r.extensions.tools.length} ext tool(s), ${r.extensions.commands.length} ext command(s), ${r.customizations.skills.length} skill(s), ${r.customizations.rules.length} rule(s).`;
+            const summary = `(gen ${r.generation}): ${howMany(r.extensions.extensions.filter((x) => x.loaded), 'extension')}, ${howMany(r.extensions.tools, 'extension tool')}, ${howMany(r.extensions.commands, 'extension command')}, ${howMany(r.customizations.skills, 'skill')}, ${howMany(r.customizations.rules, 'rule')}`;
             return say(`Reloaded ${summary}`, `${C.ok}Reloaded${C.reset} ${summary}`);
           } catch (e) { return sayErr(`Reload failed: ${e.message}`); }
         }
@@ -5232,7 +5234,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       }
       if (!cmdRes?.handled) {
         try {
-          await doTurn(text || 'Look at the attached image(s).', askFn);
+          await doTurn(text || `Look at the attached image${cliPendingAttachments.length === 1 ? '' : 's'}.`, askFn);
           while (cliUnread.length) await doTurn(cliUnread.splice(0).join('\n\n'), askFn); // sent too late for that turn: answered before this one counts as done
         } catch (e) { failures++; turnErr = e.message; emit({ type: 'system', subtype: 'error', error: e.message }); }
       }
@@ -5547,7 +5549,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   cliLoopsApi = {
     start(chatId, intervalStr, prompt, maxRuns = 20) {
       const ms = parseLoopInterval(intervalStr);
-      if (!ms) throw new Error(`Invalid interval "${intervalStr}". Use formats like 30s, 5m, 15m, or 1h.`);
+      if (!ms) throw new Error(`“${intervalStr}” isn’t an interval. Write one like 30s, 5m, 15m or 1h.`);
       const id = `loop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const max = Math.min(Math.max(Number(maxRuns) || 20, 1), 200);
       const waitMs = loopTickOverrideMs ? Math.min(ms, loopTickOverrideMs) : ms;

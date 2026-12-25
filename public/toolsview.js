@@ -2,10 +2,11 @@
 // server, each plugin and extension), ready or loaded when needed, and the ones it can't use here with the reason. The
 // list is the one the AI itself gets from find_tool (public/toollist.js), so the two never disagree. /tools opens it.
 import { TOOL_GROUPS, groupOf } from './toollist.js';
+import { TOOL_ABOUT } from './toolabout.js';
 import { fold } from './chatsearch.js';
 
 // The groups of built-in tools as headings (toollist.js has them as the model reads them).
-export const GROUP_TITLES = { files: 'Files', code: 'Commands and Code', web: 'Web and Browser', github: 'GitHub and Other Code Hosts', media: 'Pictures, Sound, Video and Office Files', notes: 'Notes, Memory and Earlier Chats', computer: 'This Computer', plan: 'Planning, Helpers and Timing', fun: 'Sums and Games', tools: 'Tools and Guides', other: 'Other' };
+export const GROUP_TITLES = { files: 'Files', code: 'Commands and Code', web: 'Web and Browser', github: 'GitHub and Other Code Hosts', media: 'Pictures, Sound, Video and Office Files', notes: 'Notes, Memory and Earlier Chats', computer: 'This PC', plan: 'Planning, Helpers and Timing', fun: 'Sums and Games', tools: 'Tools and Guides', other: 'Other' };
 // Why a tool isn't here, as the screen says it (the list's own words are written for the model: toolsOff in app.js).
 const WHY = {
   'web search is off in Settings': 'web search is off in Settings', 'your browser is not set up in Settings': 'your browser isn’t set up in Settings yet', 'it needs a project folder': 'needs a project folder',
@@ -37,20 +38,25 @@ export function toolSources({ items = [], off = [], servers = [], about = {} } =
     .map((s) => ({ ...s, parts: [...s.parts].sort((a, b) => groups.indexOf(a[0]) - groups.indexOf(b[0])).map(([key, tools]) => ({ key, title: key ? GROUP_TITLES[key] || GROUP_TITLES.other : '', tools: tools.sort((a, b) => !!a.why - !!b.why || a.name.localeCompare(b.name)) })) }));
 }
 export const toolTotal = (sources) => sources.reduce((n, s) => n + s.total, 0);
-// Every word in the tool's name or what it does. Nothing typed: everything.
-export function searchTools(sources, query) {
+// What a row says about a tool. Ours: one sentence for the person who reads it (toolabout.js), in their language. The others
+// come in their makers' words; only a small first letter gets its capital, so the list reads as one (npm and git keep theirs).
+const ours = (s, t) => (s.kind === 'built-in' && TOOL_ABOUT[t.name]) || '';
+const theirs = (text) => (/^[a-z]+(?:[\s,:;]|$)/.test(text) && !/^(?:npm|npx|pnpm|git|gh|pip|curl|ffmpeg)\b/.test(text) ? `${text[0].toUpperCase()}${text.slice(1)}` : text);
+// Every word in the tool's name or what it does. Nothing typed: everything. T: the page's words are looked through too.
+export function searchTools(sources, query, T = (x) => x) {
   const words = fold(query).split(/\s+/).filter(Boolean); if (!words.length) return sources;
-  return sources.map((s) => ({ ...s, parts: s.parts.map((p) => ({ ...p, tools: p.tools.filter((t) => { const all = fold(`${t.name} ${t.name.replace(/_/g, ' ')} ${t.about} ${t.full}`); return words.every((w) => all.includes(w)); }) })).filter((p) => p.tools.length) })).filter((s) => s.parts.length);
+  return sources.map((s) => ({ ...s, parts: s.parts.map((p) => ({ ...p, tools: p.tools.filter((t) => { const own = ours(s, t); const all = fold(`${t.name} ${t.name.replace(/_/g, ' ')} ${own && `${own} ${T(own)}`} ${t.about} ${t.full}`); return words.every((w) => all.includes(w)); }) })).filter((p) => p.tools.length) })).filter((s) => s.parts.length);
 }
 
 const SOURCE_NAME = { 'built-in': 'Built-In', rea: 'REA' };
 export function toolsHtml(sources, { esc, T, Tl, many, moreList, open = new Set(), query = '' }) {
-  const row = (t) => `<div class="tv-row${t.why ? ' off' : ''}"><code class="notranslate">${esc(t.name)}</code><span class="cust-badge${t.ready ? ' on' : ''}">${esc(t.why ? Tl('not here') : t.ready ? Tl('ready') : Tl('loads when needed'))}</span>${t.why ? `<span class="tv-why">${esc(whyText(t.why, T))}</span>` : ''}<p class="notranslate" title="${esc(t.full.slice(0, 600))}" data-keep="title">${esc(t.about)}</p></div>`;
-  const found = searchTools(sources, query);
+  const read = (t) => (t.full ? T('What the AI reads about it: {0}', t.full.length > 600 ? `${t.full.slice(0, 599).replace(/\s+\S*$/, '')}…` : t.full) : '');
+  const row = (t, own) => `<div class="tv-row${t.why ? ' off' : ''}"><code class="notranslate">${esc(t.name)}</code><span class="cust-badge${t.ready ? ' on' : ''}">${esc(t.why ? Tl('not here') : t.ready ? Tl('ready') : Tl('loads when needed'))}</span>${t.why ? `<span class="tv-why">${esc(whyText(t.why, T))}</span>` : ''}<p${own ? '' : ' class="notranslate"'} title="${esc(read(t))}" data-keep="title">${esc(own ? T(own) : theirs(t.about))}</p></div>`;
+  const found = searchTools(sources, query, T);
   if (!found.length) return `<div class="aux-empty">${esc(T('No matching tools'))}</div>`;
   return found.map((s) => {
     const name = SOURCE_NAME[s.kind] ? T(SOURCE_NAME[s.kind]) : s.name; const isOpen = !!query || open.has(s.id);
     const what = s.kind === 'mcp' ? (s.plugin ? T('MCP server, from the plugin {0}', s.plugin) : T('MCP server')) : s.kind === 'extension' ? T('Extension') : s.kind === 'rea' ? T('Reverse Engineer Anything: apps, binaries, packages and web pages') : T('Part of Comedy Harness');
-    return `<section class="tv-src${isOpen ? ' open' : ''}" data-tv="${esc(s.id)}"><button type="button" class="tv-head" data-tv-open="${esc(s.id)}" aria-expanded="${isOpen}"><svg class="ic tv-chev"><use href="#i-chev"/></svg><b${SOURCE_NAME[s.kind] ? '' : ' class="notranslate"'}>${esc(name)}</b><small>${esc(what)}</small><span class="tv-n">${s.down ? esc(T('not connected')) : esc(many(s.total, '1 tool', '{0} tools'))}</span></button>${isOpen ? `<div class="tv-body">${s.down ? `<p class="muted">${esc(T('This server isn’t running, so its tools can’t be listed. Connect it in Customizations, in the MCP tab.'))}</p>` : ''}${s.parts.map((p) => `${p.title ? `<div class="group-label">${esc(T(p.title))}</div>` : ''}${moreList(p.tools.map(row), p.key ? 60 : 40, `tv:${s.id}:${p.key}`)}`).join('')}</div>` : ''}</section>`;
+    return `<section class="tv-src${isOpen ? ' open' : ''}" data-tv="${esc(s.id)}"><button type="button" class="tv-head" data-tv-open="${esc(s.id)}" aria-expanded="${isOpen}"><svg class="ic tv-chev"><use href="#i-chev"/></svg><b${SOURCE_NAME[s.kind] ? '' : ' class="notranslate"'}>${esc(name)}</b><small>${esc(what)}</small><span class="tv-n">${s.down ? esc(T('not connected')) : esc(many(s.total, '1 tool', '{0} tools'))}</span></button>${isOpen ? `<div class="tv-body">${s.down ? `<p class="muted">${esc(T('This server isn’t running, so its tools can’t be listed. Connect it in Customizations, in the MCP tab.'))}</p>` : ''}${s.parts.map((p) => `${p.title ? `<div class="group-label">${esc(T(p.title))}</div>` : ''}${moreList(p.tools.map((t) => row(t, ours(s, t))), p.key ? 60 : 40, `tv:${s.id}:${p.key}`)}`).join('')}</div>` : ''}</section>`;
   }).join('');
 }
