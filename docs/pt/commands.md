@@ -136,7 +136,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Nota do Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palavra | o tema | ✓ | ✓ | ✓ |
 | `/vault` | Escolher seu cofre do Obsidian (Configurações → Obsidian) |  | ✓ | ✓ |  |
-| `/personalization` | Como a IA escreve para você e como chama você | Terminal: tone, nickname, pronouns, instructions… e o que definir | ✓ | ✓ |  |
+| `/about-me` | Como a IA escreve para você e como chama você | Terminal: tone, nickname, pronouns, instructions… e o que definir | ✓ | ✓ |  |
 | `/memory` | O que fica de uma conversa para a outra: /memory [summary\|chats\|project\|history], ou /memory add &lt;text&gt; | add, e o que lembrar | ✓ | ✓ |  |
 | `/learn` | Salvar lições ou uma habilidade desta conversa | o que olhar | ✓ | ✓ | ✓ |
 

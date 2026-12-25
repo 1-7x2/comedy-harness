@@ -136,7 +136,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian 노트: /note 주제, /note add "내용" to 노트, /note link A and B, /note search 단어 | 주제 | ✓ | ✓ | ✓ |
 | `/vault` | Obsidian 보관소 선택(설정 → Obsidian) |  | ✓ | ✓ |  |
-| `/personalization` | AI가 글을 쓰는 방식과 사용자를 부르는 이름 | 터미널: tone, nickname, pronouns, instructions…와 설정할 내용 | ✓ | ✓ |  |
+| `/about-me` | AI가 글을 쓰는 방식과 사용자를 부르는 이름 | 터미널: tone, nickname, pronouns, instructions…와 설정할 내용 | ✓ | ✓ |  |
 | `/memory` | 다음 채팅까지 남는 것: /memory [summary\|chats\|project\|history] 또는 /memory add &lt;text&gt; | add와 기억할 내용 | ✓ | ✓ |  |
 | `/learn` | 이 채팅에서 배운 점이나 스킬 저장 | 살펴볼 곳 | ✓ | ✓ | ✓ |
 

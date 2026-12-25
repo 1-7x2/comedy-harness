@@ -70,7 +70,7 @@ Tudo o que o Comedy Harness faz, num relance, e também como funcionam as conver
 - **Calor Humano**, **Entusiasmo**, **Emoji**, **Títulos e Listas** e **Respostas Visuais** aumentam ou diminuem uma coisa só.
 - **Instruções Personalizadas**, **Apelido**, **Pronomes**, **Ocupação** e **Mais Sobre Você**. Quando um modelo escreve sobre você, usa seu apelido e they/them, até você querer outra coisa: basta "me chame de Rafi" ou "my pronouns are she/her" em qualquer conversa.
 
-Faz parte do prompt de sistema de cada modelo (`public/personalization.js`), com um lembrete curto ao lado da sua mensagem mais recente, então uma conversa longa não desgasta isso e a compactação não tira nada. No terminal, `comedy personalization` e `/personalization` fazem o mesmo.
+Faz parte do prompt de sistema de cada modelo (`public/personalization.js`), com um lembrete curto ao lado da sua mensagem mais recente, então uma conversa longa não desgasta isso e a compactação não tira nada. No terminal, `comedy personalization` e `/about-me` fazem o mesmo.
 
 <a id="memory"></a>
 

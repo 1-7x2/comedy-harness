@@ -70,7 +70,7 @@ Todo lo que hace Comedy Harness, de un vistazo, y cómo funcionan los chats, los
 - **Calidez**, **Entusiasmo**, **Emoji**, **Títulos y Listas** y **Respuestas Visuales** suben o bajan una sola cosa.
 - **Instrucciones Personalizadas**, **Apodo**, **Pronombres**, **Ocupación** y **Más Sobre Ti**. Cuando un modelo escribe sobre ti, usa tu apodo y they/them, hasta que quieras otra cosa: basta con "llámame Rafi" o "my pronouns are she/her" en cualquier chat.
 
-Forma parte del prompt de sistema de cada modelo (`public/personalization.js`), con un breve recordatorio junto a tu mensaje más reciente, así que un chat largo no lo desgasta y compactar no quita nada. En la terminal, `comedy personalization` y `/personalization` hacen lo mismo.
+Forma parte del prompt de sistema de cada modelo (`public/personalization.js`), con un breve recordatorio junto a tu mensaje más reciente, así que un chat largo no lo desgasta y compactar no quita nada. En la terminal, `comedy personalization` y `/about-me` hacen lo mismo.
 
 <a id="memory"></a>
 

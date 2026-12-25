@@ -136,7 +136,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort | das Thema | ✓ | ✓ | ✓ |
 | `/vault` | Deinen Obsidian-Vault wählen (Einstellungen → Obsidian) |  | ✓ | ✓ |  |
-| `/personalization` | Wie die KI dir schreibt und wie sie dich nennt | Terminal: tone, nickname, pronouns, instructions… und was es werden soll | ✓ | ✓ |  |
+| `/about-me` | Wie die KI dir schreibt und wie sie dich nennt | Terminal: tone, nickname, pronouns, instructions… und was es werden soll | ✓ | ✓ |  |
 | `/memory` | Was von einem Chat zum nächsten bleibt: /memory [summary\|chats\|project\|history] oder /memory add &lt;text&gt; | add und was gemerkt werden soll | ✓ | ✓ |  |
 | `/learn` | Erkenntnisse oder eine Fähigkeit aus diesem Chat speichern | was angesehen werden soll | ✓ | ✓ | ✓ |
 

@@ -70,7 +70,7 @@ Everything Comedy Harness does, at a glance, plus how chats, drafts, documents a
 - **Warmth**, **Enthusiasm**, **Emoji**, **Headings and Lists** and **Visual Answers** turn one thing up or down.
 - **Custom Instructions**, **Nickname**, **Pronouns**, **Occupation** and **More About You**. When a model writes about you, it uses your nickname and they/them, until you want something else: "call me Rafi" or "my pronouns are she/her" in any chat is enough.
 
-It is part of every model’s system prompt (`public/personalization.js`), with a short reminder beside your newest message, so a long chat doesn’t wear it off and compacting takes nothing away. In the terminal, `comedy personalization` and `/personalization` do the same.
+It is part of every model’s system prompt (`public/personalization.js`), with a short reminder beside your newest message, so a long chat doesn’t wear it off and compacting takes nothing away. In the terminal, `comedy personalization` and `/about-me` do the same.
 
 <a id="memory"></a>
 

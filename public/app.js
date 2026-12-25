@@ -5682,7 +5682,7 @@ async function runTurn(s, opts = {}) {
       leave: (reply) => { dropEmpty(s, reply); if (current === reply) current = null; },
       repair: (reply, tools, later) => { if (reply.toolCalls.length) reply.toolCalls = reply.toolCalls.map((tc) => repairToolCall(tc, tools.map((x) => x.function), later.map((x) => x.function))); },
       activate: (names) => activateTools(s, names),
-      fixNames: (text) => keepToStyle(fixNames(text, nameSources(s)), state.settings, { asked: userWords(lastUserMsg(s) || {}) }),
+      fixNames: (text) => keepToStyle(fixNames(text, nameSources(s)), state.settings, { asked: s.messages.filter((m) => m.role === 'user').map(userWords) }),
       evidence: () => turnEvidence(s),
       redo: (kind, v) => (kind === 'facts' ? factRedo : jokeRedo).set(s.id, v),
       recallLatest: () => turnRecallLatest(s),
@@ -7574,7 +7574,7 @@ async function runSlash(text) {
       openBtw(s, arg); return true;
     case '/fast': toggleFast(s); return true;
     case '/tools': openTools(arg); return true;
-    case '/personalization': openPersonalization(); return true;
+    case '/about-me': openPersonalization(); return true;
     case '/memory': {
       const text = /^add\s+([\s\S]+)$/i.exec(arg)?.[1]; if (!text) { await openMemory({ tab: { summary: 'saved' }[arg.toLowerCase()] || ['saved', 'chats', 'project', 'history'].find((x) => x === arg.toLowerCase()) }); return true; }
       const r = await api('/api/memory/saved', { method: 'POST', body: JSON.stringify({ action: 'add', text }) });

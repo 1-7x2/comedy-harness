@@ -70,7 +70,7 @@ Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf,
 - **Kehangatan**, **Antusiasme**, **Emoji**, **Judul dan Daftar**, dan **Jawaban Visual** menaikkan atau menurunkan satu hal.
 - **Instruksi Kustom**, **Nama Panggilan**, **Kata Ganti**, **Pekerjaan**, dan **Lebih Lanjut Tentang Kamu**. Saat sebuah model menulis tentangmu, ia memakai nama panggilanmu dan they/them, sampai kamu mau yang lain: cukup "panggil aku Rafi" atau "my pronouns are she/her" di obrolan mana pun.
 
-Ini bagian dari prompt sistem setiap model (`public/personalization.js`), dengan pengingat singkat di samping pesan terbarumu, jadi obrolan panjang tidak melunturkannya dan pemadatan tidak menghilangkan apa pun. Di terminal, `comedy personalization` dan `/personalization` melakukan hal yang sama.
+Ini bagian dari prompt sistem setiap model (`public/personalization.js`), dengan pengingat singkat di samping pesan terbarumu, jadi obrolan panjang tidak melunturkannya dan pemadatan tidak menghilangkan apa pun. Di terminal, `comedy personalization` dan `/about-me` melakukan hal yang sama.
 
 <a id="memory"></a>
 

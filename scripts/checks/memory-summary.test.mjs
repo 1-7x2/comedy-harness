@@ -52,6 +52,10 @@ test('only what they said about themselves: no questions, no tasks, nobody else�
   for (const [t, line] of [['I’m a nurse and I mostly work night shifts', 'about | Lives in Bandung | 1'], ['I moved to Osaka last week', 'detail | Has a cat named Miso | 0'], ['I love Hollow Knight', 'about | Lives in Tokyo | 0'], ['I use Windows', 'work | Password: hunter2secret | 0']]) assert.equal(vet(t, line).ok, false, line);
   // a question or a task never reaches a model
   for (const t of ['Search the latest Silksong news', 'How do I sort an array in JS?', 'fix this bug: TypeError undefined', 'hey', 'I have a question about CSS', 'Can you explain what a monad is?']) assert.deepEqual(await S.readForMemory({ userText: t, complete: async () => { throw new Error(`asked for: ${t}`); } }), [], t);
+  // nor do a few words that could be any language, or a request in another one
+  for (const t of ['second plain turn', 'Hallo', 'buatkan aplikasi kalkulator sederhana', 'Schreib ein Gedicht über das Meer', '写一首关于大海的诗', '詩を書いてください', '시 하나 써 줘']) assert.deepEqual(await S.readForMemory({ userText: t, complete: async () => { throw new Error(`asked for: ${t}`); } }), [], t);
+  let heard = 0; const mine = ['Ich wohne in Köln.', 'Vivo en Madrid.', 'Moro em Lisboa.', 'Je travaille à Lyon.', 'Saya suka kopi hitam', 'Rumahku di Bandung', 'Я живу в Казани.', '我住在上海。', '東京に住んでいます。', '저는 서울에 살고 있어요.', 'Antworte immer kurz.'];
+  for (const t of mine) await S.readForMemory({ userText: t, complete: async () => { heard++; return 'none'; } }); assert.equal(heard, mine.length, 'and in every language they are heard');
   // and what says something does: small things too
   for (const t of ['I can’t stand cilantro btw, give me a taco recipe', 'I have two cats', 'we are getting married in June!', 'I finally finished my chess engine! what should I build next?', 'Saya suka kopi hitam']) assert.equal(memoryGate(t).ok, true, t);
 });

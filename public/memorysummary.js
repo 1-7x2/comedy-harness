@@ -178,6 +178,13 @@ function someoneElses(note, said) {
 }
 const hears = (text, gate) => gate.parts.some((p) => overlap(text, p.text) >= 0.6);
 
+// memoryGate knows the English ways to speak of oneself. In another language (or a few words that could be any) a model is
+// only asked when they do speak of themselves, or say how it should always be: "Hallo" and "plain text, please" don't.
+const word = (list) => `(?<!\\p{L})(?:${list})(?!\\p{L})`;
+const OF_THEMSELVES = new RegExp([word("ich|mir|mich|mein\\p{L}*|wir|uns\\p{L}*|yo|mi|mis|me|soy|estoy|tengo|vivo|trabajo|prefiero|odio|uso|quiero|estudio|nuestr[oa]s?|eu|meus?|minhas?|sou|estou|tenho|moro|trabalho|gosto|prefiro|odeio|adoro|estudo|noss[oa]s?|je|j['’]\\p{L}+|mon|ma|mes|moi|nous|notre|aku|saya|gue|gw|gua|kami|kita|\\p{L}{3,}ku"),
+  word('immer|nie|niemals|siempre|nunca|sempre|jamais|toujours|selalu|jangan|я|мне|меня|мой|моя|моё|мое|мои|моего|моей|мы|нас|наш\\p{L}*|всегда|никогда'), '我|咱们|总是|永远|以后都|不要再', '私|僕|俺|わたし|ぼく|好き|嫌い|苦手|住んで|働いて|勉強して|飼って|いつも|必ず|絶対に|しないで', `${'(?<!\\p{L})(?:저|나|제|내|우리)(?:는|은|가|를|의|도|한테)?(?!\\p{L})'}|살고|살아|좋아|싫어|일하|다녀|다니|키우|항상|절대|하지 ?마`].join('|'), 'iu');
+export const speaksOfThemselves = (gate) => gate.english || gate.parts.some((p) => OF_THEMSELVES.test(p.text));
+
 // What is asked, and what comes of it. known: the whole summary, and of From Chats only what has to do with the message.
 export function knownFor(userText, { savedInfo = [], memories = [], on = { saved: true, chats: true }, most = 12 } = {}) {
   const near = on.chats ? rankMemoriesBM25(memories.filter((x) => !x.project).map((x) => ({ ...x, core: false })), userText, { topK: most, coreLimit: 0, maxTotal: most }).retrieved : [];
@@ -189,7 +196,7 @@ export function updateMessages(userText, known, { told = false, now = Date.now()
 // -> what to do, for lib/memorycenter.js applyUpdate. complete(messages): the chat's own model. told: typed into the box.
 export async function readForMemory({ userText, savedInfo = [], memories = [], on = { saved: true, chats: true }, complete, told = false, now = Date.now() }) {
   const text = String(userText || '').slice(0, 2000); const gate = told ? { ok: true, explicit: true, forget: true, english: memoryGate(text).english, parts: [{ text, kind: 'explicit' }] } : memoryGate(saidFirst(text)); // ("My test is on Friday, can you quiz me?" says something before it asks)
-  if (!gate.ok || !(on.saved || on.chats)) return [];
+  if (!gate.ok || !(told || speaksOfThemselves(gate)) || !(on.saved || on.chats)) return [];
   const known = told ? [...savedInfo.map((x) => ({ ...x, kind: 'saved' })), ...memories.filter((x) => !x.project).map((x) => ({ ...x, kind: 'chats' }))].slice(0, 150) : knownFor(text, { savedInfo, memories, on });
   const ops = parseUpdate(await complete(updateMessages(text, known, { told, now }))).slice(0, 12).map((it) => vetUpdate(it, { userText: text, gate, known, on, told, now })).filter((r) => r.ok).map((r) => r.op);
   return ops.filter((op, i) => op.do === 'forget' || !ops.slice(0, i).some((o) => o.do !== 'forget' && memSimilar(o.text, op.text) >= 0.75)).slice(0, told ? 10 : 4);

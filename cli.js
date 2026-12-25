@@ -2734,7 +2734,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       }
     },
     activate: (names) => { for (const n of names) cliActivate(n); },
-    fixNames: (text) => keepToStyle(fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')), helper || CLI_PROFILE ? {} : srv.settings, { asked: cliHeard }),
+    fixNames: (text) => keepToStyle(fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')), helper || CLI_PROFILE ? {} : srv.settings, { asked: cliGoals }),
     evidence: () => [t.found || '', ...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].filter(Boolean).join('\n\n'),
     redo: (kind, v) => { redo[kind] = v; },
     recallLatest: () => t.recallLatest || null,
@@ -4872,7 +4872,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           return say(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
         }
-        case '/personalization': {
+        case '/about-me': {
           const parts = arg ? [...arg.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]) : ['show'];
           return (await managePersonalization(srv, parts, { say, sayErr })).out || { handled: true, reply: '' };
         }

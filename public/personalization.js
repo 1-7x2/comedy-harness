@@ -98,10 +98,12 @@ export function personalizationNote(settings) {
 const PICTO = /(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])*)*)/gu;
 const TEXT_SIGNS = /^[©®™↔↕↩↪▶◀☑✔✖✳✴❇‼⁉ℹⓂ〰〽㊗㊙▪▫◻◼◽◾➡⬅⬆⬇⤴⤵]$/u; // signs that are letters more than pictures, unless they are asked for in color
 const ASKS_EMOJI = /emoji|emote|smiley|эмодзи|смайл|絵文字|表情|이모지|이모티콘|\p{Extended_Pictographic}/iu;
-// Emoji: None. Taken out of the prose (code and links stay), except when their message is about emoji or has some.
+const NO_EMOJI = /(?:\b(?:no|not|without|stop|never|don['’]?t|less|fewer|zero|tanpa|jangan|sin|sans|pas d|ohne|keine|sem|нет)\b|без)[^.!?\n]{0,24}(?:emoji|emote|smiley|эмодзи|смайл)|(?:絵文字|表情|이모지)[^。.!?\n]{0,8}(?:なし|使わない|やめて|不要|없이|빼|쓰지)|(?:不要|别用|别|不用)[^。.!?\n]{0,6}(?:表情|emoji)/iu; // ("no emoji please" asks for none)
+// Emoji: None. Taken out of the prose (code stays), except when they asked for some in this chat, or use them. asked:
+// their messages.
 export function keepToStyle(text, settings, { asked = '' } = {}) {
   const t = String(text ?? ''); if (chosen(settings).emoji !== LESS || !t) return t;
-  if (ASKS_EMOJI.test(String(asked))) return t;
+  if ([].concat(asked).some((x) => ASKS_EMOJI.test(String(x)) && !NO_EMOJI.test(String(x)))) return t;
   return t.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => (i % 2 ? part : part.replace(PICTO, (e) => (TEXT_SIGNS.test(e) ? e : '\u0000'))
     .replace(/(^|\n)([ \t]*(?:[-*+]|\d+[.)]|#{1,6}|>)?[ \t]*)(?:\u0000[ \t]*)+/g, '$1$2').replace(/[ \t]*\u0000+(?=[ \t]*(?:\n|$|[.,!?;:)]))/g, '').replace(/[ \t]*(?:\u0000[ \t]*)+/g, ' '))).join('');
 }
@@ -138,7 +140,7 @@ export function calledAs(text) {
   return out;
 }
 
-// What stands where, in one line each (the terminal's /personalization, and what it may be given).
+// What stands where, in one line each (the terminal's /about-me, and what it may be given).
 export const FIELDS = { nickname: 'Nickname', pronouns: 'Pronouns', occupation: 'Occupation', about: 'More About You' };
 export function personalizationRows(settings) {
   const p = normalizePersonalization(settings?.personalization); const t = toneOf(p);

@@ -42,7 +42,7 @@ test('settings from anywhere come in clean', () => {
 
 test('no emoji means none, but never in code, never when they are asked for', () => {
   const s = set({ emoji: 'less' }); assert.equal(P.keepToStyle('Done! 🎉 Next:\n- 🚀 Fast\n## 🎯 Goal\n`🚀` and ✔ © 100%\n```\n🚀\n```', s), 'Done! Next:\n- Fast\n## Goal\n`🚀` and ✔ © 100%\n```\n🚀\n```');
-  assert.equal(P.keepToStyle('👨‍👩‍👧 family 🇮🇩', s), 'family'); assert.equal(P.keepToStyle('👍', s, { asked: 'Which emoji fits?' }), '👍'); assert.equal(P.keepToStyle('Hi 🎉', set({})), 'Hi 🎉');
+  assert.equal(P.keepToStyle('👨‍👩‍👧 family 🇮🇩', s), 'family'); assert.equal(P.keepToStyle('👍', s, { asked: ['Which emoji fits?', 'And now?'] }), '👍'); for (const t of ['no emoji please', 'ohne Emoji bitte', '别用表情']) assert.equal(P.keepToStyle('Hi 👍', s, { asked: [t] }), 'Hi', t); assert.equal(P.keepToStyle('Hi 🎉', set({})), 'Hi 🎉');
 });
 
 test('“call me …” and “my pronouns are …” in any of the languages, and not where it means something else', () => {

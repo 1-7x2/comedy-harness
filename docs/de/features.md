@@ -70,7 +70,7 @@ Alles, was Comedy Harness kann, auf einen Blick, dazu wie Chats, Entwürfe, Doku
 - **Wärme**, **Begeisterung**, **Emoji**, **Überschriften und Listen** und **Visuelle Antworten** drehen jeweils eine Sache auf oder ab.
 - **Eigene Anweisungen**, **Spitzname**, **Pronomen**, **Beruf** und **Mehr Über Dich**. Wenn ein Modell über dich schreibt, nimmt es deinen Spitznamen und they/them, bis du etwas anderes willst: „nenn mich Rafi“ oder „my pronouns are she/her“ in irgendeinem Chat reicht.
 
-Es gehört zum Systemprompt jedes Modells (`public/personalization.js`), mit einer kurzen Erinnerung neben deiner neuesten Nachricht. So nutzt es sich in langen Chats nicht ab, und das Verdichten nimmt nichts weg. Im Terminal können `comedy personalization` und `/personalization` dasselbe.
+Es gehört zum Systemprompt jedes Modells (`public/personalization.js`), mit einer kurzen Erinnerung neben deiner neuesten Nachricht. So nutzt es sich in langen Chats nicht ab, und das Verdichten nimmt nichts weg. Im Terminal können `comedy personalization` und `/about-me` dasselbe.
 
 <a id="memory"></a>
 

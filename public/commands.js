@@ -106,7 +106,7 @@ export const COMMANDS = [
   // Notes and memory
   { c: '/note', also: ['/notes', '/obsidian'], g: 'notes', in: 'ati', d: 'Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word', next: 'the topic', find: 'write save vault', skill: true },
   { c: '/vault', g: 'notes', in: 'at', d: 'Choose your Obsidian vault (Settings → Obsidian)', t: 'Show or choose the Obsidian vault: /vault <path|name|off>', find: 'notes folder', skill: true },
-  { c: '/personalization', g: 'notes', in: 'at', d: 'How the AI writes to you and what it calls you', t: 'How the AI writes to you and what it calls you: /personalization [show|tone|nickname|instructions|help]', nextT: 'tone, nickname, pronouns, instructions… and what to set', find: 'custom instructions tone style emoji nickname pronouns name' },
+  { c: '/about-me', g: 'notes', in: 'at', d: 'How the AI writes to you and what it calls you', t: 'How the AI writes to you and what it calls you: /about-me [show|tone|nickname|instructions|help]', nextT: 'tone, nickname, pronouns, instructions… and what to set', find: 'personalization custom instructions tone style emoji nickname pronouns name' },
   { c: '/memory', g: 'notes', in: 'at', d: 'What is kept from one chat to the next: /memory [summary|chats|project|history], or /memory add <text>', t: 'What is kept from one chat to the next: /memory [summary|chats|project|history], /memory add <text>, /memory help', next: 'add, and what to remember', find: 'remember forget saved info notes export import' },
   { c: '/learn', g: 'notes', in: 'ati', d: 'Save lessons or a skill from this chat', next: 'what to look at', find: 'remember memory' },
 

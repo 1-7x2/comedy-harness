@@ -70,7 +70,7 @@ Tout ce que fait Comedy Harness, en un coup d’œil, ainsi que le fonctionnemen
 - **Chaleur**, **Enthousiasme**, **Emoji**, **Titres et Listes** et **Réponses Visuelles** montent ou baissent une seule chose.
 - **Instructions Personnalisées**, **Surnom**, **Pronoms**, **Profession** et **En Savoir Plus sur Vous**. Quand un modèle écrit à votre sujet, il utilise votre surnom et they/them, jusqu’à ce que vous vouliez autre chose : « appelle-moi Rafi » ou « my pronouns are she/her » dans n’importe quelle discussion suffit.
 
-Cela fait partie du prompt système de chaque modèle (`public/personalization.js`), avec un court rappel à côté de votre dernier message : une longue discussion ne l’use pas, et le compactage n’enlève rien. Dans le terminal, `comedy personalization` et `/personalization` font la même chose.
+Cela fait partie du prompt système de chaque modèle (`public/personalization.js`), avec un court rappel à côté de votre dernier message : une longue discussion ne l’use pas, et le compactage n’enlève rien. Dans le terminal, `comedy personalization` et `/about-me` font la même chose.
 
 <a id="memory"></a>
 

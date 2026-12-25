@@ -70,7 +70,7 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 - **热情度**、**活力**、**表情符号**、**标题和列表**以及**可视化回答**各自调高或调低一件事。
 - **自定义指令**、**昵称**、**人称代词**、**职业**和**更多关于你的信息**。模型写到你时会使用你的昵称和 they/them，直到你想换别的：在任何聊天中说“叫我拉菲”或“my pronouns are she/her”就够了。
 
-它是每个模型系统提示词（`public/personalization.js`）的一部分，并在你最新的消息旁附上简短提醒，所以聊天再长也不会淡忘，压缩也不会丢掉任何内容。在终端中，`comedy personalization` 和 `/personalization` 也能做同样的事。
+它是每个模型系统提示词（`public/personalization.js`）的一部分，并在你最新的消息旁附上简短提醒，所以聊天再长也不会淡忘，压缩也不会丢掉任何内容。在终端中，`comedy personalization` 和 `/about-me` 也能做同样的事。
 
 <a id="memory"></a>
 
