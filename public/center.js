@@ -91,7 +91,8 @@ const pads = new WeakMap(); // control -> its paddings: l and r from the styles,
 const shift = (p, s) => { // by s CSS pixels, to the right when positive
   if (Math.min(p.nl, p.nr) >= Math.abs(s)) { p.nl += s; p.nr -= s; } else if (s > 0) p.nl += 2 * s; else p.nr -= 2 * s; // (else: a fixed-size box without padding)
 };
-const lay = ({ el, p }) => { el.style.paddingLeft = p.nl === p.l ? '' : `${p.nl}px`; el.style.paddingRight = p.nr === p.r ? '' : `${p.nr}px`; };
+// The browser cuts a padding down to a 64th of a screen pixel. So it gets a hair more, or the last digit of a measurement would cost one.
+const lay = ({ el, p }) => { const css = (v, own) => (v === own ? '' : `${v + 0.0002}px`); el.style.paddingLeft = css(p.nl, p.l); el.style.paddingRight = css(p.nr, p.r); };
 // Only reads, so that every control can be read before the first one is written.
 function opticalCentre(el) {
   const items = contents(el); if (!items.length) return null; const only = items.length === 1 && isText(items[0]);
@@ -195,7 +196,7 @@ export function centerInk(controls) {
       const dpr = window.devicePixelRatio || 1; const widths = moved.map((m) => m.el.getBoundingClientRect().width * dpr);
       moved = moved.filter((m, i) => {
         const w = widths[i]; if (!w) { delete m.el.dataset.ok; return false; } // not shown yet: again when it is
-        const by = Math.ceil(w - 0.02) - w; if (by > 0.02) { m.p.nl += by / 2 / dpr; m.p.nr += by / 2 / dpr; lay(m); }
+        const by = Math.ceil(w - 0.02) - w, half = Math.round(by * 32) / 64; if (by > 0.02) { m.p.nl += half / dpr; m.p.nr += (by - half) / dpr; lay(m); } // (each side in whole 64ths, see lay)
         return m.text;
       });
       if (moved.length) requestAnimationFrame(() => lastStep(moved)); // the next frame has every box in its place

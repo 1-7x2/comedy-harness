@@ -13,6 +13,7 @@ import { ONE_PROCESS, findBrowser } from '../../lib/shot.js';
 
 const file = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url));
 const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '17', '40', '99', '128'];
+const WORDS = 'Save Cancel Export Import Rename Duplicate Delete Pin Unpin Archive Open Close Reload Restart Install Update Remove Connect Disconnect Allow Deny Continue Stop Retry Copy Paste Share Print Search Filter Sort Reset Apply Preview Download Upload Settings Help'.split(' ');
 const ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16v10H4z"/></svg>';
 // Each pill starts at another part of a pixel, as they do in a sidebar that can be made wider.
 const page = (more) => `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="/style.css">${more}<style>
@@ -63,5 +64,9 @@ for (const mac of [false, true]) test(`at 125%${mac ? ', with the letters of a M
     const buttons = await js(`const box = document.getElementById('there'); box.innerHTML = '<div class="opens">' + ['Save', 'Cancel', 'Check Again', 'Add Folder…', 'Show in Folder', 'Turn Off', 'Export…'].map((x) => '<button class="btn small">' + x + '</button>').join(' ') + '</div>'; await wait(900);
       document.querySelector('#place span').textContent = 'Corner Shop'; await wait(500); return [...document.querySelectorAll('.btn')].map((e) => [e.textContent, e.getBoundingClientRect().width * devicePixelRatio]);`);
     assert.equal(buttons.length, 8); assert.equal(buttons.at(-1)[0], 'Corner Shop'); assert.deepEqual(buttons.concat(pills.map((p) => [p.n, p.wide])).filter(([, w]) => Math.abs(w - Math.round(w)) > 0.03), [], 'a part of a pixel wide: the next one would start between two pixels');
+    // Many widths: the browser cuts each padding down to a 64th of a pixel, so of a few labels some come out right by luck.
+    const many = await js(`document.getElementById('there').innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:7.3px">' + ${JSON.stringify(WORDS)}.map((x) => '<button class="btn">' + x + '</button><button class="btn small">' + x + '</button><button class="btn small">${ICON}<span>' + x + '</span></button><span class="count">' + x + '</span>').join('') + '</div>'; await wait(1200);
+      return [...document.querySelectorAll('#there .btn, #there .count')].map((e) => [e.textContent, e.className, +(e.getBoundingClientRect().width * devicePixelRatio).toFixed(4)]);`);
+    assert.equal(many.length, WORDS.length * 4); assert.deepEqual(many.filter(([, , w]) => Math.abs(w - Math.round(w)) > 0.02), [], 'more than a 64th of a pixel beside a whole one');
   } finally { child.kill(); server.closeAllConnections(); server.close(); await new Promise((r) => { child.on('exit', r); setTimeout(r, 3000); }); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* the browser may hold a file a moment longer */ } }
 });
