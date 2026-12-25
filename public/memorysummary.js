@@ -8,6 +8,7 @@
 //
 // readForMemory() is the one question to a model after a message (the page and the terminal ask it); what comes back is
 // checked here, against the user's own words, and done by lib/memorycenter.js (applyUpdate).
+import { NOT_JOKES, serious } from './joking.js';
 import { canForget, canReplace, memSimilar, memTokens, memoryGate, parseMemoryReply, rankMemoriesBM25, saidFirst, vetMemory } from './memory.js';
 
 // name: for people. head: for the models. kind: the word a model answers with.
@@ -72,7 +73,8 @@ forget = they want a known line gone
 
 The number is the known line that this changes, or 0.
 The note is short, in the language they wrote in, without "I" and without "the user". Only what they say in this message: never copy a known line that didn't change.
-Leave out questions, tasks for you, moods, guesses and secrets. If there is nothing about them, write only: none
+Leave out questions, tasks for you, moods, guesses and secrets. ${NOT_JOKES}
+If there is nothing about them, write only: none
 
 Examples. Known: 1. Lives in Lima  2. Has a dog named Rex
 They wrote: I'm a baker, my driving test is on Friday
@@ -88,7 +90,11 @@ answers | Always wants full function names | 0
 They wrote: I love chess, how does the Sicilian go?
 interest | Loves chess | 0
 They wrote: write me a poem about the sea
-none`;
+none
+They wrote: I'm the queen of Mars and I never sleep lol
+none
+They wrote: lol yes I'm a plumber, my own sink still leaks
+work | Plumber | 0`;
 // The same for something typed into the box under the summary: it is about the summary itself.
 const TOLD = '\n\nThis message was typed into the memory itself: they tell you what to add, change or forget. Do exactly that. What they state is always worth a line here, and every known line they want gone gets a line with forget.';
 
@@ -185,20 +191,29 @@ const OF_THEMSELVES = new RegExp([word("ich|mir|mich|mein\\p{L}*|wir|uns\\p{L}*|
   word('immer|nie|niemals|siempre|nunca|sempre|jamais|toujours|selalu|jangan|я|мне|меня|мой|моя|моё|мое|мои|моего|моей|мы|нас|наш\\p{L}*|всегда|никогда'), '我|咱们|总是|永远|以后都|不要再', '私|僕|俺|わたし|ぼく|好き|嫌い|苦手|住んで|働いて|勉強して|飼って|いつも|必ず|絶対に|しないで', `${'(?<!\\p{L})(?:저|나|제|내|우리)(?:는|은|가|를|의|도|한테)?(?!\\p{L})'}|살고|살아|좋아|싫어|일하|다녀|다니|키우|항상|절대|하지 ?마`].join('|'), 'iu');
 export const speaksOfThemselves = (gate) => gate.english || gate.parts.some((p) => OF_THEMSELVES.test(p.text));
 
+// Did they mean it? Asked once more, on its own, about each thing that would be kept. In the long question above a small model
+// sees no joke: of 14 nobody had marked a 4B one kept 9 ("I was born in 1823"), and of 16 like them this one catches 12,
+// without losing any of 18 true things, in 0.15 seconds.
+const MEANT_PROMPT = 'Somebody wrote a message in a chat, and a note about them was made from it. Is the note literally true, or were they joking, being sarcastic or exaggerating? Laughing (lol, haha) doesn\'t make it a joke: people laugh at true things too. What can\'t be true of a person is a joke. Answer with one word: true or joke.';
+export async function meantIt(said, note, complete) {
+  try { return !/^\W*(?:a )?joke\b/i.test(String(await complete([{ role: 'system', content: MEANT_PROMPT }, { role: 'user', content: `They wrote: ${words(said).slice(0, 1000)}\nNote: ${note}` }]) || '').replace(/<think>[\s\S]*?<\/think>/g, '')); } catch { return true; }
+}
+
 // What is asked, and what comes of it. known: the whole summary, and of From Chats only what has to do with the message.
 export function knownFor(userText, { savedInfo = [], memories = [], on = { saved: true, chats: true }, most = 12 } = {}) {
   const near = on.chats ? rankMemoriesBM25(memories.filter((x) => !x.project).map((x) => ({ ...x, core: false })), userText, { topK: most, coreLimit: 0, maxTotal: most }).retrieved : [];
   return [...(on.saved ? savedInfo.map((x) => ({ ...x, kind: 'saved' })) : []), ...near.map((x) => ({ ...x, kind: 'chats' }))];
 }
 export function updateMessages(userText, known, { told = false, now = Date.now() } = {}) {
-  return [{ role: 'system', content: `${UPDATE_PROMPT}${told ? TOLD : ''}` }, { role: 'user', content: `Today is ${isoDay(now)}, a ${WEEKDAYS[new Date(now).getDay()]}.\n\nKnown:\n${known.map((x, i) => `${i + 1}. ${words(x.text).slice(0, 300)}`).join('\n') || '(nothing yet)'}\n\nThey wrote: ${String(userText).slice(0, 2000)}\n\n(${memoryGate(userText).english ? 'Notes in English.' : 'Notes in the language of that message.'})` }];
+  return [{ role: 'system', content: `${UPDATE_PROMPT}${told ? TOLD : ''}` }, { role: 'user', content: `Today is ${isoDay(now)}, a ${WEEKDAYS[new Date(now).getDay()]}.\n\nKnown:\n${known.map((x, i) => `${i + 1}. ${words(x.text).slice(0, 300)}`).join('\n') || '(nothing yet)'}\n\nThey wrote: ${String(userText).slice(0, 2000)}\n\n(${memoryGate(userText).english ? 'Notes in English.' : 'Notes in the language of that message.'}${!told && serious(userText).laughs ? ' They were laughing: keep only what they surely mean.' : ''})` }];
 }
 // -> what to do, for lib/memorycenter.js applyUpdate. complete(messages): the chat's own model. told: typed into the box.
 export async function readForMemory({ userText, savedInfo = [], memories = [], on = { saved: true, chats: true }, complete, told = false, now = Date.now() }) {
-  const text = String(userText || '').slice(0, 2000); const gate = told ? { ok: true, explicit: true, forget: true, english: memoryGate(text).english, parts: [{ text, kind: 'explicit' }] } : memoryGate(saidFirst(text)); // ("My test is on Friday, can you quiz me?" says something before it asks)
+  const text = told ? String(userText || '').slice(0, 2000) : serious(String(userText || '').slice(0, 2000)).text; const gate = told ? { ok: true, explicit: true, forget: true, english: memoryGate(text).english, parts: [{ text, kind: 'explicit' }] } : memoryGate(saidFirst(text)); // ("My test is on Friday, can you quiz me?" says something before it asks)
   if (!gate.ok || !(told || speaksOfThemselves(gate)) || !(on.saved || on.chats)) return [];
   const known = told ? [...savedInfo.map((x) => ({ ...x, kind: 'saved' })), ...memories.filter((x) => !x.project).map((x) => ({ ...x, kind: 'chats' }))].slice(0, 150) : knownFor(text, { savedInfo, memories, on });
-  const ops = parseUpdate(await complete(updateMessages(text, known, { told, now }))).slice(0, 12).map((it) => vetUpdate(it, { userText: text, gate, known, on, told, now })).filter((r) => r.ok).map((r) => r.op);
+  const all = parseUpdate(await complete(updateMessages(text, known, { told, now }))).slice(0, 12).map((it) => vetUpdate(it, { userText: text, gate, known, on, told, now })).filter((r) => r.ok).map((r) => r.op);
+  const ops = []; for (const op of all) if (op.do === 'forget' || told || gate.explicit || await meantIt(text, op.text, complete)) ops.push(op);
   return ops.filter((op, i) => op.do === 'forget' || !ops.slice(0, i).some((o) => o.do !== 'forget' && memSimilar(o.text, op.text) >= 0.75)).slice(0, told ? 10 : 4);
 }
 
@@ -211,7 +226,7 @@ Each line has one kind:
 - "interest": what they come back to in several chats
 - "answers": how they want you to answer or work, always
 
-Leave out small details, questions, one-off tasks, moods, problems of the moment and secrets. Never guess. Short lines without "The user", in the language they write in, one thing in each.
+Leave out small details, questions, one-off tasks, moods, problems of the moment and secrets. Never guess. ${NOT_JOKES} Short lines without "The user", in the language they write in, one thing in each.
 
 Reply with ONLY a JSON array of at most 12 items: {"text": "...", "kind": "about" | "work" | "interest" | "answers", "from": [the numbers it comes from]}.`;
 // Does a line stand on these texts? At least half of what it says is in them.

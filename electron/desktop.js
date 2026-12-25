@@ -6,7 +6,7 @@
 //   screen for the AI (screen_capture, always asks first); the comedy-art:// scheme that shows artifacts and tool
 //   pages inside the app with their own strict policy, without a network port.
 // Every text the user sees comes in their language (server.js serverT).
-import { app, BrowserWindow, Tray, Menu, globalShortcut, Notification, nativeImage, desktopCapturer, protocol, shell, screen } from 'electron';
+import { app, BrowserWindow, dialog, Tray, Menu, globalShortcut, Notification, nativeImage, desktopCapturer, protocol, shell, screen } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createDock } from './dock.js';
@@ -72,6 +72,9 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     if (w && String(text || '').trim()) sendTo(w, 'ch:quick', String(text).slice(0, 20000));
   };
 
+  // The same question as in the app's pages (public/suretoggle.js).
+  const sure = async (on, about) => (await dialog.showMessageBox({ type: 'question', title: 'Comedy Harness', message: T(on ? 'Are you sure you want to check this?' : 'Are you sure you want to uncheck this?'), detail: about, buttons: [T('Yes'), T('No')], defaultId: 0, cancelId: 1, noLink: true })).response === 0;
+
   // ---- the tray
   let tray = null;
   const trayMenu = () => Menu.buildFromTemplate([
@@ -79,7 +82,7 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
     { label: T('New Chat'), click: () => { const w = showMain(); sendTo(w, 'ch:link', { kind: 'new' }); } },
     { label: T('Quick Entry'), accelerator: conf().hotkey || undefined, click: toggleQuick },
     { type: 'separator' },
-    { label: T('Start at Login'), type: 'checkbox', checked: conf().openAtLogin, click: (it) => { server.settings.desktop = { ...conf(), openAtLogin: it.checked }; server.saveSettings?.().catch?.(() => {}); applyLogin(); } },
+    { label: T('Start at Login'), type: 'checkbox', checked: conf().openAtLogin, click: async (it) => { const on = it.checked; it.checked = !on; if (!await sure(on, it.label)) return; it.checked = on; server.settings.desktop = { ...conf(), openAtLogin: it.checked }; server.saveSettings?.().catch?.(() => {}); applyLogin(); } },
     { type: 'separator' },
     { label: T('Quit'), click: () => { quitting.value = true; app.quit(); } },
   ]);

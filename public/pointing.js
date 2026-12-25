@@ -34,6 +34,11 @@ export const POINT_WORDS = {
   1000: 'Coordinates go from 0 to 1000 in both directions, whatever the size of your newest picture: [0, 0] is its top left, [1000, 1000] its bottom right.',
   list: 'You get the screen as text: a number for every control, and the words between them.',
 };
+// The sentence about what comes back after an action: the screen as it is then, for a model that can look at it.
+export const LOOK_WORDS = {
+  px: 'Every action waits until the screen is still, tells what it changed and comes with a new picture of the whole screen: look at it before you go on. Take no screenshot after an action.',
+  list: 'Every action waits until the screen is still and tells what it changed.',
+};
 // What a parameter says instead for a kind of model. Null: that model has no use for it.
 const OTHER_WORDS = {
   1000: {
@@ -42,7 +47,7 @@ const OTHER_WORDS = {
     grid: null,
     marks: null,
   },
-  list: { coordinate: null, region: null, scale: null, grid: null, marks: null, screenshot: null, to: 'drag: [ref] of where to let go.' },
+  list: { coordinate: null, region: null, scale: null, grid: null, marks: null, to: 'drag: [ref] of where to let go.' },
 };
 
 // What the tool has to know about the model that calls it (lib/computer): whether it sees pictures, how it counts on
@@ -61,7 +66,7 @@ export function computerDef(def, kind) {
     if (words === null) continue;
     properties[name] = words ? { ...p, description: words } : p;
   }
-  d = { ...def, description: def.description.replace(POINT_WORDS.px, POINT_WORDS[kind]), parameters: { ...def.parameters, properties } };
+  d = { ...def, description: def.description.replace(POINT_WORDS.px, POINT_WORDS[kind]).replace(LOOK_WORDS.px, LOOK_WORDS[kind] || LOOK_WORDS.px), parameters: { ...def.parameters, properties } };
   made.set(kind, d);
   return d;
 }

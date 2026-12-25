@@ -8,6 +8,7 @@ import { screenPixels, centerInk } from '/center.js';
 import { setLanguage, t, tl, tr, dec, byteUnit, LANGS } from '/i18n.js';
 import { GUIDES } from '/setupguides.js';
 import { USE_GUIDES } from '/useguides.js';
+import '/suretoggle.js'; // asks before a checkbox changes
 
 screenPixels();
 centerInk('.btn, .tabs button, .os button, .copy, .tag, .brand-tag, .v-b, .try');

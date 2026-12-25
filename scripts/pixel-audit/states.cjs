@@ -24,6 +24,7 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     S('home', [click('#new-chat', 700)]),
     S('chat', [plan, reveal]),
     S('panel-tasks', [plan, click('#toggle-panel', 600)], '#side-panel'),
+    S('panel-skills', [plan, click('#toggle-panel', 600), [`document.querySelector('.skill-list').scrollIntoView()`, 400]], '#side-panel'),
     S('panel-artifacts', [plan, click('#toggle-panel', 400), click('[data-aux="artifacts"]')], '#side-panel'),
     S('panel-agents', [plan, click('#toggle-panel', 400), click('[data-aux="subagents"]')], '#side-panel'),
     S('panel-terms', [plan, bgTasks, click('#toggle-panel', 400), click('[data-aux="tasks"]', 900), click('.bt-card .bt-main', 600), bgRows], '#side-panel'),
@@ -62,7 +63,9 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
       const open = [click('#export-all', 100), until('.ev-part')]; const end = [`document.querySelector('#modal').scrollTop = 9999`, 400];
       const bring = [`(async () => { const r = await (await fetch('/api/everything/export', { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: '{"keys":true,"password":"pixel-audit"}' })).json(); const f = new File([await (await fetch(r.url)).blob()], r.name); const d = new DataTransfer(); d.items.add(f); const i = document.querySelector('#modal input[type=file]'); i.files = d.files; i.dispatchEvent(new Event('change')); })()`, 100];
       return [S('export-all', open, '#modal'), S('export-all-vault', [...open, click('[data-part=vault]', 100), until('.ev-tree .cp-row'), click('[data-open]', 500), end], '#modal'), S('export-all-keys', [...open, click('[data-part=keys]', 400), end], '#modal'),
-        S('import-all', [click('#import-all', 500)], '#modal'), S('import-all-pick', [click('#import-all', 500), bring, until('.ev-part', 20000)], '#modal')];
+        S('import-all', [click('#import-all', 500)], '#modal'), S('import-all-pick', [click('#import-all', 500), bring, until('.ev-part', 20000), [`document.querySelector('.ev-warn').dataset.auBox = ''`, 100]], '#modal'),
+        // the question before a toggle and a checkbox (public/suretoggle.js; a script's own click isn't asked about)
+        ...['toggle', 'checkbox'].map((k) => S(`sure-${k}`, [click('#open-settings', 700), [`import('/suretoggle.js').then((m) => { m.ask(m.questionFor(${k === 'toggle'}, false)); })`, 500]], 'dialog.sure'))];
     })(),
     S('memory', [click('#open-memory', 700)], '#modal'),
     S('memory-how', [click('#open-memory', 700), click('.mw-foot [data-do="options"]', 500)], '#modal'),

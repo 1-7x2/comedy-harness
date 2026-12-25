@@ -24,7 +24,8 @@ module.exports = async ({ win, load, exec, sleep, auditAll, fmt, shot }) => {
     win.setContentSize(980, 700); await load(`${url}setup`); await look('setup welcome', page);
     for (const [button, name] of [['next', 'where'], ['next', 'choose'], ['go', 'install'], ['next', 'guide Ollama'], ['next', 'guide Obsidian'], ['next', 'guide GitHub'], ['next', 'done']]) { await press(button, button === 'go' ? 1500 : 900); await look(`setup ${name}`, page); }
     win.setContentSize(768, 620); await load(`${url}app`); await look('guide Ollama', page); await press('next'); await look('guide Obsidian', page); await press('next'); await look('guide GitHub', page);
-    win.setContentSize(980, 700); await load(`${url}uninstall`); await look('uninstaller what', page); await exec(`document.querySelector('#close-others')?.click()`); await sleep(500); await press('go', 1200); await look('uninstaller removing', page); await press('next'); await look('uninstaller done', page);
+    win.setContentSize(980, 700); await load(`${url}uninstall`); await look('uninstaller what', page);
+    await exec(`void import('/suretoggle.js').then((m) => { m.ask(m.questionFor(false, false)); })`); await sleep(500); await look('uninstaller question', `document.querySelector('.sure')`); await exec(`document.querySelector('.sure .btn').click()`); await exec(`document.querySelector('#close-others')?.click()`); await sleep(500); await press('go', 1200); await look('uninstaller removing', page); await press('next'); await look('uninstaller done', page);
   } else if (what === 'comedy-agent') {
     await load(`http://127.0.0.1:${process.env.AU_PORT}/`);
     for (const v of ['models', 'review', 'settings', 'setup']) {

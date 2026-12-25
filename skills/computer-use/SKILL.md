@@ -12,7 +12,7 @@ The `computer` tool drives the user's real desktop: their apps, their files, the
 
 - **Say what you mean by its words.** `target: "Save"` is the button that says Save. It is looked up right before the click, wherever it moved meanwhile, scrolled into view when it is not, and brought in front when another window covers it.
 - **Coordinates** are for places that are no control (a spot in a picture, a drawing). The tool's own description says how you count: the pixels of your picture of the whole screen, or 0 to 1000 across your newest picture.
-- **Every action waits** until the screen is still and tells what it changed. You need no screenshot after it.
+- **Every action waits** until the screen is still, tells what it changed and comes with a picture of the whole screen as it is then. Look at it before you go on. You need no screenshot after it.
 - **A bar** at the top of the screen (Windows) tells the user you are working, with Pause, Take Over and Stop. Comedy Harness shrinks to a small window in the bottom-right corner, on top for the user, so they can follow the chat and answer approvals there. It is left out of your screenshots, so you see what is behind it, and when you click, scroll or drag under it, it moves to another corner first. Never click it or type into it. It comes back as it was (maximised too) when you call `done` or your turn ends. Screenshots and zooms you ask for show in the chat for the user to see.
 - **The user can step in.** If they move the mouse or type, you are paused at once, in the middle of a text too, and you hear how much of it was typed. When they hand back, your next action is not done; you get a fresh look instead, because things may have moved. Look before you act.
 - **Esc or Stop** ends computer use for the rest of the turn. Do not try to start it again; tell the user what you finished and what is left.
@@ -44,15 +44,16 @@ If one does not work, the ones after it are not done; you hear which one and why
 
 | What happened | What you get |
 |---|---|
-| A small change (a menu opened, a box got text, a button lit up) | A close-up of the changed area, or for a model on this PC what became of the control and what is new |
-| A big change (a new window, a page loaded) | The whole screen |
-| Nothing changed | No picture, and a note that nothing changed |
+| Any action (a click, scrolling, typing, a key, a window) | A picture of the whole screen as it is now, and what changed; for a model on this PC also what became of the control and what is new |
+| Several actions in one call (`then`) | The picture after the last one |
+| Nothing changed | The same, with a note that nothing changed |
 
-So **do not take a screenshot after every action**. Take one:
+So **take no screenshot after an action**: you have it already. Take one:
 
 - at the start, to see what is on screen;
-- when you need to find something that you have not seen yet;
-- when you want the whole screen after an action: `screenshot: "full"` on that action.
+- when something may have changed by itself since your last action.
+
+Small print or a detail you can’t make out: `zoom`.
 
 Wait for things instead of guessing a time: `wait` with `text` until the words are there ("Installation complete"), or with `op: "gone"` until they have left ("Loading…").
 

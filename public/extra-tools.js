@@ -2,7 +2,7 @@
 // Preview Dev-Server, Desktop Utility, Session Loop, and Plan/Agent tools.
 // Imported by both public/app.js (desktop/browser UI) and cli.js (terminal CLI) so every AI
 // gets identical schemas across both surfaces.
-import { POINT_WORDS } from './pointing.js';
+import { LOOK_WORDS, POINT_WORDS } from './pointing.js';
 import { RATIOS } from './mediaratio.js';
 import { FILE_TOOLS } from './filetools.js';
 import { PREVIEW_SERVER } from './toolchoice.js';
@@ -570,7 +570,7 @@ export const EXTRA_TOOL_DEFS = [
       + 'Start with open_app (text: the app\'s name, like "Discord"; one that is open comes to the front) or with screenshot. '
       + 'Say what to use with target (the words on the control: "Save") or ref (its number in a list): both are looked up right before the click. '
       + `${POINT_WORDS.px} `
-      + 'Every action waits until the screen is still and tells what it changed, so take no screenshot after it. then does the next steps in the same call. '
+      + `${LOOK_WORDS.px} then does the next steps in the same call. `
       + 'scroll moves the page or list you point at (direction, amount), or until the words in text are in view. find says where words are, elements lists the controls of a window, zoom looks closer, measure gives exact margins (centring, alignment). '
       + 'The user sees a bar while you work and can pause you, take over, or stop you with Esc. Comedy Harness waits in a small corner window, left out of your pictures, until you call done. '
       + 'On a Mac, cmd is the Command key. Never type passwords or solve CAPTCHAs: ask_help asks the user and waits until they click Done. Call done when you finish. Guide: find_guide computer-use.',
@@ -595,7 +595,6 @@ export const EXTRA_TOOL_DEFS = [
         scale: { type: 'number', description: 'zoom: the most magnification (1 to 8, default 4).' },
         grid: { type: 'boolean', description: 'screenshot: draw labelled lines every 100 screen units.' },
         marks: { type: 'array', items: { type: 'array', items: { type: 'number' } }, description: 'screenshot, zoom: points to mark with crosses. [[x, y], ...], to check where a click would land.' },
-        screenshot: { type: 'string', enum: ['auto', 'full', 'none'], description: 'The picture after an action (default auto). auto: only what changed, full: the whole screen, none: no picture.' },
         screen: { type: 'integer', description: 'Which display to work on (0 = the main one); see screens.' },
         status: { type: 'string', description: "A few words for the user on the bar, in the user's language (for example \"Opening Settings\")." },
       },

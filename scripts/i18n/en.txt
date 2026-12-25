@@ -6143,3 +6143,7 @@
 6259	Filter by name
 6260	No note or folder is called that
 6261	Only import a file you made yourself.
+6262	Are you sure you want to toggle this on?
+6263	Are you sure you want to toggle this off?
+6264	Are you sure you want to check this?
+6265	Are you sure you want to uncheck this?

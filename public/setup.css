@@ -95,6 +95,11 @@ svg.ic { width: calc(round(15.2px - var(--dp), var(--dp2)) + var(--dp)); height:
 .btn.small { height: calc(round(28px - var(--dp), var(--dp2)) + var(--dp)); padding: 0 var(--gap-11); font-size: 12.5px; border-radius: 8px; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.link { background: none; border-color: transparent; color: var(--muted); }
+/* The question before a checkbox changes (public/suretoggle.js), as in public/style.css. */
+.sure { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: round(calc(50vh - 72px), var(--dp)) 16px 16px; display: grid; justify-items: center; align-items: start; background: rgba(8, 6, 4, .5); color: var(--text); }
+.sure::backdrop { background: none; }
+.sure > div { --w: min(440px, 100%); width: calc(100% - 2 * round(up, calc((100% - var(--w)) / 2), var(--dp))); padding: 20px 24px; border: 1px solid var(--line-2); border-radius: 18px; background: var(--panel); }
+.sure p { margin: 0; font-size: 16px; font-weight: 600; line-height: 24px; } .sure-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 .field { margin: 0 0 var(--gap-18); max-width: 640px; }
 .field label { display: block; font-weight: 600; margin-bottom: var(--gap-6); font-size: 13px; }

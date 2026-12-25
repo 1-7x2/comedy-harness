@@ -6129,3 +6129,7 @@
 6259	Nach Namen filtern
 6260	Keine Notiz und kein Ordner heißt so
 6261	Importiere nur eine Datei, die du selbst gemacht hast.
+6262	Möchtest du das wirklich einschalten?
+6263	Möchtest du das wirklich ausschalten?
+6264	Möchtest du hier wirklich das Häkchen setzen?
+6265	Möchtest du das Häkchen hier wirklich entfernen?
