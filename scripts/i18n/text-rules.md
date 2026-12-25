@@ -195,6 +195,8 @@ In the code: `saveFile` (`public/savefile.js`) says what became of a file. Show 
   | Korean | “이름” | no space before a bracket: `모델(무료)` |
   | the others | “Name” | |
 
+- **Japanese and Chinese keep a space between their own letters and Latin ones**: `この PC で`, `GitHub に接続`, `这台 PC 上`.
+
 - **One for 1, one for more.** `Exported 1 chat` and `Exported {0} chats` are two texts: "{0} chat(s)" is wrong in most languages.
 - **Speak to the person one way, everywhere:**
 
@@ -231,6 +233,10 @@ results) is never given to those, so it is left alone.
 
 - **A reason inside a sentence is translated too.** `Couldn’t import: {0:t}` in `en.txt` says that what comes in at `{0}` is a text of
   the app. In the code the key is written without `:t`. Without it, the end of the sentence stays English.
+- **Write each case as a whole sentence**, never one with a choice or an ending built into it. `{0} file(s)` is wrong in every
+  language, and what follows "to" needs another order of words in Japanese. For one and more there is `many` in `public/i18n.js`.
+- **What the AI is doing and the state of a thing are two words in most languages.** "Running" over a command is `Führt Aus`, a
+  running server is `läuft`. A state goes through `tl('running')` or `tl('waiting')`.
 - **What the server answers is read by a person too**, in the corner of the window. An answer for a person begins with a capital and
   is in `en.txt`: `A commit needs a message.` One for a program begins small: `bad id` (`scripts/checks/server-words.test.mjs`).
 - **A new tool needs two texts for people**: its line in `public/toolabout.js` (what it does, in the Tools window) and its words in
@@ -259,8 +265,8 @@ as on the button, in every language: the German guide says what the German butto
 A label without its capitals, a sentence with a capital on most of its words, a full stop too many, a straight apostrophe, "could
 not", "grey", "conversation", a space in a short time or none in a size, a name with wrong letters, a page or a button that is
 called something else where you click it, a text that speaks to the reader another way than the rest, another language's signs,
-a second word for one thing, a word in capitals that shouts, a word in brackets that is English everywhere, and a `{0}` that is
-glued to the word beside it.
+a second word for one thing, a word in capitals that shouts, a word in brackets that is English everywhere, a `{0}` that is
+glued to the word beside it, and in Japanese and Chinese a Latin word without its space.
 
 ## What the check can't see
 

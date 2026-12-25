@@ -5950,3 +5950,4 @@
 6080	die Quelle enthält jetzt ein anderes Plugin ({0})
 6081	Dieselbe Einheit
 6082	Denken des Modells
+6083	zu groß, es gibt keine Kopie

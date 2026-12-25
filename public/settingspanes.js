@@ -2,7 +2,7 @@
 // Notifications state, GitHub CLI settings, IDE/ACP connection, OS Sandbox, Open CLI and Update All),
 // moved out of public/app.js.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, lang as uiLang, t as T, tr, num, dec, many, htmlLang } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, lang as uiLang, t as T, tr, num, dec, inBrackets, many, htmlLang } from '/i18n.js';
 import { vaultLabels } from '/notes.js';
 import { moreList } from '/morelist.js';
 import { readSettings, findSettings } from '/settingsfind.js';
@@ -126,7 +126,7 @@ export function createSettingsPanes({
     const gpu = d?.gpus?.length ? T('{0}, {1} GiB', d.gpus.map((g) => g.name).join(' + '), dec(d.vramTotal / 2 ** 30)) : T('no GPU found');
     const src = d?.source === 'Ollama' ? T('as Ollama detected it') : d?.source === 'nvidia-smi' ? T('from nvidia-smi') : '';
     const own = d?.ollamaCtx ? ` ${T('Ollama’s own default here: {0}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one isn’t).', Math.round(d.ollamaCtx / 1024))}` : '';
-    return `<div class="help">${esc(T('This PC: {0}{1}, {2} GB RAM.{3}', gpu, src ? ` (${src})` : '', num(Math.round((d?.ramTotal || 0) / 2 ** 30)), own))}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
+    return `<div class="help">${esc(T('This PC: {0}{1}, {2} GB RAM.{3}', gpu, src ? inBrackets(src) : '', num(Math.round((d?.ramTotal || 0) / 2 ** 30)), own))}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
   }
   // Builds the settings patch for the provider form; null when nothing changed.
   function providerPatch(el) {
@@ -339,7 +339,7 @@ export function createSettingsPanes({
       const done = all.filter((x) => x.ok && !x.upToDate && !x.online && !x.restarted).map(named);
       const same = all.filter((x) => x.ok && (x.upToDate || x.online)).map(current);
       const restarted = all.filter((x) => x.ok && x.restarted).map((x) => x.name);
-      const bad = all.filter((x) => !x.ok).map((x) => `${x.name} (${tr(String(x.error || '')).slice(0, 120)})`);
+      const bad = all.filter((x) => !x.ok).map((x) => `${x.name}${inBrackets(tr(String(x.error || '')).slice(0, 120))}`);
       if (!done.length && !bad.length && same.length) toast(T('Everything is already up to date: {0}', same.join(', ')));
       else {
         if (done.length) toast(T('Updated: {0}', done.join(', ')));

@@ -811,7 +811,7 @@ function renderStatus() {
   const provs = configuredProviders();
   if (provs.length) {
     const bad = provs.filter((p) => m.errors[p.id] && !m.cloud.some((x) => x.provider === p.id));
-    const tip = provs.map((p) => `${p.name}${m.errors[p.id] ? ` (${m.errors[p.id]})` : ''}`).join('\n');
+    const tip = provs.map((p) => `${p.name}${m.errors[p.id] ? inBrackets(trUi(m.errors[p.id])) : ''}`).join('\n');
     parts.push(`<span title="${esc(tip)}"><i class="led ${bad.length === provs.length ? 'off' : 'ok'}"></i>${provs.length === 1 ? esc(provs[0].name) : `${provs.length} cloud providers`}</span>`);
   }
   $('#brand-sub').innerHTML = parts.join('<span class="sep"></span>');
@@ -2338,7 +2338,7 @@ async function renderAuxPaneInner() {
     // Background agents (lib/bgagents.js), the same list as "comedy agents" in the terminal.
     const bg = state.bgAgents || [];
     if (!state.bgLoading && Date.now() - (state.bgAt || 0) > 4000) { state.bgLoading = true; api('/api/bg').then((r) => { state.bgAgents = r.agents || []; state.bgAt = Date.now(); }).catch(() => {}).finally(() => { state.bgLoading = false; if (state.auxTab === 'subagents') renderAuxPane(); }); }
-    const bgHtml = bg.length ? `<div class="group-label">${esc(T('Background Agents'))}${bg.length > 12 ? ` (${num(bg.length)})` : ''}</div>${moreList(bg.map((b) => `<div class="aux-card ${b.status === 'running' ? 'running' : ''}" data-bg="${esc(b.id)}">
+    const bgHtml = bg.length ? `<div class="group-label">${esc(T('Background Agents'))}${bg.length > 12 ? inBrackets(num(bg.length)) : ''}</div>${moreList(bg.map((b) => `<div class="aux-card ${b.status === 'running' ? 'running' : ''}" data-bg="${esc(b.id)}">
         <div class="aux-card-head"><span class="notranslate">${esc(b.title)}</span><span class="t-status ${b.status === 'running' ? 'wait' : b.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(b.status))}</span></div>
         <div class="muted" style="font-size:12px">${esc(agoText(b.started))}${b.branch ? ` · <span class="notranslate">${esc(b.branch)}</span>` : ''}${b.status === 'running' && !b.outlivesApp ? ` · ${esc(T('stops when Comedy Harness closes'))}` : ''}</div>
         ${b.result ? `<div class="muted notranslate" style="font-size:12px">${esc(b.result.split('\n')[0].slice(0, 160))}</div>` : ''}
@@ -2809,7 +2809,8 @@ function messageInner(s, m) {
   if (!m.streaming && !typingNow && traceOpen.has(m.id)) h += turnTrace(s, m).html;
   if (!m.streaming && !typingNow) {
     const isLast = s.messages.filter((x) => x.role === 'assistant').at(-1)?.id === m.id;
-    const tokens = m.usage ? ` ${T('· {0} tokens{1}', num((m.usage.prompt || 0) + (m.usage.completion || 0)), m.usage.tps ? ` ${T('· {0} tok/s', num(m.usage.tps))}` : '')}` : '';
+    const speed = m.usage ? (m.usage.tps ? ` · ${m.usage.tps} tok/s` : '').replace(/· ([\d.]+) tok\/s/, (_, n) => T('· {0} tok/s', num(n))) : ''; // (42.5 tok/s, 42,5 Tok./s)
+    const tokens = m.usage ? ` ${T('· {0} tokens{1}', num((m.usage.prompt || 0) + (m.usage.completion || 0)), speed)}` : '';
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
     h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save As…</button>' : ''}${hasTrace(s, m) ? `<button data-act="trace" aria-expanded="${traceOpen.has(m.id)}" title="${esc(T('What the AI thought, did and saw, step by step'))}">${esc(T('Trace'))}</button>` : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with Another Model" aria-label="Retry with Another Model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with everything up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
@@ -6809,7 +6810,7 @@ function loadMdImages() {
     const show = async () => {
       const r = await api('/api/media/image', { method: 'POST', body: JSON.stringify({ workspace: state.current?.workspace || '', src }) }).catch((e) => ({ error: e.message }));
       if (r.dataUrl) { const img = document.createElement('img'); img.className = 'md-img'; img.alt = alt; img.src = r.dataUrl; el.replaceWith(img); }
-      else el.textContent = `${alt || src} (${r.error || T('not shown')})`;
+      else el.textContent = `${alt || src}${inBrackets(r.error ? trUi(r.error) : T('not shown'))}`;
     };
     if (/^https?:\/\//i.test(src)) {
       let host = src; try { host = new URL(src).host; } catch { /* as written */ }
@@ -7163,13 +7164,13 @@ function editMessage(s, m, text = '') {
 }
 // ↑ in an empty box: the message you sent last in this chat, to send again or change. ↑ again: the one before it; ↓ goes
 // back towards the newest and then to an empty box. It steps on only while the text is as it was brought back, so in a
-// text you are changing the arrows move the cursor as always.
+// text you are changing the arrows move the cursor as always. (What you typed: the same words as ownText().)
 let sentWalk = null; // { id, back, text }
 function walkSent(input, step) {
   const s = state.current; if (!s) return false;
   const on = sentWalk?.id === s.id && input.value === sentWalk.text && !!input.value;
   if (on ? input.selectionStart !== input.value.length || input.selectionEnd !== input.value.length : input.value || step < 0) return false;
-  const sent = s.messages.filter((m) => m.role === 'user' && !m.wake && (!m.hidden || m.compacted)).map((m) => (m.shell ? `!${m.shell.command || ''}` : ownText(m))).filter((t, i, all) => t.trim().length > 1 && t !== all[i + 1]);
+  const sent = s.messages.filter((m) => m.role === 'user' && !m.wake && (!m.hidden || m.compacted)).map((m) => (m.shell ? `!${m.shell.command || ''}` : String((m.typed?.length !== 200 && m.typed) || m.content || ''))).filter((t, i, all) => t.trim().length > 1 && t !== all[i + 1]);
   const back = on ? sentWalk.back + step : 0;
   if (back >= sent.length) return on;
   clearGhost();
@@ -7632,7 +7633,7 @@ async function runSlash(text) {
       return `Run the workflow "${wname}" with run_code (workflow: "${wname}"${rest.length ? `, input: { "text": ${JSON.stringify(rest.join(' '))} }` : ''}) and tell me what it did.`;
     }
     case '/help': { // written in the app's language (a reply's text is never translated afterwards)
-      const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? ` (${x.also.map((a) => `\`${a}\``).join(', ')})` : ''} — ${x.own ? x.d : T(x.d)}`).join('\n')}`);
+      const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? inBrackets(x.also.map((a) => `\`${a}\``).join(', ')) : ''} — ${x.own ? x.d : T(x.d)}`).join('\n')}`);
       s.messages.push({ id: uid(), role: 'assistant', content: `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${[...Object.keys(KEY_ACTIONS).filter((a) => keyText(a)).map((a) => `\`${keyText(a)}\` ${T(KEY_ACTIONS[a].label)}`), `\`Esc\` ${T('Stop the Reply')}`].join(' · ')}\n\n${T('Every shortcut can be changed in Settings → General → Keyboard Shortcuts.')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
       touch(s); renderMessages(); return true;
     }
@@ -8630,7 +8631,7 @@ function insightsReport(r, themes = '') {
     themes ? `**${T('What They Were About')}**\n${themes}` : '',
     table([T('Tool'), T('Calls')], r.tools), r.failedTools.length ? table([T('Tool That Failed Most'), T('Failures')], r.failedTools) : '',
     table([T('Model'), T('Replies')], r.models), table([T('Project'), T('Chats')], r.projects), table([T('Where'), T('Chats')], r.sources),
-    r.busiestDays.length ? `${T('Busiest Days')}: ${r.busiestDays.map(([d, c]) => `${d} (${c})`).join(', ')}` : '',
+    r.busiestDays.length ? `${T('Busiest Days')}: ${r.busiestDays.map(([d, c]) => `${d}${inBrackets(num(c))}`).join(', ')}` : '',
   ].filter(Boolean).join('\n\n');
 }
 
@@ -9210,7 +9211,7 @@ async function applyCheckout(s, key) {
   s.checkoutMode = r.mode;
   if (r.workspace) { s.workspace = r.workspace; delete s.noFolder; }
   touch(s, false, true); renderHeader(); renderSidebar();
-  toast(T('Switched to {0}', `${trUi(label)}${r.branch ? ` (${r.branch})` : ''}`));
+  toast(T('Switched to {0}', `${trUi(label)}${r.branch ? inBrackets(r.branch) : ''}`));
   // A new worktree starts from the last commit: uncommitted changes in the folder stay behind.
   if (r.dirty && key === 'worktree') setTimeout(() => toast(many(r.dirty, 'The new copy starts from the last commit: 1 uncommitted change in the folder isn’t in it.', 'The new copy starts from the last commit: {0} uncommitted changes in the folder aren’t in it.')), 1800);
   if (key === 'worktree' && r.workspace && normWs(r.workspace) !== normWs(before)) {

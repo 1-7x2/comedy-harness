@@ -1,7 +1,7 @@
 // The Memory window. A tab for each of the three kinds (public/memorykinds.js says what each is for) with its switch, and
 // one for what changed lately. On the left the entries, on the right the one that is open: read, edited or deleted there.
 // Every change goes to the server by itself (lib/routes/memory.js), so the AI, a terminal and this window can all write.
-import { many, num, t as T, tr } from '/i18n.js';
+import { many, num, inBrackets, t as T, tr } from '/i18n.js';
 import { fold } from '/chatsearch.js';
 import { byDate } from '/chatgroups.js';
 import { MEM_CATS } from '/memory.js';
@@ -216,7 +216,7 @@ export function createMemoryWindow({
     if (!r.ok) { toast(r.skipped === 'already_running' ? T('Consolidation is already running.') : r.error || T('It didn’t work.'), true); return; }
     if (!r.changed) { toast(T('Nothing to consolidate: no repeats, disagreements or expired memories.')); return; }
     const lines = [...(r.merges || []).map((g) => `${T('Merge')}: ${g.from.map((t) => `“${t}”`).join(' + ')} → “${g.text}”`), ...(r.contradictions || []).map((c) => `${T('Keep the newer')}: “${c.keptText}” · ${T('Delete')}: “${c.droppedText}”`),
-      ...(r.pruned || []).map((d) => `${T('Delete')}: “${d.text}”${d.why ? ` (${tr(d.why)})` : ''}`)];
+      ...(r.pruned || []).map((d) => `${T('Delete')}: “${d.text}”${d.why ? inBrackets(tr(d.why)) : ''}`)];
     if (await confirmDialog(T('Consolidate memories?'), lines.join('\n\n'), T('Apply'))) { const a = await run({ apply: true }); if (!a.ok) toast(a.error || T('It didn’t work.'), true); }
     await openMemory();
   }
@@ -226,7 +226,7 @@ export function createMemoryWindow({
     if (!modalShows('memory')) return; // (closed while the model was reading)
     if (!r.ok) { toast(r.error, true); await openMemory(); return; }
     if (!r.merges.length && !r.drops.length) { toast(T('Nothing to tidy: no repeats or outdated memories found.')); await openMemory(); return; }
-    const body = [...r.merges.map((g) => `${T('Merge')}: ${g.from.map((t) => `“${t}”`).join(' + ')} → “${g.text}”`), ...r.drops.map((d) => `${T('Delete')}: “${d.text}”${d.why ? ` (${d.why})` : ''}`)].join('\n\n');
+    const body = [...r.merges.map((g) => `${T('Merge')}: ${g.from.map((t) => `“${t}”`).join(' + ')} → “${g.text}”`), ...r.drops.map((d) => `${T('Delete')}: “${d.text}”${d.why ? inBrackets(d.why) : ''}`)].join('\n\n');
     if (await confirmDialog(T('Tidy memories?'), body, T('Apply'))) await api('/api/memories/tidy', { method: 'POST', body: JSON.stringify({ apply: true, merges: r.merges, drops: r.drops }) }).catch((e) => toast(e.message, true));
     await openMemory();
   }

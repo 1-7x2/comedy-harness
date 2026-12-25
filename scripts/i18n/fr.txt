@@ -5951,3 +5951,4 @@
 6080	sa source contient maintenant un autre plugin ({0})
 6081	La même unité
 6082	Réflexion du Modèle
+6083	trop volumineux, il n’y a pas de copie

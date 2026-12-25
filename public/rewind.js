@@ -3,7 +3,7 @@
 import { deliverablesOf } from '/filesmore.js';
 import { moreList, nameList } from '/morelist.js';
 import { turnReportFacts } from '/ui/turnlog.js';
-import { t as T } from '/i18n.js';
+import { t as T, tr, inBrackets } from '/i18n.js';
 import { ownText } from '/chattitle.js';
 
 export const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
@@ -52,7 +52,7 @@ export function createRewind({
     if (!(await confirmDialog(T('Revert {0}?', name), body, 'Revert'))) return;
     let r;
     try { r = await restoreFiles({ sessionId: s.id, file: f.path, force: true }); } catch (e) { toast(e.message, true); return; }
-    if (r.failed?.length) { toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true); return; }
+    if (r.failed?.length) { toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)}${inBrackets(tr(y.why))}`).join(', ')), true); return; }
     forgetChanges(s, r.restored || [], r.undoId);
     toast(T('Reverted {0}', name));
   }
@@ -84,7 +84,7 @@ export function createRewind({
     if (!(await confirmDialog(offer ? 'Undo the file changes too?' : 'Undo file changes?', body, offer ? 'Undo Them' : 'Undo Changes', offer ? 'Keep Them' : 'Cancel'))) return false;
     let r;
     try { r = await restoreFiles({ sessionId: s.id, turn: start.turn, force: true }); } catch (e) { toast(e.message, true); return false; }
-    if (r.failed?.length) toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true);
+    if (r.failed?.length) toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)}${inBrackets(tr(y.why))}`).join(', ')), true);
     // Undoing an undo brings its files back to the list; any other undo takes them off it.
     if (start.kind === 'rewind') bringBackChanges(s, start.turn, r.restored || []);
     else forgetChanges(s, r.restored || [], r.undoId);

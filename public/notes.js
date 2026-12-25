@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
 
 // ------------------------------------------------------------------ tools (for models that call tools themselves)
-import { t as T, many } from './i18n.js';
+import { t as T, many, inBrackets } from './i18n.js';
 import { moreList } from './morelist.js';
 export const NOTE_READ = ['note_read', 'note_search', 'note_folders'];
 export const NOTE_WRITE = ['note_create', 'note_append', 'note_link'];
@@ -206,7 +206,7 @@ export function noteCard(st) {
 // Button labels for vaults: the folder's name, with the folder it is in when two have the same name.
 export function vaultLabels(list) {
   const count = new Map(); for (const v of list) count.set(v.name.toLowerCase(), (count.get(v.name.toLowerCase()) || 0) + 1);
-  return list.map((v) => ({ ...v, label: count.get(v.name.toLowerCase()) > 1 ? `${v.name} (${String(v.path).split(/[\\/]/).filter(Boolean).slice(-2, -1)[0] || v.path})` : v.name }));
+  return list.map((v) => ({ ...v, label: count.get(v.name.toLowerCase()) > 1 ? `${v.name}${inBrackets(String(v.path).split(/[\\/]/).filter(Boolean).slice(-2, -1)[0] || v.path)}` : v.name }));
 }
 function noteReplyIn(st, say) {
   const other = String(st.other || '').replace(/^.*\//, '').replace(/\.md$/i, ''); const all = (...x) => x.filter(Boolean).join(' ');

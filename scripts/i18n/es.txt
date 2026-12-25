@@ -5950,3 +5950,4 @@
 6080	su origen contiene ahora otro plugin ({0})
 6081	La misma unidad
 6082	Razonamiento del Modelo
+6083	demasiado grande, no hay copia

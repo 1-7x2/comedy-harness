@@ -11,8 +11,10 @@
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, getSettings, putSettings, refreshSettings, reloadModels, back, providers }
 
 import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
-import { num, dateLocale, tl as Tl } from '/i18n.js';
+import { num, dateLocale, inBrackets, shortTime, tl as Tl, tr } from '/i18n.js';
 import { ctxText } from '/ctxtext.js';
+
+const since = (secs) => (secs ? inBrackets(shortTime(secs, 'second') || `${secs}s`) : ''); // Starting… (12s)
 
 const ic = (n) => `<svg class="ic sm" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const hostOf = (u) => { try { return new URL(u).host; } catch { return u; } };
@@ -64,8 +66,8 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
     const isStarting = Boolean(conf?.starting);
     const reason = conf?.startError || err || '';
     const stateHtml = isStarting
-      ? `<span class="muted" data-le-starting="${esc(conf.id)}">${esc(T('Starting…'))}${conf.startingSecs ? ` (${conf.startingSecs}s)` : ''}</span>`
-      : `<span style="color:var(--bad)">${esc(T('not running'))}${reason ? ` (${esc(reason)})` : ''}</span>`;
+      ? `<span class="muted" data-le-starting="${esc(conf.id)}">${esc(T('Starting…'))}${since(conf.startingSecs)}</span>`
+      : `<span style="color:var(--bad)">${esc(T('not running'))}${reason ? inBrackets(esc(tr(reason))) : ''}</span>`;
     const start = conf?.line
       ? (isStarting
         ? `<button class="btn small" data-le-stop="${esc(conf.id)}" data-le-url="${esc(c.url)}">${esc(T('Stop'))}</button>`
@@ -167,7 +169,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
         }
         for (const t of stillStarting) {
           const span = el.querySelector(`[data-le-starting="${CSS.escape(t.id)}"]`);
-          if (span) span.textContent = `${T('Starting…')}${t.startingSecs ? ` (${t.startingSecs}s)` : ''}`;
+          if (span) span.textContent = `${T('Starting…')}${since(t.startingSecs)}`;
         }
         localEnginePollTimer = setTimeout(poll, 2000);
       };

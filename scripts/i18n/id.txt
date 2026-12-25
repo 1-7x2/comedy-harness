@@ -5948,3 +5948,4 @@
 6080	sumbernya sekarang berisi plugin lain ({0})
 6081	Satuan yang sama
 6082	Pemikiran Model
+6083	terlalu besar, tidak ada salinannya

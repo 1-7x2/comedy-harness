@@ -120,6 +120,15 @@ test('47: ↑ in an empty box walks through what you sent, ↓ goes back', () =>
   input.value = ''; assert.equal(walk(input, -1), false); walk(input, 1); walk(input, -1); assert.equal(input.value, '');
 });
 
+test('↑ brings back what you typed, a command too, the way ownText() has it', async () => {
+  const { ownText } = await import('../../public/chattitle.js'); const nop = () => {};
+  const src = /let sentWalk = null;[\s\S]*?\nfunction walkSent\(input, step\) \{[\s\S]*?\n\}/.exec(read('public/app.js'))[0];
+  const messages = [{ role: 'user', content: 'Flip a coin', typed: '/flip' }, { role: 'user', content: 'the whole text', typed: 'y'.repeat(200) }, { role: 'user', content: 'plain' }]; // (200 letters: cut off in an old chat)
+  const walk = new Function('state', 'clearGhost', 'autosize', 'updateComposer', 'keepDraft', `${src}\nreturn walkSent;`)({ current: { id: 'c', messages } }, nop, nop, nop, nop);
+  const input = { value: '', selectionStart: 0, selectionEnd: 0 }; const seen = []; for (let i = 0; i < 3; i++) { walk(input, 1); seen.push(input.value); }
+  assert.deepEqual(seen, ['plain', 'the whole text', '/flip']); assert.deepEqual(seen, messages.map(ownText).reverse());
+});
+
 test('48: pictures get a fitting name, and the viewer and the right-click menu can copy and save them', () => {
   const names = [['rose.png', 'image/png'], ['rose.jpeg', 'image/png'], ['a/b:c', 'image/jpeg'], ['', 'image/webp'], ['v1.2 plan', 'image/svg+xml']].map((x) => pictureName(...x));
   assert.deepEqual(names, ['rose.png', 'rose.png', 'a b c.jpg', 'picture.webp', 'v1.2 plan.svg']);
