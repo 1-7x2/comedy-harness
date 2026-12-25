@@ -23,11 +23,11 @@ Setiap halaman, dalam urutan baca:
 | [Fitur](features.md) | Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf, dokumen, dan catatan Obsidian. Halaman lain berisi detailnya. |
 | [Agen dan mode](agents.md) | Cara AI bekerja di Comedy Harness: mode-modenya, agen pembantu, otomatisasi, alat dan panduan yang dimuatnya, serta aturan yang dipatuhinya. |
 | [Model dan penyedia](models.md) | Model Ollama lokal, server model lain di PC ini, 36 penyedia cloud, harga, upaya berpikir, dan apa yang dilakukan Comedy Harness agar model lokal kecil bisa memakai alat. |
-| [Alat bawaan](tools.md) | Alat-alat besar yang bisa dipakai setiap AI di Comedy Harness: REA, CodeGraph, server MCP, tab Browser bersama, tugas latar belakang, computer use, studio media, pratinjau dev-server, language server, pencarian web, dan RTK. |
+| [Alat bawaan](tools.md) | Alat-alat besar yang bisa dipakai setiap AI di Comedy Harness: REA, CodeGraph, server MCP, tab Browser bersama, tugas latar belakang, computer use, studio media, pratinjau dev-server, server bahasa, pencarian web, dan RTK. |
 | [Plugin tersembunyi](plugins.md) | Plugin tanpa tombol atau pengaturan yang bekerja untuk setiap model: penglihatan bawaan, pemilih warna, frame video, melihat video lebih dekat, pendengaran, serta permainan kata dan lelucon. |
-| [Lingkungan, Git, dan GitHub](git.md) | Di mana sebuah obrolan bekerja (PC ini, Git worktree, SSH, atau WSL), dan alat Git dan GitHub: cabang, pull request, isu, Actions, dan PR Watch. |
+| [Lingkungan, Git, dan GitHub](git.md) | Di mana sebuah obrolan bekerja (PC ini, Git worktree, SSH, atau WSL), dan alat Git dan GitHub: cabang, pull request, isu, Tindakan, dan Pemantauan PR. |
 | [Izin dan keamanan](permissions.md) | Apa yang boleh dilakukan AI tanpa bertanya, batas keras server, Sandbox, aturanmu sendiri, memercayai folder proyek, dan keamanan aplikasi desktop itu sendiri. |
-| [CLI terminal dan perintah](cli.md) | CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!command`, tag, cabang, handoff, dan ekspor. |
+| [CLI terminal dan perintah](cli.md) | CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!command`, tag, cabang, serah terima, dan ekspor. |
 | [Perintah slash](commands.md) | Tabel lengkap setiap perintah `/`, nama lainnya, apa yang bisa mengikutinya, di mana masing-masing berfungsi (aplikasi, terminal, atau IDE), dan cara kerja prompt tersimpan. |
-| [Hook, ekstensi, dan penyimpanan](extend.md) | Cara memperluas Comedy Harness (hook, ekstensi, sidecar, webhook, dan channel) dan cara ia menjaga penyimpanan, jejak waktu, dan memori tetap rapi. |
+| [Hook, ekstensi, dan penyimpanan](extend.md) | Cara memperluas Comedy Harness (hook, ekstensi, sidecar, webhook, dan saluran) dan cara ia menjaga penyimpanan, jejak waktu, dan memori tetap rapi. |
 | [Yang baru dan riwayat](changelog.md) | Putaran fitur terbaru, bagaimana Comedy Harness dibangun, dan apa yang berasal dari Local AI Studio. |

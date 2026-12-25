@@ -3,7 +3,7 @@
     "message": "Lets Comedy Harness read and act in this browser’s tabs when you allow it in the app."
   },
   "connected": {
-    "message": "Connected to Comedy Harness."
+    "message": "Connected to Comedy Harness"
   },
   "notConnected": {
     "message": "Not connected. In Comedy Harness, open Settings → Your Browser… and click Set Up, then restart this browser."

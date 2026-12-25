@@ -17,6 +17,10 @@ Not part of the app: `npm run package` skips `scripts/`.
 Output per box: `text t12 b12` = pixel rows above / below the capitals (letters are swapped for "H" for this pass),
 `l14 r14` = columns left / right of the real label, `icon t7 b7 l7 r7` = the icon alone,
 `iconVsText 0` = icon and capitals share the middle row. A screen with nothing listed is exact.
+`real l9.1 r9.1` = the empty space left and right of a label that is only text, as it really looks: in its own colours, a
+half-lit column counting half. White on black isn't enough for that: with Windows' ClearType, red letters show a third of a
+pixel further right (the numbers in the red pills were off because of it). `AU_REAL=1` does only this pass, a second or two
+per screen; `AU_ALL=1` lists every box.
 A key cap is measured by its face: the darker lip along its bottom (an inner shadow or a thicker border) is left out.
 "text t10 b0 (box 13)" style lines are boxes cut off by a scroll area, not real problems.
 `AU_SHOT=1` also saves a picture of each screen as `state-<name>.png` next to the scripts (git ignores them).
@@ -46,7 +50,8 @@ The sizes are chosen for 125%. Measured on 2026-12-19 at 100, 150, 175 and 200% 
 few places. A box is made for letters an odd or an even number of pixels high, and that number changes with the scaling.
 
 `scripts/checks/centering.test.mjs` runs with the other checks and needs no Electron: it looks whether these pages still
-follow the rules.
+follow the rules. `scripts/checks/centered-labels.test.mjs` measures the numbers in the red pills and the width of buttons in
+a real browser.
 
 ## Other tools
 

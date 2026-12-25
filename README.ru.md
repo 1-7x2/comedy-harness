@@ -65,17 +65,17 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 - **Агент** — режим по умолчанию: читает, пишет и правит файлы, запускает команды, пользуется браузером и передаёт работу агентам-помощникам
 - **План** — только чтение: изучает обстановку и в конце предлагает план на ваше одобрение
 - **Цель** — `/goal`: продолжает работать и проверять, пока цель не достигнута
-- **Boost** — `/boost`: глубокая архитектурная строгость для больших или сложных изменений
-- **Чат** — только разговор и веб-инструменты
+- **Буст** — `/boost`: глубокая архитектурная строгость для больших или сложных изменений
+- **Чат** — только общение и веб-инструменты
 
-Командная работа включена всегда: субагенты-помощники работают одновременно, вы можете писать собственных агентов-помощников в Markdown, помощник может работать в своей копии Git, а агент-рецензент проверяет изменённые файлы, прежде чем агент закончит. Подробнее об [агентах](docs/ru/agents.md).
+Командная работа включена всегда: помощники работают одновременно, вы можете писать собственных агентов-помощников в Markdown, помощник может работать в своей копии Git, а агент-рецензент проверяет изменённые файлы, прежде чем агент закончит. Подробнее об [агентах](docs/ru/agents.md).
 
 ### Что он умеет
 
 - **Встроенные Инструменты**: [REA](docs/ru/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/ru/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP-серверы](docs/ru/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [вкладка «Браузер»](docs/ru/tools.md#the-browser-tab-shared-with-the-ai), общая с ИИ, [фоновые задачи](docs/ru/tools.md#background-tasks-what-runs-and-ran-in-a-chat), которые может перечитать любая модель, [управление компьютером](docs/ru/tools.md#computer-use-the-ai-works-on-your-windows-desktop) и [медиастудия](docs/ru/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) для картинок, звуков, видео и 3D
 - **Скрытые плагины** для любой модели: [встроенное зрение](docs/ru/plugins.md#hidden-plugin-built-in-vision), [пипетка цвета](docs/ru/plugins.md#hidden-plugin-the-colour-picker), [кадры видео](docs/ru/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [слух](docs/ru/plugins.md#hidden-plugin-hearing) и [игра слов и шутки](docs/ru/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **Память** из трёх частей, у каждой свой переключатель: [«Сохранённые Сведения», «Из Чатов» и «Память Проекта»](docs/ru/features.md#memory)
-- **Проекты**: [окружения Local, Git Worktree, SSH и WSL](docs/ru/git.md#environments-local-git-worktree-ssh-and-wsl), [Git и GitHub](docs/ru/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) с пул-реквестами, задачами, Actions и отслеживанием PR, а также [заметки Obsidian](docs/ru/features.md#obsidian-notes)
+- **Проекты**: [окружения «Локально», Git Worktree, SSH и WSL](docs/ru/git.md#environments-local-git-worktree-ssh-and-wsl), [Git и GitHub](docs/ru/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) с пул-реквестами, задачами, Действиями и Отслеживанием PR, а также [заметки Obsidian](docs/ru/features.md#obsidian-notes)
 - **Осторожность по умолчанию**: [сначала читаются файлы Markdown проекта](docs/ru/agents.md#rules-files), [своя ветка, весь набор тестов, вопрос перед пул-реквестом и результат CI после него](docs/ru/git.md#the-ais-own-branch-tests-and-pull-requests), [таймер на время ожидания](docs/ru/agents.md#waiting-with-a-timer) и [ход рассуждений у каждого ответа](docs/ru/agents.md#the-reasoning-loop-and-its-trace), с любой моделью
 - **Безопасность**: [пресеты разрешений, жёсткие ограничения и Sandbox](docs/ru/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [правила честной работы](docs/ru/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (никакого жульничества с тестами) и [отмена изменений файлов, сделанных ИИ](docs/ru/agents.md#undo-the-ais-file-changes)
 - **Пока вы ждёте**: [Block Cascade](docs/ru/features.md#what-it-does) в приложении и в [терминале](docs/ru/cli.md#terminal-cli) и [шахматы](docs/ru/features.md#what-it-does) против вашей модели с полным разбором партии
@@ -93,7 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 | [Модели и провайдеры](docs/ru/models.md) | Провайдеры, локальные серверы моделей, цены, вызов инструментов маленькими моделями |
 | [Встроенные инструменты](docs/ru/tools.md) | REA, CodeGraph, MCP, вкладка «Браузер», управление компьютером, медиастудия и многое другое |
 | [Скрытые плагины](docs/ru/plugins.md) | Зрение, пипетка цвета, кадры видео, слух, игра слов и шутки |
-| [Окружения, Git и GitHub](docs/ru/git.md) | Local, Git Worktree, SSH, WSL, пул-реквесты, задачи, Actions, отслеживание PR |
+| [Окружения, Git и GitHub](docs/ru/git.md) | Локально, Git Worktree, SSH, WSL, пул-реквесты, задачи, Действия, Отслеживание PR |
 | [Разрешения и безопасность](docs/ru/permissions.md) | Пресеты, жёсткие ограничения, Sandbox, доверие к папке |
 | [Терминальный CLI и команды](docs/ru/cli.md) | CLI, слэш-команды, `!command`, передача и экспорт |
 | [Слэш-команды](docs/ru/commands.md) | Все команды `/` и где каждая работает |

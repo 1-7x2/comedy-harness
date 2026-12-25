@@ -7,9 +7,11 @@ import { changedByCall, onlyReads } from './filetools.js';
 const cap = (s, n) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n)}…` : t; };
 const oneLine = (s, n) => cap(String(s ?? '').replace(/\s+/g, ' '), n);
 
-export function buildHandoffDraft(session, nextGoal, { summary = '', maxChars = 6000 } = {}) {
+// (T: the app's translator; the terminal writes English)
+const english = (s, ...args) => s.replace(/\{(\d+)\}/g, (_, i) => String(args[i] ?? ''));
+export function buildHandoffDraft(session, nextGoal, { summary = '', maxChars = 6000, T = english } = {}) {
   const msgs = session?.messages || [];
-  const goal = String(nextGoal || '').trim() || 'Continue the work.';
+  const goal = String(nextGoal || '').trim() || T('Continue the work.');
   const users = msgs.filter((m) => m.role === 'user' && m.content && !m.hidden);
   const assts = msgs.filter((m) => m.role === 'assistant' && m.content && !m.hidden);
   const calls = msgs.flatMap((m) => m.toolCalls || []);
@@ -34,20 +36,21 @@ export function buildHandoffDraft(session, nextGoal, { summary = '', maxChars = 
     if (t.length > 12 && decisionRe.test(t)) decisions.push(`- ${oneLine(t, 200)}`);
   }
   const asks = [];
-  if (users.length) asks.push(`- First: ${oneLine(users[0].content, 300)}`);
+  if (users.length) asks.push(`- ${T('First: {0}', oneLine(users[0].content, 300))}`);
   for (const m of users.slice(-3)) if (m !== users[0]) asks.push(`- ${oneLine(m.content, 300)}`);
   const last = assts.at(-1);
 
-  const parts = [`Continuing work from "${session?.title || 'a previous chat'}"${session?.id ? ` (chat ${session.id})` : ''}.`, `Next goal: ${goal}`, ''];
-  if (summary && String(summary).trim()) parts.push('## Summary from the previous chat', cap(String(summary), 1500), '');
-  if (asks.length) parts.push('## What was asked', ...asks, '');
-  if (decisions.length) parts.push('## Key decisions', ...decisions.slice(-8), '');
-  if (files.length) parts.push('## Files touched', ...files.slice(0, 30).map((f) => `- ${f}`), '');
-  if (commands.length) parts.push('## Commands run', ...commands.slice(-8).map((c) => `- ${c}`), '');
-  if (failed.length) parts.push('## Open problems (failed steps)', ...failed, '');
-  if (last) parts.push('## Where it left off', cap(String(last.content), 1200), '');
-  parts.push(files.length ? 'Start on the next goal. The files above already exist: read them before changing them.' : 'Start on the next goal.');
+  const from = !session?.title ? T('This goes on with the work of an earlier chat.') : session.id ? T('This goes on with the work of the chat “{0}” ({1}).', session.title, session.id) : T('This goes on with the work of the chat “{0}”.', session.title);
+  const parts = [from, T('Next goal: {0}', goal), '']; const head = (text) => `## ${T(text)}`;
+  if (summary && String(summary).trim()) parts.push(head('Summary from the previous chat'), cap(String(summary), 1500), '');
+  if (asks.length) parts.push(head('What was asked'), ...asks, '');
+  if (decisions.length) parts.push(head('Key decisions'), ...decisions.slice(-8), '');
+  if (files.length) parts.push(head('Files that were changed'), ...files.slice(0, 30).map((f) => `- ${f}`), '');
+  if (commands.length) parts.push(head('Commands that ran'), ...commands.slice(-8).map((c) => `- ${c}`), '');
+  if (failed.length) parts.push(head('Open problems (failed steps)'), ...failed, '');
+  if (last) parts.push(head('Where it left off'), cap(String(last.content), 1200), '');
+  parts.push(files.length ? T('Start on the next goal. The files above already exist: read them before changing them.') : T('Start on the next goal.'));
   let draft = parts.join('\n');
-  if (draft.length > maxChars) draft = `${draft.slice(0, maxChars)}\n…[draft truncated]`;
+  if (draft.length > maxChars) draft = `${draft.slice(0, maxChars)}\n…${T('[draft truncated]')}`;
   return draft;
 }

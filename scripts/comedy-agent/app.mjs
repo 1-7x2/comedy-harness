@@ -15,6 +15,7 @@ import {
   loadConfig,
   saveConfig,
   resetConfig,
+  crashLog,
   defaultConfigPath,
   normalizeOllamaUrl,
   isStrataModel,
@@ -209,7 +210,8 @@ export function createAppServer({
   let strataProfilesCache = null;
   const manifestStore = createManifestFlowStore();
 
-  const getRepo = () => detectRepo(repoDir);
+  // This folder's repository, as GitHub answers it: asked once, because that takes a second or more, and the page waits for it.
+  let repoName = ''; const getRepo = () => (repoName ||= detectRepo(repoDir));
   const fullEnv = () => ({ ...process.env, ...env });
   const getStrataProfilesCached = async (force = false) => {
     if (!force && strataProfilesCache && Date.now() - strataProfilesCache.at < 60000) {
@@ -283,7 +285,7 @@ export function createAppServer({
           const t = translator(pageLang());
           return res.end(renderResultHtml({
             ok: false,
-            title: t('This setup isn’t open any more'),
+            title: t('This setup isn’t open anymore'),
             message: t('GitHub came back for a setup this PC isn’t waiting for. Start it again on the GitHub Setup tab.'),
             lang: pageLang(),
           }));
@@ -346,7 +348,8 @@ export function createAppServer({
           return res.end('Not found');
         }
         const ext = path.extname(resolved).toLowerCase();
-        const body = fs.readFileSync(resolved);
+        // The page says which language it is in: what the servers answer (/api/state) can take seconds, and it was English until then.
+        const body = rel === 'index.html' ? fs.readFileSync(resolved, 'utf8').replace('<html lang="en"', `<html lang="${pageLang()}"`) : fs.readFileSync(resolved);
         res.writeHead(200, {
           'content-type': MIME[ext] || 'application/octet-stream',
           'cache-control': 'no-store',
@@ -429,7 +432,7 @@ export function createAppServer({
           }
           if (!matched && isCloudModel(model)) {
             matched = cloudModelByName(model, keyOpts);
-            if (!matched) return sendJson(res, 400, { ok: false, error: `Save an API key for ${cloudParts(model)?.provider || 'its provider'} first (Settings, API keys).` });
+            if (!matched) return sendJson(res, 400, { ok: false, error: `Save an API key for ${cloudParts(model)?.provider || 'its provider'} first (Settings → API Keys).` });
           }
           if (!matched) {
             if (!health.ok && !installed.length) {
@@ -437,7 +440,7 @@ export function createAppServer({
             }
             return sendJson(res, 400, {
               ok: false,
-              error: `Model "${model}" is not on this PC. Available: ${installed.filter((m) => m.server !== 'cloud').map((m) => m.name).join(', ') || 'none'}`,
+              error: `The model “${model}” isn’t on this PC. What is here: ${installed.filter((m) => m.server !== 'cloud').map((m) => m.name).join(', ') || '-'}`,
             });
           }
           const initialPatch = { models: { [role]: matched.name }, ...(matched.server === 'cloud' ? { cloudModels: { [matched.name]: cloudModelInfo(matched) } } : {}) };
@@ -1012,6 +1015,9 @@ function listenOnPort(server, port) {
   });
 }
 
+// Taken by another program, or in a block of ports Windows keeps for itself (Hyper-V, WSL and Docker take those).
+const notFree = (e) => e?.code === 'EADDRINUSE' || e?.code === 'EACCES';
+
 export async function startApp({
   port,
   openBrowser = true,
@@ -1031,7 +1037,7 @@ export async function startApp({
   try {
     await listenOnPort(server, targetPort);
   } catch (err) {
-    if (err?.code !== 'EADDRINUSE' || targetPort === 0) throw err;
+    if (!notFree(err) || targetPort === 0) throw err;
     // If Comedy Agent is already running on this port, open a window to the existing instance cleanly.
     if (await probeExistingApp(targetPort, probeFetchImpl)) {
       const url = `http://127.0.0.1:${targetPort}`;
@@ -1048,7 +1054,7 @@ export async function startApp({
         bound = true;
         break;
       } catch (e) {
-        if (e?.code !== 'EADDRINUSE') throw e;
+        if (!notFree(e)) throw e;
       }
     }
     if (!bound) await listenOnPort(server, 0);
@@ -1083,7 +1089,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const noOpen = args.includes('--no-open');
   const portIdx = args.indexOf('--port');
   const port = portIdx >= 0 ? Number(args[portIdx + 1]) : undefined;
+  const note = await crashLog('Comedy Agent’s window');
   startApp({ port, openBrowser: !noOpen, autoWakeStrata: true }).catch((err) => {
+    note('it couldn’t start', err);
     console.error(`Failed to start Comedy Agent app: ${err.message || err}`);
     process.exit(1);
   });

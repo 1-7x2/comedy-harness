@@ -27,7 +27,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 |---|---|---|:---:|:---:|:---:|
 | `/new`, `/clear` | Começar uma nova conversa |  | ✓ | ✓ | ✓ |
 | `/compact` | Resume mensagens mais antigas para liberar contexto. Adicione o que manter: /compact &lt;foco&gt; | o que manter | ✓ | ✓ | ✓ |
-| `/handoff` | Inicia uma nova conversa a partir de um resumo curto desta: /handoff &lt;próximo objetivo&gt; | o próximo objetivo | ✓ | ✓ | ✓ |
+| `/handoff` | Inicia uma nova conversa a partir de um resumo curto desta: /handoff &lt;próxima meta&gt; | a próxima meta | ✓ | ✓ | ✓ |
 | `/tree` | Os branches desta conversa: mude para um deles ou leve um resumo junto | Terminal: um número, ou summarize e um número | ✓ | ✓ |  |
 | `/rewind` | Desfazer as alterações de arquivos da IA até uma mensagem | Terminal: um número da lista | ✓ | ✓ | ✓ |
 | `/retry` | Responder de novo à última mensagem. A resposta antiga fica como um ramo |  | ✓ | ✓ | ✓ |
@@ -41,11 +41,11 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/status` | Modelo, modo, pasta, branch, acompanhamento de PR e loops |  | ✓ | ✓ | ✓ |
 | `/insights` | Um relatório das suas conversas: atividade, ferramentas, modelos, projetos | dias, como 30 | ✓ | ✓ | ✓ |
 | `/rename`, `/title` | Renomear esta conversa: /rename Novo nome | o novo nome | ✓ | ✓ | ✓ |
-| `/tag` | Marcar esta conversa: /tag work (/tag -work tira a marca) | uma etiqueta | ✓ | ✓ |  |
-| `/archive` | Esconder esta conversa das listas sem apagá-la |  | ✓ | ✓ |  |
+| `/tag` | Marcar esta conversa: /tag work (/tag -work tira a marca) | uma tag | ✓ | ✓ |  |
+| `/archive` | Esconder esta conversa das listas sem excluí-la |  | ✓ | ✓ |  |
 | `/unarchive` | Trazer uma conversa arquivada de volta para as listas |  | ✓ | ✓ |  |
 | `/pin`, `/unpin` | Fixar ou desafixar esta conversa |  |  | ✓ |  |
-| `/search` | Buscar conversas por palavras ou #tag: /search &lt;query&gt; | palavras ou #tag (obrigatório) |  | ✓ |  |
+| `/search` | Pesquisar conversas por palavras ou #tag: /search &lt;query&gt; | palavras ou #tag (obrigatório) |  | ✓ |  |
 | `/delete` | Mover uma conversa para Excluídos Recentemente: /delete [id] |  |  | ✓ |  |
 | `/fork` | Ramificar esta conversa em uma nova |  | ✓ | ✓ |  |
 | `/copy` | Copiar a última resposta |  | ✓ | ✓ |  |
@@ -66,10 +66,10 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/mode` | Muda de modo, inclusive os seus: /mode &lt;nome&gt; | agent, plan, goal, boost, chat… | ✓ | ✓ | ✓ |
 | `/plan` | Mudar para o Modo Plano | o que planejar | ✓ | ✓ | ✓ |
 | `/agent` | Mudar para o Modo Agente | o que fazer | ✓ | ✓ | ✓ |
-| `/chat` | Mudar para o Modo Chat (sem ferramentas de arquivo/comando) | sua mensagem | ✓ | ✓ | ✓ |
-| `/goal` | Modo Meta autônomo de várias etapas (prompt opcional) | o objetivo | ✓ | ✓ | ✓ |
-| `/boost` | Modo Boost de raciocínio profundo e rigoroso (prompt opcional) | o que fazer | ✓ | ✓ | ✓ |
-| `/grill-me` | Entrevista interativa de arquitetura/design para resolver decisões | o assunto | ✓ | ✓ | ✓ |
+| `/chat` | Mudar para o Modo Chat (sem editar arquivos nem executar comandos) | sua mensagem | ✓ | ✓ | ✓ |
+| `/goal` | Mudar para o Modo Meta: trabalha passo a passo até concluir a meta | a meta | ✓ | ✓ | ✓ |
+| `/boost` | Mudar para o Modo Boost: planeja primeiro, pensa por mais tempo e confere o próprio trabalho | o que fazer | ✓ | ✓ | ✓ |
+| `/grill-me` | Responder a perguntas sobre seu plano até tomar todas as decisões | o assunto | ✓ | ✓ | ✓ |
 | `/think`, `/effort` | Raciocínio: /think off\|on\|low\|medium\|high | off, on, low, medium ou high | ✓ | ✓ | ✓ |
 | `/fast` | Modo Rápido: o modelo rápido das Configurações, ou raciocínio desligado (de novo: volta) |  | ✓ | ✓ | ✓ |
 | `/model` | Escolher o modelo desta conversa: /model &lt;name&gt; | o nome de um modelo | ✓ | ✓ | ✓ |
@@ -93,9 +93,9 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/deep-research` | Pesquisar um assunto a fundo: /deep-research tema | a pergunta | ✓ | ✓ | ✓ |
 | `/rea` | Reverse Engineer Anything: inspecionar um app, arquivo ou página (sem texto: a aba REA) | um app, arquivo ou página | ✓ | ✓ |  |
 | `/ide` | Abrir este projeto no seu editor ou gerenciador de arquivos |  | ✓ | ✓ |  |
-| `/doctor` | Verificação de configuração: ferramentas, Git, GitHub e ambientes |  | ✓ | ✓ |  |
+| `/doctor` | Verificar suas ferramentas, Git, GitHub e ambientes |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Ambientes: pastas, worktrees e máquinas remotas | Terminal: discover | ✓ | ✓ |  |
-| `/skill-doctor` | Verificar cada skill: o que está errado ou vale saber |  | ✓ | ✓ |  |
+| `/skill-doctor` | Verificar cada habilidade: o que está errado ou vale saber |  | ✓ | ✓ |  |
 
 <a id="git"></a>
 
@@ -117,7 +117,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/folder` | Trocar a pasta de trabalho | uma pasta | ✓ | ✓ |  |
 | `/add-dir` | Permitir que esta conversa trabalhe em outra pasta também: /add-dir [caminho] | uma pasta | ✓ | ✓ |  |
 | `/attach` | Anexar um arquivo à sua próxima mensagem: /attach &lt;file&gt; (/attach clear tira todos) | um arquivo |  | ✓ |  |
-| `/browser` | Abrir o painel do navegador ou ir para um endereço | um endereço, ou palavras para buscar | ✓ |  |  |
+| `/browser` | Abrir a aba Navegador ou ir para um endereço | um endereço, ou palavras para pesquisar | ✓ |  |  |
 | `/fetch` | Ler uma página da web: /fetch &lt;address&gt; | um endereço (obrigatório) |  | ✓ |  |
 | `/click` | Abrir um link da última página lida: /click &lt;number or text&gt; | um número ou texto (obrigatório) |  | ✓ |  |
 | `/terminal` | Abrir um terminal na pasta de trabalho (aba Terminais) |  | ✓ |  |  |
@@ -137,7 +137,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/note`, `/notes`, `/obsidian` | Nota do Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palavra | o tema | ✓ | ✓ | ✓ |
 | `/vault` | Escolher seu cofre do Obsidian (Configurações → Obsidian) |  | ✓ | ✓ |  |
 | `/memory` | O que fica de uma conversa para a outra: /memory [saved\|chats\|project\|history], ou /memory add &lt;text&gt; | add, e o que lembrar | ✓ | ✓ |  |
-| `/learn` | Salvar lições reutilizáveis ou um SKILL.md desta sessão | o que olhar | ✓ | ✓ | ✓ |
+| `/learn` | Salvar lições ou uma habilidade desta conversa | o que olhar | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
 

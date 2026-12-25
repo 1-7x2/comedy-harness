@@ -66,7 +66,7 @@ async function seal(key, platform) {
 async function unseal(stored) {
   if (!stored) return '';
   if (stored.startsWith(PLAIN)) return stored.slice(PLAIN.length);
-  if (!stored.startsWith(SEALED)) throw new Error('it was not saved by Comedy Agent');
+  if (!stored.startsWith(SEALED)) throw new Error('it wasn’t saved by Comedy Agent');
   if (process.platform !== 'win32') throw new Error('it was encrypted on a Windows PC');
   return Buffer.from(await dpapi('unseal', stored.slice(SEALED.length)), 'base64').toString('utf8');
 }

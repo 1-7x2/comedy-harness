@@ -3,7 +3,7 @@
 // They live on the server (lib/memorycenter.js), where a terminal and an editor change them too, so what is sent there is
 // one change at a time, never a whole list from this page.
 import { t as T } from '/i18n.js';
-import { MEMORY_PROMPT, askedToKeep, canForget, canReplace, formatMemoriesPrompt, memoryGate, parseMemoryReply, selectMemoriesForPrompt, vetMemory } from '/memory.js';
+import { CORE_CHARS_LEAN, MEMORY_PROMPT, askedToKeep, canForget, canReplace, formatMemoriesPrompt, memoryGate, parseMemoryReply, selectMemoriesForPrompt, vetMemory } from '/memory.js';
 import { MEMORY_SYSTEMS, aboutMemoryNote, aboutThisProject, asksAboutMemory, changesProjectMemory, memoryOn, projectAction, projectMemoryPrompt, savedInfoPrompt } from '/memorykinds.js';
 
 const READS = ['memory_list', 'memory_read']; const KEEPS = new Set(['remember', 'memory_write', 'memory_forget']);
@@ -40,11 +40,13 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
     return [...(save ? ['remember'] : []), ...(look ? READS : []), ...(save ? ['memory_write'] : []), ...(look ? ['memory_forget'] : []), ...(on('project') && placeOf(s) ? ['project_memory'] : [])];
   }
   const canSaveAny = () => on('saved') || on('chats');
+  // From Chats: the ones that are always included, and what fits these words. small: a model on this PC, in any mode.
+  const picked = (s, text, small) => (on('chats') ? selectMemoriesForPrompt(learned(s), text, { workspace: placeOf(s), ...(small ? { coreChars: CORE_CHARS_LEAN } : {}) }) : { items: [], omitted: 0 });
 
   // The parts of the prompt, in the order the user's own words come first.
-  function memoryPrompt(s, { lean = false, tools = [] } = {}) {
+  function memoryPrompt(s, { lean = false, small = lean, tools = [] } = {}) {
     const text = said(s); const asks = asksAboutMemory(text); const given = (n) => tools.some((t) => t.function.name === n); const has = given('project_memory'); const canList = given('memory_list'); const at = notesOf(s);
-    const pick = on('chats') ? selectMemoriesForPrompt(learned(s), text, { workspace: placeOf(s) }) : { items: [], omitted: 0 };
+    const pick = picked(s, text, small);
     const p = {
       pick, savedCount: (state.settings.savedInfo || []).filter((x) => !x.muted).length, notesCount: at?.notes.length || 0,
       saved: on('saved') ? savedInfoPrompt(state.settings.savedInfo, { lean, canList }) : '',
@@ -58,7 +60,7 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
   // A helper agent's own file says what it gets: memory: user (about the user) or project (its project's notes too).
   function helperMemory(s, memory, task, { canRead = true } = {}) {
     if (!memory || memory === 'none') return '';
-    const pick = on('chats') ? selectMemoriesForPrompt(learned(s), task, { workspace: placeOf(s) }) : { items: [], omitted: 0 }; const at = memory === 'project' ? notesOf(s) : null;
+    const pick = picked(s, task, true); const at = memory === 'project' ? notesOf(s) : null;
     return [on('saved') ? savedInfoPrompt(state.settings.savedInfo, { lean: true, canList: false }) : '', pick.items.length ? formatMemoriesPrompt(pick.items) : '',
       at?.notes.length ? projectMemoryPrompt({ name: at.name, notes: at.notes, query: task, lean: true, canRead, canSave: false }) : ''].filter(Boolean).join('\n\n');
   }
@@ -115,7 +117,7 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
           continue;
         }
         const old = list[Math.trunc(Number(it.replaces)) - 1];
-        const r = await post('/api/memory/chats', { action: 'add', id: old && !old.own && canReplace(old.text, v.text) ? old.id : '', text: v.text, category: v.category, source: 'auto', chat: s.id, asked: gate.explicit });
+        const r = await post('/api/memory/chats', { action: 'add', id: old && !old.own && canReplace(old.text, v.text) ? old.id : '', text: v.text, category: v.category, source: 'auto', chat: s.id, asked: gate.explicit, core: true });
         if (r.ok) { changed = true; toast(T(r.action === 'added' ? 'Remembered: {0}' : 'Updated memory: {0}', short(v.text))); }
       }
       if (changed) { await loadMemory(s); onChange(); }

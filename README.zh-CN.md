@@ -65,17 +65,17 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 - **代理**：默认模式，会读取、写入和编辑文件，运行命令，使用浏览器，并把工作交给助手代理
 - **计划**：只读，先四处查看，最后给出一份计划供你批准
 - **目标**：`/goal`，持续工作并检查，直到目标达成
-- **Boost**：`/boost`，为大型或棘手的改动提供深度的架构严谨性
-- **聊天**：只有对话和网页工具
+- **强化**：`/boost`，为大型或棘手的改动提供深度的架构严谨性
+- **聊天**：只聊天，外加网页工具
 
-团队协作始终开启：助手子代理会同时工作，你可以用 Markdown 编写自己的助手代理，助手可以在自己的 Git 副本中工作，审查助手会在代理完成之前检查已更改的文件。详见 [代理](docs/zh-CN/agents.md)。
+团队协作始终开启：助手会同时工作，你可以用 Markdown 编写自己的助手代理，助手可以在自己的 Git 副本中工作，审查助手会在代理完成之前检查已更改的文件。详见 [代理](docs/zh-CN/agents.md)。
 
 ### 它能做什么
 
 - **内置工具**：[REA](docs/zh-CN/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/zh-CN/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP 服务器](docs/zh-CN/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、与 AI 共享的 [浏览器标签页](docs/zh-CN/tools.md#the-browser-tab-shared-with-the-ai)、每个模型都能再次读取的 [后台任务](docs/zh-CN/tools.md#background-tasks-what-runs-and-ran-in-a-chat)、[电脑操作](docs/zh-CN/tools.md#computer-use-the-ai-works-on-your-windows-desktop)，以及用于图片、声音、视频和 3D 的 [媒体工作室](docs/zh-CN/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
 - **隐藏插件**，对每个模型都有效：[内置视觉](docs/zh-CN/plugins.md#hidden-plugin-built-in-vision)、[取色器](docs/zh-CN/plugins.md#hidden-plugin-the-colour-picker)、[视频帧](docs/zh-CN/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[听觉](docs/zh-CN/plugins.md#hidden-plugin-hearing)，以及 [文字游戏和笑话](docs/zh-CN/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **记忆** 分为三部分，每部分都有自己的开关：[已保存的信息、来自聊天和项目记忆](docs/zh-CN/features.md#memory)
-- **项目**：[Local、Git Worktree、SSH 和 WSL 环境](docs/zh-CN/git.md#environments-local-git-worktree-ssh-and-wsl)、带有拉取请求、议题、Actions 和 PR Watch 的 [Git 与 GitHub](docs/zh-CN/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)，以及 [Obsidian 笔记](docs/zh-CN/features.md#obsidian-notes)
+- **项目**：[本地、Git Worktree、SSH 和 WSL 环境](docs/zh-CN/git.md#environments-local-git-worktree-ssh-and-wsl)、带有拉取请求、议题、操作和 PR 监视的 [Git 和 GitHub](docs/zh-CN/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)，以及 [Obsidian 笔记](docs/zh-CN/features.md#obsidian-notes)
 - **默认谨慎**：[先读项目的 Markdown 文件](docs/zh-CN/agents.md#rules-files)、[自己的分支、完整的测试套件、发起拉取请求前的询问，以及之后的 CI 结果](docs/zh-CN/git.md#the-ais-own-branch-tests-and-pull-requests)、[等待时的计时器](docs/zh-CN/agents.md#waiting-with-a-timer)，以及[每个回答的推理轨迹](docs/zh-CN/agents.md#the-reasoning-loop-and-its-trace)，适用于任何模型
 - **安全**：[权限预设、硬性限制和 Sandbox](docs/zh-CN/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[诚实工作规则](docs/zh-CN/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（不在测试上作弊），以及 [撤销 AI 对文件的更改](docs/zh-CN/agents.md#undo-the-ais-file-changes)
 - **等待的时候**：在应用和[终端](docs/zh-CN/cli.md#terminal-cli)中玩 [Block Cascade](docs/zh-CN/features.md#what-it-does)，或与你的模型下[国际象棋](docs/zh-CN/features.md#what-it-does)，并有完整的对局复盘
@@ -93,7 +93,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 | [模型与提供商](docs/zh-CN/models.md) | 提供商、本地模型服务器、价格、小型模型的工具调用 |
 | [内置工具](docs/zh-CN/tools.md) | REA、CodeGraph、MCP、浏览器标签页、电脑操作、媒体工作室等 |
 | [隐藏插件](docs/zh-CN/plugins.md) | 视觉、取色器、视频帧、听觉、文字游戏和笑话 |
-| [环境、Git 与 GitHub](docs/zh-CN/git.md) | Local、Git Worktree、SSH、WSL、拉取请求、议题、Actions、PR Watch |
+| [环境、Git 和 GitHub](docs/zh-CN/git.md) | 本地、Git Worktree、SSH、WSL、拉取请求、议题、操作、PR 监视 |
 | [权限与安全](docs/zh-CN/permissions.md) | 预设、硬性限制、Sandbox、信任文件夹 |
 | [终端 CLI 与命令](docs/zh-CN/cli.md) | CLI、斜杠命令、`!command`、交接和导出 |
 | [斜杠命令](docs/zh-CN/commands.md) | 所有 `/` 命令，以及各自在哪里可用 |

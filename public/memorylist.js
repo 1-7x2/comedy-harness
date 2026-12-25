@@ -13,7 +13,7 @@ export function filterMemories(list, { q = '', kind = '', where = '' } = {}) {
     && words.every((w) => fold(`${m.text} ${m.category} ${m.topic || ''} ${m.project || ''}`).includes(w)))
     .sort((a, b) => Number(b.m.updated || b.m.created || 0) - Number(a.m.updated || a.m.created || 0)).map((x) => x.i);
 }
-// "Always include": on when the user said so, and for what counts as such by itself (a name, a standing rule) until the
-// user says no. Clicking turns it into the user's own choice.
+// "Always Include": what the app saves starts with it on, until the user turns it off. An entry that says nothing about
+// it (from another program) counts when it is a name or a standing rule.
 export const alwaysIncluded = (m) => isCoreMemory({ ...m, muted: false });
 export const toggleAlways = (m) => ({ ...m, core: !alwaysIncluded(m) });

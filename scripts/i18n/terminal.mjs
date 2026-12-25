@@ -86,6 +86,7 @@ const RULES = [
   [/\[y\/N\]/i, 'ask with (y/N):, like every other question'],
   [/\b(?:Okay|Ok)\b/, 'write OK'],
   [/\{\}[ \u00a0](?:ms|s|m|h|d|w|mo|min|sec)(?![\p{L}’'])/u, 'no space between a number and a short time'],
+  [/\p{L}\(e?s\)/u, 'write one and many apart: “1 tool”, “2 tools”'],
 ];
 
 // Every problem, as { file, line, text, why }.

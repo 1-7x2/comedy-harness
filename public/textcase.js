@@ -45,7 +45,7 @@ export function titleCase(text, lang = 'en') {
       if (!own.includes(k)) return t;
       const edge = starts && k === own[0] ? 'first' : (ends && k === own[own.length - 1]) || (lang === 'en' && /^(?:in|on)$/i.test(t) && k > 1 && WITH_VERB.test(toks[k - 2]));
       const m = /^([^\p{L}\p{N}{/.~#@$<\\]*)([\s\S]*?)([^\p{L}\p{N}}>)]*)$/u.exec(t);
-      return m[1] + wordCase(m[2], lang, edge) + m[3];
+      return m[1] + wordCase(m[2], lang, edge || m[3].startsWith('-')) + m[3]; // "Ein- oder Ausblenden": a part of a word, no small one
     }).join('');
   }).join(''))).join('');
 }

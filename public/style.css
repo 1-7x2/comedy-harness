@@ -771,7 +771,7 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .mw-row { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--odd-37); padding: 0 9.6px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 13px; line-height: normal; text-align: left; }
 .mw-row:hover { background: var(--hover); } .mw-row.on { background: var(--btn); } .mw-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mw-row.dim .mw-text { color: var(--faint); text-decoration: line-through; } .mw-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mw-row .ic { flex: none; width: var(--odd-15); height: var(--odd-15); color: var(--muted); }
+.mw-row .ic { flex: none; width: var(--odd-15); height: var(--odd-15); } .mw-row .ic:not(.pin) { color: var(--muted); } /* (a pin is pink, as everywhere) */
 .mem-menu .mi-ico .ic { display: block; width: var(--odd-19); height: var(--odd-19); margin: 0 auto; } /* (rows of 45 px) */
 .mw-foot { padding: 8px 9.6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 16.8px; } .mw-foot:empty { display: none; }
 .mw-link { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2.4px; cursor: pointer; } .mw-link:hover { color: var(--text); }
@@ -1166,7 +1166,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 .aux-empty span { max-width: 260px; }
 .task-sum { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--raise); border: 1px solid var(--line-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
 .task-ring { --p: 0; width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--hover) 0); }
-.task-ring span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--raise); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.task-ring span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--raise); font-size: 11px; font-weight: 700; font-variant-numeric: proportional-nums; line-height: 1; }
 .task-sum.all-done .task-ring { background: conic-gradient(var(--ok) 100%, var(--hover) 0); }
 .task-sum-text { min-width: 0; display: flex; flex-direction: column; gap: var(--gap-3); }
 .task-sum-text b { font-size: 12px; color: var(--muted); font-weight: 600; line-height: 1.2; }
@@ -1176,7 +1176,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 /* the line joining the steps */
 .task:not(:last-child)::after { content: ''; position: absolute; left: 18.5px; top: 29px; bottom: -7px; width: 1px; background: var(--line-2); }
 .task-ico { width: 22px; height: 20px; flex: none; display: grid; place-items: center; position: relative; z-index: 1; }
-.task-num { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--muted); background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--line-2); font-variant-numeric: tabular-nums; line-height: 1; }
+.task-num { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--muted); background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--line-2); font-variant-numeric: proportional-nums; line-height: 1; }
 .task-ico .ic { width: 20px; height: 20px; display: block; color: var(--ok); background: var(--panel); border-radius: 50%; }
 .task-spin { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite; background: var(--panel); }
 .task-text { flex: 1; min-width: 0; word-wrap: break-word; }
@@ -1619,7 +1619,7 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .studio-head .ic { width: 1cap; height: 1cap; display: block; flex: none; vertical-align: 0; stroke-width: 2; overflow: visible; }
 .studio-head > span { text-box: trim-both cap alphabetic; }
 .studio-head .studio-sub { font-size: 12px; }
-.die, .coin-face { font: 600 16px/1 var(--font); font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; padding: 0; }
+.die, .coin-face { font: 600 16px/1 var(--font); font-variant-numeric: proportional-nums; display: flex; align-items: center; justify-content: center; padding: 0; }
 .die > span, .coin-face > span { display: block; text-box: trim-both cap alphabetic; }
 .studio-total { align-items: center; }
 .studio-total b, .studio-total span { text-box: trim-both cap alphabetic; }
@@ -1643,7 +1643,9 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
      even(X) = round(X, 2 screen px)                      e.g. 22px → 22.4px = 28 screen px
      odd(X)  = round(X − 1 screen px, 2 screen px) + 1    e.g. 30px → 29.6px = 37 screen px
    using --dp (one screen pixel) and --dp2 (two), set in index.html and app.js. X is always written as an exact
-   target (28.8px, not 28px): a value exactly halfway between two sizes rounds either way in floating point. */
+   target (28.8px, not 28px): a value exactly halfway between two sizes rounds either way in floating point.
+   Left and right is done by public/center.js, by what the letters really look like in their own colours. A label it
+   places uses the font's own digits (proportional-nums): it can't tell where a digit of a fixed width stands. */
 
 /* Icon-only buttons: --b box size, --i icon size, --bo / --io = 1 for an odd number of screen pixels. */
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,

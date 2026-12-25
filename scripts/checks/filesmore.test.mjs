@@ -27,7 +27,7 @@ test('deliverables: handed-over files are marked (any slash or case) and listed 
   assert.equal(d.files[0].presented, true);
   assert.equal(d.files[2].binary, true);
   const html = deliverablesHtml(d, { esc, T, ic });
-  assert.match(html, /3 file\(s\) changed in this turn/);
+  assert.match(html, /3 files changed in this turn/);
   assert.match(html, /Handed over/);
   assert.match(html, /data-dlv-view=""/, 'View changes opens every change of the turn');
   assert.ok(html.includes('data-dlv-view="src/a.js"'), 'each row opens its own file');

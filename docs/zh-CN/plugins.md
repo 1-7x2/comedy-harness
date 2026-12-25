@@ -117,4 +117,4 @@
 
 ---
 
-← [内置工具](tools.md) · [所有页面](README.md) · [环境、Git 与 GitHub](git.md) →
+← [内置工具](tools.md) · [所有页面](README.md) · [环境、Git 和 GitHub](git.md) →

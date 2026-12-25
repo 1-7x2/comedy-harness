@@ -48,6 +48,18 @@ test('69: Ctrl works on a Mac as well, except where the Mac uses it to move in a
   assert.equal(on(true, false, key('n', 'c')), 'newChat'); assert.equal(on(true, true, key('n', 'c')), '', 'one line down'); assert.equal(on(true, false, key('x', 'c')), '');
 });
 
+test('a key has one name in a language: the key caps and the texts of the app say the same word', () => {
+  assert.deepEqual(keyCaps('ctrl+shift+enter', false, 'de'), ['Strg', 'Umschalt', 'Enter']); assert.deepEqual(keyCaps('ctrl+shift+enter', false, 'fr'), ['Ctrl', 'Maj', 'Entrée']); assert.deepEqual(keyCaps('ctrl+shift+enter', false, 'es'), ['Ctrl', 'Shift', 'Enter']);
+  assert.deepEqual(keyCaps('ctrl+space', false, 'zh-CN'), ['Ctrl', '空格']); assert.deepEqual(keyCaps('ctrl+shift+f', true, 'de'), ['⌘', '⇧', 'F'], 'a Mac keeps its signs');
+  // German tooltips said "Strg+N" from the catalog and "Ctrl+N" once the shortcuts were loaded.
+  const named = { ctrl: /(?<![\p{L}])Ctrl(?=\+)/u, shift: /(?<![\p{L}])Shift(?=\+)/u, enter: /(?<![\p{L}])Enter(?=[).])/u, escape: /(?<![\p{L}])Esc(?=\))/u, home: /(?<=\+)Home/, end: /(?<=\+)End/ };
+  const en = read('scripts/i18n/en.txt').split(/\r?\n/).filter(Boolean).map((l) => l.split('\t')); let seen = 0;
+  for (const { code } of LANGS) { if (code === 'en') continue; const own = strings(code);
+    for (const [, text] of en) for (const [key, re] of Object.entries(named)) { const x = own[text]; if (!x || !re.test(text)) continue; seen++; const cap = keyCaps(key, false, code)[0]; if (key === 'home' && code === 'es') assert.ok(x.includes('Inicio')); assert.ok(x.includes(cap), `${code}: “${x}” should name the key ${cap}`); } }
+  assert.ok(seen > 200, `${seen} places`);
+  assert.deepEqual(['Fokusmodus (Alt+Umschalt+F)', 'Valider (Ctrl+Entrée)', 'Strg+Umschalt+I', 'Mode (Alt+Maj+F)', 'Ctrl+Alt+T'].map(macKeys), ['Fokusmodus (⌥⇧F)', 'Valider (⌘↩)', '⇧⌘I', 'Mode (⌥⇧F)', 'Ctrl+Alt+T']);
+});
+
 test('69: every text that names a key names the Mac\'s key there, in every language', () => {
   assert.deepEqual(['Reload (Ctrl+R)', 'Search chats · Ctrl K', 'Redo (Ctrl+Y)', 'Jump (Ctrl+Home)', 'Strg+Ende', 'Steer (Ctrl+Enter)', 'Tools (Ctrl+Shift+I)', 'Press Ctrl+Alt+T', 'Control'].map(macKeys),
     ['Reload (⌘R)', 'Search chats · ⌘K', 'Redo (⇧⌘Z)', 'Jump (⌘↑)', '⌘↓', 'Steer (⌘↩)', 'Tools (⇧⌘I)', 'Press Ctrl+Alt+T', 'Control']);
@@ -79,7 +91,7 @@ test('70, 71: paths and words of the system the app runs on', () => {
   assert.equal(joinIn('ssh://box/srv/app', 'src/', 'win32'), 'ssh://box/srv/app/src', 'another computer'); assert.equal(joinIn('/home/ada/app', 'odd\\name', 'linux'), '/home/ada/app/odd\\name');
   assert.deepEqual(['win32', 'darwin', 'linux', 'freebsd'].map((p) => osWords(p).files), ['File Explorer', 'Finder', 'Files', 'Files']);
   assert.deepEqual(['C:\\a', '\\\\nas\\x', '/Users/a', '/home/a'].map(systemOf), ['win32', 'win32', 'darwin', 'linux']); assert.equal(hasWsl('darwin'), false);
-  assert.match(studioCard({ kind: 'project-folder', name: 'x', path: '/Users/ada/x' }), />Open in Finder</); assert.match(studioCard({ kind: 'project-folder', name: 'x', path: 'C:\\x' }), />Open in Explorer</);
+  assert.match(studioCard({ kind: 'project-folder', name: 'x', path: '/Users/ada/x' }), />Open in Finder</); assert.match(studioCard({ kind: 'project-folder', name: 'x', path: 'C:\\x' }), />Open in File Explorer</);
   const app = read('public/app.js'); const env = read('public/envpane.js'); assert.doesNotMatch(app + env, /placeholder="C:/); assert.match(app, /attachFolder\(joinIn\(s\.workspace, mval, state\.info\.platform\)\)/);
   assert.match(env, /hasWsl\(ctx\.platform\) \|\| d\.type === 'wsl'/, 'WSL is offered on Windows only');
 });

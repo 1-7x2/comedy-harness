@@ -2,7 +2,7 @@
 // and studio card click handlers, moved out of public/app.js.
 import { forVision } from '/topng.js';
 import { coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_ASK, studioReply, docLanguage, askedLanguage, langName as docLangName } from '/studio.js';
-import { lang as uiLang, t as T, localize } from '/i18n.js';
+import { lang as uiLang, t as T, tIn, localize } from '/i18n.js';
 import { solveAll, readAsNote } from '/calc.js';
 import { showCalc } from '/calclang.js';
 import { needsFacts } from '/textrules.js';
@@ -37,6 +37,7 @@ export function createStudioFlow({
     const pending = s.pendingStudio; delete s.pendingStudio; // a question the harness asked last turn
     run.pendingWas = pending && !CANCEL.test(text) ? pending : null;
     const done = (reply, extra) => { studioSay(s, reply, extra); run.final = true; return true; };
+    const lang = getSayLangs().get(s.id); const result = (st) => studioReply(st, lang); const own = { own: true }; // (in the chat's language)
 
     // ---- chess: how hard the model plays, a board for a model that can't start one, the one-time offer
     if (autoChess(s, model, run, text, said)) return true;
@@ -47,9 +48,9 @@ export function createStudioFlow({
     let dice = again?.dice || (run.pendingWas?.kind === 'dice' ? diceAnswer(text, run.pendingWas.count) : '');
     const coins = dice ? 0 : again?.coins || coinIntent(said);
     if (!dice && !coins) dice = diceIntent(said);
-    if (coins) { const ev = await studioStep(s, run, 'coin', '', async () => { const r = await studioTool('flip_coin', { count: coins }, s, run); return { studio: r.meta?.studio, note: r.output }; }); return done(studioReply(ev.studio)); }
+    if (coins) { const ev = await studioStep(s, run, 'coin', '', async () => { const r = await studioTool('flip_coin', { count: coins }, s, run); return { studio: r.meta?.studio, note: r.output }; }); return done(result(ev.studio), own); }
     if (dice.startsWith('ask:')) { s.pendingStudio = { kind: 'dice', count: Number(dice.slice(4)) || 1 }; return done('Which die should I roll? Pick one, or type your own like `2d6+3`.', { quick: DICE_TYPES }); }
-    if (dice) { const ev = await studioStep(s, run, 'dice', dice, async () => { const r = await studioTool('roll_dice', { dice }, s, run); if (!r.ok) throw new Error(r.output.replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; }); return done(studioReply(ev.studio)); }
+    if (dice) { const ev = await studioStep(s, run, 'dice', dice, async () => { const r = await studioTool('roll_dice', { dice }, s, run); if (!r.ok) throw new Error(r.output.replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; }); return done(result(ev.studio), own); }
 
     // ---- images: palette and text
     const aboutImage = /\b(image|images|picture|pictures|photo|photos|screenshot|poster|scan|logo|artwork|drawing|pic|pics)\b/i.test(said);
@@ -76,7 +77,7 @@ export function createStudioFlow({
     const looked = mine.some((a) => a.vision) || seeingVideos.length > 0 || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
     const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
     const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
-    if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: await pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(studioReply(ev.studio)); }
+    if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: await pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(result(ev.studio)); }
     if (seeing.length && !(wantPalette && only && !wantRead && !broad)) {
       const ev = await studioStep(s, run, 'vision', '', async () => {
         const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(seeing), compare: seeing.length >= 2 }), signal: run.ac.signal });
@@ -87,7 +88,7 @@ export function createStudioFlow({
         if (r.diff) lastUser.imageDiff = r.diff;
         return { studio: { kind: 'vision', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })), ...(r.diff ? { diff: r.diff } : {}) }, note: '' };
       });
-      if (wantRead && ev.ok && !broad) replies.push(studioReply({ kind: 'ocr', images: ev.studio.images.map((x) => ({ name: x.name, ok: !x.error, text: (x.text || []).join('\n') })) }));
+      if (wantRead && ev.ok && !broad) replies.push(result({ kind: 'ocr', images: ev.studio.images.map((x) => ({ name: x.name, ok: !x.error, text: (x.text || []).join('\n') })) }));
     }
     if (seeingVideos.length) {
       await studioStep(s, run, 'vision', '', async () => {
@@ -160,10 +161,10 @@ export function createStudioFlow({
         const found = r.results.some((x) => x.ok && x.text);
         return { studio: { kind: 'ocr', images: r.results }, note: `Text read from the attached image${unread.length === 1 ? '' : 's'} by offline text recognition (it reads letters only, it cannot describe pictures; small mistakes are possible):\n${r.text}${found ? '' : '\n(No readable text was found.)'}${nativeVis ? '' : '\nYou cannot see the image itself, so answer from this text and say so if the question is about what the picture shows.'}` };
       });
-      if (wantRead) replies.push(studioReply(ev.studio));
+      if (wantRead) replies.push(result(ev.studio));
     }
     if (broad || ((seeing.length || seeingVideos.length) && !replies.length)) return true; // the model answers from the vision report (no web search)
-    if (replies.length && (only || run.pendingWas)) return done(replies.join('\n\n'));
+    if (replies.length && (only || run.pendingWas)) return done(replies.join('\n\n'), own);
     if (replies.length) return true;
 
     // ---- exact math, unseen (asked for on 2026-11-27): no calculator card. A message that is only math gets the exact
@@ -174,7 +175,7 @@ export function createStudioFlow({
       if (solved.length) {
         const rest = solved.reduce((t, r) => t.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
         // In the language it was asked in, with its numbers written that way ("1.500 + 2.000 = 3.500").
-        if (rest.length <= 12) return done([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang, (x) => localize(x, r.lang === 'zh' ? 'zh-CN' : r.lang)) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'));
+        if (rest.length <= 12) return done([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang, (x) => localize(x, r.lang === 'zh' ? 'zh-CN' : r.lang)) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'), own);
         if (!/\d/.test(rest)) run.skipTools = new Set([...(run.skipTools || []), 'calculate']); // (more numbers in the rest of the message: the calculator stays)
         return !(needsFacts(rest) || needsWeb(rest));
       }
@@ -193,8 +194,9 @@ export function createStudioFlow({
     const text = stripToneTags(userWords(lastUser)).trim();
     const before = s.messages.slice(0, s.messages.indexOf(lastUser));
     let kind = officeIntent(text) || officeIntent(intentText(text)); let request = text; let previous = null;
+    let words = lastUser.slash ?? text; // what the user wrote themselves: its language is the file's (a slash command and the lines below are English)
     // The answer to "what should it be about?"
-    if (!kind && run.pendingWas && OFFICE_TOOL[run.pendingWas.kind]) { kind = run.pendingWas.kind; request = `${run.pendingWas.request}\nWhat it should be about: ${text}`; }
+    if (!kind && run.pendingWas && OFFICE_TOOL[run.pendingWas.kind]) { kind = run.pendingWas.kind; request = `${run.pendingWas.request}\nWhat it should be about: ${text}`; words = `${run.pendingWas.words ?? run.pendingWas.request}\n${words}`; }
     // A follow-up right after a file was built ("add a slide about pricing") revises that file.
     const lastBuilt = [...before].reverse().find((m) => m.kind === 'studio' && m.spec && m.studio?.kind === 'file');
     const turnsSince = lastBuilt ? before.slice(before.indexOf(lastBuilt)).filter((m) => m.role === 'user').length : 9;
@@ -208,14 +210,16 @@ export function createStudioFlow({
       if (prevUser && officeIntent(prevText) && !since.some((m) => m.studio?.kind === 'file') && asked && /\?/.test(asked.content)) {
         kind = officeIntent(prevText);
         request = `${prevText}\n(You asked: ${asked.content.replace(/\s+/g, ' ').slice(-300)})\nThe user answered: ${text}`;
+        words = `${prevUser.slash ?? prevText}\n${words}`;
       }
     }
     if (!kind) return;
     if (effectivePerm(s).preset === 'ask') return; // in Ask mode nothing is written without an OK: the model can offer instead
     const attached = (lastUser.attachments || []).some((a) => a.kind === 'text');
     // Nothing to go on ("make a presentation"): ask, don't invent a topic.
-    if (!previous && !attached && !turnLinkPages(s) && officeTopic(request).length < 3) {
-      s.pendingStudio = { kind, request: text };
+    const topic = officeTopic(request, intentText(request)); // (two letters are a word in Chinese, Japanese and Korean)
+    if (!previous && !attached && !turnLinkPages(s) && topic.length < (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(topic) ? 2 : 3)) {
+      s.pendingStudio = { kind, request: text, words };
       studioSay(s, OFFICE_ASK[kind]);
       run.final = true;
       return;
@@ -225,7 +229,7 @@ export function createStudioFlow({
     // The language to write it in: one the user names, else the one they wrote in (a revision keeps the file's own
     // language unless they name another). Small models drift into English after a long English prompt, so it is said
     // twice: in the prompt and again after the material.
-    const lang = (previous?.language && !askedLanguage(text) && previous.language) || docLanguage(request, sayLangs.get(s.id) || uiLang());
+    const lang = (previous?.language && !askedLanguage(text) && previous.language) || docLanguage(words, sayLangs.get(s.id) || uiLang());
     const ev = await studioStep(s, run, kind, '', async () => {
       let spec = null;
       for (let attempt = 0; attempt < 2 && !spec; attempt++) {
@@ -242,7 +246,7 @@ export function createStudioFlow({
       if (!res.ok) throw new Error(String(res.output).replace(/^Error: /, ''));
       return { studio: res.meta?.studio, spec, note: res.output };
     });
-    studioSay(s, ev.ok ? `${previous ? 'Updated.\n\n' : ''}${studioReply(ev.studio)}` : `${ev.studio.title}: ${ev.studio.message}.`);
+    const said = sayLangs.get(s.id); studioSay(s, `${ev.ok && previous ? `${tIn(said)('Updated.')}\n\n` : ''}${studioReply(ev.studio, said)}`, { own: true });
     run.final = true;
   }
   // Clicks on studio cards: open a made file, show it in its folder, copy a value.

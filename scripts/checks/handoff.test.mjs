@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHandoffDraft } from '../../public/handoff.js';
+import fs from 'node:fs';
+import { LANGS, usePack, t } from '../../public/i18n.js';
 
 const session = () => ({
   id: 'abc123', title: 'Build the export feature',
@@ -58,4 +60,17 @@ test('empty sessions and missing goals still produce a usable draft', () => {
   assert.ok(buildHandoffDraft(null, 'go').includes('Next goal: go'));
   const hidden = buildHandoffDraft({ messages: [{ role: 'user', content: 'secret', hidden: true }] }, 'go');
   assert.ok(!hidden.includes('secret'));
+});
+
+// 2026-12-25: /handoff wrote "Continuing work from…", "## What was asked" in English into every chat of a German or Japanese app.
+test('the draft is written in the app\'s language, and what was said and done stays as it was', () => {
+  const english = buildHandoffDraft(session(), 'Finish the offline export').split('\n');
+  for (const { code } of LANGS.filter((l) => l.code !== 'en')) {
+    usePack(code, JSON.parse(fs.readFileSync(new URL(`../../public/i18n/${code}.json`, import.meta.url), 'utf8')).strings);
+    try {
+      const draft = buildHandoffDraft(session(), 'Finish the offline export', { T: t }); const same = draft.split('\n').filter((l) => english.includes(l) && l.trim());
+      assert.deepEqual(same.filter((l) => /^(?:##|This|Next|Start)/.test(l)), [], code);
+      for (const kept of ['Finish the offline export', 'Build the export feature', 'abc123', 'We decided to use a single self-contained file.', '- lib/exporthtml.js', '- node --test scripts/checks/exporthtml.test.mjs']) assert.ok(draft.includes(kept), `${code}: ${kept}`);
+    } finally { usePack('en'); }
+  }
 });

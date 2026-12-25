@@ -1,5 +1,5 @@
 // The chat’s tree and handing a chat over, moved out of public/app.js.
-import { many, t as T } from '/i18n.js';
+import { many, t as T, inBrackets } from '/i18n.js';
 import { buildHandoffDraft } from '/handoff.js';
 import { formatBranchSummaryNote, listBranches, summarizeBranch, switchTo, treeOf } from '/sessiontree.js';
 
@@ -11,7 +11,7 @@ export function createTreeUi({
   // the files changed, the commands run, the decisions, what is still open), edited here before it is sent.
   function openHandoff(s, goal = '') {
     if (!s.messages.some((m) => m.role === 'user')) { toast(T('Nothing to hand off yet')); return; }
-    openModal(`<h2>${esc(T('Handoff to a New Chat'))}</h2>
+    openModal(`<h2>${esc(T('Hand Off to a New Chat'))}</h2>
     <p class="sub">${esc(T('A new chat in the same folder starts from a short brief of this one. Edit it before it is sent.'))}</p>
     <div class="field"><label for="ho-goal">${esc(T('Next Goal'))}</label><input type="text" id="ho-goal" value="${esc(goal)}" placeholder="${esc(T('What the new chat should do next'))}"></div>
     <label class="check"><input type="checkbox" id="ho-sum" checked> <span>${esc(T('Add a summary written by the model'))} <span class="muted">${esc(T('One more model call'))}</span></span></label>
@@ -20,7 +20,7 @@ export function createTreeUi({
       const draft = $('#ho-draft', el);
       let summary = '';
       let edited = false;
-      const fill = () => { if (!edited) draft.value = buildHandoffDraft(s, $('#ho-goal', el).value, { summary }); };
+      const fill = () => { if (!edited) draft.value = buildHandoffDraft(s, $('#ho-goal', el).value, { summary, T }); };
       fill();
       draft.oninput = () => { edited = true; };
       $('#ho-goal', el).oninput = fill;
@@ -29,7 +29,7 @@ export function createTreeUi({
         const model = modelInfo(s.model) || activeModel();
         const said = s.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden).slice(-24).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${String(m.content).slice(0, 1500)}`).join('\n\n');
         e.target.disabled = true;
-        try { summary = String(await complete(model, [{ role: 'system', content: 'Summarize this chat for whoever continues the work in a new chat: the goal, what was done, the decisions and what is still open. At most 8 short bullet points. No preamble.' }, { role: 'user', content: said.slice(-24000) }]) || '').trim(); }
+        try { summary = String(await complete(model, [{ role: 'system', content: 'Summarize this chat for whoever continues the work in a new chat: the goal, what was done, the decisions and what is still open. At most 8 short bullet points, in the language the user writes in. No preamble.' }, { role: 'user', content: said.slice(-24000) }]) || '').trim(); }
         catch (err) { toast(err.message, true); e.target.checked = false; summary = ''; }
         e.target.disabled = false;
         fill();
@@ -40,7 +40,7 @@ export function createTreeUi({
         const text = draft.value.trim();
         if (!text) { toast(T('Write the first message.'), true); return; }
         closeModal();
-        newChat({ ...(s.noFolder ? { noFolder: true } : { workspace: s.workspace }), ...(s.model ? { model: { ...s.model } } : {}), ...(s.mode ? { mode: s.mode } : {}), ...(s.permission ? { permission: s.permission } : {}), title: `${live.shownTitle(s.title)} (${T('handoff')})`, handoffFrom: s.id });
+        newChat({ ...(s.noFolder ? { noFolder: true } : { workspace: s.workspace }), ...(s.model ? { model: { ...s.model } } : {}), ...(s.mode ? { mode: s.mode } : {}), ...(s.permission ? { permission: s.permission } : {}), title: `${live.shownTitle(s.title)}${inBrackets(T('handoff'))}`, handoffFrom: s.id });
         $('#input').value = text; autosize();
         await send();
       };

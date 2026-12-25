@@ -3,14 +3,15 @@
 import { deliverablesOf } from '/filesmore.js';
 import { moreList, nameList } from '/morelist.js';
 import { turnReportFacts } from '/ui/turnlog.js';
-import { t as T } from '/i18n.js';
+import { t as T, tr, inBrackets } from '/i18n.js';
+import { ownText } from '/chattitle.js';
 
 export const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
 
 export function createRewind({
   api, esc, ic, getState, baseName, isRunning, toast, confirmDialog, openModal, closeModal,
   touch, renderAuxPane, renderMessages, renderAttachments, renderTokenMeter,
-  setComposerText, keepBranch, userWords, agoText, uid,
+  setComposerText, keepBranch, agoText, uid,
 }) {
   // ------------------------------------------------------------------ undoing the AI's file changes
   // Before an AI file tool changes a file, the server keeps a copy (lib/checkpoints.js), by chat and by the message
@@ -51,7 +52,7 @@ export function createRewind({
     if (!(await confirmDialog(T('Revert {0}?', name), body, 'Revert'))) return;
     let r;
     try { r = await restoreFiles({ sessionId: s.id, file: f.path, force: true }); } catch (e) { toast(e.message, true); return; }
-    if (r.failed?.length) { toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true); return; }
+    if (r.failed?.length) { toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)}${inBrackets(tr(y.why))}`).join(', ')), true); return; }
     forgetChanges(s, r.restored || [], r.undoId);
     toast(T('Reverted {0}', name));
   }
@@ -83,7 +84,7 @@ export function createRewind({
     if (!(await confirmDialog(offer ? 'Undo the file changes too?' : 'Undo file changes?', body, offer ? 'Undo Them' : 'Undo Changes', offer ? 'Keep Them' : 'Cancel'))) return false;
     let r;
     try { r = await restoreFiles({ sessionId: s.id, turn: start.turn, force: true }); } catch (e) { toast(e.message, true); return false; }
-    if (r.failed?.length) toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)} (${y.why})`).join(', ')), true);
+    if (r.failed?.length) toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)}${inBrackets(tr(y.why))}`).join(', ')), true);
     // Undoing an undo brings its files back to the list; any other undo takes them off it.
     if (start.kind === 'rewind') bringBackChanges(s, start.turn, r.restored || []);
     else forgetChanges(s, r.restored || [], r.undoId);
@@ -109,7 +110,7 @@ export function createRewind({
       return { m, i, names, hasCode };
     });
     if (!rows.length && !undos.length) { toast(T('Nothing to rewind in this chat yet.')); return; }
-    const words = (m) => String(userWords(m) || m.content || '').replace(/\s+/g, ' ').trim().slice(0, 90) || T('(attachments only)');
+    const words = (m) => ownText(m).replace(/\s+/g, ' ').trim().slice(0, 90) || T('(attachments only)');
     const MODES = [
       { k: 'both', icon: 'undo', label: T('Code and Chat'), desc: T('Files go back to how they were before this message, and the chat returns to it. Your message waits in the box.') },
       { k: 'code', icon: 'file', label: T('Code Only'), desc: T('Files go back to how they were before this message. The messages stay.') },
@@ -197,7 +198,7 @@ export function createRewind({
       state.editing = null;
       state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
       renderAttachments();
-      setComposerText(m.content || '');
+      setComposerText(ownText(m));
       renderMessages(); renderAuxPane(); renderTokenMeter();
     }
     toast(T('Rewound to your message'));

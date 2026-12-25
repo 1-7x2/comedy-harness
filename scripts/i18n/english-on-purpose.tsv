@@ -7,8 +7,33 @@ npm install	a command
 Ctrl+Alt+Space	keys
 API_URL=http://localhost:3000 DEBUG=1	environment variables, as an example
 github_pat_…	how a GitHub key begins
+API_KEY=…	an environment variable, as an example
+feature/…	how a branch name begins, as an example
+~/.ssh/id_ed25519	a path, as an example
+~/projects/app	a path, as an example
+~/Documents/{0}	a path, as an example
+Ubuntu	the name of a Linux
+llama-server -m model.gguf --port 5000	a command, as an example
 bug, ui	labels, as an example
 {0}: llama-server -m model.gguf --port 5000	a command, as an example
 push, pull_request.opened	GitHub's names for events
 ollama --version ollama version is 0.x.x	what a terminal shows
 ollama run gemma4:e4b >>> Hello! What can you do? Hi! I can answer questions, write and explain code… >>> /bye	what a terminal shows
+Detect every color palette in the image. {0}	what /palette asks the AI
+{0} decreased by {1}%	a sum: public/calclang.js says it in the language
+{0} increased by {1}%	a sum: public/calclang.js says it in the language
+Linked **{0}** and **{1}**: each now lists the other under “Related”.	the English of a note’s reply: noteReplyIn says it in the other languages
+Saved **{0}** in your vault **{1}**, in `{2}`, tagged {3}, linked to {4}. Use **Open in Obsidian** above to see it, or tell me what to add.	the English of a note’s reply: noteReplyIn says it in the other languages
+Saved **{0}** in your vault **{1}**, in `{2}`, tagged {3}. Use **Open in Obsidian** above to see it, or tell me what to add.	the English of a note’s reply: noteReplyIn says it in the other languages
+Saved **{0}** in your vault **{1}**, in `{2}`, linked to {3}. Use **Open in Obsidian** above to see it, or tell me what to add.	the English of a note’s reply: noteReplyIn says it in the other languages
+Saved **{0}** in your vault **{1}**, in `{2}`. Use **Open in Obsidian** above to see it, or tell me what to add.	the English of a note’s reply: noteReplyIn says it in the other languages
+Saved **{0}** in your vault **{1}**, tagged {2}, linked to {3}. Use **Open in Obsidian** above to see it, or tell me what to add.	the English of a note’s reply: noteReplyIn says it in the other languages
+Saved **{0}** in your vault **{1}**, tagged {2}. Use **Open in Obsidian** above to see it, or tell me what to add.	the English of a note’s reply: noteReplyIn says it in the other languages
+Saved **{0}** in your vault **{1}**, linked to {2}. Use **Open in Obsidian** above to see it, or tell me what to add.	the English of a note’s reply: noteReplyIn says it in the other languages
+Picture: Picture	never said: without a name it is just Picture
+Can’t use the unknown inside that	only inside a try, never said
+npm run dev	a command
+PS C:\Users\you>	a terminal, as the guide draws it
+you@pc ~ %	a terminal, as the guide draws it
+Added {0} word to **{1}** under “{2}”. Use **Open in Obsidian** above to see it.	the English of a note’s reply: noteReplyIn says it in the other languages
+Added {0} word to **{1}**. Use **Open in Obsidian** above to see it.	the English of a note’s reply: noteReplyIn says it in the other languages

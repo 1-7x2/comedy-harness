@@ -1,5 +1,5 @@
 // The Automations page, when one runs in words, and running one now, moved out of public/app.js.
-import { htmlLang, lang as uiLang, many, t as T, tl as Tl } from '/i18n.js';
+import { htmlLang, lang as uiLang, many, t as T, tl as Tl, tr } from '/i18n.js';
 import { TIME_LIMITS, cronMeaning, cronProblem, limitMinutes, nextRun as nextRunAt, weeklyCron, weeklyOf } from '/schedule.js';
 import { modelSelect } from '/modelpick.js';
 
@@ -21,7 +21,7 @@ export function createAutomationsUi({
     if (c.kind === 'daily') return T('Daily at {0}', c.time);
     if (c.kind === 'weekly') { const key = c.days.join(','); return key === '1,2,3,4,5' ? T('Monday to Friday at {0}', c.time) : key === '0,6' ? T('Weekends at {0}', c.time) : T('{0} at {1}', weekDays(c.days.length === 1 ? 'long' : 'short').filter(([d]) => c.days.includes(d)).map(([, n]) => n).join(', '), c.time); }
     if (c.kind === 'monthly') return T('Day {0} of every month at {1}', c.dates.join(', '), c.time);
-    return c.kind === 'minutes' ? T('Every {0} minutes', c.n) : c.n === 1 ? T('Every hour') : T('Every {0} hours', c.n);
+    return c.kind === 'minutes' ? many(c.n, 'Every minute', 'Every {0} minutes') : many(c.n, 'Every hour', 'Every {0} hours');
   }
   const scheduleText = (a) => (a.every === 'daily' ? T('Daily at {0}', a.time || '09:00')
     : a.every === 'cron' ? cronWords(a.cron)
@@ -29,7 +29,7 @@ export function createAutomationsUi({
         : T((SCHEDULES.find(([k]) => k === String(a.every)) || [0, 'Every Hour'])[1]));
 
   const limitText = (min) => (min % 60 ? many(min, '1 minute', '{0} minutes') : many(min / 60, '1 hour', '{0} hours'));
-  const autoWhy = (x) => (x.lastResult?.code === 'folder-gone' ? T('The folder is gone: {0}', x.workspace) : x.lastResult?.code === 'time-limit' ? T('stopped after {0}, its time limit', limitText(x.lastResult.minutes || 30)) : String(x.lastResult?.error || ''));
+  const autoWhy = (x) => (x.lastResult?.code === 'folder-gone' ? T('The folder is gone: {0}', x.workspace) : x.lastResult?.code === 'time-limit' ? T('stopped after {0}, its time limit', limitText(x.lastResult.minutes || 30)) : tr(String(x.lastResult?.error || '')));
 
   async function runAutomation(id) {
     const r = await api('/api/automations/run', { method: 'POST', body: JSON.stringify({ id }) }).catch((e) => ({ ok: false, error: e.message }));
@@ -133,7 +133,7 @@ export function createAutomationsUi({
         row.querySelector('[data-k=copy]').onclick = () => { const { id: _i, created: _c, lastRun: _l, lastResult: _r, history: _h, resumeChat: _s, ...rest } = list[i]; openAutomations(-1, { ...rest, name: T('{0} (copy)', rest.name), ...(rest.every === 'once' ? { at: '' } : {}) }); };
         row.querySelector('[data-k=hist]')?.addEventListener('click', () => {
           const h = full[i].history || [];
-          openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(r.status))}</span></div><div class="mr-info notranslate">${esc(String(r.summary || r.error || '').slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open Chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
+          openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(r.status))}</span></div><div class="mr-info notranslate">${esc((r.summary || autoWhy({ workspace: full[i].workspace, lastResult: r })).slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open Chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
             el2.querySelector('[data-x=back]').onclick = () => openAutomations();
             el2.querySelectorAll('[data-h]').forEach((r) => r.querySelector('[data-k=openh]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(h[+r.dataset.h].sessionId); }));
           });

@@ -33,10 +33,11 @@ test('the check finds what the rules forbid, and leaves commands as they are typ
       "console.log('Update now? [y/N] ');", "console.log('No chats yet.');", "console.log('Loading...');",
       "console.log('Index it with comedy codegraph index, or /mode plan, or ollama:qwen3:8b');",
       "console.log('Every codegraph index is old');",
+      "console.log(`Found ${n} tool(s)`);",
     ].join('\n'));
     const found = terminalProblems([path.relative(path.resolve(new URL('../..', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), file)]);
     const whys = found.map((p) => `${p.line}: ${p.why}`);
-    for (const [line, why] of [[1, 'apostrophe'], [2, 'short form'], [3, '→'], [4, '(y/N)'], [5, 'full stop'], [6, '…'], [8, 'CodeGraph']]) assert.ok(whys.some((w) => w.startsWith(`${line}:`) && w.includes(why)), `line ${line}: ${why} (${whys.join(' | ')})`);
+    for (const [line, why] of [[1, 'apostrophe'], [2, 'short form'], [3, '→'], [4, '(y/N)'], [5, 'full stop'], [6, '…'], [8, 'CodeGraph'], [9, 'one and many']]) assert.ok(whys.some((w) => w.startsWith(`${line}:`) && w.includes(why)), `line ${line}: ${why} (${whys.join(' | ')})`);
     assert.ok(!whys.some((w) => w.startsWith('7:')), 'a command is written as it is typed');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

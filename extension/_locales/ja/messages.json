@@ -3,7 +3,7 @@
     "message": "アプリで許可したときに、Comedy Harness がこのブラウザーのタブを読み取り操作できるようにします。"
   },
   "connected": {
-    "message": "Comedy Harness に接続しました。"
+    "message": "Comedy Harness に接続しました"
   },
   "notConnected": {
     "message": "未接続です。Comedy Harness で 設定 → あなたのブラウザー… を開いて「セットアップ」をクリックし、このブラウザーを再起動してください。"

@@ -5,11 +5,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as K from '../../public/memorykinds.js';
-import { memoryGate, parseMemoryReply, vetLearned } from '../../public/memory.js';
+import { memoryGate, parseMemoryReply, rankMemoriesBM25, vetLearned } from '../../public/memory.js';
+import { alwaysIncluded } from '../../public/memorylist.js';
 import { createProjectMemory, holdsSecret, memoryKey, memoryRoot } from '../../lib/projectmemory.js';
 import { changesById, createMemoryHistory, createMemoryKeeper, historyOf, mergeById } from '../../lib/memoryhistory.js';
 import { createChatLearner } from '../../lib/learnmemory.js';
@@ -278,4 +280,56 @@ test('memory in the terminal: the same three kinds, their switches, the history 
   const id = now().savedInfo[0].id; assert.equal(run('delete', id).code, 0, 'nobody there to answer (y/N)'); assert.equal(now().savedInfo.length, 1, 'so nothing is deleted'); assert.equal(run('delete', id, '--yes').code, 0); assert.equal(now().savedInfo.length, 0); const h = run('history').out; assert.match(h, /Deleted|deleted/); assert.match(run('nonsense').out, /list/);
   const back = /Deleted from Saved Info: [^\n]*comedy memory restore ([0-9a-f]+)/.exec(h); assert.ok(back, h); assert.equal(run('restore', back[1]).code, 0, h); assert.equal(now().savedInfo.length, 1);
   const file = path.join(tmp, 'mem.json'); assert.equal(run('export', file).code, 0); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).savedInfo.length, 1); assert.equal(run('import', file).code, 0); assert.equal(now().savedInfo.length, 1, 'nothing twice');
+});
+
+// ------------------------------------------------------------------ Always Include and Project Memory are on from the start
+test('Always Include is on for what the app saves: it stays when its chats go, a newer fact still replaces it, and turned off it goes along', async () => {
+  const chats = [chat('c1', 'I work at Philips in Eindhoven as a tester, since last spring.')]; let out = '[{"text":"Works at Philips in Eindhoven","category":"fact","chats":[1]}]'; let n = 0;
+  const { s, file, dataDir, keeper, history, center, now } = rig('always', { chats });
+  const saveSettings = async (o) => { keeper.beforeSave(o?.memoryBy || 'you'); fs.writeFileSync(file, JSON.stringify(s)); keeper.saved(); };
+  const learner = createChatLearner({ dataDir, getSettings: () => s, saveSettings, keeper, history, allChats: async () => chats, complete: async () => out, newId: () => `l${++n}`, now, always: true });
+  assert.equal((await learner.run()).added, 1); assert.equal(s.memories[0].core, true); assert.equal(alwaysIncluded(s.memories[0]), true);
+  chats[0].messages.push({ role: 'user', content: 'I changed jobs: I work at ASML in Eindhoven now, still as a tester.' }); out = '[{"text":"Works at ASML in Eindhoven","category":"fact","chats":[1],"replaces":1}]';
+  assert.equal((await learner.run()).updated, 1); assert.deepEqual(s.memories.map((m) => [m.text, m.core]), [['Works at ASML in Eindhoven', true]], 'not both of them');
+  // the AI's own tool and a file from before say nothing about it, so it is on; a file that says no is believed
+  await center.tool('remember', { text: 'Uses Windows 11', category: 'fact' }, { userText: 'I use Windows 11', chat: 'c1' }); assert.equal(s.memories[1].core, true);
+  await center.importFiles([{ name: 'm.json', text: JSON.stringify({ format: 'comedy-harness-memory', version: 1, savedInfo: [], memories: [{ text: 'Plays the cello', category: 'fact', source: 'auto', created: 1 }, { text: 'Collects old radios', category: 'fact', source: 'auto', created: 2, core: false }] }) }], {});
+  assert.deepEqual(s.memories.slice(2).map((m) => [m.text, m.core]), [['Plays the cello', true], ['Collects old radios', false]]);
+  // the switch: a change of the words leaves it as it is, and only what has it on stays without its chats
+  const id = s.memories[1].id; await center.changeLearned({ action: 'set', id, core: false }); await center.changeLearned({ action: 'add', id, text: 'Uses Windows 11 Home', category: 'fact', source: 'auto', chat: 'c1', core: true }); assert.equal(s.memories[1].core, false);
+  await learner.forgetChat('c1'); assert.deepEqual(s.memories.map((m) => m.text), ['Works at ASML in Eindhoven', 'Plays the cello', 'Collects old radios']); assert.deepEqual(s.memories[0].chats, []);
+  assert.match(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'), /createChatLearner\(\{.*\balways: true \}\)/, 'the app learns with it on');
+});
+
+test('many that are always included: one that was turned off is still found when it fits, and a small model gets the name and the rules first', () => {
+  const many = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, text: `Collects stamps from country ${i + 100}`, category: 'fact', core: true, created: 1000 + i }));
+  const list = [{ id: 'name', text: 'Name is Sam', category: 'fact', core: true, created: 1 }, { id: 'rule', text: 'Always answer in short sentences', category: 'rule', core: true, created: 2 }, ...many, { id: 'off', text: 'Keeps bees on the balcony', category: 'fact', core: false, created: 5000 }];
+  const fits = rankMemoriesBM25(list, 'What do bees need in winter?'); assert.equal(fits.core.length, 32); assert.deepEqual(fits.retrieved.map((x) => x.id), ['off']); assert.equal(fits.omitted, 0);
+  for (const q of ['What is the capital of Japan?', '']) assert.equal(rankMemoriesBM25(list, q).selected.some((x) => x.id === 'off'), false, `turned off: only when it fits (${q || 'nothing asked'})`);
+  const small = rankMemoriesBM25(list, 'Which stamps come from country 103?', { coreChars: 200 }); assert.deepEqual(small.core.slice(0, 3).map((x) => x.id), ['rule', 'name', 'm29']);
+  assert.ok(small.core.reduce((k, x) => k + x.text.length, 0) <= 200); assert.ok(small.core.length < 32); assert.ok(small.retrieved.some((x) => x.id === 'm3'), 'what didn’t fit comes along when it is asked about');
+});
+
+test('a new install and an older one: Project Memory and Always Include are on, and what you turn off stays off', { timeout: 120000 }, async () => {
+  const start = async (data, f) => {
+    const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); }); // (a free one: two of these run at once)
+    const H = { 'x-comedy': '1', 'content-type': 'application/json' };
+    const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_NO_REVEAL: '1', COMEDY_ENGINE_AUTO: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_OUTPUT_DIR: path.join(tmp, 'output'), COMEDY_POLICY_FILE: path.join(tmp, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'nomanaged') }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    try {
+      await new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('server did not start')), 40000); child.stdout.on('data', (d) => { if (/127\.0\.0\.1/.test(String(d))) { clearTimeout(t); resolve(); } }); child.on('exit', () => reject(new Error('server exited'))); });
+      return await f(async (p, body, method = body ? 'POST' : 'GET') => (await fetch(`http://127.0.0.1:${port}${p}`, { method, headers: H, ...(body ? { body: JSON.stringify(body) } : {}) })).json());
+    } finally { child.kill(); await new Promise((r) => { child.on('exit', r); setTimeout(r, 3000); }); }
+  };
+  const older = dir('older'); const cores = (s) => s.memories.map((m) => [m.id, m.core]);
+  fs.writeFileSync(path.join(older, 'settings.json'), JSON.stringify({ projectsSeeded: true, newDefaultsOn: 2, memoryKinds: 1, obsidianVault: '', memories: [{ id: 'a', text: 'Plays the cello', category: 'fact', source: 'auto', created: 1 }, { id: 'b', text: 'Collects old radios', category: 'fact', source: 'auto', created: 2, core: false }] }));
+  await Promise.all([
+    start(dir('new-install'), async (call) => { // nothing saved yet
+      const d = await call('/api/settings/defaults'); assert.deepEqual([d.memSaved, d.memChats, d.memProject, d.autoMemory], [true, true, true, true]); assert.deepEqual((await call('/api/memory')).on, { saved: true, chats: true, project: true });
+    }),
+    start(older, async (call) => {
+      const s = await call('/api/settings'); assert.equal(s.memProject, true); assert.deepEqual(cores(s), [['a', true], ['b', false]]);
+      assert.equal((await call('/api/memory/chats', { action: 'set', id: 'a', core: false })).ok, true); await call('/api/settings', { memProject: false }, 'PUT');
+    }),
+  ]);
+  await start(older, async (call) => { const s = await call('/api/settings'); assert.equal(s.memProject, false); assert.deepEqual(cores(s), [['a', false], ['b', false]], 'the switch-on was once'); });
 });

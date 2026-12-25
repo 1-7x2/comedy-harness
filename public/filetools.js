@@ -80,4 +80,4 @@ export const harmlessRequest = (args) => /^(GET|HEAD|OPTIONS)$/i.test(String(arg
 export const changesFiles = (name, args) => { const f = callFiles(name, args); return !!f && !onlyReads(name, args) && (name !== 'ask_secret' || !!f.write.length); };
 // The web address a call opens, for the Internet policy and the rules about sites.
 export const addressOf = (name, args) => (name === 'http_request' ? String(args?.url || '') : name === 'create_pdf' ? list(args?.source ?? args?.file ?? args?.url).find((x) => /^https?:/i.test(x)) || '' : '');
-export const hostOf = (url) => { try { return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase(); } catch { return ''; } };
+export const hostOf = (url) => { if (!url) return ''; try { return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase(); } catch { return ''; } };

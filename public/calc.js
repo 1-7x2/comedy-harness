@@ -113,18 +113,18 @@ const konst = (p, what = 'that') => { if (p.length > 1) throw new Error(`Can’t
 const rad = (ctx, x) => (ctx.degrees ? (toF(x) * Math.PI) / 180 : toF(x));
 const deg = (ctx, x) => (ctx.degrees ? (x * 180) / Math.PI : x);
 const clean = (x) => { const r = Math.round(x * 1e12) / 1e12; return Math.abs(x - r) < 1e-13 ? r : x; };
-const intArg = (v, name) => { if (!isInt(v)) throw new Error(`${name} needs whole numbers`); return isQ(v) ? v.n : BigInt(v); };
+const intArg = (v, name) => { if (!isInt(v)) throw new Error(`${name} ${/s$/.test(name) ? 'need' : 'needs'} whole numbers`); return isQ(v) ? v.n : BigInt(v); };
 const FUNCS = {
   sqrt: (c, x) => pow(x, Q(1n, 2n)), cbrt: (c, x) => pow(x, Q(1n, 3n)), root: (c, x, n = Q(2n)) => pow(x, div(ONE, n)),
   abs: (c, x) => (cmp(x, ZERO) < 0 ? neg(x) : x),
   sin: (c, x) => clean(Math.sin(rad(c, x))), cos: (c, x) => clean(Math.cos(rad(c, x))),
   tan: (c, x) => { const r = rad(c, x); if (Math.abs(Math.cos(r)) < 1e-15) throw new Error('tan is undefined at that angle'); return clean(Math.tan(r)); },
-  asin: (c, x) => clean(deg(c, inside(Math.asin(toF(x)), 'asin', 'from -1 to 1'))), acos: (c, x) => clean(deg(c, inside(Math.acos(toF(x)), 'acos', 'from -1 to 1'))), atan: (c, x) => clean(deg(c, Math.atan(toF(x)))),
+  asin: (c, x) => clean(deg(c, inside(Math.asin(toF(x)), 'asin', 'from −1 to 1'))), acos: (c, x) => clean(deg(c, inside(Math.acos(toF(x)), 'acos', 'from −1 to 1'))), atan: (c, x) => clean(deg(c, Math.atan(toF(x)))),
   sec: (c, x) => { const k = Math.cos(rad(c, x)); if (Math.abs(k) < 1e-15) throw new Error('sec is undefined at that angle'); return clean(1 / k); },
   csc: (c, x) => { const k = Math.sin(rad(c, x)); if (Math.abs(k) < 1e-15) throw new Error('csc is undefined at that angle'); return clean(1 / k); },
   cot: (c, x) => { const r = rad(c, x); if (Math.abs(Math.sin(r)) < 1e-15) throw new Error('cot is undefined at that angle'); return clean(Math.cos(r) / Math.sin(r)); },
   sinh: (c, x) => fromF(Math.sinh(toF(x))), cosh: (c, x) => fromF(Math.cosh(toF(x))), tanh: (c, x) => Math.tanh(toF(x)),
-  asinh: (c, x) => clean(Math.asinh(toF(x))), acosh: (c, x) => clean(inside(Math.acosh(toF(x)), 'acosh', '1 or more')), atanh: (c, x) => clean(inside(Math.atanh(toF(x)), 'atanh', 'between -1 and 1')),
+  asinh: (c, x) => clean(Math.asinh(toF(x))), acosh: (c, x) => clean(inside(Math.acosh(toF(x)), 'acosh', 'of 1 or more')), atanh: (c, x) => clean(inside(Math.atanh(toF(x)), 'atanh', 'between −1 and 1')),
   ln: (c, x) => { if (cmp(x, ZERO) <= 0) throw new Error('ln needs a positive number'); return clean(Math.log(toF(x))); },
   log: (c, x, b) => { if (cmp(x, ZERO) <= 0) throw new Error('log needs a positive number'); return clean(b ? Math.log(toF(x)) / Math.log(toF(b)) : Math.log10(toF(x))); },
   log10: (c, x) => FUNCS.log(c, x), log2: (c, x) => FUNCS.log(c, x, Q(2n)),
@@ -144,7 +144,7 @@ const FUNCS = {
   mean: (c, ...xs) => div(xs.reduce(add), Q(BigInt(xs.length))), avg: (c, ...xs) => FUNCS.mean(c, ...xs), average: (c, ...xs) => FUNCS.mean(c, ...xs), sum: (c, ...xs) => xs.reduce(add),
   product: (c, ...xs) => xs.reduce(mul),
   // (as in a spreadsheet: stdev and var of a sample, stdevp and varp of a whole population)
-  var: (c, ...xs) => { if (xs.length < 2) throw new Error('var needs at least two numbers'); return spread(xs, xs.length - 1); }, varp: (c, ...xs) => spread(xs, xs.length),
+  var: (c, ...xs) => { if (xs.length < 2) throw new Error('That needs at least two numbers'); return spread(xs, xs.length - 1); }, varp: (c, ...xs) => spread(xs, xs.length),
   stdev: (c, ...xs) => pow(FUNCS.var(c, ...xs), Q(1n, 2n)), stdevp: (c, ...xs) => pow(FUNCS.varp(c, ...xs), Q(1n, 2n)),
   median: (c, ...xs) => { const s = [...xs].sort(cmp); const m = s.length >> 1; return s.length % 2 ? s[m] : div(add(s[m - 1], s[m]), Q(2n)); },
 };
@@ -351,6 +351,9 @@ for (const group of [
   U('energy', 1, 'joules', 'j', 'joule'), U('energy', 4184, 'kilocalories', 'kcal', 'calories', 'cal', 'kilocalorie', 'calorie'), U('energy', 3.6e6, 'kilowatt hours', 'kwh', 'kilowatt hour'),
   U('temp', 1, 'Celsius', 'c', 'celsius', 'centigrade', 'degrees c', 'deg c'), U('temp', 1, 'Fahrenheit', 'f', 'fahrenheit', 'degrees f', 'deg f'), U('temp', 1, 'Kelvin', 'k', 'kelvin'),
 ]) for (const [name, unit] of group) UNITS.set(name, unit);
+// "1 mile", "1 foot", "1 inch", "1 mile per hour": the names above are the plurals.
+const oneUnit = (name) => { const [, unit, rest] = /^(.*?)((?: (?:per|of) .*)?)$/.exec(name); return (/\bfeet$/.test(unit) ? unit.replace(/feet$/, 'foot') : /inches$/.test(unit) ? unit.slice(0, -2) : /ies$/.test(unit) ? unit.replace(/ies$/, 'y') : /(?:hertz|celsius)$/i.test(unit) ? unit : unit.replace(/s$/, '')) + rest; };
+const amount = (x, unit) => { const n = fmtFloat(x); return `${n} ${n === '1' ? oneUnit(unit) : unit}`; };
 const UNIT_RE = [...UNITS.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[/.]/g, '\\$&')).join('|');
 // Angles: "45 degrees in radians", "pi/4 radians to degrees", "how many degrees in 2 radians".
 const ANGLES = { degree: ['degrees', 180], deg: ['degrees', 180], radian: ['radians', Math.PI], rad: ['radians', Math.PI], gradian: ['gradians', 200], gon: ['gradians', 200], turn: ['turns', 1 / 2], revolution: ['turns', 1 / 2] };
@@ -365,7 +368,7 @@ function convertAngle(text) {
   const x = toF(v); const y = Number(((x / a) * b).toPrecision(12));
   const inPi = to === 'radians' && isQ(v) && from !== 'radians' ? mul(v, Q(1n, BigInt(a * 2) / 2n || 1n)) : null; // 45° is exactly π × 1/4
   const how = from === 'turns' || to === 'turns' ? '1 turn = 360 degrees = 2π radians' : from === 'gradians' || to === 'gradians' ? '200 gradians = 180 degrees = π radians' : '180 degrees = π radians';
-  return { kind: 'conversion', input: `${fmtFloat(x)} ${from} to ${to}`, result: `${fmtFloat(y)} ${to}`, steps: [how, ...(inPi && from !== 'turns' ? [`Exactly π × ${fmt(inPi)}`] : []), `${fmtFloat(x)} ${from} = ${fmtFloat(y)} ${to}`], unit: { x, from, y, to } };
+  return { kind: 'conversion', input: `${amount(x, from)} to ${to}`, result: amount(y, to), steps: [how, ...(inPi && from !== 'turns' ? [`Exactly π × ${fmt(inPi)}`] : []), `${amount(x, from)} = ${amount(y, to)}`], unit: { x, from, y, to } };
 }
 function convert(text) {
   const angle = convertAngle(text); if (angle) return angle;
@@ -379,15 +382,15 @@ function convert(text) {
   if (!m) { const h = s.match(new RegExp(String.raw`^how many (${UNIT_RE}) (?:(?:are |is )?(?:there )?(?:in|per|make|makes|equal|equals)|is|are) (?:a |an |one )?${N}? ?(${UNIT_RE})$`)); if (h) m = [h[0], h[2] ?? '1', h[3], h[1]]; }
   if (!m) return null;
   const from = UNITS.get(m[2]); const to = UNITS.get(m[3]); const x = Number(m[1]);
-  if (!from || !to || from.dim !== to.dim) return from && to ? { error: `${from.name} and ${to.name} measure different things, so one can't be converted to the other.` } : null;
+  if (!from || !to || from.dim !== to.dim) return from && to ? { error: 'Those two units measure different things, so one can’t be converted to the other.' } : null;
   let y; let how;
   if (from.dim === 'temp') {
     const c = from.name === 'Celsius' ? x : from.name === 'Fahrenheit' ? ((x - 32) * 5) / 9 : x - 273.15;
     y = to.name === 'Celsius' ? c : to.name === 'Fahrenheit' ? (c * 9) / 5 + 32 : c + 273.15;
     how = { 'Celsius>Fahrenheit': '°F = °C × 9/5 + 32', 'Fahrenheit>Celsius': '°C = (°F − 32) × 5/9', 'Celsius>Kelvin': 'K = °C + 273.15', 'Kelvin>Celsius': '°C = K − 273.15', 'Fahrenheit>Kelvin': 'K = (°F − 32) × 5/9 + 273.15', 'Kelvin>Fahrenheit': '°F = (K − 273.15) × 9/5 + 32' }[`${from.name}>${to.name}`] || 'Same unit';
-  } else { y = (x * from.f) / to.f; how = `1 ${from.name.replace(/s$/, '')} = ${fmtFloat(from.f / to.f)} ${to.name}`; }
+  } else { y = (x * from.f) / to.f; how = `1 ${oneUnit(from.name)} = ${amount(from.f / to.f, to.name)}`; }
   y = Number(y.toPrecision(12));
-  return { kind: 'conversion', input: `${fmtFloat(x)} ${from.name} to ${to.name}`, result: `${fmtFloat(y)} ${to.name}`, steps: [how, `${fmtFloat(x)} ${from.name} = ${fmtFloat(y)} ${to.name}`], unit: { x, from: from.name, y, to: to.name } };
+  return { kind: 'conversion', input: `${amount(x, from.name)} to ${to.name}`, result: amount(y, to.name), steps: [...new Set([how, `${amount(x, from.name)} = ${amount(y, to.name)}`])], unit: { x, from: from.name, y, to: to.name, ...(from.dim === 'temp' ? {} : { each: from.f / to.f }) } };
 }
 
 // ------------------------------------------------------------------ special questions
@@ -447,7 +450,7 @@ function special(s) {
   }
   const num = (x) => parseNumber(String(x).replace(/^-/, ''));
   const val = (x) => (String(x).startsWith('-') ? neg(num(x)) : num(x));
-  if ((m = s.match(new RegExp(String.raw`^(?:what )?(?:percent|percentage|%) (?:of ${N} is ${N}|is ${N} of ${N})$`))) || (m = s.match(new RegExp(String.raw`^${N} is (?:what|how many|how much) (?:percent|percentage|%) of ${N}$`)))) {
+  if ((m = s.match(new RegExp(String.raw`^(?:what )?(?:percent|percentage|%) (?:of ${N} is ${N}|is ${N} of ${N})$`))) || (m = s.match(new RegExp(String.raw`^${N} (?:is (?:what|how many|how much)|as an?) (?:percent|percentage|%) of ${N}$`)))) {
     const [part, whole] = m[1] !== undefined && s.includes(' of ') && /^(?:what )?(?:percent|percentage|%) of/.test(s) ? [val(m[2]), val(m[1])] : m[3] !== undefined ? [val(m[3]), val(m[4])] : [val(m[1]), val(m[2])];
     const r = mul(div(part, whole), HUNDRED);
     return { kind: 'percent', input: `${fmt(part)} as a percentage of ${fmt(whole)}`, result: `${fmt(r)}%`, steps: [`${fmt(part)} ÷ ${fmt(whole)} = ${fmt(div(part, whole))}`, `× 100 = ${fmt(r)}%`] };
@@ -467,17 +470,17 @@ function special(s) {
     const off = div(mul(a, p), HUNDRED); const r = sub(a, off);
     return { kind: 'percent', input: `${fmt(p)}% off ${fmt(a)}`, result: fmt(r), steps: [`Discount: ${fmt(p)}% of ${fmt(a)} = ${fmt(off)}`, `${fmt(a)} − ${fmt(off)} = ${fmt(r)}`] };
   }
-  if ((m = s.match(new RegExp(String.raw`^(?:a )?${N} ?% tip (?:on|for|of) (?:a )?${N}(?: bill| check| meal)?(?: split (?:between|among|by|with) ${N}(?: people| ways)?)?$`)))) {
-    const p = val(m[1]); const a = val(m[2]); const tip = div(mul(a, p), HUNDRED); const total = add(a, tip);
+  if ((m = s.match(new RegExp(String.raw`^(?:a )?${N} ?% tip (?:on|for|of) (?:a )?${N}(?: bill| check| meal)?(?:,? split (?:(?:between|among|by|with) )?${N}(?: people| ways| friends)?|,? for ${N} people)?$`)))) {
+    const p = val(m[1]); const a = val(m[2]); const tip = div(mul(a, p), HUNDRED); const total = add(a, tip); const by = m[3] || m[4];
     const steps = [`Tip: ${fmt(p)}% of ${fmt(a)} = ${fmt(tip)}`, `Total: ${fmt(a)} + ${fmt(tip)} = ${fmt(total)}`];
-    if (m[3]) { const each = div(total, val(m[3])); steps.push(`Each of ${m[3]} pays ${fmt(FUNCS.round(null, each, Q(2n)))}`); return { kind: 'percent', input: `${fmt(p)}% tip on ${fmt(a)}, split ${m[3]} ways`, result: `${fmt(FUNCS.round(null, each, Q(2n)))} each (tip ${fmt(tip)}, total ${fmt(total)})`, steps }; }
+    if (by) { const each = div(total, val(by)); steps.push(`Each of ${by} pays ${fmt(FUNCS.round(null, each, Q(2n)))}`); return { kind: 'percent', input: `${fmt(p)}% tip on ${fmt(a)}, split ${by} ways`, result: `${fmt(FUNCS.round(null, each, Q(2n)))} each (tip ${fmt(tip)}, total ${fmt(total)})`, steps }; }
     return { kind: 'percent', input: `${fmt(p)}% tip on ${fmt(a)}`, result: `tip ${fmt(tip)}, total ${fmt(total)}`, steps };
   }
   if ((m = s.match(/^(?:is )?(\d{1,15})(?: is)?(?: a| an)? prime(?: number)?$/)) || (m = s.match(/^is (\d{1,15}) (?:a )?prime(?: number)?$/))) {
     const n = BigInt(m[1]); const yes = isPrime(n);
     let why = 'It has no divisors other than 1 and itself.';
     if (!yes && n >= 2n) { let f = 2n; while (n % f !== 0n) f++; why = `${group(String(n))} = ${f} × ${group(String(n / f))}`; } else if (!yes) why = 'Primes are whole numbers greater than 1.';
-    return { kind: 'number theory', input: `is ${group(String(n))} prime`, result: yes ? `Yes, ${group(String(n))} is prime` : `No, ${group(String(n))} is not prime`, steps: [why] };
+    return { kind: 'number theory', input: `is ${group(String(n))} prime`, result: yes ? `Yes, ${group(String(n))} is prime` : `No, ${group(String(n))} isn’t prime`, steps: [why] };
   }
   if ((m = s.match(/^(?:prime )?(?:factors|factorization|factorisation|prime factorization|prime factorisation|factorize|factorise|factor) (?:of )?(\d{1,15})$/))) {
     let n = BigInt(m[1]); const orig = n; const f = [];
@@ -633,10 +636,10 @@ export function calculate(question) {
     const sys = /=.*=/.test(norm) ? solveSystem(norm) : null;
     if (sys) return { ok: true, ...sys };
     let expr = wordsToSymbols(norm).replace(/^(?:for|of|is|x where|where)\s+/, '').replace(/^solve\s+/, '').replace(/\s+for [a-z]$/, '');
-    if (!/\d|pi\b|\be\b/.test(expr)) return { ok: false, error: 'I could not find any math in that.' };
-    const ctx = { degrees: /\bdeg(ree)?s?\b|°/.test(raw.toLowerCase()) || !/\brad(ian)?s?\b|pi|π/.test(raw.toLowerCase()), allowVar: /=/.test(expr) || /\bsolve\b/.test(raw.toLowerCase()) };
+    if (!/\d|pi\b|\be\b/.test(expr)) return { ok: false, error: 'I couldn’t find any math in that.' };
+    const ctx = { degrees: /\bdeg(ree)?s?\b|°/.test(raw.toLowerCase()) || !/\brad(ian)?s?\b|pi|π/.test(raw.toLowerCase()), allowVar: /[=<>]/.test(expr) || /\bsolve\b/.test(raw.toLowerCase()) };
     // In an equation a lone "e" is the unknown, not Euler's number.
-    if (ctx.allowVar && /(^|[^a-z])e([^a-z]|$)/.test(expr) && !/(^|[^a-z])[a-df-z]([^a-z]|$)/.test(expr.replace(/\b(?:sqrt|cbrt|root|abs|sin|cos|tan|asin|acos|atan|ln|log|exp|mod|pi|min|max)\b/g, ''))) ctx.variable = 'e';
+    if (ctx.allowVar && !/[<>](?!=)/.test(expr) && /(^|[^a-z])e([^a-z]|$)/.test(expr) && !/(^|[^a-z])[a-df-z]([^a-z]|$)/.test(expr.replace(/\b(?:sqrt|cbrt|root|abs|sin|cos|tan|asin|acos|atan|ln|log|exp|mod|pi|min|max)\b/g, ''))) ctx.variable = 'e';
     let parsed; let around = '';
     try { parsed = parse(expr, ctx); } catch (err) {
       // The unknown is in an exponent, a root or a divisor: no formula, so it is looked for.
@@ -648,12 +651,12 @@ export function calculate(question) {
       if (!cores[0] || /\d/.test(rest) || MATH_WORDS.test(rest)) throw err;
       around = rest.replace(/\s+/g, ' ').trim();
       expr = cores[0].trim(); ctx.variable = undefined; ctx.allowVar = false;
-      parsed = parse(expr, ctx);
+      try { parsed = parse(expr, ctx); } catch { throw err; } // (what was wrong with the whole of it says more: "(-3)!")
     }
     const { left, rel, right } = parsed;
     const trigNote = ctx.trig ? [ctx.degrees ? 'Angles are in degrees.' : 'Angles are in radians.'] : [];
     if (ctx.variable) {
-      if (rel !== '=') return { ok: false, error: rel ? 'I can solve equations, not inequalities with an unknown.' : `That still has the unknown "${ctx.variable}" in it. Give an equation to solve, like 2${ctx.variable} + 3 = 11.` };
+      if (rel !== '=') return { ok: false, error: rel ? 'I can solve equations, not inequalities with an unknown.' : `That still has the unknown “${ctx.variable}” in it. Give an equation to solve, like 2${ctx.variable} + 3 = 11.` };
       const r = solveEquation(left, right, ctx.variable);
       return { ok: true, kind: 'equation', input: pretty(expr), ...r };
     }
@@ -661,7 +664,7 @@ export function calculate(question) {
     if (rel) {
       const b = right[0]; const c = cmp(a, b);
       const yes = { '=': c === 0, '<': c < 0, '>': c > 0, '<=': c <= 0, '>=': c >= 0, '!=': c !== 0 }[rel];
-      return { ok: true, kind: 'comparison', input: pretty(expr), result: yes ? 'True' : 'False', steps: [`Left side = ${fmt(a)}`, `Right side = ${fmt(b)}`, `${fmt(a)} ${rel} ${fmt(b)} is ${yes ? 'true' : 'false'}`] };
+      return { ok: true, kind: 'comparison', input: pretty(expr), result: yes ? 'True' : 'False', steps: [`Left side = ${fmt(a)}`, `Right side = ${fmt(b)}`] };
     }
     const result = left.pct ? `${fmt(mul(a, HUNDRED))}%` : fmt(a);
     return { ok: true, kind: 'arithmetic', input: pretty(expr), result, exact: isQ(a), ...(around ? { around } : {}), steps: [...trigNote, `${pretty(expr)} = ${result}`] };

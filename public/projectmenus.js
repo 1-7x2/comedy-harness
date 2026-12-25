@@ -97,8 +97,8 @@ export function createProjectMenus({
     const s = state.current; if (!s) return;
     const items = [
       { key: 'local', label: 'Local Checkout', desc: 'Work directly in the selected project folder', sel: (s.checkoutMode || 'local') === 'local' },
-      { key: 'worktree', label: 'Git Worktree (isolated)', desc: 'Creates a dedicated git worktree + branch in temp for parallel isolation', sel: s.checkoutMode === 'worktree' },
-      { key: 'branch', label: 'New Git Branch', desc: 'Creates and switches to a new git branch inside this workspace', sel: s.checkoutMode === 'branch' },
+      { key: 'worktree', label: 'Git Worktree (isolated)', desc: 'Work in a separate Git copy of the project, on a branch of its own', sel: s.checkoutMode === 'worktree' },
+      { key: 'branch', label: 'New Git Branch', desc: 'Make a new branch in the project folder and switch to it', sel: s.checkoutMode === 'branch' },
       { sep: true },
       { env: true, label: 'Environments…', desc: hasWsl(state.info.platform) ? 'Saved setups: local folder, worktree, SSH or WSL' : 'Saved setups: local folder, worktree or SSH' },
     ];
@@ -167,7 +167,8 @@ export function createProjectMenus({
     if (!folder) { toast('No Project: this chat has no folder to open. Pick one in the folder menu first.'); return; }
     try {
       const r = await api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder, target }) });
-      toast(`Opened in ${r.launched}: ${wsName(r.folder)}`);
+      const app = { code: 'VS Code', antigravity: 'Antigravity', 'antigravity-ide': 'Antigravity IDE' }[r.launched] || T(osWords(state.info.platform).files);
+      toast(T('Opened in {0}: {1}', app, wsName(r.folder)));
     } catch (e) { toast(`Open IDE failed: ${e.message}`, true); }
   }
 
@@ -182,7 +183,7 @@ export function createProjectMenus({
     return [
       { label: 'Open in Antigravity IDE', run: () => launchIde(ws, 'antigravity') },
       { label: 'Open in VS Code', run: () => launchIde(ws, 'vscode') },
-      { label: state.info.platform === 'win32' ? T('Open Folder in Explorer') : T('Open Folder in {0}', T(osWords(state.info.platform).files)), run: () => launchIde(ws, 'explorer') },
+      { label: T('Open Folder in {0}', T(osWords(state.info.platform).files)), run: () => launchIde(ws, 'explorer') },
       { sep: true },
       { label: 'Copy Working Folder Path', run: async () => { if (!ws) { toast('No Project: this chat has no working folder.'); return; } if (await copyPlain(ws)) toast(T('Copied path')); else toast(T('Couldn’t copy'), true); } },
       { label: 'Open Customizations…', run: () => openCustomizationsModal() },
@@ -294,7 +295,7 @@ export function createProjectMenus({
     state.expandedProjects.add(pid);
     if (state.current?.id === chatId) state.activeProjectId = pid;
     touch(s, true, true); renderHeader();
-    toast(`Moved “${s.title || 'Untitled'}” to ${proj.name}`);
+    toast(T('Moved “{0}” to {1}', s.title || T('Untitled'), proj.name));
   }
   // Out of its project, into Conversations. It keeps its working folder; only where it's listed changes.
   async function moveChatOutOfProjects(chatId) {
@@ -302,7 +303,7 @@ export function createProjectMenus({
     s.noProject = true;
     if (state.current?.id === chatId) state.activeProjectId = null;
     touch(s, true, true); renderHeader();
-    toast(`Moved “${s.title || 'Untitled'}” to Chats`);
+    toast(T('Moved “{0}” to Chats', s.title || T('Untitled')));
   }
 
   return {

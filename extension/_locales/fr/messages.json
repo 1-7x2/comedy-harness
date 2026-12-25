@@ -1,9 +1,9 @@
 {
   "desc": {
-    "message": "Permet à Comedy Harness de lire et d’agir dans les onglets de ce navigateur quand vous l’autorisez dans l’app."
+    "message": "Permet à Comedy Harness de lire et d’agir dans les onglets de ce navigateur quand vous l’autorisez dans l’application."
   },
   "connected": {
-    "message": "Connecté à Comedy Harness."
+    "message": "Connecté à Comedy Harness"
   },
   "notConnected": {
     "message": "Non connecté. Dans Comedy Harness, ouvrez Paramètres → Votre Navigateur…, cliquez sur Configurer, puis redémarrez ce navigateur."
@@ -26,7 +26,7 @@
     }
   },
   "openApp": {
-    "message": "Ouvrir l’App"
+    "message": "Ouvrir l’Application"
   },
   "appNotRunning": {
     "message": "Comedy Harness n’est pas lancé et n’a pas pu être démarré d’ici. Lancez-le vous-même."

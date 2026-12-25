@@ -4,12 +4,13 @@
 // The tools have no buttons anywhere in the app on purpose: they belong to the AI.
 import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports this file too)
 import { moreList } from './morelist.js';
-import { writeNumbers } from './numbers.js';
-import { t as T, tl as Tl } from './i18n.js';
+import { numberLang } from './numbers.js';
+import { showCalc } from './calclang.js';
+import { t as T, tl as Tl, tr, tIn, many, localize, inBrackets } from './i18n.js';
 import { osWords, systemOf } from './os.js';
 import { noteCard } from './notes.js';
-import { detectLang, isStopword, LANG_NAMES } from './plugins/lang.js';
-import { intentLang } from './plugins/intents.js';
+import { isStopword, anyStopword, LANG_NAMES } from './plugins/lang.js';
+import { writtenIn } from './plugins/intents.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
@@ -59,8 +60,12 @@ export function diceAnswer(text, count = 1) {
   return n ? `${count}d${SIDE_WORDS[n[1]] || Number(n[1])}` : '';
 }
 const FILLER = /\b(can|could|would|will|you|u|please|pls|plz|i|we|me|us|my|our|need|want|like|to|a|an|the|some|new|make|create|build|generate|prepare|design|write|draft|produce|put together|give|do|get|for|about|on|of|in|into|as|with|and|it|one|file|files|doc|docs|document|documents|word|ms|microsoft|docx|presentations?|slides?|slide ?decks?|deck|power ?point|pptx|ppt|pitch|slideshow|spreadsheets?|excel|xlsx|workbook|sheet|quick|simple|nice|good|formal|professional|short|long|now|thanks?|thx|hey|hi|hello|ok|okay|report|letter|memo|essay|proposal|article|tracker)\b/gi;
-// What an Office request is actually about, with the request words taken out. '' means the user never said.
-export const officeTopic = (text) => String(text || '').replace(FILLER, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// What an Office request is actually about, with the request words taken out. '' means the user never said. said: the text in
+// English (plugins/intents.js), when it was in another language: "Erstelle eine Präsentation" names no topic either.
+export const officeTopic = (text, said = text) => {
+  const about = String(said || '').replace(FILLER, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return said === text ? about : about.split(' ').filter((w) => !anyStopword(w)).join(' ');
+};
 export const OFFICE_NAME = { pptx: 'presentation', docx: 'document', xlsx: 'spreadsheet' };
 
 // ------------------------------------------------------------------ the language an Office file is written in
@@ -92,7 +97,7 @@ export function docLanguage(text, fallback = 'en') {
   const asked = askedLanguage(text);
   if (asked) return asked;
   const t = String(text || '');
-  const found = intentLang(t) || detectLang(t); // intentLang knows short requests ("buat presentasi tentang keju")
+  const found = writtenIn(t); // (knows short requests: "buat presentasi tentang keju")
   if (found && found !== 'en') return found;
   if ((t.toLowerCase().match(/[a-z']+/g) || []).some((w) => isStopword(w, 'en'))) return 'en';
   const fb = String(fallback || 'en');
@@ -110,26 +115,35 @@ export const OFFICE_ASK = {
   xlsx: 'What should the spreadsheet track? Tell me what it is for (a budget, a schedule, an inventory…), or paste the data.',
 };
 const folderOf = (p) => String(p || '').replace(/[\\/][^\\/]*$/, '');
-// A short, exact reply for a finished tool result, so no model has to (mis)report it.
-export function studioReply(st) {
+// The signs some languages write before a reason and between the parts of a list.
+const COLON = { fr: ' : ', ja: '：', 'zh-CN': '：' }; const COMMA = { ja: '、', 'zh-CN': '、' };
+// A short, exact reply for a finished tool result, so no model has to (mis)report it. lang: the language it is written in
+// (studiotools.js sayLangFor), in whole sentences, so none comes out half translated.
+export function studioReply(st, lang = 'en') {
   if (!st) return '';
-  if (st.kind === 'coin') return st.flips.length === 1 ? `**${st.outcome}.**` : `**${st.heads} heads, ${st.tails} tails** from ${st.flips.length} flips.`;
+  const say = tIn(lang); const own = (x) => localize(String(x || ''), lang); const list = (xs) => xs.join(COMMA[lang] || ', ');
+  if (st.kind === 'coin') return st.flips.length === 1 ? say(`**${st.outcome}.**`) : say('**{0} heads, {1} tails** from {2} flips.', st.heads, st.tails, st.flips.length);
   if (st.kind === 'dice') {
-    const kept = st.rolls.filter((_, i) => !st.dropped.includes(i));
-    const how = st.rolls.length === 1 && !st.modifier ? '' : ` (${kept.join(' + ')}${st.modifier ? ` ${st.modifier > 0 ? '+' : '−'} ${Math.abs(st.modifier)}` : ''}${st.dropped.length ? `, dropped ${st.dropped.map((i) => st.rolls[i]).join(', ')}` : ''})`;
-    const note = st.rolls.length === 1 && !st.modifier ? (st.total === st.sides ? ' The highest it goes.' : st.total === 1 ? ' The lowest it goes.' : '') : '';
-    return `You rolled **${st.total}** on ${st.expression}${how}.${note}`;
+    const kept = st.rolls.filter((_, i) => !st.dropped.includes(i)); const gone = st.dropped.map((i) => st.rolls[i]);
+    const sum = `${kept.join(' + ')}${st.modifier ? ` ${st.modifier > 0 ? '+' : '−'} ${Math.abs(st.modifier)}` : ''}`;
+    if (gone.length) return say('You rolled **{0}** on {1} ({2}, dropped {3}).', st.total, st.expression, sum, gone.join(', '));
+    if (st.rolls.length > 1 || st.modifier) return say('You rolled **{0}** on {1} ({2}).', st.total, st.expression, sum);
+    const note = st.total === st.sides ? say('The highest it goes.') : st.total === 1 ? say('The lowest it goes.') : '';
+    return say('You rolled **{0}** on {1}.{2}', st.total, st.expression, note && !COMMA[lang] ? ` ${note}` : note);
   }
   if (st.kind === 'calc') return [...[st, ...(st.more || [])].map((x) => (x.error ? `${x.input}: ${x.error}` : `${x.input} = **${x.result}**`)), ...(st.read ? [st.read] : [])].join('\n\n'); // (read: how a number was read that could have meant two things)
-  if (st.kind === 'palette') return `The main colors are ${st.colors.slice(0, 5).map((c) => `**${c.hex.toUpperCase()}** (${c.name.toLowerCase()}, ${Math.max(1, Math.round(c.share * 100))}%)`).join(', ')}. Overall it reads as ${st.tags.join(', ').toLowerCase()}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.`;
+  if (st.kind === 'palette') {
+    return say('The main colors are {0}. Overall it reads as {1}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.',
+      list(st.colors.slice(0, 5).map((c) => say('**{0}** ({1}, {2}%)', c.hex.toUpperCase(), say(c.name.toLowerCase()), Math.max(1, Math.round(c.share * 100))))), list(st.tags.map((x) => say(x)).map((x) => x.charAt(0).toLowerCase() + x.slice(1)))); // (only the first letter: German writes its nouns with a capital)
+  }
   if (st.kind === 'ocr') {
     const ok = st.images.filter((x) => x.ok && x.text);
-    if (!ok.length) return 'I couldn’t find any readable text in that image.';
+    if (!ok.length) return say('I couldn’t find any readable text in that image.');
     return ok.map((x) => `${st.images.length > 1 ? `**${x.name}**\n\n` : ''}${x.text.split('\n').map((l) => `> ${l}`).join('\n')}`).join('\n\n');
   }
   // One sentence per kind of file, so every language can say it grammatically; the detail ("12 slides · Harvest") is translated piece by piece.
-  if (st.kind === 'file') return OFFICE_NAME[st.type] ? `Your ${OFFICE_NAME[st.type]} **${st.title || st.name}** is ready (${st.detail}). It is saved in \`${folderOf(st.path)}\`; use **Open** above to look at it. Tell me what to change and I will rebuild it.` : `Your file **${st.title || st.name}** is ready (${st.detail}). It is saved in \`${folderOf(st.path)}\`; use **Open** above to look at it. Tell me what to change and I will rebuild it.`;
-  if (st.kind === 'error') return `${st.title}: ${st.message}`;
+  if (st.kind === 'file') return say(`Your ${OFFICE_NAME[st.type] || 'file'} **{0}** is ready ({1}). It is saved in \`{2}\`; use **Open** above to look at it. Tell me what to change and I will rebuild it.`, st.title || st.name, own(st.detail), folderOf(st.path));
+  if (st.kind === 'error') { const why = own(st.message); return `${say(st.title || 'That didn’t work.').replace(/[.。]$/, '')}${COLON[lang] || ': '}${why}${/[.!?…。！？]$/.test(why) ? '' : COMMA[lang] ? '。' : '.'}`; }
   return '';
 }
 const TOOL_LOOK = { roll_dice: ['dice', 'Dice Roll'], flip_coin: ['coin', 'Coin Flip'], calculate: ['calc', 'Calculator'], detect_palette: ['palette', 'Color Palette'], read_image_text: ['text', 'Text in Image'], look_at_image: ['eye', 'Built-In Vision'], pick_color: ['palette', 'Color Picker'], create_presentation: ['slides', 'Presentation'], create_document: ['file', 'Word Document'], create_spreadsheet: ['table', 'Spreadsheet'],
@@ -228,7 +242,7 @@ export function studioCard(st) {
     const by = { you: 'the name you gave', model: 'named by the AI', request: 'named from your request' }[st.by] || '';
     return `<div class="studio project-folder"><div class="studio-head">${ic('folder')}<span>New Project Folder: ${esc(st.name)}</span><span class="studio-sub">${esc(by)}</span></div>
       <div class="studio-body"><p>No folder was picked, so the project goes in Comedy Harness’s Projects folder: ${esc(st.path)}</p>
-      <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">${esc(systemOf(st.path) === 'win32' ? T('Open in Explorer') : T('Open in {0}', T(osWords(systemOf(st.path)).files)))}</button></div></div></div>`;
+      <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">${esc(T('Open in {0}', T(osWords(systemOf(st.path)).files)))}</button></div></div></div>`;
   }
   if (st.kind === 'dice') {
     const faces = moreList(st.rolls.map((v, i) => `<span class="die${st.dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${v}</span></span>`), 60);
@@ -247,34 +261,35 @@ export function studioCard(st) {
       <div class="studio-total">${one ? `<b>${st.outcome}</b>` : `<b>${st.heads}</b><span>Heads</span><b class="tails">${st.tails}</b><span>Tails</span>`}</div></div></div>`;
   }
   if (st.kind === 'calc') {
-    const steps = (st.steps || []).filter((x) => x && x !== `${st.input} = ${st.result}`);
-    const num = (x) => esc(writeNumbers(x)); // in the app's language: 7,125 is 7.125 in German
+    const own = (x) => (x.error ? x : showCalc(x, numberLang(), (w) => tr(w))); // in the app's language: 7,125 is 7.125 in German, 5 miles 5 Meilen
+    const code = (x) => esc(String(x).replace(/[₀-₉]+$/, '')); // (copied without the little number that says the base: 1010₂)
     if (st.more?.length) {
       return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
-      <div class="studio-body calc-list">${[st, ...st.more].map((x) => `<div class="calc-line"><span class="calc-expr">${num(x.input)}</span>${x.error ? `<span class="muted">${esc(x.error)}</span>` : `<b data-copy="${num(x.result)}" title="Click to copy">${num(x.result)}</b>`}</div>`).join('')}</div></div>`;
+      <div class="studio-body calc-list">${[st, ...st.more].map(own).map((x) => `<div class="calc-line"><span class="calc-expr">${esc(x.input)}</span>${x.error ? `<span class="muted">${esc(x.error)}</span>` : `<b data-copy="${code(x.result)}" title="Click to copy">${esc(x.result)}</b>`}</div>`).join('')}</div></div>`;
     }
+    const c = own(st); const steps = c.steps.filter((x) => x && x !== `${c.input} = ${c.result}`);
     return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
-      <div class="studio-body"><div class="calc-expr">${num(st.input)}</div><div class="calc-res" data-copy="${num(st.result)}" title="Click to copy">${num(st.result)}</div>
-      ${steps.length ? `<details class="studio-more"><summary>How It Was Worked Out</summary><ol>${steps.map((x) => `<li>${num(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
+      <div class="studio-body"><div class="calc-expr">${esc(c.input)}</div><div class="calc-res" data-copy="${code(c.result)}" title="${esc(T('Click to copy'))}">${esc(c.result)}</div>
+      ${steps.length ? `<details class="studio-more"><summary>How It Was Worked Out</summary><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
   }
   if (st.kind === 'palette') {
     return `<div class="studio palette"><div class="studio-head">${ic('palette')}<span>Color Palette</span><span class="studio-sub">${st.count} image${st.count === 1 ? '' : 's'} · click a color to copy</span></div>
       <div class="studio-body"><div class="pal-bar">${st.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}"></i>`).join('')}</div>
-      <div class="swatches">${st.colors.map((c) => `<button class="swatch" data-copy="${esc(c.hex)}" title="Copy ${esc(c.hex)}"><i style="background:${esc(c.hex)}"></i><b>${esc(c.hex.toUpperCase())}</b><span>${esc(c.name)} · ${Math.max(1, Math.round(c.share * 100))}%</span></button>`).join('')}</div>
-      ${st.tags?.length ? `<div class="pal-tags">${st.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
-      ${st.formats ? `<details class="studio-more"><summary>Copy the palette as CSS, JSON or a GIMP palette</summary>${[['CSS Variables', st.formats.css], ['JSON', st.formats.json], ['GIMP Palette (.gpl)', st.formats.gpl]].map(([n, t]) => `<div class="pal-fmt"><span>${esc(n)}</span><pre data-copy="${esc(t)}" title="Click to copy">${esc(t)}</pre></div>`).join('')}</details>` : ''}
-      ${st.images?.length > 1 ? `<details class="studio-more"><summary>Each Image</summary>${st.images.map((p) => `<div class="pal-img"><span class="notranslate">${esc(p.name)}</span><div class="pal-mini">${(p.colors || []).map((h) => `<i style="background:${esc(h)}" data-copy="${esc(h)}" title="${esc(h)}"></i>`).join('')}${p.error ? esc(p.error) : ''}</div></div>`).join('')}</details>` : ''}</div></div>`;
+      <div class="swatches">${st.colors.map((c) => `<button class="swatch" data-copy="${esc(c.hex)}" title="Copy ${esc(c.hex)}"><i style="background:${esc(c.hex)}"></i><b>${esc(c.hex.toUpperCase())}</b><span>${esc(Tl(c.name))} · ${Math.max(1, Math.round(c.share * 100))}%</span></button>`).join('')}</div>
+      ${st.tags?.length ? `<div class="pal-tags">${st.tags.map((x) => `<span>${esc(Tl(x))}</span>`).join('')}</div>` : ''}
+      ${st.formats ? `<details class="studio-more"><summary>Copy the palette as CSS, JSON or a GIMP palette</summary>${[['CSS Variables', st.formats.css], ['JSON', st.formats.json], ['GIMP Palette (.gpl)', st.formats.gpl]].map(([n, t]) => `<div class="pal-fmt"><span>${esc(n)}</span><pre data-copy="${esc(t)}" title="${esc(T('Click to copy'))}">${esc(t)}</pre></div>`).join('')}</details>` : ''}
+      ${st.images?.length > 1 ? `<details class="studio-more"><summary>Each Image</summary>${st.images.map((p) => `<div class="pal-img"><span class="notranslate">${esc(p.name)}</span><div class="pal-mini">${(p.colors || []).map((h) => `<i style="background:${esc(h)}" data-copy="${esc(h)}" title="${esc(h)}"></i>`).join('')}${p.error ? esc(tr(p.error)) : ''}</div></div>`).join('')}</details>` : ''}</div></div>`;
   }
   if (st.kind === 'ocr') {
     const ok = st.images.filter((x) => x.ok && x.text);
-    return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>${esc(st.images.length === 1 ? T('Read the text in the image') : T('Read the text in {0} images', st.images.length))}</span><span class="studio-sub">${ok.length ? `${ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0)} words` : 'no text found'}</span></div>
-      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : ` (${esc(T('couldn’t be read'))})`}</summary><pre data-copy="${esc(x.text)}" title="Click to copy">${esc(x.text || x.error || '(no text)')}</pre></details>`).join('')}</div>` : ''}</div>`;
+    return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>${esc(st.images.length === 1 ? T('Read the text in the image') : T('Read the text in {0} images', st.images.length))}</span><span class="studio-sub">${ok.length ? esc(many(ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0), '1 word', '{0} words')) : 'no text found'}</span></div>
+      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : esc(inBrackets(T('couldn’t be read')))}</summary><pre data-copy="${esc(x.text)}" title="${esc(T('Click to copy'))}">${esc(x.text || tr(x.error || '') || T('(no text)'))}</pre></details>`).join('')}</div>` : ''}</div>`;
   }
   if (st.kind === 'pick') {
     const ok = st.images.filter((x) => !x.error);
     const sw = (hex, label) => `<button class="swatch" data-copy="${esc(hex)}" title="Copy ${esc(hex)}"><i style="background:${esc(hex)}"></i><b>${esc(hex)}</b><span>${label}</span></button>`;
     return `<div class="studio palette pick"><div class="studio-head">${ic('palette')}<span>Color Picker</span><span class="studio-sub">${st.images.length} image${st.images.length === 1 ? '' : 's'} · click a color to copy</span></div>
-      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted"><span class="notranslate">${esc(x.name)}</span>: ${esc(x.error)}</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b>
+      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted"><span class="notranslate">${esc(x.name)}</span>: ${esc(tr(x.error))}</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b>
         ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
         ${x.picks?.length ? `<div class="swatches">${x.picks.map((p) => sw(p.hex, `<span class="notranslate">(${p.x}, ${p.y})</span>`)).join('')}</div>` : ''}
         ${x.roles?.length ? `<div class="swatches">${x.roles.map((r) => sw(r.hex, esc(PICK_ROLES[r.role] || r.role))).join('')}</div>` : ''}</div>`).join('')}
@@ -283,12 +298,12 @@ export function studioCard(st) {
   if (st.kind === 'vision') {
     const ok = st.images.filter((x) => !x.error);
     return `<div class="studio vision"><div class="studio-head">${ic('eye')}<span>${esc(st.images.length === 1 ? T('Built-in vision looked at the image') : T('Built-in vision looked at {0} images', st.images.length))}</span><span class="studio-sub">not 100% accurate</span></div>
-      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted">${esc(x.name)}: couldn’t be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(x.summary || '')}${x.zone ? ` · zoomed on x ${x.zone.x}–${x.zone.x + x.zone.w}, y ${x.zone.y}–${x.zone.y + x.zone.h}` : ''}</span>
-        ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex.toUpperCase())} ${esc(c.name)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
+      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted">${esc(x.name)}: couldn’t be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(pictureLine(x))}${x.zone ? ` · zoomed on x ${x.zone.x}–${x.zone.x + x.zone.w}, y ${x.zone.y}–${x.zone.y + x.zone.h}` : ''}</span>
+        ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex.toUpperCase())} ${esc(Tl(c.name))}" data-keep="title" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
         ${x.points?.length ? `<div class="vis-points">${x.points.map((p) => `<span data-copy="${esc(p.hex)}" title="Click to copy"><i style="background:${esc(p.hex)}"></i>(${p.x}, ${p.y}) ${esc(p.hex.toUpperCase())}</span>`).join('')}</div>` : ''}
-        ${x.text?.length ? `<details class="studio-more"><summary>Text It Read (${x.text.length} line${x.text.length === 1 ? '' : 's'})</summary><pre data-copy="${esc(x.text.join('\n'))}" title="Click to copy">${esc(x.text.join('\n'))}</pre></details>` : ''}
+        ${x.text?.length ? `<details class="studio-more"><summary>Text It Read (${x.text.length} line${x.text.length === 1 ? '' : 's'})</summary><pre data-copy="${esc(x.text.join('\n'))}" title="${esc(T('Click to copy'))}">${esc(x.text.join('\n'))}</pre></details>` : ''}
         ${x.ascii ? `<details class="studio-more"><summary>What the model gets as a picture</summary><pre class="vis-ascii notranslate">${x.letters ? letterPicture(x.ascii, x.letters) : esc(x.ascii)}</pre></details>` : ''}</div>`).join('')}
-      ${st.diff ? `<details class="studio-more" open><summary>Visual Differences</summary><pre data-copy="${esc(st.diff)}" title="Click to copy">${esc(st.diff)}</pre></details>` : ''}
+      ${st.diff ? `<details class="studio-more" open><summary>Visual Differences</summary><pre data-copy="${esc(st.diff)}" title="${esc(T('Click to copy'))}">${esc(st.diff)}</pre></details>` : ''}
       ${ok.length ? '' : '<div class="muted">Nothing could be looked at.</div>'}</div></div>`;
   }
   if (st.kind === 'file') {
@@ -300,6 +315,15 @@ export function studioCard(st) {
   }
   if (st.kind === 'error') return `<div class="studio failed"><div class="studio-head">${ic('alert')}<span>${esc(st.title || 'That didn’t work.')}</span></div><div class="studio-body muted">${esc(st.message || '')}</div></div>`;
   return '';
+}
+// What built-in vision saw in a picture, in one line in the app's language. (The server's own sentence, summaryLine in
+// lib/vision/see.js, is for the models.)
+const WHERE = { 'top left': 'main subject at the top left', top: 'main subject at the top', 'top right': 'main subject at the top right', left: 'main subject on the left', centre: 'main subject in the middle', right: 'main subject on the right',
+  'bottom left': 'main subject at the bottom left', bottom: 'main subject at the bottom', 'bottom right': 'main subject at the bottom right' };
+function pictureLine(x) {
+  if (!x.kind) return x.summary || '';
+  const lines = x.lines ?? x.text?.length ?? 0; const [a, b] = [...new Set((x.colors || []).map((c) => c.name))].map((c) => T(c));
+  return [`${x.w} × ${x.h}`, T(x.kind), lines ? many(lines, '1 line of text', '{0} lines of text') : '', b ? T('mostly {0} and {1}', a, b) : a ? T('mostly {0}', a) : '', WHERE[x.subject] ? T(WHERE[x.subject]) : ''].filter(Boolean).join(' · ');
 }
 // The colour roles on the picker's card (on-screen words; translated).
 const PICK_ROLES = { background: 'Background', surface: 'Surface', accent: 'Accent', 'accent 2': 'Accent 2', 'accent 3': 'Accent 3', text: 'Text', 'text on accent': 'Text on Accent' };

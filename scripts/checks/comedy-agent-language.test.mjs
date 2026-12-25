@@ -8,6 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { missing } from '../i18n/missing.mjs';
+import { jsStrings } from '../i18n/terminal.mjs';
+import { readTexts } from '../i18n/style.mjs';
 import { knownLanguage, uiLanguage, harnessLanguage, translatorFile, languageChoices } from '../comedy-agent/language.mjs';
 import { sanitizeConfig } from '../comedy-agent/config.mjs';
 
@@ -82,4 +84,37 @@ test('Comedy Agent knows the same 10 languages as the app, and loads without the
     const src = fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent', f), 'utf8');
     assert.doesNotMatch(src, /^import[^;]*from '\.\.\//m, `${f} imports from outside its folder`);
   }
+});
+
+// 2026-12-25: 22 of its answers ("Pick a model first.", "… refused the API key (HTTP 401).") were English on a page in any language.
+// One for a person is a sentence with a full stop; one for a program has none ("Invalid role "x"").
+test('what Comedy Agent\'s server tells a person is in the list of texts, and the provider\'s own words stay behind it', () => {
+  const texts = [...readTexts('en').values()]; const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const missing = []; let seen = 0;
+  const patterns = texts.filter((s) => /\{\d/.test(s) && /\p{L}{3}/u.test(s.replace(/\{[^}]*\}/g, ''))).map((s) => new RegExp(`^${s.split(/\{\d+(?::t)?\}/).map(esc).join('.+')}$`, 's'));
+  const NOT_SHOWN = new Set(['No review job found.']); // (the stream of a review that isn't there: the page never asks for it)
+  for (const f of ['app.mjs', 'cloud.mjs']) for (const s of jsStrings(fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent', f), 'utf8'))) {
+    if (!/(?:\berror: |\btext = |\bnote: )(?:[^'"`]*(?:\?|:) )?$/.test(s.before)) continue;
+    const text = s.text.replace(/\{\}$/, '').replace(/\{\}/g, 'X1').replace(/(\p{L})'(\p{L})/gu, '$1’$2'); if (!/^[“\p{Lu}].*\.$/su.test(text) || NOT_SHOWN.has(text)) continue; seen++; // ({} at the end: " It said: …", which the page says itself)
+    const ways = [text, text.replace(/(?<=\p{L})X1(?=[ .])/gu, '')]; // (" (ENOTFOUND)" is there or not)
+    if (!ways.some((x) => texts.includes(x) || patterns.some((p) => p.test(x)))) missing.push(`${f}:${s.line}: ${s.text}`);
+  }
+  assert.ok(seen > 9, `${seen} answers looked at`); assert.deepEqual(missing, []);
+  assert.ok(texts.includes('It said: {0}')); assert.match(fs.readFileSync(path.join(UI, 'client.js'), 'utf8'), /el\.textContent = serverText\(msg\);/, 'a message in the corner goes through it');
+});
+
+// 2026-12-25: the page learned its language from the first full answer (/api/state), and that one waits for GitHub and the model
+// servers: for as long as that took, the window was in English.
+test('the page comes in its language at once, not only after the first full answer', async () => {
+  const { createAppServer } = await import('../comedy-agent/app.mjs'); const { saveConfig } = await import('../comedy-agent/config.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-ca-page-')); const configPath = path.join(dir, 'config.json'); let server;
+  try {
+    const none = async () => { throw new Error('nothing here goes to the network'); };
+    saveConfig({ language: 'de' }, { configPath, env: {} }); ({ server } = createAppServer({ configPath, repoDir: dir, env: {}, fetchImpl: none }));
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); const url = `http://127.0.0.1:${server.address().port}/`; const page = async () => (await fetch(url)).text();
+    const de = await page(); assert.match(de, /<html lang="de" class="i18n-wait">/); assert.equal(de.replace('<html lang="de"', '<html lang="en"'), fs.readFileSync(path.join(UI, 'index.html'), 'utf8'), 'only that is changed');
+    saveConfig({ language: 'zh-CN' }, { configPath, env: {} }); assert.match(await page(), /<html lang="zh-CN" class="i18n-wait">/);
+  } finally { await new Promise((ok) => (server ? server.close(ok) : ok())); fs.rmSync(dir, { recursive: true, force: true }); }
+  const client = fs.readFileSync(path.join(UI, 'client.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(client, /\n {2}applyLanguage\(document\.documentElement\.lang\);/); assert.ok(client.indexOf('applyLanguage(document.documentElement.lang)') < client.indexOf("await api(`/api/state"), 'before the first answer is asked for');
+  assert.match(fs.readFileSync(path.join(ROOT, 'scripts/comedy-agent/app.mjs'), 'utf8'), /getRepo = \(\) => \(repoName \|\|= detectRepo\(repoDir\)\);/, 'GitHub is asked for the repository\'s name once, not with every answer');
 });

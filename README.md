@@ -66,9 +66,9 @@ Comedy Harness has five modes you switch between next to the message box:
 - **Plan** - read-only: looks around and ends with a plan for you to approve
 - **Goal** - `/goal`: keeps working and checking until the goal is met
 - **Boost** - `/boost`: deep architectural rigor for big or tricky changes
-- **Chat** - conversation and web tools only
+- **Chat** - talking and web tools only
 
-Teamwork is always on: helper subagents work at the same time, you can write your own helper agents in Markdown, a helper can work in its own Git copy, and a reviewer helper checks the changed files before the agent finishes. Learn more about [agents](docs/en/agents.md).
+Teamwork is always on: helpers work at the same time, you can write your own helper agents in Markdown, a helper can work in its own Git copy, and a reviewer helper checks the changed files before the agent finishes. Learn more about [agents](docs/en/agents.md).
 
 ### What it does
 

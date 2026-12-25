@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
 
 // ------------------------------------------------------------------ tools (for models that call tools themselves)
-import { t as T, many } from './i18n.js';
+import { t as T, many, inBrackets } from './i18n.js';
 import { moreList } from './morelist.js';
 export const NOTE_READ = ['note_read', 'note_search', 'note_folders'];
 export const NOTE_WRITE = ['note_create', 'note_append', 'note_link'];
@@ -165,11 +165,11 @@ export function noteCard(st) {
       <div class="made-text"><b class="notranslate">${esc(st.title)}</b><span>Already in ${esc(where(st))} · nothing written yet</span><span class="made-path" data-tip="${esc(st.path)}">${esc(st.path)}</span></div>${acts(st.path)}</div></div>`;
   }
   if (st.kind === 'note-search') {
-    return `<div class="studio note-list"><div class="studio-head">${ic('search')}<span>${st.total ? `Found ${st.total} note${st.total === 1 ? '' : 's'}` : 'No notes found'}</span><span class="studio-sub notranslate">${esc(st.query)} · ${esc(st.vaultName)}</span></div>
+    return `<div class="studio note-list"><div class="studio-head">${ic('search')}<span>${esc(st.total ? many(st.total, 'Found 1 note', 'Found {0} notes') : T('No notes found'))}</span><span class="studio-sub notranslate">${esc(st.query)} · ${esc(st.vaultName)}</span></div>
       ${st.hits?.length ? `<div class="note-hits">${st.hits.map((h) => `<button class="note-hit" data-note-open="${esc(h.path)}" data-tip="Open in Obsidian"><b class="notranslate">${esc(h.name)}</b><span class="nh-path">${esc(h.rel)}</span>${h.snippet ? `<span class="nh-snip">${esc(h.snippet)}</span>` : ''}</button>`).join('')}</div>` : ''}</div>`;
   }
   if (st.kind === 'note-folders') {
-    return `<div class="studio note-list"><div class="studio-head">${ic('folder')}<span class="notranslate">${esc(st.vaultName)}</span><span class="studio-sub">${st.total} note${st.total === 1 ? '' : 's'} · ${st.folders.length - 1} folder${st.folders.length === 2 ? '' : 's'}</span></div>
+    return `<div class="studio note-list"><div class="studio-head">${ic('folder')}<span class="notranslate">${esc(st.vaultName)}</span><span class="studio-sub">${esc(`${many(st.total, '1 note', '{0} notes')} · ${many(st.folders.length - 1, '1 folder', '{0} folders')}`)}</span></div>
       <div class="note-hits">${st.folders.map((f) => `<div class="note-folder">${f.rel ? `<span class="notranslate">${esc(f.rel)}</span>` : '<span>Top Level</span>'}<span class="nh-path">${f.count}</span></div>`).join('')}</div></div>`;
   }
   if (st.kind === 'vault-needed' && st.connected) {
@@ -186,7 +186,7 @@ export function noteCard(st) {
         `${moreList(vaultLabels(found).map((v) => `<button class="btn small${found.length === 1 ? ' primary' : ''}" data-vault-use="${esc(v.path)}" data-tip="${esc(v.path)}">Use ${esc(v.label)}</button>`), 8)}<button class="btn small" data-vault-pick>${found.length ? 'Choose Another Folder…' : 'Choose Vault Folder…'}</button>`);
     }
     if (st.installed === false) { // no vault and no Obsidian: install it first (only with a yes: it is a download)
-      const own = st.via === 'release'; const size = st.size || (own ? '' : 'about 340 MB'); // (a Mac, Linux: from its own release, lib/obsidian.js obsidianPlan)
+      const own = st.via === 'release'; const mb = /\d+/.exec(st.size || '')?.[0] || (own ? '' : '340'); const size = mb && T('about {0} MB', mb); // (a Mac, Linux: from its own release, lib/obsidian.js obsidianPlan)
       return head('Obsidian isn’t installed', 'no vault found on this PC',
         `I looked for Obsidian vaults on this PC and found none, and Obsidian itself isn’t installed. Notes are saved as Markdown files in an Obsidian vault, so install Obsidian first.${st.canInstall ? ` <b>Install Obsidian</b> ${own ? 'downloads it from Obsidian’s own GitHub page, checks it and installs it.' : `downloads its installer from obsidian.md (${esc(size)}) and installs it with winget.`}` : ''}`,
         `${st.canInstall ? `<button class="btn small primary" data-obsidian-install>${size ? `Install Obsidian (${esc(size)})` : 'Install Obsidian'}</button>` : ''}<button class="btn small${st.canInstall ? '' : ' primary'}" data-open-url="https://obsidian.md/download" data-tip="obsidian.md/download in your browser">Download Page</button><button class="btn small" data-vault-pick>Use a Folder Anyway…</button>`);
@@ -206,7 +206,7 @@ export function noteCard(st) {
 // Button labels for vaults: the folder's name, with the folder it is in when two have the same name.
 export function vaultLabels(list) {
   const count = new Map(); for (const v of list) count.set(v.name.toLowerCase(), (count.get(v.name.toLowerCase()) || 0) + 1);
-  return list.map((v) => ({ ...v, label: count.get(v.name.toLowerCase()) > 1 ? `${v.name} (${String(v.path).split(/[\\/]/).filter(Boolean).slice(-2, -1)[0] || v.path})` : v.name }));
+  return list.map((v) => ({ ...v, label: count.get(v.name.toLowerCase()) > 1 ? `${v.name}${inBrackets(String(v.path).split(/[\\/]/).filter(Boolean).slice(-2, -1)[0] || v.path)}` : v.name }));
 }
 function noteReplyIn(st, say) {
   const other = String(st.other || '').replace(/^.*\//, '').replace(/\.md$/i, ''); const all = (...x) => x.filter(Boolean).join(' ');
@@ -228,14 +228,14 @@ export function noteReply(st, say = null) {
   if (st.kind === 'note' && st.action === 'linked') return st.changed?.length ? `Linked **${st.title}** and **${String(st.other).replace(/^.*\//, '').replace(/\.md$/i, '')}**${st.both ? ': each now lists the other under “Related”' : ''}.` : `**${st.title}** and **${String(st.other).replace(/^.*\//, '').replace(/\.md$/i, '')}** were already linked, so nothing changed.`;
   if (st.kind === 'note' && st.action === 'appended') {
     const under = st.heading ? ` under “${st.heading}”` : '';
-    return st.words ? `Added ${st.words} words to **${st.title}**${under}. Use **Open in Obsidian** above to see it.` : `Added to **${st.title}**${under}. Use **Open in Obsidian** above to see it.`;
+    return st.words ? `Added ${st.words} word${st.words === 1 ? '' : 's'} to **${st.title}**${under}. Use **Open in Obsidian** above to see it.` : `Added to **${st.title}**${under}. Use **Open in Obsidian** above to see it.`;
   }
   if (st.kind === 'note') return `Saved **${st.title}** in your vault **${st.vaultName}**${st.rel?.includes('/') ? `, in \`${st.rel.replace(/\/[^/]*$/, '')}\`` : ''}${st.tags?.length ? `, tagged ${tagList(st.tags)}` : ''}${st.links?.length ? `, linked to ${st.links.map((l) => `**${l}**`).join(', ')}` : ''}. Use **Open in Obsidian** above to see it, or tell me what to add.`;
   if (st.kind === 'note-search') return st.total ? `${st.total === 1 ? 'One note matches' : `${st.total} notes match`}${st.total > st.hits.length ? ` (showing ${st.hits.length})` : ''}:\n\n${st.hits.map((h) => `- **${h.name}** (\`${h.rel}\`)`).join('\n')}\n\nClick one above to open it in Obsidian.` : `No notes in **${st.vaultName}** match “${st.query}”`;
   if (st.kind === 'note-folders') return `**${st.vaultName}** has ${st.total} note${st.total === 1 ? '' : 's'}:\n\n${st.folders.map((f) => `- ${f.rel ? `\`${f.rel}\`` : 'top level'}: ${f.count}`).join('\n')}`;
   return '';
 }
-export const NOTE_WORKING = { note: ['Writing', 'the note'], 'note-append': ['Adding', 'to the note'], 'note-link': ['Linking', 'the notes'], 'note-search': ['Searching', 'your vault'], 'note-read': ['Reading', 'the note'], 'note-folders': ['Looking', 'through your vault'], 'vault-scan': ['Looking', 'for Obsidian vaults on this PC'], 'vault-hunt': ['Asking REA', 'where Obsidian keeps its vaults (it reads the installed app, nothing runs)'], 'obsidian-install': ['Installing', 'Obsidian with winget (this can take a few minutes)'] };
+export const NOTE_WORKING = { note: ['Writing', 'the note'], 'note-append': ['Adding', 'to the note'], 'note-link': ['Linking', 'the notes'], 'note-search': ['Searching', 'your vault'], 'note-read': ['Reading', 'the note'], 'note-folders': ['Looking', 'through your vault'], 'vault-scan': ['Searching', 'for Obsidian vaults on this PC'], 'vault-hunt': ['Asking REA', 'where Obsidian keeps its vaults (it reads the installed app, nothing runs)'], 'obsidian-install': ['Installing', 'Obsidian with winget (this can take a few minutes)'] };
 export const NOTE_ERRORS = { note: 'Couldn’t save the note', 'note-append': 'Couldn’t add to the note', 'note-link': 'Couldn’t link the notes', 'note-search': 'Couldn’t search the vault', 'note-read': 'Couldn’t read the note', 'note-folders': 'Couldn’t read the vault', 'vault-scan': 'Couldn’t look for vaults', 'vault-hunt': 'Couldn’t look for vaults', 'obsidian-install': 'Couldn’t install Obsidian' };
 export const NOTE_ASK = {
   topic: 'What should the note be about? Tell me the topic, and anything it should include (a folder, tags, or a note to link it to).',

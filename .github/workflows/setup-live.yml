@@ -30,7 +30,7 @@ jobs:
           - os: macos-15
             apps: ollama obsidian gh
           - os: ubuntu-24.04
-            apps: obsidian git gh
+            apps: obsidian gh
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -53,4 +53,4 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get remove -y git git-man >/dev/null 2>&1 || true
-          sudo -E env "PATH=$PATH" node scripts/setup-live.mjs ${{ matrix.apps }}
+          sudo -E env "PATH=$PATH" node scripts/setup-live.mjs git ${{ matrix.apps }}

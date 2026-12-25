@@ -2,7 +2,7 @@
 // Notifications state, GitHub CLI settings, IDE/ACP connection, OS Sandbox, Open CLI and Update All),
 // moved out of public/app.js.
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, lang as uiLang, t as T, dec, many, htmlLang } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, lang as uiLang, t as T, tr, num, dec, inBrackets, many, htmlLang } from '/i18n.js';
 import { vaultLabels } from '/notes.js';
 import { moreList } from '/morelist.js';
 import { readSettings, findSettings } from '/settingsfind.js';
@@ -24,7 +24,6 @@ export const NOTE_EXAMPLES = [
 // The update button beside the name: every installed plugin fetched again from its source, then REA and every allowed
 // MCP server restarted with their tools listed again (updateAll in server.js; `comedy update` in the CLI). What would
 // download (a plugin from Git/GitHub/npm/a link, a server whose start fetches its package) is asked first.
-export const UPDATE_WHY = new Set(['needs a download', 'its source is gone', 'installed without a source']); // the server's reasons, shown in the app's language
 
 // Settings → General → Language: the languages this build has a dictionary for (public/i18n/), laid out like a
 // system language list (three columns, the language's own name over its name in the app's language, a check on the
@@ -72,7 +71,7 @@ export function createSettingsPanes({
         <button class="btn small" data-pv="check">${esc(T('Check'))}</button><button class="btn small" data-pv="edit">Edit</button><button class="btn small danger" data-pv="remove">Remove</button></div>`;
     }).join('');
     return `
-      <p class="sub">Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this computer’s data folder, are only sent to that provider, and are never exported.</p>
+      <p class="sub">Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this PC’s data folder, are only sent to that provider, and are never exported.</p>
       ${st.keyring && st.keyring.available === false && st.keyring.warning ? `<div class="sbx-note warn-note">${ic('alert', 'inl')} ${esc(st.keyring.warning)}</div>` : ''}
       <div class="field"><label>Provider</label><select id="s-prov">${PROVIDERS.map((x) => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}${st.keys?.[x.id] ? '  ✓' : ''}</option>`).join('')}</select></div>
       <div class="field"><label>${esc(p.name)} API Key${p.keyOptional ? ' <span class="muted">(optional)</span>' : ''}</label>
@@ -91,7 +90,7 @@ export function createSettingsPanes({
         <div class="help">Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.<span> ${esc(T('SearXNG: your own instance (JSON format enabled), used first when set.'))}</span>${['tavily', 'brave', 'exa', 'kagi', 'perplexity'].some((k) => st.searchKeyHints?.[k]) ? ' <a href="#" id="s-search-clear">Remove Search Keys</a>' : ''}</div></div>
       <div class="field" style="margin-top:18px"><label>GitHub</label>
         <label class="check gh-check"><input type="checkbox" id="s-gh-cli" ${st.githubUseCli !== false ? 'checked' : ''}> <span>${esc(T('Use GitHub CLI (gh) by default'))} <span class="muted">${esc(T('(optional)'))}</span></span></label>
-        <div class="help">${esc(T('Recommended — signs in once for pull requests, issues, Actions, and git push/pull. Turn off to use a personal access token or Git’s own credentials instead.'))}</div>
+        <div class="help">${esc(T('Recommended: it signs in once for pull requests, issues, Actions, and git push and pull. Turn it off to use a personal access token or Git’s own credentials instead.'))}</div>
         <div class="aux-actions" id="s-gh-actions" style="margin:6px 0 4px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="s-gh-status">${esc(T('Checking GitHub CLI…'))}</span><button type="button" class="btn small" id="s-gh-guide">${esc(T('Setup Guide…'))}</button><button type="button" class="btn small" id="s-gh-recheck">${esc(T('Check Again'))}</button></div>
         <div id="s-gh-pat-wrap" style="margin-top:8px${st.githubUseCli !== false ? ';display:none' : ''}">
           <input type="password" id="s-gh-token" placeholder="${st.searchKeyHints?.github ? esc(T('GitHub token: saved ({0})', st.searchKeyHints.github)) : esc(T('GitHub Personal Access Token (optional)'))}" autocomplete="off">
@@ -113,21 +112,21 @@ export function createSettingsPanes({
           <input type="range" id="s-ctx" min="0" max="${CTX_STOPS.length - 1}" step="1" value="${i}" data-start="${i}" style="--p:${i / (CTX_STOPS.length - 1)}" aria-valuetext="${ctxLabel(CTX_STOPS[i])}">
           <div class="ctx-stops" style="--n:${CTX_STOPS.length - 1}" aria-hidden="true">${CTX_STOPS.map((v, k) => `<span style="--i:${k}"${k === i ? ' class="on"' : ''}>${ctxLabel(v)}</span>`).join('')}</div>
         </div>
-        <div class="help">Where each chat’s window starts (Ollama’s <code>num_ctx</code>), never past what the model itself supports. It grows by itself as a chat gets longer, up to what fits on this PC for each model; set it higher to go past that. Bigger remembers more but uses more memory and is slower.</div>
+        <div class="help">${esc(T('Where each chat’s window starts (Ollama’s {0}), never past what the model itself supports. It grows by itself as a chat gets longer, up to what fits on this PC for each model; set it higher to go past that. Bigger remembers more but uses more memory and is slower.', '\u0001')).replace('\u0001', '<code>num_ctx</code>')}</div>
         ${deviceHelp()}</div>`;
   }
   // What Ollama reported about this PC, and each local model's window here (lib/ollamactx.js).
   function deviceHelp() {
     const state = getState();
     const d = state.models.device;
-    const how = (x) => (x.ctxBy === 'ollama' ? 'Ollama’s own setting' : x.ctxWhere === 'gpu' ? 'fits on the GPU' : x.ctxWhere === 'split' ? 'too big to fit on the GPU with a long window: part runs on the CPU' : x.ctxWhere === 'cpu' ? 'runs on the CPU' : '');
+    const how = (x) => (x.ctxBy === 'ollama' ? '{0}, Ollama’s own setting' : x.ctxWhere === 'gpu' ? '{0}, fits on the GPU' : x.ctxWhere === 'split' ? '{0}, too big to fit on the GPU with a long window: part runs on the CPU' : x.ctxWhere === 'cpu' ? '{0}, runs on the CPU' : '');
     const k = (n) => `${Math.round(n % 1000 === 0 ? n / 1000 : n / 1024)}k`; // 131,072 and 128,000 are both "128k"
-    const rows = state.models.ollama.filter((x) => x.autoCtx).map((x) => `<li><code>${esc(x.name)}</code> ${k(x.autoCtx)}${how(x) ? `, ${how(x)}` : ''}${x.ctx ? ` <span class="muted">(model max ${k(x.ctx)})</span>` : ''}</li>`).join('');
+    const rows = state.models.ollama.filter((x) => x.autoCtx).map((x) => `<li><code>${esc(x.name)}</code> ${esc(how(x) ? T(how(x), k(x.autoCtx)) : k(x.autoCtx))}${x.ctx ? ` <span class="muted">${esc(T('(model max {0})', k(x.ctx)))}</span>` : ''}</li>`).join('');
     if (!d && !rows) return '';
-    const gpu = d?.gpus?.length ? `${d.gpus.map((g) => esc(g.name)).join(' + ')}, ${dec(d.vramTotal / 2 ** 30)} GiB` : 'no GPU found';
-    const src = d?.source === 'Ollama' ? 'as Ollama detected it' : d?.source === 'nvidia-smi' ? 'from nvidia-smi' : '';
-    const own = d?.ollamaCtx ? ` Ollama’s own default here: ${Math.round(d.ollamaCtx / 1024)}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one isn’t).` : '';
-    return `<div class="help">This PC: ${gpu}${src ? ` (${src})` : ''}, ${Math.round((d?.ramTotal || 0) / 2 ** 30)} GB RAM.${own}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
+    const gpu = d?.gpus?.length ? T('{0}, {1} GiB', d.gpus.map((g) => g.name).join(' + '), dec(d.vramTotal / 2 ** 30)) : T('no GPU found');
+    const src = d?.source === 'Ollama' ? T('as Ollama detected it') : d?.source === 'nvidia-smi' ? T('from nvidia-smi') : '';
+    const own = d?.ollamaCtx ? ` ${T('Ollama’s own default here: {0}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one isn’t).', Math.round(d.ollamaCtx / 1024))}` : '';
+    return `<div class="help">${esc(T('This PC: {0}{1}, {2} GB RAM.{3}', gpu, src ? inBrackets(src) : '', num(Math.round((d?.ramTotal || 0) / 2 ** 30)), own))}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
   }
   // Builds the settings patch for the provider form; null when nothing changed.
   function providerPatch(el) {
@@ -340,7 +339,7 @@ export function createSettingsPanes({
       const done = all.filter((x) => x.ok && !x.upToDate && !x.online && !x.restarted).map(named);
       const same = all.filter((x) => x.ok && (x.upToDate || x.online)).map(current);
       const restarted = all.filter((x) => x.ok && x.restarted).map((x) => x.name);
-      const bad = all.filter((x) => !x.ok).map((x) => `${x.name} (${UPDATE_WHY.has(x.error) ? T(x.error) : String(x.error || '').slice(0, 80)})`);
+      const bad = all.filter((x) => !x.ok).map((x) => `${x.name}${inBrackets(tr(String(x.error || '')).slice(0, 120))}`);
       if (!done.length && !bad.length && same.length) toast(T('Everything is already up to date: {0}', same.join(', ')));
       else {
         if (done.length) toast(T('Updated: {0}', done.join(', ')));
@@ -474,21 +473,21 @@ export function createSettingsPanes({
       const st = await api('/api/sandbox/status').catch(() => null);
       if (!st || !box.isConnected) return;
       const win = st.platform === 'win32';
-      const line = !win ? (st.ready ? T('{0} is installed.', st.kind) : T('{0} isn’t installed on this computer.', st.kind))
+      const line = !win ? (st.ready ? T('{0} is installed.', st.kind) : T('{0} isn’t installed on this PC.', st.kind))
         : !st.installed ? T('The Windows sandbox users aren’t set up yet.')
           : st.helperReady === false ? T('.NET Framework 4 (csc.exe) wasn’t found, so the sandbox’s helper program can’t be built.')
             : !st.hasPassword ? T('The sandbox users exist, but this copy of Comedy Harness has no password for them. Set up again to give them new ones.')
             : st.needsUpgrade ? T('Ready, but set up by an older version: Windows Firewall doesn’t block its network yet. Set up again to add the firewall rule and the Internet On user.')
               : !st.network ? T('Ready, but Windows Firewall is turned off, so its network isn’t blocked.')
-                : T('Ready. Windows Firewall blocks its internet when Internet is Off or Allowlisted Domains Only.');
+                : T('Ready. Windows Firewall blocks its internet when Internet is Off or Allowed Sites Only.');
       // What changes when it is on, said before anyone ticks it.
       const note = el.querySelector('#s-sbx-note');
       const points = win
         ? [T('Commands run as a separate Windows user (ComedySandbox, or ComedySandboxNet when Internet is On), started directly by a small helper program. Stopping a command stops everything it started.'),
           T('The first command in a project gives that user access to the project folder. Comedy Harness takes it back when it closes.'),
           T('In PowerShell the project shows as the drive ComedyWork:\\.'),
-          T('Internet Off: every connection is blocked, even from programs that ignore proxy settings. Allowlisted domains only: only the allowed sites, through Comedy Harness’s local proxy. Internet On: not blocked.'),
-          T('Connections to this computer itself (localhost) aren’t blocked: Windows Firewall doesn’t filter them.')]
+          T('Internet Off: every connection is blocked, even from programs that ignore proxy settings. Allowed Sites Only: only the sites on your list, through Comedy Harness’s local proxy. Internet On: not blocked.'),
+          T('Connections to this PC itself (localhost) aren’t blocked: Windows Firewall doesn’t filter them.')]
         : [T('Commands can’t see your home folder (only toolchains such as nvm or cargo), so caches and settings kept there (npm, git) aren’t used.'), T('With Internet set to Off, commands have no network either.')];
       const results = lastTest?.checks ? `<ul class="sbx-checks">${Object.entries(lastTest.checks).filter(([k]) => SBX_CHECKS[k]).map(([k, c]) => `<li class="${c.ok ? 'ok' : 'bad'}">${ic(c.ok ? 'check' : 'x', 'sm')}<span>${esc(SBX_CHECKS[k]()[c.ok ? 0 : 1])}</span></li>`).join('')}</ul>` : '';
       if (note) note.innerHTML = `${results}<b>${esc(T('When it is on, in the Sandbox preset:'))}</b><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;

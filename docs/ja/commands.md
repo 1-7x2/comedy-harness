@@ -17,7 +17,7 @@
 
 Comedy Harness のすべての `/` コマンドを、ひとつの共通リストからまとめています。別名、後ろに続けられる内容、それぞれが動く場所（アプリ、ターミナル CLI、ACP で接続した IDE）がわかります。メッセージ欄に `/` と入力するか、ターミナルチャットで Tab を押して検索・選択できるほか、チャット内で `/help` を実行して一覧を見ることもできます。`!command` やシェルのオプション、チャット用のツールについては[ターミナル CLI とコマンド](cli.md)をご覧ください。
 
-**このページの内容：** [チャット](#chats) · [モードとモデル](#modes) · [コード](#code) · [Git と GitHub](#git) · [ファイル、画像、文書](#files) · [ノートと記憶](#notes) · [自動で動くもの](#auto) · [アプリとターミナル](#app) · [数字と遊び](#fun) · [保存したプロンプト](#saved-prompts)
+**このページの内容：** [チャット](#chats) · [モードとモデル](#modes) · [コード](#code) · [Git と GitHub](#git) · [ファイル、画像、文書](#files) · [ノートとメモリー](#notes) · [自動で動くもの](#auto) · [アプリとターミナル](#app) · [数字と遊び](#fun) · [保存したプロンプト](#saved-prompts)
 
 <a id="chats"></a>
 
@@ -26,35 +26,35 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | コマンド | 内容 | 後ろに続けられること | アプリ | ターミナル | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/new`, `/clear` | 新しいチャットを始める |  | ✓ | ✓ | ✓ |
-| `/compact` | 古いメッセージを要約してコンテキストを空けます。残したい内容を追加できます: /compact &lt;注目点&gt; | 残したい内容 | ✓ | ✓ | ✓ |
-| `/handoff` | このチャットの短い要約から新しいチャットを始めます: /handoff &lt;次の目標&gt; | 次の目標 | ✓ | ✓ | ✓ |
-| `/tree` | このチャットのブランチ: 切り替えるか、要約を持ち越せます | ターミナル: 番号、または summarize と番号 | ✓ | ✓ |  |
+| `/compact` | 古いメッセージを要約してコンテキストを空けます。残したい内容を追加できます：/compact &lt;注目点&gt; | 残したい内容 | ✓ | ✓ | ✓ |
+| `/handoff` | このチャットの短い要約から新しいチャットを始めます：/handoff &lt;次のゴール&gt; | 次のゴール | ✓ | ✓ | ✓ |
+| `/tree` | このチャットのブランチ：切り替えるか、要約を持ち越せます | ターミナル: 番号、または summarize と番号 | ✓ | ✓ |  |
 | `/rewind` | AI のファイル変更をあるメッセージまで元に戻す | ターミナル: 一覧の番号 | ✓ | ✓ | ✓ |
 | `/retry` | 最後のメッセージにもう一度答えます。前の答えは分岐として残ります |  | ✓ | ✓ | ✓ |
 | `/edit` | 最後に送ったメッセージを直して送り直します | 新しい文章 | ✓ | ✓ |  |
 | `/btw` | このチャットについての横からの質問（追加されません） | 質問（必須） | ✓ | ✓ | ✓ |
-| `/steer` | AI の作業中: 次のステップで読まれ、停止はしません (Ctrl+Enter) | 変えてほしいこと（必須） | ✓ | ✓ |  |
+| `/steer` | AI の作業中：次のステップで読まれ、停止はしません（Ctrl+Enter） | 変えてほしいこと（必須） | ✓ | ✓ |  |
 | `/inject` | AI の次のステップ、または次のメッセージのためのコンテキスト（単独のターンは発生しません） | 背景の説明（必須） | ✓ | ✓ |  |
 | `/recap` | このチャットの短いまとめ：済んだことと残っていること |  | ✓ | ✓ | ✓ |
 | `/context` | コンテキストウィンドウの中身を項目ごとに |  | ✓ | ✓ | ✓ |
-| `/cost` | このチャットで使ったトークン (プロバイダーが報告すれば料金も) |  | ✓ | ✓ | ✓ |
+| `/cost` | このチャットで使ったトークン（プロバイダーが報告すれば料金も） |  | ✓ | ✓ | ✓ |
 | `/status` | モデル、モード、フォルダー、ブランチ、PR 監視、ループ |  | ✓ | ✓ | ✓ |
 | `/insights` | チャットのレポート：利用状況、ツール、モデル、プロジェクト | 日数（例：30） | ✓ | ✓ | ✓ |
-| `/rename`, `/title` | このチャットの名前を変更: /rename 新しい名前 | 新しい名前 | ✓ | ✓ | ✓ |
-| `/tag` | このチャットにタグを付けます: /tag work（/tag -work で外します） | タグ | ✓ | ✓ |  |
-| `/archive` | このチャットを消さずに一覧から隠します |  | ✓ | ✓ |  |
+| `/rename`, `/title` | このチャットの名前を変更：/rename 新しい名前 | 新しい名前 | ✓ | ✓ | ✓ |
+| `/tag` | このチャットにタグを付けます：/tag work（/tag -work で外します） | タグ | ✓ | ✓ |  |
+| `/archive` | このチャットを削除せずに一覧から隠します |  | ✓ | ✓ |  |
 | `/unarchive` | アーカイブしたチャットを一覧に戻します |  | ✓ | ✓ |  |
 | `/pin`, `/unpin` | このチャットをピン留めまたは解除します |  |  | ✓ |  |
-| `/search` | 語句または #タグでチャットを検索します: /search &lt;query&gt; | 語句または #タグ（必須） |  | ✓ |  |
-| `/delete` | チャットを「最近削除した項目」に移動します: /delete [id] |  |  | ✓ |  |
+| `/search` | 語句または #タグでチャットを検索します：/search &lt;query&gt; | 語句または #タグ（必須） |  | ✓ |  |
+| `/delete` | チャットを「最近削除した項目」に移動します：/delete [id] |  |  | ✓ |  |
 | `/fork` | このチャットを新しいチャットにフォーク |  | ✓ | ✓ |  |
 | `/copy` | 最後の回答をコピー |  | ✓ | ✓ |  |
-| `/export`, `/export-html` | このチャットをファイルに保存します: /export json（すべて）、/export md、/export html | json、md、html · ターミナル: json、md、html とファイル名 | ✓ | ✓ | ✓ |
+| `/export`, `/export-html` | このチャットをファイルに保存します：/export json（すべて）、/export md、/export html | json、md、html · ターミナル: json、md、html とファイル名 | ✓ | ✓ | ✓ |
 | `/md` | このチャットを Markdown でダウンロード | ターミナル: ファイル名 | ✓ | ✓ |  |
-| `/import` | ファイルに保存したチャットを戻します: JSON、HTML、Markdown、思考の記録、チェスの棋譜 | ターミナル: ファイル | ✓ | ✓ | ✓ |
+| `/import` | ファイルに保存したチャットを戻します：JSON、HTML、Markdown、思考の記録、チェスの棋譜 | ターミナル: ファイル | ✓ | ✓ | ✓ |
 | `/trace` | 最後の答えがどう出たかを順に見ます | ターミナル: save とファイル名 | ✓ | ✓ |  |
 | `/sessions` | このフォルダーのチャットを一覧にします | all ですべてのチャット |  | ✓ |  |
-| `/resume` | 別のチャットを続けます: /resume &lt;id&gt; | チャットの id（必須） |  | ✓ |  |
+| `/resume` | 別のチャットを続けます：/resume &lt;id&gt; | チャットの id（必須） |  | ✓ |  |
 | `/help` | コマンドを表示 |  | ✓ | ✓ | ✓ |
 
 <a id="modes"></a>
@@ -63,20 +63,20 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 
 | コマンド | 内容 | 後ろに続けられること | アプリ | ターミナル | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/mode` | モードを切り替えます（自分のモードも）: /mode &lt;名前&gt; | agent、plan、goal、boost、chat… | ✓ | ✓ | ✓ |
+| `/mode` | モードを切り替えます（自分のモードも）：/mode &lt;名前&gt; | agent、plan、goal、boost、chat… | ✓ | ✓ | ✓ |
 | `/plan` | プランモードに切り替え | 計画してほしいこと | ✓ | ✓ | ✓ |
 | `/agent` | エージェントモードに切り替え | してほしいこと | ✓ | ✓ | ✓ |
-| `/chat` | チャットモードに切り替え (ファイル/コマンドのツールなし) | メッセージ | ✓ | ✓ | ✓ |
-| `/goal` | 自律的な複数ステップのゴールモード (プロンプトは任意) | 目標 | ✓ | ✓ | ✓ |
-| `/boost` | 厳密で深い推論のブーストモード (プロンプトは任意) | してほしいこと | ✓ | ✓ | ✓ |
-| `/grill-me` | 設計判断を固めるための対話型アーキテクチャ/デザイン面談 | テーマ | ✓ | ✓ | ✓ |
-| `/think`, `/effort` | 思考: /think off\|on\|low\|medium\|high | off、on、low、medium、high | ✓ | ✓ | ✓ |
+| `/chat` | チャットモードに切り替え（ファイル編集やコマンドなし） | メッセージ | ✓ | ✓ | ✓ |
+| `/goal` | ゴールモードに切り替え：ゴールを達成するまで段階的に進めます | ゴール | ✓ | ✓ | ✓ |
+| `/boost` | ブーストモードに切り替え：先に計画し、より長く考え、自分の作業を確認します | してほしいこと | ✓ | ✓ | ✓ |
+| `/grill-me` | すべての決定が済むまで、計画についての質問に答えます | テーマ | ✓ | ✓ | ✓ |
+| `/think`, `/effort` | 思考：/think off\|on\|low\|medium\|high | off、on、low、medium、high | ✓ | ✓ | ✓ |
 | `/fast` | 高速モード：設定の高速モデル、なければ思考オフ（もう一度で元に戻す） |  | ✓ | ✓ | ✓ |
-| `/model` | このチャットで使うモデルを選びます: /model &lt;name&gt; | モデルの名前 | ✓ | ✓ | ✓ |
+| `/model` | このチャットで使うモデルを選びます：/model &lt;name&gt; | モデルの名前 | ✓ | ✓ | ✓ |
 | `/models` | ローカルの Ollama モデルを管理 |  | ✓ | ✓ |  |
-| `/keys` | 保存済みの API キーを管理します: /keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
-| `/perm` | AI が確認なしでしてよいこと: /perm ask、reads、workspace、sandbox、auto、dontask、turbo | ask、reads、workspace、sandbox、auto、dontask、turbo | ✓ | ✓ | ✓ |
-| `/style` | 答えの書き方: /style concise、explanatory、learning、default | concise、explanatory、learning、default | ✓ | ✓ | ✓ |
+| `/keys` | 保存済みの API キーを管理します：/keys, /keys add &lt;provider&gt;, /keys remove &lt;provider&gt; |  |  | ✓ |  |
+| `/perm` | AI が確認なしでしてよいこと：/perm ask、reads、workspace、sandbox、auto、dontask、turbo | ask、reads、workspace、sandbox、auto、dontask、turbo | ✓ | ✓ | ✓ |
+| `/style` | 答えの書き方：/style concise、explanatory、learning、default | concise、explanatory、learning、default | ✓ | ✓ | ✓ |
 
 <a id="code"></a>
 
@@ -90,11 +90,11 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/verify` | プロジェクトをエンドツーエンドで検証 | 確かめたいこと | ✓ | ✓ | ✓ |
 | `/e2e` | エンドツーエンドテスト：/e2e で実行、/e2e テスト内容 で作成 | テストしたいこと | ✓ | ✓ | ✓ |
 | `/init` | プロジェクト指示ファイルを作成または更新 |  | ✓ | ✓ | ✓ |
-| `/deep-research` | 疑問を深く調査: /deep-research テーマ | 調べたい質問 | ✓ | ✓ | ✓ |
-| `/rea` | Reverse Engineer Anything: アプリ、ファイル、ページを調べる (テキストなしなら REA タブ) | アプリ、ファイル、ページ | ✓ | ✓ |  |
+| `/deep-research` | 疑問を深く調査：/deep-research テーマ | 調べたい質問 | ✓ | ✓ | ✓ |
+| `/rea` | Reverse Engineer Anything：アプリ、ファイル、ページを調べる（テキストなしなら REA タブ） | アプリ、ファイル、ページ | ✓ | ✓ |  |
 | `/ide` | このプロジェクトをエディターかファイルマネージャーで開く |  | ✓ | ✓ |  |
-| `/doctor` | セットアップ確認: ツール、Git、GitHub、環境 |  | ✓ | ✓ |  |
-| `/env`, `/environments` | 環境: フォルダー、ワークツリー、リモートマシン | ターミナル: discover | ✓ | ✓ |  |
+| `/doctor` | ツール、Git、GitHub、環境を確認 |  | ✓ | ✓ |  |
+| `/env`, `/environments` | 環境：フォルダー、ワークツリー、リモートマシン | ターミナル: discover | ✓ | ✓ |  |
 | `/skill-doctor` | すべてのスキルを点検：問題点や知っておくこと |  | ✓ | ✓ |  |
 
 <a id="git"></a>
@@ -104,9 +104,9 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | コマンド | 内容 | 後ろに続けられること | アプリ | ターミナル | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/diff` | 変更されたファイルを表示（ファイルタブ） |  | ✓ | ✓ | ✓ |
-| `/branch` | Git ブランチ: /branch で一覧を開き、/branch 名前 で切り替え | ブランチ | ✓ | ✓ |  |
-| `/pr` | GitHub プルリクエスト: /pr、/pr 12、/pr issues\|actions\|repos | 番号、または issues、actions、repos | ✓ | ✓ |  |
-| `/autofix-pr` | このブランチの PR を監視し、失敗したチェックを自動で修正: /autofix-pr [番号] | プルリクエストの番号 | ✓ | ✓ | ✓ |
+| `/branch` | Git ブランチ：/branch で一覧を開き、/branch 名前 で切り替え | ブランチ | ✓ | ✓ |  |
+| `/pr` | GitHub プルリクエスト：/pr、/pr 12、/pr issues\|actions\|repos | 番号、または issues、actions、repos | ✓ | ✓ |  |
+| `/autofix-pr` | このブランチの PR を監視し、失敗したチェックを自動で修正：/autofix-pr [番号] | プルリクエストの番号 | ✓ | ✓ | ✓ |
 
 <a id="files"></a>
 
@@ -115,29 +115,29 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | コマンド | 内容 | 後ろに続けられること | アプリ | ターミナル | IDE |
 |---|---|---|:---:|:---:|:---:|
 | `/folder` | 作業フォルダーを変更 | フォルダー | ✓ | ✓ |  |
-| `/add-dir` | このチャットで別のフォルダーも扱う: /add-dir [パス] | フォルダー | ✓ | ✓ |  |
-| `/attach` | 次のメッセージにファイルを付けます: /attach &lt;file&gt;（/attach clear で外します） | ファイル |  | ✓ |  |
-| `/browser` | ブラウザーのパネルを開く、またはアドレスへ移動 | アドレス、または検索する言葉 | ✓ |  |  |
-| `/fetch` | ウェブページを読みます: /fetch &lt;address&gt; | アドレス（必須） |  | ✓ |  |
-| `/click` | 最後に読んだページのリンクを開きます: /click &lt;number or text&gt; | 番号または文字（必須） |  | ✓ |  |
+| `/add-dir` | このチャットで別のフォルダーも扱う：/add-dir [パス] | フォルダー | ✓ | ✓ |  |
+| `/attach` | 次のメッセージにファイルを付けます：/attach &lt;file&gt;（/attach clear で外します） | ファイル |  | ✓ |  |
+| `/browser` | 「ブラウザー」タブを開く、またはアドレスへ移動 | アドレス、または検索する言葉 | ✓ |  |  |
+| `/fetch` | ウェブページを読みます：/fetch &lt;address&gt; | アドレス（必須） |  | ✓ |  |
+| `/click` | 最後に読んだページのリンクを開きます：/click &lt;number or text&gt; | 番号または文字（必須） |  | ✓ |  |
 | `/terminal` | 作業フォルダーでターミナルを開く（ターミナルタブ） |  | ✓ |  |  |
 | `/ocr`, `/readtext` | 添付画像の文字を読む | ターミナル: 画像ファイル | ✓ | ✓ | ✓ |
 | `/palette`, `/colors`, `/colours` | 添付画像のカラーパレット | ターミナル: 画像ファイル | ✓ | ✓ | ✓ |
-| `/ratio` | このチャットの画像と動画の縦横比: /ratio 16:9、/ratio 9:16、/ratio default | 16:9、9:16、1:1…、default | ✓ | ✓ |  |
-| `/ppt`, `/pptx`, `/slides`, `/presentation` | PowerPoint を作成: /ppt テーマ | トピック | ✓ | ✓ | ✓ |
-| `/doc`, `/docx`, `/word` | Word 文書を作成: /doc テーマ | トピック | ✓ | ✓ | ✓ |
-| `/sheet`, `/xlsx`, `/excel` | Excel を作成: /sheet 記録する内容 | 記録するもの | ✓ | ✓ | ✓ |
+| `/ratio` | このチャットの画像と動画の縦横比：/ratio 16:9、/ratio 9:16、/ratio default | 16:9、9:16、1:1…、default | ✓ | ✓ |  |
+| `/ppt`, `/pptx`, `/slides`, `/presentation` | PowerPoint を作成：/ppt テーマ | トピック | ✓ | ✓ | ✓ |
+| `/doc`, `/docx`, `/word` | Word 文書を作成：/doc テーマ | トピック | ✓ | ✓ | ✓ |
+| `/sheet`, `/xlsx`, `/excel` | Excel を作成：/sheet 記録する内容 | 記録するもの | ✓ | ✓ | ✓ |
 
 <a id="notes"></a>
 
-## ノートと記憶
+## ノートとメモリー
 
 | コマンド | 内容 | 後ろに続けられること | アプリ | ターミナル | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/note`, `/notes`, `/obsidian` | Obsidian ノート: /note テーマ、/note add "文章" to ノート、/note link A and B、/note search 語句 | トピック | ✓ | ✓ | ✓ |
-| `/vault` | Obsidian の保管庫を選ぶ (設定 → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | チャットをまたいで残るもの: /memory [saved\|chats\|project\|history]、または /memory add &lt;text&gt; | add と、覚えること | ✓ | ✓ |  |
-| `/learn` | このセッションで得た再利用できる教訓や SKILL.md を保存 | 見てほしいところ | ✓ | ✓ | ✓ |
+| `/note`, `/notes`, `/obsidian` | Obsidian ノート：/note テーマ、/note add "文章" to ノート、/note link A and B、/note search 語句 | トピック | ✓ | ✓ | ✓ |
+| `/vault` | Obsidian の保管庫を選ぶ（設定 → Obsidian） |  | ✓ | ✓ |  |
+| `/memory` | チャットをまたいで残るもの：/memory [saved\|chats\|project\|history]、または /memory add &lt;text&gt; | add と、覚えること | ✓ | ✓ |  |
+| `/learn` | このチャットから学んだことやスキルを保存 | 見てほしいところ | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>
 
@@ -147,7 +147,7 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 |---|---|---|:---:|:---:|:---:|
 | `/bg` | バックグラウンドのエージェントに任せる：自分で作業します（エージェントタブで確認） | タスク（必須） | ✓ | ✓ |  |
 | `/tasks` | このチャットで実行中のものと以前に実行したもの、その出力（ターミナルタブ） | ターミナル: ID、stop &lt;ID&gt;、または clear | ✓ | ✓ | ✓ |
-| `/loop` | プロンプトを繰り返す: /loop 5m プロンプト、/loop list、/loop stop [ID\|all] | 5m としてほしいこと | ✓ | ✓ |  |
+| `/loop` | プロンプトを繰り返す：/loop 5m プロンプト、/loop list、/loop stop [ID\|all] | 5m としてほしいこと | ✓ | ✓ |  |
 | `/schedule` | 繰り返しのオートメーションを予約 |  | ✓ | ✓ |  |
 | `/workflow` | 保存したワークフローを実行：/workflow 名前（名前なしで一覧） | ワークフローの名前 | ✓ | ✓ | ✓ |
 
@@ -160,15 +160,15 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 | `/projects` | プロジェクトを追加・管理 |  | ✓ | ✓ |  |
 | `/tools` | このチャットで AI が使えるすべてのツールと、ここでは使えないもの | 探す言葉 | ✓ | ✓ |  |
 | `/skills` | 使えるスキルとコマンドをすべて見ます |  | ✓ | ✓ |  |
-| `/customizations` | カスタマイズを開く (スキル、ルール、REA、MCP) |  | ✓ |  |  |
+| `/customizations` | カスタマイズを開く（スキル、ルール、REA、MCP） |  | ✓ |  |  |
 | `/reload-skills`, `/reload` | スキルとカスタマイズを再読み込み |  | ✓ | ✓ | ✓ |
 | `/focus` | 集中モードのオン・オフ（Alt+Shift+F） |  | ✓ |  |  |
-| `/cli` | 新しいウィンドウでターミナル CLI を開く (同じチャット) |  | ✓ |  |  |
+| `/cli` | 新しいウィンドウでターミナル CLI を開く（同じチャット） |  | ✓ |  |  |
 | `/offline` | インターネットなしでは使えないもの |  | ✓ | ✓ |  |
 | `/update` | プラグインを更新して MCP サーバーを再起動します |  | ✓ | ✓ |  |
-| `/login` | 自分の OAuth アプリでプロバイダーにサインインします: /login &lt;provider&gt; | プロバイダー |  | ✓ |  |
-| `/logout` | プロバイダーからサインアウトします: /logout &lt;provider&gt; | プロバイダー |  | ✓ |  |
-| `/statusline` | コマンドの最初の行を入力欄の上に出します: /statusline &lt;command&gt;（または off） | コマンド、または off |  | ✓ |  |
+| `/login` | 自分の OAuth アプリでプロバイダーにサインインします：/login &lt;provider&gt; | プロバイダー |  | ✓ |  |
+| `/logout` | プロバイダーからサインアウトします：/logout &lt;provider&gt; | プロバイダー |  | ✓ |  |
+| `/statusline` | コマンドの最初の行を入力欄の上に出します：/statusline &lt;command&gt;（または off） | コマンド、または off |  | ✓ |  |
 | `/vim` | 入力行で Vim のキーを使います（オン／オフ） |  |  | ✓ |  |
 | `/exit`, `/quit` | ターミナルのチャットを終わります |  |  | ✓ |  |
 
@@ -178,13 +178,13 @@ Comedy Harness のすべての `/` コマンドを、ひとつの共通リスト
 
 | コマンド | 内容 | 後ろに続けられること | アプリ | ターミナル | IDE |
 |---|---|---|:---:|:---:|:---:|
-| `/calc`, `/calculate`, `/math` | 正確な計算機: /calc 15% of 240 | 計算式（例：15% of 240）（必須） | ✓ | ✓ | ✓ |
-| `/roll`, `/dice` | サイコロを振る: /roll d20、/roll 2d6+3 (種類なしならどのサイコロか確認) | d20、2d6+3… | ✓ | ✓ | ✓ |
-| `/flip`, `/coin` | コインを投げる: /flip、/flip 5 | 何枚 | ✓ | ✓ | ✓ |
+| `/calc`, `/calculate`, `/math` | 正確な計算機：/calc 15% of 240 | 計算式（例：15% of 240）（必須） | ✓ | ✓ | ✓ |
+| `/roll`, `/dice` | サイコロを振る：/roll d20、/roll 2d6+3（種類なしならどのサイコロか確認） | d20、2d6+3… | ✓ | ✓ | ✓ |
+| `/flip`, `/coin` | コインを投げる：/flip、/flip 5 | 何枚 | ✓ | ✓ | ✓ |
 | `/chess` | このチャットのモデルとチェス：/chess、/chess black 5、/chess 3+2、/chess no timer | black、強さ、持ち時間 | ✓ |  |  |
 | `/block-cascade` | Block Cascade（落ちてくるブロックのゲーム）で遊びます。返答が書かれている間も遊べます |  | ✓ | ✓ |  |
-| `/joke` | ジョークを言う (トークン消費なし) |  | ✓ | ✓ | ✓ |
-| `/j`, `/hj` | ジョーク: ジョーク・ダジャレ担当がこのメッセージを読みます（文中のどこかに /j または /hj） | 冗談（必須） | ✓ | ✓ | ✓ |
+| `/joke` | ジョークを言う（トークン消費なし） |  | ✓ | ✓ | ✓ |
+| `/j`, `/hj` | ジョーク：ジョーク・ダジャレ担当がこのメッセージを読みます（文中のどこかに /j または /hj） | 冗談（必須） | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>
 

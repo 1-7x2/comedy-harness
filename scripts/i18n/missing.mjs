@@ -5,7 +5,8 @@
 // the code writes. Then it asks the translator (public/i18n.js) the way the page does:
 //   - a changing part (`Deleted ${name}`) is filled with a made-up word, and a sentence with {0} in en.txt has to fit;
 //   - a choice in the middle (`${open ? 'Click to close' : 'Click to open'}. Drag to move`) is tried with each of its
-//     texts, and no English may be left over: that is how half-translated sentences came about.
+//     texts, and no English may be left over: that is how half-translated sentences came about;
+//   - a word that was put in a variable first (const state = on ? 'Running' : 'Stopped') is looked up where it was made.
 // Zones the translator leaves alone (class="notranslate", code, file names) are left out. What is English on purpose is in
 // scripts/i18n/english-on-purpose.tsv, with the reason. scripts/checks/language-everywhere.test.mjs runs it.
 import fs from 'node:fs';
@@ -36,28 +37,53 @@ function readString(src, at) {
 function skipCode(src, at) {
   for (let i = at, deep = 0; i < src.length; i++) {
     const c = src[i];
+    if (c === '/' && REGEX_BEFORE.test(src.slice(Math.max(at, i - 12), i))) { const e = regexEnd(src, i); if (e) { i = e; continue; } }
     if (c === "'" || c === '"' || c === '`') { const s = readString(src, i); if (!s) return i; i = s.end; } else if (c === '{') deep++; else if (c === '}') { if (!deep) return i; deep--; }
   }
   return src.length;
 }
+// A regular expression in the code: what stands before it, and where it ends (0: it is none).
+const REGEX_BEFORE = /[(,=:[!&|?{};\n]\s*$|\breturn\s*$|=>\s*$/;
+function regexEnd(src, at) {
+  let j = at + 1; let set = false; for (; j < src.length && src[j] !== '\n'; j++) { if (src[j] === '\\') j++; else if (src[j] === '[') set = true; else if (src[j] === ']') set = false; else if (src[j] === '/' && !set) break; }
+  return src[j] === '/' ? j : 0;
+}
+let FILE = ''; // the file being read, for the variables in it
+// What a variable was given last before this place: the code after its "=", or null.
+function madeOf(name, at) {
+  let from = -1; const re = new RegExp(`(?:\\b(?:const|let|var)\\s+|[,;{(]\\s*)${name.replace(/\$/g, '\\$')}\\s*=(?![=>])\\s*`, 'g');
+  for (let m = re.exec(FILE); m && m.index < at; m = re.exec(FILE)) from = m.index + m[0].length;
+  if (from < 0 || at - from > 6000) return null;
+  for (let i = from, deep = 0; i < FILE.length; i++) {
+    const c = FILE[i];
+    if (c === "'" || c === '"' || c === '`') { const s = readString(FILE, i); if (!s) return null; i = s.end; continue; }
+    if (c === '/' && REGEX_BEFORE.test(FILE.slice(Math.max(0, i - 12), i))) { const e = regexEnd(FILE, i); if (e) { i = e; continue; } }
+    if ('([{'.includes(c)) deep++; else if (')]}'.includes(c)) { if (!deep) return FILE.slice(from, i); deep--; } else if (!deep && (c === ';' || c === ',')) return FILE.slice(from, i);
+  }
+  return null;
+}
 // The texts a ${…} can put there: the plain strings of a choice (a ? 'x' : b ? 'y' : 'z'), or FILL for anything else.
-function choices(code) {
+function choices(code, at = 0, deeper = 0) {
+  if (deeper < 3 && /^\s*[A-Za-z_$][\w$]*\s*$/.test(code)) { const made = madeOf(code.trim(), at); if (made && /['"`]/.test(made)) { const q = /^\s*['"`]/.test(made) ? readString(made, made.search(/\S/)) : null; return q && !made.slice(q.end + 1).trim() ? expand(q, at, deeper + 1) : choices(made, at, deeper + 1); } }
   const inner = /^\s*esc\(([\s\S]*)\)\s*$/.exec(code); if (inner && !/^\s*T\(/.test(inner[1])) code = inner[1];
   if (/^\s*(?:ic|icon|ICON|toneIcon)\b|^\s*\w*(?:Html|icon)\s*$/i.test(code)) return ['<svg></svg>']; // (an icon: the words before and after it are two texts)
   const out = []; let deep = 0;
   for (let i = 0; i < code.length; i++) {
     const c = code[i];
+    if (c === '/' && REGEX_BEFORE.test(code.slice(Math.max(0, i - 12), i))) { const e = regexEnd(code, i); if (e) { i = e; continue; } }
     if (c === '(' || c === '[' || c === '{') deep++; else if (c === ')' || c === ']' || c === '}') deep--;
     if (c !== "'" && c !== '"' && c !== '`') continue;
     const s = readString(code, i); if (!s) break; const before = code.slice(0, i).trimEnd(); const after = code.slice(s.end + 1).trimStart();
-    if (!deep && /[?:]$/.test(before) && /^(?:$|:)/.test(after)) out.push(...expand(s)); i = s.end;
+    if (!deep && /[?:]$/.test(before) && /^(?:$|:)/.test(after)) out.push(...expand(s, at, deeper));
+    if (!deep && /(?:\|\||\?\?)$/.test(before) && !after) out.push(FILL, ...expand(s, at, deeper).filter(Boolean)); // (what is said when there is nothing: c.size || 'about 340 MB')
+    i = s.end;
   }
   return out.length ? [...new Set(out)].slice(0, 6) : [FILL];
 }
 // A template with every choice filled in: at most 24 of them.
-function expand(s) {
+function expand(s, at = 0, deeper = 0) {
   let all = ['']; const parts = s.text.split(HOLE);
-  parts.forEach((p, i) => { all = all.map((x) => x + p); if (i < parts.length - 1) { const c = choices(s.holes[i].code); all = all.flatMap((x) => c.map((y) => x + y)).slice(0, 24); } });
+  parts.forEach((p, i) => { all = all.map((x) => x + p); if (i < parts.length - 1) { const c = choices(s.holes[i].code, at, deeper); all = all.flatMap((x) => c.map((y) => x + y)).slice(0, 24); } });
   return all;
 }
 
@@ -86,7 +112,8 @@ function wordsOf(html, inTag = false) {
 
 // Every text in a file that a person reads: [{ line, text, how }]. how: T (its exact words have to be in en.txt),
 // message, reply, set or html.
-export function textsIn(src) {
+export function textsIn(src, base = 0) { // base: where src begins in the file (a ${…} inside a text is read on its own)
+  if (!base) FILE = src;
   const found = []; const starts = [0]; for (let i = src.indexOf('\n'); i >= 0; i = src.indexOf('\n', i + 1)) starts.push(i + 1);
   const line = (i) => { let a = 0; let b = starts.length; while (b - a > 1) { const m = (a + b) >> 1; if (starts[m] <= i) a = m; else b = m; } return a + 1; };
   const add = (i, text, how) => found.push({ line: line(i), text, how });
@@ -94,20 +121,21 @@ export function textsIn(src) {
     const c = src[i];
     if (c === '/' && src[i + 1] === '/' && src[i - 1] !== ':') { i = src.indexOf('\n', i); if (i < 0) break; continue; }
     if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 1; if (i < 1) break; continue; }
-    if (c === '/' && /[(,=:[!&|?{};\n]\s*$|\breturn\s*$|=>\s*$/.test(src.slice(Math.max(0, i - 12), i))) { // a regular expression
-      let j = i + 1; let set = false; for (; j < src.length && src[j] !== '\n'; j++) { if (src[j] === '\\') j++; else if (src[j] === '[') set = true; else if (src[j] === ']') set = false; else if (src[j] === '/' && !set) break; }
-      if (src[j] === '/') { i = j; continue; }
-    }
+    if (c === '/' && REGEX_BEFORE.test(src.slice(Math.max(0, i - 12), i))) { const e = regexEnd(src, i); if (e) { i = e; continue; } }
     if (c !== "'" && c !== '"' && c !== '`') continue;
     const s = readString(src, i); if (!s) continue;
     const before = src.slice(Math.max(0, i - 160), i); const html = TAG.test(s.text) || ATTR.test(s.text);
     if (FOR_MODELS(s.text)) { i = s.end; continue; }
     if (/(?:^|[^\w$.])many\((?:[^()'"`]|\([^()]*\))*,\s*(?:'(?:[^'\\]|\\.)*',\s*)?$/.test(before) || (/(?:^|[^\w$.])say\($/.test(before) && /noteReplyIn/.test(src)) || /(?:^|[^\w$.])(?:(?:C|ctx|x)\.)?T\((?:[^()'"`]*\?\s*(?:'[^']*'\s*:\s*(?:[^()'"`]*\?\s*)?)?)?$/.test(before)) add(i, s.text, 'T');
-    else if (/(?:role: 'assistant',[^{}`]{0,80}content: |\bharnessSay\(\s*)$/.test(before)) for (const x of expand(s)) add(i, x, 'reply');
-    else if (!html && /(?:\btoast|\bconfirmDialog)\((?:[^()'"`]|'[^']*'|\([^()]*\))*$/.test(before)) for (const x of expand(s)) add(i, x, 'message');
-    else if (!html && /\.(?:title|placeholder|textContent|innerText)\s*=\s*(?:[^;=]*\?\s*(?:'[^']*'\s*:\s*)?)?$/.test(before)) for (const x of expand(s)) add(i, x, 'set');
-    else if (html) for (const x of expand(s)) for (const w of wordsOf(x)) add(i, w, 'html');
-    for (const h of s.holes) for (const x of textsIn(h.code)) found.push({ ...x, line: x.line + line(h.at) - 1 });
+    else if (/(?:role: 'assistant',[^{}`]{0,80}content: |\bharnessSay\(\s*)$/.test(before)) for (const x of expand(s, base + i)) add(i, x, 'reply');
+    else if (!html && /(?:\btoast|\bconfirmDialog)\((?:[^()'"`]|'[^']*'|\([^()]*\))*$/.test(before)) for (const x of expand(s, base + i)) add(i, x, 'message');
+    // The windows with a field or a form: their title, the words over a field, the example in it and the button.
+    else if (!html && (/\b(?:promptDialog|formDialog)\((?:[^()'"`]|'[^']*'|\([^()]*\))*$/.test(before) || /[{,]\s*(?:label|placeholder)\s*:\s*(?:[^,{}'"`]*\?\s*(?:'[^']*'\s*:\s*)?)?$/.test(before))) for (const x of expand(s, base + i)) add(i, x, 'form');
+    else if (!html && /\.(?:title|placeholder|textContent|innerText)\s*=\s*(?:[^;=]*\?\s*(?:'[^']*'\s*:\s*)?)?$/.test(before)) for (const x of expand(s, base + i)) add(i, x, 'set');
+    else if (html) for (const x of expand(s, base + i)) for (const w of wordsOf(x)) add(i, w, 'html');
+    // Any other sentence with a changing part: when the sentence is known, what its part can say has to be known too.
+    else if (s.holes.length && s.text.split(HOLE).length === s.holes.length + 1 && !/^Error: /.test(s.text)) { const whole = s.text.replaceAll(HOLE, FILL); for (const x of expand(s, base + i)) if (x !== whole && !TAG.test(x)) found.push({ line: line(i), text: x, whole, how: 'part' }); }
+    for (const h of s.holes) for (const x of textsIn(h.code, base + h.at)) found.push({ ...x, line: x.line + line(h.at) - 1 });
     i = s.end;
   }
   return found;
@@ -117,7 +145,7 @@ const clean = (t) => t.replace(/\s+/g, ' ').trim();
 const WORD = /\p{L}{2,}/u;
 // Names that are the same in every language.
 const NAMES = /\b(?:Comedy Harness|Ollama|REA|GitHub|GitLab|Obsidian|Markdown|gh|MCP|JSON|CSV|PDF|HTML|CSS|npm|Docker|SSH|WSL)\b/g;
-const strip = (t) => t.replaceAll(FILL, ' ').replace(NAMES, ' ').replace(/`[^`]*`/g, ' ');
+const strip = (t) => t.replace(/(?:\b[\w-]+|(?<=\s))\.[a-z]{2,4}\b/g, ' ').replaceAll(FILL, ' ').replace(NAMES, ' ').replace(/`[^`]*`/g, ' ');
 const words = (t) => WORD.test(strip(t));
 // '' when a text is translated whole, 'missing' when it isn't at all, or what stays English of it.
 function check(text) {
@@ -138,6 +166,7 @@ export function missing({ files, used = new Set() } = {}) {
   addPack('id', pack); usePack('id');
   const fine = purpose(); const out = []; const list = files || [...walk(path.join(ROOT, 'public')), ...walk(path.join(ROOT, 'electron'))].filter((f) => f.endsWith('.js') && !SKIP_FILES.test(slash(f)));
   for (const f of list) for (const x of textsIn(fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'))) {
+    if (x.how === 'part' && (!words(clean(x.whole)) || check(x.whole) || /[:(“]\s*$/.test(x.text))) continue; // (not a sentence of the app, or one with nothing in its place, which the code doesn't say)
     const left = x.how === 'T' ? (exact.has(x.text) || !WORD.test(x.text.replace(/\{\d+\}/g, ' ')) ? '' : 'missing') : check(x.text); if (!left) continue;
     const t = x.how === 'T' ? clean(x.text) : shown(x.text); if (fine.has(t)) { used.add(t); continue; }
     if (x.how !== 'T' && (/^[\w.$:/@-]+$/.test(t) && !/^[A-Z][a-z]+$/.test(t))) continue; // a name in code, not a sentence

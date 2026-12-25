@@ -91,7 +91,7 @@ export class Term {
     this.view = document.createElement('div'); this.view.className = 'term-view'; el.appendChild(this.view);
     // Typed text arrives in a hidden text field (so other scripts' input methods work too); keys like arrows,
     // Enter and Ctrl combinations are read from the key presses.
-    this.ta = document.createElement('textarea'); this.ta.className = 'term-input'; this.ta.setAttribute('aria-label', 'Terminal input'); this.ta.spellcheck = false; this.ta.autocapitalize = 'off';
+    this.ta = document.createElement('textarea'); this.ta.className = 'term-input'; this.ta.setAttribute('aria-label', 'Terminal Input'); this.ta.spellcheck = false; this.ta.autocapitalize = 'off';
     el.appendChild(this.ta);
     this.onFocus = () => { if (document.activeElement !== this.ta) this.ta.focus({ preventScroll: true }); this.schedule(); };
     el.addEventListener('mousedown', () => setTimeout(() => { if (!String(getSelection())) this.onFocus(); }, 0));

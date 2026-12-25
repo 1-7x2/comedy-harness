@@ -1,6 +1,8 @@
 // Picking a model where a setting or a form needs one: the same models as the model menu, in a list by provider.
 // One model (a list), or several in order (the fallback models: a list per model, with + and ×). The value sits in a
 // hidden field as "provider:model", comma-separated for several, as settings keep it.
+import { inBrackets } from './i18n.js';
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const refOf = (m) => (m?.name ? `${m.provider}:${m.name}` : '');
 export const refsIn = (text) => String(text || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -9,7 +11,7 @@ export const refsIn = (text) => String(text || '').split(',').map((x) => x.trim(
 export function modelOptions(models, value = '', { none = '', groupName = (p) => p, gone = '' } = {}) {
   const by = new Map(); for (const m of models) (by.get(m.provider) || by.set(m.provider, []).get(m.provider)).push(m);
   const known = models.some((m) => refOf(m) === value);
-  return `${none ? `<option value="">${esc(none)}</option>` : ''}${value && !known ? `<option value="${esc(value)}" selected class="notranslate">${esc(value)}${gone ? ` (${esc(gone)})` : ''}</option>` : ''}`
+  return `${none ? `<option value="">${esc(none)}</option>` : ''}${value && !known ? `<option value="${esc(value)}" selected class="notranslate">${esc(value)}${gone ? inBrackets(esc(gone)) : ''}</option>` : ''}`
     + [...by].map(([p, list]) => `<optgroup label="${esc(groupName(p))}" class="notranslate">${list.map((m) => `<option value="${esc(refOf(m))}" class="notranslate"${refOf(m) === value ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
 }
 export const modelSelect = (id, models, value, opts = {}) => `<select id="${esc(id)}" class="notranslate">${modelOptions(models, value, opts)}</select>`;

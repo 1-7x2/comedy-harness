@@ -15,15 +15,15 @@
 
 # Plugins ocultos
 
-Plugins sem botão nem configuração que funcionam com todos os modelos: visão integrada, o seletor de cores, quadros de vídeo, olhar um vídeo mais de perto, audição, e trocadilhos e piadas.
+Plugins sem botão nem configuração que funcionam com todos os modelos: visão integrada, o seletor de cor, quadros de vídeo, olhar um vídeo mais de perto, audição, e trocadilhos e piadas.
 
-**Nesta página:** [Plugin oculto: visão integrada](#hidden-plugin-built-in-vision) · [Plugin oculto: o seletor de cores](#hidden-plugin-the-colour-picker) · [Plugins ocultos: quadros de vídeo e números de imagem](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin oculto: olhar um vídeo mais de perto](#hidden-plugin-looking-closer-at-a-video) · [Plugin oculto: audição](#hidden-plugin-hearing) · [Plugins ocultos: trocadilhos e piadas](#hidden-plugins-wordplay-and-jokes)
+**Nesta página:** [Plugin oculto: visão integrada](#hidden-plugin-built-in-vision) · [Plugin oculto: o seletor de cor](#hidden-plugin-the-colour-picker) · [Plugins ocultos: quadros de vídeo e números de imagem](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin oculto: olhar um vídeo mais de perto](#hidden-plugin-looking-closer-at-a-video) · [Plugin oculto: audição](#hidden-plugin-hearing) · [Plugins ocultos: trocadilhos e piadas](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 
 ## Plugin oculto: visão integrada
 
-Funciona para toda IA do Comedy Harness (modelos locais e na nuvem, todos os modos, agentes auxiliares e a CLI de terminal), de duas formas:
+Funciona para toda IA do Comedy Harness (modelos locais e na nuvem, todos os modos, agentes ajudantes e a CLI de terminal), de duas formas:
 
 - **Modelos sem visão nativa:** anexe uma imagem e o chip diz *Este modelo não suporta imagens. Usar a visão integrada do Comedy Harness no lugar? Ela não será 100% precisa.* Diga que sim e o Comedy Harness mede todas as imagens dessa conversa a partir dos pixels; o relatório completo (com a imagem de cores: uma letra por ponto que dá nome à sua cor, `R` vermelho, `B` azul, `D` preto, `W` branco…) acompanha a imagem. As capturas de tela do navegador, da prévia, dos testes e2e e da tela também são medidas, para que modelos cegos possam inspecioná-las.
 - **Modelos com visão nativa (fonte dupla silenciosa):** roda discretamente em segundo plano, sem aviso nem cartão visível, dando ao modelo tanto a imagem original quanto medições compactas exatas ao pixel (dimensões exatas, paleta hex/RGB exata, divisores de layout, margens internas e centralização do texto, taxas de contraste WCAG, metadados EXIF/PNG, OCR em várias passagens com caixas em pixels, tabelas reconstruídas e diffs exatos de pixels e de texto ao comparar imagens). As capturas de tela de ferramentas e do navegador também recebem medições auxiliares silenciosas.
@@ -37,7 +37,7 @@ As medições são construídas a partir das ferramentas do EveryInk portadas pa
 - divisores estruturais de layout (divisões de cabeçalho/barra lateral/rodapé) e áreas/formas (inclusive pílulas e molduras com borda) com margens internas exatas do texto e desvios de centralização;
 - OCR em várias passagens (Standard, Pixel Boost, Colour-Channel Dark Mode, Adaptive Local Contrast, Scribble, Inverted, Binarized) com pontuação multilíngue que reconhece CJK, cirílico e código, caixas de linha, cores hex de primeiro plano e fundo, notas de contraste WCAG e tabelas de várias colunas reconstruídas;
 - diff visual de pixels e texto entre várias imagens (% de semelhança, caixas delimitadoras das mudanças com as cores antes→depois, texto adicionado/removido/alterado);
-- paleta de cores refinada, a imagem de cores (abaixo), uma imagem ASCII de brilho sob demanda (`show: "ascii"`), contornos de Sobel, tudo com réguas de pixels, e cores exatas em pontos (as do seletor de cores, abaixo).
+- paleta de cores refinada, a imagem de cores (abaixo), uma imagem ASCII de brilho sob demanda (`show: "ascii"`), contornos de Sobel, tudo com réguas de pixels, e cores exatas em pontos (as do seletor de cor, abaixo).
 
 **A imagem de cores** (2026-12-09, ideia do usuário): cada letra dá nome sozinha à cor do seu ponto: `R` vermelho, `O` laranja, `Y` amarelo, `G` verde, `T` azul-petróleo/ciano, `B` azul, `P` roxo, `M` rosa/magenta, `C` marrom (chocolate, já que `B` é azul), `W` branco, `S` cinza (prata, ardósia), `D` preto (escuro, dark). A minúscula é um tom mais escuro da mesma cor (`b` azul-marinho, `r` vermelho-escuro, `s` cinza-escuro, `w` cinza-claro). Um detalhe desenhado sobre o fundo (texto, uma linha) vence o seu ponto quando cobre 12% dele, então texto preto sobre branco aparece como `WDWDW`. A legenda dá o hex próprio de cada letra nessa imagem. O *O que o modelo recebe como imagem* do cartão mostra as letras sobre as suas cores.
 
@@ -45,7 +45,7 @@ A visão integrada não consegue reconhecer o que é um objeto, uma pessoa ou um
 
 <a id="hidden-plugin-the-colour-picker"></a>
 
-## Plugin oculto: o seletor de cores
+## Plugin oculto: o seletor de cor
 
 Nenhum modelo adivinha uma cor a olho: o `pick_color` (todo modelo, app e CLI, `lib/vision/pick.js`) lê as cores a partir dos pixels, primeiro em HEX e RGB e em todos os outros formatos com `formats: "all"` (RGB %, 0-1, HSL, HSV/HSB, HWB, CMYK, OKLCH, OKLab, CIE Lab/LCH, decimal, 0x, ARGB do Android/Flutter, SwiftUI, UIKit, Unity, xterm-256 e cor verdadeira, o nome CSS mais próximo, contraste WCAG). Informe `points` (“x,y; x,y”), `find_text` (a cor de um texto e do que está sob ele), uma `region`, ou nada para obter os papéis das cores da imagem: fundo, superfícies, até três destaques, texto, o que é desenhado sobre o destaque, gradientes e variáveis CSS prontas.
 
@@ -96,7 +96,7 @@ O `create_sound` confere as suas próprias renderizações com a mesma Ficha do 
 
 ## Plugins ocultos: trocadilhos e piadas
 
-Dois plugins ajudam com piadas e trocadilhos de sons parecidos, para toda IA do Comedy Harness (modelos na nuvem e locais, todos os modos, agentes auxiliares e a CLI de terminal). Eles não têm botão, configuração nem entrada em Habilidades. Ficam **desligados até você marcar uma mensagem**: escreva `/j` (brincando) ou `/hj` (meio brincando) como uma palavra isolada, como `why did the chicken cross the road /j`. Código entre crases ou em blocos de código não conta como marca. Sem marca, as suas palavras são lidas ao pé da letra, então uma mensagem comum nunca é tomada por um trocadilho, e a IA não a responde como uma piada de tiozão. A IA também pode pedir essa mesma ajuda por conta própria quando percebe uma piada: ela carrega o guia integrado `skills/jokes-and-wordplay` com o `find_guide`. O Big Brain (abaixo) não faz parte disso e continua lendo todas as mensagens. Em uma mensagem marcada, cada plugin acrescenta uma regra curta ao prompt do sistema e lê a mensagem; quando encontra algo, uma nota oculta vai para o modelo ao lado da sua mensagem. Ambos funcionam em muitos idiomas: o idioma de cada mensagem é detectado (indonésio/malaio, espanhol, português, francês, alemão, italiano, holandês, tagalo, turco, polonês, vietnamita, russo, grego, japonês, coreano, chinês, inglês) e o modelo é instruído a responder nele.
+Dois plugins ajudam com piadas e trocadilhos de sons parecidos, para toda IA do Comedy Harness (modelos na nuvem e locais, todos os modos, agentes ajudantes e a CLI de terminal). Eles não têm botão, configuração nem entrada em Habilidades. Ficam **desligados até você marcar uma mensagem**: escreva `/j` (brincando) ou `/hj` (meio brincando) como uma palavra isolada, como `why did the chicken cross the road /j`. Código entre crases ou em blocos de código não conta como marca. Sem marca, as suas palavras são lidas ao pé da letra, então uma mensagem comum nunca é tomada por um trocadilho, e a IA não a responde como uma piada de tiozão. A IA também pode pedir essa mesma ajuda por conta própria quando percebe uma piada: ela carrega o guia integrado `skills/jokes-and-wordplay` com o `find_guide`. O Big Brain (abaixo) não faz parte disso e continua lendo todas as mensagens. Em uma mensagem marcada, cada plugin acrescenta uma regra curta ao prompt do sistema e lê a mensagem; quando encontra algo, uma nota oculta vai para o modelo ao lado da sua mensagem. Ambos funcionam em muitos idiomas: o idioma de cada mensagem é detectado (indonésio/malaio, espanhol, português, francês, alemão, italiano, holandês, tagalo, turco, polonês, vietnamita, russo, grego, japonês, coreano, chinês, inglês) e o modelo é instruído a responder nele.
 
 - **Trocadilhos** (`public/plugins/wordplay.js`): lê a sua mensagem “em voz alta”, no idioma dela, e identifica palavras escritas do jeito que soam:
   - *Chat Gee Pete* = ChatGPT, *Claw Do* = Claude, *Tea chair* / *Teach her* / *Ti choir* = teacher, *Elel Em-ice* = LLMs, *impasta* = impostor + pasta;
@@ -113,7 +113,7 @@ Dois plugins ajudam com piadas e trocadilhos de sons parecidos, para toda IA do 
   - “Conte uma piada de humor negro / de tiozão / absurda / de programador (sobre X)”, uma cantada ou um trocadilho recebem como esse tipo funciona, sons parecidos para montar um trocadilho e um clássico adequado no seu idioma quando o livro tem um. “Me zoa” recebe uma zoeira amigável.
   - Uma piada pura não precisa de pesquisa na web nem de ferramentas, então “Por que a apresentação de PowerPoint atravessou a rua?” não cria um PowerPoint. Uma mensagem que só talvez seja uma piada mantém a pesquisa e as ferramentas.
 - Partes compartilhadas: `lang.js` (em que idioma está uma mensagem), `sound.js` e `sound-intl.js` (grafia → sons em cada idioma e alfabeto, e quão próximos estão dois sons), `lexicon.js` e `lexicon-intl.js` (listas de palavras, nomes, homófonos, duplos sentidos, gírias e trocadilhos com números), `jokebook.js` (as piadas e o material de trocadilhos), `jokes-intl.js` (formas de piadas em outros idiomas), `index.js` (o que o `app.js` e o `cli.js` chamam).
-- O `public/textrules.js` (as regras que todo modelo recebe) também conhece outros idiomas: uma regra para responder no idioma do usuário, relevância de pesquisa que deixa de fora as palavrinhas de cada idioma e ignora acentos, “pesquise primeiro” para perguntas de fatos como *Sebutkan 5 karakter Silksong* ou *¿Quién creó Undertale?*, e buscas em conversas anteriores para *kemarin kita bahas…* ou *¿te acuerdas…?*.
+- O `public/textrules.js` (as regras que todo modelo recebe) também conhece outros idiomas: uma regra para responder no idioma do usuário, relevância de pesquisa que deixa de fora as palavrinhas de cada idioma e ignora acentos, “pesquise primeiro” para perguntas de fatos como *Sebutkan 5 karakter Silksong* ou *¿Quién creó Undertale?*, e pesquisas em conversas anteriores para *kemarin kita bahas…* ou *¿te acuerdas…?*.
 
 ---
 

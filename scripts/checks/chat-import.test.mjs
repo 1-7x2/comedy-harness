@@ -91,6 +91,15 @@ test('the app’s own Markdown (/md) is read in each of the ten languages, and i
   assert.match(mark, /^<!-- comedy-harness .* -->$/); assert.doesNotMatch(mark.slice(4, -3), /--/); assert.deepEqual(readMarkdownMark(`text\n${mark}\n`), { you: 'You', models: ['a--b'], notes: ['x --> y'] });
 });
 
+test('a Japanese file from before the colon changed is still read: the attachment, the tool and its result', () => {
+  for (const [file, tool] of [['添付: ', 'ツール: '], ['添付：', 'ツール：']]) {
+    const text = ['# ケーキ', '', '_Comedy Harness から 2026/12/20 に書き出し_', '', '## あなた', '', '卵はいくつ？', `- ${file}レシピ.txt`, '', '## gemma4:e4b', '', '6 個です。', '', `<details><summary>${tool}read_file レシピ.txt</summary>`, '', '```', '卵 6 個', '```', '', '</details>', ''].join('\n');
+    const [asked, answer] = readChatFile({ name: 'cake.md', text }).sessions[0].messages;
+    assert.equal(asked.content.includes(file.trim()), false, `${file}the attachment is not left in the message`); assert.equal(answer.content, '6 個です。', file);
+    assert.deepEqual(answer.toolCalls.map((t) => [t.name, t.args]), [['read_file', { path: 'レシピ.txt' }]], tool);
+  }
+});
+
 test('a reasoning trace becomes a chat with the same steps', () => {
   const events = traceOf(chat().messages, { from: 1, to: 6 }); const text = traceJsonl('Please fix it', events, { chat: 's1', model: { provider: 'ollama', name: 'gemma4:e4b' }, ...traceSummary(events) });
   const s = readChatFile({ name: 'trace.jsonl', text }).sessions[0]; assert.equal(s.messages[0].content, 'Please fix it');

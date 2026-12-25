@@ -43,7 +43,7 @@ It downloads the setup of the newest release, checks it against its SHA-256 and 
 
 **Desktop app:** open **Comedy Harness** from the Start menu or the desktop (Windows), from Applications (macOS) or from your apps (Linux). The portable zip needs no setup: unpack it anywhere, or onto a USB stick, and open `Comedy Harness.exe` in it.
 
-**Browser version:** type `comedy serve` in a terminal and open http://127.0.0.1:7777. It works on the same chats and settings as the app.
+**Browser version:** type `comedy serve` in a terminal and open http://127.0.0.1:7777. It works on the same chats and settings as the app. If Windows keeps that port for itself, it takes a free one, and the terminal shows the address.
 
 **Terminal CLI (built in):** click the `>_` button at the bottom of the sidebar or type `/cli` to open it in its own window, working on the same chats and settings as the app. From a terminal: `comedy` for the interactive chat, or any CLI command such as `comedy run "prompt"`, `projects`, `skills`, `fetch <url>`, `rea <file>`, `serve`, `--help`.
 
@@ -53,7 +53,7 @@ It downloads the setup of the newest release, checks it against its SHA-256 and 
 
 **After an update** Comedy Harness opens again by itself, on Windows, macOS and Linux. A small window shows what it is doing until the app is open again. If the update fails, the version you had opens instead. An installed copy downloads the new release, checks it, puts it in place and opens again; a copy it can't write to (a system package, an AppImage), or one in a folder that also holds other files, tells you where the file is.
 
-**From the source folder:** on Windows, `update.bat` closes Comedy Harness and builds the app from the code in the folder. Run `git pull` first, or use `update.bat pull` to do both. If Comedy Harness is installed on this computer too, the installed copy gets the new build as well, so the Start menu opens the same version. The installed copy stays as it is when it is newer, when it is open, or when the folder is on a branch other than `main`. On macOS and Linux, build the app with `npm run package:mac` or `npm run package:linux`, then run `node scripts/installer/installed.mjs` to update the installed copy.
+**From the source folder:** on Windows, `update.bat` closes Comedy Harness and builds the app from the code in the folder. Run `git pull` first, or use `update.bat pull` to do both. If Comedy Harness is installed on this PC too, the installed copy gets the new build as well, so the Start menu opens the same version. The installed copy stays as it is when it is newer, when it is open, or when the folder is on a branch other than `main`. On macOS and Linux, build the app with `npm run package:mac` or `npm run package:linux`, then run `node scripts/installer/installed.mjs` to update the installed copy.
 
 **Loading screen:** while the app opens, it checks that your settings, chats, models, tools and internet connection are there and work. **Skip** (or Esc) closes it at once; turn it off in **Settings → General**.
 
@@ -102,7 +102,8 @@ Each data folder holds:
 
 - `sessions/*.json`: one file per chat (the app's and the terminal CLI's)
 - `checkpoints/<chat>/`: copies of files before the AI changed them (for Revert and `/rewind`)
-- `settings.json`: settings, including your API keys (they stay on this computer, encrypted with your Windows account). Older single DeepSeek keys are moved into the new key list automatically
+- `settings.json`: settings, including your API keys (they stay on this PC, encrypted with your Windows account). Older single DeepSeek keys are moved into the new key list automatically
+- `logs/crash.log`: what stopped the app, the terminal or the browser version, with the time, the version, the system and the place in the code. It comes with the first crash, keys are taken out, and nothing is sent. **Settings → General → Show Crash Log** opens its folder. Comedy Agent has its own in `~/.comedy-agent/logs/`
 
 The desktop app's window keeps working on another port if 7778 is busy. Its developer tools open with F12, and Ctrl+R reloads it.
 

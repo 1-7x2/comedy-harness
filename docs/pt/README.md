@@ -21,11 +21,11 @@ Todas as páginas, na ordem de leitura:
 |---|---|
 | [Instalar e iniciar](install.md) | Como instalar e iniciar o Comedy Harness (app desktop, versão para navegador ou terminal), o que a instalação e o desinstalador fazem e como levar suas conversas para outro dispositivo. |
 | [Recursos](features.md) | Tudo o que o Comedy Harness faz, num relance, e também como funcionam as conversas, os rascunhos, os documentos e as notas do Obsidian. As outras páginas trazem os detalhes. |
-| [Agentes e modos](agents.md) | Como a IA trabalha no Comedy Harness: seus modos, agentes auxiliares, automações, as ferramentas e guias que ela carrega e as regras sob as quais trabalha. |
+| [Agentes e modos](agents.md) | Como a IA trabalha no Comedy Harness: seus modos, agentes ajudantes, automações, as ferramentas e guias que ela carrega e as regras sob as quais trabalha. |
 | [Modelos e provedores](models.md) | Modelos locais do Ollama, outros servidores de modelos neste PC, 36 provedores na nuvem, preços, esforço de raciocínio e o que o Comedy Harness faz para que modelos locais pequenos consigam usar ferramentas. |
 | [Ferramentas integradas](tools.md) | As ferramentas maiores que toda IA no Comedy Harness pode usar: REA, CodeGraph, servidores MCP, a aba Navegador compartilhada, tarefas em segundo plano, uso do computador, o estúdio de mídia, prévias de servidor de desenvolvimento, servidores de linguagem, pesquisa na web e RTK. |
-| [Plugins ocultos](plugins.md) | Plugins sem botão nem configuração que funcionam com todos os modelos: visão integrada, o seletor de cores, quadros de vídeo, olhar um vídeo mais de perto, audição, e trocadilhos e piadas. |
-| [Ambientes, Git e GitHub](git.md) | Onde uma conversa trabalha (este PC, uma worktree do Git, SSH ou WSL) e as ferramentas de Git e GitHub: branches, pull requests, issues, Actions e Acompanhamento de PR. |
+| [Plugins ocultos](plugins.md) | Plugins sem botão nem configuração que funcionam com todos os modelos: visão integrada, o seletor de cor, quadros de vídeo, olhar um vídeo mais de perto, audição, e trocadilhos e piadas. |
+| [Ambientes, Git e GitHub](git.md) | Onde uma conversa trabalha (este PC, uma worktree do Git, SSH ou WSL) e as ferramentas de Git e GitHub: branches, pull requests, problemas, Ações e Acompanhamento de PR. |
 | [Permissões e segurança](permissions.md) | O que a IA pode fazer sem perguntar, os limites rígidos do servidor, o Sandbox, suas próprias regras, confiar em uma pasta de projeto e a segurança própria do app desktop. |
 | [CLI de terminal e comandos](cli.md) | A CLI de terminal, todos os comandos de barra do app e do chat no terminal, e `!command`, tags, branches, handoff e exportação. |
 | [Comandos de barra](commands.md) | A tabela completa de cada comando `/`, seus outros nomes, o que pode vir depois, onde cada um funciona (app, terminal ou IDE) e como funcionam os prompts salvos. |

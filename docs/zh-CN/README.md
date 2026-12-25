@@ -25,7 +25,7 @@
 | [模型与提供商](models.md) | 本地 Ollama 模型、这台电脑上的其他模型服务器、36 个云端提供商、价格、思考强度，以及 Comedy Harness 为了让小型本地模型也能使用工具所做的工作。 |
 | [内置工具](tools.md) | Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。 |
 | [隐藏插件](plugins.md) | 没有按钮或设置、却对每个模型都有效的插件：内置视觉、取色器、视频帧、细看视频、听觉，以及文字游戏和笑话。 |
-| [环境、Git 与 GitHub](git.md) | 聊天在哪里工作（这台电脑、Git worktree、SSH 或 WSL），以及 Git 和 GitHub 工具：分支、拉取请求、议题、Actions 和 PR Watch。 |
+| [环境、Git 和 GitHub](git.md) | 聊天在哪里工作（这台电脑、Git worktree、SSH 或 WSL），以及 Git 和 GitHub 工具：分支、拉取请求、议题、操作和 PR 监视。 |
 | [权限与安全](permissions.md) | AI 无需询问就能做什么、服务器的硬性限制、Sandbox、你自己的规则、信任项目文件夹，以及桌面应用自身的安全措施。 |
 | [终端 CLI 与命令](cli.md) | 终端 CLI、应用和终端聊天中的所有斜杠命令，以及 `!command`、标签、分支、交接和导出。 |
 | [斜杠命令](commands.md) | 所有 `/` 命令的完整对照表：它们的其他名称、后面可接什么、在哪里可用（应用、终端或 IDE），以及已保存的提示如何运行。 |

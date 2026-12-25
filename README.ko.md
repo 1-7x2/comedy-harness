@@ -65,20 +65,20 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 - **에이전트** - 기본 모드: 파일을 읽고, 쓰고, 편집하고, 명령을 실행하고, 브라우저를 사용하고, 도우미 에이전트에게 작업을 맡깁니다
 - **계획** - 읽기 전용: 이것저것 살펴본 뒤 승인할 계획을 내놓습니다
 - **목표** - `/goal`: 목표를 이룰 때까지 계속 작업하고 확인합니다
-- **Boost** - `/boost`: 크거나 까다로운 변경을 위한 깊고 엄격한 아키텍처 검토
+- **부스트** - `/boost`: 크거나 까다로운 변경을 위한 깊고 엄격한 아키텍처 검토
 - **채팅** - 대화와 웹 도구만 사용합니다
 
-팀워크는 항상 켜져 있습니다. 도우미 하위 에이전트가 동시에 일하고, Markdown으로 나만의 도우미 에이전트를 만들 수 있으며, 도우미는 자기만의 Git 사본에서 작업할 수 있고, 에이전트가 끝나기 전에 검토자 도우미가 변경된 파일을 확인합니다. [에이전트](docs/ko/agents.md)에 대해 더 알아보세요.
+팀워크는 항상 켜져 있습니다. 도우미가 동시에 일하고, Markdown으로 나만의 도우미 에이전트를 만들 수 있으며, 도우미는 자기만의 Git 사본에서 작업할 수 있고, 에이전트가 끝나기 전에 검토자 도우미가 변경된 파일을 확인합니다. [에이전트](docs/ko/agents.md)에 대해 더 알아보세요.
 
 ### 기능
 
-- **내장 도구**: [REA](docs/ko/tools.md#rea-reverse-engineer-anything-built-in)(Reverse Engineer Anything), [CodeGraph](docs/ko/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP 서버](docs/ko/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), AI와 함께 쓰는 [브라우저 탭](docs/ko/tools.md#the-browser-tab-shared-with-the-ai), 어떤 모델이든 다시 읽을 수 있는 [백그라운드 작업](docs/ko/tools.md#background-tasks-what-runs-and-ran-in-a-chat), [컴퓨터 사용](docs/ko/tools.md#computer-use-the-ai-works-on-your-windows-desktop), 그리고 그림, 소리, 동영상, 3D를 위한 [미디어 스튜디오](docs/ko/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
+- **내장 도구**: [REA](docs/ko/tools.md#rea-reverse-engineer-anything-built-in)(Reverse Engineer Anything), [CodeGraph](docs/ko/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP 서버](docs/ko/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), AI와 함께 쓰는 [브라우저 탭](docs/ko/tools.md#the-browser-tab-shared-with-the-ai), 어떤 모델이든 다시 읽을 수 있는 [백그라운드 작업](docs/ko/tools.md#background-tasks-what-runs-and-ran-in-a-chat), [컴퓨터 사용](docs/ko/tools.md#computer-use-the-ai-works-on-your-windows-desktop), 그리고 이미지, 소리, 동영상, 3D를 위한 [미디어 스튜디오](docs/ko/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
 - 모든 모델에서 작동하는 **숨은 플러그인**: [내장 비전](docs/ko/plugins.md#hidden-plugin-built-in-vision), [색 선택기](docs/ko/plugins.md#hidden-plugin-the-colour-picker), [동영상 프레임](docs/ko/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [듣기](docs/ko/plugins.md#hidden-plugin-hearing), [말장난과 농담](docs/ko/plugins.md#hidden-plugins-wordplay-and-jokes)
 - 각각 스위치가 있는 세 부분의 **메모리**: [저장된 정보, 채팅에서, 프로젝트 메모리](docs/ko/features.md#memory)
-- **프로젝트**: [로컬, Git Worktree, SSH, WSL 환경](docs/ko/git.md#environments-local-git-worktree-ssh-and-wsl), 풀 리퀘스트, 이슈, Actions, PR 지켜보기를 갖춘 [Git과 GitHub](docs/ko/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch), 그리고 [Obsidian 노트](docs/ko/features.md#obsidian-notes)
+- **프로젝트**: [로컬, Git Worktree, SSH, WSL 환경](docs/ko/git.md#environments-local-git-worktree-ssh-and-wsl), 풀 리퀘스트, 이슈, 액션, PR 지켜보기를 갖춘 [Git과 GitHub](docs/ko/git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch), 그리고 [Obsidian 노트](docs/ko/features.md#obsidian-notes)
 - **기본적으로 신중함**: [프로젝트의 Markdown 파일을 먼저 읽기](docs/ko/agents.md#rules-files), [전용 브랜치, 전체 테스트, 풀 리퀘스트 전 질문과 그 뒤의 CI 결과](docs/ko/git.md#the-ais-own-branch-tests-and-pull-requests), [기다리는 동안의 타이머](docs/ko/agents.md#waiting-with-a-timer), [모든 답변의 추론 추적](docs/ko/agents.md#the-reasoning-loop-and-its-trace). 어떤 모델이든 같습니다
 - **안전**: [권한 프리셋, 하드 제한, Sandbox](docs/ko/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [정직한 작업 규칙](docs/ko/agents.md#honest-work-no-cheating-on-tests-no-rewrites)(테스트 속이기 금지), [AI의 파일 변경 되돌리기](docs/ko/agents.md#undo-the-ais-file-changes)
-- **기다리는 동안**: 앱과 [터미널](docs/ko/cli.md#terminal-cli)에서 하는 [Block Cascade](docs/ko/features.md#what-it-does), 그리고 내 모델과 두는 [체스](docs/ko/features.md#what-it-does)와 전체 대국 리뷰
+- **기다리는 동안**: 앱과 [터미널](docs/ko/cli.md#terminal-cli)에서 하는 [Block Cascade](docs/ko/features.md#what-it-does), 그리고 내 모델과 두는 [체스](docs/ko/features.md#what-it-does)와 전체 대국 검토
 - **어디서나**: 데스크톱 앱, 브라우저 버전, [터미널 CLI](docs/ko/cli.md#terminal-cli)에서, 10개 언어로, Windows, macOS, Linux에서 사용할 수 있습니다
 
 [전체 기능](docs/ko/features.md#what-it-does)을 보세요.
@@ -93,11 +93,11 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 | [모델과 제공업체](docs/ko/models.md) | 제공업체, 로컬 모델 서버, 가격, 작은 모델의 도구 호출 |
 | [내장 도구](docs/ko/tools.md) | REA, CodeGraph, MCP, 브라우저 탭, 컴퓨터 사용, 미디어 스튜디오 등 |
 | [숨은 플러그인](docs/ko/plugins.md) | 비전, 색 선택기, 동영상 프레임, 듣기, 말장난과 농담 |
-| [환경, Git, GitHub](docs/ko/git.md) | 로컬, Git Worktree, SSH, WSL, 풀 리퀘스트, 이슈, Actions, PR 지켜보기 |
+| [환경, Git, GitHub](docs/ko/git.md) | 로컬, Git Worktree, SSH, WSL, 풀 리퀘스트, 이슈, 액션, PR 지켜보기 |
 | [권한과 안전](docs/ko/permissions.md) | 프리셋, 하드 제한, Sandbox, 폴더 신뢰하기 |
 | [터미널 CLI와 명령](docs/ko/cli.md) | CLI, 슬래시 명령, `!command`, 인계와 내보내기 |
 | [슬래시 명령](docs/ko/commands.md) | 모든 `/` 명령과 쓸 수 있는 곳 |
-| [훅, 확장, 저장 공간](docs/ko/extend.md) | 훅, 확장, 웹훅, 채널, 저장 공간과 추적 |
+| [훅, 확장 프로그램, 저장 공간](docs/ko/extend.md) | 훅, 확장 프로그램, 웹훅, 채널, 저장 공간과 추적 |
 | [새로운 기능과 역사](docs/ko/changelog.md) | 최신 라운드, 만들어진 과정 |
 
 ### 기여하기

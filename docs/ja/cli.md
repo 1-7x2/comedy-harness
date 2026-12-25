@@ -35,7 +35,7 @@
 - 独自のヘルパーエージェントと `isolation: "worktree"` は、CLI の `delegate_task` でも動作します。`--title "<name>"` は、新しいチャットに名前を付けます。
 - Anthropic と Responses API が CLI で動作するようになりました（以前は、ひとつの返信からのツール結果が別々のメッセージとして返され、Anthropic はそれを拒否していました）。
 - **待っている間に Block Cascade**：返信が書かれている間に Ctrl+T を押すか、`/block-cascade` と入力します。返信ができたときや AI が質問したときはゲームが止まり、返信の内容は失われません。ウィンドウには 42 桁と 23 行が必要です。
-- `comedy upgrade` は Comedy Harness 自体を更新します（GitHub の `main` が新しく、かつすべてのチェックが成功しているときだけ。ソースフォルダーは `main` にあり、コミットされていないものがない必要があります）。`comedy acp` は、IDE 向けの ACP エージェントとして実行します。`comedy setup-ide [--dry-run|--uninstall|--doctor]` は、この PC の IDE を接続します。`/offline` は、インターネットがないと動かないものを一覧し、ネットがないときは、バナーに「offline」と表示されます。
+- `comedy upgrade` は Comedy Harness 自体を更新します（GitHub の `main` が新しく、かつすべてのチェックが成功しているときだけ。ソースフォルダーは `main` にあり、コミットされていないものがない必要があります）。`comedy acp` は、IDE 向けの ACP エージェントとして実行します。`comedy setup-ide [--dry-run|--uninstall|--doctor]` は、この PC の IDE を接続します。`/offline` は、インターネットがないと使えないものを一覧し、ネットがないときは、バナーに「offline」と表示されます。
 - **推論トレース**: `/trace` は直前のターンで AI が考え、行い、見たことを表示します。`/trace save [file]` と `comedy run "…" --trace run.jsonl` は JSON Lines として書き出します。
 
 <a id="slash-commands"></a>
@@ -50,7 +50,7 @@
 
 - **環境とセットアップ**：`/env`（環境）、`/doctor`（セットアップ確認）、`/add-dir [path]`（このチャットが作業してよい別のフォルダー。パスがなければ、選びます）。
 - **Git と GitHub**：`/pr`（GitHub ウィンドウ。`/pr 12` はプルリクエスト #12 を開き、`/pr issues|actions|repos` は別のタブ）、`/autofix-pr [number]`（このブランチのプルリクエスト、または #number を、CI を自動修正をオンにして監視）、`/branch`（ファイルタブの Git ボックス。`/branch <name>` で切り替え）、`/diff`（ファイルタブ）。
-- **チャット**：`/fork`（このチャットを新しいチャットに）、`/focus`（集中モードのオンとオフ）、`/loop 5m prompt`、`/loop list`、`/loop stop [id|all]`（セッションループ）、`/copy`（最後の返信をクリップボードへ）、`/status`（モデル、モードと権限、フォルダーと環境、ブランチ、PR 監視、ループ）、`/rename …`（`/title` と同じ）、`/clear`（`/new` のような新しい会話）、`/reload-skills`（スキルとカスタマイズを再読み込み）。
+- **チャット**：`/fork`（このチャットを新しいチャットに）、`/focus`（集中モードのオンとオフ）、`/loop 5m prompt`、`/loop list`、`/loop stop [id|all]`（セッションループ）、`/copy`（最後の返信をクリップボードへ）、`/status`（モデル、モードと権限、フォルダーと環境、ブランチ、PR 監視、ループ）、`/rename …`（`/title` と同じ）、`/clear`（`/new` と同じく新しいチャット）、`/reload-skills`（スキルとカスタマイズを再読み込み）。
 - **ガイド**：`/code-review [what]` `/security-review [what]` `/simplify [what]` `/verify [what]` `/init` `/deep-research <topic>` は、そのガイドを読み込んで作業を始めます。メッセージ内でガイドの名前を挙げる（または `@skill:code-review`）と、今までどおり自動で読み込まれます。
 
 ターミナル CLI のチャット（REPL）にはさらに：`/doctor` `/env [discover]` `/pr [status|<number>]` `/branch [name]` `/diff` `/copy`（最後の返信をクリップボードへ）`/clear`、そして新しいガイドごとにコマンドがひとつ：`/code-review [what]` `/security-review [what]` `/simplify [what]` `/verify [what]` `/init` `/autofix-pr [number]` `/deep-research <topic>`。ターミナルチャットのそのほかのコマンド：`!command`、`/tag`、`/archive`、`/unarchive`、`/tree`、`/edit`、`/retry`、`/handoff <goal>`、`/export-html`、`/compact <focus>`、`/steer`、`/inject`、`/mode`（[`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)を参照）。
@@ -65,7 +65,7 @@
 - **`/tag <name>`** は、チャットにラベルを付けます（`/tag -<name>` で、ひとつ削除）。**`/archive`** は、削除せずにチャット一覧から隠し、**`/unarchive`** は戻し、`comedy sessions --archived` は隠したものを一覧します。`POST /api/sessions/tag`、`POST /api/sessions/archive`、`POST /api/sessions/bulk`（`ids`、`action`：`archive`、`unarchive`、`delete`、`export`、`tag`）は、アプリ向けに同じことをします。`GET /api/sessions?archived=1|0` は、一覧を絞り込みます。アプリでは：チャットを右クリック → **アーカイブ**または**タグ…**（タグは一覧で `#tag` として表示されます）、チャット一覧の下の**アーカイブを表示**、そして**複数のチャットを選択…**（タイトルまたは `#tag` で絞り込み）で、複数のチャットをまとめてアーカイブ、タグ付け、エクスポート、削除できます。`comedy sessions --all`（または `/sessions all`）は、新しい 25 件だけでなくすべてのチャットを表示します。
 - **ブランチ。** `/edit <prompt>` は最後のメッセージを置き換え、`/retry` は最後の返信をもう一度求めます。以前のバージョンは、捨てられずに、ブランチとして保持されます。`/tree` はブランチを一覧し、`/tree <n>` はひとつに切り替え、`/tree summarize <n>` は、モデルにブランチを要約させ、その要約を、いま開いているブランチに持ち込みます（`public/sessiontree.js`）。アプリでは、`/tree` がブランチを、**ブランチに切り替え**と**このブランチに要約する**とともに開き、編集と再試行は、以前のバージョンをブランチとして保持します（メッセージの ‹ ›）。ターミナルで作られたブランチを持つチャットは、現在のブランチで開き、ほかのブランチも保持されます。
 - **`/handoff <next goal>`** は、このチャットから新しいチャットを始めます：焦点を絞った下書き（依頼されたこと、主要な決定、触れたファイル、実行したコマンド、失敗した手順、どこまで進んだか、そしてモデルがオンなら短いモデルの要約）が表示され、あなたが「はい」と答えると、古いチャットにリンクされた（`handoffFrom`）新しいチャットの最初のメッセージになります。アプリでは、下書きが、編集できるウィンドウで開き、モデルの要約が付きます（既定でオン。チェックを外すと、モデルの呼び出しをスキップします）。**新しいチャットを開始**で送信されます。
-- **`/compact <focus>`** は、会話を畳み、何を残すかを伝えます：`/compact keep the API decisions`。アプリと CLI が対象です。
+- **`/compact <focus>`** は、チャットを畳み、何を残すかを伝えます：`/compact keep the API decisions`。アプリと CLI が対象です。
 - **エクスポート。** `GET /api/export?format=json|html|md`（一部のチャットには `&ids=<chat>,<chat>` を、先にシークレットと個人のパスを伏せるには `&sanitize=1` を追加）は、インポートできる JSON、オフラインで開ける HTML ページ 1 枚、または Markdown を返します。ターミナルでは、`/export-html [file] [--sanitize]` が、現在のチャットをその HTML ページとして保存します（`lib/exporthtml.js`）。アプリでは、**⇅ インポート / エクスポート → エクスポート**に**形式**（JSON、HTML、Markdown）と**秘密情報と個人のパスを伏せる**（既定でオン）があり、`/export html redact`（または `md`、`json`）は、開いているチャットに対して同じことをします。**インポート**は、これらのファイルをすべて読み戻します：**⇅ インポート / エクスポート → インポート**、ターミナルの `/import <file>`、または `comedy sessions import <file>`（`lib/chatimport.js`）。推論トレース（`.jsonl`）とチェスの対局（`.pgn`）も使えます。チャットのすべてが入っているのは JSON だけで、ほかのファイルからは、そこに表示されている内容が戻ります。
 
 ---

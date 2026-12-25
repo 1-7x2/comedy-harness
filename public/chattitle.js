@@ -10,6 +10,10 @@ const MAX = 48;
 const cut = (text) => { const all = [...text]; if (all.length <= MAX) return text; const part = all.slice(0, MAX).join(''); const at = part.lastIndexOf(' '); return `${(at > MAX * 0.6 ? part.slice(0, at) : part).replace(/[\s:,;.]+$/, '')}…`; };
 const plain = (text) => text.replace(/[`*_#>|]+/g, '').replace(/\s+/g, ' ').trim();
 
+// Your own message as you typed it: "/flip" or "/commit fix the login", not the sentence or the page of instructions it
+// stands for (m.content, what the AI reads). Chats from before 2026-12-25 kept only the first 200 letters of a command.
+export const ownText = (m) => { const typed = String(m?.typed || ''); return typed && typed.length !== 200 ? typed : String(m?.content || ''); };
+
 export const firstAsked = (messages) => (messages || []).find((m) => m.role === 'user' && !m.shell);
 export function titleFromMessages(messages, say = (x) => x) {
   const list = messages || []; const asked = firstAsked(list);

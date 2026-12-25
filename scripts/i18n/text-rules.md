@@ -9,7 +9,7 @@ is clear or true: that part is yours (see [What the check can't see](#what-the-c
 
 ## Why there are rules
 
-The app has about 4,500 texts in ten languages, written by many hands. Before there were rules, the same thing was called
+The app has about 6,000 texts in ten languages, written by many hands. Before there were rules, the same thing was called
 `Add folder`, `Add Folder` and `add folder`, and a chat was sometimes a "conversation". People notice that. It looks
 unfinished, and they start to wonder whether two words mean two different things. With these rules, every text looks as if
 one person wrote it.
@@ -88,6 +88,10 @@ MCP servers, and `Tl(…)` for lowercase states and types).
 **What has to be typed stays as it is typed**: `codegraph index`, `/note`, `gh`, `npm`, `winget`, `.mcp.json`, `models.dev`,
 `ntfy`, `ctx`, `@comedy-agent`. With a capital it wouldn't work.
 
+**A key is called what stands on it in that country.** A German keyboard says `Strg`, `Umschalt` and `Entf`, a French one `Maj`,
+`Entrée` and `Échap`. In the other languages Ctrl, Shift and Enter stay as they are. `keyCaps` in `public/keys.js` draws the
+keys, and a text that names one uses the same word.
+
 **Another program's button is written the way that program writes it**: Obsidian's "Create new vault". The person looks for
 exactly those letters.
 
@@ -126,15 +130,29 @@ Two words for one thing make people think there are two things. So there is one:
 | ’ “ ” | ' " (only in code and commands) |
 | … | ... |
 | OK | Okay, Ok |
+| this PC | this computer, this machine |
+| crash (it stopped) | error, failure (something didn't work, and it goes on) |
 
 Before you pick a word, look how the app already says it: search `en.txt` for it. Each language has one word for "chat" too:
 `chat` (es), `Chat` (de), `obrolan` (id), `discussion` (fr), `conversa` (pt), `чат` (ru), `チャット` (ja), `채팅` (ko), `聊天` (zh-CN).
+And one for "crash", another than the one for "error": `fallo` (es), `Absturz` (de), `crash` (id), `plantage` (fr), `travamento` (pt),
+`сбой` (ru), `クラッシュ` (ja), `비정상 종료` (ko), `崩溃` (zh-CN).
+
+- **One thing has one name wherever you meet it**: in the menu, in its window, in the shortcut list and in the guide. The shortcut
+  list said `Undo File Changes (rewind)` for what the menu calls `Rewind…`.
+- **Names and lines that stand in a row are made the same way.** One that is built differently looks as if it meant something else:
+  `Every tool you have, and loading one` among lines that begin small, or a check called `obsidian git gh` beside `obsidian gh`.
+  Counts outside the app too: the checks on GitHub, a pull request's title, a branch.
+- **Every language has such a list of its own**: Spanish says `agregar`, never `añadir`; German `Werkzeug`, never `Tool`. It is
+  `ONE_WORD` in `style.mjs`. You find a second word for something: make it one, and add it there.
 
 ## 7. Short times and sizes
 
 - **No space** between a number and a short time, in every language: `1mo`, `1mgg`, `5mnt`, `1.2s`, `840ms`, `3m 5s`, `3日`.
   The two are read as one, and they stand in narrow places.
-- Sizes keep their space: `10 MB`.
+- Japanese and Chinese have one word for "second", so the English decides: `{0}s` is `{0}秒`, and `{0} seconds` is
+  `{0} 秒`, like every other word there that stands next to a number.
+- Sizes keep their space, in every language: `10 MB`, `약 60 MB`.
 - In the code: `shortTime` and `spanText` in `public/i18n.js`. Don't build one by hand.
 
 ## 8. Say only what is true
@@ -147,6 +165,10 @@ One false notice, and people stop believing the right ones.
 - **The app can't know: it doesn't claim it.** A browser doesn't tell a page whether a download was kept, so the page is quiet
   and the browser shows the download itself.
 - **`Not Installed` only after looking everywhere it could be.**
+- **More than one reason is possible: name them all**, not the likeliest one. The crash log says `it ended without closing … A hard
+  crash, or it was stopped from outside (Task Manager, an update), or the PC went off`.
+- **"Nothing there" is an answer too.** A button that finds nothing says so, and what that means: `Comedy Harness hasn’t crashed so
+  far, so there is no crash log yet.` An empty folder, or nothing at all, looks like a bug.
 
 In the code: `saveFile` (`public/savefile.js`) says what became of a file. Show the notice from its answer.
 
@@ -159,6 +181,7 @@ In the code: `saveFile` (`public/savefile.js`) says what became of a file. Show 
 - **Buttons stand on one line.** When they don't fit, use fewer words or fewer buttons: keep the two or three that are used
   most and put the rest under **More**, as in Memory. French needs about a third more room than English, Spanish a quarter,
   German a fifth: look at them too.
+- **Two facts in one line stand apart with " · "**: `Ollama · On This PC`. No dash, and no bracket glued on in the code.
 - **Short sentences, common words.** Many people read the app in their second language.
 
 ## 10. The other nine languages
@@ -168,6 +191,22 @@ In the code: `saveFile` (`public/savefile.js`) says what became of a file. Show 
   full stop goes where the English has one.
 - **Translate what it means, not word by word.** It should sound as if it had been written in that language.
 - **Use the word that language's file already uses.** Find the English word in `en.txt`, then the same number in the other file.
+- **No English word stays behind**, also not in brackets: "Dateiänderungen Rückgängig Machen (rewind)" was half a translation. Only
+  names and what has to be typed stay English.
+- **Every language is written with its own signs.** English ones in a German sentence look like a mistake:
+
+  | Language | A name in quotes | And |
+  |---|---|---|
+  | German | „Name“ | |
+  | French | « Nom » | a space before : ; ! ? |
+  | Russian | «Имя» | |
+  | Japanese | 「名前」 | （ ） ： 、 。 |
+  | Chinese | “名称” | （ ） ： ， 。 |
+  | Korean | “이름” | no space before a bracket: `모델(무료)` |
+  | the others | “Name” | |
+
+- **Japanese and Chinese keep a space between their own letters and Latin ones**: `この PC で`, `GitHub に接続`, `这台 PC 上`.
+
 - **One for 1, one for more.** `Exported 1 chat` and `Exported {0} chats` are two texts: "{0} chat(s)" is wrong in most languages.
 - **Speak to the person one way, everywhere:**
 
@@ -200,6 +239,22 @@ Two things only the terminal has:
 checks them; `scripts/checks/terminal-text.test.mjs` runs it. Text only the models read (tool descriptions, prompts, tool
 results) is never given to those, so it is left alone.
 
+## 12. Texts that come out of the code
+
+- **A reason inside a sentence is translated too.** `Couldn’t import: {0:t}` in `en.txt` says that what comes in at `{0}` is a text of
+  the app. In the code the key is written without `:t`. Without it, the end of the sentence stays English.
+- **Write each case as a whole sentence**, never one with a choice or an ending built into it. `{0} file(s)` is wrong in every
+  language, and what follows "to" needs another order of words in Japanese. For one and more there is `many` in `public/i18n.js`.
+- **What the AI is doing and the state of a thing are two words in most languages.** "Running" over a command is `Führt Aus`, a
+  running server is `läuft`. A state goes through `tl('running')` or `tl('waiting')`.
+- **What the server answers is read by a person too**, in the corner of the window. An answer for a person begins with a capital and
+  is in `en.txt`: `A commit needs a message.` One for a program begins small: `bad id` (`scripts/checks/server-words.test.mjs`).
+- **A new tool needs two texts for people**: its line in `public/toolabout.js` (what it does, in the Tools window) and its words in
+  `public/toolwords.js` (what the card asks you to allow). What the models read about it is a third one
+  (`scripts/checks/tool-texts.test.mjs`).
+- **The page translates by itself what it shows, but not in parts marked `notranslate`** (a chat, code, a name). A tooltip there goes
+  through `T('…')` in the code. And never translate twice: what `T` gives back is not looked up again.
+
 ## Adding a text
 
 1. Decide what it is (rule 1) and write it.
@@ -213,13 +268,15 @@ results) is never given to those, so it is left alone.
 
 `public/textcase.js` writes Title Case in every language; the app and the check use the same function. Text only the AI models
 read (prompts, tool descriptions, tool results) has no rules here. The guides in `docs/` and the README write a button's name
-as on the button; their own headings use sentence case.
+as on the button, in every language: the German guide says what the German button says. Their own headings use sentence case.
 
 ## What the check finds
 
 A label without its capitals, a sentence with a capital on most of its words, a full stop too many, a straight apostrophe, "could
-not", "grey", "conversation", a space in a short time, a name with wrong letters, a page or a button that is called something else
-where you click it, and a text that speaks to the reader another way than the rest.
+not", "grey", "conversation", a space in a short time or none in a size, a name with wrong letters, a page or a button that is
+called something else where you click it, a text that speaks to the reader another way than the rest, another language's signs,
+a second word for one thing, a word in capitals that shouts, a word in brackets that is English everywhere, a `{0}` that is
+glued to the word beside it, and in Japanese and Chinese a Latin word without its space.
 
 ## What the check can't see
 

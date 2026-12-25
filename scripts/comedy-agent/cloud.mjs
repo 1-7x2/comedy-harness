@@ -48,16 +48,16 @@ export function providerError(conn, err, key = '') {
   const why = cleanProviderText(detailOf(err), key);
   const said = why ? ` It said: ${why}` : '';
   let text;
-  if (s === 401 || s === 403) text = `${name} refused the API key (HTTP ${s}). Save it again in the Comedy Agent app under Settings, API keys.${said}`;
+  if (s === 401 || s === 403) text = `${name} refused the API key (HTTP ${s}). Save it again in the Comedy Agent app (Settings → API Keys).${said}`;
   else if (s === 402 || outOfCredit(err)) text = `${name} says there is no credit left for this key (HTTP ${s}).${said}`;
-  else if (s === 404) text = `${name} doesn't have this model, or this key can't use it (HTTP 404).${said}`;
+  else if (s === 404) text = `${name} doesn’t have this model, or this key can’t use it (HTTP 404).${said}`;
   else if (s === 429) text = `${name} is limiting how many requests this key may send (HTTP 429).${said}`;
   else if (s) text = `${name} answered with an error (HTTP ${s}).${said}`;
   else {
     const code = err?.cause?.code || err?.code || '';
-    if (redirected(err)) text = `${name}'s address sends requests somewhere else, and Comedy Agent doesn't take a key along. Save the key again with the right address.`;
+    if (redirected(err)) text = `${name}’s address sends requests somewhere else, and Comedy Agent doesn’t take a key along. Save the key again with the right address.`;
     else if (why.startsWith(name)) text = why;
-    else text = /fetch failed|network|socket|terminated/i.test(String(err?.message)) || code ? `${name} can't be reached${code ? ` (${code})` : ''}.` : `${name}: ${why || 'the request failed'}`;
+    else text = /fetch failed|network|socket|terminated/i.test(String(err?.message)) || code ? `${name} can't be reached${code ? ` (${code})` : ''}.` : why ? `${name}: ${why}` : `${name} can't be reached.`;
   }
   return Object.assign(new Error(text), { status: s, provider: conn.id });
 }
@@ -145,7 +145,7 @@ export async function listCloudModels({ env = process.env, configPath = '', fetc
     if (!refresh && had && Date.now() - had.at < (had.error ? 60000 : 600000)) return { ...conn, models: had.models, error: had.error };
     let models; let error = '';
     try { models = await fetchProviderModels(conn, await readKey(file, conn.id), { fetchImpl, timeoutMs }); } catch (err) {
-      error = err?.status || !/decrypt|encrypt|saved by/i.test(String(err?.message)) ? providerError(conn, err).message : `The saved key can't be opened (${err.message}). Save it again.`;
+      error = err?.status || !/decrypt|encrypt|saved by/i.test(String(err?.message)) ? providerError(conn, err).message : `The saved key can’t be opened (${err.message}). Save it again.`;
       const known = (await providerCatalog()).find((p) => p.id === conn.id);
       models = (known?.models || []).map((m) => modelRow(conn, { ...m, echo: m.echo || known.echo }));
     }
@@ -224,8 +224,8 @@ export async function cloudModelForRole(conf, role, { env = process.env } = {}) 
   if (!parts) return { model, error: `"${model}" isn't a model: it has to look like cloud/openrouter/some-model.` };
   const file = keysPath({ env });
   const conn = getConnection(file, parts.provider);
-  if (!conn) return { model, error: `There is no API key for ${parts.provider} on this PC, so ${model} can't run. Save one in the Comedy Agent app under Settings, API keys.` };
-  try { await readKey(file, conn.id); } catch (e) { return { model, error: `The API key for ${conn.name} can't be opened (${e.message}), so ${model} can't run. Save it again in the Comedy Agent app.` }; }
+  if (!conn) return { model, error: `There is no API key for ${parts.provider} on this PC, so ${model} can’t run. Save one in the Comedy Agent app (Settings → API Keys).` };
+  try { await readKey(file, conn.id); } catch (e) { return { model, error: `The API key for ${conn.name} can’t be opened (${e.message}), so ${model} can’t run. Save it again in the Comedy Agent app (Settings → API Keys).` }; }
   const info = conf.cloudModels?.[model] || {};
   return {
     model,

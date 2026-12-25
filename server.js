@@ -62,6 +62,7 @@ import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // wha
 import { observe, observedInfo, createdHere, markCreated, freshness, unseen, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
 import { toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
 import { answered } from './lib/ask.js';
+import { crashDumps, logLine as writeLog, redactKeys, watchCrashes } from './lib/crashlog.js';
 import { unifiedDiff } from './lib/diff.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
 import { createEngineKeeper } from './lib/enginestop.js';
@@ -97,7 +98,7 @@ import { createUserBrowser, setupBridge, bridgeInfo, writeBridgePort } from './l
 import { revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { isRemote, parseRemote, remoteInside, remoteTools, REMOTE_TOOLS, sshRun, createAskpass, toRemoteUrl, defaultSshPool } from './lib/remote.js';
-import { isWsl, parseWsl, toWslUrl, wslRun, wslTools, wslInside, WSL_TOOLS } from './lib/wsl.js';
+import { isWsl, parseWsl, toWslUrl, wslRun, wslTools, wslInside, WSL_TOOLS, parseWslList, decodeWslOutput } from './lib/wsl.js';
 import { isDocker, parseDocker, toDockerUrl, dockerRun, dockerTools, dockerInside, DOCKER_TOOLS, safeContainerEnv } from './lib/docker.js';
 import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmentProcessEnv, runSetupScript, findEnvironmentForWorkspace } from './lib/environments.js';
 import { createPrWatcher } from './lib/prwatch.js';
@@ -493,7 +494,6 @@ function loadSettings() {
   }
   // 2026-12-23: and learning from chats, with the three kinds of memory.
   if (saved && Number(saved.newDefaultsOn || 0) < 2) { if (s.autoMemory === false) s.autoMemory = true; changed = true; }
-  s.newDefaultsOn = 2;
   // One list of memories became three kinds: what the user had typed is Saved Info now, word for word. A folder's own
   // become its project's notes once the server runs (moveProjectMemories). A copy of the list as it was stays.
   if (saved && !saved.memoryKinds) {
@@ -502,6 +502,12 @@ function loadSettings() {
     const parts = splitMemories(list, s.savedInfo); s.savedInfo = parts.savedInfo; s.memories = parts.memories; changed = true;
   } else s.savedInfo = normalizeSaved(s.savedInfo);
   s.memoryKinds = 1;
+  // 2026-12-24: and Always Include, for what was learned before it started on. One the user turned off stays off.
+  if (saved && Number(saved.newDefaultsOn || 0) < 3) {
+    s.memories = (Array.isArray(s.memories) ? s.memories : []).map((m) => (m && typeof m === 'object' && m.core === undefined && !m.project ? { ...m, core: true } : m));
+    changed = true;
+  }
+  s.newDefaultsOn = 3;
   // Suggest projects once (first run, or an install from before projects existed). After that an empty list is
   // the user's choice: removing every project must not bring them all back on the next launch.
   if (!s.projectsSeeded && (!Array.isArray(saved?.projects) || saved.projects.length === 0)) {
@@ -831,22 +837,11 @@ async function codeTool(name, args, ws, ctx) {
   return text;
 }
 // ---- the crash log and the support bundle
-// What went wrong goes to DATA/logs (crash.log: the process' own failures; errors.log: requests that failed), with
-// anything that looks like a key taken out. Kept to the last 512 KB each.
+// What went wrong goes to DATA/logs (lib/crashlog.js), with anything that looks like a key taken out. crash.log: what stopped
+// the app; errors.log: requests that failed. Kept to the last 512 KB each.
 const LOG_DIR = path.join(DATA, 'logs');
-const KEYISH = /\b(sk-[A-Za-z0-9_-]{8,}|sk-ant-[\w-]{8,}|ghp_[A-Za-z0-9]{20,}|github_pat_[\w]{20,}|xox[abprs]-[\w-]{8,}|AIza[\w-]{20,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|(?:api[_-]?key|token|secret|password|authorization)["'=:\s]+[^\s"',;]{6,})/gi;
-const redactKeys = (t) => String(t ?? '').replace(KEYISH, (m) => (/^(api|token|secret|password|authorization)/i.test(m) ? `${m.split(/["'=:\s]+/)[0]}=[removed]` : '[removed]'));
-function logLine(file, text) {
-  try {
-    fs.mkdirSync(LOG_DIR, { recursive: true });
-    const f = path.join(LOG_DIR, file);
-    fs.appendFileSync(f, `${new Date().toISOString()} ${redactKeys(text)}\n\n`);
-    const st = fs.statSync(f);
-    if (st.size > 1024 * 1024) { const b = fs.readFileSync(f); fs.writeFileSync(f, b.subarray(b.length - 512 * 1024)); }
-  } catch { /* the log is a convenience */ }
-}
-// Watching only: Node's own handling of an uncaught error (and Electron's) stays as it was.
-process.on('uncaughtExceptionMonitor', (e, origin) => logLine('crash.log', `${origin}: ${e?.stack || e}`));
+const logLine = (file, text) => writeLog(LOG_DIR, file, text);
+watchCrashes({ dir: LOG_DIR, part: process.env.COMEDY_EMBEDDED ? 'desktop app' : 'browser version', version: APP_VERSION });
 // Every download and unpack (lib/downloads.js) gets a line in logs/downloads.log, and one that never finished (the app
 // closed or froze while it ran) shows on the download bar the next time. stalls.log: each time the event loop was held
 // for more than 2 s (a frozen window, since this runs in the desktop app's main process), with what was downloading.
@@ -873,7 +868,7 @@ async function supportBundle() {
     permissions: { preset: pub.permissionPreset, rules: (settings.permissions?.rules || []).length, policy: managedPolicy().file ? 'yes' : 'no' },
     mcp, plugins: pluginReg.list().map((p) => ({ name: p.name, version: p.version, enabled: p.enabled !== false, kind: p.kind })),
     automations: (settings.automations || []).map((a) => ({ name: a.name, enabled: a.enabled !== false, every: a.every || a.cron || a.time || '', last: a.lastResult?.ok === false ? 'failed' : a.lastResult ? 'ok' : '' })),
-    crashDumps: (() => { try { return fs.readdirSync(process.env.COMEDY_CRASH_DUMPS || path.join(LOG_DIR, 'none')).slice(-20); } catch { return []; } })(),
+    crashDumps: crashDumps(process.env.COMEDY_CRASH_DUMPS).slice(-20).map((d) => `${path.basename(d.file)} (${d.at.toISOString()})`),
   };
   // Settings with the personal parts left out: memories, instructions, names, folders, MCP command lines.
   const { memories, savedInfo, instructions, userName, projects, keys, searchKeyHints, customizations, skills, automations, ...rest } = pub;
@@ -1210,16 +1205,17 @@ function gitBash() {
   gitBashPath = tries.find((f) => fs.existsSync(f)) || '';
   return gitBashPath;
 }
-let wslState;
+let wslName; // the Linux a "wsl" command runs in: the default one, or the first when the default is Docker's own ('': none)
 function wslReady() {
-  if (wslState !== undefined) return wslState;
-  try { const r = execFileSync('wsl.exe', ['-l', '-q'], { windowsHide: true, timeout: 8000 }).toString('utf16le').replace(/\0/g, '').trim(); wslState = !!r && !/not installed/i.test(r); } catch { wslState = false; }
-  return wslState;
+  if (wslName === undefined) {
+    try { const found = parseWslList(decodeWslOutput(execFileSync('wsl.exe', ['-l', '-v'], { windowsHide: true, timeout: 8000 }))); wslName = (found.find((d) => d.isDefault) || found[0])?.name || ''; } catch { wslName = ''; }
+  }
+  return !!wslName;
 }
 function shellFor(sh, command, cwd) {
   if (sh === 'cmd') { if (process.platform !== 'win32') throw new Error('cmd is only on Windows.'); return { cmd: 'cmd.exe', args: ['/d', '/s', '/c', command], label: 'cmd' }; }
   if (sh === 'bash') { const b = gitBash(); if (!b) throw new Error('Git Bash is not installed on this computer (it comes with Git for Windows). Use the default shell (PowerShell).'); return { cmd: b, args: ['-lc', command], label: 'Git Bash' }; }
-  if (sh === 'wsl') { if (!wslReady()) throw new Error('WSL (Windows Subsystem for Linux) is not installed on this computer, so there is no Linux shell. Use the default shell, or ask the user to install WSL (wsl --install, a download).'); return { cmd: 'wsl.exe', args: ['--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' }; }
+  if (sh === 'wsl') { if (!wslReady()) throw new Error('WSL (Windows Subsystem for Linux) is not installed on this computer, so there is no Linux shell. Use the default shell, or ask the user to install WSL (wsl --install, a download).'); return { cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' }; }
   if (sh === 'powershell') return { cmd: 'pwsh', args: ['-NoProfile', '-Command', command], label: 'PowerShell' };
   return null;
 }
@@ -1453,7 +1449,7 @@ const {
   addMemoryItem, applyTidy, deleteMemoryItem, exportMemoriesPayload, importMemoriesText, listMemories, tidyMemories,
 } = createMemories({ getSettings: () => settings, newId, saveSettings, serverLlm });
 // Learning from the chats in the background, and all three kinds of memory in one place: lib/learnmemory.js, lib/memorycenter.js
-const chatLearner = createChatLearner({ dataDir: DATA, getSettings: () => settings, saveSettings, keeper: memoryKeeper, history: memoryHistory, allChats: () => allSessions(), pathOf: pathTo, complete: (model, messages) => serverLlm(model, messages, { timeout: 180000 }) /* (no JSON mode: that allows one object only, and this asks for a list) */, canRun: () => canRunBackgroundLlm(), newId });
+const chatLearner = createChatLearner({ dataDir: DATA, getSettings: () => settings, saveSettings, keeper: memoryKeeper, history: memoryHistory, allChats: () => allSessions(), pathOf: pathTo, complete: (model, messages) => serverLlm(model, messages, { timeout: 180000 }) /* (no JSON mode: that allows one object only, and this asks for a list) */, canRun: () => canRunBackgroundLlm(), newId, always: true });
 const memoryCenter = createMemoryCenter({ getSettings: () => settings, saveSettings, newId, keeper: memoryKeeper, history: memoryHistory, project: projectMemory, learner: chatLearner, addMemoryItem, exportMemoriesPayload, importMemoriesText });
 // (once, after the update that made three kinds of the one list)
 async function moveProjectMemories() {
@@ -1599,7 +1595,7 @@ function discoverCustomizations(workspace) {
   for (const k of mdSkills) {
     const o = overrides[k.name];
     if (!o || typeof o !== 'object') continue;
-    if (typeof o.description === 'string' && o.description.trim()) k.description = o.description.trim();
+    if (typeof o.description === 'string' && o.description.trim() && o.description.trim() !== k.description) { k.description = o.description.trim(); k.described = true; } // (your own words: the lists show them)
     if (typeof o.autoinvoke === 'boolean') k.autoinvoke = o.autoinvoke;
     if (typeof o.model === 'string') k.model = o.model.trim();
     if (['off', 'on', 'low', 'medium', 'high'].includes(o.effort)) k.effort = o.effort;
@@ -1682,7 +1678,7 @@ function waitOAuthCallback(key, signal, timeoutMs = Number(process.env.COMEDY_OA
     oauthWaiters.set(key, set);
     const w = {};
     const finish = (fn, v) => { set.delete(w); if (!set.size) oauthWaiters.delete(key); clearTimeout(timer); signal?.removeEventListener('abort', onAbort); fn(v); };
-    const timer = setTimeout(() => finish(reject, Object.assign(new Error('The sign-in did not finish in time.'), { timedOut: true })), timeoutMs);
+    const timer = setTimeout(() => finish(reject, Object.assign(new Error('The sign-in didn’t finish in time.'), { timedOut: true })), timeoutMs);
     const onAbort = () => finish(reject, Object.assign(new Error('The sign-in was stopped.'), { name: 'AbortError' }));
     w.resolve = () => finish(resolve);
     w.reject = (e) => finish(reject, e);
@@ -1848,6 +1844,7 @@ const webhooks = createWebhookServer({
   getSecret: (id) => settings.searchKeys?.[`webhook:${id}`] || '',
   onRunAutomation: (id) => runAutomationNow(id),
   onRunCli: ({ prompt, workspace, model, permission, title }) => startBg({
+    say: serverT,
     data: DATA,
     cli: path.join(ROOT, 'cli.js'),
     prompt,
@@ -1963,7 +1960,8 @@ const memoryDream = createMemoryConsolidator({
     const out = [];
     for (const c of chats) {
       for (const msg of pathTo(c)) {
-        if (msg?.role === 'user' && typeof msg.content === 'string' && msg.content.trim()) out.push(msg.content.trim().slice(0, 240));
+        const own = msg?.role === 'user' ? String(msg.memText ?? msg.content ?? '').trim() : ''; // (your words, not the instructions a command stands for)
+        if (own) out.push(own.slice(0, 240));
       }
     }
     return out.slice(-20);
@@ -3001,14 +2999,14 @@ const tools = {
         if (e.needsAuth) { const r = await mcpOAuthConnect(name, ws, ctx, e); if (r) return r; } // sign-in opens the user's browser
         const person = needsPerson(e.message);
         if (!person) { cust.mcpServers = cust.mcpServers.filter((x) => x.name !== name); await saveSettings(); } // a typo is not kept
-        throw new Error(`"${name}" did not start: ${e.message}${person ? `\n${person} The server is saved in Customizations → MCP; once that is done, run manage_mcp with action connect.` : '\nNothing was saved. Check the command (the server\'s own README says how to start it) and try again.'}`);
+        throw new Error(`"${name}" did not start: ${e.message}${person ? `\n${person} The server is saved in Customizations → MCP & Local Models; once that is done, run manage_mcp with action connect.` : '\nNothing was saved. Check the command (the server\'s own README says how to start it) and try again.'}`);
       }
     }
     if (action === 'connect' || action === 'reload' || action === 'restart') {
       const st = known;
       if (!st) throw new Error(`No MCP server named "${name}". ${mcpListText(ws)}`);
       if (!st.trusted) { cust.mcpTrusted = [...new Set([...(cust.mcpTrusted || []), st.key])]; await saveSettings(); } // the user's OK for this call allows it
-      if (st.disabled) throw new Error(`"${st.name}" is turned off in Customizations → MCP. Ask the user to turn it on.`);
+      if (st.disabled) throw new Error(`"${st.name}" is turned off in Customizations → MCP & Local Models. Ask the user to turn it on.`);
       try { return mcpConnectedText(await mcpConnect(settings, ws, st.name), ws); }
       catch (e) {
         if (e.needsAuth) { const r = await mcpOAuthConnect(st.name, ws, ctx, e); if (r) return r; }
@@ -3489,6 +3487,7 @@ const providerOAuth = createProviderOAuth({
   },
   configStore: { get: (id) => settings.providerOAuth?.[id] || null, list: () => settings.providerOAuth || {} },
   redirectUri: () => `http://127.0.0.1:${server.address()?.port || PORT}/oauth/provider-callback`,
+  nameOf: (id) => PROVIDER_MAP[id]?.name || id,
 });
 // cloud providers: where a call goes, sign-in, their models: lib/providercalls.js
 const {
@@ -3693,7 +3692,7 @@ async function handleApi(req, res, url) {
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
-  handleGitRoutes ||= createGitRoutes({ send, readBody, resolveIn, getSettings: () => settings, github, serverLlm, installGhCli, prWatcher });
+  handleGitRoutes ||= createGitRoutes({ send, readBody, resolveIn, getSettings: () => settings, github, serverLlm, installGhCli, prWatcher, codeHost });
   if (await handleGitRoutes(req, res, url) !== false) return; // Git, GitHub and PR watcher routes (lib/routes/git.js)
   handleEnvironmentRoutes ||= createEnvironmentRoutes({ send, readBody, getSettings: () => settings, saveSettings, previewMgr });
   if (await handleEnvironmentRoutes(req, res, url) !== false) return; // Environments and preview dev-server routes (lib/routes/environments.js)
@@ -3726,7 +3725,7 @@ async function handleApi(req, res, url) {
     agentsFor, APP_LAUNCH, automationsView, backgroundTasks, browserInteract, browserView, cleanTurn, cliEnv,
     commandPolicy, computerUse, dataDir: DATA, getBrowserState, getComputerP: () => computerP, getPORT: () => PORT,
     getSettings: () => settings, isDownloadCommand, lastModelRef, PERMISSION_PRESETS, readBody, resolveIn, ROOT,
-    runAutomationNow, runManageTask, running, sanitizeTask, saveSettings, send, sleeper, sshAskpass, syncWakeTask,
+    runAutomationNow, runManageTask, running, sanitizeTask, saveSettings, send, serverT, sleeper, sshAskpass, syncWakeTask,
     taskOf, taskRow, tasksFor, tasksOf, terminals, userBrowser,
   });
   if (await handleRunningRoutes(req, res, url) !== false) return; // what runs beside a chat: tasks, timers, terminals, browsers, helpers, automations (lib/routes/running.js)
@@ -3737,7 +3736,7 @@ async function handleApi(req, res, url) {
     supportBundle, trustStore, updateAll, updatePlan,
   });
   if (await handleUpkeepRoutes(req, res, url) !== false) return; // updates, downloads, IDEs, trust, the sandbox, code tools (lib/routes/upkeep.js)
-  handleProjectRoutes ||= createProjectRoutes({ codeHost, editorTargets, getSettings: () => settings, openIde, readBody, resolveIn, saveSettings, send });
+  handleProjectRoutes ||= createProjectRoutes({ editorTargets, getSettings: () => settings, openIde, readBody, resolveIn, saveSettings, send });
   if (await handleProjectRoutes(req, res, url) !== false) return; // the project panel, editors, a chat's folder and branch (lib/routes/project.js)
 
   if (p === '/api/info' && m === 'GET') {
@@ -3880,7 +3879,7 @@ async function handleApi(req, res, url) {
     const wslUrl = body.wsl && body.distro ? toWslUrl(body.distro, body.path || '~') : isWsl(body.path) ? String(body.path).trim() : '';
     const dockerUrl = body.docker && body.container ? toDockerUrl({ scheme: body.devcontainer ? 'devcontainer' : 'docker', container: body.container, workspaceFolder: body.workspaceFolder || body.path || '/workspace' }) : isDocker(body.path) && parseDocker(body.path) ? String(body.path).trim() : '';
     const dir = sshUrl || wslUrl || dockerUrl || (body.path ? path.resolve(body.path.startsWith('~') ? path.join(os.homedir(), body.path.slice(1)) : body.path) : '');
-    if (!dir || (!sshUrl && !wslUrl && !dockerUrl && !fs.existsSync(dir))) return send(res, 400, { error: 'Project folder does not exist on disk.' });
+    if (!dir || (!sshUrl && !wslUrl && !dockerUrl && !fs.existsSync(dir))) return send(res, 400, { error: 'The project’s folder isn’t there anymore.' });
     const existing = (settings.projects || []).find((x) => normalizePathKey(x.path) === normalizePathKey(dir));
     if (existing) {
       if (body.name) existing.name = body.name.trim();
@@ -3918,7 +3917,7 @@ async function handleApi(req, res, url) {
   if (pm) {
     const pid = decodeURIComponent(pm[1]);
     const idx = (settings.projects || []).findIndex((x) => x.id === pid);
-    if (idx < 0) return send(res, 404, { error: 'Project not found' });
+    if (idx < 0) return send(res, 404, { error: 'That project isn’t there anymore.' });
     if (m === 'PUT') {
       const patch = await readBody(req);
       const cur = settings.projects[idx];
@@ -4224,7 +4223,7 @@ export const { previewUrlFor } = previewSitesParts;
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || HOST}`);
   try {
-    if (!trusted(req)) return send(res, 403, { error: 'Requests from other sites are not allowed.' });
+    if (!trusted(req)) return send(res, 403, { error: 'requests from other sites are not allowed' });
     // The page's own files. They don't wait for the saved keys (most of a second on Windows), so the page loads meanwhile;
     // everything else does. A new address of another kind has to be added here.
     if (!/^\/(?:api|oauth|mods|web-image)\//.test(url.pathname)) return await serveStatic(req, res, url);
@@ -4250,7 +4249,7 @@ const server = http.createServer(async (req, res) => {
         await providerOAuth.completePkce(state, url.searchParams.get('code') || ''); ok = true;
       } catch (e) { detail = e.message; }
       if (provider) finishSignIn(provider, ok ? null : new Error(detail)); // an unknown state (a page any site can open) ends nothing
-      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed In')) : escHtml(serverT('Couldn’t sign in'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness.')) : escHtml(detail)}</p></div></body>`;
+      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed In')) : escHtml(serverT('Couldn’t sign in'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness.')) : escHtml(serverT(detail))}</p></div></body>`;
       res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
       return res.end(body);
     }
@@ -4265,7 +4264,7 @@ const server = http.createServer(async (req, res) => {
         // Only the server the state belongs to: an unknown or stale state (a page any site can open) ends nothing.
         for (const w of (pendingKey && oauthWaiters.get(pendingKey)) || []) w.reject(new Error(detail));
       }
-      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed In')) : escHtml(serverT('Couldn’t sign in'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness: the server connects with your sign-in now.')) : escHtml(detail)}</p></div></body>`;
+      const body = `<!doctype html><meta charset="utf-8"><title>Comedy Harness</title><body style="font:16px system-ui;background:#141414;color:#e2e2e2;display:grid;place-items:center;height:90vh"><div style="max-width:520px;text-align:center"><h2>${ok ? escHtml(serverT('Signed In')) : escHtml(serverT('Couldn’t sign in'))}</h2><p>${ok ? escHtml(serverT('You can close this tab and go back to Comedy Harness: the server connects with your sign-in now.')) : escHtml(serverT(detail))}</p></div></body>`;
       res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
       return res.end(body);
     }
@@ -4536,8 +4535,8 @@ function automationArgs(a, ws) {
 const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
 async function runAutomationNow(id, { wait = false } = {}) {
   const a = (settings.automations || []).find((x) => x.id === id);
-  if (!a) return { ok: false, error: 'There is no such automation.' };
-  if (autoRuns.has(id)) return { ok: false, error: 'It is running already.' };
+  if (!a) return { ok: false, error: 'That automation isn’t there anymore.' };
+  if (autoRuns.has(id)) return { ok: false, error: 'This automation is running already.' };
   // Its own folder or none: a run whose folder was moved or deleted used to go on in the default or the home folder,
   // where its prompt ("clean up the old builds") means something else.
   const gone = automationFolderGone(a);
@@ -4605,9 +4604,12 @@ process.on('exit', () => { try { engineKeeper.leave(); } catch (e) { console.err
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)
 if (!EMBEDDED && process.env.COMEDY_NO_LISTEN !== '1') for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, () => process.exit(0));
 
+// Windows keeps blocks of ports for itself (Hyper-V, WSL and Docker take them when the PC starts), and a port in one answers
+// EACCES. The app starts on a free one then, like the desktop app does when another program has its port.
+let anyPort = false;
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') {
-    if (EMBEDDED) { server.listen(0, HOST); return; }
+  if (!anyPort && (e.code === 'EACCES' || (EMBEDDED && e.code === 'EADDRINUSE'))) { anyPort = true; server.listen(0, HOST); return; }
+  if (!EMBEDDED && e.code === 'EADDRINUSE') {
     console.log(`Comedy Harness is already running at http://${HOST}:${PORT}`);
     process.exit(0);
   }
@@ -4655,7 +4657,7 @@ function startWithKeys() {
   memoryDream.start(); chatLearner.start();
   retention.start();
   console.log(`\n  Comedy Harness ${APP_VERSION} is live at http://${HOST}:${PORT}`);
-  console.log(`     Conversations are stored in ${SESSIONS}`);
+  console.log(`     Your chats are stored in ${SESSIONS}`);
   if (!EMBEDDED) console.log('     Close this window to stop the show.\n');
   resolveReady(PORT);
 }

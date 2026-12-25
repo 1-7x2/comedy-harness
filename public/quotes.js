@@ -2,8 +2,9 @@
 // message box, and jumping back to where one came from.
 import { t as T } from '/i18n.js';
 import { MAX_QUOTES, cleanQuote, quoteLabel } from '/messagebox.js';
+import { ownText } from '/chattitle.js';
 
-export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast, userWords }) {
+export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast }) {
   // ---- quotes ("Ask About This", public/messagebox.js): select text in a message and press the button that comes up,
   // or press Quote under a message. The quote waits above the box as a chip, goes with your next message (shown above
   // it, like a reply: click it to see where it came from), and the AI reads it right before your words.
@@ -18,7 +19,7 @@ export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast, user
     const input = $('#input'); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   }
   // The plain text of a whole message, for Quote under it.
-  const messageQuoteText = (m) => (m.role === 'user' ? userWords(m) : String(m.content || '')).trim();
+  const messageQuoteText = (m) => (m.role === 'user' ? ownText(m) : String(m.content || '')).trim();
   // The button over a selection: only for text inside one message's words (your bubble or an answer's text).
   const selBtn = { el: null, q: null };
   function hideSelQuote() { selBtn.el?.remove(); selBtn.el = null; selBtn.q = null; }
@@ -57,7 +58,7 @@ export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast, user
   function goToQuote(msgId, i) {
     const m = state.current?.messages.find((x) => x.id === msgId); const q = m?.quotes?.[i]; if (!q) return;
     const el = q.msg && document.getElementById(`m-${q.msg}`);
-    if (!el) { toast(T('That message isn’t in this chat any more.')); return; }
+    if (!el) { toast(T('That message isn’t in this chat anymore.')); return; }
     follow.on = false;
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     const range = !q.whole && findTextRange(el.querySelector('.bubble, .md.body') || el, q.text);

@@ -13,7 +13,8 @@ export function prChecks(pr) {
   return { failed, pending, passed, overall: failed ? 'fail' : pending ? 'pending' : passed ? 'pass' : 'none' };
 }
 
-export function prEventText(type, n) {
+export function prEventText(type, n, names = []) {
+  if (type === 'checks_failed' && names.length) return T('PR #{0}: checks failed: {1}', n, names.join(', '));
   return type === 'checks_failed' ? T('PR #{0}: checks failed', n) : type === 'conflicts' ? T('PR #{0} has merge conflicts.', n) : T('PR #{0} has new review comments.', n);
 }
 
@@ -77,7 +78,7 @@ export function createPrWatch({ api, $, esc, ic, getState, normWs, toast, ensure
     pill.className = `pr-pill tone-${tone}${watched ? ' watched' : ''}`;
     pill.innerHTML = `${ic('git-pr')}<span class="pr-num notranslate">#${esc(pr.number)}</span><span class="pr-dot"></span>${watched ? `<span class="pr-watch">${ic(watch.autoFix ? 'zap' : 'eye')}</span>` : ''}`;
     const counts = c.pr?.checks?.length ? prCheckCounts(c.pr.checks) : null;
-    pill.title = `${T('Pull Request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${counts ? `: ${T('{0} passing', counts.passed)}, ${T('{0} failing', counts.failed)}, ${T('{0} pending', counts.pending)}` : ''}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
+    pill.title = `${T('Pull Request #{0}', pr.number)}${pr.title ? ` · ${pr.title}` : ''}\n${statusText}${counts ? ` · ${T('{0} passing', counts.passed)} · ${T('{0} failing', counts.failed)} · ${T('{0} pending', counts.pending)}` : ''}${watched ? `\n${watch.autoFix ? T('Watched: auto-fix is on') : T('Watched')}` : ''}`;
     pill.setAttribute('data-keep', 'title data-tip');
   }
 
@@ -149,7 +150,7 @@ export function createPrWatch({ api, $, esc, ic, getState, normWs, toast, ensure
     const n = ev.number || w?.number;
     if (['checks_failed', 'review_comments', 'conflicts'].includes(ev.type)) {
       const autoFix = ev.autoFix ?? w?.autoFix;
-      if (!autoFix) { toast(ev.message || prEventText(ev.type, n), ev.type !== 'review_comments'); return; }
+      if (!autoFix) { toast(prEventText(ev.type, n, ev.failedNames), ev.type !== 'review_comments'); return; }
       const s = await ensureLoaded(chatId);
       if (!s) return;
       sendPromptTo(s, prFixPrompt(ev, n));

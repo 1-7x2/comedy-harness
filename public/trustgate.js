@@ -1,5 +1,5 @@
 // Whether a folder’s own hooks and servers may run, asked once, moved out of public/app.js.
-import { t as T } from '/i18n.js';
+import { t as T, semicolon } from '/i18n.js';
 
 export function createTrustGate({
   api, closeModal, esc, isNoProject, loadMcpTools, openModal, state, toast, wsKey,
@@ -22,9 +22,9 @@ export function createTrustGate({
     const choice = await new Promise((resolve) => {
       openModal(`<h2>${esc(T('Trust this project folder?'))}</h2>
       <p class="sub notranslate" style="overflow-wrap:anywhere">${esc(s.workspace)}</p>
-      <p>${esc(T('This folder contains project settings that can run commands on this PC: {0}. Only trust folders you trust.', parts.join('; ')))}</p>
+      <p>${esc(T('This folder contains project settings that can run commands on this PC: {0}. Only trust folders you trust.', parts.join(semicolon())))}</p>
       <div class="help">${esc(T('Restricted (read-only): the AI can read the folder, but it can’t change files or run commands there, and none of the folder’s own settings start.'))}</div>
-      <div class="modal-actions"><button class="btn" data-t="restricted">${esc(T('Restricted (read-only)'))}</button><div class="spacer"></div><button class="btn" data-t="session">${esc(T('Trust for This Session'))}</button><button class="btn primary" data-t="trusted">${esc(T('Trust Permanently'))}</button></div>`, (el) => {
+      <div class="modal-actions"><button class="btn" data-t="restricted">${esc(T('Restricted (read-only)'))}</button><div class="spacer"></div><button class="btn" data-t="session">${esc(T('Trust Until the App Closes'))}</button><button class="btn primary" data-t="trusted">${esc(T('Trust Permanently'))}</button></div>`, (el) => {
         el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { closeModal(); resolve(b.dataset.t); });
       }, { onClose: () => resolve('') });
     });

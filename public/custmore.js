@@ -6,8 +6,9 @@
 // ctx: { api, esc, T, toast, confirmDialog, openModal, closeModal, back, workspace, sessionId, fmtDate }
 
 // ---------------------------------------------------------------- the Extensions tab
-import { many, tl as Tl } from './i18n.js';
-const SIDECAR_STATE = { running: 'Running', stopped: 'Stopped', backoff: 'Waiting to Restart', crashed: 'Crashed', starting: 'Starting' };
+import { many, tl as Tl, tr } from './i18n.js';
+const EXT_COUNTS = { tools: ['1 tool', '{0} tools'], commands: ['1 command', '{0} commands'], providers: ['1 provider', '{0} providers'], virtualModels: ['1 virtual model', '{0} virtual models'], hooks: ['1 hook', '{0} hooks'], compactors: ['1 way to compact', '{0} ways to compact'], panels: ['1 panel', '{0} panels'] };
+const SIDECAR_STATE = { stopped: 'Stopped', backoff: 'Waiting to Restart', crashed: 'Crashed', starting: 'Starting' };
 const FORGE_NAME = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea', forgejo: 'Forgejo' };
 
 export function extensionsTabHtml(ctx) {
@@ -34,7 +35,7 @@ export async function mountExtensionsTab(el, ctx) {
 
   const extCards = (ext.extensions || []).map((x) => {
     const needsOk = x.source === 'project' && !x.contentApproved;
-    const counts = Object.entries(x.counts || {}).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`).join(' · ');
+    const counts = Object.entries(x.counts || {}).filter(([, n]) => n).map(([k, n]) => (EXT_COUNTS[k] ? many(n, ...EXT_COUNTS[k]) : `${k}: ${n}`)).join(' · ');
     return `<div class="cust-card${needsOk ? ' needs-ok' : ''}">
       <div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span><input type="checkbox" class="switch" data-ext-toggle="${esc(x.name)}" ${x.enabled ? 'checked' : ''} title="${esc(T('Use This Extension'))}"></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl(x.source === 'project' ? 'this project' : x.source === 'plugin' ? 'from a plugin' : 'yours, every project'))}</span>${x.loaded ? `<span class="cust-badge">${esc(Tl('loaded'))}</span>` : ''}</div>
@@ -48,9 +49,9 @@ export async function mountExtensionsTab(el, ctx) {
   const panels = (ext.panels || []).map((p) => `<button class="aux-mini" data-ext-panel="${esc(p.id)}">${esc(p.title || p.id)}${p.badge ? ` <span class="cust-badge">${esc(String(p.badge))}</span>` : ''}</button>`).join('');
 
   const scCards = (sc.sidecars || []).map((s) => {
-    const state = SIDECAR_STATE[s.status] || s.status;
+    const state = s.status === 'running' ? Tl('running') : T(SIDECAR_STATE[s.status] || s.status); // (the word "Running" is what the AI is doing: "Running npm test")
     const crashed = s.status === 'crashed' && s.restarts ? many(s.restarts, 'Crashed after 1 restart', 'Crashed after {0} restarts') : '';
-    const info = [T(state), s.pid ? `pid ${s.pid}` : '', s.restarts && !crashed ? many(s.restarts, '1 restart', '{0} restarts') : ''].filter(Boolean).join(' · ');
+    const info = [state, s.pid ? `pid ${s.pid}` : '', s.restarts && !crashed ? many(s.restarts, '1 restart', '{0} restarts') : ''].filter(Boolean).join(' · ');
     const acts = !s.valid ? '' : !s.approved
       ? `<button class="aux-mini" data-sc="approve" data-key="${esc(s.key)}">${esc(T('Approve'))}</button>`
       : `${s.status === 'running' ? `<button class="aux-mini" data-sc="stop" data-name="${esc(s.name)}">${esc(T('Stop'))}</button><button class="aux-mini" data-sc="restart" data-name="${esc(s.name)}">${esc(T('Restart'))}</button>` : `<button class="aux-mini" data-sc="start" data-name="${esc(s.name)}">${esc(T('Start'))}</button>`}<button class="aux-mini" data-sc="logs" data-name="${esc(s.name)}">${esc(T('Logs'))}</button><button class="aux-mini danger" data-sc="revoke" data-key="${esc(s.key)}">${esc(T('Revoke'))}</button>`;
@@ -58,7 +59,7 @@ export async function mountExtensionsTab(el, ctx) {
       <div class="cust-card-head"><span class="notranslate">${esc(s.name)}</span><span class="cust-badge">${esc(info)}</span></div>
       ${s.description ? `<p class="notranslate">${esc(s.description)}</p>` : ''}
       <p class="mono notranslate" style="overflow-wrap:anywhere">${esc([s.command, ...(s.args || [])].join(' '))}</p>
-      ${!s.valid ? `<p class="ext-warn notranslate">${esc(s.error)}</p>` : !s.approved ? `<p class="ext-warn">${esc(T('Approve this sidecar? It runs a program on your PC.'))}</p>` : ''}
+      ${!s.valid ? `<p class="ext-warn notranslate">${esc(tr(s.error || ''))}</p>` : !s.approved ? `<p class="ext-warn">${esc(T('Approve this sidecar? It runs a program on your PC.'))}</p>` : ''}
       ${crashed || s.lastError ? `<p class="ext-warn notranslate">${esc([crashed, s.lastError].filter(Boolean).join(': '))}</p>` : ''}
       ${acts ? `<div class="aux-actions">${acts}</div>` : ''}
     </div>`;
@@ -85,7 +86,7 @@ export async function mountExtensionsTab(el, ctx) {
     </div></div>`;
 
   box.innerHTML = `${ext.error ? `<p class="ext-warn notranslate">${esc(ext.error)}</p>` : ''}
-    <h3 class="wh-h">${esc(T('Extensions'))}${typeof ext.generation === 'number' ? ` <span class="muted" style="font-weight:400">${esc(T('(gen {0})', ext.generation))}</span>` : ''}</h3>
+    <h3 class="wh-h">${esc(T('Extensions'))}</h3>
     ${panels ? `<div class="aux-actions" style="margin:0 0 8px">${panels}</div>` : ''}
     <div class="cust-grid">${extCards || `<div class="aux-empty">${esc(T('No extensions yet'))}</div>`}</div>
     <h3 class="wh-h">${esc(T('Sidecars'))}</h3>
@@ -145,7 +146,7 @@ export async function mountExtensionsTab(el, ctx) {
     const r = await post('/api/reload', { workspace: ws });
     reload.disabled = false;
     if (r.ok === false || r.error) toast(r.error || T('It didn’t work.'), true);
-    else toast(T('Reloaded (gen {0}): {1} extension(s), {2} tool(s), {3} command(s).', r.generation ?? '?', r.extensions?.extensions?.length || 0, r.extensions?.tools?.length || 0, r.extensions?.commands?.length || 0));
+    else { const x = r.extensions || {}; toast(T('Reloaded: {0}', [many(x.extensions?.length || 0, '1 extension', '{0} extensions'), many(x.tools?.length || 0, '1 tool', '{0} tools'), many(x.commands?.length || 0, '1 command', '{0} commands')].join(', '))); }
     rerender();
   };
 }

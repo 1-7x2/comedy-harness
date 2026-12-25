@@ -1,5 +1,5 @@
 // Plugins: get one, show what it holds and asks for, install it, and the marketplaces, moved out of public/app.js.
-import { many, t as T, tl as Tl } from '/i18n.js';
+import { many, t as T, tl as Tl, inBrackets } from '/i18n.js';
 
 export function createPluginsUi({
   $, api, confirmDialog, esc, loadMcpTools, loadSkillsFor, mods, openCustomizationsModal, openModal, state, toast,
@@ -15,7 +15,7 @@ export function createPluginsUi({
     const row = (label, items) => (items?.length ? `<li><b>${esc(label)}</b> <span class="mono notranslate">${esc(items.join(', '))}</span></li>` : '');
     const fields = Object.entries(pv.userConfig || {}).slice(0, 20);
     const runs = [...(x?.hooks || []), ...(x?.mcpServers || []), ...(pv.server ? [[pv.server.command, ...(pv.server.args || [])].join(' ')] : [])];
-    openModal(`<h2>${esc(r.installed ? T('Update {0}', pv.name) : T('Install {0}', pv.name))} <span class="muted notranslate" style="font-size:13px">${esc(pv.version || '')}${r.installed ? ` (${esc(T('now {0}', r.installed))})` : ''}</span></h2>
+    openModal(`<h2>${esc(r.installed ? T('Update {0}', pv.name) : T('Install {0}', pv.name))} <span class="muted notranslate" style="font-size:13px">${esc(pv.version || '')}${r.installed ? esc(inBrackets(T('now {0}', r.installed))) : ''}</span></h2>
     ${pv.description ? `<p class="sub notranslate">${esc(pv.description)}</p>` : ''}
     <ul style="font-size:13px;line-height:1.6;margin:8px 0 0 18px;padding:0">${pv.kind === 'mcpb' ? row(T('MCP Server:'), [[pv.server.command, ...(pv.server.args || [])].join(' ')]) : [row(T('Commands:'), x.commands), row(T('Skills:'), x.skills), row(T('Helper Agents:'), x.agents), row(T('Hooks (commands they run):'), x.hooks), row(T('MCP Servers:'), x.mcpServers), row(T('Mods:'), x.mods)].join('')}</ul>
     ${runs.length ? `<p class="muted" style="font-size:12px;margin-top:10px">${esc(T('Its hooks and MCP servers run commands on this PC whenever it is on. Install only what you trust.'))}</p>` : ''}
@@ -44,7 +44,7 @@ export function createPluginsUi({
     const k = await api('/api/plugins/source', { method: 'POST', body: JSON.stringify({ source }) }).catch(() => ({ download: true }));
     if (k.download && !(await confirmDialog(T('Download this marketplace?'), T('Getting {0} downloads its list of plugins (no plugin is installed yet).', source), T('Download')))) return;
     const r = await api('/api/plugins/market/add', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
-    toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)}: ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
+    toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)} · ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
   }
   async function browseMarketplace(name, ws) {
     const r = await api(`/api/plugins/market?name=${encodeURIComponent(name)}`).catch((e) => ({ error: e.message }));
