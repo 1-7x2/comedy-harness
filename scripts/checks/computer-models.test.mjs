@@ -221,7 +221,8 @@ test('in the app every action comes with the whole screen as it is then, and the
   const p = pretend({ everyLook: true });
   try {
     // a model on this PC: the text tells it, and the picture comes too, also when nothing changed
-    const o = await p.c.run({ action: 'open_app', text: 'Mail' }, chat(thousand)); assert.ok(o.meta.image); assert.equal(o.meta.first, true, 'whichever step it came with');
+    // (focus_window and not open_app, which looks for a real app on the PC the check runs on)
+    const o = await p.c.run({ action: 'focus_window', window: 'Mail' }, chat(thousand)); assert.ok(o.meta.image); assert.equal(o.meta.first, true, 'whichever step it came with');
     const c = await p.c.run({ action: 'click', ref: 3 }, chat(thousand)); assert.equal(c.text, 'Clicked [3] CheckBox "Newsletter". It is now checked.'); assert.ok(c.meta.image); assert.equal(c.meta.first, undefined, 'one card, not one for each click');
     for (const a of [{ action: 'scroll', direction: 'down' }, { action: 'key', text: 'f' }, { action: 'move', ref: 2 }, { action: 'click', ref: 1, screenshot: 'none' }]) assert.ok((await p.c.run(a, chat(thousand))).meta?.image, JSON.stringify(a));
     p.st.still = true; const n = await p.c.run({ action: 'key', text: 'f' }, chat(thousand)); assert.match(n.text, /Nothing on the screen changed/); assert.ok(n.meta.image);
