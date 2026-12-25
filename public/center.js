@@ -44,11 +44,16 @@ function iconSideGap(svg) {
   const w = parseFloat(getComputedStyle(svg).width) || 0;
   return (w * (1 - iconInk.get(key))) / 2;
 }
-// A piece of text as it stands on the page: its letters, its font, and how to give a canvas that font (times as large).
+// A Mac's own font has more or less room between its letters depending on the size in the styles, not on the size on the
+// screen: two digits at 10.5px are wider than half of the same two at 21px. So there a canvas gets the size of the styles and
+// draws it larger. Elsewhere a canvas at the size on the screen has the page's letters exactly.
+const MAC = /^(Mac|iP(hone|ad|od))/i.test(navigator.platform || '');
+// A piece of text as it stands on the page: its letters, its font, and how to give a canvas that font, times as large. on()
+// returns how much the canvas enlarges what it draws: widths come out that much smaller, and places are given that much smaller.
 function wording(node, cs = getComputedStyle(node.parentElement)) {
   const t = node.data.replace(/\s+/g, ' ').trim(); const size = parseFloat(cs.fontSize) || 13; const ls = cs.letterSpacing === 'normal' ? 0 : parseFloat(cs.letterSpacing) || 0;
   return { text: cs.textTransform === 'uppercase' ? t.toUpperCase() : t, size, font: `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}|${ls}`,
-    on: (ctx, times) => { ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * times}px ${cs.fontFamily}`; ctx.letterSpacing = `${ls * times}px`; } };
+    on: (ctx, times) => { const by = MAC ? times : 1, own = times / by; ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * own}px ${cs.fontFamily}`; ctx.letterSpacing = `${ls * own}px`; ctx.setTransform(by, 0, 0, by, 0, 0); return by; } };
 }
 const keep = (map, key, value) => { if (map.size > 3000) map.clear(); map.set(key, value); return value; };
 // Where the letters' ink starts and ends inside the text's advance width. measureText's ink bounds are rounded
@@ -56,18 +61,18 @@ const keep = (map, key, value) => { if (map.size > 3000) map.clear(); map.set(ke
 const textInkCache = new Map();
 function textInk(node) {
   const { text, size, font, on } = wording(node); const key = `${font}|${text}`; const hit = textInkCache.get(key); if (hit) return hit;
-  const S = 8; on(inkCtx, S);
-  const m = inkCtx.measureText(text), pad = 4 * S;
-  const W = Math.ceil(m.width + 2 * pad), H = Math.ceil(size * S * 2);
+  const S = 8, by = on(inkCtx, S);
+  const wide = inkCtx.measureText(text).width * by, pad = 4 * S;
+  const W = Math.ceil(wide + 2 * pad), H = Math.ceil(size * S * 2);
   const cv = inkCtx.canvas; if (cv.width < W) cv.width = W; if (cv.height < H) cv.height = H;
   on(inkCtx, S); // reset by resizing
   inkCtx.clearRect(0, 0, cv.width, cv.height); inkCtx.fillStyle = '#000'; inkCtx.textBaseline = 'middle';
-  inkCtx.fillText(text, pad, H / 2);
+  inkCtx.fillText(text, pad / by, H / 2 / by);
   const px = inkCtx.getImageData(0, 0, W, H).data;
   let lo = -1, hi = -1;
   for (let x = 0; x < W && lo < 0; x++) for (let y = 0; y < H; y++) if (px[(y * W + x) * 4 + 3] > 40) { lo = x; break; }
   for (let x = W - 1; x >= 0 && hi < 0; x--) for (let y = 0; y < H; y++) if (px[(y * W + x) * 4 + 3] > 40) { hi = x + 1; break; }
-  return keep(textInkCache, key, lo < 0 ? { start: 0, end: 0 } : { start: (lo - pad) / S, end: (m.width - (hi - pad)) / S });
+  return keep(textInkCache, key, lo < 0 ? { start: 0, end: 0 } : { start: (lo - pad) / S, end: (wide - (hi - pad)) / S });
 }
 // The visible things inside a control, in order: text runs and icons.
 function contents(el) {
@@ -108,10 +113,9 @@ function opticalCentre(el) {
 // only the red third shows, so the "1" beside Automations stood a third of a pixel to the right in its pill: 11 empty
 // pixels on its left, 10 on its right. A canvas that can't be see-through paints text exactly like the page. So the label is
 // painted there at its real size, in its own colours, at all four places, and it starts where both sides look the same.
-// A Mac draws the page's letters with grey edges (style.css asks for it with -webkit-font-smoothing, which only counts there),
-// but such a canvas with coloured ones: the numbers stood half a pixel too far left. So there the canvas is part of the page,
-// to follow its letters, and may be see-through, which never has coloured edges.
-const MAC = /^(Mac|iP(hone|ad|od))/i.test(navigator.platform || ''); const realCanvas = document.createElement('canvas');
+// On a Mac the page's letters have grey edges (style.css asks for them with -webkit-font-smoothing, which only counts there).
+// So there the canvas is part of the page, to be told the same, and may be see-through, which never has coloured edges.
+const realCanvas = document.createElement('canvas');
 if (MAC) { realCanvas.style.cssText = 'position:fixed;width:0;height:0;visibility:hidden'; document.documentElement.append(realCanvas); }
 const realCtx = realCanvas.getContext('2d', { alpha: MAC, willReadFrequently: true });
 const sideCache = new Map();
@@ -124,12 +128,11 @@ function behind(el) {
 function paintedSides(node, dpr) {
   const cs = getComputedStyle(node.parentElement); const back = behind(node.parentElement); const { text, size, font, on } = wording(node, cs); const key = `${dpr}|${font}|${cs.color}|${back}|${text}`;
   const hit = sideCache.get(key); if (hit) return hit;
-  on(realCtx, dpr); const wide = realCtx.measureText(text).width; const W = Math.ceil(wide) + 12, H = Math.ceil(size * dpr * 2); const cv = realCtx.canvas;
+  const by = on(realCtx, dpr); const wide = realCtx.measureText(text).width * by; const W = Math.ceil(wide) + 12, H = Math.ceil(size * dpr * 2); const cv = realCtx.canvas;
   if (cv.width < W) cv.width = W; if (cv.height < 4 * H) cv.height = 4 * H;
-  on(realCtx, dpr); realCtx.textBaseline = 'alphabetic';
-  for (const c of back) { realCtx.fillStyle = c; realCtx.fillRect(0, 0, W, 4 * H); }
-  realCtx.fillStyle = cs.color; for (let k = 0; k < 4; k++) realCtx.fillText(text, 6 + k / 4, k * H + Math.round(size * dpr * 1.5));
-  realCtx.fillRect(0, 0, 1, 1); // the text's colour itself, to compare with
+  realCtx.resetTransform(); for (const c of back) { realCtx.fillStyle = c; realCtx.fillRect(0, 0, W, 4 * H); }
+  on(realCtx, dpr); realCtx.textBaseline = 'alphabetic'; realCtx.fillStyle = cs.color; for (let k = 0; k < 4; k++) realCtx.fillText(text, (6 + k / 4) / by, (k * H + Math.round(size * dpr * 1.5)) / by);
+  realCtx.resetTransform(); realCtx.fillRect(0, 0, 1, 1); // the text's colour itself, to compare with
   const px = realCtx.getImageData(0, 0, W, 4 * H).data; const [r0, g0, b0] = px.subarray(4, 7);
   const light = (i) => 0.299 * Math.abs(px[i] - r0) + 0.587 * Math.abs(px[i + 1] - g0) + 0.114 * Math.abs(px[i + 2] - b0); const full = light(0) || 1;
   const lit = (x, k) => { let most = 0; for (let y = k * H + 1; y < (k + 1) * H; y++) most = Math.max(most, light((y * W + x) * 4)); return Math.min(1, most / full); };
