@@ -5965,3 +5965,6 @@
 6081	Same unit
 6082	Model Thinking
 6083	too big to have been copied
+6084	Show Crash Log
+6085	What stopped Comedy Harness: when, on which system and where in the code. It stays on this PC.
+6086	Comedy Harness hasn’t crashed so far, so there is no crash log yet.

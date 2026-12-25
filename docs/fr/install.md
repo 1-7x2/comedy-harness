@@ -103,6 +103,7 @@ Chaque dossier de données contient :
 - `sessions/*.json` : un fichier par discussion (celles de l’application et celles de la CLI du terminal)
 - `checkpoints/<chat>/` : des copies des fichiers avant que l’IA ne les modifie (pour Rétablir et `/rewind`)
 - `settings.json` : les paramètres, y compris vos clés API (elles restent sur ce PC, chiffrées avec votre compte Windows). Les anciennes clés DeepSeek uniques sont déplacées automatiquement dans la nouvelle liste de clés
+- `logs/crash.log` : ce qui a fait planter l’application, le terminal ou la version navigateur, avec l’heure, la version, le système et l’endroit du code. Le fichier arrive avec le premier plantage, les clés en sont retirées et rien n’est envoyé. **Paramètres → Général → Afficher le Journal des Plantages** ouvre son dossier. Comedy Agent a le sien dans `~/.comedy-agent/logs/`
 
 La fenêtre de l’application de bureau continue de fonctionner sur un autre port si le 7778 est occupé. Ses outils de développement s’ouvrent avec F12, et Ctrl+R la recharge.
 

@@ -2867,7 +2867,7 @@
 2959	Ekstensi proyek ini menjalankan kode di PC kamu. Percayai?
 2960	Percayai
 2961	Cabut
-2962	Berhenti mendadak setelah {0} kali dimulai ulang
+2962	Crash setelah {0} kali dimulai ulang
 2963	Mulai Ulang
 2964	Mulai
 2965	Setujui sidecar ini? Ia menjalankan program di PC kamu.
@@ -4008,7 +4008,7 @@
 4131	Teks disalin
 4132	Biaya: {0} tidak melaporkannya, dan tidak ada harga untuk model ini.
 4133	Tidak bisa membuat folder proyek: {0}
-4134	Berhenti mendadak setelah 1 kali dimulai ulang
+4134	Crash setelah 1 kali dimulai ulang
 4135	Hapus 1 obrolan?
 4136	1 obrolan dihapus
 4137	Penjaga Unduhan tetap bertanya sebelum memasang atau mengunduh apa pun.
@@ -4474,7 +4474,7 @@
 4603	Jalankan Strata saat kamu masuk
 4604	Strata berjalan di latar belakang setelah setiap PC dinyalakan ulang, tanpa jendela (tugas terjadwal di Windows, LaunchAgent di macOS, unit pengguna systemd di Linux).
 4605	Bangunkan Strata saat tinjauan membutuhkannya
-4606	Jika Strata berhenti atau macet, runner menjalankannya lagi dan menunggu sampai modelnya dimuat.
+4606	Jika Strata berhenti atau crash, runner menjalankannya lagi dan menunggu sampai modelnya dimuat.
 4607	Strata di Latar Belakang
 4608	Mengecek Strata…
 4609	Siapkan Mulai Otomatis
@@ -5949,3 +5949,6 @@
 6081	Satuan yang sama
 6082	Pemikiran Model
 6083	terlalu besar, tidak ada salinannya
+6084	Tampilkan Log Crash
+6085	Apa yang membuat Comedy Harness crash: kapan, di sistem apa, dan di bagian kode mana. Log ini tetap di PC ini.
+6086	Sejauh ini Comedy Harness belum pernah crash, jadi belum ada log crash.

@@ -28,6 +28,7 @@
 - **从聊天中学到的内容会进入每个聊天**（`lib/memorycenter.js`、`lib/learnmemory.js`）。在 **来自聊天** 中，**始终包含** 从一开始就是打开的，你已有的记忆也一样；你关闭过的仍保持关闭。打开它的记忆，在你删除它所来自的聊天后也会保留。**记忆** 中的图钉现在是粉色的。见 [记忆](features.md#memory)。
 - **“在编辑器中打开”会打开确实存在的编辑器**（`lib/openide.js`、`lib/wsl.js`）。在 Windows 上，应用可能会说 VS Code 或 Antigravity IDE 已打开，实际上什么也没发生。现在它会打开已安装的编辑器，或者显示文件夹。只有存在可用来工作的 Linux 时才会提供 WSL：以前如果只有 Docker Desktop 自带的那个，每条命令都返回空结果。
 - **即使 Windows 占着端口也能启动**（`server.js`、`lib/phone.js`、`scripts/comedy-agent/app.mjs`）。Windows 会为 Hyper-V、WSL 和 Docker 成块地保留端口。以前 Comedy Harness 的端口落在其中时就无法启动；现在它会使用空闲端口，手机用的页面和 Comedy Agent 也一样。
+- **每个系统上都有崩溃日志**（`lib/crashlog.js`）。在 Windows、macOS 和 Linux 上，Comedy Harness 崩溃的原因都会连同时间、版本和系统一起记下来：应用和它的窗口、终端和浏览器版、安装程序以及 Comedy Agent。**设置 → 通用 → 显示崩溃日志**会显示这个文件，不会发送任何内容。另外，像钩子或 `ssh` 这样提前结束的程序，不会再让 Comedy Harness 停止或中断。
 - **修复**：GitLab、Gitea 和 Forgejo 上的项目会得到各自的 Git 工具，而不是 GitHub 的；模型开始一局国际象棋时不再需要你批准；计算器能理解更多问法，正确书写单位，并说明算式哪里有问题；“Throw the pieces away”不再抛硬币；文本不会被翻译两次；小标签里的数字正好居中。
 - **电脑操控更快、更准** (`lib/computer/`, `public/pointing.js`)。AI 用按钮上的文字来指它，Comedy Harness 会在点击前一刻查找它在哪里，即使它移动了、不在可见范围内，或者在另一个窗口后面。每个动作都会等到屏幕静止，再说明改变了什么；好几步可以放在一次调用里，你接管时，打字打到一半也会停下。macOS 和 Linux 在各自系统允许的范围内也是一样。见 [电脑操控](tools.md#computer-use-the-ai-works-on-your-windows-desktop)。
 - **小模型也能操控电脑**。你电脑上的模型会得到一份带编号的窗口控件列表，并用它学会的数字来指位置；以前，Qwen 3.5 和 Gemma 4 按位置进行的每次点击都落在按钮旁边。看不了图片的模型会得到窗口的文字。截图也不会再让 Ollama 在任务中途重新加载模型。如果模型写出的工具调用无法读取，会让它再写一次，而不是让回答就此结束。

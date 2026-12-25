@@ -62,6 +62,7 @@ import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // wha
 import { observe, observedInfo, createdHere, markCreated, freshness, unseen, changeProblem, rewriteProblem, commandProblem, folderRules, configureGuard, dropGuard, staleReadError } from './lib/guard.js';
 import { toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
 import { answered } from './lib/ask.js';
+import { crashDumps, logLine as writeLog, redactKeys, watchCrashes } from './lib/crashlog.js';
 import { unifiedDiff } from './lib/diff.js';
 import { createCdpBrowser } from './lib/cdpbrowser.js';
 import { createEngineKeeper } from './lib/enginestop.js';
@@ -836,22 +837,11 @@ async function codeTool(name, args, ws, ctx) {
   return text;
 }
 // ---- the crash log and the support bundle
-// What went wrong goes to DATA/logs (crash.log: the process' own failures; errors.log: requests that failed), with
-// anything that looks like a key taken out. Kept to the last 512 KB each.
+// What went wrong goes to DATA/logs (lib/crashlog.js), with anything that looks like a key taken out. crash.log: what stopped
+// the app; errors.log: requests that failed. Kept to the last 512 KB each.
 const LOG_DIR = path.join(DATA, 'logs');
-const KEYISH = /\b(sk-[A-Za-z0-9_-]{8,}|sk-ant-[\w-]{8,}|ghp_[A-Za-z0-9]{20,}|github_pat_[\w]{20,}|xox[abprs]-[\w-]{8,}|AIza[\w-]{20,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|(?:api[_-]?key|token|secret|password|authorization)["'=:\s]+[^\s"',;]{6,})/gi;
-const redactKeys = (t) => String(t ?? '').replace(KEYISH, (m) => (/^(api|token|secret|password|authorization)/i.test(m) ? `${m.split(/["'=:\s]+/)[0]}=[removed]` : '[removed]'));
-function logLine(file, text) {
-  try {
-    fs.mkdirSync(LOG_DIR, { recursive: true });
-    const f = path.join(LOG_DIR, file);
-    fs.appendFileSync(f, `${new Date().toISOString()} ${redactKeys(text)}\n\n`);
-    const st = fs.statSync(f);
-    if (st.size > 1024 * 1024) { const b = fs.readFileSync(f); fs.writeFileSync(f, b.subarray(b.length - 512 * 1024)); }
-  } catch { /* the log is a convenience */ }
-}
-// Watching only: Node's own handling of an uncaught error (and Electron's) stays as it was.
-process.on('uncaughtExceptionMonitor', (e, origin) => logLine('crash.log', `${origin}: ${e?.stack || e}`));
+const logLine = (file, text) => writeLog(LOG_DIR, file, text);
+watchCrashes({ dir: LOG_DIR, part: process.env.COMEDY_EMBEDDED ? 'desktop app' : 'browser version', version: APP_VERSION });
 // Every download and unpack (lib/downloads.js) gets a line in logs/downloads.log, and one that never finished (the app
 // closed or froze while it ran) shows on the download bar the next time. stalls.log: each time the event loop was held
 // for more than 2 s (a frozen window, since this runs in the desktop app's main process), with what was downloading.
@@ -878,7 +868,7 @@ async function supportBundle() {
     permissions: { preset: pub.permissionPreset, rules: (settings.permissions?.rules || []).length, policy: managedPolicy().file ? 'yes' : 'no' },
     mcp, plugins: pluginReg.list().map((p) => ({ name: p.name, version: p.version, enabled: p.enabled !== false, kind: p.kind })),
     automations: (settings.automations || []).map((a) => ({ name: a.name, enabled: a.enabled !== false, every: a.every || a.cron || a.time || '', last: a.lastResult?.ok === false ? 'failed' : a.lastResult ? 'ok' : '' })),
-    crashDumps: (() => { try { return fs.readdirSync(process.env.COMEDY_CRASH_DUMPS || path.join(LOG_DIR, 'none')).slice(-20); } catch { return []; } })(),
+    crashDumps: crashDumps(process.env.COMEDY_CRASH_DUMPS).slice(-20).map((d) => `${path.basename(d.file)} (${d.at.toISOString()})`),
   };
   // Settings with the personal parts left out: memories, instructions, names, folders, MCP command lines.
   const { memories, savedInfo, instructions, userName, projects, keys, searchKeyHints, customizations, skills, automations, ...rest } = pub;

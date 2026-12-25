@@ -57,7 +57,7 @@ O comando baixa o instalador da versão mais nova, confere com o SHA-256 dele e 
 
 **Tela de carregamento:** enquanto o app abre, ele verifica se suas configurações, chats, modelos, ferramentas e conexão com a internet estão lá e funcionam. **Pular** (ou Esc) fecha na hora; desligue em **Configurações → Geral**.
 
-O app, o terminal e a versão para navegador compartilham uma pasta de conversas e configurações (veja abaixo), então uma conversa criada em um aparece nos outros. As conversas são salvas enquanto uma resposta ainda está chegando e de novo quando a janela fecha, então uma falha ou um fechamento repentino perde no máximo alguns segundos. Uma conversa que foi fechada no meio de uma resposta avisa isso quando você a abre de novo (“Esta resposta parou quando o Comedy Harness fechou. Envie “continue” para ela seguir.”).
+O app, o terminal e a versão para navegador compartilham uma pasta de conversas e configurações (veja abaixo), então uma conversa criada em um aparece nos outros. As conversas são salvas enquanto uma resposta ainda está chegando e de novo quando a janela fecha, então um travamento ou um fechamento repentino perde no máximo alguns segundos. Uma conversa que foi fechada no meio de uma resposta avisa isso quando você a abre de novo (“Esta resposta parou quando o Comedy Harness fechou. Envie “continue” para ela seguir.”).
 
 <a id="the-setup-and-the-uninstaller"></a>
 
@@ -103,6 +103,7 @@ Cada pasta de dados contém:
 - `sessions/*.json`: um arquivo por conversa (as do app e as da CLI de terminal)
 - `checkpoints/<chat>/`: cópias dos arquivos antes de a IA alterá-los (para o Reverter e o `/rewind`)
 - `settings.json`: configurações, incluindo suas chaves de API (elas ficam neste PC, criptografadas com a sua conta do Windows). Chaves únicas antigas do DeepSeek são movidas automaticamente para a nova lista de chaves
+- `logs/crash.log`: o que fez o app, o terminal ou a versão para navegador travar, com a hora, a versão, o sistema e o lugar no código. Aparece com o primeiro travamento, as chaves são retiradas e nada é enviado. **Configurações → Geral → Mostrar o Registro de Travamentos** abre a pasta dele. O Comedy Agent tem o seu em `~/.comedy-agent/logs/`
 
 A janela do app desktop continua funcionando em outra porta se a 7778 estiver ocupada. As ferramentas de desenvolvedor dele abrem com F12, e Ctrl+R o recarrega.
 

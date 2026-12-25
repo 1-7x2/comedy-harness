@@ -103,6 +103,7 @@ Setiap folder data berisi:
 - `sessions/*.json`: satu file per obrolan (milik aplikasi dan milik CLI terminal)
 - `checkpoints/<chat>/`: salinan file sebelum AI mengubahnya (untuk Kembalikan dan `/rewind`)
 - `settings.json`: pengaturan, termasuk kunci API-mu (kunci tetap di PC ini, dienkripsi dengan akun Windows-mu). Kunci DeepSeek tunggal yang lama dipindahkan ke daftar kunci baru secara otomatis
+- `logs/crash.log`: apa yang membuat aplikasi, terminal, atau versi browser crash, dengan waktu, versi, sistem, dan tempatnya di kode. File ini muncul saat crash pertama, kunci dihapus darinya, dan tidak ada yang dikirim. **Pengaturan → Umum → Tampilkan Log Crash** membuka foldernya. Comedy Agent punya log sendiri di `~/.comedy-agent/logs/`
 
 Jendela aplikasi desktop tetap berjalan di port lain jika 7778 sedang dipakai. Developer tools-nya terbuka dengan F12, dan Ctrl+R memuat ulang aplikasi.
 

@@ -103,6 +103,7 @@ Each data folder holds:
 - `sessions/*.json`: one file per chat (the app's and the terminal CLI's)
 - `checkpoints/<chat>/`: copies of files before the AI changed them (for Revert and `/rewind`)
 - `settings.json`: settings, including your API keys (they stay on this PC, encrypted with your Windows account). Older single DeepSeek keys are moved into the new key list automatically
+- `logs/crash.log`: what stopped the app, the terminal or the browser version, with the time, the version, the system and the place in the code. It comes with the first crash, keys are taken out, and nothing is sent. **Settings → General → Show Crash Log** opens its folder. Comedy Agent has its own in `~/.comedy-agent/logs/`
 
 The desktop app's window keeps working on another port if 7778 is busy. Its developer tools open with F12, and Ctrl+R reloads it.
 

@@ -4010,7 +4010,7 @@
 4131	Text kopiert
 4132	Kosten: {0} meldet sie nicht, und für dieses Modell gibt es keinen Preis.
 4133	Projektordner konnte nicht angelegt werden: {0}
-4134	Nach 1 Neustart abgestürzt
+4134	Abgestürzt nach 1 Neustart
 4135	1 Chat löschen?
 4136	1 Chat gelöscht
 4137	Der Download-Wächter fragt weiterhin, bevor etwas installiert oder heruntergeladen wird.
@@ -5951,3 +5951,6 @@
 6081	Dieselbe Einheit
 6082	Denken des Modells
 6083	zu groß, es gibt keine Kopie
+6084	Absturzprotokoll Zeigen
+6085	Was Comedy Harness zum Absturz gebracht hat: wann, auf welchem System und an welcher Stelle im Code. Das Protokoll bleibt auf diesem PC.
+6086	Comedy Harness ist bisher nicht abgestürzt, darum gibt es noch kein Absturzprotokoll.

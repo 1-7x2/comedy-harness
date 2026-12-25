@@ -8828,7 +8828,7 @@ function openSettings(tab = 'general', find = null) {
         <div class="field"><label>Fast Model (for /fast)</label>${modelSelect('s-fast', pickModels(), st.fastModel || '', pickOpts(T('None: thinking off instead')))}</div></div>
       <div class="field"><label>Fallback Models</label>${modelList('s-fallback', st.fallbackModels)}</div>
       <div class="help">${esc(T('How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models take over, in order, when the chat’s model fails before it answers.'))}</div>
-      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard Shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent Messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code Intelligence…</button><button class="btn small" id="s-ubrowser">Your Browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & Traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a Support Bundle</button><button class="btn small" id="s-setup">${esc(T('Setup Guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
+      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard Shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent Messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code Intelligence…</button><button class="btn small" id="s-ubrowser">Your Browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & Traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a Support Bundle</button><button class="btn small" id="s-crash" title="What stopped Comedy Harness: when, on which system and where in the code. It stays on this PC.">Show Crash Log</button><button class="btn small" id="s-setup">${esc(T('Setup Guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
       <label class="check"><input type="checkbox" id="s-notify" ${st.notify !== false ? 'checked' : ''}> <span>${esc(T('Notify me when a reply or an automation finishes, or something needs my OK, while Comedy Harness is in the background'))} <span class="muted" id="s-notify-state"></span></span></label>`,
     models: tab === 'models' ? providerFormHtml(st) : '',
     obsidian: obsidianTabHtml(st),
@@ -10323,6 +10323,12 @@ function bindEvents() {
     const r = await api('/api/support/bundle', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
     if (r.error) { toast(r.error, true); return; }
     toast(T('Support bundle saved: {0}', r.file));
+  });
+  // The crash log (lib/crashlog.js), shown in its folder. The file comes with the first crash.
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest?.('#s-crash')) return;
+    const r = await api('/api/support/crash-log', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
+    if (r.error || r.none) toast(r.error || T('Comedy Harness hasn’t crashed so far, so there is no crash log yet.'), !!r.error);
   });
   $('#toggle-panel').onclick = () => {
     $('#side-panel').classList.toggle('hidden');

@@ -103,6 +103,7 @@ import { tasksCommand } from './lib/cli/tasks.js';
 import { answered } from './lib/ask.js';
 import { gitAvailable } from './lib/snapshots.js';
 import { unsealAhead } from './lib/secrets.js';
+import { noteCrash, watchCrashes } from './lib/crashlog.js';
 
 const rawArgs = process.argv.slice(2);
 const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'schedule', 'automations']);
@@ -110,6 +111,8 @@ const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
 const cmd = first && COMMANDS.has(first) ? first : null;
+// What stops this program goes to the crash log, from here on: server.js is read later, and not at all by comedy acp.
+const crashLog = (part) => watchCrashes({ dir: path.join(process.env.COMEDY_DATA || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'logs'), part });
 
 // comedy acp: Comedy Harness as an ACP agent for IDEs (lib/acp.js). It runs before the server loads, so stdout
 // carries nothing but the protocol; each IDE session is its own `cli.js run --input-format stream-json` process.
@@ -117,12 +120,14 @@ const cmd = first && COMMANDS.has(first) ? first : null;
 if (cmd === 'acp') {
   const di = rawArgs.indexOf('--data');
   if (di > 0 && rawArgs[di + 1]) process.env.COMEDY_DATA = path.resolve(rawArgs[di + 1]);
+  crashLog('agent of a code editor');
   const { runAcpStdio } = await import('./lib/acp.js');
   let version = '1.0.0';
   try { version = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version || version; } catch { /* keep */ }
   await runAcpStdio({ cliPath: fileURLToPath(import.meta.url), nodePath: process.execPath, version, dataDir: process.env.COMEDY_DATA || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data') });
   process.exit(0);
 }
+crashLog(cmd === 'serve' ? 'browser version' : process.env.COMEDY_ENGINE_SESSION ? 'agent session' : 'terminal version');
 if (cmd !== 'serve') process.env.COMEDY_NO_LISTEN = '1';
 else {
   const portIdx = rawArgs.indexOf('--port');
@@ -5735,6 +5740,7 @@ async function cliShellEscape(command, { workspace, perm, sessionId, askFn, sign
 }
 
 main().catch((e) => {
-  console.error(e.stack || e.message);
+  const log = noteCrash('it stopped', e);
+  console.error(`${e.stack || e.message}${log ? `\n(This is in ${log} too.)` : ''}`);
   process.exit(1);
 });

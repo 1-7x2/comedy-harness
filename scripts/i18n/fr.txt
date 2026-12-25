@@ -4011,7 +4011,7 @@
 4131	Texte copié
 4132	Coût : {0} ne l’indique pas, et il n’y a pas de prix pour ce modèle.
 4133	Impossible de créer un dossier de projet : {0}
-4134	Plantage après 1 redémarrage
+4134	Planté après 1 redémarrage
 4135	Supprimer 1 discussion ?
 4136	1 discussion supprimé
 4137	Le Garde-Téléchargements demande toujours avant toute installation ou tout téléchargement.
@@ -5952,3 +5952,6 @@
 6081	La même unité
 6082	Réflexion du Modèle
 6083	trop volumineux, il n’y a pas de copie
+6084	Afficher le Journal des Plantages
+6085	Ce qui a fait planter Comedy Harness : quand, sur quel système et à quel endroit du code. Le journal reste sur ce PC.
+6086	Comedy Harness n’a pas planté jusqu’ici, il n’y a donc pas encore de journal des plantages.

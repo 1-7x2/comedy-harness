@@ -9,6 +9,7 @@ import { registerSchemes, setupDesktop } from './desktop.js';
 import { macMenu } from './macmenu.js';
 import { setupBrowser } from './browser.js';
 import { pagePdf } from './pagepdf.js';
+import { markRunning, noteCrash, noteDumps, watchCrashes } from '../lib/crashlog.js';
 import { spawn } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -38,10 +39,13 @@ if (fromArchive) process.env.CH_SETUP_SH ||= archiveSh;
 const setupMode = process.argv.includes('--uninstall') ? 'uninstall' : process.argv.includes('--setup') || firstFromDisk || fromArchive ? 'setup' : '';
 // The window of an update on macOS and Linux (electron/updatewindow.js): shown while the app is replaced.
 const updateStatus = process.argv.find((a) => a.startsWith('--update-window='))?.slice(16) || '';
+// The crash log (lib/crashlog.js), the same on Windows, macOS and Linux, from here on: the server is loaded later.
+watchCrashes({ dir: path.join(process.env.COMEDY_DATA || path.join(app.getPath('userData'), 'data'), 'logs'), part: updateStatus ? 'update window' : setupMode === 'uninstall' ? 'uninstaller' : setupMode ? 'setup' : 'desktop app', version: app.getVersion() });
 if (updateStatus) {
-  import('./updatewindow.js').then((m) => m.runUpdateWindow(updateStatus)).catch((e) => { console.error(e); app.exit(1); });
+  import('./updatewindow.js').then((m) => m.runUpdateWindow(updateStatus)).catch((e) => { noteCrash('it couldn’t start', e); console.error(e); app.exit(1); });
 } else if (setupMode) {
   import('./setupmode.js').then((m) => m.runSetupMode(setupMode)).catch(async (e) => {
+    noteCrash('it couldn’t start', e);
     // In the language the setup was set to; code 1 tells the setup that started it (install.sh, the setup program) it failed.
     let lead = 'The setup couldn’t start';
     try { lead = (await import('../lib/setup/index.js')).uiText(process.env.COMEDY_DATA || path.join(app.getPath('appData'), 'Comedy Harness', 'data'), lead); } catch { /* English */ }
@@ -66,12 +70,15 @@ if (updateStatus) {
   // The saved keys are unlocked while the window comes up and server.js is read.
   import('../lib/secrets.js').then((m) => m.unsealAhead(path.join(process.env.COMEDY_DATA, 'settings.json'))).catch(() => {});
 
+  const closed = markRunning(); app.on('will-quit', closed); // (still marked at the next start: this run ended without closing)
   let win = null; // the main window
   const appWindows = new Set(); // every window that shows the app (main, more chats, Quick Entry)
   // The browser the AI and the user share: tabs per chat in a persistent partition, driven over CDP. It installs
   // global.electronBrowser (and the old electronBrowserInteract/Logs/Pick shims) and pushes ch:browser-state here.
   const browser = setupBrowser({ appWindows });
   const quitting = { value: false };
+  // A helper process of the window that crashed (the graphics one, sound, the network): Electron starts it again by itself.
+  app.on('child-process-gone', (_e, d) => { if (!quitting.value && d.reason !== 'clean-exit' && (d.reason !== 'killed' || d.type === 'GPU')) noteCrash(`its ${[d.type, d.name].filter(Boolean).join(' ')} process`, `${d.reason}, exit code ${d.exitCode}`); });
   // The page writes every unsaved chat and its message boxes' drafts (public/app.js flushSaves), for at most 2.5 s.
   const flushWindow = (w) => (w && !w.isDestroyed()
     ? Promise.race([w.webContents.executeJavaScript('window.__flushSaves ? window.__flushSaves() : null', true).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])
@@ -159,9 +166,13 @@ if (updateStatus) {
       // Windows shutting down, restarting or signing out: no close event comes, so the page writes its chats and
       // what is in each message box (drafts, lib/drafts.js) now. (macOS and Linux: powerMonitor's shutdown, below.)
       w.on('query-session-end', () => { flushWindow(w); });
-      w.on('session-end', () => { flushWindow(w); });
+      w.on('session-end', () => { flushWindow(w); closed(); });
       // If the page crashes, reload it; chats were saved as they went.
-      w.webContents.on('render-process-gone', (_e, details) => { if (details.reason !== 'clean-exit' && !w.isDestroyed()) w.webContents.reload(); });
+      w.webContents.on('render-process-gone', (_e, details) => {
+        if (details.reason === 'clean-exit') return;
+        if (!quitting.value) noteCrash('its window', `${details.reason}, exit code ${details.exitCode}`);
+        if (!w.isDestroyed()) w.webContents.reload();
+      });
       // The page blocks closing while the agent is working; ask instead of silently refusing.
       w.webContents.on('will-prevent-unload', (e) => {
         const choice = dialog.showMessageBoxSync(w, {
@@ -196,10 +207,12 @@ if (updateStatus) {
       server = await import('../server.js');
       base = `http://127.0.0.1:${await server.portOpen}`; // (the page loads while the saved keys are read)
     } catch (e) {
+      noteCrash('it couldn’t start', e);
       dialog.showErrorBox('Comedy Harness couldn’t start', String(e?.stack || e));
       app.quit();
       return;
     }
+    noteDumps(process.env.COMEDY_CRASH_DUMPS); // a crash too hard to write anything down left a dump the last time
     browser.setAppBase(base); // the browser never opens Comedy Harness's own address
     // An installed copy: its entry in Installed apps says this version (Update now replaces only the app's files).
     if (app.isPackaged && process.platform === 'win32') import('../lib/setup/place.js').then((m) => m.syncWindowsEntry({ appDir: path.dirname(process.execPath), version: server.APP_VERSION })).catch(() => {});

@@ -75,6 +75,14 @@ export function defaultConfigPath(env = process.env) {
   return path.join(os.homedir(), '.comedy-agent', 'config.json');
 }
 
+// What stops Comedy Agent goes to logs/crash.log beside its settings, written like the app's own crash log. (Comedy Agent also runs
+// without the rest of Comedy Harness around it; then there is none.)
+export async function crashLog(part) {
+  try {
+    const log = await import(new URL('../../lib/crashlog.js', import.meta.url)); log.watchCrashes({ dir: path.join(path.dirname(defaultConfigPath()), 'logs'), part }); return log.noteCrash;
+  } catch { return () => ''; }
+}
+
 export function normalizeOllamaUrl(raw) {
   let s = String(raw || '').trim();
   if (!s) return DEFAULT_OLLAMA_URL;

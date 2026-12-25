@@ -15,6 +15,7 @@ import {
   loadConfig,
   saveConfig,
   resetConfig,
+  crashLog,
   defaultConfigPath,
   normalizeOllamaUrl,
   isStrataModel,
@@ -1088,7 +1089,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const noOpen = args.includes('--no-open');
   const portIdx = args.indexOf('--port');
   const port = portIdx >= 0 ? Number(args[portIdx + 1]) : undefined;
+  const note = await crashLog('Comedy Agent’s window');
   startApp({ port, openBrowser: !noOpen, autoWakeStrata: true }).catch((err) => {
+    note('it couldn’t start', err);
     console.error(`Failed to start Comedy Agent app: ${err.message || err}`);
     process.exit(1);
   });

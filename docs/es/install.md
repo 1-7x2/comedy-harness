@@ -103,6 +103,7 @@ Cada carpeta de datos contiene:
 - `sessions/*.json`: un archivo por chat (los de la app y los de la CLI de terminal)
 - `checkpoints/<chat>/`: copias de los archivos antes de que la IA los cambiara (para Revertir y `/rewind`)
 - `settings.json`: la configuración, incluidas tus claves de API (se quedan en este PC, cifradas con tu cuenta de Windows). Las claves únicas de DeepSeek más antiguas se pasan automáticamente a la nueva lista de claves
+- `logs/crash.log`: qué hizo fallar la app, la terminal o la versión para navegador, con la hora, la versión, el sistema y el lugar en el código. Aparece con el primer fallo, se quitan las claves y no se envía nada. **Configuración → General → Mostrar el Registro de Fallos** abre su carpeta. Comedy Agent tiene el suyo en `~/.comedy-agent/logs/`
 
 La ventana de la app de escritorio sigue funcionando en otro puerto si el 7778 está ocupado. Sus herramientas de desarrollo se abren con F12, y Ctrl+R la recarga.
 

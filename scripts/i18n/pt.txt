@@ -4010,7 +4010,7 @@
 4131	Texto copiado
 4132	Custo: {0} não informa, e não há preço para este modelo.
 4133	Não foi possível criar uma pasta de projeto: {0}
-4134	Falhou após 1 reinício
+4134	Travou após 1 reinício
 4135	Excluir 1 conversa?
 4136	1 conversa excluída
 4137	A Guarda de Downloads ainda pergunta antes de instalar ou baixar algo.
@@ -5951,3 +5951,6 @@
 6081	A mesma unidade
 6082	Raciocínio do Modelo
 6083	grande demais, não há cópia
+6084	Mostrar o Registro de Travamentos
+6085	O que fez o Comedy Harness travar: quando, em qual sistema e em que parte do código. O registro fica neste PC.
+6086	O Comedy Harness ainda não travou, então ainda não há registro de travamentos.

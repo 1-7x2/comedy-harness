@@ -1,6 +1,7 @@
 // A program that ends before it has read what it is given: a hook that never looks at its input, ssh to a computer that
-// doesn't answer, a container that has stopped. Its pipe then reports an error, and where nobody listens for it Node stops the
-// whole app. It takes more than fits into the pipe (about 64 KB): a big file that is written, a long text that is pasted.
+// doesn't answer, a container that has stopped. Its pipe then reports an error, and where nobody listens for it Node ends the
+// browser and the terminal version, and Electron puts an error box over the desktop app. It takes more than fits into the pipe
+// (about 64 KB): a big file that is written, a long text that is pasted.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -52,5 +53,5 @@ test('every place that writes to a program it started listens for a closed pipe'
     }
   }
   assert.ok(places >= 35, `only ${places} places found: has the way programs are started changed?`);
-  assert.deepEqual(silent, [], 'nobody listens here: a program that ends early would stop the whole app');
+  assert.deepEqual(silent, [], 'nobody listens here: a program that ends early would stop Comedy Harness');
 });

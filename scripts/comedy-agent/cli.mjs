@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_PORT, VALID_REVIEW_MODES, VALID_REVIEW_TOOLS, VALID_THINKING_MODES, cloudParts, defaultConfigPath, isCloudModel, loadConfig, saveConfig, resetConfig } from './config.mjs';
+import { DEFAULT_PORT, VALID_REVIEW_MODES, VALID_REVIEW_TOOLS, VALID_THINKING_MODES, cloudParts, crashLog, defaultConfigPath, isCloudModel, loadConfig, saveConfig, resetConfig } from './config.mjs';
 import { checkHealth, listModels, listStrataModels, matchInstalledModel, pickModel } from './ollama.mjs';
 import { addProviderKey, allCloudModels, cloudModelByName, cloudModelInfo, providerChoices, removeProviderKey } from './cloud.mjs';
 import { keyProtection, keysPath, listConnections } from './keys.mjs';
@@ -1143,6 +1143,7 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await crashLog('Comedy Agent');
   main().then((code) => {
     process.exitCode = code || 0;
   }).catch((err) => {

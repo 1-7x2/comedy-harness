@@ -4476,7 +4476,7 @@
 4603	Iniciar Strata al iniciar sesión
 4604	Se inicia en segundo plano después de cada reinicio del PC, sin ventana (una tarea programada en Windows, un LaunchAgent en macOS, una unidad de usuario de systemd en Linux).
 4605	Despertar Strata cuando una revisión lo necesite
-4606	Si Strata se detuvo o se colgó, el runner lo inicia de nuevo y espera hasta que el modelo esté cargado.
+4606	Si Strata se detuvo o falló, el runner lo inicia de nuevo y espera hasta que el modelo esté cargado.
 4607	Strata en Segundo Plano
 4608	Comprobando Strata…
 4609	Configurar Inicio Automático
@@ -5951,3 +5951,6 @@
 6081	La misma unidad
 6082	Razonamiento del Modelo
 6083	demasiado grande, no hay copia
+6084	Mostrar el Registro de Fallos
+6085	Qué hizo que Comedy Harness fallara: cuándo, en qué sistema y en qué parte del código. El registro se queda en este PC.
+6086	Comedy Harness no ha fallado hasta ahora, así que todavía no hay un registro de fallos.

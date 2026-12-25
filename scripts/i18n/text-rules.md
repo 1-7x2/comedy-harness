@@ -9,7 +9,7 @@ is clear or true: that part is yours (see [What the check can't see](#what-the-c
 
 ## Why there are rules
 
-The app has about 5,900 texts in ten languages, written by many hands. Before there were rules, the same thing was called
+The app has about 6,000 texts in ten languages, written by many hands. Before there were rules, the same thing was called
 `Add folder`, `Add Folder` and `add folder`, and a chat was sometimes a "conversation". People notice that. It looks
 unfinished, and they start to wonder whether two words mean two different things. With these rules, every text looks as if
 one person wrote it.
@@ -131,12 +131,18 @@ Two words for one thing make people think there are two things. So there is one:
 | … | ... |
 | OK | Okay, Ok |
 | this PC | this computer, this machine |
+| crash (it stopped) | error, failure (something didn't work, and it goes on) |
 
 Before you pick a word, look how the app already says it: search `en.txt` for it. Each language has one word for "chat" too:
 `chat` (es), `Chat` (de), `obrolan` (id), `discussion` (fr), `conversa` (pt), `чат` (ru), `チャット` (ja), `채팅` (ko), `聊天` (zh-CN).
+And one for "crash", another than the one for "error": `fallo` (es), `Absturz` (de), `crash` (id), `plantage` (fr), `travamento` (pt),
+`сбой` (ru), `クラッシュ` (ja), `비정상 종료` (ko), `崩溃` (zh-CN).
 
 - **One thing has one name wherever you meet it**: in the menu, in its window, in the shortcut list and in the guide. The shortcut
   list said `Undo File Changes (rewind)` for what the menu calls `Rewind…`.
+- **Names and lines that stand in a row are made the same way.** One that is built differently looks as if it meant something else:
+  `Every tool you have, and loading one` among lines that begin small, or a check called `obsidian git gh` beside `obsidian gh`.
+  Counts outside the app too: the checks on GitHub, a pull request's title, a branch.
 - **Every language has such a list of its own**: Spanish says `agregar`, never `añadir`; German `Werkzeug`, never `Tool`. It is
   `ONE_WORD` in `style.mjs`. You find a second word for something: make it one, and add it there.
 
@@ -159,6 +165,10 @@ One false notice, and people stop believing the right ones.
 - **The app can't know: it doesn't claim it.** A browser doesn't tell a page whether a download was kept, so the page is quiet
   and the browser shows the download itself.
 - **`Not Installed` only after looking everywhere it could be.**
+- **More than one reason is possible: name them all**, not the likeliest one. The crash log says `it ended without closing … A hard
+  crash, or it was stopped from outside (Task Manager, an update), or the PC went off`.
+- **"Nothing there" is an answer too.** A button that finds nothing says so, and what that means: `Comedy Harness hasn’t crashed so
+  far, so there is no crash log yet.` An empty folder, or nothing at all, looks like a bug.
 
 In the code: `saveFile` (`public/savefile.js`) says what became of a file. Show the notice from its answer.
 

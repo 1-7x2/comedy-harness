@@ -103,6 +103,7 @@ Jeder Datenordner enthält:
 - `sessions/*.json`: eine Datei pro Chat (die der App und die der Terminal-CLI)
 - `checkpoints/<chat>/`: Kopien von Dateien, bevor die KI sie geändert hat (für Zurücksetzen und `/rewind`)
 - `settings.json`: Einstellungen, einschließlich deiner API-Schlüssel (sie bleiben auf diesem PC, verschlüsselt mit deinem Windows-Konto). Ältere einzelne DeepSeek-Schlüssel werden automatisch in die neue Schlüsselliste übernommen
+- `logs/crash.log`: was App, Terminal oder Browserversion zum Absturz gebracht hat, mit Uhrzeit, Version, System und der Stelle im Code. Die Datei kommt mit dem ersten Absturz, Schlüssel werden entfernt, und nichts wird gesendet. **Einstellungen → Allgemein → Absturzprotokoll Zeigen** öffnet ihren Ordner. Comedy Agent hat ein eigenes in `~/.comedy-agent/logs/`
 
 Das Fenster der Desktop-App arbeitet auf einem anderen Port weiter, wenn 7778 belegt ist. Ihre Entwicklertools öffnen sich mit F12, und Strg+R lädt sie neu.
 
