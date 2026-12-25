@@ -1473,7 +1473,7 @@ const {
   addMemoryItem, applyTidy, deleteMemoryItem, exportMemoriesPayload, importMemoriesText, listMemories, tidyMemories,
 } = createMemories({ getSettings: () => settings, newId, saveSettings, serverLlm });
 // Learning from the chats in the background, and all three kinds of memory in one place: lib/learnmemory.js, lib/memorycenter.js
-const chatLearner = createChatLearner({ dataDir: DATA, getSettings: () => settings, saveSettings, keeper: memoryKeeper, history: memoryHistory, allChats: () => allSessions(), pathOf: pathTo, complete: (model, messages) => serverLlm(model, messages, { timeout: 180000 }) /* (no JSON mode: that allows one object only, and this asks for a list) */, canRun: () => canRunBackgroundLlm(), summary: () => memoryCenter, newId, always: true });
+const chatLearner = createChatLearner({ dataDir: DATA, getSettings: () => settings, saveSettings, keeper: memoryKeeper, history: memoryHistory, allChats: () => allSessions(), pathOf: pathTo, complete: (model, messages) => serverLlm(model, messages, { timeout: 180000 }) /* (no JSON mode: that allows one object only, and this asks for a list) */, askMeant: (model, messages) => serverLlm(model, messages, { timeout: 60000 }), canRun: () => canRunBackgroundLlm(), summary: () => memoryCenter, newId, always: true });
 const memoryCenter = createMemoryCenter({ getSettings: () => settings, saveSettings, newId, keeper: memoryKeeper, history: memoryHistory, project: projectMemory, learner: chatLearner, addMemoryItem, exportMemoriesPayload, importMemoriesText });
 // (once, after the update that made three kinds of the one list)
 async function moveProjectMemories() {
@@ -3227,6 +3227,7 @@ function computerUse() {
       notify: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
       selfPids: [process.pid], // the desktop app's windows belong to this process; they make way while the AI works
       dock: global.electronDock || null, // the desktop app: the window in the way becomes a small one in a corner
+      everyLook: true, // the whole screen after every click, scroll, key…
     }),
   })).catch((e) => { computerP = null; throw e; }));
 }
@@ -3235,9 +3236,10 @@ tools.computer = async (args = {}, ws, ctx = {}) => {
   const { m, c } = await computerUse();
   if (ctx.mode === 'plan' && !m.onlyLooks(args)) throw new Error('Plan mode only looks: screenshot, zoom, measure, find, elements, windows, screens and wait work here. Clicking and typing wait until the plan is approved.');
   const r = await c.run(args, ctx);
-  // A screenshot or close-up the AI asked for shows in the chat as a picture card (the pictures after each click do not).
+  // A screenshot or close-up the AI asked for shows in the chat as a picture card, and so does the first picture it got,
+  // whichever step that came with: it speaks of “the earlier screenshot” (the ones after each click do not).
   const act = String((m.stepsOf(args).at(-1) || args).action || '').toLowerCase();
-  if ((act === 'screenshot' || act === 'zoom') && r?.meta?.image) {
+  if ((act === 'screenshot' || act === 'zoom' || r?.meta?.first) && r?.meta?.image) {
     const card = await saveShot(r.meta.image, ctx.sessionId, act === 'zoom' ? 'Close-up' : 'Screenshot');
     if (card) r.meta.media = [card];
   }
@@ -4681,6 +4683,8 @@ server.on('listening', () => {
   setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) { trash.ids().then((waiting) => sweepScratch(DATA, [...ids, ...waiting])).catch(() => {}); sweepOldCopies(outputRoot()).catch(() => {}); } }, 20000).unref?.(); // and the copies of old files older than 30 days (lib/oldcopies.js)
   // Chats deleted more than 30 days ago go for good: a minute after the start, then twice a day.
   setTimeout(() => { const go = () => trash.sweep().catch((e) => console.error(`[recently deleted] ${e.message}`)); go(); setInterval(go, 432e5).unref?.(); }, 60000).unref?.();
+  // What an Export All or Import All that was cut off left in the data folder (lib/everything.js).
+  setTimeout(() => { const go = () => { if (['export', 'import'].some((d) => { try { return fs.readdirSync(path.join(DATA, d)).length; } catch { return false; } })) everythingUse().then((e) => e.tidy()).catch(() => {}); }; go(); setInterval(go, 432e5).unref?.(); }, 90000).unref?.();
   keysReady.then(startWithKeys);
 });
 // What Git and Node.js have to answer for the page's first questions, asked in the background as soon as the server runs.

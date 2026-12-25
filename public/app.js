@@ -55,6 +55,7 @@ import { REMEMBER_TOOL_DESCRIPTION } from '/memory.js';
 import { hasPersonal, keepToStyle, nicknameOf, personalizationNote, personalizationPrompt, whoRule, promptStyle } from '/personalization.js';
 import { createPersonalizationWindow } from '/personalizationwindow.js';
 import { createEverythingWindow } from '/everythingwindow.js';
+import '/suretoggle.js'; // asks before a toggle or a checkbox changes
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
@@ -557,7 +558,7 @@ addEventListener('blur', hideTip);
 // icon's drawing doesn't fill its box, so "Retry" or "Back" sat a pixel off to one side. For every centred button,
 // tab and pill the ink is measured (canvas text metrics, icon drawing bounds) and the padding is shifted so the ink
 // itself is in the middle. The box keeps its size. Runs for new and changed elements.
-const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .cust-badge, .skill-tag, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal, .cs-review';
+const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .cust-badge, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal, .cs-review';
 centerInk(OPTICAL);
 
 // Range sliders: color the part of the track left of the thumb. --p is how far along the thumb is (0 to 1); the CSS
@@ -2107,18 +2108,13 @@ function compactEstimate(s, model) {
 function renderTodos() { renderAuxPane(); }
 
 // ---- Tasks pane: the agent's checklist with progress, then the skills it can use in this chat.
-// Skills the agent loaded (use_skill) or the user attached (@skill:name) in this chat. used.now: the ones the job
-// running right now loaded (since your last message): only those are "In Use"; the rest were used earlier.
+// Skills the agent loaded (use_skill) or the user attached (@skill:name) in this chat.
 function skillsUsedIn(s) {
-  const used = new Set(); const now = new Set();
-  const msgs = s?.messages || [];
-  const from = state.running.has(s?.id) ? msgs.map((m) => m.role).lastIndexOf('user') : Infinity;
-  msgs.forEach((m, i) => {
-    const add = (n) => { used.add(n); if (i >= from) now.add(n); };
-    for (const tc of m.toolCalls || []) if (['use_skill', 'find_guide'].includes(tc.name) && (tc.args?.name || tc.args?.query)) add(String(tc.args.name || tc.args.query));
-    for (const a of m.attachments || []) if (/^skill:/.test(a.name || '')) add(a.name.slice(6));
-  });
-  used.now = now;
+  const used = new Set();
+  for (const m of s?.messages || []) {
+    for (const tc of m.toolCalls || []) if (['use_skill', 'find_guide'].includes(tc.name) && (tc.args?.name || tc.args?.query)) used.add(String(tc.args.name || tc.args.query));
+    for (const a of m.attachments || []) if (/^skill:/.test(a.name || '')) used.add(a.name.slice(6));
+  }
   return used;
 }
 // ---- The Tasks button's dot: something new in the side panel since you last had it open (a plan made, changed or
@@ -2189,21 +2185,16 @@ function tasksPaneHtml(s, icon) {
   }
   void icon;
   const skills = state.customizations?.skills || [];
-  const used = skillsUsedIn(s);
-  const on = skills.filter((k) => k.enabled !== false);
+  const on = skills.filter((k) => k.enabled !== false); // (the ones that are turned off are in Customizations)
   h += `<div class="aux-section"><span class="aux-section-title">Skills</span><span class="aux-section-meta">${on.length} available</span>
     <button class="icon-btn aux-section-btn" id="skills-refresh" title="Reload Skills">${ic('refresh')}</button></div>`;
-  if (!skills.length) {
-    h += `<div class="aux-empty">${ic('zap', 'big')}<b>${state.customizations ? 'No skills found' : 'Loading skills…'}</b><span>Skills are SKILL.md playbooks in <code>skills/</code> or <code>.agents/skills</code>.</span></div>`;
+  if (!on.length) {
+    h += `<div class="aux-empty">${ic('zap', 'big')}<b>${skills.length ? 'Turned off in Customizations' : state.customizations ? 'No skills found' : 'Loading skills…'}</b><span>Skills are SKILL.md playbooks in <code>skills/</code> or <code>.agents/skills</code>.</span></div>`;
   } else {
-    const now = used.now || new Set();
-    const sorted = [...skills].sort((a, b) => (now.has(b.name) - now.has(a.name)) || (used.has(b.name) - used.has(a.name)) || ((b.enabled !== false) - (a.enabled !== false)) || a.name.localeCompare(b.name));
-    // A list, not buttons: the AI loads a skill by itself (find_guide) when a task needs it. "In Use" only while the
-    // job that loaded it runs; afterwards "Used" (it was used in this chat).
-    h += `<div class="skill-list">${sorted.map((k) => `<div class="skill-row static${used.has(k.name) ? ' used' : ''}${now.has(k.name) ? ' inuse' : ''}${k.enabled === false ? ' off' : ''}" title="${k.enabled === false ? 'Turned off in Customizations' : now.has(k.name) ? 'The AI is using this skill in this job' : used.has(k.name) ? 'The AI used this skill earlier in this chat' : 'The AI loads this skill by itself when a task needs it'}">
-      <span class="skill-ico">${ic(used.has(k.name) ? 'circle-check' : 'zap')}</span>
+    // A list, not buttons: the AI loads a skill by itself (find_guide) when a task needs it. No status on them: all look the same.
+    h += `<div class="skill-list">${[...on].sort((a, b) => a.name.localeCompare(b.name)).map((k) => `<div class="skill-row static" title="The AI loads this skill by itself when a task needs it">
+      <span class="skill-ico">${ic('zap')}</span>
       <span class="skill-text"><b class="notranslate">${esc(k.name)}</b>${k.description ? `<small class="notranslate">${esc(skillAbout(k, T))}</small>` : '<small>No description</small>'}</span>
-      <span class="skill-tag">${now.has(k.name) ? 'In Use' : used.has(k.name) ? 'Used' : k.enabled === false ? 'Off' : esc(Tl(sourceLabel(k.source)))}</span>
     </div>`).join('')}</div>`;
   }
   return h;
@@ -4028,7 +4019,7 @@ const TOOL_GUIDE = {
   look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
   pick_color: '- pick_color reads exact colours from a picture\'s pixels (never guess a hex by eye): points "x,y; x,y" for the colour at each point (cleaned of JPEG noise: the flat area around it, not one pixel), find_text for a text\'s colour and what it sits on, or neither for the picture\'s colour roles (background, surfaces, accents, text, gradients) with CSS variables. formats "all" for every format (HSL, OKLCH, CMYK, SwiftUI, Flutter…).',
   open_application: '- open_application opens an app by the name the Start menu, Launchpad or app menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
-  computer: '- computer works on the user\'s own desktop (Windows, macOS or Linux) and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click (target: the words on it, or ref: its number), type and key. Every result tells what changed; take a screenshot to look around.',
+  computer: '- computer works on the user\'s own desktop (Windows, macOS or Linux) and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click (target: the words on it, or ref: its number), type and key. Every result tells what changed, and a model that sees pictures gets the whole screen as it is then; take a screenshot only to look around before you begin.',
   manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
 };
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
@@ -8515,7 +8506,7 @@ function openModal(html, onMount, { onClose = null } = {}) {
   onMount?.($('#modal'));
   cursorLater(() => ($('#modal [data-cursor]') || $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary'))?.focus({ preventScroll: true }), 30); // data-cursor: what the dialog itself starts on
 }
-function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal-backdrop').onclick = null; typedIn.clear(); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; }
+function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal-backdrop').onclick = null; typedIn.clear(); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; if (staleBehind) { staleBehind = false; renderAll(); } }
 // Which list a dialog shows (set by the page that drew it), so Undo can draw it again while it is still open.
 const modalShows = (page) => !$('#modal-backdrop').classList.contains('hidden') && $('#modal').dataset.page === page;
 
@@ -8934,9 +8925,13 @@ function openSettings(tab = 'general', find = null) {
   });
   backdropCloses();
 }
+// quiet: Settings stays open (another tab, or a window that comes back to it). Only what changed is saved, and the page
+// behind is drawn anew once, when the window closes: it used to reload on every tab, changed or not.
+let staleBehind = false;
+const unchanged = (k, v) => { const now = state.settings[k]; return k === 'permissions' ? Object.entries(v).every(([x, y]) => now?.[x] === y) : JSON.stringify(now) === JSON.stringify(v); };
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
-  const patch = {};
+  const patch = {}; let provider = false;
   if (tab === 'general') patch.midJobSend = v('s-midjob').checked ? 'step' : 'done';
   if (tab === 'general') Object.assign(patch, { defaultWorkspace: v('s-ws').value.trim(), webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); clearVaultCache(); }
@@ -8950,7 +8945,7 @@ async function saveSettingsFrom(el, tab, quiet = false) {
     const sx = v('s-searxng'); if (sx && sx.value.trim() !== (state.settings.searxngUrl || '')) patch.searxngUrl = sx.value.trim();
     const ghCliEl = v('s-gh-cli');
     if (ghCliEl && ghCliEl.checked !== (state.settings.githubUseCli !== false)) patch.githubUseCli = ghCliEl.checked;
-    if (providerPatch(el)) await saveProvider(el);
+    if (providerPatch(el)) { await saveProvider(el); provider = true; }
   }
   if (tab === 'permissions') {
     const r = el.querySelector('input[name=perm]:checked');
@@ -8963,13 +8958,15 @@ async function saveSettingsFrom(el, tab, quiet = false) {
     if (v('s-cmd-secrets')) patch.commandSecrets = v('s-cmd-secrets').value;
     if (v('s-code-privacy')) patch.codePrivacy = v('s-code-privacy').checked;
   }
-  if (!Object.keys(patch).length) { if (tab === 'models') renderAll(); return; }
+  const draw = () => { if (quiet) staleBehind = true; else { staleBehind = false; renderAll(); } };
+  if (quiet) for (const k of Object.keys(patch)) if (unchanged(k, patch[k])) delete patch[k];
+  if (!Object.keys(patch).length) { if (provider || (tab === 'models' && !quiet)) draw(); return; }
   state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
   if ('updateCheck' in patch) refreshUpdateButton();
   if ('loadingScreen' in patch) keepBootChoice();
   applyTheme();
   if (tab === 'models') await loadModels();
-  renderAll();
+  draw();
   if (!quiet) toast('Settings saved');
 }
 

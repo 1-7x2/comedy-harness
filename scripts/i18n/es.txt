@@ -6129,3 +6129,7 @@
 6259	Filtrar por nombre
 6260	Ninguna nota ni carpeta se llama así
 6261	Importa solo un archivo que hiciste tú.
+6262	¿Seguro que quieres activar esto?
+6263	¿Seguro que quieres desactivar esto?
+6264	¿Seguro que quieres marcar esto?
+6265	¿Seguro que quieres desmarcar esto?

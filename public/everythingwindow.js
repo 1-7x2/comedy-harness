@@ -35,8 +35,8 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     bar.style.width = `${total ? Math.min(100, (done / total) * 100) : 0}%`; $('.ev-now small', el).textContent = T('{0} of {1}', size(done), size(total));
   }
   // Until it is over. each(j): while it runs.
-  async function follow(id, each, go = () => true) {
-    for (;;) { const j = await api(`/api/everything/job?id=${encodeURIComponent(id)}`); each(j); if (!['waiting', 'running'].includes(j.state) || !go()) return j; await wait(250); }
+  async function follow(id, each, go = () => true, on = ['waiting', 'running']) {
+    for (;;) { const j = await api(`/api/everything/job?id=${encodeURIComponent(id)}`); each(j); if (!on.includes(j.state) || !go()) return j; await wait(250); }
   }
   const problemList = (names, text) => (names.length ? `<details class="ev-left"><summary>${ic('alert', 'inl')} ${esc(text)}</summary><div class="ev-names">${names.map((p) => `<div><span class="notranslate">${esc(p.name || p)}</span>${p.why ? ` <small>${esc(trUi(p.why))}</small>` : ''}</div>`).join('')}</div></details>` : '');
 
@@ -65,14 +65,18 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     const tree = $('.ev-tree', box); if (!tree) return; const at = tree.scrollTop; const q = $('#cp-filter', box); const set = (rel, on) => { vault.picks = setPick(vault.picks, rel, on); }; const done = () => { paintTicks(box); changed(); };
     if (vault.found) tree.innerHTML = vault.found.map((e) => tick(e, bare(e.rel, e.dir))).join('') || `<p class="empty-note">${esc(T('No note or folder is called that'))}</p>`;
     else tree.innerHTML = treeHtml() || `<p class="empty-note">${esc(T('This folder is empty'))}</p>`;
-    tree.scrollTop = at; paintTicks(box);
+    paintTicks(box); tree.scrollTop = at; // (the ticks first: once the page has measured the boxes empty, every one of them fades in again)
     tree.onclick = async (e) => {
       const b = e.target.closest('[data-open]'); if (!b) return; const rel = b.dataset.open;
-      if (vault.open.has(rel)) vault.open.delete(rel); else {
+      const line = b.closest('.ev-row'); const depth = Number(line.style.getPropertyValue('--d'));
+      if (vault.open.has(rel)) {
+        vault.open.delete(rel); while (Number(line.nextElementSibling?.style.getPropertyValue('--d') || 0) > depth) line.nextElementSibling.remove();
+      } else {
         if (!vault.inside.has(rel)) { try { vault.inside.set(rel, (await api(`/api/everything/vault?path=${encodeURIComponent(vault.path)}&folder=${encodeURIComponent(rel)}`)).entries); } catch (x) { toast(said(x), true); return; } }
-        vault.open.add(rel);
+        if (!b.isConnected || vault.open.has(rel)) return; // (the list was drawn anew, or the folder opened, meanwhile)
+        vault.open.add(rel); line.insertAdjacentHTML('afterend', treeHtml(rel, depth + 1));
       }
-      drawTree(box, changed); [...tree.querySelectorAll('[data-open]')].find((x) => x.dataset.open === rel)?.focus({ preventScroll: true });
+      b.setAttribute('aria-expanded', vault.open.has(rel)); paintTicks(box); // (only the rows in the folder come or go: drawn anew, the whole list blinked)
     };
     tree.onchange = (e) => { const rel = e.target.dataset.rel; if (rel === undefined) return; set(rel, e.target.checked); done(); };
     $('[data-cp=all]', box).onclick = () => { if (vault.found) for (const e of vault.found) set(e.rel, true); else set('', true); done(); }; // (as in Select Chats: the ones the filter shows)
@@ -113,16 +117,18 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
         if (on.vault) pickVault(el); sums(el);
       });
     }
+    // Until the vault has said which folders are private, everything in it counts as ticked: nothing is counted or exported then.
+    const loading = () => on.vault && !!vault.path && !vault.inside.size;
     let asked = 0;
     async function sums(el) {
-      say(el); if (on.vault && vault.path) { const mine = ++asked; try { const s = await post('vault', { path: vault.path, picks: vault.picks }); if (mine === asked) vault.size = s; } catch { vault.size = null; } say(el); }
+      say(el); if (on.vault && vault.path && !loading()) { const mine = ++asked; try { const s = await post('vault', { path: vault.path, picks: vault.picks }); if (mine === asked) vault.size = s; } catch { vault.size = null; } say(el); }
     }
     function say(el) {
       if (!el.isConnected || !modalShows('export-all')) return;
       const a = $('[data-about=vault]', el); if (a) a.textContent = about('vault'); if ($('.ev-tree [data-rel]', el)) paintTicks($('[data-more=vault]', el));
       const bytes = PARTS.reduce((n, id) => n + (on[id] ? info[id].bytes : 0), 0) + (on.vault && vault.size ? vault.size.bytes : 0);
       const note = $('.ev-note', el); if (note) note.textContent = [T('Up to {0}.', size(bytes)), on.keys ? T('Only the keys are locked. Who has the file can read everything else in it.') : T('The file isn’t locked: who has it can read what is in it.')].join(' ');
-      const b = $('[data-x=go]', el); if (b) b.disabled = !Object.values(on).some(Boolean);
+      const b = $('[data-x=go]', el); if (b) b.disabled = !Object.values(on).some(Boolean) || loading();
     }
     async function pickVault(el) {
       const box = $('[data-more=vault]', el); const pick = $('.ev-pickvault', box); const list = [...info.vaults]; if (vault.path && !list.some((v) => v.path === vault.path)) list.push({ name: vault.name, path: vault.path });
@@ -130,7 +136,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
       pick.innerHTML = `${list.length ? `<select aria-label="${esc(T('Vault'))}" class="notranslate">${list.map((v) => `<option value="${esc(v.path)}" ${v.path === at ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : `<span class="muted">${esc(T('No vault was found on this PC'))}</span>`}<button type="button" class="btn small" data-x="folder">${esc(T('Pick a Folder…'))}</button>`;
       const use = async (path) => {
         const tree = $('.ev-tree', box); $('.ev-notes', box).hidden = false; $('#cp-filter', box).value = ''; vault.found = null; tree.innerHTML = `<p class="empty-note">${esc(T('Loading…'))}</p>`;
-        try { if (vault.path !== path || !vault.inside.size) await loadVault(path); } catch (e) { tree.innerHTML = `<p class="empty-note">${esc(said(e))}</p>`; vault.path = ''; return; }
+        try { if (vault.path !== path || !vault.inside.size) await loadVault(path); } catch (e) { tree.innerHTML = `<p class="empty-note">${esc(said(e))}</p>`; vault.path = ''; say(el); return; }
         if (!tree.isConnected) return; drawTree(box, () => sums(el)); sums(el);
       };
       const s = $('select', pick); if (s) s.onchange = () => use(s.value);
@@ -143,10 +149,17 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
       if (on.vault && !vault.path) { err(el, T('Pick a vault first, or turn Obsidian Notes off.')); return; }
       $('[data-x=go]', el).disabled = true; let r;
       try { r = await post('export', { parts: PARTS.filter((id) => on[id]), keys: on.keys, password: on.keys ? password : '', vault: on.vault ? { path: vault.path, picks: vault.picks } : null, page: on.settings ? pageThings() : null }); } catch (e) { err(el, said(e)); $('[data-x=go]', el).disabled = false; return; }
-      show('export-all', progress(T('Export All'), T('You can go on working meanwhile.')), null); const box = $('#modal'); const here = () => modalShows('export-all') && !!$('.ev-now', box);
-      let over = null; const saving = saveFrom(r.url, r.name).then((x) => { over = x; return x; });
-      const j = await follow(r.job, (x) => { if (here()) drawProgress(box, x.done, x.total); }, () => !(over && over.saved === false)).catch(() => ({ state: 'failed' }));
-      const end = await saving;
+      let stopped = false; const box = $('#modal');
+      show('export-all', `${progress(T('Export All'), T('You can go on working meanwhile.'))}<div class="modal-actions"><button type="button" class="btn" data-x="stop">${esc(T('Cancel'))}</button></div>`, (x) => { $('[data-x=stop]', x).onclick = () => { stopped = true; post('drop', { id: r.job }).catch(() => {}); draw(); }; });
+      const here = () => modalShows('export-all') && !!$('.ev-now', box); const paint = (x) => { if (here()) drawProgress(box, x.done, x.total); };
+      // The file is written first, with the bar. Where to save it is asked once the bar is full.
+      let j = await follow(r.job, paint, () => !stopped).catch(() => ({ state: 'failed' })); if (stopped) return;
+      let end = {};
+      if (j.state === 'ready') {
+        if (here()) $('[data-x=stop]', box).disabled = true; await wait(300); // (until the bar is seen full)
+        let over = null; const saving = saveFrom(r.url, r.name).then((x) => { over = x; return x; });
+        j = await follow(r.job, paint, () => !(over && over.saved === false), ['ready', 'running']).catch(() => ({ state: 'failed' })); end = await saving;
+      }
       if (end.saved === false && !end.failed) { if (here()) draw(); return; } // (the save window was closed: nothing to say)
       if (end.failed || j.state !== 'done') { if (j.state !== 'stopped' || end.failed) toast(j.error ? T('It couldn’t be saved: {0}', trUi(j.error)) : T('It couldn’t be saved'), true); if (here()) draw(); return; }
       const what = end.saved ? T('Exported → {0}', end.name) : T('The download is complete. Your browser shows where it is.');

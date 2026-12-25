@@ -6129,3 +6129,7 @@
 6259	Filtrar por nome
 6260	Nenhuma nota ou pasta tem esse nome
 6261	Importe só um arquivo que você mesmo fez.
+6262	Tem certeza de que quer ligar isto?
+6263	Tem certeza de que quer desligar isto?
+6264	Tem certeza de que quer marcar isto?
+6265	Tem certeza de que quer desmarcar isto?

@@ -6127,3 +6127,7 @@
 6259	Filter menurut nama
 6260	Tidak ada catatan atau folder bernama itu
 6261	Impor hanya file yang kamu buat sendiri.
+6262	Yakin ingin menyalakan ini?
+6263	Yakin ingin mematikan ini?
+6264	Yakin ingin mencentang ini?
+6265	Yakin ingin menghapus centang ini?

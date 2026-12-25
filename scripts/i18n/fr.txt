@@ -6130,3 +6130,7 @@
 6259	Filtrer par nom
 6260	Aucune note ni aucun dossier ne porte ce nom
 6261	N’importez qu’un fichier que vous avez fait vous-même.
+6262	Voulez-vous vraiment activer ceci ?
+6263	Voulez-vous vraiment désactiver ceci ?
+6264	Voulez-vous vraiment cocher ceci ?
+6265	Voulez-vous vraiment décocher ceci ?

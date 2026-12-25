@@ -111,7 +111,10 @@ namespace ComedyComputer
         {
             return New(x, y, w, h, delegate(IntPtr screen, IntPtr dc)
             {
-                if (Win32.BitBlt(dc, 0, 0, w, h, screen, x, y, Win32.SRCCOPY | Win32.CAPTUREBLT)) return;
+                // Never with CAPTUREBLT: Windows then takes the mouse off the screen and draws everything again for each copy.
+                // After an action there are up to 20 looks, so the whole screen flashed as if it were loading again. Since
+                // Windows 8 see-through windows are in the copy without it, and what is left out of pictures stays out.
+                if (Win32.BitBlt(dc, 0, 0, w, h, screen, x, y, Win32.SRCCOPY)) return;
                 int err = Marshal.GetLastWin32Error();
                 if (err == Win32.ERROR_ACCESS_DENIED)
                 {

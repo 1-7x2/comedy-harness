@@ -1473,8 +1473,8 @@ const cliKeepAsked = async (workspace, rec) => { for (const k of await cliMem.ke
 // "Call me Rafi" at once; what else a message says about them is read while they type the next one, and said then.
 let cliLearning = null;
 const cliSaysMemory = (lines) => { for (const t of lines) { console.log(`${C.dim}(${t})${C.reset}`); emit({ type: 'system', subtype: 'memory', kind: 'saved', text: t }); } };
-const cliLearn = async (model, rec, live) => { cliSaysMemory(await cliMem.calledNow()); if (live) cliLearning = cliMem.learn({ chat: rec?.id || '', log: cliTurnLogs.flat(), complete: async (msgs) => String((await callCliModel(model, msgs, [], { effort: 'off' })).content || '') }); };
-const cliHear = async (typed, workspace) => { cliSaid = []; cliTurnLogs = []; cliHeard = /^\[/.test(typed) || process.env.COMEDY_RUN_BY === 'automation' ? '' : String(typed || ''); await cliMem.load(workspace); };
+const cliLearn = async (model, rec, live) => { cliSaysMemory(await cliMem.takenBack({ chat: rec?.id || '' })); cliSaysMemory(await cliMem.calledNow()); if (live) cliLearning = cliMem.learn({ chat: rec?.id || '', log: cliTurnLogs.flat(), complete: async (msgs) => String((await callCliModel(model, msgs, [], { effort: 'off' })).content || '') }); };
+const cliHear = async (typed, workspace) => { cliSaid = []; cliTurnLogs = []; cliHeard = /^\[/.test(typed) || process.env.COMEDY_RUN_BY === 'automation' ? '' : String(typed || ''); cliMem.nextTurn(); await cliMem.load(workspace); };
 // The terminal’s own screens for keys, local models, chats and automations (/keys, /models, /sessions, /schedule): lib/cli/managers.js
 const { cliManageAutomations, cliManageSessions, cliManageOllama, cliManageKeys } = createCliManagers({
   askOn, cliFindSession, cliFmtBytes, cliListChats, readSecretLine, srv,

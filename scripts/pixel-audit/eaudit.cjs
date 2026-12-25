@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
     const rows = new Array(H).fill(0), cols = new Array(W).fill(0);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isBg(at(x, y))) { rows[y]++; cols[x]++; }
     const mr = Math.max(...rows), mc = Math.max(...cols);
-    if (!mr) return null;
+    if (!(mr > 0)) return null; // (no test colour in it, or an empty picture)
     // box = the largest connected patch of the test colour (letters can't split it; a neighbour's leftover edge is a separate patch)
     const lab = new Int32Array(W * H).fill(-1); let bestN = 0, bestBox = null, comp = 1, bestComp = 0;
     for (let sy = 0; sy < H; sy++) for (let sx = 0; sx < W; sx++) {
@@ -58,7 +58,7 @@ app.whenReady().then(async () => {
 [data-au].au-icons, [data-au].au-icons *{-webkit-text-fill-color:transparent !important}`;
   const PICK = `(() => {
     const visible = (el) => { const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return false; for (let p = el; p && p !== document.documentElement; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) return false; if (p !== el && cs.overflowY !== 'visible') { const pr = p.getBoundingClientRect(); if (r.top < pr.top - 0.5 || r.bottom > pr.bottom + 0.5) return false; } } return true; };
-    const BOXSEL = 'button, [role=button], summary, a.btn, .pill-btn, .badge, .chip, .count, .tag, .cust-badge, .skill-tag, .pp-rec, .conf, .rv-chip, .task-num, .die, .coin-face, kbd, .md code, .proj-closed-pill, .diff-badge, .file-pill, .m-item, .studio-head, .made-ic, .task-ring > span, .tip.show, .starter, .proj-head, .session-item, .proj-chat, .pp-ico, .skill-ico, .aux-section, .mm-row, select, .t-status, .ev-open, .attach-chip, [data-au-box], .brand-tag, .dot, .step-n, .v-b, .subtools span, .close-x, .done-mark, .icons span, .tt-mark, .rail-step, .seg, .pill-count, .status-row, .copy, .try, .tb, .mark';
+    const BOXSEL = 'button, [role=button], summary, a.btn, .pill-btn, .badge, .chip, .count, .tag, .cust-badge, .pp-rec, .conf, .rv-chip, .task-num, .die, .coin-face, kbd, .md code, .proj-closed-pill, .diff-badge, .file-pill, .m-item, .studio-head, .made-ic, .task-ring > span, .tip.show, .starter, .proj-head, .session-item, .proj-chat, .pp-ico, .skill-ico, .aux-section, .mm-row, select, .t-status, .ev-open, .attach-chip, [data-au-box], .brand-tag, .dot, .step-n, .v-b, .subtools span, .close-x, .done-mark, .icons span, .tt-mark, .rail-step, .seg, .pill-count, .status-row, .copy, .try, .tb, .mark';
     const isBox = (el) => el.matches(BOXSEL) && !el.matches('[data-au-skip]'); // a job can add or leave out boxes
     const scope = document.querySelector(ROOT) || document.body;
     const boxes = [scope, ...scope.querySelectorAll('*')].filter((el) => !el.closest('svg') && isBox(el) && visible(el));

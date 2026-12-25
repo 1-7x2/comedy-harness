@@ -12,6 +12,8 @@
 // Deltarune chapter information." as a project), so the rules are also enforced in code:
 // memoryGate() runs before the extra model call and vetMemory() checks every memory the model returns.
 
+import { NOT_JOKES, serious } from './joking.js';
+
 // (topic: something the user comes back to in several chats; only lib/learnmemory.js finds those)
 // (taste, person, habit, date: the small things a message says in passing, public/memorysummary.js detailCategory)
 export const MEM_CATS = ['preference', 'fact', 'project', 'rule', 'topic', 'note', 'taste', 'person', 'habit', 'date'];
@@ -153,7 +155,7 @@ const KEEP_THAT = /^(?:please |pls )?(?:(?:remember|memori[sz]e|save|keep|don'?t
 const LEAD = /^(?:(?:hey|hi|hello|ok|okay|so|and|but|also|btw|by the way|oh|well)\b[\s,!.:-]*)+/i;
 const ALSO_ASKS = /[,;]\s+(?:and |then |and then |also |but )?(?:please |then )?/gi;
 export function askedToKeep(userText) {
-  const clean = String(userText || '').replace(/\r\n?/g, '\n').replace(/```[\s\S]*?```/g, ' ').trim(); const out = [];
+  const clean = serious(String(userText || '').replace(/\r\n?/g, '\n').replace(/```[\s\S]*?```/g, ' ')).text.trim(); const out = [];
   if (!clean || clean.length > 4000) return out;
   const paras = clean.split(/\n[ \t]*\n/);
   for (const para of paras) {
@@ -215,6 +217,12 @@ export function canForget(memoryText, gate) {
   if (!gate?.forget) return false;
   const mine = memTokens(memoryText);
   return gate.parts.some((p) => p.kind !== 'fact' && p.kind !== 'rule' && coverage(mine, memTokens(p.text)) > 0);
+}
+
+// Does it come from something they only joked about (public/joking.js)?
+export function wasJoked(memoryText, userText) {
+  const { text, joked } = serious(userText); if (!joked.length) return false;
+  const mine = memTokens(memoryText); const in_ = (t) => coverage(mine, memTokens(t)); return in_(joked.join(' ')) >= 0.3 && in_(joked.join(' ')) > in_(text);
 }
 
 // ------------------------------------------------------------------ checking a memory before saving it
@@ -300,13 +308,13 @@ Look for:
 - lasting preferences and standing rules for how you should answer or work;
 - topics they come back to: something that comes up in two or more of these chats. Its category is "topic" and its text names the topic in a few words.
 
-Never save questions, searches or one-off tasks as facts, guesses the user did not state, moods, the problem of the moment, passwords, keys or tokens, or anything already known (unless it changed: then replace it).
+Never save questions, searches or one-off tasks as facts, guesses the user did not state, moods, the problem of the moment, passwords, keys or tokens, or anything already known (unless it changed: then replace it). ${NOT_JOKES}
 
 Write each one as a short note without "The user", in the words the user used, e.g. "Prefers TypeScript over JavaScript", "Building a chess engine in Rust", "Roblox Lua scripting".
 
 Reply with ONLY a JSON array of at most 5 items: {"text": "...", "category": "preference" | "fact" | "project" | "rule" | "topic", "chats": [the numbers of the chats it comes from]}. To change a known memory add "replaces": its number. Reply [] when nothing qualifies.`;
 
-export const REMEMBER_TOOL_DESCRIPTION = 'Save one lasting fact about the user to long-term memory so future chats know it. Use it when the user asks you to remember something, or clearly states a stable fact about themselves (name, job, the tools, OS or languages they use), a lasting preference, a standing rule for how you should work ("always", "never", "from now on"), or corrects you in a way that should apply next time. Do NOT use it for questions the user asked, things they searched for or are looking up, one-off tasks, details that only matter in this chat, guesses about them, or secrets. If you are not sure it is worth keeping, don\'t save it (you can ask "Want me to remember that?"). What the user asks you to remember goes into the Memory Summary in their own words (scope saved); what is only about this project goes into its notes (project_memory).';
+export const REMEMBER_TOOL_DESCRIPTION = 'Save one lasting fact about the user to long-term memory so future chats know it. Use it when the user asks you to remember something, or clearly states a stable fact about themselves (name, job, the tools, OS or languages they use), a lasting preference, a standing rule for how you should work ("always", "never", "from now on"), or corrects you in a way that should apply next time. Do NOT use it for questions the user asked, things they searched for or are looking up, one-off tasks, details that only matter in this chat, guesses about them, jokes, sarcasm, exaggerations or a role they play, or secrets. If you are not sure it is worth keeping, don\'t save it (you can ask "Want me to remember that?"). What the user asks you to remember goes into the Memory Summary in their own words (scope saved); what is only about this project goes into its notes (project_memory).';
 
 // ------------------------------------------------------------------ structured topics & BM25 retrieval (Step 24)
 export const MEM_TOPICS = ['user', 'preferences', 'debugging-lessons'];

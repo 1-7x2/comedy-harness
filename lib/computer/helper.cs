@@ -3206,7 +3206,6 @@ namespace ComedyComputer
         public const int SM_CYVIRTUALSCREEN = 79;
 
         public const uint SRCCOPY = 0x00CC0020;
-        public const uint CAPTUREBLT = 0x40000000;
         public const uint PW_RENDERFULLCONTENT = 0x00000002;
         public const int CURSOR_SHOWING = 0x00000001;
         public const uint DI_NORMAL = 0x0003;

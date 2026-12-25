@@ -431,3 +431,13 @@ test('macOS: the helper reads a group of controls at once, leaves out what is ou
   const f = m.call('find', { text: 'impr' }); assert.equal(f.where, 'out of view'); assert.equal(f.elements[0].offscreen, true); const b = m.call('box', { ref: f.elements[0].ref, reveal: true }); assert.deepEqual([b.x, b.y, b.scrolled], [140, 610, true]); assert.deepEqual(m.st.did, ['AXScrollToVisible Imprint']);
   send.position = [500, 60]; assert.equal(m.call('box', { ref: 3 }).x, 540, 'where it is now'); send.gone = true; assert.deepEqual(m.call('box', { ref: 3 }), { gone: true }); assert.throws(() => m.call('box', { ref: 77 }), /list them again/); assert.equal(m.call('tree', { fresh: true }).elements[0].ref, 1);
 });
+
+test('looking at the screen is not seen on it: no mouse blinking on Windows, one picture instead of twenty on Wayland', async () => {
+  // Windows takes the mouse away and draws the whole screen anew for each copy made with CAPTUREBLT. After an action there
+  // are up to 20 copies, so the screen flashed (2026-12-25: 25 looks, the mouse gone and back 50 times; without it, 0).
+  const cs = ['picture.cs', 'helper.cs', 'overlay.cs'].map((f) => fs.readFileSync(new URL(`../../lib/computer/${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '')).join('\n'); assert.doesNotMatch(cs, /CAPTUREBLT|0x40000000/); assert.match(cs, /BitBlt\(dc, 0, 0, w, h, screen, x, y, Win32\.SRCCOPY\)/);
+  // A Wayland desktop gives each picture through its portal, and some flash or play a sound for each one.
+  const looks = async (flashes) => { let n = 0; const h = createGenericHandle({ id: 'x', flashes, screens: async () => [], cursor: async () => ({ x: 0, y: 0 }), grab: async (b) => { n++; return gradient(b.width, b.height); } }, { os: 'x' }); const at = { x: 0, y: 0, width: 80, height: 40, thumb: { width: 16, height: 8 } }; await h.call('settle', { ...at, before: true }); const r = await h.call('settle', { ...at, min_ms: 10, nothing_ms: 300, max_ms: 600 }); await h.close(); return [n, r.looks, r.ms]; };
+  const [all, after, ms] = await looks(true); assert.deepEqual([all, after], [2, 1]); assert.ok(ms >= 290, `it still waits for an app to answer (${ms} ms)`); assert.ok((await looks(false))[1] > 2);
+  assert.equal(createPortalNative({ name: ':1.2' }).flashes, true);
+});

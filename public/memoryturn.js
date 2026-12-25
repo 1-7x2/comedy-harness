@@ -5,6 +5,7 @@
 import { t as T } from '/i18n.js';
 import { CORE_CHARS, CORE_CHARS_LEAN, askedToKeep, formatMemoriesPrompt, selectMemoriesForPrompt } from '/memory.js';
 import { MEMORY_SYSTEMS, aboutMemoryNote, aboutThisProject, asksAboutMemory, changesProjectMemory, memoryOn, projectAction, projectMemoryPrompt, savedInfoPrompt } from '/memorykinds.js';
+import { serious } from '/joking.js';
 import { MEMORY_USE, MEMORY_USE_LEAN, askAboutNote, readForMemory, toAskAbout } from '/memorysummary.js';
 import { calledAs, normalizePersonalization } from '/personalization.js';
 import { isTalk } from '/projectdocs.js';
@@ -73,7 +74,7 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
   async function runMemoryTool(s, tc, { signal, refused }) {
     const args = tc.args || {}; const reads = READS.includes(tc.name) || (tc.name === 'project_memory' && !changesProjectMemory(args));
     // (a helper's task and an automation's prompt aren't the user speaking now: Memory Summary stays as it is)
-    const body = { name: tc.name, args, workspace: placeOf(s), userText: s.subagent || s.automation ? '' : said(s), chat: s.id, readOnly: s.mode === 'plan' };
+    const body = { name: tc.name, args, workspace: placeOf(s), userText: s.subagent || s.automation ? '' : said(s), chat: s.id, msg: s.subagent || s.automation ? '' : lastUserMsg(s)?.id || '', readOnly: s.mode === 'plan' };
     try {
       if (!reads) { const r = await post('/api/memory/tool', { ...body, check: true }, signal); if (!r.ok) return r; }
       if (!READS.includes(tc.name)) { const no = await refused(); if (no) return no; }
@@ -106,11 +107,17 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
   async function autoMemory(s, model) {
     if (s.subagent || s.automation || String(s.title).startsWith('\u23F1')) return; // \u23F1 = automation chats from older versions
     const lastUser = lastUserMsg(s); if (!lastUser || lastUser.memChecked) return;
-    lastUser.memChecked = true; const userText = userWords(lastUser).slice(0, 4000); const called = await calledNow(userText).catch(() => false); if (savedByAi(s, lastUser)) return;
+    lastUser.memChecked = true; const userText = userWords(lastUser).slice(0, 4000);
+    // "jk": what they said before it was no fact about them, so what it brought in goes again.
+    if (serious(userText).back) {
+      const before = s.messages.slice(0, s.messages.indexOf(lastUser)).findLast((m) => m.role === 'user'); const { forgot } = before ? await post('/api/memory/takeback', { chat: s.id, msg: before.id }).catch(() => ({ forgot: [] })) : { forgot: [] };
+      if (forgot.length) { toast(T('Forgot: {0}', forgot.map((t) => String(t).replace(/\s+/g, ' ').slice(0, 80)).join(' · '))); await loadMemory(s); onChange(); }
+    }
+    const called = await calledNow(serious(userText).text).catch(() => false); if (savedByAi(s, lastUser)) return;
     const short = (t) => String(t).replace(/\s+/g, ' ').slice(0, 80);
     try {
       if (askedToKeep(userText).length) {
-        const { kept } = await post('/api/memory/asked', { userText, workspace: placeOf(s), chat: s.id });
+        const { kept } = await post('/api/memory/asked', { userText, workspace: placeOf(s), chat: s.id, msg: lastUser.id });
         for (const k of kept) toast(T(k.kind === 'saved' ? 'Added to Memory Summary: {0}' : 'Saved to Project Memory: {0}', short(k.text)));
         if (kept.length) { await loadMemory(s); onChange(); return; }
       }
@@ -120,10 +127,10 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
       let changed = false; const mine = [];
       for (const op of ops) {
         if (op.do === 'forget' || !placeOf(s) || !on('project') || !aboutThisProject(op.text)) { mine.push(op); continue; }
-        const r = await post('/api/memory/tool', { name: 'remember', args: { text: op.text, scope: 'project' }, workspace: placeOf(s), userText, chat: s.id });
+        const r = await post('/api/memory/tool', { name: 'remember', args: { text: op.text, scope: 'project' }, workspace: placeOf(s), userText, chat: s.id, msg: lastUser.id });
         if (r.ok) { changed = true; toast(T('Saved to Project Memory: {0}', short(op.text))); }
       }
-      const { done } = mine.length ? await post('/api/memory/update', { ops: mine, chat: s.id }) : { done: [] };
+      const { done } = mine.length ? await post('/api/memory/update', { ops: mine, chat: s.id, msg: lastUser.id }) : { done: [] };
       for (const [what, text] of [['added', 'Remembered: {0}'], ['updated', 'Updated memory: {0}'], ['forgot', 'Forgot: {0}']]) { const list = done.filter((d) => d.what === what); if (list.length) { changed = true; toast(T(text, list.map((d) => short(d.text)).join(' · '))); } } // (one notice, however many)
       if (changed) { await loadMemory(s); onChange(); }
     } catch { /* a memory that couldn't be kept never gets in the way of the chat */ }

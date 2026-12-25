@@ -88,7 +88,7 @@ test('words read from the picture: found with a misread letter, split or joined,
 
 // ---- the controller with a pretend helper: a 1920×1080 screen (1280×720 screen units) with one window on it
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-function pretend({ words = [] } = {}) {
+function pretend({ words = [], everyLook = false } = {}) {
   const win = { hwnd: 22, pid: 777, title: 'Mail', process: 'Mail.exe', x: 0, y: 0, width: 1920, height: 1080, visible: true, minimized: false, foreground: true };
   const st = { log: [], controls: [{ ref: 1, type: 'Button', name: 'Send', x: 900, y: 500, width: 120, height: 40 }, { ref: 2, type: 'Edit', name: 'Email', value: '', x: 100, y: 200, width: 400, height: 30 }, { ref: 3, type: 'CheckBox', name: 'Newsletter', toggle: 'off', x: 100, y: 300, width: 20, height: 20 }], texts: [{ type: 'Text', name: 'Write to us.', x: 100, y: 100, width: 300, height: 20, usable: false }], seen: 0 };
   const thumb = (a) => { const g = Buffer.alloc(a.thumb.width * a.thumb.height, 40); g.fill(200, 0, st.seen * 40); return g.toString('base64'); };
@@ -111,7 +111,7 @@ function pretend({ words = [] } = {}) {
       }
     },
   };
-  return { st, c: createComputer({ selfPids: [4242], start: async () => h }), of: (cmd) => st.log.filter(([k]) => k === cmd).map(([, a]) => a) };
+  return { st, c: createComputer({ selfPids: [4242], everyLook, start: async () => h }), of: (cmd) => st.log.filter(([k]) => k === cmd).map(([, a]) => a) };
 }
 const px = { sees: true, points: 'px', local: false }; const thousand = { sees: true, points: '1000', local: true }; const blind = { sees: false, points: '1000', local: true };
 const chat = (sight) => ({ sessionId: 'c', turn: 't', ...(sight ? { sight } : {}) });
@@ -214,4 +214,29 @@ test('a screenshot does not make Ollama load the model again: it counts as its t
   assert.ok(more >= IMAGE_TOKENS * CHARS_PER_TOKEN && more < IMAGE_TOKENS * CHARS_PER_TOKEN + 200, `${more} characters for one picture of 533,000`);
   assert.equal(windowChars(text, []), windowChars(text), 'no tools: nothing more'); assert.ok(windowChars(text, [{ name: 'a' }]) > windowChars(text)); assert.equal(windowChars([]), 0);
   assert.match(read('public/app.js'), /const chars = windowChars\(messages, tools\);/); assert.match(read('cli.js'), /const need = estimateTokens\(messages\) \+ estimateTokens\(toolDefs \|\| \[\]\) \+ 4096;/);
+});
+
+// ---------------------------------------------------------------- a picture after every action (2026-12-25)
+test('in the app every action comes with the whole screen as it is then, and the first picture is the user’s too', async () => {
+  const p = pretend({ everyLook: true });
+  try {
+    // a model on this PC: the text tells it, and the picture comes too, also when nothing changed
+    // (focus_window and not open_app, which looks for a real app on the PC the check runs on)
+    const o = await p.c.run({ action: 'focus_window', window: 'Mail' }, chat(thousand)); assert.ok(o.meta.image); assert.equal(o.meta.first, true, 'whichever step it came with');
+    const c = await p.c.run({ action: 'click', ref: 3 }, chat(thousand)); assert.equal(c.text, 'Clicked [3] CheckBox "Newsletter". It is now checked.'); assert.ok(c.meta.image); assert.equal(c.meta.first, undefined, 'one card, not one for each click');
+    for (const a of [{ action: 'scroll', direction: 'down' }, { action: 'key', text: 'f' }, { action: 'move', ref: 2 }, { action: 'click', ref: 1, screenshot: 'none' }]) assert.ok((await p.c.run(a, chat(thousand))).meta?.image, JSON.stringify(a));
+    p.st.still = true; const n = await p.c.run({ action: 'key', text: 'f' }, chat(thousand)); assert.match(n.text, /Nothing on the screen changed/); assert.ok(n.meta.image);
+    p.st.still = false; const before = p.of('capture').length; const s = await p.c.run({ action: 'key', text: 'a', then: [{ action: 'key', text: 'b' }, { action: 'key', text: 'c' }] }, chat(thousand)); assert.ok(s.meta.image); assert.equal(p.of('capture').length, before + 1, 'steps in one call: the screen after the last one');
+    // one that counts pixels gets the whole screen as well, not a cut-out
+    const q = await p.c.run({ action: 'click', coordinate: [100, 100] }, chat(px)); assert.match(q.text, /The picture is the whole screen \(1280×720 screen units\)/); assert.doesNotMatch(q.text, /close-up/); assert.ok(q.meta.image);
+    assert.equal((await p.c.run({ action: 'elements' }, chat(px))).meta, undefined, 'reading a list is no action');
+  } finally { await p.c.close(); }
+  // a model that cannot see: the user still gets the first one, and only that
+  const b = pretend({ everyLook: true });
+  try {
+    assert.equal((await b.c.run({ action: 'elements' }, chat(blind))).meta, undefined); const one = await b.c.run({ action: 'click', ref: 3 }, chat(blind)); assert.ok(one.meta.image); assert.equal(one.meta.first, true); assert.equal((await b.c.run({ action: 'click', ref: 3 }, chat(blind))).meta, undefined);
+  } finally { await b.c.close(); }
+  const server = read('server.js'); assert.match(server, /everyLook: true/); assert.match(server, /act === 'zoom' \|\| r\?\.meta\?\.first\) && r\?\.meta\?\.image/);
+  // the tool says so, and one that cannot see hears nothing of pictures
+  assert.match(DEF.description, /comes with a new picture of the whole screen/); assert.match(computerDef(DEF, '1000').description, /comes with a new picture/); assert.doesNotMatch(computerDef(DEF, 'list').description, /new picture/); assert.ok(!DEF.parameters.properties.screenshot, 'nothing to turn it off with');
 });
