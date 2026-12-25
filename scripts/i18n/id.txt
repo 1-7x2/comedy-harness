@@ -438,7 +438,7 @@
 454	Buat spreadsheet Excel: /sheet apa yang dicatat
 455	Catatan Obsidian: /note topik, /note add "teks" to Catatan, /note link A and B, /note search kata
 456	Pilih vault Obsidian-mu (Pengaturan → Obsidian)
-457	Ceritakan lelucon (tanpa memakai token)
+457	Ceritakan lelucon (tanpa memakai token, kecuali di Mode Respons Ekstra)
 458	Tampilkan perintah
 459	Buat catatan Obsidian
 460	Di vault Obsidian-ku: {0}
@@ -6131,3 +6131,16 @@
 6263	Yakin ingin mematikan ini?
 6264	Yakin ingin mencentang ini?
 6265	Yakin ingin menghapus centang ini?
+6266	Mode Respons Ekstra
+6267	Model sungguhan menjawab setiap pertanyaan, juga yang biasanya dijawab Comedy Harness sendiri, seperti dadu, hitungan, dan /joke. Sedikit lebih lama.
+6268	Menjebak
+6269	{0} menjebak: bukan langkah terbaik, tapi sulit dijawab.
+6270	Panduan
+6271	Cara memakai Comedy Harness, dengan gambar untuk setiap hal dasar. Terbuka di browser-mu.
+6272	Baru pertama kali? Panduan ini menunjukkan hal-hal dasar, masing-masing dengan gambar. Terbuka di browser-mu.
+6273	Buka Panduan
+6274	Mode Respons Ekstra dengan model cloud
+6275	Dadu, hitungan, dan jawaban cepat lainnya juga datang dari model itu. Dengan model di PC ini semuanya tetap berfungsi.
+6276	Halaman panduan
+6277	Panduan di bilah samping ada di internet. Panduan Penyiapan di Pengaturan bisa dipakai offline.
+6278	Dadu, hitungan, catur, dan Block Cascade

@@ -73,6 +73,8 @@ Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf,
 
 Ini bagian dari prompt sistem setiap model (`public/personalization.js`), dengan pengingat singkat di samping pesan terbarumu, jadi obrolan panjang tidak melunturkannya dan pemadatan tidak menghilangkan apa pun. Di terminal, `comedy personalization` dan `/about-me` melakukan hal yang sama.
 
+Dengan **Mode Respons Ekstra**, sakelar tepat di bawah **Pakai di Obrolan**, model sungguhan menjawab semuanya, juga yang biasanya dijawab Comedy Harness sendiri: dadu, koin, hitungan, warna dan teks sebuah gambar, `/joke`. Comedy Harness tetap melempar dadu dan menghitung; model menulis jawaban di sekitar hasilnya, dan jawaban tanpa hasil yang tepat ditulis ulang. Sedikit lebih lama dan memakai token. Di terminal: `comedy personalization extra on`.
+
 <a id="memory"></a>
 
 ## Memori

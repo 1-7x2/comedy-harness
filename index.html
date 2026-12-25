@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- https://1-7x2.github.io/comedy-harness/ (GitHub Pages shows the main branch): on to the guide, in the language somebody picked
+     there before, else the browser's. The guide is made by scripts/guide/build.mjs. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comedy Harness guide</title>
+<meta name="description" content="How to use Comedy Harness, with a picture for each of the basics.">
+<style>body { margin: 40px; background: #1f1f1f; color: #e2e2e2; font: 16px system-ui, sans-serif; } a { color: #f4678a; }</style>
+<script>
+  var have = ['zh-CN', 'en', 'fr', 'de', 'id', 'ja', 'ko', 'pt', 'ru', 'es'], picked = '';
+  try { picked = localStorage.getItem('guide-language') || ''; } catch (e) { /* no storage */ }
+  var wanted = [picked].concat(navigator.languages || [navigator.language || 'en']), code = '';
+  for (var i = 0; i < wanted.length && !code; i++) for (var k = 0; k < have.length && !code; k++) if (wanted[i] && wanted[i].slice(0, 2).toLowerCase() === have[k].slice(0, 2)) code = have[k];
+  location.replace('docs/guide/' + (code || 'en') + '/' + location.hash);
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=docs/guide/en/"></noscript>
+</head>
+<body><a href="docs/guide/en/">Comedy Harness guide</a></body>
+</html>

@@ -54,6 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 终端 CLI 也包含在内：在终端中输入 `comedy`。更多内容见 [安装与启动](docs/zh-CN/install.md)。
 
+第一次来？[指南](https://1-7x2.github.io/comedy-harness/docs/guide/zh-CN/)会逐一介绍基本功能，每项都配有图片。
+
 ### 模型
 
 通过 [Ollama](https://ollama.com) 使用本地模型（也可以使用这台电脑上的 LM Studio、llama.cpp 或 vLLM），或者使用 36 个云端提供商，例如 DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、Groq、Mistral 和 xAI。密钥只保存在这台电脑上（在 Windows 上，用你的 Windows 账户加密保存）。详见 [模型与提供商](docs/zh-CN/models.md)。
@@ -88,6 +90,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 
 | 页面 | 内容 |
 | --- | --- |
+| [图文指南](https://1-7x2.github.io/comedy-harness/docs/guide/zh-CN/) | 逐一介绍基本功能：消息、模型、开关、菜单、右键点击、权限 |
 | [安装与启动](docs/zh-CN/install.md) | 安装、启动、安装程序和卸载程序、迁移到另一台设备 |
 | [功能](docs/zh-CN/features.md) | 一览所有功能、聊天、文档、Obsidian 笔记、快捷键 |
 | [代理与模式](docs/zh-CN/agents.md) | 模式、助手代理、自动化、按需加载的工具和指南、诚实工作规则 |

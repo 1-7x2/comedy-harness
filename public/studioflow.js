@@ -13,11 +13,12 @@ import { OLD_VIDEO_FRAMES, frameTag, framesForModel } from '/plugins/videoframes
 import { numberImages, pictureRefs } from '/plugins/imagetags.js';
 import { colorPickIntent, colorPartAsk } from '/plugins/colorpick.js';
 import { intentText } from '/plugins/intents.js';
+import { exactOf } from '/extraresponse.js';
 
 export const OFFICE_TOOL = { pptx: ['create_presentation', 'deck'], docx: ['create_document', 'document'], xlsx: ['create_spreadsheet', 'workbook'] };
 
 export function createStudioFlow({
-  api, $, getState, getSayLangs, getStudioGuides, stripToneTags, userWords, studioSay,
+  api, $, getState, getSayLangs, getStudioGuides, stripToneTags, userWords, harnessSay,
   autoChess, hasCap, weakFor, againStudio, studioStep, studioTool, chatImages, allChatImages,
   effectivePerm, attachmentText, complete, toast, isRunning, send, pickFolderNative,
   connectVault, copyPlain,
@@ -36,8 +37,9 @@ export function createStudioFlow({
     const mine = (lastUser.attachments || []).filter((a) => a.kind === 'image');
     const pending = s.pendingStudio; delete s.pendingStudio; // a question the harness asked last turn
     run.pendingWas = pending && !CANCEL.test(text) ? pending : null;
-    const done = (reply, extra) => { studioSay(s, reply, extra); run.final = true; return true; };
+    const done = (reply, extra) => { harnessSay(s, run, reply, extra); return true; };
     const lang = getSayLangs().get(s.id); const result = (st) => studioReply(st, lang); const own = { own: true }; // (in the chat's language)
+    const rolled = (st) => done(result(st), { own: true, exact: exactOf(st, result(st)) });
 
     // ---- chess: how hard the model plays, a board for a model that can't start one, the one-time offer
     if (autoChess(s, model, run, text, said)) return true;
@@ -48,9 +50,9 @@ export function createStudioFlow({
     let dice = again?.dice || (run.pendingWas?.kind === 'dice' ? diceAnswer(text, run.pendingWas.count) : '');
     const coins = dice ? 0 : again?.coins || coinIntent(said);
     if (!dice && !coins) dice = diceIntent(said);
-    if (coins) { const ev = await studioStep(s, run, 'coin', '', async () => { const r = await studioTool('flip_coin', { count: coins }, s, run); return { studio: r.meta?.studio, note: r.output }; }); return done(result(ev.studio), own); }
-    if (dice.startsWith('ask:')) { s.pendingStudio = { kind: 'dice', count: Number(dice.slice(4)) || 1 }; return done('Which die should I roll? Pick one, or type your own like `2d6+3`.', { quick: DICE_TYPES }); }
-    if (dice) { const ev = await studioStep(s, run, 'dice', dice, async () => { const r = await studioTool('roll_dice', { dice }, s, run); if (!r.ok) throw new Error(r.output.replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; }); return done(result(ev.studio), own); }
+    if (coins) { const ev = await studioStep(s, run, 'coin', '', async () => { const r = await studioTool('flip_coin', { count: coins }, s, run); return { studio: r.meta?.studio, note: r.output }; }); return rolled(ev.studio); }
+    if (dice.startsWith('ask:')) { s.pendingStudio = { kind: 'dice', count: Number(dice.slice(4)) || 1 }; return done('Which die should I roll? Pick one, or type your own like `2d6+3`.', { quick: DICE_TYPES, ask: true }); }
+    if (dice) { const ev = await studioStep(s, run, 'dice', dice, async () => { const r = await studioTool('roll_dice', { dice }, s, run); if (!r.ok) throw new Error(r.output.replace(/^Error: /, '')); return { studio: r.meta?.studio, note: r.output }; }); return rolled(ev.studio); }
 
     // ---- images: palette and text
     const aboutImage = /\b(image|images|picture|pictures|photo|photos|screenshot|poster|scan|logo|artwork|drawing|pic|pics)\b/i.test(said);
@@ -63,7 +65,7 @@ export function createStudioFlow({
     const only = text.length < 110; // the message asks for this and nothing else
     if (!imgs.length && only && !/https?:\/\//i.test(text) && ((paletteIntent(said) && (aboutImage || /\b(detect|extract|scan|identify|pull)\b/i.test(said))) || (wantRead && aboutImage))) {
       s.pendingStudio = { kind: wantRead && !paletteIntent(said) ? 'ocr' : 'palette' };
-      return done(s.pendingStudio.kind === 'ocr' ? 'There is no image here yet. Attach the one you want me to read (drag it in, paste it, or use the + button), then send it.' : 'There is no image here yet. Attach the one you want the colors from (drag it in, paste it, or use the + button), then send it.');
+      return done(s.pendingStudio.kind === 'ocr' ? 'There is no image here yet. Attach the one you want me to read (drag it in, paste it, or use the + button), then send it.' : 'There is no image here yet. Attach the one you want the colors from (drag it in, paste it, or use the + button), then send it.', { ask: true });
     }
     const replies = [];
     const pics = (list) => forVision(list, state.info.platform);
@@ -164,7 +166,7 @@ export function createStudioFlow({
       if (wantRead) replies.push(result(ev.studio));
     }
     if (broad || ((seeing.length || seeingVideos.length) && !replies.length)) return true; // the model answers from the vision report (no web search)
-    if (replies.length && (only || run.pendingWas)) return done(replies.join('\n\n'), own);
+    if (replies.length && (only || run.pendingWas)) return done(replies.join('\n\n'), { ...own, only: true });
     if (replies.length) return true;
 
     // ---- exact math, unseen (asked for on 2026-11-27): no calculator card. A message that is only math gets the exact
@@ -175,7 +177,10 @@ export function createStudioFlow({
       if (solved.length) {
         const rest = solved.reduce((t, r) => t.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
         // In the language it was asked in, with its numbers written that way ("1.500 + 2.000 = 3.500").
-        if (rest.length <= 12) return done([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang, (x) => localize(x, r.lang === 'zh' ? 'zh-CN' : r.lang)) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'), own);
+        if (rest.length <= 12) {
+          const sums = solved.map((r) => ({ kind: 'calc', ...showCalc(r, r.lang, (x) => localize(x, r.lang === 'zh' ? 'zh-CN' : r.lang)) }));
+          return done([...sums.map((x) => studioReply(x)), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'), { ...own, only: true, exact: sums.flatMap((x) => exactOf(x)) });
+        }
         if (!/\d/.test(rest)) run.skipTools = new Set([...(run.skipTools || []), 'calculate']); // (more numbers in the rest of the message: the calculator stays)
         return !(needsFacts(rest) || needsWeb(rest));
       }
@@ -220,8 +225,7 @@ export function createStudioFlow({
     const topic = officeTopic(request, intentText(request)); // (two letters are a word in Chinese, Japanese and Korean)
     if (!previous && !attached && !turnLinkPages(s) && topic.length < (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(topic) ? 2 : 3)) {
       s.pendingStudio = { kind, request: text, words };
-      studioSay(s, OFFICE_ASK[kind]);
-      run.final = true;
+      harnessSay(s, run, OFFICE_ASK[kind], { ask: true });
       return;
     }
     const material = [attachmentText({ ...lastUser, content: request }, model), turnSearchResults(s) && `Web search results (use these facts):\n${turnSearchResults(s)}`, turnLinkPages(s) && `Pages the user linked:\n${turnLinkPages(s)}`].filter(Boolean).join('\n\n').slice(0, 24000);
@@ -246,8 +250,7 @@ export function createStudioFlow({
       if (!res.ok) throw new Error(String(res.output).replace(/^Error: /, ''));
       return { studio: res.meta?.studio, spec, note: res.output };
     });
-    const said = sayLangs.get(s.id); studioSay(s, `${ev.ok && previous ? `${tIn(said)('Updated.')}\n\n` : ''}${studioReply(ev.studio, said)}`, { own: true });
-    run.final = true;
+    const said = sayLangs.get(s.id); harnessSay(s, run, `${ev.ok && previous ? `${tIn(said)('Updated.')}\n\n` : ''}${studioReply(ev.studio, said)}`, { own: true, only: true });
   }
   // Clicks on studio cards: open a made file, show it in its folder, copy a value.
   async function studioClick(e) {

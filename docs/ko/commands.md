@@ -184,7 +184,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/flip`, `/coin` | 동전 던지기: /flip, /flip 5 | 몇 개 | ✓ | ✓ | ✓ |
 | `/chess` | 이 채팅의 모델과 체스 두기: /chess, /chess black 5, /chess 3+2, /chess no timer | black, 난이도, 시계 | ✓ |  |  |
 | `/block-cascade` | Block Cascade(떨어지는 블록 게임) 하기, 답변이 작성되는 동안에도 가능 |  | ✓ | ✓ |  |
-| `/joke` | 농담하기(토큰 안 씀) |  | ✓ | ✓ | ✓ |
+| `/joke` | 농담하기(추가 응답 모드가 아니면 토큰 안 씀) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | 농담: 농담·말장난 도우미가 이 메시지를 읽습니다(메시지 어디든 /j 또는 /hj) | 농담 (필수) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

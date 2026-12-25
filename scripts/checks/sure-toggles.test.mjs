@@ -48,6 +48,10 @@ test('every toggle and checkbox asks first; Settings leaves the page behind it a
   await click('label:has(#s-title) > span'); assert.match(await asked(), /uncheck this/); await press('Escape'); assert.match(await asked(), /nothing asked/); assert.ok(await on('#s-title'), 'Esc'); assert.match(await js("return 'window ' + !!$('#s-title');"), /window true/, 'Esc closed the question, not Settings');
   await click('#s-title'); await yes(); assert.match(await asked(), /nothing asked/); assert.ok(!await on('#s-title'), 'Yes');
   await click('#s-title'); assert.match(await asked(), /Are you sure you want to check this\?/); await yes(); assert.ok(await on('#s-title'));
+  // its buttons are whole screen pixels wide and start on one, although it opens with a short zoom (public/center.js widthOf): else Yes is beside the middle
+  const whole = 'const whole = (x) => Math.abs(x * devicePixelRatio - Math.round(x * devicePixelRatio)) < 0.05;';
+  await click('#s-title'); assert.match(await js(`${whole} await later(500); return 'whole ' + $$('.sure .btn').flatMap((b) => { const r = b.getBoundingClientRect(); return [whole(r.x), whole(r.width)]; }).join();`), /whole true,true,true,true/); await no();
+  assert.match(await js(`${whole} const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;transform:scale(.98)'; d.innerHTML = ['Yes', 'Ja', 'Oui', 'Sim', 'No'].map((x) => '<button class="btn">' + x + '</button>').join(''); document.body.append(d); await until(() => $$('.btn', d).every((b) => b.dataset.ok)); await later(100); d.style.transform = 'none'; const w = $$('.btn', d).map((b) => whole(b.getBoundingClientRect().width)); d.remove(); return 'zoomed ' + w.join();`), /zoomed true,true,true,true,true/);
   // with the keyboard: Space asks, Enter is Yes
   await js("$('#s-title').focus(); return 'ok';"); await press('Space'); assert.match(await asked(), /uncheck this/); await press('Enter'); assert.match(await asked(), /nothing asked/); assert.ok(!await on('#s-title')); await click('#s-title'); await yes(); assert.ok(await on('#s-title'));
   // what a script clicks goes through (that is also how a Yes is done)

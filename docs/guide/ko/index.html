@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/ko.txt. Change it there. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comedy Harness 가이드</title>
+<meta name="description" content="기본 기능을 하나씩, 이미지와 함께 소개합니다. 모든 이미지는 실제 앱의 모습입니다.">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="언어: 한국어">한국어<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko" aria-current="page">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">다운로드</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>이 가이드의 내용</b><nav><a href="#window">창 한눈에 보기</a><a href="#send">메시지 보내기</a><a href="#model">모델 고르기</a><a href="#menu">작은 화살표는 메뉴를 엽니다</a><a href="#toggle">토글</a><a href="#checkbox">체크박스</a><a href="#right">마우스 오른쪽 버튼으로 더 보기</a><a href="#hover">마우스를 올려 알아보기</a><a href="#allow">AI가 해도 되는 일은 내가 정합니다</a><a href="#files">파일과 이미지 추가하기</a><a href="#slash">명령과 멘션</a><a href="#folder">폴더에서 작업하기</a><a href="#find">채팅 다시 찾기</a><a href="#panel">사이드 패널</a><a href="#settings">내게 맞게 바꾸기</a></nav></aside>
+<main>
+<h1>Comedy Harness 가이드</h1>
+<p class="lead">기본 기능을 하나씩, 이미지와 함께 소개합니다. 모든 이미지는 실제 앱의 모습입니다.</p>
+<section id="window">
+<h2>창 한눈에 보기</h2>
+<p>시작하면 이 화면이 보입니다.</p>
+<figure><img src="window.webp" width="1280" height="800" alt="번호가 붙은 다섯 곳을 표시한 Comedy Harness 창"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">새 채팅</b>(으)로 빈 채팅을 시작합니다.</span></li>
+<li><span class="n">2</span><span>채팅과 프로젝트입니다. 클릭하면 열립니다.</span></li>
+<li><span class="n">3</span><span>메시지 입력란입니다. AI에게 원하는 것을 여기에 씁니다.</span></li>
+<li><span class="n">4</span><span>주변의 버튼으로 폴더, 모드, 모델, AI가 해도 되는 일을 고릅니다.</span></li>
+<li><span class="n">5</span><span>작업, 파일, 브라우저가 있는 사이드 패널을 엽니다.</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>메시지 보내기</h2>
+<p>원하는 것을 입력하고 <span data-keys="enter"><kbd>Enter</kbd></span> 키를 누르거나 둥근 화살표를 클릭하세요. <span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> 키는 줄을 바꿉니다. AI가 작업하는 동안에는 화살표가 네모로 바뀌며, 클릭하면 멈춥니다.</p>
+<figure><img src="send.webp" width="828" height="158" alt="요청이 입력된 메시지 입력란" loading="lazy"></figure>
+</section>
+<section id="model" class="side">
+<div>
+<h2>모델 고르기</h2>
+<p>메시지 입력란에서 모델 이름을 클릭하고 목록에서 다른 모델을 고르세요. 이 PC의 모델은 인터넷이 없어도 작동합니다.</p>
+<p>아직 모델이 없나요? <b class="ui">설정</b> 옆의 칩 아이콘을 누르면 <b class="ui">로컬 Ollama 모델</b> 창이 열리고, 거기서 다운로드할 수 있습니다. 클라우드 모델의 키는 <b class="ui">설정</b> → <b class="ui">모델 및 키</b>에 넣습니다.</p>
+</div>
+<figure><img src="model.webp" width="402" height="487" alt="열린 모델 목록" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>작은 화살표는 메뉴를 엽니다</h2>
+<p>작은 화살표가 있는 버튼에는 다른 선택지가 있습니다. 버튼을 클릭한 다음 원하는 것을 클릭하세요. 메뉴 바깥을 클릭하면 닫히고, 아무것도 바뀌지 않습니다.</p>
+<p>이것은 모드 메뉴입니다. <b class="ui">에이전트</b>은(는) 작업을 하고, <b class="ui">계획 모드</b>은(는) 먼저 계획을 보여 주며, <b class="ui">채팅 모드</b>은(는) 대화만 합니다.</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="열린 모드 메뉴" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>토글</h2>
+<p>토글은 무언가를 켜거나 끕니다. 분홍색이고 점이 오른쪽에 있으면 켜진 것이고, 회색이고 점이 왼쪽에 있으면 꺼진 것입니다.</p>
+<p>클릭하면 Comedy Harness가 정말 바꿀지 물어봅니다. <b class="ui">예</b>을(를) 누르면 바뀌고, <b class="ui">아니요</b>을(를) 누르면 그대로 있습니다.</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="토글 두 개. 첫 번째는 켜져 있고 두 번째는 꺼져 있음" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="토글이 바뀌기 전의 질문과 아니요, 예 버튼" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>체크박스</h2>
+<p>체크된 상자는 예, 빈 상자는 아니요라는 뜻입니다. 상자나 옆의 글자를 클릭할 수 있습니다. 여기서도 정말 바꿀지 물어봅니다.</p>
+<p>선택할 채팅 같은 목록에서는 묻지 않습니다. 거기서 체크는 고르는 데만 쓰입니다.</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="설정에 있는 체크박스 세 개" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>마우스 오른쪽 버튼으로 더 보기</h2>
+<p>채팅을 마우스 오른쪽 버튼으로 클릭하면 이름 바꾸기, 고정, 내보내기, 삭제처럼 할 수 있는 일이 모두 보입니다.</p>
+<p>프로젝트, 메시지, 이미지, 링크, 모델에서도 해 보세요. Mac에서는 두 손가락으로 클릭합니다.</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="채팅을 마우스 오른쪽 버튼으로 클릭했을 때의 메뉴" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>마우스를 올려 알아보기</h2>
+<p>버튼 위에 마우스를 잠시 두면 무엇을 하는 버튼인지 작은 설명이 나타납니다.</p>
+<p>마우스를 올려야만 나타나는 버튼도 있습니다. 내 메시지 아래의 <b class="ui">복사</b>, <b class="ui">인용</b>, <b class="ui">편집</b> 버튼이나 채팅의 핀이 그렇습니다.</p>
+<figure><img src="hover.webp" width="506" height="118" alt="마우스가 있는 버튼 아래에 나타난 작은 설명" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="388" height="95" alt="메시지 아래에 나타나는 버튼" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>AI가 해도 되는 일은 내가 정합니다</h2>
+<p>방패 버튼은 묻지 않고 실행해도 되는 일을 정합니다. <b class="ui">자동 읽기</b>에서는 AI가 읽고 찾아볼 수 있으며, 파일을 바꾸거나 명령을 실행하기 전에는 물어봅니다.</p>
+<p>물어볼 때는 무엇을 하려는지 카드에 표시됩니다. 클릭하기 전에는 아무 일도 일어나지 않습니다.</p>
+<figure><img src="allow.webp" width="510" height="493" alt="열린 권한 메뉴" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="파일을 쓰기 전에 물어보는 카드" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>파일과 이미지 추가하기</h2>
+<p>메시지 입력란의 더하기 버튼을 클릭하거나, 파일을 창으로 끌어 오거나, <span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span> 키로 이미지를 붙여 넣으세요.</p>
+</div>
+<figure><img src="files.webp" width="337" height="203" alt="열린 더하기 버튼 메뉴" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>명령과 멘션</h2>
+<p>메시지 입력란에 <code>/</code>를 입력하면 명령 목록이 열립니다. 체스는 <code>/chess</code>, 노트는 <code>/note</code>를 입력해 보세요.</p>
+<p><code>@</code>를 입력하면 파일, 노트, 다른 채팅을 멘션할 수 있습니다.</p>
+<figure><img src="slash.webp" width="828" height="448" alt="메시지 입력란 위에 열린 명령 목록" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>폴더에서 작업하기</h2>
+<p>메시지 입력란 위의 폴더 버튼을 클릭하고 프로젝트나 <b class="ui">폴더 고르기…</b>을(를) 고르세요. 그러면 AI가 그 안의 파일로 작업합니다.</p>
+<p><b class="ui">프로젝트 없음</b>은(는) 질문, 아이디어, 간단한 이미지 등 그 밖의 모든 일에 씁니다.</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="열린 폴더 메뉴" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>채팅 다시 찾기</h2>
+<p><b class="ui">채팅 검색</b>에 단어를 입력하거나 먼저 <span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span> 키를 누르세요. 자주 쓰는 채팅은 고정할 수 있습니다. 그러면 항상 맨 위의 <b class="ui">고정한 채팅</b>에 있습니다.</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="단어가 입력된 검색란과 찾은 채팅" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>사이드 패널</h2>
+<p>오른쪽 위의 버튼으로 엽니다. 탭에는 AI가 진행 중인 단계, 만든 것, 바꾼 파일, 그리고 AI와 함께 쓰는 브라우저가 있습니다.</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="채팅 옆의 사이드 패널" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>내게 맞게 바꾸기</h2>
+<p><b class="ui">설정</b>에는 언어, 키, 단축키가 있습니다. <b class="ui">개인 맞춤</b>에서는 AI의 말투와 나를 부르는 이름을 정합니다.</p>
+<figure><img src="settings.webp" width="664" height="230" alt="맨 위에 언어가 있는 설정" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>이제 시작할 수 있습니다</h2>
+<p>이해하기 어렵거나 작동하지 않는 것이 있나요? GitHub에서 알려 주세요.</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/ko/README.md">전체 문서</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">이슈 열기</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

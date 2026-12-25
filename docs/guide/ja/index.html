@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/ja.txt. Change it there. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comedy Harness ガイド</title>
+<meta name="description" content="基本を一つずつ、画像つきで紹介します。画像はすべて実際のアプリのものです。">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="言語: 日本語">日本語<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja" aria-current="page">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">ダウンロード</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>このガイドの内容</b><nav><a href="#window">ウィンドウの見かた</a><a href="#send">メッセージを送る</a><a href="#model">モデルを選ぶ</a><a href="#menu">小さな矢印はメニューの印</a><a href="#toggle">トグル</a><a href="#checkbox">チェックボックス</a><a href="#right">右クリックでもっと見る</a><a href="#hover">マウスを合わせて確かめる</a><a href="#allow">AI に許可することを自分で決める</a><a href="#files">ファイルや画像を追加する</a><a href="#slash">コマンドとメンション</a><a href="#folder">フォルダーで作業する</a><a href="#find">チャットをもう一度見つける</a><a href="#panel">サイドペイン</a><a href="#settings">自分好みにする</a></nav></aside>
+<main>
+<h1>Comedy Harness ガイド</h1>
+<p class="lead">基本を一つずつ、画像つきで紹介します。画像はすべて実際のアプリのものです。</p>
+<section id="window">
+<h2>ウィンドウの見かた</h2>
+<p>起動すると、この画面が表示されます。</p>
+<figure><img src="window.webp" width="1280" height="800" alt="番号のついた 5 か所を示した Comedy Harness のウィンドウ"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">新しいチャット</b> で空のチャットを始めます。</span></li>
+<li><span class="n">2</span><span>チャットとプロジェクトです。クリックすると開きます。</span></li>
+<li><span class="n">3</span><span>メッセージ欄です。AI にしてほしいことをここに書きます。</span></li>
+<li><span class="n">4</span><span>まわりのボタンで、フォルダー、モード、モデル、AI に許可することを選びます。</span></li>
+<li><span class="n">5</span><span>タスク、ファイル、ブラウザーのあるサイドペインを開きます。</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>メッセージを送る</h2>
+<p>してほしいことを入力して <span data-keys="enter"><kbd>Enter</kbd></span> を押すか、丸い矢印をクリックします。<span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> で改行します。AI の作業中は矢印が四角に変わり、クリックすると止まります。</p>
+<figure><img src="send.webp" width="828" height="158" alt="依頼が入力されたメッセージ欄" loading="lazy"></figure>
+</section>
+<section id="model" class="side">
+<div>
+<h2>モデルを選ぶ</h2>
+<p>メッセージ欄のモデル名をクリックして、一覧から別のモデルを選びます。この PC 上のモデルは、インターネットがなくても動きます。</p>
+<p>まだモデルがありませんか？<b class="ui">設定</b> の横にあるチップのアイコンで <b class="ui">ローカルの Ollama モデル</b> が開き、そこでダウンロードできます。クラウドモデルのキーは <b class="ui">設定</b> → <b class="ui">モデルとキー</b> に入れます。</p>
+</div>
+<figure><img src="model.webp" width="399" height="487" alt="開いたモデルの一覧" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>小さな矢印はメニューの印</h2>
+<p>小さな矢印のついたボタンには、ほかの選択肢があります。ボタンをクリックして、選びたいものをクリックします。メニューの外をクリックすると閉じ、何も変わりません。</p>
+<p>これはモードのメニューです。<b class="ui">エージェント</b> は作業をし、<b class="ui">プランモード</b> は先に計画を見せ、<b class="ui">チャットモード</b> は会話だけをします。</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="開いたモードのメニュー" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>トグル</h2>
+<p>トグルは何かをオンまたはオフにします。ピンクで丸が右ならオン、グレーで丸が左ならオフです。</p>
+<p>クリックすると、本当によいか Comedy Harness が確認します。<b class="ui">はい</b> で切り替わり、<b class="ui">いいえ</b> で元のままです。</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="2 つのトグル。上はオン、下はオフ" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="トグルが切り替わる前の確認。「いいえ」と「はい」がある" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>チェックボックス</h2>
+<p>チェックが入っていれば「はい」、空なら「いいえ」です。ボックスでも、横の文字でもクリックできます。ここでも、本当によいか確認があります。</p>
+<p>選択するチャットのような一覧では確認はありません。そこでのチェックは、選ぶだけのものだからです。</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="設定にある 3 つのチェックボックス" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>右クリックでもっと見る</h2>
+<p>チャットを右クリックすると、名前の変更、ピン留め、エクスポート、削除など、できることがすべて表示されます。</p>
+<p>プロジェクト、メッセージ、画像、リンク、モデルでも試してみてください。Mac では 2 本の指でクリックします。</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="チャットを右クリックしたときのメニュー" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>マウスを合わせて確かめる</h2>
+<p>ボタンの上にマウスをしばらく置くと、何をするボタンかが小さく表示されます。</p>
+<p>マウスを合わせたときだけ現れるボタンもあります。自分のメッセージの下の <b class="ui">コピー</b>、<b class="ui">引用</b>、<b class="ui">編集</b> や、チャットのピンです。</p>
+<figure><img src="hover.webp" width="534" height="135" alt="マウスを合わせたボタンの下に出た小さな説明" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="326" height="95" alt="メッセージの下に現れるボタン" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>AI に許可することを自分で決める</h2>
+<p>盾のボタンで、確認なしに実行してよいことを決めます。<b class="ui">自動読み取り</b> では、AI は読み取りと調べものができ、ファイルの変更やコマンドの実行の前には確認します。</p>
+<p>確認のときは、何をしようとしているかがカードに表示されます。クリックするまで何も起こりません。</p>
+<figure><img src="allow.webp" width="510" height="493" alt="開いた権限のメニュー" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="ファイルを書き込む前に確認するカード" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>ファイルや画像を追加する</h2>
+<p>メッセージ欄のプラスをクリックするか、ファイルをウィンドウにドラッグするか、<span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span> で画像を貼り付けます。</p>
+</div>
+<figure><img src="files.webp" width="318" height="203" alt="開いたプラスボタンのメニュー" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>コマンドとメンション</h2>
+<p>メッセージ欄に <code>/</code> と入力すると、コマンドの一覧が開きます。チェスなら <code>/chess</code>、メモなら <code>/note</code> を試してみてください。</p>
+<p><code>@</code> と入力すると、ファイル、ノート、別のチャットをメンションできます。</p>
+<figure><img src="slash.webp" width="828" height="448" alt="メッセージ欄の上に出たコマンドの一覧" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>フォルダーで作業する</h2>
+<p>メッセージ欄の上にあるフォルダーのボタンをクリックして、プロジェクトか <b class="ui">フォルダーを選ぶ…</b> を選びます。AI はその中のファイルを使って作業します。</p>
+<p><b class="ui">プロジェクトなし</b> は、質問やアイデア、ちょっとした画像など、それ以外のすべてに使います。</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="開いたフォルダーのメニュー" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>チャットをもう一度見つける</h2>
+<p><b class="ui">チャットを検索</b> に言葉を入力します。<span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span> を押してからでもかまいません。よく使うチャットはピン留めすると、いつも上の <b class="ui">ピン留めしたチャット</b> に表示されます。</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="言葉が入力された検索欄と、見つかったチャット" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>サイドペイン</h2>
+<p>右上のボタンで開きます。タブには、AI が進めている手順、作ったもの、変更したファイル、そして AI と一緒に使うブラウザーがあります。</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="チャットの横のサイドペイン" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>自分好みにする</h2>
+<p><b class="ui">設定</b> には、言語、キー、ショートカットがあります。<b class="ui">パーソナライズ</b> では、AI の話し方と、あなたの呼び方を選べます。</p>
+<figure><img src="settings.webp" width="664" height="230" alt="いちばん上に言語がある設定" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>これで始められます</h2>
+<p>わかりにくいところや、動かないところがありますか？GitHub で教えてください。</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/ja/README.md">すべてのドキュメント</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">Issue を開く</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -18,6 +18,7 @@ import { asksForUi, hasUi } from './genui.js';
 import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './textrules.js';
 import { buildRequest as asksToBuild } from './projects.js';
 import { intentText } from './plugins/intents.js';
+import { missingExact } from './extraresponse.js';
 import { cleanEcho, ECHO_RE } from './steer.js';
 import { askedMeanwhile } from './steering.js';
 import { cleanLeaks, splitThink } from './leaks.js';
@@ -500,18 +501,21 @@ export async function prepareTurn(host, t) {
   await host.sayLang(); // the harness's own replies follow the user's language
   const quick = plain ? false : await host.quickAnswer(); // dice, coins, exact math (and in the app: palettes, text in pictures)
   if (!opened && !quick && !plain) await host.searchFirst(); // a factual question, or one about the news, is searched first
-  if (!t.final && !plain) await host.recall(); // "what did we say last time": the earlier chats are looked up
-  if (!t.final && !plain) await host.notes(); // Obsidian notes: the harness does the file work, the model only writes the text
-  if (!t.final && !plain) await host.office(); // PowerPoint / Word / Excel for models that won't call the tool themselves
-  if (!t.final && !plain) await host.projectFolder(); // a build asked for with no folder gets its own, in Comedy Harness's Projects
+  // (t.extra: it has the answer too, and with Extra Response Mode on the model says it: public/extraresponse.js)
+  const open = () => !t.final && !t.extra && !plain;
+  if (open()) await host.recall(); // "what did we say last time": the earlier chats are looked up
+  if (open()) await host.notes(); // Obsidian notes: the harness does the file work, the model only writes the text
+  if (open()) await host.office(); // PowerPoint / Word / Excel for models that won't call the tool themselves
+  if (open()) await host.projectFolder(); // a build asked for with no folder gets its own, in Comedy Harness's Projects
   if (!t.final && !t.quiet && t.mode !== 'chat') await host.preview(); // the folder's preview address: pages are checked there
   if (!t.final && !t.quiet && t.mode !== 'chat' && host.canTools()) await host.mcp(); // MCP servers' tools for this folder
-  t.light = !t.final && !t.noteTurn && !wake && !!host.lightTurn(); // words that don't look like work: the chat prompt, web tools only
+  t.light = !t.final && !t.noteTurn && !wake && (!!t.extra?.only || !!host.lightTurn()); // words that don't look like work: the chat prompt, web tools only
+  if (t.extra && t.light) t.extra.only = true; // (nothing but the answer is left: no tools)
   if (!t.final && !t.quiet) host.triggerTools(); // tools the user's words clearly call for (TOOL_TRIGGERS)
   // Skills the message is about: a named one is loaded now, a matching one is pointed to; a picture or a video: how
   // to make it look good.
   if (!t.final && !t.quiet && !t.resume && !t.light && t.mode !== 'chat' && host.canTools()) await host.guides();
-  if (!t.final && !t.quiet && !t.resume && t.mode !== 'chat' && host.canTools()) await host.craftGuide();
+  if (!t.final && !t.quiet && !t.resume && !t.extra?.only && t.mode !== 'chat' && host.canTools()) await host.craftGuide();
   // The folder's Markdown files (a hand-off, the README, notes), read before the work starts (lib/projectdocs.js).
   if (!t.final && !t.quiet && !t.noteTurn && !t.light && t.mode !== 'chat' && host.canTools()) await host.docs?.();
 }
@@ -629,6 +633,9 @@ export async function runTurnLoop(host, t) {
     reply.echoed = !reply.toolCalls.length && (TOOL_WRAP_RE.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
     tidyAnswer(reply, tools); // small models echo the wrapper around a tool result, and the harness's own notes
     if (reply.content) reply.content = host.fixNames(reply.content); // "Delta Rune" -> "Deltarune", as the user or the sources spell it
+    // Extra Response Mode: the exact result has to be in the model's own answer (public/extraresponse.js). It gets one more try.
+    const lost = t.extra && !t.extraRedone && reply.content && !reply.toolCalls.length ? missingExact(t.extra.exact, reply.content) : [];
+    if (lost.length) { t.extraRedone = true; host.redo('extra', lost); host.dropReply(reply, { why: `the exact result was missing: ${lost.join(', ')}` }); continue; }
     if (reply.content && !reply.toolCalls.length && t.asked) reply.content = fixReply(t.asked, reply.content); // pun spelling echoed back -> the real name; a wrong count or date -> the exact one (hidden plugins)
     if (!reply.toolCalls.length && reply.content) {
       const asked = t.askedPlain ?? t.asked ?? '';
@@ -637,6 +644,8 @@ export async function runTurnLoop(host, t) {
       const madeUp = evidence ? unsupportedNames(reply.content, evidence, asked) : [];
       if (madeUp.length && !t.factRedone) { t.factRedone = true; host.redo('facts', madeUp); host.dropReply(reply, { why: `checking names against the sources: ${madeUp.join(', ')}` }); continue; }
       if (madeUp.length) reply.content += `\n\n*Not verified: ${madeUp.join(', ')} ${madeUp.length === 1 ? 'is' : 'are'} not in the sources I found, so ${madeUp.length === 1 ? 'it' : 'they'} may be wrong.*`;
+      // Extra Response Mode, and the exact result is still not in the answer: the harness's own line goes below.
+      if (t.extra && missingExact(t.extra.exact, reply.content).length) reply.content += `\n\n${t.extra.text}`;
       // Joke turns: a known joke's punchline, or the next knock-knock line, has to be in the reply. One redo with a
       // firmer note; if it still misses, the harness puts the line in itself.
       const miss = t.joke ? checkReply(t.joke, reply.content) : null;

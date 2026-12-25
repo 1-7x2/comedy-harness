@@ -1,0 +1,55 @@
+/* The guide on the web (scripts/guide/build.mjs makes its pages). The app's dark colors and fonts, and its rules for text in the
+   middle of a box: public/style.css, "Exact centring on the screen-pixel grid". */
+@font-face { font-family: "CH UI"; src: local("Segoe UI"), local("SegoeUI"); font-weight: 1 450; ascent-override: 106.15%; descent-override: 35.55%; line-gap-override: 0%; }
+@font-face { font-family: "CH UI"; src: local("Segoe UI Semibold"), local("SegoeUI-Semibold"); font-weight: 451 620; ascent-override: 106.15%; descent-override: 35.55%; line-gap-override: 0%; }
+@font-face { font-family: "CH UI"; src: local("Segoe UI Bold"), local("SegoeUI-Bold"); font-weight: 621 1000; ascent-override: 105.8%; descent-override: 33.95%; line-gap-override: 0%; }
+:root {
+  --bg: #1f1f1f; --side: #161616; --panel: #2a2a2a; --btn: #4d4d4d; --hover: rgba(255, 255, 255, .07); --line: rgba(255, 255, 255, .08); --line-2: rgba(255, 255, 255, .15);
+  --text: #e2e2e2; --muted: #a3a3a3; --accent: #ed2553; --accent-2: #f4678a;
+  --font: "Inter", "CH UI", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; --mono: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
+  color-scheme: dark; --dp: 1px; --dp2: 2px; /* one screen pixel and two: public/center.js sets them */
+  --odd-39: calc(round(31.2px - var(--dp), var(--dp2)) + var(--dp)); --odd-27: calc(round(21.6px - var(--dp), var(--dp2)) + var(--dp)); --odd-23: calc(round(18.4px - var(--dp), var(--dp2)) + var(--dp));
+}
+:root:lang(ja) { --font: "Inter", "CH UI", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif; }
+:root:lang(zh-CN) { --font: "Inter", "CH UI", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; }
+:root:lang(ko) { --font: "Inter", "CH UI", "Malgun Gothic", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; } p, li, h1, h2, .toc a, .toc b, .langs a { line-height: round(var(--lh, 1.6em), var(--dp)); } h1, h2 { --lh: 1.25em; } .toc a, .toc b { --lh: 1.4em; }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent-2); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--side); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: round(9.6px, var(--dp)); margin-right: auto; color: var(--text); font-size: 17px; font-weight: 700; line-height: normal; text-decoration: none; white-space: nowrap; }
+.brand img { display: block; width: var(--odd-27); height: var(--odd-27); }
+.btn, .langs summary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--odd-39); padding: 0 14px; border: 0; border-radius: 8px; background: var(--btn); color: var(--text); font-size: 14px; font-weight: 600; line-height: normal; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.btn:hover, .langs summary:hover { filter: brightness(1.12); }
+.btn.primary { background: var(--accent); color: #fff; }
+.langs { position: relative; } .langs summary { list-style: none; } .langs summary::-webkit-details-marker { display: none; }
+.langs summary svg { display: block; width: round(12.8px, var(--dp2)); height: round(12.8px, var(--dp2)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+.langs div { position: absolute; right: 0; top: calc(100% + 6px); display: grid; min-width: 184px; padding: 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--panel); box-shadow: 0 16px 48px rgba(0, 0, 0, .55); }
+.langs a { padding: 6px 12px; border-radius: 8px; color: var(--text); font-size: 14px; text-decoration: none; } .langs a:hover { background: var(--hover); } .langs a[aria-current] { color: var(--accent-2); font-weight: 600; }
+
+.page { display: grid; grid-template-columns: 232px minmax(0, 880px); gap: 56px; padding: 0 24px 0 max(24px, round((100% - 1168px) / 2, var(--dp))); }
+.toc { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow: auto; padding: 40px 0 24px; font-size: 14px; }
+.toc b { display: block; padding: 0 12px 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.toc a { display: block; padding: 5px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; } .toc a:hover { background: var(--hover); color: var(--text); } .toc a.on { color: var(--accent-2); font-weight: 600; }
+
+main { padding: 40px 0 96px; }
+h1 { margin: 0; font-size: 36px; font-weight: 700; text-wrap: balance; }
+.lead { max-width: 60ch; margin: 12px 0 0; color: var(--muted); font-size: 18px; }
+section { margin-top: 72px; } h2 { margin: 0 0 12px; font-size: 24px; font-weight: 700; text-wrap: balance; }
+section p { max-width: 65ch; margin: 0 0 12px; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: 24px 40px; align-items: start; } .side h2 { margin-bottom: 12px; }
+figure { margin: 24px 0 0; } .side figure { margin: 0; } figure + figure { margin-top: 16px; }
+figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 12px; }
+.places { display: grid; gap: 10px; max-width: 70ch; margin: 20px 0 0; padding: 0; list-style: none; } .places li { display: flex; align-items: baseline; gap: 12px; }
+.n { display: inline-grid; place-items: center; flex: none; width: var(--odd-27); height: var(--odd-27); border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; line-height: normal; }
+b.ui { font-weight: 600; color: #fff; }
+code { padding: 1px 6px; border-radius: 6px; background: #171717; font: 14px var(--mono); }
+kbd { display: inline-flex; align-items: center; justify-content: center; min-width: var(--odd-23); height: var(--odd-23); padding: 0 6px; border: var(--dp) solid var(--line-2); border-radius: 6px; background: var(--panel); font: 600 12px var(--font); line-height: normal; vertical-align: round(1.6px, var(--dp)); } /* (its letters are smaller: up until both share the middle of the capitals) */
+.end { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); } .end .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+@media (max-width: 1000px) { .page { grid-template-columns: minmax(0, 880px); gap: 0; padding: 0 24px; } .toc { position: static; max-height: none; padding: 24px 0 0; } .toc nav { display: flex; gap: 4px; padding-bottom: 8px; overflow-x: auto; scrollbar-width: thin; } .toc b { padding-left: 0; } .toc a { flex: none; padding: 5px 10px; background: var(--hover); } }
+@media (max-width: 760px) { .top { padding: 10px 16px; gap: 8px; } .brand span { display: none; } .page { padding: 0 16px; } .side { grid-template-columns: minmax(0, 1fr); } h1 { font-size: 28px; } section { margin-top: 56px; } }

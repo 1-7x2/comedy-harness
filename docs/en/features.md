@@ -73,6 +73,8 @@ Everything Comedy Harness does, at a glance, plus how chats, drafts, documents a
 
 It is part of every model’s system prompt (`public/personalization.js`), with a short reminder beside your newest message, so a long chat doesn’t wear it off and compacting takes nothing away. In the terminal, `comedy personalization` and `/about-me` do the same.
 
+**Extra Response Mode**, the toggle right below **Use in Chats**, has a real model answer everything, also what Comedy Harness otherwise answers by itself: dice, coins, math, the colors and the text of a picture, `/joke`. Comedy Harness still rolls the dice and works out the sums; the model writes the reply around the result, and one without the exact result is written again. It takes a little longer and uses tokens. In the terminal: `comedy personalization extra on`.
+
 <a id="memory"></a>
 
 ## Memory

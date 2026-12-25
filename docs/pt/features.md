@@ -73,6 +73,8 @@ Tudo o que o Comedy Harness faz, num relance, e também como funcionam as conver
 
 Faz parte do prompt de sistema de cada modelo (`public/personalization.js`), com um lembrete curto ao lado da sua mensagem mais recente, então uma conversa longa não desgasta isso e a compactação não tira nada. No terminal, `comedy personalization` e `/about-me` fazem o mesmo.
 
+Com **Modo Resposta Extra**, o interruptor logo abaixo de **Usar nas Conversas**, um modelo de verdade responde a tudo, também ao que o Comedy Harness normalmente responde sozinho: dados, moedas, contas, as cores e o texto de uma imagem, `/joke`. O Comedy Harness continua jogando os dados e fazendo as contas; o modelo escreve a resposta em torno do resultado, e uma sem o resultado exato é escrita de novo. Demora um pouco mais e gasta tokens. No terminal: `comedy personalization extra on`.
+
 <a id="memory"></a>
 
 ## Memória

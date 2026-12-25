@@ -1,0 +1,85 @@
+# The guide in German: the same keys as en.txt, which says how.
+title	Anleitung für Comedy Harness
+lead	Die Grundlagen, eine nach der anderen, jede mit einem Bild. Alle Bilder zeigen die echte App.
+download	Herunterladen
+docs	Die ganze Dokumentation
+contents	In dieser Anleitung
+language	Sprache
+window.h	Das Fenster auf einen Blick
+window.p	Das siehst du, wenn du anfängst.
+window.1	[[New Chat]] beginnt einen leeren Chat.
+window.2	Deine Chats und Projekte. Ein Klick öffnet sie.
+window.3	Das Nachrichtenfeld. Hier schreibst du hinein, was die KI tun soll.
+window.4	Die Knöpfe darum: der Ordner, der Modus, das Modell und was die KI darf.
+window.5	Öffnet den Seitenbereich mit Aufgaben, Dateien und einem Browser.
+window.alt	Das Fenster von Comedy Harness mit fünf nummerierten Stellen
+send.h	Eine Nachricht senden
+send.p	Schreib, was du möchtest, und drück ((enter)) oder klick auf den runden Pfeil. ((shift+enter)) beginnt eine neue Zeile. Während die KI arbeitet, wird aus dem Pfeil ein Quadrat: Ein Klick darauf hält sie an.
+send.alt	Das Nachrichtenfeld mit einer Frage darin
+model.h	Ein Modell wählen
+model.p	Klick im Nachrichtenfeld auf den Namen des Modells und wähl ein anderes aus der Liste. Modelle auf diesem PC funktionieren auch ohne Internet.
+model.p2	Noch kein Modell? Der Chip neben [[Settings]] öffnet [[Local Ollama Models]], dort kannst du eines herunterladen. Schlüssel für Cloud-Modelle kommen in [[Settings]] → [[Models & Keys]].
+model.alt	Die geöffnete Liste der Modelle
+menu.h	Ein kleiner Pfeil öffnet ein Menü
+menu.p	Hinter einem Knopf mit einem kleinen Pfeil gibt es mehr zur Auswahl. Klick darauf und dann auf das, was du möchtest. Ein Klick neben das Menü schließt es, und nichts ändert sich.
+menu.p2	Hier ist es der Modus: [[Agent]] erledigt die Arbeit, [[Plan Mode]] zeigt dir erst einen Plan, und [[Chat Mode]] redet nur.
+menu.alt	Das geöffnete Menü mit den Modi
+toggle.h	Schalter
+toggle.p	Ein Schalter macht etwas an oder aus. Pink, mit dem Punkt rechts, ist an. Grau, mit dem Punkt links, ist aus.
+toggle.p2	Klick darauf, und Comedy Harness fragt, ob du sicher bist. [[Yes]] ändert es, [[No]] lässt alles, wie es war.
+toggle.alt	Zwei Schalter: Der erste ist an, der zweite ist aus
+toggle.alt2	Die Frage, bevor ein Schalter sich ändert, mit Nein und Ja
+checkbox.h	Kontrollkästchen
+checkbox.p	Ein Kästchen mit Häkchen heißt ja, ein leeres heißt nein. Du kannst auf das Kästchen klicken oder auf die Wörter daneben. Auch hier wirst du gefragt, ob du sicher bist.
+checkbox.p2	In einer Liste, etwa bei Chats, die du auswählst, wirst du nicht gefragt: Dort sucht ein Häkchen nur etwas aus.
+checkbox.alt	Drei Kontrollkästchen in den Einstellungen
+right.h	Rechtsklick für mehr
+right.p	Klick mit der rechten Maustaste auf einen Chat, und du siehst alles, was du damit tun kannst: umbenennen, anheften, exportieren, löschen.
+right.p2	Probier es auch bei Projekten, Nachrichten, Bildern, Links und Modellen. Auf einem Mac klickst du mit zwei Fingern.
+right.alt	Das Menü nach einem Rechtsklick auf einen Chat
+hover.h	Zeig auf etwas, um mehr zu erfahren
+hover.p	Lass die Maus einen Moment auf einem Knopf stehen, und ein kleiner Hinweis sagt, was er tut.
+hover.p2	Manche Knöpfe erscheinen erst, wenn du dorthin zeigst: [[Copy]], [[Quote]] und [[Edit]] unter deiner Nachricht oder die Nadel an einem Chat.
+hover.alt	Ein kleiner Hinweis unter dem Knopf, auf dem die Maus steht
+hover.alt2	Die Knöpfe, die unter einer Nachricht erscheinen
+allow.h	Du entscheidest, was die KI darf
+allow.p	Der Knopf mit dem Schild sagt, was ohne Nachfrage läuft. Mit [[Auto-Read]] darf die KI lesen und nachschlagen, und sie fragt, bevor sie eine Datei ändert oder einen Befehl ausführt.
+allow.p2	Wenn sie fragt, zeigt eine Karte, was sie tun möchte. Nichts geschieht, bevor du klickst.
+allow.alt	Das geöffnete Menü mit den Berechtigungen
+allow.alt2	Eine Karte, die fragt, bevor eine Datei geschrieben wird
+files.h	Dateien und Bilder hinzufügen
+files.p	Klick im Nachrichtenfeld auf das Plus, zieh Dateien ins Fenster oder füge ein Bild mit ((ctrl+v)) ein.
+files.alt	Das geöffnete Menü des Plus-Knopfs
+slash.h	Befehle und Erwähnungen
+slash.p	Schreib `/` ins Nachrichtenfeld, und eine Liste mit Befehlen öffnet sich. Probier `/chess` für eine Partie Schach oder `/note` für eine Notiz.
+slash.p2	Schreib `@`, um eine Datei, eine Notiz oder einen anderen Chat zu erwähnen.
+slash.alt	Die Liste der Befehle über dem Nachrichtenfeld
+folder.h	In einem Ordner arbeiten
+folder.p	Klick auf den Ordner-Knopf über dem Nachrichtenfeld und wähl ein Projekt oder [[Choose Folder…]]. Die KI arbeitet dann mit den Dateien darin.
+folder.p2	[[No Project]] ist für alles andere: Fragen, Ideen, ein schnelles Bild.
+folder.alt	Das geöffnete Menü mit den Ordnern
+find.h	Einen Chat wiederfinden
+find.p	Schreib ein Wort in [[Search Chats]] oder drück vorher ((ctrl+k)). Einen Chat, den du oft brauchst, kannst du anheften: Er bleibt dann oben, unter [[Pinned Chats]].
+find.alt	Das Suchfeld mit einem Wort darin und dem gefundenen Chat
+panel.h	Der Seitenbereich
+panel.p	Der Knopf oben rechts öffnet ihn. Seine Tabs zeigen die Schritte, an denen die KI arbeitet, was sie gemacht hat, welche Dateien sie geändert hat, und einen Browser, den ihr beide benutzt.
+panel.alt	Der Seitenbereich neben einem Chat
+settings.h	Mach es zu deinem
+settings.p	In [[Settings]] findest du die Sprache, deine Schlüssel und die Tastenkürzel. In [[Personalization]] legst du fest, wie die KI klingt und wie sie dich nennt.
+settings.alt	Die Einstellungen mit der Sprache ganz oben
+end.h	Mehr brauchst du für den Anfang nicht
+end.p	Etwas ist unklar oder funktioniert nicht? Sag es uns auf GitHub.
+end.issue	Ein Issue öffnen
+demo.chat1	Wochenendausflug planen
+demo.chat2	Ein Name für meine Katze
+demo.chat3	Die Login-Seite reparieren
+demo.chat4	Rezept für Tomatensuppe
+demo.ask	Was kann ich mit Tomaten und Reis kochen?
+demo.answer	Ein Tomatenrisotto. Du brauchst eine Zwiebel, etwas Brühe und ungefähr eine halbe Stunde.
+demo.typed	Schreib meiner Nachbarin ein kurzes Dankeschön
+demo.word	suppe
+demo.file	einkaufsliste.md
+demo.list	Tomaten | Reis | Eine Zwiebel
+demo.step1	Rezepte für Tomatensuppe suchen
+demo.step2	Vergleichen, wie lange sie dauern
+demo.step3	Das beste aufschreiben

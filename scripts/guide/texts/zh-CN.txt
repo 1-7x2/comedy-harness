@@ -1,0 +1,85 @@
+# The guide in Chinese: the same keys as en.txt, which says how.
+title	Comedy Harness 指南
+lead	逐一介绍基本功能，每项都配有图片。所有图片都来自真实的应用。
+download	下载
+docs	全部文档
+contents	本指南内容
+language	语言
+window.h	窗口一览
+window.p	启动后你会看到这个界面。
+window.1	[[New Chat]]：开始一个空白聊天。
+window.2	你的聊天和项目。点击即可打开。
+window.3	消息框。在这里写下你想让 AI 做的事。
+window.4	周围的按钮：文件夹、模式、模型，以及 AI 可以做什么。
+window.5	打开侧窗格，里面有任务、文件和浏览器。
+window.alt	标出五个编号位置的 Comedy Harness 窗口
+send.h	发送消息
+send.p	输入你想要的内容，然后按 ((enter))，或点击圆形箭头。((shift+enter)) 可以换行。AI 工作时，箭头会变成方块：点击它即可停止。
+send.alt	写有请求的消息框
+model.h	选择模型
+model.p	点击消息框里的模型名称，从列表中选择另一个。本机上的模型没有网络也能使用。
+model.p2	还没有模型？[[Settings]] 旁边的芯片图标会打开 [[Local Ollama Models]]，你可以在那里下载。云端模型的密钥填在 [[Settings]] → [[Models & Keys]]。
+model.alt	打开的模型列表
+menu.h	小箭头会打开菜单
+menu.p	带小箭头的按钮还有更多选项。先点击按钮，再点击你想要的选项。点击菜单以外的地方会关闭菜单，什么都不会改变。
+menu.p2	这是模式菜单：[[Agent]] 会动手完成工作，[[Plan Mode]] 会先给你看计划，[[Chat Mode]] 只聊天。
+menu.alt	打开的模式菜单
+toggle.h	开关
+toggle.p	开关用来开启或关闭某项功能。粉色、圆点在右边表示开启；灰色、圆点在左边表示关闭。
+toggle.p2	点击后，Comedy Harness 会问你是否确定。选择[[Yes]]就会更改，选择[[No]]则保持不变。
+toggle.alt	两个开关：第一个已开启，第二个已关闭
+toggle.alt2	开关更改前的提问，带有“否”和“是”
+checkbox.h	复选框
+checkbox.p	打了勾表示“是”，空着表示“否”。你可以点击方框，也可以点击旁边的文字。这里同样会问你是否确定。
+checkbox.p2	在列表里（例如选择聊天时）不会提问：在那里打勾只是用来挑选。
+checkbox.alt	设置中的三个复选框
+right.h	右键点击查看更多
+right.p	右键点击一个聊天，就能看到可以对它做的所有操作：重命名、置顶、导出、删除。
+right.p2	也可以在项目、消息、图片、链接和模型上试试。在 Mac 上，请用两根手指点按。
+right.alt	右键点击聊天后出现的菜单
+hover.h	把鼠标移上去了解更多
+hover.p	让鼠标在按钮上停留片刻，就会出现一条小提示，说明它的作用。
+hover.p2	有些按钮只有在鼠标移上去时才会出现：你的消息下方的[[Copy]]、[[Quote]]和[[Edit]]，或聊天上的图钉。
+hover.alt	鼠标所在按钮下方的小提示
+hover.alt2	消息下方出现的按钮
+allow.h	AI 可以做什么由你决定
+allow.p	带盾牌的按钮决定哪些操作无需询问就能执行。选择[[Auto-Read]]时，AI 可以读取和查找内容，但在更改文件或运行命令之前会先询问。
+allow.p2	询问时，会有一张卡片显示它想做什么。在你点击之前，什么都不会发生。
+allow.alt	打开的权限菜单
+allow.alt2	写入文件之前进行询问的卡片
+files.h	添加文件和图片
+files.p	点击消息框里的加号，把文件拖进窗口，或用 ((ctrl+v)) 粘贴图片。
+files.alt	打开的加号按钮菜单
+slash.h	命令和提及
+slash.p	在消息框里输入 `/`，就会打开命令列表。试试用 `/chess` 下国际象棋，或用 `/note` 写笔记。
+slash.p2	输入 `@` 可以提及文件、笔记或另一个聊天。
+slash.alt	消息框上方的命令列表
+folder.h	在文件夹中工作
+folder.p	点击消息框上方的文件夹按钮，选择一个项目或[[Choose Folder…]]。之后 AI 就会使用其中的文件工作。
+folder.p2	[[No Project]]适合其他一切：提问、想法、随手做张图片。
+folder.alt	打开的文件夹菜单
+find.h	重新找到聊天
+find.p	在[[Search Chats]]中输入一个词，也可以先按 ((ctrl+k))。常用的聊天可以置顶：它会一直留在上方的[[Pinned Chats]]里。
+find.alt	输入了一个词的搜索框和找到的聊天
+panel.h	侧窗格
+panel.p	点击右上角的按钮即可打开。它的标签页显示 AI 正在进行的步骤、它制作的内容、它更改的文件，以及你们共用的浏览器。
+panel.alt	聊天旁边的侧窗格
+settings.h	按你的喜好设置
+settings.p	[[Settings]]里有语言、你的密钥和快捷键。在[[Personalization]]中，你可以选择 AI 的语气，以及它怎么称呼你。
+settings.alt	顶部有语言选项的设置
+end.h	这样就可以开始了
+end.p	有什么不清楚或无法使用的地方吗？在 GitHub 上告诉我们。
+end.issue	提交 issue
+demo.chat1	计划周末旅行
+demo.chat2	给我的猫起名字
+demo.chat3	修复登录页面
+demo.chat4	番茄汤食谱
+demo.ask	用番茄和大米可以做什么？
+demo.answer	可以做番茄烩饭。你需要一个洋葱、一些高汤和大约半小时。
+demo.typed	给我的邻居写一张简短的感谢卡
+demo.word	番茄汤
+demo.file	购物清单.md
+demo.list	番茄 | 大米 | 一个洋葱
+demo.step1	查找番茄汤食谱
+demo.step2	比较各需要多长时间
+demo.step3	记下最好的一个

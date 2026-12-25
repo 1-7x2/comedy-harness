@@ -40,10 +40,11 @@ const STYLE = Object.fromEntries(STYLES.map((x) => [x.id, x])); const TRAIT = Ob
 
 const line = (t, max) => [...String(t ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 const block = (t, max) => [...String(t ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim()].slice(0, max).join('').trim();
-export const PERSONALIZATION = { on: true, style: '', warmth: '', enthusiasm: '', emoji: '', lists: '', visuals: '', nickname: '', pronouns: '', occupation: '', about: '', tones: [] };
+// extra: Extra Response Mode (public/extraresponse.js), a real model answers what Comedy Harness would answer by itself.
+export const PERSONALIZATION = { on: true, extra: false, style: '', warmth: '', enthusiasm: '', emoji: '', lists: '', visuals: '', nickname: '', pronouns: '', occupation: '', about: '', tones: [] };
 // Whatever a file, an older version or another program wrote, as the settings the rest of this file relies on.
 export function normalizePersonalization(raw) {
-  const x = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}; const seen = new Set(Object.keys(STYLE)); const out = { ...PERSONALIZATION, on: x.on !== false };
+  const x = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}; const seen = new Set(Object.keys(STYLE)); const out = { ...PERSONALIZATION, on: x.on !== false, extra: x.extra === true };
   out.tones = (Array.isArray(x.tones) ? x.tones : []).map((t) => {
     const name = line(t?.name, TONE_NAME_MAX); if (!name) return null;
     let id = String(t.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); if (!id || seen.has(id)) id = `t${Math.random().toString(36).slice(2, 10)}`;
@@ -144,12 +145,13 @@ export function calledAs(text) {
 export const FIELDS = { nickname: 'Nickname', pronouns: 'Pronouns', occupation: 'Occupation', about: 'More About You' };
 export function personalizationRows(settings) {
   const p = normalizePersonalization(settings?.personalization); const t = toneOf(p);
-  return [['tone', 'Base Style and Tone', t.name], ...TRAITS.map((x) => [x.id, x.name, p[x.id] ? (x.id === 'visuals' ? x.lessName : p[x.id] === MORE ? 'More' : 'Less') : 'Default']),
+  return [['extra', 'Extra Response Mode', p.extra ? 'On' : 'Off'], ['tone', 'Base Style and Tone', t.name], ...TRAITS.map((x) => [x.id, x.name, p[x.id] ? (x.id === 'visuals' ? x.lessName : p[x.id] === MORE ? 'More' : 'Less') : 'Default']),
     ['instructions', 'Custom Instructions', block(settings?.instructions, INSTRUCTIONS_MAX)], ...Object.entries(FIELDS).map(([k, name]) => [k, name, p[k]])];
 }
 // One word or text put in one place, from the terminal: { patch } for the settings, or { error }.
 export function setPersonal(settings, key, value) {
   const p = normalizePersonalization(settings?.personalization); const v = String(value ?? '').trim(); const low = v.toLowerCase(); const clear = !v || ['default', 'none', 'off', 'clear'].includes(low);
+  if (key === 'extra') return ['on', 'off'].includes(low) ? { patch: { personalization: { ...p, extra: low === 'on' } } } : { error: 'Extra Response Mode is on or off' };
   if (key === 'instructions') return { patch: { instructions: clear ? '' : block(v, INSTRUCTIONS_MAX) } };
   if (key in FIELDS) return { patch: { personalization: normalizePersonalization({ ...p, [key]: clear ? '' : v }) } };
   if (key === 'tone' || key === 'style') {
@@ -160,7 +162,7 @@ export function setPersonal(settings, key, value) {
     const to = clear ? '' : low === 'simple' ? LESS : low; if (to && !TRAIT[key].says[to]) return { error: `${TRAIT[key].name} is ${key === 'visuals' ? 'default or simple' : 'more, default or less'}` };
     return { patch: { personalization: { ...p, [key]: to } } };
   }
-  return { error: `there is no setting “${key}”. Choose one of: tone, ${TRAITS.map((x) => x.id).join(', ')}, instructions, ${Object.keys(FIELDS).join(', ')}` };
+  return { error: `there is no setting “${key}”. Choose one of: extra, tone, ${TRAITS.map((x) => x.id).join(', ')}, instructions, ${Object.keys(FIELDS).join(', ')}` };
 }
 export function addTone(settings, name, text = '') {
   const p = normalizePersonalization(settings?.personalization); const n = line(name, TONE_NAME_MAX); if (!n) return { error: 'give the tone a name' };

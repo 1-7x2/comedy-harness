@@ -72,6 +72,7 @@ export function createPersonalizationWindow({ $, closeModal, confirmDialog, esc,
     const p = now(); editing = null; const field = (id, label, hint, max) => `<div class="field"><label for="pz-${id}">${esc(T(label))}</label><input type="text" id="pz-${id}" class="notranslate" data-text="${id}" maxlength="${max}" value="${esc(p[id])}" placeholder="${esc(T(hint))}" spellcheck="false"></div>`;
     openModal(`<div class="pz"><h2>${esc(T('Personalization'))}</h2><p class="sub">${esc(T('How the AI writes to you, and who you are to it. It is part of every model’s own instructions, in every chat, also after a long chat was compacted.'))}</p>
       <label class="mm-row pz-on"><span>${esc(T('Use in Chats'))}<small>${esc(T('Turned off, it all stays here and no chat gets it.'))}</small></span><input type="checkbox" class="switch" id="pz-on" ${p.on ? 'checked' : ''}></label>
+      <label class="mm-row pz-extra"><span>${esc(T('Extra Response Mode'))}<small>${esc(T('A real model answers every question, also the ones Comedy Harness answers by itself, like dice, math and /joke. Takes a little longer.'))}</small></span><input type="checkbox" class="switch" id="pz-extra" ${p.extra ? 'checked' : ''}></label>
       <div class="pz-rows"></div>
       <div class="field"><label for="pz-instructions">${esc(T('Custom Instructions'))}</label><textarea id="pz-instructions" class="notranslate" data-text="instructions" maxlength="${INSTRUCTIONS_MAX}" placeholder="${esc(T('e.g. Answer briefly. I use {0} and VS Code. Puns are mandatory.', osWords(state.info.platform).name))}">${esc(state.settings.instructions || '')}</textarea></div>
       ${field('nickname', 'Nickname', 'What should the AI call you?', NICK_MAX)}
@@ -80,6 +81,7 @@ export function createPersonalizationWindow({ $, closeModal, confirmDialog, esc,
       <div class="field"><label for="pz-about">${esc(T('More About You'))}</label><textarea id="pz-about" class="notranslate" data-text="about" maxlength="${ABOUT_MAX}" placeholder="${esc(T('What you like, what matters to you, what to keep in mind'))}">${esc(p.about)}</textarea></div>
       <div class="modal-actions"><button type="button" class="btn danger" data-do="reset">${esc(T('Reset…'))}</button><span class="pz-said" role="status"></span><span class="spacer"></span><button type="button" class="btn primary" data-do="close">${esc(T('Done'))}</button></div></div>`, (box) => {
       el = $('.pz', box); drawRows();
+      $('#pz-extra', el).onchange = (e) => set('extra', e.target.checked);
       $('#pz-on', el).onchange = async (e) => { await set('on', e.target.checked); drawRows(); greet(); };
       // What you type is saved a moment later, also when the window is closed right after the last key.
       const timers = {};

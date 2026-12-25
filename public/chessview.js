@@ -45,6 +45,7 @@ const qMark = (parts) => `<g transform="translate(10 10) scale(.875)">${parts.ma
 const icon16 = (d) => `<g transform="translate(4 4) scale(.75)">${d}</g>`;
 const GLYPH = {
   brilliant: qMark([[ALONE, -2.2, 0.95], [ALONE, 2.2, 0.95]]), great: qMark([[ALONE, 0, 1]]),
+  tricky: qMark([[BANG, -3.45], [QUESTION, 1.75]]),
   miss: icon16('<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   book: icon16('<path d="M2.5 3.4C4.6 2.8 6.4 3.1 7.6 4.2v9.1c-1.2-1-3-1.3-5.1-.8zM13.5 3.4c-2.1-.6-3.9-.3-5.1.8v9.1c1.2-1 3-1.3 5.1-.8z" fill="currentColor"/>'),
   forced: icon16('<path d="M3.5 8h9M9 4.5L12.5 8 9 11.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
@@ -567,7 +568,7 @@ function closeReview() {
 }
 function startAnalysis() {
   const g = rv.g; const n = rv.steps.length;
-  const saved = g.review?.v === 2 && g.review.done && g.review.plies?.length === n ? g.review : kept.get(g.id);
+  const saved = g.review?.v === 2 && g.review.tricky && g.review.done && /* (one from before Tricky is done again) */ g.review.plies?.length === n ? g.review : kept.get(g.id);
   rv.plies = saved?.plies?.length === n ? [...saved.plies] : new Array(n).fill(null);
   rv.e0 = saved?.e0 || null;
   if (saved?.done && rv.plies.every(Boolean)) { rv.done = true; return; }
@@ -596,7 +597,7 @@ function reviewResult(d) {
   const g = rv.g;
   if (d.done) {
     rv.done = true; rv.e0 = d.e0;
-    g.review = { v: 2, plies: rv.plies, e0: d.e0, done: true };
+    g.review = { v: 2, tricky: true, plies: rv.plies, e0: d.e0, done: true };
     kept.delete(g.id);
     const c = host.chatOf(rv.mid); if (c) host.save(c.s);
   } else {
@@ -614,7 +615,7 @@ function evalBar(e, flipped) {
 }
 const sideOf = (i) => (rv.steps[i]?.pos.turn || '');
 // How the game went, as White's winning chance after every move: a click goes to that move, a dot is a move to look at.
-const DOTS = ['brilliant', 'great', 'mistake', 'miss', 'blunder'];
+const DOTS = ['brilliant', 'great', 'tricky', 'mistake', 'miss', 'blunder'];
 const chance = (e) => (!e ? null : e.mate === 0 ? (e.won === 'w' ? 100 : 0) : e.mate ? (e.mate > 0 ? 100 : 0) : e.draw ? 50 : winChance(e.cp));
 function graphHtml() {
   const n = rv.steps.length; if (!n) return ''; const at = (i) => ((i / n) * 100).toFixed(2);
@@ -635,7 +636,7 @@ function commentFor(i) {
   if (i === 0) return `<span class="crv-c-text">${esc(T('The starting position. Step through the game with the arrows or press Play.'))}</span>`;
   const p = rv.plies[i - 1]; const san = rv.steps[i - 1].san;
   if (!p) return `<span class="crv-c-text muted">${esc(T('Reviewing this move…'))}</span>`;
-  const say = { brilliant: '{0} is brilliant: it gives up material, and it works.', great: '{0} is a great move: nothing else came close.', miss: '{0} misses a better chance.', book: '{0} is a book move.', forced: '{0} was the only legal move.', best: '{0} is the best move.', excellent: '{0} is excellent.', good: '{0} is good.', inaccuracy: '{0} is an inaccuracy.', mistake: '{0} is a mistake.', blunder: '{0} is a blunder.' }[p.c];
+  const say = { brilliant: '{0} is brilliant: it gives up material, and it works.', great: '{0} is a great move: nothing else came close.', tricky: '{0} is tricky: not the best move, but hard to answer.', miss: '{0} misses a better chance.', book: '{0} is a book move.', forced: '{0} was the only legal move.', best: '{0} is the best move.', excellent: '{0} is excellent.', good: '{0} is good.', inaccuracy: '{0} is an inaccuracy.', mistake: '{0} is a mistake.', blunder: '{0} is a blunder.' }[p.c];
   const who = sideOf(i - 1) === rv.g.user ? T('You') : rv.name;
   const named = p.c === 'book' ? G.openingName(rv.g.sans.slice(0, i), rv.g.fen0) : ''; // the opening as far as this move
   return `${classMark(p.c)}<span class="crv-c-text"><span class="crv-c-who${sideOf(i - 1) === rv.g.user ? '' : ' notranslate'}">${esc(who)}</span> ${esc(T(say, withPawn(figures(san))))}${p.b ? ` ${esc(reasonFor(p))}` : ''}${named ? ` <span class="crv-c-open notranslate">${esc(named)}</span>` : ''}</span>`;

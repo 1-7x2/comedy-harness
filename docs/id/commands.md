@@ -184,7 +184,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/flip`, `/coin` | Lempar koin: /flip, /flip 5 | berapa kali | ✓ | ✓ | ✓ |
 | `/chess` | Main catur melawan model obrolan ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ |  |  |
 | `/block-cascade` | Main Block Cascade (balok jatuh), juga saat balasan sedang ditulis |  | ✓ | ✓ |  |
-| `/joke` | Ceritakan lelucon (tanpa memakai token) |  | ✓ | ✓ | ✓ |
+| `/joke` | Ceritakan lelucon (tanpa memakai token, kecuali di Mode Respons Ekstra) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Melawak: pembantu lelucon dan plesetan membaca pesan ini (/j atau /hj di mana saja di dalamnya) | leluconmu (wajib) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

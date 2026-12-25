@@ -184,7 +184,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/flip`, `/coin` | Lancer une pièce : /flip, /flip 5 | combien | ✓ | ✓ | ✓ |
 | `/chess` | Jouer aux échecs contre le modèle de cette discussion : /chess, /chess black 5, /chess 3+2, /chess no timer | black, un niveau, une pendule | ✓ |  |  |
 | `/block-cascade` | Jouer à Block Cascade (blocs qui tombent), même pendant qu’une réponse s’écrit |  | ✓ | ✓ |  |
-| `/joke` | Raconter une blague (sans dépenser de tokens) |  | ✓ | ✓ | ✓ |
+| `/joke` | Raconter une blague (sans dépenser de tokens, sauf en Mode Réponse en Plus) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Blague : l’assistant blagues et jeux de mots lit ce message (/j ou /hj n’importe où dedans) | votre blague (obligatoire) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

@@ -1,0 +1,85 @@
+# The guide in Korean: the same keys as en.txt, which says how.
+title	Comedy Harness 가이드
+lead	기본 기능을 하나씩, 이미지와 함께 소개합니다. 모든 이미지는 실제 앱의 모습입니다.
+download	다운로드
+docs	전체 문서
+contents	이 가이드의 내용
+language	언어
+window.h	창 한눈에 보기
+window.p	시작하면 이 화면이 보입니다.
+window.1	[[New Chat]](으)로 빈 채팅을 시작합니다.
+window.2	채팅과 프로젝트입니다. 클릭하면 열립니다.
+window.3	메시지 입력란입니다. AI에게 원하는 것을 여기에 씁니다.
+window.4	주변의 버튼으로 폴더, 모드, 모델, AI가 해도 되는 일을 고릅니다.
+window.5	작업, 파일, 브라우저가 있는 사이드 패널을 엽니다.
+window.alt	번호가 붙은 다섯 곳을 표시한 Comedy Harness 창
+send.h	메시지 보내기
+send.p	원하는 것을 입력하고 ((enter)) 키를 누르거나 둥근 화살표를 클릭하세요. ((shift+enter)) 키는 줄을 바꿉니다. AI가 작업하는 동안에는 화살표가 네모로 바뀌며, 클릭하면 멈춥니다.
+send.alt	요청이 입력된 메시지 입력란
+model.h	모델 고르기
+model.p	메시지 입력란에서 모델 이름을 클릭하고 목록에서 다른 모델을 고르세요. 이 PC의 모델은 인터넷이 없어도 작동합니다.
+model.p2	아직 모델이 없나요? [[Settings]] 옆의 칩 아이콘을 누르면 [[Local Ollama Models]] 창이 열리고, 거기서 다운로드할 수 있습니다. 클라우드 모델의 키는 [[Settings]] → [[Models & Keys]]에 넣습니다.
+model.alt	열린 모델 목록
+menu.h	작은 화살표는 메뉴를 엽니다
+menu.p	작은 화살표가 있는 버튼에는 다른 선택지가 있습니다. 버튼을 클릭한 다음 원하는 것을 클릭하세요. 메뉴 바깥을 클릭하면 닫히고, 아무것도 바뀌지 않습니다.
+menu.p2	이것은 모드 메뉴입니다. [[Agent]]은(는) 작업을 하고, [[Plan Mode]]은(는) 먼저 계획을 보여 주며, [[Chat Mode]]은(는) 대화만 합니다.
+menu.alt	열린 모드 메뉴
+toggle.h	토글
+toggle.p	토글은 무언가를 켜거나 끕니다. 분홍색이고 점이 오른쪽에 있으면 켜진 것이고, 회색이고 점이 왼쪽에 있으면 꺼진 것입니다.
+toggle.p2	클릭하면 Comedy Harness가 정말 바꿀지 물어봅니다. [[Yes]]을(를) 누르면 바뀌고, [[No]]을(를) 누르면 그대로 있습니다.
+toggle.alt	토글 두 개. 첫 번째는 켜져 있고 두 번째는 꺼져 있음
+toggle.alt2	토글이 바뀌기 전의 질문과 아니요, 예 버튼
+checkbox.h	체크박스
+checkbox.p	체크된 상자는 예, 빈 상자는 아니요라는 뜻입니다. 상자나 옆의 글자를 클릭할 수 있습니다. 여기서도 정말 바꿀지 물어봅니다.
+checkbox.p2	선택할 채팅 같은 목록에서는 묻지 않습니다. 거기서 체크는 고르는 데만 쓰입니다.
+checkbox.alt	설정에 있는 체크박스 세 개
+right.h	마우스 오른쪽 버튼으로 더 보기
+right.p	채팅을 마우스 오른쪽 버튼으로 클릭하면 이름 바꾸기, 고정, 내보내기, 삭제처럼 할 수 있는 일이 모두 보입니다.
+right.p2	프로젝트, 메시지, 이미지, 링크, 모델에서도 해 보세요. Mac에서는 두 손가락으로 클릭합니다.
+right.alt	채팅을 마우스 오른쪽 버튼으로 클릭했을 때의 메뉴
+hover.h	마우스를 올려 알아보기
+hover.p	버튼 위에 마우스를 잠시 두면 무엇을 하는 버튼인지 작은 설명이 나타납니다.
+hover.p2	마우스를 올려야만 나타나는 버튼도 있습니다. 내 메시지 아래의 [[Copy]], [[Quote]], [[Edit]] 버튼이나 채팅의 핀이 그렇습니다.
+hover.alt	마우스가 있는 버튼 아래에 나타난 작은 설명
+hover.alt2	메시지 아래에 나타나는 버튼
+allow.h	AI가 해도 되는 일은 내가 정합니다
+allow.p	방패 버튼은 묻지 않고 실행해도 되는 일을 정합니다. [[Auto-Read]]에서는 AI가 읽고 찾아볼 수 있으며, 파일을 바꾸거나 명령을 실행하기 전에는 물어봅니다.
+allow.p2	물어볼 때는 무엇을 하려는지 카드에 표시됩니다. 클릭하기 전에는 아무 일도 일어나지 않습니다.
+allow.alt	열린 권한 메뉴
+allow.alt2	파일을 쓰기 전에 물어보는 카드
+files.h	파일과 이미지 추가하기
+files.p	메시지 입력란의 더하기 버튼을 클릭하거나, 파일을 창으로 끌어 오거나, ((ctrl+v)) 키로 이미지를 붙여 넣으세요.
+files.alt	열린 더하기 버튼 메뉴
+slash.h	명령과 멘션
+slash.p	메시지 입력란에 `/`를 입력하면 명령 목록이 열립니다. 체스는 `/chess`, 노트는 `/note`를 입력해 보세요.
+slash.p2	`@`를 입력하면 파일, 노트, 다른 채팅을 멘션할 수 있습니다.
+slash.alt	메시지 입력란 위에 열린 명령 목록
+folder.h	폴더에서 작업하기
+folder.p	메시지 입력란 위의 폴더 버튼을 클릭하고 프로젝트나 [[Choose Folder…]]을(를) 고르세요. 그러면 AI가 그 안의 파일로 작업합니다.
+folder.p2	[[No Project]]은(는) 질문, 아이디어, 간단한 이미지 등 그 밖의 모든 일에 씁니다.
+folder.alt	열린 폴더 메뉴
+find.h	채팅 다시 찾기
+find.p	[[Search Chats]]에 단어를 입력하거나 먼저 ((ctrl+k)) 키를 누르세요. 자주 쓰는 채팅은 고정할 수 있습니다. 그러면 항상 맨 위의 [[Pinned Chats]]에 있습니다.
+find.alt	단어가 입력된 검색란과 찾은 채팅
+panel.h	사이드 패널
+panel.p	오른쪽 위의 버튼으로 엽니다. 탭에는 AI가 진행 중인 단계, 만든 것, 바꾼 파일, 그리고 AI와 함께 쓰는 브라우저가 있습니다.
+panel.alt	채팅 옆의 사이드 패널
+settings.h	내게 맞게 바꾸기
+settings.p	[[Settings]]에는 언어, 키, 단축키가 있습니다. [[Personalization]]에서는 AI의 말투와 나를 부르는 이름을 정합니다.
+settings.alt	맨 위에 언어가 있는 설정
+end.h	이제 시작할 수 있습니다
+end.p	이해하기 어렵거나 작동하지 않는 것이 있나요? GitHub에서 알려 주세요.
+end.issue	이슈 열기
+demo.chat1	주말여행 계획
+demo.chat2	우리 고양이 이름 짓기
+demo.chat3	로그인 페이지 고치기
+demo.chat4	토마토 수프 레시피
+demo.ask	토마토와 쌀로 무엇을 만들 수 있나요?
+demo.answer	토마토 리소토를 만들 수 있습니다. 양파 한 개와 육수 조금, 그리고 30분 정도가 필요합니다.
+demo.typed	이웃에게 보낼 짧은 감사 편지를 써 줘
+demo.word	수프
+demo.file	장보기-목록.md
+demo.list	토마토 | 쌀 | 양파 한 개
+demo.step1	토마토 수프 레시피 찾기
+demo.step2	걸리는 시간 비교하기
+demo.step3	가장 좋은 것 적어 두기

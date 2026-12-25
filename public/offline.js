@@ -16,8 +16,10 @@ export const NEEDS_INTERNET = [
   { id: 'downloads', name: 'Downloads and installs', note: 'Ollama model downloads, plugin installs and updates, language servers, and packages the AI installs.' },
   { id: 'ssh', name: 'SSH folders and environments', note: 'Unless the other computer is on your local network.' },
   { id: 'automations', name: 'Automations on cloud models', note: 'They run again when you’re back online. Ones on a local model keep running.' },
+  { id: 'extra-response', name: 'Extra Response Mode on cloud models', note: 'Dice, math and the other quick answers then come from that model too. With a model on this PC they keep working.' },
   { id: 'models-catalog', name: 'Model Details from models.dev', note: 'Refreshing prices and context sizes. The last saved copy keeps working.' },
   { id: 'webhooks', name: 'Webhooks and Chat Apps', note: 'Services and messaging apps on the internet can’t reach Comedy Harness. Ones on this PC or your local network still can.' },
+  { id: 'guide', name: 'Guide pages', note: 'The guide in the sidebar is on the web. The Setup Guide in Settings works offline.' },
 ];
 
 // The short version for the notice's first line and the CLI.
@@ -26,6 +28,7 @@ export const OFFLINE_HEADLINE = 'You’re offline. Some things won’t work unti
 export const WORKS_OFFLINE = [
   'Models on this PC (Ollama, LM Studio, llama.cpp, vLLM)',
   'Files, commands, search and code mode',
+  'Dice, math, chess and Block Cascade',
   'Pictures, sounds, videos, 3D and Office files',
   'Reading text in pictures and built-in vision',
   'Obsidian notes, memories and your chats',

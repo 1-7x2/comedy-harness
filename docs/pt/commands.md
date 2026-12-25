@@ -184,7 +184,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/flip`, `/coin` | Jogar uma moeda: /flip, /flip 5 | quantas | ✓ | ✓ | ✓ |
 | `/chess` | Jogue xadrez contra o modelo desta conversa: /chess, /chess black 5, /chess 3+2, /chess no timer | black, um nível, um relógio | ✓ |  |  |
 | `/block-cascade` | Jogue Block Cascade (blocos que caem), também enquanto uma resposta é escrita |  | ✓ | ✓ |  |
-| `/joke` | Contar uma piada (sem gastar tokens) |  | ✓ | ✓ | ✓ |
+| `/joke` | Contar uma piada (sem gastar tokens, exceto no Modo Resposta Extra) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Piada: o ajudante de piadas e trocadilhos lê esta mensagem (/j ou /hj em qualquer parte dela) | sua piada (obrigatório) | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

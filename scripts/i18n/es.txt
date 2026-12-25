@@ -439,7 +439,7 @@
 454	Crear una hoja de Excel: /sheet qué registra
 455	Nota de Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palabra
 456	Elegir tu bóveda de Obsidian (Configuración → Obsidian)
-457	Contar un chiste (sin gastar tokens)
+457	Contar un chiste (sin gastar tokens, salvo en el Modo Respuesta Extra)
 458	Mostrar comandos
 459	Crear una nota de Obsidian
 460	En mi bóveda de Obsidian: {0}
@@ -6133,3 +6133,16 @@
 6263	¿Seguro que quieres desactivar esto?
 6264	¿Seguro que quieres marcar esto?
 6265	¿Seguro que quieres desmarcar esto?
+6266	Modo Respuesta Extra
+6267	Un modelo real responde a todas las preguntas, también a las que Comedy Harness responde por sí mismo, como dados, cálculos y /joke. Tarda un poco más.
+6268	Tramposa
+6269	{0} es tramposa: no es la mejor jugada, pero es difícil de responder.
+6270	Guía
+6271	Cómo usar Comedy Harness, con una imagen para cada función básica. Se abre en tu navegador.
+6272	¿Es tu primera vez? La guía muestra lo básico, con una imagen para cada cosa. Se abre en tu navegador.
+6273	Abrir la Guía
+6274	Modo Respuesta Extra con modelos en la nube
+6275	Los dados, los cálculos y las demás respuestas rápidas vienen entonces también de ese modelo. Con un modelo en este PC siguen funcionando.
+6276	Páginas de la guía
+6277	La guía de la barra lateral está en internet. La Guía de Configuración, en Configuración, funciona sin conexión.
+6278	Dados, cálculos, ajedrez y Block Cascade

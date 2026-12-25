@@ -2,6 +2,7 @@
 // its settings.
 import { osWords, hasWsl } from '/os.js';
 import { branchOf, refreshBranch, openBranchMenu } from '/branchchip.js';
+import { folderChanged, leaveEnvironment } from '/extrafolders.js';
 import { num, t as T } from '/i18n.js';
 import { openGitHubModal, openBranches, openNewPr, unifiedHtml, sideBySideHtml } from '/gitpane.js';
 import { renderProjectPanel } from '/projectpanel.js';
@@ -39,15 +40,16 @@ export function createProjectMenus({
       if (it.addProj) { openProjectModal(); return; }
       if (it.ssh) { openSshFolder(s); return; }
       if (it.browse) { chooseFolder(s); return; }
+      const from = s.workspace; // (its extra folders stay with it)
       if (it.none) {
         if (noProjectDir()) { s.workspace = noProjectDir(); delete s.noFolder; } else { s.workspace = ''; s.noFolder = true; }
-        s.noProject = true; state.activeProjectId = null;
+        s.noProject = true; state.activeProjectId = null; folderChanged(s, from);
         touch(s, false, true); renderHeader(); renderSidebar();
         if (!s.messages.length) $('#starters').innerHTML = startersHtml(); // no project to tour
         return;
       }
       const wasNone = isNoProject(s);
-      s.workspace = it.ws; delete s.noFolder;
+      s.workspace = it.ws; delete s.noFolder; folderChanged(s, from);
       const proj = projectForWs(it.ws);
       if (proj) { delete s.noProject; state.activeProjectId = proj.id; state.expandedProjects.add(proj.id); } // picking a project puts the chat in it
       touch(s, false, true); renderHeader(); renderSidebar();
@@ -77,7 +79,7 @@ export function createProjectMenus({
         const proj = await api('/api/projects', { method: 'POST', body: JSON.stringify({ path: input.value.trim(), ssh: true }) }).catch((e) => ({ error: e.message }));
         if (proj.error) { res.textContent = proj.error; return; }
         state.projects = await api('/api/projects').catch(() => [...(state.projects || []), proj]);
-        s.workspace = proj.path; delete s.noFolder; delete s.noProject;
+        const from = s.workspace; s.workspace = proj.path; delete s.noFolder; delete s.noProject; folderChanged(s, from);
         state.activeProjectId = proj.id; state.expandedProjects.add(proj.id);
         closeModal(); touch(s, false, true); renderHeader(); renderSidebar();
         toast(T('Added {0}', proj.name));
@@ -156,8 +158,8 @@ export function createProjectMenus({
     if (!s) return;
     if (isRunning(s.id)) throw new Error(T('Wait for the current run to finish.'));
     if (!s.environmentId && !/^(ssh|wsl):/i.test(String(s.workspace || ''))) return;
-    delete s.environmentId; delete s.environmentName; delete s.environmentWs;
-    if (/^(ssh|wsl):/i.test(String(s.workspace || ''))) s.workspace = state.settings?.defaultWorkspace || state.info?.home || '';
+    delete s.environmentId; delete s.environmentName; delete s.environmentWs; leaveEnvironment(s);
+    const from = s.workspace; if (/^(ssh|wsl):/i.test(String(s.workspace || ''))) s.workspace = state.settings?.defaultWorkspace || state.info?.home || ''; folderChanged(s, from);
     s.checkoutMode = 'local';
     touch(s, false, true);
     renderHeader(); renderSidebar(); renderAuxPane(); schedulePrPill(true);
@@ -290,7 +292,7 @@ export function createProjectMenus({
   async function moveChatToProject(chatId, pid) {
     const proj = state.projects.find((x) => x.id === pid); if (!proj) return;
     const s = await chatForMove(chatId); if (!s || chatProject(s)?.id === pid) return;
-    s.workspace = proj.path; delete s.noProject; delete s.noFolder;
+    const from = s.workspace; s.workspace = proj.path; delete s.noProject; delete s.noFolder; folderChanged(s, from);
     const sum = state.sessions.find((x) => x.id === chatId); if (sum) sum.workspaceExists = true;
     state.expandedProjects.add(pid);
     if (state.current?.id === chatId) state.activeProjectId = pid;

@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/id.txt. Change it there. -->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panduan Comedy Harness</title>
+<meta name="description" content="Hal-hal dasar, satu per satu, masing-masing dengan gambar. Semua gambar menunjukkan aplikasi yang sebenarnya.">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="Bahasa: Bahasa Indonesia">Bahasa Indonesia<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id" aria-current="page">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">Unduh</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>Di panduan ini</b><nav><a href="#window">Sekilas tentang jendelanya</a><a href="#send">Kirim pesan</a><a href="#model">Pilih model</a><a href="#menu">Panah kecil membuka menu</a><a href="#toggle">Sakelar</a><a href="#checkbox">Kotak centang</a><a href="#right">Klik kanan untuk melihat lebih banyak</a><a href="#hover">Arahkan mouse untuk tahu lebih banyak</a><a href="#allow">Kamu yang menentukan apa yang boleh dilakukan AI</a><a href="#files">Tambahkan file dan gambar</a><a href="#slash">Perintah dan sebutan</a><a href="#folder">Bekerja di sebuah folder</a><a href="#find">Temukan lagi sebuah obrolan</a><a href="#panel">Panel samping</a><a href="#settings">Sesuaikan dengan seleramu</a></nav></aside>
+<main>
+<h1>Panduan Comedy Harness</h1>
+<p class="lead">Hal-hal dasar, satu per satu, masing-masing dengan gambar. Semua gambar menunjukkan aplikasi yang sebenarnya.</p>
+<section id="window">
+<h2>Sekilas tentang jendelanya</h2>
+<p>Inilah yang kamu lihat saat mulai.</p>
+<figure><img src="window.webp" width="1280" height="800" alt="Jendela Comedy Harness dengan lima tempat bernomor"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">Obrolan Baru</b> memulai obrolan kosong.</span></li>
+<li><span class="n">2</span><span>Obrolan dan proyekmu. Klik salah satu untuk membukanya.</span></li>
+<li><span class="n">3</span><span>Kotak pesan. Tulis di sini apa yang kamu mau dari AI.</span></li>
+<li><span class="n">4</span><span>Tombol di sekitarnya: folder, mode, model, dan apa yang boleh dilakukan AI.</span></li>
+<li><span class="n">5</span><span>Membuka panel samping dengan tugas, file, dan browser.</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>Kirim pesan</h2>
+<p>Ketik apa yang kamu mau lalu tekan <span data-keys="enter"><kbd>Enter</kbd></span>, atau klik panah bulat. <span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> memulai baris baru. Selama AI bekerja, panahnya berubah menjadi kotak: klik untuk menghentikannya.</p>
+<figure><img src="send.webp" width="828" height="158" alt="Kotak pesan berisi sebuah permintaan" loading="lazy"></figure>
+</section>
+<section id="model" class="side">
+<div>
+<h2>Pilih model</h2>
+<p>Klik nama model di kotak pesan dan pilih yang lain dari daftar. Model di PC ini juga berfungsi tanpa internet.</p>
+<p>Belum punya model? Ikon chip di sebelah <b class="ui">Pengaturan</b> membuka <b class="ui">Model Ollama Lokal</b>, tempat kamu bisa mengunduhnya. Kunci untuk model cloud dimasukkan di <b class="ui">Pengaturan</b> → <b class="ui">Model &amp; Kunci</b>.</p>
+</div>
+<figure><img src="model.webp" width="440" height="487" alt="Daftar model yang terbuka" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>Panah kecil membuka menu</h2>
+<p>Tombol dengan panah kecil punya pilihan lain. Klik tombolnya, lalu klik yang kamu mau. Klik di luar menu untuk menutupnya, dan tidak ada yang berubah.</p>
+<p>Yang ini adalah mode: <b class="ui">Agen</b> mengerjakan tugasnya, <b class="ui">Mode Rencana</b> menunjukkan rencana dulu, dan <b class="ui">Mode Obrolan</b> hanya mengobrol.</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="Menu mode yang terbuka" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>Sakelar</h2>
+<p>Sakelar menyalakan atau mematikan sesuatu. Merah muda dengan titik di kanan berarti menyala. Abu-abu dengan titik di kiri berarti mati.</p>
+<p>Klik, dan Comedy Harness bertanya apakah kamu yakin. <b class="ui">Ya</b> mengubahnya, <b class="ui">Tidak</b> membiarkannya seperti semula.</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="Dua sakelar: yang pertama menyala, yang kedua mati" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="Pertanyaan sebelum sakelar berubah, dengan Tidak dan Ya" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>Kotak centang</h2>
+<p>Kotak yang dicentang berarti ya, yang kosong berarti tidak. Kamu bisa mengeklik kotaknya atau kata-kata di sebelahnya. Di sini juga ditanya apakah kamu yakin.</p>
+<p>Di dalam daftar, misalnya obrolan yang kamu pilih, tidak ada pertanyaan: di sana centang hanya untuk memilih.</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="Tiga kotak centang di pengaturan" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>Klik kanan untuk melihat lebih banyak</h2>
+<p>Klik kanan sebuah obrolan, dan kamu melihat semua yang bisa kamu lakukan dengannya: ganti nama, sematkan, ekspor, hapus.</p>
+<p>Coba juga di proyek, pesan, gambar, tautan, dan model. Di Mac, klik dengan dua jari.</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="Menu setelah klik kanan pada obrolan" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>Arahkan mouse untuk tahu lebih banyak</h2>
+<p>Diamkan mouse sebentar di atas tombol, dan catatan kecil menjelaskan kegunaannya.</p>
+<p>Beberapa tombol baru muncul saat kamu mengarahkan mouse ke sana: <b class="ui">Salin</b>, <b class="ui">Kutipan</b>, dan <b class="ui">Edit</b> di bawah pesanmu, atau pin di sebuah obrolan.</p>
+<figure><img src="hover.webp" width="534" height="135" alt="Catatan kecil di bawah tombol yang ditunjuk mouse" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="438" height="95" alt="Tombol yang muncul di bawah pesan" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>Kamu yang menentukan apa yang boleh dilakukan AI</h2>
+<p>Tombol bergambar perisai menentukan apa yang berjalan tanpa bertanya. Dengan <b class="ui">Baca Otomatis</b>, AI boleh membaca dan mencari, dan bertanya dulu sebelum mengubah file atau menjalankan perintah.</p>
+<p>Saat bertanya, sebuah kartu menunjukkan apa yang ingin dilakukannya. Tidak ada yang terjadi sebelum kamu mengeklik.</p>
+<figure><img src="allow.webp" width="510" height="493" alt="Menu izin yang terbuka" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="Kartu yang bertanya sebelum menulis file" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>Tambahkan file dan gambar</h2>
+<p>Klik tanda plus di kotak pesan, seret file ke jendela, atau tempel gambar dengan <span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span>.</p>
+</div>
+<figure><img src="files.webp" width="379" height="203" alt="Menu tombol plus yang terbuka" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>Perintah dan sebutan</h2>
+<p>Ketik <code>/</code> di kotak pesan, dan daftar perintah terbuka. Coba <code>/chess</code> untuk bermain catur atau <code>/note</code> untuk membuat catatan.</p>
+<p>Ketik <code>@</code> untuk menyebut file, catatan, atau obrolan lain.</p>
+<figure><img src="slash.webp" width="828" height="448" alt="Daftar perintah di atas kotak pesan" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>Bekerja di sebuah folder</h2>
+<p>Klik tombol folder di atas kotak pesan dan pilih proyek, atau <b class="ui">Pilih Folder…</b>. AI lalu bekerja dengan file di dalamnya.</p>
+<p><b class="ui">Tanpa Proyek</b> untuk semua yang lain: pertanyaan, ide, gambar singkat.</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="Menu folder yang terbuka" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>Temukan lagi sebuah obrolan</h2>
+<p>Ketik sebuah kata di <b class="ui">Cari Obrolan</b>, atau tekan <span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span> dulu. Obrolan yang sering kamu perlukan bisa disematkan: obrolan itu tetap di atas, di bawah <b class="ui">Obrolan Disematkan</b>.</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="Kotak pencarian berisi sebuah kata dan obrolan yang ditemukan" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>Panel samping</h2>
+<p>Tombol di kanan atas membukanya. Tab-tabnya menunjukkan langkah yang sedang dikerjakan AI, apa yang dibuatnya, file yang diubahnya, dan browser yang kalian pakai bersama.</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="Panel samping di sebelah obrolan" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>Sesuaikan dengan seleramu</h2>
+<p><b class="ui">Pengaturan</b> berisi bahasa, kunci, dan pintasanmu. Di <b class="ui">Personalisasi</b> kamu memilih gaya bicara AI dan bagaimana ia memanggilmu.</p>
+<figure><img src="settings.webp" width="664" height="230" alt="Pengaturan dengan bahasa di bagian atas" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>Itu saja yang kamu perlukan untuk mulai</h2>
+<p>Ada yang kurang jelas atau tidak berfungsi? Beri tahu kami di GitHub.</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/id/README.md">Semua dokumentasi</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">Buka issue</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

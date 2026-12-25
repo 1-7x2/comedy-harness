@@ -73,6 +73,8 @@ Alles, was Comedy Harness kann, auf einen Blick, dazu wie Chats, Entwürfe, Doku
 
 Es gehört zum Systemprompt jedes Modells (`public/personalization.js`), mit einer kurzen Erinnerung neben deiner neuesten Nachricht. So nutzt es sich in langen Chats nicht ab, und das Verdichten nimmt nichts weg. Im Terminal können `comedy personalization` und `/about-me` dasselbe.
 
+Mit **Extra-Antwort-Modus**, dem Schalter direkt unter **In Chats Nutzen**, beantwortet ein echtes Modell alles, auch das, was Comedy Harness sonst selbst beantwortet: Würfel, Münzen, Rechnen, die Farben und den Text eines Bildes, `/joke`. Comedy Harness würfelt und rechnet weiterhin selbst; das Modell schreibt die Antwort um das Ergebnis herum, und eine ohne das genaue Ergebnis wird neu geschrieben. Das dauert etwas länger und kostet Tokens. Im Terminal: `comedy personalization extra on`.
+
 <a id="memory"></a>
 
 ## Gedächtnis

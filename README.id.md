@@ -54,6 +54,8 @@ Penyiapan juga menawarkan Ollama, Obsidian, Git, dan GitHub CLI, memasang CodeGr
 
 CLI terminal ikut disertakan: ketik `comedy` di terminal. Selengkapnya di [Memasang dan memulai](docs/id/install.md).
 
+Baru pertama kali di sini? [Panduan](https://1-7x2.github.io/comedy-harness/docs/guide/id/) ini menunjukkan hal-hal dasar, masing-masing dengan gambar.
+
 ### Model
 
 Model lokal lewat [Ollama](https://ollama.com) (serta LM Studio, llama.cpp, atau vLLM di PC ini), atau 36 penyedia cloud seperti DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, dan xAI. Kunci tetap di PC ini (di Windows, dienkripsi dengan akun Windows-mu). Pelajari lebih lanjut tentang [model dan penyedia](docs/id/models.md).
@@ -88,6 +90,7 @@ Lihat [semua fitur](docs/id/features.md#what-it-does).
 
 | Halaman | Isinya |
 | --- | --- |
+| [Panduan bergambar](https://1-7x2.github.io/comedy-harness/docs/guide/id/) | Hal-hal dasar, satu per satu: pesan, model, sakelar, menu, klik kanan, izin |
 | [Memasang dan memulai](docs/id/install.md) | Memasang, memulai, penyiapan dan pencopot pemasangan, pindah ke perangkat lain |
 | [Fitur](docs/id/features.md) | Semuanya sekilas, obrolan, dokumen, catatan Obsidian, pintasan |
 | [Agen dan mode](docs/id/agents.md) | Mode, agen pembantu, otomatisasi, alat dan panduan sesuai kebutuhan, aturan kerja jujur |

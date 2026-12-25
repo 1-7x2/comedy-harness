@@ -54,6 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 ターミナル CLI も付いています。ターミナルで `comedy` と入力してください。詳しくは[インストールと起動](docs/ja/install.md)をご覧ください。
 
+初めてですか？[ガイド](https://1-7x2.github.io/comedy-harness/docs/guide/ja/)では、基本を一つずつ画像つきで紹介しています。
+
 ### モデル
 
 [Ollama](https://ollama.com)（およびこの PC 上の LM Studio、llama.cpp、vLLM）によるローカルモデル、または DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、Groq、Mistral、xAI など 36 のクラウドプロバイダーを使えます。キーはこの PC から出ません（Windows では Windows アカウントで封印されます）。詳しくは[モデルとプロバイダー](docs/ja/models.md)をご覧ください。
@@ -88,6 +90,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 
 | ページ | 内容 |
 | --- | --- |
+| [画像つきガイド](https://1-7x2.github.io/comedy-harness/docs/guide/ja/) | 基本を一つずつ：メッセージ、モデル、トグル、メニュー、右クリック、権限 |
 | [インストールと起動](docs/ja/install.md) | インストール、起動、セットアップとアンインストーラー、別のデバイスへの移行 |
 | [機能](docs/ja/features.md) | 全機能の概要、チャット、ドキュメント、Obsidian ノート、ショートカット |
 | [エージェントとモード](docs/ja/agents.md) | モード、ヘルパーエージェント、オートメーション、必要なときに読み込むツールとガイド、誠実な作業ルール |

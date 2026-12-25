@@ -22,12 +22,14 @@ import { MEMORY_TOOLS } from './lib/memorycenter.js';
 import { createCliMemory } from './lib/cli/memory.js';
 import { managePersonalization } from './lib/cli/personalization.js';
 import { hasPersonal, keepToStyle, personalizationNote, personalizationPrompt, whoRule } from './public/personalization.js';
+import { folderChanged } from './public/extrafolders.js';
+import { exactOf, extraNote, extraOn, extraRedoNote } from './public/extraresponse.js';
 import { envLine } from './public/os.js';
 import { TONE_GUIDE, toneNote, stripToneTags } from './public/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from './public/datenote.js';
 import { docsBudget, isTalk } from './public/projectdocs.js';
 import { writeClipboard } from './lib/desktoptools.js';
-import { studioSlashParse, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
+import { studioSlashParse, studioSentence, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
 import { probeGhCli, ghSetupRequiredError } from './lib/github.js';
 import { formatFoundImages } from './lib/webimages.js';
 import { FIND_IMAGES_PARAMS } from './public/webpics.js';
@@ -167,7 +169,7 @@ const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport,
 const { cleanLeaks } = await import('./public/leaks.js');
 const { searchRule } = await import('./public/searchengines.js');
 const { fixNames, needsFacts } = await import('./public/textrules.js');
-const { coinIntent, diceIntent, studioReply } = await import('./public/studio.js');
+const { coinIntent, diceIntent, langName, studioReply } = await import('./public/studio.js');
 const { solveAll, sumInSearch, readAsNote, CALC_RULE, CALC_RULE_LEAN } = await import('./public/calc.js');
 const { showCalc } = await import('./public/calclang.js');
 const { craftGuidesFor } = await import('./public/toolrepair.js');
@@ -657,6 +659,7 @@ async function loadCliExtensions(workspace) {
 const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
 // --bare / --safe-mode / --restricted (set once at start).
 let CLI_PROFILE = '';
+const extraMode = () => !CLI_PROFILE && extraOn(srv.settings); // Extra Response Mode, part of Personalization (a profile leaves that out)
 // --permission-prompt-tool: approvals go to that tool (or to stdio), so the terminal draws no approval box of its own. Set
 // in main() like CLI_PROFILE: the turn loop has no opts of its own, and reading opts there threw for every approval box.
 let PERM_TOOL = '';
@@ -2102,6 +2105,14 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     messages.push({ role: 'assistant', content: text });
     rec?.assistant({ content: text, toolCalls: [] }, model, routedFrom);
   };
+  // What the harness has to say about the message: it says it and the turn ends, or, with Extra Response Mode on, the model
+  // says it (public/extraresponse.js; the app's harnessSay in public/studiotools.js).
+  const harnessAnswer = (text, { exact = [], only = true } = {}) => {
+    if (!extraMode()) { harnessSay(text); t.final = true; return true; }
+    noteOnUser(extraNote(text)); t.extra = { text, exact, only };
+    for (const n of ['roll_dice', 'flip_coin']) turnSkill.skip.add(n);
+    allowed = allowed.filter((x) => !turnSkill.skip.has(x.name)); return true;
+  };
   const harnessLine = (name, what, why) => console.log(`  ${C.accent}●${C.reset} ${C.bold}${C.text}${name}${C.reset} ${C.accentSoft}${what}${C.reset} ${C.faint}(${why})${C.reset}`);
   // Tools the words call for (TOOL_TRIGGERS), package_app for a build, an MCP server's tools when the message names it.
   const triggerTools = () => {
@@ -2217,14 +2228,14 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const dice = coins ? '' : diceIntent(said);
     try {
       const r = coins ? await srv.tools.flip_coin({ count: coins }, workspace) : dice && !dice.startsWith('ask:') ? await srv.tools.roll_dice({ dice }, workspace) : null;
-      if (r) { harnessSay(studioReply(r.meta?.studio || {}) || String(r.text || '')); t.final = true; return true; }
+      if (r) { const st = r.meta?.studio || {}; const reply = studioReply(st) || String(r.text || ''); return harnessAnswer(reply, { exact: exactOf(st, reply), only: text.length <= 240 && !HEAVY_TURN.test(text) && !HEAVY_TURN.test(said) }); }
     } catch { return false; }
     const lastU = [...messages].reverse().find((m) => m.role === 'user' && !m.harness);
     const pictures = (Array.isArray(lastU?.content) && lastU.content.some((p) => p?.type === 'image_url')) || !!lastU?.images?.length;
     const solved = pictures ? [] : solveAll(text);
     if (!solved.length) return false;
     const rest = solved.reduce((x, r) => x.replace(r.question, ' '), text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    if (rest.length <= 12) { harnessSay([...solved.map((r) => studioReply({ kind: 'calc', ...showCalc(r, r.lang) })), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n')); t.final = true; return true; }
+    if (rest.length <= 12) { const sums = solved.map((r) => ({ kind: 'calc', ...showCalc(r, r.lang) })); return harnessAnswer([...sums.map((x) => studioReply(x)), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'), { exact: sums.flatMap((x) => exactOf(x)) }); }
     return !(needsFacts(rest) || needsWeb(rest)); // (Big Brain's note gives the model the sums)
   };
   // A note asked for and no vault connected: the vault is found here, as in the app (findVaultFor): the only one Obsidian
@@ -2233,7 +2244,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const findVault = async () => {
     if (helper || !typed || cliHasVault(workspace) || !(asksForNote(typed) || asksForNote(said)) || !(noteIntent(typed, { vault: true }) || noteIntent(said, { vault: true }))) return;
     if (asksAbout(typed) && noteTopic(said, {}).length < 3) return; // "can you make notes in Obsidian?" is a question
-    const done = (text) => { harnessSay(text); t.final = true; };
+    const done = (text) => { harnessAnswer(text); };
     const connect = async (v) => {
       srv.settings.obsidianVault = v.path; await srv.saveSettings();
       console.log(`${C.dim}(Notes go to your Obsidian vault ${v.name}: ${v.path})${C.reset}`);
@@ -2284,7 +2295,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (!list?.length) return;
     harnessLine('search_chats', `${list.length} earlier chat${list.length === 1 ? '' : 's'}`, 'looked through by Comedy Harness');
     const latest = !!list[0].latest;
-    if (latest && recallIsAnswer(typed)) { harnessSay(`${recallYes(typed)}${recallAnswer(list)}`); t.final = true; return; }
+    if (latest && recallIsAnswer(typed) && !extraMode()) { harnessSay(`${recallYes(typed)}${recallAnswer(list)}`); t.final = true; return; }
     noteOnUser(recallNote(formatRecall(list), latest));
     if (latest) t.recallLatest = { answer: recallAnswer(list) };
   };
@@ -2580,6 +2591,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
     tools: () => {
+      if (t.extra?.only) return { tools: [], later: [] }; // (Extra Response Mode: only the answer is left)
       const taskRunning = cliTasks.some((t) => t.sessionId === (turn.chat || rec?.id || 'cli') && t.status === 'running'); // waiting is everyday while a background task runs here
       const held = cliHeld(allowed); // (one of each pair that does the same is shown; the other name still runs)
       const tools = !lazy ? allowed.filter((x) => !held.has(x.name)) : [...allowed.filter((x) => !held.has(x.name) && (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name) || (x.name === 'sleep_timer' && taskRunning) || (x.name === 'read_tasks' && ranHere) || (x.name === 'exit_plan_mode' && mode === 'plan')) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
@@ -2596,7 +2608,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     request: ({ tools } = {}) => {
       const view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
       // Today's date goes with the newest user message (public/datenote.js), not the system prompt, so the prompt prefix stays stable.
-      const notes = [wantsDate && dateNote(), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts)].filter(Boolean);
+      const notes = [wantsDate && dateNote(), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts), redo.extra && extraRedoNote(redo.extra)].filter(Boolean);
       if (notes.length) addToLastUser(view, notes.join('\n\n'));
       const personal = helper || CLI_PROFILE ? '' : personalizationNote(srv.settings); const end = view.at(-1); // (beside the newest message, as in the app)
       if (personal && end) view[view.length - 1] = { ...end, content: Array.isArray(end.content) ? [...end.content, { type: 'text', text: personal }] : `${end.content || ''}\n\n${personal}` };
@@ -4016,6 +4028,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
       // Studio commands (/roll /flip /calc /palette /ocr /ppt /doc /sheet and aliases).
       const studio = studioSlashParse(line);
+      const spoken = studio && model && extraMode() ? studioSentence(studio) : ''; // Extra Response Mode: the model answers this one too
+      if (spoken) {
+        try { await doTurn(spoken, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
+        if (!isIde) console.log('');
+        return { handled: true, ranTurn: true };
+      }
       if (studio) {
         if (OFFICE_KINDS.includes(studio.kind) && !model) return say('No active model to write the file content. Start Ollama or add a cloud key (the other studio commands work without one).');
         if (OFFICE_KINDS.includes(studio.kind) && mode === 'plan') return say('Plan Mode doesn’t write files. Switch with /mode agent, then ask again.');
@@ -4788,7 +4806,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           }
           const oldCwd = workspace;
           workspace = next;
-          rec.session.workspace = workspace;
+          rec.session.workspace = workspace; folderChanged(rec.session, oldCwd); // (extra folders stay with the folder they were added to)
           delete rec.session.noFolder;
           delete rec.session.noProject;
           await rec.save();
@@ -5078,6 +5096,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(line);
         }
         case '/joke':
+          if (model && extraMode()) {
+            try { await doTurn(`Tell me a joke${/^en|^$/.test(srv.settings.language || '') ? '' : ` in ${langName(srv.settings.language)}`}. /j`, env.askConfirm, { interactive: env.interactive }); } catch (e) { return turnFailed(e.message); }
+            if (!isIde) console.log('');
+            return { handled: true, ranTurn: true };
+          }
           return say(plainJoke(srv.settings.language));
       }
     }
@@ -5275,7 +5298,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (fromPipe || !process.stdin.isTTY) cliElicitMode = 'decline'; // nobody at a terminal to answer a server's question
     // A studio slash command (comedy run "/roll 2d6+3"): the harness answers it directly, no model pass
     // (Office files still need a model to write the content, as in the app).
-    const studioOne = studioSlashParse(prompt);
+    const studioTyped = studioSlashParse(prompt); const spoken = studioTyped && model && extraMode() ? studioSentence(studioTyped) : ''; if (spoken) prompt = spoken; // (Extra Response Mode)
+    const studioOne = spoken ? null : studioTyped;
     if (studioOne) {
       const jsonOutOne = ['json', 'stream-json'].includes(opts.format) ? opts.format : '';
       if (jsonOutOne) useJsonOutput(jsonOutOne);

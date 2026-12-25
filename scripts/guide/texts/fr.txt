@@ -1,0 +1,85 @@
+# The guide in French: the same keys as en.txt, which says how.
+title	Guide de Comedy Harness
+lead	Les bases, une par une, avec une image pour chacune. Toutes les images montrent la vraie application.
+download	Télécharger
+docs	Toute la documentation
+contents	Dans ce guide
+language	Langue
+window.h	La fenêtre en un coup d’œil
+window.p	Voici ce que vous voyez au départ.
+window.1	[[New Chat]] commence une discussion vide.
+window.2	Vos discussions et vos projets. Cliquez sur l’un d’eux pour l’ouvrir.
+window.3	La zone de message. Vous y écrivez ce que vous attendez de l’IA.
+window.4	Les boutons autour : le dossier, le mode, le modèle et ce que l’IA a le droit de faire.
+window.5	Ouvre le volet latéral avec les tâches, les fichiers et un navigateur.
+window.alt	La fenêtre de Comedy Harness avec cinq endroits numérotés
+send.h	Envoyer un message
+send.p	Écrivez ce que vous voulez et appuyez sur ((enter)), ou cliquez sur la flèche ronde. ((shift+enter)) commence une nouvelle ligne. Pendant que l’IA travaille, la flèche devient un carré : cliquez dessus pour l’arrêter.
+send.alt	La zone de message avec une demande
+model.h	Choisir un modèle
+model.p	Cliquez sur le nom du modèle dans la zone de message et choisissez-en un autre dans la liste. Les modèles sur ce PC fonctionnent aussi sans Internet.
+model.p2	Pas encore de modèle ? La puce à côté de [[Settings]] ouvre [[Local Ollama Models]], où vous pouvez en télécharger un. Les clés des modèles cloud vont dans [[Settings]] → [[Models & Keys]].
+model.alt	La liste des modèles ouverte
+menu.h	Une petite flèche ouvre un menu
+menu.p	Un bouton avec une petite flèche propose plusieurs choix. Cliquez dessus, puis sur ce que vous voulez. Un clic à côté du menu le ferme, et rien ne change.
+menu.p2	Ici, c’est le mode : [[Agent]] fait le travail, [[Plan Mode]] vous montre d’abord un plan, et [[Chat Mode]] ne fait que discuter.
+menu.alt	Le menu des modes ouvert
+toggle.h	Les interrupteurs
+toggle.p	Un interrupteur active ou désactive quelque chose. Rose, avec le point à droite : c’est activé. Gris, avec le point à gauche : c’est désactivé.
+toggle.p2	Cliquez dessus, et Comedy Harness demande confirmation. [[Yes]] le change, [[No]] le laisse comme il était.
+toggle.alt	Deux interrupteurs : le premier est activé, le second est désactivé
+toggle.alt2	La question avant qu’un interrupteur change, avec Non et Oui
+checkbox.h	Les cases à cocher
+checkbox.p	Une case cochée veut dire oui, une case vide veut dire non. Vous pouvez cliquer sur la case ou sur les mots à côté. Là aussi, une confirmation est demandée.
+checkbox.p2	Dans une liste, comme celle des discussions que vous sélectionnez, rien n’est demandé : cocher sert seulement à choisir.
+checkbox.alt	Trois cases à cocher dans les paramètres
+right.h	Un clic droit pour en voir plus
+right.p	Faites un clic droit sur une discussion, et vous voyez tout ce que vous pouvez en faire : la renommer, l’épingler, l’exporter, la supprimer.
+right.p2	Essayez aussi sur les projets, les messages, les images, les liens et les modèles. Sur un Mac, cliquez avec deux doigts.
+right.alt	Le menu après un clic droit sur une discussion
+hover.h	Pointez quelque chose pour en savoir plus
+hover.p	Laissez la souris un instant sur un bouton, et une petite note dit ce qu’il fait.
+hover.p2	Certains boutons n’apparaissent que lorsque vous pointez là : [[Copy]], [[Quote]] et [[Edit]] sous votre message, ou l’épingle d’une discussion.
+hover.alt	Une petite note sous le bouton pointé par la souris
+hover.alt2	Les boutons qui apparaissent sous un message
+allow.h	Vous décidez de ce que l’IA peut faire
+allow.p	Le bouton au bouclier dit ce qui se fait sans demander. Avec [[Auto-Read]], l’IA peut lire et faire des recherches, et elle demande avant de modifier un fichier ou d’exécuter une commande.
+allow.p2	Quand elle demande, une carte montre ce qu’elle veut faire. Rien ne se passe avant votre clic.
+allow.alt	Le menu des autorisations ouvert
+allow.alt2	Une carte qui demande avant d’écrire un fichier
+files.h	Ajouter des fichiers et des images
+files.p	Cliquez sur le plus dans la zone de message, faites glisser des fichiers dans la fenêtre ou collez une image avec ((ctrl+v)).
+files.alt	Le menu du bouton plus ouvert
+slash.h	Commandes et mentions
+slash.p	Écrivez `/` dans la zone de message, et une liste de commandes s’ouvre. Essayez `/chess` pour une partie d’échecs ou `/note` pour une note.
+slash.p2	Écrivez `@` pour mentionner un fichier, une note ou une autre discussion.
+slash.alt	La liste des commandes au-dessus de la zone de message
+folder.h	Travailler dans un dossier
+folder.p	Cliquez sur le bouton du dossier au-dessus de la zone de message et choisissez un projet ou [[Choose Folder…]]. L’IA travaille alors avec les fichiers qu’il contient.
+folder.p2	[[No Project]] sert à tout le reste : des questions, des idées, une image rapide.
+folder.alt	Le menu des dossiers ouvert
+find.h	Retrouver une discussion
+find.p	Écrivez un mot dans [[Search Chats]], ou appuyez d’abord sur ((ctrl+k)). Une discussion dont vous avez souvent besoin peut être épinglée : elle reste alors en haut, sous [[Pinned Chats]].
+find.alt	Le champ de recherche avec un mot et la discussion trouvée
+panel.h	Le volet latéral
+panel.p	Le bouton en haut à droite l’ouvre. Ses onglets montrent les étapes sur lesquelles l’IA travaille, ce qu’elle a créé, les fichiers qu’elle a modifiés et un navigateur que vous utilisez tous les deux.
+panel.alt	Le volet latéral à côté d’une discussion
+settings.h	À votre façon
+settings.p	Dans [[Settings]], vous trouvez la langue, vos clés et les raccourcis. Dans [[Personalization]], vous choisissez le ton de l’IA et la façon dont elle vous appelle.
+settings.alt	Les paramètres, avec la langue en haut
+end.h	C’est tout ce qu’il faut pour commencer
+end.p	Quelque chose n’est pas clair ou ne marche pas ? Dites-le-nous sur GitHub.
+end.issue	Ouvrir un ticket
+demo.chat1	Préparer un week-end
+demo.chat2	Un nom pour mon chat
+demo.chat3	Réparer la page de connexion
+demo.chat4	Recette de soupe à la tomate
+demo.ask	Que cuisiner avec des tomates et du riz ?
+demo.answer	Un risotto à la tomate. Il vous faut un oignon, un peu de bouillon et une demi-heure environ.
+demo.typed	Écris un petit mot de remerciement pour ma voisine
+demo.word	soupe
+demo.file	liste-de-courses.md
+demo.list	Tomates | Riz | Un oignon
+demo.step1	Chercher des recettes de soupe à la tomate
+demo.step2	Comparer leur durée
+demo.step3	Noter la meilleure

@@ -157,6 +157,9 @@ import { createDraftBox } from '/draftbox.js';
 import { createCompaction } from '/compaction.js';
 import { createAttachments } from '/attachments.js';
 import { createProjectMenus } from '/projectmenus.js';
+import { folderChanged, settleFolders } from '/extrafolders.js';
+import { extraOn, extraRedoNote } from '/extraresponse.js';
+import { guideUrl } from '/guidelink.js';
 import { createPromptRail } from '/promptrail.js';
 import { createStudioTools } from '/studiotools.js';
 import { createQuotes } from '/quotes.js';
@@ -857,7 +860,9 @@ function renderModelButton() {
   renderTokenMeter();
 }
 
-function renderModelMenu() {
+// ifNew: only when something in it changed (the lists that come in after it opened are mostly the same: drawn anew under the
+// mouse, a click between press and release was lost).
+function renderModelMenu(ifNew = false) {
   const menu = $('#model-menu');
   const prevFilter = $('#mm-filter', menu);
   const filterText = prevFilter?.value || '';
@@ -910,7 +915,8 @@ function renderModelMenu() {
   // The model above belongs to this chat only; new chats start with the one used last (newChatModel).
   h += '<div class="mm-row"><span>New Chats<small>Start with the model you used last</small></span></div>';
   h += '<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API Keys and Providers…</span></div><div class="m-item" data-action="models"><span>Manage Local Models…</span></div>';
-  menu.innerHTML = h;
+  if (ifNew === true && menu.drawnFrom === h) return;
+  menu.innerHTML = menu.drawnFrom = h;
   if (at) $('.mm-list', menu).scrollTop = at;
   reserveBold(menu);
   const f = $('#mm-filter', menu);
@@ -1454,6 +1460,7 @@ function prepareChat(s) {
   // No project works in the shared Comedy Harness folder again (2026-12-10): a chat from when it meant no folder at
   // all moves there.
   if (s.noFolder && noProjectDir()) { delete s.noFolder; s.noProject = true; s.workspace = noProjectDir(); }
+  settleFolders(s);
   settleStale(s);
   return s;
 }
@@ -4186,7 +4193,7 @@ async function autoRecall(s, model, run) {
   // "What's my previous conversation?", "can you see my earlier chats?": the list IS the answer, so Comedy Harness
   // gives it itself, exact and instant. qwen2.5-coder:7b, handed the list, replied "I need a specific question".
   // A question with more in it ("…and what did you say about the palette?") still goes to the model.
-  if (ev.latest && recallIsAnswer(text)) {
+  if (ev.latest && recallIsAnswer(text) && !extraOn(state.settings)) {
     studioSay(s, `${recallYes(text)}${ev.answer}`);
     run.final = true;
   }
@@ -4332,6 +4339,7 @@ function hiddenTurn(s) {
   return lastUser && !s.subagent ? hiddenRead(s, lastUser).turn : null;
 }
 const jokeRedo = new Map(); // session id -> what the first reply to a joke missed, while it is being redone
+const extraRedo = new Map(); // session id -> the exact result the first reply left out (Extra Response Mode)
 
 // Local models get a short agent prompt, the way OpenCode builds its own: a small base plus one line of guidance for
 // each tool they actually have. Replaying Comedy Harness's real request to qwen2.5-coder:7b showed why: with the full
@@ -4946,6 +4954,8 @@ function buildMessages(s, model, sys) {
       if (idx === lastUser && factRedo.has(s.id)) text += `\n\n${factRedoNote(factRedo.get(s.id))}`;
       if (recalled && idx === lastUser) text += `\n\n${recallNote(recalled, !!turnRecallLatest(s))}`;
       if (ranEarlier && idx === lastUser) text += `\n\n${pastTasksNote(ranEarlier)}`;
+      if (m.harnessSaid && idx === lastUser) text += `\n\n${m.harnessSaid}${extraRedo.has(s.id) ? `\n\n${extraRedoNote(extraRedo.get(s.id))}` : ''}`; // Extra Response Mode: what the harness found, for the model to say
+      else if (extraRedo.has(s.id) && idx === lastUser) text += `\n\n${extraRedoNote(extraRedo.get(s.id))}`;
       if (studio && idx === lastUser) text += `\n\n[Comedy Harness ran its built-in tools for this message. These results are real and final:\n${studio}\n]`;
       if (notesHint && idx === lastUser) text += `\n\n[Comedy Harness: earlier chats in this project kept notes, newest first. If this message carries on that work, read the right one with read_chat_notes before you start; if it is about something new, ignore this note.\n${notesHint}\n]`;
       // Built-in vision: the report lines that answer a question about the pictures, right next to the question
@@ -5535,6 +5545,7 @@ async function runTurn(s, opts = {}) {
     // Before the first step: what the harness does by itself, in the order every surface keeps (prepareTurn in
     // public/turnloop.js). run.final: the harness already answered (a roll, a sum, a built file, a question back).
     Object.assign(run, { mode: s.mode, resume: !!resume });
+    if (!resume) delete lastUserMsg(s)?.harnessSaid; // (from the answer that is written again)
     await prepareTurn({
       isWake: () => !!lastUserMsg(s)?.wake,
       jokeTurn: () => hiddenTurn(s),
@@ -5594,8 +5605,9 @@ async function runTurn(s, opts = {}) {
       hasSteer: () => hasSteer((run.steer || []).filter((x) => x.kind !== 'message' || turnLog(s).some((c) => !c.harness))),
       deliverSteer: (items) => deliverSteer(s, items),
       tools: () => {
-        const tools = quiet ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
-        const later = quiet ? [] : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them
+        const none = quiet || run.extra?.only; // (Extra Response Mode: only the answer is left)
+        const tools = none ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
+        const later = none ? [] : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them
         tools.later = later;
         return { tools, later };
       },
@@ -5676,7 +5688,7 @@ async function runTurn(s, opts = {}) {
       activate: (names) => activateTools(s, names),
       fixNames: (text) => keepToStyle(fixNames(text, nameSources(s)), state.settings, { asked: s.messages.filter((m) => m.role === 'user').map(userWords) }),
       evidence: () => turnEvidence(s),
-      redo: (kind, v) => (kind === 'facts' ? factRedo : jokeRedo).set(s.id, v),
+      redo: (kind, v) => ({ facts: factRedo, extra: extraRedo }[kind] || jokeRedo).set(s.id, v),
       recallLatest: () => turnRecallLatest(s),
       webOn: () => webOn(),
       localNote: () => String(lastUserMsg(s)?.localNote || ''), // a file in the folder: read, not searched
@@ -5729,6 +5741,7 @@ async function runTurn(s, opts = {}) {
     if (!s.subagent && run.telTurn) api('/api/telemetry', { method: 'POST', body: JSON.stringify({ sessionId: s.id, span: { name: 'turn', kind: 'turn', turnId: run.telTurn, startMs: run.telStart, endMs: Date.now(), status: current?.error ? 'error' : 'ok', attributes: { model: `${model.provider}:${model.name}`, stopped: run.ac.signal.aborted } } }) }).catch(() => {});
     factRedo.delete(s.id);
     jokeRedo.delete(s.id);
+    extraRedo.delete(s.id);
     lookupRedo.delete(s.id);
     hooks.emit('turn:end', { chat: s, usage: run.usage || null, total: s.usage || null, stopped: run.ac.signal.aborted });
     if (!run.ac.signal.aborted && !s.subagent) notify('done', s, [...s.messages].reverse().find((x) => x.role === 'assistant' && x.content)?.content || '');
@@ -6599,7 +6612,7 @@ function autoChess(s, model, run, text, said) {
 const { autoStudioQuick, autoStudioOffice, studioClick } = createStudioFlow({
   api: (...a) => api(...a), $, getState: () => state, getSayLangs: () => sayLangs,
   getStudioGuides: () => studioGuides, stripToneTags, userWords: (...a) => userWords(...a),
-  studioSay: (...a) => studioSay(...a), autoChess: (...a) => autoChess(...a),
+  harnessSay: (...a) => harnessSay(...a), autoChess: (...a) => autoChess(...a),
   hasCap: (...a) => hasCap(...a), weakFor: (...a) => weakFor(...a),
   againStudio: (...a) => againStudio(...a), studioStep: (...a) => studioStep(...a),
   studioTool: (...a) => studioTool(...a), chatImages: (...a) => chatImages(...a),
@@ -6616,7 +6629,7 @@ const { noteTool, clearVaultCache, vaultStatus, runNoteTool, connectVault, autoN
   effectivePerm: (...a) => effectivePerm(...a), waitFor: (...a) => waitFor(...a),
   scheduleUpdate: (...a) => scheduleUpdate(...a), putSettings: (...a) => putSettings(...a),
   studioStep: (...a) => studioStep(...a), dropMessageEl: (...a) => dropMessageEl(...a),
-  stripToneTags, userWords: (...a) => userWords(...a), studioSay: (...a) => studioSay(...a),
+  stripToneTags, userWords: (...a) => userWords(...a), harnessSay: (...a) => harnessSay(...a),
   hasCap: (...a) => hasCap(...a), toast: (...a) => toast(...a), uid,
   appendMessageEl: (...a) => appendMessageEl(...a), complete: (...a) => complete(...a),
   attachmentText: (...a) => attachmentText(...a),
@@ -7619,7 +7632,9 @@ async function runSlash(text) {
     case '/import': openTransfer('import'); return true;
     case '/folder': chooseFolder(s); return true;
     case '/models': openModels(); return true;
-    case '/joke': s.messages.push({ id: uid(), role: 'assistant', content: plainJoke(uiLang()), toolCalls: [], model: { name: 'the warm-up act' }, ts: Date.now() }); touch(s); renderMessages(); return true;
+    case '/joke':
+      if (extraOn(state.settings) && activeModel()) return `Tell me a joke${uiLang() === 'en' ? '' : ` in ${docLangName(uiLang())}`}. /j`;
+      s.messages.push({ id: uid(), role: 'assistant', content: plainJoke(uiLang()), toolCalls: [], model: { name: 'the warm-up act' }, ts: Date.now() }); touch(s); renderMessages(); return true;
     case '/skill-doctor': await skillDoctor(s); return true;
     case '/terminal': await openTerminal(s); return true;
     case '/tasks': state.termsView = 'tasks'; openAux('tasks'); return true;
@@ -9107,7 +9122,7 @@ async function openWorkspacePicker(startPath) {
     };
     $('#ws-use', el).onclick = () => {
       if (!s) return;
-      s.workspace = $('#ws-path', el).value.trim() || data.path; delete s.noFolder;
+      const from = s.workspace; s.workspace = $('#ws-path', el).value.trim() || data.path; delete s.noFolder; folderChanged(s, from);
       const sum = state.sessions.find((x) => x.id === s.id); if (sum) sum.workspaceExists = true;
       touch(s, false, true); renderHeader(); closeModal(); toast(`Working Folder: ${s.workspace}`);
     };
@@ -9939,7 +9954,7 @@ async function chooseFolder(s) {
   const picked = await pickFolderNative(s.workspace);
   if (picked === undefined) { openWorkspacePicker(); return; }
   if (!picked) return;
-  s.workspace = picked; delete s.noFolder;
+  const from = s.workspace; s.workspace = picked; delete s.noFolder; folderChanged(s, from);
   const sum = state.sessions.find((x) => x.id === s.id); if (sum) sum.workspaceExists = true;
   touch(s, false, true); renderHeader(); renderSidebar();
   toast(`Working Folder: ${picked}`);
@@ -9975,7 +9990,7 @@ const { addReport, askAboutPr, finishBox, nextStepHtml, pageAddress, proofHtml, 
 const { addQuote, goToQuote, hideSelQuote, messageQuoteText, renderQuotes, selBtn, showSelQuote } = createQuotes({ $, esc, follow, ic, keepDraft, state, toast });
 // the studio's tools and pictures looked at again: public/studiotools.js
 const {
-  afterHarnessTurn, againStudio, allChatImages, chatImages, harnessWanted, listenToSound, lookBackCard, noteFile,
+  afterHarnessTurn, againStudio, allChatImages, chatImages, harnessSay, harnessWanted, listenToSound, lookBackCard, noteFile,
   picturesOf, runStudioTool, sayLangFor, sayLangs, studioSay, studioStep, studioTool, viewCache, viewChatImage,
   viewedPicture,
 } = createStudioTools({
@@ -10100,6 +10115,7 @@ function bindEvents() {
   $('#open-skills').onclick = () => openSkills();
   $('#open-memory').onclick = () => openMemory();
   $('#open-personalization').onclick = () => openPersonalization();
+  $('#open-guide').onclick = () => { closeSidebarMobile(); window.open(guideUrl(uiLang()), '_blank', 'noopener'); };
   $('#open-automations').onclick = () => openAutomations();
   $('#add-project-btn').onclick = () => openProjectModal();
   $('#proj-filter-btn').onclick = async () => {
@@ -10366,7 +10382,7 @@ function bindEvents() {
   $('#model-btn').onclick = () => {
     const menu = $('#model-menu');
     renderModelMenu(); menu.classList.toggle('hidden');
-    if (!menu.classList.contains('hidden')) { placeModelMenu(); Promise.all([loadModels(), refreshModelLists()]).then(() => { if (!menu.classList.contains('hidden')) { renderModelMenu(); placeModelMenu(); } }); }
+    if (!menu.classList.contains('hidden')) { placeModelMenu(); Promise.all([loadModels(), refreshModelLists()]).then(() => { if (!menu.classList.contains('hidden')) { renderModelMenu(true); placeModelMenu(); } }); }
   };
   window.addEventListener('resize', () => { if (!$('#model-menu').classList.contains('hidden')) placeModelMenu(); });
   $('#model-menu').onclick = (e) => {
@@ -10423,7 +10439,7 @@ function bindEvents() {
       else state.expandedProjects.add(pid);
       state.activeProjectId = pid;
       if (state.current && !state.current.messages.length && chatProject(state.current)?.id !== proj.id) {
-        state.current.workspace = proj.path; delete state.current.noProject; delete state.current.noFolder;
+        const from = state.current.workspace; state.current.workspace = proj.path; delete state.current.noProject; delete state.current.noFolder; folderChanged(state.current, from);
         state.current.checkoutMode = proj.checkoutMode || 'local';
         renderHeader();
       }
