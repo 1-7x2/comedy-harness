@@ -56,6 +56,10 @@ try {
   if (st.providers) delete st.providers;
   // Nothing here may write outside the throwaway folder: no project notes into the user's vault.
   st.obsidianVault = '';
+  // A made-up vault for Export All, and never the user's own.
+  const vault = path.join(path.dirname(out), 'Garden'); const listed = path.join(path.dirname(out), 'appdata', 'obsidian'); // (test-server.mjs says Obsidian keeps its list there)
+  fs.mkdirSync(listed, { recursive: true }); fs.writeFileSync(path.join(listed, 'obsidian.json'), JSON.stringify({ vaults: { garden: { path: vault } } }));
+  for (const f of ['Welcome.md', 'Plants/Rose.md', 'Plants/Fern.md', 'DO NOT READ/diary.md', '.obsidian/app.json']) { fs.mkdirSync(path.dirname(path.join(vault, f)), { recursive: true }); fs.writeFileSync(path.join(vault, f), '{}'); }
   st.codeToolsAuto = false; // and no code-intelligence downloads (test-server.mjs turns them off too)
   // Two saved environments and two MCP servers, so the Environments dialog and the MCP tab have cards to measure.
   const ws = plan.workspace;

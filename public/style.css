@@ -766,6 +766,23 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .pz-tone:not(:empty) { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; } .pz-tone .mw-acts { margin-top: 0; } .pz-tone-text { margin-bottom: 12px; color: var(--muted); font-size: 13px; line-height: 19.2px; white-space: pre-wrap; overflow-wrap: anywhere; } .pz-tone .mw-err:not(:empty) { margin-bottom: 8px; }
 .pz.off .pz-rows, .pz.off > .field { opacity: .5; } .pz-said { color: var(--muted); font-size: 12.5px; line-height: normal; align-self: center; }
 .menu.pz-menu { min-width: 232px; max-width: 320px; }
+/* Export All and Import All (public/everythingwindow.js): a row with a switch for each part, what a part asks below its row,
+   and the notes of a vault as a tree. */
+.ev .ev-list { border-bottom: 1px solid var(--line); } .ev [hidden] { display: none; }
+.ev .mm-row { padding: 9.6px 0; font-size: 14px; cursor: pointer; } .ev .mm-row small { margin-top: 1.6px; font-size: 12.5px; line-height: 17.6px; overflow-wrap: anywhere; }
+.ev-part:first-child .mm-row { border-top: 0; } .ev-more:not(:empty) { padding: 0 0 12px; } .ev-more .field { margin-bottom: 0; }
+.ev-pickvault { display: flex; align-items: center; gap: 8px; } .ev-pickvault select, .ev-pickvault .muted { flex: 1; min-width: 0; } .ev-pickvault .btn { flex: none; }
+.ev-notes .cp-tools { margin: 8px 0; } .ev-notes .pick-list { max-height: 259.2px; margin-top: 0; padding: 4px 8px; background: var(--bg); } .ev-notes .help { margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 17.6px; } .ev-notes .help:empty { display: none; }
+.ev-row { display: flex; align-items: center; padding-left: calc(var(--d) * 19.2px); } .ev-row .cp-row { flex: 1; min-width: 0; } .ev-notes .cp-row > span { overflow-wrap: anywhere; }
+.ev-tw { flex: none; display: grid; place-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; } span.ev-tw { cursor: default; } button.ev-tw:hover { background: var(--hover); color: var(--text); }
+.ev-tw .ic { display: block; width: 12.8px; height: 12.8px; transform: rotate(-90deg); } .ev-tw[aria-expanded=true] .ic { transform: none; } .ev-tw:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ev-tree input[type=checkbox]:not(.switch):indeterminate { background: var(--accent) linear-gradient(#fff, #fff) center / 8px 1.6px no-repeat; }
+.ev-note { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; line-height: 17.6px; } .ev-err { margin-top: 8px; color: var(--accent); font-size: 13px; } .ev-err:empty { display: none; }
+.ev-warn { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 0; font-size: 13px; line-height: 19.2px; } .ev-warn .ic { flex: none; }
+.ev-now { margin: 4px 0 8px; } .ev-now small { display: block; margin-top: 8px; color: var(--muted); font-size: 12.5px; line-height: 17.6px; }
+.ev-done { margin: 12px 0; font-weight: 600; overflow-wrap: anywhere; } .ev-sum { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 12px; } .ev-sum:empty { display: none; }
+.ev-sum > div { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; font-size: 13.5px; } .ev-sum > div + div { border-top: 1px solid var(--line); } .ev-sum b { flex: none; width: 168px; font-weight: 600; } .ev-sum span { color: var(--muted); }
+.ev-left { margin: 0 0 12px; font-size: 13px; } .ev-left summary { cursor: pointer; } .ev-names { max-height: 160px; overflow-y: auto; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; font-size: 12.5px; } .ev-names small { color: var(--muted); }
 .mw-tabs { margin: 0 0 4px; }
 .mw-top .mm-row { border-top: 0; padding: 8px 0 12px; font-size: 14px; } .mw-top .mm-row small { font-size: 12.5px; }
 .mw .mm-row small { margin-top: 1.6px; line-height: 17.6px; } .mw label.mm-row { cursor: pointer; }

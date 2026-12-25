@@ -54,6 +54,7 @@ import { fromTree, toTree } from '/sessiontree.js';
 import { REMEMBER_TOOL_DESCRIPTION } from '/memory.js';
 import { hasPersonal, keepToStyle, nicknameOf, personalizationNote, personalizationPrompt, whoRule, promptStyle } from '/personalization.js';
 import { createPersonalizationWindow } from '/personalizationwindow.js';
+import { createEverythingWindow } from '/everythingwindow.js';
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
@@ -1724,7 +1725,7 @@ async function forkById(id) {
 // The tools over a list of chats to tick: a filter by title or #tag, Select all (of the ones the filter shows), Select none,
 // and how many are ticked. One per row: .cp-row with data-text and a checkbox.
 const pickRow = (s, on = false) => `<label class="check cp-row" data-text="${esc(fold(`${shownTitle(s.title)} ${(s.tags || []).map((t) => `#${t}`).join(' ')}`))}"><input type="checkbox" value="${esc(s.id)}" ${on ? 'checked' : ''}> <span><span class="notranslate">${esc(shownTitle(s.title))}</span>${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(s.tags || []).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span></label>`;
-const pickTools = () => `<div class="field cp-tools"><input type="text" id="cp-filter" placeholder="${esc(T('Filter by title or #tag'))}" aria-label="${esc(T('Filter by title or #tag'))}"><button type="button" class="btn small" data-cp="all">${esc(T('Select All'))}</button><button type="button" class="btn small" data-cp="none">${esc(T('Select None'))}</button></div>`;
+const pickTools = (hint = T('Filter by title or #tag')) => `<div class="field cp-tools"><input type="text" id="cp-filter" placeholder="${esc(hint)}" aria-label="${esc(hint)}"><button type="button" class="btn small" data-cp="all">${esc(T('Select All'))}</button><button type="button" class="btn small" data-cp="none">${esc(T('Select None'))}</button></div>`;
 function wirePicker(el, onCount) {
   const rows = $$('.cp-row', el); const boxes = rows.map((r) => r.querySelector('input')); const ids = () => boxes.filter((c) => c.checked).map((c) => c.value);
   const count = () => { const n = ids().length; $('#cp-count', el).textContent = n ? many(n, '1 selected', '{0} selected') : ''; el.querySelector('[data-cp=none]').disabled = !n; onCount?.(n); };
@@ -10002,6 +10003,7 @@ const { memoryChanged, openMemory } = createMemoryWindow({
   openModal, openSession, placeOf, popMenu, putSettings, reserveBold, revealPath, shownTitle, state, timeLocale, toast,
   uiLang, undoToast, forgetLearned: (i, name, draw) => deleteWithUndo('memories', i, name, 'memory', draw),
 });
+const { openExportAll, openImportAll } = createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, modalShows, openModal, pickFolderNative, pickTools, state, toast });
 const { openPersonalization } = createPersonalizationWindow({ $, closeModal, confirmDialog, esc, ic, modalShows, openModal, osWords, popMenu, putSettings, renderMessages, state, toast, undoToast });
 const openLine = (e) => { const b = e.target.closest?.('[data-memory]'); if (!b || (e.type === 'keydown' && e.key !== 'Enter')) return; openMemory({ tab: b.dataset.memory, id: b.dataset.memoryId }); };
 document.addEventListener('click', openLine); document.addEventListener('keydown', openLine);
@@ -10081,7 +10083,7 @@ function bindEvents() {
   $('#conv-new-btn').onclick = () => newChat({ noProject: true }); // the + on Conversations starts a chat outside projects
   $('#open-settings').onclick = () => openSettings();
   $('#open-customizations').onclick = () => openCustomizationsModal();
-  $('#open-transfer').onclick = () => openTransfer();
+  $('#open-transfer').onclick = () => openTransfer(); $('#export-all').onclick = () => openExportAll(); $('#import-all').onclick = () => openImportAll();
   $('#open-cli').onclick = openCli;
   $('#update-all').onclick = updateEverything;
   $('#jump-first').onclick = () => jumpTo('first');

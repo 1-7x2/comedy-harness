@@ -110,7 +110,7 @@ export function createMemoryWindow({
   const from = (ids) => { const list = (ids || []).map((id) => state.sessions.find((x) => x.id === id)).filter(Boolean).slice(0, 5); return list.length ? `<div class="mw-from"><span>${esc(T('From:'))}</span>${list.map((c) => `<button type="button" class="mw-link notranslate" data-chat="${esc(c.id)}">${esc(shownTitle(c.title))}</button>`).join('')}</div>` : ''; };
   const wordsBox = (t, cls = '') => `<div class="mw-box plain notranslate${cls}">${esc(t)}</div>`;
   function drawRight() {
-    const box = $('.mw-right', el); box.scrollTop = 0; $('.mw-add', el).hidden = !!view.edit || view.tab === 'history' || (view.tab === 'project' && !data.project);
+    drawBuild(); const box = $('.mw-right', el); box.scrollTop = 0; $('.mw-add', el).hidden = !!view.edit || view.tab === 'history' || (view.tab === 'project' && !data.project);
     if (view.edit) { drawForm(box); return; }
     if (view.options && ['saved', 'chats'].includes(view.tab)) { drawOptions(box); return; }
     const x = itemNow();
@@ -195,16 +195,17 @@ export function createMemoryWindow({
     await refresh(); undoToast(label, async () => { await call('note', { ...where, action: 'restore', note: old }); if (modalShows('memory')) await refresh(); });
   }
 
-  // ---- the More menu: what is done with all of them
+  // ---- the More menu: what is done with all of them. What can't be done now stays in its place, gray, and says why: an
+  // item that is gone after you used it once (Tidy Up… left two memories) looks as if it had been taken away.
   function openMore(button) {
     const n = view.tab === 'saved' ? data.savedInfo.length : view.tab === 'chats' ? data.memories.length : view.tab === 'project' ? data.project?.notes.length || 0 : log.length;
     const file = [{ key: 'import', icon: ic('upload'), label: T('Import…'), desc: view.tab === 'project' ? T('Add notes from a file or Markdown files. Nothing you have is removed.') : T('Add memories from a memory file. Nothing you have is removed.') },
-      ...(n ? [{ key: 'export', icon: ic('download'), label: T('Export…'), desc: view.tab === 'project' ? T('Save this project’s notes to a file.') : T('Save the Memory Summary and From Chats to one file.') }] : [])];
+      { key: 'export', icon: ic('download'), label: T('Export…'), desc: !n ? T('Nothing to export yet') : view.tab === 'project' ? T('Save this project’s notes to a file.') : T('Save the Memory Summary and From Chats to one file.'), disabled: !n }]; const few = (min) => (n < min ? T('Needs at least {0} memories', num(min)) : '');
     const items = view.tab === 'history' ? [{ key: 'clearLog', icon: ic('trash'), label: T('Clear History…'), danger: true, disabled: !n }] : [
       ...(view.tab === 'chats' ? [{ key: 'learn', icon: ic('zap'), label: T('Learn Now'), desc: T('Reads what is new in your chats, with the model you use now.') },
-        ...(n >= 3 ? [{ key: 'tidy', icon: ic('sparkles'), label: T('Tidy Up…'), desc: T('A model merges what says the same thing. You see it first.') }] : []),
-        ...(n >= 2 ? [{ key: 'dream', icon: ic('layers'), label: T('Consolidate Now'), desc: T('The same without a model: repeats, disagreements, expired ones.') }] : []), { sep: true }] : []),
-      ...(view.tab === 'project' && !data.project ? [] : file), ...(n ? [{ sep: true }, { key: 'clear', icon: ic('trash'), label: view.tab === 'project' ? T('Delete All Notes…') : T('Forget Everything…'), danger: true }] : [])];
+        { key: 'tidy', icon: ic('sparkles'), label: T('Tidy Up…'), desc: few(3) || T('A model merges what says the same thing. You see it first.'), disabled: n < 3 },
+        { key: 'dream', icon: ic('layers'), label: T('Consolidate Now'), desc: few(2) || T('The same without a model: repeats, disagreements, expired ones.'), disabled: n < 2 }, { sep: true }] : []),
+      ...(view.tab === 'project' && !data.project ? [] : [...file, { sep: true }, { key: 'clear', icon: ic('trash'), label: view.tab === 'project' ? T('Delete All Notes…') : T('Forget Everything…'), danger: true, disabled: !n }])];
     popMenu(button, items, (it) => ({ learn, tidy, dream, clear, clearLog, import: () => $('#mw-file', el).click(), export: exportNow }[it.key]()), { cls: 'mem-menu' });
   }
   const modelRef = () => { const m = activeModel(); return m ? `${m.provider}:${m.name}` : ''; };
@@ -214,8 +215,10 @@ export function createMemoryWindow({
     toast(r.ok ? (r.added || r.updated ? T('Read your chats: {0} new, {1} updated', num(r.added), num(r.updated)) : T('Nothing new about you in your chats.')) : r.code === 'running' ? T('It is reading your chats already.') : T('That didn’t work: {0}', r.error || ''), !r.ok && r.code !== 'running');
     if (modalShows('memory')) await refresh();
   }
-  const canBuild = () => !!data.learn?.canBuild && data.on.saved && (data.memories.length > 0 || state.sessions.length > 0);
-  // The first summary, from the chats and details there are.
+  // As often as you like, not only for the first summary: what is in there already isn't written twice, and what you deleted
+  // doesn't come back.
+  const canBuild = () => !!data.learn && data.on.saved && (data.memories.length > 0 || state.sessions.length > 0);
+  // The summary, from the chats and details there are.
   async function build() {
     for (const b of el.querySelectorAll('[data-do=build]')) { b.disabled = true; b.textContent = T('Reading…'); }
     const r = await call('build', { model: modelRef() });
@@ -283,6 +286,8 @@ export function createMemoryWindow({
 
   // ---- the window
   function draw() { drawTabs(); drawLeft(); drawRight(); }
+  // Write It from My Chats, beside More: on the summary's tab, unless it stands in the middle (nothing there yet) or in How It Learns.
+  function drawBuild() { $('#mw-more', el).hidden = view.tab === 'project' && !data.project; /* (nothing it could do) */ const b = $('.mw-build', el); b.hidden = view.tab !== 'saved' || view.options || !data.savedInfo.length || !canBuild(); b.disabled = false; b.textContent = T('Write It from My Chats'); }
   async function refresh() { await load(); if (modalShows('memory')) draw(); }
   // Something was saved by the AI or another window: shown at once, unless you are writing.
   function memoryChanged() { if (modalShows('memory') && !view.edit) refresh().catch(() => {}); }
@@ -304,7 +309,7 @@ export function createMemoryWindow({
       <div class="tabs mw-tabs"></div><div class="mw-top"></div>
       <div class="mw-panes"><div class="mw-left"><div class="mw-pick"></div><input type="text" id="mw-search" value="${esc(view.q)}" placeholder="${esc(T('Search'))}" aria-label="${esc(T('Search'))}" spellcheck="false"><div class="mw-list"></div><div class="mw-tell"><input type="text" id="mw-tell" placeholder="${esc(T('Tell it what to add, change or forget'))}" aria-label="${esc(T('Tell it what to add, change or forget'))}"><button type="button" class="btn small" data-do="tell">${esc(T('Send'))}</button></div><div class="mw-foot"></div></div><div class="mw-right"></div></div>
       <input type="file" id="mw-file" accept=".json,.md,.txt,application/json,text/markdown,text/plain" multiple hidden>
-      <div class="modal-actions"><button type="button" class="btn" id="mw-more" data-do="more" data-pop aria-haspopup="menu">${esc(T('More'))} ${ic('chev')}</button><span class="spacer"></span><button type="button" class="btn" data-do="close">${esc(T('Close'))}</button><button type="button" class="btn primary mw-add" data-do="add">${esc(T('Add…'))}</button></div></div>`, (box) => {
+      <div class="modal-actions"><button type="button" class="btn" id="mw-more" data-do="more" data-pop aria-haspopup="menu">${esc(T('More'))} ${ic('chev')}</button><button type="button" class="btn mw-build" data-do="build" hidden>${esc(T('Write It from My Chats'))}</button><span class="spacer"></span><button type="button" class="btn" data-do="close">${esc(T('Close'))}</button><button type="button" class="btn primary mw-add" data-do="add">${esc(T('Add…'))}</button></div></div>`, (box) => {
       el = $('.mw', box); draw();
       $('#mw-search', el).oninput = async (e) => { view.q = e.target.value; if (view.edit) { drawList(); return; } view.options = false; drawList(); await loadNote(); drawRight(); };
       $('#mw-tell', el).onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); tell(); } };

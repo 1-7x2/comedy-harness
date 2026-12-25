@@ -5109,7 +5109,7 @@
 5237	Deine früheren Chats durchsuchen
 5238	Einen Teil eines früheren Chats lesen
 5239	Die Notizen anderer Chats lesen: Ziel, Entscheidungen und Stand
-5240	Deinen Computer bedienen: den Bildschirm sehen, klicken, tippen und Tasten drücken
+5240	Deinen Computer bedienen: den Bildschirm sehen, klicken, scrollen, tippen und Tasten drücken
 5241	Einen Screenshot deines Bildschirms machen (fragt jedes Mal)
 5242	Eine App, eine Datei oder eine Webadresse öffnen
 5243	Die offenen Fenster auflisten
@@ -6046,3 +6046,86 @@
 6176	Schon in der Gedächtnis-Zusammenfassung: {0}
 6177	Was von einem Chat zum nächsten bleibt: /memory [summary|chats|project|history] oder /memory add <text>
 6178	tone, nickname, pronouns, instructions… und was es werden soll
+6179	Alles Exportieren
+6180	Alles Importieren
+6181	Alles, was Comedy Harness auf diesem PC hat, in einer Datei. Nimm sie mit auf einen anderen PC und öffne sie dort mit Alles Importieren.
+6182	Personalisierung, Anweisungen, Projekte, Automatisierungen, Plugins, eigene Agenten und Hooks
+6183	Gedächtnis-Zusammenfassung, Aus Chats und Projektgedächtnis
+6184	Mit ihren Bildern, nicht gesendeten Nachrichten und Zuletzt Gelöscht
+6185	Was die KI für dich gemacht hat, in {0}
+6186	Wähle einen Vault und die Notizen und Ordner, die mitkommen
+6187	Mit einem Passwort gesperrt. Beim Importieren brauchst du es wieder.
+6188	Obsidian-Notizen
+6189	API-Schlüssel und Anmeldungen
+6190	als privat markiert
+6191	eigene Einstellungen von Obsidian
+6192	Dieser Ordner ist leer
+6193	Passwort
+6194	Mindestens 8 Zeichen. Schreib es auf: ohne das Passwort kann niemand die Schlüssel öffnen, auch du nicht.
+6195	Bis zu {0}.
+6196	Nur die Schlüssel sind gesperrt. Wer die Datei hat, kann alles andere darin lesen.
+6197	Die Datei ist nicht gesperrt: wer sie hat, kann lesen, was darin steht.
+6198	Vault
+6199	Auf diesem PC wurde kein Vault gefunden
+6200	Auf diesem PC gibt es kein Ordnerfenster
+6201	Wähle zuerst einen Vault, oder schalte Obsidian-Notizen aus.
+6202	Du kannst währenddessen weiterarbeiten.
+6203	Wird vorbereitet…
+6204	Konnte nicht gespeichert werden: {0}
+6205	Exportiert → {0}
+6206	Der Download ist fertig. Dein Browser zeigt, wo er liegt.
+6207	Öffne auf dem anderen PC Comedy Harness und wähle oben in der Leiste Alles Importieren.
+6208	Holt eine Datei von Alles Exportieren herein. Was du hast, bleibt: eine Datei mit gleichem Namen kommt neben deine, und von zwei Fassungen eines Chats gewinnt die neuere.
+6209	Lege die Datei hier ab, oder klicke zum Auswählen
+6210	Datei wird gelesen…
+6211	Sie ersetzen die hiesigen. Von denen bleibt eine Kopie.
+6212	Kommt zu dem, was hier gemerkt ist
+6213	Kommen zu den hiesigen dazu
+6214	In den Ordner Comedy Harness unter Dokumente
+6215	Braucht das Passwort, mit dem sie gesperrt wurden. Schlüssel, die du hier hast, bleiben.
+6216	Wohin Sie Kommen
+6217	Ein Vault, den du schon hast, oder ein neuer Ordner.
+6218	Sie bringt etwas mit, das auf diesem PC Programme starten kann: {0}. Importiere nur eine Datei, die du selbst gemacht hast.
+6219	1 Automatisierung
+6220	{0} Automatisierungen
+6221	Eine KI arbeitet noch. Importiere, wenn sie fertig ist, denn Comedy Harness lädt danach neu.
+6222	Gib das Passwort ein, oder schalte die Schlüssel aus.
+6223	Lass dieses Fenster offen, bis es fertig ist.
+6224	{0} neu
+6225	{0} schon hier
+6226	{0} neben deine gelegt
+6227	{0} aktualisiert
+6228	Jetzt die aus der Datei
+6229	Importiert
+6230	Es hat vor dem Ende aufgehört: {0}
+6231	Comedy Harness lädt neu, wenn du Fertig drückst. Dann siehst du alles.
+6232	Braucht mindestens {0} Einträge
+6233	1 Eintrag
+6234	{0} Einträge
+6235	1 Datei konnte nicht gelesen werden und ist darum nicht im Export
+6236	{0} Dateien konnten nicht gelesen werden und sind darum nicht im Export
+6237	1 Sache konnte nicht importiert werden
+6238	{0} Sachen konnten nicht importiert werden
+6239	Das Passwort braucht mindestens 8 Zeichen.
+6240	Mit diesem Passwort wurde die Datei nicht gemacht.
+6241	Die Schlüssel in dieser Datei können hier nicht gelesen werden.
+6242	Das ist keine Datei von Alles Exportieren.
+6243	Diese Datei ist beschädigt, darum wurde nichts importiert.
+6244	Diese Datei kommt von einem neueren Comedy Harness. Aktualisiere zuerst dieses hier.
+6245	Auf diesem PC ist nicht genug Platz: gebraucht werden {0}, frei sind {1}.
+6246	Diese Datei ist nicht mehr da. Wähle sie noch einmal.
+6247	Ein Stück der Datei fehlt. Wähle sie noch einmal.
+6248	Dieser Ordner ist nicht im Vault.
+6249	Dieser Ordner lässt sich nicht öffnen.
+6250	Wähle den Ordner, in den die Notizen kommen.
+6251	Wähle mindestens eine Sache zum Exportieren.
+6252	Wähle mindestens eine Sache zum Importieren.
+6253	Es läuft schon ein Import.
+6254	Ihr Name geht hier nicht
+6255	Sie führt aus ihrem Ordner heraus
+6256	Das ist kein Chat
+6257	Seine Dateien sind nicht im Export
+6258	Es steht nicht darin, um welchen Ordner es geht
+6259	Nach Namen filtern
+6260	Keine Notiz und kein Ordner heißt so
+6261	Importiere nur eine Datei, die du selbst gemacht hast.

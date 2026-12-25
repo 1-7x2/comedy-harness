@@ -21,14 +21,21 @@ export const openFiles = (accept = '', { multiple = false, doc = globalThis.docu
 });
 
 export async function saveFile(blob, name, { desktop = globalThis.window?.comedyDesktop, doc = globalThis.document, urls = URL } = {}) {
-  const url = urls.createObjectURL(blob);
+  const url = urls.createObjectURL(blob); const r = await save(url, name, desktop, doc);
+  if (r.saved === null) setTimeout(() => urls.revokeObjectURL(url), 60000); else urls.revokeObjectURL(url);
+  return r;
+}
+// The same for a file the app's server writes while it is saved (Export All, which can be far too big for the page):
+// address is one of the app's own.
+export const saveFrom = (address, name, { desktop = globalThis.window?.comedyDesktop, doc = globalThis.document, base = globalThis.location?.href } = {}) => save(new URL(address, base).href, name, desktop, doc);
+
+async function save(url, name, desktop, doc) {
   const ended = typeof desktop?.onSaved === 'function' ? new Promise((resolve) => { answersOf(desktop).set(url, resolve); }) : null;
   const a = doc.createElement('a');
   a.href = url; a.download = name;
   doc.body.append(a); a.click(); a.remove();
-  if (!ended) { setTimeout(() => urls.revokeObjectURL(url), 60000); return { saved: null, name, path: '' }; }
+  if (!ended) return { saved: null, name, path: '' };
   const info = await ended; // as long as the save window is open
-  urls.revokeObjectURL(url);
   if (info.state === 'completed') return { saved: true, name: info.name || name, path: info.path || '' };
   return { saved: false, name, path: '', ...(info.state === 'cancelled' ? {} : { failed: true }) };
 }

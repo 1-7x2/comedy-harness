@@ -5109,7 +5109,7 @@
 5237	Pesquisar nas suas conversas anteriores
 5238	Ler uma parte de uma conversa anterior
 5239	Ler as notas que outras conversas guardaram: meta, decisões e estado
-5240	Usar seu computador: ver a tela, clicar, digitar e pressionar teclas
+5240	Usar seu computador: ver a tela, clicar, rolar, digitar e pressionar teclas
 5241	Fazer uma captura da sua tela (pergunta toda vez)
 5242	Abrir um app, um arquivo ou um endereço da web
 5243	Listar as janelas abertas
@@ -6046,3 +6046,86 @@
 6176	Já está no Resumo da Memória: {0}
 6177	O que fica de uma conversa para a outra: /memory [summary|chats|project|history], ou /memory add <text>
 6178	tone, nickname, pronouns, instructions… e o que definir
+6179	Exportar Tudo
+6180	Importar Tudo
+6181	Tudo o que o Comedy Harness tem neste PC, em um só arquivo. Leve para outro PC e abra lá com Importar Tudo.
+6182	Toque pessoal, instruções, projetos, automações, plugins, seus próprios agentes e hooks
+6183	Resumo da Memória, Das Conversas e Memória do Projeto
+6184	Com as imagens, as mensagens não enviadas e Excluídos Recentemente
+6185	O que a IA fez para você, em {0}
+6186	Escolha um cofre e as notas e pastas que vão junto
+6187	Protegidas com uma senha. Você precisa dela de novo ao importar.
+6188	Notas do Obsidian
+6189	Chaves de API e Logins
+6190	marcada como privada
+6191	ajustes do próprio Obsidian
+6192	Esta pasta está vazia
+6193	Senha
+6194	Pelo menos 8 caracteres. Anote: sem ela ninguém consegue abrir as chaves, nem você.
+6195	Até {0}.
+6196	Só as chaves ficam protegidas. Quem tiver o arquivo pode ler todo o resto.
+6197	O arquivo não é protegido: quem o tiver pode ler o que há nele.
+6198	Cofre
+6199	Nenhum cofre foi encontrado neste PC
+6200	Não há janela de escolha de pastas neste PC
+6201	Escolha um cofre primeiro, ou desligue Notas do Obsidian.
+6202	Você pode continuar trabalhando enquanto isso.
+6203	Preparando…
+6204	Não foi possível salvar: {0}
+6205	Exportado → {0}
+6206	O download terminou. Seu navegador mostra onde está.
+6207	No outro PC, abra o Comedy Harness e escolha Importar Tudo na barra de cima.
+6208	Traz um arquivo de Exportar Tudo. O que você tem fica: um arquivo com o mesmo nome vai para o lado do seu, e de duas versões de uma conversa vale a mais nova.
+6209	Solte o arquivo aqui, ou clique para escolhê-lo
+6210	Lendo o arquivo…
+6211	Tomam o lugar das daqui. Uma cópia das atuais é guardada.
+6212	Somado ao que é lembrado aqui
+6213	Somadas às daqui
+6214	Para a pasta Comedy Harness em Documentos
+6215	Precisa da senha com que foram protegidas. As chaves que você tem aqui ficam.
+6216	Para Onde Vão
+6217	Um cofre que você já tem, ou uma pasta nova.
+6218	Ele traz coisas que podem executar programas neste PC: {0}. Importe só um arquivo que você mesmo fez.
+6219	1 automação
+6220	{0} automações
+6221	Uma IA ainda está trabalhando. Importe quando ela terminar, porque depois o Comedy Harness recarrega.
+6222	Digite a senha, ou desligue as chaves.
+6223	Deixe esta janela aberta até terminar.
+6224	novos: {0}
+6225	já estavam aqui: {0}
+6226	postos ao lado dos seus: {0}
+6227	atualizados: {0}
+6228	Agora são as do arquivo
+6229	Importado
+6230	Parou antes do fim: {0}
+6231	O Comedy Harness recarrega quando você aperta Concluído, e aí você vê tudo.
+6232	Precisa de pelo menos {0} memórias
+6233	1 entrada
+6234	{0} entradas
+6235	1 arquivo não pôde ser lido, então não está na exportação
+6236	{0} arquivos não puderam ser lidos, então não estão na exportação
+6237	1 item não pôde ser importado
+6238	{0} itens não puderam ser importados
+6239	A senha precisa de pelo menos 8 caracteres.
+6240	Essa não é a senha com que este arquivo foi feito.
+6241	As chaves deste arquivo não podem ser lidas aqui.
+6242	Este não é um arquivo de Exportar Tudo.
+6243	Este arquivo está danificado, então nada foi importado.
+6244	Um Comedy Harness mais novo fez este arquivo. Atualize este primeiro.
+6245	Não há espaço suficiente neste PC: precisa de {0}, e {1} estão livres.
+6246	Esse arquivo não está mais aqui. Escolha-o de novo.
+6247	Falta um pedaço do arquivo. Escolha-o de novo.
+6248	Essa pasta não está no cofre.
+6249	Essa pasta não pode ser aberta.
+6250	Escolha a pasta para onde vão as notas.
+6251	Escolha pelo menos uma coisa para exportar.
+6252	Escolha pelo menos uma coisa para importar.
+6253	Já há uma importação em andamento.
+6254	O nome não pode ser usado aqui
+6255	Leva para fora da pasta
+6256	Não é uma conversa
+6257	Os arquivos dele não estão na exportação
+6258	Não diz de que pasta se trata
+6259	Filtrar por nome
+6260	Nenhuma nota ou pasta tem esse nome
+6261	Importe só um arquivo que você mesmo fez.

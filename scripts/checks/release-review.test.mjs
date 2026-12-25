@@ -55,11 +55,11 @@ test('a release needs every file, big enough, with a checksum', () => {
   const files = Object.values(releaseFiles(version)).flat().map((name) => ({ name, size: 120e6, sha256: 'a'.repeat(64) }));
   assert.equal(files.length, 9);
   assert.deepEqual(checkFiles(version, files), []);
-  assert.match(checkFiles(version, files.slice(1)).join(), /win32-x64\.zip is missing/);
-  assert.match(checkFiles('1.0.6', files).join(), /Setup 1\.0\.6\.exe is missing.*Setup 1\.0\.5\.exe isn't one of/);
+  assert.match(checkFiles(version, files.slice(1)).join(), /windows-x64\.zip is missing/);
+  assert.match(checkFiles('1.0.6', files).join(), /1\.0\.6-windows-x64\.exe is missing.*1\.0\.5-windows-x64\.exe isn't one of/);
   assert.match(checkFiles(version, files.map((f, i) => (i ? f : { ...f, size: 2000 }))).join(), /too small/);
   assert.equal(sumsText(files).split('\n').length, 10);
-  assert.match(sumsText(files), /^a{64} {2}Comedy Harness Setup 1\.0\.5\.exe$/m);
+  assert.match(sumsText(files), /^a{64} {2}comedy-harness-1\.0\.5-windows-x64\.exe$/m);
   const notes = releaseNotes(version);
   for (const f of files) assert.ok(notes.includes(f.name.replace(/ /g, '.')), `the notes name ${f.name} as GitHub does`);
 });
@@ -173,7 +173,7 @@ test('the release job runs on pull requests and merges; pull requests skip the s
   const yml = workflow('build.yml');
   const tests = yml.slice(yml.indexOf('\n  tests:'), yml.indexOf('\n  windows:'));
   assert.match(tests, /if: github\.event_name != 'pull_request'/);
-  assert.match(tests, /os: \["windows-latest", "ubuntu-24\.04", "macos-15"\]/);
+  assert.match(tests, /os: \["windows-latest", "ubuntu-latest", "macos-latest"\]/);
   const release = yml.slice(yml.indexOf('\n  release:'));
   assert.match(release, /needs: \[plan, tests, windows, linux, macos\]/);
   assert.match(release, /github\.event_name == 'pull_request' \|\| needs\.tests\.result == 'success'/);
@@ -570,4 +570,16 @@ test('main shows its checks: its newest commit is always a merge, because no wor
   const dir = path.join(ROOT, '.github', 'workflows');
   for (const name of fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))) assert.doesNotMatch(workflow(name).replace(/^\s*#.*$/gm, ''), /git push|\[skip ci\]|gh workflow run/, name);
   assert.match(/\n  release:\n([\s\S]*?)\n    env:/.exec(workflow('build.yml'))[1], /permissions: \{ contents: write \}$/, 'enough to publish the release, nothing more');
+});
+
+test('every file of a release is called the same way, and an app that is installed already finds its update by it', async () => {
+  const { pickPlatformAsset, lookupSha256Sum, parseSha256Sums } = await import('../../lib/selfupdate.js');
+  const names = Object.values(releaseFiles('1.2.3')).flat(); assert.equal(new Set(names).size, 9);
+  for (const n of names) assert.match(n, /^comedy-harness-1\.2\.3-(windows-x64\.(exe|zip)|macos-(x64|arm64)\.(dmg|zip)|linux-x64\.(deb|tar\.gz|zip))$/, `${n}: lower case, dashes, version, system, processor`);
+  // The choice installed versions make (this function is the same since 1.0.0): always the portable file, for the right processor.
+  const assets = [...names].reverse().map((name) => ({ name })).concat([{ name: 'SHA256SUMS' }]);
+  for (const [platform, arch, want] of [['win32', 'x64', 'windows-x64.zip'], ['darwin', 'arm64', 'macos-arm64.zip'], ['darwin', 'x64', 'macos-x64.zip'], ['linux', 'x64', 'linux-x64.zip']]) assert.equal(pickPlatformAsset(assets, { platform, arch }).name, `comedy-harness-1.2.3-${want}`);
+  const sums = parseSha256Sums(sumsText(names.map((name) => ({ name, sha256: 'b'.repeat(64) })))); for (const n of names) assert.equal(lookupSha256Sum(sums, n), 'b'.repeat(64), n);
+  // The build makes the portable files under the names the release looks for.
+  const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'build.yml'), 'utf8').replace(/\$env:COMEDY_VERSION|\$COMEDY_VERSION/g, '1.2.3'); for (const n of names.filter((x) => x.endsWith('.zip'))) assert.ok(yml.includes(`dist/${n}`) || yml.includes(`"${n}"`), `build.yml makes ${n}`);
 });

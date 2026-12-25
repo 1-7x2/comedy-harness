@@ -94,7 +94,7 @@ export const TOOL_ABOUT = {
   read_chat: 'Read a part of an earlier chat',
   read_chat_notes: 'Read the notes other chats kept: goal, decisions and state',
   // This computer
-  computer: 'Use your computer: see the screen, click, type and press keys',
+  computer: 'Use your computer: see the screen, click, scroll, type and press keys',
   screen_capture: 'Take one screenshot of your screen (asks every time)',
   open_application: 'Open an app, a file or a web address',
   list_windows: 'List the open windows',

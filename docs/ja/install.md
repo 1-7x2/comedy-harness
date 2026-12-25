@@ -75,14 +75,20 @@ Windows のセットアップ、ディスクイメージから開いた macOS �
 
 各 OS には `scripts/installer/` の下に任意で使える単体のインストーラースクリプトがあり、OS に最初から入っているツールだけを使います（NSIS、WiX、Inno Setup、`appimagetool` のダウンロードは不要）。スクリプトはパッケージ化済みのアプリフォルダーを受け取り（`--app <dir>`、`--out <dir>`）、自分で `electron-packager` を実行することはありません。
 
-- **Windows：** `npm run installer` は `dist/Comedy Harness Setup <version>.exe` をビルドします。アプリのアイコンとバージョンを持つ小さなセットアップ プログラムで、Windows に付属する C# コンパイラー（.NET Framework 4）でコンパイルされ、そのうしろにパッケージ済みのアプリが 1 つの zip として続きます。開くと、アプリのアイコンが付いた小さなウィンドウの裏でアプリを一時フォルダーに展開し、そこからセットアップのウィンドウを開きます。セットアップのウィンドウはアプリを自分で `%LOCALAPPDATA%\Programs\Comedy Harness` に置き（`lib/setup/place.js`、スクリプトなし、管理者の確認なし）、スタートメニューのショートカット（デスクトップのショートカットは任意）と **インストールされているアプリ** の項目を作ります。新しいセットアップを既存のインストールの上で実行するとその場で更新され、アプリは起動するたびに「インストールされているアプリ」のバージョンを最新に保ちます（**今すぐ更新** のあとも）。ウィンドウなしやスクリプトでの実行：`"Comedy Harness Setup <version>.exe" /S`（以前インストールした場所、なければ既定のフォルダー）に `/D=<dir>` と `/DESKTOP` または `/NODESKTOP` を付けられます。`/Q` も使えます。ウィンドウなしのアンインストールは `"<dir>\Comedy Harness.exe" --uninstall --silent` です。
-- **macOS：** `npm run installer:mac`（macOS 上で実行）は `hdiutil` で `dist/Comedy Harness-<version>-x64.dmg` と `dist/Comedy Harness-<version>-arm64.dmg` をビルドします。中身は `Comedy Harness.app` と `/Applications` へのリンクです。`.dmg` を開き、アプリをアプリケーションフォルダーにドラッグしてください。アプリとディスクイメージにはアプリのアイコンが付きます（`build/icon.icns`、`npm run icon` で作成）。以前の Mac アプリは Electron のアイコンでした。
+- **Windows：** `npm run installer` は `dist/comedy-harness-<version>-windows-x64.exe` をビルドします。アプリのアイコンとバージョンを持つ小さなセットアップ プログラムで、Windows に付属する C# コンパイラー（.NET Framework 4）でコンパイルされ、そのうしろにパッケージ済みのアプリが 1 つの zip として続きます。開くと、アプリのアイコンが付いた小さなウィンドウの裏でアプリを一時フォルダーに展開し、そこからセットアップのウィンドウを開きます。セットアップのウィンドウはアプリを自分で `%LOCALAPPDATA%\Programs\Comedy Harness` に置き（`lib/setup/place.js`、スクリプトなし、管理者の確認なし）、スタートメニューのショートカット（デスクトップのショートカットは任意）と **インストールされているアプリ** の項目を作ります。新しいセットアップを既存のインストールの上で実行するとその場で更新され、アプリは起動するたびに「インストールされているアプリ」のバージョンを最新に保ちます（**今すぐ更新** のあとも）。ウィンドウなしやスクリプトでの実行：`"comedy-harness-<version>-windows-x64.exe" /S`（以前インストールした場所、なければ既定のフォルダー）に `/D=<dir>` と `/DESKTOP` または `/NODESKTOP` を付けられます。`/Q` も使えます。ウィンドウなしのアンインストールは `"<dir>\Comedy Harness.exe" --uninstall --silent` です。
+- **macOS：** `npm run installer:mac`（macOS 上で実行）は `hdiutil` で `dist/comedy-harness-<version>-macos-x64.dmg` と `dist/comedy-harness-<version>-macos-arm64.dmg` をビルドします。中身は `Comedy Harness.app` と `/Applications` へのリンクです。`.dmg` を開き、アプリをアプリケーションフォルダーにドラッグしてください。アプリとディスクイメージにはアプリのアイコンが付きます（`build/icon.icns`、`npm run icon` で作成）。以前の Mac アプリは Electron のアイコンでした。
 - **Linux：** `npm run installer:linux`（Linux 上で実行）は、Debian/Ubuntu 用の `.deb`（`dpkg-deb`：`/opt/comedy-harness/` へのインストール、`ulimit` でコアダンプを無効にした `/usr/bin/comedy-harness` ランチャー、`.desktop` 項目、hicolor アイコン、`chrome-sandbox` を `root:4755` に設定する `postinst` スクリプト）と、`install.sh` / `uninstall.sh` 付きのユーザー単位の `.tar.gz`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、アイコン — root 不要。Ubuntu 24.04 以降では `install.sh` が表示する `chrome-sandbox` の注意を参照）をビルドします。`.tar.gz` では **Comedy Harness Setup** をダブルクリックするとセットアップのウィンドウが開きます（ターミナル不要）。`.deb` には AppStream のデータ（`/usr/share/metainfo`）が入っているので、開いたソフトウェアのインストーラーにアプリの名前とアイコンが表示されます。AppImage は `appimagetool` のダウンロードが必要なためビルドしません。
 - **更新：** GitHub のリリースでは、ポータブル版の `.zip` アーカイブ（組み込みの自動アップデーターはこちらを優先します）と上記のインストーラーの両方を、`SHA256SUMS` と一緒に公開しています。
 
 <a id="moving-to-another-device"></a>
 
 ## 別のデバイスへ移る
+
+**すべてをまとめて：** 上のバーの **すべてエクスポート** で、1 つのファイル `comedy-harness-everything-YYYY-MM-DD.zip` が保存されます。設定とパーソナライズ、メモリー、チャットとその画像、`Documents\Comedy Harness`、プラグイン、自分で作ったエージェントとフックが入ります。必要なら、Obsidian の保管庫のノート（どれを入れるかは選べます）と、パスワードでロックした API キーも入れられます。別のデバイスでは、どのシステムでも **すべてインポート** でそのファイルを開きます。
+
+そこにあるものは置き換えられません。同じ名前のファイルは「名前 (imported)」として横に置かれます。設定だけはファイルの値になり、前の設定のコピーが `settings-before-import.json` としてデータフォルダーに残ります。ダウンロードしたツールやモデル、ログ、元に戻すためのコピー、信頼したフォルダー、ペアリングしたスマートフォンはファイルに入りません。プログラムを実行するもの（フック、オートメーション、MCP サーバー）が含まれることがあるので、自分で作ったファイルだけをインポートしてください。
+
+**チャットだけ：**
 
 1. **⇅ インポート / エクスポート → エクスポート → すべてのチャット** で `comedy-harness-export-YYYY-MM-DD.json` が保存されます。
 2. そのファイルを別のデバイスにコピーします（USB、メール、クラウドドライブなど）。

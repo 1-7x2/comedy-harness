@@ -43,10 +43,10 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 | Платформа | Что скачать |
 | --- | --- |
-| Windows | `Comedy.Harness.Setup.<version>.exe` (установщик) или `Comedy.Harness-win32-x64.zip` (портативная версия) |
-| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` или `Comedy.Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` или `Comedy.Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` или `Comedy.Harness-linux-x64.zip` |
+| Windows | `comedy-harness-<version>-windows-x64.exe` (установщик) или `comedy-harness-<version>-windows-x64.zip` (портативная версия) |
+| macOS (Apple Silicon) | `comedy-harness-<version>-macos-arm64.dmg` или `comedy-harness-<version>-macos-arm64.zip` |
+| macOS (Intel) | `comedy-harness-<version>-macos-x64.dmg` или `comedy-harness-<version>-macos-x64.zip` |
+| Linux | `comedy-harness-<version>-linux-x64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` или `comedy-harness-<version>-linux-x64.zip` |
 
 Установщики пока не подписаны, поэтому при первом запуске Windows или macOS может показать предупреждение. Файл `SHA256SUMS` в каждом релизе содержит контрольные суммы всех файлов.
 

@@ -12,7 +12,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   REPO_ROOT, PRODUCT_NAME, PKG_NAME, HOMEPAGE,
-  toLF, cleanVersion, debianVersion, resolveVersion, parseInstallerArgs, dirSizeBytes, formatBytes,
+  toLF, cleanVersion, debianVersion, releaseFilename, resolveVersion, parseInstallerArgs, dirSizeBytes, formatBytes,
 } from './common.mjs';
 import { unknownFiles } from '../../lib/setup/appfiles.js';
 
@@ -56,12 +56,12 @@ export function debArchFor(arch = 'x64') {
 }
 
 export function debFilename(version, arch = 'x64') {
-  return `${PKG_NAME}_${debianVersion(version)}_${debArchFor(arch)}.deb`;
+  debArchFor(arch); // (says so when there is no such package)
+  return releaseFilename(version, 'linux', arch, 'deb'); // (what Debian needs to know is inside the package: apt takes a file of any name)
 }
 
 export function tarFilename(version, arch = 'x64') {
-  const normArch = arch === 'arm64' || arch === 'aarch64' ? 'arm64' : 'x64';
-  return `${PKG_NAME}-${cleanVersion(version)}-linux-${normArch}.tar.gz`;
+  return releaseFilename(version, 'linux', arch, 'tar.gz');
 }
 
 // Small POSIX sh launcher: disables core dumps (soft + hard limits) before exec'ing the Electron binary.

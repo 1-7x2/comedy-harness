@@ -43,10 +43,10 @@ La commande télécharge le programme d’installation de la dernière version, 
 
 | Plateforme | Téléchargement |
 | --- | --- |
-| Windows | `Comedy.Harness.Setup.<version>.exe` (programme d’installation) ou `Comedy.Harness-win32-x64.zip` (portable) |
-| macOS (Apple Silicon) | `Comedy.Harness-<version>-arm64.dmg` ou `Comedy.Harness-darwin-arm64.zip` |
-| macOS (Intel) | `Comedy.Harness-<version>-x64.dmg` ou `Comedy.Harness-darwin-x64.zip` |
-| Linux | `comedy-harness_<version>_amd64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `Comedy.Harness-linux-x64.zip` |
+| Windows | `comedy-harness-<version>-windows-x64.exe` (programme d’installation) ou `comedy-harness-<version>-windows-x64.zip` (portable) |
+| macOS (Apple Silicon) | `comedy-harness-<version>-macos-arm64.dmg` ou `comedy-harness-<version>-macos-arm64.zip` |
+| macOS (Intel) | `comedy-harness-<version>-macos-x64.dmg` ou `comedy-harness-<version>-macos-x64.zip` |
+| Linux | `comedy-harness-<version>-linux-x64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `comedy-harness-<version>-linux-x64.zip` |
 
 Les programmes d’installation ne sont pas encore signés, Windows ou macOS peuvent donc vous avertir la première fois que vous en ouvrez un. Le fichier `SHA256SUMS` de chaque release donne la somme de contrôle de chaque fichier.
 

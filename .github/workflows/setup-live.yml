@@ -27,9 +27,9 @@ jobs:
         include:
           - os: windows-latest
             apps: obsidian gh
-          - os: macos-15
+          - os: macos-latest
             apps: ollama obsidian gh
-          - os: ubuntu-24.04
+          - os: ubuntu-latest
             apps: obsidian gh
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40

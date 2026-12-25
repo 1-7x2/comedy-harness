@@ -571,7 +571,7 @@ export const EXTRA_TOOL_DEFS = [
       + 'Say what to use with target (the words on the control: "Save") or ref (its number in a list): both are looked up right before the click. '
       + `${POINT_WORDS.px} `
       + 'Every action waits until the screen is still and tells what it changed, so take no screenshot after it. then does the next steps in the same call. '
-      + 'find says where words are, elements lists the controls of a window, zoom looks closer, measure gives exact margins (centring, alignment). '
+      + 'scroll moves the page or list you point at (direction, amount), or until the words in text are in view. find says where words are, elements lists the controls of a window, zoom looks closer, measure gives exact margins (centring, alignment). '
       + 'The user sees a bar while you work and can pause you, take over, or stop you with Esc. Comedy Harness waits in a small corner window, left out of your pictures, until you call done. '
       + 'On a Mac, cmd is the Command key. Never type passwords or solve CAPTCHAs: ask_help asks the user and waits until they click Done. Call done when you finish. Guide: find_guide computer-use.',
     parameters: {

@@ -163,3 +163,18 @@ test('the message box keeps its Send button inside in every width', { timeout: 1
   await a.engine.op('mem', 'resize', { reset: true });
   for (const x of out) assert.ok(x.right >= 0 && x.left >= 0, `sticks out: ${JSON.stringify(out)}`);
 });
+
+test('Memory: a button is still there after it was used, and what can’t be done now is gray, not gone', { timeout: 150000 }, async (t) => {
+  const a = await open(t); if (!a) return; const now = Date.now();
+  // A summary the AI has written into already: that is when Write It from My Chats used to be gone for good.
+  await a.api('/api/settings', { savedInfo: [{ id: 'w1', text: 'Gardener in Utrecht', by: 'auto', section: 'work', created: now }], memories: [{ id: 'k1', text: 'Prefers tabs over spaces', category: 'preference', source: 'auto', created: now }] }, 'PUT');
+  await a.js("($('#modal [data-do=close]') || $('#modal [data-x=close]'))?.click(); $$('button, a').find((b) => shown(b) && b.textContent.trim() === 'Memory').click(); await until(() => $$('.mw-tabs button').length === 4); $('.mw-tabs [data-tab=saved]').click(); await until(() => $$('.mw-row').length === 1); return true;");
+  const there = "const b = await until(() => $$('#modal [data-do=build]').find((x) => shown(x) && !x.disabled)); const n = $$('#modal [data-do=build]').filter(shown).length;";
+  for (let i = 0; i < 2; i++) assert.deepEqual(await a.js(`${there} b.click(); await until(() => !$$('#modal [data-do=build]').some((x) => x.disabled)); return [b.textContent.trim(), n];`), ['Write It from My Chats', 1], `press ${i + 1}`);
+  const how = await a.js(`$('#modal [data-do=options]').click(); ${there} const r = [shown($('#modal [data-do=learn]')), n]; $$('#modal [data-do=options]').findLast(shown).click(); return r;`); assert.deepEqual(how, [true, 1], 'also in How It Learns, once');
+  const menu = (tab) => a.js(`$('.mw-tabs [data-tab=${tab}]').click(); await until(() => $('.mw-tabs [data-tab=${tab}]').classList.contains('on')); await new Promise((r) => setTimeout(r, 300)); $('#mw-more').click(); const l = (await until(() => $$('#pop .m-item'))).map((x) => [(x.querySelector('.mi-title, b') || x).textContent.trim().split('\\n')[0], x.classList.contains('dis')]); $('#mw-more').click(); return l;`);
+  const chats = await menu('chats'); assert.deepEqual(chats.map(([, off]) => off), [false, true, true, false, false, false], JSON.stringify(chats)); // Learn Now · Tidy Up and Consolidate Now need more than one memory · Import, Export, Forget Everything
+  await a.api('/api/memory/forget', { kind: 'chats' }); await a.api('/api/memory/forget', { kind: 'saved' });
+  const none = await menu('chats'); assert.equal(none.length, chats.length, 'the same rows with nothing in it'); assert.deepEqual(none.map(([, off]) => off), [false, true, true, false, true, true]);
+  assert.deepEqual(await a.js(`$('.mw-tabs [data-tab=saved]').click(); await until(() => $('.mw-tabs [data-tab=saved]').classList.contains('on') && !$('.mw-row')); ${there} return [n, !!b.closest('.mw-right')];`), [1, true], 'nothing there yet: it stands in the middle, once');
+});

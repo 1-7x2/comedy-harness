@@ -75,14 +75,20 @@ Windows 安装程序、从磁盘映像打开的 macOS 应用，以及 Linux 压�
 
 每个操作系统在 `scripts/installer/` 下都有一个可选的独立安装程序脚本，只使用操作系统自带的工具（不需要下载 NSIS、WiX、Inno Setup 或 `appimagetool`）。它们接收一个已经打包好的应用文件夹（`--app <dir>`、`--out <dir>`），自己从不运行 `electron-packager`。
 
-- **Windows：** `npm run installer` 构建 `dist/Comedy Harness Setup <version>.exe`：一个带有应用图标和版本的小安装程序，用 Windows 自带的 C# 编译器（.NET Framework 4）编译，后面接着打包好的应用（一个 zip）。打开后，它会在一个带应用图标的小窗口后面把应用解压到临时文件夹，再从那里打开安装窗口。安装窗口自己把应用放进 `%LOCALAPPDATA%\Programs\Comedy Harness`（`lib/setup/place.js`，不运行脚本，也不弹出管理员提示），并创建开始菜单快捷方式（桌面快捷方式可选）和 **已安装的应用** 中的条目。在已有安装上运行更新的安装程序会原地更新，应用每次启动都会让“已安装的应用”里的版本保持最新，**立即更新** 之后也是如此。静默或脚本运行：`"Comedy Harness Setup <version>.exe" /S`（装到之前安装的位置，否则装到默认文件夹），可加 `/D=<dir>` 以及 `/DESKTOP` 或 `/NODESKTOP`；`/Q` 也可以。静默卸载是 `"<dir>\Comedy Harness.exe" --uninstall --silent`。
-- **macOS：** `npm run installer:mac`（在 macOS 上运行）使用 `hdiutil` 构建 `dist/Comedy Harness-<version>-x64.dmg` 和 `dist/Comedy Harness-<version>-arm64.dmg`，其中包含 `Comedy Harness.app` 和一个指向 `/Applications` 的链接。打开 `.dmg`，把应用拖进“应用程序”文件夹即可。应用和磁盘映像都显示应用的图标（`build/icon.icns`，由 `npm run icon` 生成）；以前 Mac 应用用的是 Electron 自己的图标。
+- **Windows：** `npm run installer` 构建 `dist/comedy-harness-<version>-windows-x64.exe`：一个带有应用图标和版本的小安装程序，用 Windows 自带的 C# 编译器（.NET Framework 4）编译，后面接着打包好的应用（一个 zip）。打开后，它会在一个带应用图标的小窗口后面把应用解压到临时文件夹，再从那里打开安装窗口。安装窗口自己把应用放进 `%LOCALAPPDATA%\Programs\Comedy Harness`（`lib/setup/place.js`，不运行脚本，也不弹出管理员提示），并创建开始菜单快捷方式（桌面快捷方式可选）和 **已安装的应用** 中的条目。在已有安装上运行更新的安装程序会原地更新，应用每次启动都会让“已安装的应用”里的版本保持最新，**立即更新** 之后也是如此。静默或脚本运行：`"comedy-harness-<version>-windows-x64.exe" /S`（装到之前安装的位置，否则装到默认文件夹），可加 `/D=<dir>` 以及 `/DESKTOP` 或 `/NODESKTOP`；`/Q` 也可以。静默卸载是 `"<dir>\Comedy Harness.exe" --uninstall --silent`。
+- **macOS：** `npm run installer:mac`（在 macOS 上运行）使用 `hdiutil` 构建 `dist/comedy-harness-<version>-macos-x64.dmg` 和 `dist/comedy-harness-<version>-macos-arm64.dmg`，其中包含 `Comedy Harness.app` 和一个指向 `/Applications` 的链接。打开 `.dmg`，把应用拖进“应用程序”文件夹即可。应用和磁盘映像都显示应用的图标（`build/icon.icns`，由 `npm run icon` 生成）；以前 Mac 应用用的是 Electron 自己的图标。
 - **Linux：** `npm run installer:linux`（在 Linux 上运行）会构建一个 Debian/Ubuntu 的 `.deb`（`dpkg-deb`：安装到 `/opt/comedy-harness/`，`/usr/bin/comedy-harness` 启动器通过 `ulimit` 禁用核心转储，包含 `.desktop` 条目、hicolor 图标，以及一个把 `chrome-sandbox` 设为 `root:4755` 的 `postinst` 脚本），以及一个按用户安装的 `.tar.gz`，附带 `install.sh` / `uninstall.sh`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、图标——无需 root；在 Ubuntu 24.04+ 上请查看 `install.sh` 打印的 `chrome-sandbox` 说明）。在 `.tar.gz` 里双击 **Comedy Harness Setup** 即可打开安装窗口，无需终端。`.deb` 带有 AppStream 数据（`/usr/share/metainfo`），所以打开它的软件安装器会显示应用的名称和图标。不构建 AppImage，因为它需要下载 `appimagetool`。
 - **更新：** GitHub Releases 会同时发布便携的 `.zip` 压缩包（内置的自动更新程序优先使用它们）和上面这些安装程序，并附带 `SHA256SUMS`。
 
 <a id="moving-to-another-device"></a>
 
 ## 迁移到另一台设备
+
+**一次带走全部：** 顶部栏的 **全部导出** 会保存一个文件 `comedy-harness-everything-YYYY-MM-DD.zip`，包含你的设置和个性化、记忆、聊天及其图片、`Documents\Comedy Harness`、插件，以及你自己的代理和钩子。如果需要，还可以带上 Obsidian 仓库中的笔记（由你选择）和用密码锁定的 API 密钥。在另一台设备上，不管是什么系统，用 **全部导入** 打开这个文件。
+
+那里已有的内容不会被替换：同名文件会以“名称 (imported)”放在你的文件旁边。只有设置会采用文件中的值，之前的设置会以 `settings-before-import.json` 保留在数据文件夹中。下载的工具和模型、日志、用于撤销的副本、受信任的文件夹和已配对的手机不在文件中。只导入你自己制作的文件，因为其中可能包含会运行程序的内容（钩子、自动化、MCP 服务器）。
+
+**只要聊天：**
 
 1. **⇅ 导入 / 导出 → 导出 → 所有聊天** 会保存 `comedy-harness-export-YYYY-MM-DD.json`。
 2. 把这个文件复制到另一台设备（U 盘、电子邮件、云盘……）。
