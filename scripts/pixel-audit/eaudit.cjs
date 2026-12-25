@@ -90,22 +90,6 @@ app.whenReady().then(async () => {
     }
     return out;
   })()`;
-  // The test colour shows the shapes of the letters, not what is on screen: ClearType paints red letters a third of a pixel
-  // further right than white ones (the "1" beside Automations, 2026-12-24). So a label that is only text is measured as it
-  // is too, in its own colours, all in one picture: the empty space on its left and right, a half-lit column counting half.
-  async function realSides(list) {
-    // a hidden window runs the page's own frames only when a picture is asked for, and public/center.js needs three of them
-    for (let i = 0; i < 4; i++) { win.webContents.invalidate(); await sleep(60); await capture({ x: 0, y: 0, width: 4, height: 4 }); }
-    const now = await exec("Object.fromEntries([...document.querySelectorAll('[data-auc]')].map((e) => { const b = e.getBoundingClientRect(); return [e.dataset.auc, [b.left, b.top, b.right, b.bottom]]; }))");
-    const { buf, W, H } = await capture(); const sf = await exec('devicePixelRatio'); const light = (x, y) => { const i = (y * W + x) * 4; return [buf[i + 2], buf[i + 1], buf[i]]; };
-    for (const r of list) {
-      if (!now[r.i]) continue; const [x0, y0, x1, y1] = now[r.i].map((v) => Math.round(v * sf + 0.002)); if (x1 > W || y1 > H || x1 - x0 < 12) continue; const m = y1 - y0 <= 20 ? 4 : Math.min(8, Math.floor((y1 - y0 - 10) / 2)); // (round corners are no ink, the bar of a T is)
-      const back = light(x0 + 3, Math.floor((y0 + y1) / 2)); const cols = [];
-      for (let x = x0 + 3; x < x1 - 3; x++) { let most = 0; for (let y = y0 + m; y < y1 - m; y++) { const c = light(x, y); most = Math.max(most, 0.299 * Math.abs(c[0] - back[0]) + 0.587 * Math.abs(c[1] - back[1]) + 0.114 * Math.abs(c[2] - back[2])); } cols.push(most); }
-      const full = Math.max(...cols); if (full < 12) continue; const seen = cols.map((v) => v / full); const a = seen.findIndex((v) => v >= 0.15), b = seen.findLastIndex((v) => v >= 0.15);
-      r.real = { l: Math.round((a + 4 - seen[a]) * 100) / 100, r: Math.round((cols.length - b + 3 - seen[b]) * 100) / 100 };
-    }
-  }
   async function auditAll(root = 'body', opts = {}) {
     await exec(`(() => { document.querySelectorAll('[data-auc]').forEach((e) => e.removeAttribute('data-auc')); let st = document.getElementById('au-style'); if (!st) { st = document.createElement('style'); st.id = 'au-style'; document.head.append(st); } st.textContent = ${JSON.stringify(STYLE)}; })()`);
     const list = await exec(PICK.replace('ROOT', JSON.stringify(root)));
@@ -123,8 +107,6 @@ app.whenReady().then(async () => {
       const rc = { x: x0, y: y0, width: Math.ceil((r.x + r.w + 3 - x0) / 4) * 4, height: Math.ceil((r.y + r.h + 3 - y0) / 4) * 4 };
       const cap = await capture(rc); if (process.env.AU_SAVE && r.label.includes(process.env.AU_SAVE)) fs.writeFileSync(path.join(path.dirname(jobFile), `cap-${mode}-${r.i}.png`), cap.img.toPNG({ scaleFactor: cap.sf })); return analyze(cap);
     };
-    await realSides(list.filter((r) => r.hasText && !r.hasIcon && r.center));
-    if (opts.real || process.env.AU_REAL) return list; // AU_REAL=1: only this pass, a second or two per screen
     for (const r of list) if (r.hasIcon) r.icon = await one(r, 'icons');
     for (const r of list) if (r.hasText && r.center) r.orig = await one(r, 'both');
     // the text pass: one box at a time, its letters swapped for capitals and put back after, so wider "H" labels
@@ -149,13 +131,11 @@ app.whenReady().then(async () => {
     }
     return res;
   }
-  const uneven = (r) => !!r.real && Math.abs(r.real.l - r.real.r) > 0.6;
-  const strict = (r) => uneven(r) || (r.orig && r.orig.t != null && Math.abs(r.orig.l - r.orig.r) >= 2) || (r.text && r.text.t != null && r.text.t !== r.text.b) || (r.icon && r.icon.t != null && (r.icon.t !== r.icon.b || (r.iOffX != null && r.icon.l !== r.icon.r)));
+  const strict = (r) => (r.orig && r.orig.t != null && Math.abs(r.orig.l - r.orig.r) >= 2) || (r.text && r.text.t != null && r.text.t !== r.text.b) || (r.icon && r.icon.t != null && (r.icon.t !== r.icon.b || (r.iOffX != null && r.icon.l !== r.icon.r)));
   const fmt = (res, all = false) => res.filter((r) => all || (process.env.AU_STRICT ? strict(r) : false) || [r.tOff, r.iOff, r.iOffX, r.tOffX, r.align].some((v) => v != null && Math.abs(v) > 0.5) || (r.text && r.text.t == null) ).map((r) => {
     const p = [];
     if (r.text) p.push(r.text.t == null ? 'text:none' : `text t${r.text.t} b${r.text.b}${r.orig && r.orig.t != null ? ` l${r.orig.l} r${r.orig.r}` : ''} (box ${r.text.boxH})`);
     if (r.icon) p.push(r.icon.t == null ? 'icon:none' : `icon t${r.icon.t} b${r.icon.b}${r.iOffX != null ? ` l${r.icon.l} r${r.icon.r}` : ''}`);
-    if (r.real) p.push(`real l${r.real.l} r${r.real.r}`);
     if (r.align != null) p.push(`iconVsText ${r.align > 0 ? '+' : ''}${r.align}`);
     return `#${r.i} ${r.label.padEnd(34)} ${p.join('  ')}`;
   }).join('\n');

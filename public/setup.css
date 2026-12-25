@@ -53,7 +53,9 @@ svg.ic { width: calc(round(15.2px - var(--dp), var(--dp2)) + var(--dp)); height:
 .rail-step.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .rail-step.on .dot { border-color: var(--accent); background: var(--accent); color: #fff; }
 .rail-step.past { color: var(--text); }
-.rail-step.past .dot { border-color: var(--ok); color: var(--ok); }
+/* A finished step: the big check mark of the last page (.done-mark), in small. */
+.rail-step.past .dot { background: rgba(60, 207, 130, .14); border-color: rgba(60, 207, 130, .6); color: var(--ok); }
+.rail-step.past .dot svg { width: round(14.4px, var(--dp2)); height: round(14.4px, var(--dp2)); stroke-width: 2.2; } /* 18 px in the 26 inside the ring */
 .rail-foot { margin-top: auto; padding: 0 8px; color: var(--faint); font-size: 12px; }
 
 /* The guide inside the app: a card (public/app.js openSetupGuide) with its topics as tabs at the top. No rail and no logo:

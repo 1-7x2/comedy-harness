@@ -926,12 +926,13 @@ button.s-tag:hover { color: var(--accent); text-decoration: underline; }
 .toast { background: var(--text); color: var(--bg); padding: 9px 14px; border-radius: 10px; box-shadow: var(--shadow); max-width: 360px; animation: rise .2s; font-size: 13.5px; overflow-wrap: anywhere; }
 .toast.bad { background: var(--bad); color: #fff; }
 .toast.undo { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.toast:not(.undo) { display: flex; align-items: flex-start; gap: 10px; }
+.toast:not(.undo) { display: flex; align-items: baseline; gap: 10px; }
 .toast-text { flex: 1; min-width: 0; white-space: pre-line; }
-.toast-acts { display: inline-flex; gap: 2px; flex: none; margin: -2px -6px -2px 0; }
+/* The icons hang on the first line's baseline, level with the middle of its capitals (as .ic.inl). */
+.toast-acts { display: inline-flex; gap: 2px; flex: none; position: relative; top: round(calc(var(--dp, 1px) * 9 - .35em), var(--dp, 1px)); margin: -8px -6px -8px 0; }
 .toast .toast-acts button { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; color: inherit; opacity: .6; cursor: pointer; }
 .toast .toast-acts button:hover, .toast .toast-acts button:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
-.toast-acts .ic { width: 14px; height: 14px; display: block; }
+.toast-acts .ic { width: round(14px, var(--dp2, 2px)); height: round(14px, var(--dp2, 2px)); display: block; } /* 18 px */
 .notice-list { display: flex; flex-direction: column; max-height: 52vh; overflow-y: auto; margin-top: 8px; }
 .notice-row { display: flex; gap: 12px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
 .notice-row:last-child { border-bottom: 0; }
@@ -1166,7 +1167,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 .aux-empty span { max-width: 260px; }
 .task-sum { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--raise); border: 1px solid var(--line-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
 .task-ring { --p: 0; width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--hover) 0); }
-.task-ring span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--raise); font-size: 11px; font-weight: 700; font-variant-numeric: proportional-nums; line-height: 1; }
+.task-ring span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--raise); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .task-sum.all-done .task-ring { background: conic-gradient(var(--ok) 100%, var(--hover) 0); }
 .task-sum-text { min-width: 0; display: flex; flex-direction: column; gap: var(--gap-3); }
 .task-sum-text b { font-size: 12px; color: var(--muted); font-weight: 600; line-height: 1.2; }
@@ -1176,7 +1177,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--acce
 /* the line joining the steps */
 .task:not(:last-child)::after { content: ''; position: absolute; left: 18.5px; top: 29px; bottom: -7px; width: 1px; background: var(--line-2); }
 .task-ico { width: 22px; height: 20px; flex: none; display: grid; place-items: center; position: relative; z-index: 1; }
-.task-num { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--muted); background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--line-2); font-variant-numeric: proportional-nums; line-height: 1; }
+.task-num { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--muted); background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--line-2); font-variant-numeric: tabular-nums; line-height: 1; }
 .task-ico .ic { width: 20px; height: 20px; display: block; color: var(--ok); background: var(--panel); border-radius: 50%; }
 .task-spin { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite; background: var(--panel); }
 .task-text { flex: 1; min-width: 0; word-wrap: break-word; }
@@ -1308,7 +1309,7 @@ html.desktop .block-cascade { -webkit-app-region: no-drag; }
 html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 
 /* ---- Small line icons inside text (replace the old colored emoji) */
-.ic.inl { width: 14px; height: 14px; vertical-align: calc(.35em - 7px); vertical-align: round(calc(.35em - 7px), var(--dp, 1px)); flex: none; }
+.ic.inl { width: var(--odd-17); height: var(--odd-17); vertical-align: round(calc(.35em - var(--odd-17) / 2), var(--dp, 1px)); flex: none; }
 /* An icon beside words, level with the middle of their capitals (.35em over the baseline). It hangs on the words' own
    baseline, a whole number of screen pixels away: centred by its box it was rounded to the pixel grid apart from the
    text, so the same row looked right, a pixel high or a pixel low depending on where it landed in the chat. */
@@ -1320,8 +1321,8 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .tl-chip > .ic, .tl-src > .ic { position: relative; top: round(calc(var(--odd-15) / 2 - .35em), var(--dp, 1px)); }
 .err .ic.inl { margin-right: 2px; }
 .think summary { display: flex; align-items: baseline; gap: var(--gap-6); }
-.md-box { display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--faint); }
-.md-box.on { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.25 8.25l2.5 2.5 5-5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 13px 13px no-repeat; box-shadow: none; }
+.md-box { display: inline-block; width: var(--odd-17); height: var(--odd-17); margin-right: 6px; vertical-align: round(calc(.35em - var(--odd-17) / 2), var(--dp, 1px)); /* (level with the capitals, as .ic.inl) */ border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.md-box.on { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.25 8.25l2.5 2.5 5-5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; box-shadow: none; }
 
 /* ---- Typewriter: a soft caret at the writing point while a reply is being revealed */
 /* The caret takes no room (zero height, drawn by ::after), so it appearing or moving never changes a line's height. */
@@ -1619,7 +1620,7 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .studio-head .ic { width: 1cap; height: 1cap; display: block; flex: none; vertical-align: 0; stroke-width: 2; overflow: visible; }
 .studio-head > span { text-box: trim-both cap alphabetic; }
 .studio-head .studio-sub { font-size: 12px; }
-.die, .coin-face { font: 600 16px/1 var(--font); font-variant-numeric: proportional-nums; display: flex; align-items: center; justify-content: center; padding: 0; }
+.die, .coin-face { font: 600 16px/1 var(--font); font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; padding: 0; }
 .die > span, .coin-face > span { display: block; text-box: trim-both cap alphabetic; }
 .studio-total { align-items: center; }
 .studio-total b, .studio-total span { text-box: trim-both cap alphabetic; }
@@ -1644,8 +1645,9 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
      odd(X)  = round(X − 1 screen px, 2 screen px) + 1    e.g. 30px → 29.6px = 37 screen px
    using --dp (one screen pixel) and --dp2 (two), set in index.html and app.js. X is always written as an exact
    target (28.8px, not 28px): a value exactly halfway between two sizes rounds either way in floating point.
-   Left and right is done by public/center.js, by what the letters really look like in their own colours. A label it
-   places uses the font's own digits (proportional-nums): it can't tell where a digit of a fixed width stands. */
+   A number alone in a circle, a pill or a rounded box goes to the middle by itself (public/center.js, numbersIn): put it there with
+   the styles, give the shape the right number of pixels and line-height: normal, and that is all. An icon in a line of text is an
+   .ic.inl; one in a row hangs on the text's baseline (align-items: baseline, and top as in .tool > summary > .ic). */
 
 /* Icon-only buttons: --b box size, --i icon size, --bo / --io = 1 for an odd number of screen pixels. */
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
@@ -2433,7 +2435,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .gh-step { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .gh-step:first-child { padding-top: 2px; border-top: 0; }
 .gh-step-head { display: flex; align-items: center; gap: var(--gap-7); font-weight: 600; font-size: 12.5px; color: var(--text); }
-.gh-step-num { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--raise); border: var(--dp, 1px) solid var(--line-2); font-size: 11px; font-weight: 600; color: var(--text); flex: none; }
+.gh-step-num { display: inline-flex; align-items: center; justify-content: center; width: round(17.6px, var(--dp2, 2px)); height: round(17.6px, var(--dp2, 2px)); border-radius: 50%; background: var(--raise); border: var(--dp, 1px) solid var(--line-2); font-size: 11px; font-weight: 600; line-height: normal; color: var(--text); flex: none; } /* 22 px */
 .gh-cmd-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; background: var(--code-bg); border: var(--dp, 1px) solid var(--line); }
 .gh-cmd-row code { flex: 1; min-width: 0; font-size: 12px; color: var(--text); overflow-wrap: anywhere; user-select: all; }
 .gh-opt-note { padding-top: 4px; border-top: 1px dashed var(--line); }
@@ -2729,13 +2731,14 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .ask-card .ask-body { display: grid; gap: var(--gap-10); margin-top: var(--gap-10); }
 .ask-card .ask-body.with-pre { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
 .ask-card .ask-list { display: flex; flex-direction: column; gap: var(--gap-6); min-width: 0; }
-.ask-card .ask-opt { display: flex; align-items: flex-start; gap: var(--gap-7); width: 100%; padding: var(--gap-9) 12px; border: var(--dp, 1px) solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .12s, background-color .12s; }
+.ask-card .ask-opt { display: flex; align-items: baseline; gap: var(--gap-7); width: 100%; padding: var(--gap-9) 12px; border: var(--dp, 1px) solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .12s, background-color .12s; }
 .ask-card .ask-opt:hover, .ask-card .ask-opt.focus { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .ask-card .ask-opt.on { border-color: var(--accent); background: var(--accent-soft); }
 .ask-card .ask-opt:disabled { cursor: default; opacity: .7; }
-.ask-card .ask-mark { flex: none; display: grid; place-items: center; width: var(--odd-15); height: var(--odd-15); margin-top: var(--dp, 1px); border: var(--dp, 1px) solid var(--muted); border-radius: 50%; box-sizing: border-box; }
+/* The mark hangs on the baseline of its option's words, level with the middle of their capitals. The tick inside takes no room, or the mark would jump when it shows. */
+.ask-card .ask-mark { --m: round(13px, var(--dp2, 2px)); /* 16 px */ flex: none; display: grid; place-items: center; position: relative; top: round(calc(var(--m) / 2 - .35em), var(--dp, 1px)); width: var(--m); height: var(--m); font-size: 13.5px; border: var(--dp, 1px) solid var(--muted); border-radius: 50%; box-sizing: border-box; }
 .ask-card .ask-opt.multi .ask-mark { border-radius: 4px; }
-.ask-card .ask-mark .ic { display: none; width: var(--odd-13); height: var(--odd-13); color: var(--accent-ink); }
+.ask-card .ask-mark .ic { display: none; position: absolute; width: round(11px, var(--dp2, 2px)); height: round(11px, var(--dp2, 2px)); color: var(--accent-ink); }
 .ask-card .ask-opt.on .ask-mark { border-color: var(--accent); background: var(--accent); }
 .ask-card .ask-opt.on .ask-mark .ic { display: block; }
 .ask-card .ask-txt { display: flex; flex-direction: column; gap: var(--gap-3); min-width: 0; }
@@ -2747,8 +2750,8 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
    AI (under its card), and why an approval card always asks (a click that sends, deletes, buys…; a download's folder). */
 .data-flag { display: flex; gap: var(--gap-5); margin: -2px 0 8px 4px; font-size: 12.5px; line-height: normal; color: var(--accent-2); }
 .data-flag .ic { flex: none; }
-.approval .a-why { display: flex; align-items: flex-start; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
-.approval .a-why .ic { width: var(--odd-15); height: var(--odd-15); flex: none; margin-top: var(--dp, 1px); color: var(--accent-2); }
+.approval .a-why { display: flex; align-items: baseline; gap: var(--gap-6); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.approval .a-why .ic { position: relative; top: round(calc(var(--odd-15) / 2 - .35em), var(--dp, 1px)); /* (level with the first line's capitals) */ width: var(--odd-15); height: var(--odd-15); flex: none; color: var(--accent-2); }
 /* ---- Message box round (2026-12-10): the queue above the box, quotes ("Ask About This"), the Draft tag, Retry with
    another model, and the lit words of Find in this chat and of a quote's source. Whole screen pixels at 125%. */
 .queue-list { max-width: 800px; margin: 0 auto var(--gap-6); padding: var(--gap-5); border: var(--dp, 1px) solid var(--line-2); border-radius: 14px; background: var(--raise); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); }
@@ -2791,7 +2794,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .ask-card.many .ask-tab:hover { color: var(--text); border-color: var(--muted); }
 .ask-card.many .ask-tab.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
 .ask-card.many .ask-tab .ic { width: var(--odd-13); height: var(--odd-13); color: var(--ok); display: block; }
-.ask-card.many .ask-tab .ask-n { display: inline-grid; place-items: center; width: var(--odd-15); height: var(--odd-15); border-radius: 50%; background: var(--hover); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.ask-card.many .ask-tab .ask-n { display: inline-grid; place-content: center; width: var(--odd-15); height: var(--odd-15); border-radius: 50%; background: var(--hover); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .ask-card.many .ask-foot { display: flex; align-items: center; gap: var(--gap-6); margin-top: var(--gap-10); }
 .ask-card.many .ask-step { font-size: 12px; color: var(--faint); }
 .ask-card.many .ask-foot .spacer { flex: 1; }
@@ -2935,7 +2938,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .msg .md .gu-steps, .msg .md .gu-line { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .msg .md .gu-steps > li, .msg .md .gu-line > li { margin: 0; display: flex; gap: var(--gap-10); position: relative; }
 .msg .md .gu-steps > li:not(:last-child), .msg .md .gu-line > li:not(:last-child) { padding-bottom: 14px; }
-.gu-no { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 var(--dp, 1px) var(--line-2); font-size: 12.5px; font-weight: 600; line-height: normal; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+.gu-no { display: inline-flex; align-items: center; justify-content: center; width: var(--odd-31); height: var(--odd-31); margin: 0 calc(-1 * var(--dp, 1px)) calc(-1 * var(--dp, 1px)) 0; /* (one pixel more than the 24px it takes up: its digits are 11 high) */ flex: none; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 var(--dp, 1px) var(--line-2); font-size: 12.5px; font-weight: 600; line-height: normal; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
 .gu-steps > li.done > .gu-no { background: var(--accent); color: var(--accent-ink); box-shadow: none; } .gu-no .gu-ic { width: 13.6px; height: 13.6px; stroke-width: 3; }
 .gu-steps > li:not(:last-child)::before { content: ''; position: absolute; left: 12px; top: 24px; bottom: 0; width: var(--dp, 1px); background: var(--line-2); }
 .gu-step { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gap-3); } .gu-step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--gap-9); }
@@ -3091,8 +3094,8 @@ html.i18n-wait #boot { visibility: visible; } html.i18n-wait #boot :is(.boot-lis
 /* A menu's one item that can't be undone (Forget Everything in the memory dialog's More). */
 .menu .m-item.danger b, .menu .m-item.danger .mi-ico { color: var(--bad); }
 
-/* The setup guide (public/setup.html): a card about half as wide as the window, like a note on top of the app. Below the
-   top bar, so the window can still be moved and closed. */
-#setup-overlay { position: fixed; left: 0; right: 0; top: 49px; bottom: 0; z-index: 290; display: grid; place-items: center; padding: 16px; background: rgba(8, 6, 4, .5); backdrop-filter: blur(3px); }
+/* The setup guide (public/setup.html): a card about half as wide as the window, like a note on top of the app. Everything
+   behind it is blurred, as behind every dialog; the card starts below the top bar, and the window's buttons (#win-ctl) lie above. */
+#setup-overlay { position: fixed; inset: 0; z-index: 290; display: grid; place-items: center; padding: 65px 16px 16px; background: rgba(8, 6, 4, .5); backdrop-filter: blur(3px); }
 #setup-overlay .guide-card { width: clamp(min(560px, 100%), 50vw, 800px); height: clamp(min(420px, 100%), 76vh, 100%); border: 1px solid var(--line-2); border-radius: 18px; background: var(--raise); box-shadow: var(--shadow); overflow: hidden; }
 #setup-overlay iframe { display: block; width: 100%; height: 100%; border: 0; }

@@ -63,9 +63,15 @@ export function drawOp(ctx, op) {
     case 'ellipse': ctx.beginPath(); ctx.ellipse((ax + bx) / 2, (ay + by) / 2, Math.abs(bx - ax) / 2, Math.abs(by - ay) / 2, 0, 0, Math.PI * 2); ctx.stroke(); break;
     case 'redact': ctx.fillStyle = '#000'; ctx.fillRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)); break;
     case 'step': {
-      const [x, y] = op.p; ctx.beginPath(); ctx.arc(x, y, op.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = inkOn(op.c); ctx.font = `700 ${Math.round(op.r * 1.15)}px "Segoe UI", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(op.n), x, y + op.r * 0.04);
+      // The digits themselves go in the middle, not their line (measured 8 times as large: a canvas gives whole pixels). A "1" goes a
+      // twentieth of its size further left, 10 to 19 half of that: an eye goes by its thick stroke (public/center.js). A canvas starts
+      // text on a whole row and a quarter of a column, so the circle is drawn around where the digits stand: half a pixel at most.
+      const [x, y] = op.p; const text = String(op.n); const size = Math.round(op.r * 1.15); const font = (px) => `700 ${px}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = font(size * 8); const m = ctx.measureText(text); const down = (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 16;
+      const right = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 16 + (text[0] === '1' ? size * (text === '1' ? 0.05 : 0.025) : 0);
+      const tx = Math.round((x - right) * 4) / 4; const ty = Math.round(y - down);
+      ctx.beginPath(); ctx.arc(tx + right, ty + down, op.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = inkOn(op.c); ctx.font = font(size); ctx.fillText(text, tx, ty);
       break;
     }
     case 'text': {
