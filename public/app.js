@@ -10010,7 +10010,7 @@ document.addEventListener('click', openLine); document.addEventListener('keydown
 const MEMORY_FORMAT = 'comedy-harness-memory';
 async function exportMemories() {
   const memories = (state.settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({ text, category, source, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}), ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) }));
-  const { savedInfo } = await api('/api/memory/export'); // (the server knows what a line of the summary carries)
+  const savedInfo = (state.settings.savedInfo || []).map(({ text, created, updated, muted, by, section, seen, last }) => ({ text, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}), ...(by ? { by } : {}), ...(section ? { section } : {}), ...(seen ? { seen } : {}), ...(last ? { last } : {}) })); // (as exportFile in lib/memorycenter.js)
   const name = `comedy-harness-memory-${new Date().toISOString().slice(0, 10)}.json`;
   const r = await download(new Blob([JSON.stringify({ format: MEMORY_FORMAT, version: 1, exported: new Date().toISOString(), savedInfo, memories }, null, 2)], { type: 'application/json' }), name);
   if (r.saved) toast(many(memories.length + savedInfo.length, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', r.name));

@@ -133,6 +133,13 @@ test('a first summary, from the chats and the details there are, once, and only 
   r.tick(11 * 60_000); assert.equal((await r.learner.tick()).ok, false); r.tick(6 * 60_000); assert.deepEqual(await r.learner.tick(), { skipped: 'recent' }); assert.equal(n, 1); r.tick(4 * 3600_000); assert.equal((await r.learner.tick()).added, 1); r.tick(4 * 3600_000); await r.learner.tick(); assert.equal(n, 2, 'never again');
 });
 
+test('Export in the window and the export of the terminal write the same lines', async () => {
+  const { center, s } = rig('samefile', { settings: { savedInfo: [auto('a', 'now', 'Exam on 2026-12-30', { seen: 4, last: 9, updated: 8, muted: true }), { id: 'o', text: 'No yellow.', created: 5 }] } });
+  const app = fs.readFileSync(new URL('../../public/app.js', import.meta.url), 'utf8').replaceAll('\r', ''); const body = /async function exportMemories\(\) \{[\s\S]*?\n\}/.exec(app)[0]; let blob = null;
+  await new Function('state', 'MEMORY_FORMAT', 'download', 'toast', 'many', `${body}\nreturn exportMemories();`)({ settings: s }, 'm', async (b) => { blob = b; return { saved: false }; }, () => {}, () => '');
+  assert.deepEqual(JSON.parse(await blob.text()).savedInfo, JSON.parse(JSON.stringify(center.exportFile().savedInfo)));
+});
+
 test('a file takes the sections along, and an older one still reads', async () => {
   const a = rig('fileout', { settings: { savedInfo: [auto('a', 'work', 'Teacher', { seen: 4 }), { id: 'o', text: 'No yellow.', created: 5 }] } }); const file = a.center.exportFile(); const b = rig('filein');
   assert.equal((await b.center.importFiles([{ name: 'm.json', text: JSON.stringify(file) }], {})).added, 2); assert.deepEqual(b.s.savedInfo.map((x) => [x.text, x.by, x.section, x.seen]), [['Teacher', 'auto', 'work', 4], ['No yellow.', undefined, undefined, undefined]]);
