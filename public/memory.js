@@ -13,7 +13,8 @@
 // memoryGate() runs before the extra model call and vetMemory() checks every memory the model returns.
 
 // (topic: something the user comes back to in several chats; only lib/learnmemory.js finds those)
-export const MEM_CATS = ['preference', 'fact', 'project', 'rule', 'topic', 'note'];
+// (taste, person, habit, date: the small things a message says in passing, public/memorysummary.js detailCategory)
+export const MEM_CATS = ['preference', 'fact', 'project', 'rule', 'topic', 'note', 'taste', 'person', 'habit', 'date'];
 
 // ------------------------------------------------------------------ words
 const STOP = new Set(('the a an and or but of to in on at for with from by as is are was were be been being am i im ive id ill me my mine '
@@ -61,8 +62,10 @@ const RECALL = /^(?:do|did|dont|didnt) (?:you|u) (?:still )?remember\b/i; // ask
 const FORGET = /\bforget\s+(?:that|what i|about\s+(?:my|me|that|the)|my\b|i\b|im\b|the (?:fact|memory))|\b(?:stop remembering|delete (?:that|this|the) memory|remove (?:that|this|it) from (?:your )?memory)\b|\b(?:no longer|not anymore|(?:dont|do not) \w+ (?:\w+ )?anymore)\b/i;
 const CORRECTION = /\b(?:i (?:said|meant|told you)|thats not (?:right|what i)|you (?:keep|always) (?:\w+ing|forget|ignore|use|add|say|write|give))\b/i;
 const CORRECTION_LEAD = /^(?:no|nope|nah|wrong|incorrect|actually)\b[\s,!.-]+/i;
-const ADV = "(?:(?:really|usually|mostly|mainly|always|never|often|only|currently|now|also|still|actually|generally|normally|primarily|exclusively|definitely|personally|kinda|do not|dont|no longer|prefer to|tend to|like to|love to|used to)\\s+)*";
-const I_FACT = new RegExp(`\\b(?:i|we)\\s+${ADV}(?:use|prefer|like|love|enjoy|hate|dislike|work|live|study|code|program|speak|run|own|build|develop|teach|main|maintain|design|switched|moved|migrated|upgraded|downgraded|started using|stopped using|go by|identify as|was born|grew up|graduated|write|learn|learned|learnt)\\b`, 'i');
+const ADV = "(?:(?:really|usually|mostly|mainly|always|never|often|only|currently|now|also|still|actually|finally|just|recently|already|generally|normally|primarily|exclusively|definitely|personally|kinda|do not|dont|no longer|prefer to|tend to|like to|love to|used to)\\s+)*";
+const I_FACT = new RegExp(`\\b(?:i|we)\\s+${ADV}(?:use|prefer|like|love|enjoy|hate|dislike|work|live|study|code|program|speak|run|own|build|develop|teach|main|maintain|design|switched|moved|migrated|upgraded|downgraded|started using|stopped using|go by|identify as|was born|grew up|graduated|write|learn|learned|learnt|cant stand|cannot stand|adore|collect|adopted|bought|finished|quit|joined|married)\\b`, 'i');
+const MINE = /\b(?:i|im|we|were|my|our)\b/i; const AHEAD = /\b(?:tomorrow|next (?:week|month|year|weekend|summer|winter|spring|semester)|this (?:weekend|summer|winter|spring|semester)|(?:on|next|this) (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:in|on|this|next) (?:january|february|march|april|may|june|july|august|september|october|november|december)|in (?:a|two|three|\d+) (?:weeks?|months?))\b/i;
+const I_HAVE = /\b(?:i|we) (?:have|got|ive got) (?:an? |two |three |four |\d+ )?(?!(?:to|no|not|been|done|tried|a|the|this|that|some|any|it|questions?|problems?|issues?|errors?|bugs?|ideas?|files?|lists?|codes?|functions?|time|trouble|task|scripts?|feeling|look|read)\b)[\p{L}]/iu; // ("I have two cats", not "I have a question")
 const IM = /\b(?:im|i am)\s+(?!(?:looking|searching|trying|wondering|curious|getting|having|stuck|confused|not sure|unsure|asking|bored|tired|hungry|sleepy|done|back|here|ready|going to|gonna|about to|playing|watching|reading|thinking|sorry|glad|happy|sad|fine|good|ok|okay|alright|lost|so|kidding|joking|serious|sure|afraid|worried|excited|wanting|planning|still waiting|waiting|out|off|on my way|interested in (?:the|this|that|what|how|knowing|learning about|finding))\b)[\p{L}\p{N}]/iu;
 const MY = /\bmy\s+(?:[\p{L}\p{N}-]+\s+){0,3}(?:is|are|was|=)\s+\S/iu;
 const MY_KEY = /\bmy\s+(?:name|nickname|job|role|title|pronouns|age|birthday|time ?zone|os|operating system|setup|stack|editor|ide|(?:native|first|main|preferred) language|language|favou?rite|hobby|hobbies|project|startup|company|team|school|university|major|website|github|channel|username|handle|pc|laptop|computer|machine|gpu|cpu|ram|phone)s?\b/i;
@@ -95,7 +98,8 @@ function classify(raw) {
   if (STANDING.test(s) && (TASK.test(s) || POLITE.test(s) || NEG_RULE.test(s) || RULE_START.test(s) || PRONOUN.test(s))) return 'rule';
   if (NEG_RULE.test(s)) return 'rule';
   if (TASK.test(s) || POLITE.test(s)) return null; // one-off tasks: "Search latest X", "Write me a script"
-  if (CALL_ME.test(s) || I_FACT.test(s) || IM.test(s) || MY.test(s) || MY_KEY.test(s) || WE_FACT.test(s)) return 'fact';
+  if (MINE.test(s) && AHEAD.test(s)) return 'fact'; // ("we're getting married in June")
+  if (CALL_ME.test(s) || I_FACT.test(s) || I_HAVE.test(s) || IM.test(s) || MY.test(s) || MY_KEY.test(s) || WE_FACT.test(s)) return 'fact';
   return null;
 }
 
@@ -252,7 +256,7 @@ export function vetMemory(item, { userText = '', gate = memoryGate(userText), so
 // "I'm building a chess engine in Rust, how do I store the board?" says something before it asks: the two are read apart.
 // Not after "if" or "when": that is part of the question.
 const ASKS_AFTER = /([^.!?\n]+?),\s+(?=(?:how|what|whats|which|where|why|when|who|can|could|should|would|is|are|do|does|did|any)\b[^.!?\n]*\?)/gi;
-const saidFirst = (text) => String(text || '').replace(ASKS_AFTER, (all, said) => (/^\s*(?:(?:and|but|so|ok|okay)\s+)?(?:if|when|whenever|once|after|before|suppose|supposing|imagine|say|assuming|unless|while|since|in case|let'?s say)\b/i.test(said) ? all : `${said}. `));
+export const saidFirst = (text) => String(text || '').replace(ASKS_AFTER, (all, said) => (/^\s*(?:(?:and|but|so|ok|okay)\s+)?(?:if|when|whenever|once|after|before|suppose|supposing|imagine|say|assuming|unless|while|since|in case|let'?s say)\b/i.test(said) ? all : `${said}. `));
 
 // The same care for something a model says it learned from several earlier chats (lib/learnmemory.js). texts: the user's
 // own words in each chat; item.chats: the numbers of the ones it comes from. It has to stand on what the user wrote there,
@@ -287,37 +291,7 @@ export function parseMemoryReply(out) {
 }
 
 // ------------------------------------------------------------------ prompts
-export const MEMORY_PROMPT = `You keep a small long-term memory about the user, like a good assistant's notes. Read the user's latest message and decide whether it states something that will still be true and useful in future, unrelated conversations.
-
-Save something only when the user:
-- explicitly asks you to remember it ("remember that…", "keep in mind…");
-- states a stable fact about themselves: their name or what to call them, job, skills, the tools, OS or languages they use, where they live, a project of their own they keep working on;
-- states a lasting preference or a standing rule for how you should answer or work ("always…", "never…", "from now on…", "I prefer…");
-- corrects you in a way that should apply next time too.
-
-Never save:
-- questions, searches or lookups, however detailed ("What is…", "Search latest X", "Find…", "How do I…"). Asking about a topic says nothing lasting about the user;
-- one-off tasks or requests ("write a Lua script", "fix this bug", "translate this");
-- what the user is looking for, asking about, reading or curious about right now;
-- greetings, small talk, the mood of the moment, details of the current conversation;
-- guesses about the user that they did not state;
-- passwords, keys, tokens or other secrets;
-- anything already known, unless it changed (then replace it).
-
-Write each memory as a short note without "The user", e.g. "Prefers TypeScript over JavaScript", "Name is Budi", "Uses Windows 11".
-
-Reply with ONLY a JSON array of at most 2 items. Each item: {"text": "...", "category": "preference" | "fact" | "project" | "rule" | "note", "evidence": "the user's exact words that state it"}. To change a known memory add "replaces": its number. If the user asks you to forget a known memory, add {"forget": its number}. Reply [] when nothing qualifies. That is the right answer for most messages.
-
-Examples:
-"Search latest Deltarune chapter information." -> []
-"What's the capital of Japan?" -> []
-"Write me a Lua script that prints hello" -> []
-"hey how's it going" -> []
-"Any news on the Tour de France? I'm a huge cycling fan btw" -> [{"text": "Big cycling fan", "category": "fact", "evidence": "I'm a huge cycling fan"}]
-"I'm a nurse, so keep medical explanations technical from now on" -> [{"text": "Nurse; wants technical medical explanations", "category": "fact", "evidence": "I'm a nurse, so keep medical explanations technical from now on"}]
-"Remember that my name is Marisol" -> [{"text": "Name is Marisol", "category": "fact", "evidence": "my name is Marisol"}]
-Known "1. Uses Ubuntu 22.04", user writes "I upgraded to Ubuntu 24.04 last week" -> [{"text": "Uses Ubuntu 24.04", "category": "fact", "evidence": "I upgraded to Ubuntu 24.04", "replaces": 1}]`;
-
+// (the one after a message is UPDATE_PROMPT in public/memorysummary.js)
 // For several earlier chats at once (lib/learnmemory.js).
 export const LEARN_PROMPT = `You keep a small long-term memory about one user. You get parts of several of their earlier chats: only what the user wrote, each chat with its number and title. Find what will still be true and useful in future, unrelated chats.
 
@@ -332,7 +306,7 @@ Write each one as a short note without "The user", in the words the user used, e
 
 Reply with ONLY a JSON array of at most 5 items: {"text": "...", "category": "preference" | "fact" | "project" | "rule" | "topic", "chats": [the numbers of the chats it comes from]}. To change a known memory add "replaces": its number. Reply [] when nothing qualifies.`;
 
-export const REMEMBER_TOOL_DESCRIPTION = 'Save one lasting fact about the user to long-term memory so future chats know it. Use it when the user asks you to remember something, or clearly states a stable fact about themselves (name, job, the tools, OS or languages they use), a lasting preference, a standing rule for how you should work ("always", "never", "from now on"), or corrects you in a way that should apply next time. Do NOT use it for questions the user asked, things they searched for or are looking up, one-off tasks, details that only matter in this chat, guesses about them, or secrets. If you are not sure it is worth keeping, don\'t save it (you can ask "Want me to remember that?"). What the user asks you to remember goes into Saved Info in their own words (scope saved); what is only about this project goes into its notes (project_memory).';
+export const REMEMBER_TOOL_DESCRIPTION = 'Save one lasting fact about the user to long-term memory so future chats know it. Use it when the user asks you to remember something, or clearly states a stable fact about themselves (name, job, the tools, OS or languages they use), a lasting preference, a standing rule for how you should work ("always", "never", "from now on"), or corrects you in a way that should apply next time. Do NOT use it for questions the user asked, things they searched for or are looking up, one-off tasks, details that only matter in this chat, guesses about them, or secrets. If you are not sure it is worth keeping, don\'t save it (you can ask "Want me to remember that?"). What the user asks you to remember goes into the Memory Summary in their own words (scope saved); what is only about this project goes into its notes (project_memory).';
 
 // ------------------------------------------------------------------ structured topics & BM25 retrieval (Step 24)
 export const MEM_TOPICS = ['user', 'preferences', 'debugging-lessons'];
@@ -407,8 +381,9 @@ export function isCoreMemory(m) {
   return false;
 }
 
-// A small model on this PC gets this many characters of the ones that are always included (as much as of Saved Info).
-export const CORE_CHARS_LEAN = 3000;
+// A small model on this PC gets this many characters of the ones that are always included, any other model this many. The
+// rest still comes along when it has to do with the message.
+export const CORE_CHARS_LEAN = 3000; export const CORE_CHARS = 8000;
 // Zero-dependency Okapi BM25 memory retrieval with an always-included core.
 export function rankMemoriesBM25(memories, query = '', {
   topK = 6,
@@ -534,5 +509,5 @@ export function formatMemoriesPrompt(items, { omitted = 0 } = {}) {
     return `- [${topic}] ${x.text}${x.project ? ' (this project)' : ''}`;
   });
   const tail = omitted > 0 ? `\n(${omitted} more stored; use memory_list/memory_read if needed.)` : '';
-  return `What you remember about the user (use when relevant; do not recite; newer user statements win):\n${lines.join('\n')}${tail}`;
+  return `Small things you know about the user from earlier chats (their taste, people, habits; use when relevant, do not recite; newer user statements win):\n${lines.join('\n')}${tail}`;
 }

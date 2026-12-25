@@ -5955,3 +5955,95 @@
 6084	Afficher le Journal des Plantages
 6085	Ce qui a fait planter Comedy Harness : quand, sur quel système et à quel endroit du code. Le journal reste sur ce PC.
 6086	Comedy Harness n’a pas planté jusqu’ici, il n’y a donc pas encore de journal des plantages.
+6087	Touche Personnelle
+6088	Touche Personnelle…
+6089	Comment l’IA vous écrit, et qui vous êtes pour elle. Cela fait partie des instructions propres à chaque modèle, dans chaque discussion, même après le compactage d’une longue discussion.
+6090	Désactivé, tout reste ici et aucune discussion ne le reçoit.
+6091	Style et Ton de Base
+6092	Le ton des réponses
+6093	Clair et amical, avec un peu d’humour
+6094	Professionnel
+6095	Soigné et précis
+6096	Amical
+6097	Chaleureux et bavard
+6098	Franc
+6099	Honnête et encourageant
+6100	Décalé
+6101	Joueur et plein d’idées
+6102	Efficace
+6103	Court et direct
+6104	Cynique
+6105	Sec et sarcastique
+6106	Chaleur
+6107	À quel point les réponses sont amicales
+6108	Plus gentil et plus personnel
+6109	Factuel
+6110	Enthousiasme
+6111	L’énergie des réponses
+6112	Plus vif et plus emballé
+6113	Calme et posé
+6114	Emoji
+6115	La fréquence des emoji dans les réponses
+6116	Quelques-uns dans chaque réponse
+6117	Aucun, sauf si vous en demandez
+6118	Titres et Listes
+6119	La fréquence des titres et des listes dans les réponses
+6120	Titres, listes et tableaux
+6121	Des paragraphes plutôt que des listes
+6122	Réponses Visuelles
+6123	Images, schémas et éléments cliquables dans une réponse
+6124	Du texte seulement, sauf si vous demandez plus
+6125	Simple
+6126	Moins
+6127	Ajouter Votre Propre Ton…
+6128	Comment Il Sonne (facultatif)
+6129	p. ex. Brusque, Narcissique
+6130	p. ex. Dit les choses sans détour ni pincettes, et ne s’excuse jamais. Vide : le nom seul décide.
+6131	Enregistrer le Ton
+6132	Modifier le Ton
+6133	Supprimer le Ton
+6134	Donnez un nom au ton.
+6135	Il y a déjà un ton de ce nom.
+6136	Réinitialiser Touche Personnelle ?
+6137	Le ton, ses paramètres, vos instructions personnalisées et ce que vous avez écrit sur vous sont vidés. Vos propres tons restent.
+6138	Réinitialiser
+6139	Réinitialiser…
+6140	Surnom
+6141	Comment l’IA doit-elle vous appeler ?
+6142	Pronoms
+6143	they/them, sauf si vous en écrivez d’autres ici
+6144	Profession
+6145	Que faites-vous ?
+6146	En Savoir Plus sur Vous
+6147	Ce que vous aimez, ce qui compte pour vous, ce qu’il faut garder en tête
+6148	Désormais, l’IA vous appelle : {0}
+6149	Comment l’IA vous écrit et vous appelle
+6150	Résumé de la Mémoire
+6151	Résumé de la Mémoire ({0})
+6152	Qui vous êtes, sur une page. Chaque message qui dit quelque chose de durable sur vous le tient à jour. Ce que vous écrivez ici reste mot pour mot.
+6153	Les petites choses que vous mentionnez : goûts, personnes, habitudes, dates. Ce qui revient souvent passe dans le Résumé de la Mémoire. Elles restent quand leurs discussions sont supprimées, sauf si vous désactivez Toujours Inclure.
+6154	Travail et Projets
+6155	Ce Que Vous Aimez
+6156	Comment Vous Aimez les Réponses
+6157	Ce Qui Se Passe en Ce Moment
+6158	Avec Vos Propres Mots
+6159	Goûts
+6160	Personnes
+6161	Habitudes
+6162	Dates
+6163	Faits
+6164	Rien ici pour l’instant. Cela se remplit au fil des discussions, quand l’apprentissage est activé, et vous pouvez écrire vos propres lignes.
+6165	L’Écrire à Partir de Mes Discussions
+6166	1 ligne écrite sur vous
+6167	{0} lignes écrites sur vous
+6168	Dites-lui quoi ajouter, changer ou oublier
+6169	Rien à changer dans ce que vous avez écrit. Ajouter… le garde mot pour mot.
+6170	Demander des Nouvelles
+6171	Quand vous commencez une discussion par un bonjour, l’IA peut demander des nouvelles d’une chose en cours, une fois pour chacune.
+6172	Le Résumé de la Mémoire est plein : ses entrées contiennent ensemble {0} caractères.
+6173	Enregistrer le Résumé de la Mémoire et Tiré des Discussions dans un seul fichier.
+6174	Tout ce qui est dans le Résumé de la Mémoire ({0}) sera supprimé, ainsi que son historique. C’est irréversible.
+6175	Ajouté au Résumé de la Mémoire : {0}
+6176	Déjà dans le Résumé de la Mémoire : {0}
+6177	Ce qui est gardé d’une discussion à l’autre : /memory [summary|chats|project|history], ou /memory add <text>
+6178	tone, nickname, pronouns, instructions… et quoi mettre

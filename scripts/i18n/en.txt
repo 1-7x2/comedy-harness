@@ -5968,3 +5968,95 @@
 6084	Show Crash Log
 6085	What stopped Comedy Harness: when, on which system and where in the code. It stays on this PC.
 6086	Comedy Harness hasn’t crashed so far, so there is no crash log yet.
+6087	Personalization
+6088	Personalization…
+6089	How the AI writes to you, and who you are to it. It is part of every model’s own instructions, in every chat, also after a long chat was compacted.
+6090	Turned off, it all stays here and no chat gets it.
+6091	Base Style and Tone
+6092	How replies sound
+6093	Clear and friendly, with a little humor
+6094	Professional
+6095	Polished and exact
+6096	Friendly
+6097	Warm and talkative
+6098	Candid
+6099	Honest and encouraging
+6100	Quirky
+6101	Playful and full of ideas
+6102	Efficient
+6103	Short and to the point
+6104	Cynical
+6105	Dry and sarcastic
+6106	Warmth
+6107	How friendly replies sound
+6108	Kinder and more personal
+6109	Matter-of-fact
+6110	Enthusiasm
+6111	How much energy replies have
+6112	Livelier and more excited
+6113	Calm and even
+6114	Emoji
+6115	How often replies use emoji
+6116	A few in every reply
+6117	None, unless you ask for them
+6118	Headings and Lists
+6119	How often replies use headings and lists
+6120	Headings, lists and tables
+6121	Paragraphs instead of lists
+6122	Visual Answers
+6123	Pictures, diagrams and things to click inside a reply
+6124	Text only, unless you ask for more
+6125	Simple
+6126	Less
+6127	Add Your Own Tone…
+6128	How It Sounds (optional)
+6129	e.g. Blunt, Narcissistic
+6130	e.g. Says it straight, no sugar coating, and never says sorry. Empty: the name alone decides.
+6131	Save Tone
+6132	Edit Tone
+6133	Delete Tone
+6134	Give the tone a name.
+6135	There is a tone with that name already.
+6136	Reset Personalization?
+6137	The tone, its settings, your custom instructions and what you wrote about yourself go back to empty. Tones of your own stay.
+6138	Reset
+6139	Reset…
+6140	Nickname
+6141	What should the AI call you?
+6142	Pronouns
+6143	they/them, unless you write others here
+6144	Occupation
+6145	What do you do?
+6146	More About You
+6147	What you like, what matters to you, what to keep in mind
+6148	From now on the AI calls you: {0}
+6149	How the AI writes to you and what it calls you
+6150	Memory Summary
+6151	Memory Summary ({0})
+6152	Who you are, on one page. Every message that says something lasting about you keeps it up to date. What you write here yourself stays word for word.
+6153	The small things you mention: tastes, people, habits, dates. What keeps coming up moves to the Memory Summary. They stay when their chats are deleted, unless you turn off Always Include.
+6154	Work and Projects
+6155	What You’re Into
+6156	How You Like Answers
+6157	Right Now
+6158	In Your Own Words
+6159	Tastes
+6160	People
+6161	Habits
+6162	Dates
+6163	Facts
+6164	Nothing here yet. It fills up as you chat, while learning is on, and you can write your own lines.
+6165	Write It from My Chats
+6166	Wrote 1 line about you
+6167	Wrote {0} lines about you
+6168	Tell it what to add, change or forget
+6169	Nothing to change in what you wrote. Add… keeps it word for word.
+6170	Ask How Things Went
+6171	When you begin a new chat with a hello, the AI may ask about something that was going on, once for each thing.
+6172	The Memory Summary is full: together its entries hold {0} characters.
+6173	Save the Memory Summary and From Chats to one file.
+6174	Everything in the Memory Summary ({0}) will be deleted, and its history too. This can’t be undone.
+6175	Added to Memory Summary: {0}
+6176	In Memory Summary already: {0}
+6177	What is kept from one chat to the next: /memory [summary|chats|project|history], or /memory add <text>
+6178	tone, nickname, pronouns, instructions… and what to set

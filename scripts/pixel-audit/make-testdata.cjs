@@ -69,7 +69,8 @@ try {
   ] };
   // Made-up memories of every kind (never the user's own), so each tab of the Memory window has rows and a page.
   Object.assign(st, { memoryKinds: 1, memSaved: true, memChats: true, memProject: true, autoMemory: true,
-    savedInfo: [{ id: 'sa', text: 'Short answers, please.', created: now - 864e5 }, { id: 'sb', text: 'When you write code for me:\n- plain JavaScript\n- tests next to the file', created: now - 9 * 864e5 }],
+    personalization: { style: 'ta', tones: [{ id: 'ta', name: 'Blunt', text: 'Says it straight, no sugar coating.' }], emoji: 'less', nickname: 'Sam' }, instructions: 'Answer briefly.',
+    savedInfo: [{ id: 'sc', text: 'Lives in Utrecht', by: 'auto', section: 'you', created: now - 9 * 864e5, seen: 3 }, { id: 'sd', text: 'Writes a schoolbook about plants that grow on walls, together with a friend who draws all of its pictures by hand', by: 'auto', section: 'work', created: now - 5 * 864e5 }, { id: 'se', text: `Talk about moss on ${new Date(now + 5 * 864e5).toISOString().slice(0, 10)}`, by: 'auto', section: 'now', created: now - 864e5 }, { id: 'sa', text: 'Short answers, please.', created: now - 864e5 }, { id: 'sb', text: 'When you write code for me:\n- plain JavaScript\n- tests next to the file', created: now - 9 * 864e5 }],
     memories: [{ id: 'ma', text: 'Teaches biology at a school in Utrecht', category: 'fact', source: 'auto', created: now - 2 * 864e5, chats: ['tplan-0001'] }, { id: 'mb', text: 'Prefers one example instead of three', category: 'preference', source: 'auto', core: true, created: now - 3 * 864e5 }] });
   fs.writeFileSync(path.join(out, 'settings.json'), JSON.stringify(st, null, 2));
 } catch (e) { console.log('settings not copied', e.message); }

@@ -52,6 +52,8 @@ import { searchRule } from '/searchengines.js';
 import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
 import { fromTree, toTree } from '/sessiontree.js';
 import { REMEMBER_TOOL_DESCRIPTION } from '/memory.js';
+import { hasPersonal, keepToStyle, nicknameOf, personalizationNote, personalizationPrompt, whoRule, promptStyle } from '/personalization.js';
+import { createPersonalizationWindow } from '/personalizationwindow.js';
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
@@ -2594,7 +2596,7 @@ function emptyState() {
   const m = activeModel();
   const seed = state.current?.id || '';
   const noModels = !allModels().length;
-  const who = state.settings.userName?.trim() ? `, ${state.settings.userName.trim()}` : '';
+  const who = nicknameOf(state.settings) ? `, ${nicknameOf(state.settings)}` : '';
   const heading = `Good to see you${who}. What’s next?`;
   const chipIsLocal = !!m && isLocalModel(m);
   const chipIsVirtual = !!m && isVirtualModel(m);
@@ -3926,7 +3928,7 @@ function toolCatalog(s, model, skip, light, notes) {
   // always does: a sum inside a story ("a $40 shirt at 25% off") is not worked out beforehand, and it was searched on the web.
   if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || n === 'calculate' || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (chessLive(s)?.chess.phase === 'play') names = names.filter((n) => n !== 'start_chess'); // one game at a time
-  if (!canSaveAny()) names = names.filter((n) => n !== 'remember'); // (Saved Info and From Chats both turned off)
+  if (!canSaveAny()) names = names.filter((n) => n !== 'remember'); // (Memory Summary and From Chats both turned off)
   const kept = light ? memoryNames(s, { light }) : []; if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || kept.includes(n) || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   if (!screenVisible()) names = names.filter((n) => n !== 'screen_capture'); // (no screen to see from here: Linux with no display, another OS)
@@ -4298,16 +4300,18 @@ const NOTE_STYLE = [
   '- Also drawn, for when the text needs it or the user asks how it looks: ~~struck out~~, <u>underlined</u>, <small>small</small> or <big>big</big> text, a small side note on its own line ("-# like this"), H<sub>2</sub>O and x<sup>2</sup>, <kbd>Ctrl</kbd>, <span style="color:green">coloured</span> text, <p align="center">centred</p>, - [ ] task lists, footnotes ("[^1]" in the text and "[^1]: the source" at the end), "Term" with ": its meaning" on the next line, ||a spoiler|| shown on a click, <details><summary>Title</summary> for long extras, and [a link](#heading) to a heading of your reply.',
 ].join('\n');
 // (interactive replies are for the chat a person reads: a helper's report to its lead stays text)
-const uiRule = (s, lean) => (s.subagent || s.automation ? [] : [lean ? UI_RULE_LEAN : UI_RULE]);
+const uiRule = (s, lean) => (s.subagent || s.automation || promptStyle(state.settings).plain ? [] : [lean ? UI_RULE_LEAN : UI_RULE]);
 const NOTE_STYLE_LEAN = '- What you write in the chat (not in files) reads like clear notes in Markdown: a quick question gets a short plain answer; an explanation gets ## headings, bullets with **bold lead-ins**, *italics*, <small>small text</small>, numbered steps, a table to compare, LaTeX for formulas ($...$, $$...$$, the whole expression), a fenced text block for ASCII art or arrow diagrams, a mermaid block for a flowchart.';
-const CRAFT = `How to answer well:
+// Headings and Lists: Less, in Personalization. The rest of the prompt can't ask for headings then.
+const NOTE_STYLE_PLAIN = '- Write in plain paragraphs, sized to the question: a quick question gets a sentence or two. No headings and no bullet points, except when the user asks for a list or needs steps in order. Formulas in LaTeX ($...$, $$...$$), code in a fenced block with its language.';
+// What it asks for follows what the user chose in Personalization (public/personalization.js promptStyle).
+const craft = (w = promptStyle(state.settings)) => `How to answer well:
 - Work out what the user actually wants, including the tone they wrote in. If a request is ambiguous in a way that matters, ask one short question; otherwise make a sensible assumption and say what it was.
 - For anything tricky (math, logic, code, multi-step questions), reason it through step by step before answering, and double-check numbers, names, dates and code.
 - Lead with the answer, then the useful detail.
-${NOTE_STYLE}
+${w.paragraphs ? NOTE_STYLE_PLAIN : NOTE_STYLE}
 - Code you write should run as-is: complete, idiomatic, with the imports it needs and error handling where it matters.
-- Be honest about what you don't know. Never invent facts, quotes, links, APIs or sources.
-- Don't use emoji in your replies.`;
+- Be honest about what you don't know. Never invent facts, quotes, links, APIs or sources.${w.emoji ? '' : "\n- Don't use emoji in your replies."}`;
 
 // Results of the built-in tools the harness ran for the latest message (dice, calculator, files it built...).
 function turnStudio(s) {
@@ -4365,7 +4369,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (previewOf(s) && has('web_fetch', 'web_interact')) lines.push(previewRule(previewOf(s), true));
   if (has('edit_file', 'write_file')) lines.push(OPTIMIZE_RULE_LEAN, BUGFIX_RULE_LEAN);
   else if (has('submit_plan')) lines.push(`- ${BUGFIX_RULE_PLAN}`);
-  lines.push(NOTE_STYLE_LEAN, ...uiRule(s, true));
+  lines.push(promptStyle(state.settings).paragraphs ? NOTE_STYLE_PLAIN : NOTE_STYLE_LEAN, ...uiRule(s, true));
   lines.push('- Reply in the language the user writes in. Never make things up; say plainly when you do not know.');
   if (weakFor(s, model)) lines.push(brainRule({ lean: true }));
   if (!has('submit_plan')) lines.push(REPORT_RULE_LEAN);
@@ -4503,7 +4507,7 @@ async function loadGuideNow(s, run, name, named) {
 const guideLine = (more) => `- Step-by-step guides load with find_guide when a job needs one: ${more.guides.join(', ')}.${more.hints.length ? ` This task calls for ${more.hints.map((h) => `"${h}"`).join(' and ')}: load ${more.hints.length > 1 ? 'them' : 'it'} with find_guide before you start.` : ''}`;
 function systemPrompt(s, model, tools, instr, later = []) {
   const win = state.info.platform === 'win32';
-  const p = [];
+  const p = []; const w = promptStyle(state.settings);
   const hasWebTool = tools.some((t) => t.function.name === 'web_search');
   const proj = projectForWs(s.workspace);
   const agentTools = tools.some((t) => !WEB_TOOLS.includes(t.function.name) && !['search_chats', 'read_chat', 'read_chat_notes'].includes(t.function.name) && !MEMORY_TOOLS.has(t.function.name));
@@ -4514,13 +4518,13 @@ function systemPrompt(s, model, tools, instr, later = []) {
   const guides = tools.some((t) => t.function.name === 'find_guide') ? (instr?.guides || []).map((g) => g.name) : [];
   const more = { later, guides, hints: guideHints(s, asked, guides, uiTurn) };
   if (s.mode === 'chat' || !agentTools) {
-    p.push(`You are Comedy Harness, a sharp, friendly and witty assistant. Accuracy and clarity come first; a light touch of humor is welcome when it fits, never at the cost of being right.\n\n${CRAFT}`);
+    p.push(`${w.ownVoice ? 'You are Comedy Harness, a sharp, friendly and witty assistant. Accuracy and clarity come first; a light touch of humor is welcome when it fits, never at the cost of being right.' : 'You are Comedy Harness, a sharp assistant. Accuracy and clarity come first. How you sound is under PERSONALIZATION below.'}\n\n${craft(w)}`);
     if (s.mode !== 'chat' && !hasCap(model, 'tools')) p.push('(Tools are unavailable with this model, so answer from your own knowledge.)');
   } else if (lean) {
     p.push(leanAgentPrompt(s, model, tools, win, proj, more), ...modeNotes(s));
   } else {
     const has = (n) => tools.some((t) => t.function.name === n);
-    p.push(`You are Comedy Harness, an AI agent working on the user's computer through tools. Be genuinely useful and precise; a light sprinkle of humor in your messages is welcome, never in code or at the expense of clarity.
+    p.push(`You are Comedy Harness, an AI agent working on the user's computer through tools. Be genuinely useful and precise; ${w.ownVoice ? 'a light sprinkle of humor in your messages is welcome, never in code or at the expense of clarity.' : 'how you sound in your messages is under PERSONALIZATION below, never in code.'}
 
 Environment: ${envLine(win)}. ${folderLine(s, proj)}${outputNote(s)} Checkout mode: ${s.checkoutMode || 'local'}.
 
@@ -4533,7 +4537,7 @@ ${LIVE_CHECK_RULE}${previewOf(s) ? `\n${previewRule(previewOf(s))}` : ''}
 ${PROOF_RULE}
 - If you need a decision only the user can make, use ask_user. Otherwise keep going until the job is done.
 
-${CRAFT}`);
+${craft(w)}`);
     p.push(...modeNotes(s));
     // Fixing the bugs it comes across, and the report at the end (public/report.js). Plan mode plans the fixes instead.
     if (has('edit_file') || has('write_file')) p.push(OPTIMIZE_RULE, BUGFIX_RULE, REPORT_RULE);
@@ -4541,7 +4545,7 @@ ${CRAFT}`);
   }
   if (s.mode === 'chat' || !agentTools) p.push(BUGFIX_RULE_CHAT);
   if (!lean) p.push(...uiRule(s, isLocalModel(model))); // (a local model gets the short version, whatever the mode)
-  if (!lean && tools.some((t) => t.function.name === FIND_IMAGES_TOOL)) p.push(PICTURES_RULE);
+  if (!lean && !w.plain && tools.some((t) => t.function.name === FIND_IMAGES_TOOL)) p.push(PICTURES_RULE);
   if (hasWebTool && !lean) p.push(LOOKUP_RULE); // the lean prompt has its own line
   if (!lean && tools.some((t) => t.function.name === 'calculate')) p.push(model?.provider === 'ollama' ? CALC_RULE_LEAN.slice(2) : CALC_RULE);
   if (!lean && weakFor(s, model)) p.push(brainRule()); // Big Brain's thinking aid for small models and low thinking levels
@@ -4601,20 +4605,22 @@ ${CRAFT}`);
   if (turnRecallLatest(s)) p.push('The user\'s latest earlier chats are attached to their latest message, newest first: [1] is their previous conversation. You can see them, so answer from them: say what [1] was about first (its title and what they asked), then the others if useful. Do not say you cannot see or find earlier chats. Never make up what was said.');
   else if (turnRecall(s)) p.push('Parts of the user\'s earlier chats are attached to their latest message. Answer what they are asking about from those parts. If the parts do not cover it, say you could not find it in earlier chats. Never make up what was said before.');
   else if (tools.some((t) => t.function.name === 'search_chats')) p.push(RECALL_RULE);
-  p.push(...memoryPrompt(s, { lean, small: isLocalModel(model), tools })); // Saved Info, From Chats and Project Memory, each under its own name (public/memoryturn.js)
+  p.push(...memoryPrompt(s, { lean, small: isLocalModel(model), tools })); // Memory Summary, From Chats and Project Memory, each under its own name (public/memoryturn.js)
   if (!s.subagent && vaultBriefs.get(s.id)) p.push(vaultBriefs.get(s.id)); // the project's notes in Obsidian (loadProjectBrief)
   if (agentTools && !s.noFolder && projectDocs.get(s.id)) p.push(projectDocs.get(s.id)); // the folder's Markdown files (loadProjectDocs)
   // The project's own rules (COMEDY.md / AGENTS.md, project and custom rules). Skills are not listed here: the guide
   // line above names them, and a sub-folder's own AGENTS.md arrives with the first tool result inside that folder.
   const instrText = instr?.content;
   if (instrText) p.push(`Project & Customizations instructions (${instr.name}):\n${instrText}`);
-  if (state.settings.instructions?.trim()) p.push(`The user's custom instructions:\n${state.settings.instructions.trim()}`);
   if (OUTPUT_STYLES[state.settings.outputStyle]) p.push(OUTPUT_STYLES[state.settings.outputStyle]); // Settings → General → Output Style (the CLI's /style)
   if (s.summary) p.push(`Summary of the earlier part of this conversation (older messages were compacted):\n${s.summary}`);
   // Kept word for word at the compactions: the user's own words, the rules handed over in tool results, the chat's
   // notes (public/chatnotes.js). Only a compaction changes them, so the prompt stays the same between compactions.
   const kept = compactExtras({ asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null });
   if (kept) p.push(kept);
+  // How the user wants to be written to and spoken of, last of all: nearest to the chat, and over what stands above. Built
+  // again for every request, so a compaction can't take it away (personalizationNote says it once more in buildMessages).
+  p.push(personalizationPrompt(state.settings));
   // ReAct (public/react.js): a model without native tool calling gets the JSON decision protocol for its everyday
   // set; a tool-calling model with no thinking mode turned on gets one line to think out loud before each call.
   if (!hasCap(model, 'tools') && ['agent', 'goal', 'boost'].includes(s.mode) && tools.length) p.push(reactSystem(tools));
@@ -4937,6 +4943,7 @@ function buildMessages(s, model, sys) {
       const said = idx === lastUser ? stripToneTags(userWords(m)) : '';
       const talk = s.mode === 'chat' || (said.length <= 240 && !(m.attachments || []).length && !HEAVY_TURN.test(said) && !HEAVY_TURN.test(intentText(said)));
       if (idx === lastUser && (s.subagent || s.automation || needsDate(said, { chat: talk }))) text += `\n\n${dateNote()}`;
+      if (idx === lastUser && checkIn(s)) text += `\n\n${checkIn(s)}`; // (a friend asks how it went: public/memorysummary.js)
       if (idx === lastUser && lookupRedo.has(s.id)) text += `\n\n${lookupNote(lookupRedo.get(s.id))}`;
       if (idx === lastUser && jokeRedo.has(s.id)) text += `\n\n${redoNote(jokeRedo.get(s.id))}`;
       if (pages && idx === lastUser) text += `\n\n${pagesNote(pages)}`;
@@ -5035,6 +5042,8 @@ function buildMessages(s, model, sys) {
   // the same for the provider's cache.
   const others = !s.subagent && !isNoProject(s) ? othersNote(othersRunning.get(s.id)) : '';
   if (others) out[out.length - 1] = withNote(out.at(-1), others);
+  const personal = s.subagent ? '' : personalizationNote(state.settings); // (a helper writes to its lead)
+  if (personal) out[out.length - 1] = withNote(out.at(-1), personal);
   return out;
 }
 // A message with a note added at its end (text, or a list of parts).
@@ -5673,7 +5682,7 @@ async function runTurn(s, opts = {}) {
       leave: (reply) => { dropEmpty(s, reply); if (current === reply) current = null; },
       repair: (reply, tools, later) => { if (reply.toolCalls.length) reply.toolCalls = reply.toolCalls.map((tc) => repairToolCall(tc, tools.map((x) => x.function), later.map((x) => x.function))); },
       activate: (names) => activateTools(s, names),
-      fixNames: (text) => fixNames(text, nameSources(s)),
+      fixNames: (text) => keepToStyle(fixNames(text, nameSources(s)), state.settings, { asked: userWords(lastUserMsg(s) || {}) }),
       evidence: () => turnEvidence(s),
       redo: (kind, v) => (kind === 'facts' ? factRedo : jokeRedo).set(s.id, v),
       recallLatest: () => turnRecallLatest(s),
@@ -6897,6 +6906,7 @@ async function contextReport(s) {
   const parts = {
     rules: sys.includes(instr?.content || '\u0000') ? tok(instr.content) : 0,
     custom: state.settings.instructions?.trim() && sys.includes(state.settings.instructions.trim()) ? tok(state.settings.instructions) : 0,
+    personal: hasPersonal(state.settings) ? Math.max(0, tok(personalizationPrompt(state.settings)) - tok(state.settings.instructions?.trim())) : 0,
     saved: inSys(savedText), memories: inSys(memBlock), notes: notesCount ? inSys(notesText) : 0, // (an empty notebook's one paragraph counts as instructions)
     summary: s.summary && sys.includes(s.summary) ? tok(s.summary) : 0,
     kept: (() => { const k = compactExtras({ asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null }); return k && sys.includes(k) ? tok(k) : 0; })(), // public/chatnotes.js
@@ -6921,8 +6931,8 @@ async function contextReport(s) {
   const fmt = (n) => num(Math.round(n));
   const pct = (n) => `${num(Math.round((n / Math.max(1, limit)) * 1000) / 10)}%`;
   const rows = [
-    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom],
-    [T('Saved Info ({0})', savedCount), parts.saved], [T('Memories ({0})', memPick.items.length), parts.memories], [T('Project Memory ({0})', notesCount), parts.notes],
+    [T('Base Instructions'), base], [T('Project Rules and Instructions'), parts.rules], [T('Your Custom Instructions'), parts.custom], [T('Personalization'), parts.personal],
+    [T('Memory Summary ({0})', savedCount), parts.saved], [T('Memories ({0})', memPick.items.length), parts.memories], [T('Project Memory ({0})', notesCount), parts.notes],
     [T('Summary of Compacted Messages'), parts.summary], [T('Kept Word for Word at Compaction'), parts.kept], [T('Tools Ready ({0})', tools.length), toolsTok], [T('Tools to Load When Needed ({0})', later.length), parts.catalog],
     [T('Your Messages ({0})', count.user), sum.user], [T('AI Replies ({0})', count.assistant), sum.assistant], [T('Tool Results ({0})', count.tool), sum.tool], [T('Pictures ({0})', count.images), sum.images],
     [T('Room Kept for the Reply'), room],
@@ -7564,10 +7574,11 @@ async function runSlash(text) {
       openBtw(s, arg); return true;
     case '/fast': toggleFast(s); return true;
     case '/tools': openTools(arg); return true;
+    case '/personalization': openPersonalization(); return true;
     case '/memory': {
-      const text = /^add\s+([\s\S]+)$/i.exec(arg)?.[1]; if (!text) { await openMemory({ tab: ['saved', 'chats', 'project', 'history'].find((x) => x === arg.toLowerCase()) }); return true; }
+      const text = /^add\s+([\s\S]+)$/i.exec(arg)?.[1]; if (!text) { await openMemory({ tab: { summary: 'saved' }[arg.toLowerCase()] || ['saved', 'chats', 'project', 'history'].find((x) => x === arg.toLowerCase()) }); return true; }
       const r = await api('/api/memory/saved', { method: 'POST', body: JSON.stringify({ action: 'add', text }) });
-      if (r.ok) toast(T('Added to Saved Info: {0}', r.entry.text.replace(/\s+/g, ' ').slice(0, 80))); else toast(T('That didn’t work: {0}', r.error), true);
+      if (r.ok) toast(T('Added to Memory Summary: {0}', r.entry.text.replace(/\s+/g, ' ').slice(0, 80))); else toast(T('That didn’t work: {0}', r.error), true);
       return true;
     }
     case '/recap': openBtw(s, T(RECAP_QUESTION)); return true;
@@ -8561,8 +8572,8 @@ function formDialog(title, fields, okText = 'Save') {
 
 // Settings each tab's "Reset to Defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
-  // everything the General page saves but your name (checked by scripts/checks/roadmap-part1.test.mjs)
-  general: ['defaultWorkspace', 'instructions', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches', 'midJobSend', 'videoFrames', 'oldPicsOnRequest', 'forkWake', 'ideAutoConnect', 'outputStyle', 'fastModel', 'fallbackModels', 'persistentTerminals'],
+  // everything the General page saves (checked by scripts/checks/roadmap-part1.test.mjs)
+  general: ['defaultWorkspace', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches', 'midJobSend', 'videoFrames', 'oldPicsOnRequest', 'forkWake', 'ideAutoConnect', 'outputStyle', 'fastModel', 'fallbackModels', 'persistentTerminals'],
   models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & Keys form
@@ -8797,13 +8808,10 @@ function openSettings(tab = 'general', find = null) {
     general: `
       <div class="field"><label>Language</label><button class="btn lang-current" id="s-lang" type="button">${ic('globe')}<span class="notranslate">${esc(langInfo(uiLang()).native)}</span>${ic('chev', 'sm')}</button>
         <div class="help">Menus, buttons and messages. Every AI replies in the language you write to it in, and in this one when it can’t tell.</div></div>
-      <div class="field"><label>Your Name (for greeting)</label><input type="text" id="s-user" value="${esc(st.userName || '')}" placeholder="e.g. badak"></div>
       <div class="field"><label>Default Working Folder for New Chats</label><div style="display:flex;gap:8px"><input type="text" id="s-ws" value="${esc(st.defaultWorkspace || '')}" placeholder="None: new chats start in No Project"><button class="btn" data-browse="#s-ws">Browse…</button></div>
         <div class="help">Leave it empty (or your home folder) and new chats start in No Project. A project’s own + starts a chat in that project.</div></div>
       ${state.info.outputDir ? `<div class="field"><label>${esc(T('Comedy Harness Folder'))}</label><div class="wf-line"><code class="notranslate" title="${esc(state.info.outputDir)}">${esc(state.info.outputDir)}</code><button type="button" class="btn small" id="s-workfolder-open">${esc(T('Open'))}</button></div>
         <div class="help">${esc(T('Files a chat in No Project makes go here, sorted into Images, Documents, Videos, Sounds, 3D and Projects. Drafts stay in each chat’s scratchpad until you keep them.'))}</div></div>` : ''}
-      <div class="field"><label>Custom Instructions</label><textarea id="s-instr" placeholder="${esc(T('e.g. Answer briefly. I use {0} and VS Code. Puns are mandatory.', osWords(state.info.platform).name))}">${esc(st.instructions || '')}</textarea>
-        <div class="help">Added to every chat. <code>AGENTS.md</code>, <code>COMEDY.md</code>, the project’s rules and your customizations are loaded automatically.</div></div>
       <label class="check"><input type="checkbox" id="s-web" ${st.webSearch !== false ? 'checked' : ''}> <span>Let the AI search &amp; browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).</span></label>
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
       <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Gray text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
@@ -8828,7 +8836,7 @@ function openSettings(tab = 'general', find = null) {
         <div class="field"><label>Fast Model (for /fast)</label>${modelSelect('s-fast', pickModels(), st.fastModel || '', pickOpts(T('None: thinking off instead')))}</div></div>
       <div class="field"><label>Fallback Models</label>${modelList('s-fallback', st.fallbackModels)}</div>
       <div class="help">${esc(T('How every AI writes its answers: Concise keeps them short; Explanatory explains its choices as it works; Learning leaves small parts for you to write, marked TODO(user). /fast switches to the fast model (or turns thinking off when there is none) and back. Fallback models take over, in order, when the chat’s model fails before it answers.'))}</div>
-      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-keys">Keyboard Shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent Messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code Intelligence…</button><button class="btn small" id="s-ubrowser">Your Browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & Traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a Support Bundle</button><button class="btn small" id="s-crash" title="What stopped Comedy Harness: when, on which system and where in the code. It stays on this PC.">Show Crash Log</button><button class="btn small" id="s-setup">${esc(T('Setup Guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
+      <div class="aux-actions" style="margin:6px 0 10px"><button class="btn small" id="s-personal">Personalization…</button><button class="btn small" id="s-keys">Keyboard Shortcuts…</button><button class="btn small" id="s-notices">${esc(T('Recent Messages…'))}</button>${window.comedyDesktop?.applyDesktop ? '<button class="btn small" id="s-desktop">Desktop…</button>' : ''}<button class="btn small" id="s-lsp">Code Intelligence…</button><button class="btn small" id="s-ubrowser">Your Browser…</button><button class="btn small" id="s-storage">${esc(T('Storage & Traces…'))}</button><button class="btn small" id="s-webhooks">${esc(T('Webhooks…'))}</button><button class="btn small" id="s-support" title="A zip with versions, settings without personal parts and the error logs, to share if you want help. Nothing is sent.">Save a Support Bundle</button><button class="btn small" id="s-crash" title="What stopped Comedy Harness: when, on which system and where in the code. It stays on this PC.">Show Crash Log</button><button class="btn small" id="s-setup">${esc(T('Setup Guide…'))}</button>${window.comedyDesktop ? `<button class="btn small" id="s-uninstall">${esc(T('Uninstall Comedy Harness…'))}</button>` : ''}</div>
       <label class="check"><input type="checkbox" id="s-notify" ${st.notify !== false ? 'checked' : ''}> <span>${esc(T('Notify me when a reply or an automation finishes, or something needs my OK, while Comedy Harness is in the background'))} <span class="muted" id="s-notify-state"></span></span></label>`,
     models: tab === 'models' ? providerFormHtml(st) : '',
     obsidian: obsidianTabHtml(st),
@@ -8876,6 +8884,7 @@ function openSettings(tab = 'general', find = null) {
     for (const [id, open] of [['#s-storage', openStorageModal], ['#s-webhooks', openWebhooksModal], ['#s-trust', openTrustModal]]) {
       const b = $(id, el); if (b) b.onclick = async () => { await saveSettingsFrom(el, tab, true); open(settingsMoreCtx(tab)); };
     }
+    const personal = $('#s-personal', el); if (personal) personal.onclick = async () => { await saveSettingsFrom(el, tab, true); openPersonalization(); };
     const wf = $('#s-workfolder-open', el);
     if (wf) wf.onclick = () => api('/api/open-ide', { method: 'POST', body: JSON.stringify({ folder: state.info.outputDir, target: 'explorer' }) }).catch((err) => toast(err.message, true));
     const reset = el.querySelector('[data-x=reset]');
@@ -8928,7 +8937,7 @@ async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
   const patch = {};
   if (tab === 'general') patch.midJobSend = v('s-midjob').checked ? 'step' : 'done';
-  if (tab === 'general') Object.assign(patch, { userName: v('s-user').value.trim(), defaultWorkspace: v('s-ws').value.trim(), instructions: v('s-instr').value, webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
+  if (tab === 'general') Object.assign(patch, { defaultWorkspace: v('s-ws').value.trim(), webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); clearVaultCache(); }
   if (tab === 'models') {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
@@ -9589,6 +9598,7 @@ async function runSubagentCore(s, tc, run, asst, { def = null, model = modelInfo
 Do exactly that task with your tools, then reply with a short, factual report of what you found or did, including file paths. You cannot ask questions; make sensible choices and say what you assumed.
 ${review ? '' : `${model.provider === 'ollama' ? EDIT_RULE_LEAN : EDIT_RULE}\n${model.provider === 'ollama' ? TEST_RULE_LEAN : TEST_RULE}\n${OPTIMIZE_RULE_LEAN}\n${BUGFIX_RULE_LEAN}\n${REPORT_RULE_LEAN}\n`}${webOn() ? `${LOOKUP_RULE_LEAN}\n` : ''}${allowedByDef('calculate') ? `${CALC_RULE_LEAN}\n` : ''}${weakFor(s, model) ? `${brainRule({ lean: true })}\n` : ''}${later0.length ? `More tools load when you call them by name (or search with find_tool): ${catalogLine(later0)}.\n` : ''}If your task is to build a whole app, finish it with package_app (update.bat, which updates everything in one double-click, and a setup installer) and run "update.bat nopause" to check it.
 ${mcpLine({ servers: mcpSummary(s) })}
+${whoRule(state.settings)}
 ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.body}` : ''}${tc.team ? `\n\nYou are "${tc.team.name}" on a team working at the same time: ${tc.team.mates.map((m) => `"${m.name}" (${m.task})`).join('; ')}. Message a teammate (or "lead", the agent that sent you) with send_message when your work affects theirs, and use task_board for shared to-dos.` : ''}${helperMems ? `\n\n${helperMems}` : ''}`; // a helper's task comes from the agent, so local models skip the joke guides and keep their prompt short
   tc.subCalls = [];
   const stepSys = () => (sub.summary ? `${sys}\n\nSummary of earlier steps in this helper task (older messages were compacted):\n${sub.summary}` : sys);
@@ -9948,7 +9958,7 @@ document.addEventListener('click', async (e) => {
 });
 
 // ------------------------------------------------------------------ long-term memory
-// Three kinds, kept apart: Saved Info, From Chats and Project Memory (public/memorykinds.js).
+// Three kinds, kept apart: Memory Summary, From Chats and Project Memory (public/memorykinds.js).
 const userWords = (m) => String(m?.memText ?? m?.content ?? '');
 // a project's own docs, its notes in Obsidian and its preview: public/projectinfo.js
 const {
@@ -9984,22 +9994,23 @@ const {
 });
 // what a chat does with the memories, and their window: public/memoryturn.js, public/memorywindow.js
 const {
-  autoMemory, canSaveAny, hasNotes, helperMemory, lastMemory, loadMemory, memoryLine, memoryNames, memoryPrompt,
+  autoMemory, canSaveAny, checkIn, hasNotes, helperMemory, lastMemory, loadMemory, memoryLine, memoryNames, memoryPrompt,
   memoryThing, memoryWords, placeOf, runMemoryTool,
-} = createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUserMsg, mdi, state, toast, userWords, onChange: () => memoryChanged() });
+} = createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUserMsg, mdi, putSettings, state, toast, undoToast, userWords, onChange: () => memoryChanged() });
 const { memoryChanged, openMemory } = createMemoryWindow({
-  $, activeModel, agoText, api, closeModal, confirmDialog, download, esc, exportMemories, ic, leaveTyped, md, modalShows,
+  $, activeModel, agoText, api, closeModal, complete, confirmDialog, download, esc, exportMemories, ic, leaveTyped, md, modalShows,
   openModal, openSession, placeOf, popMenu, putSettings, reserveBold, revealPath, shownTitle, state, timeLocale, toast,
   uiLang, undoToast, forgetLearned: (i, name, draw) => deleteWithUndo('memories', i, name, 'memory', draw),
 });
+const { openPersonalization } = createPersonalizationWindow({ $, closeModal, confirmDialog, esc, ic, modalShows, openModal, osWords, popMenu, putSettings, renderMessages, state, toast, undoToast });
 const openLine = (e) => { const b = e.target.closest?.('[data-memory]'); if (!b || (e.type === 'keydown' && e.key !== 'Enter')) return; openMemory({ tab: b.dataset.memory, id: b.dataset.memoryId }); };
 document.addEventListener('click', openLine); document.addEventListener('keydown', openLine);
-// Memory files: a small JSON file with Saved Info and From Chats, so they can move between devices or be backed up without
+// Memory files: a small JSON file with Memory Summary and From Chats, so they can move between devices or be backed up without
 // exporting chats or settings. (A project's notes have a file of their own: exportNow in public/memorywindow.js.)
 const MEMORY_FORMAT = 'comedy-harness-memory';
 async function exportMemories() {
   const memories = (state.settings.memories || []).map(({ text, category, source, created, updated, muted, project, topic, core }) => ({ text, category, source, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}), ...(project ? { project } : {}), ...(topic ? { topic } : {}), ...(core !== undefined ? { core } : {}) }));
-  const savedInfo = (state.settings.savedInfo || []).map(({ text, created, updated, muted }) => ({ text, created, ...(updated ? { updated } : {}), ...(muted ? { muted: true } : {}) }));
+  const { savedInfo } = await api('/api/memory/export'); // (the server knows what a line of the summary carries)
   const name = `comedy-harness-memory-${new Date().toISOString().slice(0, 10)}.json`;
   const r = await download(new Blob([JSON.stringify({ format: MEMORY_FORMAT, version: 1, exported: new Date().toISOString(), savedInfo, memories }, null, 2)], { type: 'application/json' }), name);
   if (r.saved) toast(many(memories.length + savedInfo.length, 'Exported 1 memory → {1}', 'Exported {0} memories → {1}', r.name));
@@ -10089,6 +10100,7 @@ function bindEvents() {
   $('#open-models').onclick = openModels;
   $('#open-skills').onclick = () => openSkills();
   $('#open-memory').onclick = () => openMemory();
+  $('#open-personalization').onclick = () => openPersonalization();
   $('#open-automations').onclick = () => openAutomations();
   $('#add-project-btn').onclick = () => openProjectModal();
   $('#proj-filter-btn').onclick = async () => {

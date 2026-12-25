@@ -136,7 +136,8 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Catatan Obsidian: /note topik, /note add "teks" to Catatan, /note link A and B, /note search kata | topiknya | ✓ | ✓ | ✓ |
 | `/vault` | Pilih vault Obsidian-mu (Pengaturan → Obsidian) |  | ✓ | ✓ |  |
-| `/memory` | Yang disimpan dari satu obrolan ke obrolan berikutnya: /memory [saved\|chats\|project\|history], atau /memory add &lt;text&gt; | add, dan apa yang harus diingat | ✓ | ✓ |  |
+| `/personalization` | Cara AI menulis kepadamu dan memanggilmu | Terminal: tone, nickname, pronouns, instructions… dan isinya | ✓ | ✓ |  |
+| `/memory` | Yang disimpan dari satu obrolan ke obrolan berikutnya: /memory [summary\|chats\|project\|history], atau /memory add &lt;text&gt; | add, dan apa yang harus diingat | ✓ | ✓ |  |
 | `/learn` | Simpan pelajaran atau keahlian dari obrolan ini | apa yang dilihat | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

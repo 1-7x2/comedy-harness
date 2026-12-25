@@ -5954,3 +5954,95 @@
 6084	Absturzprotokoll Zeigen
 6085	Was Comedy Harness zum Absturz gebracht hat: wann, auf welchem System und an welcher Stelle im Code. Das Protokoll bleibt auf diesem PC.
 6086	Comedy Harness ist bisher nicht abgestürzt, darum gibt es noch kein Absturzprotokoll.
+6087	Personalisierung
+6088	Personalisierung…
+6089	Wie die KI dir schreibt und wer du für sie bist. Es gehört zu den eigenen Anweisungen jedes Modells, in jedem Chat, auch nachdem ein langer Chat verdichtet wurde.
+6090	Ausgeschaltet bleibt alles hier, und kein Chat bekommt es.
+6091	Grundstil und Ton
+6092	Wie Antworten klingen
+6093	Klar und freundlich, mit etwas Humor
+6094	Professionell
+6095	Geschliffen und genau
+6096	Freundlich
+6097	Warm und gesprächig
+6098	Offen
+6099	Ehrlich und ermutigend
+6100	Verspielt
+6101	Spielerisch und voller Ideen
+6102	Effizient
+6103	Kurz und auf den Punkt
+6104	Zynisch
+6105	Trocken und sarkastisch
+6106	Wärme
+6107	Wie freundlich Antworten klingen
+6108	Herzlicher und persönlicher
+6109	Sachlich
+6110	Begeisterung
+6111	Wie viel Energie Antworten haben
+6112	Lebhafter und begeisterter
+6113	Ruhig und ausgeglichen
+6114	Emoji
+6115	Wie oft Antworten Emoji verwenden
+6116	Ein paar in jeder Antwort
+6117	Keine, außer du bittest darum
+6118	Überschriften und Listen
+6119	Wie oft Antworten Überschriften und Listen verwenden
+6120	Überschriften, Listen und Tabellen
+6121	Absätze statt Listen
+6122	Visuelle Antworten
+6123	Bilder, Diagramme und Anklickbares in einer Antwort
+6124	Nur Text, außer du bittest um mehr
+6125	Einfach
+6126	Weniger
+6127	Eigenen Ton Hinzufügen…
+6128	Wie Er Klingt (optional)
+6129	z. B. Schroff, Narzisstisch
+6130	z. B. Sagt es geradeheraus, ohne Schönreden, und entschuldigt sich nie. Leer: Der Name allein entscheidet.
+6131	Ton Speichern
+6132	Ton Bearbeiten
+6133	Ton Löschen
+6134	Gib dem Ton einen Namen.
+6135	Einen Ton mit diesem Namen gibt es schon.
+6136	Personalisierung zurücksetzen?
+6137	Der Ton, seine Einstellungen, deine eigenen Anweisungen und was du über dich geschrieben hast, werden geleert. Deine eigenen Töne bleiben.
+6138	Zurücksetzen
+6139	Zurücksetzen…
+6140	Spitzname
+6141	Wie soll die KI dich nennen?
+6142	Pronomen
+6143	they/them, außer du schreibst hier andere hin
+6144	Beruf
+6145	Was machst du?
+6146	Mehr Über Dich
+6147	Was du magst, was dir wichtig ist, was man im Kopf behalten soll
+6148	Ab jetzt nennt dich die KI: {0}
+6149	Wie die KI dir schreibt und wie sie dich nennt
+6150	Gedächtnis-Zusammenfassung
+6151	Gedächtnis-Zusammenfassung ({0})
+6152	Wer du bist, auf einer Seite. Jede Nachricht, die etwas Bleibendes über dich sagt, hält sie aktuell. Was du hier selbst schreibst, bleibt Wort für Wort.
+6153	Die kleinen Dinge, die du erwähnst: Vorlieben, Menschen, Gewohnheiten, Termine. Was immer wieder vorkommt, wandert in die Gedächtnis-Zusammenfassung. Sie bleiben, wenn ihre Chats gelöscht werden, außer du schaltest Immer Mitgeben aus.
+6154	Arbeit und Projekte
+6155	Was Du Magst
+6156	Wie Du Antworten Magst
+6157	Was Gerade Los Ist
+6158	In Deinen Eigenen Worten
+6159	Vorlieben
+6160	Menschen
+6161	Gewohnheiten
+6162	Termine
+6163	Fakten
+6164	Hier ist noch nichts. Es füllt sich, während du chattest, solange das Lernen an ist, und du kannst eigene Zeilen schreiben.
+6165	Aus Meinen Chats Schreiben
+6166	1 Zeile über dich geschrieben
+6167	{0} Zeilen über dich geschrieben
+6168	Sag, was dazukommen, sich ändern oder vergessen werden soll
+6169	In dem, was du geschrieben hast, gibt es nichts zu ändern. Hinzufügen… behält es Wort für Wort.
+6170	Nachfragen, Wie Es War
+6171	Wenn du einen neuen Chat mit einem Hallo beginnst, fragt die KI vielleicht nach etwas, das gerade los war, zu jeder Sache einmal.
+6172	Die Gedächtnis-Zusammenfassung ist voll: Zusammen fassen ihre Einträge {0} Zeichen.
+6173	Gedächtnis-Zusammenfassung und Aus Chats in einer Datei speichern.
+6174	Alles in der Gedächtnis-Zusammenfassung ({0}) wird gelöscht, auch der Verlauf dazu. Das lässt sich nicht rückgängig machen.
+6175	Zu Gedächtnis-Zusammenfassung hinzugefügt: {0}
+6176	Schon in der Gedächtnis-Zusammenfassung: {0}
+6177	Was von einem Chat zum nächsten bleibt: /memory [summary|chats|project|history] oder /memory add <text>
+6178	tone, nickname, pronouns, instructions… und was es werden soll

@@ -6,14 +6,15 @@ import { fold } from '/chatsearch.js';
 import { byDate } from '/chatgroups.js';
 import { MEM_CATS } from '/memory.js';
 import { MEMORY_SYSTEMS, NOTE_KINDS, NOTE_KIND_NAMES, SAVED_MAX, SAVED_TOTAL, memorySystem } from '/memorykinds.js';
+import { isOwn, readForMemory, summarySections } from '/memorysummary.js';
 import { alwaysIncluded, filterMemories } from '/memorylist.js';
 import { moreList } from '/morelist.js';
 
-export const CAT_NAMES = { fact: 'About You', preference: 'Preferences', rule: 'Rules', project: 'Projects', topic: 'Topics You Come Back To', note: 'Other' };
-const CAT_ORDER = ['fact', 'preference', 'rule', 'project', 'topic', 'note'];
+export const CAT_NAMES = { taste: 'Tastes', person: 'People', habit: 'Habits', date: 'Dates', fact: 'Facts', preference: 'Preferences', rule: 'Rules', project: 'Projects', topic: 'Topics You Come Back To', note: 'Other' };
+const CAT_ORDER = ['taste', 'person', 'habit', 'date', 'fact', 'preference', 'rule', 'project', 'topic', 'note'];
 const ABOUT = {
-  saved: 'What every chat should know, word for word as you wrote it. The AI adds something only when you ask it to remember it.',
-  chats: 'What was learned about you in your chats. Every chat gets it, and it stays when its chats are deleted, unless you turn off Always Include.',
+  saved: 'Who you are, on one page. Every message that says something lasting about you keeps it up to date. What you write here yourself stays word for word.',
+  chats: 'The small things you mention: tastes, people, habits, dates. What keeps coming up moves to the Memory Summary. They stay when their chats are deleted, unless you turn off Always Include.',
   project: 'Notes the AI keeps while it works in a folder or Git repository, for later chats there. The terminal and your editors use the same ones.',
 };
 const CHANGE = { added: 'Added', changed: 'Changed', removed: 'Deleted' }; const CHANGE_ICON = { added: 'plus', changed: 'pencil', removed: 'trash' };
@@ -22,10 +23,12 @@ const BY = { you: 'by you', agent: 'by the AI', auto: 'from what you said in a c
 export const midPath = (p, max = 66) => { const s = String(p || ''); if (s.length <= max) return s; const end = Math.ceil((max - 1) * 0.62); return `${s.slice(0, max - 1 - end)}…${s.slice(-end)}`; };
 const capital = (t) => t.charAt(0).toLocaleUpperCase() + t.slice(1);
 const SEARCH_FROM = 9; // so many entries get a search field above them
+// "Exam on 2026-12-30", as the app keeps it, with the day written the way you write one.
+const sayDays = (t, locale) => String(t || '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (all, y, m, d) => { const x = new Date(+y, m - 1, +d); return Number.isNaN(+x) ? all : x.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }); });
 const firstLine = (t) => String(t || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
 
 export function createMemoryWindow({
-  $, activeModel, agoText, api, closeModal, confirmDialog, download, esc, exportMemories, forgetLearned, ic, leaveTyped, md, modalShows,
+  $, activeModel, agoText, api, closeModal, complete, confirmDialog, download, esc, exportMemories, forgetLearned, ic, leaveTyped, md, modalShows,
   openModal, openSession, placeOf, popMenu, putSettings, reserveBold, revealPath, shownTitle, state, timeLocale, toast, uiLang, undoToast,
 }) {
   // Kept while the window is closed, so it opens where you left it.
@@ -38,7 +41,7 @@ export function createMemoryWindow({
   // Why something wasn't saved, in the user's language (the codes are lib/memorycenter.js's and lib/projectmemory.js's).
   const why = (r) => ({
     empty: T('Write something first.'), long: T('That is {0} characters long, and one entry holds {1}.', num(r.n || 0), num(r.max || 0)), twice: T('That is in there already.'),
-    count: T('It is full: it holds {0} entries.', num(r.max || 0)), total: T('Saved Info is full: together its entries hold {0} characters.', num(r.max || 0)), secret: T('That looks like a password, a key or a token. Memory never holds those.'),
+    count: T('It is full: it holds {0} entries.', num(r.max || 0)), total: T('The Memory Summary is full: together its entries hold {0} characters.', num(r.max || 0)), secret: T('That looks like a password, a key or a token. Memory never holds those.'),
     gone: T('It isn’t there anymore.'), name: T('Give the note a name.'), taken: T('There is a note with that name already.'), 'no-project': T('Open a chat in a project folder first.'),
   }[r.code] || T('That didn’t work: {0}', r.error || ''));
 
@@ -58,9 +61,8 @@ export function createMemoryWindow({
 
   // ---- the list on the left: groups of { id, text, dim, side }
   const match = (t) => { const all = fold(t); return fold(view.q).split(/\s+/).filter(Boolean).every((w) => all.includes(w)); };
-  const newest = (a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0);
   function groups() {
-    if (view.tab === 'saved') return [{ rows: [...data.savedInfo].sort(newest).filter((x) => match(x.text)).map((x) => ({ id: x.id, text: firstLine(x.text), dim: x.muted })) }];
+    if (view.tab === 'saved') return summarySections(data.savedInfo.filter((x) => match(x.text))).map((g) => ({ head: T(g.section.name), rows: g.lines.map((x) => ({ id: x.id, text: days(firstLine(x.text), x), dim: x.muted })) }));
     if (view.tab === 'chats') {
       const list = filterMemories(data.memories, { q: view.q }).map((i) => data.memories[i]); const kind = (x) => (CAT_ORDER.includes(x.category) ? x.category : 'note');
       return CAT_ORDER.map((c) => ({ head: T(CAT_NAMES[c]), rows: list.filter((x) => kind(x) === c).map((x) => ({ id: x.id, text: x.text, dim: x.muted, side: !x.muted && alwaysIncluded(x) ? ic('pin-fill', 'pin') : '' })) }));
@@ -69,6 +71,7 @@ export function createMemoryWindow({
     const list = log.filter((x) => match(`${x.text} ${x.before || ''} ${x.project || ''}`));
     return byDate(list.map((x) => ({ ...x, updated: x.at })), { T, lang: uiLang() }).map((g) => ({ head: g.label, rows: g.items.map((x) => ({ id: x.id, text: firstLine(x.text), icon: CHANGE_ICON[x.what] })) }));
   }
+  const days = (t, x) => (isOwn(x) ? t : sayDays(t, timeLocale())); // (your own words stay as you wrote them)
   const rows = () => groups().flatMap((g) => g.rows);
   function selected() { const all = rows(); const id = view.open[view.tab]; return all.some((x) => x.id === id) ? id : all[0]?.id || ''; }
   const itemNow = () => { const id = selected(); return view.tab === 'saved' ? data.savedInfo.find((x) => x.id === id) : view.tab === 'chats' ? data.memories.find((x) => x.id === id) : view.tab === 'project' ? data.project?.notes.find((x) => x.name === id) : log.find((x) => x.id === id); };
@@ -81,7 +84,7 @@ export function createMemoryWindow({
     const sys = memorySystem(view.tab); const on = sys && data.on[sys.id];
     $('.mw-top', el).innerHTML = sys ? `<label class="mm-row"><span>${esc(T(sys.name))}<small>${esc(on ? T(ABOUT[sys.id]) : T('Turned off: no chat gets anything from it, and nothing is added.'))}</small></span><input type="checkbox" class="switch" data-kind="${sys.key}" ${on ? 'checked' : ''}></label>`
       : `<div class="mm-row"><span>${esc(T('History'))}<small>${esc(T('What was added, changed and deleted in the last {0} days. What was changed or deleted can be put back.', data.days))}</small></span></div>`;
-    $('.mw-panes', el).classList.toggle('off', !!sys && !on);
+    $('.mw-panes', el).classList.toggle('off', !!sys && !on); $('.mw-panes', el).classList.toggle('doc', view.tab === 'saved'); $('.mw-tell', el).hidden = view.tab !== 'saved' || !on;
   }
   function drawLeft() {
     const others = data.projects.filter((p) => p.key !== data.project?.key); const pick = view.tab === 'project' && others.length > 0;
@@ -89,7 +92,7 @@ export function createMemoryWindow({
     $('#mw-search', el).hidden = !view.q && { saved: data.savedInfo, chats: data.memories, project: data.project?.notes || [], history: log }[view.tab].length < SEARCH_FROM;
     drawList();
     const used = data.savedInfo.reduce((n, x) => n + x.text.length, 0); const link = (act, text) => ` <button type="button" class="mw-link" data-do="${act}">${esc(text)}</button>`;
-    $('.mw-foot', el).innerHTML = view.tab === 'saved' ? (used ? esc(T('{0} of {1} characters used', num(used), num(SAVED_TOTAL))) : '')
+    $('.mw-foot', el).innerHTML = view.tab === 'saved' ? `${used ? esc(T('{0} of {1} characters used', num(used), num(SAVED_TOTAL))) : ''}${link('options', T('How It Learns'))}`
       : view.tab === 'chats' ? `${esc(state.settings.autoMemory ? T('Learning from chats is on.') : T('Learning from chats is off.'))}${link('options', T('Change'))}`
         : view.tab === 'project' && data.project?.notes.length ? `${esc(T('Kept as files on this PC.'))}${link('folder', T('Open Folder'))}` : '';
   }
@@ -109,16 +112,16 @@ export function createMemoryWindow({
   function drawRight() {
     const box = $('.mw-right', el); box.scrollTop = 0; $('.mw-add', el).hidden = !!view.edit || view.tab === 'history' || (view.tab === 'project' && !data.project);
     if (view.edit) { drawForm(box); return; }
-    if (view.options && view.tab === 'chats') { drawOptions(box); return; }
+    if (view.options && ['saved', 'chats'].includes(view.tab)) { drawOptions(box); return; }
     const x = itemNow();
     if (!x) {
-      const text = view.q ? '' : view.tab === 'saved' ? T('Nothing here yet. Add what every chat should know, or tell the AI “remember that…”.') : view.tab === 'chats' ? T('Nothing learned yet. This fills up as you chat, while learning is on.')
+      const text = view.q ? '' : view.tab === 'saved' ? T('Nothing here yet. It fills up as you chat, while learning is on, and you can write your own lines.') : view.tab === 'chats' ? T('Nothing learned yet. This fills up as you chat, while learning is on.')
         : view.tab === 'project' ? (data.project ? T('No notes about {0} yet. The AI writes them as it works, and you can add your own.', data.project.name) : T('This chat has no project folder. Notes are kept for chats in a folder or Git repository.')) : T('Nothing changed in the last {0} days', data.days);
-      box.innerHTML = text ? `<p class="empty-note">${esc(text)}</p>` : ''; return;
+      box.innerHTML = text ? `<p class="empty-note">${esc(text)}</p>${view.tab === 'saved' && canBuild() ? `<div class="mw-acts mid"><button type="button" class="btn" data-do="build">${esc(T('Write It from My Chats'))}</button></div>` : ''}` : ''; return;
     }
     if (view.tab === 'saved') {
       const long = x.text.includes('\n') || x.text.length > 220;
-      box.innerHTML = `<div class="mw-title notranslate">${esc(firstLine(x.text))}</div>${meta(x, x.by === 'agent' ? 'you asked the AI to keep it' : 'by you')}${acts}${long ? wordsBox(x.text) : ''}
+      box.innerHTML = `<div class="mw-title notranslate">${esc(days(firstLine(x.text), x))}</div>${meta(x, x.by === 'agent' ? 'you asked the AI to keep it' : isOwn(x) ? 'by you' : 'from what you said in a chat')}${acts}${long ? wordsBox(x.text) : ''}${from(x.chats)}
         <div class="mw-sets">${toggle('use', !x.muted, T('Use in Chats'), T('Turned off, it stays here and no chat gets it.'))}</div>`;
     } else if (view.tab === 'chats') {
       box.innerHTML = `<div class="mw-title all notranslate">${esc(x.text)}</div>${meta(x, x.source === 'you' ? 'by you' : x.source === 'agent' ? 'by the AI' : 'from your chats')}${acts}${from(x.chats)}
@@ -151,10 +154,11 @@ export function createMemoryWindow({
     const s = state.settings; const l = data.learn || {}; const row = (key, on, label, text) => `<label class="mm-row"><span>${esc(label)}<small>${esc(text)}</small></span><input type="checkbox" class="switch" data-kind="${key}" ${on ? 'checked' : ''}></label>`;
     box.innerHTML = `<div class="mw-title">${esc(T('How It Learns'))}</div><div class="mw-sets">
       ${row('autoMemory', s.autoMemory, T('Learn from Chats'), T('Keeps lasting things you say about yourself: right after a reply, and every few hours from the chats that changed, while nothing runs. Questions and one-off tasks are never kept. It asks your chat’s own model, and one on this PC only while it is loaded.'))}
+      ${row('memCheckIn', s.memCheckIn !== false, T('Ask How Things Went'), T('When you begin a new chat with a hello, the AI may ask about something that was going on, once for each thing.'))}
       ${row('memoryTidy', s.memoryTidy, T('Tidy Once a Day'), T('A model merges what says the same thing and drops what is out of date.'))}
       ${row('memoryConsolidation', s.memoryConsolidation, T('Consolidate While Idle (Auto-Dream)'), T('After 15 minutes with nothing running, at most every 6 hours: merges memories that say the same thing, keeps the newer of two that disagree and drops expired ones. No model call.'))}</div>
       <div class="mw-meta">${esc([l.at ? T('Last read your chats {0}.', when(l.at)) : '', l.waiting ? many(l.waiting, '1 chat has something new to read.', '{0} chats have something new to read.') : ''].filter(Boolean).join(' '))}</div>
-      <div class="mw-acts"><button type="button" class="btn small" data-do="learn">${esc(T('Learn Now'))}</button><button type="button" class="btn small" data-do="options">${esc(T('Done'))}</button></div>`;
+      <div class="mw-acts"><button type="button" class="btn small" data-do="learn">${esc(T('Learn Now'))}</button>${canBuild() ? `<button type="button" class="btn small" data-do="build">${esc(T('Write It from My Chats'))}</button>` : ''}<button type="button" class="btn small" data-do="options">${esc(T('Done'))}</button></div>`;
   }
 
   // ---- writing one, on the right
@@ -162,7 +166,7 @@ export function createMemoryWindow({
     const { kind, id } = view.edit; const isNew = !id; const x = isNew ? {} : kind === 'project' ? note || {} : (kind === 'saved' ? data.savedInfo : data.memories).find((y) => y.id === id) || {};
     const area = (label, text, more = '') => `<div class="field grow"><label for="mw-text">${esc(label)}</label><textarea id="mw-text" ${more}>${esc(text || '')}</textarea></div>`;
     const kindOf = (list, at) => `<div class="field"><label for="mw-kind">${esc(T('Kind'))}</label><select id="mw-kind">${list.map(([v, l]) => `<option value="${v}" ${v === at ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></div>`;
-    box.innerHTML = `<div class="mw-form">${kind === 'saved' ? area(isNew ? T('What should every chat know?') : T('Saved Info'), x.text, `placeholder="${esc(T('I’m a teacher. Keep answers short and use metric units.'))}"`)
+    box.innerHTML = `<div class="mw-form">${kind === 'saved' ? area(isNew ? T('What should every chat know?') : T('Memory Summary'), x.text, `placeholder="${esc(T('I’m a teacher. Keep answers short and use metric units.'))}"`)
       : kind === 'chats' ? `${area(isNew ? T('What should be remembered?') : T('Memory'), x.text)}${kindOf(CAT_ORDER.filter((c) => MEM_CATS.includes(c)).map((c) => [c, CAT_NAMES[c]]), x.category || 'preference')}`
         : `<div class="field-row"><div class="field"><label for="mw-name">${esc(T('Name'))}</label><input type="text" id="mw-name" value="${esc(x.name || '')}" placeholder="release-steps" spellcheck="false"></div>${kindOf(NOTE_KINDS.map((k) => [k, NOTE_KIND_NAMES[k]]), x.kind || 'decision')}</div>
         <div class="field"><label for="mw-line">${esc(T('In One Line'))}</label><input type="text" id="mw-line" value="${esc(x.description || '')}" placeholder="${esc(T('What is in it, and when it matters'))}"></div>${area(T('Note'), x.text, 'spellcheck="false"')}`}
@@ -195,7 +199,7 @@ export function createMemoryWindow({
   function openMore(button) {
     const n = view.tab === 'saved' ? data.savedInfo.length : view.tab === 'chats' ? data.memories.length : view.tab === 'project' ? data.project?.notes.length || 0 : log.length;
     const file = [{ key: 'import', icon: ic('upload'), label: T('Import…'), desc: view.tab === 'project' ? T('Add notes from a file or Markdown files. Nothing you have is removed.') : T('Add memories from a memory file. Nothing you have is removed.') },
-      ...(n ? [{ key: 'export', icon: ic('download'), label: T('Export…'), desc: view.tab === 'project' ? T('Save this project’s notes to a file.') : T('Save Saved Info and From Chats to one file.') }] : [])];
+      ...(n ? [{ key: 'export', icon: ic('download'), label: T('Export…'), desc: view.tab === 'project' ? T('Save this project’s notes to a file.') : T('Save the Memory Summary and From Chats to one file.') }] : [])];
     const items = view.tab === 'history' ? [{ key: 'clearLog', icon: ic('trash'), label: T('Clear History…'), danger: true, disabled: !n }] : [
       ...(view.tab === 'chats' ? [{ key: 'learn', icon: ic('zap'), label: T('Learn Now'), desc: T('Reads what is new in your chats, with the model you use now.') },
         ...(n >= 3 ? [{ key: 'tidy', icon: ic('sparkles'), label: T('Tidy Up…'), desc: T('A model merges what says the same thing. You see it first.') }] : []),
@@ -209,6 +213,26 @@ export function createMemoryWindow({
     const r = await call('learn', { model: modelRef() });
     toast(r.ok ? (r.added || r.updated ? T('Read your chats: {0} new, {1} updated', num(r.added), num(r.updated)) : T('Nothing new about you in your chats.')) : r.code === 'running' ? T('It is reading your chats already.') : T('That didn’t work: {0}', r.error || ''), !r.ok && r.code !== 'running');
     if (modalShows('memory')) await refresh();
+  }
+  const canBuild = () => !!data.learn?.canBuild && data.on.saved && (data.memories.length > 0 || state.sessions.length > 0);
+  // The first summary, from the chats and details there are.
+  async function build() {
+    for (const b of el.querySelectorAll('[data-do=build]')) { b.disabled = true; b.textContent = T('Reading…'); }
+    const r = await call('build', { model: modelRef() });
+    toast(r.ok ? (r.added ? many(r.added, 'Wrote 1 line about you', 'Wrote {0} lines about you') : T('Nothing new about you in your chats.')) : r.code === 'running' ? T('It is reading your chats already.') : T('That didn’t work: {0}', r.error || ''), !r.ok && r.code !== 'running');
+    view.options = false; if (modalShows('memory')) await refresh();
+  }
+  // The line under the summary: "I moved to Osaka", "forget my cat". The model reads it, code checks it, and it can be undone.
+  async function tell() {
+    const f = $('#mw-tell', el); const b = $('[data-do=tell]', el); const text = f.value.trim(); if (!text || b.disabled) return; const m = activeModel(); const was = { savedInfo: data.savedInfo, memories: data.memories };
+    b.disabled = true; b.textContent = T('Reading…'); let ops = []; let failed = m ? '' : T('No model available yet');
+    if (m) try { ops = await readForMemory({ userText: text, savedInfo: data.savedInfo, memories: data.memories, on: data.on, told: true, complete: (msgs) => complete(m, msgs) }); } catch (e) { failed = e.message; }
+    const r = ops.length ? await call('update', { ops, by: 'you' }) : { ok: !failed, done: [], error: failed }; if (!modalShows('memory')) return;
+    b.disabled = false; b.textContent = T('Send');
+    if (!r.ok) { toast(why(r), true); return; } if (!r.done.length) { toast(T('Nothing to change in what you wrote. Add… keeps it word for word.')); return; }
+    f.value = ''; f.defaultValue = ''; const list = (what) => r.done.filter((d) => d.what === what).map((d) => d.text).join(' · ');
+    undoToast([['added', 'Remembered: {0}'], ['updated', 'Updated memory: {0}'], ['forgot', 'Forgot: {0}']].filter(([w]) => list(w)).map(([w, t]) => T(t, list(w))).join(' · ').slice(0, 200), async () => { await putSettings({ ...was, memoryBy: 'back' }); if (modalShows('memory')) await refresh(); });
+    await refresh();
   }
   async function dream() {
     // First what it would change (nothing is written), then the same pass for real.
@@ -233,7 +257,7 @@ export function createMemoryWindow({
   async function clear() {
     const n = view.tab === 'saved' ? data.savedInfo.length : view.tab === 'chats' ? data.memories.length : data.project.notes.length; const kind = view.tab; const where = ref();
     const ask = kind === 'project' ? [T('Delete all notes?'), T('All notes about {0} ({1}) will be deleted, and their history too. This can’t be undone.', data.project.name, num(n)), T('Delete All Notes')]
-      : [T('Forget everything?'), kind === 'saved' ? T('Everything in Saved Info ({0}) will be deleted, and its history too. This can’t be undone.', num(n)) : T('Everything learned from your chats ({0}) will be deleted, and its history too. This can’t be undone.', num(n)), T('Forget Everything')];
+      : [T('Forget everything?'), kind === 'saved' ? T('Everything in the Memory Summary ({0}) will be deleted, and its history too. This can’t be undone.', num(n)) : T('Everything learned from your chats ({0}) will be deleted, and its history too. This can’t be undone.', num(n)), T('Forget Everything')];
     if (await confirmDialog(...ask)) { const r = await call('forget', { kind, ...where }); if (!r.ok) toast(why(r), true); }
     await openMemory();
   }
@@ -268,7 +292,7 @@ export function createMemoryWindow({
     if (name === 'edit') { view.edit = { kind: view.tab, id: selected() }; draw(); } else if (name === 'cancel') { view.edit = null; draw(); } else if (name === 'save') await save();
     else if (name === 'delete') await remove(itemNow());
     else if (name === 'options') await leave(() => { view.options = !view.options; draw(); });
-    else if (name === 'learn') await learn();
+    else if (name === 'learn') await learn(); else if (name === 'build') await build(); else if (name === 'tell') await tell();
     else if (name === 'folder') await revealPath(data.project.dir);
     else if (name === 'back') { const x = itemNow(); const r = await call('history', { action: 'back', id: x.id }); if (!r.ok) toast(why(r), true); else toast(T('Put back: {0}', firstLine(x.before || x.text).slice(0, 80))); view.open.history = ''; await refresh(); } else if (name === 'close') await leave(closeModal);
   }
@@ -278,11 +302,12 @@ export function createMemoryWindow({
     view.edit = null; try { await load(); } catch (e) { toast(e.message, true); return; }
     openModal(`<div class="mw"><h2>${esc(T('Memory'))}</h2><p class="sub">${esc(T('What is kept from one chat to the next. What you say in a chat stays in that chat’s own context, which works with all of this turned off.'))}</p>
       <div class="tabs mw-tabs"></div><div class="mw-top"></div>
-      <div class="mw-panes"><div class="mw-left"><div class="mw-pick"></div><input type="text" id="mw-search" value="${esc(view.q)}" placeholder="${esc(T('Search'))}" aria-label="${esc(T('Search'))}" spellcheck="false"><div class="mw-list"></div><div class="mw-foot"></div></div><div class="mw-right"></div></div>
+      <div class="mw-panes"><div class="mw-left"><div class="mw-pick"></div><input type="text" id="mw-search" value="${esc(view.q)}" placeholder="${esc(T('Search'))}" aria-label="${esc(T('Search'))}" spellcheck="false"><div class="mw-list"></div><div class="mw-tell"><input type="text" id="mw-tell" placeholder="${esc(T('Tell it what to add, change or forget'))}" aria-label="${esc(T('Tell it what to add, change or forget'))}"><button type="button" class="btn small" data-do="tell">${esc(T('Send'))}</button></div><div class="mw-foot"></div></div><div class="mw-right"></div></div>
       <input type="file" id="mw-file" accept=".json,.md,.txt,application/json,text/markdown,text/plain" multiple hidden>
       <div class="modal-actions"><button type="button" class="btn" id="mw-more" data-do="more" data-pop aria-haspopup="menu">${esc(T('More'))} ${ic('chev')}</button><span class="spacer"></span><button type="button" class="btn" data-do="close">${esc(T('Close'))}</button><button type="button" class="btn primary mw-add" data-do="add">${esc(T('Add…'))}</button></div></div>`, (box) => {
       el = $('.mw', box); draw();
       $('#mw-search', el).oninput = async (e) => { view.q = e.target.value; if (view.edit) { drawList(); return; } view.options = false; drawList(); await loadNote(); drawRight(); };
+      $('#mw-tell', el).onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); tell(); } };
       $('#mw-file', el).onchange = async (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) await importNow(f); };
       el.onchange = async (e) => {
         const t = e.target;

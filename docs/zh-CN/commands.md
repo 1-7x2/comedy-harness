@@ -136,7 +136,8 @@
 |---|---|---|:---:|:---:|:---:|
 | `/note`, `/notes`, `/obsidian` | Obsidian 笔记：/note 主题、/note add "文字" to 笔记、/note link A and B、/note search 关键词 | 主题 | ✓ | ✓ | ✓ |
 | `/vault` | 选择你的 Obsidian 仓库（设置 → Obsidian） |  | ✓ | ✓ |  |
-| `/memory` | 从一个聊天保留到下一个聊天的内容：/memory [saved\|chats\|project\|history]，或 /memory add &lt;text&gt; | add，以及要记住的内容 | ✓ | ✓ |  |
+| `/personalization` | AI 如何给你写回复、如何称呼你 | 终端: tone、nickname、pronouns、instructions…以及要设置的内容 | ✓ | ✓ |  |
+| `/memory` | 聊天之间会保留的内容：/memory [summary\|chats\|project\|history]，或 /memory add &lt;text&gt; | add，以及要记住的内容 | ✓ | ✓ |  |
 | `/learn` | 保存这个聊天中的经验或技能 | 要查看什么 | ✓ | ✓ | ✓ |
 
 <a id="auto"></a>

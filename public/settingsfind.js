@@ -5,6 +5,7 @@ import { fold } from './chatsearch.js';
 
 // Words for what a button opens, by its id.
 const BEHIND = {
+  's-personal': 'custom instructions your name nickname greeting tone style warmth emoji pronouns occupation',
   's-keys': 'shortcut hotkey keybinding keyboard', 's-notices': 'toast notification history errors', 's-desktop': 'tray login startup quick entry hotkey link',
   's-lsp': 'language server formatter codegraph rtk rea typescript python install diagnostics', 's-ubrowser': 'chrome edge extension bridge',
   's-storage': 'disk clean up delete old retention traces telemetry screenshots space', 's-webhooks': 'http post github stripe listener port',

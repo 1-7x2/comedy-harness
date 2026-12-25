@@ -559,7 +559,7 @@ export const searchNote = (found) => `[Web search results fetched just now by Co
 // Earlier chats: a message that refers to a previous conversation gets them looked up by the harness (small models
 // rarely call search_chats and make up an answer instead).
 export const recallWanted = (text) => String(text || '').length <= 1000 && (RECALL_HINT.test(String(text || '').replace(/’/g, "'")) || RECALL_HINT.test(intentText(text))) && !onlyMemory(text);
-// "What do you remember about me?" is answered by what is saved (Saved Info, From Chats, Project Memory), not by a list of
+// "What do you remember about me?" is answered by what is saved (Memory Summary, From Chats, Project Memory), not by a list of
 // the latest chats. With chats, a time or a topic in it ("do you remember what we said about Rome?") they are looked up.
 const OF_CHATS = /chat|conversation|session|\b(?:talk|spoke|discuss|said|told|asked|last time|yesterday|before|earlier|previous|obrolan|percakapan|ngobrol|bahas|bicara|kemarin|sebelumnya|terakhir|tadi|habl|platic|convers|anterior|[úu]ltim|falam|derni[èe]r|parl|discut|pr[ée]c[ée]dent|l'autre jour|gespr[äa]ch|geredet|gesprochen|besprochen|unterhalt|letzte|neulich)|(?:говорил|обсужда|разговор|переписк|прошл)|(?:聊|对话|對話|上次|昨天|之前)|(?:会話|チャット|話した|前回|昨日)|(?:대화|채팅|얘기|이야기|지난|어제)/i;
 const NO_TOPIC = /^(?:still|te|se|me|mi|mim|moi|du|dich|mich|noch|ainda|encore|aun|todavia|masih|aku|saya)$/;

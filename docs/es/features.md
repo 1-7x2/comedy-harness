@@ -17,7 +17,7 @@
 
 Todo lo que hace Comedy Harness, de un vistazo, y cómo funcionan los chats, los borradores, los documentos y las notas de Obsidian. Las demás páginas tienen los detalles.
 
-**En esta página:** [Qué hace](#what-it-does) · [Cada chat es independiente](#every-conversation-is-its-own) · [Bifurcar un chat y el modo concentración](#fork-a-chat-and-focus-mode) · [Memoria](#memory) · [Leer documentos y notebooks](#reading-documents-and-notebooks) · [Notas de Obsidian](#obsidian-notes) · [Atajos](#shortcuts)
+**En esta página:** [Qué hace](#what-it-does) · [Cada chat es independiente](#every-conversation-is-its-own) · [Bifurcar un chat y el modo concentración](#fork-a-chat-and-focus-mode) · [Toque Personal](#personalization) · [Memoria](#memory) · [Leer documentos y notebooks](#reading-documents-and-notebooks) · [Notas de Obsidian](#obsidian-notes) · [Atajos](#shortcuts)
 
 <a id="what-it-does"></a>
 
@@ -60,6 +60,18 @@ Todo lo que hace Comedy Harness, de un vistazo, y cómo funcionan los chats, los
 - **Bifurcar Chat**: `/fork` (todo el chat), el botón **Bifurcar** en tus mensajes, clic derecho en un mensaje → **Bifurcar el Chat Desde Aquí**, o **Bifurcar Chat** en el menú del título (clic derecho en el título del chat o en el chip de la carpeta). Se abre un chat nuevo con el nombre del anterior y “(bifurcación)”, con los mensajes hasta ese punto (desde un mensaje: hasta el final de su turno) y la configuración del chat: carpeta, entorno, modo de checkout, modelo, modo, razonamiento, permiso y carpetas adicionales. El original queda como estaba.
 - **Modo Concentración**: `/focus`, el botón de la barra superior o `Alt+Shift+F`. Solo el chat y el cuadro de mensaje: la barra lateral, el panel lateral, los botones de atrás, adelante, búsqueda y paneles, el medidor de contexto y la píldora de PR se apartan; el título del chat y el botón de concentración se quedan. La app lo recuerda después de reiniciar.
 
+<a id="personalization"></a>
+
+## Toque Personal
+
+**Toque Personal**, en la barra lateral, dice cómo te escribe la IA y quién eres para ella.
+
+- **Estilo y Tono Base**: siete integrados, o uno tuyo con **Agregar Tu Propio Tono…**: un nombre, como "Tajante", y cómo suena si quieres decir más.
+- **Calidez**, **Entusiasmo**, **Emoji**, **Títulos y Listas** y **Respuestas Visuales** suben o bajan una sola cosa.
+- **Instrucciones Personalizadas**, **Apodo**, **Pronombres**, **Ocupación** y **Más Sobre Ti**. Cuando un modelo escribe sobre ti, usa tu apodo y they/them, hasta que quieras otra cosa: basta con "llámame Rafi" o "my pronouns are she/her" en cualquier chat.
+
+Forma parte del prompt de sistema de cada modelo (`public/personalization.js`), con un breve recordatorio junto a tu mensaje más reciente, así que un chat largo no lo desgasta y compactar no quita nada. En la terminal, `comedy personalization` y `/personalization` hacen lo mismo.
+
 <a id="memory"></a>
 
 ## Memoria
@@ -68,16 +80,18 @@ Lo que se conserva de un chat al siguiente está en tres lugares separados, para
 
 | Memoria | Qué contiene | Quién la escribe |
 | --- | --- | --- |
-| **Información Guardada** | Lo que todo chat debe saber: datos sobre ti, el tono que te gusta, reglas fijas | Tú, o la IA cuando dices "recuerda que…". Se queda exactamente como se escribió; nada lo fusiona ni lo reescribe. |
-| **De los Chats** | Tus preferencias, tus proyectos y los temas a los que vuelves | Se aprende de lo que dices en tus chats y se ordena sola. La recibe cada chat, y se conserva aunque elimines el chat del que salió. Si desactivas **Incluir Siempre** en un recuerdo, solo se usa cuando viene al caso y se va con sus chats. |
+| **Resumen de la Memoria** | Quién eres, en una página: sobre ti, trabajo y proyectos, lo que te interesa, cómo te gustan las respuestas, lo que pasa ahora | Cada mensaje que dice algo duradero sobre ti lo cambia, línea por línea (`public/memorysummary.js`). Lo que escribes ahí, o le pides a la IA que recuerde, se queda palabra por palabra. |
+| **De los Chats** | Las cosas pequeñas: gustos, personas, hábitos, fechas | Se aprende de lo que dices en tus chats y se ordena sola. Lo que aparece una y otra vez pasa al Resumen de la Memoria. La recibe cada chat, y se conserva aunque elimines el chat del que salió. Si desactivas **Incluir Siempre** en un recuerdo, solo se usa cuando viene al caso y se va con sus chats. |
 | **Memoria del Proyecto** | Notas sobre una carpeta o un repositorio Git: decisiones, formas de trabajar, dónde está cada cosa, lecciones | La IA mientras trabaja allí (`project_memory`), y tú. Todos los worktrees de un repositorio las comparten. Son archivos Markdown en la carpeta de datos, no en tu repositorio. |
 
 Lo que se dice en un chat se queda en el contexto de ese chat, que funciona aunque los tres estén desactivados.
 
 - **Solo pregunta.** "¿Qué recuerdas de mí?", "¿Usaste algo de otro chat?" u "Olvida que uso yarn" funcionan en cualquier chat.
+- **Díselo.** Debajo del resumen puedes escribir "Me mudé a Osaka" u "Olvida a mi gato". Cada cambio se compara con tus palabras, y **Deshacer** lo revierte.
+- **Preguntar Cómo Te Fue**: cuando un chat nuevo empieza con un saludo, la IA puede preguntar por algo que estaba pasando, una vez por cada cosa.
 - **Historial** muestra lo que se agregó, cambió y eliminó en los últimos 30 días, y quién lo hizo. **Recuperar** deshace un cambio o una eliminación.
 - **Aprender de los Chats** (`lib/learnmemory.js`) lee solo tus propias palabras, mientras no hay nada en marcha, con el modelo de tu chat. Lo que parece una contraseña, una clave o un token nunca se guarda.
-- **Exportar e importar.** El menú de la ventana Memoria guarda Información Guardada y De los Chats en un archivo y las notas de un proyecto en otro, y vuelve a leer ambos.
+- **Exportar e importar.** El menú de la ventana Memoria guarda Resumen de la Memoria y De los Chats en un archivo y las notas de un proyecto en otro, y vuelve a leer ambos.
 - **En la terminal**, `comedy memory` y `/memory` hacen lo mismo (`comedy memory help` lo enumera todo).
 
 <a id="reading-documents-and-notebooks"></a>

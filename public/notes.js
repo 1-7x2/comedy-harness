@@ -62,7 +62,7 @@ export function linkPair(t) {
   if (!m) return [];
   return [cleanNoteName(m[1]), cleanNoteName(m[2])].filter(Boolean);
 }
-// "Add a note to project memory", "save this in Saved Info": the AI's own memory (public/memorykinds.js), not the vault.
+// "Add a note to project memory", "save this in the Memory Summary": the AI's own memory (public/memorykinds.js), not the vault.
 const OF_MEMORY = /\b(?:project|repo|your|long[- ]term)(?:['’]s)? memory\b|\bsaved info\b/i;
 // { kind: 'create' | 'append' | 'link' | 'search' | 'read' | 'folders', ... } or null when the message is not about notes.
 export function noteIntent(text, { vault = false } = {}) {

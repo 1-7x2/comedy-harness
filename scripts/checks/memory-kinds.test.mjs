@@ -55,7 +55,7 @@ test('Saved Info keeps the words as they were typed, and only lets an AI in with
   for (const t of ['Cari berita terbaru tentang Deltarune', 'What do you remember about me?', '東京の天気は？']) assert.equal(K.asksToKeep(t), false, t);
 
   const p = K.savedInfoPrompt([{ id: 'a', text: 'One\nTwo' }, { id: 'b', text: 'Paused', muted: true }]);
-  assert.match(p, /^Saved Info: .*own words/); assert.match(p, /- One\n {2}Two/); assert.doesNotMatch(p, /Paused/); assert.equal(K.savedInfoPrompt([]), '');
+  assert.match(p, /^Memory Summary: .*own words/); assert.match(p, /- One\n {2}Two/); assert.doesNotMatch(p, /Paused/); assert.equal(K.savedInfoPrompt([]), '');
   const lean = K.savedInfoPrompt([{ id: 'a', text: 'x'.repeat(1900) }, { id: 'b', text: 'y'.repeat(1900) }, { id: 'c', text: 'short' }], { lean: true });
   assert.doesNotMatch(lean, /yyy/, 'whole entries or none'); assert.match(lean, /- short/); assert.match(lean, /\(1 more: memory_list/);
 });
@@ -192,17 +192,17 @@ test('the memory tools: each kind under its own heading, the right place for eac
   assert.match((await t('remember', { text: 'Name: Marisol', scope: 'saved' }, { userText: 'Remember this: my name is Marisol' })).output, /already: my name is Marisol/); assert.equal(s.savedInfo.length, 1);
   assert.match((await t('remember', { text: 'This project uses pnpm, not npm', scope: 'project' })).output, /Saved the project note "pnpm-not-npm"/);
   assert.match((await t('project_memory', { action: 'save', name: 'staging', description: 'The staging server is Marge', kind: 'place', text: 'marge.local, port 8080' })).output, /Saved the project note "staging"/);
-  const all = (await t('memory_list', {})).output; assert.match(all, /Saved Info[^\n]*\n\S+ My name is Marisol/); assert.match(all, /From chats[^\n]*\n\S+ \[fact\] Uses Windows 11/); assert.match(all, /Project memory \(only tools-ws\)[^\n]*\n- /);
-  assert.doesNotMatch((await t('memory_list', { scope: 'global' })).output, /Project memory/); assert.doesNotMatch((await t('memory_list', { scope: 'project' })).output, /Saved Info/);
+  const all = (await t('memory_list', {})).output; assert.match(all, /Memory Summary[^\n]*\n\S+ My name is Marisol/); assert.match(all, /From chats[^\n]*\n\S+ \[fact\] Uses Windows 11/); assert.match(all, /Project memory \(only tools-ws\)[^\n]*\n- /);
+  assert.doesNotMatch((await t('memory_list', { scope: 'global' })).output, /Project memory/); assert.doesNotMatch((await t('memory_list', { scope: 'project' })).output, /Memory Summary/);
   assert.match((await t('project_memory', { action: 'read', name: 'Staging' })).output, /marge\.local, port 8080/); assert.match((await t('project_memory', { action: 'read', name: 'nope' })).output, /There are: /); assert.match((await t('memory_read', { id: 'staging' })).output, /marge\.local/);
-  assert.match((await t('memory_read', { id: s.savedInfo[0].id })).output, /Saved Info/); assert.equal((await t('memory_read', { id: 'zzz' })).ok, false);
+  assert.match((await t('memory_read', { id: s.savedInfo[0].id })).output, /Memory Summary/); assert.equal((await t('memory_read', { id: 'zzz' })).ok, false);
   // nothing happens while it is only checked, and in Plan mode notes are only read
   assert.equal((await t('project_memory', { action: 'delete', name: 'staging' }, { check: true })).ok, true); assert.ok(await project.read({ workspace: ws }, 'staging')); assert.match((await t('project_memory', { action: 'save', name: 'x', text: 'y' }, { readOnly: true })).output, /Plan mode/);
   assert.match((await t('memory_forget', { id: s.savedInfo[0].id }, { userText: 'What time is it?' })).output, /doesn’t ask/); assert.equal(s.savedInfo.length, 1); assert.equal((await t('memory_forget', { id: s.savedInfo[0].id }, { userText: 'Forget my name please' })).ok, true); assert.equal(s.savedInfo.length, 0);
   assert.equal((await t('memory_forget', { id: 'staging' })).ok, true); assert.equal(await project.read({ workspace: ws }, 'staging'), null);
   s.memProject = false; s.memChats = false; s.memSaved = false;
   for (const [n, a] of [['project_memory', { action: 'list' }], ['project_memory', { action: 'save', name: 'x', text: 'y' }], ['remember', { text: 'Uses a Mac' }], ['remember', { text: 'Remember my cat', scope: 'saved' }]]) { const r = await t(n, a, { userText: 'Remember my cat' }); assert.equal(r.ok, false); assert.match(r.output, /turned off by the user/); }
-  assert.match((await t('memory_list', {})).output, /Saved Info: turned off[\s\S]*From Chats: turned off[\s\S]*Project Memory: turned off/); assert.equal((await center.forTurn(ws)).project, null);
+  assert.match((await t('memory_list', {})).output, /Memory Summary: turned off[\s\S]*From Chats: turned off[\s\S]*Project Memory: turned off/); assert.equal((await center.forTurn(ws)).project, null);
   s.memProject = true; assert.match((await center.tool('project_memory', { action: 'list' }, {})).output, /no project folder/);
 });
 
@@ -275,10 +275,10 @@ test('memory in the terminal: the same three kinds, their switches, the history 
   const run = (...args) => { const r = spawnSync(process.execPath, [path.join(ROOT, 'cli.js'), 'memory', ...args], { cwd: ws, env, encoding: 'utf8', windowsHide: true, timeout: 40000 }); return { code: r.status, out: r.stdout + r.stderr }; };
   const now = () => JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8'));
   assert.equal(run('add', 'Short answers,  please').code, 0); assert.deepEqual(now().savedInfo.map((x) => x.text), ['Short answers,  please']); assert.equal(run('add', 'The tests need Docker', '--project').code, 0);
-  const list = run('list'); assert.match(list.out, /Saved Info[\s\S]*Short answers, {2}please[\s\S]*From Chats[\s\S]*Project Memory[\s\S]*The tests need Docker/);
+  const list = run('list'); assert.match(list.out, /Memory Summary[\s\S]*Short answers, {2}please[\s\S]*From Chats[\s\S]*Project Memory[\s\S]*The tests need Docker/);
   assert.equal(run('off', 'chats').code, 0); assert.equal(now().memChats, false); assert.match(run('list').out, /From Chats[^\n]*(?:off|Off)/); assert.equal(run('on', 'chats').code, 0); assert.notEqual(now().memChats, false);
   const id = now().savedInfo[0].id; assert.equal(run('delete', id).code, 0, 'nobody there to answer (y/N)'); assert.equal(now().savedInfo.length, 1, 'so nothing is deleted'); assert.equal(run('delete', id, '--yes').code, 0); assert.equal(now().savedInfo.length, 0); const h = run('history').out; assert.match(h, /Deleted|deleted/); assert.match(run('nonsense').out, /list/);
-  const back = /Deleted from Saved Info: [^\n]*comedy memory restore ([0-9a-f]+)/.exec(h); assert.ok(back, h); assert.equal(run('restore', back[1]).code, 0, h); assert.equal(now().savedInfo.length, 1);
+  const back = /Deleted from Memory Summary: [^\n]*comedy memory restore ([0-9a-f]+)/.exec(h); assert.ok(back, h); assert.equal(run('restore', back[1]).code, 0, h); assert.equal(now().savedInfo.length, 1);
   const file = path.join(tmp, 'mem.json'); assert.equal(run('export', file).code, 0); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).savedInfo.length, 1); assert.equal(run('import', file).code, 0); assert.equal(now().savedInfo.length, 1, 'nothing twice');
 });
 
