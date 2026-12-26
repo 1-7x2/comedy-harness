@@ -25,7 +25,8 @@
     @font-face { font-family: "CH UI"; src: local("Segoe UI Bold"), local("SegoeUI-Bold"); font-weight: 621 1000; ascent-override: 105.8%; descent-override: 33.95%; line-gap-override: 0%; }
     html, body { margin: 0; height: 100%; background: #1f1f1f; color: #e2e2e2; overflow: hidden; -webkit-app-region: drag; user-select: none; }
     body { font: 14.5px/1.55 "Inter", "CH UI", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
-    .box { width: 344px; max-width: calc(100vw - 48px); margin: round(max(24px, 50vh - 193px), var(--dp)) auto 24px; display: flex; flex-direction: column; align-items: center; }
+    /* (In the middle from the left too, but on a whole screen pixel: a window an odd number of them wide has its middle between two.) */
+    .box { width: 344px; max-width: round(down, 100vw - 48px, var(--dp2)); margin: round(max(24px, 50vh - 193px), var(--dp)) auto 24px round(max(24px, 50% - 172px), var(--dp)); display: flex; flex-direction: column; align-items: center; }
     .icon { width: 72px; height: 72px; border-radius: 20px; animation: nod 2.4s ease-in-out infinite; }
     @keyframes nod { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
     /* The word and the tag are whole screen pixels wide (more only where another font is wider), so the tag starts on one. */

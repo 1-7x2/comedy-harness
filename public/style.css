@@ -3097,7 +3097,8 @@ html.desktop #boot button { -webkit-app-region: no-drag; }
 #boot.gone { opacity: 0; pointer-events: none; }
 html.i18n-wait #boot { visibility: visible; } html.i18n-wait #boot :is(.boot-list, .boot-foot) { visibility: hidden; }
 /* (In the middle by its own height, 386px, and on whole screen pixels, so the letters and marks inside are even.) */
-.boot-box { width: 344px; max-width: calc(100vw - 48px); margin: round(max(24px, 50vh - 193px), var(--dp, 1px)) auto 24px; display: flex; flex-direction: column; align-items: center; }
+/* (In the middle from the left too, but on a whole screen pixel: a window an odd number of them wide has its middle between two.) */
+.boot-box { width: 344px; max-width: round(down, 100vw - 48px, var(--dp2, 2px)); margin: round(max(24px, 50vh - 193px), var(--dp, 1px)) auto 24px round(max(24px, 50% - 172px), var(--dp, 1px)); display: flex; flex-direction: column; align-items: center; }
 .boot-icon { width: 72px; height: 72px; border-radius: 20px; animation: boot-nod 2.4s ease-in-out infinite; }
 @keyframes boot-nod { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
 /* The word and the tag are whole screen pixels wide (more only where another font is wider), so the tag starts on one. */
