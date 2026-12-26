@@ -47,6 +47,7 @@ Perintah ini mengunduh setup dari rilis terbaru, memeriksanya, lalu membukanya. 
 | macOS (Apple Silicon) | `comedy-harness-<version>-macos-arm64.dmg` atau `comedy-harness-<version>-macos-arm64.zip` |
 | macOS (Intel) | `comedy-harness-<version>-macos-x64.dmg` atau `comedy-harness-<version>-macos-x64.zip` |
 | Linux | `comedy-harness-<version>-linux-x64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` atau `comedy-harness-<version>-linux-x64.zip` |
+| Android (Comedy Chat, khusus untuk mengobrol) | `comedy-chat-<version>-android.apk` |
 
 Setup ini belum ditandatangani kode, jadi Windows atau macOS mungkin memberi peringatan saat kamu membukanya pertama kali. `SHA256SUMS` di setiap rilis mencantumkan checksum tiap file.
 
@@ -83,7 +84,7 @@ Kerja tim selalu aktif: pembantu bekerja pada saat yang sama, kamu bisa menulis 
 - **Hati-hati sejak awal**: [file Markdown proyek dibaca lebih dulu](docs/id/agents.md#rules-files), [cabang sendiri, semua tes, pertanyaan sebelum pull request, dan hasil CI sesudahnya](docs/id/git.md#the-ais-own-branch-tests-and-pull-requests), [pengatur waktu selama menunggu](docs/id/agents.md#waiting-with-a-timer), dan [jejak penalaran untuk setiap jawaban](docs/id/agents.md#the-reasoning-loop-and-its-trace), dengan model apa pun
 - **Keamanan**: [preset izin, batas keras, dan Sandbox](docs/id/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [aturan kerja jujur](docs/id/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (tidak curang di tes) dan [urung untuk perubahan file oleh AI](docs/id/agents.md#undo-the-ais-file-changes)
 - **Sambil menunggu**: [Block Cascade](docs/id/features.md#what-it-does) di aplikasi dan [terminal](docs/id/cli.md#terminal-cli), serta [catur](docs/id/features.md#what-it-does) melawan modelmu dengan ulasan permainan yang lengkap
-- **Di ponselmu**: [Comedy Chat](docs/id/install.md#comedy-chat-the-android-app), aplikasi Android untuk mengobrol, dengan kunci API atau model di PC kamu sendiri (belum bisa diunduh)
+- **Di ponselmu**: [Comedy Chat](docs/id/install.md#comedy-chat-the-android-app), aplikasi Android untuk mengobrol, dengan kunci API atau model di PC kamu sendiri
 - **Di Mana saja**: aplikasi desktop, versi browser, dan [CLI terminal](docs/id/cli.md#terminal-cli), dalam 10 bahasa, di Windows, macOS, dan Linux
 
 Lihat [semua fitur](docs/id/features.md#what-it-does).

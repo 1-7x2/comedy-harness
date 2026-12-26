@@ -24,3 +24,8 @@ scripts/pixel-audit/state-*.png
 
 # PowerShell's cache: a check starts the app with an empty LOCALAPPDATA, and it lands here then
 /Microsoft/
+
+# Signing keys (android/README.md)
+*.p12
+*.jks
+*.keystore

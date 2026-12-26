@@ -84,8 +84,9 @@ Cada sistema operacional tem um script de instalador independente e opcional em 
 
 ## Comedy Chat, o aplicativo de Android
 
-O Comedy Chat é o Comedy Harness no celular, só para conversas (`android/`). É novo e ainda não dá para baixar: `android/README.md` diz como compilar e testar.
+O Comedy Chat é o Comedy Harness no celular, só para conversas (`android/`). `android/README.md` diz como ele é compilado e como funciona.
 
+- **Como obter:** no celular, abra [Releases](https://github.com/1-7x2/comedy-harness/releases/latest), baixe `comedy-chat-<version>-android.apk` e abra o arquivo. O Android pergunta uma vez se o seu navegador pode instalar aplicativos, porque este não vem da Play Store. É preciso ter Android 8 ou mais recente. Para uma versão nova, faça o mesmo de novo: ela é instalada por cima da antiga, e suas conversas ficam.
 - **O que ele tem:** o Modo Chat com pesquisa na web, imagens da web, arquivos e fotos que você anexa, Toque Pessoal, Memória, xadrez e os outros comandos para conversas, nos mesmos dez idiomas. O que precisa de um PC fica de fora: pastas, comandos, uso do computador, o navegador e os outros modos.
 - **Modelos:** os modelos na nuvem funcionam com uma chave de API. O Android bloqueia a chave no celular, e ela só é enviada para aquele provedor. Os modelos do seu PC funcionam pelo mesmo Wi-Fi, sem chave.
 - **Conectar seu PC:** no PC, ligue Configurações → Permissões → **Comedy Chat no Seu Celular** (desligado por padrão, `lib/phonemodels.js`). No celular, abra Configurações → **Seu PC**, toque em **Encontrar Meu PC** e digite o código de 6 dígitos, ou escaneie o código QR com a câmera. O celular passa a usar os modelos do PC e mais nada: nem arquivos, nem conversas, nem comandos, e não consegue baixar nem excluir um modelo.

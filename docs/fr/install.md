@@ -84,8 +84,9 @@ Chaque OS dispose d’un script facultatif de programme d’installation autonom
 
 ## Comedy Chat, l’application Android
 
-Comedy Chat, c’est Comedy Harness sur un téléphone, pour les discussions uniquement (`android/`). L’application est nouvelle et ne se télécharge pas encore : `android/README.md` explique comment la compiler et l’essayer.
+Comedy Chat, c’est Comedy Harness sur un téléphone, pour les discussions uniquement (`android/`). `android/README.md` explique comment elle est compilée et comment elle fonctionne.
 
+- **L’obtenir :** sur le téléphone, ouvrez [Releases](https://github.com/1-7x2/comedy-harness/releases/latest), téléchargez `comedy-chat-<version>-android.apk` et ouvrez le fichier. Android demande une fois si votre navigateur peut installer des applications, car celle-ci ne vient pas du Play Store. Il faut Android 8 ou plus récent. Pour une nouvelle version, faites de même : elle s’installe par-dessus l’ancienne, et vos discussions restent.
 - **Ce qu’elle contient :** le Mode Discussion avec la recherche web, des images du web, les fichiers et photos que vous joignez, la Touche Personnelle, la Mémoire, les échecs et les autres commandes pour les discussions, dans les mêmes dix langues. Ce qui demande un PC n’y est pas : les dossiers, les commandes, l’utilisation de l’ordinateur, le navigateur et les autres modes.
 - **Modèles :** les modèles cloud fonctionnent avec une clé API. Android verrouille la clé sur le téléphone, et elle n’est envoyée qu’à ce fournisseur. Les modèles de votre PC fonctionnent sur le même Wi-Fi, sans clé.
 - **Connecter votre PC :** sur le PC, activez Paramètres → Autorisations → **Comedy Chat sur Votre Téléphone** (désactivé par défaut, `lib/phonemodels.js`). Sur le téléphone, ouvrez Paramètres → **Votre PC**, touchez **Trouver Mon PC** et saisissez le code à 6 chiffres, ou scannez le code QR avec l’appareil photo. Le téléphone peut alors utiliser les modèles du PC et rien d’autre : ni fichiers, ni discussions, ni commandes, et il ne peut ni télécharger ni supprimer un modèle.

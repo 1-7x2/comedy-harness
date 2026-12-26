@@ -47,6 +47,7 @@ La commande télécharge le programme d’installation de la dernière version, 
 | macOS (Apple Silicon) | `comedy-harness-<version>-macos-arm64.dmg` ou `comedy-harness-<version>-macos-arm64.zip` |
 | macOS (Intel) | `comedy-harness-<version>-macos-x64.dmg` ou `comedy-harness-<version>-macos-x64.zip` |
 | Linux | `comedy-harness-<version>-linux-x64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` ou `comedy-harness-<version>-linux-x64.zip` |
+| Android (Comedy Chat, pour les discussions uniquement) | `comedy-chat-<version>-android.apk` |
 
 Les programmes d’installation ne sont pas encore signés, Windows ou macOS peuvent donc vous avertir la première fois que vous en ouvrez un. Le fichier `SHA256SUMS` de chaque release donne la somme de contrôle de chaque fichier.
 
@@ -83,7 +84,7 @@ Le travail d’équipe est toujours actif : des assistants travaillent en même 
 - **Prudente par défaut** : [les fichiers Markdown du projet lus en premier](docs/fr/agents.md#rules-files), [sa propre branche, toute la suite de tests, une question avant une pull request et le résultat de la CI après](docs/fr/git.md#the-ais-own-branch-tests-and-pull-requests), [un minuteur pendant qu’elle attend](docs/fr/agents.md#waiting-with-a-timer) et [une trace du raisonnement pour chaque réponse](docs/fr/agents.md#the-reasoning-loop-and-its-trace), avec n’importe quel modèle
 - **Sécurité** : [préréglages d’autorisation, limites strictes et le Sandbox](docs/fr/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [règles de travail honnête](docs/fr/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (pas de triche sur les tests) et l’[annulation des modifications de fichiers faites par l’IA](docs/fr/agents.md#undo-the-ais-file-changes)
 - **En attendant** : [Block Cascade](docs/fr/features.md#what-it-does) dans l’application et le [terminal](docs/fr/cli.md#terminal-cli), et des [échecs](docs/fr/features.md#what-it-does) contre votre modèle avec une analyse complète de la partie
-- **Sur votre téléphone** : [Comedy Chat](docs/fr/install.md#comedy-chat-the-android-app), l’application Android pour les discussions, avec une clé API ou les modèles de votre propre PC (pas encore de téléchargement)
+- **Sur votre téléphone** : [Comedy Chat](docs/fr/install.md#comedy-chat-the-android-app), l’application Android pour les discussions, avec une clé API ou les modèles de votre propre PC
 - **Partout** : l’application de bureau, la version navigateur et la [CLI du terminal](docs/fr/cli.md#terminal-cli), en 10 langues, sous Windows, macOS et Linux
 
 Voir [toutes les fonctionnalités](docs/fr/features.md#what-it-does).

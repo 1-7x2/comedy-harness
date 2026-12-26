@@ -47,6 +47,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 | macOS（Apple 芯片） | `comedy-harness-<version>-macos-arm64.dmg` 或 `comedy-harness-<version>-macos-arm64.zip` |
 | macOS（Intel） | `comedy-harness-<version>-macos-x64.dmg` 或 `comedy-harness-<version>-macos-x64.zip` |
 | Linux | `comedy-harness-<version>-linux-x64.deb`、`comedy-harness-<version>-linux-x64.tar.gz` 或 `comedy-harness-<version>-linux-x64.zip` |
+| Android（Comedy Chat，只用于聊天） | `comedy-chat-<version>-android.apk` |
 
 这些安装包还没有代码签名，所以第一次打开时，Windows 或 macOS 可能会给出警告。每个版本中的 `SHA256SUMS` 列出了所有文件的校验和。
 
@@ -83,7 +84,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 - **默认谨慎**：[先读项目的 Markdown 文件](docs/zh-CN/agents.md#rules-files)、[自己的分支、完整的测试套件、发起拉取请求前的询问，以及之后的 CI 结果](docs/zh-CN/git.md#the-ais-own-branch-tests-and-pull-requests)、[等待时的计时器](docs/zh-CN/agents.md#waiting-with-a-timer)，以及[每个回答的推理轨迹](docs/zh-CN/agents.md#the-reasoning-loop-and-its-trace)，适用于任何模型
 - **安全**：[权限预设、硬性限制和 Sandbox](docs/zh-CN/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules)、[诚实工作规则](docs/zh-CN/agents.md#honest-work-no-cheating-on-tests-no-rewrites)（不在测试上作弊），以及 [撤销 AI 对文件的更改](docs/zh-CN/agents.md#undo-the-ais-file-changes)
 - **等待的时候**：在应用和[终端](docs/zh-CN/cli.md#terminal-cli)中玩 [Block Cascade](docs/zh-CN/features.md#what-it-does)，或与你的模型下[国际象棋](docs/zh-CN/features.md#what-it-does)，并有完整的对局复盘
-- **在手机上**：用于聊天的 Android 应用 [Comedy Chat](docs/zh-CN/install.md#comedy-chat-the-android-app)，使用 API 密钥或你自己电脑上的模型（暂无下载）
+- **在手机上**：用于聊天的 Android 应用 [Comedy Chat](docs/zh-CN/install.md#comedy-chat-the-android-app)，使用 API 密钥或你自己电脑上的模型
 - **随处可用**：桌面应用、浏览器版和 [终端 CLI](docs/zh-CN/cli.md#terminal-cli)，支持 10 种语言，可在 Windows、macOS 和 Linux 上使用
 
 查看 [所有功能](docs/zh-CN/features.md#what-it-does)。

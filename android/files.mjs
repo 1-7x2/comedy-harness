@@ -3,8 +3,14 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanVersion } from '../scripts/installer/common.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The app's file in a release (scripts/release/files.mjs). Not "comedy-harness-…": a computer looks for its own update by that name.
+export const apkFilename = (version) => `comedy-chat-${cleanVersion(version)}-android.apk`;
+// Whose signature a release carries: the SHA-256 of the certificate, which is public. Android takes an update only with the same one as
+// before, so an app signed with another key must never go out (build.mjs looks).
+export const SIGNED_BY = '06bbc28235e5ec1ce5ff28dec89a96476f05482fb3407e40cc45c5bee2468c32';
 const LEFT_OUT = /(^|\/)(node_modules|\.git)(\/|$)|\.(cs|ps1|swift|exe|dll|node|map)$/i; // (helpers for Windows and the Mac)
 export function appFiles(root = ROOT) {
   const out = {}; const walk = (rel) => { for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) { const r = `${rel}/${e.name}`; if (LEFT_OUT.test(r)) continue; if (e.isDirectory()) walk(r); else out[r] = fs.statSync(path.join(root, r)).size; } };
