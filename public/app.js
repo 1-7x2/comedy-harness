@@ -10,7 +10,7 @@ import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
-import { chatOnPhone, onPhone, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WORDS } from '/phone.js';
+import { chatOnPhone, onPhone, openOutside, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WORDS } from '/phone.js';
 import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
@@ -875,6 +875,11 @@ async function startSelfUpdate() {
   try { await runUpdateButton(); } finally { updating = false; }
 }
 async function runUpdateButton() {
+  if (updateInfo.mode === 'phone') { // Comedy Chat (lib/phoneupdate.js): the browser gets the file, and Android installs it
+    const { url } = updateInfo;
+    if (await confirmDialog(T('Update to {0}?', releaseName(updateInfo)), T('Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.'), T('Download'), T('Not Now'))) openOutside(url);
+    return;
+  }
   // Ask again now: a newer release may be out, or the folder's changes were committed since the button last checked.
   const now = await api('/api/self-update?force=1').catch(() => null);
   if (now && now.state !== 'available') { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
@@ -6636,6 +6641,7 @@ function bindEvents() {
   if ($('#offline-x')) $('#offline-x').onclick = () => { netState.hidden = true; $('#offline-note').classList.add('hidden'); };
   window.addEventListener('offline', () => checkNet(true));
   window.addEventListener('online', () => { checkNet(true); refreshUpdateButton(); });
+  if (onPhone()) document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateButton(); }); // (Android stops the clock of an app in the background)
   if ($('#pr-pill')) $('#pr-pill').onclick = () => {
     const s = state.current; const n = Number($('#pr-pill').dataset.number) || null;
     if (s && n) openGitHubModal(gitCtx(s), 'prs', n);

@@ -86,7 +86,7 @@ Windows 安装程序、从磁盘映像打开的 macOS 应用，以及 Linux 压�
 
 Comedy Chat 是手机上的 Comedy Harness，只用于聊天（`android/`）。`android/README.md` 说明了如何构建以及它的工作原理。
 
-- **如何获取：** 在手机上打开 [Releases](https://github.com/1-7x2/comedy-harness/releases/latest)，下载 `comedy-chat-<version>-android.apk`，然后打开该文件。它不是来自 Play 商店，所以 Android 会询问一次是否允许你的浏览器安装应用。需要 Android 8 或更高版本。有新版本时，再做一遍同样的操作即可：新版本会覆盖旧版本，你的聊天会保留。
+- **如何获取：** 在手机上打开 [Releases](https://github.com/1-7x2/comedy-harness/releases/latest)，下载 `comedy-chat-<version>-android.apk`，然后打开该文件。它不是来自 Play 商店，所以 Android 会询问一次是否允许你的浏览器安装应用。需要 Android 8 或更高版本。有新版本时，应用顶部会显示 **更新**（`lib/phoneupdate.js`）：它会下载文件，你打开该文件，新版本就会覆盖旧版本。你的聊天会保留。
 - **包含什么：** 聊天模式，带网页搜索、网络图片、你附加的文件和照片、个性化、记忆、国际象棋以及其他聊天命令，支持同样的十种语言。需要电脑的功能不包含在内：文件夹、命令、电脑操控、浏览器和其他模式。
 - **模型：** 云端模型使用 API 密钥。Android 会把密钥锁在手机上，密钥只发送给对应的提供商。你电脑上的模型通过同一个 Wi-Fi 使用，无需密钥。
 - **连接你的电脑：** 在电脑上开启 设置 → 权限 → **手机上的 Comedy Chat**（默认关闭，`lib/phonemodels.js`）。在手机上打开 设置 → **你的电脑**，点按 **查找我的电脑** 并输入 6 位代码，或用相机扫描二维码。之后手机只能使用电脑上的模型：没有文件，没有聊天，没有命令，也不能下载或删除模型。

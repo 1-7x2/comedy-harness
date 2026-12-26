@@ -8,13 +8,14 @@
 @font-face { font-family: "CH UI"; src: local("Roboto"), local("Roboto-Regular"); font-weight: 1 1000; font-style: normal; ascent-override: 108%; descent-override: 33.5%; line-gap-override: 0%; }
 
 /* ---- not on a phone: folders, terminals, modes, permissions, the side panel, the mouse and the keyboard */
-html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #update-btn, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #project-tree, #conv-new-btn, #close-sidebar) { display: none !important; }
+html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #project-tree, #conv-new-btn, #close-sidebar) { display: none !important; }
 html.phone .side-head:has(#add-project-btn), html.phone [data-pc-only], html.phone .mw-tabs [data-tab=project] { display: none !important; } /* (Project Memory belongs to a folder) */
 
 /* ---- the bar at the top: menu, search, the chat's name, a new chat */
 html.phone #main > #topbar { padding-left: 8px; padding-right: 8px; gap: 0; height: round(40px, var(--dp2, 2px)); }
 html.phone #topbar :is(.spacer, .token-meter) { display: none; }
 html.phone #topbar .icon-btn { --b: 40px; --i: 20px; }
+html.phone #update-btn { height: calc(round(32px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0 12px 0 10px; margin-right: 4px; font-size: 13px; } html.phone #update-btn > span { display: inline; } /* (with its word: the arrow alone is Export All's, too) */
 html.phone #chat-title { flex: 1; max-width: none; margin: 0 8px; }
 
 /* ---- the message box. 16px is what a phone's own text boxes have. */

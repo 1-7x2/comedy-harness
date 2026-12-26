@@ -3,11 +3,9 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanVersion } from '../scripts/installer/common.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// The app's file in a release (scripts/release/files.mjs). Not "comedy-harness-…": a computer looks for its own update by that name.
-export const apkFilename = (version) => `comedy-chat-${cleanVersion(version)}-android.apk`;
+export { apkFilename } from '../lib/phoneupdate.js'; // (the app looks for its next version by that name)
 // Whose signature a release carries: the SHA-256 of the certificate, which is public. Android takes an update only with the same one as
 // before, so an app signed with another key must never go out (build.mjs looks).
 export const SIGNED_BY = '06bbc28235e5ec1ce5ff28dec89a96476f05482fb3407e40cc45c5bee2468c32';

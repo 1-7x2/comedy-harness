@@ -23,7 +23,7 @@
 
 ## 2026년 12월의 새 기능: 코드 모드, ACP로 연결하는 IDE, 오프라인 안내, 업데이트 버튼, 환경 고정
 
-- **Android 앱 Comedy Chat의 첫 버전**(`android/`, `lib/phonemodels.js`, `lib/pclink.js`, `public/phone.js`). 휴대폰에서 쓰는 채팅 전용 Comedy Harness로, 같은 열 가지 언어를 지원합니다. 웹 검색, 파일, 개인 맞춤, 메모리가 있는 채팅 모드입니다. 클라우드 모델은 Android가 잠그는 API 키로, PC의 모델은 같은 Wi-Fi에서 작동합니다. **설정 → 권한**에서 **휴대폰의 Comedy Chat**을 켜고 코드나 카메라로 페어링하세요. 채팅은 휴대폰에 남고, **모두 내보내기**와 **모두 가져오기**로 다른 휴대폰이나 PC로 옮겼다가 되돌릴 수 있습니다. 모든 릴리스에 `comedy-chat-<version>-android.apk` 파일로 들어 있습니다. [Android 앱 Comedy Chat](install.md#comedy-chat-the-android-app)을 참고하세요.
+- **Android 앱 Comedy Chat의 첫 버전**(`android/`, `lib/phonemodels.js`, `lib/pclink.js`, `public/phone.js`). 휴대폰에서 쓰는 채팅 전용 Comedy Harness로, 같은 열 가지 언어를 지원합니다. 웹 검색, 파일, 개인 맞춤, 메모리가 있는 채팅 모드입니다. 클라우드 모델은 Android가 잠그는 API 키로, PC의 모델은 같은 Wi-Fi에서 작동합니다. **설정 → 권한**에서 **휴대폰의 Comedy Chat**을 켜고 코드나 카메라로 페어링하세요. 채팅은 휴대폰에 남고, **모두 내보내기**와 **모두 가져오기**로 다른 휴대폰이나 PC로 옮겼다가 되돌릴 수 있습니다. 모든 릴리스에 `comedy-chat-<version>-android.apk` 파일로 들어 있고, 새 버전이 나오면 앱에 **업데이트**가 나타납니다. [Android 앱 Comedy Chat](install.md#comedy-chat-the-android-app)을 참고하세요.
 - **수정**: PC가 절전 상태였던 경우처럼 코드 도구를 다운로드하려는 순간 연결이 끊기면 앱이 바로 다시 시도합니다(`lib/codetools.js`). 전에는 여섯 시간을 기다렸습니다.
 - **수정**: **설정 → 모델 및 키**의 **내 제공업체**에는 진짜 키만 남습니다 (`lib/keycheck.js`). 전에는 설정을 저장할 때 **Custom**이 양식에 보이기만 해도 “키 없음”으로 추가되었고, **제거**해도 다시 나타났습니다. 그리고 키를 저장하기 전에 제공업체에 확인합니다. 거부된 키는 앱에서도 `comedy keys add`에서도 저장하지 않습니다. **모두 내보내기**는 느린 PC에서도 막대가 실제로 끝까지 그려진 뒤에 저장할 위치를 묻습니다. 그리고 **에이전트** 모드의 이름은 이제 다른 네 모드처럼 **에이전트 모드**입니다.
 - **수정**: 마지막에 연 창이나 탭이 그대로 유지됩니다 (`public/windowturn.js`). 전에는 먼저 연 것이 늦게 열리면 뒤늦게 나타나 새 창을 가렸습니다. 예를 들어 설정 위에 메모리가 뜨거나, **사용자 지정**에서 이전 탭으로 되돌아갔습니다. 그리고 **모두 내보내기**를 열 때 뒤에서 오류가 나지 않습니다 (`public/everythingwindow.js`).

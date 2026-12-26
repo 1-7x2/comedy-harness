@@ -37,7 +37,7 @@ export const PHONE_ABILITIES = `About yourself (the user is asking what you can 
 If the message also asks you to do something, do it.`;
 
 // The settings a phone has no use for: hidden, not left out, because Save reads every field of a page.
-const PC_SETTINGS = ['s-ws', 's-workfolder-open', 's-forkwake', 's-ai-branches', 's-update-check', 's-pty', 's-ide-auto', 's-keys', 's-storage', 's-webhooks', 's-desktop', 's-vframes', 's-ghost', 's-ghost-local', 's-boot', 's-notify', 's-ollama', 's-ms-local', 's-ms-signin', 's-setup', 's-lsp', 's-ubrowser', 's-support', 's-uninstall'];
+const PC_SETTINGS = ['s-ws', 's-workfolder-open', 's-forkwake', 's-ai-branches', 's-pty', 's-ide-auto', 's-keys', 's-storage', 's-webhooks', 's-desktop', 's-vframes', 's-ghost', 's-ghost-local', 's-boot', 's-notify', 's-ollama', 's-ms-local', 's-ms-signin', 's-setup', 's-lsp', 's-ubrowser', 's-support', 's-uninstall'];
 const PC_FIELDS = ['s-gh-cli', 's-ide-auto', 's-ollama', 's-ws'];
 export const PHONE_TABS = ['general', 'models', 'pc', 'about'];
 export function phoneSettings(root) {
@@ -53,6 +53,8 @@ export const PHONE_WORDS = new Map([
   ['Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this PC’s data folder, are only sent to that provider, and are never exported.', 'Add keys for as many providers as you like; their models show up in the model picker. Keys stay on this phone, locked by Android, and are only sent to that provider.'],
   ['Web search works without a key. With one, that service is asked first, and the search on this PC fills up what is missing. Free tiers at tavily.com and brave.com/search/api.', 'Web search works without a key. With one, that service is asked first, and the search on this phone fills up what is missing. Free tiers at tavily.com and brave.com/search/api.'],
   ['Saved on this PC', 'Saved on this phone'],
+  ['Comedy Harness {0} is ready on GitHub Releases', 'Comedy Chat {0} is ready on GitHub Releases'],
+  ['Check GitHub for a newer release of Comedy Harness. The Update button shows only when every check on that release passed.', 'Check GitHub for a newer version of Comedy Chat. The Update button shows at the top when there is one.'],
   ['Everything Comedy Harness has on this PC, in one file. Take it to another PC and open it there with Import All.', 'Everything Comedy Chat has on this phone, in one file. Open it with Import All on another phone, or in Comedy Harness on your PC.'],
   ['On the other PC, open Comedy Harness and pick Import All in the bar at the top.', 'On the other phone, or in Comedy Harness on your PC, pick Import All.'],
   ['No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', 'No model available yet. Add an API key in Settings → Models & Keys, or connect your PC in Settings → Your PC.'],
@@ -72,6 +74,8 @@ export const PHONE_WORDS = new Map([
 ]);
 
 const $ = (q) => document.querySelector(q);
+// An address for the browser: Android hands a link that leaves the app over to it (MainActivity.java).
+export function openOutside(url) { const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; a.target = '_blank'; document.body.append(a); a.click(); a.remove(); }
 // Once, when the page starts: a few buttons go where a thumb finds them, and Android's Back closes what is on top.
 export function setUpPhone({ T, topLayer, newChat }) {
   if (!onPhone()) return;
