@@ -79,7 +79,7 @@ if (updateStatus) {
   const quitting = { value: false };
   // A helper process of the window that crashed (the graphics one, sound, the network): Electron starts it again by itself.
   app.on('child-process-gone', (_e, d) => { if (!quitting.value && d.reason !== 'clean-exit' && (d.reason !== 'killed' || d.type === 'GPU')) noteCrash(`its ${[d.type, d.name].filter(Boolean).join(' ')} process`, `${d.reason}, exit code ${d.exitCode}`); });
-  // The page writes every unsaved chat and its message boxes' drafts (public/app.js flushSaves), for at most 2.5 s.
+  // The page writes every unsaved chat and its message boxes' drafts (public/chatkeeping.js flushSaves), for at most 2.5 s.
   const flushWindow = (w) => (w && !w.isDestroyed()
     ? Promise.race([w.webContents.executeJavaScript('window.__flushSaves ? window.__flushSaves() : null', true).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])
     : Promise.resolve());

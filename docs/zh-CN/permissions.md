@@ -23,7 +23,7 @@ AI 无需询问就能做什么、服务器的硬性限制、Sandbox、你自己�
 
 ## 权限：硬性限制、Sandbox 和你自己的规则
 
-批准卡片会在工具运行之前询问；而无论被请求了什么、批准了什么，这些限制都在服务器上生效，对应用、助手、自动化、终端标签页和 CLI 一视同仁（`server.js` 的 `toolLimits`、`public/permrules.js`）：
+批准卡片会在工具运行之前询问；而无论被请求了什么、批准了什么，这些限制都在服务器上生效，对应用、助手、自动化、终端标签页和 CLI 一视同仁（`lib/accessrules.js` 的 `toolLimits`、`public/permrules.js`）：
 
 - **权限规则**（权限标签 → 允许列表和拒绝列表，对所有项目或按项目设置），每行一条：`deny read_file(**/.env)`、`deny edit_file(src/legacy/**)`、`ask run_command(git push*)`（即使在 Turbo 中也会询问）、`allow run_command(npm test)`（无需询问就运行）、`deny web_fetch(domain:example.com)`、`ask mcp_github_*`。根据工具的不同，模式会与命令、文件路径（相对于项目，或完整路径）、地址或搜索内容进行比对。拒绝优先于询问，询问优先于允许；下载仍然会询问，允许也绝不会解除 Sandbox 或拒绝列表。
 - **命令拒绝列表始终会拦截**，不管是否批准，并且按完整短语匹配：`format` 会拦住 `format D:`，但不会拦住 `git log --format` 或 `Format-Table`。

@@ -42,7 +42,9 @@ export function createCustomizationsUi({
     };
   }
 
+  let wanted = ''; // the tab you asked for last: a slower answer for another one doesn't take its place
   async function openCustomizationsModal(tab = 'skills') {
+    wanted = tab;
     const ws = state.current?.workspace || state.settings.defaultWorkspace;
     const cust = await api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => state.customizations || { skills: [], rules: [], mcpServers: [], rea: {} });
     state.customizations = cust;
@@ -223,6 +225,7 @@ export function createCustomizationsUi({
     }
 
     if (tab === 'extensions') body = extensionsTabHtml(custMoreCtx(ws, tab)); // public/custmore.js fills it in
+    if (tab !== wanted) return;
     openModal(`<h2>Customizations</h2>
     <div class="cust-tabs">${tabs.map(([k, l]) => `<button data-ctab="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
     <div class="cust-body">${body}</div>

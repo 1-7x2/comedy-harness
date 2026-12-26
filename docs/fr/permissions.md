@@ -23,7 +23,7 @@ Ce que l’IA peut faire sans demander, les limites strictes du serveur, le Sand
 
 ## Autorisations : limites strictes, Sandbox et vos propres règles
 
-Les cartes d’approbation demandent avant l’exécution d’un outil ; ces limites, elles, valent quoi que vous ayez demandé ou approuvé, côté serveur, pour l’application, les assistants, les automatisations, l’onglet Terminaux et la CLI (`server.js` `toolLimits`, `public/permrules.js`) :
+Les cartes d’approbation demandent avant l’exécution d’un outil ; ces limites, elles, valent quoi que vous ayez demandé ou approuvé, côté serveur, pour l’application, les assistants, les automatisations, l’onglet Terminaux et la CLI (`lib/accessrules.js` `toolLimits`, `public/permrules.js`) :
 
 - **Règles d’Autorisation** (pastille Autorisations → Listes Autorisées et Bloquées, pour tout ou par projet), une par ligne : `deny read_file(**/.env)`, `deny edit_file(src/legacy/**)`, `ask run_command(git push*)` (demande même en Turbo), `allow run_command(npm test)` (s’exécute sans demander), `deny web_fetch(domain:example.com)`, `ask mcp_github_*`. Le motif est comparé à la commande, au chemin du fichier (relatif au projet, ou complet), à l’adresse ou à la recherche, selon l’outil. Deny l’emporte sur ask, ask sur allow ; les téléchargements demandent toujours, et un allow ne lève jamais le Sandbox ni la liste de blocage.
 - **La liste de commandes bloquées bloque toujours**, approuvées ou non, et compare des expressions entières : `format` arrête `format D:` mais pas `git log --format` ni `Format-Table`.

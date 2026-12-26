@@ -238,7 +238,7 @@ const FILE_LOOK = { pptx: ['slides', 'PowerPoint'], docx: ['file', 'Word'], xlsx
 export function studioCard(st) {
   if (!st || !st.kind) return '';
   if (String(st.kind).startsWith('note') || st.kind === 'vault-needed') return noteCard(st);
-  if (st.kind === 'project-folder') { // a build with no folder picked: the project's own folder (app.js autoProjectFolder)
+  if (st.kind === 'project-folder') { // a build with no folder picked: the project's own folder (autoProjectFolder in public/teams.js)
     const by = { you: 'the name you gave', model: 'named by the AI', request: 'named from your request' }[st.by] || '';
     return `<div class="studio project-folder"><div class="studio-head">${ic('folder')}<span>New Project Folder: ${esc(st.name)}</span><span class="studio-sub">${esc(by)}</span></div>
       <div class="studio-body"><p>No folder was picked, so the project goes in Comedy Harness’s Projects folder: ${esc(st.path)}</p>

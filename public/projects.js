@@ -1,7 +1,7 @@
 // A build asked for with no folder picked (a No-project chat): "create a calculator app", "bikin game ular". The
 // harness makes the project a folder of its own in Comedy Harness's Projects folder before the model starts, named
 // with the name the user gave ("…and name it Calcy", "called Snake Rush", "namanya Kalku") or, when they gave none,
-// the name the model thinks fits. Pure functions: the app (app.js autoProjectFolder) and the checks use them.
+// the name the model thinks fits. Pure functions: the app (autoProjectFolder in public/teams.js) and the checks use them.
 
 const VERB = String.raw`(?:create|make|build|write|code|develop|generate|program|scaffold|set\s?up|start|prototype|design|buat(?:kan|in)?|bikin(?:in|kan)?|kembangkan|crea|haz|erstelle)`;
 const THING = String.raw`(?:apps?|applications?|games?|websites?|web\s?sites?|web\s?apps?|webpages?|web\s?pages?|landing\s?pages?|homepage|portfolio|site|pages?|halaman|programs?|tools?|scripts?|bots?|chat\s?bots?|extensions?|plugins?|add-?ons?|cli|api|server|backend|frontend|dashboard|calculator|clock|timer|stopwatch|to-?do(?:\s?list)?|tracker|editor|player|clone|project|prototype|widget|utility|converter|generator|simulator|quiz|aplikasi|permainan|situs|alat|skrip|proyek|kalkulator)`;

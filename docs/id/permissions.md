@@ -23,7 +23,7 @@ Apa yang boleh dilakukan AI tanpa bertanya, batas keras server, Sandbox, aturanm
 
 ## Izin: batas keras, Sandbox, dan aturanmu sendiri
 
-Kartu persetujuan bertanya sebelum sebuah alat berjalan; batas-batas ini berlaku apa pun yang diminta atau disetujui, di server, untuk aplikasi, pembantu, otomatisasi, tab Terminal, dan CLI sekaligus (`server.js` `toolLimits`, `public/permrules.js`):
+Kartu persetujuan bertanya sebelum sebuah alat berjalan; batas-batas ini berlaku apa pun yang diminta atau disetujui, di server, untuk aplikasi, pembantu, otomatisasi, tab Terminal, dan CLI sekaligus (`lib/accessrules.js` `toolLimits`, `public/permrules.js`):
 
 - **Aturan Izin** (pil Izin → Daftar Izin & Daftar Tolak, untuk semuanya atau per proyek), satu per baris: `deny read_file(**/.env)`, `deny edit_file(src/legacy/**)`, `ask run_command(git push*)` (bertanya bahkan di Turbo), `allow run_command(npm test)` (berjalan tanpa bertanya), `deny web_fetch(domain:example.com)`, `ask mcp_github_*`. Polanya dicocokkan dengan perintah, path file (relatif terhadap proyek, atau lengkap), alamat, atau pencarian, tergantung alatnya. Deny menang atas ask, ask atas allow; unduhan tetap bertanya, dan allow tidak pernah mencabut Sandbox atau daftar tolak.
 - **Daftar tolak perintah selalu memblokir**, disetujui atau tidak, dan mencocokkan frasa utuh: `format` menghentikan `format D:` tetapi tidak `git log --format` atau `Format-Table`.

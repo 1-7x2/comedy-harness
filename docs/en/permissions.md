@@ -23,7 +23,7 @@ What the AI may do without asking, the server's hard limits, the Sandbox, your o
 
 ## Permissions: hard limits, the Sandbox and your own rules
 
-The approval cards ask before a tool runs; these limits hold whatever was asked or approved, on the server, for the app, helpers, automations, the Terms tab and the CLI alike (`server.js` `toolLimits`, `public/permrules.js`):
+The approval cards ask before a tool runs; these limits hold whatever was asked or approved, on the server, for the app, helpers, automations, the Terms tab and the CLI alike (`lib/accessrules.js` `toolLimits`, `public/permrules.js`):
 
 - **Permission Rules** (Permissions pill → Allowlists & Denylists, for everything or per project), one per line: `deny read_file(**/.env)`, `deny edit_file(src/legacy/**)`, `ask run_command(git push*)` (asks even in Turbo), `allow run_command(npm test)` (runs without asking), `deny web_fetch(domain:example.com)`, `ask mcp_github_*`. The pattern is checked against the command, the file path (relative to the project, or full), the address or the search, depending on the tool. Deny wins over ask, ask over allow; downloads still ask, and an allow never lifts the Sandbox or the denylist.
 - **The command denylist always blocks**, approved or not, and matches whole phrases: `format` stops `format D:` but not `git log --format` or `Format-Table`.

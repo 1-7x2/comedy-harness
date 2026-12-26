@@ -722,7 +722,7 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .check > input[type=checkbox]:not(.switch), .check > input[type=radio] { margin-top: -16px; position: relative; top: round(calc((16px - 1cap) / 2), var(--dp, 1px)); }
 .check > input[type=radio] { margin-top: -12px; top: calc(round(calc((16px - 1cap) / 2), var(--dp, 1px)) - 4px); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
-/* Leaving a form with something typed in it: the question, in the dialog itself (public/app.js onOutside). */
+/* Leaving a form with something typed in it: the question, in the dialog itself (public/dialogs.js onOutside). */
 .modal-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); font-size: 13.5px; }
 .modal-ask .spacer { flex: 1; }
 /* The question before a toggle or a checkbox changes (public/suretoggle.js), over whatever is open. It starts on a whole
@@ -876,7 +876,7 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .wh-head .wh-name:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .wh-head .wh-on { margin: 0; flex: none; }
 .wh-del { font-size: 12px; }
-/* a !command the user ran, in the chat (public/app.js shellCardHtml) */
+/* a !command the user ran, in the chat (public/workline.js shellCardHtml) */
 .msg.user .shell-card { align-self: stretch; }
 .shell-card .t-status .muted { font-size: 11.5px; }
 /* Customizations: Migrate from other AI tools, Extensions & sidecars (public/custmore.js) */
@@ -890,7 +890,7 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .sc-logs { max-height: 60vh; font-size: 12px; }
 /* a spend cap reached (public/app.js spendCapHit) */
 .ev-line.spend-line { color: var(--accent); }
-/* Tags and archive in the chat list (public/app.js setArchived, editTags, openChatPicker) */
+/* Tags and archive in the chat list (public/chatkeeping.js setArchived, editTags; public/app.js openChatPicker) */
 /* Show more (public/morelist.js): the rest sits in the list as if it had been there all along. */
 .more-rest { display: contents; }
 .more-rest[hidden] { display: none; }
@@ -1114,7 +1114,7 @@ input::-webkit-datetime-edit-week-field:focus-within { background: var(--accent)
 }
 /* Sliders look like Ollama's: a thin gray track and a white round thumb with a thin gray edge. The track is pink up
    to the thumb (asked for on 2026-11-15; Ollama's own track has no fill). --t is the thumb's size: the thumb's centre
-   runs from --t/2 to 100% − --t/2, and --p (0 to 1, set by paintRange in app.js) says where it is, so the pink ends
+   runs from --t/2 to 100% − --t/2, and --p (0 to 1, set by paintRange in sliders.js) says where it is, so the pink ends
    exactly under it. Thumb 16px = 20 screen px on a 3.2px = 4 px track at 125%: both even, so the track crosses the
    thumb's exact middle (Ollama's 4px track is 5 px and sits a pixel and a half low). */
 .field input[type=range], input[type=range] { --t: 16px; -webkit-appearance: none; appearance: none; display: block; width: 100%; height: var(--t); padding: 0; margin: 0; border: 0; background: none; box-shadow: none !important; outline: none; cursor: pointer; }
@@ -1277,7 +1277,7 @@ html.desktop .menu { -webkit-app-region: no-drag; }
 .seg button.on, .tabs button.on, .cust-tabs button.on, .aux-tabs button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 .seg button:not(.on):not(:disabled):hover, .tabs button:not(.on):hover, .cust-tabs button:not(.on):hover, .aux-tabs button:not(.on):hover { background: none; color: var(--text); }
 .tabs button .ic { width: 13px; height: 13px; margin-top: 0; }
-/* Labels reserve their bold width (see reserveBold in app.js), so selecting a tab never shifts its neighbours. */
+/* Labels reserve their bold width (see reserveBold in dialogs.js), so selecting a tab never shifts its neighbours. */
 .lbl { display: inline-flex; flex-direction: column; align-items: center; }
 .lbl::after { content: attr(data-t); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
 
@@ -1840,7 +1840,7 @@ html.desktop #topbar { padding-right: 150.4px; }
 .studio-head .ic { width: calc(round(10.4px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(10.4px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); } /* 13 px */
 .die > span, .coin-face > span { text-box: none; line-height: normal; }                                                               /* 16px in 50 px: even */
 
-/* ---- Tooltips, drawn by the app instead of Windows (see showTip in app.js): 12px text (odd capital rows) on a
+/* ---- Tooltips, drawn by the app instead of Windows (see showTip in tooltips.js): 12px text (odd capital rows) on a
    normal line, 4 screen px above and below and a one-screen-pixel border: 31 px, capitals exactly in the middle. */
 .tip { position: fixed; z-index: 400; left: 0; top: 0; max-width: 300px; width: max-content; padding: 3.2px 8px; border: var(--dp, 1px) solid var(--line-2); border-radius: 6px;
   background: var(--raise); color: var(--text); font: 400 12px/normal var(--font); white-space: pre-line; overflow-wrap: anywhere; pointer-events: none;
@@ -1905,7 +1905,7 @@ html.desktop .tip { -webkit-app-region: no-drag; }
      digits) start 17 rows under it.
    - Each label is centred on its stop: the thumb's centre at --t/2 + (100% − --t) × i / n. A zero-wide flex box
      centres the text over that point, and the OPTICAL step centres the ink ("4k", "256k") rather than the advance.
-     mountCtxSlider (app.js) puts the slider's left edge and every stop on a whole screen pixel, so the thumb isn't
+     mountCtxSlider (sliders.js) puts the slider's left edge and every stop on a whole screen pixel, so the thumb isn't
      rounded away from its label. */
 .ctx-set { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; margin-top: 8px; }
 .ctx-set > * { grid-column: 2; }
@@ -2390,7 +2390,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .md-rail { position: absolute; left: 0; right: 0; top: calc((var(--odd-31) - var(--odd-7)) / 2); height: var(--odd-7); border-radius: 999px; background: var(--line-2); overflow: hidden; }
 .md-fill { width: 0; height: 100%; background: var(--accent); }
 .md-time { flex: none; height: var(--odd-31); display: flex; align-items: center; font-size: 12px; line-height: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
-/* The full-screen player (a video card's screen in full screen, app.js mdfToggle): the app's own controls over the
+/* The full-screen player (a video card's screen in full screen, playerbar.js mdfToggle): the app's own controls over the
    picture instead of the browser's. Sizes are screen pixels (--dp is one). Icons are the 17-pixel-grid ones at twice
    their size (34 in a 48 button: 7 on each side). The seek rail (5) sits in a 21 bar, the volume rail (4) in the 48 row,
    so each knob shares its rail's middle row. */
@@ -2642,7 +2642,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .pn-edit .pn-input:focus { border-color: var(--muted); }
 .pn-row { display: flex; gap: var(--gap-6); margin-top: var(--gap-6); }
 /* ---- Inline widgets (create_artifact placement "inline", roadmap Step 29): an artifact right in the chat. The frame
-   is as tall as its page (public/app.js inlineArtHtml, at most 450px); a diagram is drawn straight into the message. */
+   is as tall as its page (public/inlineapps.js inlineArtHtml, at most 450px); a diagram is drawn straight into the message. */
 .art-inline { margin: 6px 0 10px; }
 .art-inline-head { display: flex; align-items: center; gap: var(--gap-6); margin: 0 0 var(--gap-3); font-size: 12px; color: var(--muted); }
 .art-inline-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -18,7 +18,7 @@
 //   - a model gets as many sheets as fit about a third of its context window; when not every frame fits, it gets the
 //     key frames (first, last, one per 5 s, then the ones that change most), and the video of an older message (past
 //     the latest few) one sheet of them.
-// The sheets are drawn in the page before each request (app.js prepareVideoSheets); until they are, the key frames go
+// The sheets are drawn in the page before each request (public/modelpictures.js prepareVideoSheets); until they are, the key frames go
 // one picture each. Turned off, a video gives up to 8 still frames, exactly as before. No browser or Node APIs here.
 
 export const FRAME_FPS = 5;

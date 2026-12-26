@@ -601,7 +601,7 @@ export const EXTRA_TOOL_DEFS = [
       required: ['action'],
     },
   },
-  // A plain look at the screen (server.js screen_capture, lib/computer/look.js): every mode, the desktop app, the
+  // A plain look at the screen (lib/tools/running.js screen_capture, lib/computer/look.js): every mode, the desktop app, the
   // browser version, the terminal and IDE sessions, wherever this PC's screen can be seen.
   {
     name: 'screen_capture',

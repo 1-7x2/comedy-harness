@@ -1,5 +1,5 @@
 // A long chat made shorter, moved out of public/app.js: older turns become a summary, with the notes and rules kept.
-// When it happens is decided in public/app.js (compact, autoCompact).
+// When it happens is decided in public/app.js (compact) and public/contextmeter.js (autoCompact).
 import { turnReportFacts } from '/ui/turnlog.js';
 import { taskGoal } from '/steer.js';
 import { ruleBlocks, keepRules, keepAsked, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } from '/chatnotes.js';

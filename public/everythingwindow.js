@@ -104,6 +104,9 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
       return on.vault && vault.size ? dot(vault.name, many(vault.size.count, '1 file', '{0} files'), vault.size.count ? size(vault.size.bytes) : '') : T('Pick a vault, and the notes and folders to take along');
     };
     const rows = [...PARTS.filter((id) => id !== 'files' || info.files.path), 'vault', ...(info.keys.count ? ['keys'] : [])];
+    // Until the vault has said which folders are private, everything in it counts as ticked: nothing is counted or exported then.
+    const loading = () => on.vault && !!vault.path && !vault.inside.size;
+    let asked = 0;
     draw();
     function draw() {
       const vaultMore = `<div class="ev-pickvault"></div><div class="ev-notes" hidden>${pickTools(T('Filter by name'))}<div class="pick-list ev-tree"></div><div class="help" id="cp-count"></div></div>`;
@@ -117,9 +120,6 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
         if (on.vault) pickVault(el); sums(el);
       });
     }
-    // Until the vault has said which folders are private, everything in it counts as ticked: nothing is counted or exported then.
-    const loading = () => on.vault && !!vault.path && !vault.inside.size;
-    let asked = 0;
     async function sums(el) {
       say(el); if (on.vault && vault.path && !loading()) { const mine = ++asked; try { const s = await post('vault', { path: vault.path, picks: vault.picks }); if (mine === asked) vault.size = s; } catch { vault.size = null; } say(el); }
     }

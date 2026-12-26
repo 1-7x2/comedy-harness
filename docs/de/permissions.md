@@ -23,7 +23,7 @@ Was die KI ohne Nachfrage tun darf, die harten Grenzen des Servers, die Sandbox,
 
 ## Berechtigungen: harte Grenzen, die Sandbox und deine eigenen Regeln
 
-Die Freigabekarten fragen, bevor ein Werkzeug läuft; diese Grenzen gelten, egal was verlangt oder freigegeben wurde, auf dem Server, gleichermaßen für die App, Helfer, Automatisierungen, den Tab „Terminals“ und die CLI (`server.js` `toolLimits`, `public/permrules.js`):
+Die Freigabekarten fragen, bevor ein Werkzeug läuft; diese Grenzen gelten, egal was verlangt oder freigegeben wurde, auf dem Server, gleichermaßen für die App, Helfer, Automatisierungen, den Tab „Terminals“ und die CLI (`lib/accessrules.js` `toolLimits`, `public/permrules.js`):
 
 - **Berechtigungsregeln** (Berechtigungs-Pille → Freigabe- & Sperrlisten, für alles oder pro Projekt), eine pro Zeile: `deny read_file(**/.env)`, `deny edit_file(src/legacy/**)`, `ask run_command(git push*)` (fragt auch im Turbo-Modus), `allow run_command(npm test)` (läuft ohne Nachfrage), `deny web_fetch(domain:example.com)`, `ask mcp_github_*`. Das Muster wird je nach Werkzeug gegen den Befehl, den Dateipfad (relativ zum Projekt oder vollständig), die Adresse oder die Suche geprüft. Deny schlägt ask, ask schlägt allow; Downloads fragen weiterhin, und ein allow hebt nie die Sandbox oder die Sperrliste auf.
 - **Die Befehls-Sperrliste blockiert immer**, freigegeben oder nicht, und passt auf ganze Wendungen: `format` stoppt `format D:`, aber nicht `git log --format` oder `Format-Table`.
