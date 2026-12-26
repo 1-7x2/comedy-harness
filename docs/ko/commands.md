@@ -165,7 +165,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/reload-skills`, `/reload` | 스킬 및 사용자 지정 다시 불러오기 |  | ✓ | ✓ | ✓ |
 | `/focus` | 집중 모드 켜기/끄기(Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | 새 창에서 터미널 CLI 열기(같은 채팅) |  | ✓ |  |  |
-| `/settings` | 설정을 열거나 찾기: /settings 웹 검색 | 찾는 것 · 터미널: a name, and its new value | ✓ | ✓ |  |
+| `/settings` | 설정을 열거나 찾기: /settings 웹 검색 | 찾는 것 · 터미널: 이름과 새 값 | ✓ | ✓ |  |
 | `/offline` | 인터넷이 없으면 안 되는 것 |  | ✓ | ✓ |  |
 | `/update` | 플러그인을 업데이트하고 MCP 서버를 다시 시작합니다 |  | ✓ | ✓ |  |
 | `/login` | 내 OAuth 앱으로 제공업체에 로그인: /login &lt;provider&gt; | 제공업체 |  | ✓ |  |

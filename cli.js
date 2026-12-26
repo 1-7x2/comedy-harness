@@ -115,7 +115,9 @@ const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch',
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
-const cmd = first && COMMANDS.has(first) ? first : null;
+// ("comedy help me write a letter" is one of them: help and version are commands only alone, or before another command.)
+const said = rawArgs.filter((a) => !a.startsWith('-')); const alone = said.length === 1 || (said.length === 2 && COMMANDS.has(said[1].toLowerCase()));
+const cmd = first && COMMANDS.has(first) && (!['help', 'version'].includes(first) || alone) ? first : null;
 // What stops this program goes to the crash log, from here on: server.js is read later, and not at all by comedy acp.
 const crashLog = (part) => watchCrashes({ dir: path.join(process.env.COMEDY_DATA || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'logs'), part });
 
@@ -2067,6 +2069,7 @@ let cliLocalNote = ''; // the note about files the latest message names (userTur
 // One turn in the terminal and the IDE sessions (ACP runs this on engine threads). The steps are the app's: one
 // loop for every surface (public/turnloop.js runTurnLoop). This function says how each thing is done here: the
 // wire-format history in `messages`, the saved chat (rec), the terminal and stream-json, and the tools in this process.
+let cliAnswer = ''; // the answer being written: its web results are counted, its helpers' too (public/searchlimits.js)
 async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, hasAttachments = false, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt, skillAllow = null, skillSkip = null, skillNames = null, setMode = null, silent = false, effort = '' }) {
   model = await cliWithVision(model); // tool screenshots and view_chat_image need to know whether this model sees (also on /retry and helpers)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
@@ -2095,7 +2098,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   let lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   // What the user wrote before, the newest first: "work on main" stays true in this chat (public/mainbranch.js).
   const saidBefore = helper ? [...cliGoals].reverse() : [...(rec?.session?.messages || [])].reverse().filter((m) => m.role === 'user').map((m) => String(m.memText ?? m.content ?? ''));
-  const turn = { ...turnFlags(typed, saidBefore), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId, answer: cliId() }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
+  const turn = { ...turnFlags(typed, saidBefore), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId, answer: helper ? cliAnswer || cliId() : (cliAnswer = cliId()) }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
   const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
   const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];

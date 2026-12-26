@@ -6160,3 +6160,6 @@
 6289	Résultats Web par Réponse…
 6290	Ouvrir Paramètres, ou en chercher un : /settings recherche web
 6291	ce que vous cherchez
+6292	un nom, et sa nouvelle valeur
+6293	Lire une page web, ou chercher sur le web : /browser <adresse ou mots>
+6294	Voir ou changer un paramètre : /settings [<nom> [<valeur>]]

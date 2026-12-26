@@ -165,7 +165,7 @@
 | `/reload-skills`, `/reload` | 重新加载技能和自定义 |  | ✓ | ✓ | ✓ |
 | `/focus` | 专注模式开关（Alt+Shift+F） |  | ✓ |  |  |
 | `/cli` | 在新窗口中打开终端 CLI（相同的聊天） |  | ✓ |  |  |
-| `/settings` | 打开设置，或查找某一项：/settings 网页搜索 | 你要找的内容 · 终端: a name, and its new value | ✓ | ✓ |  |
+| `/settings` | 打开设置，或查找某一项：/settings 网页搜索 | 你要找的内容 · 终端: 名称和它的新值 | ✓ | ✓ |  |
 | `/offline` | 没有网络时哪些功能不可用 |  | ✓ | ✓ |  |
 | `/update` | 更新插件并重启 MCP 服务器 |  | ✓ | ✓ |  |
 | `/login` | 用你自己的 OAuth 应用登录提供商：/login &lt;provider&gt; | 一个提供商 |  | ✓ |  |

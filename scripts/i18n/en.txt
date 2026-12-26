@@ -6173,3 +6173,6 @@
 6289	Web Results per Answer…
 6290	Open Settings, or look for one: /settings web search
 6291	what you look for
+6292	a name, and its new value
+6293	Read a web page, or search the web: /browser <address or words>
+6294	See or change a setting: /settings [<name> [<value>]]

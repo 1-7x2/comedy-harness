@@ -165,7 +165,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/reload-skills`, `/reload` | Recarregar habilidades e personalizações |  | ✓ | ✓ | ✓ |
 | `/focus` | Ligar ou desligar o Modo Foco (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Abrir a CLI do terminal em uma nova janela (mesmas conversas) |  | ✓ |  |  |
-| `/settings` | Abrir Configurações ou procurar uma: /settings pesquisa na web | o que você procura · Terminal: a name, and its new value | ✓ | ✓ |  |
+| `/settings` | Abrir Configurações ou procurar uma: /settings pesquisa na web | o que você procura · Terminal: um nome e o novo valor | ✓ | ✓ |  |
 | `/offline` | O que não funciona sem internet |  | ✓ | ✓ |  |
 | `/update` | Atualizar os plugins e reiniciar os servidores MCP |  | ✓ | ✓ |  |
 | `/login` | Entrar em um provedor com seu próprio app OAuth: /login &lt;provider&gt; | um provedor |  | ✓ |  |

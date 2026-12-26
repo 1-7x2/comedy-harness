@@ -165,7 +165,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/reload-skills`, `/reload` | Muat ulang keahlian dan kustomisasi |  | ✓ | ✓ | ✓ |
 | `/focus` | Aktifkan atau matikan Mode Fokus (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Buka CLI terminal di jendela baru (obrolan yang sama) |  | ✓ |  |  |
-| `/settings` | Buka Pengaturan, atau cari salah satunya: /settings pencarian web | yang kamu cari · Terminal: a name, and its new value | ✓ | ✓ |  |
+| `/settings` | Buka Pengaturan, atau cari salah satunya: /settings pencarian web | yang kamu cari · Terminal: sebuah nama, dan nilai barunya | ✓ | ✓ |  |
 | `/offline` | Apa yang tidak jalan tanpa internet |  | ✓ | ✓ |  |
 | `/update` | Perbarui plugin dan mulai ulang server MCP |  | ✓ | ✓ |  |
 | `/login` | Masuk ke penyedia dengan aplikasi OAuth milikmu: /login &lt;provider&gt; | sebuah penyedia |  | ✓ |  |

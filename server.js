@@ -3440,8 +3440,8 @@ async function ollamaLimits({ force = false } = {}) {
   return r;
 }
 // A page the web search reads by itself: only public ones, also after a redirect, and never more than 1.5 MB of it.
-async function openForSearch(address) {
-  const r = await openAddress(address, { blocked: (u) => blockedAddress(u) || (readable(u) ? '' : 'not a public page'), request: { headers: { 'user-agent': SEARCH_UA, accept: 'text/html,application/xhtml+xml', 'accept-language': `${settings.language || 'en'},en;q=0.7` } }, timeout: 4000, max: 1.5e6 });
+async function openForSearch(address, allowed = () => true) {
+  const r = await openAddress(address, { blocked: (u) => blockedAddress(u) || (readable(u) && allowed(u) ? '' : 'not a page for this'), request: { headers: { 'user-agent': SEARCH_UA, accept: 'text/html,application/xhtml+xml', 'accept-language': `${settings.language || 'en'},en;q=0.7` } }, timeout: 4000, max: 1.5e6 });
   return r.status === 200 && /html|^$/i.test(r.type) ? pageText(r.buf, r.type) || '' : '';
 }
 const { webSearch } = createWebSearch({ getSettings: () => settings, open: openForSearch });

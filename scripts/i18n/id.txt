@@ -6157,3 +6157,6 @@
 6289	Hasil Web per Jawaban…
 6290	Buka Pengaturan, atau cari salah satunya: /settings pencarian web
 6291	yang kamu cari
+6292	sebuah nama, dan nilai barunya
+6293	Baca halaman web, atau cari di web: /browser <alamat atau kata>
+6294	Lihat atau ubah pengaturan: /settings [<nama> [<nilai>]]
