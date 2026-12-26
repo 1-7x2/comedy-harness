@@ -45,6 +45,8 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
     S('slash', [plan, [`(() => { const i = document.querySelector('#input'); i.focus(); i.value = '/'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, 600]], '#slash-menu'),
     S('settings', [click('#open-settings', 700)], '#modal'),
     S('settings-tab2', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[1]?.click()`, 500]], '#modal'),
+    S('web-search', [click('#open-settings', 600), click('#modal [data-tab="models"]', 700), [`document.querySelector('#s-web-results').scrollIntoView({ block: 'center' })`, 400]], '#s-web-results'),
+    S('web-search-custom', [click('#open-settings', 600), click('#modal [data-tab="models"]', 700), [`document.querySelector('#s-web-custom').click(); document.querySelector('#s-web-results').scrollIntoView({ block: 'center' })`, 400]], '#s-web-results'),
     S('settings-tab3', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[2]?.click()`, 500]], '#modal'),
     S('settings-tab4', [click('#open-settings', 600), [`document.querySelectorAll('#modal .tabs button')[3]?.click()`, 500]], '#modal'),
     // Settings -> Permissions, the OS sandbox section, with a Test result list drawn in (the test server's sandbox is not set up).

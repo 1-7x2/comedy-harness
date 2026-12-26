@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 백그라운드 작업, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [웹 검색: 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [이 PC에서 하는 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -238,9 +238,16 @@ AI가 코드를 이해하고 다듬는 데 쓰는 것들로, 모든 모델과 �
 
 <a id="web-search-more-providers"></a>
 
-## 웹 검색: 더 많은 제공업체
+## 이 PC에서 하는 웹 검색과 더 많은 제공업체
 
-`web_search`는 내 소스를 먼저, 그다음 무료 소스를 시도합니다: **SearXNG**(`settings.json`의 `searxngUrl`: JSON 출력을 켠 내 인스턴스의 주소), 그다음 Tavily, Brave, **Exa**, **Kagi**(Bot 토큰), **Perplexity**, 그다음 DuckDuckGo, 그 뒤에 Wikipedia와 팬 위키. 유료 소스의 키는 `searchKeys`(`tavily`, `brave`처럼 `exa`, `kagi`, `perplexity`)에 넣으며, 다른 키처럼 봉인되고 내보내지 않습니다. 답하는 첫 소스를 씁니다. 코드는 `lib/searchproviders.js`에 있습니다.
+`web_search`에는 키도, 계정도, 설치도 필요 없습니다. SearXNG처럼 다른 검색 엔진에 묻는 검색 엔진이지만, Comedy Harness의 일부이고 Windows, macOS, Linux에서 똑같습니다(SearXNG에는 Python이, Windows에서는 WSL도 필요합니다). 질문 하나가 DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl, Right Dao에 동시에 가고, Wikipedia에도, 맞는 경우 Naver나 Bing News에도 갑니다. 프로그램은 내 PC에서 실행됩니다. 검색어는 브라우저에서처럼 이 엔진들로 전송됩니다.
+
+- **맞는 것만.** 어떤 엔진은 믿지 않는 프로그램에 전혀 다른 주제의 목록을, 심지어 성인 사이트까지 보냅니다. 그래서 목록 전체가 질문에 관한 것이어야 그중 한 줄이라도 쓰입니다. 그런 목록을 보내거나, 거부하거나, 로봇 확인을 요구하는 엔진은 한동안 그대로 둡니다. 로봇 확인은 절대 우회하지 않습니다.
+- **페이지를 읽습니다.** 가장 좋은 페이지는 바로 열리고, 모델은 한 줄 대신 질문에 답하는 문단을 받습니다. 이 부분은 Rust로 작성되었습니다(`rust/pages.rs`). 공개된 페이지만 열리며, **허용한 사이트만**이면 그 사이트만 열립니다.
+- **결과 개수.** **설정 → 모델 및 키 → 웹 검색**에 1에서 50까지, 손잡이가 두 개인 슬라이더가 있습니다. 검색마다 적어도 최소 개수를 가져오고, 답변 하나의 모든 검색을 합쳐 최대 개수까지 가져옵니다. **직접 정한 개수**는 500까지 아무 숫자나 받습니다. 0은 안 됩니다. 검색을 멈추려면 웹 검색을 끄세요. 앱, 터미널(`comedy settings web-min 5`, `comedy settings web-max 20`), IDE에서 모든 모델에 적용됩니다. 웹에 맞는 것이 더 적으면 더 적게 받습니다.
+- **내 제공업체.** 이 중 하나에 먼저 묻고, 모자란 만큼을 이 PC의 검색이 채웁니다: **SearXNG**(`settings.json`의 `searxngUrl`: JSON 출력을 켠 내 인스턴스의 주소), 그다음 Tavily, Brave, **Exa**, **Kagi**(Bot 토큰), **Perplexity**. 키는 `searchKeys`(`tavily`, `brave`처럼 `exa`, `kagi`, `perplexity`)에 들어가고, 다른 키처럼 봉인되며 절대 내보내지 않습니다.
+
+코드는 `lib/localsearch.js`, `lib/searchsources.js`, `lib/passages.js`, `lib/searchproviders.js`에 있습니다.
 
 <a id="replies-with-interface-and-web-pictures"></a>
 

@@ -9,10 +9,10 @@ const spoken = ({ min, max }) => (min !== max ? T('At least {0} and at most {1} 
 export function webSearchHtml(st, { esc, ic }) {
   const w = normalizeWebResults(st.webResults); const on = (n) => Math.min(SLIDER.most, n);
   const range = (id, n, name) => `<input type="range" id="${id}" min="${SLIDER.least}" max="${SLIDER.most}" step="1" value="${on(n)}" aria-label="${esc(T(name))}"${w.custom ? ' disabled' : ''}>`;
-  const box = (id, n, name) => `<div class="field"><label for="${id}">${esc(T(name))}</label><input type="number" id="${id}" class="num" min="${SLIDER.least}" max="${CUSTOM_MOST}" step="1" value="${n}" inputmode="numeric"></div>`;
+  const box = (id, n, name) => `<div><label for="${id}">${esc(T(name))}</label><input type="number" id="${id}" class="num" min="${SLIDER.least}" max="${CUSTOM_MOST}" step="1" value="${n}" inputmode="numeric"></div>`;
   return `<div class="field ctx-set web-set" id="s-web-results">
         ${ic('globe', 'ctx-ic')}
-        <span class="ctx-title">${esc(T('Web Search'))}</span>
+        <label class="ctx-title" for="s-web-min">${esc(T('Web Search'))}</label>
         <div class="ctx-desc" id="s-web-said" aria-live="polite">${esc(spoken(w))}</div>
         <div class="ctx-slider two-slider${w.custom ? ' off' : ''}" style="--a:${far(on(w.min))};--b:${far(on(w.max))}">
           <div class="two-track">${range('s-web-min', w.min, 'Minimum')}${range('s-web-max', w.max, 'Maximum')}</div>

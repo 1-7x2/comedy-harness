@@ -6153,7 +6153,7 @@
 6283	Maximum
 6284	Eigene Zahlen
 6285	Jede Zahl von 1 bis {0}, ohne den Regler.
-6286	Läuft auf diesem PC, ohne Schlüssel und ohne dass du etwas installierst: Sie fragt mehrere Suchmaschinen auf einmal (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl und andere), lässt weg, was nicht passt, und liest die besten Seiten selbst. Deine Suchwörter gehen an diese Suchmaschinen. Mehr Ergebnisse dauern länger und brauchen mehr vom Kontextfenster des Modells.
+6286	Läuft auf diesem PC, ohne Schlüssel und ohne Installation, und fragt mehrere Suchmaschinen auf einmal (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl und andere), lässt weg, was nicht passt, und liest die besten Seiten selbst. Deine Suchwörter gehen an diese Suchmaschinen. Mehr Ergebnisse dauern länger und brauchen mehr vom Kontextfenster des Modells.
 6287	1 ist das Wenigste. Damit nicht mehr gesucht wird, schalte die Websuche aus.
 6288	Höchstens {0}
 6289	Webergebnisse Pro Antwort…

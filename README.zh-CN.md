@@ -75,6 +75,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 ### 它能做什么
 
 - **内置工具**：[REA](docs/zh-CN/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/zh-CN/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP 服务器](docs/zh-CN/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、与 AI 共享的 [浏览器标签页](docs/zh-CN/tools.md#the-browser-tab-shared-with-the-ai)、每个模型都能再次读取的 [后台任务](docs/zh-CN/tools.md#background-tasks-what-runs-and-ran-in-a-chat)、[电脑操作](docs/zh-CN/tools.md#computer-use-the-ai-works-on-your-windows-desktop)，以及用于图片、声音、视频和 3D 的 [媒体工作室](docs/zh-CN/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
+- **在这台 PC 上的网页搜索**：[同时询问多个搜索引擎](docs/zh-CN/tools.md#web-search-more-providers)，无需密钥，也无需安装，每个回答带来多少条结果由你决定
 - **隐藏插件**，对每个模型都有效：[内置视觉](docs/zh-CN/plugins.md#hidden-plugin-built-in-vision)、[取色器](docs/zh-CN/plugins.md#hidden-plugin-the-colour-picker)、[视频帧](docs/zh-CN/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[听觉](docs/zh-CN/plugins.md#hidden-plugin-hearing)，以及 [文字游戏和笑话](docs/zh-CN/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[个性化](docs/zh-CN/features.md#personalization)**：语气、自定义指令、你的昵称和人称代词，每个模型在每个聊天中都会遵守
 - **记忆** 分为三部分，每部分都有自己的开关：[记忆摘要、来自聊天和项目记忆](docs/zh-CN/features.md#memory)

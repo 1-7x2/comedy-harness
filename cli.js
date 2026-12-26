@@ -151,6 +151,7 @@ await srv.ready;
 // Hidden plugins (wordplay decoder, joke sense): the same ones every model in the app gets.
 const { hiddenRules, readMessage, checkReply, redoNote, fixReply, tidyReply, weakModel, brainRule, bugSweepNote, JOKE_GUIDE } = await import('./public/plugins/index.js');
 const { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE, COPY_RULE_LEAN, hasReport, reportFacts, reportText, missingFromReport, missingCopies } = await import('./public/report.js');
+const { CHESS_TEXT_RULE, CHESS_WORDS } = await import('./public/chess/words.js'); // (a game is played on a board: /chess)
 const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote, lookupEmpty, MCP_WORDS, mcpNote, mcpLine } = await import('./public/lookup.js');
 const { mapScratch, scratchRule } = await import('./public/scratchpad.js');
 const { othersNote, CLI_TEXT: FORK_CLI_TEXT } = await import('./public/forks.js');
@@ -3388,7 +3389,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     // not looked up on the web as the mathjs library.
     cliLocalNote = srv.namedFilesNote(srv.namedFiles(workspace, text));
     const tNote = toneNote(text);
-    const content = [text, tNote, read.note, read.brain, /\brea\b/i.test(text) && CLI_REA_NOTE, MCP_WORDS.test(text) && mcpNote(cliMcpSummary(), { canManage: !['chat', 'plan'].includes(mode) }), cliLocalNote].filter(Boolean).join('\n\n');
+    const content = [text, tNote, read.note, read.brain, /\brea\b/i.test(text) && CLI_REA_NOTE, MCP_WORDS.test(text) && mcpNote(cliMcpSummary(), { canManage: !['chat', 'plan'].includes(mode) }), cliLocalNote, CHESS_WORDS.test(text) && `[${CHESS_TEXT_RULE}]`].filter(Boolean).join('\n\n');
     return { content, joke: read.turn, heard: read.joking }; // the joke and wordplay rules: only on a message tagged /j
   };
   const jokeGuide = JOKE_GUIDE; // the longer guide to how jokes work, on joke turns only
