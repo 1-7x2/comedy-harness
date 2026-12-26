@@ -18,7 +18,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-startup-'));
 const closers = [];
 after(async () => {
   for (const c of closers) { try { c(); } catch { /* gone */ } }
-  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* busy */ }
+  try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* busy */ }
 });
 
 let seq = 0;

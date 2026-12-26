@@ -214,7 +214,7 @@ test('the tools as models see them, and the rule that says when to call them', (
 
 // ------------------------------------------------------------------ where the videos are kept (lib/hearing.js)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-videotools-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const bytes = (n, seed = 1) => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31 + seed) & 255));
 // An http server around one route handler; other paths get 418.
 async function serve(t, handler) {

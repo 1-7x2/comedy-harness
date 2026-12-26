@@ -20,7 +20,7 @@ import { wordsIn, createChatIndex, createFileIndex } from '../../lib/indexes.js'
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-libs-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test('edits: exact, line numbers copied from read_file, CRLF kept, ambiguous and same-text refused, line ranges, hunks', () => {
   const text = 'function add(a, b) {\r\n  return a - b;\r\n}\r\n';

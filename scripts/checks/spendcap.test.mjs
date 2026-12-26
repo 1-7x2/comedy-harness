@@ -14,7 +14,7 @@ import { usageCostUsd, capState, spendStatus, spendLine, SPEND_WARN_DEFAULT } fr
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-spendcap-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test('usageCostUsd: the provider\'s own cost first, then modelPricing', () => {
   const model = { provider: 'openrouter', name: 'some/model' };

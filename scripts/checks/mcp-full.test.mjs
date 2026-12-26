@@ -15,7 +15,6 @@ import { McpSseClient, McpWsClient, McpStdioClient, resultText } from '../../lib
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-mcp-full-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const ws = path.join(tmp, 'ws');
 fs.mkdirSync(ws, { recursive: true });
 
@@ -129,7 +128,11 @@ remote.on('upgrade', (req, socket) => {
   socket.on('error', () => {});
 });
 await new Promise((r) => remote.listen(0, '127.0.0.1', r));
-test.after(() => { for (const s of sseStreams.values()) s.end(); remote.closeAllConnections?.(); remote.close(); });
+// (the folder last: when deleting it failed first, as it did on macOS, nothing closed the server and this file never ended)
+test.after(() => {
+  for (const s of sseStreams.values()) s.end(); remote.closeAllConnections?.(); remote.close();
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+});
 const RBASE = `http://127.0.0.1:${remote.address().port}`;
 
 test('the older HTTP+SSE transport and WebSocket connect, list and call', async () => {
@@ -238,7 +241,9 @@ test('the server: elicitation, roots, sampling off, channels, prompts, MCP App p
     assert.equal((await get(`/api/mcp/servers?${q}`)).servers.find((x) => x.name === 'remote').signedIn, false);
     // a callback nobody started is refused
     assert.equal((await fetch(`${base}/oauth/callback?state=nope&code=x`)).status, 400);
-  } finally { child.kill(); }
+  } finally { // (until it is really gone it may still write into its folder, which is deleted right after this)
+    const gone = new Promise((r) => { child.on('exit', r); setTimeout(r, 10000).unref(); }); if (child.exitCode === null) { child.kill(); await gone; }
+  }
 });
 
 test('REA runs per chat: a chat\'s open target never shows in another', async () => {

@@ -19,7 +19,7 @@ import { parseModelRef } from '../../lib/llm.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-gaps3-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const ws = path.join(tmp, 'ws');
 fs.mkdirSync(ws, { recursive: true });
 const ctx = (over = {}) => ({ preset: 'reads', externalFiles: 'ask', internetAccess: 'on', allowlistDomains: [], allowlistCommands: [], askBeforeDownload: true, rule: null, grants: [], hook: '', mode: 'agent', download: false,

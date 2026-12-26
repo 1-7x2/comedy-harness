@@ -17,7 +17,7 @@ import { saveConfig } from '../comedy-agent/config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-ports-'));
-after(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* busy */ } });
+after(() => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* busy */ } });
 
 // Makes every port from FROM to TO answer EACCES in this process.
 const reserve = (from, to) => {
