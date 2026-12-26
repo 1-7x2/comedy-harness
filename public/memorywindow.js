@@ -9,7 +9,7 @@ import { MEMORY_SYSTEMS, NOTE_KINDS, NOTE_KIND_NAMES, SAVED_MAX, SAVED_TOTAL, me
 import { isOwn, readForMemory, summarySections } from '/memorysummary.js';
 import { alwaysIncluded, filterMemories } from '/memorylist.js';
 import { moreList } from '/morelist.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 export const CAT_NAMES = { taste: 'Tastes', person: 'People', habit: 'Habits', date: 'Dates', fact: 'Facts', preference: 'Preferences', rule: 'Rules', project: 'Projects', topic: 'Topics You Come Back To', note: 'Other' };
 const CAT_ORDER = ['taste', 'person', 'habit', 'date', 'fact', 'preference', 'rule', 'project', 'topic', 'note'];

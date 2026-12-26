@@ -9,7 +9,7 @@
 
 import { many, tl as Tl } from './i18n.js';
 import { cursorLater } from './bykeys.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 const enc = encodeURIComponent;
 const TTL = 12000; // the panel's facts are asked again after this long (the Tasks tab redraws often while a job runs)
 const cache = new Map(); // workspace -> { at, data, prs, loading }

@@ -190,7 +190,7 @@ import { createChatExport } from '/chatexport.js';
 import { createInlineApps } from '/inlineapps.js';
 import { createSendingAids } from '/sendingaids.js';
 import { createReplyStream } from '/replystream.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();

@@ -2,7 +2,7 @@
 import { htmlLang, lang as uiLang, many, t as T, tl as Tl, tr } from '/i18n.js';
 import { TIME_LIMITS, cronMeaning, cronProblem, limitMinutes, nextRun as nextRunAt, weeklyCron, weeklyOf } from '/schedule.js';
 import { modelSelect } from '/modelpick.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 export function createAutomationsUi({
   $, $$, EFFORTS, PERMS, activeModel, agoText, api, askNotifications, backdropCloses, closeModal, confirmDialog, esc,

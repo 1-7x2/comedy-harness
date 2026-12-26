@@ -7,7 +7,7 @@ import { TOOL_HINTS } from '/findtool.js';
 import { toolSources, toolTotal, toolsHtml } from '/toolsview.js';
 import { moreList } from '/morelist.js';
 import { cursorLater } from '/bykeys.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 export function createToolsWindow({
   $, MODES, TOOL_DEFS, activeModel, closeModal, ensureMcp, esc, heldTools, makeSession, mcpServersOf, modelInfo, openModal, physicalModelFor,

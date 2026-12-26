@@ -12,7 +12,7 @@
 
 import { many } from './i18n.js';
 import { moreList, nameList } from './morelist.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 const enc = encodeURIComponent;
 const post = (ctx, url, body) => ctx.api(url, { method: 'POST', body: JSON.stringify(body) });
 const STATUS = { added: 'Added', deleted: 'Deleted', modified: 'Changed', renamed: 'Renamed' };

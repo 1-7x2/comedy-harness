@@ -5,7 +5,7 @@ import { moreList } from '/morelist.js';
 import { skillAbout } from '/toolabout.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { astIsDownload } from '/shellast.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 // What a server that didn’t start needs from the person (lib/mcpservers.js whatItNeeds).
 const MCP_NEEDS = { person: 'It asks for a CAPTCHA or another check that only you can do.', key: 'It needs a key or a sign-in: add it as a variable or a header under Edit.', program: 'Install that program first, then press Connect again.' };

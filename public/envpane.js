@@ -6,7 +6,7 @@
 
 import { dateLocale, many, tl as Tl, tr } from './i18n.js';
 import { osWords, hasWsl } from './os.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 const enc = encodeURIComponent;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 const ic = (n, size = 0) => `<svg class="ic${size ? '' : ' sm'}"${size ? ` style="width:${size}px;height:${size}px"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;

@@ -5,7 +5,7 @@ import { moreList, nameList } from '/morelist.js';
 import { turnReportFacts } from '/ui/turnlog.js';
 import { t as T, tr, inBrackets } from '/i18n.js';
 import { ownText } from '/chattitle.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 export const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
 

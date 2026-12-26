@@ -4,7 +4,7 @@ import { checkMessages, CHECK_TOOL, judgeCheck } from '/providercheck.js';
 import { ctxText } from '/ctxtext.js';
 import { usageCostUsd } from '/spendcap.js';
 import { tl as Tl, num, t as T, byteUnit } from '/i18n.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 export function createModelsWindow({
   $, api, backdropCloses, closeModal, cloudCache, confirmDialog, esc, fmtBytes, formDialog, ic, loadModels,

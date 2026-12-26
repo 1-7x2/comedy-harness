@@ -9,7 +9,7 @@ import { readSettings, findSettings } from '/settingsfind.js';
 import { cursorLater } from '/bykeys.js';
 import { openGhSetupModal } from '/gitpane.js';
 import { webSearchHtml } from '/websearchset.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 // Settings → Obsidian: where notes go, and a short tutorial with example requests (a click puts one in the message box).
 export const NOTE_EXAMPLES = [

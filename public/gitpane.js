@@ -11,7 +11,7 @@
 import { prCheckCounts } from './checks.js';
 import { many, dateLocale, tl as Tl, tr, inBrackets } from './i18n.js';
 import { cursorLater } from './bykeys.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 const enc = encodeURIComponent;
 const ui = new Map(); // folder -> { open: Set, sbs, msg, diffs: Map, comments: [{ id, file, view, side, line, code, note }] }

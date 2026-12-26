@@ -7,7 +7,7 @@
 
 // ---------------------------------------------------------------- the Extensions tab
 import { many, tl as Tl, tr } from './i18n.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 const EXT_COUNTS = { tools: ['1 tool', '{0} tools'], commands: ['1 command', '{0} commands'], providers: ['1 provider', '{0} providers'], virtualModels: ['1 virtual model', '{0} virtual models'], hooks: ['1 hook', '{0} hooks'], compactors: ['1 way to compact', '{0} ways to compact'], panels: ['1 panel', '{0} panels'] };
 const SIDECAR_STATE = { stopped: 'Stopped', backoff: 'Waiting to Restart', crashed: 'Crashed', starting: 'Starting' };
 const FORGE_NAME = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea', forgejo: 'Forgejo' };

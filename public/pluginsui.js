@@ -1,6 +1,6 @@
 // Plugins: get one, show what it holds and asks for, install it, and the marketplaces, moved out of public/app.js.
 import { many, t as T, tl as Tl, inBrackets } from '/i18n.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 export function createPluginsUi({
   $, api, confirmDialog, esc, loadMcpTools, loadSkillsFor, mods, openCustomizationsModal, openModal, state, toast,

@@ -7,7 +7,7 @@
 
 import { many, byteUnit } from './i18n.js';
 import { moreList } from './morelist.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 const isLoopback = (h) => /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i.test(String(h || '').trim());
 
 // ---------------------------------------------------------------- storage & traces

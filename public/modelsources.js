@@ -13,7 +13,7 @@
 import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
 import { num, dateLocale, inBrackets, shortTime, tl as Tl, tr } from '/i18n.js';
 import { ctxText } from '/ctxtext.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 const since = (secs) => (secs ? inBrackets(shortTime(secs, 'second') || `${secs}s`) : ''); // Starting… (12s)
 

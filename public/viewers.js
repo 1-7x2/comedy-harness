@@ -5,7 +5,7 @@ import { webPictureItem } from '/genuiview.js';
 import { numberedFrames, tileTime, frameTag } from '/plugins/videoframes.js';
 import { turnDiffHtml } from '/filesmore.js';
 import { t as T, many } from '/i18n.js';
-import { windowTurn } from '/windowturn.js';
+import { windowTurn } from './windowturn.js';
 
 export const FV_AROUND = 300; // lines shown on each side of a long file's line
 // Pictures in sent messages and Browser-tab screenshots open to look at (no marking up: a sent message is changed
