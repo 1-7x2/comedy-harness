@@ -15,6 +15,7 @@ import { prepareTurn } from '../../public/turnloop.js';
 import { studioSentence, studioSlashParse } from '../../lib/clistudio.js';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { findBrowser } from '../../lib/shot.js';
+import { pageReady } from './fixtures/page-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-extra-'))); const closers = [];
@@ -77,7 +78,7 @@ test('the app: the toggle, a roll and a question back by the model, and its own 
   const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: env(data, { COMEDY_PORT: String(port) }), stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); closers.push(() => new Promise((r) => { child.on('exit', r); child.kill(); setTimeout(r, 3000).unref(); }));
   await new Promise((resolve, reject) => { const to = setTimeout(() => reject(new Error('the server did not start')), 60000); child.stdout.on('data', (d) => { if (/127\.0\.0\.1/.test(String(d))) { clearTimeout(to); resolve(); } }); child.on('exit', (c) => reject(new Error(`the server ended (${c})`))); });
-  const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('x', 'open', { url: `http://127.0.0.1:${port}/` });
+  const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('x', 'open', { url: `http://127.0.0.1:${port}/` }); await pageReady(engine, 'x');
   const js = async (code) => (await engine.op('x', 'evaluate', { js: `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const pause = (ms) => new Promise((r) => setTimeout(r, ms)); const until = async (f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await pause(40); } throw new Error('waited too long for ' + f); }; ${code} })()` })).value;
   const say = (text, want) => js(`const f = $('#input'); f.focus(); f.value = ${JSON.stringify(text)}; f.dispatchEvent(new Event('input', { bubbles: true })); await pause(150); $('#send-btn').click(); await until(() => ${want}.test($('#messages').innerText)); await pause(400); return $('#messages').innerText;`);
   const toggle = async (to) => { assert.equal(await js(`$('#open-personalization').click(); const b = await until(() => $('#pz-extra')); const rows = $$('.pz .mm-row').map((x) => x.className); b.click(); await until(() => /./.test($('.pz-said').textContent)); $('.pz [data-do=close]').click(); return rows[0].includes('pz-on') && rows[1].includes('pz-extra');`), true, 'right below Use in Chats'); const s = await (await fetch(`http://127.0.0.1:${port}/api/settings`, { headers: { 'x-comedy': '1' } })).json(); assert.equal(s.personalization.extra, to); };

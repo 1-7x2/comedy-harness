@@ -284,7 +284,7 @@ test('Remove with the browser open: a real browser has the extension in its list
   const { id } = await cdp('Extensions.loadUnpacked', { path: ext });
   const { targetId } = await cdp('Target.createTarget', { url: /edge/i.test(exe) ? 'edge://extensions/' : 'chrome://extensions/' }); const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
   const listed = async () => (await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `new Promise((r) => { const go = () => (globalThis.chrome?.developerPrivate ? chrome.developerPrivate.getExtensionsInfo({ includeDisabled: true, includeTerminated: true }, (l) => r(l.map((e) => e.id).includes('${id}'))) : setTimeout(go, 100)); go(); })` }, sessionId)).result.value;
-  assert.equal(await listed(), true); await sleep(4000);
+  await until(async () => (await listed().catch(() => false)) === true, 'the extension in the list'); await sleep(4000); // (asked while the list’s page is still opening, the question is lost with the empty page before it)
   assert.equal(await listed(), true, 'not set up yet: it waits');
   fs.rmSync(ext, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await until(async () => (await listed()) === false, 'the extension to leave the list', 40000);

@@ -5,6 +5,7 @@ import { moreList } from '/morelist.js';
 import { skillAbout } from '/toolabout.js';
 import { extensionsTabHtml, mountExtensionsTab } from '/custmore.js';
 import { astIsDownload } from '/shellast.js';
+import { windowTurn } from './windowturn.js';
 
 // What a server that didn’t start needs from the person (lib/mcpservers.js whatItNeeds).
 const MCP_NEEDS = { person: 'It asks for a CAPTCHA or another check that only you can do.', key: 'It needs a key or a sign-in: add it as a variable or a header under Edit.', program: 'Install that program first, then press Connect again.' };
@@ -43,6 +44,7 @@ export function createCustomizationsUi({
   }
 
   async function openCustomizationsModal(tab = 'skills') {
+    const still = windowTurn(); // (each tab loads first: a slow one doesn't come back over the one clicked after it)
     const ws = state.current?.workspace || state.settings.defaultWorkspace;
     const cust = await api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => state.customizations || { skills: [], rules: [], mcpServers: [], rea: {} });
     state.customizations = cust;
@@ -223,6 +225,7 @@ export function createCustomizationsUi({
     }
 
     if (tab === 'extensions') body = extensionsTabHtml(custMoreCtx(ws, tab)); // public/custmore.js fills it in
+    if (!still()) return;
     openModal(`<h2>Customizations</h2>
     <div class="cust-tabs">${tabs.map(([k, l]) => `<button data-ctab="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
     <div class="cust-body">${body}</div>

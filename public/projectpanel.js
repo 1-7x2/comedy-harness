@@ -9,6 +9,7 @@
 
 import { many, tl as Tl } from './i18n.js';
 import { cursorLater } from './bykeys.js';
+import { windowTurn } from './windowturn.js';
 const enc = encodeURIComponent;
 const TTL = 12000; // the panel's facts are asked again after this long (the Tasks tab redraws often while a job runs)
 const cache = new Map(); // workspace -> { at, data, prs, loading }
@@ -429,11 +430,13 @@ async function runGit(ctx, data, prs, kind, done) {
 // Commit: the changed files (all ticked), the message (or Write with AI), then push and the pull request when the
 // action says so.
 async function commitDialog(ctx, data, kind, { post, push, done }) {
+  const still = windowTurn();
   const { esc, T } = ctx;
   const st = await ctx.api(`/api/git/status?workspace=${enc(data.folder)}`).catch(() => ({ files: [] }));
   const files = (st.files || []).map((f) => ({ path: f.path, code: f.untracked ? '?' : `${f.x}${f.y}`.trim() || 'M' }));
   if (!files.length) { ctx.toast(T('Nothing to commit: no files changed.')); return; }
   const title = { commit: T('Commit'), commit_push: T('Commit & Push'), commit_push_pr: T('Commit, Push & PR') }[kind];
+  if (!still()) return;
   ctx.openModal(`<h2>${esc(title)}</h2>
     <p class="sub">${esc(T('On the branch {0}', data.branch))}${data.branch === data.defaultBranch ? ` ${esc(T('It is the default branch.'))}` : ''}</p>
     <div class="pp-files-head"><label class="check"><input type="checkbox" id="pc-all" checked> <span>${esc(many(files.length, '1 file', '{0} files'))}</span></label></div>
@@ -471,6 +474,7 @@ async function commitDialog(ctx, data, kind, { post, push, done }) {
 
 // ---------------------------------------------------------------- Changes vs the default branch
 async function changesModal(ctx, data) {
+  const still = windowTurn();
   const { esc, T, ic } = ctx;
   const r = await ctx.api(`/api/project/changes?workspace=${enc(data.folder)}`).catch((e) => ({ error: e.message, files: [] }));
   const files = r.files || [];
@@ -478,6 +482,7 @@ async function changesModal(ctx, data) {
   let sbs = false;
   const head = `${esc(T('Changes'))} <span class="muted notranslate" style="font-weight:500">${esc(r.base ? T('vs {0}', r.base) : T('Uncommitted'))}</span>`;
   const fileRow = (f, i) => `<div class="g-file pp-cfile" data-i="${i}"><div class="g-file-row"><button class="g-open" data-open="${i}" title="${esc(T('Show the Changes'))}">${open.has(f.path) ? '▾' : '▸'}</button><span class="mono g-path notranslate">${esc(f.path)}</span>${f.status === 'new' ? `<span class="cust-badge">${esc(Tl('new'))}</span>` : ''}<span class="pp-ch-n notranslate"><span class="${f.add ? 'pp-add' : ''}">+${f.add}</span><span class="${f.del ? 'pp-del' : ''}">-${f.del}</span></span></div>${open.has(f.path) ? open.get(f.path) : ''}</div>`;
+  if (!still()) return;
   ctx.openModal(`<h2>${head}</h2>
     <p class="sub">${esc(many(files.length, '1 file', '{0} files'))} · <span class="pp-add">+${r.add || 0}</span> <span class="pp-del">-${r.del || 0}</span></p>
     ${r.error ? `<div class="err">${esc(r.error)}</div>` : ''}

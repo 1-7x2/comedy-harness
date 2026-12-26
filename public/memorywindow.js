@@ -9,6 +9,7 @@ import { MEMORY_SYSTEMS, NOTE_KINDS, NOTE_KIND_NAMES, SAVED_MAX, SAVED_TOTAL, me
 import { isOwn, readForMemory, summarySections } from '/memorysummary.js';
 import { alwaysIncluded, filterMemories } from '/memorylist.js';
 import { moreList } from '/morelist.js';
+import { windowTurn } from './windowturn.js';
 
 export const CAT_NAMES = { taste: 'Tastes', person: 'People', habit: 'Habits', date: 'Dates', fact: 'Facts', preference: 'Preferences', rule: 'Rules', project: 'Projects', topic: 'Topics You Come Back To', note: 'Other' };
 const CAT_ORDER = ['taste', 'person', 'habit', 'date', 'fact', 'preference', 'rule', 'project', 'topic', 'note'];
@@ -303,8 +304,10 @@ export function createMemoryWindow({
   }
   // o: { tab, id }: where it opens (a card in a chat, the chat's own menu), else where you left it.
   async function openMemory(o = {}) {
+    const still = windowTurn();
     place = placeOf(state.current); if (o.tab) Object.assign(view, { tab: o.tab, q: '', options: false, key: '' }); if (o.id) view.open[view.tab] = o.id;
     view.edit = null; try { await load(); } catch (e) { toast(e.message, true); return; }
+    if (!still()) return;
     openModal(`<div class="mw"><h2>${esc(T('Memory'))}</h2><p class="sub">${esc(T('What is kept from one chat to the next. What you say in a chat stays in that chat’s own context, which works with all of this turned off.'))}</p>
       <div class="tabs mw-tabs"></div><div class="mw-top"></div>
       <div class="mw-panes"><div class="mw-left"><div class="mw-pick"></div><input type="text" id="mw-search" value="${esc(view.q)}" placeholder="${esc(T('Search'))}" aria-label="${esc(T('Search'))}" spellcheck="false"><div class="mw-list"></div><div class="mw-tell"><input type="text" id="mw-tell" placeholder="${esc(T('Tell it what to add, change or forget'))}" aria-label="${esc(T('Tell it what to add, change or forget'))}"><button type="button" class="btn small" data-do="tell">${esc(T('Send'))}</button></div><div class="mw-foot"></div></div><div class="mw-right"></div></div>

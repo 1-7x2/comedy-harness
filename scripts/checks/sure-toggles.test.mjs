@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { findBrowser } from '../../lib/shot.js';
 import { pageFiles } from '../../lib/setup/page.js';
+import { pageReady } from './fixtures/page-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-sure-'))); const closers = [];
@@ -34,7 +35,7 @@ test('every toggle and checkbox asks first; Settings leaves the page behind it a
   closers.push(() => new Promise((r) => { child.on('exit', r); child.kill(); setTimeout(r, 3000).unref(); }));
   await new Promise((resolve, reject) => { const late = setTimeout(() => reject(new Error('the server did not start')), 60000); child.stdout.on('data', (d) => { if (/127\.0\.0\.1/.test(String(d))) { clearTimeout(late); resolve(); } }); child.on('exit', (c) => reject(new Error(`the server ended (${c})`))); });
   const settings = async () => (await fetch(`${url}/api/settings`, { headers: { 'x-comedy': '1' } })).json();
-  const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('sure', 'open', { url: `${url}/` });
+  const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('sure', 'open', { url: `${url}/` }); await pageReady(engine, 'sure');
   const js = async (code) => { const r = await engine.op('sure', 'evaluate', { js: `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const until = async (f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 30)); } throw new Error('waited too long for ' + f); }; const later = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()` }); const v = r?.result ?? r?.value ?? r; return typeof v === 'string' ? v : JSON.stringify(v); };
   const click = (selector) => engine.op('sure', 'click', { selector }); const press = (key) => engine.op('sure', 'press', { key });
   const asked = () => js("await later(120); return $('dialog.sure p')?.textContent || 'nothing asked';"); const yes = () => click('.sure .btn.primary'); const no = () => click('.sure .btn:not(.primary)');

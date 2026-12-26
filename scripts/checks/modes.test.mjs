@@ -14,7 +14,7 @@ import { parseMode, discoverModes, modeFor, modeAllowsTool, modeAllowsPath, mode
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-modes-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const DOCS_ONLY = '---\nname: docs-only\ndescription: Writes documentation, never code\neditPaths: "*.md", docs/**\npreset: reads\n---\nYou write and tidy documentation. Never change code.\n';
 

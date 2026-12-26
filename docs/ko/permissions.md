@@ -23,7 +23,7 @@ AI가 묻지 않고 할 수 있는 일, 서버의 하드 제한, Sandbox, 나만
 
 ## 권한: 하드 제한, Sandbox, 나만의 규칙
 
-승인 카드는 도구가 실행되기 전에 물어봅니다. 아래 제한은 무엇을 요청하고 승인했든 서버에서 항상 적용되며, 앱, 도우미, 자동화, 터미널 탭, CLI 모두에 똑같이 적용됩니다(`server.js` `toolLimits`, `public/permrules.js`):
+승인 카드는 도구가 실행되기 전에 물어봅니다. 아래 제한은 무엇을 요청하고 승인했든 서버에서 항상 적용되며, 앱, 도우미, 자동화, 터미널 탭, CLI 모두에 똑같이 적용됩니다(`lib/accessrules.js` `toolLimits`, `public/permrules.js`):
 
 - **권한 규칙**(권한 버튼 → 허용 목록 및 차단 목록, 전체 또는 프로젝트별)은 한 줄에 하나씩 씁니다: `deny read_file(**/.env)`, `deny edit_file(src/legacy/**)`, `ask run_command(git push*)`(Turbo에서도 물어봄), `allow run_command(npm test)`(묻지 않고 실행), `deny web_fetch(domain:example.com)`, `ask mcp_github_*`. 패턴은 도구에 따라 명령, 파일 경로(프로젝트 기준 상대 경로 또는 전체 경로), 주소 또는 검색어와 비교합니다. 차단이 확인보다, 확인이 허용보다 우선하며, 다운로드는 여전히 물어보고, 허용 규칙이 Sandbox나 차단 목록을 풀어 주는 일은 없습니다.
 - **명령 차단 목록은 항상 막습니다.** 승인했더라도 마찬가지이며, 구절 전체를 기준으로 일치시킵니다. 예를 들어 `format`은 `format D:`를 막지만 `git log --format`이나 `Format-Table`은 막지 않습니다.

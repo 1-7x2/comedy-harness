@@ -90,7 +90,7 @@ test('list, keep, clear and sweep a scratchpad', async () => {
   assert.ok(!fs.existsSync(dir));
 });
 
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 // A folder like the one earlier versions left (2026-12-07): loose Office files and a picture at the top, images\,
 // media\images\, videos\ and an empty Projects\, and a folder a model made for itself.

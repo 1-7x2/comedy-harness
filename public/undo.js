@@ -85,6 +85,6 @@ export function undoAsked(text) {
   return false;
 }
 
-// One line for the agent prompt (app.js TOOL_GUIDE, cli.js's work rules): the tool is what undoes the work, not a
+// One line for the agent prompt (TOOL_GUIDE in public/toolload.js, cli.js's work rules): the tool is what undoes the work, not a
 // retyped copy of the old text, and not Git's history rewriting.
 export const UNDO_RULE = '- When the user says to undo or revert your work ("undo that", "put it back the way it was"), call undo_changes; do not retype the old text by hand, and never use git checkout, git reset or git stash to undo it.';

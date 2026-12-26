@@ -191,7 +191,7 @@ export function setupDesktop({ here, base, server, makeWindow, mainWindow, appWi
   setTimeout(() => checkUpdates(), 20000).unref?.();
   setInterval(() => checkUpdates(), 6 * 3600 * 1000).unref?.();
 
-  // ---- the screen, for the AI (server.js screen_capture; the app asks the user before every capture)
+  // ---- the screen, for the AI (lib/tools/running.js screen_capture; the app asks the user before every capture)
   global.electronScreenCapture = async ({ display = 0, hideApp = false } = {}) => {
     const all = screen.getAllDisplays();
     const d = all[Math.min(Math.max(0, Number(display) || 0), all.length - 1)] || screen.getPrimaryDisplay();

@@ -180,7 +180,7 @@ export function needsApproval(call, ctx) {
     if ((ctx.allowlistCommands || []).some((p) => p && cmd.startsWith(String(p).toLowerCase()))) return false;
   }
   // Code mode: code that calls MCP servers' tools (servers.<server>.<tool> or tools.mcp_…/rea_…) asks once for the
-  // whole run, so the user sees which tools it names; that OK lets this run call them (server.js codeTool).
+  // whole run, so the user sees which tools it names; that OK lets this run call them (lib/codecalls.js codeTool).
   if (name === 'run_code' && preset !== 'all' && /\bservers\s*[.[]|\btools\s*(?:\.\s*|\[\s*['"`])(?:mcp_(?!codegraph_explore\b)|rea_)/.test(String(args.code || ''))) return !has(ctx, name);
   // undo_changes follows edit_file's rules (it writes the files back), except that the user's own latest message
   // asking for the undo is already a yes: it runs without asking. Listing the turns changes nothing, so it is a read.

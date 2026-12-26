@@ -30,7 +30,7 @@ async function server() {
   await srv.ready;
   return srv;
 }
-test.after(() => { stopMcp(); srv?.stopMcp?.(); srv?.stopRea?.(); fs.rmSync(tmp, { recursive: true, force: true }); });
+test.after(() => { stopMcp(); srv?.stopMcp?.(); srv?.stopRea?.(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 // ---- permission rules
 test('permission rules: parse, match by path, command, domain and tool name; deny wins', () => {

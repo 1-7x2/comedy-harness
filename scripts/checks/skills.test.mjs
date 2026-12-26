@@ -13,7 +13,7 @@ import { parseSkill, toolList, expandSkillShell, doctorSkills, fill, skillFront 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-skills-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test('front matter: lists, folded text, the fields other apps use', () => {
   const f = skillFront('---\nname: x\ndescription: >-\n  one\n  two\nallowed-tools: [Bash, Read]\npaths:\n  - src/**/*.ts\n  - "*.md"\nmetadata:\n  a: b\n---\nBody');

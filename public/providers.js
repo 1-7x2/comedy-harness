@@ -598,7 +598,7 @@ export function providerDisplayName(id, extraMap = PROVIDER_MAP) {
 }
 
 // A cloud model not in the built-in lists (typed in by hand, or new): its name says whether it takes images. The app
-// guesses with it (providerModels in public/app.js), and the CLI asks the same question (cliWithVision in cli.js).
+// guesses with it (providerModels in public/modelinfo.js), and the CLI asks the same question (cliWithVision in lib/cli/modelpick.js).
 export const GUESS_VISION = /vision|-vl\b|vl-|gpt-4o|gpt-4\.1|gpt-5|claude|gemini|pixtral|llava|llama-4|grok-4|kimi-k2\.5|mistral-medium|mistral-small-3/i;
 
 // Virtual router models (resolved to a physical provider/model per user turn by lib/router.js).

@@ -5,6 +5,7 @@ import { moreList, nameList } from '/morelist.js';
 import { turnReportFacts } from '/ui/turnlog.js';
 import { t as T, tr, inBrackets } from '/i18n.js';
 import { ownText } from '/chattitle.js';
+import { windowTurn } from './windowturn.js';
 
 export const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
 
@@ -96,6 +97,7 @@ export function createRewind({
   // box again), code only (files put back, messages stay) or conversation only (files stay). The messages set aside
   // are kept as a branch (‹ › on the next message), like Edit. Earlier undos can be undone at the bottom.
   async function openRewind(s) {
+    const still = windowTurn();
     const state = getState();
     if (!s) return;
     if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
@@ -116,6 +118,7 @@ export function createRewind({
       { k: 'code', icon: 'file', label: T('Code Only'), desc: T('Files go back to how they were before this message. The messages stay.') },
       { k: 'chat', icon: 'note', label: T('Chat Only'), desc: T('The chat returns to this message. Files stay as they are now.') },
     ];
+    if (!still()) return;
     openModal(`<h2>${esc(T('Rewind'))}</h2><p class="sub">${esc(state.cmdCovered ? T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. What commands changed goes back too.') : T('Go back to one of your messages. What comes after it is kept as a branch you can switch back to. Changes made by commands aren’t covered.'))}</p>
       ${rows.length ? `<div class="rewind-list rw-list">${moreList(rows.map((r, n) => `<button type="button" class="rw-row${n === 0 ? ' on' : ''}" data-rw-row="${n}"><span class="rw-top"><span class="rw-words notranslate">“${esc(words(r.m))}”</span><span class="rw-age">${esc(agoText(r.m.ts || s.updated))}</span></span><span class="rw-files">${r.names.length ? `${ic('file', 'inl')}<span class="mono notranslate">${esc(r.names.slice(0, 6).join(', '))}${r.names.length > 6 ? ` +${r.names.length - 6}` : ''}</span>` : `<span>${esc(T('No file changes in this turn'))}</span>`}</span></button>`), 60)}</div>
       <div class="seg rw-modes" role="radiogroup">${MODES.map((x) => `<button type="button" class="rw-mode" data-rw-mode="${x.k}">${ic(x.icon)}<span>${esc(x.label)}</span></button>`).join('')}</div>

@@ -18,7 +18,7 @@ import { createSessionRunner } from '../../lib/runtime/session-runner.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-srvrt-'));
 const children = [];
-after(() => { for (const c of children) { try { c.kill(); } catch { /* gone */ } } try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* busy */ } });
+after(() => { for (const c of children) { try { c.kill(); } catch { /* gone */ } } try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* busy */ } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('streams: kept as they arrive, read again from any byte, live until they end; a lost server leaves them cut', async () => {

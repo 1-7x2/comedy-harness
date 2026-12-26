@@ -13,6 +13,7 @@
 import { pickCheckModel, CHECK_LABELS } from '/providercheck.js';
 import { num, dateLocale, inBrackets, shortTime, tl as Tl, tr } from '/i18n.js';
 import { ctxText } from '/ctxtext.js';
+import { windowTurn } from './windowturn.js';
 
 const since = (secs) => (secs ? inBrackets(shortTime(secs, 'second') || `${secs}s`) : ''); // Starting… (12s)
 
@@ -31,6 +32,7 @@ const KIND = { lmstudio: 'LM Studio', llamacpp: 'llama.cpp', vllm: 'vLLM', strat
 // ---------------------------------------------------------------- model servers on this PC
 let localEnginePollTimer = 0;
 export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
+  const still = windowTurn();
   clearTimeout(localEnginePollTimer);
   const { api, esc, T, toast, openModal, closeModal } = ctx;
   const st = ctx.getSettings();
@@ -75,6 +77,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       : '';
     rows.push(`<div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(c.name)}</div><div class="mr-info">${esc(hostOf(c.url))} · ${stateHtml}</div>${conf ? autoLine(conf.id, conf) : ''}</div>${start}<button class="btn small" data-le-edit="${i}">${esc(T('Edit'))}</button><button class="btn small danger" data-le-remove="${i}">${esc(T('Remove'))}</button></div>`);
   });
+  if (!still()) return;
   openModal(`<h2>${esc(T('Model Servers on This PC'))}</h2>
     <p class="sub">${esc(T('Besides Ollama: LM Studio, llama.cpp and vLLM are found on their usual ports. Their models show up in the model picker and never leave this PC.'))} ${esc(T('Saved servers start by themselves when Comedy Harness opens, like Ollama.'))}</p>
     <label class="check"><input type="checkbox" id="le-scan" ${r.scan !== false ? 'checked' : ''}> <span>${esc(T('Look for LM Studio, llama.cpp and vLLM on their usual ports'))}</span></label>
@@ -212,6 +215,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
 // ---------------------------------------------------------------- sign in to a provider (the user's own OAuth app)
 let signInTimer = 0;
 export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
+  const still = windowTurn();
   const { api, esc, T, toast, openModal, closeModal } = ctx;
   clearTimeout(signInTimer);
   const st = ctx.getSettings();
@@ -232,6 +236,7 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
       <button class="btn small" data-si-act="edit">${esc(T('Edit'))}</button></div>`;
   }).join('');
   const f = (key, label, val, ph = '', type = 'text') => `<div class="field"><label for="si-${key}">${esc(T(label))}</label><input type="${type}" id="si-${key}" class="${type === 'password' ? '' : 'mono notranslate'}" value="${esc(val || '')}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false"></div>`;
+  if (!still()) return;
   openModal(`<h2 data-si="1">${esc(T('Sign In to a Provider'))}</h2>
     <p class="sub">${esc(T('For providers that offer sign-in instead of (or besides) an API key. Comedy Harness has no OAuth app of its own: register one in the provider’s developer settings with the address below, then enter it here. The token is encrypted on this PC and used as that provider’s key.'))}</p>
     <div class="field"><label>${esc(T('Redirect Address for Your OAuth App'))}</label><input type="text" class="mono notranslate" readonly value="${esc(redirect)}" id="si-redirect"></div>
@@ -291,11 +296,13 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
 
 // ---------------------------------------------------------------- prices & spending
 export async function openPricesModal(ctx) {
+  const still = windowTurn();
   const { api, esc, T, toast, openModal, closeModal } = ctx;
   const st = ctx.getSettings();
   const cat = await api('/api/models-catalog').catch(() => null);
   const when = cat?.syncedAt ? new Date(cat.syncedAt).toLocaleString(dateLocale()) : '';
   const usd = (v) => (Number(v) > 0 ? String(Number(v)) : '');
+  if (!still()) return;
   openModal(`<h2>${esc(T('Prices & Spending'))}</h2>
     <label class="check"><input type="checkbox" id="pr-sync" ${st.modelsCatalogSync ? 'checked' : ''}> <span><b>${esc(T('Keep model details fresh from models.dev'))}</b> ${esc(T('Context windows, prices per million tokens and new models, checked once a day. Off: the list built into this version is used.'))}</span></label>
     <div class="aux-actions" style="margin:2px 0 0 26px;align-items:center"><span class="muted" style="font-size:12px;flex:1" id="pr-state">${esc(cat?.synced ? T('Updated {0} · {1} models', when, num(cat.models)) : T('Using the built-in list ({0} models)', num(cat?.models || 0)))}</span><button class="btn small" id="pr-refresh">${esc(T('Update Now'))}</button></div>

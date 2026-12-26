@@ -19,7 +19,7 @@ import { createTelemetryStore } from '../../lib/telemetry.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-insights-timings-'));
 const closers = [];
-after(() => { for (const c of closers) { try { c(); } catch { /* gone */ } } try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* busy */ } });
+after(() => { for (const c of closers) { try { c(); } catch { /* gone */ } } try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* busy */ } });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const zero = { loadDurationNs: 0, promptEvalDurationNs: 0, evalDurationNs: 0, promptTokens: 0, completionTokens: 0 };

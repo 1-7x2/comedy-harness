@@ -26,7 +26,7 @@ after(async () => {
   for (const c of closers) { try { c(); } catch { /* gone */ } }
   await Promise.all(ports.map((p) => fetch(`http://127.0.0.1:${p}/quit`).catch(() => {})));
   await sleep(300);
-  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* busy */ }
+  try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* busy */ }
 });
 
 // A stand-in model server: node srv.mjs <port> [marker] [strata] (OpenAI-style /v1/models; "strata" answers as Strata).

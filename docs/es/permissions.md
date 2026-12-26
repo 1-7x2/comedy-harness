@@ -23,7 +23,7 @@ Lo que la IA puede hacer sin preguntar, los límites estrictos del servidor, el 
 
 ## Permisos: límites estrictos, el Sandbox y tus propias reglas
 
-Las tarjetas de aprobación preguntan antes de que se ejecute una herramienta; estos límites se mantienen pase lo que pase con lo pedido o aprobado, en el servidor, tanto para la app como para los ayudantes, las automatizaciones, la pestaña Terminales y la CLI (`server.js` `toolLimits`, `public/permrules.js`):
+Las tarjetas de aprobación preguntan antes de que se ejecute una herramienta; estos límites se mantienen pase lo que pase con lo pedido o aprobado, en el servidor, tanto para la app como para los ayudantes, las automatizaciones, la pestaña Terminales y la CLI (`lib/accessrules.js` `toolLimits`, `public/permrules.js`):
 
 - **Reglas de Permisos** (botón de Permisos → Listas Permitidas y Bloqueadas, para todo o por proyecto), una por línea: `deny read_file(**/.env)`, `deny edit_file(src/legacy/**)`, `ask run_command(git push*)` (pregunta incluso en Turbo), `allow run_command(npm test)` (se ejecuta sin preguntar), `deny web_fetch(domain:example.com)`, `ask mcp_github_*`. El patrón se compara con el comando, la ruta del archivo (relativa al proyecto, o completa), la dirección o la búsqueda, según la herramienta. Denegar gana a preguntar, y preguntar a permitir; las descargas siguen preguntando, y un permiso nunca levanta el Sandbox ni la lista de bloqueo.
 - **La lista de comandos bloqueados siempre bloquea**, estén aprobados o no, y compara frases completas: `format` detiene `format D:` pero no `git log --format` ni `Format-Table`.

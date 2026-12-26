@@ -1,25 +1,23 @@
 // Comedy Harness — browser app.
-import { PROVIDERS, PROVIDER_MAP, GUESS_VISION, providerDisplayName } from '/providers.js';
+import { PROVIDERS, PROVIDER_MAP, providerDisplayName } from '/providers.js';
 import { turnLog, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnPastTasks, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
-import { RUNNER, runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, runtimeDetach, runtimeStatus, runtimeAdoptable, runtimeAdopt, inboxAdd, inboxTake, durableHeaders, runIdFor, replayStream, rememberChat, reloadedChat } from '/ui/turnhost.js';
+import { runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, inboxAdd, inboxTake, runIdFor, replayStream, reloadedChat } from '/ui/turnhost.js';
 import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openProviderCheckModal } from '/modelsources.js';
-import { CHECK_TOOL, checkMessages, judgeCheck } from '/providercheck.js';
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
-import { parseShellEscape, shellContextNote } from '/shellescape.js';
+import { parseShellEscape } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
 import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
-import { MAC, mainKey, heldKeys, keyName, keyCaps, macKeys } from '/keys.js';
+import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { initByKeys, sayAloud, cursorLater } from '/bykeys.js';
-import { ageOf, SHORT_UNIT } from '/age.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
 import { CHAT_MODE_BASE, CHAT_MODE_DESKTOP, CHAT_MODE_MEDIA } from '/toolparity.js';
-import { FILE_TOOL_NAMES, callFiles } from '/filetools.js';
+import { FILE_TOOL_NAMES } from '/filetools.js';
 import { CORE, REMEMBER_PARAMS } from '/coretools.js';
 import { OLD_TOOLS, heldBack } from '/toolchoice.js';
-import { TOOL_HINTS, foundText, searchTools } from '/findtool.js';
+import { foundText, searchTools } from '/findtool.js';
 import { AUTOMATION_READS, howOften, manageAutomations, scheduleOf } from '/automationtool.js';
 import { computerPreview, callDetail, fileToolDoing, onFile, shownCommand, toolDoing, toolIcon, wantsTo } from '/toolwords.js';
 import { askSecretCard } from '/secretcard.js';
@@ -37,20 +35,18 @@ import { moreList, earlierList, nameList } from '/morelist.js';
 import { openTrash, trashCall } from '/trashview.js';
 import { plainJoke } from '/plugins/jokes.js';
 import { toolListing, listAsked, moreLike } from '/toollist.js';
-import { COMMAND_GROUPS, commandsFor, findCommand, groupCommands, searchCommands, didYouMean, commandOf, isToneTag } from '/commands.js';
-import { mentionAt, mentionKind, mentionText, putMention, matching, chatText } from '/mentions.js';
+import { COMMAND_GROUPS, findCommand, groupCommands, searchCommands, didYouMean, commandOf } from '/commands.js';
+import { mentionAt, mentionText, putMention, chatText } from '/mentions.js';
 import { deliverablesOf, deliverablesHtml, mountNetChanges, mountScratch, openBranchDiff, mergeBranch } from '/filesmore.js';
 import { usageCostUsd, spendStatus, spendLine } from '/spendcap.js';
 import { bootPart, bootGone } from '/boot.js';
 import { branchOf, refreshBranch, forgetBranch, chipTitle } from '/branchchip.js';
 import { mountSleepBar, wake } from '/sleepbar.js';
 import { isCiWait } from '/ciresult.js';
-import { traceOf, traceSummary, renderTrace, traceJsonl } from '/react.js';
-import { traceHtml, traceTime } from '/traceview.js';
-import { cleanLeaks, splitThink } from '/leaks.js';
+import { traceSummary, renderTrace, traceJsonl } from '/react.js';
 import { searchRule } from '/searchengines.js';
-import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
-import { fromTree, toTree } from '/sessiontree.js';
+import { joinReads } from '/thoughtline.js';
+import { fromTree } from '/sessiontree.js';
 import { REMEMBER_TOOL_DESCRIPTION } from '/memory.js';
 import { hasPersonal, keepToStyle, nicknameOf, personalizationNote, personalizationPrompt, whoRule, promptStyle } from '/personalization.js';
 import { createPersonalizationWindow } from '/personalizationwindow.js';
@@ -59,7 +55,7 @@ import '/suretoggle.js'; // asks before a toggle or a checkbox changes
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, byteUnit, inBrackets, many, spanText, dateLocale, useMacKeys, ago, shortTime, htmlLang } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, byteUnit, inBrackets, many, spanText, dateLocale, useMacKeys, htmlLang } from '/i18n.js';
 import { openImageViewer, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
 import { saveFile } from '/savefile.js';
@@ -68,61 +64,57 @@ import { createNotices, recentHtml } from '/notices.js';
 import { MAX_TEXT, cutText } from '/cuttext.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
 import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, pictureSheet } from '/genuiview.js';
-import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES_RULE, PICTURES_RULE_LEAN, WITH_PICTURES_NOTE, picturesForEach, wantsPictures, pictureQuery, finishPictures, pictureNames, plainPictures, picturesNote } from '/webpics.js';
-import { buildRequest as asksToBuild, projectNameFrom, cleanModelName, fallbackName, NAME_PROMPT } from '/projects.js';
+import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES_RULE, PICTURES_RULE_LEAN, WITH_PICTURES_NOTE, picturesForEach, wantsPictures, plainPictures, picturesNote } from '/webpics.js';
 import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
 import { showCalc } from '/calclang.js';
 import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
-import { repairToolCall, rescueTextCalls, TOOL_TRIGGERS, craftGuidesFor, parseLooseJson, signature, reaDefs, wordsNeedTool, REA_WORDS, mcpDefs, mcpWanted } from '/toolrepair.js';
-import { openModelView, keepModelViews } from '/modelview.js';
-import { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, gitRule } from '/integrity.js';
-import { UNDO_RULE } from '/undo.js';
-import { taskGoal, crumb, doneSoFar, anchorNote, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } from '/steer.js';
+import { repairToolCall, TOOL_TRIGGERS, parseLooseJson, signature, wordsNeedTool, mcpWanted } from '/toolrepair.js';
+import { keepModelViews } from '/modelview.js';
+import { EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, gitRule } from '/integrity.js';
+import { LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } from '/steer.js';
 import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.js';
-import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, compactExtras, notesHaveContent } from '/chatnotes.js';
+import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, compactExtras } from '/chatnotes.js';
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
-import { hiddenRules, readMessage, redoNote, weakModel, brainRule } from '/plugins/index.js';
-import { visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, visionAttachmentText, visionDiffText, shotVisionText, noVisionText, visionFocus } from '/plugins/vision.js';
-import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, sheetBudget, sheetPlan, SHEET_SIDE, SHEET_GAP, SHEET_LABEL, tileLabel, tileTime, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
-import { numberImages, pictureRefs, pictureRefsNote, imagesListNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
+import { hiddenRules, redoNote, weakModel, brainRule } from '/plugins/index.js';
+import { visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, shotVisionText, visionFocus } from '/plugins/vision.js';
+import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, SHEET_GAP, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
+import { numberImages, pictureRefs, pictureRefsNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
 import { colorPickIntent, colorPartAsk, colorPickRule, colorPickNote } from '/plugins/colorpick.js'; // the hidden colour picker
 import { VIDEO_TOOLS, VIDEO_TOOL_DEFS, chatVideos, findVideo, momentOf, zoomPlan, boxText, scrubPlan, scrubGrid, scrubLabel, scrubTime, secs, goneText, NO_VIDEO, videoList, videoToolsRule, shotNoteFor, pictureNext, ZOOM_SIDE, DIFF_SIDE, SCRUB_TILE_SIDE } from '/plugins/videotools.js';
-import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION, soundSheet } from '/plugins/hearing.js';
+import { HEARING_RULE, LISTEN_TOOL_DEF, SOUND_QUESTION } from '/plugins/hearing.js';
 import { hearFile, keepSound } from '/hearing/page.js';
 import { intentText } from '/plugins/intents.js';
 import { REPORT_RULE, REPORT_RULE_LEAN, BUGFIX_RULE, BUGFIX_RULE_LEAN, BUGFIX_RULE_PLAN, BUGFIX_RULE_CHAT, OPTIMIZE_RULE, OPTIMIZE_RULE_LEAN, COPY_RULE } from '/report.js';
-import { LOOKUP_RULE, LOOKUP_RULE_LEAN, resultsMention, lookupNote, MCP_WORDS, mcpNote, mcpLine } from '/lookup.js';
+import { LOOKUP_RULE, LOOKUP_RULE_LEAN, lookupNote, MCP_WORDS, mcpNote, mcpLine } from '/lookup.js';
 import { compactTools, schemaProfile } from '/schema.js';
 import { fitTools, sightOf } from '/pointing.js';
-import { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
-import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter, formatRoutedLabel } from '/lib/router.js';
-import { matchRule } from '/permrules.js';
+import { parseArgs, effortParams, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
+import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter } from '/lib/router.js';
 import { astIsDownload } from '/shellast.js';
-import { needsApproval as sharedNeeds, approvalKey, approvalDecision, DONTASK_DENIED, isWebAct, asksEachTime, oneCallOnly } from '/approval.js';
-import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, browserSite, leaveBrowserPane, toAddress } from '/browserpane.js';
-import { classifyCall } from '/classify.js';
+import { approvalKey, DONTASK_DENIED, asksEachTime, oneCallOnly } from '/approval.js';
+import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, leaveBrowserPane, toAddress } from '/browserpane.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
-import { Term, ansiToHtml } from '/term.js';
+import { ansiToHtml } from '/term.js';
 import { createTasksPane } from '/taskspane.js'; // the background tasks of the Terms tab
-import { renderGit, openGitHubModal, openGhSetupModal } from '/gitpane.js';
+import { renderGit, openGitHubModal } from '/gitpane.js';
 import { createToolsWindow } from '/toolswindow.js';
-import { projectPanelBox, renderProjectPanel, forgetProjectPanel, worktreeScripts } from '/projectpanel.js';
+import { projectPanelBox, renderProjectPanel, worktreeScripts } from '/projectpanel.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
 import { mountDownloads } from '/downloads.js';
 import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
 import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
-import { appRequest as sharedAppRequest, shipRequest, buildsInOtherWords, reviewVerdict, withReport, guardedRun, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
-import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, REACT_REPAIR_NOTE, reactSystem, reactMessages, parseReact, reactStreamView } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
+import { appRequest as sharedAppRequest, shipRequest, withReport, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
+import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, reactSystem, reactMessages } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
 import { steerNote, hasSteer, parseDelivery, joinsJob } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
 import { testCounts } from '/checks.js';
 import { START_SESSION_DESCRIPTION, START_SESSION_PARAMS, MAX_FORKS, othersNote, startBrief, startedText, HERE_TEXT, DISMISSED_TEXT, NO_CHAINS_TEXT, wakeDecision, wakeNote } from '/forks.js';
-import { DATA_RULE, DATA_RULE_LEAN, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, isFileFetch, DOWNLOAD_FOLDER_RULE } from '/safety.js';
-import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, handOffBrief, HANDED_TEXT, KEPT_TEXT, STEER_HANDOFF_HINT, PROOF_RULE } from '/turnend.js';
+import { DATA_RULE, DATA_RULE_LEAN, isFileFetch } from '/safety.js';
+import { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, normalizeWrapUp, newHeartbeat, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpecs, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HAND_OFF_DESCRIPTION, HAND_OFF_PARAMS, STEER_HANDOFF_HINT, PROOF_RULE } from '/turnend.js';
 import { createChatLinks } from '/chatlinks.js';
 import { CHAT_PICTURES, createViewers } from '/viewers.js';
 import { createPrWatch } from '/prwatch.js';
@@ -132,16 +124,15 @@ import { createStudioFlow } from '/studioflow.js';
 import { createSettingsPanes } from '/settingspanes.js';
 import { mountWebSearch, webSearchPatch } from '/websearchset.js'; // Settings → Models & Keys → Web Search
 import { createRewind } from '/rewind.js';
-import { cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
+import { cleanQuote, quoteLabel, quotesNote } from '/messagebox.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, viewedNote } from '/lookback.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from '/mcpprompts.js'; // MCP prompts as "/" commands, read as the terminal reads them
-import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
-import { setupChess, chessCardHtml, wakeChess, chessRefresh } from '/chessview.js'; // a chess board in a chat, against the chat's model
+import { setupChess, chessCardHtml, wakeChess } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
 import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
 import { keepFitting } from '/fitrow.js';
-import { estimateTokens, windowChars, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, createHooks, COMPACT_AT, COMPACT_TO, requestNeed, untilCompact, countdownText, replyRoom, tokensShort, compactWindow, API_COMPACT_TOKENS } from '/context.js';
+import { estimateTokens, windowChars, resultBudget, fitText, SUMMARY_PROMPT, usageFrom, speedMeter, usageLine, createHooks, untilCompact, countdownText, replyRoom, tokensShort, compactWindow } from '/context.js';
 import { changeSteps, isOpen, openSteps, stepCounts, stepsAnswer, TODO_TOOL } from '/tasklist.js';
 import { createAutomationsUi } from '/automationsui.js';
 import { createConfidence } from '/confidence.js';
@@ -167,6 +158,39 @@ import { createQuotes } from '/quotes.js';
 import { createProjectInfo } from '/projectinfo.js';
 import { createFinishCards } from '/finishcards.js';
 import { createCaret } from '/caret.js';
+import { createTooltips } from '/tooltips.js';
+import { createSliders } from '/sliders.js';
+import { createModelInfo } from '/modelinfo.js';
+import { createChatBranches } from '/chatbranches.js';
+import { createChatEnv } from '/chatenv.js';
+import { createSidebarBits } from '/sidebarbits.js';
+import { createFollow } from '/follow.js';
+import { createSidePanel } from '/sidepanel.js';
+import { createWorkLine } from '/workline.js';
+import { createForkCards } from '/forkcards.js';
+import { createPlayerBar } from '/playerbar.js';
+import { createTypewriter } from '/typewriter.js';
+import { createToolLoad } from '/toolload.js';
+import { createAutoLookup } from '/autolookup.js';
+import { createPromptParts } from '/promptparts.js';
+import { createModelPictures } from '/modelpictures.js';
+import { createToolPermit } from '/toolpermit.js';
+import { createToolCalls } from '/toolcalls.js';
+import { createChessChat } from '/chesschat.js';
+import { createSlashMenu } from '/slashmenu.js';
+import { createModes } from '/modes.js';
+import { createDialogs } from '/dialogs.js';
+import { createTeams } from '/teams.js';
+import { createModelsWindow } from '/modelswindow.js';
+import { createContextMeter } from '/contextmeter.js';
+import { createOpenChat } from '/openchat.js';
+import { createChatKeeping } from '/chatkeeping.js';
+import { createDesktopPage } from '/desktoppage.js';
+import { createChatExport } from '/chatexport.js';
+import { createInlineApps } from '/inlineapps.js';
+import { createSendingAids } from '/sendingaids.js';
+import { createReplyStream } from '/replystream.js';
+import { windowTurn } from './windowturn.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -298,7 +322,7 @@ setupChess({
 setupBlockCascade({ T, esc, num: (n) => num(n), chat: () => state.current?.id || '', status: (id) => (id && isRunning(id) ? (state.running.get(id)?.pending?.size ? 'ask' : 'running') : 'idle') });
 keepFitting($('.composer-bar'), $('.composer'), $('#model-label'), () => autosize()); // Send and Stop stay inside the message box, however narrow it is
 setupUiView({
-  md, inline: window.renderInline, T, lang: htmlLang, paintRange, toast, view: viewPicture, save: (s) => touch(s, false, true),
+  md, inline: window.renderInline, T, lang: htmlLang, paintRange: (...a) => paintRange(...a), toast, view: viewPicture, save: (s) => touch(s, false, true),
   send: (s, text) => { if (!s || state.current?.id !== s.id) return false; send({ text, queue: true }); return true; },
 });
 // User bubble text: links (red once they're confirmed real, like links in answers) and tone tags as small hints.
@@ -508,50 +532,8 @@ screenPixels(); // --g2, --dp and --dp2 for the styles (public/center.js)
 // off-centre, so a title moves to data-tip as soon as the pointer reaches it and shows in our own box.
 // An icon-only control keeps its name for screen readers through aria-label.
 const tip = { el: null, target: null, timer: 0, hiddenAt: 0, watch: 0 };
-function tipTarget(node) {
-  const t = node instanceof Element ? node.closest('[title], [data-tip]') : null;
-  if (!t || !(t instanceof HTMLElement)) return null;
-  if (t.hasAttribute('title')) {
-    const v = t.getAttribute('title').trim();
-    t.removeAttribute('title');
-    if (v) {
-      t.dataset.tip = v;
-      if (!t.hasAttribute('aria-label') && !t.textContent.trim()) t.setAttribute('aria-label', v);
-    } else delete t.dataset.tip;
-  }
-  return t.dataset.tip ? t : null;
-}
-function hideTip() {
-  clearTimeout(tip.timer); clearInterval(tip.watch);
-  if (tip.el?.classList.contains('show')) { tip.el.classList.remove('show'); tip.hiddenAt = Date.now(); }
-  tip.target = null;
-}
-function showTip(t) {
-  if (!tip.el) { tip.el = document.createElement('div'); tip.el.className = 'tip'; tip.el.setAttribute('role', 'tooltip'); document.body.append(tip.el); }
-  const el = tip.el;
-  el.textContent = t.dataset.tip;
-  el.style.left = '0px'; el.style.top = '0px';
-  el.classList.add('show');
-  // Below the control, centred on it; above when there's no room, or inside [data-tip-up] (the Browser tab's head:
-  // below it is the live page, which is drawn over everything). Snapped to whole screen pixels.
-  const dpr = window.devicePixelRatio || 1, snap = (v) => Math.round(v * dpr) / dpr;
-  const r = t.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-  const x = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 6));
-  let y = r.bottom + 6;
-  if (y + h > innerHeight - 6 || (t.closest('[data-tip-up]') && r.top - h - 6 >= 6)) y = Math.max(6, r.top - h - 6);
-  el.style.left = `${snap(x)}px`; el.style.top = `${snap(y)}px`;
-  clearInterval(tip.watch);
-  tip.watch = setInterval(() => { if (!t.isConnected || t.hasAttribute('title')) hideTip(); }, 250);
-}
-document.addEventListener('mouseover', (e) => {
-  const t = tipTarget(e.target);
-  if (t === tip.target) return;
-  const warm = tip.el?.classList.contains('show') || Date.now() - tip.hiddenAt < 400;
-  hideTip();
-  if (!t) return;
-  tip.target = t;
-  tip.timer = setTimeout(() => { if (tip.target === t && t.isConnected) showTip(t); }, warm ? 40 : 550);
-}, true);
+// tooltips drawn by the app: public/tooltips.js
+const { hideTip } = createTooltips({ tip });
 document.addEventListener('mouseout', (e) => { if (tip.target && !tip.target.contains(e.relatedTarget)) hideTip(); }, true);
 for (const ev of ['mousedown', 'wheel', 'keydown', 'dragstart']) document.addEventListener(ev, hideTip, true);
 addEventListener('scroll', hideTip, true);
@@ -565,54 +547,8 @@ addEventListener('blur', hideTip);
 const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .cust-badge, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal, .cs-review';
 centerInk(OPTICAL);
 
-// Range sliders: color the part of the track left of the thumb. --p is how far along the thumb is (0 to 1); the CSS
-// turns it into the thumb's centre, so the color ends exactly under the thumb.
-function paintRange(r) {
-  const min = Number(r.min || 0), max = Number(r.max || 100), p = max > min ? (Number(r.value) - min) / (max - min) : 0;
-  r.style.setProperty('--p', String(Math.max(0, Math.min(1, p))));
-}
-document.addEventListener('input', (e) => { if (e.target.matches?.('input[type=range]')) paintRange(e.target); });
-
-// Settings → Context Length snaps to Ollama's stops (its own settings page offers the same fixed list, 4k to 256k).
-// A saved value between stops (the old slider moved in 2k steps) shows on the nearest stop and is only replaced
-// when the slider is moved.
-const CTX_STOPS = [4096, 8192, 16384, 32768, 65536, 131072, 262144];
-const ctxStop = (n) => Math.max(0, Math.min(CTX_STOPS.length - 1, Math.round(Math.log2((Number(n) || 8192) / 4096))));
-const ctxLabel = (n) => `${Math.round(n / 1024)}k`;
-function mountCtxSlider(el) {
-  const r = $('#s-ctx', el); if (!r) return;
-  const show = () => {
-    const i = Number(r.value);
-    r.setAttribute('aria-valuetext', ctxLabel(CTX_STOPS[i]));
-    el.querySelectorAll('.ctx-stops span').forEach((s, k) => s.classList.toggle('on', k === i));
-    paintRange(r);
-  };
-  r.addEventListener('input', show);
-  el.querySelectorAll('.ctx-stops span').forEach((s, k) => s.addEventListener('click', () => { r.value = String(k); show(); r.focus(); }));
-  show();
-  // Every stop on a whole screen pixel. Chromium rounds the thumb's position to the pixel grid (after truncating it
-  // to its 1/64 layout grid) but places the labels at the exact fraction, so in a dialog that sits half a pixel off
-  // the grid a label landed a pixel beside its thumb. Instead the slider starts on a whole pixel (moved left by the
-  // fraction, under a pixel) and is trimmed so the distance between two stops is whole pixels too (at most
-  // 5 px shorter than its column): then the thumb and its label are exactly where the layout puts them.
-  const box = r.closest('.ctx-slider'), set = r.closest('.ctx-set');
-  const snap = () => {
-    if (!r.isConnected) { removeEventListener('resize', snap); return; }
-    box.style.marginLeft = ''; box.style.width = '';
-    const d = devicePixelRatio || 1, n = CTX_STOPS.length - 1;
-    const full = parseFloat(getComputedStyle(box).width) * d; // the column, in screen pixels (not the rect: the dialog opens with a scale)
-    const t = (parseFloat(getComputedStyle(r).getPropertyValue('--t')) || 16) * d;
-    const left = Math.round(box.getBoundingClientRect().left * d * 64) / 64, f = left - Math.floor(left);
-    const step = Math.floor((full + f - t) / n);
-    if (!(step > 0)) return;
-    box.style.marginLeft = `${-f / d}px`;
-    box.style.width = `${(t + step * n) / d}px`;
-  };
-  addEventListener('resize', snap);
-  new ResizeObserver(snap).observe(set);
-  $('#modal')?.addEventListener('animationend', snap, { once: true });
-  setTimeout(snap, 250);
-}
+// the sliders of Settings: public/sliders.js
+const { CTX_STOPS, ctxLabel, ctxStop, mountCtxSlider, paintRange } = createSliders({ $ });
 
 // ------------------------------------------------------------------ models
 // Cloud providers with a saved key (or a sign-in, or for the custom endpoint a saved URL).
@@ -623,89 +559,8 @@ const isLocalModel = (m) => !!m && (m.provider === 'ollama' || !!PROVIDER_MAP[m.
 const providerName = (id) => (id === 'router' ? T('Auto Router') : providerDisplayName(id, PROVIDER_MAP));
 const CLOUD_COUNT = PROVIDERS.filter((p) => !p.keyOptional).length; // named providers, not counting Custom
 const cloudCache = new Map(); // provider id -> { at, models, error }
-const GUESS_THINK = /reason|think|(^|[-/:])r1\b|(^|\/)o[134](-|$)|qwq|deepseek-v4|kimi-k2\.5|glm-4\.[5-9]|gpt-5/i;
 // (GUESS_VISION, the same name guess for images, is shared with the CLI: public/providers.js)
 
-// Asks the provider for its model list (through the local server, which adds the key).
-// Falls back to the built-in list when the provider can't list models.
-async function providerModels(p, force) {
-  const hit = cloudCache.get(p.id);
-  if (!force && hit && Date.now() - hit.at < 10 * 60000) return hit;
-  let found = []; let error = '';
-  if (p.discover !== false) {
-    try { const r = await api('/api/llm/models', { method: 'POST', body: JSON.stringify({ provider: p.id }) }); found = r.models || []; error = r.error || ''; }
-    catch (e) { error = e.message; }
-  }
-  const known = new Map(p.models.map((x) => [x.id, x]));
-  const extra = (state.settings.extraModels?.[p.id] || []).map((id) => ({ id }));
-  const seen = new Set(); const models = [];
-  for (const x of [...extra, ...(found.length ? found : p.models)]) {
-    if (!x.id || seen.has(x.id)) continue;
-    seen.add(x.id);
-    const k = known.get(x.id) || {};
-    const think = !!(k.think || x.think || (!known.has(x.id) && GUESS_THINK.test(x.id)));
-    const vision = !!(k.vision || x.vision || (!known.has(x.id) && x.vision === undefined && GUESS_VISION.test(x.id)));
-    models.push({
-      provider: p.id, name: x.id, label: k.name || x.name || x.id, wire: p.wire,
-      caps: ['completion', ...(x.tools === false ? [] : ['tools']), ...(think ? ['thinking'] : []), ...(vision ? ['vision'] : [])],
-      ctx: k.ctx || x.ctx || 128000, echo: !!(k.echo || (p.echo && think)), noUsage: !!k.noUsage, maxOut: k.maxOut,
-    });
-  }
-  const out = { at: Date.now(), models, error: error && found.length === 0 && p.models.length ? `Couldn’t list models (${error}). Showing the built-in list.` : error };
-  cloudCache.set(p.id, out);
-  return out;
-}
-async function loadModels(force = false, { fast = false } = {}) {
-  const m = state.models;
-  const provs = configuredProviders();
-  const [, lists] = await Promise.all([
-    ollama('/api/tags', undefined, 'GET').then((tags) => {
-      m.ollama = (tags.models || []).map((x) => ({
-        provider: 'ollama', name: x.name, size: x.size,
-        params: x.details?.parameter_size, quant: x.details?.quantization_level, family: x.details?.family,
-        ctx: x.details?.context_length || null, caps: x.capabilities || ['completion'],
-      })).sort((a, b) => a.name.localeCompare(b.name));
-      m.ollamaOk = true;
-      m.limitsReady = ollamaLimits(m.ollama, force);
-    }).catch(() => { m.ollama = []; m.ollamaOk = false; }),
-    Promise.all(provs.map((p) => providerModels(p, force))),
-    // Model servers on this PC besides Ollama: each is a provider of its own (OpenAI-style, no key), listed after Ollama.
-    api(`/api/local-engines${force ? `?force=1${fast ? '&fast=1' : ''}` : ''}`).then((r) => {
-      const list = [];
-      for (const e of r.engines || []) {
-        PROVIDER_MAP[e.id] = { id: e.id, name: e.name, wire: 'openai', local: true, keyOptional: true, discover: false, engine: e.kind, models: [] };
-        for (const x of e.models || []) list.push({ provider: e.id, name: x.id, label: x.name || x.id, wire: 'openai', local: true, loaded: x.loaded !== false, caps: ['completion', ...(x.tools === false ? [] : ['tools']), ...(x.think ? ['thinking'] : []), ...(x.vision ? ['vision'] : [])], ctx: x.ctx || 8192 });
-      }
-      m.engines = list; m.engineList = r.engines || [];
-      // If any saved local server (Strata, llama.cpp, vLLM, LM Studio…) is still starting up, refresh once it comes online.
-      clearTimeout(loadModels._engineWarmTimer);
-      if ((r.configured || []).some((t) => t.starting)) {
-        loadModels._engineWarmTimer = setTimeout(() => { loadModels(true, { fast: true }).catch(() => {}); }, 3500);
-      }
-    }).catch(() => { m.engines = []; m.engineList = []; }),
-  ]);
-  m.cloud = lists.flatMap((l) => l.models);
-  m.errors = Object.fromEntries(provs.map((p, i) => [p.id, lists[i].error]).filter(([, e]) => e));
-  renderModelButton();
-  renderStatus();
-}
-// Each local model's context window on this PC (server: lib/ollamactx.js). The model's own limit and size, its KV
-// cache cost per token and the GPU come from Ollama; the window is what fits there (see ollamaCap). Asked in the
-// background: until it answers, the old rule (up to 32k) stands.
-async function ollamaLimits(list, force) {
-  try {
-    const r = await api(`/api/ollama/limits${force ? '?force=1' : ''}`);
-    state.models.device = r.device || null;
-    for (const x of list) {
-      const l = r.models?.[x.name];
-      if (!l || l.error) continue;
-      if (l.max) x.ctx = l.max;
-      if (l.auto) Object.assign(x, { autoCtx: l.auto, ctxWhy: l.why || '', ctxWhere: l.where || '', ctxBy: l.by || '' });
-      if (l.params) x.paramCount = l.params;
-    }
-    renderTokenMeter();
-  } catch { /* the old rule stands */ }
-}
 const physicalModels = () => [...state.models.cloud, ...state.models.ollama, ...(state.models.engines || [])];
 const virtualModels = () => (physicalModels().length ? virtualModelsFromSettings(state.settings) : []);
 const allModels = () => [...physicalModels(), ...virtualModels()];
@@ -726,18 +581,7 @@ function physicalModelFor(s, fallbackText = '') {
   }
   return routeTurn({ virtualModel: m, text: fallbackText, mode: s?.mode || 'chat', candidates: physicalModels(), online: netState.online, settings: state.settings })?.model || physicalModels()[0] || null;
 }
-function activeModel() {
-  const s = state.current;
-  const candidates = [s?.model, state.settings.defaultModel];
-  for (const c of candidates) if (c && modelInfo(c)) return modelInfo(c);
-  return allModels()[0] || null;
-}
 const hasCap = (m, c) => !!m && (m.caps || []).includes(c);
-function contextLimit(m) {
-  if (!m) return 8192;
-  if (m.provider === 'ollama') return ollamaCap(m);
-  return m.ctx || 128000;
-}
 // Where auto-compaction counts from (public/context.js compactWindow): API models stop at 400k unless the user turned
 // that off in Settings → Models & Keys → Prices & Spending.
 const compactLimit = (m) => compactWindow(contextLimit(m), { api: !!m && !isLocalModel(m), on: state.settings.apiCompact400k !== false });
@@ -747,16 +591,6 @@ const compactLimit = (m) => compactWindow(contextLimit(m), { api: !!m && !isLoca
 // near 5k tokens. So the window grows with the prompt, in 8k steps, up to what this PC holds for the model (autoCtx,
 // worked out from what Ollama reports: lib/ollamactx.js; 32k until that answer is in), or more when Settings asks for
 // more, never past the model's own limit, and never shrinks again in the same chat: every change reloads the model.
-function ollamaCap(m) {
-  const base = state.settings.contextLength || 8192;
-  const cap = Math.max(base, m?.autoCtx || Math.min(m?.ctx || 32768, 32768));
-  return m?.ctx ? Math.min(m.ctx, cap) : cap;
-}
-// The window a request starts from: small, then it grows with the prompt up to ollamaCap. A bigger number in
-// Settings raises how far it may grow, not where it starts: started there, every chat ("1+1" too) loaded and ran
-// with it. Measured on an RTX 4050 (6 GB) with gemma4:e4b: a 128k window took 18.5 s to load and ran at 19 tok/s,
-// 16k took 14 s and ran at 49 tok/s.
-const CTX_START = 16384; // an agent turn's first request (prompt and tools) fits, with room for the reply
 const startCtx = () => Math.min(state.settings.contextLength || 8192, CTX_START);
 const ctxForChars = (model, chars, floor = 0) => Math.min(ollamaCap(model), Math.max(startCtx(), Math.ceil((Math.ceil(chars / 3) + 4096) / 8192) * 8192, floor));
 function ollamaCtx(s, model, messages, tools) {
@@ -780,13 +614,6 @@ function ollamaCtx(s, model, messages, tools) {
 // What Ollama has loaded now: model name -> its window (num_ctx). Updated from every request sent, and from Ollama's
 // own list (/api/ps) at the start of each turn and before a preload, in case something else loaded or unloaded it.
 const ollamaLoaded = new Map();
-async function refreshOllamaLoaded() {
-  try {
-    const ps = await ollama('/api/ps', undefined, 'GET');
-    ollamaLoaded.clear();
-    for (const x of ps.models || []) if (x.context_length) ollamaLoaded.set(x.name || x.model, x.context_length);
-  } catch { /* Ollama unreachable: keep what we know */ }
-}
 // Loading the model before the user sends: a local model that is not loaded yet starts loading (Ollama loads a
 // model when sent no messages) at the window the next turn will use, so the reply does not wait for the load. That
 // wait looked like "Thinking" for 15-20 s on a cold start (gemma4:e4b, 6 GB on a 6 GB GPU). Asked when the app opens
@@ -794,72 +621,14 @@ async function refreshOllamaLoaded() {
 // picked and while typing. At most once a minute per model, never while a reply is running.
 // A model stays loaded for OLLAMA_KEEP after its last use. (The Ollama that Comedy Harness starts closes with it.)
 const OLLAMA_KEEP = '30m';
-const preloaded = new Map(); // model name -> when it was last asked for
 const preloading = new Map(); // model name -> the load still running (a turn sent meanwhile says "Loading")
-async function preloadModel() {
-  const s = state.current; const m = activeModel();
-  if (!s || !m || m.provider !== 'ollama' || state.running.size || !state.models.ollamaOk) return;
-  if (Date.now() - (preloaded.get(m.name) || 0) < 60000) return;
-  preloaded.set(m.name, Date.now());
-  await refreshOllamaLoaded();
-  // The window the next turn will use, or a little more (a turn that fits a bigger loaded window uses it instead of
-  // reloading, ollamaCtx): the chat's messages plus about 20,000 characters of instructions, tools and new message.
-  const want = ctxForChars(m, windowChars(s.messages) + 20000);
-  if ((ollamaLoaded.get(m.name) || 0) >= want || state.running.size) return; // loaded big enough already
-  ollamaLoaded.set(m.name, want);
-  const p = ollama('/api/chat', { model: m.name, messages: [], keep_alive: OLLAMA_KEEP, options: { num_ctx: want } })
-    .catch(() => ollamaLoaded.delete(m.name)).finally(() => { if (preloading.get(m.name) === p) preloading.delete(m.name); });
-  preloading.set(m.name, p);
-}
 function fmtBytes(n) { if (!n) return ''; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return `${dec(n, i > 2 ? 1 : 0)} ${byteUnit(u[i])}`; }
 
-function renderStatus() {
-  const m = state.models;
-  const parts = [`<span><i class="led ${m.ollamaOk ? 'ok' : 'off'}"></i>Ollama · ${esc(m.ollamaOk ? many(m.ollama.length, '1 model', '{0} models') : T('offline'))}</span>`];
-  const provs = configuredProviders();
-  if (provs.length) {
-    const bad = provs.filter((p) => m.errors[p.id] && !m.cloud.some((x) => x.provider === p.id));
-    const tip = provs.map((p) => `${p.name}${m.errors[p.id] ? inBrackets(trUi(m.errors[p.id])) : ''}`).join('\n');
-    parts.push(`<span title="${esc(tip)}"><i class="led ${bad.length === provs.length ? 'off' : 'ok'}"></i>${provs.length === 1 ? esc(provs[0].name) : `${provs.length} cloud providers`}</span>`);
-  }
-  $('#brand-sub').innerHTML = parts.join('<span class="sep"></span>');
-}
 const EFFORTS = [['off', 'Off'], ['on', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
 const effortOf = () => { const e = state.current?.think || state.settings.think || 'on'; return EFFORTS.some(([k]) => k === e) ? e : 'on'; };
 // The effort control works for local thinking models and for cloud models that think (public/wire.js sends it on
 // each provider's wire); a cloud model that refused the setting once has none (noEffort).
 const canThink = (m) => hasCap(m, 'thinking') && !m.noEffort && m.provider !== 'deepseek';
-// The chat's effort for a cloud request ('on' = Auto; helpers and automations use their chat's).
-const effortFor = (s) => {
-  if (!s?.id) return EFFORTS.some(([k]) => k === s?.think) ? s.think : 'on'; // titles, summaries and other short jobs with no chat: the provider's default (the provider check: the user's setting)
-  const chat = s.subagent ? chatOf(s.id) : s;
-  const routedEffort = !chat?.think && !s.think ? state.running.get(chat?.id || s.id)?.routed?.effort : '';
-  const e = chat?.think || s.think || routedEffort || state.settings.think || 'on';
-  return EFFORTS.some(([k]) => k === e) ? e : 'on';
-};
-// A request that failed on the effort setting is sent again without it, and the model is remembered as not taking one.
-async function withEffort(model, payload, extra, send) {
-  if (!Object.keys(extra).length) return send(payload);
-  try { return await send(Object.assign(payload, extra)); } catch (e) {
-    if (!isEffortError(e.message)) throw e;
-    for (const k of Object.keys(extra)) delete payload[k];
-    model.noEffort = true;
-    const known = allModels().find((x) => x.provider === model.provider && x.name === model.name); if (known) known.noEffort = true;
-    return send(payload);
-  }
-}
-
-function renderModelButton() {
-  const m = activeModel();
-  $('#model-label').textContent = m ? (m.label || m.name) : T('No Model');
-  $('#model-btn').title = m ? `${m.provider === 'ollama' ? 'Ollama' : providerName(m.provider)} · ${m.name}` : 'Model and Effort';
-  const bits = [];
-  if (canThink(m)) bits.push(EFFORTS.find(([k]) => k === effortOf())[1]);
-  const routed = isVirtualModel(m) && state.current?.lastRouted?.name ? state.current.lastRouted : null; // Auto: where it sent the last turn
-  if (routed) { bits.unshift(`→ ${routed.name}`); $('#model-btn').title = `${formatRoutedLabel(routed)}${routed.reason ? ` · ${trUi(routed.reason)}` : ''}`; }
-  $('#effort-label').textContent = bits.join(' · ');
-  renderTokenMeter();
-}
 
 // ifNew: only when something in it changed (the lists that come in after it opened are mostly the same: drawn anew under the
 // mouse, a click between press and release was lost).
@@ -923,32 +692,6 @@ function renderModelMenu(ifNew = false) {
   const f = $('#mm-filter', menu);
   if (f) { filterModelMenu(f.value); if (hadFocus) { f.focus(); f.selectionStart = f.selectionEnd = f.value.length; } }
 }
-// The model menu opens upward from the model button; on the home screen there may not be room above, so it
-// opens downward instead, and its height is capped to the room it has (it scrolls rather than being cut off).
-function placeModelMenu() {
-  const menu = $('#model-menu'); const r = $('#model-btn').getBoundingClientRect(); const b = menuBounds();
-  menu.style.maxHeight = '';
-  const h = menu.scrollHeight;
-  const roomUp = r.top - 8 - b.top; const roomDown = b.bottom - (r.bottom + 6);
-  const down = h > roomUp && roomDown > roomUp;
-  menu.classList.toggle('down', down);
-  menu.style.maxHeight = `${Math.max(140, down ? roomDown : roomUp)}px`;
-}
-function filterModelMenu(q) {
-  const menu = $('#model-menu');
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  for (const el of $$('.mm-list .m-item', menu)) {
-    const hay = el.dataset.find;
-    el.classList.toggle('hidden', !!words.length && (hay === undefined || el.dataset.recent === '1' || !words.every((w) => hay.includes(w))));
-  }
-  // Hide group headings with nothing left under them.
-  for (const g of $$('.mm-list .m-group', menu)) {
-    let n = g.nextElementSibling; let any = false;
-    while (n && !n.classList.contains('m-group')) { if (!n.classList.contains('hidden')) any = true; n = n.nextElementSibling; }
-    g.classList.toggle('hidden', !any);
-  }
-  $('.mm-none', menu)?.classList.toggle('hidden', !words.length || $$('.mm-list .m-item', menu).some((el) => !el.classList.contains('hidden')));
-}
 // Every conversation keeps its own model: picking one here changes only this chat (other chats keep theirs). The
 // next new chat starts with the model picked or sent with last (newChatModel); the default is only a fallback.
 function selectModel(key) {
@@ -988,31 +731,23 @@ const isNoProjectWs = (ws) => !!ws && !!noProjectDir() && normWs(ws) === normWs(
 const isNoProject = (s) => !!s?.noFolder || (!!s?.noProject && isNoProjectWs(s.workspace));
 const chatOf = (id) => state.loaded.get(id) || state.sessions.find((x) => x.id === id);
 
-function pushNavHistory(id) {
-  if (!id || state.navJumping) return;
-  if (state.navHistory[state.navIndex] === id) return;
-  state.navHistory = state.navHistory.slice(0, state.navIndex + 1);
-  state.navHistory.push(id);
-  if (state.navHistory.length > 50) state.navHistory.shift();
-  state.navIndex = state.navHistory.length - 1;
-}
-async function navStep(delta) {
-  const nextIdx = state.navIndex + delta;
-  if (nextIdx < 0 || nextIdx >= state.navHistory.length) return;
-  state.navIndex = nextIdx;
-  state.navJumping = true;
-  try { await openSession(state.navHistory[nextIdx]); }
-  finally { state.navJumping = false; renderHeader(); }
-}
+// branches of a chat and going back and forward: public/chatbranches.js
+const {
+  branchNav, forkChat, keepBranch, navStep, pushNavHistory, switchBranch,
+} = createChatBranches({
+  esc, isRunning, newChat: (...a) => newChat(...a), openSession: (...a) => openSession(...a), renderHeader,
+  renderMessages, renderSidebar, shownTitle: (...a) => shownTitle(...a), state, toast, touch,
+});
 
-// New chats start with the model used last, in any chat (picked or sent with), so the home page never switches to
-// another model by itself. Before anything was used: the newest chat's model, then the default, then the first one.
-function newChatModel() {
-  const newest = [...state.sessions].sort((a, b) => (b.updated || 0) - (a.updated || 0)).find((x) => x.model?.name)?.model;
-  for (const c of [state.settings.lastModel, newest, state.settings.defaultModel]) if (c?.name && modelInfo(c)) return { provider: c.provider, name: c.name };
-  const c = state.settings.lastModel || newest || state.settings.defaultModel; // the list isn't loaded yet
-  return c?.name ? { provider: c.provider, name: c.name } : null;
-}
+// the models there are, and what each can take: public/modelinfo.js
+const {
+  activeModel, contextLimit, CTX_START, effortFor, filterModelMenu, loadModels, newChatModel, ollamaCap, placeModelMenu,
+  preloadModel, refreshOllamaLoaded, renderModelButton, renderStatus, withEffort,
+} = createModelInfo({
+  $, $$, allModels, api, canThink, chatOf, cloudCache, configuredProviders, ctxForChars, effortOf, EFFORTS, esc,
+  menuBounds, modelInfo, ollama, OLLAMA_KEEP, ollamaLoaded, preloading, providerName,
+  renderTokenMeter: (...a) => renderTokenMeter(...a), state,
+});
 // The model menu's "Recently Used": the last few models that answered you, newest first, so a model used a moment ago
 // is one click away instead of a search or a scroll through every provider. Only picking one doesn't put it there.
 const RECENT_MODELS = 5;
@@ -1063,170 +798,27 @@ function recentFromChats() {
   state.settings.recentModels = [...used.values()].slice(0, RECENT_MODELS);
   api('/api/settings', { method: 'PUT', body: JSON.stringify({ recentModels: state.settings.recentModels }) }).catch(() => {});
 }
-// The folder a new chat starts in: none (No Project), unless Settings → General names a real default folder. The
-// home folder is not one (even when a project points at it, like the VICTUS project: launch picked that), and
-// neither is the app's own folder, an old default.
-function startFolder() {
-  const d = String(state.settings.defaultWorkspace || '').trim();
-  if (!d || normWs(d) === normWs(state.info.home)) return '';
-  if (state.info.rootDir && (normWs(d) === normWs(state.info.rootDir) || /\.asar(\\|$)/i.test(d))) return '';
-  return d;
-}
 // ---- branches: Edit and Retry keep what they replace, to go back to (‹ 1/2 › on the first message after the split).
-// A branch lives on the message right before the split (s.rootBranch when the chat split at its start):
-// { tails: [[messages], …], cur }; the live one is in s.messages and its place in tails is null.
-function keepBranch(s, i) {
-  const tail = s.messages.slice(i);
-  if (!tail.length) return;
-  const owner = i > 0 ? s.messages[i - 1] : null;
-  const b = (owner ? owner.branch : s.rootBranch) || { tails: [null], cur: 0 };
-  b.tails[b.cur] = tail;
-  b.tails.push(null); b.cur = b.tails.length - 1;
-  if (owner) owner.branch = b; else s.rootBranch = b;
-}
-function switchBranch(s, ownerId, j) {
-  if (isRunning(s.id)) { toast('Wait for the current run to finish.'); return; }
-  const k = ownerId === 'root' ? 0 : s.messages.findIndex((m) => m.id === ownerId) + 1;
-  if (ownerId !== 'root' && k <= 0) return;
-  const b = ownerId === 'root' ? s.rootBranch : s.messages[k - 1].branch;
-  if (!b || j === b.cur || !Array.isArray(b.tails[j])) return;
-  b.tails[b.cur] = s.messages.slice(k);
-  s.messages.splice(k, Infinity, ...b.tails[j]);
-  b.tails[j] = null; b.cur = j;
-  touch(s); renderMessages();
-}
-// The branch switch for a message: when it is the first one (after any events) following a split.
-function branchNav(s, m) {
-  const k = s.messages.indexOf(m);
-  if (k < 0 || m.role === 'event') return '';
-  let j = k - 1;
-  while (j >= 0 && s.messages[j].role === 'event') j--;
-  const b = j < 0 ? s.rootBranch : s.messages[j].branch;
-  if (!b || b.tails.length < 2) return '';
-  const owner = j < 0 ? 'root' : s.messages[j].id;
-  return `<span class="branch-nav" title="${esc(T('Earlier versions kept by Edit and Retry'))}"><button data-branch="${esc(owner)}" data-to="${b.cur - 1}" ${b.cur === 0 ? 'disabled' : ''}>‹</button><span class="notranslate">${b.cur + 1}/${b.tails.length}</span><button data-branch="${esc(owner)}" data-to="${b.cur + 1}" ${b.cur === b.tails.length - 1 ? 'disabled' : ''}>›</button></span>`;
-}
 // The chat’s tree and handing a chat over, moved out of public/app.js: public/treeui.js
 const { openHandoff, openTree } = createTreeUi({
-  $, activeModel, autosize, closeModal, complete, esc, isRunning, modelInfo, newChat, openModal, rel, renderMessages,
+  $, activeModel, autosize, closeModal, complete: (...a) => complete(...a), esc, isRunning, modelInfo, newChat: (...a) => newChat(...a), openModal, rel: (...a) => rel(...a), renderMessages,
   send, state, toast, touch, live: { get shownTitle() { return shownTitle; } },
 });
-// Fork: a new chat with this chat's messages (all of them, up to a message index, or to the end of the turn a
-// message id belongs to) and its setup (folder, environment, checkout, model, mode, extra folders); the original stays.
-function forkChat(s, upTo = null) {
-  if (!s) return;
-  let end = s.messages.length;
-  if (typeof upTo === 'number' && upTo >= 0) end = Math.min(s.messages.length, upTo + 1);
-  else if (typeof upTo === 'string') {
-    const i = s.messages.findIndex((m) => m.id === upTo);
-    if (i < 0) return;
-    end = s.messages.findIndex((m, k) => k > i && m.role === 'user');
-    if (end < 0) end = s.messages.length;
-  }
-  const clone = (v) => JSON.parse(JSON.stringify(v));
-  const copy = clone(s.messages.slice(0, end)).map((m) => { delete m.branch; delete m.streaming; delete m.checking; return m; });
-  const setup = {
-    workspace: s.workspace, noFolder: !!s.noFolder, noProject: !!s.noProject,
-    environmentId: s.environmentId, environmentName: s.environmentName, environmentWs: s.environmentWs,
-    checkoutMode: s.checkoutMode, model: s.model ? { ...s.model } : s.model, mode: s.mode, think: s.think, permission: s.permission,
-    addedFolders: clone(s.addedFolders || []), envFolders: clone(s.envFolders || []), summary: s.summary || '', todos: clone(s.todos || []),
-    asked: clone(s.asked || []), keptRules: clone(s.keptRules || []), compactNotes: s.compactNotes ? clone(s.compactNotes) : undefined, notesFiles: s.notesFiles ? [...s.notesFiles] : undefined, mediaRatio: s.mediaRatio || undefined, // what compaction kept (public/chatnotes.js), the files the jobs touched, and the picture shape
-  };
-  for (const k of Object.keys(setup)) if (setup[k] === undefined) delete setup[k];
-  newChat({ ...setup, title: `${shownTitle(s.title)}${inBrackets(T('fork'))}`, forkedFrom: s.id });
-  const f = state.current;
-  f.messages = copy;
-  touch(f); renderMessages(); renderSidebar();
-  toast(T('Forked chat'));
-}
 
 // ---- Git, GitHub and environments (public/gitpane.js, public/envpane.js): what those panes need from the app.
-function gitCtx(s) {
-  return {
-    ws: s?.noFolder ? '' : (s?.workspace || ''), chatId: () => s?.id || state.current?.id || '',
-    api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings, md,
-    rerender: () => { forgetProjectPanel(); if (!s || state.current?.id === s.id) { renderAuxPane(); schedulePrPill(); } },
-    attachText: (name, text) => attachTextToComposer(name, text),
-    setInput: (text) => setComposerText(text),
-    onWatchChange: (w) => syncWatchState(s?.id || state.current?.id, w),
-    onProjectAdded: (proj) => refreshProjectsAndRender(proj),
-  };
-}
-function envCtx(s) {
-  return {
-    ws: s?.noFolder ? '' : (s?.workspace || ''), platform: state.info.platform,
-    api, esc, T, toast, confirmDialog, formDialog, openModal, closeModal, putSettings,
-    pickFolder: async (start) => {
-      const p = await pickFolderNative(start || '', 'folder');
-      if (p === undefined) { toast(T('The folder picker isn’t available here. Type the path instead.'), true); return null; }
-      return p || null;
-    },
-    ...(s ? { applyEnvironment: (env) => applyEnvironmentToChat(s, env) } : {}),
-    openGhSetup: (guide, onDone) => openGhSetupModal(gitCtx(s), guide, { onDone }),
-  };
-}
-function attachTextToComposer(name, text) {
-  text = String(text || '');
-  state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', ...cutText(text) });
-  renderAttachments(); keepDraft(); $('#input').focus(); toast(T('Attached “{0}”', name));
-}
-function setComposerText(text) {
-  const input = $('#input');
-  input.value = String(text || '');
-  autosize(); updateComposer(); keepDraft(); input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
-}
-async function refreshProjectsAndRender(proj) {
-  try { const st = await api('/api/settings'); state.settings = st; state.projects = st.projects || []; } catch { /* keep what we have */ }
-  if (proj?.id) state.expandedProjects.add(proj.id);
-  renderSidebar(); renderHeader();
-}
-// The environment picked in Environments → Use Here: its folder, checkout and permission become this chat's.
-async function applyEnvironmentToChat(s, env) {
-  if (!s || !env) return;
-  if (isRunning(s.id)) throw new Error(T('Wait for the current run to finish.'));
-  const ws = String(env.workspace || env.path || '').trim();
-  if (!ws) throw new Error(T('{0} has no folder to work in yet. Edit it and set one.', env.name || T('This environment')));
-  s.environmentId = env.id; s.environmentName = env.name; s.environmentWs = ws;
-  s.workspace = ws; s.noFolder = false;
-  const proj = projectForWs(ws);
-  if (proj) { s.noProject = false; state.activeProjectId = proj.id; state.expandedProjects.add(proj.id); }
-  s.checkoutMode = env.type === 'worktree' ? 'worktree' : 'local';
-  // The environment's other folders become this chat's added folders (in place of the last environment's; ones
-  // added by hand with /add-dir stay).
-  const before = new Set((s.envFolders || []).map(normWs));
-  const byHand = (s.addedFolders || []).filter((f) => !before.has(normWs(f)));
-  s.envFolders = (Array.isArray(env.folders) ? env.folders : []).filter((f) => f && normWs(f) !== normWs(ws));
-  s.addedFolders = [...new Map([...s.envFolders, ...byHand].map((f) => [normWs(f), f])).values()];
-  const preset = env.permissionPreset || env.defaultPermission;
-  if (preset && preset !== 'inherit' && PERMS[preset]) s.permission = preset;
-  touch(s, false, true);
-  if (state.current?.id === s.id) state.gitStatus = await api(`/api/git-status?workspace=${encodeURIComponent(ws)}`).catch(() => null);
-  renderHeader(); renderSidebar(); renderAuxPane();
-  schedulePrPill(true);
-}
-// The environment this chat works in, when its folder is still that environment's.
-function chatEnvironment(s) {
-  if (!s?.environmentId || s.noFolder) return null;
-  const env = (state.settings.environments || []).find((e) => e.id === s.environmentId);
-  const ws = env?.workspace || s.environmentWs;
-  if (ws && normWs(ws) !== normWs(s.workspace)) return null;
-  return env || (s.environmentName ? { id: s.environmentId, name: s.environmentName } : null);
-}
-function renderEnvChip() {
-  const btn = $('#env-btn'); if (!btn) return;
-  const s = state.current;
-  const env = chatEnvironment(s);
-  const extra = (s?.addedFolders || []).length;
-  btn.querySelector('.env-label').textContent = env ? env.name : T('Environments');
-  btn.querySelector('.env-label').classList.toggle('notranslate', !!env);
-  const more = btn.querySelector('.env-more');
-  more.textContent = extra ? `+${extra}` : '';
-  more.hidden = !extra;
-  btn.classList.toggle('on', !!env);
-  btn.title = env ? T('Environment: {0}', env.name) + (extra ? ` · ${many(extra, '1 extra folder', '{0} extra folders')}` : '') : T('Environments: folders, worktrees and remote machines');
-  btn.setAttribute('data-keep', 'title data-tip'); // already in the app's language, and may hold a name
-}
+// what the Git and Environments panes need from a chat: public/chatenv.js
+const {
+  applyEnvironmentToChat, chatEnvironment, envCtx, gitCtx, renderEnvChip, setComposerText,
+} = createChatEnv({
+  $, api, autosize, closeModal, esc, isRunning, keepDraft: (...a) => keepDraft(...a), md, normWs, openModal,
+  pickFolderNative, projectForWs, putSettings, renderAttachments: (...a) => renderAttachments(...a), renderAuxPane,
+  renderHeader, renderSidebar, schedulePrPill: (...a) => schedulePrPill(...a), state,
+  syncWatchState: (...a) => syncWatchState(...a), toast, touch, uid, updateComposer,
+  live: {
+    get confirmDialog() { return confirmDialog; }, get formDialog() { return formDialog; },
+    get PERMS() { return PERMS; },
+  },
+});
 function openEnvironments(s = state.current) {
   Promise.resolve().then(() => openEnvironmentsModal(envCtx(s))).catch((e) => toast(e.message, true));
 }
@@ -1241,52 +833,6 @@ const { prCache, schedulePrPill, notePrBranch, loadPrWatches, syncWatchState } =
   ensureLoaded: (...a) => ensureLoaded(...a), sendPromptTo: (...a) => sendPromptTo(...a),
   archiveChat: (...a) => archiveChat(...a),
 });
-// An archived chat is unpinned and marked archived (kept in its file); the chat list hides it until Show archived.
-async function archiveChat(chatId) {
-  const s = await ensureLoaded(chatId);
-  if (!s) return;
-  s.pinned = false; s.archived = true; s.archivedAt = Date.now();
-  patchChatMeta(chatId, { pinned: false, archived: true });
-  touch(s, true, true);
-  renderSidebar();
-}
-// Tree sessions (public/sessiontree.js fromTree/toTree): the CLI keeps every branch in one list (parentId,
-// activeLeaf). The page works on the active path; the other branches wait in s.treeRest and go back into the file
-// on every save.
-// A chat that may not be open yet, loaded and tidied the way openSession does it (without switching to it).
-async function ensureLoaded(id) {
-  let s = state.loaded.get(id);
-  if (s) return s;
-  try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); } catch { return null; }
-  if (!s || typeof s !== 'object') return null;
-  if (!Array.isArray(s.messages)) s.messages = [];
-  fromTree(s);
-  for (const m of s.messages) {
-    delete m.streaming; delete m.checking; delete m.review;
-    if (m.attachments != null && !Array.isArray(m.attachments)) m.attachments = typeof m.attachments === 'object' && m.attachments.kind ? [m.attachments] : [];
-    if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
-  }
-  for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
-  s.mode ||= 'agent'; s.checkoutMode ||= 'local';
-  settleStale(s);
-  state.loaded.set(id, s);
-  return s;
-}
-// Sends a prompt into a chat without the composer (PR auto-fix, /loop): queued when that chat is busy.
-function sendPromptTo(s, text, extra = {}) {
-  if (!s || !String(text || '').trim()) return;
-  if (isRunning(s.id)) {
-    state.autoQueued ||= new Map();
-    const q = state.autoQueued.get(s.id) || [];
-    q.push(text); state.autoQueued.set(s.id, q);
-    return;
-  }
-  if (!s.model?.name) { const m = activeModel(); if (!m) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; } s.model = { provider: m.provider, name: m.name }; }
-  s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now(), ...extra });
-  touch(s, true);
-  if (state.current?.id === s.id) { follow.on = true; renderMessages(); updateComposer(); }
-  runTurn(s);
-}
 
 // ---- Focus mode (Alt+Shift+F, /focus): just the conversation; the sidebar and extra chrome step aside.
 function setFocusMode(on, save = true) {
@@ -1398,53 +944,6 @@ function openOfflineList() {
   });
   backdropCloses();
 }
-function makeSession(over = {}) {
-  const opts = over && !(over instanceof Event) ? over : {};
-  const ws = opts.noFolder ? '' : opts.workspace || state.settings.defaultWorkspace || state.info.home;
-  const proj = projectForWs(ws);
-  return {
-    id: uid(), title: NEW_CHAT, created: Date.now(), updated: Date.now(),
-    model: newChatModel(), mode: 'agent', think: state.settings.think,
-    permission: proj?.permissions?.toolApproval || permOf(null),
-    checkoutMode: proj?.checkoutMode || 'local',
-    workspace: ws, messages: [], todos: [], artifacts: [], fileChanges: [], subagentLogs: [],
-    allowedTools: [], pinned: false, ...opts,
-  };
-}
-function newChat(over = {}) {
-  clearGhost();
-  const opts = over && !(over instanceof Event) ? over : {};
-  // A new chat starts in No project (the app opening, + New Conversation, Ctrl+N, the + on Conversations), or in the
-  // folder it was started for: a project's own + or its right-click menu, or a default folder set in Settings. It
-  // no longer takes the folder of the chat you were in: that is how the home folder came back as "Home".
-  // It also starts on its own: the model used last, Agent mode and the project's permission, with an empty box.
-  let ws = opts.noFolder ? noProjectDir() : opts.workspace || startFolder() || noProjectDir(); // No project: the shared Comedy Harness folder
-  // What you had typed in a chat you never sent, in this folder (or, as the app opens, in any folder) comes back:
-  // the same chat, with its folder, model and mode (drafts on disk, lib/drafts.js).
-  const { anyDraft, noFolder: _noFolder, ...rest } = opts; // (noFolder: chosen below, only when there is no shared folder to work in)
-  stashDraft();
-  const orphan = rest.id ? null : orphanDraft(anyDraft ? undefined : ws, !ws);
-  const was = orphan?.d.chat;
-  if (orphan && anyDraft) ws = was.noFolder ? noProjectDir() : was.workspace || '';
-  const s = makeSession({
-    ...rest,
-    ...(orphan ? { id: orphan.id, ...(was.model?.name && modelInfo(was.model) ? { model: { provider: was.model.provider, name: was.model.name } } : {}), ...(was.mode ? { mode: was.mode } : {}) } : {}),
-    ...(ws ? { workspace: ws, ...(isNoProjectWs(ws) ? { noProject: true } : {}) } : { noFolder: true, noProject: true, workspace: '' }),
-  });
-  state.loaded.set(s.id, s);
-  state.current = s;
-  state.activeProjectId = chatProject(s)?.id || null;
-  state.editing = null; state.browserState = null;
-  restoreDraft(s);
-  state.auxTab = 'todo'; // a new chat starts on its own (empty) plan, not on the last chat's tab
-  pushNavHistory(s.id);
-  renderAll();
-  // The app opening (anyDraft) never takes the cursor from where you already are: Find, a field of the Settings.
-  const at = document.activeElement;
-  if (!anyDraft || !at || at === document.body || at.closest?.('#boot')) $('#input').focus();
-  closeSidebarMobile();
-  preloadModel();
-}
 // A chat as it came from disk, made ready to draw and to run (openSession, and turns picked up from the server).
 function prepareChat(s) {
   // Lists that came back as something else (a hand-edited or imported chat file) would stop the chat from being
@@ -1465,69 +964,14 @@ function prepareChat(s) {
   settleStale(s);
   return s;
 }
-async function openSession(id) {
-  clearGhost();
-  let s = state.loaded.get(id);
-  if (!s) {
-    try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); }
-    catch (e) { toast(`Couldn’t open chat: ${e.message}`, true); return; }
-    if (state.loaded.has(id)) s = state.loaded.get(id); // (loaded meanwhile: a turn picked up from the server)
-    else prepareChat(s);
-    // Saved while a turn was running (turnState, set by runTurn): the app closed or crashed in the middle of it. The
-    // chat says so at its end, once, instead of looking finished.
-    // (Unless the server still holds the turn: another window drives it, or it waits there to be picked up.)
-    const held = s.turnState === 'running' && !state.running.has(id) ? await runtimeStatus(id) : null;
-    if (held && ['running', 'detached', 'stopping'].includes(held.state)) { if (held.runner !== RUNNER) setTimeout(adoptTurns, 0); }
-    else if (s.turnState === 'running' && !state.running.has(id)) {
-      s.turnState = 'interrupted';
-      if (s.messages.at(-1)?.kind !== 'interrupted') s.messages.push({ id: uid(), role: 'event', kind: 'interrupted', content: 'This reply stopped when Comedy Harness closed. Send “continue” to let it go on.', ts: Date.now() });
-    }
-    state.loaded.set(id, s);
-  }
-  const switching = state.current?.id !== s.id;
-  if (switching) stashDraft();
-  state.current = s;
-  state.editing = null; state.browserState = null;
-  if (switching) restoreDraft(s);
-  pushNavHistory(s.id);
-  const proj = chatProject(s);
-  state.activeProjectId = proj?.id || null;
-  if (proj) state.expandedProjects.add(proj.id);
-  renderAll();
-  if (s.messages.length && isUnnamed(s.title) && !isRunning(s.id)) touch(s, true, true); // (from before chats were named without a model)
-  closeSidebarMobile();
-  // Queued here, but you were in another chat when the reply finished (or the app closed first): the first waits in
-  // the box when it is empty, the rest stay queued above it.
-  const later = state.queuedLater?.get(s.id);
-  if (later?.length) {
-    state.queuedLater.delete(s.id);
-    const box = $('#input');
-    if (!box.value.trim()) { box.value = later.shift(); toast('Your queued message is in the box: press Enter to send it.'); }
-    if (later.length) (state.queued ||= new Map()).set(s.id, [...later, ...(state.queued.get(s.id) || [])]);
-    queueChanged(s.id);
-  }
-  preloadModel();
-  api(`/api/browser?sessionId=${encodeURIComponent(s.id)}`).then((st) => {
-    if (state.current?.id === s.id && st?.url) { state.browserState = st; renderAuxPane(); }
-  }).catch(() => {});
-}
 
 // what was typed and not sent yet, kept for each chat: public/draftbox.js
 const {
   draftTag, dropDraft, flushDrafts, keepDraft, loadDrafts, orphanDraft, putDraftOf, restoreDraft, stashDraft,
 } = createDraftBox({
-  $, api, esc, noProjectDir, renderAttachments: (...a) => renderAttachments(...a), renderQueue,
+  $, api, esc, noProjectDir, renderAttachments: (...a) => renderAttachments(...a), renderQueue: (...a) => renderQueue(...a),
   renderQuotes: (...a) => renderQuotes(...a), renderSidebar, state, toast,
 });
-// The queue of a chat changed (queued, sent, edited, removed): kept with its draft, and shown above the box.
-function queueChanged(id) {
-  const s = state.loaded.get(id) || (state.current?.id === id ? state.current : null);
-  if (!s) return;
-  const d = state.drafts.get(id);
-  if (state.current?.id === id && !state.editing) keepDraft();
-  else putDraftOf(s, { text: d?.text || '', attachments: d?.attachments || [], quotes: d?.quotes || [] });
-  if (state.current?.id === id) renderQueue();
-}
 
 let selTimer = 0;
 document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(() => { if (!document.querySelector('#messages')?.matches(':active')) showSelQuote(); }, 120); });
@@ -1535,52 +979,8 @@ document.addEventListener('mouseup', (e) => { if (!e.target.closest?.('.sel-quot
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selBtn.el) hideSelQuote(); });
 
 // ---- the queue (public/messagebox.js queueRowsHtml): what you typed while the AI works, above the box.
-function renderQueue() {
-  const box = $('#queue-list'); if (!box) return;
-  const s = state.current;
-  const list = s ? state.queued?.get(s.id) || [] : [];
-  const sent = goingIn(s).map((x) => x.text); // on their way to the running job, not read yet
-  box.classList.toggle('hidden', !list.length && !sent.length);
-  if (!list.length && !sent.length) { box.innerHTML = ''; return; }
-  const running = isRunning(s.id);
-  box.innerHTML = (sent.length ? `<div class="q-head">${esc(T('Sent: the AI reads it after the step it is on'))}</div>${queueRowsHtml(sent, { sent: true, esc, ic, T })}` : '')
-    + (list.length ? `<div class="q-head">${esc(running ? T('Queued: sends when this reply is done') : T('Queued: not sent yet'))}</div>${queueRowsHtml(list, { running, esc, ic, T })}` : '');
-}
 // What you sent while the AI works and it has not read yet (run.steer, public/steering.js), the context left out.
 const goingIn = (s) => (s && state.running.get(s.id)?.steer || []).filter((x) => x.kind !== 'inject');
-// Taken back before it was read: out of the turn, and off the server's copy (a window that picks the turn up reads that).
-function takeBackSent(s, item) {
-  const run = state.running.get(s.id); if (!run?.steer?.includes(item)) return false;
-  run.steer = run.steer.filter((x) => x !== item);
-  if (run.durable) inboxTake(s.id).then(() => { for (const x of run.steer || []) inboxAdd(s.id, x); });
-  return true;
-}
-function sentAction(act, i) {
-  const s = state.current; const item = goingIn(s)[i]; if (!item || !takeBackSent(s, item)) return;
-  if (act === 'edit') {
-    const input = $('#input');
-    input.value = input.value.trim() ? `${input.value.replace(/\s+$/, '')}\n\n${item.text}` : item.text;
-    autosize(); input.focus(); keepDraft();
-  } else if (act === 'wait') (state.queued ||= new Map()).set(s.id, [...(state.queued.get(s.id) || []), item.text]);
-  updateComposer(); queueChanged(s.id);
-}
-function queueAction(act, i) {
-  const s = state.current; if (!s) return;
-  const list = state.queued?.get(s.id) || [];
-  const text = list[i]; if (text == null) return;
-  list.splice(i, 1);
-  if (!list.length) state.queued.delete(s.id);
-  if (act === 'edit') {
-    const input = $('#input');
-    input.value = input.value.trim() ? `${input.value.replace(/\s+$/, '')}\n\n${text}` : text;
-    autosize(); updateComposer(); input.focus();
-  } else if (act === 'send') {
-    const run = state.running.get(s.id);
-    if (run) { (run.steer ||= []).push({ kind: 'steer', text }); if (isAsleep(s.id)) wake(api, s.id, 'message'); if (run.durable) inboxAdd(s.id, { kind: 'steer', text }); toast('Steering: the AI reads it at its next step.'); updateComposer(); }
-    else setTimeout(() => sendQueued(s, text), 0);
-  }
-  queueChanged(s.id);
-}
 
 const saveTimers = new Map();
 // keepTime: a settings-only change (model, mode, pin, rename…) saves the chat without moving it to the top.
@@ -1612,50 +1012,8 @@ function touch(s, immediate = false, keepTime = false) {
   saveTimers.set(s.id, setTimeout(() => saveNow(s), 500));
 }
 // Saves go out one after another per chat, so an older copy can never overwrite a newer one.
-const pendingSave = new Map(); const saveChain = new Map();
-function saveNow(s) {
-  clearTimeout(saveTimers.get(s.id)); saveTimers.delete(s.id); pendingSave.delete(s.id);
-  if (!s.messages?.length || s.subagent || s.gone) return Promise.resolve(); // (gone: it is in Recently deleted)
-  const { treeRest, ...saved } = s;
-  const body = JSON.stringify({ ...saved, ...toTree(s, s.messages.map(({ streaming, checking, ...m }) => m)) });
-  const p = (saveChain.get(s.id) || Promise.resolve())
-    .then(() => api(`/api/sessions/${encodeURIComponent(s.id)}`, { method: 'PUT', body, keepalive: body.length < 60000 }))
-    .then((r) => { // the saved folder deleted or back: "(missing)" follows it
-      const sum = state.sessions.find((x) => x.id === s.id);
-      if (!sum || typeof r?.workspaceExists !== 'boolean' || (r.workspace || '') !== (sum.workspace || '') || sum.workspaceExists === r.workspaceExists) return;
-      sum.workspaceExists = r.workspaceExists;
-      if (state.current?.id === s.id) renderHeader();
-    })
-    .catch((e) => toast(`Save failed: ${e.message}`, true));
-  saveChain.set(s.id, p);
-  return p;
-}
-// Writes every unsaved chat (including replies still streaming). Called when the window hides or closes.
-function flushSaves() {
-  const chats = new Set([...pendingSave.values(), ...[...state.running.keys()].map((id) => state.loaded.get(id)).filter(Boolean)]);
-  keepDraft(); // what is in the box right now, too (lib/drafts.js)
-  return Promise.all([...[...chats].map(saveNow), flushDrafts({ keepalive: true })]);
-}
-window.__flushSaves = flushSaves; // the desktop shell calls this before the window closes
-addEventListener('pagehide', () => {
-  flushSaves();
-  runtimeDetach(); // this window's turns go on on the server; the next window (or this one, reloaded) picks them up
-  rememberChat(state.current?.id || '');
-  // The replies this window was writing stop with it (the agent runs in the page): off the running list now, so no
-  // other window shows them as "Running in another window" for the next 90 seconds (lib/runningjobs.js).
-  for (const id of state.running.keys()) fetch('/api/running', { method: 'POST', keepalive: true, headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ id, end: true }) }).catch(() => {});
-});
-document.addEventListener('visibilitychange', () => { if (document.hidden) flushSaves(); });
+const pendingSave = new Map();
 
-// Deleting a chat puts it in "Recently Deleted" for 30 days (lib/trash.js). Nothing is asked, as it can come back: the bar
-// at the bottom has Undo. A reply still being written is stopped first, and what it wrote so far is saved with the chat.
-async function deleteSession(id) {
-  const s = state.sessions.find((x) => x.id === id) || state.loaded.get(id);
-  if (isRunning(id) && !(await confirmDialog(T('Delete this chat?'), T('The AI is still working in it. Deleting the chat stops it.'), T('Delete')))) return;
-  const { gone, error } = await trashChats([id]);
-  if (!gone.size) { toast(error || T('It didn’t work.'), true); return; }
-  undoToast(T('“{0}” is in Recently Deleted', shownTitle(s?.title).slice(0, 60)), () => restoreChats([id], true));
-}
 async function trashChats(ids) {
   for (const id of ids) {
     stopRun(id); for (let i = 0; i < 40 && isRunning(id); i++) await new Promise((r) => setTimeout(r, 75));
@@ -1674,63 +1032,20 @@ async function trashChats(ids) {
   renderSidebar();
   return { gone, error: (r.results || []).find((x) => !gone.has(x.id))?.error || '' };
 }
-async function restoreChats(ids, show = false) {
-  const r = await trashCall(trashCtx(), 'restore', ids); const back = (r.results || []).filter((x) => x.ok).map((x) => x.chat);
-  const bad = r.error || (r.results || []).find((x) => !x.ok)?.error; if (bad) toast(bad, true);
-  chatsRestored(back); if (show && back.length === 1) await openSession(back[0].id);
-}
-function chatsRestored(chats) {
-  if (!chats.length) return;
-  const ids = new Set(chats.map((c) => c.id)); state.sessions = [...state.sessions.filter((x) => !ids.has(x.id)), ...chats].sort((a, b) => b.updated - a.updated);
-  state.trashCount = Math.max(0, (state.trashCount || 0) - chats.length); renderSidebar();
-}
 const trashCtx = () => ({ api, esc, ic, T, many, openModal, closeModal, confirmDialog, toast, agoText, shownTitle, restored: (chats) => chatsRestored(chats), changed: (n) => { if (state.trashCount !== n) { state.trashCount = n; renderSidebar(); } } });
 const countTrash = () => api('/api/trash').then((r) => trashCtx().changed((r.chats || []).length)).catch(() => {});
 
-// Tags and archive (server.js /api/sessions/tag, /archive, /bulk). The chat list and an open chat get the same
-// fields, so the chat's next save keeps them.
-function patchChatMeta(id, patch) {
-  const sum = state.sessions.find((x) => x.id === id); if (sum) Object.assign(sum, patch);
-  const live = state.loaded.get(id); if (live && live !== sum) Object.assign(live, patch);
-}
-async function setArchived(ids, archived) {
-  const r = ids.length === 1
-    ? await api('/api/sessions/archive', { method: 'POST', body: JSON.stringify({ id: ids[0], archived }) }).catch((e) => ({ error: e.message }))
-    : await api('/api/sessions/bulk', { method: 'POST', body: JSON.stringify({ ids, action: archived ? 'archive' : 'unarchive' }) }).catch((e) => ({ error: e.message }));
-  if (r.error) { toast(r.error, true); return false; }
-  for (const id of ids) patchChatMeta(id, { archived });
-  renderSidebar();
-  toast(ids.length === 1 ? T(archived ? 'Archived' : 'Unarchived') : T(archived ? 'Archived {0} chats' : 'Unarchived {0} chats', ids.length));
-  return true;
-}
 const parseTags = (v) => String(v || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
-async function editTags(id) {
-  const cur = state.sessions.find((x) => x.id === id)?.tags || [];
-  const v = await formDialog(T('Tags'), [{ key: 'tags', label: T('Tags, separated by commas'), value: cur.join(', '), placeholder: 'work, bug, idea' }], T('Save'));
-  if (!v) return;
-  const r = await api('/api/sessions/tag', { method: 'POST', body: JSON.stringify({ id, tags: parseTags(v.tags) }) }).catch((e) => ({ error: e.message }));
-  if (r.error) { toast(r.error, true); return; }
-  patchChatMeta(id, { tags: r.tags || [] }); renderSidebar();
-}
-// Takes one tag off these chats, or every tag (tag ''). With Undo: what each chat had.
-async function removeTags(ids, tag = '') {
-  const before = ids.map((id) => [id, [...(state.sessions.find((x) => x.id === id)?.tags || [])]]).filter(([, t]) => t.length);
-  const r = await api('/api/sessions/bulk', { method: 'POST', body: JSON.stringify({ ids: before.map(([id]) => id), action: 'untag', ...(tag ? { tag } : {}) }) }).catch((e) => ({ error: e.message, results: [] }));
-  if (r.error) { toast(r.error, true); return false; }
-  for (const x of r.results || []) if (x.ok) patchChatMeta(x.id, { tags: x.tags || [] });
-  renderSidebar();
-  undoToast(tag ? T('Removed #{0}', tag) : T('Removed all tags'), async () => {
-    for (const [id, tags] of before) { const b = await api('/api/sessions/tag', { method: 'POST', body: JSON.stringify({ id, tags }) }).catch(() => null); if (b?.tags) patchChatMeta(id, { tags: b.tags }); }
-    renderSidebar();
-  });
-  return true;
-}
-// Fork from the list: the whole chat, read from disk when it isn't open.
-async function forkById(id) {
-  let s = state.loaded.get(id);
-  if (!s) { const r = await api(`/api/sessions/${encodeURIComponent(id)}`).catch((e) => ({ error: e.message })); if (r.error) { toast(r.error, true); return; } s = prepareChat(r); }
-  forkChat(s);
-}
+// saving, archiving, tagging and deleting chats: public/chatkeeping.js
+const {
+  archiveChat, chatsRestored, deleteSession, editTags, forkById, patchChatMeta, removeTags, restoreChats, saveNow,
+  setArchived, togglePin,
+} = createChatKeeping({
+  api, confirmDialog: (...a) => confirmDialog(...a), ensureLoaded: (...a) => ensureLoaded(...a), flushDrafts, forkChat,
+  formDialog: (...a) => formDialog(...a), isRunning, keepDraft, openSession: (...a) => openSession(...a), parseTags,
+  pendingSave, prepareChat, renderHeader, renderSidebar, saveTimers, shownTitle: (...a) => shownTitle(...a), state,
+  toast, touch, trashChats, trashCtx, undoToast,
+});
 // The tools over a list of chats to tick: a filter by title or #tag, Select all (of the ones the filter shows), Select none,
 // and how many are ticked. One per row: .cp-row with data-text and a checkbox.
 const pickRow = (s, on = false) => `<label class="check cp-row" data-text="${esc(fold(`${shownTitle(s.title)} ${(s.tags || []).map((t) => `#${t}`).join(' ')}`))}"><input type="checkbox" value="${esc(s.id)}" ${on ? 'checked' : ''}> <span><span class="notranslate">${esc(shownTitle(s.title))}</span>${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${(s.tags || []).map((t) => `<span class="s-tag notranslate">#${esc(t)}</span>`).join('')}</span></label>`;
@@ -1800,49 +1115,24 @@ async function renameSession(id) {
   if (state.current?.id === id) renderHeader();
 }
 
-async function togglePin(id) {
-  const s = state.loaded.get(id) || fromTree(await api(`/api/sessions/${encodeURIComponent(id)}`));
-  state.loaded.set(id, s);
-  s.pinned = !s.pinned;
-  touch(s, true, true);
-}
-
 // ------------------------------------------------------------------ rendering: sidebar & header
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
 // The one pin, wherever something can be pinned (chats, models, environments): filled and in the accent colour when it is.
 const pinIcon = (on = true) => ic(on ? 'pin-fill' : 'pin', on ? 'pin' : '');
 // Clock times in the app's language (the system's format in English).
 const timeLocale = () => (uiLang() === 'en' ? [] : htmlLang());
-function rel(ts) {
-  const [n, unit] = ageOf(ts); // weeks, then calendar months, then years (public/age.js)
-  if (n < 1) return T('now');
-  return shortTime(n, unit) || `${n}${SHORT_UNIT[unit]}`; // "5m", or the app's language's short form ("5 mnt", "5分")
-}
 // 678, 2.1k, 12k: tokens in short, in the app's language.
 const shortK = (n) => (n >= 9950 ? `${num(Math.round(n / 1000))}k` : n >= 1000 ? `${dec(n / 1000)}k` : num(Math.max(0, Math.round(n))));
-// What a chat used, in the app's language (the terminal has usageLine, public/context.js).
-function usageWords(u) {
-  if (!u?.calls) return T('nothing used yet');
-  const digits = u.cost < 0.01 ? 4 : 2;
-  return [`${T('{0} in', shortK(u.prompt || 0))}${u.cached ? inBrackets(T('{0} from the cache', shortK(u.cached))) : ''}`, T('{0} out', shortK(u.completion || 0)), many(u.calls, '1 model call', '{0} model calls'),
-    ...(typeof u.cost === 'number' ? [`$${num(u.cost, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`] : [])].join(' · ');
-}
-// How long ago a reply came, in words, beside Retry ("just now", "5 minutes ago", "yesterday"). Kept current by a
-// timer below (every 30 s, only the visible labels).
-function agoText(ts) {
-  const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (s < 45) return T('just now');
-  const [v, unit] = s < 3570 ? [Math.max(1, Math.round(s / 60)), 'minute'] : ageOf(Math.min(ts, Date.now() - 3600000));
-  return ago(v, unit) || (unit === 'day' && v === 1 ? 'yesterday' : `${v} ${unit}${v === 1 ? '' : 's'} ago`); // the app's language: "5 menit yang lalu", "kemarin"
-}
+// small parts of the sidebar: public/sidebarbits.js
+const {
+  agoText, pollRunning, rel, renderArchive, renderPinned, runDot, settleStale, usageWords,
+} = createSidebarBits({
+  $, api, chatProject, ensureForkTicker: (...a) => ensureForkTicker(...a), esc, ic,
+  remoteWhere: (...a) => remoteWhere(...a), renderSidebar, sessionItem, shortK, state,
+  live: { get remoteRuns() { return remoteRuns; }, set remoteRuns(v) { remoteRuns = v; } },
+});
 setInterval(() => { for (const el of document.querySelectorAll('.msg-age[data-ts]')) { const t = agoText(Number(el.dataset.ts)); if (el.textContent !== t) el.textContent = t; } }, 30000);
 const wsName = (ws) => (!ws || ws === state.info.home ? 'Home' : ws.split(/[\\/]/).filter(Boolean).pop());
-
-function renderPinned() {
-  const el = $('#pinned-list'); if (!el) return;
-  const pinned = state.sessions.filter((s) => s.pinned && !s.archived && !chatProject(s)); // project chats are pinned inside their project
-  el.innerHTML = pinned.map((s) => sessionItem(s)).join('');
-}
 
 function renderProjects() {
   const el = $('#project-tree'); if (!el) return;
@@ -1875,14 +1165,6 @@ function renderProjects() {
   }).join('');
 }
 
-// The archive: above Recently deleted, closed. Open, its chats are right under it, newest first (a chat of a project says
-// which), and nowhere else in the lists.
-function renderArchive() {
-  const el = $('#archive-slot'); if (!el) return;
-  const list = state.sessions.filter((s) => s.archived).sort((a, b) => b.updated - a.updated);
-  if (!list.length) state.showArchived = false;
-  el.innerHTML = list.length ? `<button type="button" class="sb-archived" id="toggle-archived" aria-expanded="${!!state.showArchived}">${ic('box', 'inl')} ${esc(state.showArchived ? T('Hide Archived') : T('Show Archived ({0})', num(list.length)))}</button>${state.showArchived ? `<div class="arch-list">${moreList(list.map((s) => sessionItem(s, chatProject(s)?.name || '')), 8, 'archive')}</div>` : ''}` : '';
-}
 function renderSidebar() {
   renderArchive();
   // Recently deleted: at the top, above Pinned, so a chat deleted a moment ago comes back without scrolling past every
@@ -1922,35 +1204,8 @@ function renderSidebar() {
 // GET /api/running), looked at every 5 seconds while the window shows. A dot on each in the sidebar, and on the card of
 // a chat a model started (forkState).
 let remoteRuns = new Map(); // chat id -> its running-list entry
-async function pollRunning() {
-  if (document.hidden) return;
-  let list;
-  try { list = (await api('/api/running')).running || []; } catch { return; }
-  const next = new Map(list.filter((e) => e?.id && !state.running.has(e.id)).map((e) => [e.id, e]));
-  const key = (m) => [...m.keys()].sort().join(',');
-  const changed = key(next) !== key(remoteRuns);
-  remoteRuns = next;
-  if (changed) { renderSidebar(); if (next.size) ensureForkTicker(); }
-}
 setInterval(pollRunning, 5000);
-// A chat read from disk that runs nowhere now: whatever said "in progress" when it was saved stopped then (the app
-// closed or crashed). Statuses follow: a search or page still "opening", a !command still "running", a helper still
-// "running" in the Agents tab, a compaction that never finished. (Studio steps already hide themselves.)
-function settleStale(s) {
-  if (!s || state.running.has(s.id) || remoteRuns.has(s.id)) return;
-  s.messages = s.messages.filter((m) => !(m.role === 'event' && m.kind === 'compact' && m.pending)); // nothing was folded
-  for (const m of s.messages) {
-    if (m.role === 'event' && m.pending) delete m.pending;
-    if (m.shell?.running) { m.shell.running = false; m.shell.error = 'Stopped when Comedy Harness closed.'; }
-  }
-  for (const l of s.subagentLogs || []) if (l.status === 'running') { l.status = 'stopped'; l.ok = false; }
-}
 const remoteWhere = (r) => T(r.by === 'cli' ? 'Running in the terminal' : r.by === 'automation' ? 'Automation running' : 'Running in another window');
-function runDot(id) {
-  if (state.running.has(id)) return `<span class="dot" title="${esc(T('Working…'))}"></span>`;
-  const r = remoteRuns.get(id);
-  return r ? `<span class="dot remote" title="${esc(remoteWhere(r))}"></span>` : '';
-}
 // A chat's tags in a list: the first few, each a click away from every chat with it, and how many more it has.
 function tagsHtml(s, most) {
   const tags = s.tags || []; const rest = tags.slice(most);
@@ -2069,105 +1324,14 @@ function renderHeader() {
   renderAuxPane();
   schedulePrPill();
 }
-function renderTokenMeter() {
-  const s = state.current; const m = activeModel();
-  const last = [...(s?.messages || [])].reverse().find((x) => x.role === 'assistant' && x.usage);
-  const used = last ? (last.usage.prompt || 0) + (last.usage.completion || 0) : 0;
-  const limit = contextLimit(m);
-  const pct = Math.min(100, (used / limit) * 100);
-  $('#token-fill').style.width = `${pct}%`;
-  $('#token-fill').style.background = pct > 90 ? 'var(--bad)' : pct > 70 ? 'var(--warn)' : 'var(--ok)';
-  $('#token-label').textContent = used ? `${dec(used / 1000)}k` : '0';
-  // "18.2k until auto-compact": what the next request would cost against where compaction starts (80% of the window),
-  // the same sum autoCompact makes, so it reaches 0 right when the next request is compacted.
-  const est = compactEstimate(s, m);
-  const left = est ? untilCompact(est.need, compactLimit(m)) : null;
-  $('#compact-left').textContent = left === null ? '' : T('{0} until auto-compact', shortK(left));
-  const why = m?.provider === 'ollama' && m.ctxWhy ? T('Window on this PC: {0}', m.ctxWhy) : '';
-  $('#token-meter').title = [
-    T('Context: {0} / {1} tokens', num(used), num(limit)),
-    ...(left === null ? [] : [T('Next request: about {0} tokens.', num(est.need)),
-      `${left ? T('{0} more before older messages are compacted automatically', num(left)) : T('No room left before older messages are compacted automatically')} · ${compactLimit(m) < limit ? T('at {0} tokens for API models', num(API_COMPACT_TOKENS)) : T('at {0}% of the window', Math.round(COMPACT_AT * 100))} · ${T('/compact does it now')}`]),
-    why, s?.usage?.calls ? `${T('This chat:')} ${usageWords(s.usage)}` : '',
-  ].filter(Boolean).join('\n');
-}
-// What this chat's next request would cost, built the way the agent loop builds it. Memoized on what changes it
-// (messages, summary, model, mode, loaded tools), so typing or redrawing never rebuilds it.
-const estMemo = new WeakMap();
 const instrSeen = new Map(); // chat id -> its project instructions from the last turn (not saved with the chat)
-function compactEstimate(s, model) {
-  if (!s || !model || !(s.messages || []).some((m) => m.role === 'user')) return null;
-  const last = s.messages.at(-1);
-  const key = [modelKey(model), contextLimit(model), s.mode, s.messages.length, last?.id, String(last?.content || '').length, (last?.toolCalls || []).length, String(s.summary || '').length, (s.activeTools || []).join(','), webOn()].join('|');
-  const hit = estMemo.get(s);
-  if (hit?.key === key) return hit.value;
-  let value = null;
-  try {
-    const tools = toolsFor(s, model);
-    const later = laterTools(s, model);
-    tools.later = later;
-    const messages = buildMessages(s, model, systemPrompt(s, model, tools, instrSeen.get(s.id) || null, later));
-    value = { need: requestNeed(model, messages, tools.length ? wireTools(tools, model) : []) };
-  } catch { value = null; }
-  estMemo.set(s, { key, value });
-  return value;
-}
 
 function renderTodos() { renderAuxPane(); }
 
-// ---- Tasks pane: the agent's checklist with progress, then the skills it can use in this chat.
-// Skills the agent loaded (use_skill) or the user attached (@skill:name) in this chat.
-function skillsUsedIn(s) {
-  const used = new Set();
-  for (const m of s?.messages || []) {
-    for (const tc of m.toolCalls || []) if (['use_skill', 'find_guide'].includes(tc.name) && (tc.args?.name || tc.args?.query)) used.add(String(tc.args.name || tc.args.query));
-    for (const a of m.attachments || []) if (/^skill:/.test(a.name || '')) used.add(a.name.slice(6));
-  }
-  return used;
-}
 // ---- The Tasks button's dot: something new in the side panel since you last had it open (a plan made, changed or
 // all done, an artifact, changed files, a helper or a background task that started or ended). Having the panel open
 // clears it, and it never comes back for what you have already seen. A step ticked off is not "new": the list under
 // the answer shows it. What you saw is kept per chat in this browser's storage.
-const AUX_SEEN_KEY = 'comedy-aux-seen';
-let auxSeenMap = null;
-function auxSeen() {
-  if (!auxSeenMap) { try { auxSeenMap = new Map(Object.entries(JSON.parse(localStorage.getItem(AUX_SEEN_KEY) || '{}'))); } catch { auxSeenMap = new Map(); } }
-  return auxSeenMap;
-}
-const strHash = (t) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-function auxKey(s) {
-  if (!s) return '';
-  const todos = s.todos || [];
-  const plan = todos.length ? `${strHash(todos.map((t) => t.content).join('\u0001'))}${todos.every((t) => !isOpen(t)) ? '!' : ''}` : '';
-  return [plan, (s.artifacts || []).length, (s.fileChanges || []).length, (s.subagentLogs || []).map((x) => (x.status === 'running' ? 'r' : 'e')).join(''), chatTasks(s).map((t) => `${t.id}:${t.status === 'running' ? 'r' : 'e'}`).join(',')].join('|');
-}
-function auxSaw(s, key) {
-  const m = auxSeen();
-  if (m.get(s.id) === key) return;
-  m.delete(s.id); m.set(s.id, key);
-  while (m.size > 300) m.delete(m.keys().next().value);
-  try { localStorage.setItem(AUX_SEEN_KEY, JSON.stringify(Object.fromEntries(m))); } catch { /* storage full or blocked */ }
-}
-function auxNew(s, key) {
-  if (!s || !key) return false;
-  const seen = auxSeen().get(s.id);
-  if (seen === undefined) { auxSaw(s, key); return false; } // first look at this chat: what it has now counts as seen (a new chat: nothing)
-  if (key === '|0|0||') return false; // nothing there at all
-  return seen !== key;
-}
-let skillsLoading = null;
-async function loadSkillsFor(s, force = false) {
-  const ws = s?.workspace || '';
-  if (!force && (state.customizations && state.custWs === ws)) return;
-  if (skillsLoading) return;
-  skillsLoading = api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => null);
-  const cust = await skillsLoading;
-  skillsLoading = null;
-  state.custWs = ws; // set even on failure, so a broken request isn't retried on every redraw
-  if (cust) state.customizations = cust; else state.customizations ||= { skills: [], rules: [] };
-  if (state.auxTab === 'todo' && state.current?.id === s?.id) renderAuxPane();
-}
 function tasksPaneHtml(s, icon) {
   const todos = s?.todos || [];
   const counts = stepCounts(todos);
@@ -2208,41 +1372,20 @@ function tasksPaneHtml(s, icon) {
   return h;
 }
 
-// The Browser tab shows this chat's page as the server has it now (a page the agent fetched, then loaded for real).
-// Ask again every 2 seconds while the page's screenshot is on its way (up to about 40 seconds).
-const shotWaits = new Map(); // chat id -> timer
-function waitForShot(s, tries = 20) {
-  clearTimeout(shotWaits.get(s.id));
-  shotWaits.set(s.id, setTimeout(async () => {
-    await refreshBrowser(s);
-    if (state.current?.id === s.id && state.browserState?.loading && tries > 1) waitForShot(s, tries - 1); else shotWaits.delete(s.id);
-  }, 2000));
-}
-async function refreshBrowser(s = state.current) {
-  if (!s) return;
-  try {
-    const st = await api(`/api/browser?sessionId=${encodeURIComponent(s.id)}`);
-    if (state.current?.id !== s.id) return;
-    state.browserState = st?.url ? st : null;
-    if (state.auxTab === 'browser') renderAuxPane();
-  } catch { /* keep what is shown */ }
-}
 // Background tasks belong to the chat that started them (the server keeps one list for every chat).
 const chatTasks = (s) => (state.tasks || []).filter((t) => s && t.sessionId === s.id);
 const askCommand = async () => await promptDialog('Run Background Command', '', 'Run');
 const askInput = async () => await promptDialog('Send Input', '', 'Send');
 const tasksPane = createTasksPane({
-  api, toast, copy: copyPlain, confirmDialog, askCommand, askInput, working: (id) => state.running.has(id),
+  api, toast, copy: copyPlain, confirmDialog: (...a) => confirmDialog(...a), askCommand, askInput, working: (id) => state.running.has(id),
   onRows: (id, rows) => { state.tasks = [...(state.tasks || []).filter((t) => t.sessionId !== id), ...rows.filter((t) => t.kind !== 'command')]; },
 });
 // A side panel tab the person asked for: it stays open, in a chat with no messages yet too.
 function openAux(tab) { state.auxTab = tab; state.auxPinned = true; $('#side-panel').classList.remove('hidden'); renderAuxPane(); }
-// What the Files tab shows from Git: the changed files and the helpers' branches, both asked at once.
-async function askFilesTab(s) {
-  const of = `?workspace=${encodeURIComponent(s?.workspace || '')}`;
-  const [git, branches] = s?.noFolder ? [null, null] : await Promise.all([api(`/api/git-status${of}`).catch(() => null), api(`/api/worktrees${of}`).catch(() => null)]);
-  state.gitStatus = git; state.helperBranches = git?.isRepo ? branches : null;
-}
+// small parts of the side panel: public/sidepanel.js
+const {
+  askFilesTab, auxKey, auxNew, auxSaw, loadSkillsFor, refreshBrowser, skillsUsedIn, waitForShot,
+} = createSidePanel({ api, chatTasks, renderAuxPane, state });
 async function renderAuxPane() {
   try { return await renderAuxPaneInner(); } finally { setTimeout(syncBrowserView, 0); } // the live page follows the pane (browserpane.js)
 }
@@ -2350,7 +1493,7 @@ async function renderAuxPaneInner() {
       const btn = e.target.closest('[data-bg-act]'); if (!btn) return;
       const id = btn.closest('[data-bg]').dataset.bg; const act = btn.dataset.bgAct;
       const b = (state.bgAgents || []).find((x) => x.id === id);
-      if (act === 'log') { const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`); openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
+      if (act === 'log') { const still = windowTurn(); const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`); if (!still()) return; openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
       if (act === 'open') { await refreshSessions().catch(() => {}); openSession(b.sessionId); return; }
       const r = await api('/api/bg/act', { method: 'POST', body: JSON.stringify({ id, action: act }) }).catch((er) => ({ ok: false, error: er.message }));
       if (r.ok === false) toast(r.error, true);
@@ -2524,35 +1667,11 @@ async function renderAuxPaneInner() {
 
 function renderAll() { renderSidebar(); renderHeader(); renderMessages(); renderAttachments(); updateComposer(); syncKeyTips(); }
 
-// ------------------------------------------------------------------ following the reply
-// While a reply is written the chat follows it, but only while you're at the bottom. Scrolling up (wheel, touch,
-// keys, the scrollbar, Ctrl+Home) lets go, so you can read further up while it writes; coming back to the bottom,
-// Jump to latest, or sending a message follows again. (Before, every frame snapped back to the bottom whenever you
-// were within 140 px of it, and one wheel step is only about 100 px, so you could never get away.)
-const follow = { on: true, chat: null };
-function toBottom(box = $('#messages'), force = false) {
-  if (!box) return;
-  if (force) follow.on = true;
-  if (follow.on) box.scrollTop = box.scrollHeight;
-}
-function wireFollow() {
-  const box = $('#messages'); if (!box) return;
-  const letGo = () => { follow.on = false; };
-  const nearEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 40; // the reply grows a little every frame
-  // Scrolling yourself lets go of the rail row you clicked (railActive): the lit row follows the scroll again.
-  const own = () => { if (rail.pick) { rail.pick = ''; updateRail(); } };
-  box.addEventListener('wheel', own, { passive: true });
-  box.addEventListener('touchmove', own, { passive: true });
-  box.addEventListener('pointerdown', (e) => { if (e.offsetX > box.clientWidth) own(); });
-  document.addEventListener('keydown', (e) => { if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(e.key) && !e.target.closest?.('textarea, input, select, [contenteditable]')) own(); });
-  box.addEventListener('wheel', (e) => { if (e.deltaY < 0) letGo(); else if (nearEnd()) follow.on = true; }, { passive: true });
-  box.addEventListener('touchmove', letGo, { passive: true });
-  box.addEventListener('pointerdown', (e) => { if (e.offsetX > box.clientWidth) letGo(); }); // grabbing the scrollbar
-  document.addEventListener('keydown', (e) => { if (['PageUp', 'ArrowUp', 'Home'].includes(e.key) && !e.target.closest?.('textarea, input, select, [contenteditable]')) letGo(); });
-  // Moving down to the end follows again (moving up near the end, slowly with a touchpad, must not snap back).
-  let lastTop = box.scrollTop;
-  box.addEventListener('scroll', () => { if (box.scrollTop > lastTop && nearEnd()) follow.on = true; lastTop = box.scrollTop; });
-}
+// following the reply down the page: public/follow.js
+const { follow, toBottom, updateJumpButtons, wireFollow } = createFollow({
+  $, updateRail: (...a) => updateRail(...a),
+  live: { get rail() { return rail; } },
+});
 
 // ------------------------------------------------------------------ rendering: messages
 function renderMessages() {
@@ -2573,18 +1692,6 @@ function renderMessages() {
   renderRail();
   updateJumpButtons();
   refreshChatFind(); // Find in this chat: its matches again in the redrawn chat
-}
-
-// ------------------------------------------------------------------ jump to the first / latest message
-// Each button shows only when you're more than about a screen away from that end of the chat.
-function updateJumpButtons() {
-  const box = $('#messages'); if (!box) return;
-  const far = Math.max(240, box.clientHeight * 0.6);
-  const fromTop = box.scrollTop;
-  const fromBottom = box.scrollHeight - box.clientHeight - box.scrollTop;
-  $('#jump-first')?.classList.toggle('show', fromTop > far);
-  $('#jump-latest')?.classList.toggle('show', fromBottom > far);
-  updateRail();
 }
 
 // ------------------------------------------------------------------ prompt rail (after Qwen Chat's)
@@ -2615,141 +1722,14 @@ function emptyState() {
     ${noModels ? `<p class="err">${esc(T('No models available yet'))} ${esc(T(state.models.ollamaOk ? 'Ollama is running but has no models. Open **Local Models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.' : 'Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.', CLOUD_COUNT - 5)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
   </div>`;
 }
-function startersHtml() {
-  const starters = [
-    ['Tour this project', 'Look around the working folder, read key files, and explain the architecture.'],
-    ['Inspect link / site', 'Use web_interact to open a web page, extract its main content and links, and summarize it.'],
-    ['Reverse engineer (REA)', 'Use REA (Reverse Engineer Anything) on an app or file: ask me which one, then explain what it is built with and how it works.'],
-    ['Switch to /goal', '/goal Look through this project for bugs or improvements and fix them cleanly.'],
-  ].filter(([t]) => !(isNoProject(state.current) && ['Tour this project', 'Switch to /goal'].includes(t))); // No project: nothing to tour or fix
-  return starters.map(([t, p]) => `<button class="starter" data-prompt="${esc(T(p))}">${esc(t)}</button>`).join(''); // (what it puts in the box is your message: in your language)
-}
-// A !command the user ran (runShellEscape): the command, its exit code and its output, open while short.
-function shellCardHtml(sh) {
-  const out = [sh.stdout, sh.stderr].filter(Boolean).join('\n');
-  const status = sh.running ? '<span class="t-status"><span class="spin"></span></span>'
-    : sh.error ? `<span class="t-status bad">${esc(Tl('not run'))}</span>`
-    : `<span class="t-status ${sh.code === 0 ? 'ok' : 'bad'}">${esc(sh.timedOut ? Tl('timed out') : Tl('exit {0}', sh.code ?? '?'))} <span class="muted">${esc(T('({0}ms)', sh.ms || 0))}</span></span>`;
-  const open = sh.running || sh.error || out.length < 2000 ? 'open' : '';
-  return `<details class="tool shell-card" ${open}><summary>${ic('terminal', 'inl')}<span class="t-name">${esc(T('Shell'))}</span><span class="t-arg notranslate">$ ${esc(sh.command)}</span>${status}</summary>${sh.error ? `<div class="sub-list">${esc(sh.error)}</div>` : out ? `<pre class="notranslate">${esc(out)}</pre>` : ''}</details>`;
-}
 // The reasoning trace (public/react.js): the turn an answer ends, from the message before it that you sent.
 const traceOpen = new Set(); // answers whose trace is open
-function turnRange(s, m) {
-  const to = s.messages.indexOf(m);
-  let from = to; while (from > 0 && s.messages[from].role !== 'user') from--;
-  return { from: from + 1, to: to + 1, ask: s.messages[from]?.role === 'user' ? s.messages[from] : null };
-}
-// Offered on a turn's last answer once it is over, when there was something on the way to it.
-function hasTrace(s, m) {
-  const i = s.messages.indexOf(m);
-  const next = s.messages.slice(i + 1).find((x) => x.role === 'user' || (x.role === 'assistant' && !x.nudge));
-  if (next?.role === 'assistant' || (!next && state.running.has(s.id))) return false;
-  const { from, to } = turnRange(s, m);
-  return s.messages.slice(from, to).some((x) => x.role === 'assistant' && (x.reasoning || x.toolCalls?.some((t) => !t.harness)));
-}
-function turnTrace(s, m) {
-  const { from, to, ask } = turnRange(s, m);
-  const task = ask ? userWords(ask) : '';
-  const events = traceOf(s.messages, { from, to, task });
-  return { task, events, get html() { return traceHtml(events, traceSummary(events), { esc, T, ic, md: lineMd, iconOf: toolIcon, more: (id) => lineMore.has(id), clean: (t) => cleanLeaks(t, leakNames()) }); } };
-}
 // ---- Thinking and Search (public/thoughtline.js): thoughts and web look-ups that follow each other are one block, drawn
 // by the last message they are in; the messages before it that hold nothing else draw nothing (an empty .msg is not
 // shown). A thought, its search, the pages read and the next thought so read as one line, while they come in too.
-const lineOpen = new Map(); // a block (the id of its first message) -> opened or closed by you
-const lineMore = new Set(); // searches whose sites are all listed
-const lineMds = new Map(); // a thought's text -> its HTML: the block is drawn again many times a second
-function lineMd(text) {
-  if (!lineMds.has(text)) { if (lineMds.size > 300) lineMds.clear(); lineMds.set(text, md(text)); }
-  return lineMds.get(text);
-}
-const leakNames = () => [...Object.keys(TOOL_DEFS), ...MCP_INFO.keys()];
-// An answer as it is shown: the thinking a server left inside it apart, made-up tags out (public/leaks.js).
-function answerParts(m) {
-  const typing = isTyping(m) || (!!m.streaming && typed.has(m));
-  const { think, text } = splitThink(shownText(m));
-  return { think, text: cleanLeaks(text, leakNames(), { hold: typing }) };
-}
 const spinOn = () => ` style="animation-delay:-${Math.round(performance.now() % 800)}ms"`; // (drawn anew in the middle of a turn, it goes on from where it was)
-const spinNow = () => `<span class="spin"${spinOn()}></span>`;
-// A web call that is a step of the line: not one that waits for your OK, or that brought files or a page of its own.
-function inLine(s, tc) {
-  if (!LINE_TOOLS.has(tc.name) || tc.harness || state.running.get(s.id)?.pending.has(tc.id)) return false;
-  const r = toolResult(s, tc);
-  return !(r?.media?.length || r?.presentedFiles?.length || r?.mcpApp || r?.inlineArt);
-}
-// What a message adds to the line: head (before its answer), tail (look-ups after an answer), whole (nothing else in it).
-// Kept while nothing in the message changes, so the steps of earlier messages are worked out once.
-const lineOwns = new WeakMap(); const stepHtmls = new WeakMap();
-function lineOwn(s, m) {
-  if (m.role === 'event' ? !LINE_EVENTS.has(m.kind) : m.role !== 'assistant' || m.nudge) return null;
-  const calls = (m.toolCalls || []).map((tc) => { const r = toolResult(s, tc); return `${tc.id}:${inLine(s, tc)}:${r ? `${r.ok}${String(r.content || '').length}` : ''}`; });
-  const stamp = [state.running.has(s.id), m.pending, m.ok, m.content, String(m.summary || '').length, shownThink(m).length, (m.reasoning || '').length, typed.get(m), m.streaming, m.error, m.stopped, !!m.nextStep, !!m.deliverables, !!m.proof, m.quick?.length, traceOpen.has(m.id), uiLang(), ...calls].join('|');
-  const was = lineOwns.get(m);
-  if (was?.stamp === stamp) return was.own;
-  const own = lineOwnNow(s, m); lineOwns.set(m, { stamp, own });
-  return own;
-}
-function lineOwnNow(s, m) {
-  const running = state.running.has(s.id);
-  if (m.role === 'event') return LINE_EVENTS.has(m.kind) ? { head: messageSteps(m, { running }), tail: [], whole: true } : null;
-  if (m.role !== 'assistant' || m.nudge) return null;
-  const calls = m.toolCalls || []; const web = calls.length > 0 && calls.every((tc) => inLine(s, tc));
-  const { think, text } = answerParts(m);
-  // The sentence a model writes before it searches says what the search is for: a thought, not an answer.
-  const told = web && !!text && text.length <= 280 && !/\n\s*\n|```|^\s*(?:[-*#|]|\d+\.)\s/m.test(text) && !m.heartbeat && !m.harnessAnswer;
-  const thought = [shownThink(m), think, told ? text : ''].filter((x) => String(x || '').trim()).join('\n\n');
-  const o = { running, result: (tc) => toolResult(s, tc), thought };
-  const flagged = (tc, steps) => { const f = dataFlagHtml(toolResult(s, tc)); if (f && steps.length) steps[steps.length - 1].flag = f; return steps; };
-  const thoughts = messageSteps({ ...m, toolCalls: [] }, o);
-  const looks = calls.filter((tc) => inLine(s, tc)).flatMap((tc) => flagged(tc, messageSteps({ role: 'assistant', toolCalls: [tc] }, { ...o, thought: '' })));
-  const answer = !!text && !told;
-  return {
-    head: answer ? thoughts : [...thoughts, ...looks], tail: answer ? looks : [], answer,
-    whole: web && !answer && !m.error && !m.stopped && !m.nextStep && !m.deliverables && !m.proof && !m.quick?.length && !traceOpen.has(m.id),
-  };
-}
-// The block a message draws: { hidden } when the next message draws its steps, { steps, key } otherwise.
-function lineOf(s, m) {
-  const own = lineOwn(s, m); if (!own) return null;
-  const list = s.messages; const i = list.indexOf(m);
-  if (own.whole && i >= 0) {
-    const next = list.slice(i + 1).find((x) => x.role !== 'tool');
-    if (next && !!next.hidden === !!m.hidden && lineOwn(s, next)) return { ...own, hidden: true };
-  }
-  let key = m.id; let steps = own.head;
-  for (let j = i - 1; j >= 0; j--) {
-    const p = list[j]; if (p.role === 'tool') continue;
-    const o = !!p.hidden === !!m.hidden ? lineOwn(s, p) : null;
-    if (!o?.whole) break;
-    steps = [...o.head, ...steps]; key = p.id;
-  }
-  return { ...own, key, steps: joinReads(steps) };
-}
-function lineBlock(steps, key, { live = false, typing = false } = {}) {
-  if (!steps.length) return '';
-  if (live && typing && steps.at(-1).kind === 'thought') steps = [...steps.slice(0, -1), { ...steps.at(-1), typing: true, state: 'run' }];
-  return lineHtml(steps, { key, live, cache: stepHtmls, open: lineOpen.get(key) ?? live, esc, T, ic, md: lineMd, time: traceTime, more: (id) => lineMore.has(id), spin: spinNow });
-}
-// After a message came or went: the ones before it draw their steps, or leave them to it.
-function syncLine(s) {
-  if (!s || state.current?.id !== s.id) return;
-  for (const m of s.messages.slice(-16)) {
-    if (m.role === 'tool' || m.role === 'user') continue;
-    const el = document.getElementById(`m-${m.id}`); if (!el) continue;
-    if (!!lineOf(s, m)?.hidden !== !el.childElementCount) updateMessageEl(s, m);
-  }
-}
+
 function dropMessageEl(id) { document.getElementById(`m-${id}`)?.remove(); syncLine(state.current); }
-document.addEventListener('click', (e) => {
-  const head = e.target.closest?.('.tl > summary');
-  if (head) { const d = head.parentElement; lineOpen.set(d.dataset.tl, !d.open); return; }
-  const more = e.target.closest?.('[data-tl-more]'); if (!more) return;
-  e.preventDefault(); lineMore.add(more.dataset.tlMore);
-  const s = state.current; const m = s?.messages.find((x) => `m-${x.id}` === more.closest('.msg')?.id);
-  if (m) updateMessageEl(s, m);
-});
 function messageInner(s, m) {
   if (m.unseen) return ''; // (harnessNudge: only the model reads it)
   if (m.role === 'event') {
@@ -2858,7 +1838,7 @@ function argPreview(tc) {
   return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
 }
 
-// The tool calls a run_code script made (server.js run_code, meta.nestedCalls): one line each, under its card.
+// The tool calls a run_code script made (lib/tools/running.js run_code, meta.nestedCalls): one line each, under its card.
 const fmtMs = (ms) => spanText(Math.max(0, Math.round(ms || 0))) || spanText(0);
 function nestedCallsHtml(list, running) {
   const rows = list.map((c) => {
@@ -2870,19 +1850,6 @@ function nestedCallsHtml(list, running) {
   return `<div class="sub-list nested-calls"><div class="nested-head">${esc(list.length === 1 ? T('1 tool call inside') : T('{0} tool calls inside', list.length))}</div>${rows}</div>`;
 }
 // ---- Chats a model starts (start_session, public/forks.js) and models running at the same time.
-// The started chat runs in this window like any chat (sendPromptTo); its card in the parent shows its state live.
-function forkSetup(s) {
-  const clone = (v) => JSON.parse(JSON.stringify(v));
-  const setup = {
-    workspace: s.workspace, noFolder: !!s.noFolder, noProject: !!s.noProject,
-    environmentId: s.environmentId, environmentName: s.environmentName, environmentWs: s.environmentWs,
-    checkoutMode: s.checkoutMode, model: s.model ? { ...s.model } : s.model, mode: s.mode, think: s.think, permission: s.permission,
-    addedFolders: clone(s.addedFolders || []), envFolders: clone(s.envFolders || []), summary: s.summary || '', todos: clone(s.todos || []),
-    asked: clone(s.asked || []), keptRules: clone(s.keptRules || []), compactNotes: s.compactNotes ? clone(s.compactNotes) : undefined, notesFiles: s.notesFiles ? [...s.notesFiles] : undefined, mediaRatio: s.mediaRatio || undefined,
-  };
-  for (const k of Object.keys(setup)) if (setup[k] === undefined) delete setup[k];
-  return setup;
-}
 async function startSessionTool(s, tc, run, asst) {
   const a = tc.args || {};
   if (s.startedBy || s.subagent) return { ok: false, output: NO_CHAINS_TEXT };
@@ -2916,40 +1883,6 @@ async function startSessionTool(s, tc, run, asst) {
   ensureForkTicker();
   return { ok: true, output: startedText(title, fork ? 'fork' : 'fresh') };
 }
-// hand_off_task (public/turnend.js): the user asked something unrelated while the job ran (a steer), so the job moves
-// to its own chat: a fork of this one up to the moment the message came, with the remaining plan and the open tasks.
-// The same OK as start_session (a card, unless Turbo), the same limits (3 at a time, none from a started chat).
-async function handOffTool(s, tc, run, asst) {
-  const a = tc.args || {};
-  if (s.startedBy || s.subagent) return { ok: false, output: NO_CHAINS_TEXT };
-  const title = String(a.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-  const plan = String(a.remaining_plan || a.plan || '').trim();
-  if (!title || !plan) return { ok: false, output: 'Error: hand_off_task needs a title and remaining_plan (what is left of the job).' };
-  const live = (s.forks || []).filter((id) => isRunning(id));
-  if (live.length >= MAX_FORKS) return { ok: false, output: `Not moved: ${live.length} chats you started are still running (at most ${MAX_FORKS} at a time). Answer the new message briefly, then go on with the job here.` };
-  const ctx = approvalContext(s, tc);
-  if (!(ctx.preset === 'all' || (ctx.grants || []).includes('hand_off_task') || ctx.rule?.decision === 'allow')) {
-    if (ctx.preset === 'dontask') return { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` };
-    const answer = await waitFor(s, tc, run, asst);
-    if (answer === 'here') { tc.choice = 'kept'; return { ok: true, output: KEPT_TEXT }; }
-    if (answer !== 'once') { tc.choice = 'kept'; return { ok: true, output: KEPT_TEXT }; }
-  }
-  // Up to the user's new message (the first one this turn read while it worked), so the new chat does not answer it.
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const steerAt = s.messages.findIndex((m, i) => i > lastUser && m.role === 'event' && m.kind === 'steer');
-  const upTo = steerAt > 0 ? steerAt : s.messages.lastIndexOf(asst);
-  const open = openSteps(s.todos || []);
-  const child = makeSession({ ...forkSetup(s), todos: JSON.parse(JSON.stringify(open)), mode: ['agent', 'goal', 'boost'].includes(s.mode) ? s.mode : 'agent', title, forkedFrom: s.id, startedBy: { id: s.id, title: shownTitle(s.title) }, handedOver: true });
-  child.messages = JSON.parse(JSON.stringify(s.messages.slice(0, upTo < 0 ? s.messages.length : upTo))).map((m) => { delete m.branch; delete m.streaming; delete m.checking; delete m.nextStep; return m; });
-  state.loaded.set(child.id, child);
-  s.forks = [...(s.forks || []), child.id];
-  tc.forkId = child.id;
-  s.todos = []; // the job's tasks went with it
-  touch(s); renderAuxPane();
-  sendPromptTo(child, handOffBrief({ parentTitle: shownTitle(s.title), plan, todos: open }));
-  ensureForkTicker();
-  return { ok: true, output: HANDED_TEXT(title) };
-}
 // What a started chat is doing: [state, text] for its card.
 function forkState(id) {
   const c = state.loaded.get(id);
@@ -2967,47 +1900,18 @@ function forkState(id) {
   const first = String(answer).replace(/[#*_`>]/g, '').split('\n').map((l) => l.trim()).find(Boolean) || '';
   return ['done', first ? first.slice(0, 140) : T('Finished')];
 }
-function forkCardInner(id, fallbackTitle = '') {
-  const c = state.loaded.get(id) || state.sessions.find((x) => x.id === id); // open in this window, or its saved summary
-  const [st, text] = forkState(id);
-  const model = c ? (modelInfo(c.model)?.label || c.model?.name || '') : '';
-  return `<span class="fk-main"><b class="notranslate">${esc(c ? shownTitle(c.title) : fallbackTitle || T('Untitled'))}</b><span class="fk-status${st === 'done' ? ' notranslate' : ''}">${esc(text)}</span></span><span class="fk-model notranslate">${esc(model)}</span><span class="fk-dot ${st}"></span>${ic('chev', 'fk-chev')}`;
-}
-function sessionCard(s, tc, res, pending) {
-  const a = tc.args || {};
-  const handoff = tc.name === 'hand_off_task';
-  if (pending) {
-    const fork = handoff || String(a.context || '') === 'fork';
-    return `<div class="suggest-card" data-tc="${esc(tc.id)}"><div class="sg-head">${esc(T(handoff ? 'Move this job to its own chat?' : 'Suggested Task'))}${handoff ? '' : `<button class="sg-x" data-approve="deny" title="${esc(T('Dismiss'))}">${ic('x')}</button>`}</div>
-      <div class="sg-title notranslate">${esc(String(a.title || ''))}</div><div class="sg-task notranslate">${esc(String((handoff ? a.remaining_plan : a.task) || '').slice(0, 600))}</div>
-      <div class="sg-actions"><span class="sg-kind">${esc(T(fork ? 'Forks this chat' : 'Starts fresh'))}</span><span class="sg-grow"></span><button class="btn small" data-approve="here">${esc(T(handoff ? 'Keep It Here' : 'Do It Here'))}</button><button class="btn primary small" data-approve="once">${esc(T(handoff ? 'Move It' : 'Start New Chat'))}</button></div></div>`;
-  }
-  if (tc.forkId) return `<div class="fork-card" data-fork="${esc(tc.forkId)}" data-fork-title="${esc(String(a.title || ''))}" role="button" tabindex="0" title="${esc(T('Open This Chat'))}">${forkCardInner(tc.forkId, String(a.title || ''))}</div>`;
-  const said = tc.choice === 'kept' ? T('Kept in this chat') : tc.choice === 'here' ? T('You chose to do it here') : tc.choice === 'dismissed' ? T('Dismissed') : res?.ok === false ? T('Not started') : '';
-  return `<div class="sub-line fork-note">${ic('git-branch', 'inl')} <span class="t-name notranslate">${esc(String(a.title || ''))}</span>${said ? `<span class="t-status ${tc.choice === 'here' ? 'ok' : 'bad'}">${esc(said)}</span>` : ''}</div>`;
-}
-// The cards follow their chats while any of them runs.
-let forkTicker = 0;
-function ensureForkTicker() {
-  if (forkTicker) return;
-  forkTicker = setInterval(() => {
-    const cards = document.querySelectorAll('.fork-card[data-fork]');
-    for (const el of cards) { const html = forkCardInner(el.dataset.fork, el.dataset.forkTitle || ''); if (el.innerHTML !== html) el.innerHTML = html; }
-    if (!cards.length && ![...state.running.keys()].some((id) => state.loaded.get(id)?.startedBy) && !remoteRuns.size) { clearInterval(forkTicker); forkTicker = 0; }
-  }, 1500);
-}
 // Each step of a turn says what runs where, and gets the others in this project (lib/runningjobs.js).
 const othersRunning = new Map(); // chat id -> [entries]
-async function beatRunning(s, run, model) {
-  if (s.subagent) return;
-  const open = (s.todos || []).find((t) => t.status === 'in_progress')?.content;
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const what = open || (run.tool ? `using ${run.tool.name}` : '') || (lastUser ? taskGoal([userWords(lastUser).replace(/^\[Started by the AI[^\]]*\]\s*/, '')]) : ''); // a started chat: its task, not the header of its brief
-  try {
-    const r = await api('/api/running', { method: 'POST', body: JSON.stringify({ id: s.id, title: shownTitle(s.title), workspace: s.noFolder ? '' : s.workspace || '', model: model?.label || model?.name || '', what, startedBy: s.startedBy?.title || '' }) });
-    othersRunning.set(s.id, Array.isArray(r?.others) ? r.others : []);
-  } catch { othersRunning.delete(s.id); }
-}
+// chats a model starts: public/forkcards.js
+const {
+  beatRunning, cardAnchor, ensureForkTicker, forkSetup, handOffTool, sessionCard,
+} = createForkCards({
+  api, approvalContext: (...a) => approvalContext(...a), esc, forkState, ic, isRunning,
+  makeSession: (...a) => makeSession(...a), modelInfo, othersRunning, renderAuxPane,
+  sendPromptTo: (...a) => sendPromptTo(...a), shownTitle, state, touch, userWords: (...a) => userWords(...a),
+  waitFor: (...a) => waitFor(...a),
+  live: { get remoteRuns() { return remoteRuns; } },
+});
 function endRunning(s) {
   if (s.subagent) return;
   othersRunning.delete(s.id);
@@ -3030,15 +1934,6 @@ function endRunning(s) {
 // the turn that wrote it is done: each step with its state, ticking off as it goes. A long list, or a long answer,
 // shows only the step it is on; a click opens the whole list (remembered per chat until the app restarts).
 const tasksOpen = new Map(); // chat id -> true (opened) / false (closed by you)
-// The answer the turn's cards hang under: while it runs, the newest answer; once it is done, its last answer with the
-// next-step box or with words (the reviewer's card can come after it), so the box, the task list and the files card
-// stay together under the answer you read.
-function cardAnchor(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  const turn = s.messages.slice(lastUser + 1).filter((m) => m.role === 'assistant' && !m.nudge);
-  if (state.running.has(s.id)) return turn.at(-1) || null;
-  return [...turn].reverse().find((m) => m.nextStep) || [...turn].reverse().find((m) => String(m.content || '').trim()) || turn.at(-1) || null;
-}
 function turnTasksHtml(s, m) {
   const todos = (s.todos || []).filter((t) => t?.content);
   if (!todos.length || s.subagent) return '';
@@ -3263,29 +2158,13 @@ function drawWave(el) {
     g.fillRect(i * 3, mid - half, 2, half * 2 + (H % 2));
   }
 }
-function syncPlayer(el) {
-  const card = el.closest('.md-card'); if (!card) return;
-  const want = el.paused ? 'play' : 'pause';
-  for (const btn of card.querySelectorAll('.md-play, .mdf-play, .mdf-big')) if (btn.dataset.state !== want) { btn.dataset.state = want; btn.innerHTML = ic(`md-${btn.matches('.mdf-big') ? 'play' : want}`); btn.title = T(el.paused ? 'Play' : 'Pause'); }
-  const frac = el.duration ? Math.max(0, Math.min(1, el.currentTime / el.duration)) : 0;
-  for (const fill of card.querySelectorAll('.md-fill, .mdf-fill')) fill.style.width = `${frac * 100}%`;
-  const knob = card.querySelector('.mdf-knob'); if (knob) knob.style.left = `${frac * 100}%`;
-  for (const tm of card.querySelectorAll('.md-time, .mdf-time')) tm.textContent = `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`;
-  const quiet = el.muted || el.volume === 0;
-  for (const mute of card.querySelectorAll('[data-md-mute]')) if (mute.dataset.state !== String(quiet)) { mute.dataset.state = String(quiet); mute.innerHTML = ic(quiet ? 'md-mute' : 'md-vol'); mute.title = T(quiet ? 'Unmute' : 'Mute'); }
-  for (const b of card.querySelectorAll('[data-md-rate]')) { const r = `${el.playbackRate}×`; if (b.textContent !== r) { b.textContent = r; b.setAttribute('aria-label', `${T('Playback Speed')}: ${r}`); b.classList.toggle('on', el.playbackRate !== 1); } }
-  const bar = card.querySelector('[data-md-seek][role=slider]'); const now = String(Math.floor(el.currentTime || 0));
-  if (bar && bar.getAttribute('aria-valuenow') !== now) { bar.setAttribute('aria-valuenow', now); bar.setAttribute('aria-valuetext', `${fmtClock(el.currentTime)} / ${fmtClock(mediaLen(el.duration))}`); }
-  const vf = card.querySelector('.mdf-vol-fill'); const vk = card.querySelector('.mdf-vol-knob'); const vol = quiet ? 0 : el.volume;
-  if (vf) vf.style.width = `${vol * 100}%`; if (vk) vk.style.left = `${vol * 100}%`;
-  card.classList.toggle('playing', !el.paused);
-  if (card.querySelector('.md-screen.mdf-on')) mdfWake(card.querySelector('.md-screen'), false);
-  if (el.matches('audio')) drawWave(el);
-}
 // The speeds a click on "1×" goes through, and the keys of a player that has the focus (its Play button after a click
 // counts): ← and → jump 5 seconds.
 const MEDIA_RATES = [1, 1.5, 2];
-const nextRate = (r) => MEDIA_RATES[(MEDIA_RATES.indexOf(r) + 1) % MEDIA_RATES.length];
+// the controls of videos: public/playerbar.js
+const { mdfToggle, mdfWake, syncPlayer } = createPlayerBar({
+  drawWave, fmtClock, ic, MEDIA_RATES, mediaBlobs, mediaEls, mediaLen, mediaUrl, viewPicture,
+});
 document.addEventListener('keydown', (e) => {
   if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.fullscreenElement) return;
   const el = e.target.closest?.('.md-audio, .md-video')?.querySelector('audio, video');
@@ -3294,208 +2173,10 @@ document.addEventListener('keydown', (e) => {
   el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
   syncPlayer(el);
 });
-document.addEventListener('click', (e) => {
-  const full = e.target.closest?.('[data-md-full]');
-  if (full) { mdfToggle(full.closest('.md-card')?.querySelector('.md-screen')); return; }
-  const mute = e.target.closest?.('[data-md-mute]');
-  if (mute) { const el = mute.closest('.md-card')?.querySelector('video, audio'); if (el) { el.muted = !(el.muted || el.volume === 0); if (!el.muted && el.volume === 0) el.volume = 1; syncPlayer(el); } return; }
-  const rt = e.target.closest?.('[data-md-rate]');
-  if (rt) { const el = rt.closest('.md-card')?.querySelector('video, audio'); if (el) { el.playbackRate = nextRate(el.playbackRate); syncPlayer(el); } return; }
-  if (e.target.closest?.('[data-md-seek], [data-md-vol], .mdf-top, .mdf-bottom') && !e.target.closest?.('.mdf-bottom [data-md-toggle]')) return; // the bars (a drag that ends in a click) and the empty parts of the panels
-  const tg = e.target.closest?.('[data-md-toggle]');
-  if (tg) {
-    const el = tg.closest('.md-card')?.querySelector('audio, video'); if (!el?.src) return;
-    e.preventDefault();
-    if (el.paused) { for (const o of mediaEls.values()) if (o !== el && !o.paused) o.pause(); el.play().catch(() => {}); } else el.pause();
-    return;
-  }
-  const turn = e.target.closest?.('[data-md-turn]');
-  if (turn) { turnModel(turn); return; }
-  const pic = e.target.closest?.('[data-md-view]');
-  if (pic) { const img = pic.querySelector('img'); if (img?.src) viewPicture(img); }
-});
-// "View in 3D" on a model's card: its four views become the model, to drag around.
-async function turnModel(btn) {
-  const card = btn.closest('.md-card'); const slot = card?.querySelector('[data-md-3d]');
-  if (!slot || card.classList.contains('turning')) return;
-  const p = btn.dataset.mdTurn;
-  card.classList.add('turning');
-  try {
-    await mediaUrl(p);
-    const bytes = await mediaBlobs.get(p).blob.arrayBuffer(); // (the page may not fetch blob: URLs)
-    await openModelView(slot, { path: p, bytes, ext: p.split('.').pop(), hint: T('Drag to turn it, scroll to zoom') });
-  } catch (e) { card.classList.remove('turning'); card.title = String(e.message || e); }
-}
-document.addEventListener('pointerdown', (e) => {
-  const vb = e.target.closest?.('[data-md-vol]');
-  if (vb && e.button === 0) {
-    const el = vb.closest('.md-card')?.querySelector('video, audio'); if (!el) return;
-    const set = (ev) => { const r = vb.getBoundingClientRect(); el.volume = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); el.muted = el.volume === 0; syncPlayer(el); };
-    set(e); vb.setPointerCapture(e.pointerId);
-    const up = () => { vb.removeEventListener('pointermove', set); vb.removeEventListener('pointerup', up); };
-    vb.addEventListener('pointermove', set); vb.addEventListener('pointerup', up);
-    return;
-  }
-  const tr = e.target.closest?.('[data-md-seek]'); if (!tr || e.button !== 0) return;
-  const el = tr.closest('.md-card')?.querySelector('audio, video'); if (!el || !Number.isFinite(el.duration)) return;
-  const seek = (ev) => { const r = tr.getBoundingClientRect(); el.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * el.duration; syncPlayer(el); };
-  seek(e); tr.setPointerCapture(e.pointerId);
-  const up = () => { tr.removeEventListener('pointermove', seek); tr.removeEventListener('pointerup', up); };
-  tr.addEventListener('pointermove', seek); tr.addEventListener('pointerup', up);
-});
-// The full-screen player (a video card's screen in full screen): the app's own controls over the picture. They hide
-// after a few seconds of playing with the mouse still (and the pointer with them), and come back when it moves.
-// Keys: Space or K play and pause, arrows seek 5 s and change the volume, J and L seek 10 s, M mutes, F leaves.
-function mdfToggle(screen) {
-  if (!screen) return;
-  if (document.fullscreenElement === screen) document.exitFullscreen?.().catch(() => {});
-  else screen.requestFullscreen?.().catch(() => {});
-}
-const mdfTimers = new WeakMap(); // screen -> its pending hide timer
-// moved: the mouse moved or a key was pressed (show the controls, hide them again later). From syncPlayer (moved
-// false): paused keeps them shown; playing starts the countdown if none is running.
-function mdfWake(screen, moved = true) {
-  if (!screen) return;
-  const el = screen.querySelector('video');
-  if (!el || el.paused) { clearTimeout(mdfTimers.get(screen)); mdfTimers.delete(screen); screen.classList.remove('mdf-idle'); return; }
-  if (!moved && (mdfTimers.has(screen) || screen.classList.contains('mdf-idle'))) return;
-  clearTimeout(mdfTimers.get(screen));
-  screen.classList.remove('mdf-idle');
-  mdfTimers.set(screen, setTimeout(() => {
-    mdfTimers.delete(screen);
-    if (!el.paused && !screen.querySelector('.mdf-bottom:hover, .mdf-top:hover')) screen.classList.add('mdf-idle');
-  }, 2600));
-}
-document.addEventListener('fullscreenchange', () => {
-  for (const sc of document.querySelectorAll('.md-screen.mdf-on')) if (sc !== document.fullscreenElement) { sc.classList.remove('mdf-on', 'mdf-idle'); clearTimeout(mdfTimers.get(sc)); }
-  const sc = document.fullscreenElement;
-  if (sc?.matches?.('.md-screen')) { sc.classList.add('mdf-on'); const el = sc.querySelector('video'); if (el) syncPlayer(el); mdfWake(sc); }
-});
 document.addEventListener('pointermove', (e) => { const sc = document.fullscreenElement; if (sc?.matches?.('.md-screen.mdf-on') && (e.movementX || e.movementY)) mdfWake(sc); });
-document.addEventListener('keydown', (e) => {
-  const sc = document.fullscreenElement;
-  if (!sc?.matches?.('.md-screen') || e.ctrlKey || e.metaKey || e.altKey) return;
-  const el = sc.querySelector('video'); if (!el) return;
-  const k = e.key.toLowerCase();
-  const seek = (d) => { if (Number.isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + d)); };
-  const vol = (d) => { el.volume = Math.max(0, Math.min(1, Math.round((el.volume + d) * 20) / 20)); el.muted = el.volume === 0; };
-  const acts = { ' ': () => (el.paused ? el.play().catch(() => {}) : el.pause()), k: () => (el.paused ? el.play().catch(() => {}) : el.pause()), arrowleft: () => seek(-5), arrowright: () => seek(5), j: () => seek(-10), l: () => seek(10), arrowup: () => vol(0.1), arrowdown: () => vol(-0.1), m: () => { el.muted = !el.muted; }, f: () => mdfToggle(sc), home: () => seek(-1e9), end: () => seek(1e9) };
-  if (!acts[k]) return;
-  e.preventDefault(); e.stopPropagation();
-  acts[k](); syncPlayer(el); mdfWake(sc);
-}, true);
 document.addEventListener('dblclick', (e) => { const sc = e.target.closest?.('.md-screen'); if (sc && !e.target.closest('.mdf-bottom, .mdf-top, .mdf-big')) mdfToggle(sc); });
-function presentedFilesHtml(files) {
-  if (!Array.isArray(files) || !files.length) return '';
-  return `<div class="pf-list">${files.map((f) => {
-    const p = String(f?.path || ''); const name = f?.name || baseName(p) || p;
-    const gone = f?.exists === false;
-    return `<div class="pf-card${gone ? ' gone' : ''}">${ic('file', 'pf-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(name)}</span><span class="pf-meta">${gone ? esc(T('Not Found')) : esc(fmtBytes(Number(f?.size) || 0) || T('Empty File'))}</span></div>${gone ? '' : `<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in Folder'))}</span></button>`}</div>`;
-  }).join('')}</div>`;
-}
-// MCP Apps: a tool's own page (its ui:// resource), shown under its card. It runs on the preview server's origin in
-// a sandboxed frame, with only the sites it declared (server.js mcpAppCsp), and talks to the app over postMessage
-// (JSON-RPC): it is handed the tool's input and result, and may ask to run its server's tools (with your OK, like the
-// AI's calls), to open a link (in your browser, once you agree) or to put a message in the box (you send it).
-const mcpAppUrls = new Map(); // tool call id -> page address
-const mcpAppMsg = (id) => state.current?.messages.find((m) => m.role === 'tool' && m.toolCallId === id && m.mcpApp) || null;
-function loadMcpApps() {
-  document.querySelectorAll('iframe[data-mcp-app]:not([data-on])').forEach(async (f) => {
-    f.dataset.on = '1';
-    const m = mcpAppMsg(f.dataset.mcpApp); if (!m) return;
-    let url = mcpAppUrls.get(m.toolCallId);
-    if (!url) { try { url = (await api('/api/artifact-view', { method: 'POST', body: JSON.stringify({ content: m.mcpApp.html, mcpApp: { csp: m.mcpApp.csp || null } }) })).url; mcpAppUrls.set(m.toolCallId, url); } catch { return; } }
-    if (f.isConnected) f.src = url;
-  });
-}
-// Inline widgets (create_artifact placement "inline", lib/artifactkit.js inlineWidget): an artifact shown right in the
-// chat, in a sandboxed frame that reaches no network, as tall as its page says (at most INLINE_MAX px, the rest scrolls
-// inside). Heights are kept per tool call, so a redrawn message doesn't jump.
-const INLINE_MAX = 450;
-const inlineArtUrls = new Map(); // tool call id -> page address
-const inlineArtH = new Map(); // tool call id -> height (px)
-const inlineArtMsg = (id) => state.current?.messages.find((m) => m.role === 'tool' && m.toolCallId === id && m.inlineArt) || null;
-function inlineArtHtml(id, a) {
-  const head = `<div class="art-inline-head"><span class="art-inline-title">${esc(a.title || '')}</span><button class="icon-btn" data-art-pane="${esc(id)}" data-tip="${esc(T('Open in the Artifacts Tab'))}">${ic('external')}</button></div>`;
-  if (a.type === 'mermaid') return `<div class="art-inline">${head}<div class="md art-inline-md">${md(`\`\`\`mermaid\n${a.content}\n\`\`\``)}</div></div>`;
-  const h = inlineArtH.get(id);
-  return `<div class="art-inline">${head}<iframe sandbox="allow-scripts allow-forms" data-art-inline="${esc(id)}" title="${esc(a.title || '')}" data-keep="title"${h ? ` style="height:${h}px"` : ''}></iframe></div>`;
-}
-function loadInlineArts() {
-  document.querySelectorAll('iframe[data-art-inline]:not([data-on])').forEach(async (f) => {
-    f.dataset.on = '1';
-    const id = f.dataset.artInline;
-    const m = inlineArtMsg(id); if (!m) return;
-    let url = inlineArtUrls.get(id);
-    if (!url) {
-      const a = m.inlineArt;
-      try { url = (await api('/api/artifact-view', { method: 'POST', body: JSON.stringify({ content: a.content, kind: a.type === 'html' ? undefined : a.type, title: a.title, runtime: a.type === 'html', inline: true }) })).url; inlineArtUrls.set(id, url); } catch { return; }
-    }
-    if (f.isConnected) f.src = url;
-  });
-}
-window.addEventListener('message', (ev) => {
-  if (ev.data?.comedyInlineHeight !== 1) return;
-  const f = [...document.querySelectorAll('iframe[data-art-inline]')].find((x) => x.contentWindow === ev.source);
-  if (!f) return;
-  const dpr = window.devicePixelRatio || 1;
-  const border = 2 / dpr * Math.round(dpr); // the frame's two 1-screen-pixel borders
-  const h = Math.round(Math.min(INLINE_MAX, Math.max(32, Number(ev.data.h) || 0) + border) * dpr) / dpr; // whole screen pixels
-  f.style.height = `${h}px`;
-  inlineArtH.set(f.dataset.artInline, h);
-});
 let mcpAppFrame = 0;
 new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFrame(() => { mcpAppFrame = 0; loadMcpApps(); loadInlineArts(); loadMediaCards(); }); }).observe(document.body, { childList: true, subtree: true });
-async function mcpAppTool(app, name, args) {
-  const err = (text) => ({ isError: true, content: [{ type: 'text', text }] });
-  const s = state.current;
-  const exposed = [...MCP_INFO.entries()].find(([, i]) => i.server === app.server && i.tool === name)?.[0];
-  if (!s || !exposed) return err(`There is no tool ${name} on the MCP server ${app.server}.`);
-  const tc = { id: uid(), name: exposed, args };
-  const rule = permRule(s, tc);
-  if (rule?.decision === 'deny') return err(`Blocked by the permission rule ${rule.rule}.`);
-  let approval = '';
-  const decision = needsApproval(s, tc) ? approvalDecision({ name: exposed, args }, approvalContext(s, tc)) : 'run';
-  if (decision === 'deny') return err(DONTASK_DENIED);
-  if (decision !== 'run') {
-    if (!(await confirmDialog(T('Allow this tool?'), T('The page from the MCP server “{0}” wants to run its tool {1} with: {2}', app.server, name, JSON.stringify(args).slice(0, 600)), T('Allow Once')))) return err('The user said no.');
-    approval = await approveCall(s, tc, args, 'once');
-  }
-  const res = await toolPost(exposed, { args, workspace: s.workspace, sessionId: s.id, turn: turnFor(s), preset: permOf(s), addedFolders: addedFolders(s), grants: s.allowedTools || [], hook: '', mode: s.mode, approval });
-  if (res.needsConfirmation) return err(String(res.output || ''));
-  return res.meta?.mcpApp?.result || { isError: res.ok === false, content: [{ type: 'text', text: String(res.output || '') }] };
-}
-window.addEventListener('message', async (ev) => {
-  const f = [...document.querySelectorAll('iframe[data-mcp-app]')].find((x) => x.contentWindow === ev.source);
-  const msg = ev.data;
-  if (!f || !msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return;
-  const app = mcpAppMsg(f.dataset.mcpApp)?.mcpApp; if (!app) return;
-  const reply = (body) => { if (msg.id != null) ev.source.postMessage({ jsonrpc: '2.0', id: msg.id, ...body }, '*'); };
-  const notify = (method, params) => ev.source.postMessage({ jsonrpc: '2.0', method, params }, '*');
-  const p = msg.params || {};
-  try {
-    switch (msg.method) {
-      case 'ui/initialize': return reply({ result: { protocolVersion: p.protocolVersion || '2026-01-26', hostInfo: { name: 'Comedy Harness', version: '1' }, hostCapabilities: { openLinks: {}, serverTools: {}, logging: {} }, hostContext: { theme: 'dark', displayMode: 'inline', locale: state.settings.language || 'en', toolInfo: { tool: { name: app.tool } } } } });
-      case 'ui/notifications/initialized': notify('ui/notifications/tool-input', { arguments: app.input || {} }); notify('ui/notifications/tool-result', app.result || {}); return;
-      case 'ui/notifications/size-changed': if (Number(p.height) > 0) f.style.height = `${Math.min(Math.max(Number(p.height), 60), 900)}px`; return;
-      case 'tools/call': return reply({ result: await mcpAppTool(app, String(p.name || ''), p.arguments || {}) });
-      case 'ui/open-link': {
-        const url = String(p.url || '');
-        if (!/^https?:\/\//i.test(url)) return reply({ error: { code: -32602, message: 'Only http(s) links open.' } });
-        if (await confirmDialog(T('Open this link?'), T('The page from the MCP server “{0}” wants to open {1} in your browser.', app.server, url), T('Open'))) { window.open(url, '_blank', 'noopener'); return reply({ result: {} }); }
-        return reply({ result: { isError: true } });
-      }
-      case 'ui/message': {
-        const text = (Array.isArray(p.content) ? p.content : [p.content]).filter((c) => c?.type === 'text').map((c) => String(c.text || '')).join('\n').slice(0, 8000);
-        if (text) { const input = $('#input'); input.value = input.value ? `${input.value}\n${text}` : text; autosize(); updateComposer(); input.focus(); toast(T('The page put a message in the box: send it if you agree.')); }
-        return reply({ result: {} });
-      }
-      case 'ping': return reply({ result: {} });
-      case 'notifications/message': return;
-      default: return reply({ error: { code: -32601, message: `${msg.method} is not supported here.` } });
-    }
-  } catch (e) { return reply({ error: { code: -32000, message: e.message } }); }
-});
 // MCP servers' questions for you (elicitation): a small form, or a page to open. They come while a reply runs (a
 // server's tool asks in the middle of its work); the server waits for the answer, Decline or Cancel. Your
 // Elicitation hooks may answer first, and ElicitationResult hooks see what was answered.
@@ -3536,133 +2217,26 @@ const diffHtml = (t) => String(t || '').split('\n').map((l) => {
 // characters per frame, faster when it falls behind, with a soft caret at the writing point.
 const typed = new WeakMap();   // assistant message -> characters revealed so far (only while animating)
 const typedThink = new WeakMap(); // assistant message -> characters of its thinking revealed so far
-const typingOwner = new Map(); // assistant message -> its session
-let typeFrame = 0;
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-function shownText(m) {
-  const n = typed.get(m);
-  return n == null ? (m.content || '') : (m.content || '').slice(0, Math.floor(n));
-}
 const isTyping = (m) => typed.has(m) && Math.floor(typed.get(m)) < (m.content || '').length;
-// While a reply is typed, a last line that is only the start of some Markdown is held back until it is whole: a closing
-// fence that is one or two backticks so far (one more code line), "2" before its ". " (a new paragraph, then a list
-// item), a lone "-" or "=" (turns the line above into a heading for a moment), and trailing blank lines (an empty
-// code line). Drawn early, each made the reply grow and shrink again.
-// So is a picture that is still being named ("![a frog](web:fro" is not shown as text on its way to being a picture), and
-// an HTML tag that is still being written ("<span style="col"), but not in a code block.
-const inFence = (text) => (text.match(/^[ \t]*(?:`{3,}|~{3,})/gm) || []).length % 2 === 1;
 const holdOpenFence = (text) => text.replace(/\n[ \t]*(?:`{1,2}|\d{1,3}[.)]?|[-*+=]{1,3}|-#|:{1,3})$/, '\n').replace(/!\[[^\]\n]*(?:\](?:\([^)\n]*)?)?$/, '').replace(/<\/?[a-z][^<>\n]{0,200}$/i, (tag) => (inFence(text) ? tag : '')).replace(/[ \t]*\n+$/, '');
-function shownThink(m) {
-  const n = typedThink.get(m);
-  return n == null ? (m.reasoning || '') : (m.reasoning || '').slice(0, Math.floor(n));
-}
+// the lines of thinking and searching above a reply: public/workline.js
+const {
+  answerParts, hasTrace, inLine, lineBlock, lineOf, shellCardHtml, startersHtml, syncLine, turnTrace,
+} = createWorkLine({
+  dataFlagHtml, esc, ic, isNoProject, isTyping, md, spinOn, state, toolResult, traceOpen, typed, typedThink,
+  updateMessageEl: (...a) => updateMessageEl(...a), userWords: (...a) => userWords(...a),
+  live: { get MCP_INFO() { return MCP_INFO; }, get TOOL_DEFS() { return TOOL_DEFS; } },
+});
 const isThinkTyping = (m) => typedThink.has(m) && Math.floor(typedThink.get(m)) < (m.reasoning || '').length;
-function startTyping(s, m) {
-  if (reduceMotion.matches || m.role !== 'assistant' || !m.streaming) return false;
-  if (!typed.has(m)) typed.set(m, 0);
-  if (!typedThink.has(m)) typedThink.set(m, 0);
-  typingOwner.set(m, s);
-  if (!typeFrame) typeFrame = requestAnimationFrame(typeTick);
-  return true;
-}
-function typeTick(now) {
-  typeFrame = 0;
-  const box = $('#messages');
-  const dt = Math.min(64, now - (typeTick.last || now)) || 16;
-  typeTick.last = now;
-  for (const [m, s] of typingOwner) {
-    // The thinking text is written out first, then the reply, each with the same pacing.
-    const thinkTotal = (m.reasoning || '').length;
-    const thinkAt = typedThink.get(m) ?? thinkTotal;
-    const thinkLeft = thinkTotal - thinkAt;
-    const total = (m.content || '').length;
-    const at = typed.get(m) ?? total;
-    const backlog = total - at;
-    if (backlog <= 0 && thinkLeft <= 0 && !m.streaming) { typed.delete(m); typedThink.delete(m); typingOwner.delete(m); updateMessageEl(s, m); continue; }
-    if (backlog <= 0 && thinkLeft <= 0) continue;
-    // About 90 characters a second at rest, speeding up smoothly so it never lags far behind the model.
-    if (thinkLeft > 0) typedThink.set(m, Math.min(thinkTotal, thinkAt + Math.max(0.09, thinkLeft / (m.streaming && !total ? 900 : 250)) * dt));
-    else if (backlog > 0) typed.set(m, Math.min(total, at + Math.max(0.09, backlog / (m.streaming ? 900 : 350)) * dt));
-    updateMessageEl(s, m);
-  }
-  toBottom(box);
-  updateJumpButtons(); // the reply grows while you may be reading further up
-  if (typingOwner.size) typeFrame = requestAnimationFrame(typeTick);
-  else typeTick.last = 0;
-}
 
-let rafPending = new Set();
-let rafQueued = false;
-function scheduleUpdate(s, m) {
-  if (m.detached) return;
-  if (m.role === 'assistant' && (m.streaming || typingOwner.has(m)) && startTyping(s, m) && !(m.toolCalls || []).length && !m.error) {
-    // Text changes (the thinking and the reply) are drawn by the typewriter.
-    return;
-  }
-  if (state.current?.id !== s.id) return;
-  rafPending.add(m);
-  if (rafQueued) return;
-  rafQueued = true;
-  requestAnimationFrame(() => {
-    rafQueued = false;
-    const box = $('#messages');
-    const list = rafPending; rafPending = new Set();
-    for (const msg of list) updateMessageEl(state.current, msg);
-    syncLine(state.current);
-    toBottom(box);
-    if ([...list].some((x) => (x.toolCalls || []).some((t) => t.name === 'mark_chapter'))) renderRail(); // a new chapter's row
-    updateJumpButtons();
-    refreshChatFind();
-  });
-}
-
-function updateMessageEl(s, m) {
-  if (state.current?.id !== s.id) return;
-  const el = document.getElementById(`m-${m.id}`);
-  if (!el) { renderMessages(); return; }
-  const openDetails = $$('details', el).map((d) => d.open);
-  const thinkBody = $('.tl-list', el) || $('.think-body', el);
-  const thinkScroll = thinkBody?.scrollTop;
-  const thinkPinned = thinkBody ? thinkBody.scrollHeight - thinkBody.scrollTop - thinkBody.clientHeight < 24 : false;
-  const picked = saveSelection(el);
-  // Pictures and interactive parts that did not change keep their own elements: drawn anew many times a second they
-  // would flicker, and lose what is being typed or moved in them.
-  const parts = new Map($$('[data-nk]', el).map((x) => [x.dataset.nk, x]));
-  const active = parts.size && el.contains(document.activeElement) ? document.activeElement : null;
-  el.innerHTML = messageInner(s, m);
-  if (parts.size) {
-    const track = new Map([...parts.values()].flatMap((x) => $$('.gu-track', x)).map((t) => [t, t.scrollLeft])); // (a carousel taken out of the page forgets where it was)
-    for (const x of $$('[data-nk]', el)) { const was = parts.get(x.dataset.nk); if (was && !x.parentElement.closest('[data-nk]')) x.replaceWith(was); }
-    for (const [t, left] of track) if (left && t.isConnected) t.scrollLeft = left;
-    if (active?.isConnected && active !== document.activeElement) active.focus({ preventScroll: true });
-  }
-  paintCarousels(el);
-  $$('details', el).forEach((d, i) => { if (openDetails[i] && !d.matches('.think, .tl')) d.open = true; });
-  const tb = $('.tl-list', el) || $('.think-body', el);
-  if (tb && thinkPinned && tb.closest('.tl.live')) tb.scrollTop = tb.scrollHeight; // follow the thinking as it is written
-  else if (tb && thinkScroll) tb.scrollTop = thinkScroll;
-  placeCaret(el);
-  restoreSelection(el, picked);
-  paintLinks(el); paintPaths(el);
-  renderLiveHint(s);
-}
 // selected text kept while a reply is still being written: public/caret.js
 const { restoreSelection, saveSelection } = createCaret();
-// The caret goes right after the last character written, inside whatever block it is in (paragraph, list, code).
-function placeCaret(el) {
-  const body = $('.md.body.typing-live', el) || $('.tl .typing-live', el);
-  if (!body) return;
-  // After a picture or an interactive part the caret stands on its own line: inside, it would stay there when the part
-  // is kept from one redraw to the next.
-  if (body.lastElementChild?.matches('[data-nk], .gu')) { const c = document.createElement('span'); c.className = 'tw-caret'; body.append(c); return; }
-  // (not inside math's hidden copy for screen readers, a diagram, or the code block's header)
-  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim() && !n.parentElement.closest('.code-head, .katex-mathml, .diagram, svg, [data-nk], .gu') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
-  let last = null;
-  while (walker.nextNode()) last = walker.currentNode;
-  const caret = document.createElement('span');
-  caret.className = 'tw-caret';
-  if (last) last.parentNode.insertBefore(caret, last.nextSibling); else body.append(caret);
-}
+// replies appear smoothly: public/typewriter.js
+const { inFence, placeCaret, scheduleUpdate, updateMessageEl } = createTypewriter({
+  $, $$, messageInner, paintLinks, paintPaths, refreshChatFind: (...a) => refreshChatFind(...a), renderLiveHint,
+  renderMessages, renderRail, restoreSelection, saveSelection, state, syncLine, toBottom, typed, typedThink,
+  updateJumpButtons,
+});
 
 // ------------------------------------------------------------------ tools & prompts
 const TOOL_DEFS = {
@@ -3749,18 +2323,6 @@ const reaNote = () => `[REA means Reverse Engineer Anything: the reverse-enginee
 // with find_tool, or loaded by the user's words). The ones that run programs, touch devices or write files ask first.
 let REA_NAMES = [];
 const REA_RISKY_SET = new Set();
-async function loadReaTools(refresh = false) {
-  try {
-    const r = await api(`/api/rea/tools${refresh ? '?refresh=1' : ''}`);
-    for (const n of REA_NAMES) delete TOOL_DEFS[n];
-    REA_RISKY_SET.clear();
-    const defs = reaDefs(r.tools || []);
-    for (const d of defs) { TOOL_DEFS[d.name] = { description: d.description, parameters: d.parameters }; if (d.risky) REA_RISKY_SET.add(d.name); }
-    REA_NAMES = defs.map((d) => d.name);
-    state.reaTools = REA_NAMES;
-    return r;
-  } catch { return null; }
-}
 // The setup guide (public/setup.html in a frame): how to use Ollama, Obsidian and GitHub in Comedy Harness
 // (public/useguides.js), each installed from there when it is missing. A card about half as big as the window, like a note
 // on top of the app, which stays in sight around it.
@@ -3788,70 +2350,19 @@ document.addEventListener('click', async (e) => {
   if (!await confirmDialog(T('Uninstall Comedy Harness?'), T('Comedy Harness closes and the uninstaller opens. It shows what it removes and what you keep before it does anything.'), T('Open the Uninstaller'), T('Cancel'))) return;
   api('/api/setup/uninstall-window', { method: 'POST', body: '{}' }).catch((err) => toast(err.message, true));
 });
-// REA still installs in the background on a PC that had none: its tools join as soon as it is there. Half an hour of
-// waiting, and on a slow line as long as the install runs.
-function waitForRea(tries = 90) {
-  setTimeout(async () => {
-    const st = await api('/api/rea/status').catch(() => null);
-    if (st?.found) { await loadReaTools(true); return; }
-    if (tries <= 1 && !(await api('/api/lsp/status').catch(() => null))?.tools?.running) return;
-    if (!REA_NAMES.length) waitForRea(Math.max(1, tries - 1));
-  }, 20000);
-}
 // Other MCP servers (lib/mcpservers.js): the ones added in Customizations → MCP & Local Models or by an AI with manage_mcp, and a
 // project's .mcp.json once the user allowed it. Their tools join the catalog as mcp_<server>_<tool>, per working
 // folder (a project's .mcp.json only counts in that project). Every one of them asks before it runs (not in Turbo).
 const MCP_INFO = new Map(); // tool name -> { server, label, tool, readOnly } (label: the server's name as a person reads it)
 const mcpByWs = new Map(); // folder -> { at, names, servers }
 const wsKey = (ws) => String(ws || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-async function loadMcpTools(ws, { refresh = false, wait = 25000 } = {}) {
-  try {
-    const r = await api(`/api/mcp/tools?workspace=${encodeURIComponent(ws || '')}&wait=${wait}${refresh ? '&refresh=1' : ''}`);
-    const defs = mcpDefs(r.servers || []);
-    for (const d of defs) { TOOL_DEFS[d.name] = { description: d.description, parameters: d.parameters }; MCP_INFO.set(d.name, { server: d.server, label: d.label, tool: d.tool, readOnly: d.readOnly, prefix: `mcp_${(r.servers || []).find((x) => x.name === d.server)?.slug || ''}` }); }
-    // A server set up with "alwaysLoad": true has its tools loaded from the start (not found with find_tool first).
-    const always = new Set(defs.filter((d) => (r.servers || []).find((x) => x.name === d.server)?.alwaysLoad).map((d) => d.name));
-    mcpByWs.set(wsKey(ws), { at: Date.now(), names: defs.map((d) => d.name), servers: r.servers || [], always });
-    return r;
-  } catch { return null; }
-}
 // Loaded at the start of a turn (from the cache on disk: quick), at most every 20 seconds per folder.
 const EXT_TOOL_INFO = new Map(); // tool name -> { extension, readOnly }
 const extByWs = new Map(); // folder -> { at, tools, commands, panels, virtualModels }
-async function loadExtensions(ws) {
-  try {
-    const r = await api(`/api/extensions?workspace=${encodeURIComponent(ws || '')}`);
-    const k = wsKey(ws);
-    const prev = extByWs.get(k);
-    if (prev) for (const n of prev.tools) { delete TOOL_DEFS[n]; EXT_TOOL_INFO.delete(n); }
-    const names = [];
-    for (const t of r.tools || []) {
-      if (!t?.name || TOOL_DEFS[t.name]) continue;
-      TOOL_DEFS[t.name] = { description: t.description || t.name, parameters: t.parameters || { type: 'object', properties: {} } };
-      EXT_TOOL_INFO.set(t.name, { extension: t.extension, readOnly: !!t.readOnly });
-      names.push(t.name);
-    }
-    extByWs.set(k, { at: Date.now(), tools: names, commands: r.commands || [], panels: r.panels || [], virtualModels: r.virtualModels || [], compactorsCount: (r.compactors || []).length });
-    return r;
-  } catch { return null; }
-}
 const extToolNames = (s) => extByWs.get(wsKey(s?.workspace))?.tools || [];
-const extCommandsOf = (s) => extByWs.get(wsKey(s?.workspace))?.commands || [];
-async function ensureMcp(s) {
-  await ensureCodeHost(s.workspace);
-  const have = mcpByWs.get(wsKey(s.workspace));
-  if (!have || Date.now() - have.at > 20000) await loadMcpTools(s.workspace, { wait: have ? 3000 : 8000 });
-  const extHave = extByWs.get(wsKey(s.workspace));
-  if (!extHave || Date.now() - extHave.at > 20000) await loadExtensions(s.workspace);
-}
 // Where a project's repository is hosted ('github', 'gitlab', 'gitea', or '' when there is none or it is another one): the
 // chat gets the tools for that one (public/toolchoice.js).
 const codeHosts = new Map();
-async function ensureCodeHost(ws) {
-  const key = wsKey(ws); const have = codeHosts.get(key); if (have && Date.now() - have.at < 60000) return;
-  const r = ws ? await api(`/api/git/host?workspace=${encodeURIComponent(ws)}`).catch(() => null) : null;
-  codeHosts.set(key, { host: r ? r.host || '' : have?.host || '', at: Date.now() });
-}
 const mcpNames = (s) => mcpByWs.get(wsKey(s.workspace))?.names || [];
 const mcpServersOf = (s) => mcpByWs.get(wsKey(s.workspace))?.servers || [];
 // The servers with tools, for the notes: { name, tools, prefix }.
@@ -3944,7 +2455,6 @@ function toolCatalog(s, model, skip, light, notes) {
 const CORE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'todo_write', 'ask_user', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'submit_plan', 'delegate_task']);
 // Something ran in this chat before the message that is answered now (the user can start a command on the Terms tab too).
 const ranHere = (s) => ranBefore(s.messages) || chatTasks(s).some((t) => t.createdAt < (lastUserMsg(s)?.ts || 0));
-const MAX_ACTIVE = 8; // loaded extras kept per chat (oldest dropped first), so a long chat does not regrow the prompt
 function loadedHere(s, model, n) {
   if (n === 'listen_to_sound' || n === VIEW_IMAGE_TOOL) return true; // only in the catalog when the chat has a sound / pictures
   if (VIDEO_TOOL_SET.has(n)) return true; // only in the catalog while the chat has a video
@@ -3958,101 +2468,20 @@ function loadedHere(s, model, n) {
   if (HARNESS_ACTIONS.includes(n)) return true; // (a local model has them only when the chat is about them: toolCatalog)
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
 }
-// The order stays put from one request to the next: the everyday tools in catalog order, then the loaded extras in
-// the order they were loaded (a new one goes at the end). The tool list is the start of every prompt, so a tool
-// slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
-function toolsFor(s, model, skip, light, notes) {
-  const every = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, every); const all = every.filter((n) => !held.has(n));
-  const def = (name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } });
-  const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
-  if (!lazy) return all.map(def);
-  const extra = (s.activeTools || []).filter((n) => all.includes(n));
-  const late = new Set(extra);
-  return [...all.filter((n) => !late.has(n) && loadedHere(s, model, n)), ...extra].map(def);
-}
 // The tools of this chat that are kept back for one that does the same (public/toolchoice.js), each with that one.
 const heldTools = (s, all) => heldBack(all, { host: codeHosts.get(wsKey(s.workspace))?.host || '' });
-// The catalog's tools that are not loaded yet. The older names of a pair come along marked old: a call to one runs, but
-// it is neither listed nor loaded.
-function laterTools(s, model, skip, light, notes) {
-  const all = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, all);
-  const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
-  return all.filter((n) => held.has(n) || (lazy && !loadedHere(s, model, n))).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name], ...(held.has(name) ? { old: held.get(name) } : {}) } }));
-}
 // The tools a chat's turn has called so far (runToolCall): never dropped from the loaded extras in that turn.
 const turnUsed = new WeakMap();
-// When each loaded extra was last used (chat -> Map name -> tick): the one used longest ago goes first when there
-// are too many. A tool that is used again keeps its place in the list (see toolsFor).
-const toolUse = new WeakMap();
-let toolTick = 0;
-function activateTools(s, names) {
-  const act = (s.activeTools ||= []);
-  const use = toolUse.get(s) || toolUse.set(s, new Map(act.map((n, i) => [n, i - act.length]))).get(s);
-  for (const n of names) {
-    if (!act.includes(n)) act.push(n);
-    use.set(n, ++toolTick);
-  }
-  // The least recently used go first, but never one this turn used or just loaded: losing a tool in the middle of a
-  // task broke the model's next call to it.
-  const keep = new Set([...(turnUsed.get(s) || []), ...names]);
-  while (act.length > MAX_ACTIVE) {
-    let drop = -1;
-    for (let i = 0; i < act.length; i++) if (!keep.has(act[i]) && (drop < 0 || (use.get(act[i]) ?? -1e9) < (use.get(act[drop]) ?? -1e9))) drop = i;
-    if (drop < 0) break;
-    use.delete(act[drop]);
-    act.splice(drop, 1);
-  }
-}
-// One line of guidance for each extra tool that is loaded (OpenCode adds guidance only for the tools offered).
-const TOOL_GUIDE = {
-  wrap_up: WRAP_RULE,
-  undo_changes: UNDO_RULE,
-  mark_chapter: '- mark_chapter marks a new phase of a long job (Exploration, the fix, Verification): a divider the user can jump to. A few per long job, never for every step.',
-  hand_off_task: '- hand_off_task: when the user asks about something unrelated while you work, move your job to its own chat (with your remaining plan) and answer them here.',
-  run_code: '- run_code runs JavaScript that calls the tools (await tools.read_file({ path }) …, MCP tools as await servers.<server>.<tool>(…)) for jobs with many similar steps or big data: renaming across many files, collecting facts from many files, filtering a large MCP result. Log only what you need to see; find_guide code-mode has the details.',
-  repo_map: '- repo_map outlines a project you have not seen: its most-used files and what each defines, with line numbers. Use it first in a big unfamiliar folder (focus: words of the task), then read_file the parts it points to.',
-  lsp: '- lsp asks a language server about the code: diagnostics after you change a file, definition and references before you rename or change a function (symbol: its name), rename_preview to see every place a rename touches.',
-  test_copy: '- test_copy makes a throwaway copy of the project (and a throwaway data folder) in your scratchpad: run anything that could break or delete things there, never in the user\'s project; the result says how.',
-  manage_task: '- manage_task runs a program that keeps going (a loop, a watcher, a long job) in the background: action start with the command, then status to read its log, then kill to stop it. run_command waits for a program to finish.',
-  read_tasks: '- read_tasks shows what ran before in this chat (from before a restart or with another model too) and what each printed. Use it when the user asks about an earlier command, build, test run or background task, or when you need output that is no longer in this conversation.',
-  apply_patch: '- apply_patch changes several files, or far-apart parts of one file, in one call; each hunk needs context lines copied exactly from the file.',
-  multi_edit: '- multi_edit makes several old_string edits to one file in one call (all or nothing).',
-  package_app: '- package_app writes update.bat and the installer scripts for an app you built; then run update.bat with run_command, as its result shows.',
-  web_interact: '- web_interact drives a real browser tab: snapshot to read the page and get element refs, then click/type/select/check/press by ref (each result returns a fresh snapshot). navigate opens URLs, tabs/open/focus/close manage tabs, wait/screenshot/zoom/drag/resize/extract/evaluate/console/network/dialog do the rest. Never bypass CAPTCHAs or type passwords the user did not give.',
-  create_artifact: '- create_artifact shows an HTML page, a Mermaid diagram, a Markdown report, a chart (Chart.js JSON), a table (CSV or JSON rows) or slides (Markdown with --- between slides) in the Artifacts pane. placement "inline" puts a small widget (at most 450 px tall) right in the chat instead.',
-  schedule_task: '- schedule_task sets up a prompt Comedy Harness runs on a schedule, or (this_chat) later in this chat. manage_automations lists and changes them.',
-  batch_tools: '- batch_tools runs several reads (list_dir, read_file, search_files, find_files, web_fetch) at once.',
-  remember: '- remember saves a lasting fact about the user (only what they said about themselves).',
-  listen_to_sound: '- listen_to_sound measures an attached sound again (you can\'t hear it): one part (start/end in seconds), one band (low_hz/high_hz), or side by side with another sound (compare_with). Use it before you claim anything the Sound Sheet doesn\'t show.',
-  look_at_image: '- look_at_image is Comedy Harness\'s pixel-exact vision tool: measures exact dimensions, hex/RGB colours, WCAG contrast, layout/margins/centering, tables, OCR text with boxes, and visual diffs (and colour map + ASCII for models without vision). Zoom in with region ("x,y,width,height", "x 300-400, y 200-228", "top half", "top 20%"), auto-zoom to text with find_text, sample exact colours with points ("x,y"), inspect UI padding with show "layout", or diff two images with compare / show "diff".',
-  pick_color: '- pick_color reads exact colours from a picture\'s pixels (never guess a hex by eye): points "x,y; x,y" for the colour at each point (cleaned of JPEG noise: the flat area around it, not one pixel), find_text for a text\'s colour and what it sits on, or neither for the picture\'s colour roles (background, surfaces, accents, text, gradients) with CSS variables. formats "all" for every format (HSL, OKLCH, CMYK, SwiftUI, Flutter…).',
-  open_application: '- open_application opens an app by the name the Start menu, Launchpad or app menu shows ("Discord", "Spotify", "Calculator"), a file or a web address. It needs no project folder. An app that is already open comes to the front; if_running "restart" closes and reopens it, "new" opens another window. To work in the app afterwards (type, click, read it), use the computer tool, screenshot first.',
-  computer: '- computer works on the user\'s own desktop (Windows, macOS or Linux) and needs no project folder: open_app with text "Discord" opens the app or brings it to the front and shows the screen, then click (target: the words on it, or ref: its number), type and key. Every result tells what changed, and a model that sees pictures gets the whole screen as it is then; take a screenshot only to look around before you begin.',
-  manage_mcp: '- manage_mcp sets up MCP servers yourself: list, add (just the URL from the server\'s README, or its command line; a name is optional), connect (a url adds a server that is not there yet), remove. A server that signs in with OAuth opens the user\'s browser automatically. Ask the user only for what needs a person (a key, a CAPTCHA).',
-};
+// loading tools from REA, MCP servers and extensions: public/toolload.js
+const {
+  activateTools, catalogLine, ensureMcp, laterTools, loadExtensions, loadMcpTools, loadReaTools, TOOL_GUIDE, toolItems,
+  toolsFor, waitForRea,
+} = createToolLoad({
+  api, codeHosts, EXT_TOOL_INFO, extByWs, heldTools, loadedHere, MCP_INFO, mcpByWs, mcpServersOf, REA_RISKY_SET, state,
+  TOOL_DEFS, toolCatalog, turnUsed, wsKey,
+  live: { get REA_NAMES() { return REA_NAMES; }, set REA_NAMES(v) { REA_NAMES = v; } },
+});
 const loadedGuidance = (tools) => Object.entries(TOOL_GUIDE).filter(([n]) => tools.some((t) => t.function.name === n)).map(([, g]) => g);
-// REA's tools (288 in REA 7.2.0) are one entry here, not a name each: find_tool finds the right ones.
-// Other MCP servers' tools are one entry per server too, with a few of the tools' names.
-const catalogLine = (every) => {
-  const later = every.filter((t) => !t.function.old);
-  const rea = later.filter((t) => t.function.name.startsWith('rea_')).length;
-  const mcp = new Map();
-  for (const t of later) { const i = MCP_INFO.get(t.function.name); if (t.function.name.startsWith('mcp_') && i) (mcp.get(i.server) || mcp.set(i.server, []).get(i.server)).push(t.function.name); }
-  const mcpLines = [...mcp].map(([server, list]) => {
-    const common = MCP_INFO.get(list[0])?.prefix || 'mcp';
-    return `${common || 'mcp'}_* (MCP server "${server}": ${list.length} tool${list.length === 1 ? '' : 's'}: ${list.slice(0, 6).map((n) => n.slice((common || '').length + 1)).join(', ')}${list.length > 6 ? ', …' : ''})`;
-  });
-  return [...later.filter((t) => !t.function.name.startsWith('rea_') && !(t.function.name.startsWith('mcp_') && MCP_INFO.has(t.function.name))).map((t) => `${t.function.name}${TOOL_HINTS[t.function.name] ? ` (${TOOL_HINTS[t.function.name]})` : ''}`),
-    ...mcpLines,
-    ...(rea ? [`rea_* (REA, Reverse Engineer Anything: ${rea} tools for apps, binaries, packages and web pages; find_tool finds the right ones)`] : [])].join(', ');
-};
-// Every tool this chat can use, for the list (public/toollist.js): what it is for, whether it is loaded, and where it
-// comes from. And the built-in ones it can't use now, with why.
-function toolItems(s, model, all, loaded) {
-  const servers = mcpServersOf(s);
-  return all.map((name) => { const m = MCP_INFO.get(name); const x = EXT_TOOL_INFO.get(name); return { name, description: TOOL_DEFS[name]?.description || '', hint: TOOL_HINTS[name] || '', loaded: loaded.has(name),
-    source: name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: servers.find((v) => v.name === m.server)?.plugin || '' } : x ? { kind: 'extension', name: x.extension } : undefined }; });
-}
 function toolsOff(s, model, all) {
   const here = new Set(all); const mode = customMode(s)?.name || MODES[s.mode]?.label || s.mode; const local = model.provider === 'ollama';
   const why = (n) => (WEB_TOOLS.includes(n) && !webOn() ? 'web search is off in Settings' : n === 'user_browser' ? 'your browser is not set up in Settings' : s.noFolder && NEEDS_FOLDER.has(n) ? 'it needs a project folder' : VIDEO_TOOL_SET.has(n) ? 'only while the chat has a video' : n === 'listen_to_sound' ? 'only while the chat has a sound' : n === VIEW_IMAGE_TOOL ? 'only while the chat has pictures'
@@ -4079,209 +2508,31 @@ function findTool(s, query, run) {
 }
 
 // ------------------------------------------------------------------ automatic web search (models without tools)
-// Models that can't call web_search still get fresh facts: when a message looks like it needs the web,
-// the harness searches first and hands the results to the model.
-async function autoSearch(s, model, run) {
-  if (!webOn() || s.subagent || s.automation) return;
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  if (!lastUser || s.messages.at(-1) !== lastUser) return;
-  if (await autoPictures(s, model, run, lastUser)) return;
-  // Factual questions about a named thing are searched for every model (small ones invent names instead of calling
-  // web_search). Other web-looking messages are searched here only when the model has no search tool of its own.
-  const typed = stripToneTags(userWords(lastUser)).replace(/\s+/g, ' ').trim();
-  // What to search, if anything: the same decision as the CLI's (public/turnloop.js).
-  const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search') });
-  if (!query) return;
-  const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query, content: `Searched the web for “${query.slice(0, 80)}”`, summary: '', ts: Date.now() };
-  s.messages.push(ev);
-  if (state.current?.id === s.id) appendMessageEl(s, ev);
-  try {
-    const r = await searchWeb(s, query, run.ac.signal);
-    const failed = Object.entries(r.errors || {}).map(([k, v]) => `${k}: ${v}`).join(', ');
-    ev.summary = r.results.length ? resultsText(r.results) : `No results.${failed ? ` (${failed})` : ''}`;
-    ev.ok = r.results.length > 0;
-  } catch (e) { ev.summary = `Search failed: ${e.message}`; ev.ok = false; }
-  delete ev.pending;
-  scheduleUpdate(s, ev);
-}
 const SHEET_NOTE = '[The attached picture is a sheet of the pictures found, numbered like the list. Comedy Harness made it for you alone: the user did not send it and cannot see it. Look at it and pick the ones that really match. Then answer with those pictures and a short line, without a word about the sheet, the list or how you chose.]';
-// "Show me a frog wearing a hat": a model that calls find_images by itself does; a small local one, or one without
-// tools, gets the pictures found for it first, and only has to put them in its answer (finishTurnPictures does when it
-// does not).
-async function autoPictures(s, model, run, lastUser) {
-  if ((lastUser.attachments || []).length) return false;
-  const query = pictureQuery(stripToneTags(userWords(lastUser)));
-  if (!query || (hasCap(model, 'tools') && !isLocalModel(model))) return false;
-  const ev = { id: uid(), role: 'event', kind: 'pictures', pending: true, query, content: T('Looked for pictures of “{0}”', query.slice(0, 80)), summary: '', ts: Date.now() };
-  s.messages.push(ev);
-  if (state.current?.id === s.id) appendMessageEl(s, ev);
-  try {
-    const r = await api('/api/web-images', { method: 'POST', body: JSON.stringify({ query, count: /\b(?:a|an|one|the) (?:picture|photo|image|pic)\b/i.test(userWords(lastUser)) ? 1 : 3, sessionId: s.id }), signal: run.ac.signal });
-    if (r.error) throw new Error(r.error);
-    ev.summary = r.text; ev.ok = r.images.length > 0;
-    if (ev.ok) {
-      ev.webImages = { count: r.count, images: r.images }; learnPictures(r.images);
-      if (hasCap(model, 'vision')) ev.shot = await pictureSheet(r.images); // it looks before it chooses (for this turn only)
-    }
-  } catch (e) { if (e.name === 'AbortError') throw e; ev.summary = `${e.message}`; ev.ok = false; }
-  delete ev.pending;
-  scheduleUpdate(s, ev);
-  return ev.ok;
-}
-// The end of a turn that looked for web pictures: a reply that shows none gets the best ones (small models forget),
-// and a name that no search gave is taken out. The reply keeps what it shows (m.pics), so a fork, an export or
-// another window has the sources too.
-function finishTurnPictures(s, stopped = false) {
-  const from = s.messages.map((m) => m.role).lastIndexOf('user') + 1; const turn = s.messages.slice(from);
-  for (const m of turn) if (m.webImages) { delete m.shot; delete m.shotNote; } // the sheets the model chose from
-  if (stopped) return;
-  const last = [...turn].reverse().find((m) => m.role === 'assistant' && m.content && !m.error);
-  if (!last) return;
-  const found = turn.filter((m) => m.webImages).map((m) => m.webImages);
-  const shown = turn.some((m) => m !== last && m.role === 'assistant' && pictureNames(m.content).some(pictureInfo));
-  const made = turnLog(s).some((c) => WRITE_TOOLS.includes(c.name) && c.ok !== false); // a job that made files used them as references
-  const text = found.length || /\bweb:/.test(last.content) ? finishPictures(last.content, shown || made || last.stopped ? [] : found, { known: (id) => !!pictureInfo(id) }) : last.content;
-  const pics = pictureNames(text).map(pictureInfo).filter(Boolean);
-  if (text === last.content && !pics.length) return;
-  last.content = text; if (pics.length) last.pics = pics;
-  scheduleUpdate(s, last); touch(s);
-}
 // What is shown as interface, as plain Markdown: for copying, Word, PDF and Markdown files.
 const plainReply = (m) => plainPictures(withoutUi(m?.content || '', (i) => m.ui?.[i]?.values || {}), pictureInfo);
-// Earlier chats: when the message refers to a previous conversation, the harness looks it up itself and hands the
-// matching parts to the model. Small models rarely call search_chats on their own and make up an answer instead.
-// Where correct spellings of names come from: what the user wrote, what is remembered about them, and this chat's search results.
-function nameSources(s) {
-  const found = s.messages.filter((m) => (m.role === 'tool' && m.toolName === 'web_search') || (m.role === 'event' && m.kind === 'search')).map((m) => String(m.role === 'tool' ? m.content : m.summary || '').slice(0, 3000));
-  return [...s.messages.filter((m) => m.role === 'user').map(userWords), ...memoryWords(), ...found.slice(-4)].join('\n');
-}
-// The latest chats (a question about "the previous conversation" with nothing more to match) come newest first, [1]
-// marked as the previous one, each with what the user asked and how the answer began. qwen2.5-coder:7b was handed
-// the bare list with "say you could not find it if the parts do not cover it" and said exactly that.
-// Each also gives the chat's id and, when that chat kept notes (scratchpad/context.md), their goal and state, so the
-// model can read them in full with read_chat_notes.
-// (formatRecall: public/turnloop.js, the CLI gives the same list)
-// The notes other chats kept, as a list: [id] title (date, this project): goal and state.
-const formatNotesList = (list) => list.map((r) => `- [${r.id}] “${r.title}” (${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}): ${r.excerpt}`).join('\n');
-async function readChatNotesTool(s, a, run) {
-  try {
-    if (a.chat) {
-      const r = await api(`/api/chat-notes?id=${encodeURIComponent(String(a.chat).trim())}`, { signal: run.ac.signal });
-      const files = (r.files || []).filter((f) => f !== 'context.md');
-      if (!notesHaveContent(r.text)) return { ok: true, output: `Chat “${r.title || a.chat}” kept no notes.${files.length ? ` Its scratchpad has: ${files.join(', ')}.` : ''} search_chats finds what was said in it.` };
-      return { ok: true, output: `Notes of chat “${r.title || a.chat}” (${r.workspace ? `folder ${r.workspace}, ` : ''}last changed ${new Date(r.mtime || r.updated || 0).toDateString()}; ${r.path}):\n${r.text}${files.length ? `\n\nOther files in its scratchpad: ${files.join(', ')}` : ''}\n\n(Notes can be out of date: what the user says now wins.)` };
-    }
-    const r = await api('/api/chat-notes/find', { method: 'POST', body: JSON.stringify({ query: String(a.query || ''), workspace: s.noFolder ? '' : s.workspace, exclude: s.id, max: 8 }), signal: run.ac.signal });
-    return { ok: true, output: r.results?.length ? `Chats that kept notes, best match first:\n${formatNotesList(r.results)}\n\nRead one in full with read_chat_notes and its chat id.` : 'No other chat kept notes that match.' };
-  } catch (e) { return { ok: false, output: `Error: ${/no such chat/i.test(e.message) ? `there is no chat with id ${a.chat}. Call read_chat_notes without chat to list them.` : e.message}` }; }
-}
-async function autoRecall(s, model, run) {
-  if (s.subagent || s.automation) return;
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const text = userWords(lastUser);
-  if (!lastUser || s.messages.at(-1) !== lastUser) return;
-  if (await autoPastTasks(s, model, run, text)) return;
-  if (!recallWanted(text)) { await projectNotesHint(s, text, run); return; }
-  const ev = { id: uid(), role: 'event', kind: 'recall', content: 'Looked through earlier chats', summary: '', ts: Date.now() };
-  try {
-    const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: text, exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
-    if (!r.results.length) return;
-    ev.summary = formatRecall(r.results); ev.ok = true;
-    if (r.results[0].latest) { ev.latest = true; ev.answer = recallAnswer(r.results); }
-  } catch { return; }
-  s.messages.push(ev);
-  if (state.current?.id === s.id) appendMessageEl(s, ev);
-  // "What's my previous conversation?", "can you see my earlier chats?": the list IS the answer, so Comedy Harness
-  // gives it itself, exact and instant. qwen2.5-coder:7b, handed the list, replied "I need a specific question".
-  // A question with more in it ("…and what did you say about the palette?") still goes to the model.
-  if (ev.latest && recallIsAnswer(text) && !extraOn(state.settings)) {
-    studioSay(s, `${recallYes(text)}${ev.answer}`);
-    run.final = true;
-  }
-}
-// "What did the build print?", to a model that can't call read_tasks, or one on this PC (small ones run the build again
-// instead): what ran goes with the message (lib/tasks.js tasksFor). Returns whether there was something.
-async function autoPastTasks(s, model, run, text) {
-  if ((hasCap(model, 'tools') && !isLocalModel(model)) || !pastTasksWanted(text, ranHere(s))) return false;
-  const r = await api('/api/tasks/about', { method: 'POST', body: JSON.stringify({ words: text, sessionId: s.id }), signal: run.ac.signal }).catch(() => null);
-  if (!r?.text) return false;
-  const ev = { id: uid(), role: 'event', kind: 'tasks', content: 'Looked through what ran before', summary: r.text, ok: true, ts: Date.now() };
-  s.messages.push(ev);
-  if (state.current?.id === s.id) appendMessageEl(s, ev);
-  return true;
-}
-// The first message of a chat in a project folder: when earlier chats in the same folder kept notes, the model gets
-// a short list of them (goal and state, newest first) beside the message, to read in full with read_chat_notes when
-// the message carries on that work. Pointers only, never the notes themselves, so a new topic costs a few lines.
-async function projectNotesHint(s, text, run) {
-  if (s.noFolder || !s.workspace || String(text || '').trim().length < 12) return;
-  if (s.messages.filter((m) => m.role === 'user').length !== 1) return;
-  let list = [];
-  try { list = ((await api('/api/chat-notes/find', { method: 'POST', body: JSON.stringify({ query: '', workspace: s.workspace, exclude: s.id, max: 3 }), signal: run.ac.signal })).results || []).filter((r) => r.sameProject); } catch { return; }
-  if (!list.length) return;
-  const ev = { id: uid(), role: 'event', kind: 'notes', content: 'Found notes from earlier chats in this project', summary: formatNotesList(list), ok: true, ts: Date.now() };
-  s.messages.push(ev);
-  if (state.current?.id === s.id) appendMessageEl(s, ev);
-}
 const factRedo = new Map(); // session id -> names the first draft made up, while that answer is being redone
 const answerIds = new Map(); // session id -> the answer being written (its web results are counted: public/searchlimits.js)
 // A search of the harness's own, counted for that answer like the model's.
 const searchWeb = (s, query, signal) => api('/api/search', { method: 'POST', body: JSON.stringify({ query, answer: answerIds.get(s.id), workspace: s.workspace || '', preset: effectivePerm(s).preset }), signal });
 const lookupRedo = new Map(); // session id -> the term a reply did not know, while it is answered again from a search
-// The term with words from the user's sentence first (an acronym finds what they mean); when nothing that comes back
-// mentions the term, the term alone once more (the extra words can throw Wikipedia off). At most two queries.
-async function lookupSearch(s, gap, signal) {
-  let r = await searchWeb(s, gap.query, signal);
-  let hits = resultsMention(r.results, gap.term); let query = gap.query;
-  if (!hits.length && gap.query.toLowerCase() !== gap.term.toLowerCase()) {
-    r = await searchWeb(s, gap.term, signal);
-    hits = resultsMention(r.results, gap.term); query = gap.term;
-  }
-  return { hits, query, errors: r.errors || {} };
-}
-// The search behind a reply that did not know something: shown as a search card, attached to the user's message
-// for the model's second try. Only results that mention the term count (search engines answer nearly anything).
-async function lookupGap(s, run, gap, reply) {
-  const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query: gap.query, lookup: gap.term, content: `Didn’t know “${gap.term.slice(0, 60)}”, so searched the web for “${gap.query.slice(0, 80)}”`, summary: '', ts: Date.now() };
-  // The card goes before the reply that did not know: when nothing is found, that reply stays, under its search.
-  const at = s.messages.indexOf(reply);
-  if (at >= 0) s.messages.splice(at, 0, ev); else s.messages.push(ev);
-  if (state.current?.id === s.id) {
-    appendMessageEl(s, ev);
-    const el = document.getElementById(`m-${ev.id}`); const mine = reply && document.getElementById(`m-${reply.id}`);
-    if (el && mine) mine.before(el);
-  }
-  let hits = [];
-  try {
-    const r = await lookupSearch(s, gap, run.ac.signal);
-    hits = r.hits;
-    if (r.query !== gap.query) ev.content = `Didn’t know “${gap.term.slice(0, 60)}”, so searched the web for it`;
-    ev.summary = hits.length ? hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n') : `Nothing that mentions “${gap.term}”.${Object.keys(r.errors || {}).length ? ` (${Object.entries(r.errors).map(([k, v]) => `${k}: ${v}`).join(', ')})` : ''}`;
-  } catch (e) {
-    if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
-    ev.summary = `Search failed: ${e.message}`;
-  }
-  ev.ok = hits.length > 0;
-  delete ev.pending;
-  scheduleUpdate(s, ev);
-  if (ev.ok) lookupRedo.set(s.id, gap.term);
-  return ev.ok;
-}
+// looking things up before a model answers: public/autolookup.js
+const {
+  autoRecall, autoSearch, domainAllowed, finishTurnPictures, lookupGap, lookupSearch, nameSources, readChatNotesTool,
+} = createAutoLookup({
+  api, appendMessageEl, dropMessageEl, hasCap, isLocalModel, lookupRedo, memoryWords: (...a) => memoryWords(...a),
+  ranHere, scheduleUpdate, searchWeb, state, stripToneTags, studioSay: (...a) => studioSay(...a), toolsFor, touch, uid,
+  webOn,
+  live: { get userWords() { return userWords; } },
+});
 // ------------------------------------------------------------------ links in the prompt are opened automatically
 // "https://site.org What is this?" just works: the harness opens each link first (any model, tools or not)
 // and hands the page to the model next to the question. Models with tools can then click and dig deeper.
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return String(u); } };
-function domainAllowed(eff, href) {
-  if (eff.internetAccess !== 'allowlist') return true;
-  try {
-    const host = new URL(href).hostname.toLowerCase();
-    return (eff.allowlistDomains || []).some((d) => host === d.toLowerCase() || host.endsWith(`.${d.toLowerCase()}`));
-  } catch { return false; }
-}
 // The links of a message, opened before the model answers, moved out of public/app.js: public/openlinks.js
 const { autoOpenLinks } = createOpenLinks({
   activeModel, api, appendMessageEl, domainAllowed, dropMessageEl, effectivePerm, hasCap, hostOf, linkState,
-  modelInfo, paintLinks, recordToolMeta, scheduleUpdate, silentShotVision, state, uid, webOn,
+  modelInfo, paintLinks, recordToolMeta: (...a) => recordToolMeta(...a), scheduleUpdate, silentShotVision, state, uid, webOn,
   live: { get userWords() { return userWords; } },
 });
 const clipText = (t, n) => (t.length > n ? `${t.slice(0, n)}\n… [page cut short]` : t);
@@ -4316,11 +2567,14 @@ ${w.paragraphs ? NOTE_STYLE_PLAIN : NOTE_STYLE}
 - Code you write should run as-is: complete, idiomatic, with the imports it needs and error handling where it matters.
 - Be honest about what you don't know. Never invent facts, quotes, links, APIs or sources.${w.emoji ? '' : "\n- Don't use emoji in your replies."}`;
 
-// Results of the built-in tools the harness ran for the latest message (dice, calculator, files it built...).
-function turnStudio(s) {
-  const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
-  return s.messages.slice(lastUser + 1).filter((m) => m.role === 'event' && m.kind === 'studio' && !m.pending && m.note).map((m) => m.note).join('\n\n');
-}
+// parts of what a model is told: public/promptparts.js
+const {
+  autoCraftGuide, autoGuides, downloadRule, folderLine, guideHints, hiddenRead, modeNotes, triggeredTools, turnStudio,
+} = createPromptParts({
+  api, appendMessageEl, buildRequest: (...a) => buildRequest(...a), chatHasImages: (...a) => chatHasImages(...a),
+  customMode, effectivePerm, hasCap, isNoProject, mcpServersOf, normWs, permOf, scheduleUpdate, skillsUsedIn, state,
+  toolCatalog, touch, uid, userWords: (...a) => userWords(...a), useSkill: (...a) => useSkill(...a),
+});
 function turnMadeFile(s) {
   const lastUser = s.messages.map((m) => m.role).lastIndexOf('user');
   return s.messages.slice(lastUser + 1).some((m) => m.studio?.kind === 'file');
@@ -4329,13 +2583,6 @@ function turnMadeFile(s) {
 // Never shown: the wordplay decoder ("Chat Gee Pete" = ChatGPT) and joke sense (punchlines, knock-knock turns,
 // explaining a joke) read a user message tagged /j or /hj; Big Brain reads every one. Each gets its hidden reading notes.
 const HIDDEN_NOTES_FOR = 6; // only the latest few user messages carry notes, to keep long chats light
-function hiddenRead(s, m, weak = false) {
-  const at = s.messages.indexOf(m);
-  const history = s.messages.slice(0, at < 0 ? s.messages.length : at)
-    .filter((x) => (x.role === 'user' || x.role === 'assistant') && !x.hidden && x.content)
-    .map((x) => ({ role: x.role, content: x.role === 'user' ? userWords(x) : x.content, id: x.id }));
-  return readMessage(userWords(m), { history, seed: m.id || '', weak });
-}
 // Big Brain (public/plugins/bigbrain.js): a small model, or the thinking level at Off or Low, gets the thinking aids.
 const weakFor = (s, model) => weakModel(model, s?.think || state.settings.think || 'on');
 function hiddenTurn(s) {
@@ -4384,18 +2631,6 @@ Environment: ${envLine(win)}. ${folderLine(s, proj)}${outputNote(s)}
 How to work:
 ${lines.join('\n')}`;
 }
-// Downloads: with the Download Guard on (the default, even in Turbo), Comedy Harness itself stops and asks the user
-// before an install runs, with the exact command. Telling the model to ask first as well made it stop in chat
-// ("Would you like me to install chalk?") instead of running the install the guard asks about: two asks and a stalled
-// turn. With the guard switched off in Settings, the model asks first itself.
-function downloadRule(s, lean) {
-  return `${downloadGuardRule(s, lean)}${lean ? '' : ` ${DOWNLOAD_FOLDER_RULE}`}`;
-}
-function downloadGuardRule(s, lean) {
-  const guard = effectivePerm(s).askBeforeDownload !== false;
-  if (guard) return `- ${lean ? '' : 'DOWNLOAD GUARD: '}Installing or downloading (npm install, pip install, winget, curl -o, iwr, git clone, ollama pull): when the task needs it, run the command. Comedy Harness stops and asks the user to approve it before anything downloads, so do not ask in chat first, and never try to get around it. If the user says no, stop and tell them what is missing.`;
-  return `- ${lean ? '' : 'DOWNLOAD GUARD: '}Never download files or install packages or programs (npm install, pip install, winget, curl -o, iwr, git clone, ollama pull) without asking the user first with ask_user.`;
-}
 // Where the agent works. A chat in No project has no folder at all, and the model is told so plainly (small models
 // otherwise invent one, or use the home folder).
 // The chat's scratchpad (public/scratchpad.js): a private folder for drafts, test renders and temporary scripts. A
@@ -4406,107 +2641,11 @@ const scratchOf = (s) => (s && state.info?.scratchRoot ? scratchDirOf(state.info
 const notesHere = (s, tools) => !!scratchOf(s) && !s.subagent && !['chat', 'plan'].includes(s.mode) && tools.some((t) => ['write_file', 'edit_file'].includes(t.function.name));
 // No project: where finished files go (the Comedy Harness folder's Images, Documents… folders).
 const outputNote = (s) => (isNoProject(s) && state.info?.outputDir ? ` ${outputLine(state.info.outputDir)}` : '');
-function folderLine(s, proj) {
-  if (s.noFolder) return 'No working folder: this chat is in No project, so there are no project files. Answer, search the web and use the tools that need no folder. A file the user names by its full path (' + (state.info.platform === 'win32' ? 'C:\\...' : '/home/... or ~/...') + ') can be read or written (the user is asked first). Commands and building apps need a folder: if the task needs one, tell the user to pick a folder in the folder menu instead of trying. Opening apps, files and websites (open_application) and using the computer (computer) need no folder: do those.';
-  if (isNoProject(s)) return `Working folder: ${s.workspace}, the shared Comedy Harness folder (this chat is in No project, so it is not a project). Run commands here. A finished file goes in the folder for its kind (Images, Documents, Sounds, Videos, 3D, Spritesheets), a temporary script in your scratchpad, and an app in its own folder in Projects. Never delete, move or tidy what is already in this folder.`;
-  if (s.newProject && normWs(s.newProject.path) === normWs(s.workspace)) return `Working folder: ${s.workspace} (a new folder Comedy Harness made for this project, named "${s.newProject.name}"). When the project is done, tell the user its full path.`;
-  return `Working folder: ${s.workspace}${proj ? ` (Project: ${proj.name})` : ''}.`;
-}
 // What this PC really has (server: lib/shellfix.js pcTools; formatted in public/os.js, shared with cli.js). Other programs
 // have to say it, so the page opens without waiting for it; a request to the model waits (pcKnown).
 let pcKnown = null;
 function envLine(win) {
   return formatEnvLine(win ? 'win32' : state.info.platform, state.info.pc || {});
-}
-// Teamwork, Goal, Boost and Plan mode notes (for both prompts).
-function modeNotes(s) {
-  const p = [];
-  // The project's own helper agents (lib/agents.js: .comedy/agents/*.md), by name and what they are for.
-  const helpers = !s.subagent && ['agent', 'goal', 'boost'].includes(s.mode) && state.custWs === s.workspace ? state.customizations?.agents || [] : [];
-  if (helpers.length) p.push(`Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.`);
-  if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) p.push('Teamwork is on: for a large job with independent parts, give each part to its own helper with delegate_task, several in one reply so they work at the same time. Helpers start with no context, so write complete instructions. Do small jobs yourself. When you finish a job that changed files, a reviewer helper checks them; fix anything it reports.');
-  if (s.mode === 'goal') p.push('GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked). A step that is no longer needed can be taken off or skipped with todo_write.');
-  if (s.mode === 'boost') p.push('BOOST MODE ACTIVE: Apply deep architectural reasoning, inspect all edge cases first, run comprehensive verification checks, and audit your own diff/output rigorously before concluding.');
-  const cmode = customMode(s);
-  if (cmode) p.push(`CUSTOM MODE "${cmode.name}" ACTIVE${cmode.description ? `: ${cmode.description}` : ''}.${cmode.editPaths ? ` You may only change files matching: ${cmode.editPaths.join(', ')}.` : ''}${cmode.body ? `\n${cmode.body}` : ''}`);
-  if (s.mode === 'plan') p.push('PLAN MODE: you may only investigate (read-only tools). Do not change anything. When you understand the task, call submit_plan once with a clear, numbered plan in Markdown, then stop.');
-  return p;
-}
-// Tools the user's words clearly call for (TOOL_TRIGGERS in toolrepair.js) are loaded before the model starts.
-function triggeredTools(s, model, asked, run) {
-  if (!asked || asked.length > 4000 || s.mode === 'chat') return [];
-  const all = [...toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn), ...(hasCap(model, 'tools') ? [] : REACT_MORE)];
-  const said = intentText(asked); // the same words in English, for a message in another language
-  const want = TOOL_TRIGGERS.filter(([, re]) => re.test(asked) || re.test(said)).map(([n]) => n);
-  if (buildRequest(s)) want.push('package_app');
-  // A model asked about a picture (blind model on any picture question; vision model on precision/diff/zoom/measurement): built-in vision comes loaded.
-  const hasPicRef = chatHasImages(s) || /\.(png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/i.test(asked);
-  if (hasPicRef && ((!hasCap(model, 'vision') && (VISION_WORDS.test(asked) || VISION_WORDS.test(said))) || (hasCap(model, 'vision') && (VISION_PRECISION_WORDS.test(asked) || VISION_PRECISION_WORDS.test(said))))) want.push('look_at_image');
-  if (hasPicRef && colorPickIntent(asked, said)) want.push('pick_color'); // the hidden colour picker (public/plugins/colorpick.js)
-  want.push(...mcpWanted(asked, mcpServersOf(s).map((x) => ({ ...x, toolDefs: (x.toolDefs || []).filter((d) => all.includes(d.name)) }))));
-  return want.filter((n) => all.includes(n));
-}
-// Guides the message clearly calls for: named in the prompt as a pointer, and the model loads them (find_guide).
-const GUIDE_HINTS = [
-  ['big-projects', /\b(whole|entire|this|the|my)\s+(project|codebase|code ?base|repo|repository|monorepo)\b|\b(scan|explore|understand|map|audit|review|go through|look through)\b[^.!?\n]{0,30}\b(project|codebase|repo|folder)\b/i],
-  ['honest-testing', /\b(tests?|failing|pytest|jest|vitest|mocha|unit ?tests?|test suite|spec)\b/i],
-  ['git-github', /\b(git|commit|branch|merge|rebase|pull request|github|gh pr)\b/i],
-  ['run-and-verify', /\b(server|localhost|api|endpoint|run it|start it|does it work|check (it|that it) works)\b/i],
-  ['schedule-automation', /\b(every (day|morning|evening|hour|week)|schedule|daily|weekly|recurring|automation)\b/i],
-  ['visual-artifacts', /\b(diagram|flowchart|mermaid|chart|visuali[sz]e|infographic)\b/i],
-  ['e2e-tests', /\b(e2e|end[- ]to[- ]end|ui tests?|browser tests?|click[- ]through tests?|run_e2e)\b|\.test\.md\b/i],
-  ['reverse-engineer-anything', REA_WORDS],
-];
-function guideHints(s, asked, guides, uiTurn) {
-  if (!asked || asked.length > 4000) return [];
-  const have = new Set(guides);
-  const loaded = skillsUsedIn(s); // already read in this chat: no need to point at it again
-  const out = [...(turnGuides.get(s.id) || [])]; // what the server matched for this message (autoGuides)
-  if (uiTurn) out.push('good-ui');
-  if (buildRequest(s)) out.push('update-and-installer');
-  const said = intentText(asked);
-  for (const [name, re] of GUIDE_HINTS) if (re.test(asked) || re.test(said)) out.push(name);
-  return [...new Set(out)].filter((n) => have.has(n) && !loaded.has(n)).slice(0, 3);
-}
-// Skills used without asking: every message is matched against the skills' names and descriptions. One the user
-// names ("grill me", "good-ui", "REA") is loaded right away, as a find_guide call the harness makes, so the AI reads
-// it for sure; a good match is pointed to in the prompt (guideHints) and the AI loads it when it gets there.
-const turnGuides = new Map(); // chat id -> guide names this message fits
-async function autoGuides(s, run) {
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const text = lastUser ? userWords(lastUser) : '';
-  turnGuides.delete(s.id);
-  if (!text.trim() || text.length > 4000) return;
-  let r = null;
-  try { r = await api('/api/guides/match', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, text }), signal: run.ac.signal }); } catch { return; }
-  const matches = r?.matches || [];
-  turnGuides.set(s.id, matches.filter((x) => x.explicit || x.score >= 6).map((x) => x.name));
-  const load = matches.find((x) => x.explicit && !skillsUsedIn(s).has(x.name));
-  if (load) await loadGuideNow(s, run, load.name, true);
-}
-// A picture, a video or 3D asked for: its craft guide (skills/picture-craft, video-craft, 3d-craft) comes loaded once per
-// chat, before the model starts, so even a small model draws like it has done it before. Also in light turns.
-async function autoCraftGuide(s, run) {
-  const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-  const text = lastUser ? userWords(lastUser) : '';
-  if (!text.trim() || text.length > 4000) return;
-  for (const guide of craftGuidesFor(text, intentText(text))) if (!skillsUsedIn(s).has(guide)) await loadGuideNow(s, run, guide, false);
-}
-// The harness reads a guide for the AI: a find_guide call of its own, shown in the chat like the AI's. named: the user
-// named it (its model and thinking level apply too); otherwise a guide that is not there (turned off) is skipped.
-async function loadGuideNow(s, run, name, named) {
-  const tc = { id: uid(), name: 'find_guide', args: { query: name } };
-  let r = null; let out = '';
-  try { r = await api('/api/tools/find_guide', { method: 'POST', body: JSON.stringify({ args: tc.args, workspace: s.workspace, sessionId: s.id, preset: permOf(s) }), signal: run.ac.signal }); } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
-  if (!named && !r?.meta?.skill) return;
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), auto: true };
-  s.messages.push(asst);
-  if (state.current?.id === s.id) appendMessageEl(s, asst);
-  if (r) {
-    try { if (r.meta?.skill) r = await useSkill(s, run, asst, r, named); out = String(r.output || ''); } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
-  }
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'find_guide', content: out, ok: !/^Error:/.test(out), ts: Date.now() });
-  scheduleUpdate(s, asst); touch(s);
 }
 const guideLine = (more) => `- Step-by-step guides load with find_guide when a job needs one: ${more.guides.join(', ')}.${more.hints.length ? ` This task calls for ${more.hints.map((h) => `"${h}"`).join(' and ')}: load ${more.hints.length > 1 ? 'them' : 'it'} with find_guide before you start.` : ''}`;
 function systemPrompt(s, model, tools, instr, later = []) {
@@ -4630,92 +2769,6 @@ ${craft(w)}`);
   if (!hasCap(model, 'tools') && ['agent', 'goal', 'boost'].includes(s.mode) && tools.length) p.push(reactSystem(tools));
   else if (tools.length && hasCap(model, 'tools') && ['agent', 'goal', 'boost'].includes(s.mode) && !(canThink(model) && effortFor(s) !== 'off')) p.push(lean ? REACT_RULE_LEAN : REACT_RULE);
   return p.join('\n\n');
-}
-
-// ------------------------------------------------------------------ pictures and video frames for the model
-// The hidden picture numbers plugin (public/plugins/imagetags.js) and the video frames plugin (videoframes.js).
-// Contact sheets are drawn in the page before each request (prepareVideoSheets) and kept here, not in the chat:
-// key: video, how many sheets this model gets for it, and its frame count.
-const sheetCache = new Map();
-const sheetKey = (a, allowed) => `${a.id || a.name}|${allowed}|${(a.frames || []).length}`;
-// What buildAttachmentParts needs for one message (recent: one of the latest few user messages).
-function mediaOpts(model, recent, numbers) {
-  const allowed = sheetBudget(contextLimit(model), { recent });
-  return {
-    numbers,
-    // Settings → General: pictures more than 6 messages back go as a note; view_chat_image shows one again.
-    oldPics: !recent && state.settings.oldPicsOnRequest !== false && hasCap(model, 'tools') && !state.current?.subagent,
-    videoFrames: videoFramesOn(state.settings),
-    perPicture: model?.provider !== 'ollama', // Ollama's pictures can't have text between them
-    sheetsAllowed: allowed,
-    sheets: (a) => sheetCache.get(sheetKey(a, allowed)) || null,
-  };
-}
-// Which user messages are "recent" (they get every frame that fits; older ones one sheet): the same ones buildMessages
-// gives hidden notes to.
-function recentUsers(s) {
-  const users = s.messages.filter((m) => m.role === 'user' && !m.hidden);
-  return new Set(users.slice(-HIDDEN_NOTES_FOR));
-}
-// Draw the contact sheets this model will get for the chat's videos (a few ms a sheet; kept while the app is open).
-async function prepareVideoSheets(s, model) {
-  if (!videoFramesOn(state.settings) || !hasCap(model, 'vision')) return;
-  const recent = recentUsers(s);
-  for (const m of s.messages) {
-    if (m.role !== 'user' || m.hidden) continue;
-    for (const a of m.attachments || []) {
-      if (a?.kind !== 'video' || !a.fps || !(a.frames || []).some((f) => f?.data)) continue;
-      const allowed = sheetBudget(contextLimit(model), { recent: recent.has(m) });
-      const key = sheetKey(a, allowed);
-      if (sheetCache.has(key)) { const v = sheetCache.get(key); sheetCache.delete(key); sheetCache.set(key, v); continue; }
-      try {
-        const plan = sheetPlan(a, allowed);
-        const images = [];
-        for (const page of plan.pages) images.push(await drawSheet(a, page, plan.grid));
-        sheetCache.set(key, { plan, images });
-      } catch (e) { console.warn('Could not draw the video sheets:', e); }
-      while (sheetCache.size > 24) sheetCache.delete(sheetCache.keys().next().value);
-    }
-  }
-}
-const loadPic = (src) => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('frame did not load')); img.src = src; }); // (not img.decode(): it never settles in a hidden window)
-// One sheet: the frames side by side on a dark ground, each with its tag and time on a black strip under it.
-// The video tools (runVideoTool) draw theirs with it too: a tile can bring its own tag (label) and right-hand text
-// (right), and opts can make the sheet bigger (side), set the JPEG quality, and draw over each tile (overlay).
-async function drawSheet(a, page, [cols, rows], { side = SHEET_SIDE, quality = 0.82, overlay = null } = {}) {
-  const pics = await Promise.all(page.map((f) => loadPic(`data:${f.mime || 'image/jpeg'};base64,${String(f.data).replace(/^data:[^,]*,/, '')}`)));
-  const fw = pics[0].naturalWidth || 512; const fh = pics[0].naturalHeight || 288;
-  const usedRows = Math.min(rows, Math.ceil(page.length / cols));
-  const usedCols = page.length < cols ? page.length : cols;
-  let tw = fw; let th = fh;
-  const fit = Math.min(1, (side - (cols + 1) * SHEET_GAP) / (cols * fw), (side - (rows + 1) * SHEET_GAP - rows * SHEET_LABEL) / (rows * fh));
-  tw = Math.floor(fw * fit); th = Math.floor(fh * fit);
-  const canvas = document.createElement('canvas');
-  canvas.width = usedCols * tw + (usedCols + 1) * SHEET_GAP;
-  canvas.height = usedRows * (th + SHEET_LABEL) + (usedRows + 1) * SHEET_GAP;
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#3c3c3c'; g.fillRect(0, 0, canvas.width, canvas.height);
-  g.font = 'bold 14px "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
-  g.textBaseline = 'middle';
-  const clip = (text, maxW) => { if (g.measureText(text).width <= maxW) return text; let s = text; while (s.length > 4 && g.measureText(`${s}…`).width > maxW) s = s.slice(0, -1); return `${s}…`; };
-  page.forEach((f, i) => {
-    const x = SHEET_GAP + (i % cols) * (tw + SHEET_GAP);
-    const y = SHEET_GAP + Math.floor(i / cols) * (th + SHEET_LABEL + SHEET_GAP);
-    g.drawImage(pics[i], x, y, tw, th);
-    g.fillStyle = '#000'; g.fillRect(x, y + th, tw, SHEET_LABEL);
-    g.fillStyle = '#fff';
-    const time = f.right ?? tileTime(f.t); const timeW = g.measureText(time).width;
-    g.textAlign = 'right'; g.fillText(time, x + tw - 6, y + th + SHEET_LABEL / 2);
-    g.textAlign = 'left';
-    // The tag keeps its end ("#12 frame"); a long file name gives way first.
-    const name = String(a.name || 'video.mp4');
-    const tag = f.label || tileLabel(name, f); const room = tw - timeW - 18;
-    const tail = tag.startsWith(name) ? tag.slice(name.length) : '';
-    const label = g.measureText(tag).width <= room || !tail ? tag : `${clip(name, Math.max(24, room - g.measureText(tail).width))}${tail}`;
-    g.fillText(clip(label, room), x + 6, y + th + SHEET_LABEL / 2);
-    if (overlay) { g.save(); overlay(g, i, x, y, tw, th); g.restore(); }
-  });
-  return String(canvas.toDataURL('image/jpeg', quality)).split(',')[1];
 }
 
 // ------------------------------------------------------------------ the video tools (public/plugins/videotools.js)
@@ -4865,40 +2918,6 @@ async function diffFrames(a, blob, [A, B], region, sees, run, unread) {
   const pic = await drawSheet(a, [{ t: A.t, data: fa.data, mime: 'image/png', label: A.tag, right: scrubTime(A.t) }, { t: B.t, data: fb.data, mime: 'image/png', label: B.tag, right: scrubTime(B.t) }], [2, 1], { overlay, quality: 0.88 });
   const marks = regions.length ? '; the changed areas are outlined on both and numbered as in its list of changed areas (1 is the largest)' : '';
   return { ok: true, output: `${head}\n\n${r.text}\n\n${pictureNext}`, shot: `data:image/jpeg;base64,${pic}`, shotNote: shotNoteFor('diff_frames', `${A.tag} (left) and ${B.tag} (right) side by side${where}${marks}`) };
-}
-
-// recent: one of the latest few user messages, which carry the whole built-in vision report of their pictures.
-// media: mediaOpts for this message (the chat's picture numbers and the video sheets); without it, as before.
-function attachmentText(m, model, recent = true, media = null) {
-  let text = m.content || '';
-  const nativeVision = hasCap(model, 'vision');
-  const skipParts = new Set();
-  for (const a of m.attachments || []) {
-    if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
-    if (a.kind === 'image') {
-      if (!nativeVision) text += a.sight ? visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: false }) : noVisionText(a);
-      else if (a.sightCompanion || a.sight) text += visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: true });
-    }
-    if (a.kind === 'video' && !nativeVision && a.sight) {
-      skipParts.add(a);
-      const dur = Number(a.duration);
-      const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
-      const body = recent
-        ? `[Video “${a.name}” attached; ${a.hearing ? 'its sound track is measured in the Sound Sheet that follows' : 'the sound track is not included'}. This model can’t see images or video, so Comedy Harness’s built-in vision inspected ${a.frames?.length || 'its'} still frame(s):\n${a.sight}\n]`
-        : `[Video “${a.name}” attached earlier; built-in vision summary: ${a.sightSummary || 'see the earlier report'}.]`;
-      text += `\n\n<attachment name="${a.name}" kind="video"${durAttr}>\n${body}\n</attachment>`;
-      if (a.hearing) text += `\n\n${soundSheet(a.name, a.hearing, { kind: 'video', full: recent, canListen: hasCap(model, 'tools') })}`;
-    }
-    if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
-  }
-  if (media?.numbers && !media.oldPics) { const list = imagesListNote(m.attachments, media.numbers); if (list) text += `\n\n${list}`; }
-  const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, { ...(media || {}), recent, canListen: hasCap(model, 'tools') });
-  for (const note of textNotes) text += `\n\n${note}`;
-  if (recent && m.imageDiff) text += visionDiffText(m.imageDiff, { native: nativeVision });
-  if (m.hookNote) text += `\n\n[Note from the user's hooks, for this message:\n${m.hookNote}]`; // (lib/hooks.js: UserPromptSubmit, SessionStart)
-  if (m.localNote) text += `\n\n${m.localNote}`; // files in the working folder the message names (server.js namedFiles)
-  if (m.said && m.said !== 'en') text += `\n\n[Comedy Harness wrote this request in English from a command the user typed. The user's language is ${langInfo(m.said).ai}: answer, and write any file or note, in ${langInfo(m.said).ai}.]`;
-  return text;
 }
 
 // Turns stored messages into the provider's wire format.
@@ -5052,138 +3071,30 @@ function buildMessages(s, model, sys) {
   if (personal) out[out.length - 1] = withNote(out.at(-1), personal);
   return out;
 }
-// A message with a note added at its end (text, or a list of parts).
-function withNote(msg, note) {
-  if (!msg) return msg;
-  if (Array.isArray(msg.content)) return { ...msg, content: [...msg.content, { type: 'text', text: note }] };
-  return { ...msg, content: `${msg.content || ''}\n\n${note}` };
-}
 
-// Which tool results the model sees in full: the latest few (4 for a local model, 10 for a cloud one) and any
-// short one. Older long results become breadcrumbs, and a file read before a later edit is marked stale. The chat
-// on screen keeps everything; only what is sent to the model is pruned.
-const WRITES_PATH = new Set(['write_file', 'edit_file', 'multi_edit', 'edit_document', 'delete_file', 'move_file']);
-function toolResultsShown(s, model, msgs) {
-  const local = model?.provider === 'ollama';
-  const keep = local ? 4 : 10;
-  const small = local ? 400 : 1500;
-  const calls = new Map(); // id -> { name, args, order }
-  let order = 0;
-  for (const m of msgs) for (const t of m.toolCalls || []) calls.set(t.id, { name: t.name, args: t.args || {}, order: order++ });
-  const results = msgs.filter((m) => m.role === 'tool' && calls.has(m.toolCallId));
-  const recent = new Set(results.slice(-keep).map((m) => m.toolCallId));
-  const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-  const editedAfter = (path, at) => [...calls.values()].some((c) => c.order > at && (WRITES_PATH.has(c.name) && norm(c.args.path) === norm(path) || (c.name === 'apply_patch' && String(c.args.patch || '').toLowerCase().includes(norm(path)))));
-  const shown = new Map();
-  for (const r of results) {
-    const c = calls.get(r.toolCallId);
-    const content = String(r.content ?? '');
-    if (c.name === 'read_file' && editedAfter(c.args.path, c.order)) { shown.set(r.toolCallId, crumb(c.name, c.args, content, r.ok, true)); continue; }
-    if (recent.has(r.toolCallId) || content.length <= small || r.studio) continue;
-    if (/^SYSTEM:|Comedy Harness check:/m.test(content)) continue; // the harness's own notes stay readable
-    shown.set(r.toolCallId, crumb(c.name, c.args, content, r.ok, false, hasCap(model, 'tools') ? r.ranAs : ''));
-  }
-  return shown;
-}
 // What the user wrote while this turn worked and the AI has read (deliverSteer), the context left out.
 const sentMeanwhile = (s) => s.messages.slice(s.messages.map((m) => m.role).lastIndexOf('user') + 1).filter((m) => m.role === 'event' && m.kind === 'steer' && m.steer !== 'inject').map((m) => String(m.content || ''));
-// The anchor for this turn, once it has tool results (agent work in progress).
-function turnAnchor(s, msgs) {
-  if (s.mode === 'chat') return '';
-  if (msgs.map((m) => m.role).lastIndexOf('user') < 0) return '';
-  // Steps folded by compaction (hidden) still count as done: the anchor reads the whole turn, not only what is sent.
-  const all = s.messages.filter((m) => m.role !== 'event' && !(m.role === 'assistant' && m.streaming));
-  const after = all.slice(all.map((m) => m.role).lastIndexOf('user') + 1);
-  const ids = new Map(after.filter((m) => m.role === 'tool').map((m) => [m.toolCallId, m]));
-  const calls = after.flatMap((m) => (m.toolCalls || []).filter((t) => ids.has(t.id) && !t.harness).map((t) => ({ name: t.name, args: t.args, content: ids.get(t.id).content, ok: ids.get(t.id).ok })));
-  if (!calls.length) return '';
-  const words = all.filter((m) => m.role === 'user').map((m) => userWords(m));
-  // A helper's brief can be a long checklist (the reviewer's): quoted whole after a 10-byte file, gemma4 took it for
-  // the file's content. Its first line keeps it on task; the whole brief is its first message anyway.
-  const goal = s.subagent ? (String(words[0] || '').split('\n').map((l) => l.trim()).find(Boolean) || '').slice(0, 200) : taskGoal(words);
-  const open = openSteps(s.todos || []).map((t) => t.content);
-  return anchorNote({ goal, done: doneSoFar(calls), open, plan: s.mode === 'plan', also: s.subagent ? [] : sentMeanwhile(s) });
-}
+// pictures and video frames for a model: public/modelpictures.js
+const {
+  attachmentText, drawSheet, mediaOpts, prepareVideoSheets, toolResultsShown, turnAnchor, withNote,
+} = createModelPictures({
+  contextLimit, hasCap, HIDDEN_NOTES_FOR, sentMeanwhile, state, userWords: (...a) => userWords(...a),
+});
 
-// ------------------------------------------------------------------ streaming
-async function* readLines(res) {
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) yield line; }
-  }
-  if (buf.trim()) yield buf.trim();
-}
-
-async function postStream(url, body, signal, extraHeaders = {}) {
-  const res = await fetch(url, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json', ...extraHeaders }, body: JSON.stringify(body), signal });
-  if (!res.ok) {
-    let msg = `${res.status}`;
-    try { const t = await res.text(); try { const j = JSON.parse(t); msg = j.error?.message || j.error || t; } catch { msg = t || msg; } } catch { /* ignore */ }
-    const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
-    err.status = res.status;
-    throw err;
-  }
-  return res;
-}
-
-// ---- cloud providers. Three wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses).
-// replay: the id of a reply the server kept (an adopted turn): read again instead of asked for.
-async function streamCloud(s, m, model, messages, tools, signal, replay = '', opts = {}) {
-  // A model server that is up without its model in memory (Strata, LM Studio) loads it now, which can take minutes: the
-  // chat says so until the first words come, as for Ollama.
-  const cold = !replay && isLocalModel(model) && model.loaded === false;
-  if (cold) { m.loadingModel = model.label || model.name; if (!m.detached) { updateMessageEl(s, m); renderLiveHint(s); } }
-  const wire = PROVIDER_MAP[model.provider]?.wire || 'openai';
-  try {
-    if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay, opts);
-    else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay, opts);
-    else await streamOpenAI(s, m, model, messages, tools, signal, replay, opts);
-  } finally { delete m.loadingModel; }
-  if (cold) loadModels(true, { fast: true }).catch(() => {}); // the model menu says it is loaded now
-  noteUsage(s, m, model);
-}
-// A reply's tokens added to its chat (a helper's count for the chat that sent it) and to the running turn. Titles
-// and summaries (complete(), no chat id) are not counted.
-function noteUsage(s, m, model) {
-  if (!m.usage || !s?.id) return;
-  const chat = s.subagent ? chatOf(s.id) || s : s;
-  chat.usage = addUsage(chat.usage, m.usage);
-  chat.usageByModel = addModelUsage(chat.usageByModel, model, m.usage);
-  const run = state.running.get(chat.id);
-  if (run) run.usage = addUsage(run.usage, m.usage);
-  hooks.emit('usage', { chat, usage: m.usage, total: chat.usage, model: { provider: model.provider, name: model.name } });
-}
-// A tool call the provider sent without an id gets one from its reply and its place in it: the same every time the
-// reply is read, so a turn picked up from the server (which reads it again) finds the run it already started.
-const callIdFor = (m, n) => `${m.id}.c${n}`;
-const cloudPost = (model, path, payload, signal, extra = {}) => postStream('/api/llm/cloud', { provider: model.provider, path, payload }, signal, { ...(state.current?.id ? telemetryHeaders(state.current) : {}), ...extra });
-// A turn's model request whose reply the server keeps (public/ui/turnhost.js): its chat, message and stream id.
-function durableFor(s, m) {
-  const run = s?.id && !s.subagent && !m?.detached ? state.running.get(s.id) : null;
-  if (!run?.durable) return {};
-  const d = durableHeaders(s.id, m);
-  if (!d.id) return {};
-  run.streamId = d.id;
-  return { ...telemetryHeaders(s), ...d.headers };
-}
-
+// ---- cloud providers. Three wire formats cover every provider in providers.js (OpenAI, Anthropic, Responses). Which one a
+// model needs is chosen in streamCloud (public/replystream.js).
 // The tools as they go on the wire: schemas compacted for the model (public/schema.js: tiny for local models, lean
 // for cloud ones). Everything else (call repair, find_tool, the prompt's catalog) keeps the full definitions.
 const wireTools = (tools, model) => compactTools(fitTools(tools, model, hasCap(model, 'vision')), schemaProfile(model, state.settings.schemaProfile));
-async function* sseData(res) {
-  for await (const line of readLines(res)) {
-    if (!line.startsWith('data:')) continue;
-    const data = line.slice(5).trim();
-    if (data === '[DONE]') return;
-    try { yield JSON.parse(data); } catch { /* keep-alive or partial line */ }
-  }
-}
+// reading a reply as it comes in: public/replystream.js
+const {
+  callIdFor, cloudPost, complete, durableFor, noteUsage, postStream, readLines, rescueTextToolCalls, sseData,
+  streamCloud, streamReact,
+} = createReplyStream({
+  api, chatOf, effortFor, hasCap, hooks, isLocalModel, loadModels, OLLAMA_KEEP, ollamaCap, ollamaCtx, ollamaLoaded,
+  physicalModelFor, physicalModels, renderLiveHint, scheduleUpdate, state, streamOllama, streamOpenAI,
+  telemetryHeaders: (...a) => telemetryHeaders(...a), updateMessageEl, wireTools, withEffort,
+});
 
 // OpenAI Chat Completions: DeepSeek, OpenAI, Gemini, Groq, OpenRouter, Mistral, xAI and most others.
 async function streamOpenAI(s, m, model, messages, tools, signal, replay = '', opts = {}) {
@@ -5229,83 +3140,6 @@ async function streamOpenAI(s, m, model, messages, tools, signal, replay = '', o
   const tps = meter?.tps(m.usage?.completion);
   if (tps && m.usage) m.usage.tps = tps;
   m.toolCalls = calls.filter((c) => c?.name).map((c) => ({ id: c.id, name: c.name, args: parseArgs(c.argsText) }));
-}
-
-// Anthropic Messages API: Anthropic and MiniMax. Converts the Chat Completions history built above (public/wire.js,
-// shared with the CLI). Effort Low/Medium/High turns thinking on with a budget; its thinking blocks are kept on the
-// reply (thinkingBlocks) and sent back with it, which the API needs when that reply called tools.
-async function streamAnthropic(s, m, model, messages, tools, signal, replay = '', opts = {}) {
-  let rawText = ''; const put = (t) => { if (opts.reactView) { rawText += t; opts.reactView(rawText); } else m.content += t; }; // ReAct: show the thought/final, not the raw JSON
-  const { system, messages: msgs } = toAnthropic(messages);
-  const payload = { model: model.name, max_tokens: model.maxOut || 16384, stream: true, messages: msgs };
-  if (system) payload.system = system;
-  if (tools.length) payload.tools = wireTools(tools, model).map((t) => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters }));
-  stabilizePayload('anthropic', payload);
-  const post = async (p) => {
-    fitThinking(p);
-    try { return await cloudPost(model, '/v1/messages', p, signal, durableFor(s, m)); }
-    catch (e) {
-      if (!/max_tokens/i.test(e.message) || p.max_tokens <= 4096 || p.thinking) throw e;
-      p.max_tokens = model.maxOut = 4096; // older models allow fewer output tokens
-      return cloudPost(model, '/v1/messages', p, signal, durableFor(s, m));
-    }
-  };
-  const res = replay ? await replayStream(replay, signal) : await withEffort(model, payload, effortParams('anthropic', model, effortFor(s)), post);
-  const blocks = []; let raw = {};
-  for await (const j of sseData(res)) {
-    if (j.type === 'error') throw new Error(j.error?.message || 'API error');
-    if (j.type === 'message_start') raw = { ...(j.message?.usage || {}) };
-    else if (j.type === 'content_block_start') { const b = j.content_block || {}; blocks[j.index] = { type: b.type, id: b.id, name: b.name, json: '', thinking: '', signature: '', data: b.data }; if (b.type === 'text' && b.text) put(b.text); }
-    else if (j.type === 'content_block_delta') {
-      const d = j.delta || {};
-      if (d.type === 'text_delta') put(d.text || '');
-      else if (d.type === 'thinking_delta') { m.reasoning += d.thinking || ''; if (blocks[j.index]) blocks[j.index].thinking += d.thinking || ''; }
-      else if (d.type === 'signature_delta' && blocks[j.index]) blocks[j.index].signature += d.signature || '';
-      else if (d.type === 'input_json_delta' && blocks[j.index]) blocks[j.index].json += d.partial_json || '';
-    } else if (j.type === 'message_delta') {
-      if (j.delta?.stop_reason) m.stopReason = j.delta.stop_reason;
-      if (j.usage) raw = { ...raw, ...j.usage };
-    }
-    m.usage = usageFrom('anthropic', raw);
-    scheduleUpdate(s, m);
-  }
-  m.toolCalls = blocks.filter((b) => b?.type === 'tool_use').map((b, i) => ({ id: b.id || callIdFor(m, i), name: b.name, args: parseArgs(b.json) }));
-  const thought = blocks.filter((b) => b?.type === 'thinking' && b.signature).map((b) => ({ type: 'thinking', thinking: b.thinking, signature: b.signature }))
-    .concat(blocks.filter((b) => b?.type === 'redacted_thinking' && b.data).map((b) => ({ type: 'redacted_thinking', data: b.data })));
-  if (thought.length) m.thinkingBlocks = thought;
-}
-
-// OpenAI Responses API: Meta (Llama API).
-async function streamResponses(s, m, model, messages, tools, signal, replay = '', opts = {}) {
-  let raw = ''; const put = (t) => { if (opts.reactView) { raw += t; opts.reactView(raw); } else m.content += t; }; // ReAct: show the thought/final, not the raw JSON
-  const { instructions, input } = toResponses(messages);
-  const payload = { model: model.name, input, stream: true };
-  if (instructions) payload.instructions = instructions;
-  if (tools.length) payload.tools = wireTools(tools, model).map((t) => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
-  stabilizePayload('responses', payload);
-  const post = (p) => cloudPost(model, '/responses', p, signal, durableFor(s, m));
-  const res = replay ? await replayStream(replay, signal) : await withEffort(model, payload, effortParams('responses', model, effortFor(s)), post);
-  const calls = new Map();
-  for await (const j of sseData(res)) {
-    switch (j.type) {
-      case 'response.output_text.delta': put(j.delta || ''); break;
-      case 'response.reasoning_summary_text.delta': case 'response.reasoning_text.delta': m.reasoning += j.delta || ''; break;
-      case 'response.output_item.added': case 'response.output_item.done':
-        if (j.item?.type === 'function_call') { const c = calls.get(j.item.id) || { args: '' }; calls.set(j.item.id, { id: j.item.call_id || j.item.id, name: j.item.name || c.name, args: j.item.arguments || c.args }); }
-        break;
-      case 'response.function_call_arguments.delta': { const c = calls.get(j.item_id); if (c) c.args += j.delta || ''; break; }
-      case 'response.completed': case 'response.incomplete': {
-        const u = j.response?.usage; if (u) m.usage = usageFrom('responses', u);
-        if (j.type === 'response.incomplete' && j.response?.incomplete_details?.reason === 'max_output_tokens') m.stopReason = 'length';
-        else if (j.response?.status === 'incomplete') m.stopReason = 'length';
-        break;
-      }
-      case 'response.failed': case 'error': throw new Error(j.response?.error?.message || j.error?.message || j.message || 'API error');
-      default: break;
-    }
-    scheduleUpdate(s, m);
-  }
-  m.toolCalls = [...calls.values()].filter((c) => c.name).map((c, i) => ({ id: c.id || callIdFor(m, i), name: c.name, args: parseArgs(c.args) }));
 }
 
 const lastUserMsg = (s) => [...(s?.messages || [])].reverse().find((x) => x.role === 'user');
@@ -5368,61 +3202,6 @@ async function streamOllama(s, m, model, messages, tools, signal, replay = '', o
   // Some local models print a tool call as JSON text instead of using the tool API. Rescue it.
   if (!m.toolCalls.length && tools.length) rescueTextToolCalls(m, tools);
   if (!m.detached && !m.toolCalls.length && m.content.trim() && lps.length >= 5) m.confidence = scoreAnswer(s, m.content, lps);
-}
-
-// Tool calls written as text ({"name": ..., "arguments": ...}, or a bare "find_guide good-ui") become real calls
-// (rescueTextCalls in toolrepair.js, shared with the CLI). Other harnesses' names count too.
-function rescueTextToolCalls(m, tools) {
-  let k = m.toolCalls.length;
-  const r = rescueTextCalls(m.content, tools.map((t) => t.function), (tools.later || []).map((t) => t.function), () => callIdFor(m, k++));
-  if (!r) return;
-  m.toolCalls.push(...r.calls);
-  m.content = r.text;
-}
-
-// ReAct (public/react.js): a model without the tools capability writes one JSON decision per reply. The stream shows
-// only its thought or final words (reactStreamView), never the raw JSON; when the reply ends the decision becomes a
-// normal reply (reasoning = thought, toolCalls, or content = final), so approvals, guards, cards and checks all work
-// unchanged. One repair request for an unreadable reply, then the text is taken as the answer.
-async function streamReact(s, reply, model, messages, tools, signal, replay = '') {
-  const names = tools.map((t) => t.function.name);
-  let raw = '';
-  // The thought goes where a thinking model's goes, the answer where an answer goes, so nothing jumps when it ends.
-  const view = (text) => { raw = text; const v = reactStreamView(text); reply.reasoning = v.thought || ''; reply.content = v.final || ''; scheduleUpdate(s, reply); };
-  const stream = model.provider === 'ollama' ? streamOllama : streamCloud;
-  const opts = { reactView: view };
-  // Cut off on the way: half a decision is no start for the rest of one, so the next try begins again.
-  try { await stream(s, reply, model, messages, [], signal, replay, opts); } catch (e) { reply.reasoning = ''; reply.content = ''; throw e; }
-  let d = parseReact(raw, names);
-  if (d.problem) {
-    const first = raw; raw = '';
-    await stream(s, reply, model, [...messages, { role: 'assistant', content: first }, { role: 'user', content: REACT_REPAIR_NOTE }], [], signal, '', opts);
-    d = parseReact(raw, names);
-  }
-  reply.reasoning = d.thought || '';
-  if (d.problem && !d.calls?.length) { reply.content = raw.trim(); reply.toolCalls = []; return; } // unreadable twice: the text is the answer
-  if (d.final != null) { reply.content = d.final; reply.toolCalls = []; return; }
-  reply.content = '';
-  reply.toolCalls = d.calls.map((c, i) => ({ id: callIdFor(reply, i), name: c.name, args: c.args || {} }));
-}
-
-async function complete(model, messages, opts = {}) {
-  // Non-streaming helper for titles, summaries and the JSON behind Office files.
-  if (isVirtualModel(model)) model = physicalModelFor(state.current) || physicalModels()[0];
-  if (!model) throw new Error('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.');
-  if (model.provider === 'ollama') {
-    // The window this model already runs with in the current chat, so a title or a summary never reloads it.
-    const payload = { model: model.name, messages, stream: false, keep_alive: OLLAMA_KEEP, options: { num_ctx: opts.numCtx || Math.min(ollamaCap(model), Math.max(ollamaCtx(null, model, messages, []), state.current?.ollamaCtx || 0)) } };
-    ollamaLoaded.set(model.name, payload.options.num_ctx);
-    if (hasCap(model, 'thinking')) payload.think = false;
-    if (opts.json) payload.format = 'json';
-    const r = await api('/api/llm/ollama', { method: 'POST', body: JSON.stringify({ path: '/api/chat', method: 'POST', payload }), signal: opts.signal });
-    return r.message?.content || '';
-  }
-  // Cloud: reuse the streaming code with a throwaway message.
-  const m = { content: '', reasoning: '', toolCalls: [], detached: true };
-  await streamCloud({ id: '' }, m, model, messages, [], opts.signal);
-  return m.content;
 }
 
 // ------------------------------------------------------------------ the agent loop
@@ -5795,46 +3574,15 @@ async function runTurn(s, opts = {}) {
   } else if (!run.ac.signal.aborted && !s.subagent) setTimeout(() => wakeParent(s), 0); // answers of its chats that came while it ran (Step 6)
 }
 // ---- turns picked up from the server runtime (roadmap Step 19, public/ui/turnhost.js)
-// A turn another window left running on the server (it reloaded, crashed or closed, and the server kept the reply and
-// the commands going) is adopted here: the chat is loaded, the reply is read again from the server, the tool calls
-// still running are joined (same run ids), and the rest of the turn runs in this window. Every 8 seconds and at start.
-async function adoptTurns() {
-  if (adoptTurns.busy) return;
-  adoptTurns.busy = true;
-  try {
-    for (const t of await runtimeAdoptable()) {
-      if (isRunning(t.sessionId) || !state.sessions.some((x) => x.id === t.sessionId)) continue;
-      const got = await runtimeAdopt(t.sessionId);
-      if (got?.ok) await resumeTurn(t.sessionId, got).catch((e) => { console.warn('Comedy Harness: could not pick the turn up again', e); runtimeEnd(t.sessionId, 'error'); });
-    }
-  } finally { adoptTurns.busy = false; }
-}
-async function resumeTurn(id, got) {
-  let s = state.loaded.get(id);
-  if (!s) {
-    const fetched = await api(`/api/sessions/${encodeURIComponent(id)}`);
-    s = state.loaded.get(id) || prepareChat(fetched); // (opened meanwhile: the same chat object, so the view shows this turn)
-    state.loaded.set(id, s);
-  }
-  const stream = got.stream && got.stream.sessionId === id && got.stream.kind === 'model' ? got.stream : null;
-  let msg = got.turn?.messageId ? s.messages.find((m) => m.id === got.turn.messageId && m.role === 'assistant') : null;
-  if (stream && (!msg || msg.id !== stream.messageId)) msg = s.messages.find((m) => m.id === stream.messageId && m.role === 'assistant') || null;
-  // The reply's message was not saved yet (the window went away within a second or two): made again from the stream.
-  if (stream && !msg && stream.messageId) { msg = { id: stream.messageId, role: 'assistant', content: '', reasoning: '', toolCalls: [], model: got.turn?.model || s.model, ts: stream.startedAt || Date.now(), streaming: true }; s.messages.push(msg); }
-  const steer = (await inboxTake(id)).map((x) => x.payload).filter((x) => x && typeof x.text === 'string');
-  if (state.current?.id === id) renderMessages();
-  renderSidebar();
-  await runTurn(s, { resume: { message: stream ? msg : null, streamId: stream?.id || '', turn: got.turn, steer } });
-}
-// Another window took this turn over: this one stops driving it, saves nothing more (that window saves it), and
-// shows the chat again from disk.
-function letGo(s) {
-  clearTimeout(saveTimers.get(s.id)); saveTimers.delete(s.id); pendingSave.delete(s.id);
-  state.running.delete(s.id);
-  state.loaded.delete(s.id);
-  if (state.current?.id === s.id) openSession(s.id).catch(() => {});
-  updateComposer(); renderSidebar();
-}
+// making, loading and opening a chat, and turns another window left running: public/openchat.js
+const {
+  adoptTurns, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
+} = createOpenChat({
+  $, activeModel, api, chatProject, clearGhost: (...a) => clearGhost(...a), closeSidebarMobile, follow, isNoProjectWs,
+  isRunning, modelInfo, newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat,
+  projectForWs, pushNavHistory, queueChanged: (...a) => queueChanged(...a), renderAll, renderAuxPane, renderMessages,
+  renderSidebar, restoreDraft, runTurn, saveTimers, settleStale, stashDraft, state, toast, touch, uid, updateComposer,
+});
 
 // Waking the parent (roadmap Step 6, public/forks.js wakeDecision): every chat this one started has finished, it is
 // idle, and nothing of the user's waits: it goes on once by itself with their last answers (the answers are used up,
@@ -5878,116 +3626,20 @@ function appendMessageEl(s, m) {
   toBottom(box, m.role === 'user'); // your own message always brings you back down
 }
 
-function insideWorkspace(s, p) {
-  if (!p || typeof p !== 'string' || p.startsWith('~') || /(^|[\\/])\.\.([\\/]|$)/.test(p)) return false;
-  if (!/^([a-zA-Z]:[\\/]|[\\/])/.test(p)) return true; // relative paths resolve inside the working folder
-  if (!s.workspace) return false; // No project: every full path is outside (and a relative one is refused by the server)
-  const norm = (x) => `${String(x).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()}/`;
-  return norm(p).startsWith(norm(s.workspace));
-}
-// The paths in a REA call that are outside the working folder (and outside folders the user added to the chat).
-const REA_PATH_KEY = /(^|_)(path|paths|directory|dir|file|folder|input|output|snapshot|bundle|database|archive|apk|binary)$/i;
-function reaOutside(s, args, key = '') {
-  if (typeof args === 'string') return REA_PATH_KEY.test(key) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(args) && !insideWorkspace(s, args) && !inAddedFolder(s, args);
-  if (Array.isArray(args)) return args.some((x) => reaOutside(s, x, key));
-  if (args && typeof args === 'object') return Object.entries(args).some(([k, v]) => reaOutside(s, v, k));
-  return false;
-}
 // What "Allow for this chat" remembers: the tool itself, or (for an OK given because of the External files policy)
 // the tool reaching outside the working folder, which is what needsApproval checks for.
 function grantKey(s, tc) { return approvalKey({ name: tc.name, args: tc.args || {} }, approvalContext(s, tc)); }
 // The chat's side of the shared approval rules (public/approval.js): the same rules the server checks.
 // The chat's "always allow" grants, and the tools a guide in use this turn lets run without asking (allowed-tools).
 const grantsOf = (s) => [...(s.allowedTools || []), ...(state.running.get((s.subagent ? chatOf(s.id) || s : s).id)?.skillAllow || [])];
-// A guide that was just loaded (find_guide's meta.skill, lib/skills.js): its tool lists hold for the rest of the turn;
-// when the user named it (explicit), its model and thinking level too; "context: fork" runs it in a helper.
-async function useSkill(s, run, asst, res, explicit) {
-  const k = res.meta?.skill;
-  if (!k || !run) return res;
-  if (k.allowedTools?.length) run.skillAllow = new Set([...(run.skillAllow || []), ...k.allowedTools]);
-  if (k.disallowedTools?.length) run.skipTools = new Set([...(run.skipTools || []), ...k.disallowedTools.filter((n) => !['find_guide', 'find_tool', 'use_skill'].includes(n))]);
-  if (explicit && k.model) { const m = modelFromRef(k.model); if (m) run.skillModel = m; }
-  if (explicit && k.effort && !run.thinkSet) { run.thinkSet = true; run.thinkBefore = s.think; s.think = k.effort; }
-  if (k.fork && !s.subagent) {
-    const last = [...s.messages].reverse().find((m) => m.role === 'user');
-    const tc = { id: uid(), name: 'delegate_task', args: { task: `${last ? userWords(last) : ''}\n\nWork through this with the guide below, then report what you did and what you found.\n\n${res.output}`, ...(k.agent ? { agent: k.agent } : {}) } };
-    const r = await runSubagent(s, tc, run, asst);
-    return { ...res, output: `The guide ${k.name} ran in a helper of its own (context: fork). The helper's report:\n${r.output}` };
-  }
-  return res;
-}
-function approvalContext(s, tc) {
-  const eff = effectivePerm(s);
-  return {
-    preset: eff.preset, externalFiles: eff.externalFiles, internetAccess: eff.internetAccess, allowlistDomains: eff.allowlistDomains, allowlistCommands: eff.allowlistCommands,
-    askBeforeDownload: eff.askBeforeDownload, rule: permRule(s, tc), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode,
-    download: isDownloadToolCall(tc), inside: (p) => insideWorkspace(s, p), inAdded: (p) => inAddedFolder(s, p), isMcp: (n) => MCP_INFO.has(n), reaRisky: (n) => REA_RISKY_SET.has(n), reaOutside: (a) => reaOutside(s, a),
-    siteOf: (a) => browserSite((s.subagent ? chatOf(s.id) || s : s).id, a),
-    webRisk: tc.mustAsk ? 'ask' : '', // a click that always needs a yes (public/safety.js browserActRisk)
-    // The user's own latest message asking for an undo is already a yes for undo_changes (public/approval.js).
-    wantsUndo: turnFor(s).wantsUndo,
-  };
-}
-// The permission rule for this call (public/permrules.js): Settings' rules and the project's.
-// The rules the page can't see in Settings (server.js rulesFor): the managed policy's and the project's local ones
-// (.comedy/settings.local.json), asked for at most every 30 seconds per folder.
-const extraPerms = new Map();
-function extraPermsFor(ws) {
-  const k = wsKey(ws);
-  const hit = extraPerms.get(k);
-  if (!hit || Date.now() - hit.at > 30000) {
-    extraPerms.set(k, { at: Date.now(), v: hit?.v || null });
-    api(`/api/permissions/extra?workspace=${encodeURIComponent(ws || '')}`).then((v) => extraPerms.set(k, { at: Date.now(), v })).catch(() => {});
-  }
-  return extraPerms.get(k)?.v || null;
-}
-function permRule(s, tc) {
-  const extra = extraPermsFor(s?.workspace);
-  const rules = extra?.policy?.allowManagedRulesOnly ? [...(extra.policy.rules || [])]
-    : [...(extra?.policy?.rules || []), ...(state.settings.permissions?.rules || []), ...(projectForWs(s?.workspace)?.permissions?.rules || []), ...(extra?.local?.rules || [])];
-  return rules.length ? matchRule(rules, tc.name, tc.args || {}, s?.workspace || '') : null;
-}
-// Sandbox: a file outside the working folder (and outside folders added to the chat, for reading) is refused by the
-// server, so nobody is asked about it first.
-function sandboxOutside(s, tc) {
-  if (permOf(s) !== 'sandbox') return false;
-  const f = callFiles(tc.name, tc.args); // (public/filetools.js)
-  if (f && tc.name !== 'ask_secret') return f.write.some((p) => !insideWorkspace(s, p)) || f.read.some((p) => !insideWorkspace(s, p) && !inAddedFolder(s, p));
-  const p = tc.args?.path || tc.args?.folder;
-  if (!p || insideWorkspace(s, p)) return false;
-  return !(['list_dir', 'read_file', 'search_files', 'find_files'].includes(tc.name) && inAddedFolder(s, p));
-}
-function needsApproval(s, tc) {
-  if (CLIENT_TOOLS.has(tc.name) && !RUNS_HERE.has(tc.name)) return false;
-  if (sandboxOutside(s, tc) && !isDownloadToolCall(tc)) return false; // the server refuses it, so nobody is asked
-  return sharedNeeds({ name: tc.name, args: tc.args || {} }, approvalContext(s, tc));
-}
 // A one-time approval for exactly this call (lib/approvals.js): the server runs it only with this.
 async function approveCall(s, tc, args, decision, by = 'user') {
   try { return (await api('/api/approvals', { method: 'POST', body: JSON.stringify({ sessionId: (s.subagent ? chatOf(s.id) || s : s).id, tool: tc.name, args, decision, by }) })).id || ''; } catch { return ''; }
-}
-// The Auto preset's safety check (public/classify.js), with the chat's model.
-async function autoCheck(s, tc, run) {
-  const model = modelInfo(s.model) || activeModel();
-  const last = [...s.messages].reverse().find((m) => m.role === 'user');
-  return classifyCall({ name: tc.name, args: tc.args || {} }, { request: last ? userWords(last) : '', workspace: s.workspace, mode: s.mode },
-    (messages) => complete(model, messages, { json: true, signal: run?.ac.signal }));
-}
-// A call that could not be repaired answers with its error; an exact repeat of the call that just failed answers
-// with that failure instead of failing again (OpenCode's doom-loop guard). Retrying after changing something, like
-// running the tests again after a fix, is a different call and runs.
-// The same call that just worked, made again: a reminder the second time, and a read-only call is not run a third
-// time (DeepSeek Harness's repeat-tool reminder).
-async function runToolCall(s, tc, run, asst) {
-  turnUsed.get(s)?.add(tc.name);
-  return runGuarded(run, tc, () => executeTool(s, tc, run, asst));
 }
 // Calls that may run at the same time as their neighbours: they only read, and none needs the user's OK (two
 // approval cards at once would be confusing). Up to 6 at a time; results go back in the order they were asked for.
 const PARALLEL_SAFE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', FIND_IMAGES_TOOL, 'find_guide', 'use_skill', 'search_chats', 'read_chat', 'read_chat_notes', 'batch_tools', 'read_tasks']);
 const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.args?._raw === undefined && !needsApproval(s, tc);
-// Loop interception for every agent, main and helpers (guardedRun in public/turnloop.js, the CLI's too).
-const runGuarded = (holder, tc, exec) => guardedRun(holder, tc, exec, { readOnly: READ_TOOLS.has(tc.name) && tc.name !== 'find_tool' });
 // A model step's waits and fallbacks, for the one turn loop's hosts (the chat's turn and its helpers'): the wait for
 // the network to come back (public/netretry.js), a pause that Stop ends, the next fallback model not tried yet this
 // turn (Settings' fallback list), and what the user is told while it waits.
@@ -5997,25 +3649,6 @@ const nextFallback = (tried) => String(state.settings.fallbackModels || '').spli
 function stepNotice(model, kind, i) {
   if (kind === 'net') toast(T(i.said ? 'The connection dropped mid-reply: going on from where it stopped in {0}s.' : 'The connection dropped: trying again in {0}s.', Math.round(i.ms / 1000)));
   else if (kind === 'busy') toast(T('{0} is busy or rate-limited: trying again in {1}s.', model.name, Math.round(i.ms / 1000)));
-}
-// What the user's own words allow this turn, and which files this chat made (lib/guard.js on the server).
-// A helper's task is written by the agent, so it counts the chat's real last message, not the task text.
-// The chat and its turn (the last message you sent) on every model call: the server's spans for it carry them.
-function telemetryHeaders(s) {
-  const turn = s.subagent ? '' : turnFor(s).id || '';
-  return { 'x-comedy-session': s.id, ...(turn ? { 'x-comedy-turn': turn } : {}) };
-}
-function turnFor(s) {
-  const real = s.subagent ? chatOf(s.id) || s : s;
-  const lastUser = [...(real.messages || [])].reverse().find((m) => m.role === 'user');
-  const created = [...new Set([...(real.fileChanges || []), ...(s.fileChanges || [])].filter((f) => f.status === 'added').map((f) => f.path || f.relPath))];
-  // chat + id: the server keeps a copy of each file before the AI changes it, by chat and message (rewind).
-  // (What you answered to its questions and what you sent while it worked count as your words too: "Commit anyway".)
-  const from = lastUser ? real.messages.indexOf(lastUser) + 1 : 0;
-  const answers = real.messages.slice(from).filter((m) => m.role === 'tool' && m.toolName === 'ask_user' && m.ok !== false).map((m) => String(m.content || '').slice(0, 500));
-  const typed = lastUser ? userWords(lastUser) : '';
-  const before = real.messages.slice(0, Math.max(0, from - 1)).filter((m) => m.role === 'user').map(userWords).reverse(); // ("work on main" stays true in this chat: public/mainbranch.js)
-  return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n'), before), asked: typed.slice(0, 300), created, answer: answerIds.get(real.id), ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
 }
 let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
@@ -6054,155 +3687,22 @@ async function executeTool(s, tc, run, asst) {
     hooks.emit('tool:end', { chat: s, call: tc, ok: r?.ok !== false, ms: Date.now() - t0 });
   }
 }
-// A GitHub step without GitHub CLI, or without being signed in to it: the user is asked, once a turn, on the card of that
-// step. Yes installs it (its own copy, with the download bar) and signs in with a code at github.com; then the step runs
-// again and the job goes on. Before, only the model was told, and whether the user heard about it depended on the model.
-async function askGitHubCli(s, tc, run, asst, r) {
-  run.ghAsked = true;
-  const ask = async (view) => { tc.ghAsk = view; const a = await waitFor(s, tc, run, asst); delete tc.ghAsk; scheduleUpdate(s, asst); return a; };
-  const no = (why) => ({ ...r, output: `${r.output}\n\n[Comedy Harness asked the user about this: ${why} Don't ask again in this turn. Do what works without GitHub, and say what is left to do.]` });
-  if (!r.ghSetup?.installed) {
-    if (await ask({ step: 'install' }) !== 'yes') return no('they don’t want to install GitHub CLI now.');
-    tc.ghAsk = { step: 'installing' }; scheduleUpdate(s, asst); downloadsBar?.poke();
-    const got = await api('/api/github/cli/install', { method: 'POST', body: '{}', signal: run.ac.signal }).catch((e) => ({ ok: false, error: e.message }));
-    delete tc.ghAsk; scheduleUpdate(s, asst);
-    if (!got.ok) { toast(T('Couldn’t install GitHub CLI: {0}', got.error || ''), true); return no(`they said yes, but installing it failed (${got.error}).`); }
-  }
-  let login = await api('/api/github/cli/login', { method: 'POST', body: '{}' }).catch((e) => ({ status: 'failed', error: e.message }));
-  if (login.status === 'waiting') {
-    // Entering the code at github.com is enough: the card closes by itself once gh is signed in.
-    const timer = setInterval(async () => { const now = await api('/api/github/cli/login').catch(() => null); if (now && now.status !== 'waiting') { login = now; run.pending.get(tc.id)?.('signed-in'); } }, 2000);
-    const a = await ask({ step: 'login', code: login.code, url: login.url }); clearInterval(timer);
-    if (a !== 'signed-in') { api('/api/github/cli/login', { method: 'DELETE' }).catch(() => {}); return no('GitHub CLI is installed, but they don’t want to sign in now.'); }
-  }
-  if (login.status !== 'done') { toast(T('Couldn’t sign in to GitHub: {0}', login.error || ''), true); return no(`GitHub CLI is installed, but signing in didn’t work (${login.error || 'stopped'}).`); }
-  toast(T('Signed in via gh CLI'));
-  tc.again = (tc.again || 0) + 1; // (a run of its own on the server: the first one is over)
-  return executeToolInner(s, tc, run, asst);
-}
-// Its card (public/style.css .ask-card): what is needed, and the two answers.
-function ghAskCard(tc) {
-  const g = tc.ghAsk; const btn = (v, label, main = false) => `<button type="button" class="btn small${main ? ' primary' : ''}" data-answer="${v}">${esc(label)}</button>`;
-  const q = (text) => `<div class="ask-q">${ic('help', 'inl')}<span>${esc(text)}</span></div>`;
-  if (g.step === 'installing') return `<div class="ask-card" data-tc="${esc(tc.id)}"><div class="status-line"><span class="spin"></span><b class="shimmer">${esc(T('Installing GitHub CLI…'))}</b></div></div>`;
-  if (g.step === 'install') return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('This step needs GitHub CLI, and it isn’t installed on this PC. Install it now?'))}<p class="help">${esc(T('It is downloaded from its own GitHub page, checked, and kept in Comedy Harness’s folder. Then you sign in to GitHub and the job goes on.'))}</p><div class="opts">${btn('yes', T('Install GitHub CLI'), true)}${btn('no', T('Not Now'))}</div></div>`;
-  return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('Sign in to GitHub with this code, and the job goes on by itself:'))}<div class="gh-code"><code class="notranslate">${esc(g.code)}</code><button type="button" class="btn small" data-gh-copy="${esc(g.code)}">${esc(T('Copy'))}</button></div><div class="opts"><a class="btn small primary" href="${esc(g.url)}" target="_blank" rel="noopener">${esc(T('Open GitHub'))}</a>${btn('no', T('Not Now'))}</div></div>`;
-}
 document.addEventListener('click', async (e) => { const b = e.target.closest?.('[data-gh-copy]'); if (b) { if (await copyPlain(b.dataset.ghCopy)) toast(T('Copied')); else toast(T('Couldn’t copy'), true); } });
-// A tool call to the server. With onChunk, the server streams what the tool prints while it runs (NDJSON: chunk
-// lines, then the result), so a long command shows its output live. Aborting the request stops the command.
-// onNested: the tool calls a run_code script makes, as each starts and ends.
-async function toolPost(name, body, signal, onChunk, onNested) {
-  if (!onChunk && !onNested) return api(`/api/tools/${name}`, { method: 'POST', body: JSON.stringify(body), signal });
-  const res = await fetch(`/api/tools/${name}`, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ ...body, stream: true }), signal });
-  if (!res.ok) {
-    let msg = `${res.status} ${res.statusText}`;
-    try { const j = await res.json(); msg = j.error?.message || j.error || j.output || msg; } catch { /* ignore */ }
-    throw new Error(msg);
-  }
-  if (!(res.headers.get('content-type') || '').includes('ndjson')) return res.json(); // answered before running (a download to confirm, a denied command)
-  let result = null;
-  for await (const line of readLines(res)) {
-    let j; try { j = JSON.parse(line); } catch { continue; }
-    if (j.type === 'chunk') onChunk?.(String(j.text || ''));
-    else if (j.type === 'nested' && j.call) onNested?.(j.call);
-    else if (j.type === 'result') { const { type: _t, ...rest } = j; result = rest; }
-  }
-  return result || { ok: false, output: 'Error: the tool stopped without an answer.' };
-}
-function recordToolMeta(s, meta) {
-  if (!meta) return;
-  if (Array.isArray(meta.fileChanges) && meta.fileChanges.length) {
-    s.fileChanges ||= [];
-    for (const fc of meta.fileChanges) {
-      const key = fc.relPath || fc.path;
-      const idx = s.fileChanges.findIndex((x) => (x.relPath || x.path) === key);
-      // A file this chat created stays "added" when it is edited later: it is still this chat's own file (lib/guard.js).
-      if (idx >= 0) s.fileChanges[idx] = s.fileChanges[idx].status === 'added' && fc.status === 'modified' ? { ...fc, status: 'added' } : fc; else s.fileChanges.push(fc);
-    }
-  }
-  if (meta.artifact) {
-    s.artifacts ||= [];
-    const same = meta.artifact.slug ? s.artifacts.findIndex((a) => a.slug === meta.artifact.slug && a.path === meta.artifact.path) : -1;
-    if (same >= 0) s.artifacts[same] = meta.artifact; else s.artifacts.push(meta.artifact); // a new version of the same artifact
-    artVer.delete(artKey(meta.artifact));
-    if (state.current?.id === s.id && meta.artifact.placement !== 'inline') { state.auxTab = 'artifacts'; $('#side-panel').classList.remove('hidden'); }
-  }
-  // A page the AI opened shows in the Browser tab, which opens by itself (like Artifacts). With a browser engine the
-  // tab is live (browserpane.js follows its tabs); otherwise its screenshot follows when it is ready (Edge headless).
-  if (meta.browserState) {
-    if (state.current?.id === s.id) { state.auxTab = 'browser'; $('#side-panel').classList.remove('hidden'); }
-    if (browserEngineOn()) loadBrowserState(s.id);
-    else { state.browserState = meta.browserState; if (meta.browserState.loading) waitForShot(s); }
-  }
-  if (Array.isArray(meta.tasks)) state.tasks = [...(state.tasks || []).filter((t) => t.sessionId !== s.id), ...meta.tasks]; // this chat's background tasks: statuses stay fresh (sleep_timer's everyday-set check reads them)
-  if (meta.task) {
-    const idx = (state.tasks || []).findIndex((t) => t.id === meta.task.id);
-    if (idx >= 0) state.tasks[idx] = meta.task; else state.tasks.unshift(meta.task);
-  }
-  if (meta.branch?.name) { // the AI's first change in a folder on its main branch made a new one (lib/gitflow.js)
-    const chat = s.subagent ? chatOf(s.id) || s : s;
-    if (meta.branch.created && state.current?.id === chat.id) toast(T('New branch {0}: {1} stays as it was. Click the branch in the message box to rename it.', meta.branch.name, meta.branch.from || 'main'));
-    branchChanged(chat).catch(() => {});
-  }
-  if (meta.addDir) {
-    s.addedFolders = [...new Set([...(s.addedFolders || []), meta.addDir])];
-    touch(s);
-    if (state.current?.id === s.id) renderHeader?.();
-  }
-  if (meta.prWatch !== undefined) syncWatchState(s.id, meta.prWatch || null); // also starts or stops the poller
-  if (meta.environmentsChanged) {
-    api('/api/settings').then((cfg) => { state.settings = cfg; renderHeader?.(); }).catch(() => {});
-  }
-  if (meta.previewServer && state.current?.id === s.id) {
-    state.previewServers ||= [];
-    const pi = state.previewServers.findIndex((x) => x.serverId === meta.previewServer.serverId);
-    if (pi >= 0) state.previewServers[pi] = meta.previewServer; else state.previewServers.unshift(meta.previewServer);
-  }
-  // push_notification: the server already shows it on the desktop; here it is a toast (with the chat's name when
-  // it came from another chat).
-  if (meta.notification && !s.subagent) {
-    const n = meta.notification;
-    const text = [n.title, n.body].filter(Boolean).join(': ');
-    if (text) toast(state.current?.id === s.id ? text : `${shownTitle(s.title)} · ${text}`);
-  }
-  if (state.current?.id === s.id) renderAuxPane();
-}
 // Session-scoped recurring loops (cron_create / /loop): stay alive while this chat exists.
 const chatLoops = new Map(); // loopId -> { id, chatId, interval, ms, prompt, runs, maxRuns, timer, createdAt }
-function startSessionLoop(chatId, intervalStr, prompt, maxRuns = 20) {
-  const ms = parseLoopInterval(intervalStr);
-  if (!ms) throw new Error(`“${intervalStr}” isn’t an interval. Write one like 30s, 5m, 15m or 1h.`);
-  const id = `loop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const max = Math.min(Math.max(Number(maxRuns) || 20, 1), 200);
-  const entry = { id, chatId, interval: String(intervalStr || '5m'), ms, prompt: String(prompt), runs: 0, maxRuns: max, createdAt: Date.now(), timer: null };
-  entry.timer = setInterval(async () => {
-    const known = state.loaded.get(chatId) || state.sessions?.find?.((x) => x.id === chatId);
-    if (!known) { stopSessionLoop(id); return; }
-    if (entry.runs >= entry.maxRuns) { stopSessionLoop(id); return; }
-    if (isRunning(chatId)) return; // skip this tick: a turn is already running
-    const s = await ensureLoaded(chatId);
-    if (!s) { stopSessionLoop(id); return; }
-    entry.runs++;
-    sendPromptTo(s, `[Loop ${id} · run ${entry.runs}/${entry.maxRuns}] ${entry.prompt}`);
-  }, ms);
-  chatLoops.set(id, entry);
-  return entry;
-}
-function stopSessionLoop(id, chatId = '') {
-  if (id === 'all') {
-    let n = 0;
-    for (const [k, v] of [...chatLoops.entries()]) {
-      if (!chatId || v.chatId === chatId) { clearInterval(v.timer); chatLoops.delete(k); n++; }
-    }
-    return n;
-  }
-  const e = chatLoops.get(id);
-  if (!e) return 0;
-  clearInterval(e.timer);
-  chatLoops.delete(id);
-  return 1;
-}
+// sending a tool call to the server: public/toolcalls.js
+const {
+  askGitHubCli, ghAskCard, recordToolMeta, startSessionLoop, stopSessionLoop, telemetryHeaders, toolPost, turnFor,
+  useSkill,
+} = createToolCalls({
+  $, answerIds, api, artKey: (...a) => artKey(...a), branchChanged: (...a) => branchChanged(...a), chatLoops, chatOf,
+  ensureLoaded, esc, executeTool, executeToolInner, ic, isRunning, modelFromRef: (...a) => modelFromRef(...a),
+  READ_TOOLS, readLines, renderAuxPane, renderHeader, runSubagent, scheduleUpdate, sendPromptTo, sentMeanwhile,
+  shownTitle, state, syncWatchState, toast, touch, turnUsed, uid, waitFor: (...a) => waitFor(...a), waitForShot,
+  live: {
+    get artVer() { return artVer; }, get downloadsBar() { return downloadsBar; }, get userWords() { return userWords; },
+  },
+});
 function listSessionLoops(chatId = '') {
   return [...chatLoops.values()].filter((v) => !chatId || v.chatId === chatId).map(({ timer: _t, ...rest }) => rest);
 }
@@ -6221,46 +3721,12 @@ async function askAboutCall(s, tc, run, asst) {
 // Tools this page runs itself that change something that stays (memories, automations, the chat's worktree). They follow
 // the same rules as the tools the server runs.
 const RUNS_HERE = new Set(['remember', 'memory_write', 'memory_forget', 'project_memory', 'schedule_task', 'schedule_wakeup', 'manage_automations', 'enter_worktree', 'exit_worktree']);
-// May this call run? { refused } is the answer for the model; approval is the OK the server wants to see.
-async function gateCall(s, tc, run, asst) {
-  const a = tc.args || {}; const here = RUNS_HERE.has(tc.name);
-  const no = (output) => ({ refused: { ok: false, denied: true, output } });
-  // A permission rule that denies this call (Settings → Permissions → Rules): it never runs, and nobody is asked.
-  const rule = permRule(s, tc);
-  if (rule?.decision === 'deny') return no(`Error: Blocked by the permission rule ${rule.rule} (Settings → Permissions → Rules), so it never runs, even when approved. Tell the user, or try another way.`);
-  let approval = '';
-  // Acting on a page asks once per site: which site is the tab's page now (browserpane.js asks the engine).
-  if (isWebAct(tc.name, a) && browserEngineOn()) await loadBrowserState((s.subagent ? chatOf(s.id) || s : s).id);
-  // Browser actions judged by what they do (public/safety.js), from the element's label in the page's latest reading:
-  // a password, a card number, trading or a robot check on a real site never happen; sending, deleting for good,
-  // accepting terms, buying, a new account or a form always wait for the user's yes, in every permission.
-  if (isBrowserAct(tc.name, a)) {
-    const owner = s.subagent ? chatOf(s.id) || s : s;
-    const reads = [...(owner !== s ? owner.messages : []), ...s.messages].filter((x) => x.role === 'tool' && BROWSER_TOOLS.has(x.toolName)).slice(-8).map((x) => x.content);
-    let host = '';
-    try { host = tc.name === 'web_interact' ? String(browserSite(owner.id, a) || '') : ''; } catch { /* no page yet */ }
-    const risk = browserActRisk(tc.name, a, refLabel(reads, a), host);
-    if (risk.level === 'never') return no(NEVER_TEXT(risk));
-    if (risk.level === 'ask') { tc.mustAsk = risk.kind; tc.mustAskLabel = String(risk.label || '').slice(0, 80); }
-  }
-  if (needsApproval(s, tc)) {
-    let decision = approvalDecision({ name: tc.name, args: a }, approvalContext(s, tc));
-    if (decision === 'deny') return no(`Error: ${DONTASK_DENIED}`);
-    if (decision === 'check') { // Auto: the safety check first
-      const v = await autoCheck(s, tc, run);
-      tc.check = v;
-      if (v.decision === 'deny') return no(`Error: ${v.reason} Do it another way, or tell the user.`);
-      if (v.decision === 'allow') approval = here ? '' : await approveCall(s, tc, a, 'auto', 'auto');
-      else decision = 'ask';
-    }
-    if (decision === 'ask') {
-      const yes = await askAboutCall(s, tc, run, asst);
-      if (!yes) return no('The user denied this action. Ask what they would prefer, or try a different approach.');
-      approval = yes.approval;
-    }
-  }
-  return { approval };
-}
+// whether a tool may run: public/toolpermit.js
+const { approvalContext, extraPermsFor, gateCall, needsApproval, permRule } = createToolPermit({
+  activeModel, api, approveCall, askAboutCall, chatOf, CLIENT_TOOLS, complete, effectivePerm, grantsOf,
+  inAddedFolder: (...a) => inAddedFolder(...a), isDownloadToolCall, MCP_INFO, modelInfo, permOf, projectForWs,
+  REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords: (...a) => userWords(...a), wsKey,
+});
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
   if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...TOOL_DEFS[tc.name] })}` };
@@ -6455,7 +3921,7 @@ async function executeToolInner(s, tc, run, asst) {
   try {
     const turn = turnFor(s);
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
-    // was approved here (server.js toolLimits).
+    // was approved here (lib/accessrules.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
     const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), sight: sightOf(physicalModelFor(s), hasCap(physicalModelFor(s), 'vision'), isLocalModel(physicalModelFor(s))), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
@@ -6539,65 +4005,15 @@ async function chessAsk(model, messages, { signal, reply = { content: '' } } = {
   }
   return reply.content;
 }
-// Puts a model of this PC in memory first when it isn't there yet (15 to 60 seconds for a big one).
-async function chessReady(model, messages, { signal } = {}) {
-  if (model?.provider === 'ollama') {
-    await preloading.get(model.name); await refreshOllamaLoaded();
-    const num_ctx = chessCtx(model, messages); if ((ollamaLoaded.get(model.name) || 0) >= num_ctx) return;
-    await api('/api/llm/ollama', { method: 'POST', body: JSON.stringify({ path: '/api/chat', method: 'POST', payload: { model: model.name, messages: [], keep_alive: OLLAMA_KEEP, options: { num_ctx } } }), signal });
-    ollamaLoaded.set(model.name, num_ctx);
-  } else if (model?.local && model.loaded === false) { await chessAsk(model, [{ role: 'user', content: 'Answer with: ok' }], { signal }); model.loaded = true; }
-}
 function chessName(s, g) { if (g?.against) return g.against; const m = chessModel(s, g); // (against: a game opened from a file)
   return m?.label || m?.name || g?.opponent?.name || 'AI'; }
-const { chessPick } = CG;
-// A new board at the end of the chat, waiting for the user's time and colour (and Play).
-function postChessBoard(s, pick = {}, mercy = false) {
-  const g = CG.newGame(pick);
-  if (mercy) g.mercy = true;
-  const m = { id: uid(), role: 'event', kind: 'chess', content: 'Chess game', chess: g, ts: Date.now() };
-  s.messages.push(m);
-  s.chessOffered = true; // (a board is here: no offer needed any more)
-  if (state.current?.id === s.id) appendMessageEl(s, m);
-  touch(s, true);
-  return m;
-}
 const showChessBoard = (m) => document.getElementById(`m-${m.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-// start_chess: the model puts a board in the chat, and its turn ends there. The game is played on the board, where the
-// model is asked for each of its moves; nothing it writes in the chat moves a piece.
-function startChessTool(s, tc) {
-  if (s.mode === 'plan' || s.subagent) return { ok: false, output: 'Error: start_chess is not available here.' };
-  const live = chessLive(s);
-  if (live?.chess.phase === 'play') return { ok: false, output: 'A chess game is already going on in this chat (the board above), so no new board was started. It goes on until it ends by the rules or the user presses End match. Tell the user that in one short line.' };
-  if (live) { showChessBoard(live); return { ok: true, stop: true, output: 'A chess board is already waiting in the chat: the user picks the time and their colour on it and presses Play.' }; }
-  const lu = lastUserMsg(s); const w = lu ? userWords(lu) : ''; const en = intentText(w);
-  postChessBoard(s, chessPick(`${w} ${en}`, tc.args || {}), CG.mercyWords(w, en) === 'mercy');
-  return { ok: true, stop: true, output: 'The chess board is in the chat now. The user picks the time and their colour on it and presses Play; then you are asked for each of your moves there. Never write moves in the chat.' };
-}
-// "/chess" (optional: colour, minutes, 3+2, no timer). One game at a time: a game going on is shown.
-function chessSlash(s, arg) {
-  const live = chessLive(s);
-  if (live?.chess.phase === 'play') { toast(T('A game is already going on in this chat. Finish it or press End Match first.')); showChessBoard(live); return; }
-  if (live) { const p = chessPick(arg, {}, true); Object.assign(live.chess.pick, p); chessRefresh(live.id); touch(s); showChessBoard(live); return; }
-  postChessBoard(s, chessPick(arg, {}, true));
-}
-// Chess words in the user's message, before the model (what the harness does itself):
-//  - during a game, "go easy on me" / "play for real now" sets how hard the model plays (and the board says so);
-//  - a clear ask to play (or "yes" to the offer) for a model that can't start a board itself: the board, no model;
-//  - the first time the chat talks about chess, the model offers a game once (CG.CHESS_OFFER_RULE, afterHarnessTurn).
-const CHESS_YES = /^\s*(yes|yeah|yep|yup|sure|ok(ay)?|alright|let'?s (go|do it|play)|go|do it|please|ya|iya|yuk|ayo|boleh|oke|gas|mau|sí|si|claro|vamos|sim|bora|oui|carrément|ja|klar|gerne|да|давай|はい|うん|いいよ|네|응|좋아|好的|好|可以|行)(?=$|[\s,.!?！。、~])/i;
-function autoChess(s, model, run, text, said) {
-  const live = chessLive(s);
-  if (live) {
-    const w = CG.mercyWords(text, said);
-    if (w && !!live.chess.mercy !== (w === 'mercy')) { live.chess.mercy = w === 'mercy'; chessRefresh(live.id); touch(s); }
-    return false; // the model answers: its prompt says what is on the board (CG.chatNote)
-  }
-  const asks = CG.playAsk(text, said) || (chessOfferedLast(s) && text.length < 40 && CHESS_YES.test(text));
-  if (asks && (!hasCap(model, 'tools') || weakFor(s, model))) { postChessBoard(s, chessPick(`${text} ${said}`), CG.mercyWords(text, said) === 'mercy'); run.final = true; return true; }
-  if (!asks && CG.chessTalk(text, said) && !s.chessOffered && !s.messages.some((m) => m.kind === 'chess' || m.chessOffer)) { s.chessOffered = true; run.chessOffer = true; }
-  return false;
-}
+// chess in a chat: public/chesschat.js
+const { autoChess, chessReady, chessSlash, postChessBoard, startChessTool } = createChessChat({
+  api, appendMessageEl, chessAsk, chessCtx, chessLive, chessOfferedLast, hasCap, lastUserMsg, OLLAMA_KEEP, ollamaLoaded,
+  preloading, refreshOllamaLoaded, showChessBoard, state, toast, touch, uid, userWords: (...a) => userWords(...a),
+  weakFor,
+});
 
 // Studio quick answers, local-model Office file builder, and studio card click handlers (public/studioflow.js)
 const { autoStudioQuick, autoStudioOffice, studioClick } = createStudioFlow({
@@ -6658,29 +4074,6 @@ async function runHooksFor(s, event, payload = {}) {
     return r;
   } catch { return null; }
 }
-// A Windows notification while the window is in the background or not focused: a reply that finished, or the AI
-// waiting for your OK or your answer. Clicking it brings the chat back. Only in the desktop app (the browser version
-// would have to ask for permission first); Settings → General turns it off.
-// A notification of the system, while Comedy Harness isn't the window you are in: the desktop app's own (with an Open
-// button), or the browser's once you allowed it. A click opens the chat.
-const plainNote = (t) => String(t || '').replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
-function showNotification({ title, body = '', chat = '', tag = '' }) {
-  if (state.settings.notify === false || (document.hasFocus() && !document.hidden)) return;
-  if (window.comedyDesktop?.notify) { window.comedyDesktop.notify({ title, body: plainNote(body), chat }); return; }
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  try {
-    const n = new Notification(title, { body: plainNote(body), tag: `ch-${tag || chat}`, icon: '/icon.png' });
-    n.onclick = () => { window.focus(); if (chat && state.current?.id !== chat) refreshSessions().catch(() => {}).then(() => openSession(chat)); n.close(); };
-  } catch { /* not supported here */ }
-}
-// The browser asks the user once whether Comedy Harness may notify: when an automation is saved, or from Settings.
-// Resolves to 'granted' | 'denied' | 'default', or '' where there is nothing to ask (the desktop app).
-async function askNotifications({ again = false } = {}) {
-  if (window.comedyDesktop?.notify || typeof Notification === 'undefined') return '';
-  if (Notification.permission !== 'default') return Notification.permission;
-  try { if (!again && localStorage.getItem('ch.notifyAsked') === '1') return 'default'; localStorage.setItem('ch.notifyAsked', '1'); } catch { /* storage blocked */ }
-  try { return await Notification.requestPermission(); } catch { return 'default'; }
-}
 function notify(kind, s, text) {
   if (s && !s.subagent) runHooksFor(s, 'Notification', { kind, message: String(text || '').slice(0, 1000) }); // your Notification hooks (not waited for)
   if (state.settings.notify === false) return;
@@ -6690,27 +4083,6 @@ function notify(kind, s, text) {
 }
 
 // ---- the desktop app's extras on the page (electron/desktop.js, preload.cjs)
-function setupDesktopPage() {
-  const desk = window.comedyDesktop;
-  if (!desk?.onQuick) return;
-  // Quick Entry: a new chat with the text, sent.
-  desk.onQuick((text) => { newChat(); const input = $('#input'); input.value = String(text || ''); autosize(); updateComposer(); send(); });
-  // comedy:// links: a chat to open, or a new chat with a prompt in the box (a link never sends anything itself).
-  desk.onLink((l) => {
-    if (l?.kind === 'settings') { openSettings(); return; } // (the Mac's menu)
-    if (l?.kind === 'chat' && l.chat) { openSession(l.chat).catch(() => toast(T('That chat isn’t here.'), true)); return; }
-    const proj = l?.folder ? (state.projects || []).find((p) => String(p.path).toLowerCase() === String(l.folder).toLowerCase()) : null;
-    newChat(proj ? { workspace: proj.path } : {});
-    if (l?.prompt) { const input = $('#input'); input.value = l.prompt; autosize(); updateComposer(); input.focus(); toast(T('The link put a message in the box: send it if you want.')); }
-  });
-  // The taskbar badge: how many chats wait for you (an approval or a question).
-  let lastBadge = -1;
-  setInterval(() => {
-    const n = [...state.running.values()].filter((r) => r.pending?.size).length;
-    if (n !== lastBadge) { lastBadge = n; desk.setBadge(n); }
-  }, 1500);
-  // (The live page in the Browser tab follows the pane by itself: browserpane.js.)
-}
 const PAGE_FIND_SKIP = '#find-bar, #boot, svg, script, style, noscript, template, textarea, input, select, option, [hidden], .hidden';
 // finding text in the chat or on a page: public/chatfind.js
 const { openFind, refreshChatFind, scrollFindMatch } = createChatFind({ $, esc, follow, ic, PAGE_FIND_SKIP, state });
@@ -6718,43 +4090,11 @@ window.comedyFind = openFind;
 
 // ---- terminals (lib/terms.js on the server, public/term.js here)
 const terminalsOpen = new Map(); // id -> { el, term, title, kind, exited, ac }
-// opts (the project panel's scripts): cwd, the folder; command, typed into the new shell; title, the tab's name.
-async function openTerminal(s, { cwd = '', command = '', title = '' } = {}) {
-  const st = await api('/api/terms').catch(() => ({}));
-  state.termStatus = st.status || {};
-  const r = await api('/api/terms', { method: 'POST', body: JSON.stringify({ workspace: cwd || s?.workspace || '', cols: 100, rows: 30 }) }).catch((e) => ({ error: e.message }));
-  if (r.error) { toast(r.error, true); return; }
-  const el = document.createElement('div');
-  const send = (data) => api('/api/terms/input', { method: 'POST', body: JSON.stringify({ id: r.id, data }) }).catch(() => {});
-  let resizeTimer = 0;
-  const term = new Term(el, { onInput: send, onResize: (cols, rows) => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => api('/api/terms/resize', { method: 'POST', body: JSON.stringify({ id: r.id, cols, rows }) }).catch(() => {}), 150); } });
-  const tm = { el, term, title: title ? `${title} · ${r.cwd.split(/[\\/]/).pop() || r.cwd}` : `${r.shell} · ${r.cwd.split(/[\\/]/).pop() || r.cwd}`, kind: r.kind, exited: false, ac: new AbortController() };
-  terminalsOpen.set(r.id, tm);
-  $('#main').classList.add('has-term');
-  // The output, as long as the terminal lives.
-  (async () => {
-    try {
-      const res = await fetch(`/api/terms/stream?id=${encodeURIComponent(r.id)}`, { headers: { 'x-comedy': '1' }, signal: tm.ac.signal });
-      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
-      for (;;) {
-        const { value, done } = await reader.read(); if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, i); buf = buf.slice(i + 1);
-          let m; try { m = JSON.parse(line); } catch { continue; }
-          if (m.type === 'data') term.write(m.data);
-          else if (m.type === 'exit') { tm.exited = true; term.write(`\r\n\x1b[90m[${T('The shell ended.')}]\x1b[0m\r\n`); if (state.auxTab === 'tasks') renderAuxPane(); }
-        }
-      }
-    } catch { /* closed */ }
-  })();
-  state.auxTab = 'tasks'; state.termsView = 'terminals';
-  $('#side-panel')?.classList.remove('hidden');
-  await renderAuxPane();
-  setTimeout(() => term.focus(), 80); // after the message box is done with the command
-  if (command) setTimeout(() => send(`${command.replace(/\r?\n/g, '\r')}\r`), 600); // once the shell is ready for it
-}
+// notifications, the desktop app's extras and terminals: public/desktoppage.js
+const { askNotifications, openTerminal, setupDesktopPage, showNotification } = createDesktopPage({
+  $, api, autosize, newChat, openSession, openSettings, refreshSessions, renderAuxPane, send, state, terminalsOpen,
+  toast, updateComposer,
+});
 function closeTerminal(id) { const tm = terminalsOpen.get(id); if (!tm) return; tm.ac.abort(); tm.term.dispose(); tm.el.remove(); terminalsOpen.delete(id); $('#main').classList.toggle('has-term', terminalsOpen.size > 0); }
 
 // ---- artifacts
@@ -6762,68 +4102,17 @@ const artVer = new Map(); // file path -> { list: [{ version, content }], i } wh
 const artKey = (a) => a?.path || a?.slug || '';
 // The version shown (an earlier one while you look back), never written into the chat.
 const shownContent = (a) => { const v = artVer.get(artKey(a)); return v ? v.list[v.i].content : a.content; };
-// Text a button puts in the message box goes under what is already there, with the cursor behind it.
-function addToBox(text) {
-  const input = $('#input'); const had = input.value.trimEnd();
-  input.value = had ? `${had}\n\n${text}` : text;
-  autosize(); updateComposer(); keepDraft(); input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
-}
-const artViewBody = (a) => ({ content: String(shownContent(a) || ''), kind: a.type === 'html' ? 'html' : a.type, title: a.title, runtime: a.type === 'html' });
-// A page as a PDF: the desktop app prints it to a file you choose; a browser opens it to print.
-async function saveAsPdf(title, viewBody) {
-  const r = await api('/api/artifact-view', { method: 'POST', body: JSON.stringify(viewBody) }).catch((e) => ({ error: e.message }));
-  if (!r.url) { toast(r.error || T('Couldn’t make the page'), true); return; }
-  if (window.comedyDesktop?.printPdf) {
-    try {
-      const out = await window.comedyDesktop.printPdf(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document');
-      if (out) toast(T('Saved {0}', out));
-    } catch { toast(T('It couldn’t be saved'), true); }
-  }
-  else { window.open(r.url, '_blank', 'noopener'); toast(T('Print it from the new tab (Ctrl+P) and choose “Save as PDF”.')); }
-}
-// window.comedy in HTML artifacts (lib/artifactkit.js): their data, asking the AI (you agree once per artifact),
-// a comment for the AI. Only frames of the Artifacts pane are answered.
-const artAskOk = new Set();
-window.addEventListener('message', async (ev) => {
-  const m = ev.data;
-  if (!m || m.comedyArtifact !== 1) return;
-  const f = [...document.querySelectorAll('iframe[data-art-html], iframe[data-art-inline]')].find((x) => x.contentWindow === ev.source);
-  const s = state.current;
-  const a = !f || !s ? null : f.dataset.artInline ? { ...inlineArtMsg(f.dataset.artInline)?.inlineArt } : [...(s.artifacts || [])].reverse()[+f.dataset.artHtml];
-  if (!a || a.type !== 'html') return;
-  const reply = (value, error) => ev.source.postMessage({ comedyArtifactReply: 1, id: m.id, value, error }, '*');
-  try {
-    const p = m.params || {};
-    if (m.type === 'store.get' || m.type === 'store.all') { const r = await api(`/api/artifacts/data?workspace=${encodeURIComponent(s.workspace || '')}&slug=${encodeURIComponent(a.slug || '')}`); return reply(m.type === 'store.all' ? r.data : r.data?.[p.key]); }
-    if (m.type === 'store.set') { await api('/api/artifacts/data', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, slug: a.slug, key: p.key, value: p.value }) }); return reply(true); }
-    if (m.type === 'ask') {
-      if (!artAskOk.has(a.slug) && !(await confirmDialog(T('Let “{0}” ask the AI?', a.title), T('The page wants to send this to the AI: {0}', String(p.prompt).slice(0, 300)), T('Allow')))) return reply(null, 'The user said no.');
-      artAskOk.add(a.slug);
-      const r = await api('/api/artifacts/ask', { method: 'POST', body: JSON.stringify({ prompt: p.prompt, title: a.title }) });
-      return r.error ? reply(null, r.error) : reply(r.text);
-    }
-    if (m.type === 'comment') { addToBox(`${T('About the artifact “{0}”:', a.title)} ${String(p.text).slice(0, 4000)}`); toast(T('The page put a message in the box: send it if you agree.')); return reply(true); }
-    reply(null, 'unknown');
-  } catch (e) { reply(null, e.message); }
+// pages, pictures and MCP apps inside a chat: public/inlineapps.js
+const {
+  addToBox, inlineArtHtml, loadInlineArts, loadMcpApps, loadMdImages, presentedFilesHtml,
+} = createInlineApps({
+  $, addedFolders: (...a) => addedFolders(...a), api, approvalContext, approveCall, autosize,
+  baseName: (...a) => baseName(...a), confirmDialog: (...a) => confirmDialog(...a), esc, fmtBytes, ic, keepDraft,
+  MCP_INFO, md, needsApproval, permOf, permRule, state, toast, toolPost, turnFor, uid, updateComposer,
 });
-// Pictures in answers: a project's file is loaded at once; a picture on the web after a click.
-function loadMdImages() {
-  document.querySelectorAll('.md-img-wait:not([data-on])').forEach((el) => {
-    el.dataset.on = '1';
-    const src = el.dataset.img; const alt = el.dataset.alt || '';
-    const show = async () => {
-      const r = await api('/api/media/image', { method: 'POST', body: JSON.stringify({ workspace: state.current?.workspace || '', src }) }).catch((e) => ({ error: e.message }));
-      if (r.dataUrl) { const img = document.createElement('img'); img.className = 'md-img'; img.alt = alt; img.src = r.dataUrl; el.replaceWith(img); }
-      else el.textContent = `${alt || src}${inBrackets(r.error ? trUi(r.error) : T('not shown'))}`;
-    };
-    if (/^https?:\/\//i.test(src)) {
-      let host = src; try { host = new URL(src).host; } catch { /* as written */ }
-      el.innerHTML = `${esc(alt || T('Picture'))} <button class="aux-mini">${esc(T('Show Picture from {0}', host))}</button>`;
-      el.querySelector('button').onclick = show;
-    } else show();
-  });
-}
+const artViewBody = (a) => ({ content: String(shownContent(a) || ''), kind: a.type === 'html' ? 'html' : a.type, title: a.title, runtime: a.type === 'html' });
+// chats out to a file and back, and replies as PDF: public/chatexport.js
+const { diagramSvgsForExport, fileToBase64, importFiles, saveAsPdf } = createChatExport({ api, applyTheme, loadModels, refreshSessions, state, toast });
 let mdImgFrame = 0;
 new MutationObserver(() => { if (!mdImgFrame) mdImgFrame = requestAnimationFrame(() => { mdImgFrame = 0; loadMdImages(); }); }).observe(document.body, { childList: true, subtree: true });
 // Save a reply as Word, PDF or Markdown (DocumentFunnel).
@@ -6974,33 +4263,18 @@ async function openBtw(s, question) {
 const { trustGate } = createTrustGate({
   api, closeModal, esc, isNoProject, loadMcpTools, openModal, state, toast, wsKey,
 });
-// !command (public/shellescape.js): runs in the chat's folder through /api/shell-escape, which holds run_command's
-// guards (the preset, the folders, Download Guard). No model call: the card shows the output, and the next turn
-// reads it as a short note.
-async function runShellEscape(s, command) {
-  if (s.noFolder || !s.workspace) { toast(T('!command runs in the chat’s project folder. Pick a folder for this chat first.'), true); return; }
-  const m = { id: uid(), role: 'user', content: '', shell: { command, running: true }, ts: Date.now() };
-  s.messages.push(m);
-  follow.on = true; renderMessages();
-  const body = { sessionId: s.id, ws: s.workspace, command, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), turn: turnFor(s) };
-  const post = (extra = {}) => api('/api/shell-escape', { method: 'POST', body: JSON.stringify({ ...body, ...extra }) }).catch((e) => ({ ok: false, error: e.message }));
-  let r = await post();
-  if (!r.ok && r.needsConfirmation) {
-    if (permOf(s) !== 'dontask' && await confirmDialog(T('Run this command?'), `$ ${command}\n\n${r.error || ''}`, T('Run'))) {
-      const a = await api('/api/approvals', { method: 'POST', body: JSON.stringify({ sessionId: s.id, tool: 'run_command', args: { command }, decision: 'once', by: 'user' }) }).catch(() => null);
-      r = a?.id ? await post({ approval: a.id }) : { ok: false, error: T('It didn’t work.') };
-    } else r = { ok: false, declined: true };
-  }
-  if (r.declined) { s.messages = s.messages.filter((x) => x !== m); $('#input').value = `!${command}`; autosize(); renderMessages(); return; }
-  if (r.ok) {
-    m.shell = { command, code: r.code ?? null, ms: r.ms || 0, ...(r.timedOut ? { timedOut: true } : {}), stdout: String(r.stdout || '').slice(0, 20000), stderr: String(r.stderr || '').slice(0, 20000) };
-    m.content = shellContextNote({ command, stdout: r.stdout, stderr: r.stderr, code: r.code, timedOut: r.timedOut });
-  } else {
-    m.shell = { command, error: r.error || T('It didn’t work.') };
-    m.content = `[Shell] $ ${command}\nnot run: ${m.shell.error}`;
-  }
-  touch(s, true); renderMessages();
-}
+// around sending a message: the queue, your own commands, editing and what could come next: public/sendingaids.js
+const {
+  answerAsk, clearGhost, editMessage, queueAction, queueChanged, renderQueue, retryWithMenu, runShellEscape, sentAction,
+  suggestNext,
+} = createSendingAids({
+  $, addedFolders: (...a) => addedFolders(...a), api, askMany, askManyAnswer, askManyState, askPicks, autosize,
+  complete, confirmDialog: (...a) => confirmDialog(...a), esc, follow, goingIn, grantsOf, ic, isAsleep, isRunning,
+  keepDraft, modelKey, permOf, physicalModels, popMenu: (...a) => popMenu(...a), providerName, putDraftOf,
+  renderAttachments: (...a) => renderAttachments(...a), renderMessages, retryAnswer, sendQueued, state, toast, touch,
+  turnFor, uid, updateComposer,
+  live: { get ghost() { return ghost; }, set ghost(v) { ghost = v; } },
+});
 // opts.queue: Enter or a pick from the / menu. While a reply is being written that never stops it: the message waits
 // and is sent when the reply is done. Only the Stop button (or Esc) stops a reply.
 async function send(opts = {}) {
@@ -7123,7 +4397,7 @@ async function send(opts = {}) {
     if (h?.decision === 'block') { toast(T('A hook stopped this message: {0}', h.reason), true); return; }
     if (h?.context?.length) hookNote.push(...h.context);
   }
-  // Files the message names that are in the working folder go with it as a note (server.js namedFiles): "math.js
+  // Files the message names that are in the working folder go with it as a note (lib/namedfiles.js): "math.js
   // has a bug" is this folder's math.js, not the mathjs library gemma4:e4b went looking for on the web.
   let localNote = '';
   if (s.workspace && !s.noFolder && /[\w-]\.[A-Za-z]/.test(text)) {
@@ -7160,14 +4434,6 @@ async function send(opts = {}) {
   renderMessages();
   await runTurn(s);
 }
-// One of your messages back in the box, to change it and send it again (the old version stays, as a branch). text: what
-// to write instead, from "/edit new words".
-function editMessage(s, m, text = '') {
-  if (state.current !== s) return;
-  const input = $('#input');
-  keepDraft(); state.editing = m.id; input.value = text || ownText(m); state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
-  renderAttachments(); autosize(); input.focus(); updateComposer();
-}
 // ↑ in an empty box: the message you sent last in this chat, to send again or change. ↑ again: the one before it; ↓ goes
 // back towards the newest and then to an empty box. It steps on only while the text is as it was brought back, so in a
 // text you are changing the arrows move the cursor as always. (What you typed: the same words as ownText().)
@@ -7183,22 +4449,6 @@ function walkSent(input, step) {
   sentWalk = back < 0 ? null : { id: s.id, back, text: sent[sent.length - 1 - back] };
   input.value = sentWalk?.text || ''; input.selectionStart = input.selectionEnd = input.value.length;
   autosize(); updateComposer(); keepDraft();
-  return true;
-}
-// The AI's question that waits for an answer (ask_user), answered with words typed in the message box: they count as
-// your own answer, with what you had picked on its card. False when no question waits.
-function answerAsk(s, text) {
-  const run = state.running.get(s.id); if (!run?.pending?.size) return false;
-  const tc = s.messages.filter((m) => !m.prAsk).flatMap((m) => m.toolCalls || []).find((t) => t.name === 'ask_user' && run.pending.has(t.id)); if (!tc) return false;
-  const specs = askSpecs(tc.args || {}); const done = run.pending.get(tc.id);
-  if (specs.length > 1) {
-    const st = askManyState(tc, specs); const answers = specs.map((sp, i) => askManyAnswer(sp, st, i));
-    askMany.delete(tc.id);
-    if (answers.some(Boolean)) { tc.answers = answers; done(`${askAnswersText(specs, answers)}\nThe user also wrote: ${text}`); } else done(text);
-    return true;
-  }
-  const picks = [...(askPicks.get(tc.id) || [])]; askPicks.delete(tc.id);
-  done(askAnswerText(specs[0] || askSpec(tc.args || {}), picks, text));
   return true;
 }
 // A queued message goes out by itself, without touching what is in the box now.
@@ -7219,51 +4469,8 @@ function retryAnswer(s, model = null) {
     renderMessages(); runTurn(s);
   });
 }
-// The models to retry with: the recently used ones first, then the rest, without the one that wrote this answer.
-function retryWithMenu(anchor, s, m) {
-  const cur = m.model || s.model;
-  const pool = [...(state.settings.recentModels || []).map((r) => physicalModels().find((x) => x.provider === r?.provider && x.name === r?.name)).filter(Boolean), ...physicalModels()];
-  const seen = new Set(); const items = [];
-  for (const x of pool) {
-    const k = modelKey(x);
-    if (seen.has(k) || (cur && x.provider === cur.provider && x.name === cur.name)) continue;
-    seen.add(k);
-    items.push({ model: x, label: x.label || x.name, desc: x.provider === 'ollama' ? 'Ollama' : providerName(x.provider), nt: true });
-    if (items.length >= 14) break;
-  }
-  if (!items.length) { toast(T('There is no other model to retry with.')); return; }
-  items.unshift({ head: T('Retry with Another Model') });
-  anchor.id ||= `retry-with-${m.id}`; // (the menu knows its button by id: a second click closes it)
-  popMenu(anchor, items, (it) => retryAnswer(s, it.model), { cls: 'retry-pop' });
-}
 
-// Next-message suggestion (public/ghost.js): grey text in the empty box after a reply; Tab puts it in the box.
-const INPUT_PH = 'Ask anything, paste a link, @ to mention, / for actions';
 var ghost = null; // { id: chat id, text, ac } (var: newChat may run before this line on start)
-function clearGhost() {
-  if (!ghost) return;
-  ghost.ac?.abort();
-  const input = $('#input');
-  if (ghost.text && input) { input.setAttribute('placeholder', INPUT_PH); input.classList.remove('ghosting'); }
-  ghost = null;
-}
-async function suggestNext(s, model) {
-  clearGhost();
-  if (!ghostWanted(state.settings, model) || s.subagent || state.current?.id !== s.id) return;
-  const msgs = ghostMessages(s.messages);
-  if (!msgs) return;
-  const g = ghost = { id: s.id, text: '', ac: new AbortController() };
-  const timer = setTimeout(() => g.ac.abort(), 20000);
-  let text = '';
-  try { text = cleanGhost(await complete(model, msgs, { signal: g.ac.signal }), [...s.messages].reverse().find((x) => x.role === 'user')?.content); } catch { /* no suggestion this time */ }
-  clearTimeout(timer);
-  const input = $('#input');
-  if (ghost !== g) return;
-  if (!text || !input || state.current?.id !== s.id || isRunning(s.id) || input.value || state.attachments?.length) { ghost = null; return; }
-  g.text = text;
-  input.setAttribute('placeholder', `${text}  ·  Tab`);
-  input.classList.add('ghosting');
-}
 
 function updateComposer() {
   const s = state.current;
@@ -7657,56 +4864,11 @@ const sourceLabel = (src) => SOURCE_LABEL[src] || src || '';
 // /skill-doctor: the check-up of every guide here (lib/skills.js), written into the chat in the app's language.
 // What a guide does beyond its text, in a few words for its card.
 const skillTraits = (k) => [k.fork && T('runs in a helper'), k.paths?.length && T('for {0}', k.paths.join(', ')), k.allowedTools?.length && T('allows {0}', k.allowedTools.join(', ')), k.disallowedTools?.length && T('without {0}', k.disallowedTools.join(', ')), k.model && k.model, k.effort && T('thinking {0}', k.effort), k.hooksFile && T('hooks'), k.autoinvoke === false && T('only when named'), k.overridden && T('adjusted')].filter(Boolean).join(' · ');
-async function skillDoctor(s) {
-  let r;
-  try { r = await api(`/api/skills/doctor?workspace=${encodeURIComponent(s.workspace || '')}&tools=${encodeURIComponent(Object.keys(TOOL_DEFS).join(','))}`); } catch (e) { toast(e.message, true); return; }
-  const LEVEL = { problem: T('Problem'), warning: T('Warning'), note: T('Note') };
-  const by = new Map();
-  for (const f of r.findings || []) (by.get(f.skill) || by.set(f.skill, []).get(f.skill)).push(f);
-  const problems = (r.findings || []).filter((f) => f.level === 'problem').length;
-  const lines = [`**${T('Skill Check-Up')}** · ${many(r.skills, '1 skill', '{0} skills')} · ${many((r.findings || []).length, '1 finding', '{0} findings')} · ${many(problems, '1 problem', '{0} problems')}`, ''];
-  for (const [name, list] of by) lines.push(`- \`${name}\``, ...list.map((f) => `  - **${LEVEL[f.level] || f.level}:** ${T(f.text, ...(f.args || []))}`));
-  if (!by.size) lines.push(T('Every skill looks fine.'));
-  s.messages.push({ id: uid(), role: 'assistant', content: lines.join('\n'), toolCalls: [], model: { name: 'skill-doctor' }, ts: Date.now() });
-  touch(s); renderMessages();
-}
 const PERM_WORDS = 'ask, reads, workspace, sandbox, auto, dontask, turbo';
-// Everything that runs as /name in this chat: the app's commands (public/commands.js), your saved prompts, and what
-// plugins, mods, extensions and MCP servers add. own: its description is somebody's own words, never translated (the prompts that come with the app are).
-const ARGS_RE = /\$ARGUMENTS\b/;
-const savedCommand = (g) => (k) => ({ c: `/${k.name}`, g, d: k.description || (k.plugin ? T('A command from the plugin {0}', k.plugin) : T('Saved Prompt')), own: !!k.plugin, skill: true, ...(ARGS_RE.test(k.prompt || '') ? { need: true, next: 'what goes into the prompt' } : { next: 'anything to add' }) });
-const allCommands = () => [...commandsFor('app'), ...(state.settings.skills || []).map(savedCommand('saved')),
-  ...(state.customizations?.pluginCommands || []).map(savedCommand('plugins')),
-  ...[...(state.modCommands || new Map())].map(([c, x]) => ({ c: `/${c}`, g: 'plugins', d: x.description || T('A command from the mod {0}', x.mod), own: true })),
-  ...(state.current ? extCommandsOf(state.current).map((c) => ({ c: `/${c.name}`, g: 'plugins', d: c.description || '', own: true })) : []),
-  ...(state.current ? mcpPromptList(state.current.workspace).map((p) => ({ c: mcpPromptCmd(p), g: 'mcp', d: p.description || T('A prompt from the MCP server {0}', p.server), own: true })) : [])];
 const commandGroups = () => [...COMMAND_GROUPS, ['saved', 'Saved Prompts'], ['plugins', 'From Plugins, Mods and Extensions'], ['mcp', 'From MCP Servers']];
 const commandText = (x) => (x.own ? x.d : T(x.d));
-// How often each command was used, on this device: the ones you use most come first in the menu.
-const CMD_USE_KEY = 'ch.commands';
-let cmdUse = null;
-const commandUse = () => { if (!cmdUse) { try { cmdUse = JSON.parse(localStorage.getItem(CMD_USE_KEY) || '{}') || {}; } catch { cmdUse = {}; } } return cmdUse; };
-function noteCommand(name) {
-  const x = name && findCommand(name, allCommands());
-  if (!x) return;
-  const u = commandUse(); u[x.c] = (Number(u[x.c]) || 0) + 1;
-  try { localStorage.setItem(CMD_USE_KEY, JSON.stringify(u)); } catch { /* storage full or blocked */ }
-}
 // The two that reach the AI while it is still writing (public/steering.js): on top of the menu then.
 const MID_REPLY = ['/steer', '/inject'];
-// After "/calc " and nothing else yet: what can come next, shown in grey behind the caret.
-function commandHint(text) {
-  if (!/^\/\S+ $/.test(text)) return '';
-  const x = findCommand(text.trim(), allCommands());
-  return x?.next ? T(x.next) : '';
-}
-// "/cmopact …" is no command here: the menu says so, with the ones it may have meant and a way to send it as it is.
-// Not for tone tags at the start (/s, /j), a path (/etc/hosts) or the name of one of your guides, which the AI knows.
-function looksUnknown(text) {
-  const cmd = commandOf(text);
-  if (!cmd || cmd.name.startsWith('/mcp__') || isToneTag(cmd.name)) return false;
-  return !findCommand(cmd.name, allCommands()) && !(state.customizations?.skills || []).some((k) => `/${k.name}`.toLowerCase() === cmd.name.toLowerCase());
-}
 async function unknownCommand(s, text) {
   const cmd = commandOf(text);
   if (!extByWs.get(wsKey(s.workspace))) { // an extension's command, not read yet
@@ -7726,191 +4888,26 @@ async function unknownCommand(s, text) {
   $('#input').focus();
   return true;
 }
-// MCP servers' prompts as commands: /mcp__<server>__<prompt> (lib/mcpservers.js mcpPrompts), per folder, read again
-// every 30 seconds at most.
-const mcpPromptCache = new Map(); // folder -> { at, list }
-function mcpPromptList(ws) {
-  const k = wsKey(ws); const have = mcpPromptCache.get(k);
-  if (!have || Date.now() - have.at > 30000) {
-    mcpPromptCache.set(k, { at: Date.now(), list: have?.list || [] });
-    api(`/api/mcp/prompts?workspace=${encodeURIComponent(ws || '')}`).then((r) => {
-      const list = r.prompts || []; const news = JSON.stringify(list) !== JSON.stringify(have?.list || []);
-      mcpPromptCache.set(k, { at: Date.now(), list });
-      // The open list is drawn again only for new prompts (your place in it stays), and never over the "did you mean" note.
-      if (news && /^\/\S*$/.test($('#input').value) && !$('#slash-menu:not(.hidden) [data-anyway]')) showSlash();
-    }).catch(() => {});
-  }
-  return have?.list || [];
-}
-// The prompt's text for "/mcp__server__prompt …": its arguments as key=value, or the words in order (the last one
-// takes the rest); missing required ones are asked for. null: not an MCP prompt; '': nothing to send.
-async function mcpPromptText(s, text) {
-  const m = mcpPromptLine(text);
-  if (!m) return null;
-  const p = mcpPromptList(s.workspace).find((x) => mcpPromptCmd(x) === m[0]);
-  if (!p) { toast(T('There is no MCP prompt called {0} here.', m[0]), true); return ''; }
-  const params = p.arguments || [];
-  const args = mcpPromptArgs(m[1], params);
-  const missing = mcpPromptMissing(params, args);
-  if (missing.length) {
-    const v = await formDialog(m[0], missing.map((a) => ({ key: a.name, label: a.description ? `${a.name}: ${a.description}` : a.name, required: true })), T('Use'));
-    if (!v) return '';
-    Object.assign(args, v);
-  }
-  const r = await api('/api/mcp/prompt', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, server: p.server, name: p.name, args }) }).catch((e) => ({ error: e.message }));
-  if (r.error || !r.text) { toast(T('The MCP prompt didn’t load: {0}', r.error || T('it was empty')), true); return ''; }
-  return r.text;
-}
-function findSkill(text) {
-  const cmd = text.split(/\s+/)[0];
-  if (!cmd.startsWith('/')) return null;
-  return (state.settings.skills || []).find((k) => `/${k.name}` === cmd) || (state.customizations?.pluginCommands || []).find((k) => `/${k.name}` === cmd) || null;
-}
 // One row of the "/" menu. rest: words that were already typed after the name, kept when it is picked.
 const commandRow = (x, rest = '') => `<div class="m-item" data-cmd="${esc(x.c)}"${rest ? ` data-rest="${esc(rest)}"` : ''}><span class="notranslate"><b>${esc(x.c)}</b>${x.also?.length ? ` <i class="m-also">${esc(x.also.join(' '))}</i>` : ''}</span>${x.skill ? `<span class="badge skill">${x.g === 'saved' || x.g === 'plugins' ? esc(Tl('prompt')) : esc(Tl('skill'))}</span>` : ''}<small class="${x.own ? 'notranslate' : ''}">${esc(commandText(x))}</small></div>`;
-// A mod's slash command: its answer is the prompt to send, or { reply } shown without the AI. null: not one.
-async function modCommand(s, text) {
-  const m = String(text).match(/^\/([\w-]+)(?:\s+([\s\S]*))?$/);
-  const c = m && state.modCommands?.get(m[1]);
-  if (!c) return null;
-  const ans = await mods.emit(`command:${m[1]}`, { args: (m[2] || '').trim(), chat: chatView(s) }, { wait: 8000, only: c.mod });
-  const v = ans[0]?.value;
-  if (typeof v === 'string' && v.trim()) return v;
-  if (v && typeof v === 'object' && v.reply) { s.messages.push({ id: uid(), role: 'assistant', content: String(v.reply).slice(0, 20000), toolCalls: [], model: { name: c.mod }, ts: Date.now() }); touch(s); renderMessages(); }
-  return '';
-}
-// Server extension slash commands & /reload (Step 31, lib/extensions.js).
-async function extCommand(s, text) {
-  const m = String(text).match(/^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/);
-  if (!m) return null;
-  if (m[1] === 'reload') {
-    const r = await api('/api/reload', { method: 'POST', body: JSON.stringify({ workspace: s.workspace || '' }) }).catch(() => null);
-    hookLists.clear();
-    extByWs.clear();
-    if (r?.customizations) state.customizations = r.customizations;
-    await loadExtensions(s.workspace || '');
-    return '';
-  }
-  const have = extByWs.get(wsKey(s.workspace));
-  if (!have) await loadExtensions(s.workspace || '');
-  const c = extCommandsOf(s).find((x) => x.name === m[1]);
-  if (!c) return null;
-  const r = await api('/api/extensions/command', { method: 'POST', body: JSON.stringify({ name: c.name, args: (m[2] || '').trim(), workspace: s.workspace || '', sessionId: s.id }) }).catch(() => null);
-  if (!r?.found) return null;
-  if (typeof r.prompt === 'string' && r.prompt.trim()) return r.prompt;
-  if (r.reply) { s.messages.push({ id: uid(), role: 'assistant', content: String(r.reply).slice(0, 20000), toolCalls: [], model: { name: c.extension || 'extension' }, ts: Date.now() }); touch(s); renderMessages(); }
-  return '';
-}
-function showSlash() {
-  const input = $('#input');
-  const v = input.value;
-  const menu = $('#slash-menu');
-  // (a name with spaces: the words after "@" count as long as the menu still found something for them, and after "@chat:")
-  const at = state.current ? mentionAt(v, input.selectionStart) : null;
-  const picked = at && pickedAt?.start === at.start && v.startsWith(pickedAt.text, at.start) && input.selectionStart >= at.start + pickedAt.text.length; // what follows a picked name is your sentence
-  if (at && !picked && (!at.spaced || menuOpen?.start === at.start || mentionKind(at.q).kind)) { showMentions(at); return; }
-  if (!/^\/\S*$/.test(v)) { hideSlash(); return; }
-  mentionSeq++; menuOpen = null;
-  const all = allCommands();
-  const q = v.slice(1);
-  if (q) {
-    const items = searchCommands(all, q, { tr: T, used: commandUse() });
-    if (!items.length) { hideSlash(); return; }
-    menu.innerHTML = items.map((x) => commandRow(x)).join('');
-  } else { // everything, in groups, with the ones you use most on top
-    const used = all.filter((x) => commandUse()[x.c] > 0).sort((a, b) => commandUse()[b.c] - commandUse()[a.c]).slice(0, 5);
-    const now = state.current && isRunning(state.current.id) ? MID_REPLY.map((c) => findCommand(c)) : [];
-    const groups = [...(now.length ? [{ title: 'While the AI Works', items: now }] : []), ...(used.length ? [{ title: 'You use these most', items: used }] : []), ...groupCommands(all, commandGroups())];
-    menu.innerHTML = groups.map((g) => `<div class="m-group"><span>${esc(T(g.title))}</span><small>${g.items.length}</small></div>${g.items.map((x) => commandRow(x)).join('')}`).join('');
-  }
-  menu.scrollTop = 0;
-  $('.m-item', menu).classList.add('sel');
-  menu.classList.remove('hidden');
-}
+// the menus of "/" and "@": public/slashmenu.js
+const {
+  allCommands, commandHint, extCommand, findSkill, looksUnknown, mcpPromptText, modCommand, noteCommand, pickMenuItem,
+  showSlash, skillDoctor, stillFits,
+} = createSlashMenu({
+  $, $$, agoText, api, baseName: (...a) => baseName(...a), commandGroups, commandRow, esc, extByWs,
+  formDialog: (...a) => formDialog(...a), hideSlash, hookLists, ic, isRunning, keepDraft, loadExtensions, MID_REPLY,
+  mods, pickMention, renderMessages, send, shownTitle, state, toast, TOOL_DEFS, touch, uid, updateComposer, wsKey,
+  wsName,
+  live: {
+    get mentionSeq() { return mentionSeq; }, set mentionSeq(v) { mentionSeq = v; },
+    get menuOpen() { return menuOpen; }, set menuOpen(v) { menuOpen = v; }, get pickedAt() { return pickedAt; },
+  },
+});
 // The "@" menu that is open: where its "@" is, what was typed, and how many of each group are shown (Show more).
 let menuOpen = null;
 let pickedAt = null; // the mention picked last: { start, text }
-// How many of each group the "@" menu shows at first, and how many more each press of Show more brings.
-const MENTION_STEP = { file: [10, 20], folder: [5, 10], image: [5, 10], artifact: [5, 10], note: [5, 10], skill: [5, 10], rule: [5, 10], terminal: [5, 10], chat: [5, 5] };
-async function showMentions(at, grown = '') {
-  const seq = ++mentionSeq;
-  const menu = $('#slash-menu');
-  const s = state.current;
-  const { kind, needle } = mentionKind(at.q);
-  if (!menuOpen || menuOpen.start !== at.start || menuOpen.q !== at.q) menuOpen = { start: at.start, q: at.q, shown: {} };
-  const here = menuOpen;
-  const most = (k) => here.shown[k] || (kind === k ? 20 : MENTION_STEP[k][0]);
-  const want = (k) => !kind || kind === k;
-  const wantTerms = kind === 'terminal' || (!kind && (!needle || 'terminal'.startsWith(needle)));
-  const [fsRes, termRes, noteRes] = await Promise.all([
-    !kind && s.mode !== 'chat' ? api('/api/fs/files', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, q: needle, files: most('file'), folders: most('folder') }) }).catch(() => null) : null,
-    // @terminal: the last lines of one of your terminals (the Terms pane), ANSI codes removed (lib/terms.js recent).
-    wantTerms ? api('/api/terms').catch(() => null) : null,
-    want('note') ? api(`/api/obsidian/names?workspace=${encodeURIComponent(s.workspace || '')}&q=${encodeURIComponent(needle)}&limit=${most('note')}`).catch(() => null) : null,
-  ]);
-  if (seq !== mentionSeq) return;
-  const cust = state.customizations || {};
-  const listed = (k, list, nameOf) => { const hits = want(k) ? matching(list, needle, nameOf) : []; return { rows: hits.slice(0, most(k)), total: hits.length }; };
-  const pics = [...numberImages(s.messages)].map(([a, no]) => ({ a, no })).sort((a, b) => b.no - a.no);
-  const groups = [
-    { k: 'folder', title: T('Folders'), rows: fsRes?.folders || [], total: fsRes?.folderCount || 0, row: (d) => ({ val: d, icon: 'folder', text: d }) },
-    { k: 'file', title: T('Files in {0}', wsName(s.workspace)), rows: fsRes?.files || [], total: fsRes?.fileCount || 0, row: (f) => ({ val: f, text: f }) },
-    { k: 'image', title: T('Pictures in This Chat (@image)'), ...listed('image', pics, (x) => `${x.no} image ${T('Image {0}', x.no)} ${x.a.name}`), row: (x) => ({ val: String(x.no), img: x.a, text: T('Image {0}', x.no), small: x.a.name }) },
-    { k: 'artifact', title: T('Artifacts (@artifact:)'), ...listed('artifact', [...(s.artifacts || [])].reverse().map((a) => ({ a })), (x) => x.a.title), row: (x) => ({ val: String(s.artifacts.indexOf(x.a)), label: x.a.title, icon: 'sparkles', text: x.a.title, small: x.a.type === 'file' ? x.a.fileType || 'file' : x.a.type }) },
-    { k: 'note', title: T('Notes in {0} (@note:)', noteRes?.vault || 'Obsidian'), rows: noteRes?.notes || [], total: noteRes?.total || 0, row: (n) => ({ val: n.rel, label: n.name, icon: 'note', text: n.name, small: n.folder }) },
-    { k: 'skill', title: T('Skills (@skill:)'), ...listed('skill', cust.skills || [], (k) => k.name), row: (k) => ({ val: k.name, icon: 'zap', text: `skill:${k.name}`, small: skillAbout(k, T), tip: true }) },
-    { k: 'rule', title: T('Rules (@rule:)'), ...listed('rule', cust.rules || [], (r) => r.name), row: (r) => ({ val: r.name, icon: 'bookmark', text: `rule:${r.name}` }) },
-    { k: 'terminal', title: T('Terminals (@terminal)'), ...listed('terminal', wantTerms && !(kind || !needle) ? (termRes?.terms || []).map((t) => ({ ...t, any: true })) : termRes?.terms || [], (t) => (t.any ? needle : t.name || t.id)), row: (t) => ({ val: t.id, label: t.name || t.id, icon: 'terminal', text: `terminal:${t.name || t.id}`, small: t.cwd || '' }) },
-    { k: 'chat', title: T('Past Chats (@chat:)'), ...listed('chat', (state.sessions || []).filter((x) => x.id !== s.id), (c) => shownTitle(c.title) || T('Untitled')), row: (c) => ({ val: c.id, label: shownTitle(c.title) || T('Untitled'), icon: 'layers', text: `chat:${shownTitle(c.title) || T('Untitled')}`, small: c.updated ? agoText(c.updated) : '' }) },
-  ].filter((g) => g.rows.length);
-  // "@app.js " typed to the end: that is the name, and the sentence goes on.
-  const whole = !at.quoted && needle && /\s$/.test(at.q) && groups.some((g) => g.rows.some((x) => { const r = g.row(x); return [r.val, r.label, baseName(r.val)].some((v) => v && String(v).toLowerCase() === needle); }));
-  if (!groups.length || whole) { menu.classList.add('hidden'); menuOpen = null; return; }
-  const wasAt = grown ? menu.scrollTop : 0;
-  const before = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu).length : 0;
-  menu.innerHTML = groups.map((g) => `<div class="m-group"><span class="notranslate">${esc(g.title)}</span><small class="notranslate">${esc(g.rows.length < g.total ? T('{0} of {1}', g.rows.length, g.total) : String(g.total))}</small></div>`
-    + g.rows.map((x) => { const r = g.row(x); return `<div class="m-item" data-mtype="${g.k}" data-mval="${esc(r.val)}"${r.label ? ` data-mlabel="${esc(r.label)}"` : ''}><span class="notranslate">${r.img ? `<img class="m-pic" src="data:${esc(r.img.mime)};base64,${esc(r.img.data)}" alt=""> ` : r.icon ? `${ic(r.icon, 'inl')} ` : ''}${esc(r.text)}</span>${r.small ? `<small class="notranslate"${r.tip ? ` data-tip="${esc(r.small)}"` : ''}>${esc(r.small)}</small>` : ''}</div>`; }).join('')
-    + (g.rows.length < g.total ? `<div class="m-item m-more" data-more="${g.k}"><span>${esc(T('Show {0} More', Math.min(MENTION_STEP[g.k][1], g.total - g.rows.length)))}</span></div>` : '')).join('');
-  // After Show more, the first new one is marked and the list stays where it was.
-  const sel = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu)[before] : null;
-  (sel || $('.m-item', menu)).classList.add('sel');
-  menu.classList.remove('hidden');
-  menu.scrollTop = wasAt;
-  sel?.scrollIntoView({ block: 'nearest' });
-}
 function hideSlash() { mentionSeq++; menuOpen = null; $('#slash-menu').classList.add('hidden'); }
-// Whether a row of the "@" menu still fits what is typed now: the list comes a moment after the letters, and a fast
-// "@app.js please fix" + Enter is a message then, not a pick from the list for "@app.js".
-function stillFits(it) {
-  if (!it.dataset.mval) return true;
-  const input = $('#input'); const at = mentionAt(input.value, input.selectionStart);
-  if (!at) return false;
-  const { kind, needle } = mentionKind(at.q);
-  if (kind && kind !== it.dataset.mtype) return false;
-  const name = `${it.dataset.mtype} ${it.dataset.mval} ${it.dataset.mlabel || ''} ${it.textContent}`.toLowerCase();
-  return needle.split(/\s+/).every((w) => name.includes(w));
-}
-// What picking a row of the "/" or "@" menu does. how: 'enter', 'tab' or 'click'.
-function pickMenuItem(it, how) {
-  const input = $('#input');
-  if (it.dataset.more) {
-    const k = it.dataset.more; const at = mentionAt(input.value, input.selectionStart);
-    if (!menuOpen || !at) { hideSlash(); return; }
-    menuOpen.shown[k] = $$(`.m-item[data-mtype="${k}"]`).length + MENTION_STEP[k][1];
-    showMentions(at, k); input.focus(); return;
-  }
-  if (it.dataset.anyway) { hideSlash(); send({ anyway: true, queue: true }); return; }
-  if (it.dataset.mval) { pickMention(it); return; }
-  const x = findCommand(it.dataset.cmd, allCommands());
-  if (!x) return;
-  // One that needs more words waits in the box with a grey hint of what comes next. So does every one picked with Tab,
-  // or while a reply is being written (so nothing is stopped). The others run at once.
-  if (how === 'tab' || x.need || it.dataset.rest || (state.current && isRunning(state.current.id))) {
-    input.value = `${x.c} ${it.dataset.rest || ''}`; input.selectionStart = input.selectionEnd = input.value.length;
-    hideSlash(); input.focus(); updateComposer(); keepDraft(); return;
-  }
-  input.value = x.c; hideSlash(); send({ queue: true });
-}
 // Files "@" attaches as they are, like the + button does: pictures, documents, sounds and videos. (An .svg is text.)
 const PIC_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif' };
 const extOf = (name) => (/\.([a-z0-9]+)$/i.exec(String(name || ''))?.[1] || '').toLowerCase();
@@ -8033,115 +5030,29 @@ async function compact(s, focus = '') {
     touch(s, true); renderMessages(); renderTokenMeter();
   } catch (e) { toast(`Compaction failed: ${e.message}`, true); }
 }
-// Called by the agent loop (and helper loops) before each model request, or with { force: true } on overflow recovery.
-// Returns true when it folded something (build the request again).
-async function autoCompact(s, model, run, messages, tools, { force = false, logEntry = null } = {}) {
-  if (s.automation && !force) return false;
-  const limit = compactLimit(model); // the model's window, or 500k for an API model (compacts at 400k)
-  const need = requestNeed(model, messages, tools.length ? wireTools(tools, model) : []); // messages, tools on the wire, room for the reply (the countdown makes the same sum)
-  if (!force && need <= limit * COMPACT_AT) return false;
-  const vis = s.messages.filter((m) => !m.hidden && m.role !== 'event' && !(m.role === 'assistant' && m.streaming));
-  const budget = resultBudget(model, limit);
-  const items = vis.map((m) => ({
-    role: m.role === 'user' ? 'user' : m.role === 'tool' ? 'tool' : 'assistant',
-    harness: !!m.harness,
-    calls: (m.toolCalls || []).map((t) => t.id), callId: m.toolCallId,
-    tokens: estimateTokens(m.role === 'user' ? attachmentText(m, model) : m.role === 'tool' ? String(m.content || '').slice(0, budget) : `${m.content || ''}${JSON.stringify(m.toolCalls || [])}`),
-  }));
-  const plan = force
-    ? planOverflowCompaction(items, { keepSteps: model.provider === 'ollama' ? 1 : 2 })
-    : planCompaction(items, need - limit * COMPACT_TO, { keepSteps: model.provider === 'ollama' ? 3 : 4 });
-  if (!plan.fold.length) return false;
-  const folded = plan.fold.map((i) => vis[i]);
-  const lastUser = items.map((m, i) => (m.role === 'user' && !m.harness ? i : -1)).filter((i) => i >= 0).at(-1) ?? vis.map((m) => m.role).lastIndexOf('user');
-  const earlier = folded.filter((m) => vis.indexOf(m) < lastUser);
-  const steps = folded.filter((m) => vis.indexOf(m) > lastUser);
-  const ev = s.subagent ? null : { id: uid(), role: 'event', kind: 'compact', pending: true, content: 'Compacting', ts: Date.now() };
-  if (ev) {
-    s.messages.push(ev);
-    if (state.current?.id === s.id) appendMessageEl(s, ev);
-  }
-  let summary = s.summary || ''; let by = 'model';
-  // A summary written in advance (precomputeCompaction) for the same starting point is used at once: its messages
-  // fold too, and only what came after it is summarized now.
-  const pre = !s.subagent && s.precompact?.ids?.length && s.precompact.base === summary ? s.precompact : null;
-  const notes = await notesAt(s); // the chat's notes (scratchpad/context.md): the summary keeps their goal
-  try {
-    if (earlier.length && pre) {
-      const ids = new Set(pre.ids);
-      for (const m of vis.slice(0, lastUser)) if (ids.has(m.id) && !folded.includes(m)) folded.push(m);
-      const extra = earlier.filter((m) => !ids.has(m.id));
-      summary = pre.text; by = pre.by;
-      if (extra.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, extra, model), summary, run.ac.signal, '', notes));
-    } else if (earlier.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, earlier, model), summary, run.ac.signal, '', notes));
-    delete s.precompact;
-    if (steps.length) {
-      const calls = foldTurns(s, steps, model).flatMap((t) => t.tools || []);
-      summary = mergeSummary(summary, `Earlier steps of the task in progress (their output was folded to free the context window; they ran as listed):\n${stepCrumbs(calls).join('\n')}`);
-    }
-  } catch (e) {
-    if (ev) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); }
-    throw e; // stopped by the user
-  }
-  keepFromFolded(s, folded, model, notes); // the user's own words, rules handed over in tool results, the notes
-  folded.forEach((m) => { m.hidden = true; m.compacted = 'auto'; });
-  s.summary = summary;
-  draftNotes(s, notes); // (not waited for)
-  const after = Math.max(0, need - plan.freed);
-  if (s.subagent) {
-    logEntry?.steps?.push(`→ ${many(folded.length, '1 older message was summarized', '{0} older messages were summarized')}`);
-    if (state.current?.id === s.id) renderAuxPane();
-    return true;
-  }
-  ev.pending = false;
-  ev.content = `Compacted automatically: ${folded.length} older message${folded.length === 1 ? '' : 's'} folded into a summary to free context (about ${Math.round(need / 1000)}k → ${Math.round(after / 1000)}k of ${Math.round(limit / 1000)}k tokens)${by === 'digest' ? '; the model couldn’t write a summary, so it is a plain list of what happened' : ''}`;
-  ev.summary = summary;
-  hooks.emit('compact', { chat: s, auto: true, folded: folded.length, before: need, after, phase: plan.phase, ...(force ? { overflow: true } : {}) });
-  runHooksFor(s, 'PostCompact', { trigger: force ? 'overflow' : 'auto', summary: String(summary || '').slice(0, 8000) }); // (not waited for)
-  scheduleUpdate(s, ev); touch(s);
-  return true;
-}
+// how full the context is, and a long chat made shorter by itself: public/contextmeter.js
+const { autoCompact, renderTokenMeter } = createContextMeter({
+  $, activeModel, appendMessageEl, attachmentText, buildMessages, compactLimit, contextLimit,
+  draftNotes: (...a) => draftNotes(...a), dropMessageEl, foldTurns: (...a) => foldTurns(...a), hooks, instrSeen,
+  keepFromFolded: (...a) => keepFromFolded(...a), laterTools, modelKey, notesAt: (...a) => notesAt(...a), renderAuxPane,
+  runHooksFor, scheduleUpdate, shortK, state, summarizeTurns: (...a) => summarizeTurns(...a), systemPrompt, toolsFor,
+  touch, uid, usageWords, webOn, wireTools,
+});
 
 // Custom modes (lib/modes.js): Markdown files in a project's .comedy/modes or ~/.comedy/modes. The server enforces
 // their tools and editPaths on every call (modeToolProblem); the page lists them, filters the tool list the same
 // way (modeAllowsTool) and adds the mode's own instructions.
 const customModes = new Map(); // folder -> { at, list }
-async function loadCustomModes(ws, { force = false } = {}) {
-  const k = wsKey(ws || '');
-  const hit = customModes.get(k);
-  if (!force && hit && Date.now() - hit.at < 30000) return hit.list;
-  const list = await api(`/api/modes?ws=${encodeURIComponent(ws || '')}`).then((r) => r.modes || []).catch(() => hit?.list || []);
-  customModes.set(k, { at: Date.now(), list });
-  return list;
-}
 function customMode(s) {
   if (!s?.mode || MODES[s.mode]) return null;
   return customModes.get(wsKey(s.workspace || ''))?.list.find((m) => m.name === s.mode) || null;
 }
 const toolGlob = (g) => new RegExp(`^${String(g).replace(/[.+^$()|[\]\\{}]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i');
 const modeAllowsTool = (mode, name) => !mode?.tools || mode.tools.some((t) => (/[*?]/.test(t) ? toolGlob(t).test(name) : t.toLowerCase() === String(name).toLowerCase()));
-function setMode(mode) {
-  const s = state.current; if (!s) return;
-  const cm = MODES[mode] ? null : customModes.get(wsKey(s.workspace || ''))?.list.find((m) => m.name === mode);
-  if (!MODES[mode] && !cm) { toast(T('There is no mode called {0} here.', mode), true); return; }
-  // A custom mode's preset becomes the chat's permission, unless you chose one for this chat yourself.
-  if (cm?.preset && PERMS[cm.preset] && (!s.permission || s.permissionByMode)) { s.permission = cm.preset; s.permissionByMode = true; }
-  else if (!cm?.preset && s.permissionByMode) { delete s.permission; delete s.permissionByMode; }
-  s.mode = mode; touch(s, false, true); renderHeader();
-  const m = activeModel();
-  if (mode !== 'chat' && m && !hasCap(m, 'tools')) toast(`${m.name} has no tool support, so it will just chat. Pick a model with the “tools” badge for ${mode} mode.`);
-}
 
 // ------------------------------------------------------------------ attachments (Ollama-style)
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|yaml|yml|toml|ini|cfg|conf|log|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|c|h|cpp|hpp|cc|cs|php|swift|sh|bash|ps1|bat|cmd|sql|lua|r|m|vue|svelte|tex|env|gitignore|dockerfile)$/i;
 const DOC_EXT = /\.(pdf|docx|pptx|xlsx|odt|odp|ods)$/i;
-
-const fileToBase64 = (file) => new Promise((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(String(r.result).split(',')[1]);
-  r.onerror = () => reject(r.error);
-  r.readAsDataURL(file);
-});
 
 // Extract video metadata (duration, width, height) and up to 8 evenly spaced JPEG frames
 // (longest side <= 768 px, quality 0.8) in the page using HTMLVideoElement + canvas.
@@ -8359,38 +5270,6 @@ const {
 });
 
 // ------------------------------------------------------------------ import / export
-// ```mermaid sources in a message. The offline HTML export draws them in the page first and posts the SVGs, so the
-// file holds pictures and never needs mermaid itself. (Only backtick fences: that is what the exporter reads.)
-function mermaidFences(text) {
-  const out = [];
-  const re = /^[ \t]*```[ \t]*mermaid\b[^\n]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
-  let m;
-  while ((m = re.exec(String(text || '')))) { const src = m[1].trim(); if (src) out.push(src); }
-  return out;
-}
-async function diagramSvgsForExport(ids) {
-  const chats = [];
-  const wanted = ids?.length ? ids : (state.sessions || []).map((s) => s.id);
-  for (let i = 0; i < wanted.length; i += 6) {
-    const batch = wanted.slice(i, i + 6).map(async (id) => {
-      const live = state.loaded.get(id);
-      if (live?.messages) return live;
-      try { return fromTree(await api(`/api/sessions/${encodeURIComponent(id)}`)); } catch { return null; }
-    });
-    chats.push(...(await Promise.all(batch)).filter(Boolean));
-  }
-  const sources = [...new Set(chats.flatMap((s) => (s.messages || [])
-    .filter((m) => !m.hidden && (m.role === 'user' || m.role === 'assistant'))
-    .flatMap((m) => mermaidFences(m.content))))];
-  if (!sources.length) return null;
-  let svgs = {};
-  try { svgs = window.diagramSvgs?.(sources) || {}; } catch { svgs = {}; }
-  const missing = sources.filter((src) => !svgs[src]);
-  if (missing.length) {
-    try { Object.assign(svgs, (await window.drawDiagramSources?.(missing, 8000)) || {}); } catch { /* best effort */ }
-  }
-  return Object.keys(svgs).length ? svgs : null;
-}
 async function exportSessions(ids, withSettings, { format = 'json', sanitize = false } = {}) {
   const q = new URLSearchParams();
   if (ids?.length) q.set('ids', ids.join(','));
@@ -8441,65 +5320,25 @@ function exportMarkdown(s) {
 }
 // Every kind of file a chat can be saved as here (lib/chatimport.js reads them). chats: the ones in the files.
 const CHAT_FILES = '.json,.html,.htm,.md,.markdown,.jsonl,.pgn';
-async function importFiles(files, applySettings) {
-  const totals = { added: 0, updated: 0, skipped: 0, invalid: 0 }; const chats = []; const failed = [];
-  for (const f of files) {
-    try {
-      const r = await api('/api/import', { method: 'POST', body: JSON.stringify({ name: f.name, text: await f.text(), applySettings }) });
-      for (const k of Object.keys(totals)) totals[k] += r[k] || 0;
-      chats.push(...(r.chats || []));
-    } catch (e) { failed.push({ name: f.name, why: T(e.message) }); }
-  }
-  state.loaded.clear(); if (state.current?.messages.length) state.loaded.set(state.current.id, state.current);
-  if (applySettings) { state.settings = await api('/api/settings'); applyTheme(); await loadModels(true); }
-  await refreshSessions();
-  return { ...totals, chats, failed };
-}
 
 // ------------------------------------------------------------------ dialogs
-// Wraps tab/segment labels so each reserves its bold width: a selected (bold) tab then never pushes its neighbours.
-function reserveBold(root) {
-  for (const b of $$('.seg button, .tabs button, .cust-tabs button', root)) {
-    for (const n of [...b.childNodes]) {
-      if (n.nodeType !== 3 || !n.nodeValue.trim()) continue;
-      const span = document.createElement('span');
-      span.className = 'lbl'; span.dataset.t = n.nodeValue.trim(); span.textContent = n.nodeValue.trim();
-      b.replaceChild(span, n);
-    }
-  }
-}
 // Esc and a click outside close every dialog (the Esc key clicks the backdrop). onClose: for one that waits for an
 // answer. A form you typed in asks first, in the dialog itself, so nothing typed is lost to a slip of the mouse.
 const typedIn = new Set(); // the text fields typed in since the dialog opened
 let pressedInside = false; // a drag that starts in the dialog and ends outside (selecting text) is not a click outside
 document.addEventListener('pointerdown', (e) => { pressedInside = !!e.target.closest?.('#modal'); }, true);
-$('#modal').addEventListener('input', (e) => {
-  const f = e.target;
-  if (!f.matches?.('textarea, input:not([type]), input[type=text], input[type=password], input[type=url], input[type=email], input[type=number]')) return;
-  if (/search|filter/i.test(`${f.id} ${f.className}`)) return; // only narrows a list
-  typedIn.add(f);
-});
 const unsavedText = () => !!$('#modal .modal-actions .primary') && [...typedIn].some((f) => f.isConnected && f.value.trim() !== String(f.defaultValue || '').trim());
-const onOutside = (leave) => (e) => {
-  if (e.target.id !== 'modal-backdrop') return;
-  if (e.isTrusted && pressedInside) { pressedInside = false; return; }
-  if (!unsavedText()) { leave(); return; }
-  let bar = $('#modal .modal-ask');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.className = 'modal-ask'; bar.setAttribute('role', 'alert');
-    bar.innerHTML = `<span>${esc(T('What you typed isn’t saved yet.'))}</span><div class="spacer"></div><button class="btn small" data-ask="leave">${esc(T('Close Without Saving'))}</button><button class="btn small primary" data-ask="stay">${esc(T('Keep Writing'))}</button>`;
-    const back = [...typedIn].find((f) => f.isConnected);
-    bar.querySelector('[data-ask=stay]').onclick = () => { bar.remove(); back?.focus(); };
-    bar.querySelector('[data-ask=leave]').onclick = leave;
-    $('#modal').append(bar);
-  }
-  bar.scrollIntoView({ block: 'nearest' });
-  bar.querySelector('[data-ask=stay]').focus();
-};
+// questions in a window, and menus at a button: public/dialogs.js
+const {
+  confirmDialog, formDialog, onOutside, placePop, popAt, popMenu, promptDialog, reserveBold,
+} = createDialogs({
+  $, $$, closeModal, closePop, esc, menuBounds, openModal, toast, typedIn, unsavedText,
+  live: { get pressedInside() { return pressedInside; }, set pressedInside(v) { pressedInside = v; } },
+});
 // The same question inside a dialog that stays open (another entry, another tab): go runs at once when nothing was typed.
 function leaveTyped(go) { const gone = () => { $('#modal .modal-ask')?.remove(); return go(); }; $('#modal .modal-ask')?.remove(); return onOutside(gone)({ target: { id: 'modal-backdrop' } }); }
 function openModal(html, onMount, { onClose = null } = {}) {
+  windowTurn(); // a slower window asked for before this one gives way (public/windowturn.js)
   const was = $('#modal').querySelector('h2')?.textContent || '';
   typedIn.clear(); delete $('#modal').dataset.page;
   $('#modal-backdrop').onclick = onOutside(() => { closeModal(); onClose?.(); });
@@ -8516,58 +5355,6 @@ function openModal(html, onMount, { onClose = null } = {}) {
 function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal-backdrop').onclick = null; typedIn.clear(); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; if (staleBehind) { staleBehind = false; renderAll(); } }
 // Which list a dialog shows (set by the page that drew it), so Undo can draw it again while it is still open.
 const modalShows = (page) => !$('#modal-backdrop').classList.contains('hidden') && $('#modal').dataset.page === page;
-
-// Dialog buttons get their own handlers. A listener on the shared #modal would also catch the click that opened
-// the dialog (still bubbling up from a button of the modal it replaced) and stay behind for later modals.
-// (Every confirm's main button is the accent one, deletes included: the old "danger" switch drew the same either way.)
-function confirmDialog(title, body, okText = 'OK', noText = 'Cancel') {
-  return new Promise((resolve) => {
-    // noText null: a notice with only the one button
-    openModal(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="modal-actions">${noText == null ? '' : `<button class="btn" data-x="no">${esc(noText)}</button>`}<button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
-      for (const b of $$('[data-x]', el)) b.onclick = () => { closeModal(); resolve(b.dataset.x === 'yes'); };
-    });
-    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(false); });
-  });
-}
-// okText: what the button does (Rename, Run, Create…).
-function promptDialog(title, value = '', okText = 'Save') {
-  return new Promise((resolve) => {
-    openModal(`<h2>${esc(title)}</h2><div class="field" style="margin-top:12px"><input type="text" id="prompt-val" value="${esc(value)}"></div><div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(T(okText))}</button></div>`, (el) => {
-      const inp = $('#prompt-val', el);
-      cursorLater(() => { inp.focus(); inp.select(); }, 40);
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { closeModal(); resolve(inp.value); } });
-      for (const b of $$('[data-x]', el)) b.onclick = () => { const v = inp.value; closeModal(); resolve(b.dataset.x === 'yes' ? v : null); };
-    });
-    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(null); });
-  });
-}
-
-// One form instead of a row of one-line questions: fields [{ key, label, value, multiline, placeholder, required,
-// options: [[value, label]] }]. Resolves to { key: value } or null (cancelled). A required field left empty is pointed out.
-function formDialog(title, fields, okText = 'Save') {
-  return new Promise((resolve) => {
-    const input = (f, i) => (f.options
-      ? `<select id="fd-${i}">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
-      : f.multiline ? `<textarea id="fd-${i}" class="${f.mono ? 'mono notranslate' : 'notranslate'}" spellcheck="false" placeholder="${esc(f.placeholder || '')}">${esc(f.value || '')}</textarea>`
-        : f.browse ? `<div class="with-browse"><input type="text" id="fd-${i}" class="notranslate" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" spellcheck="false"><button type="button" class="btn" data-browse="#fd-${i}" data-purpose="${esc(f.browse)}"${f.under ? ` data-under="${esc(f.under)}"` : ''}>${esc(T('Browse…'))}</button></div>`
-          : `<input type="text" id="fd-${i}" class="notranslate" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" spellcheck="false">`);
-    openModal(`<h2>${esc(title)}</h2>${fields.map((f, i) => `<div class="field" style="margin-top:12px"><label for="fd-${i}">${esc(f.label)}</label>${input(f, i)}</div>`).join('')}
-      <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
-      const get = () => Object.fromEntries(fields.map((f, i) => [f.key, $(`#fd-${i}`, el).value]));
-      cursorLater(() => $('#fd-0', el)?.focus(), 40);
-      el.querySelector('[data-x=no]').onclick = () => { closeModal(); resolve(null); };
-      el.querySelector('[data-x=yes]').onclick = () => {
-        const v = get();
-        const missing = fields.findIndex((f) => f.required && !String(v[f.key] || '').trim());
-        if (missing >= 0) { $(`#fd-${missing}`, el).focus(); toast(T('Fill in “{0}” first.', T(fields[missing].label))); return; }
-        closeModal(); resolve(v);
-      };
-      // Enter saves from a one-line field (a multi-line one keeps Enter for new lines).
-      el.querySelectorAll('input[id^=fd-]').forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.querySelector('[data-x=yes]').click(); }));
-    });
-    $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(null); });
-  });
-}
 
 // Settings each tab's "Reset to Defaults" puts back. Saved API keys are kept; "Remove" clears one.
 const RESETTABLE = {
@@ -8593,43 +5380,14 @@ const {
   askNotifications: (...a) => askNotifications(...a), getSettingsTabs: () => SETTINGS_TABS,
   mcpByWs, loadReaTools: () => loadReaTools(), gitCtx: (...a) => gitCtx(...a),
 });
-// ------------------------------------------------------------------ teams: helpers handed out together
-// Each gets a name, the others' names and tasks, send_message and task_board. The lead (the agent that handed out the
-// work) can use them too while the team exists; messages to "lead" arrive on its next step.
-function formTeam(s, group) {
-  s.team ||= { mailbox: {}, board: [] };
-  const used = new Set();
-  const names = group.map((tc, i) => { let n = String(tc.args?.agent || tc.args?.role || `helper-${i + 1}`).toLowerCase().replace(/[^a-z0-9_-]+/g, '-'); while (used.has(n)) n = `${n}-${i + 1}`; used.add(n); return n; });
-  s.team.names = [...new Set([...(s.team.names || []), ...names])];
-  group.forEach((tc, i) => { tc.team = { name: names[i], mates: group.map((o, j) => (j === i ? null : { name: names[j], task: String(o.args?.task || '').split('\n')[0].slice(0, 160) })).filter(Boolean) }; });
-}
-function teamTool(s, tc) {
-  const chat = s.subagent ? chatOf(s.id) || s : s;
-  const team = chat.team;
-  if (!team) return { ok: false, output: 'Error: there is no team now: these tools are for helpers handed out together (and their lead).' };
-  const me = s.teamName || 'lead';
-  const a = tc.args || {};
-  if (tc.name === 'send_message') {
-    const to = String(a.to || '').toLowerCase().trim();
-    const known = new Set(['lead', ...(team.names || [])]);
-    if (!to || !known.has(to)) return { ok: false, output: `Error: "${a.to}" is not on the team. Send to: ${[...known].filter((n) => n !== me).join(', ')}.` };
-    (team.mailbox[to] ||= []).push({ from: me, text: String(a.message || '').slice(0, 4000), at: Date.now() });
-    return { ok: true, output: `Sent to ${to}.` };
-  }
-  const act = String(a.action || 'list');
-  if (act === 'add') { const id = `t${team.board.length + 1}`; team.board.push({ id, task: String(a.task || '').slice(0, 500), status: 'open', by: me }); return { ok: true, output: `Added ${id}.` }; }
-  const item = team.board.find((x) => x.id === a.id);
-  if (act === 'claim') { if (!item) return { ok: false, output: `Error: no task ${a.id}.` }; if (item.status !== 'open') return { ok: false, output: `${a.id} is ${item.status} by ${item.owner || item.by}.` }; item.status = 'claimed'; item.owner = me; return { ok: true, output: `${a.id} is yours.` }; }
-  if (act === 'done') { if (!item) return { ok: false, output: `Error: no task ${a.id}.` }; item.status = 'done'; item.owner ||= me; item.result = String(a.result || '').slice(0, 2000); return { ok: true, output: `${a.id} marked done.` }; }
-  return { ok: true, output: team.board.length ? team.board.map((x) => `${x.id} [${x.status}${x.owner ? ` by ${x.owner}` : ''}] ${x.task}${x.result ? ` → ${x.result}` : ''}`).join('\n') : 'The task board is empty.' };
-}
-// Messages waiting for someone on the team, as one note (and taken out of the mailbox).
-function teamMail(chat, name) {
-  const box = chat.team?.mailbox?.[name];
-  if (!box?.length) return '';
-  chat.team.mailbox[name] = [];
-  return box.map((m) => `[Message from ${m.from}: ${m.text}]`).join('\n');
-}
+// helpers that work together: public/teams.js
+const {
+  autoProjectFolder, dropEmpty, formTeam, harnessNudge, modelFromRef, teamMail, teamReview, teamTool,
+} = createTeams({
+  $, api, appendMessageEl, chatOf, complete, dropMessageEl, executeTool, isNoProject, modelInfo, ollama, ollamaCap,
+  renderHeader, renderSidebar, scheduleUpdate, state, stripToneTags, toast, TOOL_DEFS, touch, uid,
+  userWords: (...a) => userWords(...a),
+});
 
 // ------------------------------------------------------------------ /recap and /insights
 const RECAP_QUESTION = 'Recap this chat for me: what I asked for, what was done (files changed, commands run), what is finished and what is still open. A few short bullets.';
@@ -8651,27 +5409,15 @@ const OUTPUT_STYLES = {
   explanatory: 'Output style: explanatory. As you work, briefly explain why you chose each approach and what the code you write does, so the user learns the codebase. Keep explanations short and next to the work.',
   learning: 'Output style: learning. Help the user learn by doing: for small, meaningful pieces (a few lines of logic), leave a clearly marked TODO(user) with a hint instead of writing it, and explain what they will learn. Do the rest yourself.',
 };
-// /fast: the fast model from Settings for this chat (again: the model before), or thinking off when there is none.
-function toggleFast(s) {
-  const fast = state.settings.fastModel ? modelFromRef(state.settings.fastModel) : null;
-  if (fast) {
-    if (s.fastFrom) { s.model = s.fastFrom; delete s.fastFrom; toast(T('Fast Mode off: {0}', s.model.name)); }
-    else { s.fastFrom = { ...s.model }; s.model = { provider: fast.provider, name: fast.name }; toast(T('Fast Mode on: {0}', fast.name)); }
-  } else if (s.think === 'off' && s.fastThink) { s.think = s.fastThink; delete s.fastThink; toast(T('Fast Mode off')); }
-  else { s.fastThink = s.think || 'on'; s.think = 'off'; toast(T('Fast Mode on: thinking off')); }
-  touch(s); renderModelButton();
-}
-// The modes in the order a shortcut goes through them (your own modes are in the mode menu).
-function nextMode() {
-  const s = state.current; if (!s) return;
-  const order = Object.keys(MODES); const next = order[(order.indexOf(s.mode) + 1) % order.length];
-  setMode(next); toast(T(MODES[next].label));
-}
-async function copyLastReply() {
-  const m = [...(state.current?.messages || [])].reverse().find((x) => x.role === 'assistant' && String(x.content || '').trim());
-  if (!m) { toast(T('No reply to copy yet')); return; }
-  if (await copyPlain(m.content)) toast(T('Copied')); else toast(T('Couldn’t copy'), true);
-}
+// modes, effort and small switches: public/modes.js
+const {
+  copyLastReply, loadCustomModes, MEDIA_SHAPE_TOOLS, nextMode, openModeMenu, openRatioMenu, renderRatioChip, setMode,
+  setRatio, toggleFast,
+} = createModes({
+  $, activeModel, api, copyPlain, customModes, esc, hasCap, ic, modelFromRef, MODES,
+  openCustomizationsModal: (...a) => openCustomizationsModal(...a), PERMS, popMenu, renderHeader, renderModelButton,
+  state, toast, touch, wsKey,
+});
 // A tab of the side panel: shows it, and closes the panel when it is the one that shows already.
 const sideTab = (tab) => () => { const panel = $('#side-panel'); if (state.auxTab === tab && panel && !panel.classList.contains('hidden')) $('#toggle-panel')?.click(); else { panel?.classList.remove('hidden'); $(`[data-aux="${tab}"]`)?.click(); } };
 // Keyboard shortcuts: settings.keybindings { action: "ctrl+shift+n" } over the defaults; "" turns one off.
@@ -9031,75 +5777,21 @@ function openTransfer(tab = 'export') {
   backdropCloses();
 }
 
-async function openModels() {
-  let ps = [];
-  try { ps = (await ollama('/api/ps', undefined, 'GET')).models || []; } catch { /* ignore */ }
-  const running = new Set(ps.map((p) => p.name));
-  const rows = state.models.ollama.map((m) => `<div class="model-row" data-name="${esc(m.name)}">
-      <div class="grow"><div class="mr-name"><span class="notranslate">${esc(m.name)}</span> ${running.has(m.name) ? `<span class="badge tools">${esc(Tl('loaded'))}</span>` : ''}</div>
-      <div class="mr-info">${[m.params, m.quant, fmtBytes(m.size), ctxText(m.ctx, num)].filter(Boolean).map(esc).join(' · ')} ${(m.caps || []).filter((c) => c !== 'completion').map((c) => `<span class="badge ${esc(c)}">${esc(Tl(c))}</span>`).join(' ')}</div></div>
-      <button class="btn small" data-m="use">Use</button>
-      ${running.has(m.name) ? '<button class="btn small" data-m="unload" title="Free Memory">Unload</button>' : ''}
-      <button class="btn small danger" data-m="delete">Delete</button></div>`).join('');
-  openModal(`<h2>Local Models</h2>
-    <p class="sub">${state.models.ollamaOk ? `Ollama is running at ${esc(state.settings.ollamaUrl)}.` : `${ic('alert', 'inl')} Can’t reach Ollama at ${esc(state.settings.ollamaUrl)}. Start the Ollama app, then reopen this.`}</p>
-    ${rows || '<p class="muted">No local models installed</p>'}
-    <div class="field" style="margin-top:16px"><label>Get a model from the Ollama library</label>
-      <div style="display:flex;gap:8px"><input type="text" id="pull-name" placeholder="e.g. qwen3:8b, gemma3:4b, deepseek-r1:8b" style="flex:1"><button class="btn primary" id="pull-btn" ${!state.models.ollamaOk ? 'disabled' : ''}>Download</button></div>
-      <div class="help">You’ll be asked to confirm before anything downloads. Models are usually several GB.</div>
-      <div id="pull-status"></div></div>
-    <div class="modal-actions"><button class="btn" data-x="close">Close</button></div>`, (el) => {
-    el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelectorAll('.model-row').forEach((row) => {
-      const name = row.dataset.name;
-      row.querySelector('[data-m=use]').onclick = () => { selectModel(`ollama:${name}`); closeModal(); toast(`Now using ${name}`); };
-      row.querySelector('[data-m=unload]')?.addEventListener('click', async () => { await ollama('/api/generate', { model: name, keep_alive: 0 }); toast(T('{0} unloaded', name)); openModels(); });
-      row.querySelector('[data-m=delete]').onclick = async () => {
-        if (!(await confirmDialog(`Delete ${name}?`, 'The model files will be removed from this PC. You can download it again later.', 'Delete'))) { openModels(); return; }
-        try { await ollama('/api/delete', { model: name }, 'DELETE'); toast(T('{0} deleted', name)); } catch (e) { toast(e.message, true); }
-        await loadModels(); openModels();
-      };
-    });
-    $('#pull-btn', el).onclick = () => pullModel($('#pull-name', el).value.trim());
-    $('#pull-name', el).onkeydown = (e) => { if (e.key === 'Enter') pullModel(e.target.value.trim()); };
-  });
-  backdropCloses();
-}
-
-async function pullModel(name) {
-  if (!name) return;
-  // Always ask before downloading anything.
-  if (!(await confirmDialog(`Download “${name}”?`, `This downloads the model from the Ollama library (ollama.com) onto this PC. It can be several gigabytes and take a while.`, 'Yes, Download It'))) { openModels(); return; }
-  await openModels();
-  const status = $('#pull-status');
-  status.innerHTML = `<p class="muted" id="pull-text">Starting download of ${esc(name)}…</p><div class="progress"><span id="pull-bar"></span></div><button class="btn small" id="pull-cancel" style="margin-top:8px">Cancel</button>`;
-  const ac = new AbortController();
-  $('#pull-cancel').onclick = () => ac.abort();
-  try {
-    const res = await postStream('/api/llm/ollama', { path: '/api/pull', payload: { model: name, stream: true } }, ac.signal);
-    downloadsBar.poke(); // on the download bar too, at once
-    for await (const line of readLines(res)) {
-      let j; try { j = JSON.parse(line); } catch { continue; }
-      if (j.error) throw new Error(j.error);
-      const txt = $('#pull-text'); const bar = $('#pull-bar');
-      if (!txt) continue;
-      const step = T(/^verif/i.test(j.status || '') ? 'Checking' : /^(writ|remov|success)/i.test(j.status || '') ? 'Installing' : 'Downloading'); // (Ollama says "pulling 2bada8a7450", "verifying sha256 digest")
-      txt.textContent = j.total ? `${step} · ${T('{0} of {1}', fmtBytes(j.completed || 0) || `0 ${byteUnit('B')}`, fmtBytes(j.total))}` : step;
-      if (j.total) bar.style.width = `${((j.completed || 0) / j.total) * 100}%`;
-    }
-    toast(`${name} is ready.`);
-    await loadModels();
-    openModels();
-  } catch (e) {
-    if ($('#pull-text')) $('#pull-text').textContent = ac.signal.aborted ? 'Download cancelled' : T('Failed: {0}', e.message);
-  }
-}
+// the window with the models of this PC: public/modelswindow.js
+const { modelSourcesCtx, openModels, settingsMoreCtx } = createModelsWindow({
+  $, api, backdropCloses, closeModal, cloudCache, confirmDialog, esc, fmtBytes, formDialog, ic, loadModels,
+  modelFromRef, ollama, openModal, openSettings, postStream, putSettings, readLines, renderAll, selectModel, spendPrice,
+  state, streamCloud, timeLocale, toast, uid,
+  live: { get downloadsBar() { return downloadsBar; } },
+});
 
 async function openWorkspacePicker(startPath) {
+  const still = windowTurn();
   const s = state.current;
   let data;
   try { data = await api('/api/fs/dirs', { method: 'POST', body: JSON.stringify({ path: startPath || s?.workspace }) }); }
   catch { data = await api('/api/fs/dirs', { method: 'POST', body: JSON.stringify({ path: state.info.home }) }); }
+  if (!still()) return;
   openModal(`<h2>Working Folder</h2><p class="sub">The agent reads, writes and runs commands here.</p>
     <div class="field" style="display:flex;gap:8px"><input type="text" id="ws-path" value="${esc(data.path)}"><button class="btn" id="ws-go">Go</button></div>
     <div class="dir-list">${data.parent ? `<div data-dir="${esc(data.parent)}">${ic('up', 'inl')} ..</div>` : ''}${data.dirs.map((d) => `<div data-dir="${esc(`${data.path.replace(/[\\/]$/, '')}${state.info.platform === 'win32' ? '\\' : '/'}${d}`)}">${ic('folder', 'inl')} ${esc(d)}</div>`).join('') || '<div class="muted">(no subfolders)</div>'}</div>
@@ -9128,88 +5820,8 @@ async function openWorkspacePicker(startPath) {
 function closePop() { $('#pop')?.remove(); }
 // Space a menu can use: below the top bar (in the desktop app that's also the window's title bar) down to the window bottom.
 function menuBounds() { return { top: ($('#topbar')?.getBoundingClientRect().bottom || 0) + 6, bottom: innerHeight - 8 }; }
-// Puts a fixed popover next to its button on the side with more room (preferring `prefer`) and caps its height
-// to that room, so it scrolls instead of being cut off — e.g. on the home screen, where the composer sits mid-window.
-function placePop(el, anchor, prefer = 'down', align = 'left') {
-  const r = anchor.getBoundingClientRect(); const b = menuBounds();
-  el.style.maxHeight = ''; el.style.overflowY = 'auto';
-  const h = el.scrollHeight;
-  const roomUp = r.top - 8 - b.top; const roomDown = b.bottom - (r.bottom + 6);
-  const up = prefer === 'up' ? (h <= roomUp || roomUp >= roomDown) : !(h <= roomDown || roomDown >= roomUp);
-  const room = Math.max(120, up ? roomUp : roomDown);
-  const shown = Math.min(h, room);
-  el.style.maxHeight = `${room}px`;
-  // whole screen pixels, so the icons inside are drawn evenly (see "Rows on whole screen pixels" in style.css)
-  const dpr = window.devicePixelRatio || 1, px = (v) => Math.round(v * dpr) / dpr;
-  el.style.top = `${px(up ? r.top - 8 - shown : r.bottom + 6)}px`;
-  const w = el.offsetWidth;
-  el.style.left = `${px(Math.max(8, Math.min(align === 'right' ? r.right - w : r.left, innerWidth - w - 8)))}px`;
-}
-function popMenu(anchor, items, onPick, { cls = '' } = {}) {
-  const wasOpen = $('#pop')?.dataset.for === anchor.id;
-  closePop();
-  if (wasOpen) return;
-  const el = document.createElement('div');
-  el.className = `menu pop${cls ? ` ${cls}` : ''}`; el.id = 'pop'; el.dataset.for = anchor.id;
-  el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>'
-    : it.head ? `<div class="m-head">${esc(it.head)}</div>` // a group's name (the project panel's Run on, Workspace…)
-    : `<div class="m-item${it.disabled ? ' dis' : ''}${it.danger ? ' danger' : ''}" data-i="${i}"${it.title ? ` title="${esc(it.title)}"` : ''}>${it.icon ? `<span class="mi-ico">${it.icon}</span>` : ''}<div class="mi-text">${it.badge ? `<span class="mi-title"><b>${esc(it.label)}</b><span class="pp-rec">${esc(it.badge)}</span></span>` : `<b${it.nt ? ' class="notranslate"' : ''}>${esc(it.label)}</b>`}${it.desc ? `<small${it.nt ? ' class="notranslate"' : ''}>${esc(it.desc)}</small>` : ''}</div>${it.side ? `<button type="button" class="mi-side" data-side title="${esc(it.side.title || '')}" aria-label="${esc(it.side.title || '')}">${it.side.icon}</button>` : ''}${it.sel ? '<span class="mi-check">✓</span>' : ''}</div>`)).join(''); // nt: a name or a command, never translated
-  document.body.append(el);
-  placePop(el, anchor, 'down', 'left');
-  // (side: the small button on the right of an item, like a script's Edit)
-  el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it && !it.classList.contains('dis')) { const side = !!e.target.closest('[data-side]'); closePop(); onPick(items[+it.dataset.i], side ? 'side' : ''); } };
-}
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 window.addEventListener('resize', closePop);
-
-// ------------------------------------------------------------------ picture and video shape (public/mediaratio.js)
-// Per chat, from + → Picture and Video Shape, the chip beside + once one is picked, or /ratio. Default: the AI picks
-// the shape that fits each picture or video (an icon square, a car wide, a phone wallpaper tall); a picked one is
-// used for every picture and video in the chat, unless the user's message asks for another size or shape.
-const MEDIA_SHAPE_TOOLS = new Set(['create_image', 'create_video', 'create_3d']);
-// The shape drawn small in the 24-unit icon box: 18 units on its long side (a square 15, so it does not look bigger).
-function ratioIcon(id) {
-  const r = ratioInfo(id); if (!r) return ic('sparkles');
-  const a = r.w / r.h;
-  const w = a === 1 ? 15 : a > 1 ? 18 : Math.round(18 * a); const h = a === 1 ? 15 : a > 1 ? Math.round(18 / a) : 18;
-  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="${(24 - w) / 2}" y="${(24 - h) / 2}" width="${w}" height="${h}" rx="2"/></svg>`;
-}
-function setRatio(s, id) {
-  if (!s) return;
-  const next = ratioInfo(id)?.id || '';
-  if ((ratioInfo(s.mediaRatio)?.id || '') === next) return;
-  if (next) s.mediaRatio = next; else delete s.mediaRatio;
-  touch(s, false, true);
-  renderRatioChip();
-  toast(next ? T('Pictures and videos in this chat: {0}', `${next} · ${T(ratioInfo(next).name)}`) : T('Pictures and videos: the AI picks the shape'));
-}
-function openRatioMenu(anchor) {
-  const s = state.current; if (!s || !anchor) return;
-  const cur = ratioInfo(s.mediaRatio)?.id || '';
-  const items = [{ key: '', icon: ic('sparkles'), label: T('Default'), desc: T('The AI picks the shape that fits each picture or video'), sel: !cur, nt: true }, { sep: true },
-    ...RATIOS.map((r) => ({ key: r.id, icon: ratioIcon(r.id), label: `${r.id} · ${T(r.name)}`, desc: T(r.use), sel: cur === r.id, nt: true }))];
-  popMenu(anchor, items, (it) => setRatio(s, it.key), { cls: 'ratio-pop' });
-}
-// The chip beside + (only once a shape is picked) and the value in the + menu.
-function renderRatioChip() {
-  const r = ratioInfo(state.current?.mediaRatio);
-  const val = $('#attach-ratio-val'); if (val) val.textContent = r ? r.id : T('Default');
-  const chip = $('#ratio-chip'); if (!chip) return;
-  chip.classList.toggle('hidden', !r);
-  if (!r) return;
-  chip.innerHTML = `${ratioIcon(r.id)}<span class="notranslate">${esc(r.id)}</span>`;
-  chip.title = T('Pictures and videos in this chat: {0}', `${r.id} · ${T(r.name)}`);
-  chip.setAttribute('aria-label', chip.title);
-}
-
-async function openModeMenu(anchor) {
-  const s = state.current; if (!s) return;
-  const custom = s.noFolder ? await loadCustomModes('') : await loadCustomModes(s.workspace);
-  const items = Object.entries(MODES).map(([key, v]) => ({ key, label: v.label, desc: v.desc, badge: v.badge, sel: s.mode === key }));
-  if (custom.length) items.push({ sep: true }, ...custom.map((m) => ({ key: m.name, label: m.name, desc: m.description || '', badge: T('Custom'), sel: s.mode === m.name })));
-  items.push({ sep: true }, { key: '', hint: true, label: T('Add Modes'), desc: T('A Markdown file in .comedy/modes (this project) or ~/.comedy/modes (every project).') });
-  popMenu(anchor, items, (it) => (it.hint ? openCustomizationsModal('rules') : setMode(it.key)));
-}
 
 // The permission menu beside the message box, and the list of allowed sites, moved out of public/app.js: public/permmenu.js
 const { openPermMenu } = createPermMenu({
@@ -9279,48 +5891,6 @@ const { installPlugin, addMarketplace, pluginsChanged, browseMarketplace } = cre
   $, api, confirmDialog, esc, loadMcpTools, loadSkillsFor, mods, openCustomizationsModal, openModal, state, toast,
 });
 
-// What Settings → Models & Keys' extra dialogs need from the app (public/modelsources.js).
-// The dialogs in public/settingsmore.js; back returns to the Settings tab they were opened from.
-function settingsMoreCtx(tab) {
-  return {
-    api, esc, T, toast, confirmDialog, openModal, closeModal, putSettings, fmtBytes,
-    getSettings: () => state.settings,
-    refreshSettings: async () => { state.settings = await api('/api/settings'); },
-    fmtDate: (ts) => new Date(ts).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }),
-    back: () => openSettings(tab),
-  };
-}
-// The provider check (public/providercheck.js, roadmap Step 20) through this page's own stream readers: the same code
-// every chat's replies go through. Its numbers are not counted in any chat.
-async function checkProvider(provider, name) {
-  const model = { ...((PROVIDER_MAP[provider]?.models || []).find((x) => x.id === name) || {}), ...(modelFromRef(`${provider}:${name}`) || { provider, name }) };
-  const s = { id: '', think: state.settings.think };
-  const step = async (n, call) => {
-    let text = ''; let pieces = 0;
-    const m = { id: uid(), reasoning: '', toolCalls: [], detached: true };
-    Object.defineProperty(m, 'content', { enumerable: true, get: () => text, set: (v) => { if (v !== text) pieces++; text = v; } }); // (each piece that streams in)
-    const t0 = Date.now();
-    try { await streamCloud(s, m, model, checkMessages(n, call, call?.thinking), [{ type: 'function', function: CHECK_TOOL }]); }
-    catch (e) { return { error: e.message, pieces, toolCalls: [], usage: null }; }
-    return { text, pieces: pieces + (m.toolCalls.length ? 1 : 0), reasoning: m.reasoning, toolCalls: m.toolCalls.map((c, i) => (i === 0 && m.thinkingBlocks?.length ? { ...c, thinking: m.thinkingBlocks } : c)), usage: m.usage || null, effortDropped: !!model.noEffort, ms: Date.now() - t0 };
-  };
-  const first = await step(1);
-  if (first.error) return judgeCheck({ provider, model: name, error: first.error });
-  const second = first.toolCalls[0] ? await step(2, first.toolCalls[0]) : null;
-  const price = await spendPrice(model);
-  const costOf = (u) => (!u ? 0 : typeof u.cost === 'number' ? u.cost : price ? usageCostUsd(model, u, { [`${provider}:${name}`]: price }) : 0);
-  return judgeCheck({ provider, model: name, first, second, cost: costOf(first.usage) + costOf(second?.usage) });
-}
-function modelSourcesCtx() {
-  return {
-    api, esc, T, toast, confirmDialog, openModal, closeModal, putSettings, formDialog, providers: PROVIDERS,
-    getSettings: () => state.settings,
-    checkProvider,
-    refreshSettings: async () => { state.settings = await api('/api/settings'); },
-    reloadModels: async () => { state.settings = await api('/api/settings'); cloudCache.clear(); await loadModels(true); renderAll(); },
-    back: () => openSettings('models'),
-  };
-}
 async function putSettings(patch) {
   state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
   renderHeader();
@@ -9436,41 +6006,6 @@ const lastAsk = (s) => userWords([...s.messages].reverse().find((m) => m.role ==
 const turnCtx = (s, model, tools, run = {}) => ({ mode: s.mode, helper: !!s.subagent, automation: !!s.automation, folder: !isNoProject(s), canTools: hasCap(model, 'tools') || tools.length > 0, tools: tools.map((t) => t.function.name), weak: weakFor(s, model), light: !!run.light, quiet: !!run.joke?.quiet, final: !!run.final, asked: lastAsk(s) }); // (tools.length: a ReAct model without native tools still has its everyday set)
 const workCheckFor = (s, run) => (files, renames) => api('/api/work/check', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, files, renames }), signal: run.ac.signal });
 
-// ---- a project made where no folder was given (No Project): its own folder in Comedy Harness's Projects folder,
-// named with the name the user gave, or the one the model thinks fits (public/projects.js). Before the model starts,
-// so every model, small local ones too, works in a real folder; the job ends with the project's path (a link).
-async function autoProjectFolder(s, model, run) {
-  if (!isNoProject(s) || s.subagent || s.automation || !['agent', 'goal', 'boost'].includes(s.mode)) return;
-  const at = s.messages.map((m) => m.role).lastIndexOf('user');
-  if (at < 0 || s.messages.slice(at + 1).some((m) => m.role === 'assistant')) return;
-  const text = stripToneTags(userWords(s.messages[at])).replace(/\s+/g, ' ').trim();
-  if (asksForUi(text) || (!asksToBuild(text) && !buildsInOtherWords(text))) return;
-  let name = projectNameFrom(text); let by = name ? 'you' : '';
-  if (!name) { // the model names it: one short answer
-    // A local model answers with the window it is loaded with now, and the turn starts from that window, so Ollama
-    // does not reload the model twice (it took 17 s when the name used 8k, the loaded model 24k and the turn 16k).
-    let numCtx = 0;
-    if (model.provider === 'ollama') {
-      try { numCtx = (await ollama('/api/ps', undefined, 'GET')).models?.find((x) => x.name === model.name || x.model === model.name)?.context_length || 0; } catch { /* not loaded */ }
-      numCtx = Math.min(ollamaCap(model), numCtx || 16384); // not loaded: about what a first agent turn needs
-      s.ollamaCtx = Math.max(s.ollamaCtx || 0, numCtx);
-    }
-    try { name = cleanModelName(await complete(model, [{ role: 'system', content: NAME_PROMPT }, { role: 'user', content: text.slice(0, 600) }], { signal: run.ac.signal, numCtx })); if (name) by = 'model'; }
-    catch (e) { if (run.ac.signal.aborted || e.name === 'AbortError') throw e; }
-  }
-  if (!name) { name = fallbackName(text); by = 'request'; }
-  let r;
-  try { r = await api('/api/fs/new-project', { method: 'POST', body: JSON.stringify({ name }), signal: run.ac.signal }); }
-  catch (e) { if (run.ac.signal.aborted || e.name === 'AbortError') throw e; toast(T('Couldn’t make a project folder: {0}', e.message), true); return; }
-  s.workspace = r.path; delete s.noFolder; s.noProject = true; // listed under Conversations; the folder menu offers it again later
-  s.newProject = { path: r.path, name: r.name, by, shown: false };
-  const ev = { id: uid(), role: 'event', kind: 'studio', what: 'project', ok: true, ts: Date.now(), studio: { kind: 'project-folder', path: r.path, name: r.name, by },
-    note: `No folder was picked, so Comedy Harness made a new folder for this project: ${r.path} (named "${r.name}"${by === 'you' ? ', the name the user gave' : ''}). It is your working folder now: create every file there (relative paths are fine). Don't ask the user where to put it.` };
-  s.messages.push(ev);
-  if (state.current?.id === s.id) { appendMessageEl(s, ev); renderHeader(); $('#starters').innerHTML = ''; }
-  touch(s, false, true); renderSidebar();
-}
-
 // What the user sent while the AI worked (/steer, /inject, Ctrl+Enter): shown in the chat where it was read, and read
 // by the model as a harness note in the tool flow (so the turn, its report and its checks stay one turn).
 function deliverSteer(s, items) {
@@ -9486,24 +6021,6 @@ function deliverSteer(s, items) {
 }
 const userSteerText = (items) => (items || []).map((x) => x.text).join(' · ');
 const shortText = (t) => (String(t).length > 40 ? `${String(t).slice(0, 40)}…` : String(t));
-// The nudge reaches the model as a harness note in the tool flow (the same way the ship check talks to it).
-// unseen: nothing of it shows (what you sent shows as your own message already).
-function harnessNudge(s, text, { unseen = false } = {}) {
-  const tc = { id: uid(), name: 'list_dir', args: { path: '.' }, harness: true };
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), nudge: true, ...(unseen ? { unseen } : {}) };
-  s.messages.push(asst);
-  if (state.current?.id === s.id) appendMessageEl(s, asst);
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content: text, ok: true, ts: Date.now() });
-  scheduleUpdate(s, asst); touch(s);
-}
-// Some local models end a pass with an empty reply. When the harness carries the turn on (a check, a review), that
-// empty reply would sit in the middle of the chat as a gap, and go back to the model as a blank turn: it is removed.
-function dropEmpty(s, m) {
-  if (!m || String(m.content || '').trim() || m.toolCalls?.length || String(m.reasoning || '').trim() || m.error) return;
-  const i = s.messages.indexOf(m);
-  if (i >= 0) s.messages.splice(i, 1);
-  dropMessageEl(m.id);
-}
 // ---- apps ship ready to use (SHIP_RULE): update.bat and an installer (the checks: public/turnloop.js)
 // The user asked for an app to be built in their latest message (buildRequest: and didn't say to leave out the installer).
 const appRequest = (s) => sharedAppRequest(lastAsk(s));
@@ -9513,29 +6030,6 @@ const shipInfoFor = (s, run) => (folder) => api('/api/fs/ship', { method: 'POST'
 
 // The files the teamwork reviewer looks at (its task, written for the AI, is no text for its card).
 const reviewed = (l) => (l.role === 'Reviewer' ? /^Files it created or changed: (.+)$/m.exec(String(l.task || ''))?.[1] || '' : '');
-// The teamwork reviewer (the task and its verdict: public/turnloop.js), as a helper card in the chat.
-async function teamReview(s, run, task) {
-  const tc = { id: uid(), name: 'delegate_task', args: { role: 'Reviewer', task, review: true } };
-  const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), team: true };
-  s.messages.push(asst);
-  if (state.current?.id === s.id) appendMessageEl(s, asst);
-  const r = await executeTool(s, tc, run, asst);
-  const v = reviewVerdict(r, Object.keys(TOOL_DEFS));
-  s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'delegate_task', content: v.text, ok: r.ok, ts: Date.now() });
-  scheduleUpdate(s, asst); touch(s);
-  return v;
-}
-// A helper: a general one, or one of the project's custom helper agents (lib/agents.js: its instructions, tools, model
-// and step limit), and optionally in its own Git worktree (lib/worktrees.js) so helpers working at the same time never
-// write the same files; its changes are committed on a branch the agent can merge.
-function modelFromRef(ref) {
-  const r = String(ref || '').trim();
-  if (!r) return null;
-  const i = r.indexOf(':');
-  const tries = i > 0 ? [{ provider: r.slice(0, i), name: r.slice(i + 1) }, { provider: 'ollama', name: r }] : [{ provider: 'ollama', name: r }];
-  for (const t of tries) { const m = modelInfo(t); if (m) return m; }
-  return null;
-}
 async function runSubagent(s, tc, run, asst) {
   const task = String(tc.args?.task || '').trim();
   if (!task) return { ok: false, output: 'Error: task is required.' };
@@ -9838,17 +6332,6 @@ function pictureAt(t) {
   return it?.src ? it : null;
 }
 // ------------------------------------------------------------------ app-style right-click menu
-function popAt(x, y, items, onPick) {
-  closePop();
-  const el = document.createElement('div');
-  el.className = 'menu pop ctx'; el.id = 'pop';
-  el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>' : `<div class="m-item ${it.dis ? 'dis' : ''}" data-i="${i}"${it.title ? ` title="${esc(it.title)}"` : ''}><div class="mi-text"><b>${esc(it.label)}</b></div>${it.key ? `<small>${esc(MAC ? macKeys(it.key) : it.key)}</small>` : ''}</div>`)).join('');
-  document.body.append(el);
-  el.style.left = `${Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8))}px`;
-  el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`;
-  el.onmousedown = (e) => e.preventDefault(); // keep focus and selection where they are
-  el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it && !it.classList.contains('dis')) { closePop(); onPick(items[+it.dataset.i]); } };
-}
 document.addEventListener('contextmenu', (e) => {
   e.preventDefault(); // never show the browser's own menu
   const t = e.target;
@@ -10184,6 +6667,7 @@ function bindEvents() {
   // or with Install missing; the list follows an install as it runs, without redrawing what the user is editing.
   document.addEventListener('click', async (e) => {
     if (!e.target.closest?.('#s-lsp')) return;
+    const still = windowTurn();
     const ws = state.current && !state.current.noFolder ? state.current.workspace || '' : '';
     const load = () => api(`/api/lsp/status${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`).catch(() => ({ servers: {}, tools: { tools: [] } }));
     // Node.js, Go, the .NET SDK and Java last: the npm tools and REA, gopls, csharp-ls and jdtls run on them (and gofmt and dotnet format come with them).
@@ -10211,6 +6695,7 @@ function bindEvents() {
     const fmts = (st.formatters || []).map((f) => `<li><b class="notranslate">${esc(f.label)}</b> <span class="muted notranslate">${esc(f.config)}</span>: ${esc(T(f.installed ? 'ready' : 'config found, program not installed'))}</li>`).join('');
     const custom = cfg.lspServers && Object.keys(cfg.lspServers).length ? JSON.stringify(cfg.lspServers, null, 2) : '';
     const installBtn = (s2) => `<button class="btn" data-x="install" ${s2.tools?.running || !missingCount(s2) ? 'disabled' : ''}>${esc(s2.tools?.running ? T('Installing') : T('Install Missing ({0})', missingCount(s2)))}</button>`;
+    if (!still()) return;
     openModal(`<h2 data-lsp="1">${esc(T('Code Intelligence'))}</h2>
       <p class="sub">${esc(T('With language servers the AI can see a file’s errors, find where a name is defined and used, and preview a rename (the lsp tool).'))}</p>
       <div id="ci-tools">${list(st)}</div>
@@ -10268,7 +6753,7 @@ function bindEvents() {
     let gone = false; // removed in this dialog: what to do when a browser still lists the extension
     let miss = null; // { browser, page }: that browser opened, but not on its extensions page (Wayland, for one)
     const show = async () => {
-      const mine = ++gen;
+      const mine = ++gen; const still = windowTurn();
       const [st, br] = await Promise.all([api('/api/userbrowser/status').catch(() => ({})), browsers || api('/api/userbrowser/browsers').catch(() => ({}))]);
       browsers = br;
       const found = br?.browsers || [];
@@ -10282,6 +6767,7 @@ function bindEvents() {
           ${found.length ? `<li>${esc(T('In that page, turn on Developer mode.'))}</li>` : ''}
           <li>${esc(T(miss ? 'Click “Load unpacked”, copy this folder, paste it there and choose it:' : 'Click “Load unpacked”, paste the folder (it is copied already) and choose it:'))} ${dir}</li></ol>
         <p class="muted" style="font-size:12px;margin:8px 0 0">${esc(T('This turns green by itself when the extension connects. If it doesn’t within a minute, restart the browser.'))}</p>`;
+      if (!still()) return;
       openModal(`<h2 data-ub="1">${esc(T('Your Browser'))}</h2>
         <p class="sub">${esc(T('With the Comedy Harness Bridge extension the AI can use your own browser, where you are signed in: read a tab, click, type, take a screenshot. You are asked before every action, and it never types passwords. You can pause it any time from the extension’s button.'))}</p>
         <p class="sub" data-only="1">${esc(T('It works only in browsers based on Chromium: Chrome, Edge, Brave, Opera, Vivaldi and others. Firefox and Safari can’t use it.'))}</p>

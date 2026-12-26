@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { findBrowser } from '../../lib/shot.js';
+import { pageReady } from './fixtures/page-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
@@ -60,7 +61,7 @@ async function start() {
   await api('/api/memory/note', { workspace: ws, name: 'stock-file', description: 'Where the stock list is', kind: 'place', text: 'In `stock.json`.' });
   await api('/api/memory/note', { workspace: ws, name: 'no-build', description: 'No build step', kind: 'decision', text: 'On purpose. See [[stock-file]].' });
   const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy());
-  await engine.op('mem', 'open', { url: `${base}/` });
+  await engine.op('mem', 'open', { url: `${base}/` }); await pageReady(engine, 'mem');
   const js = async (code) => { const r = await engine.op('mem', 'evaluate', { js: `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const shown = (e) => !!e && e.getClientRects().length > 0; const until = async (f, ms = 12000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) throw new Error('waited too long for ' + f); await new Promise((r) => setTimeout(r, 40)); } }; const button = (t, e = document) => $$('button', e).find((b) => shown(b) && b.textContent.trim().startsWith(t)); ${code} })()` }); return r.value; };
   await js("await until(() => $$('.sess-title, .session-item, .s-title, .proj-chat').some((x) => /every kind of step/.test(x.textContent))); return true;");
   await js("$$('.sess-title, .session-item, .s-title, .proj-chat').find((x) => /every kind of step/.test(x.textContent)).click(); await until(() => /Working on it/.test(document.body.innerText)); if (!shown($('.task-list'))) $('#toggle-panel').click(); await until(() => shown($('.task-list'))); return true;");

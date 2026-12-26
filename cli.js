@@ -10,9 +10,8 @@ import { OLD_TOOLS, heldBack } from './public/toolchoice.js';
 import { TOOL_HINTS, foundText, searchTools } from './public/findtool.js';
 import { TOOL_ABOUT } from './public/toolabout.js';
 import { mainAllowed } from './public/mainbranch.js';
-import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
+import { ffmpegMegabytes } from './lib/media/ffmpeg.js';
 import { checkJson, jsonIn } from './public/jsonschema.js';
-import { doctorSkills, fill as fillFinding } from './lib/skills.js';
 import { startBg, listBg } from './lib/bgagents.js';
 import { bridgeInfo } from './lib/userbrowser.js';
 import { rtkStatus } from './lib/rtk.js';
@@ -38,11 +37,10 @@ import { parseShellEscape, shellContextNote } from './public/shellescape.js';
 import { createNetRetry, waitForNet, resumeMessages, joinResumed, isNetworkError } from './public/netretry.js';
 import { steerNote, hasSteer, injectedPrefix, parseDelivery, joinsJob, askedMeanwhile } from './public/steering.js';
 import { isLocalProvider, configuredLocalTargets } from './lib/localengines.js';
-import { GUESS_VISION } from './public/providers.js'; // the app's name guess for a cloud model's vision (providerModels)
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from './public/mcpprompts.js'; // MCP prompts as "/" commands, read as the app reads them
-import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, findPicture, pictureListText, viewedNote } from './public/lookback.js';
+import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, viewedNote } from './public/lookback.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { sanitizeSession } from './lib/sanitize.js';
 import { listWorkflows } from './lib/coderun.js';
@@ -50,8 +48,7 @@ import { PRIVATE_DIR, vaultInfo, knownVaults } from './lib/obsidian.js';
 import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
 import { plainJoke } from './public/plugins/jokes.js';
 import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
-import { extractMentions, mentionAt, mentionKind, mentionText, matching, chatText } from './public/mentions.js';
-import { scanTree } from './lib/scan.js';
+import { mentionAt, mentionKind, mentionText, matching } from './public/mentions.js';
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
 import { NEW_CHAT } from './public/chattitle.js';
 import { changeSteps, openSteps, stepsAnswer, TODO_TOOL } from './public/tasklist.js';
@@ -65,38 +62,11 @@ import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  theme as C,
-  stripAnsi,
-  setColorEnabled,
-  isColorEnabled,
-  setTerminalTitle,
-  renderBanner,
-  renderHelp,
-  renderSlashHelp,
-  slashCompletions,
-  PERM_CYCLE,
-  PERM_NAMES,
-  permLabel,
-  parsePerm,
-  renderRule,
-  renderStatusBar,
-  promptString,
-  continuationPrompt,
-  openPromptFrame,
-  updateStatusBarInPlace,
-  closePromptFrame,
-  createSpinner,
-  renderAssistantHeader,
-  renderMarkdown,
-  createMarkdownStream,
-  formatToolCall,
-  formatToolResult,
-  formatApprovalBox,
-  formatTodoList,
-  renderContextBar,
-  termWidth,
+  theme as C, stripAnsi, setColorEnabled, isColorEnabled, setTerminalTitle, renderBanner, renderHelp, renderSlashHelp,
+  slashCompletions, PERM_CYCLE, PERM_NAMES, permLabel, parsePerm, renderRule, renderStatusBar, promptString,
+  continuationPrompt, openPromptFrame, updateStatusBarInPlace, closePromptFrame, createSpinner, renderAssistantHeader,
+  renderMarkdown, formatToolCall, formatToolResult, formatApprovalBox, formatTodoList, renderContextBar, termWidth,
 } from './lib/cli-ui.js';
-import { playBlockCascade, MIN_COLS as BLOCK_CASCADE_COLS, MIN_ROWS as BLOCK_CASCADE_ROWS } from './lib/blockcascade-cli.js';
 import { createCliManagers } from './lib/cli/managers.js';
 import { createCliRewind } from './lib/cli/rewind.js';
 import { createCliPlugins } from './lib/cli/plugins.js';
@@ -158,19 +128,18 @@ const { LOOKUP_RULE, LOOKUP_RULE_LEAN, knowledgeGap, resultsMention, lookupNote,
 const { mapScratch, scratchRule } = await import('./public/scratchpad.js');
 const { othersNote, CLI_TEXT: FORK_CLI_TEXT } = await import('./public/forks.js');
 // The end of a turn (public/turnend.js): the next-step box, the heartbeat, questions with details, chapters.
-const { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, recapSentences, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, askPicksFrom, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HANDOFF_CLI_TEXT } = await import('./public/turnend.js');
+const { WRAP_UP_DESCRIPTION, WRAP_UP_PARAMS, WRAP_UP_DONE, WRAP_RULE, normalizeWrapUp, harnessRecap, newHeartbeat, heartbeatDue, heartbeatAfter, heartbeatAsked, HEARTBEAT_NOTE, HEARTBEAT_ONWARD, ASK_USER_DESCRIPTION, ASK_USER_PARAMS, askSpec, askSpecs, askAnswerText, askAnswersText, askPicksFrom, MARK_CHAPTER_DESCRIPTION, MARK_CHAPTER_PARAMS, chapterTitle, CHAPTER_DONE, HANDOFF_CLI_TEXT } = await import('./public/turnend.js');
 // Safety rules every model gets (public/safety.js): tool results are data, browser actions that always need a yes.
 const { DATA_RULE, DATA_RULE_LEAN, checksResult, injectionSigns, dataNote, BROWSER_TOOLS, isBrowserAct, refLabel, browserActRisk, NEVER_TEXT, ASK_NOTE, DOWNLOAD_FOLDER_RULE } = await import('./public/safety.js');
 const { testCounts } = await import('./public/checks.js'); // "12 passing · 1 failing · 0 pending" under a test run
 let cliTurnWrap = null; // this turn's wrap_up (shown when the job ends)
 let cliNextActions = []; // the last box's answers: typing 1 or 2 at the prompt sends that answer
-const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, ruleBlocks, keepRules, keepAsked, compactExtras, notesForSummary, notesDraft, notesFiles, notesState, notesHaveContent, textHash, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
+const { NOTES_RULE_SELF: NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, compactExtras, notesForSummary, notesHaveContent, keepLimits, fitNotes } = await import('./public/chatnotes.js'); // what compaction keeps
 const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await import('./public/mediaratio.js'); // picture and video shape
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState, detectApp } = await import('./lib/ship.js');
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
 const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
-const { cleanLeaks } = await import('./public/leaks.js');
 const { searchRule } = await import('./public/searchengines.js');
 const { fixNames, needsFacts } = await import('./public/textrules.js');
 const { coinIntent, diceIntent, langName, studioReply } = await import('./public/studio.js');
@@ -191,7 +160,7 @@ const { prAskDue, prQuestion } = await import('./public/prflow.js'); // the pull
 const { branchInfo } = await import('./lib/gitflow.js');
 const { suiteOf } = await import('./lib/testgate.js');
 const { UNDO_RULE } = await import('./public/undo.js');
-const { taskGoal, crumb, doneSoFar, anchorNote, failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } = await import('./public/steer.js');
+const { failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, cleanEcho, ECHO_RE, LIVE_CHECK_RULE, LIVE_CHECK_RULE_LEAN } = await import('./public/steer.js');
 const { compactTools, schemaProfile } = await import('./public/schema.js');
 const { fitTools, sightOf } = await import('./public/pointing.js'); // the computer tool in the numbers a model points with
 const { quickAsk, quickMath } = await import('./public/quickask.js');
@@ -204,14 +173,11 @@ const { visionRule, visionAttachmentText, visionDiffText, shotVisionText } = awa
 // The hidden video tools (inspect_frame, scrub_clip, diff_frames) read a video in the app's page: the terminal has no browser.
 const { VIDEO_TOOLS, VIDEO_TOOLS_NEED_APP } = await import('./public/plugins/videotools.js');
 const { aiLanguageLine } = await import('./public/i18n.js'); // Settings → Language
-const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, buildAttachmentParts, supportsVision, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
+const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThinking, stabilizePayload, buildAttachmentParts, supportsVision, sseJson, ndjson } = await import('./public/wire.js'); // the cloud wire formats, shared with the app
 // The hidden hearing plugin: sound files (and a video's sound track) measured into a Sound Sheet and a picture.
-const { HEARING_RULE, LISTEN_TOOL_DEF, findSound, listenWindow, listenHeading, compareText, soundSheet } = await import('./public/plugins/hearing.js');
-const { readSoundFile, hearPcm, pictureDataUrl } = await import('./lib/hearing.js');
-const { isVirtualModel, routeTurn, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
-const { readDocument } = await import('./lib/pdfpages.js');
-const { cutText, cutNote, MAX_TEXT } = await import('./public/cuttext.js');
-const { matchRule } = await import('./public/permrules.js');
+const { HEARING_RULE, LISTEN_TOOL_DEF } = await import('./public/plugins/hearing.js');
+const { isVirtualModel, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
+const { cutText, cutNote } = await import('./public/cuttext.js');
 const { REMEMBER_TOOL_DESCRIPTION } = await import('./public/memory.js');
 const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
 const { traceFetch, formatTelemetryWaterfall, flushTraceRecorders } = await import('./lib/telemetry.js');
@@ -222,9 +188,19 @@ const { findVaults, obsidianInstalled, obsidianPlan, installObsidian, OBSIDIAN_D
 const { projectNotesBrief, projectNotesLog } = await import('./lib/projectnotes.js'); // the project's notes in Obsidian, as in the app
 const { userRules, plainFacts, logEntry, replyGist, loggable } = await import('./public/projectnotes.js');
 let cliTurnLogs = []; // this message's tool logs (a Stop hook can send the agent back for another run): the project log entry
-const { estimateTokens, resultBudget, fitText, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isContextOverflowError, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, addUsage, addModelUsage, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, replyRoom, untilCompact, countdownText, tokensShort, compactWindow } = await import('./public/context.js');
+const { estimateTokens, resultBudget, planCompaction, planOverflowCompaction, stepCrumbs, SUMMARY_PROMPT, summaryPrompt, isTruncatedResponse, transcriptText, summaryBudget, digestText, cleanSummary, mergeSummary, usageFrom, speedMeter, usageLine, COMPACT_AT, COMPACT_TO, requestNeed, replyRoom, untilCompact, tokensShort, compactWindow } = await import('./public/context.js');
 const { discoverModes, modeFor, modeAllowsTool } = await import('./lib/modes.js'); // custom modes (.comedy/modes/*.md)
-const { usageCostUsd, spendStatus, spendLine } = await import('./public/spendcap.js'); // per-chat / daily spend caps
+// parts of the terminal in files of their own (lib/cli)
+const { createFlags } = await import('./lib/cli/flags.js');
+const { createIdeBridge } = await import('./lib/cli/idebridge.js');
+const { createModelPick } = await import('./lib/cli/modelpick.js');
+const { createLiveAnswer } = await import('./lib/cli/liveanswer.js');
+const { createLongChat } = await import('./lib/cli/longchat.js');
+const { createAsking } = await import('./lib/cli/asking.js');
+const { createExtraTools } = await import('./lib/cli/extratools.js');
+const { createChatList } = await import('./lib/cli/chatlist.js');
+const { createMcpServe } = await import('./lib/cli/mcpserve.js');
+const { createAttaching } = await import('./lib/cli/attaching.js');
 // This run's tokens (every model call, helpers' included) and the rolling summary of what was compacted.
 const cliUsage = { total: null, byModel: {} };
 let cliSummary = '';
@@ -266,75 +242,8 @@ async function cliOllamaCtx(model, messages, toolDefs) {
 
 // ANSI theme comes from lib/cli-ui.js (imported as C).
 
-function parseFlags(argv) {
-  const opts = { rest: [], unknown: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    const next = argv[i + 1];
-    if (a === '--mode' && next) opts.mode = argv[++i];
-    else if (a === '--perm' && next) opts.perm = argv[++i];
-    else if (a === '--model' && next) opts.model = argv[++i];
-    else if (a === '--attach' && next) (opts.attach ||= []).push(argv[++i]);
-    else if ((a === '--dir' || a === '-C') && next) { const d = argv[++i]; opts.dir = /^(?:ssh|wsl|docker|devcontainer):\/\//i.test(d) ? d : path.resolve(d); } // ssh/wsl/docker/devcontainer URLs keep their scheme
-    else if (a === '--yes' || a === '-y') opts.yes = true;
-    else if ((a === '--max-turns' || a === '--max-steps') && next) opts.maxTurns = Math.max(1, Math.min(200, parseInt(argv[++i], 10) || 25));
-    else if (a === '--effort' && next) opts.effort = String(argv[++i]).toLowerCase().replace(/^auto$/, 'on');
-    else if (a === '--print' || a === '-p') opts.print = true;
-    else if (a === '--output-format' && next) opts.format = String(argv[++i]).toLowerCase();
-    else if (a === '--json') opts.format = 'json';
-    else if (a === '--continue' || a === '-c') opts.cont = true;
-    else if ((a === '--resume' || a === '-r') && next && !next.startsWith('-')) opts.resume = argv[++i];
-    else if (a === '--resume' || a === '-r') opts.resume = 'pick';
-    else if (a === '--no-save') opts.noSave = true;
-    else if (a === '--dry-run' || a === '--uninstall' || a === '--doctor') opts[a.slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = true; // comedy setup-ide / ci-init
-    else if (a === '--force') opts.force = true; // comedy ci-init
-    else if (a === '--out' && next) opts.out = String(argv[++i]); // comedy ci-init
-    else if (a === '--trace' && next) opts.trace = String(argv[++i]); // comedy run --trace <file.jsonl>: write the turn's reasoning trace
-    else if (a === '--trigger' && next) opts.trigger = String(argv[++i]); // comedy ci-init
-    else if (a === '--ablate') opts.ablate = true;
-    else if (a === '--title' && next) opts.title = String(argv[++i]).slice(0, 120);
-    else if (a === '--automation' && next) opts.automation = String(argv[++i]).slice(0, 80); // run by the server's scheduler
-    // Permission rules for this run only (the "flag" scope, public/permrules.js): --allow "run_command(npm test)"
-    else if (['--allow', '--ask', '--deny'].includes(a) && next) (opts.rules ||= []).push(`${a.slice(2)} ${argv[++i]}`);
-    else if ((a === '--allowedTools' || a === '--allowed-tools') && next) (opts.rules ||= []).push(...String(argv[++i]).split(/[,\s]+/).filter(Boolean).map((t) => `allow ${t}`));
-    else if ((a === '--disallowedTools' || a === '--disallowed-tools') && next) (opts.rules ||= []).push(...String(argv[++i]).split(/[,\s]+/).filter(Boolean).map((t) => `deny ${t}`));
-    else if (a === '--fallback-model' && next) opts.fallback = String(argv[++i]).split(',').map((x) => x.trim()).filter(Boolean);
-    else if (a === '--max-budget-usd' && next) opts.budget = Math.max(0, Number(argv[++i]) || 0);
-    else if (a === '--archived') opts.archived = true; // comedy sessions --archived: the archived chats
-    else if (a === '--all') opts.all = true; // comedy sessions --all: every chat, not only the newest 25
-    else if (a === '--category' && next) opts.category = String(argv[++i]).toLowerCase(); // comedy memory add/list
-    else if (a === '--project') opts.project = true; // comedy memory / comedy vault: scope to current project
-    else if (a === '--json-schema' && next) opts.jsonSchema = String(argv[++i]);
-    else if (a === '--advisor' && next) opts.advisor = String(argv[++i]);
-    else if (a === '--fast') opts.fast = true;
-    else if (a === '--bg' || a === '--background') opts.bg = true;
-    else if (a === '--session-id' && next) opts.sessionId = String(argv[++i]);
-    else if (a === '--fork-session') opts.fork = true;
-    else if (a === '--from-pr' && next) opts.fromPr = String(argv[++i]);
-    else if (a === '--input-format' && next) opts.inputFormat = String(argv[++i]).toLowerCase();
-    else if (a === '--permission-prompt-tool' && next) opts.permTool = String(argv[++i]);
-    else if (a === '--question-prompt-tool' && next) opts.questionTool = String(argv[++i]);
-    else if (a === '--include-partial-messages') opts.partial = true;
-    else if (a === '--include-hook-events') opts.hookEvents = true;
-    else if (a === '--bare') opts.profile = 'bare';
-    else if (a === '--safe-mode') opts.profile = 'safe';
-    else if (a === '--restricted') opts.profile = 'restricted';
-    else if (a === '--trust') opts.trust = 'trusted';
-    else if (a.startsWith('--trust=')) opts.trust = a.slice('--trust='.length).toLowerCase() === 'session' ? 'session' : 'trusted';
-    else if (a === '--sha256' && next) opts.sha256 = String(argv[++i]).trim();
-    else if (a === '--only' && next) opts.only = String(argv[++i]); // comedy export-all / import-all: only these parts
-    else if (a === '--vault' || a.startsWith('--vault=')) opts.vault = a.slice(8) || true; // comedy export-all: the notes of the connected vault, or of this one
-    else if (a === '--vault-to' && next) opts.vaultTo = path.resolve(argv[++i]); // comedy import-all: where the notes go
-    else if (a === '--keys') opts.keys = true; // comedy export-all / import-all: the API keys too, locked with a password
-    else if (a === '--help' || a === '-h') opts.help = true;
-    else if (a === '--version' || a === '-v') opts.version = true;
-    else if (a === '-') opts.stdin = true; // read the prompt from what is piped in
-    else if (cmd === 'rewind' && ['--both', '--code', '--chat', '--code-only', '--chat-only', '--code-and-chat'].includes(a.toLowerCase())) opts.rewindMode = a.toLowerCase();
-    else if (a.startsWith('-') && a.length > 1) opts.unknown.push(a);
-    else opts.rest.push(a);
-  }
-  return opts;
-}
+// the words after "comedy": lib/cli/flags.js
+const { parseFlags } = createFlags({ cmd });
 // --output-format json / stream-json: the human-readable lines go to stderr, plain (no colours), and stdout carries
 // only JSON: one result object, or one event per line (init, assistant, tool_use, tool_result, result).
 let JSON_MODE = '';
@@ -352,113 +261,11 @@ const emit = (ev) => { if (JSON_MODE === 'stream-json') realStdout(`${JSON.strin
 const initAcpCaps = new Set(String(process.env.COMEDY_ACP_CAPS || '').split(',').map((x) => x.trim()).filter(Boolean));
 const acpCaps = { fsRead: initAcpCaps.has('fs_read'), fsWrite: initAcpCaps.has('fs_write'), terminal: initAcpCaps.has('terminal') };
 const acpPending = new Map();
-let acpReqSeq = 0;
-function acpHostCall(op, params, signal) {
-  if (JSON_MODE !== 'stream-json') return Promise.reject(new Error('ACP bridge unavailable'));
-  const id = `acp_${++acpReqSeq}_${Date.now().toString(36)}`;
-  return new Promise((resolve, reject) => {
-    const onAbort = () => {
-      if (!acpPending.has(id)) return;
-      acpPending.delete(id);
-      emit({ type: 'acp_cancel', id });
-      reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
-    };
-    if (signal?.aborted) { reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })); return; }
-    signal?.addEventListener('abort', onAbort, { once: true });
-    acpPending.set(id, {
-      resolve: (v) => { signal?.removeEventListener('abort', onAbort); resolve(v); },
-      reject: (e) => { signal?.removeEventListener('abort', onAbort); reject(e); },
-    });
-    emit({ type: 'acp_request', id, op, params });
-  });
-}
-function acpToolFn(name) {
-  if (JSON_MODE !== 'stream-json') return null;
-  const isLocalWs = (ws) => !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(String(ws || '').trim());
-  const absOf = (ws, p) => srv.resolveIn(ws, p);
-  if (name === 'read_file' && acpCaps.fsRead) {
-    return async (args, ws, ctx) => {
-      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
-      const file = absOf(ws, args?.path);
-      const ext = path.extname(file).toLowerCase();
-      if (['.pdf', '.docx', '.xlsx', '.pptx', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ipynb'].includes(ext)) return srv.tools.read_file(args, ws, ctx);
-      try {
-        const res = await acpHostCall('fs_read', { path: file, ...(args?.offset ? { line: Number(args.offset) } : {}), ...(args?.limit ? { limit: Number(args.limit) } : {}) }, ctx?.signal);
-        const content = String(res?.content ?? '');
-        srv.observe?.(ctx?.sessionId, file, content);
-        const start = Math.max(1, Number(args?.offset) || 1);
-        const lines = content.split(/\r?\n/);
-        return lines.map((l, i) => `${String(start + i).padStart(5)}  ${l.length > 2000 ? `${l.slice(0, 2000)} …[line cut at 2000 characters]` : l}`).join('\n');
-      } catch (e) {
-        if (e?.name === 'AbortError') throw e;
-        return srv.tools.read_file(args, ws, ctx);
-      }
-    };
-  }
-  if (name === 'write_file' && acpCaps.fsWrite) {
-    return async (args, ws, ctx) => {
-      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
-      const file = absOf(ws, args?.path);
-      const content = String(args?.content ?? '');
-      const existed = fs.existsSync(file);
-      let before = '';
-      if (existed) { try { before = fs.readFileSync(file, 'utf8'); } catch {} }
-      if (existed) {
-        const why = srv.changeProblem?.({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'write', existed, before, after: content });
-        if (why) throw new Error(why);
-      }
-      await srv.beforeChange?.(ctx, file);
-      await acpHostCall('fs_write', { path: file, content }, ctx?.signal);
-      await srv.afterChange?.(ctx, file);
-      srv.observe?.(ctx?.sessionId, file, content);
-      if (!existed) srv.markCreated?.(ctx?.sessionId, file);
-      return `${existed ? 'Overwrote' : 'Created'} ${file} via IDE (${Buffer.byteLength(content)} bytes, ${content.split(/\r?\n/).length} lines)`;
-    };
-  }
-  if ((name === 'edit_file' || name === 'multi_edit') && acpCaps.fsRead && acpCaps.fsWrite) {
-    return async (args, ws, ctx) => {
-      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
-      const file = absOf(ws, args?.path);
-      const rd = await acpHostCall('fs_read', { path: file }, ctx?.signal);
-      const before = String(rd?.content ?? '');
-      let next = before;
-      let count = 0;
-      let line = 1;
-      if (name === 'edit_file') {
-        const planned = srv.planEdit(before, args, path.basename(file));
-        next = planned.next; count = planned.count; line = planned.line;
-      } else {
-        const edits = Array.isArray(args?.edits) ? args.edits : [];
-        if (!edits.length) throw new Error('edits array is required');
-        for (let i = 0; i < edits.length; i++) {
-          const planned = srv.planEdit(next, edits[i] || {}, path.basename(file));
-          next = planned.next; count += planned.count; line = planned.line;
-        }
-      }
-      const why = srv.changeProblem?.({ id: ctx?.sessionId, ws, turn: ctx?.turn, file, kind: 'edit', existed: true, before, after: next });
-      if (why) throw new Error(why);
-      await srv.beforeChange?.(ctx, file);
-      await acpHostCall('fs_write', { path: file, content: next }, ctx?.signal);
-      await srv.afterChange?.(ctx, file);
-      srv.observe?.(ctx?.sessionId, file, next);
-      return `Edited ${file} via IDE: ${count} change${count === 1 ? '' : 's'} (around line ${line}).`;
-    };
-  }
-  if (name === 'run_command' && acpCaps.terminal) {
-    return async (args, ws, ctx) => {
-      if (!isLocalWs(ws)) return srv.toolFor(name)(args, ws, ctx);
-      const command = String(args?.command || '').trim();
-      if (!command) throw new Error('command is required');
-      const cwd = args?.cwd ? absOf(ws, args.cwd) : absOf(ws, '.');
-      const timeout = Math.min(Math.max(Number(args?.timeout_seconds || args?.timeout) || 120, 1), 600) * 1000;
-      const res = await acpHostCall('terminal_run', { command, cwd, timeout }, ctx?.signal);
-      const out = String(res?.output || '').trim() || '(no output)';
-      const code = res?.timedOut ? 'timeout' : (res?.exitCode ?? 0);
-      return `${out}\n[exit code ${code}]`;
-    };
-  }
-  return null;
-}
+// what an IDE does for the terminal: lib/cli/idebridge.js
+const { acpToolFn } = createIdeBridge({
+  acpCaps, acpPending, emit, srv,
+  live: { get JSON_MODE() { return JSON_MODE; } },
+});
 
 function showHelp(opts = {}) {
   console.log(renderHelp(srv.APP_VERSION, { savedPrompts: srv.settings.skills || [], pluginCommands: srv.pluginCommands(), extensionCommands: cliExtCommands, mcpPrompts: cliMcpPrompts, cols: termWidth(), ...opts }));
@@ -555,7 +362,7 @@ const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_o
 const CLI_KEEPS = new Set(['remember', 'memory_write', 'memory_forget', 'project_memory', 'schedule_task', 'schedule_wakeup', 'manage_automations']);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide', 'read_tasks']); // may start together (they only read)
 // The everyday tools; the rest load when called by name or found with find_tool, and stay loaded for this run (the
-// same partial catalog as the app, see toolsFor in app.js).
+// same partial catalog as the app, see toolsFor in public/toolload.js).
 const CLI_CORE = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'todo_write', 'ask_user', 'delegate_task']);
 const cliActive = new Set(); // in the order they were loaded: a new one goes at the end of the tool list
 const cliUsedAt = new Map(); // name -> when it was last used
@@ -725,135 +532,13 @@ function cliFindTool(query, allowed, lean = false, mode = '', person = false) { 
   return found.picks.length ? `${text}${moreLike(found.picks, listed)}` : text;
 }
 
-// "provider:name" (or a bare local model name such as qwen2.5-coder:7b) as a model, or null. A model server on this
-// PC is a provider too, by the id `comedy models` lists (local-<name>, llamacpp, lmstudio, vllm…).
-function modelFromRef(ref) {
-  const r = String(ref || '').trim();
-  if (!r) return null;
-  const idx = r.indexOf(':');
-  const prov = idx > 0 ? r.slice(0, idx) : '';
-  if (prov === 'router') return { provider: 'router', name: r.slice(idx + 1) || 'auto', virtual: true };
-  if (prov === 'ollama' || prov === 'virtual' || srv.PROVIDER_MAP[prov] || srv.extensions.getProviderSync(prov) || isLocalProvider(prov)) return r.slice(idx + 1) ? { provider: prov, name: r.slice(idx + 1) } : null;
-  return { provider: 'ollama', name: r };
-}
-let cliCandidateCache = null;
-async function cliPhysicalCandidates(force = false) {
-  if (cliCandidateCache && !force && Date.now() - cliCandidateCache.at < 30000) return cliCandidateCache.list;
-  const list = [];
-  try {
-    const r = await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(2000) });
-    if (r.ok) {
-      const j = await r.json();
-      for (const x of j.models || []) {
-        if (!x?.name) continue;
-        list.push({ provider: 'ollama', name: x.name, ctx: x.details?.context_length || 32768, caps: x.capabilities || ['completion', 'tools'], family: x.details?.family });
-      }
-    }
-  } catch { /* ollama offline */ }
-  for (const [id, p] of Object.entries(srv.PROVIDER_MAP)) {
-    const hasKey = !!(srv.settings.apiKeys?.[id] || (p.keyOptional && srv.settings.providerUrls?.[id]));
-    if (!hasKey) continue;
-    const seen = new Set();
-    for (const extraId of srv.settings.extraModels?.[id] || []) {
-      if (!extraId || seen.has(extraId)) continue;
-      seen.add(extraId);
-      list.push({ provider: id, name: extraId, wire: p.wire, ctx: 128000, caps: ['completion', 'tools', ...(GUESS_VISION.test(extraId) ? ['vision'] : [])] });
-    }
-    for (const m of p.models || []) {
-      if (!m?.id || seen.has(m.id)) continue;
-      seen.add(m.id);
-      list.push({
-        provider: id, name: m.id, wire: p.wire, ctx: m.ctx || 128000, vision: !!m.vision,
-        caps: ['completion', ...(m.tools === false ? [] : ['tools']), ...(m.think ? ['thinking'] : []), ...(m.vision ? ['vision'] : [])],
-      });
-    }
-  }
-  // Model servers on this PC besides Ollama (LM Studio, llama.cpp, vLLM, Strata: lib/localengines.js), as in the app.
-  try {
-    const r = await srv.localEngines({ force, fast: true });
-    for (const e of r?.engines || []) {
-      for (const x of e.models || []) {
-        if (!x?.id) continue;
-        list.push({
-          provider: e.id, name: x.id, label: x.name || x.id, wire: 'openai', local: true, loaded: x.loaded !== false, vision: !!x.vision,
-          ctx: x.ctx || 8192,
-          caps: ['completion', ...(x.tools === false ? [] : ['tools']), ...(x.think ? ['thinking'] : []), ...(x.vision ? ['vision'] : [])],
-        });
-      }
-    }
-  } catch { /* no local model servers running */ }
-  cliCandidateCache = { at: Date.now(), list };
-  return list;
-}
-async function cliResolvePhysical(m, { text = '', attachments = [], mode = 'agent', online = true } = {}) {
-  if (!isVirtualModel(m)) return m;
-  const candidates = await cliPhysicalCandidates();
-  const routed = routeTurn({ virtualModel: m, text, attachments, mode, candidates, online, settings: srv.settings });
-  return routed?.model || candidates[0] || null;
-}
-async function getAvailableCliModel(overrideRef) {
-  const picked = modelFromRef(overrideRef);
-  if (picked) return picked;
-  // Like a new chat in the app: the model used last, then the default.
-  for (const ref of [srv.settings.lastModel, srv.settings.defaultModel]) if (ref?.provider && ref?.name) return ref;
-  // Check Ollama first, then first configured cloud provider, then any running local model server (never starts one).
-  try {
-    const r = await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(2000) });
-    if (r.ok) {
-      const j = await r.json();
-      if (j.models?.[0]?.name) return { provider: 'ollama', name: j.models[0].name };
-    }
-  } catch { /* offline or not running */ }
-  for (const [id, key] of Object.entries(srv.settings.apiKeys || {})) {
-    if (key && srv.PROVIDER_MAP[id]?.models?.[0]?.id) return { provider: id, name: srv.PROVIDER_MAP[id].models[0].id };
-  }
-  try {
-    const r = await srv.localEngines({ fast: true });
-    const models = r?.models || [];
-    const pick = models.find((m) => m.loaded !== false) || models[0];
-    if (pick?.provider && pick?.name) return { provider: pick.provider, name: pick.name };
-  } catch { /* no local model servers running */ }
-  return null;
-}
+// which model answers: lib/cli/modelpick.js
+const {
+  cliCanTools, cliOllamaCaps, cliPhysicalCandidates, cliResolvePhysical, cliWithVision, getAvailableCliModel,
+  modelFromRef,
+} = createModelPick({ srv });
 
-// Whether a local model can think (Ollama's /api/show capabilities), asked once per model.
-const cliCaps = new Map();
-const cliFamilies = new Map(); // what each was built on (sightOf)
-async function cliOllamaCaps(model) {
-  if (!cliCaps.has(model.name)) {
-    try {
-      const j = await (await traceFetch(`${srv.settings.ollamaUrl.replace(/\/$/, '')}/api/show`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: model.name }), signal: AbortSignal.timeout(8000) })).json();
-      cliCaps.set(model.name, j.capabilities || []);
-      cliFamilies.set(model.name, j.details?.family);
-    } catch { cliCaps.set(model.name, []); }
-  }
-  return cliCaps.get(model.name);
-}
 async function cliThinks(model) { return (await cliOllamaCaps(model)).includes('thinking'); }
-// Whether this model sees pictures, known the way the app knows it for every provider (loadModels / providerModels in
-// public/app.js): Ollama's own capabilities, a local server's reported vision (lib/localengines.js), the provider's
-// built-in flags, and for a model typed in by hand the same name guess. Without this the terminal sent pictures only
-// to built-in cloud models: an Ollama model that can see, a local server and an extra cloud model all looked blind.
-async function cliWithVision(model) {
-  if (!model || isVirtualModel(model) || model.caps || model.vision !== undefined) return model;
-  if (model.provider === 'ollama') return { ...model, caps: await cliOllamaCaps(model), family: cliFamilies.get(model.name) };
-  if (isLocalProvider(model.provider)) {
-    try {
-      const m = ((await srv.localEngines()).models || []).find((x) => x.provider === model.provider && x.name === model.name);
-      return { ...model, vision: m?.vision ? 1 : 0 };
-    } catch { return { ...model, vision: 0 }; }
-  }
-  const meta = srv.PROVIDER_MAP[model.provider]?.models?.find((x) => x.id === model.name);
-  return { ...model, vision: (meta ? !!meta.vision : GUESS_VISION.test(model.name)) ? 1 : 0 };
-}
-// Whether a model can call tools natively. One that cannot gets the ReAct JSON protocol in the agent modes
-// (public/react.js): a small everyday set, no tools array on the wire, its decision parsed into a normal reply.
-async function cliCanTools(model) {
-  if (!model || isVirtualModel(model)) return true;
-  if (model.provider === 'ollama') return (await cliOllamaCaps(model)).includes('tools');
-  if (isLocalProvider(model.provider)) return true; // a model server on this PC (llama.cpp, LM Studio, vLLM…) takes tools
-  return srv.PROVIDER_MAP[model.provider]?.models?.find((x) => x.id === model.name)?.tools !== false;
-}
 
 // The effort (thinking) setting for this run: --effort, /effort, or the app's (Settings).
 const EFFORTS = ['off', 'on', 'low', 'medium', 'high'];
@@ -1070,227 +755,39 @@ async function callCliModel(model, messages, fullDefs, { signal, onText, onThink
 // A model call that counts toward this run's usage.
 // Model controls for this run: --fallback-model, --max-budget-usd, --include-partial-messages.
 const CLI_RUN = { fallback: [], budget: 0, spent: 0, partial: false, resumeMs: 15 * 60 * 1000, chatId: '', spendWarned: false };
-// What a reply cost: the provider's own figure (OpenRouter), or Settings' modelPricing
-// { "provider:model": { "input": $ per 1M tokens, "output": $ per 1M } }, or the models.dev catalog's price when it is
-// on (server.js pricingFor).
-function replyCost(model, u) {
-  if (!u) return 0;
-  if (typeof u.cost === 'number') return u.cost;
-  const p = srv.pricingFor ? srv.pricingFor(model.provider, model.name) : (srv.settings.modelPricing || {})[`${model.provider}:${model.name}`] || (srv.settings.modelPricing || {})[model.name];
-  return p ? usageCostUsd(model, u, { [`${model.provider}:${model.name}`]: p }) : 0;
-}
 const pause = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
-async function cliModelCall(model, messages, toolDefs, turnUsage, opts = {}) {
-  const o = { ...opts };
-  if (CLI_RUN.partial && !o.silent) {
-    const t0 = o.onText; const k0 = o.onThink;
-    o.onText = (t) => { emit({ type: 'stream_event', event: { type: 'text_delta', text: t } }); t0?.(t); };
-    o.onThink = (t) => { emit({ type: 'stream_event', event: { type: 'thinking_delta', text: t } }); k0?.(t); };
-  }
-  if (CLI_RUN.budget && CLI_RUN.spent >= CLI_RUN.budget) throw new Error(`Stopped: this run reached its budget of $${CLI_RUN.budget} (spent $${CLI_RUN.spent.toFixed(4)}).`);
-  // Spend caps (Settings → Spend Caps, public/spendcap.js): pause before the next call when a cap is reached,
-  // like --max-budget-usd. Today's total comes from every chat's saved replies; this run's own spend is added once
-  // (its chat is excluded from the scan, so its saved replies are not counted twice).
-  if (Number(srv.settings.spendCapChat) > 0 || Number(srv.settings.spendCapDaily) > 0) {
-    const caps = spendStatus({ chatSpent: CLI_RUN.spent, dailySpent: CLI_RUN.spent + (await srv.spendToday({ exclude: CLI_RUN.chatId })).total, settings: srv.settings });
-    if (caps.state === 'stop') throw new Error(`Stopped: ${caps.over === 'daily' ? `today's spend cap of $${caps.daily.cap} is reached` : `this chat's spend cap of $${caps.chat.cap} is reached`} (${spendLine(caps)}). Raise the cap in Settings, or use a local model.`);
-    if (caps.state === 'warn' && !CLI_RUN.spendWarned) {
-      CLI_RUN.spendWarned = true;
-      console.log(`${C.warn}(${spendLine(caps)} — the run stops at the cap.)${C.reset}`);
-      emit({ type: 'system', subtype: 'spend_warning', state: caps.state, chat: caps.chat, daily: caps.daily });
-    }
-  }
-  let waited = 0; let tries = 0;
-  for (;;) {
-    try {
-      const r = await callCliModel(model, messages, toolDefs, o);
-      if (r.usage) {
-        cliUsage.total = addUsage(cliUsage.total, r.usage);
-        cliUsage.byModel = addModelUsage(cliUsage.byModel, model, r.usage);
-        if (turnUsage) turnUsage.total = addUsage(turnUsage.total, r.usage);
-      }
-      CLI_RUN.spent += replyCost(model, r.usage);
-      return r;
-    } catch (e) {
-      if (o.signal?.aborted || e?.name === 'AbortError') throw e;
-      // A rate limit or an overloaded provider: wait it out (Retry-After, or 5 s doubling), up to 15 minutes in all.
-      const busy = e.status === 429 || e.status === 529 || e.status === 503 || /rate.?limit|too many requests|overloaded|quota.*(exceeded|reached)/i.test(e.message);
-      if (busy && !o.loop && waited < CLI_RUN.resumeMs) { // (in a turn, public/turnloop.js waits it out)
-        const ms = Math.min(Math.max(e.retryAfter || 5000 * 2 ** Math.min(tries, 5), 1000), 120000);
-        tries++; waited += ms;
-        console.log(`${C.dim}(${model.provider}:${model.name} is busy or rate-limited: trying again in ${Math.round(ms / 1000)}s)${C.reset}`);
-        emit({ type: 'system', subtype: 'rate_limited', wait_ms: ms, model: `${model.provider}:${model.name}` });
-        await pause(ms, o.signal);
-        continue;
-      }
-      // Context-length overflow belongs to the turn loop's compact-and-retry, not fallback-model switching.
-      if (isContextOverflowError(e)) throw e;
-      // So does a network outage (public/netretry.js): another model would not get through either.
-      if (isNetworkError(e, { local: /^(ollama|lmstudio|llamacpp|vllm|local)/.test(String(model.provider || '')) })) throw e;
-      // Any other failure: the next fallback model, if there is one.
-      const next = o.loop ? null : CLI_RUN.fallback.shift(); // (in a turn, public/turnloop.js picks it)
-      if (next) {
-        const m = await getAvailableCliModel(next).catch(() => null);
-        if (m) {
-          console.log(`${C.dim}(${model.provider}:${model.name} failed: ${String(e.message).slice(0, 160)}. Going on with ${m.provider}:${m.name}.)${C.reset}`);
-          emit({ type: 'system', subtype: 'fallback', from: `${model.provider}:${model.name}`, to: `${m.provider}:${m.name}`, error: String(e.message).slice(0, 300) });
-          for (const k of Object.keys(model)) delete model[k];
-          Object.assign(model, m);
-          tries = 0;
-          continue;
-        }
-      }
-      throw e;
-    }
-  }
-}
-// The reply as it comes, in the terminal: animated spinner "Thinking… 1.2k tokens" while the model thinks, then
-// streamed Markdown as its words arrive. Text that may be a tool call written out (it starts with { [ < or a name
-// and a bracket) is held back until it is clearly not one. show() prints what is left once the reply is final: the
-// rest, or the corrected reply when the harness changed it (Big Brain's check, a rescued tool call, a redone joke).
-function cliLive() {
-  const tty = !!process.stdout.isTTY && !JSON_MODE;
-  const colored = tty && isColorEnabled();
-  const spinner = createSpinner('Thinking\u2026', { tty: colored, tip: cliInteractive && process.stdin.isTTY ? 'Ctrl+T: Block Cascade' : '' });
-  const mdStream = createMarkdownStream((s) => process.stdout.write(s), { color: colored });
-  let buf = ''; let printed = ''; let all = ''; let held = false; let streaming = false; let shown = false; let thinkChars = 0; let timer = null;
-  if (tty && !colored) process.stdout.write('Thinking\u2026');
-  const maybeCall = (t) => /^\s*(?:[{[<]|```|[A-Za-z_][\w.]*\s*[({])/.test(t);
-  return {
-    think(t) {
-      thinkChars += t.length;
-      if (!timer && tty && !streaming) {
-        timer = setTimeout(() => {
-          timer = null;
-          if (!streaming) spinner.set('Thinking\u2026', `${tokensShort(Math.round(thinkChars / 4))} tokens`);
-        }, 250);
-      }
-    },
-    text(t) {
-      if (!tty) return;
-      if (streaming) {
-        all += t;
-        if (!held && !/[<[(]/.test(t)) { mdStream.push(t); printed += t; return; }
-        const vis = cleanLeaks(all, Object.keys(srv.tools), { hold: true }); // half a made-up tag waits until it is whole (public/leaks.js)
-        held = vis !== all;
-        if (vis.length > printed.length && vis.startsWith(printed)) { mdStream.push(vis.slice(printed.length)); printed = vis; }
-        return;
-      }
-      buf += t;
-      if (!buf.trim()) return;
-      if (maybeCall(buf) && buf.length < 700) { spinner.set('Writing\u2026'); return; }
-      streaming = true;
-      clearTimeout(timer); timer = null;
-      spinner.stop();
-      if (!colored) process.stdout.write('\r\x1b[K');
-      all = buf.replace(/^\s+/, '');
-      const lead = cleanLeaks(all, Object.keys(srv.tools), { hold: true }); held = lead !== all;
-      process.stdout.write(renderAssistantHeader());
-      mdStream.push(lead);
-      printed = lead; buf = '';
-    },
-    stop() { clearTimeout(timer); timer = null; spinner.stop(); if (tty && !colored && !streaming) process.stdout.write('\r\x1b[K'); },
-    // A reply that ends here (a lookup or a retry follows): just end its line.
-    end() {
-      clearTimeout(timer); timer = null;
-      spinner.stop();
-      if (streaming && !shown) { mdStream.flush(); process.stdout.write('\n'); shown = true; }
-    },
-    show(final) {
-      if (shown) return;
-      shown = true;
-      clearTimeout(timer); timer = null;
-      spinner.stop();
-      const text = String(final || '');
-      if (!streaming) {
-        if (text) console.log(`${renderAssistantHeader()}${renderMarkdown(text)}`);
-        return;
-      }
-      const want = text.replace(/^\s+/, '');
-      if (want === printed || want === printed.trimEnd()) { mdStream.flush(); process.stdout.write('\n'); return; }
-      if (want.startsWith(printed)) { mdStream.push(want.slice(printed.length)); mdStream.flush(); process.stdout.write('\n'); return; }
-      mdStream.flush();
-      process.stdout.write(`\n${C.dim}(Comedy Harness corrected that reply:)${C.reset}\n${renderMarkdown(want)}\n`);
-    },
-    get streamed() { return streaming; },
-  };
-}
+// an answer shown while it comes in: lib/cli/liveanswer.js
+const { cliLive, cliModelCall, replyCost } = createLiveAnswer({
+  callCliModel, CLI_RUN, cliUsage, emit, getAvailableCliModel, pause, srv,
+  live: { get cliInteractive() { return cliInteractive; }, get JSON_MODE() { return JSON_MODE; } },
+});
 
 // ---- rolling compaction for long terminal chats (public/context.js; the app does the same in autoCompact). The
 // oldest turns are summarized by the model (merged with the summary from before), the oldest steps of the task in
 // progress become exact breadcrumbs, and both leave the history; the summary rides along in the system message.
-const cliLimit = (model) => {
-  const m = isVirtualModel(model) && cliLastRouted?.model ? cliLastRouted.model : model;
-  if (!m) return 128000;
-  return m.provider === 'ollama' ? cliCap(m) : srv.PROVIDER_MAP[m.provider]?.models?.find((x) => x.id === m.name)?.ctx || m.ctx || 128000;
-};
 const cliDocsBudget = (model, o) => docsBudget(model?.provider === 'ollama' ? Math.min(cliLimit(model), 32000) : cliLimit(model), o); // the project's Markdown files (lib/projectdocs.js)
 // Where auto-compaction counts from (public/context.js compactWindow): API models stop at 400k, as in the app.
 const cliCompactLimit = (model) => { const m = isVirtualModel(model) && cliLastRouted?.model ? cliLastRouted.model : model; return compactWindow(cliLimit(model), { api: !!m && m.provider !== 'ollama' && !isLocalProvider(m.provider), on: srv.settings.apiCompact400k !== false }); };
-// This run on the running list (lib/runningjobs.js), and the others in the same folder.
-async function cliBeat(rec, workspace, model, log) {
-  const id = rec?.id || `cli-${process.pid}`;
-  try {
-    await srv.running.beat({ id, title: rec?.title || 'Terminal chat', workspace, model: model?.name || '', what: log?.length ? `using ${log.at(-1).name}` : '', by: process.env.COMEDY_RUN_BY === 'automation' ? 'automation' : 'cli' }); // (an automation the server runs: COMEDY_RUN_BY)
-    if (!cliBeat.hooked) { cliBeat.hooked = true; process.once('exit', () => { try { fs.rmSync(path.join(srv.DATA, 'running', `${id}.json`), { force: true }); } catch { /* gone */ } }); }
-    return await srv.running.list({ workspace, exclude: id });
-  } catch { return []; }
-}
 // Big Brain (public/plugins/bigbrain.js): a small model, or thinking set to Off or Low, gets the thinking aids.
 const cliWeak = (model) => !!model && weakModel({ name: model.name, paramCount: cliLimits.get(model.name)?.params, caps: [] }, srv.settings.think || 'on');
 // "18.2k until auto-compact" after each turn: the same sum cliCompact makes for the next request.
 let cliLastNeed = null;
-function cliCountdown(model, messages) {
-  if (!cliLastNeed || !model) return '';
-  const need = requestNeed(model, cliView(messages, model, [], false), compactTools(cliLastNeed.tools, schemaProfile(model, srv.settings.schemaProfile)));
-  return countdownText(untilCompact(need, cliCompactLimit(model)));
-}
 const cliWebOn = () => srv.settings.webSearch !== false && srv.settings.permissions?.internetAccess !== 'off';
 const HARNESS_NOTE = /^(SYSTEM:|Comedy Harness check:)/;
 const cliMsgText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p?.type === 'text' ? p.text || '' : `[${p?.type || 'part'}]`)).join('\n') : String(c || ''));
-function cliTurns(list) {
-  const turns = [];
-  for (const m of list) {
-    if (m.role === 'user') turns.push({ role: 'user', text: cliMsgText(m.content) });
-    else if (m.role === 'assistant') turns.push({ role: 'assistant', text: m.content || '', tools: [] });
-    else if (m.role === 'tool' && turns.at(-1)?.role === 'assistant') { const meta = toolMeta.get(m) || {}; turns.at(-1).tools.push({ name: meta.name || m.tool_name || 'tool', args: meta.args || {}, content: String(m.content || ''), ok: meta.ok }); }
-  }
-  return turns;
-}
-async function cliNotesAt() {
-  if (!CLI_RUN.chatId) return null;
-  try {
-    const { readChatNotes } = await import('./lib/workfolders.js');
-    const r = await readChatNotes(srv.scratchDirFor(CLI_RUN.chatId));
-    const text = String(r?.text || '');
-    return { text, files: (r?.files || []).filter((x) => x !== 'context.md').slice(0, 12), has: notesHaveContent(text), mine: !!cliKept.hash && textHash(text) === cliKept.hash };
-  } catch { return null; }
-}
-function cliKeepFolded(kept, folded, model, notes) {
-  const lim = keepLimits(model.provider === 'ollama');
-  kept.asked = keepAsked(kept.asked || [], folded.filter((m) => m.role === 'user' && !m.harness && !HARNESS_NOTE.test(cliMsgText(m.content))).map((m) => cliMsgText(m.content)), lim.asked);
-  const found = folded.filter((m) => m.role === 'tool').flatMap((m) => ruleBlocks(m.content));
-  if (found.length || kept.rules?.length) kept.rules = keepRules(kept.rules || [], found, lim.rules);
-  if (notes) kept.notes = notes.has && !notes.mine ? { text: fitNotes(notes.text, lim.notes), files: notes.files } : (notes.files.length ? { text: '', files: notes.files } : null);
-}
-async function cliDraftNotes(notes, { after = 'compaction', state = '' } = {}) {
-  if (!notes || !CLI_RUN.chatId || (notes.has && !notes.mine)) return;
-  try {
-    const { writeChatNotes } = await import('./lib/workfolders.js');
-    const said = cliGoals.filter(Boolean);
-    const goal = [said[0], said.length > 1 && taskGoal(said) !== said[0] ? `Latest: ${taskGoal(said)}` : ''].filter(Boolean).join(' | ');
-    const asked = after === 'job' ? keepAsked([], said, keepLimits(false).asked) : cliKept.asked;
-    const text = notesDraft({ goal, asked, summary: cliSummary, files: cliKept.files || [], state, after });
-    const r = await writeChatNotes(srv.scratchDirFor(CLI_RUN.chatId), text, { onlyIfMissing: !notes.mine });
-    if (r?.written) cliKept.hash = textHash(text);
-  } catch { /* the summary still has it */ }
-}
-// A job that changed files ends: like the app's jobNotes, the notes are written when the model kept none.
-async function cliJobNotes(facts, reply) {
-  if (!facts.added.size && !facts.changed.size) return;
-  cliKept.files = notesFiles(facts, cliKept.files || []);
-  await cliDraftNotes(await cliNotesAt(), { after: 'job', state: notesState(reply) });
-}
+// a long chat made shorter: lib/cli/longchat.js
+const {
+  cliBeat, cliCompactAll, cliCountdown, cliDraftNotes, cliJobNotes, cliKeepFolded, cliLimit, cliNotesAt, cliTurns,
+} = createLongChat({
+  CLI_RUN, cliCap, cliCompactLimit, cliHookBg, cliKept, cliModelCall, cliMsgText, cliResolvePhysical,
+  cliView: (...a) => cliView(...a), HARNESS_NOTE, srv,
+  live: {
+    get cliGoals() { return cliGoals; }, get cliLastNeed() { return cliLastNeed; },
+    get cliLastRouted() { return cliLastRouted; },
+    get cliSummary() { return cliSummary; }, set cliSummary(v) { cliSummary = v; },
+    get JSON_MODE() { return JSON_MODE; }, get toolMeta() { return toolMeta; },
+  },
+});
 async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = false, focus = '', helper = false, summaryRef = null, signal = null } = {}) {
   const limit = cliCompactLimit(model); // the model's window, or 500k for an API model (compacts at 400k)
   const need = requestNeed(model, view, compactTools(toolDefs, schemaProfile(model, srv.settings.schemaProfile)));
@@ -1351,130 +848,13 @@ async function cliCompact(model, messages, view, toolDefs, turnUsage, { force = 
   return true;
 }
 
-// Manual /compact [focus] in the CLI REPL & stream-json: folds the whole conversation so far into cliSummary without prompt-cache writes.
-async function cliCompactAll(model, messages, focus = '', { signal = null, rec = null, quiet = false } = {}) {
-  const body = messages.slice(1);
-  if (body.length < 2) {
-    const message = 'Not much to compact yet';
-    if (!quiet) console.log(`${C.dim}${message}${C.reset}`);
-    return { ok: false, message };
-  }
-  const phys = await cliResolvePhysical(model, { text: focus, mode: 'chat', online: true });
-  if (!phys) {
-    const message = 'No active model to compact with.';
-    if (!quiet) console.log(`${C.bad}${message}${C.reset}`);
-    return { ok: false, message };
-  }
-  await cliHookBg('PreCompact', { trigger: 'manual', ...(focus ? { focus: String(focus).slice(0, 600) } : {}) });
-  const spin = createSpinner('Compacting context\u2026', { tty: !!process.stdout.isTTY && !JSON_MODE && isColorEnabled() });
-  const turns = cliTurns(body);
-  const text = transcriptText(turns, summaryBudget(cliLimit(phys)));
-  let summary = cliSummary; let by = 'model';
-  const notes = await cliNotesAt();
-  const fromNotes = notes?.has && !notes.mine ? notesForSummary({ text: fitNotes(notes.text, keepLimits(phys.provider === 'ollama').notes) }) : '';
-  try {
-    const r = await cliModelCall(phys, [
-      { role: 'system', content: summaryPrompt(focus) },
-      { role: 'user', content: `${fromNotes}${summary ? `Summary of what came before (merge it in):\n${summary}\n\n` : ''}The conversation:\n${text}` },
-    ], [], null, { signal });
-    const clean = cleanSummary(r.content, text.length + summary.length + fromNotes.length);
-    if (clean) summary = clean; else { summary = mergeSummary(summary, digestText(turns)); by = 'digest'; }
-  } catch {
-    summary = mergeSummary(summary, digestText(turns)); by = 'digest';
-  } finally {
-    spin.stop();
-  }
-  const count = body.length;
-  cliKeepFolded(cliKept, body, phys, notes);
-  messages.splice(1);
-  cliSummary = summary;
-  cliDraftNotes(notes);
-  if (rec?.session) {
-    for (const m of rec.session.messages || []) if (!m.hidden && m.role !== 'event') { m.hidden = true; m.compacted = 'manual'; }
-    rec.session.summary = summary;
-    Object.assign(rec.session, { asked: cliKept.asked, keptRules: cliKept.rules, compactNotes: cliKept.notes || undefined, notesHash: cliKept.hash || undefined });
-    await rec.save();
-  }
-  const message = `(Compacted ${count} message${count === 1 ? '' : 's'} into a summary${focus ? ` focusing on "${focus}"` : ''}${by === 'digest' ? '; used a plain list' : ''}.)`;
-  if (!quiet) console.log(`${C.faint}${message}${C.reset}`);
-  cliHookBg('PostCompact', { trigger: 'manual', summary: String(summary || '').slice(0, 8000) });
-  return { ok: true, message };
-}
-
-// A yes/no question on this readline (or y/a/N when info.allowAlways is set, returning 'always' for a/always).
-// When there is no input left to read (stdin was piped and has ended, or the window was closed), the answer is no:
-// a download or a change is never allowed without someone saying yes.
-function askOn(rl) {
-  let closed = false;
-  const waiting = new Set(); // questions still open when the input ends get no as well
-  rl.on('close', () => { closed = true; cliAsking -= waiting.size; for (const r of waiting) r(false); waiting.clear(); });
-  return (q, signal, info = {}) => new Promise((resolve) => {
-    if (closed) { console.log(`${q}${C.dim}(no input to read: no)${C.reset}`); resolve(false); return; }
-    if (signal?.aborted) { resolve(false); return; }
-    waiting.add(resolve); cliAsking++;
-    const done = (v) => { if (waiting.delete(resolve)) cliAsking--; resolve(v); };
-    try {
-      rl.question(q, signal ? { signal } : {}, (ans) => {
-        const t = String(ans).trim();
-        if (info?.allowAlways && /^a(lways)?$/i.test(t)) return done('always');
-        done(/^y(es)?$/i.test(t));
-      });
-      signal?.addEventListener('abort', () => done(false), { once: true });
-    } catch { done(false); }
-  });
-}
-// A question with a free answer (ask_user, picking a chat), or '' when nobody can answer.
-// pipe: answers may come from piped input too (comedy rewind; ask_user waits only for a person at a terminal).
-function askTextOn(rl, { pipe = false } = {}) {
-  let closed = false;
-  rl.on('close', () => { closed = true; });
-  // hidden: what is typed shows as * (a password ssh asks for); silent: nothing is echoed (API keys).
-  return (q, signal, { hidden = false, silent = false, pipe: allowPipe = pipe } = {}) => new Promise((resolve) => {
-    if (closed || signal?.aborted || (!allowPipe && !process.stdin.isTTY)) { resolve(''); return; }
-    const orig = rl._writeToOutput;
-    if ((hidden || silent) && typeof orig === 'function') rl._writeToOutput = (t) => orig.call(rl, t.startsWith(q) ? t : silent ? t.replace(/[^\r\n]/g, '') : t.replace(/[^\r\n]/g, '*'));
-    let open = true; cliAsking++;
-    const done = (v) => { if (open) { open = false; cliAsking--; } if (hidden || silent) rl._writeToOutput = orig; resolve(v); };
-    try { rl.question(q, signal ? { signal } : {}, (ans) => done(String(ans || '').trim())); signal?.addEventListener('abort', () => done(''), { once: true }); } catch { done(''); }
-  });
-}
-// Reads a secret line for standalone CLI commands: no echo on a TTY (works on Windows, macOS and Linux),
-// or the first line from stdin when piped.
-function readSecretLine(promptText) {
-  if (!process.stdin.isTTY) {
-    return new Promise((resolve) => {
-      let data = '';
-      process.stdin.setEncoding('utf8');
-      process.stdin.on('data', (c) => { data += c; });
-      process.stdin.on('end', () => resolve(String(data.split(/\r?\n/)[0] || '').trim()));
-      process.stdin.resume();
-    });
-  }
-  return new Promise((resolve) => {
-    process.stdout.write(promptText);
-    const wasRaw = !!process.stdin.isRaw;
-    if (typeof process.stdin.setRawMode === 'function') process.stdin.setRawMode(true);
-    process.stdin.resume();
-    process.stdin.setEncoding('utf8');
-    let buf = '';
-    const finish = (val) => {
-      process.stdin.removeListener('data', onData);
-      if (typeof process.stdin.setRawMode === 'function') process.stdin.setRawMode(wasRaw);
-      process.stdin.pause();
-      process.stdout.write('\n');
-      resolve(val);
-    };
-    const onData = (chunk) => {
-      for (const ch of String(chunk)) {
-        if (ch === '\u0003') { finish(''); return; }
-        if (ch === '\r' || ch === '\n') { finish(buf.trim()); return; }
-        if (ch === '\u007f' || ch === '\b') { buf = buf.slice(0, -1); continue; }
-        if (ch >= ' ') buf += ch;
-      }
-    };
-    process.stdin.on('data', onData);
-  });
-}
+// questions in the terminal: lib/cli/asking.js
+const { askOn, askTextOn, cliAskElicitation, cliNeedsConfirm, readSecretLine } = createAsking({
+  CLI_HARNESS, CLI_MCP, CLI_REA_RISKY, CLI_READ_ONLY, openInBrowser, srv,
+  live: {
+    get cliAsking() { return cliAsking; }, set cliAsking(v) { cliAsking = v; }, get cliAskText() { return cliAskText; },
+  },
+});
 
 // The three kinds of memory in the terminal, and /memory: lib/cli/memory.js
 let cliHeard = ''; // the user's words of this turn ('' when a schedule, a loop or a second model wrote it)
@@ -1488,7 +868,7 @@ const cliLearn = async (model, rec, live) => { cliSaysMemory(await cliMem.takenB
 const cliHear = async (typed, workspace) => { cliSaid = []; cliTurnLogs = []; cliHeard = /^\[/.test(typed) || process.env.COMEDY_RUN_BY === 'automation' ? '' : String(typed || ''); cliMem.nextTurn(); await cliMem.load(workspace); };
 // The terminal’s own screens for keys, local models, chats and automations (/keys, /models, /sessions, /schedule): lib/cli/managers.js
 const { cliManageAutomations, cliManageSessions, cliManageOllama, cliManageKeys } = createCliManagers({
-  askOn, cliFindSession, cliFmtBytes, cliListChats, readSecretLine, srv,
+  askOn, cliFindSession: (...a) => cliFindSession(...a), cliFmtBytes, cliListChats: (...a) => cliListChats(...a), readSecretLine, srv,
   live: { get cliAgo() { return cliAgo; } },
 });
 
@@ -1541,48 +921,6 @@ async function prContext(workspace, ref) {
   return `[Pull request ${slug}#${num}: ${j.title}\nBy ${j.user?.login || '?'}, from ${j.head?.ref || '?'} into ${j.base?.ref || '?'} (${j.state}${j.merged ? ', merged' : ''}).\n\n${String(j.body || '(no description)').slice(0, 6000)}\n\nThe changes (diff${diff.length > 60000 ? ', cut short' : ''}):\n${diff.slice(0, 60000)}]`;
 }
 
-// The permission rules (Settings → Permissions → Rules, and the project's), public/permrules.js.
-function cliRule(toolName, args, workspace) {
-  const proj = (srv.settings.projects || []).find((p) => workspace && path.resolve(workspace).toLowerCase().startsWith(path.resolve(p.path).toLowerCase()));
-  const rules = [...(srv.settings.permissions?.rules || []), ...(proj?.permissions?.rules || [])];
-  return rules.length ? matchRule(rules, toolName, args || {}, workspace) : null;
-}
-function cliNeedsConfirm(perm, toolName, args, workspace) {
-  // The workspace matters: "update.bat nopause" is looked up there, and the downloads inside it count too.
-  if ((toolName === 'run_command' || (toolName === 'manage_task' && args?.action === 'start')) && srv.isDownloadCommand(args?.command, workspace) && srv.settings.permissions?.askBeforeDownload !== false) {
-    return 'DOWNLOAD DETECTED';
-  }
-  if (toolName === 'edit_media' && !findFfmpeg() && srv.settings.permissions?.askBeforeDownload !== false) return 'DOWNLOAD DETECTED';
-  if (CLI_HARNESS.has(toolName)) return false;
-  if (toolName === 'screen_capture') return 'SEES YOUR SCREEN'; // (asked before every capture: public/approval.js)
-  const rule = cliRule(toolName, args, workspace);
-  if (rule?.decision === 'ask') return `RULE ${rule.rule}`;
-  if (rule?.decision === 'allow') return false;
-  if (toolName === 'manage_task' && ['list', 'status'].includes(String(args?.action || 'list'))) return perm === 'ask' ? 'READ' : false;
-  if (toolName === 'notebook_edit' && (perm === 'workspace' || perm === 'sandbox')) return false;
-  if (toolName === 'create_artifact' && (perm === 'workspace' || perm === 'sandbox')) return false;
-  // manage_mcp: a server whose first start downloads it is a download; adding, connecting or removing one starts or
-  // changes a program, so it asks like a command does.
-  if (toolName === 'manage_mcp') {
-    const action = String(args?.action || 'list');
-    if (action === 'list') return perm === 'ask' ? 'READ' : false;
-    if (srv.mcpWouldDownload(args, workspace) && srv.settings.permissions?.askBeforeDownload !== false) return 'DOWNLOAD DETECTED';
-    return perm === 'all' ? false : 'STARTS A PROGRAM';
-  }
-  if (perm === 'all') return false;
-  if (toolName === 'mcp_codegraph_explore') return perm === 'ask' ? 'READ' : false; // the built-in CodeGraph only reads its index (public/approval.js)
-  if (CLI_MCP.has(toolName)) return `MCP TOOL from "${CLI_MCP.get(toolName).label}"`; // Comedy Harness cannot tell what it does
-  if (CLI_READ_ONLY.has(toolName)) return perm === 'ask' ? 'READ' : false;
-  // REA: looking at files and apps is like reading; running or attaching to programs, devices, writing files asks.
-  if (toolName.startsWith('rea_')) return perm === 'ask' ? 'READ' : CLI_REA_RISKY.has(toolName) ? 'RUNS OR CHANGES THINGS' : false;
-  if ((perm === 'workspace' || perm === 'sandbox') && ['write_file', 'edit_file', 'multi_edit', 'apply_patch'].includes(toolName)) return false;
-  if ((perm === 'workspace' || perm === 'sandbox') && toolName === 'package_app') {
-    const rel = path.relative(path.resolve(workspace), path.resolve(workspace, String(args?.folder || '.')));
-    if (!rel.startsWith('..') && !path.isAbsolute(rel)) return false;
-  }
-  return 'WRITE/EXEC';
-}
-
 // A request to build an app (and not to leave out the installer), read as the app reads it, so the prompt's shipping
 // rule and the checks before "done" agree (public/turnloop.js).
 const isBuildRequest = shipRequest;
@@ -1596,26 +934,13 @@ const { cliRecorder, cliHistory } = createCliRecorder({
   CLI_RUN, appendMessage, branchFrom, buildAttachmentParts, cliId, cliOllamaCaps, cutText, ensureIds, numberImages,
   pathTo, srv, supportsVision, switchTo, live: { get toolMeta() { return toolMeta; } },
 });
-// The chats in a folder, newest first (the app's and the terminal's). Archived chats are hidden unless asked for
-// (comedy sessions --archived); resuming one by id still works.
-async function cliChatsIn(workspace, { archived = false } = {}) {
-  const key = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  return (await srv.allSessions()).filter((s) => !s.subagent && !!s.archived === archived && key(s.workspace) === key(workspace) && (s.messages || []).some((m) => m.role === 'user'))
-    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || 0) - (a.updated || 0));
-}
 const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 129600 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)} days ago`; };
 
-// The next-step box at the end of a job: the recap, then the question with its answers (1 or 2 at the prompt).
-function cliNextStep(box) {
-  const recap = box.by === 'harness' ? recapSentences(box).join(' ') : box.recap;
-  const width = Math.max(40, Math.min(96, (process.stdout.columns || 80) - 6));
-  const wrap = (t) => { const out = []; let cur = ''; for (const w of String(t).split(/\s+/)) { if ((cur + ' ' + w).trim().length > width) { out.push(cur); cur = w; } else cur = `${cur} ${w}`.trim(); } if (cur) out.push(cur); return out; };
-  const lines = [...(recap ? wrap(recap).map((l) => `${box.by === 'harness' ? C.muted : C.text}${l}${C.reset}`) : [])];
-  if (box.ask) lines.push(...wrap(box.ask).map((l) => `${C.bold}${C.text}${l}${C.reset}`), ...(box.actions || []).map((x, i) => `  ${C.accentSoft}${i + 1}.${C.reset} ${C.text}${x}${C.reset}${i === 0 ? ` ${C.dim}(recommended)${C.reset}` : ''}`));
-  if (!lines.length) return;
-  console.log(`\n${C.rule}\u256d\u2500${C.reset} ${C.dim}Next Step${C.reset}\n${lines.map((l) => `${C.rule}\u2502${C.reset} ${l}`).join('\n')}\n${C.rule}\u2570\u2500${C.reset}${box.ask && box.actions?.length ? ` ${C.dim}type 1${box.actions.length > 1 ? ' or 2' : ''} to answer${C.reset}` : ''}`);
-  cliNextActions = box.ask ? [...(box.actions || [])] : [];
-}
+// the chats of this folder: lib/cli/chatlist.js
+const { cliChatsIn, cliFindSession, cliListChats, cliNextStep, cliSkillDoctor } = createChatList({
+  CLI_TOOL_DEFS, cliAgo, srv,
+  live: { get cliNextActions() { return cliNextActions; }, set cliNextActions(v) { cliNextActions = v; } },
+});
 // The harness's own tools in the terminal: the task list, a question, a memory, earlier chats and helpers.
 async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId, skillAllow = null, skillSkip = null, skillNames = null, setMode }) {
   const a = tc.args || {};
@@ -1717,7 +1042,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const r = await srv.readChatMessages(a.chat, a);
     return { ok: r.ok, output: r.output };
   }
-  // The notes other chats kept (readChatNotesTool in public/app.js): the same list and the same full read, from the
+  // The notes other chats kept (readChatNotesTool in public/autolookup.js): the same list and the same full read, from the
   // same scratchpad files through the server's own helpers.
   if (tc.name === 'read_chat_notes') {
     try {
@@ -1870,104 +1195,14 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
   }
   return { ok: false, output: `Error: ${tc.name} is not available in the terminal.` };
 }
-// listen_to_sound in the terminal: the chat's measured sounds read again from their files, one part or band of one
-// measured, or two side by side (the Sound Sheets only: a tool result can't carry a picture here).
-async function cliListen(a, rec) {
-  const sounds = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((x) => x.hearing && x.path && (x.kind === 'audio' || x.kind === 'video')).map((x) => ({ name: x.name, kind: x.kind === 'video' ? 'video' : 'sound', path: x.path })));
-  if (!sounds.length) return { ok: false, output: 'There is no measured sound in this chat. Attach one with /attach <file>.' };
-  const list = () => sounds.map((x, i) => `${i + 1}. ${x.name}`).join('; ');
-  const pick = findSound(sounds, a.sound);
-  if (!pick) return { ok: false, output: `No sound "${a.sound}" in this chat. The sounds here: ${list()}.` };
-  const wantOther = a.compare_with != null && String(a.compare_with).trim();
-  const other = wantOther ? findSound(sounds, a.compare_with) : null;
-  if (wantOther && !other) return { ok: false, output: `No sound "${a.compare_with}" to compare with. The sounds here: ${list()}.` };
-  try {
-    const one = async (x) => {
-      const pcm = await readSoundFile(x.path);
-      const w = listenWindow(a, pcm.channels[0].length / pcm.sampleRate);
-      return { x, w, h: hearPcm(pcm, { ...w, picture: false }).h };
-    };
-    const A = await one(pick);
-    if (!other) return { ok: true, output: `${listenHeading(pick.name, A.w, pick.kind)}\n\n${soundSheet(pick.name, A.h, { kind: pick.kind })}` };
-    const B = await one(other);
-    return { ok: true, output: [listenHeading(pick.name, A.w, pick.kind), listenHeading(other.name, B.w, other.kind), compareText({ name: pick.name, h: A.h }, { name: other.name, h: B.h }), soundSheet(pick.name, A.h, { kind: pick.kind }), soundSheet(other.name, B.h, { kind: other.kind })].join('\n\n') };
-  } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
-}
-// view_chat_image in the terminal: the chat's pictures (attached ones and the files tools saved), and one of them again
-// as the app does (viewChatImage in public/app.js): a model that sees gets the picture itself right after the result,
-// in this turn only; one that cannot see gets built-in vision's full report of it.
-async function cliViewImage(a, rec, model) {
-  const msgs = rec?.session?.messages || [];
-  const list = chatPictures(msgs, numberImages(msgs));
-  if (!String(a.image ?? '').trim()) return { ok: true, output: pictureListText(list) };
-  const p = findPicture(list, a.image);
-  if (!p) return { ok: false, output: `There is no picture "${a.image}" in this chat. ${pictureListText(list)}` };
-  let img = p.data ? { name: p.name, mime: p.mime, data: p.data } : null;
-  if (!img && p.path) {
-    try { img = { name: p.name, ...(await srv.imageFile(p.path)) }; } catch (e) { return { ok: false, output: `${p.ref} (${p.name}) could not be read again: ${e.message}` }; }
-  }
-  if (!img?.data) return { ok: false, output: `${p.ref} (${p.name}) is no longer kept.` };
-  const head = p.kind === 'attached' ? `${p.ref} (${p.name}), attached by the user${p.said ? ` with "${p.said}"` : ''}.` : `${p.ref} (${p.name}), from ${p.tool}.`;
-  if (supportsVision(model)) return { ok: true, output: `${head} It is shown to you right after this result.`, viewImage: { ref: p.ref, kind: p.kind, n: p.n, name: p.name, tool: p.tool || '', said: p.said || '', ...(p.path ? { path: p.path } : {}) }, viewData: { mime: img.mime || 'image/png', data: img.data } };
-  // A model that can't see: built-in vision's report (measured when it was attached, or now).
-  let sight = p.a?.sight || '';
-  if (!sight) {
-    try { const vr = await srv.seeImages([img], {}); sight = vr?.text || vr?.results?.[0]?.report || ''; } catch { /* no report */ }
-  }
-  return { ok: true, output: `${head} This model can't see pictures, so here is Comedy Harness's built-in vision report of it (not 100% accurate). For a closer look, call look_at_image with image "${p.path || p.name}".\n\n${sight || '(built-in vision could not read it)'}` };
-}
 let cliAskText = async () => '';
 let cliAskOver = null; // --question-prompt-tool stdio: ask_user goes out as a question_request event (lib/acp.js shows it)
 // The interactive REPL: a person is at the terminal to answer the end-of-job pull-request question (host.askPr).
 // Not --print/json/automation/ACP runs: those never ask it.
 let cliInteractive = false;
 let cliAsking = 0; // questions to the user that wait for an answer
-// Block Cascade while a reply is being written (lib/blockcascade-cli.js): Ctrl+T then, or /block-cascade. Says why when it can't open.
-async function cliBlockCascade(running = () => false) {
-  const file = path.join(srv.DATA, 'blockcascade.json');
-  let best = 0; try { best = Number(JSON.parse(fs.readFileSync(file, 'utf8')).best) || 0; } catch { /* none yet */ }
-  const r = await playBlockCascade({ best, saveBest: (n) => { try { fs.writeFileSync(file, JSON.stringify({ best: n })); } catch { /* not kept */ } }, status: () => (cliAsking ? 'ask' : running() ? 'running' : 'idle') });
-  return r.ok ? `Block Cascade: ${r.score.toLocaleString('en-US')} points.` : r.why === 'small' ? `Block Cascade needs a window of at least ${BLOCK_CASCADE_COLS} × ${BLOCK_CASCADE_ROWS} characters.` : r.why === 'no-terminal' ? 'Block Cascade needs a terminal window.' : '';
-}
-// /chess: the chat's newest game goes on, or a new one starts, against the chat's model (lib/cli/chess.js).
-async function cliPlayChess({ arg, rec, model, askText, signal }) {
-  const { playChess } = await import('./lib/cli/chess.js'); const { chessPick, mercyWords } = await import('./public/chess/game.js');
-  const s = rec.session; let m = [...s.messages].reverse().find((x) => x.kind === 'chess' && x.chess && x.chess.phase !== 'over');
-  const by = (m?.chess.phase === 'play' && m.chess.opponent && modelFromRef(`${m.chess.opponent.provider}:${m.chess.opponent.name}`)) || model; const name = m?.chess.against || by.label || by.name;
-  const askModel = async (messages, { signal: stop, reply }) => { const r = await callCliModel(by, messages, [], { signal: stop, effort: 'off', onText: (t) => { reply.content += t; } }); return r.content || reply.content; };
-  // A model of this PC is put into memory first: that time is not its own.
-  const readyModel = by.provider === 'ollama' ? async (_messages, { signal: stop }) => { await callCliModel(by, [{ role: 'user', content: 'Answer with: ok' }], [], { signal: stop, effort: 'off' }).catch(() => {}); } : null; let warm = false;
-  const g = await playChess({
-    game: m?.chess || null, pick: chessPick(arg, {}, true), mercy: mercyWords(arg) === 'mercy', opponent: { provider: by.provider, name: by.name }, name, ask: (q) => askText(q, signal), askModel, readyModel: readyModel && (async (...a) => { if (!warm) { await readyModel(...a); warm = true; } }),
-    langLine: srv.settings.language && srv.settings.language !== 'en' ? `Write what you say in ${langName(srv.settings.language)}.` : '',
-    keep: (game) => { if (!m) { m = appendMessage(s, { id: cliId(), role: 'event', kind: 'chess', content: 'Chess game', chess: game, ts: Date.now() }, { idGen: cliId }); if (s.title === NEW_CHAT) s.title = `Chess with ${name}`; } m.chess = game; rec.save(); },
-  });
-  await rec.save(); return g;
-}
 // Active only while an interactive `comedy chat` REPL is open ({ start, stop, list }); null in one-shot `comedy run`.
 let cliLoopsApi = null;
-// A GitHub step without GitHub CLI: asked here, as in the app (askGitHubCli). Nothing is installed without a yes.
-// -> { ready: true } once gh is there and signed in, else { why }.
-async function cliAskGitHub(guide, askFn, signal) {
-  if (!guide?.installed) {
-    const yes = await askFn(`${C.warn}This step needs GitHub CLI (gh), and it isn’t installed. Download and install it now? (y/N): ${C.reset}`, signal, { tool: 'install_github_cli', input: { program: 'GitHub CLI' }, reason: 'This step needs GitHub CLI (gh), and it isn’t installed on this PC', eachTime: true });
-    if (!yes) return { why: 'GitHub CLI is not installed, and they did not say yes to installing it now.' };
-    console.log(`${C.dim}(Installing GitHub CLI…)${C.reset}`);
-    const r = await srv.installGhCli();
-    if (!r.ok) return { why: `they said yes, but installing it failed (${r.error}).` };
-  }
-  let gh = await probeGhCli(true);
-  if (gh.token) return { ready: true };
-  if (!process.stdin.isTTY && process.env.COMEDY_STDIN_LIVE !== '1') return { why: 'GitHub CLI is installed but not signed in. They sign in by running "gh auth login" in a terminal.' };
-  const { startGhLogin, ghLoginStatus, stopGhLogin } = await import('./lib/ghlogin.js');
-  const l = await startGhLogin({ bin: gh.bin });
-  if (l.status !== 'waiting') return { why: `GitHub CLI is installed, but signing in didn't start (${l.error || l.status}). They can run "gh auth login" themselves.` };
-  console.log(`\n${C.bold}Sign in to GitHub:${C.reset} open ${C.accentSoft}${l.url}${C.reset} and enter ${C.bold}${l.code}${C.reset}\n${C.dim}(It goes on by itself once you are done. Ctrl+C stops.)${C.reset}`);
-  while (ghLoginStatus().status === 'waiting' && !signal?.aborted) await new Promise((r) => setTimeout(r, 1000));
-  if (signal?.aborted) { stopGhLogin(); return { why: 'GitHub CLI is installed, but they stopped signing in.' }; }
-  gh = await probeGhCli(true);
-  return gh.token ? { ready: true } : { why: `GitHub CLI is installed, but signing in didn't work (${ghLoginStatus().error}).` };
-}
 // MCP servers' questions (elicitation): asked here in the terminal, sent as an elicitation_request event with
 // --input-format stream-json (answered by an {"type":"elicitation_response","id",…,"action","content"} line), or
 // declined when there is no one to ask (a piped run).
@@ -2009,59 +1244,8 @@ async function cliAskSecret(e) {
   const value = String(await cliAskText(`  ${e.name} (hidden; Enter alone = no): `, undefined, { hidden: true })).trim();
   return value ? { action: 'accept', content: { value } } : { action: 'decline' };
 }
-async function cliAskElicitation(e) {
-  console.log(e.server === 'SSH' ? `\n${C.accent}ssh asks:${C.reset} ${C.text}${e.message}${C.reset}` : `\n${C.accent}The MCP server "${e.server}" asks:${C.reset} ${C.text}${e.message}${C.reset}`);
-  if (e.mode === 'url') {
-    console.log(`${C.dim}It wants you to open: ${e.url}${C.reset}`);
-    const a = String(await cliAskText('Open it in your browser? (y = open, n = decline, empty = cancel) ')).trim().toLowerCase();
-    if (a.startsWith('y')) { openInBrowser(e.url); return { action: 'accept', content: {} }; }
-    return { action: a.startsWith('n') ? 'decline' : 'cancel' };
-  }
-  console.log(`${C.dim}(Leave a field with * empty to cancel; type !decline to decline.)${C.reset}`);
-  const req = new Set(e.schema?.required || []); const content = {};
-  for (const [k, p] of Object.entries(e.schema?.properties || {}).slice(0, 20)) {
-    const choices = Array.isArray(p.enum) ? p.enum.map(String) : p.type === 'boolean' ? ['yes', 'no'] : null;
-    const raw = String(await cliAskText(`  ${p.title || k}${req.has(k) ? ' *' : ''}${p.description ? ` (${p.description})` : ''}${choices ? ` [${choices.join('/')}]` : ''}: `, undefined, { hidden: p.format === 'password' })).trim();
-    if (raw === '!decline') return { action: 'decline' };
-    if (!raw) { if (req.has(k)) return { action: 'cancel' }; continue; }
-    content[k] = p.type === 'boolean' ? /^(y|yes|true|1)$/i.test(raw) : p.type === 'integer' ? parseInt(raw, 10) : p.type === 'number' ? Number(raw) : raw;
-  }
-  return { action: 'accept', content };
-}
-// comedy mcp serve: Comedy Harness's own tools for another app, as an MCP server over stdio (one JSON-RPC message per
-// line). The same rules as everywhere (public/approval.js) under --perm: a call that would need an OK is
-// refused with the reason (there is no one to ask here), and the hard limits (the Sandbox, Download Guard) hold.
-const SERVE_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'multi_edit', 'apply_patch', 'run_command', 'web_fetch', 'web_search'];
-const SERVE_READ = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search']);
-async function mcpServe(workspace, perm) {
-  const out = (msg) => realStdout(`${JSON.stringify(msg)}\n`);
-  console.log = console.info = console.warn = (...a) => process.stderr.write(`${a.map(String).join(' ')}\n`); // stdout carries only the protocol
-  const defs = CLI_TOOL_DEFS.filter((t) => SERVE_TOOLS.includes(t.name) && srv.tools[t.name]);
-  const lines = readline.createInterface({ input: process.stdin });
-  for await (const line of lines) {
-    let msg; try { msg = JSON.parse(line); } catch { continue; }
-    if (msg?.id === undefined || msg.id === null) continue; // notifications need no answer
-    const ok = (result) => out({ jsonrpc: '2.0', id: msg.id, result });
-    const fail = (code, message) => out({ jsonrpc: '2.0', id: msg.id, error: { code, message } });
-    const text = (t, isError = false) => ok({ content: [{ type: 'text', text: String(t) }], ...(isError ? { isError: true } : {}) });
-    if (msg.method === 'initialize') ok({ protocolVersion: msg.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'comedy-harness', version: srv.APP_VERSION }, instructions: `Comedy Harness's file, search and command tools, working in ${workspace}. Relative paths are in that folder.` });
-    else if (msg.method === 'ping') ok({});
-    else if (msg.method === 'tools/list') ok({ tools: defs.map((d) => ({ name: d.name, description: d.description, inputSchema: d.parameters, annotations: { readOnlyHint: SERVE_READ.has(d.name) } })) });
-    else if (msg.method === 'tools/call') {
-      const name = String(msg.params?.name || ''); const args = msg.params?.arguments || {};
-      if (!defs.some((d) => d.name === name)) { fail(-32602, `Unknown tool ${name}`); continue; }
-      const lim = srv.toolLimits(name, args, workspace, { preset: perm });
-      const decision = srv.serverApproval(name, args, workspace, { preset: perm, hook: '', mode: 'agent' });
-      if (lim?.refuse || lim?.ask || decision !== 'run') { text(`Not run: ${lim?.refuse || lim?.ask || `this call needs the user’s OK under the "${perm === 'all' ? 'turbo' : perm}" permission preset, and comedy mcp serve has no one to ask. Start it with --perm turbo, or allow it with a rule (--allow).`}`, true); continue; }
-      try {
-        const r = await srv.tools[name](args, workspace, { sessionId: 'mcp-serve', preset: perm });
-        text(srv.finishToolOutput(name, args, typeof r === 'string' ? r : r?.text ?? JSON.stringify(r), workspace, 'mcp-serve'));
-      } catch (e) { text(`Error: ${srv.toolError(name, args, e, workspace)}`, true); }
-    } else fail(-32601, `${msg.method} is not supported`);
-  }
-  srv.stopMcp(); srv.stopRea();
-  process.exit(0);
-}
+// Comedy Harness as an MCP server: lib/cli/mcpserve.js
+const { mcpServe } = createMcpServe({ CLI_TOOL_DEFS, realStdout, srv });
 let cliLocalNote = ''; // the note about files the latest message names (userTurn)
 
 // joke: the hidden joke plugin's reading of the user's message (a pure joke needs no tools, and its punchline
@@ -2075,7 +1259,7 @@ let cliAnswer = ''; // the answer being written: its web results are counted, it
 async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, hasAttachments = false, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt, skillAllow = null, skillSkip = null, skillNames = null, setMode = null, silent = false, effort = '' }) {
   model = await cliWithVision(model); // tool screenshots and view_chat_image need to know whether this model sees (also on /retry and helpers)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
-  // Per-turn SKILL.md settings (public/app.js useSkill / run.skillAllow / run.skipTools / run.skillModel /
+  // Per-turn SKILL.md settings (public/toolcalls.js useSkill / run.skillAllow / run.skipTools / run.skillModel /
   // run.thinkBefore, and skill hooks via cliHookCtx.skills): held for this turn only and restored in finally.
   const turnSkill = {
     allow: new Set(skillAllow || []),
@@ -2147,7 +1331,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // A loaded SKILL.md guide (find_guide's meta.skill, lib/skills.js): allowed-tools grants auto-approval for this
   // turn (user guides only — server.js strips workspace allowedTools), disallowed-tools removes tools for the rest
   // of the turn (always keeping find_guide, find_tool, use_skill), hooks.json joins while this turn runs, explicit
-  // model and effort apply for this turn only, and context: fork runs the guide in a helper (matching app.js useSkill).
+  // model and effort apply for this turn only, and context: fork runs the guide in a helper (matching useSkill in public/toolcalls.js).
   const applySkill = async (res, explicit) => {
     const k = res?.meta?.skill;
     if (!k) return res;
@@ -2401,7 +1585,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       const http = previewForFileUrl(tc.args.url, workspace, await srv.previewUrlFor(workspace).catch(() => ''));
       if (http) tc.args = { ...tc.args, url: http };
     }
-    // The hard limits (server.js toolLimits): permission rules that deny, the denylist, the Sandbox, the Internet
+    // The hard limits (lib/accessrules.js toolLimits): permission rules that deny, the denylist, the Sandbox, the Internet
     // policy. A rule that says ask, or a site off the allowlist, asks below.
     const lim = limited(tc);
     if (lim?.refuse) return { ok: false, output: `Error: ${lim.refuse}` };
@@ -2501,7 +1685,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       if (!CLI_READ_ONLY.has(tc.name)) await srv.afterTurnStart(workspace, signal); // what can change a file waits for the folder's copy at the turn's start
       if (!fn) out = 'Unknown tool';
       else {
-        // approved: the user said yes to this call (run_code: the MCP tools its code names may run, server.js codeTool).
+        // approved: the user said yes to this call (run_code: the MCP tools its code names may run, lib/codecalls.js codeTool).
         // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
         const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
         const callCtx = toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' });
@@ -2982,41 +2166,6 @@ function cliPluginsOn() { return srv.pluginReg.enabled().length + (rtkOn() ? 1 :
 const { cliPlugin } = createCliPlugins({
   CLI_FILE, askOn, callCliModel, getAvailableCliModel, rtkOn, srv,
 });
-// The check-up of every skill here (lib/skills.js), the same as the app's /skill-doctor.
-function cliSkillDoctor(workspace) {
-  const cust = srv.discoverCustomizations(workspace);
-  const known = new Set([...Object.keys(srv.tools), ...CLI_TOOL_DEFS.map((t) => t.name)]);
-  const findings = doctorSkills(cust.skills, cust.shadowed || [], { known: (t) => known.has(t) || /^(mcp|rea)_/.test(t), agents: (cust.agents || []).map((a) => a.name) });
-  const color = { problem: C.bad, warning: C.warn, note: C.dim };
-  console.log(`${C.bold}${C.accent}Skill Check-Up:${C.reset} ${cust.skills.length} skills, ${findings.length} findings (${findings.filter((f) => f.level === 'problem').length} problems)`);
-  let last = '';
-  for (const f of findings) {
-    if (f.skill !== last) { console.log(`  ${C.accentSoft}${f.skill}${C.reset}`); last = f.skill; }
-    console.log(`    ${color[f.level] || ''}${f.level}:${C.reset} ${fillFinding(f)}`);
-  }
-  if (!findings.length) console.log('  Every skill looks fine.');
-}
-// `comedy rea <file>` and /rea <file>: REA (Reverse Engineer Anything) says what the file or app folder is; an archive
-// or app package also gets its inventory summary. Without an installed REA, the small built-in header check runs.
-async function cliReaLook(file, workspace) {
-  const target = path.resolve(workspace, file);
-  if (!srv.reaStatus(srv.settings).found) {
-    return `${JSON.stringify(await srv.inspectArtifactQuick(target), null, 2)}\n(REA is not installed, so this is only Comedy Harness's small header check. Comedy Harness installs it with: comedy lsp install)`;
-  }
-  const clipOut = (t) => (t.length > 20000 ? `${t.slice(0, 20000)}\n…[${t.length - 20000} more characters]` : t);
-  if (fs.existsSync(target) && fs.statSync(target).isDirectory()) return clipOut(await srv.reaCall('inspect_desktop_application', { path: target }, workspace, srv.settings));
-  const opened = await srv.reaCall('open_binary', { path: target }, workspace, srv.settings);
-  let more = '';
-  if (/"kind"\s*:\s*"archive"/.test(opened)) more = await srv.reaCall('inspect_artifact', { detail: 'summary' }, workspace, srv.settings).catch((e) => `inspect_artifact: ${e.message}`);
-  else if (/"format"\s*:\s*"pe"/.test(opened)) { // a Windows .exe/.dll: which DLLs it uses, one line
-    const imp = await srv.reaCall('inspect_pe_imports', { path: target }, workspace, srv.settings).catch((e) => `inspect_pe_imports: ${e.message}`);
-    try {
-      const list = JSON.parse(imp.slice(imp.indexOf('{'))).normalized_result.imports;
-      more = `Imports (DLL, functions): ${list.map((d) => `${d.name} (${d.functions?.length ?? '?'})`).join(', ')}`;
-    } catch { more = imp; }
-  }
-  return clipOut(`${opened}${more ? `\n\n${more}` : ''}`);
-}
 // What each tool message in the CLI's history was (for pruning it later), and the user's tasks in this run.
 const toolMeta = new WeakMap();
 const cliReplyMs = new WeakMap(); // assistant message -> how long its model reply took (the trace reads it; off the wire)
@@ -3024,40 +2173,15 @@ const cliThought = new WeakMap(); // assistant message -> its reasoning / ReAct 
 const cliForced = new WeakSet(); // assistant messages that were the forced final answer (the step budget ran out)
 let cliReact = false; // this turn's model cannot call tools natively: the ReAct JSON protocol (set in doTurn)
 const cliGoals = [];
-// The request as the model sees it: old long tool results become breadcrumbs, a file read before a later edit is
-// marked stale, and the task is pinned after the last tool result (public/steer.js; the app does the same).
-function cliView(messages, model, log, plan, summaryText = cliSummary, keptFor = null) {
-  const local = model.provider === 'ollama';
-  const keep = local ? 4 : 10; const small = local ? 400 : 1500;
-  const budget = resultBudget(model, cliLimit(model)); // no single result bigger than its share of the window,
-  const latestBudget = resultBudget(model, cliLimit(model), { latest: true }); // and the newest step's results get the most
-  const lastAsst = messages.map((m) => m.role).lastIndexOf('assistant');
-  const tools = messages.filter((m) => m.role === 'tool' && toolMeta.has(m));
-  const recent = new Set(tools.slice(-keep));
-  const metas = tools.map((m) => toolMeta.get(m));
-  const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-  const view = messages.map((m) => {
-    const meta = toolMeta.get(m);
-    if (!meta) return m;
-    const stale = meta.name === 'read_file' && metas.some((x) => x.order > meta.order && ['write_file', 'edit_file', 'multi_edit', 'edit_document', 'move_file', 'delete_file'].includes(x.name) && x.ok !== false && norm(x.args.path) === norm(meta.args.path));
-    if (stale) return { ...m, content: crumb(meta.name, meta.args, m.content, meta.ok, true) };
-    if (recent.has(m) || String(m.content).length <= small || /^SYSTEM:/m.test(m.content)) {
-      const room = messages.indexOf(m) > lastAsst ? latestBudget : budget;
-      return String(m.content).length > room ? { ...m, content: fitText(m.content, room) } : m;
-    }
-    return { ...m, content: crumb(meta.name, meta.args, m.content, meta.ok, false, meta.ranAs) };
-  });
-  // What was compacted rides along in the system message (cliCompact).
-  if (summaryText && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\nSummary of the earlier part of this conversation (older messages were compacted):\n${summaryText}` };
-  const keptText = summaryText ? compactExtras(keptFor || cliKept) : '';
-  if (keptText && view[0]?.role === 'system') view[0] = { ...view[0], content: `${view[0].content}\n\n${keptText}` };
-  const last = view.at(-1);
-  if (log.length && last?.role === 'tool') {
-    const pin = anchorNote({ goal: taskGoal(cliGoals), done: doneSoFar(log), plan, also: cliSaid });
-    if (pin) view[view.length - 1] = { ...last, content: `${last.content}\n\n${pin}` };
-  }
-  return view;
-}
+// sounds, pictures, games and GitHub: lib/cli/extratools.js
+const {
+  cliAskGitHub, cliBlockCascade, cliListen, cliPlayChess, cliReaLook, cliView, cliViewImage,
+} = createExtraTools({
+  callCliModel, cliGoals, cliId, cliKept, cliLimit, modelFromRef, srv, toolMeta,
+  live: {
+    get cliAsking() { return cliAsking; }, get cliSaid() { return cliSaid; }, get cliSummary() { return cliSummary; },
+  },
+});
 
 async function main() {
   const opts = parseFlags(cmd ? rawArgs.slice(1) : rawArgs);
@@ -3364,7 +2488,7 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
         : cm ? `CUSTOM MODE "${cm.name}" ACTIVE${cm.description ? `: ${cm.description}` : ''}.` : '';
     const team = agent && !local && (!cm || modeAllowsTool(cm, 'delegate_task')) ? 'Teamwork: for a large job with independent parts, give a part to a helper with delegate_task (complete instructions in the task text).' : '';
     // The project's own helper agents (.comedy/agents/*.md), by name and what they are for, so the model knows they
-    // exist (the app lists them in modeNotes, public/app.js).
+    // exist (the app lists them in modeNotes, public/promptparts.js).
     const helpers = !CLI_PROFILE && agent && (!cm || modeAllowsTool(cm, 'delegate_task')) ? srv.agentsFor(workspace) : [];
     const helpersLine = helpers.length ? `Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.` : '';
     const memText = cliMem.prompt(text, { ws: workspace, mode, lean, small: local, tools: cliModeTools(mode, workspace, { rec }).map((t) => t.name).filter((n) => !cliReact || (n === 'project_memory' && cliMem.hasNotes(workspace))) }).join('\n\n');
@@ -3390,7 +2514,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const userTurn = (text) => {
     const read = readMessage(text, { history: said, seed: `cli-${said.length}`, weak: cliWeak(model) });
     said.push({ role: 'user', content: text, id: `cli-${said.length}` });
-    // Files the message names that are in the working folder (server.js namedFiles): a note, so "math.js" is read,
+    // Files the message names that are in the working folder (lib/namedfiles.js): a note, so "math.js" is read,
     // not looked up on the web as the mathjs library.
     cliLocalNote = srv.namedFilesNote(srv.namedFiles(workspace, text));
     const tNote = toneNote(text);
@@ -3442,182 +2566,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const expandHome = (p) => (/^~(?:[\\/]|$)/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
   // Local paths are read from the working folder, or from where the terminal was started when that folder is remote.
   const localBase = () => (workspace && !/^(?:ssh|wsl|docker|devcontainer):\/\//i.test(workspace) ? workspace : process.cwd());
-  // Multimodal attachments for CLI (--attach <file>, REPL /attach <file>, and @mentions): images, folders, PDFs (their
-  // text and scanned pages, through lib/extract.js), videos, sound files (measured into a Sound Sheet and a picture),
-  // Office docs and text files.
-  const hearAttachment = async (full, video) => {
-    try {
-      const pcm = await readSoundFile(full);
-      const r = hearPcm(pcm);
-      return { hearing: r.h, soundPic: pictureDataUrl(r.picture), path: full };
-    } catch (e) { return { hearingError: e.message, path: full }; }
-  };
-  const CLI_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-  const loadCliAttachment = async (rawPath, { displayName = '' } = {}) => {
-    const clean = String(rawPath || '').trim().replace(/^["']|["']$/g, '');
-    if (!clean) throw new Error('file path is required');
-    const expanded = expandHome(clean);
-    const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
-    const st = fs.statSync(full);
-    if (st.isDirectory()) {
-      const tree = await scanTree(full, { depth: 3, maxEntries: 300 });
-      return { id: cliId(), kind: 'folder', name: path.basename(full) || full, path: full, text: tree.text, files: tree.files, skipped: tree.skipped };
-    }
-    if (!st.isFile()) throw new Error('not a file');
-    const name = path.basename(full);
-    const ext = (name.split('.').pop() || '').toLowerCase();
-    if (VIDEO_EXT.test(name)) {
-      if (st.size > 200e6) throw new Error('video over 200 MB');
-      const heard = await hearAttachment(full, true); // its sound track, when a decoder can read it
-      return { id: cliId(), kind: 'video', name, mime: videoMime(name), size: st.size, ...(heard.hearing ? heard : {}) };
-    }
-    if (AUDIO_EXT.test(name)) {
-      if (st.size > 200e6) throw new Error('sound over 200 MB');
-      const heard = await hearAttachment(full, false);
-      if (heard.hearingError) console.error(`${C.warn}Couldn’t measure ${name}: ${heard.hearingError}. The AI gets only its name.${C.reset}`);
-      return { id: cliId(), kind: 'audio', name, mime: audioMime(name), size: st.size, ...(heard.hearing?.duration ? { duration: heard.hearing.duration } : {}), ...heard };
-    }
-    const buf = fs.readFileSync(full);
-    if (CLI_IMG_MIME[ext]) {
-      if (st.size > 15e6) throw new Error('image over 15 MB');
-      return { id: cliId(), kind: 'image', name, mime: CLI_IMG_MIME[ext], data: buf.toString('base64') };
-    }
-    if (ext === 'pdf' || buf.subarray(0, 5).toString('latin1') === '%PDF-') {
-      if (st.size > 60e6) throw new Error('PDF over 60 MB');
-      const doc = await readDocument(name, buf); // a scan: its pages read as pictures (lib/pdfpages.js)
-      if (!doc.scan && !String(doc.text || '').trim()) throw new Error('no text to read in this PDF');
-      return { id: cliId(), kind: 'text', name, mime: 'application/pdf', ...cutText(doc.text), ...(doc.scan ? { scan: doc.scan } : {}), ...(doc.pictures?.length ? { pages: doc.pictures } : {}) };
-    }
-    if (['docx', 'pptx', 'xlsx', 'odt', 'odp'].includes(ext)) {
-      if (st.size > 60e6) throw new Error('document over 60 MB');
-      const { text } = await readDocument(name, buf);
-      return { id: cliId(), kind: 'text', name, mime: 'application/octet-stream', ...cutText(text) };
-    }
-    if (st.size > 2e6) throw new Error('file over 2 MB');
-    const text = buf.toString('utf8');
-    if (/\u0000/.test(text.slice(0, 5000))) throw new Error('looks like a binary file');
-    return { id: cliId(), kind: 'text', name: displayName || name, mime: 'text/plain', ...cutText(text) };
-  };
-  // Resolve "@" mentions in a terminal message (@file, @folder/, @"path with spaces", @skill:<name>, @rule:<name>,
-  // @chat:<id or title>, @note:<title>) the same way public/app.js does (reusing public/mentions.js, lib/scan.js,
-  // lib/obsidian.js). Anything that does not resolve stays in the message text and prints one short notice line.
-  const resolveCliMentions = async (text, attachments, activeModel) => {
-    const mentions = extractMentions(text);
-    if (!mentions.length) return;
-    const normPath = (p) => path.resolve(String(p || '')).replace(/[\\/]+$/, '').toLowerCase();
-    const hasName = (n) => attachments.some((a) => a.name === n);
-    const hasFolder = (p) => attachments.some((a) => a.kind === 'folder' && a.path && normPath(a.path) === normPath(p));
-    const sayUnresolved = (raw, why) => console.log(`${C.dim}Couldn’t attach ${raw}: ${why} (kept as text)${C.reset}`);
-    const seen = new Set();
-    for (const m of mentions) {
-      const dedupKey = `${m.kind}:${m.value.toLowerCase()}`;
-      if (seen.has(dedupKey)) continue;
-      seen.add(dedupKey);
-      const val = m.value;
-      const needle = val.toLowerCase();
-      if (m.kind === 'skill') {
-        const list = cust.skills || [];
-        const exact = list.find((k) => k.name.toLowerCase() === needle);
-        const hits = exact ? [exact] : matching(list, needle, (k) => k.name);
-        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} skills` : 'skill not found'); continue; }
-        const k = hits[0];
-        const name = `skill:${k.name}`;
-        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(k.content || '') });
-        continue;
-      }
-      if (m.kind === 'rule') {
-        const list = cust.rules || [];
-        const exact = list.find((r) => {
-          const rn = String(r.name || '').toLowerCase();
-          const base = path.basename(rn);
-          return rn === needle || base === needle || base.replace(/\.md$/i, '') === needle;
-        });
-        const hits = exact ? [exact] : matching(list, needle, (r) => r.name);
-        if (hits.length !== 1) { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} rules` : 'rule not found'); continue; }
-        const r = hits[0];
-        const name = `rule:${r.name}`;
-        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(r.content || '') });
-        continue;
-      }
-      if (m.kind === 'chat') {
-        let chat = val !== rec?.id ? await srv.readSession(val).catch(() => null) : null;
-        if (!chat) {
-          const all = (await srv.allSessions()).filter((x) => !x.subagent && x.id !== rec?.id).sort((a, b) => (b.updated || 0) - (a.updated || 0));
-          const byId = all.find((x) => x.id === val) || (val.length >= 4 ? (() => { const pref = all.filter((x) => x.id.startsWith(val)); return pref.length === 1 ? pref[0] : null; })() : null);
-          if (byId) chat = byId;
-          else {
-            const exactTitle = all.find((x) => String(x.title || '').trim().toLowerCase() === needle);
-            if (exactTitle) chat = exactTitle;
-            else {
-              const hits = matching(all, needle, (c) => c.title || '');
-              if (hits.length === 1) chat = hits[0];
-              else { sayUnresolved(m.raw, hits.length > 1 ? `matches ${hits.length} chats` : 'chat not found'); continue; }
-            }
-          }
-          if (chat) chat = (await srv.readSession(chat.id).catch(() => null)) || chat;
-        }
-        const activeChat = { ...chat, messages: pathTo(chat) };
-        const room = Math.min(MAX_TEXT, Math.max(6000, cliLimit(activeModel)));
-        const got = chatText(activeChat, room);
-        const name = `chat:${chat.title || chat.id}`;
-        if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(got.text) });
-        continue;
-      }
-      if (m.kind === 'note') {
-        if (!srv.vaultFor(workspace)) { sayUnresolved(m.raw, 'no Obsidian vault connected'); continue; }
-        try {
-          const r = await srv.tools.note_read({ note: val }, workspace);
-          const label = r?.meta?.note?.rel ? path.basename(r.meta.note.rel, '.md') : val;
-          const body = String(r?.text || '').replace(/^[^\n]*\n\n/, '');
-          const name = `note:${label}`;
-          if (!hasName(name)) attachments.push({ id: cliId(), name, mime: 'text/markdown', kind: 'text', ...cutText(`[The user's Obsidian note "${label}"]\n${body}`) });
-        } catch (e) {
-          sayUnresolved(m.raw, String(e?.message || 'note not found').split('.')[0]);
-        }
-        continue;
-      }
-      if (m.kind === 'terminal') { sayUnresolved(m.raw, 'terminal mentions need the app’s window'); continue; }
-      if (m.kind === 'artifact') {
-        const list = [...(rec?.session?.artifacts || [])].reverse();
-        const exact = list.find((a) => String(a.title || '').toLowerCase() === needle);
-        const hits = exact ? [exact] : matching(list, needle, (a) => a.title || '');
-        if (hits.length !== 1) { sayUnresolved(m.raw, 'artifact not found'); continue; }
-        const a = hits[0];
-        const name = `artifact:${a.title}`;
-        if (!hasName(name)) {
-          const body = a.type === 'file'
-            ? `[A ${a.fileType || 'file'} the AI made earlier in this chat: "${a.title}", saved at ${a.path}]\n${a.summary || ''}`
-            : `[The artifact "${a.title}" (${a.type}${a.version > 1 ? `, version ${a.version}` : ''}) from this chat]\n${a.content || ''}`;
-          attachments.push({ id: cliId(), name, mime: 'text/plain', kind: 'text', ...cutText(body) });
-        }
-        continue;
-      }
-      if (m.kind === 'image') continue; // @image refers to numbered pictures already in the chat
-      // Default: file or folder path (relative to working folder, ~/…, or absolute).
-      const candidates = [val, ...(m.altValue ? [m.altValue] : [])];
-      let resolvedPath = ''; let displayRel = '';
-      for (const cand of candidates) {
-        const expanded = expandHome(cand);
-        const full = path.isAbsolute(expanded) ? expanded : path.resolve(localBase(), expanded);
-        try { fs.statSync(full); resolvedPath = full; displayRel = path.isAbsolute(expanded) ? path.basename(full) : cand.replace(/\\/g, '/').replace(/\/+$/, ''); break; } catch { /* try next */ }
-      }
-      if (!resolvedPath) { sayUnresolved(m.raw, 'file or folder not found'); continue; }
-      try {
-        const st = fs.statSync(resolvedPath);
-        if (st.isDirectory()) {
-          if (!hasFolder(resolvedPath)) attachments.push(await loadCliAttachment(resolvedPath));
-        } else {
-          if (!attachments.some((a) => a.from === resolvedPath || a.name === displayRel)) {
-            const att = await loadCliAttachment(resolvedPath, { displayName: displayRel });
-            att.from = resolvedPath;
-            attachments.push(att);
-          }
-        }
-      } catch (e) {
-        sayUnresolved(m.raw, e.message);
-      }
-    }
-  };
+  // files a message names or brings along: lib/cli/attaching.js
+  const { loadCliAttachment, resolveCliMentions } = createAttaching({
+    cliId, cliLimit, expandHome, localBase, srv,
+    live: { get cust() { return cust; }, get rec() { return rec; }, get workspace() { return workspace; } },
+  });
   const cliPendingAttachments = [];
   for (const fp of opts.attach || []) {
     try { cliPendingAttachments.push(await loadCliAttachment(fp)); }
@@ -5168,7 +4121,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     }
 
     // An MCP server's prompt (/mcp__<server>__<prompt> and its arguments): its server fills it in, and what comes back
-    // is sent as your message, as in the app (mcpPromptText in public/app.js). Missing arguments are asked for here.
+    // is sent as your message, as in the app (mcpPromptText in public/slashmenu.js). Missing arguments are asked for here.
     const mcpLine = CLI_PROFILE ? null : mcpPromptLine(line);
     if (mcpLine) {
       const p = (await loadCliMcpPrompts(workspace)).find((x) => x.c === mcpLine[0]);
@@ -5778,29 +4731,6 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   await rec.save();
   await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null);
   srv.stopRea(); srv.stopMcp();
-}
-// /sessions and comedy sessions: the chats in this folder (--archived: the archived ones instead).
-async function cliListChats(workspace, current, { archived = false, all = false } = {}) {
-  const list = await cliChatsIn(workspace, { archived });
-  if (!list.length) { console.log(archived ? 'No archived chats in this folder' : 'No chats in this folder yet'); return; }
-  for (const s of all ? list : list.slice(0, 25)) console.log(`  ${s.id === current ? `${C.accent}*${C.reset}` : ' '} ${C.accentSoft}${s.id}${C.reset}  ${s.title || 'Chat'} ${C.dim}· ${cliAgo(s.updated || 0)} · ${(s.messages || []).filter((m) => m.role === 'user').length} messages${s.pinned ? ' · pinned' : ''}${s.source === 'cli' ? ' · terminal' : ''}${s.archived ? ' · archived' : ''}${(s.tags || []).length ? ` · tags: ${s.tags.join(', ')}` : ''}${C.reset}`);
-  if (!all && list.length > 25) console.log(`${C.dim}The newest 25 of ${list.length}. All of them: ${current ? '/sessions all' : 'comedy sessions --all'}${C.reset}`);
-  console.log(`${C.dim}Continue one with: comedy --resume <id>  (or /resume <id>)${C.reset}`);
-}
-// Shared chat management for `comedy sessions` and `/sessions`, `/search`, `/pin`, `/delete`.
-async function cliFindSession(ref, workspace) {
-  const raw = String(ref || '').trim();
-  if (!raw) return { session: null, error: 'A chat id is required.' };
-  const exact = await srv.readSession(raw).catch(() => null);
-  if (exact) return { session: exact };
-  const all = (await srv.allSessions()).filter((s) => !s.subagent);
-  const key = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  const hits = all.filter((s) => s.id.startsWith(raw));
-  if (hits.length === 1) return { session: hits[0] };
-  const inWs = hits.filter((s) => key(s.workspace) === key(workspace));
-  if (inWs.length === 1) return { session: inWs[0] };
-  if (hits.length > 1) return { session: null, error: `More than one chat starts with “${raw}”: give a longer id.` };
-  return { session: null, error: `No chat with id “${raw}”` };
 }
 // /rewind in the terminal: the chat, the files or both go back to an earlier message, moved out of cli.js: lib/cli/rewind.js
 const { cliRewind } = createCliRewind({

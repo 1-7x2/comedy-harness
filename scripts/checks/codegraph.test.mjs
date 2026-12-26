@@ -35,7 +35,7 @@ function indexFreeBase() {
   return os.tmpdir();
 }
 const tmp = fs.mkdtempSync(path.join(indexFreeBase(), 'comedy-codegraph-'));
-test.after(() => { stopMcp(); fs.rmSync(tmp, { recursive: true, force: true }); });
+test.after(() => { stopMcp(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 const newWs = (name) => { const d = path.join(tmp, name); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // The same built-in server server.js wires (its instructions are short; the fixture's own are ~10k characters).

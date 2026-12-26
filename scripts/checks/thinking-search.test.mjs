@@ -10,6 +10,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { pageReady } from './fixtures/page-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-thinking-'));
@@ -192,7 +193,7 @@ test('in the app: one block, your pictures and the AI\'s in one viewer, pink too
   const e = createCdpBrowser({ profileRoot: path.join(tmp, 'profile2') });
   const js = async (code) => (await e.op('c', 'evaluate', { js: `(async () => { const wait = (n) => new Promise((r) => setTimeout(r, n)); const $ = (s) => document.querySelector(s); ${code} })()` })).value;
   try {
-    await e.op('c', 'open', { url: `${base}?chat=thinkchat1` });
+    await e.op('c', 'open', { url: `${base}?chat=thinkchat1` }); await pageReady(e, 'c');
     assert.equal(await js('for (let i = 0; i < 150 && !$("#m-m3 .tool-shot"); i++) await wait(50); return !!$("#m-m3 .tool-shot");'), true, 'the chat opened');
     const r = await js(`const tl = [...document.querySelectorAll('.tl')]; const color = (s) => getComputedStyle($(s)).color; $('.tl > summary').click(); await wait(80);
       const mid = (x) => { const b = x.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };

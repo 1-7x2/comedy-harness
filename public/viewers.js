@@ -5,6 +5,7 @@ import { webPictureItem } from '/genuiview.js';
 import { numberedFrames, tileTime, frameTag } from '/plugins/videoframes.js';
 import { turnDiffHtml } from '/filesmore.js';
 import { t as T, many } from '/i18n.js';
+import { windowTurn } from './windowturn.js';
 
 export const FV_AROUND = 300; // lines shown on each side of a long file's line
 // Pictures in sent messages and Browser-tab screenshots open to look at (no marking up: a sent message is changed
@@ -25,6 +26,7 @@ export function frameUrl(f) {
 
 export function createViewers({ api, $, $$, esc, ic, getState, toast, openModal, closeModal, baseName, revealPath, isRunning, rewindChat, touch, renderMessages, renderAuxPane }) {
   async function openFileAt(abs, line = 0, col = 0, end = 0) {
+    const still = windowTurn();
     const s = getState().current;
     let text;
     try { text = (await api('/api/fs/read', { method: 'POST', body: JSON.stringify({ workspace: s?.noFolder ? '' : s?.workspace || '', path: abs }) })).text; }
@@ -35,6 +37,7 @@ export function createViewers({ api, $, $$, esc, ic, getState, toast, openModal,
     const start = Math.max(1, from - FV_AROUND); const stop = Math.min(lines.length, to + FV_AROUND);
     const rows = lines.slice(start - 1, stop).map((l, k) => { const n = start + k; return `<div class="fv-row${line && n >= from && n <= to ? ' hit' : ''}"${n === from ? ' id="fv-hit"' : ''}><span class="fv-n">${n}</span><span class="fv-t">${esc(l) || ' '}</span></div>`; }).join('');
     const cut = start > 1 || stop < lines.length ? `<div class="fv-cut">${esc(T('Lines {0} to {1} of {2}', start, stop, lines.length))}</div>` : '';
+    if (!still()) return;
     openModal(`<h2 class="fv-title"><span class="notranslate">${esc(baseName(abs))}</span>${line ? `<span class="fv-at notranslate">:${from}${to > from ? `-${to}` : ''}</span>` : ''}</h2><p class="sub notranslate fv-path">${esc(abs)}</p>${cut}<div class="fv-code notranslate">${rows}</div>
       <div class="modal-actions"><button class="btn" data-x="reveal">${esc(T('Show in Folder'))}</button><button class="btn" data-x="editor">${esc(T('Open in Editor'))}</button><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
       el.classList.add('wide');
@@ -94,9 +97,11 @@ export function createViewers({ api, $, $$, esc, ic, getState, toast, openModal,
     });
   }
   async function openTurnDiff(s, d, focus = '') {
+    const still = windowTurn();
     const state = getState();
     let net = d.fromTools ? null : await api(`/api/snapshots/net?sessionId=${encodeURIComponent(s.id)}&turn=${encodeURIComponent(d.turn || '')}`).catch(() => null);
     if (!net?.files?.length) { state.auxTab = 'files'; $('#side-panel').classList.remove('hidden'); renderAuxPane(); return; } // (no snapshot of this turn: the Files tab has the changes)
+    if (!still()) return;
     openModal(`<h2>${esc(T('Changes in This Turn'))}</h2><p class="sub">${esc(many(net.files.length, '1 file changed in this turn', '{0} files changed in this turn'))}</p><div class="td-list">${turnDiffHtml(net, { esc, T, ic }, focus)}</div><div class="modal-actions"><button class="btn primary" data-x="close">${esc(T('Close'))}</button></div>`, (el) => {
       el.classList.add('wide');
       el.querySelector('[data-x=close]').onclick = closeModal;

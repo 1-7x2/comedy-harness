@@ -9,6 +9,7 @@ import { readSettings, findSettings } from '/settingsfind.js';
 import { cursorLater } from '/bykeys.js';
 import { openGhSetupModal } from '/gitpane.js';
 import { webSearchHtml } from '/websearchset.js';
+import { windowTurn } from './windowturn.js';
 
 // Settings → Obsidian: where notes go, and a short tutorial with example requests (a click puts one in the message box).
 export const NOTE_EXAMPLES = [
@@ -220,11 +221,13 @@ export function createSettingsPanes({
     };
   }
   async function openLanguagePicker(back) {
+    const still = windowTurn();
     const packs = await availablePacks();
     const cur = uiLang();
     const ready = sortedLangs().filter((l) => l.code === 'en' || packs[l.code]);
     const row = (l) => `<button class="lp-item${l.code === cur ? ' on' : ''}" data-lang="${l.code}" role="option" aria-selected="${l.code === cur}"><span class="lp-text"><span class="lp-native notranslate">${esc(l.native)}</span><span class="lp-sub notranslate">${esc(langName(l))}</span></span>${l.code === cur ? ic('tick') : ''}</button>`;
     const leave = () => { closeModal(); back?.(); };
+    if (!still()) return;
     openModal(`<div class="lp-head"><h2>Choose Your Language</h2><button class="icon-btn" data-x="close" title="Close">${ic('x')}</button></div>
       <label class="lp-search">${ic('search')}<input type="search" id="lp-q" placeholder="Search Languages" autocomplete="off" spellcheck="false"></label>
       <div class="lp-grid" role="listbox" aria-label="Languages">${ready.map(row).join('')}<div class="lp-empty" hidden>No language matches that</div></div>`, (el) => {

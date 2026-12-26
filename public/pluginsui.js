@@ -1,5 +1,6 @@
 // Plugins: get one, show what it holds and asks for, install it, and the marketplaces, moved out of public/app.js.
 import { many, t as T, tl as Tl, inBrackets } from '/i18n.js';
+import { windowTurn } from './windowturn.js';
 
 export function createPluginsUi({
   $, api, confirmDialog, esc, loadMcpTools, loadSkillsFor, mods, openCustomizationsModal, openModal, state, toast,
@@ -47,8 +48,10 @@ export function createPluginsUi({
     toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)} · ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
   }
   async function browseMarketplace(name, ws) {
+    const still = windowTurn();
     const r = await api(`/api/plugins/market?name=${encodeURIComponent(name)}`).catch((e) => ({ error: e.message }));
     if (r.error) { toast(r.error, true); return; }
+    if (!still()) return;
     openModal(`<h2 class="notranslate">${esc(r.name)}</h2>${r.description ? `<p class="sub notranslate">${esc(r.description)}</p>` : ''}
     <div class="cust-grid">${r.plugins.map((x, i) => `<div class="cust-card"><div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span>${r.installed.includes(x.name) ? `<span class="cust-badge">${esc(Tl('installed'))}</span>` : ''}</div>
       ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}

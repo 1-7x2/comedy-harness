@@ -34,7 +34,7 @@ process.env.COMEDY_NO_OLLAMA_START = '1';
 process.env.COMEDY_IDE_AUTO = '0';
 const srv = await import(pathToFileURL(path.join(ROOT, 'server.js')).href);
 await srv.ready;
-test.after(() => { srv.stopMcp(); srv.stopRea(); fs.rmSync(tmp, { recursive: true, force: true }); });
+test.after(() => { srv.stopMcp(); srv.stopRea(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const gitRun = (cwd, args) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }); assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr || r.stdout}`); return (r.stdout || '').trim(); };

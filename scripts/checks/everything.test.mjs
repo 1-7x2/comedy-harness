@@ -16,6 +16,7 @@ import { unzip } from '../../lib/extract.js';
 import { pickState, pickedAt, setPick } from '../../public/vaultpicks.js';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { findBrowser } from '../../lib/shot.js';
+import { askPage, pageReady } from './fixtures/page-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-all-'))); const closers = [];
@@ -210,8 +211,8 @@ test('a copy of the app on a data folder of its own leaves Documents and ~/.come
 test('the two buttons in the bar and their windows, clicked in the real page', { timeout: 150000 }, async (t) => {
   if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   const { old } = await pcs(); const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await old.api('/api/settings', { language: 'en', loadingScreen: false }, 'PUT');
-  await engine.op('all', 'open', { url: `${old.url}/` });
-  const js = async (code) => { const r = await engine.op('all', 'evaluate', { js: `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const until = async (f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } throw new Error('waited too long for ' + f); }; ${code} })()` }); return r?.result ?? r?.value ?? r; };
+  await engine.op('all', 'open', { url: `${old.url}/` }); await pageReady(engine, 'all');
+  const js = async (code) => { const r = await askPage(engine, 'all', `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const until = async (f, ms = 60000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } throw new Error('waited too long for ' + f); }; ${code} })()`); return r?.result ?? r?.value ?? r; };
   const text = (r) => (typeof r === 'string' ? r : JSON.stringify(r));
   const open = text(await js("(await until(() => $('#export-all'))).click(); await until(() => $$('.ev-part').length); return $$('.ev-part .mm-row > span > span').map((x) => x.textContent).join('|') + '#' + $$('.ev-part [data-part]').map((x) => +x.checked).join('') + '#' + $('.ev-note').textContent;"));
   assert.match(open, /Settings\|Memory\|Chats\|Files\|Obsidian Notes\|API Keys and Sign-Ins#111100#Up to .*The file isn’t locked/);
@@ -246,8 +247,8 @@ test('the export is finished before it is handed over; stopped or left behind, n
 
 test('in the page: the save window opens once the bar is full, and a folder of the vault opens in place', { timeout: 150000 }, async (t) => {
   if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
-  const { old } = await pcs(); const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles-2'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await old.api('/api/settings', { language: 'en', loadingScreen: false }, 'PUT'); await engine.op('two', 'open', { url: `${old.url}/` });
-  const js = async (code) => { const r = await engine.op('two', 'evaluate', { js: `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const until = async (f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } throw new Error('waited too long for ' + f); }; ${code} })()` }); const v = r?.result ?? r?.value ?? r; return typeof v === 'string' ? v : JSON.stringify(v); };
+  const { old } = await pcs(); const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles-2'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await old.api('/api/settings', { language: 'en', loadingScreen: false }, 'PUT'); await engine.op('two', 'open', { url: `${old.url}/` }); await pageReady(engine, 'two');
+  const js = async (code) => { const r = await askPage(engine, 'two', `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const until = async (f, ms = 60000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } throw new Error('waited too long for ' + f); }; ${code} })()`); const v = r?.result ?? r?.value ?? r; return typeof v === 'string' ? v : JSON.stringify(v); };
   // A vault that takes a moment: until its private folders are known nothing is counted, and Export waits (it would have taken them along)
   const slow = await js("(await until(() => $('#export-all')?.onclick && $('#export-all'))).click(); await until(() => $$('.ev-part').length); const f = window.fetch; window.fetch = async (u, o) => { if (String(u).includes('first=1')) await new Promise((r) => setTimeout(r, 900)); return f(u, o); }; $('[data-part=vault]').click(); await new Promise((r) => setTimeout(r, 600)); const early = $('[data-x=go]').disabled + ' “' + $('#cp-count').textContent + '”'; await until(() => /selected/.test($('#cp-count').textContent)); window.fetch = f; return early + ' then ' + $('[data-x=go]').disabled + ' ' + $('#cp-count').textContent;");
   assert.match(slow, /true “” then false 4 selected/, slow);

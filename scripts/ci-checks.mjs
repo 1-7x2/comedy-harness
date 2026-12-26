@@ -9,10 +9,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIST = path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt');
+// Ends a file that would never end by itself, so one of them can't hold up the run for 45 minutes.
+const WATCH = pathToFileURL(path.join(ROOT, 'scripts', 'checks', 'fixtures', 'still-running.mjs')).href;
 
 // The names of the failed checks, from the spec reporter's summary at the end ("✖ failing tests:").
 export function failedChecks(output) {
@@ -51,7 +53,7 @@ export function judge(failed, known) {
 function run(args) {
   let out = '';
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', ...args], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--import', WATCH, '--test', ...args], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     const add = (d) => { out += d; process.stdout.write(d); };
     child.stdout.on('data', add); child.stderr.on('data', add);
     child.on('close', (code) => resolve({ code, out }));

@@ -7,6 +7,7 @@
 
 // ---------------------------------------------------------------- the Extensions tab
 import { many, tl as Tl, tr } from './i18n.js';
+import { windowTurn } from './windowturn.js';
 const EXT_COUNTS = { tools: ['1 tool', '{0} tools'], commands: ['1 command', '{0} commands'], providers: ['1 provider', '{0} providers'], virtualModels: ['1 virtual model', '{0} virtual models'], hooks: ['1 hook', '{0} hooks'], compactors: ['1 way to compact', '{0} ways to compact'], panels: ['1 panel', '{0} panels'] };
 const SIDECAR_STATE = { stopped: 'Stopped', backoff: 'Waiting to Restart', crashed: 'Crashed', starting: 'Starting' };
 const FORGE_NAME = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea', forgejo: 'Forgejo' };
@@ -107,9 +108,11 @@ export async function mountExtensionsTab(el, ctx) {
   });
   box.querySelectorAll('[data-ext-revoke]').forEach((b) => b.onclick = async () => { await post('/api/extensions/trust', { workspace: ws, key: b.dataset.extRevoke, trust: false }); rerender(); });
   box.querySelectorAll('[data-ext-panel]').forEach((b) => b.onclick = async () => {
+    const still = windowTurn();
     const r = await post('/api/extensions/panel', { id: b.dataset.extPanel, workspace: ws, sessionId: ctx.sessionId || '' });
     if (r.error || !r.html) { toast(r.error || T('The panel is empty.'), true); return; }
     // An extension's panel runs in a sandboxed frame: its own scripts, no access to the app or its data.
+    if (!still()) return;
     ctx.openModal(`<h2 class="notranslate">${esc(r.title || r.id)}</h2><iframe class="ext-panel" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
       <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="back">${esc(T('Back'))}</button></div>`, (m) => {
       m.querySelector('iframe').srcdoc = r.html;

@@ -72,7 +72,7 @@ test.after(() => {
   pantry.child.kill(); sse.child.kill(); locked.child.kill();
   gone.closeAllConnections?.(); gone.close();
   authOnly.closeAllConnections?.(); authOnly.close();
-  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 // ---- names and mcp-remote
@@ -290,5 +290,9 @@ test('the server: MCP note instead of an error page, connect-with-url adds, mcp-
     const late = await tool('manage_mcp', { action: 'connect', name: 'linkabort' });
     assert.equal(late.ok, true, JSON.stringify(late));
     assert.match(late.output, /Connected the MCP server "linkabort"/);
-  } finally { child.kill(); mock.closeAllConnections?.(); mock.close(); }
+  } finally {
+    // (until it is really gone it may still write into its folder, which is deleted right after this)
+    const gone = new Promise((r) => { child.on('exit', r); setTimeout(r, 10000).unref(); }); if (child.exitCode === null) { child.kill(); await gone; }
+    mock.closeAllConnections?.(); mock.close();
+  }
 });
