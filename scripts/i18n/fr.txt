@@ -6232,3 +6232,6 @@
 6361	Comedy Chat {0} est disponible sur GitHub Releases
 6362	Chercher sur GitHub une version plus récente de Comedy Chat. Quand il y en a une, le bouton Mettre à Jour apparaît en haut.
 6363	Votre navigateur télécharge la nouvelle version depuis GitHub. Ouvrez le fichier, et Android l’installe par-dessus celle-ci. Vos discussions restent.
+6364	Touchez pour choisir les fichiers
+6365	Toucher : tourner · Glisser : déplacer · Glisser vite vers le bas : lâcher · Toucher En Réserve : réserver
+6366	Pendant que l’IA travaille : elle le lit à sa prochaine étape, sans l’arrêter

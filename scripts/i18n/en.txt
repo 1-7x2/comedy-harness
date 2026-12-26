@@ -6245,3 +6245,6 @@
 6361	Comedy Chat {0} is ready on GitHub Releases
 6362	Check GitHub for a newer version of Comedy Chat. The Update button shows at the top when there is one.
 6363	Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.
+6364	Tap to choose the files
+6365	Tap: turn · Drag: move · Flick down: drop · Tap Kept: keep
+6366	While the AI works: it reads this at its next step, no Stop

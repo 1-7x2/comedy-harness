@@ -6229,3 +6229,6 @@
 6361	Comedy Chat {0} sudah tersedia di GitHub Releases
 6362	Cek GitHub untuk versi Comedy Chat yang lebih baru. Kalau ada, tombol Perbarui muncul di atas.
 6363	Browsermu mengunduh versi baru dari GitHub. Buka filenya, lalu Android memasangnya menimpa versi ini. Obrolanmu tetap ada.
+6364	Ketuk untuk memilih file-filenya
+6365	Ketuk: putar · Geser: geser · Sentak ke bawah: jatuhkan · Ketuk Disimpan: simpan
+6366	Saat AI bekerja: ia membacanya di langkah berikutnya, tanpa Berhenti

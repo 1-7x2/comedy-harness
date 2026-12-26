@@ -1099,7 +1099,7 @@ input::-webkit-datetime-edit-week-field:focus-within { background: var(--accent)
    draws the list in the page, so it can use the panel colors and the accent. Other browsers keep the native list. */
 @supports (appearance: base-select) {
   select, ::picker(select) { appearance: base-select; }
-  select { cursor: pointer; }
+  select { cursor: pointer; align-items: center; } /* (it is a flex box now: in a field taller than its text, the text would stand at the top) */
   select::picker-icon { color: var(--muted); transition: rotate .15s; }
   select:open::picker-icon { rotate: 180deg; }
   ::picker(select) { margin-block: 4px; padding: 5px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--raise); color: var(--text); box-shadow: var(--shadow); max-block-size: min(320px, 60vh); overflow-y: auto; }

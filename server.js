@@ -2241,7 +2241,7 @@ function cleanEngineEntry(e) {
 }
 const engineScanList = () => (settings.localEngineScan === false ? [] : undefined);
 // On a phone: the PC's models (lib/pclink.js). Its key goes along with every request to the PC.
-const pcLink = createPcLink({ getSettings: () => settings, saveSettings: () => saveSettings(), changed: () => { engineCache = null; } });
+const pcLink = createPcLink({ getSettings: () => settings, saveSettings: () => saveSettings(), changed: () => { engineCache = null; }, ...(globalThis.__comedyKnock ? { knock: globalThis.__comedyKnock } : {}) });
 if (process.env.COMEDY_PHONE === '1') globalThis.fetch = pcLink.withKey(globalThis.fetch);
 const handlePcLink = createPcLinkRoutes({ pcLink, send, readBody });
 const engineTargets = () => (pcLink.on() ? pcLink.targets() : configuredLocalTargets({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList() }));

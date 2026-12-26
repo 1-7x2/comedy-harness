@@ -6,7 +6,7 @@ export const onPhone = () => !!globalThis.document?.documentElement?.classList.c
 
 // The "/" commands that work there. The others are about folders, Git, the terminal, or the agent modes.
 export const PHONE_COMMANDS = new Set(['/new', '/compact', '/handoff', '/tree', '/retry', '/edit', '/btw', '/steer', '/inject', '/recap', '/context', '/cost', '/insights', '/rename', '/tag', '/archive', '/unarchive', '/fork', '/copy',
-  '/export', '/md', '/import', '/trace', '/help', '/think', '/fast', '/model', '/style', '/palette', '/about-me', '/memory', '/skills', '/settings', '/offline',
+  '/export', '/md', '/import', '/trace', '/help', '/think', '/fast', '/model', '/style', '/palette', '/about-me', '/memory', '/skills', '/settings',
   '/calc', '/roll', '/flip', '/chess', '/block-cascade', '/joke', '/j']);
 export const phoneCommands = (list) => (onPhone() ? list.filter((x) => PHONE_COMMANDS.has(x.c)) : list);
 // Saved prompts about a folder of code (/review, /fix, /commit … come with the app) have nothing to work on there.
@@ -60,9 +60,12 @@ export const PHONE_WORDS = new Map([
   ['No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', 'No model available yet. Add an API key in Settings → Models & Keys, or connect your PC in Settings → Your PC.'],
   ['Ollama isn’t running. Start the Ollama app and try again.', 'Your PC doesn’t answer. Comedy Harness has to be open on it, and the phone on the same Wi-Fi.'],
   ['Drop the file here, or click to choose', 'Tap to choose the file'],
+  ['Drop the files here, or click to choose', 'Tap to choose the files'],
   ['Personalization, instructions, projects, automations, plugins, your own agents and hooks', 'Personalization, custom instructions and what you chose in Settings'],
   ['Memory Summary, From Chats and Project Memory', 'Memory Summary and From Chats'],
   ['Comedy Harness loads again when you press Done, so you see all of it.', 'Comedy Chat loads again when you press Done, so you see all of it.'],
+  ['While the AI works: it reads this at its next step, no Stop (Ctrl+Enter)', 'While the AI works: it reads this at its next step, no Stop'],
+  ['← → ↓ move · ↑ turn · Space drop · C keep · P pause', 'Tap: turn · Drag: move · Flick down: drop · Tap Kept: keep'],
   ['Local Models', 'Models on Your PC'],
   ['Local Ollama Models', 'Models on Your PC'],
   ['No local models installed', 'No models on your PC yet'],
@@ -76,6 +79,16 @@ export const PHONE_WORDS = new Map([
 const $ = (q) => document.querySelector(q);
 // An address for the browser: Android hands a link that leaves the app over to it (MainActivity.java).
 export function openOutside(url) { const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; a.target = '_blank'; document.body.append(a); a.click(); a.remove(); }
+// The grey text in an empty field says what it is for, and a field gives it one line only. Where it doesn't fit, it gets smaller;
+// when that isn't enough, it stands below the field, all of it.
+const ruler = globalThis.document?.createElement('canvas').getContext('2d');
+export function fitHint(i) {
+  if (!i.placeholder || !i.getClientRects().length) return; const c = getComputedStyle(i); const room = i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+  const wide = (px) => { ruler.font = `${c.fontWeight} ${px}px ${c.fontFamily}`; return ruler.measureText(i.placeholder).width > room; }; if (!wide(parseFloat(c.fontSize))) { i.classList.remove('small-hint'); return; }
+  if (!wide(13)) { i.classList.add('small-hint'); return; }
+  const below = document.createElement('div'); below.className = 'help hint-below'; below.textContent = i.placeholder; if (!i.getAttribute('aria-label')) i.setAttribute('aria-label', i.placeholder); i.placeholder = '';
+  const row = i.parentElement; if (/flex/.test(getComputedStyle(row).display) && getComputedStyle(row).flexWrap === 'nowrap') row.after(below); else i.after(below);
+}
 // Once, when the page starts: a few buttons go where a thumb finds them, and Android's Back closes what is on top.
 export function setUpPhone({ T, topLayer, newChat }) {
   if (!onPhone()) return;
@@ -88,6 +101,13 @@ export function setUpPhone({ T, topLayer, newChat }) {
   const wrap = $('#composer-wrap'); const box = wrap.querySelector('.composer'); let was = 0;
   const onPixels = () => { const y = (box.getBoundingClientRect().top - was) * devicePixelRatio; const next = (Math.round(y) - y) / devicePixelRatio; if (Math.abs(next - was) > 0.005) { was = next; wrap.style.top = `${next}px`; } };
   const watch = new ResizeObserver(onPixels); for (const el of [$('#main'), $('#content'), $('#messages'), wrap]) if (el) watch.observe(el);
+  // A model's name that doesn't fit the button in one line gets two (phone.css). Asked in one line first, so it goes back to one.
+  const btn = $('#model-btn'); const label = $('#model-label'); const lines = () => { btn.classList.remove('two-lines'); if (label.scrollWidth > label.clientWidth + 1) btn.classList.add('two-lines'); };
+  new MutationObserver(lines).observe(label, { childList: true, characterData: true, subtree: true }); new ResizeObserver(lines).observe(box); lines();
+  const title = $('#chat-title'); const twice = () => { title.classList.remove('two-lines'); if (title.scrollWidth > title.clientWidth + 1) title.classList.add('two-lines'); };
+  new MutationObserver(twice).observe(title, { childList: true, characterData: true, subtree: true }); new ResizeObserver(twice).observe($('#topbar')); twice();
+  let asked = 0; const hints = () => { if (!asked) asked = requestAnimationFrame(() => { asked = 0; for (const i of document.querySelectorAll('input[placeholder]')) fitHint(i); }); };
+  new MutationObserver(hints).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'hidden'] }); window.addEventListener('resize', hints); hints();
   // -> true: something was open and is closed now; false: the app goes to the background (MainActivity.java).
   window.__comedyBack = () => {
     const menu = [...document.querySelectorAll('.menu')].some((m) => m.getClientRects().length); const find = $('#find-bar');

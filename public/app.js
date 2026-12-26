@@ -10,7 +10,7 @@ import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
-import { chatOnPhone, onPhone, openOutside, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WORDS } from '/phone.js';
+import { chatOnPhone, onPhone, openOutside, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WORDS } from '/phone.js';
 import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
@@ -4862,7 +4862,7 @@ async function runSlash(text) {
     }
     case '/help': { // written in the app's language (a reply's text is never translated afterwards)
       const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? inBrackets(x.also.map((a) => `\`${a}\``).join(', ')) : ''} — ${x.own ? x.d : T(x.d)}`).join('\n')}`);
-      s.messages.push({ id: uid(), role: 'assistant', content: `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${[...Object.keys(KEY_ACTIONS).filter((a) => keyText(a)).map((a) => `\`${keyText(a)}\` ${T(KEY_ACTIONS[a].label)}`), `\`Esc\` ${T('Stop the Reply')}`].join(' · ')}\n\n${T('Every shortcut can be changed in Settings → General → Keyboard Shortcuts.')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
+      s.messages.push({ id: uid(), role: 'assistant', content: onPhone() ? groups.join('\n\n') : `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${[...Object.keys(KEY_ACTIONS).filter((a) => keyText(a)).map((a) => `\`${keyText(a)}\` ${T(KEY_ACTIONS[a].label)}`), `\`Esc\` ${T('Stop the Reply')}`].join(' · ')}\n\n${T('Every shortcut can be changed in Settings → General → Keyboard Shortcuts.')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
       touch(s); renderMessages(); return true;
     }
     default: return false;
@@ -5434,7 +5434,7 @@ const sideTab = (tab) => () => { const panel = $('#side-panel'); if (state.auxTa
 // Keyboard shortcuts: settings.keybindings { action: "ctrl+shift+n" } over the defaults; "" turns one off.
 const KEY_ACTIONS = {
   newChat: { label: 'New Chat', key: 'ctrl+n', run: () => newChat() },
-  search: { label: 'Search Chats', key: 'ctrl+k', run: () => $('#search').focus() },
+  search: { label: 'Search Chats', key: 'ctrl+k', run: () => searchChats() },
   focusInput: { label: 'Focus the Message Box', key: 'ctrl+l', run: () => $('#input')?.focus() },
   toggleSidebar: { label: 'Show or Hide the Sidebar', key: 'ctrl+b', run: () => $('#open-sidebar')?.click() },
   togglePane: { label: 'Show or Hide the Side Pane', key: 'ctrl+j', run: () => $('#toggle-panel')?.click() },
@@ -5949,7 +5949,8 @@ function openSkills(edit) {
     backdropCloses();
     return;
   }
-  const rows = skills.map((k, i) => `<div class="model-row" data-i="${i}" data-sk="/${esc(k.name)}"><div class="grow"><div class="mr-name mono">/${esc(k.name)}</div><div class="mr-info">${esc(k.description || k.prompt.slice(0, 90))}</div></div>
+  const fit = new Set(phonePrompts(skills)); // (on a phone without the ones about a folder of code, as in the "/" menu)
+  const rows = skills.map((k, i) => !fit.has(k) ? '' : `<div class="model-row" data-i="${i}" data-sk="/${esc(k.name)}"><div class="grow"><div class="mr-name mono">/${esc(k.name)}</div><div class="mr-info">${esc(k.description || k.prompt.slice(0, 90))}</div></div>
     <button class="btn small" data-k="use">Use</button><button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
   // Every other command, from the same list as the "/" menu: they can't be edited or deleted here, only used.
   const all = allCommands();
@@ -5958,14 +5959,14 @@ function openSkills(edit) {
   const books = (state.customizations?.skills || []).filter((k) => k.enabled !== false).length;
   openModal(`<h2>Skills</h2><p class="sub">Everything you can run from a chat by typing <code>/name</code>. Your saved prompts travel with your settings when you export.</p>
     <div class="field"><input type="text" id="sk-find" placeholder="${esc(T('Find a command by its name or what it does'))}" autocomplete="off" spellcheck="false"></div>
-    <section data-sk-group><h3 class="set-h">Saved Prompts <span class="muted">· ${skills.length}</span></h3>${rows || '<p class="empty-note">No saved prompts yet</p>'}</section>
+    <section data-sk-group><h3 class="set-h">Saved Prompts <span class="muted">· ${fit.size}</span></h3>${rows || '<p class="empty-note">No saved prompts yet</p>'}</section>
     ${cmds}<p class="empty-note hidden" id="sk-none">${esc(T('No command like that. Try another word.'))}</p>
-    <h3 class="set-h">Playbooks <span class="muted">· ${books}</span></h3>
-    <div class="model-row"><div class="grow"><div class="mr-info">SKILL.md playbooks the agent loads when a job needs one (Obsidian notes, running and checking apps, Git and GitHub, scheduled automations…). Attach one to a message with <code>@skill:name</code>.</div></div><button class="btn small" data-x="books">Manage</button></div>
+    ${onPhone() ? '' : `<h3 class="set-h">Playbooks <span class="muted">· ${books}</span></h3>
+    <div class="model-row"><div class="grow"><div class="mr-info">SKILL.md playbooks the agent loads when a job needs one (Obsidian notes, running and checking apps, Git and GitHub, scheduled automations…). Attach one to a message with <code>@skill:name</code>.</div></div><button class="btn small" data-x="books">Manage</button></div>`}
     <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New Saved Prompt</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=new]').onclick = () => openSkills(-1);
-    el.querySelector('[data-x=books]').onclick = () => openCustomizationsModal('skills');
+    const manage = el.querySelector('[data-x=books]'); if (manage) manage.onclick = () => openCustomizationsModal('skills');
     el.querySelectorAll('[data-use-cmd]').forEach((b) => { b.onclick = () => { closeModal(); const inp = $('#input'); inp.value = `${b.dataset.useCmd} `; inp.focus(); }; });
     $('#sk-find', el).oninput = (e) => {
       const q = e.target.value.trim();
@@ -6534,6 +6535,11 @@ const { confBadge, scoreAnswer } = createConfidence({
 // The height is rounded up to whole screen pixels, so the buttons below the box stay on the pixel grid (crisp, centred icons).
 function autosize() { const t = $('#input'); const dpr = window.devicePixelRatio || 1; t.style.height = 'auto'; t.style.height = `${Math.ceil(Math.min(t.scrollHeight, 240) * dpr - 0.01) / dpr}px`; renderInputMirror(); }
 function closeSidebarMobile() { $('#sidebar').classList.remove('open'); }
+// The search field is in the sidebar: a closed one opens first, or the letters would go where nobody sees them.
+function searchChats() {
+  if (matchMedia('(max-width: 860px)').matches) $('#sidebar').classList.add('open'); else if ($('#app').classList.contains('side-collapsed')) $('#open-sidebar').click();
+  $('#search').focus(); $('#search').select();
+}
 
 // The search box over your chats (public/chatsearch.js, on the server): state.searchResults is what the list shows,
 // state.searchInfo what it was for: { q, limit, total, words }.
@@ -6629,7 +6635,7 @@ function bindEvents() {
   $('#close-sidebar').onclick = closeSidebarMobile;
   $('#nav-back').onclick = () => navStep(-1);
   $('#nav-fwd').onclick = () => navStep(1);
-  $('#nav-search').onclick = () => { $('#search').focus(); $('#search').select(); };
+  $('#nav-search').onclick = searchChats;
   $('#workspace-chip').onclick = (e) => openWorkspaceMenu(e.currentTarget);
   $('#checkout-btn').onclick = (e) => openCheckoutMenu(e.currentTarget);
   // Stage 2: environments, the PR pill and Focus mode.

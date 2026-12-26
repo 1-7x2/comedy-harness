@@ -79,7 +79,10 @@ export function createBoot({ rows = ROWS } = {}) {
 }
 
 // ---------------------------------------------------------------- on the page
-const boot = createBoot();
+// Comedy Chat on a phone has no Tools row (Git and MCP servers): a phone has neither, so it could only ever warn. phone.css hides it.
+export const rowsFor = (phone) => (phone ? Object.fromEntries(Object.entries(ROWS).filter(([id]) => id !== 'tools')) : ROWS);
+const shown = rowsFor(!!globalThis.document?.documentElement?.classList?.contains('phone'));
+const boot = createBoot({ rows: shown });
 const el = typeof document !== 'undefined' ? document.getElementById('boot') : null;
 let open = !!el && !document.documentElement.classList.contains('no-boot');
 let closing = 0;
@@ -101,7 +104,7 @@ function draw() {
     const info = li.querySelector('.boot-info');
     if (info.textContent !== text) info.textContent = text;
   }
-  const total = Object.keys(ROWS).length;
+  const total = Object.keys(shown).length;
   el.querySelector('#boot-fill').style.transform = `scaleX(${boot.ended / total})`;
   if (!boot.done || closing) return;
   const worst = boot.worst;

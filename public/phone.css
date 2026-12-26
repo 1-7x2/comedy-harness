@@ -8,7 +8,8 @@
 @font-face { font-family: "CH UI"; src: local("Roboto"), local("Roboto-Regular"); font-weight: 1 1000; font-style: normal; ascent-override: 108%; descent-override: 33.5%; line-gap-override: 0%; }
 
 /* ---- not on a phone: folders, terminals, modes, permissions, the side panel, the mouse and the keyboard */
-html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #project-tree, #conv-new-btn, #close-sidebar) { display: none !important; }
+html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #offline-more, #project-tree, #conv-new-btn, #close-sidebar) { display: none !important; }
+html.phone .boot-list [data-boot=tools] { display: none; }
 html.phone .side-head:has(#add-project-btn), html.phone [data-pc-only], html.phone .mw-tabs [data-tab=project] { display: none !important; } /* (Project Memory belongs to a folder) */
 
 /* ---- the bar at the top: menu, search, the chat's name, a new chat */
@@ -17,6 +18,7 @@ html.phone #topbar :is(.spacer, .token-meter) { display: none; }
 html.phone #topbar .icon-btn { --b: 40px; --i: 20px; }
 html.phone #update-btn { height: calc(round(32px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0 12px 0 10px; margin-right: 4px; font-size: 13px; } html.phone #update-btn > span { display: inline; } /* (with its word: the arrow alone is Export All's, too) */
 html.phone #chat-title { flex: 1; max-width: none; margin: 0 8px; }
+html.phone #chat-title.two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 13px; line-height: round(17px, var(--dp, 1px)); }
 
 /* ---- the message box. 16px is what a phone's own text boxes have. */
 html.phone #composer-wrap { padding: 4px 8px 8px; }
@@ -32,11 +34,12 @@ html.phone .starter { font-size: 14px; }
 html.phone .foot-row .icon-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
 html.phone .head-actions .icon-btn { --b: 36px; --bo: 1; --i: 17px; --io: 1; }
 html.phone .session-item { min-height: round(44px, var(--dp2, 2px)); }
-html.phone .session-item .s-title { font-size: 15px; }
+html.phone .session-item .s-title { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; line-height: round(20px, var(--dp, 1px)); } /* (up to three lines for a long name) */
 html.phone .session-item:hover .s-actions { display: none; } /* (hold a chat for its menu) */
 html.phone .session-item:hover .s-time { display: inline-flex; }
 html.phone .menu .m-item { min-height: round(44px, var(--dp2, 2px)); }
 html.phone .menu.pop { max-width: calc(100vw - 16px); }
+html.phone .menu .m-item > span:first-child { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 html.phone #model-menu { position: fixed; left: 8px !important; right: 8px !important; width: auto; max-width: none; }
 html.phone .btn { min-height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
 html.phone .btn.small, html.phone .starter { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
@@ -46,6 +49,36 @@ html.phone .tabs button, html.phone .seg button { height: calc(round(38px - var(
 html.phone .msg .meta { flex-wrap: wrap; row-gap: 0; }
 html.phone .msg.assistant .meta { margin-left: -6px; } html.phone .msg.assistant .meta > span:first-child { padding-left: 6px; } /* (in the second row a button begins where the text does) */
 html.phone .msg .meta button { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+
+/* ---- models: a long name is never cut. In the list it takes the whole line, or two, and its tags go below; a short one stays
+   on one line with them. The pin has a place of its own at the right. */
+html.phone .menu .m-item[data-key] { position: relative; flex-wrap: wrap; row-gap: round(3px, var(--dp, 1px)); padding: round(6px, var(--dp, 1px)) 48px round(6px, var(--dp, 1px)) 10px; }
+html.phone .menu .m-item[data-key][data-recent] { padding-right: 84px; }
+html.phone .menu .m-item[data-key] > span:first-child { max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: round(20px, var(--dp, 1px)); }
+html.phone .menu .m-item[data-key] > small { flex: 0 1 auto; }
+html.phone .menu .m-item[data-key] .badge { margin-left: 0; }
+html.phone .menu .m-item[data-key] .m-pin { position: absolute; right: 6px; top: 0; bottom: 0; margin: auto 0; width: 36px; height: 36px; align-items: center; justify-content: center; }
+html.phone .menu .m-item[data-key]:has([data-recent-x]) .m-pin:not([data-recent-x]) { right: 44px; }
+/* the "/" and "@" menus: the name, and below it all of what it does */
+html.phone .menu.slash .m-item { flex-wrap: wrap; row-gap: round(2px, var(--dp, 1px)); padding-top: round(8px, var(--dp, 1px)); padding-bottom: round(8px, var(--dp, 1px)); }
+html.phone .menu.slash .m-item > span:first-child { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+html.phone .menu.slash .m-item > small { flex: 1 0 100%; white-space: normal; line-height: round(17px, var(--dp, 1px)); }
+/* the button under the message box: two lines, a little smaller when it needs them (setUpPhone in phone.js) */
+html.phone #model-btn.two-lines #model-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; text-align: left; font-size: 12px; line-height: round(15px, var(--dp, 1px)); }
+/* under an answer, and the fields in Settings where a model is picked */
+html.phone .msg .meta > span:first-child { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
+html.phone #modal select { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+/* a field beside its buttons, and a line with three buttons: the field and the text take the whole width, the buttons go below */
+html.phone :is(.cp-tools, .mw-tell) { flex-wrap: wrap; }
+html.phone .cp-tools input, html.phone .mw-left .mw-tell input[type=text] { flex: 1 0 100%; }
+html.phone .mw-tell .btn { margin-left: auto; }
+html.phone .model-row:has(> button ~ button ~ button) { flex-wrap: wrap; }
+html.phone .model-row:has(> button ~ button ~ button) > .grow { flex: 1 0 100%; }
+html.phone .model-row .mr-info { white-space: normal; overflow-wrap: anywhere; }
+/* the grey text of a field that is too long for it (fitHint in phone.js) */
+html.phone input.small-hint::placeholder { font-size: 13px; }
+html.phone .hint-below { flex: 1 0 100%; margin: round(2px, var(--dp, 1px)) 0; color: var(--muted); font-size: 12.5px; line-height: round(18px, var(--dp, 1px)); }
+html.phone .tr-head { flex-wrap: wrap; } html.phone .tr-facts { flex: 1 1 auto; white-space: normal; }
 
 /* ---- the short notes: under the bar at the top. At the bottom they would lie on the Send button. */
 html.phone #toasts { top: 64px; bottom: auto; left: 8px; right: 8px; align-items: center; pointer-events: none; }
@@ -61,7 +94,7 @@ html.phone #modal-backdrop { padding: 0; }
 html.phone #modal { width: calc(100% - 24px); max-width: none; max-height: calc(100% - 24px); padding: 16px; }
 html.phone #modal:has(.tabs, .mw-tabs, .ev, .model-row, textarea) { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 0; }
 html.phone #modal:has([data-tab=pc].on, [data-tab=about].on) [data-x=save] { display: none; } /* (nothing to save there) */
-html.phone #modal .tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+html.phone #modal .tabs { flex-wrap: wrap; }
 html.phone #modal .tabs button { flex: none; }
 html.phone #modal :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { font-size: 16px; min-height: round(44px, var(--dp2, 2px)); }
 html.phone #modal label.check { padding: 6px 0; }

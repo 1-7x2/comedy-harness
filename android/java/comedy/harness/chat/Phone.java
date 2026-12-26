@@ -40,6 +40,7 @@ import org.json.JSONObject;
 
 public class Phone {
   final Net net = new Net();
+  private final Knock knock = new Knock();
   private final Context app; private String key = ""; private boolean given;
   final Saves saves;
   Phone(MainActivity app) { this.app = app; saves = new Saves(app); newPage(); }
@@ -77,6 +78,8 @@ public class Phone {
         while (all != null && all.hasMoreElements()) { java.net.NetworkInterface n = all.nextElement(); if (!n.isUp() || n.isLoopback()) continue; for (java.net.InterfaceAddress a : n.getInterfaceAddresses()) if (!a.getAddress().isLinkLocalAddress()) out.put(new JSONArray().put(n.getName()).put(a.getAddress().getHostAddress().split("%")[0])); }
         return out;
       }
+      case "knock": return knock.start(d.getJSONArray("list"), d.getInt("ms"));
+      case "knocked": return knock.opened(d.getInt("id"));
       case "asset": try (InputStream in = app.getAssets().open("app/" + p)) { return b(part(in, d.optLong("from"), d.optInt("len", -1))); }
       case "assetText": try (InputStream in = app.getAssets().open("app/" + p)) { return new String(part(in, 0, -1), StandardCharsets.UTF_8); }
       case "stat": return stats(Os.stat(p));
