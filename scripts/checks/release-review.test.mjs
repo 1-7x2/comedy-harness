@@ -542,28 +542,14 @@ test('a copy run from its Git checkout says the newest release it includes, not 
   } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
 
-test('main shows its checks: what a manual run writes on its commit', async () => {
-  const { markFor, CONTEXT } = await import('../release/mark.mjs');
-  assert.equal(CONTEXT, 'Full checks');
-  const all = (over = {}) => Object.fromEntries(Object.entries({ plan: 'success', tests: 'success', windows: 'success', linux: 'success', macos: 'success', release: 'success', ...over }).map(([k, result]) => [k, { result, outputs: {} }]));
-  assert.deepEqual(markFor(all()), { state: 'success', description: 'Every check passed on Windows, macOS and Linux' });
-  const jobs = [{ name: 'plan', conclusion: 'success' }, { name: 'tests (macos-15)', conclusion: 'failure' }, { name: 'tests (windows-latest)', conclusion: 'success' }, { name: 'release', conclusion: 'skipped' }, { name: 'mark-result', conclusion: null }];
-  assert.deepEqual(markFor(all({ tests: 'failure', release: 'skipped' }), jobs), { state: 'failure', description: 'Failed: tests (macos-15)' });
-  assert.deepEqual(markFor(all({ tests: 'failure', release: 'skipped' }), []), { state: 'failure', description: 'Failed: tests' }, 'the names could not be read');
-  assert.equal(markFor(all({ tests: 'cancelled', release: 'skipped' })).state, 'error', 'stopped is not passed');
-  const noMac = [{ name: 'tests (macos-15)', conclusion: 'cancelled', runner_id: 0 }, { name: 'tests (windows-latest)', conclusion: 'success', runner_id: 7 }, { name: 'release', conclusion: 'skipped', runner_id: null }]; // as GitHub told it on 2026-12-18
-  assert.deepEqual(markFor(all({ tests: 'cancelled', release: 'skipped' }), noMac), { state: 'error', description: 'Nothing failed, but GitHub had no machine free for tests (macos-15)' });
-  assert.equal(markFor(all({ tests: 'cancelled', release: 'skipped' }), [...noMac, { name: 'tests (ubuntu-24.04)', conclusion: 'cancelled', runner_id: 9 }]).description, 'Stopped before every check had run', 'someone stopped it');
-  assert.equal(markFor(all({ release: 'skipped' })).state, 'error', 'a skipped job is not passed either');
-  assert.equal(markFor({}).state, 'error');
-  assert.ok(markFor(all({ tests: 'failure' }), Array.from({ length: 30 }, (_, i) => ({ name: 'tests (system ' + i + ')', conclusion: 'failure' }))).description.length <= 140);
-
+test('the builds start by themselves only: nobody can start a run that builds everything a second time', () => {
+  // Until 2026-12-26 there was a manual run with the full checks. A pull request builds every setup itself, and main builds
+  // and tests everything again after the merge, before it releases, so it only did the same work twice.
   const yml = workflow('build.yml'); const job = (name) => new RegExp('\\n  ' + name + ':\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\n  #|$)').exec(yml)?.[1] || '';
-  assert.match(job('mark-start'), /if: github\.event_name == 'workflow_dispatch'/);
-  assert.match(job('mark-result'), /if: \$\{\{ always\(\) && github\.event_name == 'workflow_dispatch' \}\}/, 'a failed or stopped run is shown too');
-  assert.match(job('mark-result'), /needs: \[plan, tests, windows, linux, macos, release\]/);
-  for (const j of ['mark-start', 'mark-result']) { assert.match(job(j), /statuses: write/); assert.doesNotMatch(job(j), /contents: write|pull_request/); }
-  assert.doesNotMatch(job('plan') + job('tests') + job('windows') + job('linux') + job('macos'), /: write/, 'what builds and tests can write nothing');
+  assert.deepEqual([.../\non:\n([\s\S]*?)\n\S/.exec(yml)[1].matchAll(/^  (\w+):/gm)].map((m) => m[1]), ['push', 'pull_request']);
+  assert.doesNotMatch(yml, /statuses: write|mark\.mjs|\n  mark-/);
+  assert.match(/\n  release:\n([\s\S]*)/.exec(yml)[1], /github\.event_name == 'pull_request' \|\| needs\.tests\.result == 'success'/, 'main releases only when every test passed');
+  for (const j of ['plan', 'big', 'tests', 'windows', 'linux', 'macos']) { assert.ok(job(j), j); assert.doesNotMatch(job(j), /: write/, 'what builds and tests can write nothing'); }
 });
 
 test('main shows its checks: its newest commit is always a merge, because no workflow adds one by itself', () => {

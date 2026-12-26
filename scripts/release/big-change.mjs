@@ -86,7 +86,7 @@ function main(env = process.env) {
     text = execFileSync('git', ['diff', '--numstat', `${base}...${head}`], { cwd: ROOT, encoding: 'utf8', timeout: 60000, maxBuffer: 64e6 });
   }
   const r = bigChange(text);
-  const big = event === 'pull_request' ? r.big : true; // on a merge, tag or manual run the full suite runs regardless
+  const big = event === 'pull_request' ? r.big : true; // on a merge or tag the full suite runs regardless
   console.log(event === 'pull_request'
     ? `Pull request: ${r.files} files, ${r.appLines} app-code lines, ${r.coreLines} core-file lines, ${r.appFiles} app-code files. ${big ? 'Big' : 'Small'}: ${r.reasons.join('; ') || 'under every limit'}.`
     : `Not a pull request (${event || 'local run'}): the full suite runs anyway.`);
