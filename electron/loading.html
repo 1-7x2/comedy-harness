@@ -28,8 +28,9 @@
     .box { width: 344px; max-width: calc(100vw - 48px); margin: round(max(24px, 50vh - 193px), var(--dp)) auto 24px; display: flex; flex-direction: column; align-items: center; }
     .icon { width: 72px; height: 72px; border-radius: 20px; animation: nod 2.4s ease-in-out infinite; }
     @keyframes nod { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
-    .name { display: flex; align-items: center; height: round(30px, var(--dp2)); gap: round(7px, var(--dp)); margin-top: 16px; font-weight: 700; font-size: 22px; line-height: normal; letter-spacing: -.02em; }
-    .tag { display: inline-flex; align-items: center; height: round(19.2px, var(--dp2)); padding: 0 4.8px 0 6.4px; border-radius: 5px; background: #ed2553; color: #fff; font-size: 11.5px; line-height: normal; letter-spacing: .09em; }
+    /* The word and the tag are whole screen pixels wide (more only where another font is wider), so the tag starts on one. */
+    .name { display: grid; grid-template-columns: minmax(round(79px, var(--dp)), max-content) auto; align-items: center; height: round(30px, var(--dp2)); gap: round(7px, var(--dp)); margin-top: 16px; font-weight: 700; font-size: 22px; line-height: normal; letter-spacing: -.02em; }
+    .tag { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: round(71px, var(--dp2)); height: round(19.2px, var(--dp2)); padding: 0 4.8px 0 5.6px; border-radius: 5px; background: #ed2553; color: #fff; font-size: 11.5px; line-height: normal; letter-spacing: .09em; }
     .bar { width: 100%; height: 4px; margin: 24px 0 20px; border-radius: 4px; background: rgba(255, 255, 255, .15); overflow: hidden; }
     .bar span { display: block; width: 28%; height: 100%; border-radius: inherit; background: #ed2553; animation: run 1.3s ease-in-out infinite alternate; }
     @keyframes run { from { transform: translateX(0); } to { transform: translateX(257%); } }

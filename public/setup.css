@@ -43,9 +43,9 @@ svg.ic { width: calc(round(15.2px - var(--dp), var(--dp2)) + var(--dp)); height:
 #rail { background: var(--side); padding: var(--gap-22) var(--gap-14); display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
 /* The logo as in the app's sidebar (public/style.css .brand-name): the same sizes. */
 .brand { display: flex; align-items: center; gap: var(--gap-9-6); padding: 0 8px var(--gap-18); }
-.brand img { width: 24px; height: 24px; border-radius: 7px; }
+.brand img { width: calc(round(23.2px - var(--dp), var(--dp2)) + var(--dp)); height: calc(round(23.2px - var(--dp), var(--dp2)) + var(--dp)); border-radius: 7px; }
 .brand-name { display: flex; align-items: center; gap: var(--gap-4-8); font-weight: 700; font-size: 17px; line-height: normal; letter-spacing: -.02em; }
-.brand-tag { display: inline-flex; align-items: center; height: calc(round(16.8px - var(--dp), var(--dp2)) + var(--dp)); padding: 0 var(--gap-5); border-radius: 4px; background: var(--accent); color: #fff; font: 700 9.5px var(--font); line-height: normal; letter-spacing: .09em; }
+.brand-tag { display: inline-flex; align-items: center; height: calc(round(16.8px - var(--dp), var(--dp2)) + var(--dp)); padding: 0 5px; border-radius: 4px; background: var(--accent); color: #fff; font: 700 9.5px var(--font); line-height: normal; letter-spacing: .09em; }
 .rail-step { display: flex; align-items: center; gap: var(--gap-10); padding: 8px var(--gap-10) 8px 8px; border-radius: 9px; color: var(--muted); font-size: 13.5px; }
 .rail-step .dot { width: round(22.4px, var(--dp2)); height: round(22.4px, var(--dp2)); border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
 /* The number's box trimmed to the digits (cap height to baseline), so they sit in the middle of the circle with any font. */

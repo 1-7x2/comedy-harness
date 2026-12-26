@@ -3100,8 +3100,9 @@ html.i18n-wait #boot { visibility: visible; } html.i18n-wait #boot :is(.boot-lis
 .boot-box { width: 344px; max-width: calc(100vw - 48px); margin: round(max(24px, 50vh - 193px), var(--dp, 1px)) auto 24px; display: flex; flex-direction: column; align-items: center; }
 .boot-icon { width: 72px; height: 72px; border-radius: 20px; animation: boot-nod 2.4s ease-in-out infinite; }
 @keyframes boot-nod { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
-.boot-name { display: flex; align-items: center; height: round(30px, var(--dp2, 2px)); gap: var(--gap-7); margin-top: 16px; font-weight: 700; font-size: 22px; line-height: normal; letter-spacing: -.02em; }
-.boot-name .tag { display: inline-flex; align-items: center; height: round(19.2px, var(--dp2, 2px)); padding: 0 4.8px 0 6.4px; border-radius: 5px; background: var(--accent); color: var(--accent-ink); font: 700 11.5px/normal var(--font); letter-spacing: .09em; }
+/* The word and the tag are whole screen pixels wide (more only where another font is wider), so the tag starts on one. */
+.boot-name { display: grid; grid-template-columns: minmax(round(79px, var(--dp, 1px)), max-content) auto; align-items: center; height: round(30px, var(--dp2, 2px)); gap: var(--gap-7); margin-top: 16px; font-weight: 700; font-size: 22px; line-height: normal; letter-spacing: -.02em; }
+.boot-name .tag { display: inline-flex; align-items: center; justify-content: center; min-width: round(71px, var(--dp2, 2px)); height: round(19.2px, var(--dp2, 2px)); padding: 0 4.8px 0 5.6px; border-radius: 5px; background: var(--accent); color: var(--accent-ink); font: 700 11.5px/normal var(--font); letter-spacing: .09em; }
 .boot-bar { width: 100%; height: 4px; margin: 24px 0 20px; border-radius: 4px; background: var(--line-2); overflow: hidden; }
 .boot-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .3s ease; }
 .boot-list { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--gap-10); }
