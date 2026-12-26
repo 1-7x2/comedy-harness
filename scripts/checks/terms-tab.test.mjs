@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { findBrowser } from '../../lib/shot.js';
 import { createTaskStore } from '../../lib/taskstore.js';
+import { pageReady } from './fixtures/page-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-termstab-'))); const closers = [];
@@ -58,9 +59,9 @@ async function start() {
   closers.push(() => new Promise((r) => { child.on('exit', r); child.kill(); setTimeout(r, 3000); }));
   await new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('server did not start')), 60000); child.stdout.on('data', (d) => { if (/127\.0\.0\.1/.test(String(d))) { clearTimeout(t); resolve(); } }); child.on('exit', (c) => reject(new Error(`server exit ${c}`))); });
   const base = `http://127.0.0.1:${port}`; const api = async (p, body, method = body ? 'POST' : 'GET') => (await fetch(base + p, { method, headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })).json();
-  const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('terms', 'open', { url: `${base}/?chat=one` });
+  const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('terms', 'open', { url: `${base}/?chat=one` }); await pageReady(engine, 'terms');
   const js = async (code) => { const r = await engine.op('terms', 'evaluate', { js: `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const shown = (e) => !!e && e.getClientRects().length > 0; const until = async (f, ms = 12000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) throw new Error('waited too long for ' + f); await new Promise((r) => setTimeout(r, 40)); } }; const cards = () => $$('.bt-card').filter(shown); const card = (t) => cards().find((c) => $('.bt-title', c).textContent.includes(t)); const said = (e) => e?.dataset.tip || e?.title || ''; ${code} })()` }); return r.value; };
-  const go = (id, what) => js(`location.href = '${base}/?chat=${id}&n=' + Math.random(); return true;`).then(() => until(() => js(`return /Built in ${id}\\./.test(document.body.innerText);`).catch(() => false), id)).then(() => what && js(`if (!shown($('[data-aux=tasks]'))) $('#toggle-panel').click(); (await until(() => $('[data-aux=tasks]'))).click(); await until(() => shown($('.bt'))); return true;`));
+  const go = (id, what) => js(`location.href = '${base}/?chat=${id}&n=' + Math.random(); return true;`).then(() => until(() => js(`return /Built in ${id}\\./.test(document.body.innerText);`).catch(() => false), id)).then(() => pageReady(engine, 'terms')).then(() => what && js(`if (!shown($('[data-aux=tasks]'))) $('#toggle-panel').click(); (await until(() => $('[data-aux=tasks]'))).click(); await until(() => shown($('.bt'))); return true;`));
   return { api, js, go, base, data, ws };
 }
 async function open(t) {

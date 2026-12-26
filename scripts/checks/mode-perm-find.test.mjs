@@ -155,7 +155,7 @@ test('live browser: mode colors, permission colors, and Ctrl+F typing without fo
       }
     };
 
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 600; i++) { // (up to a minute: a slow PC needs longer than 8 seconds until the page works)
       const ready = await evalJs(`typeof window.comedyFind === 'function' && !!document.querySelector('.session-item[data-id="chat-find-test"]')`);
       if (ready) break;
       await sleep(100);
