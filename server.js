@@ -2304,8 +2304,8 @@ const providerOAuth = createProviderOAuth({
 });
 // cloud providers: where a call goes, sign-in, their models: lib/providercalls.js
 const {
-  cloudTarget, discoverModels, finishSignIn, oauthStatusAll, providerHeaders, providerLogin, signInRuns,
-} = createProviderCalls({ catalogModels, engineModels, engineTargets, extensions, getSettings: () => settings, openInUserBrowser, providerOAuth });
+  checkProviderKey, cloudTarget, discoverModels, finishSignIn, oauthStatusAll, providerHeaders, providerLogin, signInRuns,
+} = createProviderCalls({ catalogModels, engineModels, engineTargets, extensions, getSettings: () => settings, netError, openInUserBrowser, providerOAuth });
 
 // Ollama's models: the list, getting, deleting and unloading one: lib/ollamacalls.js
 const { ollamaDelete, ollamaModels, ollamaPull, ollamaUnload } = createOllamaCalls({ getSettings: () => settings });
@@ -2501,7 +2501,7 @@ async function handleApi(req, res, url) {
   } = await loadRoutes();
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
-  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles, stopServer, forget: (at) => engineKeeper.forget(at), childOf: (at) => engineKeeper.childOf(at) }, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
+  handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles, stopServer, forget: (at) => engineKeeper.forget(at), childOf: (at) => engineKeeper.childOf(at) }, probeEngine, PROVIDER_MAP, catalogStore, checkProviderKey, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
   handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch, searchReads });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
@@ -3133,6 +3133,7 @@ export {
   openIde,
   publicSettings,
   setApiKey,
+  checkProviderKey,
   apiKeySummary,
   allSessions,
   readSession,

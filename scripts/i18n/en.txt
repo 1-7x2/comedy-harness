@@ -55,7 +55,7 @@
 52	Projects
 53	Settings
 54	Local Checkout
-55	Agent
+55	Agent Mode
 56	Add Files or Photos
 57	Add Folder
 58	Pick a Model
@@ -6180,3 +6180,7 @@
 6296	It works only in browsers based on Chromium: Chrome, Edge, Brave, Opera, Vivaldi and others. Firefox and Safari can’t use it.
 6297	{0} didn’t open that page by itself. Paste this into its address bar:
 6298	Click “Load unpacked”, copy this folder, paste it there and choose it:
+6299	That isn’t an API key, so it wasn’t saved. A key is one long word without spaces.
+6300	{0} refused this key, so it wasn’t saved.
+6301	Nothing answers at {0}, so it wasn’t added. Start that server first.
+6302	The key for {0} is saved, but it couldn’t be checked.

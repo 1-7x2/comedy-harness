@@ -22,7 +22,7 @@ model.p2	Ainda não tem um modelo? O chip ao lado de [[Settings]] abre [[Local O
 model.alt	A lista de modelos aberta
 menu.h	Uma setinha abre um menu
 menu.p	Um botão com uma setinha tem mais opções. Clique nele e depois no que você quer. Um clique fora do menu o fecha, e nada muda.
-menu.p2	Este é o modo: [[Agent]] faz o trabalho, [[Plan Mode]] mostra primeiro um plano, e [[Chat Mode]] só conversa.
+menu.p2	Este é o modo: [[Agent Mode]] faz o trabalho, [[Plan Mode]] mostra primeiro um plano, e [[Chat Mode]] só conversa.
 menu.alt	O menu dos modos aberto
 toggle.h	Interruptores
 toggle.p	Um interruptor liga ou desliga algo. Rosa, com o ponto à direita, está ligado. Cinza, com o ponto à esquerda, está desligado.

@@ -22,7 +22,7 @@ model.p2	Pas encore de modèle ? La puce à côté de [[Settings]] ouvre [[Local
 model.alt	La liste des modèles ouverte
 menu.h	Une petite flèche ouvre un menu
 menu.p	Un bouton avec une petite flèche propose plusieurs choix. Cliquez dessus, puis sur ce que vous voulez. Un clic à côté du menu le ferme, et rien ne change.
-menu.p2	Ici, c’est le mode : [[Agent]] fait le travail, [[Plan Mode]] vous montre d’abord un plan, et [[Chat Mode]] ne fait que discuter.
+menu.p2	Ici, c’est le mode : [[Agent Mode]] fait le travail, [[Plan Mode]] vous montre d’abord un plan, et [[Chat Mode]] ne fait que discuter.
 menu.alt	Le menu des modes ouvert
 toggle.h	Les interrupteurs
 toggle.p	Un interrupteur active ou désactive quelque chose. Rose, avec le point à droite : c’est activé. Gris, avec le point à gauche : c’est désactivé.

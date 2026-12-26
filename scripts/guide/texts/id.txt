@@ -22,7 +22,7 @@ model.p2	Belum punya model? Ikon chip di sebelah [[Settings]] membuka [[Local Ol
 model.alt	Daftar model yang terbuka
 menu.h	Panah kecil membuka menu
 menu.p	Tombol dengan panah kecil punya pilihan lain. Klik tombolnya, lalu klik yang kamu mau. Klik di luar menu untuk menutupnya, dan tidak ada yang berubah.
-menu.p2	Yang ini adalah mode: [[Agent]] mengerjakan tugasnya, [[Plan Mode]] menunjukkan rencana dulu, dan [[Chat Mode]] hanya mengobrol.
+menu.p2	Yang ini adalah mode: [[Agent Mode]] mengerjakan tugasnya, [[Plan Mode]] menunjukkan rencana dulu, dan [[Chat Mode]] hanya mengobrol.
 menu.alt	Menu mode yang terbuka
 toggle.h	Sakelar
 toggle.p	Sakelar menyalakan atau mematikan sesuatu. Merah muda dengan titik di kanan berarti menyala. Abu-abu dengan titik di kiri berarti mati.

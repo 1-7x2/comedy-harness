@@ -261,3 +261,16 @@ test('in the page: the save window opens once the bar is full, and a folder of t
   // Cancel while it is written: back to the choices
   const back = await js("$('[data-x=close]').click(); $('#export-all').click(); await until(() => $$('.ev-part').length); $('[data-x=go]').click(); (await until(() => $('[data-x=stop]'))).click(); await until(() => $$('.ev-part').length); await new Promise((r) => setTimeout(r, 600)); return 'parts ' + $$('.ev-part').length + ' bar ' + !!$('.ev-now');"); assert.match(back, /parts 6 bar false/);
 });
+
+test('in the page: on a slow PC the save window waits until the bar is really full', { timeout: 150000 }, async (t) => {
+  if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const { old } = await pcs(); const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles-3'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await old.api('/api/settings', { language: 'en', loadingScreen: false }, 'PUT'); await engine.op('slow', 'open', { url: `${old.url}/` }); await pageReady(engine, 'slow');
+  // The bar grows for 0.8 seconds, as on a busy PC, and then for 30, as on one that hardly draws at all
+  for (const grow of ['.8s', '30s']) {
+    const { value } = await askPage(engine, 'slow', `(async () => { const $ = (s) => document.querySelector(s); const until = async (f) => { for (const end = Date.now() + 60000; Date.now() < end;) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } throw new Error('waited too long for ' + f); };
+      const css = document.createElement('style'); css.textContent = '.ev-now .progress span { transition: width ${grow} linear; }'; document.head.append(css); let seen = null;
+      const look = (e) => { const a = e.target.closest?.('a[download]'); if (!a) return; e.preventDefault(); const bar = $('.ev-now .progress'); seen = { drawn: bar.firstElementChild.getBoundingClientRect().width / bar.getBoundingClientRect().width, href: a.href }; }; document.addEventListener('click', look, true);
+      (await until(() => $('#export-all')?.onclick && $('#export-all'))).click(); (await until(() => $('[data-x=go]'))).click(); await until(() => seen); await (await fetch(seen.href)).blob(); (await until(() => $('.ev-done') && $('[data-x=close]'))).click(); document.removeEventListener('click', look, true); css.remove(); return seen.drawn; })()`);
+    assert.ok(value > 0.99, `growing for ${grow}: the bar was drawn to ${Math.round(value * 100)} % when the save window opened`);
+  }
+});

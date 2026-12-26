@@ -22,7 +22,7 @@ model.p2	Noch kein Modell? Der Chip neben [[Settings]] öffnet [[Local Ollama Mo
 model.alt	Die geöffnete Liste der Modelle
 menu.h	Ein kleiner Pfeil öffnet ein Menü
 menu.p	Hinter einem Knopf mit einem kleinen Pfeil gibt es mehr zur Auswahl. Klick darauf und dann auf das, was du möchtest. Ein Klick neben das Menü schließt es, und nichts ändert sich.
-menu.p2	Hier ist es der Modus: [[Agent]] erledigt die Arbeit, [[Plan Mode]] zeigt dir erst einen Plan, und [[Chat Mode]] redet nur.
+menu.p2	Hier ist es der Modus: [[Agent Mode]] erledigt die Arbeit, [[Plan Mode]] zeigt dir erst einen Plan, und [[Chat Mode]] redet nur.
 menu.alt	Das geöffnete Menü mit den Modi
 toggle.h	Schalter
 toggle.p	Ein Schalter macht etwas an oder aus. Pink, mit dem Punkt rechts, ist an. Grau, mit dem Punkt links, ist aus.

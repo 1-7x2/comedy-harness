@@ -34,6 +34,15 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     const bar = $('.ev-now .progress span', el); if (!bar) return;
     bar.style.width = `${total ? Math.min(100, (done / total) * 100) : 0}%`; $('.ev-now small', el).textContent = T('{0} of {1}', size(done), size(total));
   }
+  // Until the bar is drawn full, not only told to be: it takes a moment to grow, on a busy PC a long one. After a second
+  // it is made full at once. A page nobody sees draws nothing, so there is nothing to wait for.
+  async function barFull(el) {
+    const bar = $('.ev-now .progress span', el); if (!bar) return;
+    const full = () => !bar.isConnected || document.hidden || bar.getBoundingClientRect().width >= bar.parentElement.getBoundingClientRect().width - 0.5;
+    bar.style.width = '100%'; for (const end = Date.now() + 1000; !full() && Date.now() < end;) await wait(20);
+    if (!full()) bar.style.transition = 'none';
+    if (!document.hidden) await Promise.race([new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }), wait(500)]); // (and on the screen)
+  }
   // Until it is over. each(j): while it runs.
   async function follow(id, each, go = () => true, on = ['waiting', 'running']) {
     for (;;) { const j = await api(`/api/everything/job?id=${encodeURIComponent(id)}`); each(j); if (!on.includes(j.state) || !go()) return j; await wait(250); }
@@ -156,7 +165,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
       let j = await follow(r.job, paint, () => !stopped).catch(() => ({ state: 'failed' })); if (stopped) return;
       let end = {};
       if (j.state === 'ready') {
-        if (here()) $('[data-x=stop]', box).disabled = true; await wait(300); // (until the bar is seen full)
+        if (here()) { $('[data-x=stop]', box).disabled = true; await barFull(box); }
         let over = null; const saving = saveFrom(r.url, r.name).then((x) => { over = x; return x; });
         j = await follow(r.job, paint, () => !(over && over.saved === false), ['ready', 'running']).catch(() => ({ state: 'failed' })); end = await saving;
       }

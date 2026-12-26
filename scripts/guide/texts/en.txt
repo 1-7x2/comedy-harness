@@ -25,7 +25,7 @@ model.p2	No model yet? The chip beside [[Settings]] opens [[Local Ollama Models]
 model.alt	The open list of models
 menu.h	A small arrow opens a menu
 menu.p	A button with a small arrow has more to pick from. Click it, then click what you want. A click beside the menu closes it, and nothing changes.
-menu.p2	This one is the mode: [[Agent]] does the work, [[Plan Mode]] shows you a plan first, and [[Chat Mode]] only talks.
+menu.p2	This one is the mode: [[Agent Mode]] does the work, [[Plan Mode]] shows you a plan first, and [[Chat Mode]] only talks.
 menu.alt	The open menu with the modes
 toggle.h	Toggles
 toggle.p	A toggle turns something on or off. Pink, with the dot on the right, is on. Gray, with the dot on the left, is off.

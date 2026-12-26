@@ -51,7 +51,7 @@
 52	Proyek
 53	Pengaturan
 54	Checkout Lokal
-55	Agen
+55	Mode Agen
 56	Tambah File atau Foto
 57	Tambah Folder
 58	Pilih Model
@@ -6164,3 +6164,7 @@
 6296	Ini hanya berfungsi di browser berbasis Chromium: Chrome, Edge, Brave, Opera, Vivaldi, dan lainnya. Firefox dan Safari tidak bisa memakainya.
 6297	{0} tidak membuka halaman itu sendiri. Tempel ini di bilah alamatnya:
 6298	Klik “Muat yang belum dikemas”, salin folder ini, tempel di sana, lalu pilih:
+6299	Itu bukan kunci API, jadi tidak disimpan. Kunci adalah satu kata panjang tanpa spasi.
+6300	{0} menolak kunci ini, jadi tidak disimpan.
+6301	Tidak ada yang menjawab di {0}, jadi tidak ditambahkan. Jalankan server itu dulu.
+6302	Kunci untuk {0} sudah disimpan, tetapi tidak bisa diperiksa.

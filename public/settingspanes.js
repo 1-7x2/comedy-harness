@@ -77,7 +77,7 @@ export function createSettingsPanes({
       ${st.keyring && st.keyring.available === false && st.keyring.warning ? `<div class="sbx-note warn-note">${ic('alert', 'inl')} ${esc(st.keyring.warning)}</div>` : ''}
       <div class="field"><label>Provider</label><select id="s-prov">${PROVIDERS.map((x) => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}${st.keys?.[x.id] ? '  ✓' : ''}</option>`).join('')}</select></div>
       <div class="field"><label>${esc(p.name)} API Key${p.keyOptional ? ' <span class="muted">(optional)</span>' : ''}</label>
-        <input type="password" id="s-key" data-prov="${esc(p.id)}" placeholder="${hint ? `Saved (${esc(hint)}). Type to replace.` : 'Paste the key here'}" autocomplete="off">
+        <input type="password" id="s-key" data-prov="${esc(p.id)}" placeholder="${hint ? `Saved (${esc(hint)}). Type to replace.` : 'Paste the key here'}" autocomplete="new-password">
         <div class="help">${esc(T(p.keyOptional ? 'Any server that speaks the OpenAI Chat Completions API: {0}.' : 'Get one at {0}.', p.keyUrl))}</div></div>
       <div class="field"><label>Base URL</label><input type="url" id="s-base" value="${esc(base)}" placeholder="${esc(p.baseUrl)}">
         <div class="help">${holes ? `<span style="color:var(--warn)">Replace ${esc(holes.join(' and '))} with your own value.</span> ` : ''}${p.wire === 'anthropic' ? 'Uses the Anthropic Messages API.' : p.wire === 'responses' ? 'Uses the OpenAI Responses API.' : 'Uses the OpenAI-compatible Chat Completions API.'}</div></div>
@@ -131,8 +131,9 @@ export function createSettingsPanes({
     const own = d?.ollamaCtx ? ` ${T('Ollama’s own default here: {0}k (too small for agent work, so a bigger number in Ollama’s settings is followed, a smaller one isn’t).', Math.round(d.ollamaCtx / 1024))}` : '';
     return `<div class="help">${esc(T('This PC: {0}{1}, {2} GB RAM.{3}', gpu, src ? inBrackets(src) : '', num(Math.round((d?.ramTotal || 0) / 2 ** 30)), own))}</div>${rows ? `<ul class="help" style="margin:4px 0 0;padding-left:18px">${rows}</ul>` : ''}`;
   }
-  // Builds the settings patch for the provider form; null when nothing changed.
-  function providerPatch(el) {
+  // Builds the settings patch for the provider form; null when nothing changed. asked: Add was pressed. Custom needs no key,
+  // so its own address alone is no provider yet: only looking at it, or saving something else, used to add one with "no key".
+  function providerPatch(el, asked = false) {
     const keyEl = $('#s-key', el); if (!keyEl) return null;
     const id = keyEl.dataset.prov; const p = PROVIDER_MAP[id];
     const st = getState().settings;
@@ -140,26 +141,35 @@ export function createSettingsPanes({
     const base = $('#s-base', el).value.trim().replace(/\/+$/, '');
     const extra = [...new Set($('#s-extra', el).value.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean))];
     const urls = { ...(st.providerUrls || {}) };
-    if (base && (base !== p.baseUrl || p.keyOptional)) urls[id] = base; else delete urls[id];
     const extras = { ...(st.extraModels || {}) };
     if (extra.length) extras[id] = extra; else delete extras[id];
+    if (base && (base !== p.baseUrl || (p.keyOptional && (asked || key || extra.length || urls[id])))) urls[id] = base; else delete urls[id];
     const patch = {};
     if (key) patch.apiKeys = { [id]: key };
     if (JSON.stringify(urls) !== JSON.stringify(st.providerUrls || {})) patch.providerUrls = urls;
     if (JSON.stringify(extras) !== JSON.stringify(st.extraModels || {})) patch.extraModels = extras;
-    return Object.keys(patch).length ? { id, patch } : null;
+    return Object.keys(patch).length ? { id, patch, key, base } : null;
   }
-  async function saveProvider(el) {
+  // -> true: saved; false: not. The provider is asked about a new key first (lib/keycheck.js): one it refuses isn't saved.
+  async function saveProvider(el, asked = false) {
     const state = getState();
-    const r = providerPatch(el);
+    const r = providerPatch(el, asked);
     if (!r) return false;
-    const p = PROVIDER_MAP[r.id];
-    if (!r.patch.apiKeys && !state.settings.keys?.[r.id] && !p.keyOptional) { toast(`Paste a ${p.name} API key first.`, true); return false; }
+    const p = PROVIDER_MAP[r.id]; const none = !r.key && !state.settings.keys?.[r.id];
+    if (none && !p.keyOptional) { toast(`Paste a ${p.name} API key first.`, true); return false; }
+    let seen = null;
+    if (r.key || (none && asked)) {
+      seen = await api('/api/llm/key-check', { method: 'POST', body: JSON.stringify({ provider: r.id, key: r.key, base: r.base }) });
+      if (seen.state === 'shape') { toast(T('That isn’t an API key, so it wasn’t saved. A key is one long word without spaces.'), true); return false; }
+      if (seen.state === 'refused') { toast(r.key ? T('{0} refused this key, so it wasn’t saved.', p.name) : `Paste a ${p.name} API key first.`, true); return false; }
+      if (!r.key && seen.state !== 'ok' && !r.patch.extraModels) { toast(T('Nothing answers at {0}, so it wasn’t added. Start that server first.', r.base), true); return false; }
+    }
     state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(r.patch) });
     cloudCache.delete(r.id);
     await loadModels();
     const n = state.models.cloud.filter((x) => x.provider === r.id).length;
     toast(state.models.errors[r.id] && !n ? `${p.name}: ${state.models.errors[r.id]}` : `${p.name} saved · ${n} model${n === 1 ? '' : 's'}`, !!(state.models.errors[r.id] && !n));
+    if (r.key && seen.state === 'unknown') toast(T('The key for {0} is saved, but it couldn’t be checked.', p.name), true);
     return true;
   }
   async function removeProvider(id) {

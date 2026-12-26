@@ -52,7 +52,7 @@
 52	Projekte
 53	Einstellungen
 54	Lokaler Checkout
-55	Agent
+55	Agent-Modus
 56	Dateien oder Fotos Hinzufügen
 57	Ordner Hinzufügen
 58	Modell Wählen
@@ -6166,3 +6166,7 @@
 6296	Das geht nur in Browsern auf Chromium-Basis: Chrome, Edge, Brave, Opera, Vivaldi und anderen. Firefox und Safari können es nicht nutzen.
 6297	{0} hat die Seite nicht von selbst geöffnet. Füge das in die Adressleiste ein:
 6298	Klicke auf „Entpackte Erweiterung laden“, kopiere diesen Ordner, füge ihn dort ein und wähle ihn:
+6299	Das ist kein API-Schlüssel, deshalb wurde er nicht gespeichert. Ein Schlüssel ist ein langes Wort ohne Leerzeichen.
+6300	{0} hat diesen Schlüssel abgelehnt, deshalb wurde er nicht gespeichert.
+6301	Unter {0} antwortet nichts, deshalb wurde es nicht hinzugefügt. Starte zuerst diesen Server.
+6302	Der Schlüssel für {0} ist gespeichert, konnte aber nicht geprüft werden.

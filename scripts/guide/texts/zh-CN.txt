@@ -22,7 +22,7 @@ model.p2	还没有模型？[[Settings]] 旁边的芯片图标会打开 [[Local O
 model.alt	打开的模型列表
 menu.h	小箭头会打开菜单
 menu.p	带小箭头的按钮还有更多选项。先点击按钮，再点击你想要的选项。点击菜单以外的地方会关闭菜单，什么都不会改变。
-menu.p2	这是模式菜单：[[Agent]] 会动手完成工作，[[Plan Mode]] 会先给你看计划，[[Chat Mode]] 只聊天。
+menu.p2	这是模式菜单：[[Agent Mode]] 会动手完成工作，[[Plan Mode]] 会先给你看计划，[[Chat Mode]] 只聊天。
 menu.alt	打开的模式菜单
 toggle.h	开关
 toggle.p	开关用来开启或关闭某项功能。粉色、圆点在右边表示开启；灰色、圆点在左边表示关闭。

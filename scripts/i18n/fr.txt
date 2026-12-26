@@ -52,7 +52,7 @@
 52	Projets
 53	Paramètres
 54	Checkout Local
-55	Agent
+55	Mode Agent
 56	Ajouter des Fichiers ou des Photos
 57	Ajouter un Dossier
 58	Choisir un Modèle
@@ -6167,3 +6167,7 @@
 6296	Cela ne marche que dans les navigateurs basés sur Chromium : Chrome, Edge, Brave, Opera, Vivaldi et d’autres. Firefox et Safari ne peuvent pas l’utiliser.
 6297	{0} n’a pas ouvert cette page tout seul. Collez ceci dans sa barre d’adresse :
 6298	Cliquez sur « Charger l’extension non empaquetée », copiez ce dossier, collez-le là et choisissez-le :
+6299	Ce n’est pas une clé API, elle n’a donc pas été enregistrée. Une clé est un seul long mot sans espaces.
+6300	{0} a refusé cette clé, elle n’a donc pas été enregistrée.
+6301	Rien ne répond à l’adresse {0}, rien n’a donc été ajouté. Démarrez d’abord ce serveur.
+6302	La clé pour {0} est enregistrée, mais elle n’a pas pu être vérifiée.
