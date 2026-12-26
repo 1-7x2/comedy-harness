@@ -3,6 +3,7 @@
 // throwaway data on both sides. The single parts: comedy-chat-parts.test.mjs. Run: node --test scripts/checks.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -57,10 +58,19 @@ test('a phone finds the PC, gets in with its code, and has its models and nothin
 
 test('the key for the PC goes to the PC only, and only to one on the own network', async () => {
   for (const [t, at] of [['192.168.1.5', 'http://192.168.1.5:7780'], [' http://10.0.0.7:7781/x ', 'http://10.0.0.7:7781'], ['100.101.1.2', 'http://100.101.1.2:7780'], ['my-pc', 'http://my-pc:7780'], ['pc.local', 'http://pc.local:7780'], ['example.com', ''], ['8.8.8.8', ''], ['https://192.168.1.5', ''], ['192.168.1.5.evil.com', ''], ['http://evil.com#192.168.1.5', ''], ['172.32.0.1', ''], ['', '']]) assert.equal(pcAddress(t), at, t);
-  const seen = []; const l = createPcLink({ getSettings: () => ({ pcLink: { url: 'http://192.168.1.5:7780', name: 'x', token: 'T' } }), saveSettings: async () => {} }); const f = l.withKey(async (u, i) => { seen.push([String(u), i?.headers?.['x-comedy-phone'] || '']); }); for (const u of ['http://192.168.1.5:7780/p/ollama/api/tags', 'http://192.168.1.5:77801/p/ollama', 'http://192.168.1.5:7780.evil.com/p/x', 'https://api.openai.com/v1/models']) await f(u); assert.deepEqual(seen.map((x) => x[1]), ['T', '', '', '']);
+  const seen = []; const real = async (u) => { const n = new URL(u).searchParams.get('n'); return new Response(JSON.stringify({ comedy: 1, name: 'x', proof: crypto.createHmac('sha256', crypto.createHash('sha256').update('T').digest('hex')).update(n).digest('hex') })); };
+  const l = createPcLink({ getSettings: () => ({ pcLink: { url: 'http://192.168.1.5:7780', name: 'x', id: 'a', token: 'T' } }), saveSettings: async () => {}, fetchImpl: real }); const f = l.withKey(async (u, i) => { seen.push([String(u), i?.headers?.['x-comedy-phone'] || '']); }); for (const u of ['http://192.168.1.5:7780/p/ollama/api/tags', 'http://192.168.1.5:77801/p/ollama', 'http://192.168.1.5:7780.evil.com/p/x', 'https://api.openai.com/v1/models']) await f(u); assert.deepEqual(seen.map((x) => x[1]), ['T', '', '', '']);
   assert.equal(neighbours({ wlan0: [{ address: '192.168.7.20', family: 'IPv4', internal: false }], lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }] }).length, 253);
   // The link stays on its phone: not in an export, and not overwritten by an import
   const mine = { pcLink: { url: 'http://192.168.1.5:7780', name: 'PC', token: 'SECRET' }, ollamaUrl: 'http://192.168.1.5:7780/p/ollama', apiKeys: {} }; const out = splitSettings(mine); assert.ok(!JSON.stringify(out).includes('SECRET') && !('ollamaUrl' in out.settings)); const next = mergeSettings(mine, { ollamaUrl: 'http://127.0.0.1:11434', pcLink: { url: 'http://1.2.3.4', token: 'x' }, phoneModels: true }, { defaults: { ollamaUrl: '', pcLink: null, phoneModels: false } }); assert.equal(next.ollamaUrl, mine.ollamaUrl); assert.equal(next.pcLink.token, 'SECRET'); assert.notEqual(next.phoneModels, true);
+});
+
+test('another device at the PC’s address never gets the key, and the PC is found again at a new one', async () => {
+  const { bridge, url } = await pc(); const heard = []; const other = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; heard.push(JSON.stringify([q.url, q.headers, b])); const n = new URL(q.url, 'http://x').searchParams.get('n'); r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ comedy: 1, name: 'MY-PC', models: [], ...(other.lies ? { proof: crypto.createHmac('sha256', 'a guess').update(String(n)).digest('hex') } : {}) })); }); const fake = `http://127.0.0.1:${await listen(other)}`;
+  const a = link(url); await a.l.pair({ url, code: bridge.newPairing('chat').pairing.code }); const { token } = a.settings.pcLink; assert.ok(token.length > 30 && a.settings.pcLink.id);
+  a.settings.pcLink = { ...a.settings.pcLink, url: fake }; for (const lies of [false, true]) { other.lies = lies; await assert.rejects(a.fetch(`${fake}/p/ollama/api/chat`, { method: 'POST', body: '{"messages":[{"role":"user","content":"private"}]}' }), (e) => e.cause.code === 'ECONNREFUSED'); assert.deepEqual((await a.l.engines()).engines, []); }
+  assert.ok(heard.length >= 2 && !heard.join().includes(token) && !heard.join().includes('private'), 'neither the key nor the message');
+  assert.deepEqual(await a.l.check(), { ok: true, name: 'MY-PC' }); assert.equal(a.settings.pcLink.url, url, 'found by what only this PC knows'); assert.equal(a.settings.ollamaUrl, `${url}/p/ollama`); assert.equal((await a.fetch(`${url}/p/ollama/api/tags`)).status, 200); assert.ok(!heard.join().includes(token));
 });
 
 test('the whole app: Chat Mode only, a cloud model, the PC’s model, locked keys, Export All and Import All', { timeout: 170000 }, async (t) => {
