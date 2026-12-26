@@ -2,6 +2,7 @@
 // (The readers for OpenAI and Ollama are still there: a check reads them.)
 import { PROVIDER_MAP } from '/providers.js';
 import { durableHeaders, replayStream } from '/ui/turnhost.js';
+import { cleanAnswer } from '/leaks.js';
 import { rescueTextCalls } from '/toolrepair.js';
 import { toAnthropic, stabilizePayload, fitThinking, effortParams, parseArgs, toResponses } from '/wire.js';
 import { isVirtualModel } from '/lib/router.js';
@@ -213,12 +214,12 @@ export function createReplyStream({
       if (hasCap(model, 'thinking')) payload.think = false;
       if (opts.json) payload.format = 'json';
       const r = await api('/api/llm/ollama', { method: 'POST', body: JSON.stringify({ path: '/api/chat', method: 'POST', payload }), signal: opts.signal });
-      return r.message?.content || '';
+      return cleanAnswer(r.message?.content);
     }
     // Cloud: reuse the streaming code with a throwaway message.
     const m = { content: '', reasoning: '', toolCalls: [], detached: true };
     await streamCloud({ id: '' }, m, model, messages, [], opts.signal);
-    return m.content;
+    return cleanAnswer(m.content);
   }
 
   return {

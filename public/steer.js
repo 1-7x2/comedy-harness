@@ -129,9 +129,7 @@ export function cleanEcho(text) {
   return String(text || '')
     .replace(/\[Comedy Harness, not part of the tool output[\s\S]*?give a short summary\.\]\s*/g, '')
     .replace(/\[Comedy Harness, not part of the tool output[\s\S]*?submit_plan\.\]\s*/g, '')
-    .replace(/^\s*SYSTEM: .*$/gm, '')
-    .replace(/^\s*\(Comedy Harness: .*$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
+    .split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/).map((t, i) => (i % 2 ? t : t.replace(/^\s*SYSTEM: .*$/gm, '').replace(/^\s*\(Comedy Harness: .*$/gm, '').replace(/\n{3,}/g, '\n\n'))).join('') // (code keeps its lines, the empty ones too)
     .trim();
 }
 export function stallReason(reply, { lastFailed = false, open = [], steps = 0, names = [], echoed = false } = {}) {

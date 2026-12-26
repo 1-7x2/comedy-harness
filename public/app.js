@@ -109,7 +109,7 @@ import { mountDownloads } from '/downloads.js';
 import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
 import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
-import { appRequest as sharedAppRequest, shipRequest, withReport, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
+import { appRequest as sharedAppRequest, shipRequest, withReport, runTurnLoop, tidyAnswer, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, reactSystem, reactMessages } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
 import { steerNote, hasSteer, parseDelivery, joinsJob } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
@@ -167,7 +167,7 @@ import { createChatBranches } from '/chatbranches.js';
 import { createChatEnv } from '/chatenv.js';
 import { createSidebarBits } from '/sidebarbits.js';
 import { createFollow } from '/follow.js';
-import { joinBytes } from '/leaks.js';
+import { cleanAnswer, joinBytes } from '/leaks.js';
 import { createSidePanel } from '/sidepanel.js';
 import { createWorkLine } from '/workline.js';
 import { createForkCards } from '/forkcards.js';
@@ -965,6 +965,7 @@ function prepareChat(s) {
     delete m.streaming; delete m.checking; delete m.review; // (old answer-check results)
     if (m.attachments != null && !Array.isArray(m.attachments)) m.attachments = typeof m.attachments === 'object' && m.attachments.kind ? [m.attachments] : [];
     if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
+    if (m.role === 'assistant') tidyAnswer(m); // (saved before a leak was known: what you copy, quote and export is clean, too)
   }
   for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
   s.mode ||= 'agent'; s.checkoutMode ||= 'local'; chatOnPhone(s);
@@ -1282,7 +1283,7 @@ const CHECKOUT_MODES = {
 
 // A chat's title as it shows: the user's (or the AI's) own words as they are; only the app's own placeholder
 // titles ("New Chat", "Untitled") follow Settings → Language.
-const shownTitle = (t) => (!t || t === 'Untitled' ? T('Untitled') : isUnnamed(t) ? T(NEW_CHAT) : t);
+const shownTitle = (t) => (!t || t === 'Untitled' ? T('Untitled') : isUnnamed(t) ? T(NEW_CHAT) : joinBytes(t)); // (a name a model gave before its bytes were read)
 function renderHeader() {
   const s = state.current;
   const title = s?.title || NEW_CHAT;
@@ -3531,7 +3532,7 @@ async function runTurn(s, opts = {}) {
   } finally {
     clearInterval(autosave);
     if (run.lost) return letGo(s); // another window adopted this turn: it drives (and saves) it from here
-    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; }
+    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; tidyAnswer(current); }
     if (!s.subagent) finishTurnPictures(s, run.ac.signal.aborted);
     if (!s.subagent && run.durable) runtimeEnd(s.id, run.ac.signal.aborted ? 'stopped' : current?.error ? 'error' : 'done');
     // The turn's own span: the model and tool spans the server recorded for it (x-comedy-turn) hang under it in /insights.
@@ -4008,7 +4009,7 @@ async function chessAsk(model, messages, { signal, reply = { content: '' } } = {
   if (model.provider !== 'ollama') {
     Object.assign(reply, { reasoning: '', toolCalls: [], detached: true });
     await streamCloud({ id: '' }, reply, model, messages, [], signal);
-    return joinBytes(reply.content);
+    return cleanAnswer(reply.content);
   }
   const payload = { model: model.name, messages, stream: true, keep_alive: OLLAMA_KEEP, options: { num_ctx: chessCtx(model, messages), num_predict: 400 }, ...(hasCap(model, 'thinking') ? { think: false } : {}) };
   ollamaLoaded.set(model.name, payload.options.num_ctx);
@@ -4017,7 +4018,7 @@ async function chessAsk(model, messages, { signal, reply = { content: '' } } = {
     if (j.error) throw new Error(j.error);
     reply.content += j.message?.content || '';
   }
-  return reply.content;
+  return cleanAnswer(reply.content);
 }
 function chessName(s, g) { if (g?.against) return g.against; const m = chessModel(s, g); // (against: a game opened from a file)
   return m?.label || m?.name || g?.opponent?.name || 'AI'; }

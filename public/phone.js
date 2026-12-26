@@ -131,6 +131,9 @@ export function setUpPhone({ T, topLayer, newChat }) {
   // apart by what the field accepts). There is no folder and no picture to give a shape here.
   const files = $('#attach-menu [data-attach=files]'); const photos = files.cloneNode(true); photos.dataset.attach = 'photos'; photos.querySelector('use').setAttribute('href', '#i-image'); photos.querySelector('span').textContent = T('Photos and Videos'); files.querySelector('span').textContent = T('Files'); files.before(photos); $('#attach-btn').title = T('Add Files or Photos');
   const pick = $('#file-input').cloneNode(); pick.id = 'photo-input'; pick.accept = 'image/*,video/*'; pick.onchange = (e) => $('#file-input').onchange(e); $('#file-input').after(pick);
+  // Slash Skills, below Memory: every command there is. (On a PC it is a small button at the bottom.) The sidebar closes, as Use puts
+  // the command into the message box.
+  const skills = $('#open-memory').cloneNode(true); skills.id = 'open-skills-nav'; skills.querySelector('use').setAttribute('href', '#i-zap'); skills.lastChild.textContent = ` ${T('Slash Skills')}`; skills.onclick = () => { $('#sidebar').classList.remove('open'); $('#open-skills').click(); }; $('#open-memory').after(skills);
   const plus = document.createElement('button'); plus.className = 'icon-btn'; plus.id = 'new-chat-top'; plus.title = T('New Chat'); plus.setAttribute('aria-label', T('New Chat')); plus.innerHTML = '<svg class="ic"><use href="#i-plus"/></svg>'; plus.onclick = () => newChat(); $('#topbar').append(plus);
   for (const tag of document.querySelectorAll('.brand-name .tag:not(.offline), .boot-name .tag')) tag.textContent = 'CHAT';
   const side = $('#sidebar'); document.addEventListener('pointerdown', (e) => { if (side.classList.contains('open') && !side.contains(e.target) && !e.target.closest('#open-sidebar, #modal-backdrop, .menu')) { side.classList.remove('open'); e.preventDefault(); } }, true);

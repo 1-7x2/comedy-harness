@@ -49,6 +49,7 @@ import { moveCheckpoints, dropCheckpoints } from './lib/checkpoints.js';
 import { plainJoke } from './public/plugins/jokes.js';
 import { commandsFor, findCommand, didYouMean, commandOf, isToneTag } from './public/commands.js';
 import { mentionAt, mentionKind, mentionText, matching } from './public/mentions.js';
+import { cleanAnswer } from './public/leaks.js';
 import { toolListing, listAsked, moreLike } from './public/toollist.js';
 import { NEW_CHAT } from './public/chattitle.js';
 import { changeSteps, openSteps, stepsAnswer, TODO_TOOL } from './public/tasklist.js';
@@ -558,7 +559,9 @@ async function httpError(r) {
 // signal (Ctrl+C) stops it. The wire formats come from public/wire.js, the same code the app uses: Anthropic's tool
 // results go back in one message, the Responses API (Meta) works, and the effort setting is sent where the provider
 // takes it.
-async function callCliModel(model, messages, fullDefs, { signal, onText, onThink, sessionId = '', turnId = '', effort: effortOpt = '' } = {}) {
+// loop: a step of a turn, whose answer public/turnloop.js reads and cleans; the answer to anything else is cleaned here.
+async function callCliModel(model, messages, fullDefs, opts = {}) { const r = await askCliModel(model, messages, fullDefs, opts); return opts.loop ? r : { ...r, content: cleanAnswer(r.content) }; }
+async function askCliModel(model, messages, fullDefs, { signal, onText, onThink, sessionId = '', turnId = '', effort: effortOpt = '' } = {}) {
   if (isVirtualModel(model)) {
     const phys = await cliResolvePhysical(model, {});
     if (!phys) throw new Error('No physical model available for router.');
