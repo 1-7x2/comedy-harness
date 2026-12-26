@@ -1,6 +1,8 @@
-// Settings → Your Browser → Remove while a browser is connected. Until 2026-12-26 the helper the browser had started
+// Settings → Your Browser. Remove while a browser is connected: until 2026-12-26 the helper the browser had started
 // (lib/bridgehost.mjs) went on, so the window said "Connected" and had no Remove button any more; on Windows its running
 // host.exe also stopped the removal halfway, before the setting was saved, and the next start set everything up again.
+// Then what else was wrong that day: two browsers took turns, a closed one stayed "Connected", the terminal never reached
+// the browser, and the extension said "typed" where nothing was (extension/background.js).
 // Everything is in throwaway folders. The helper is started the way a browser starts it, with this check as the browser,
 // and the entries of the real browsers on this PC are read before and after: they have to stay.
 import test, { after } from 'node:test';
@@ -10,7 +12,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import http from 'node:http';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createCdpBrowser } from '../../lib/cdpbrowser.js';
+import { findBrowser } from '../../lib/shot.js';
 import { createUserBrowser, bridgeInfo, removeBridge, BRIDGE_HOST } from '../../lib/userbrowser.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -40,21 +46,23 @@ function setUp(name, hostFile = path.join(ROOT, 'lib', 'bridgehost.mjs')) {
   fs.writeFileSync(path.join(dir, `${BRIDGE_HOST}.json`), JSON.stringify({ name: BRIDGE_HOST, path: launcher }));
   return { data, dir, ext, launcher };
 }
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8')).version; // (an older one is told to reload)
 // The browser's side: it starts the helper in the helper's own folder, says who it is, and ends it when told to reload.
 function browser(launcher, agent) {
   const child = spawn(launcher, [], { cwd: path.dirname(launcher), stdio: ['pipe', 'pipe', 'ignore'] });
   child.stdin.on('error', () => { /* the helper ended */ });
-  const b = { child, got: [], ended: new Promise((r) => { child.on('exit', () => r(true)); }) };
+  const b = { child, got: [], answer: () => [], ended: new Promise((r) => { child.on('exit', () => r(true)); }) };
   const say = (o) => { const x = Buffer.from(JSON.stringify(o)); const h = Buffer.alloc(4); h.writeUInt32LE(x.length); child.stdin.write(Buffer.concat([h, x])); };
   let buf = Buffer.alloc(0);
   child.stdout.on('data', (d) => {
     buf = Buffer.concat([buf, d]);
     while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32LE(0)) {
       const n = buf.readUInt32LE(0); const m = JSON.parse(buf.subarray(4, 4 + n)); buf = buf.subarray(4 + n); b.got.push(m);
+      if (m.action) { say({ id: m.id, ok: true, value: b.answer(m) }); continue; }
       if (m.type === 'reload') child.stdin.end(); // extension/background.js: chrome.runtime.reload() closes the port
     }
   });
-  say({ type: 'hello', version: '1.2.0', browser: agent });
+  say({ type: 'hello', version: VERSION, browser: agent });
   closers.push(() => child.kill());
   return b;
 }
@@ -96,8 +104,8 @@ test('a helper from before this fix, which only passes on what it gets, is ended
   const { data, launcher, dir, ext } = setUp('old');
   // As lib/bridgehost.mjs was: it doesn't look whether it was removed.
   const now = fs.readFileSync(path.join(dir, 'host.mjs'), 'utf8');
-  const old = now.replace(/const removed = \(\) => .*/, 'const removed = () => false;').replace('&ends=1', '');
-  assert.ok(!old.includes('&ends') && !old.includes('import.meta.url))'), 'the two lines are the ones this check knows');
+  const old = now.replace(/const removed = \(\) => .*/, 'const removed = () => false;').replace('&id=${ID}', '');
+  assert.ok(!old.includes('&id=') && !old.includes('import.meta.url))'), 'the two lines are the ones this check knows');
   fs.writeFileSync(path.join(dir, 'host.mjs'), old);
   const call = await startServer(data);
   const b = browser(launcher, CHROME);
@@ -168,4 +176,79 @@ test('macOS and Linux: only the entries of this data folder go, and ones whose h
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const { removeBridge } = await import(${JSON.stringify(new URL('../../lib/userbrowser.js', import.meta.url).href)}); await removeBridge({ data: ${JSON.stringify(data)} });`], { env: { ...process.env, HOME: home }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual([chrome, edge, brave].map((f) => fs.existsSync(f)), [false, true, false]);
+});
+
+// ---------------------------------------------------------------- two browsers, a closed one, the terminal
+test('two connected browsers: every call goes to the one used last, and the other one by its name', async () => {
+  const ub = createUserBrowser(); const went = [];
+  const host = (id, browser) => { const h = { on: true }; (async () => { while (h.on) for (const c of await ub.next({ id, browser, version: '1.2.1' }, (fn) => { h.close = () => { h.on = false; fn(); }; })) { went.push(`${id} ${c.action}`); if (c.action !== 'read slowly') ub.result({ id: c.id, ok: true, value: c.args }); } })(); return h; };
+  host('c', 'Chrome'); const edge = host('e', 'Edge'); host('c2', 'Chrome'); await sleep(20);
+  const go = async (action, browser) => { const r = await ub.call(action, { tab: 1 }, 2000, browser); await sleep(5); return r; };
+  for (const x of ['tabs', 'read', 'click']) await go(x);
+  await go('tabs', 'edge'); await go('read'); await go('tabs', 'Chrome 2'); await go('read');
+  assert.deepEqual(went, ['c tabs', 'c read', 'c click', 'e tabs', 'e read', 'c2 tabs', 'c2 read']);
+  assert.deepEqual(ub.names(), { used: 'Chrome 2', others: ['Chrome', 'Edge'] });
+  await assert.rejects(ub.call('tabs', {}, 2000, 'Brave'), /Brave is not connected\. Connected: Chrome, Edge, Chrome 2\./);
+  // Closed: not connected any more at once, and what it was asked for is answered instead of waited for.
+  await go('tabs', 'Edge'); const t0 = Date.now(); const slow = ub.call('read slowly', {}, 20000); slow.catch(() => {}); await sleep(20);
+  edge.close();
+  await assert.rejects(slow, /was closed/); assert.ok(Date.now() - t0 < 5000);
+  assert.deepEqual(ub.status().browsers.map((b) => b.browser), ['Chrome', 'Chrome']);
+  went.length = 0; await go('read'); assert.deepEqual(went, ['c read'], 'the next call goes to one that is there');
+});
+
+test('a browser that was closed isn’t "Connected" any more, on the real server with the real helper', async () => {
+  const { data, launcher } = setUp('closing'); const call = await startServer(data);
+  const b = browser(launcher, CHROME); const names = async () => (await call('/api/userbrowser/status')).browsers.map((x) => x.browser).join();
+  await until(async () => (await names()) === 'Chrome', 'the browser connected');
+  await sleep(300); b.child.stdin.end(); await b.ended;
+  await until(async () => (await names()) === '', 'the closed browser', 5000);
+});
+
+test('the terminal and the IDEs reach the browser that is connected to the running app, with a yes for that one call', async () => {
+  const { data, launcher } = setUp('terminal'); const call = await startServer(data);
+  const run = () => new Promise((r) => { const c = spawn(process.execPath, ['--input-type=module', '-e', `const srv = await import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'server.js')).href)}); try { const x = await srv.toolFor('user_browser')({ action: 'tabs' }, '', {}); console.log('GOT ' + (x.text || x)); } catch (e) { console.log('ERR ' + e.message); } process.exit(0);`], { env: { ...quiet(data), COMEDY_NO_LISTEN: '1' }, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', () => r(out)); });
+  assert.match(await run(), /ERR The user's browser is not connected/, 'the app runs, but no browser is there');
+  const b = browser(launcher, CHROME); b.answer = (m) => [{ tab: 7, title: `asked for ${m.action}` }];
+  await until(async () => (await call('/api/userbrowser/status')).connected, 'the browser connected');
+  const out = await run(); assert.match(out, /GOT /); assert.match(out, /asked for tabs/);
+  const log = fs.readFileSync(path.join(data, 'approvals.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(log.map((x) => [x.tool, x.by, x.decision]), [['user_browser', 'cli', 'once']]);
+  // Without it the app refuses, as before.
+  const r = await call('/api/tools/user_browser', 'POST'); assert.equal(r.ok, false); assert.equal(r.needsConfirmation, true);
+});
+
+// ---------------------------------------------------------------- what the extension does in a page
+const EXTENSION = fs.readFileSync(path.join(ROOT, 'extension', 'background.js'), 'utf8').replace(/\r\n/g, '\n');
+test('the extension types where it says, picks what a list shows, and never a password', { timeout: 90000 }, async (t) => {
+  if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const page = `<!doctype html><title>Form</title><label for=e>Email</label><input id=e><label for=c>Country</label><select id=c><option value=de>Germany<option value=jp>Japan</select><label for=p>Password</label><input id=p type=password><input id=shown type=text name=password aria-label="Shown"><input id=new type=text autocomplete="new-password" aria-label="Fresh"><input id=ck type=checkbox aria-label="Agree"><input id=f type=file aria-label="Photo"><input id=full value="abc" placeholder="Nickname"><div id=ed contenteditable=true aria-label="Editor"></div><button>Send</button>`;
+  const srv = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end(page); }).listen(0, '127.0.0.1'); await new Promise((r) => srv.on('listening', r)); closers.push(() => { srv.closeAllConnections?.(); srv.close(); });
+  const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profiles'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy());
+  await engine.op('ext', 'open', { url: `http://127.0.0.1:${srv.address().port}/` });
+  const inPage = EXTENSION.slice(EXTENSION.indexOf('function readPage(max)')); assert.match(inPage, /^function readPage[\s\S]*\nfunction actOn\(/);
+  const type = async (t2, text) => { const r = await engine.op('ext', 'evaluate', { js: `(() => { ${inPage}; let r; try { r = actOn('type', ${JSON.stringify(t2)}, ${JSON.stringify(text)}, false); } catch (e) { r = { threw: String(e) }; } const v = (id) => document.getElementById(id).value; return 'B64 ' + btoa(JSON.stringify({ ...r, now: [v('e'), v('c'), v('p') + v('shown') + v('new'), v('full'), document.getElementById('ed').textContent] })) + ' END'; })()` }); const s = typeof r === 'string' ? r : JSON.stringify(r); const m = /B64 (\S+) END/.exec(s); assert.ok(m, s); return JSON.parse(Buffer.from(m[1], 'base64').toString()); };
+  let r = await type({ index: null, text: 'Email' }, 'a@b.c'); assert.match(r.done || '', /typed into input/, JSON.stringify(r)); assert.equal(r.now[0], 'a@b.c', 'the label’s field');
+  r = await type({ index: null, selector: 'label[for=e]' }, 'x@y.z'); assert.equal(r.now[0], 'x@y.z');
+  r = await type({ index: null, text: 'Nickname' }, 'Ada'); assert.equal(r.now[3], 'Ada', 'found by its hint although something is in it');
+  r = await type({ index: null, text: 'Editor' }, 'hello'); assert.equal(r.now[4], 'hello');
+  r = await type({ index: null, selector: '#c' }, 'Japan'); assert.equal(r.now[1], 'jp', 'what the list shows');
+  r = await type({ index: null, selector: '#c' }, 'de'); assert.equal(r.now[1], 'de', 'or its value');
+  r = await type({ index: null, selector: '#c' }, 'Mars'); assert.match(r.error, /no such choice.*Germany, Japan/); assert.equal(r.now[1], 'de', 'the choice stays');
+  for (const x of [{ selector: '#p' }, { text: 'Password' }, { selector: '#shown' }, { selector: '#new' }]) { r = await type({ index: null, ...x }, 'secret'); assert.match(r.error || '', /Passwords are typed by the user/, JSON.stringify(x)); assert.equal(r.now[2], ''); }
+  for (const x of ['button', '#ck', '#f']) { r = await type({ index: null, selector: x }, 'x'); assert.match(r.error || '', /is not a field to type into/, x); }
+});
+
+test('back: the page goes back itself, the browser’s own button only where scripts can’t reach', async () => {
+  const load = (page) => {
+    const did = []; const nothing = { addListener() {}, removeListener() {} };
+    const chrome = { runtime: { connectNative() { throw new Error('none'); }, getManifest: () => ({ version: '1' }), onStartup: nothing, onInstalled: nothing, onMessage: nothing }, alarms: { create() {}, onAlarm: nothing }, action: { setBadgeText() {}, setBadgeBackgroundColor() {} },
+      storage: { local: { get: async () => ({}), set: async () => {} }, session: { set: async () => {} } },
+      tabs: { get: async (id) => ({ id, title: 'T', url: 'u', active: true }), goBack: async () => { did.push('goBack'); }, onUpdated: { addListener(fn) { setTimeout(() => fn(5, { status: 'complete' }), 30); }, removeListener() {} } },
+      scripting: { async executeScript({ func }) { if (!page) throw new Error('Cannot access a chrome:// URL'); return [{ result: vm.runInNewContext(`(${func})()`, { history: { length: page.length, back() { did.push('history.back'); } } }) }]; } } };
+    const box = vm.createContext({ chrome, navigator: { userAgent: 'x' }, console, setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), clearTimeout }); vm.runInContext(EXTENSION, box); return { did, back: () => box.handle({ id: 1, action: 'back', args: { tab: 5 } }) };
+  };
+  let x = load({ length: 3 }); assert.equal((await x.back()).ok, true); assert.deepEqual(x.did, ['history.back']);
+  x = load({ length: 1 }); const r = await x.back(); assert.equal(r.ok, false); assert.match(r.error, /no page to go back to/); assert.deepEqual(x.did, []);
+  x = load(null); assert.equal((await x.back()).ok, true); assert.deepEqual(x.did, ['goBack']);
 });

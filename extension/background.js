@@ -105,14 +105,23 @@ const okUrl = (u) => { const s = String(u || ''); if (!/^https?:\/\//i.test(s)) 
 async function inPage(tabId, func, args = []) {
   const [r] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
   if (r?.result?.error) throw new Error(r.result.error);
-  return r?.result;
+  if (r?.result == null) throw new Error('It did not work on this page.'); // (an error in the page comes back as nothing)
+  return r.result;
 }
 
 async function run(action, args) {
   if (action === 'tabs') return (await chrome.tabs.query({})).slice(0, 100).map(brief);
   if (action === 'open') { const t = await chrome.tabs.create({ url: okUrl(args.url), active: args.active !== false }); return loaded(t.id); }
   if (action === 'navigate') { const t = await tabOf(args); const wait = loaded(t.id); await chrome.tabs.update(t.id, { url: okUrl(args.url) }); return wait; }
-  if (action === 'back') { const t = await tabOf(args); const wait = loaded(t.id, 8000); await chrome.tabs.goBack(t.id); return wait; }
+  if (action === 'back') {
+    // The page goes back itself: tabs.goBack passes over every page that was left without a click of the user's own, so
+    // after the AI's clicks it finds none. It is for pages that scripts can't reach.
+    const t = await tabOf(args); const wait = loaded(t.id, 8000);
+    let none = false;
+    await inPage(t.id, () => { if (history.length < 2) return { none: true }; history.back(); return {}; }).then((r) => { none = !!r.none; }, () => chrome.tabs.goBack(t.id));
+    if (none) throw new Error('There is no page to go back to in this tab.');
+    return wait;
+  }
   if (action === 'close') { const t = await tabOf(args); await chrome.tabs.remove(t.id); return { closed: t.id }; }
   if (action === 'read') { const t = await tabOf(args); return { tab: t.id, ...(await inPage(t.id, readPage, [Math.min(Number(args.max) || 12000, 40000)])) }; }
   if (action === 'click' || action === 'type') {
@@ -161,19 +170,30 @@ function readPage(max) {
   return { title: document.title, url: location.href, text: (document.body?.innerText || '').replace(/\n{3,}/g, '\n\n').slice(0, max), elements: lines.join('\n') };
 }
 function actOn(kind, t, text, submit) {
+  const typable = (e) => e.isContentEditable || ['TEXTAREA', 'SELECT'].includes(e.tagName) || (e.tagName === 'INPUT' && !/^(?:button|submit|reset|image|checkbox|radio|file|hidden)$/.test(e.type));
+  const field = (e) => (kind === 'type' && e?.tagName === 'LABEL' && e.control) || e; // the words beside a field mean the field
   let el = null;
   if (t.index != null) el = document.querySelector(`[data-comedy-i="${Number(t.index)}"]`);
   else if (t.selector) { try { el = document.querySelector(t.selector); } catch { return { error: 'That is not a valid CSS selector.' }; } }
-  else if (t.text) { const want = String(t.text).toLowerCase(); el = [...document.querySelectorAll('a, button, input, textarea, select, [role=button], [role=link], [role=tab], label, summary')].find((e) => (e.innerText || e.value || e.getAttribute('aria-label') || e.placeholder || '').trim().toLowerCase().includes(want)); }
+  else if (t.text) { const want = String(t.text).toLowerCase(); const all = [...document.querySelectorAll('a, button, input, textarea, select, [role=button], [role=link], [role=tab], label, summary, [contenteditable=""], [contenteditable=true]')].filter((e) => [e.innerText, e.value, e.getAttribute('aria-label'), e.placeholder].some((x) => String(x || '').trim().toLowerCase().includes(want))); el = (kind === 'type' && all.map(field).find(typable)) || all[0]; }
+  el = field(el);
   if (!el) return { error: 'No such element on the page (read the page again for fresh numbers).' };
   const name = `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') || el.innerText || el.placeholder || el.name || '').replace(/\s+/g, ' ').trim().slice(0, 60)}"`;
   el.scrollIntoView({ block: 'center' });
   if (kind === 'click') { el.click(); return { done: `clicked ${name}` }; }
-  if (el.type === 'password') return { error: 'Passwords are typed by the user, not by the AI.' };
+  // (with "show password" on, a password field is an ordinary one: its name still says what it is)
+  if (el.type === 'password' || (el.tagName === 'INPUT' && /passw(?:or)?d|pwd/i.test(`${el.autocomplete} ${el.name} ${el.id}`))) return { error: 'Passwords are typed by the user, not by the AI.' };
+  if (!typable(el)) return { error: `${name} is not a field to type into.` };
   el.focus();
-  if (el.isContentEditable) { el.textContent = text; el.dispatchEvent(new InputEvent('input', { bubbles: true })); }
+  if (el.tagName === 'SELECT') {
+    const all = [...el.options]; const want = text.trim().toLowerCase();
+    const hit = all.find((o) => o.value === text) || all.find((o) => o.text.trim().toLowerCase() === want) || (want && all.find((o) => o.text.toLowerCase().includes(want)));
+    if (!hit) return { error: `There is no such choice. The choices: ${all.slice(0, 60).map((o) => o.text.trim()).join(', ')}` };
+    el.selectedIndex = all.indexOf(hit);
+    for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
+  } else if (el.isContentEditable) { el.textContent = text; el.dispatchEvent(new InputEvent('input', { bubbles: true })); }
   else {
-    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
