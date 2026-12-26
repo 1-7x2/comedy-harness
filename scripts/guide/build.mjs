@@ -55,7 +55,7 @@ ${LANGS.map((l) => `<link rel="alternate" hreflang="${l.code}" href="../${l.code
 </head>
 <body>
 <header class="top">
-<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<a class="brand notranslate" href="#top" aria-label="Comedy Harness"><img src="../../../public/icon.png" alt=""><span class="brand-name">comedy <span class="brand-tag">HARNESS</span></span></a>
 <details class="langs"><summary aria-label="${word('language')}: ${esc(lang.native)}">${esc(lang.native)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div>${order}</div></details>
 <a class="btn" href="${REPO}">GitHub</a>
 <a class="btn primary" href="${REPO}/releases/latest">${word('download')}</a>
