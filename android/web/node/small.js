@@ -1,0 +1,14 @@
+// The rest of Node's modules, each with the little that is used here.
+import { EventEmitter } from './events.js';
+import { Buffer } from './buffer.js';
+import { outside } from './web.js';
+export class StringDecoder { constructor(e = 'utf8') { this.e = e; this.d = /^utf-?8$/i.test(e) ? new TextDecoder('utf-8', { ignoreBOM: true }) : null; } write(b) { return this.d ? this.d.decode(b, { stream: true }) : Buffer.from(b).toString(this.e); } end(b) { return (b ? this.write(b) : '') + (this.d ? this.d.decode() : ''); } }
+export const createInterface = () => Object.assign(new EventEmitter(), { question(q, done) { (typeof done === 'function' ? done : () => {})(''); }, close() { this.emit('close'); }, on(n, f) { EventEmitter.prototype.on.call(this, n, f); return this; }, prompt() {}, setPrompt() {}, async* [Symbol.asyncIterator]() { /* nothing is typed */ } });
+export const clearLine = () => true; export const cursorTo = () => true; export const moveCursor = () => true; export const emitKeypressEvents = () => {};
+const run = (code, box) => new Function('box', `with (box) {\n${code}\n}`)(box); // (the app's own files, never a chat's)
+export const createContext = (o = {}) => o; export const runInContext = (code, box) => run(code, box); export const runInNewContext = (code, box = {}) => run(code, box); export const isContext = () => true; export class Script { constructor(code) { this.code = code; } runInContext(box) { return run(this.code, box); } }
+const ask = async (host, type) => { const r = await outside(`https://1.1.1.1/dns-query?name=${encodeURIComponent(host)}&type=${type}`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) }); return ((await r.json()).Answer || []).filter((a) => a.type === (type === 'A' ? 1 : 28)).map((a) => a.data); };
+export const dnsLookup = async (host, o = {}) => { if (host === 'localhost') return o.all ? [{ address: '127.0.0.1', family: 4 }] : { address: '127.0.0.1', family: 4 }; const list = (await ask(host, 'A')).map((address) => ({ address, family: 4 })); if (!list.length) list.push(...(await ask(host, 'AAAA')).map((address) => ({ address, family: 6 }))); if (!list.length) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: 'ENOTFOUND', hostname: host }); return o.all ? list : list[0]; };
+export const resolve4 = (h) => ask(h, 'A'); export const resolve6 = (h) => ask(h, 'AAAA');
+export const lookup = (host, o, done) => { if (typeof o === 'function') { done = o; o = {}; } dnsLookup(host, typeof o === 'object' ? o : {}).then((r) => (o?.all ? done(null, r) : done(null, r.address, r.family)), done); };
+export const createRequire = () => Object.assign((n) => { throw Object.assign(new Error(`Cannot find module '${n}'`), { code: 'MODULE_NOT_FOUND' }); }, { resolve: (n) => { throw Object.assign(new Error(`Cannot find module '${n}'`), { code: 'MODULE_NOT_FOUND' }); } });

@@ -1,0 +1,1 @@
+import { createContext, runInContext, runInNewContext, isContext, Script } from './small.js'; export { createContext, runInContext, runInNewContext, isContext, Script }; export default { createContext, runInContext, runInNewContext, isContext, Script };

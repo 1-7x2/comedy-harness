@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="comedy.harness.chat">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- Plain http is for the PC on the same Wi-Fi, which has no certificate. The chats and keys stay out of Google's backup: Export All takes them along. -->
+  <application android:label="Comedy Chat" android:icon="@mipmap/icon" android:theme="@style/Comedy" android:usesCleartextTraffic="true" android:allowBackup="false" android:hardwareAccelerated="true" android:largeHeap="true">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
