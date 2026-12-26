@@ -4467,7 +4467,7 @@ export {
   pcTools,
   cleanTurn,
   listGuides,
-  webSearch, searchReads, callApi, everythingUse,
+  webSearch, searchReads, callApi, everythingUse, engineKeeper,
   ollamaLimits,
   ollamaModels,
   ollamaPull,

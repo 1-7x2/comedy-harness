@@ -111,7 +111,7 @@ import { unsealAhead } from './lib/secrets.js';
 import { noteCrash, watchCrashes } from './lib/crashlog.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'personalization', 'schedule', 'automations', 'settings', 'export-all', 'import-all', 'storage', 'crash-log', 'help', 'version']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'personalization', 'schedule', 'automations', 'settings', 'prompts', 'export-all', 'import-all', 'storage', 'crash-log', 'help', 'version']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -323,6 +323,8 @@ function parseFlags(argv) {
     else if (a.startsWith('--trust=')) opts.trust = a.slice('--trust='.length).toLowerCase() === 'session' ? 'session' : 'trusted';
     else if (a === '--sha256' && next) opts.sha256 = String(argv[++i]).trim();
     else if (a === '--only' && next) opts.only = String(argv[++i]); // comedy export-all / import-all: only these parts
+    else if (a === '--vault' || a.startsWith('--vault=')) opts.vault = a.slice(8) || true; // comedy export-all: the notes of the connected vault, or of this one
+    else if (a === '--vault-to' && next) opts.vaultTo = path.resolve(argv[++i]); // comedy import-all: where the notes go
     else if (a === '--keys') opts.keys = true; // comedy export-all / import-all: the API keys too, locked with a password
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--version' || a === '-v') opts.version = true;
