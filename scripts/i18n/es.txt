@@ -52,7 +52,7 @@
 52	Proyectos
 53	Configuración
 54	Checkout Local
-55	Agente
+55	Modo Agente
 56	Agregar Archivos o Fotos
 57	Agregar Carpeta
 58	Elige un Modelo
@@ -6166,3 +6166,7 @@
 6296	Solo funciona en navegadores basados en Chromium: Chrome, Edge, Brave, Opera, Vivaldi y otros. Firefox y Safari no pueden usarlo.
 6297	{0} no abrió esa página por sí solo. Pega esto en su barra de direcciones:
 6298	Pulsa “Cargar descomprimida”, copia esta carpeta, pégala allí y elígela:
+6299	Eso no es una clave de API, así que no se guardó. Una clave es una sola palabra larga sin espacios.
+6300	{0} rechazó esta clave, así que no se guardó.
+6301	Nada responde en {0}, así que no se agregó. Inicia primero ese servidor.
+6302	La clave de {0} está guardada, pero no se pudo comprobar.

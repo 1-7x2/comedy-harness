@@ -1223,7 +1223,7 @@ function sessionItem(s, snippet, at) {
   return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
 }
 const MODES = {
-  agent: { label: 'Agent', badge: 'Recommended', desc: 'Reads, writes, browses and runs commands with your policy' },
+  agent: { label: 'Agent Mode', badge: 'Recommended', desc: 'Reads, writes, browses and runs commands with your policy' },
   goal: { label: 'Goal Mode', desc: 'Works on one goal step by step and checks it until it’s done' },
   boost: { label: 'Boost Mode', desc: 'Plans first, thinks longer and checks its own work' },
   plan: { label: 'Plan Mode', desc: 'Only looks around first, then shows a plan you approve' },
@@ -5652,8 +5652,9 @@ function openSettings(tab = 'general', find = null) {
       $('#s-prov', el).onchange = async (e) => { await saveSettingsFrom(el, 'models', true); settingsProvider = e.target.value; openSettings('models'); };
       $('#s-prov-save', el).onclick = async () => {
         const b = $('#s-prov-save', el); b.disabled = true; $('#s-prov-status', el).textContent = 'Checking models…';
-        try { await saveProvider(el); } catch (e) { toast(e.message, true); }
-        openSettings('models');
+        let kept = false; try { kept = await saveProvider(el, true); } catch (e) { toast(e.message, true); }
+        if (kept || !providerPatch(el, true)) { openSettings('models'); return; }
+        if (b.isConnected) { b.disabled = false; $('#s-prov-status', el).textContent = ''; } // (what was typed stays, to correct it)
       };
       mountWebSearch(el, { toast });
       const clearSearch = $('#s-search-clear', el);
@@ -5672,7 +5673,7 @@ function openSettings(tab = 'general', find = null) {
       });
     }
     el.querySelector('[data-x=close]').onclick = closeModal;
-    el.querySelector('[data-x=save]').onclick = async () => { await saveSettingsFrom(el, tab); closeModal(); };
+    el.querySelector('[data-x=save]').onclick = async () => { if (await saveSettingsFrom(el, tab)) closeModal(); };
     $('#about-cli', el)?.addEventListener('click', openCli);
     $('#s-lang', el)?.addEventListener('click', async () => { await saveSettingsFrom(el, 'general', true); openLanguagePicker(() => openSettings('general')); });
     if (tab === 'obsidian') mountObsidianTab(el);
@@ -5685,7 +5686,7 @@ let staleBehind = false;
 const unchanged = (k, v) => { const now = state.settings[k]; return k === 'permissions' ? Object.entries(v).every(([x, y]) => now?.[x] === y) : JSON.stringify(now) === JSON.stringify(v); };
 async function saveSettingsFrom(el, tab, quiet = false) {
   const v = (id) => $(`#${id}`, el);
-  const patch = {}; let provider = false;
+  const patch = {}; let provider = false; let refused = false; // (refused: a key that wasn't saved, so Settings stays open to correct it)
   if (tab === 'general') patch.midJobSend = v('s-midjob').checked ? 'step' : 'done';
   if (tab === 'general') Object.assign(patch, { defaultWorkspace: v('s-ws').value.trim(), webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
   if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); clearVaultCache(); }
@@ -5700,7 +5701,7 @@ async function saveSettingsFrom(el, tab, quiet = false) {
     const web = webSearchPatch(el, state.settings); if (web) patch.webResults = web;
     const ghCliEl = v('s-gh-cli');
     if (ghCliEl && ghCliEl.checked !== (state.settings.githubUseCli !== false)) patch.githubUseCli = ghCliEl.checked;
-    if (providerPatch(el)) { await saveProvider(el); provider = true; }
+    const typed = providerPatch(el); if (typed) { provider = true; if (!(await saveProvider(el)) && typed.key) refused = true; }
   }
   if (tab === 'permissions') {
     const r = el.querySelector('input[name=perm]:checked');
@@ -5715,14 +5716,15 @@ async function saveSettingsFrom(el, tab, quiet = false) {
   }
   const draw = () => { if (quiet) staleBehind = true; else { staleBehind = false; renderAll(); } };
   if (quiet) for (const k of Object.keys(patch)) if (unchanged(k, patch[k])) delete patch[k];
-  if (!Object.keys(patch).length) { if (provider || (tab === 'models' && !quiet)) draw(); return; }
+  if (!Object.keys(patch).length) { if (provider || (tab === 'models' && !quiet)) draw(); return !refused; }
   state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
   if ('updateCheck' in patch) refreshUpdateButton();
   if ('loadingScreen' in patch) keepBootChoice();
   applyTheme();
   if (tab === 'models') await loadModels();
   draw();
-  if (!quiet) toast('Settings saved');
+  if (!quiet && !refused) toast('Settings saved');
+  return !refused;
 }
 
 function openTransfer(tab = 'export') {

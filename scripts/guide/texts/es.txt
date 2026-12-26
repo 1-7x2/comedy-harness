@@ -22,7 +22,7 @@ model.p2	¿Todavía no tienes ninguno? El chip junto a [[Settings]] abre [[Local
 model.alt	La lista de modelos abierta
 menu.h	Una flecha pequeña abre un menú
 menu.p	Un botón con una flecha pequeña tiene más opciones. Haz clic en él y luego en lo que quieras. Un clic fuera del menú lo cierra, y no cambia nada.
-menu.p2	Este es el modo: [[Agent]] hace el trabajo, [[Plan Mode]] te enseña primero un plan y [[Chat Mode]] solo conversa.
+menu.p2	Este es el modo: [[Agent Mode]] hace el trabajo, [[Plan Mode]] te enseña primero un plan y [[Chat Mode]] solo conversa.
 menu.alt	El menú de los modos abierto
 toggle.h	Interruptores
 toggle.p	Un interruptor activa o desactiva algo. En rosa, con el punto a la derecha, está activado. En gris, con el punto a la izquierda, está desactivado.

@@ -52,7 +52,7 @@
 52	Projetos
 53	Configurações
 54	Checkout Local
-55	Agente
+55	Modo Agente
 56	Adicionar Arquivos ou Fotos
 57	Adicionar Pasta
 58	Escolha um Modelo
@@ -6166,3 +6166,7 @@
 6296	Só funciona em navegadores baseados no Chromium: Chrome, Edge, Brave, Opera, Vivaldi e outros. O Firefox e o Safari não podem usá-lo.
 6297	O {0} não abriu essa página sozinho. Cole isto na barra de endereço dele:
 6298	Clique em “Carregar sem compactação”, copie esta pasta, cole-a lá e escolha-a:
+6299	Isso não é uma chave de API, por isso não foi salva. Uma chave é uma única palavra longa sem espaços.
+6300	{0} recusou esta chave, por isso ela não foi salva.
+6301	Nada responde em {0}, por isso não foi adicionado. Inicie esse servidor primeiro.
+6302	A chave de {0} está salva, mas não foi possível verificá-la.
