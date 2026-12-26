@@ -52,9 +52,10 @@ test('every other browser based on Chromium is found too, and Firefox and progra
   entry('Thorium Browser', thorium); entry('Firefox', file('opt', 'firefox', 'firefox'));
   file('opt', 'editor', 'chrome_100_percent.pak'); entry('Editor', file('opt', 'editor', 'editor'), 'text/plain;');
   const beta = file('opt', 'edge-beta', 'microsoft-edge-beta'); file('opt', 'edge-beta', 'resources.pak'); entry('Microsoft Edge Beta', `"${beta}"`);
+  entry('Opera Developer', file('opt', 'opera-developer', 'opera-developer')); file('opt', 'opera-developer', 'opera_100_percent.pak'); // (its own name on Chromium's files)
   const chrome = { name: 'Chrome', exe: file('opt', 'chrome', 'google-chrome'), page: 'chrome://extensions' }; file('opt', 'chrome', 'chrome_100_percent.pak'); entry('Google Chrome', chrome.exe);
   const got = allBrowsers({ platform: 'linux', env: { PATH: '' }, home: tmp, known: [chrome], dirs: [apps] });
-  assert.deepEqual(got.map((b) => [b.name, b.page]).sort(), [['Chrome', 'chrome://extensions'], ['Edge Beta', 'edge://extensions'], ['Thorium', 'chrome://extensions']]);
+  assert.deepEqual(got.map((b) => [b.name, b.page]).sort(), [['Chrome', 'chrome://extensions'], ['Edge Beta', 'edge://extensions'], ['Opera Developer', 'chrome://extensions'], ['Thorium', 'chrome://extensions']]);
 });
 
 test('Opera and the others find the helper on Windows: they look where Chrome does, also on a PC without Chrome', () => {
@@ -138,6 +139,10 @@ test('Windows: the address bar helper builds, and says so when there is no such 
   const exe = await compileCsharpHelper({ prefix: 'comedy-addressbar', sources: [path.join(ROOT, 'lib', 'addressbar.cs')], flags, outDir: path.join(tmp, 'bin') });
   const r = spawnSync(exe, [path.join(tmp, 'no browser here'), 'chrome://extensions', '300'], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
   assert.equal(r.status, 1); assert.match(r.stdout, /^no window/);
+  // Tried by hand in Opera 142, which GitHub's machines don't have: it refuses a whole text (E_FAIL) and gets the letters one
+  // by one, each step only after the one before, or Chromium loses them.
+  const cs = fs.readFileSync(path.join(ROOT, 'lib', 'addressbar.cs'), 'utf8');
+  assert.match(cs, /catch \(COMException\)[\s\S]*Letters\(win, text, page\);/); assert.match(cs, /if \(!Until\(text, v => v\.Length == 0\)\) return;\s*foreach/);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'lib', 'addressbar.cs'), 'utf8'), /SendInput|keybd_event/, 'no key is pressed for the whole desktop');
 });
 

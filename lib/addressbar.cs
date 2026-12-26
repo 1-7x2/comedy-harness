@@ -2,13 +2,15 @@
 //
 // A browser doesn't open chrome://extensions when a program hands it over: it shows a new tab instead. So the browser is
 // started with an empty tab (about:blank), and this program writes the address into that tab's address bar and sends
-// Enter to that window. It goes through UI Automation, the way screen readers do it. No key is pressed: whatever the user
-// types meanwhile goes where they type it, and no tab but the empty one is ever changed.
+// Enter to that window. It goes through UI Automation, the way screen readers do it. Opera doesn't take a whole text that
+// way, so it gets the letters one by one, sent to that window, too. No key is pressed: whatever the user types meanwhile
+// goes where they type it, and no tab but the empty one is ever changed.
 //
 // addressbar.exe <the browser's folder> <address> <milliseconds>: says "shown" and ends with 0, or says why not and ends with 1.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -30,7 +32,7 @@ static class AddressBar
 
     static int Main(string[] a)
     {
-        string folder = a[0].TrimEnd('\\') + "\\"; string page = a[1]; int ms = int.Parse(a[2]);
+        string folder = Path.GetFullPath(a[0]).TrimEnd('\\') + "\\"; string page = a[1]; int ms = int.Parse(a[2]);
         var time = Stopwatch.StartNew(); string why = "no window with the empty tab";
         while (time.ElapsedMilliseconds < ms)
         {
@@ -93,15 +95,43 @@ static class AddressBar
         return blank;
     }
 
+    // Empties the bar and writes the address into it. Delete at the end: the rest that the bar adds by itself, like the
+    // /shortcuts of a page that was open before.
+    // Each step waits for the one before: Chromium takes letters that already wait along with a key, and they are lost.
+    static void Letters(IntPtr win, ValuePattern text, string page)
+    {
+        int old = text.Current.Value.Length;
+        Key(win, 0x23, 0x4F); // End
+        for (int i = 0; i < old; i++) Key(win, 8, 0x0E); // Backspace
+        if (!Until(text, v => v.Length == 0)) return;
+        foreach (char c in page) PostMessage(win, 0x102, (IntPtr)c, (IntPtr)1); // WM_CHAR
+        if (!Until(text, v => v.StartsWith(page))) return;
+        Key(win, 0x2E, 0x53);
+        Until(text, v => v == page);
+        Thread.Sleep(50);
+    }
+    static bool Until(ValuePattern text, Func<string, bool> ok)
+    {
+        for (int i = 0; i < 40; i++) { if (ok(text.Current.Value)) return true; Thread.Sleep(25); }
+        return false;
+    }
+
+    // WM_KEYDOWN and WM_KEYUP, to this window only.
+    static void Key(IntPtr win, int key, int scan)
+    {
+        PostMessage(win, 0x100, (IntPtr)key, (IntPtr)(1 | scan << 16));
+        PostMessage(win, 0x101, (IntPtr)key, unchecked((IntPtr)(int)(0xC0000001 | (uint)scan << 16)));
+    }
+
     static bool Go(IntPtr win, AutomationElement bar, string page)
     {
         var text = (ValuePattern)bar.GetCurrentPattern(ValuePattern.Pattern);
         string was = Title(win);
         if (!bar.Current.HasKeyboardFocus) { bar.SetFocus(); Thread.Sleep(50); } // Enter goes to what has the cursor in that window
-        text.SetValue(page); Thread.Sleep(50);
+        try { text.SetValue(page); Thread.Sleep(50); } catch (COMException) { } // (Opera: E_FAIL)
+        if (text.Current.Value != page && bar.Current.HasKeyboardFocus && Title(win) == was) Letters(win, text, page);
         if (text.Current.Value != page || Title(win) != was) return false; // the user went to another tab: nothing is sent
-        PostMessage(win, 0x100, (IntPtr)13, (IntPtr)0x1C0001); // WM_KEYDOWN and WM_KEYUP of Enter, to this window only
-        PostMessage(win, 0x101, (IntPtr)13, unchecked((IntPtr)(int)0xC01C0001));
+        Key(win, 13, 0x1C); // Enter
         for (int i = 0; i < 40; i++) { Thread.Sleep(50); string now = Title(win); if (now != was && !now.Contains(Empty)) return true; }
         return false;
     }
