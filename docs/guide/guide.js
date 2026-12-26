@@ -5,7 +5,7 @@ import { MAC, keyCaps } from '../../public/keys.js';
 
 screenPixels();
 if (MAC) for (const k of document.querySelectorAll('[data-keys]')) k.innerHTML = keyCaps(k.dataset.keys, true).map((x) => `<kbd>${x}</kbd>`).join(' ');
-centerInk('.btn, .langs summary, kbd');
+centerInk('.btn, .langs summary, .brand-tag, kbd');
 
 for (const a of document.querySelectorAll('.langs a')) a.addEventListener('click', () => { try { localStorage.setItem('guide-language', a.hreflang); } catch { /* no storage: the browser's language decides */ } a.href = a.href.split('#')[0] + location.hash; });
 const langs = document.querySelector('.langs'); addEventListener('click', (e) => { if (!langs.contains(e.target)) langs.open = false; }); addEventListener('keydown', (e) => { if (e.key === 'Escape') langs.open = false; });

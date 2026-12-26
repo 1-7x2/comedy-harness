@@ -97,5 +97,9 @@ test('loading.html puts its box on the same screen pixels as the page', () => {
   const margin = (s) => /margin: (round\(.*?auto 24px)/.exec(same(s))?.[1]; const height = (s) => /height: (round\([^;]*)/.exec(same(s))?.[1];
   assert.ok(margin(rule(css, '.boot-box'))); assert.equal(margin(rule(load, '.box')), margin(rule(css, '.boot-box')));
   assert.ok(height(rule(css, '.boot-name'))); assert.equal(height(rule(load, '.name')), height(rule(css, '.boot-name')));
+  // From the left too: the box on a whole pixel in a window an odd number of them wide, and the logo's word and tag whole pixels wide.
+  const part = (s, name) => new RegExp(`(?:^|[ ;])${name}: ([^;]*)`).exec(same(s))?.[1]; const pairs = [['.box', '.boot-box', 'width', 'max-width', 'margin'], ['.name', '.boot-name', 'grid-template-columns', 'letter-spacing', 'font-size'], ['.tag', '.boot-name .tag', 'min-width', 'height', 'padding', 'letter-spacing']];
+  for (const [a, b, ...names] of pairs) for (const n of names) { assert.ok(part(rule(css, b), n), `${b} ${n}`); assert.equal(part(rule(load, a), n), part(rule(css, b), n), `${a} and ${b}: ${n}`); }
+  assert.match(part(rule(load, '.box'), 'margin'), /auto 24px round\(max\(24px, 50% - 172px\), var\(--dp\)\)$/); assert.match(part(rule(load, '.box'), 'max-width'), /^round\(down, .*var\(--dp2\)\)$/);
   for (const scale of [1.25, 1.5, 1.75, 2, 2.25, 2.5, 3]) assert.ok(load.includes(`--dp: calc(1px / ${scale});`), `${scale * 100}%`);
 });
