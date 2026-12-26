@@ -10291,7 +10291,7 @@ function bindEvents() {
         <p style="margin:8px 0"><span class="dot ${st.connected ? 'ok' : ''}"></span> ${esc(line)}</p>
         ${steps}
         ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('The bridge needs Node.js on this PC (nodejs.org) to run its small helper.'))}</p>`}
-        <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.setup ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button><button class="btn" data-x="folder">${esc(T('Show Folder'))}</button>` : ''}${st.node && st.setup ? `<button class="btn" data-x="setup">${esc(T('Set Up Again'))}</button>` : ''}</div>`, (el) => {
+        <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.manifest || st.connected ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button>` : ''}${st.setup ? `<button class="btn" data-x="folder">${esc(T('Show Folder'))}</button>` : ''}${st.node && st.setup ? `<button class="btn" data-x="setup">${esc(T('Set Up Again'))}</button>` : ''}</div>`, (el) => {
         el.querySelector('[data-x=close]').onclick = closeModal;
         const on = (k, fn) => { el.querySelectorAll(`[data-x=${k}]`).forEach((b) => { b.onclick = fn; }); };
         const copyDir = () => navigator.clipboard.writeText(st.extensionDir || '').then(() => true, () => false);
@@ -10320,8 +10320,8 @@ function bindEvents() {
         }; });
         on('remove', async () => {
           if (!(await confirmDialog(T('Remove the browser bridge?'), T('The AI can no longer use your browser. Remove the extension in the browser too.'), T('Remove')))) { show(); return; }
-          await api('/api/userbrowser/remove', { method: 'POST', body: '{}' }).catch(() => {});
-          state.settings.userBrowser = false;
+          const r = await api('/api/userbrowser/remove', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
+          if (r.error) toast(r.error, true); else state.settings.userBrowser = false;
           show();
         });
         if (!st.connected && st.setup) {
