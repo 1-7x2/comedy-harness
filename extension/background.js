@@ -37,7 +37,7 @@ function connect() {
     later();
   });
   try {
-    p.postMessage({ type: 'hello', version: chrome.runtime.getManifest().version, browser: navigator.userAgent });
+    p.postMessage({ type: 'hello', version: chrome.runtime.getManifest().version, browser: navigator.userAgent, brands: (navigator.userAgentData?.brands || []).map((b) => b.brand) });
     chrome.storage.session.set({ connected: true });
     retry = 1000;
   } catch { port = null; later(); }

@@ -1726,7 +1726,7 @@
 1776	Guardar Como…
 1777	Tu Navegador…
 1778	Tu Navegador
-1779	Con la extensión Comedy Harness Bridge, la IA puede usar tu propio Chrome, Edge, Brave o Vivaldi, donde tienes la sesión iniciada: leer una pestaña, hacer clic, escribir, hacer una captura. Se te pregunta antes de cada acción y nunca escribe contraseñas. Puedes pausarla cuando quieras desde el botón de la extensión.
+1779	Con la extensión Comedy Harness Bridge, la IA puede usar tu propio navegador, donde tienes la sesión iniciada: leer una pestaña, hacer clic, escribir, hacer una captura. Se te pregunta antes de cada acción y nunca escribe contraseñas. Puedes pausarla cuando quieras desde el botón de la extensión.
 1780	Conectado: {0}
 1781	Configurado, pero aún no hay ningún navegador conectado.
 1782	No configurado
@@ -1738,7 +1738,7 @@
 1788	Configurar
 1789	Mostrar Carpeta
 1790	¿Configurar el puente del navegador?
-1791	Esto copia la extensión y un pequeño ayudante en la carpeta de datos de Comedy Harness y registra el ayudante en los navegadores de este PC que pueden usarlo (Chrome, Edge, Brave, Chromium, Vivaldi), en tu propia configuración de usuario; sin administrador.
+1791	Esto copia la extensión y un pequeño ayudante en la carpeta de datos de Comedy Harness y registra el ayudante en los navegadores de este PC que pueden usarlo (Chrome, Edge, Brave, Opera, Vivaldi y otros basados en Chromium), en tu propia configuración de usuario; sin administrador.
 1792	Configurado. Ahora carga la extensión en tu navegador.
 1793	¿Quitar el puente del navegador?
 1794	La IA ya no podrá usar tu navegador. La extensión también se quita sola del navegador.
@@ -5591,7 +5591,7 @@
 5719	Ese panel ya no está.
 5720	Esa automatización ya no está.
 5721	Esta automatización ya está en marcha.
-5722	No se encontró Chrome, Edge, Brave, Chromium ni Vivaldi. Abre el navegador una vez y configúralo de nuevo.
+5722	No se encontró ningún navegador basado en Chromium (Chrome, Edge, Brave, Opera, Vivaldi u otro). Abre el navegador una vez y configúralo de nuevo.
 5723	Ese navegador no se encontró en este PC.
 5724	No se encontró {0} en este PC.
 5725	la descarga no coincidía con su suma de verificación
@@ -6163,3 +6163,6 @@
 6293	Lee una página web o busca en la web: /browser <dirección o palabras>
 6294	Ver o cambiar un ajuste: /settings [<nombre> [<valor>]]
 6295	Si Comedy Harness Bridge sigue en la página de extensiones de tu navegador después de unos segundos, reinicia el navegador o quítala ahí.
+6296	Solo funciona en navegadores basados en Chromium: Chrome, Edge, Brave, Opera, Vivaldi y otros. Firefox y Safari no pueden usarlo.
+6297	{0} no abrió esa página por sí solo. Pega esto en su barra de direcciones:
+6298	Pulsa “Cargar descomprimida”, copia esta carpeta, pégala allí y elígela:
