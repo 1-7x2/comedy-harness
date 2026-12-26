@@ -17,7 +17,7 @@
 
 Comment installer et démarrer Comedy Harness (application de bureau, version navigateur ou terminal), ce que font la configuration et le désinstalleur, et comment transférer vos discussions sur un autre appareil.
 
-**Sur cette page :** [L’installer](#install-it) · [Le démarrer](#start-it) · [La configuration et le désinstalleur](#the-setup-and-the-uninstaller) · [Compiler et utiliser les programmes d’installation](#building-and-using-the-installers) · [Passer à un autre appareil](#moving-to-another-device) · [Où se trouvent les choses](#where-things-live)
+**Sur cette page :** [L’installer](#install-it) · [Le démarrer](#start-it) · [La configuration et le désinstalleur](#the-setup-and-the-uninstaller) · [Compiler et utiliser les programmes d’installation](#building-and-using-the-installers) · [Comedy Chat, l’application Android](#comedy-chat-the-android-app) · [Passer à un autre appareil](#moving-to-another-device) · [Où se trouvent les choses](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Chaque OS dispose d’un script facultatif de programme d’installation autonom
 - **macOS :** `npm run installer:mac` (à lancer sous macOS) compile `dist/comedy-harness-<version>-macos-x64.dmg` et `dist/comedy-harness-<version>-macos-arm64.dmg` avec `hdiutil` ; ils contiennent `Comedy Harness.app` et un lien vers `/Applications`. Ouvrez le `.dmg` et faites glisser l’application dans Applications. L’application et l’image disque affichent l’icône de l’application (`build/icon.icns`, créée par `npm run icon`) ; avant, l’application Mac avait l’icône d’Electron.
 - **Linux :** `npm run installer:linux` (à lancer sous Linux) compile un `.deb` pour Debian/Ubuntu (`dpkg-deb` : s’installe dans `/opt/comedy-harness/`, lanceur `/usr/bin/comedy-harness` avec les core dumps désactivés via `ulimit`, entrée `.desktop`, icône hicolor, et un script `postinst` qui règle `chrome-sandbox` sur `root:4755`) et un `.tar.gz` par utilisateur avec `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, icônes — pas besoin de root ; sous Ubuntu 24.04+, voir la note sur `chrome-sandbox` affichée par `install.sh`). Dans le `.tar.gz`, un double-clic sur **Comedy Harness Setup** ouvre la fenêtre de configuration, sans terminal. Le `.deb` contient des données AppStream (`/usr/share/metainfo`), pour que l’installateur de logiciels dans lequel il s’ouvre affiche l’application avec son nom et son icône. Aucune AppImage n’est compilée, car il faudrait télécharger `appimagetool`.
 - **Mises à jour :** les GitHub Releases publient à la fois les archives `.zip` portables (que le système de mise à jour intégré préfère) et les programmes d’installation ci-dessus, accompagnés de `SHA256SUMS`.
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Comedy Chat, l’application Android
+
+Comedy Chat, c’est Comedy Harness sur un téléphone, pour les discussions uniquement (`android/`). L’application est nouvelle et ne se télécharge pas encore : `android/README.md` explique comment la compiler et l’essayer.
+
+- **Ce qu’elle contient :** le Mode Discussion avec la recherche web, des images du web, les fichiers et photos que vous joignez, la Touche Personnelle, la Mémoire, les échecs et les autres commandes pour les discussions, dans les mêmes dix langues. Ce qui demande un PC n’y est pas : les dossiers, les commandes, l’utilisation de l’ordinateur, le navigateur et les autres modes.
+- **Modèles :** les modèles cloud fonctionnent avec une clé API. Android verrouille la clé sur le téléphone, et elle n’est envoyée qu’à ce fournisseur. Les modèles de votre PC fonctionnent sur le même Wi-Fi, sans clé.
+- **Connecter votre PC :** sur le PC, activez Paramètres → Autorisations → **Comedy Chat sur Votre Téléphone** (désactivé par défaut, `lib/phonemodels.js`). Sur le téléphone, ouvrez Paramètres → **Votre PC**, touchez **Trouver Mon PC** et saisissez le code à 6 chiffres, ou scannez le code QR avec l’appareil photo. Le téléphone peut alors utiliser les modèles du PC et rien d’autre : ni fichiers, ni discussions, ni commandes, et il ne peut ni télécharger ni supprimer un modèle.
+- **Pendant l’utilisation :** le PC doit être allumé, avec Comedy Harness ouvert. La connexion est en HTTP simple : utilisez-la chez vous, pas sur un Wi-Fi public. Android met en pause les applications en arrière-plan : gardez Comedy Chat ouvert jusqu’à la fin d’une réponse.
+- **Vos données restent à part :** les discussions, la mémoire et les paramètres sont uniquement sur le téléphone, et retirer l’application les supprime. **Tout Exporter** les enregistre d’abord dans un fichier. **Tout Importer** ouvre ce fichier sur un autre téléphone ou dans Comedy Harness sur un PC, et un fichier du PC s’ouvre sur le téléphone.
 
 <a id="moving-to-another-device"></a>
 

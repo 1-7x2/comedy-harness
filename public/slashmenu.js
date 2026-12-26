@@ -3,6 +3,7 @@
 import { skillAbout } from '/toolabout.js';
 import { commandsFor, findCommand, commandOf, isToneTag, searchCommands, groupCommands } from '/commands.js';
 import { mentionAt, mentionKind, matching } from '/mentions.js';
+import { phoneCommands, phonePrompts } from '/phone.js';
 import { t as T, many } from '/i18n.js';
 import { numberImages } from '/plugins/imagetags.js';
 import { chatView } from '/mods.js';
@@ -33,7 +34,7 @@ export function createSlashMenu({
   // plugins, mods, extensions and MCP servers add. own: its description is somebody's own words, never translated (the prompts that come with the app are).
   const ARGS_RE = /\$ARGUMENTS\b/;
   const savedCommand = (g) => (k) => ({ c: `/${k.name}`, g, d: k.description || (k.plugin ? T('A command from the plugin {0}', k.plugin) : T('Saved Prompt')), own: !!k.plugin, skill: true, ...(ARGS_RE.test(k.prompt || '') ? { need: true, next: 'what goes into the prompt' } : { next: 'anything to add' }) });
-  const allCommands = () => [...commandsFor('app'), ...(state.settings.skills || []).map(savedCommand('saved')),
+  const allCommands = () => [...phoneCommands(commandsFor('app')), ...phonePrompts(state.settings.skills || []).map(savedCommand('saved')),
     ...(state.customizations?.pluginCommands || []).map(savedCommand('plugins')),
     ...[...(state.modCommands || new Map())].map(([c, x]) => ({ c: `/${c}`, g: 'plugins', d: x.description || T('A command from the mod {0}', x.mod), own: true })),
     ...(state.current ? extCommandsOf(state.current).map((c) => ({ c: `/${c.name}`, g: 'plugins', d: c.description || '', own: true })) : []),

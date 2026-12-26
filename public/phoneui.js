@@ -42,25 +42,28 @@ export function createPhoneUi({
     return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 500) + (tc.mustAsk ? `\n${[tc.mustAskLabel, T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form)].filter(Boolean).join(' · ')}` : '');
   }
   // Settings → Permissions → Approve from Your Phone: on at once (it opens the page's port), with the QR code, the code,
-  // and the paired phones.
-  function mountPhone(el) {
-    const sw = $('#s-phone', el); const box = $('#s-phone-box', el);
+  // and the paired phones. Comedy Chat on Your Phone below it is the same with a code of its own, for the Android app that
+  // uses this PC's models (lib/phonemodels.js).
+  function mountPhone(el) { mountPhones(el, false); mountPhones(el, true); }
+  function mountPhones(el, chat) {
+    const id = chat ? 's-phone-models' : 's-phone'; const sw = $(`#${id}`, el); const box = $(`#${id}-box`, el); const key = chat ? 'phoneModels' : 'phoneApprovals'; const kind = chat ? 'chat' : 'page';
     if (!sw || !box) return;
     let timer = null; let tick = null;
-    const draw = (st, ranOut = false) => {
+    const draw = (all, ranOut = false) => {
       clearInterval(timer); clearInterval(tick);
+      const st = all && { ...all, on: all.on && !!state.settings[key], devices: (all.devices || []).filter((d) => (d.app === 'chat') === chat), pairing: all.pairing?.kind === kind ? all.pairing : null };
       if (!st?.on) { box.innerHTML = st?.error ? `<div class="help" style="color:var(--bad)">${esc(T(st.error))}</div>` : ''; return; }
       const addr = st.addresses?.[0];
       const pair = st.pairing;
       const left = () => { const s = Math.max(0, Math.ceil((pair.expiresAt - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
       const runsOut = () => esc(T('It works once and runs out in {0}.', '\u0001')).replace('\u0001', `<b class="phone-left notranslate">${left()}</b>`);
-      box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${runsOut()}</div><div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T('New Code'))}</button></div></div></div>`
-        : `${ranOut ? `<div class="muted">${esc(T('The code has run out.'))}</div>` : ''}<div class="aux-actions"><button type="button" class="btn small" id="s-phone-new">${esc(T(ranOut ? 'New Code' : 'Pair a Phone…'))}</button></div>`)
+      box.innerHTML = `${addr ? (pair ? `<div class="phone-pair"><div class="phone-qr">${pair.qr}</div><div class="phone-side"><div class="muted">${esc(chat ? T('In Comedy Chat, open Settings → Your PC, tap Find My PC and enter this code. Or scan this with the phone’s camera. The address of this PC is {0}.', `${addr.ip}:${st.port}`) : T('Scan it with the phone’s camera, or open {0} on the phone and enter this code:', `http://${addr.ip}:${st.port}/p`))}</div><div class="phone-code notranslate">${esc(pair.code.slice(0, 3))} ${esc(pair.code.slice(3))}</div><div class="muted">${runsOut()}</div><div class="aux-actions"><button type="button" class="btn small" id="${id}-new">${esc(T('New Code'))}</button></div></div></div>`
+        : `${ranOut ? `<div class="muted">${esc(T('The code has run out.'))}</div>` : ''}<div class="aux-actions"><button type="button" class="btn small" id="${id}-new">${esc(T(ranOut ? 'New Code' : 'Pair a Phone…'))}</button></div>`)
         : `<div class="help" style="color:var(--bad)">${esc(T('No network address found: connect this PC to Wi-Fi first.'))}</div>`}
-      ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail" title="${esc(new Date(d.lastSeen || d.created).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))}">${esc(T('Last seen {0}', agoText(d.lastSeen || d.created)))} · ${esc(T(d.alerts ? 'Notifications on' : 'No notifications'))}</span><span class="sg-grow"></span><button type="button" class="btn small" data-phone-name="${esc(d.id)}">${esc(T('Rename'))}</button><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
-      ${addr && st.devices?.some((d) => !d.alerts) ? `<div class="help">${esc(T('To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.', `http://${addr.ip}:${st.port}/p`))}</div>` : ''}
+      ${st.devices?.length ? `<div class="sub-list phone-devs">${st.devices.map((d) => `<div class="sub-line"><span class="t-name notranslate">${esc(d.name)}</span><span class="pc-detail" title="${esc(new Date(d.lastSeen || d.created).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))}">${esc(T('Last seen {0}', agoText(d.lastSeen || d.created)))}${chat ? '' : ` · ${esc(T(d.alerts ? 'Notifications on' : 'No notifications'))}`}</span><span class="sg-grow"></span><button type="button" class="btn small" data-phone-name="${esc(d.id)}">${esc(T('Rename'))}</button><button type="button" class="btn small danger" data-phone-rm="${esc(d.id)}">${esc(T('Remove'))}</button></div>`).join('')}</div>` : ''}
+      ${!chat && addr && st.devices?.some((d) => !d.alerts) ? `<div class="help">${esc(T('To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.', `http://${addr.ip}:${st.port}/p`))}</div>` : ''}
       <div class="help">${esc(T('Same Wi-Fi only, unless you use a private network app such as Tailscale (its own sign-in, not a Comedy Harness account). The page is plain HTTP on your network: use it at home, not on public Wi-Fi. Windows may ask once to let Comedy Harness through its firewall: allow it on private networks.'))}</div>`;
-      const nb = $('#s-phone-new', box); if (nb) nb.onclick = async () => draw(await api('/api/phone/pair', { method: 'POST', body: '{}' }).catch((e) => ({ on: true, error: e.message })));
+      const nb = $(`#${id}-new`, box); if (nb) nb.onclick = async () => draw(await api('/api/phone/pair', { method: 'POST', body: JSON.stringify({ kind }) }).catch((e) => ({ on: true, error: e.message })));
       box.querySelectorAll('[data-phone-rm]').forEach((b) => b.onclick = async () => draw(await api('/api/phone/devices/remove', { method: 'POST', body: JSON.stringify({ id: b.dataset.phoneRm }) })));
       box.querySelectorAll('[data-phone-name]').forEach((b) => b.onclick = () => {
         const was = st.devices.find((d) => d.id === b.dataset.phoneName); const label = b.closest('.sub-line').querySelector('.t-name');
@@ -88,8 +91,8 @@ export function createPhoneUi({
     api('/api/phone').then(draw).catch(() => {});
     sw.onchange = async () => {
       sw.disabled = true;
-      const st = await api('/api/phone', { method: 'POST', body: JSON.stringify({ on: sw.checked }) }).catch((e) => ({ on: false, error: e.message }));
-      state.settings.phoneApprovals = !!st.on; sw.checked = !!st.on; sw.disabled = false;
+      const st = await api('/api/phone', { method: 'POST', body: JSON.stringify(chat ? { models: sw.checked } : { on: sw.checked }) }).catch((e) => ({ on: false, error: e.message }));
+      state.settings[key] = sw.checked && !!st.on; sw.checked = state.settings[key]; sw.disabled = false;
       draw(st);
     };
   }

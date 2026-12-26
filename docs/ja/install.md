@@ -17,7 +17,7 @@
 
 Comedy Harness のインストールと起動方法（デスクトップアプリ、ブラウザー版、ターミナル）、セットアップとアンインストーラーがすること、チャットを別のデバイスに移す方法です。
 
-**このページの内容：** [インストールする](#install-it) · [起動する](#start-it) · [セットアップとアンインストーラー](#the-setup-and-the-uninstaller) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
+**このページの内容：** [インストールする](#install-it) · [起動する](#start-it) · [セットアップとアンインストーラー](#the-setup-and-the-uninstaller) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [Android アプリ Comedy Chat](#comedy-chat-the-android-app) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Windows のセットアップ、ディスクイメージから開いた macOS �
 - **macOS：** `npm run installer:mac`（macOS 上で実行）は `hdiutil` で `dist/comedy-harness-<version>-macos-x64.dmg` と `dist/comedy-harness-<version>-macos-arm64.dmg` をビルドします。中身は `Comedy Harness.app` と `/Applications` へのリンクです。`.dmg` を開き、アプリをアプリケーションフォルダーにドラッグしてください。アプリとディスクイメージにはアプリのアイコンが付きます（`build/icon.icns`、`npm run icon` で作成）。以前の Mac アプリは Electron のアイコンでした。
 - **Linux：** `npm run installer:linux`（Linux 上で実行）は、Debian/Ubuntu 用の `.deb`（`dpkg-deb`：`/opt/comedy-harness/` へのインストール、`ulimit` でコアダンプを無効にした `/usr/bin/comedy-harness` ランチャー、`.desktop` 項目、hicolor アイコン、`chrome-sandbox` を `root:4755` に設定する `postinst` スクリプト）と、`install.sh` / `uninstall.sh` 付きのユーザー単位の `.tar.gz`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、アイコン — root 不要。Ubuntu 24.04 以降では `install.sh` が表示する `chrome-sandbox` の注意を参照）をビルドします。`.tar.gz` では **Comedy Harness Setup** をダブルクリックするとセットアップのウィンドウが開きます（ターミナル不要）。`.deb` には AppStream のデータ（`/usr/share/metainfo`）が入っているので、開いたソフトウェアのインストーラーにアプリの名前とアイコンが表示されます。AppImage は `appimagetool` のダウンロードが必要なためビルドしません。
 - **更新：** GitHub のリリースでは、ポータブル版の `.zip` アーカイブ（組み込みの自動アップデーターはこちらを優先します）と上記のインストーラーの両方を、`SHA256SUMS` と一緒に公開しています。
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Android アプリ Comedy Chat
+
+Comedy Chat は、チャット専用のスマートフォン版 Comedy Harness です（`android/`）。新しいアプリで、まだダウンロードはできません。ビルドと試し方は `android/README.md` にあります。
+
+- **できること：** ウェブ検索、ウェブの画像、添付したファイルや写真、パーソナライズ、メモリー、チェス、そのほかのチャット用コマンドが使えるチャットモード。言語は同じ 10 言語です。PC が必要なもの（フォルダー、コマンド、コンピューター操作、ブラウザー、ほかのモード）はありません。
+- **モデル：** クラウドのモデルは API キーで使えます。キーは Android がスマートフォン内でロックし、そのプロバイダーにだけ送られます。PC のモデルは、同じ Wi-Fi ならキーなしで使えます。
+- **PC を接続する：** PC で 設定 → 権限 → **スマートフォンの Comedy Chat** をオンにします（既定ではオフ、`lib/phonemodels.js`）。スマートフォンで 設定 → **あなたの PC** を開き、**PC を探す** をタップして 6 桁のコードを入力するか、カメラで QR コードを読み取ります。これでスマートフォンは PC のモデルだけを使えます。ファイル、チャット、コマンドは使えず、モデルのダウンロードや削除もできません。
+- **使っている間：** PC の電源が入っていて、Comedy Harness が開いている必要があります。接続は暗号化されない HTTP なので、公共の Wi-Fi ではなく自宅で使ってください。Android はバックグラウンドのアプリを止めるため、回答が終わるまで Comedy Chat を開いたままにしてください。
+- **データは別々：** チャット、メモリー、設定はスマートフォンだけにあり、アプリを削除すると消えます。先に **すべてエクスポート** で 1 つのファイルに保存できます。**すべてインポート** で、そのファイルを別のスマートフォンや PC の Comedy Harness で開けます。PC のファイルをスマートフォンで開くこともできます。
 
 <a id="moving-to-another-device"></a>
 

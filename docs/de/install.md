@@ -17,7 +17,7 @@
 
 Wie du Comedy Harness installierst und startest (Desktop-App, Browserversion oder Terminal), was Setup und Deinstallation tun und wie du deine Chats auf ein anderes Gerät bringst.
 
-**Auf dieser Seite:** [Installieren](#install-it) · [Starten](#start-it) · [Setup und Deinstallation](#the-setup-and-the-uninstaller) · [Die Installationsprogramme bauen und nutzen](#building-and-using-the-installers) · [Umzug auf ein anderes Gerät](#moving-to-another-device) · [Wo was liegt](#where-things-live)
+**Auf dieser Seite:** [Installieren](#install-it) · [Starten](#start-it) · [Setup und Deinstallation](#the-setup-and-the-uninstaller) · [Die Installationsprogramme bauen und nutzen](#building-and-using-the-installers) · [Comedy Chat, die Android-App](#comedy-chat-the-android-app) · [Umzug auf ein anderes Gerät](#moving-to-another-device) · [Wo was liegt](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Jedes Betriebssystem hat unter `scripts/installer/` ein optionales eigenständig
 - **macOS:** `npm run installer:mac` (unter macOS ausführen) baut mit `hdiutil` `dist/comedy-harness-<version>-macos-x64.dmg` und `dist/comedy-harness-<version>-macos-arm64.dmg`, die `Comedy Harness.app` und einen Link auf `/Applications` enthalten. Öffne die `.dmg` und zieh die App in „Programme“. Die App und das Disk-Image zeigen das Symbol der App (`build/icon.icns`, von `npm run icon` erzeugt); vorher hatte die Mac-App das Symbol von Electron.
 - **Linux:** `npm run installer:linux` (unter Linux ausführen) baut ein `.deb` für Debian/Ubuntu (`dpkg-deb`: installiert nach `/opt/comedy-harness/`, Starter `/usr/bin/comedy-harness` mit per `ulimit` abgeschalteten Core-Dumps, `.desktop`-Eintrag, hicolor-Symbol und ein `postinst`-Skript, das `chrome-sandbox` auf `root:4755` setzt) und ein `.tar.gz` pro Benutzer mit `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, Symbole — kein Root nötig; unter Ubuntu 24.04+ beachte den Hinweis zu `chrome-sandbox`, den `install.sh` ausgibt). Im `.tar.gz` öffnet ein Doppelklick auf **Comedy Harness Setup** das Setup-Fenster, ohne Terminal. Das `.deb` bringt AppStream-Daten mit (`/usr/share/metainfo`), damit das Programm zum Installieren, in dem es sich öffnet, die App mit Namen und Symbol zeigt. Ein AppImage wird nicht gebaut, weil es ein heruntergeladenes `appimagetool` braucht.
 - **Updates:** GitHub Releases veröffentlichen sowohl die portablen `.zip`-Archive (die der eingebaute Selbst-Updater bevorzugt) als auch die oben genannten Installationsprogramme, zusammen mit `SHA256SUMS`.
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Comedy Chat, die Android-App
+
+Comedy Chat ist Comedy Harness auf dem Handy, nur für Chats (`android/`). Es ist neu und noch nicht zum Herunterladen da: `android/README.md` sagt, wie man es baut und ausprobiert.
+
+- **Was es hat:** den Chat-Modus mit Websuche, Bildern aus dem Web, Dateien und Fotos, die du anhängst, Personalisierung, Gedächtnis, Schach und den anderen Befehlen für Chats, in denselben zehn Sprachen. Was einen PC braucht, fehlt: Ordner, Befehle, Computersteuerung, der Browser und die anderen Modi.
+- **Modelle:** Cloud-Modelle funktionieren mit einem API-Schlüssel. Android sperrt den Schlüssel auf dem Handy, und er geht nur an diesen Anbieter. Die Modelle auf deinem PC funktionieren über dasselbe WLAN, ohne Schlüssel.
+- **Deinen PC verbinden:** Schalte auf dem PC Einstellungen → Berechtigungen → **Comedy Chat auf Deinem Handy** ein (standardmäßig aus, `lib/phonemodels.js`). Öffne auf dem Handy Einstellungen → **Dein PC**, tippe auf **Meinen PC Finden** und gib den 6-stelligen Code ein, oder scanne den QR-Code mit der Kamera. Das Handy kann dann die Modelle auf dem PC nutzen und sonst nichts: keine Dateien, keine Chats, keine Befehle, und es kann kein Modell herunterladen oder löschen.
+- **Während du es nutzt:** Der PC muss an und Comedy Harness offen sein. Die Verbindung ist einfaches HTTP: Nutze sie zu Hause, nicht im öffentlichen WLAN. Android hält Apps im Hintergrund an, also lass Comedy Chat offen, bis eine Antwort fertig ist.
+- **Deine Daten bleiben getrennt:** Chats, Gedächtnis und Einstellungen liegen nur auf dem Handy, und wer die App entfernt, löscht sie. **Alles Exportieren** sichert sie vorher in einer Datei. **Alles Importieren** öffnet diese Datei auf einem anderen Handy oder in Comedy Harness auf einem PC, und eine Datei vom PC lässt sich auf dem Handy öffnen.
 
 <a id="moving-to-another-device"></a>
 

@@ -1,0 +1,1 @@
+import { createInterface, clearLine, cursorTo, moveCursor, emitKeypressEvents } from './small.js'; export { createInterface, clearLine, cursorTo, moveCursor, emitKeypressEvents }; export default { createInterface, clearLine, cursorTo, moveCursor, emitKeypressEvents };

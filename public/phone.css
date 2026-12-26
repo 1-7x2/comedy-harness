@@ -1,0 +1,109 @@
+/* Comedy Chat on a phone (public/phone.js). Only the Android app loads this, after style.css (android/files.mjs): nothing
+   here changes the app on a PC. What is about a PC isn't shown, and what a thumb taps is about 40px high.
+   Sizes follow "Exact centring on the screen-pixel grid" in style.css, written the same way as there. */
+
+/* Android's own font with balanced metrics, as Segoe UI has them in style.css. Fitted by counting real pixels: ten sizes
+   (10.5 to 16px), three weights, seven phone scales (2 to 4). Above and below the capitals differ by 2 of a phone's pixels at
+   most, by less than 1 on average. It is one font for every weight. */
+@font-face { font-family: "CH UI"; src: local("Roboto"), local("Roboto-Regular"); font-weight: 1 1000; font-style: normal; ascent-override: 108%; descent-override: 33.5%; line-gap-override: 0%; }
+
+/* ---- not on a phone: folders, terminals, modes, permissions, the side panel, the mouse and the keyboard */
+html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #update-btn, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #project-tree, #conv-new-btn, #close-sidebar) { display: none !important; }
+html.phone .side-head:has(#add-project-btn), html.phone [data-pc-only], html.phone .mw-tabs [data-tab=project] { display: none !important; } /* (Project Memory belongs to a folder) */
+
+/* ---- the bar at the top: menu, search, the chat's name, a new chat */
+html.phone #main > #topbar { padding-left: 8px; padding-right: 8px; gap: 0; height: round(40px, var(--dp2, 2px)); }
+html.phone #topbar :is(.spacer, .token-meter) { display: none; }
+html.phone #topbar .icon-btn { --b: 40px; --i: 20px; }
+html.phone #chat-title { flex: 1; max-width: none; margin: 0 8px; }
+
+/* ---- the message box. 16px is what a phone's own text boxes have. */
+html.phone #composer-wrap { padding: 4px 8px 8px; }
+html.phone #input, html.phone #input-mirror { font-size: 16px; }
+html.phone .round-btn, html.phone .send-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
+html.phone #model-btn { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+
+/* ---- lists and menus */
+html.phone #sidebar { width: min(320px, 86vw); }
+html.phone .side-nav button, html.phone .sidebar-foot button:not(.icon-btn) { height: calc(round(44px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+html.phone .side-nav button, html.phone .sidebar-foot button:not(.icon-btn) { font-size: 15px; }
+html.phone .starter { font-size: 14px; }
+html.phone .foot-row .icon-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
+html.phone .head-actions .icon-btn { --b: 36px; --bo: 1; --i: 17px; --io: 1; }
+html.phone .session-item { min-height: round(44px, var(--dp2, 2px)); }
+html.phone .session-item .s-title { font-size: 15px; }
+html.phone .session-item:hover .s-actions { display: none; } /* (hold a chat for its menu) */
+html.phone .session-item:hover .s-time { display: inline-flex; }
+html.phone .menu .m-item { min-height: round(44px, var(--dp2, 2px)); }
+html.phone .menu.pop { max-width: calc(100vw - 16px); }
+html.phone #model-menu { position: fixed; left: 8px !important; right: 8px !important; width: auto; max-width: none; }
+html.phone .btn { min-height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+html.phone .btn.small, html.phone .starter { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+html.phone .tabs button, html.phone .seg button { height: calc(round(38px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+
+/* ---- under a message */
+html.phone .msg .meta { flex-wrap: wrap; row-gap: 0; }
+html.phone .msg.assistant .meta { margin-left: -6px; } html.phone .msg.assistant .meta > span:first-child { padding-left: 6px; } /* (in the second row a button begins where the text does) */
+html.phone .msg .meta button { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+
+/* ---- the short notes: under the bar at the top. At the bottom they would lie on the Send button. */
+html.phone #toasts { top: 64px; bottom: auto; left: 8px; right: 8px; align-items: center; pointer-events: none; }
+html.phone .toast { pointer-events: auto; max-width: 100%; }
+
+/* ---- sizes that style.css counts in a PC's screen pixels. A phone's are much smaller. */
+html.phone .toast-acts { top: round(calc(7.2px - .35em), var(--dp, 1px)); }
+html.phone .made-ic i { font-size: 9.2px; }
+html.phone .mdf-ui { --dp: var(--dp2, 2px); }
+
+/* ---- windows: one with pages, a list or a text takes the whole screen, a question stays a card */
+html.phone #modal-backdrop { padding: 0; }
+html.phone #modal { width: calc(100% - 24px); max-width: none; max-height: calc(100% - 24px); padding: 16px; }
+html.phone #modal:has(.tabs, .mw-tabs, .ev, .model-row, textarea) { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 0; }
+html.phone #modal:has([data-tab=pc].on, [data-tab=about].on) [data-x=save] { display: none; } /* (nothing to save there) */
+html.phone #modal .tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+html.phone #modal .tabs button { flex: none; }
+html.phone #modal :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { font-size: 16px; min-height: round(44px, var(--dp2, 2px)); }
+html.phone #modal label.check { padding: 6px 0; }
+
+/* ---- Settings → Your PC */
+html.phone .pc-steps { margin: 0 0 16px; padding-left: 24px; line-height: 1.5; }
+html.phone .pc-hit { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 8px; min-height: calc(round(48px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+html.phone .pc-hit.on { box-shadow: inset 0 0 0 var(--dp2, 2px) var(--accent); }
+html.phone #modal #pc-code { font-size: 22px; letter-spacing: 4px; text-indent: 4px; text-align: center; } /* (the last digit has its space, too: without the indent the code sits to the left) */
+
+/* ---- Spaces on whole pixels. style.css has them in steps of 0.8px, which are whole at 125%. A phone's scale is 2.625, 2.75, 3…:
+   there every box below such a space would begin inside a pixel, and what is in it sits a row too high or too low. */
+html.phone #app { height: round(down, 100vh, var(--dp, 1px)); }
+html.phone #sidebar { bottom: auto; height: round(down, 100vh, var(--dp, 1px)); }
+html.phone .sidebar-foot { margin-top: round(4px, var(--dp, 1px)); padding-top: round(6.4px, var(--dp, 1px)); }
+html.phone #sidebar { padding-top: round(14.4px, var(--dp, 1px)); padding-bottom: round(9.6px, var(--dp, 1px)); row-gap: round(4px, var(--dp, 1px)); }
+html.phone .brand-name .tag { padding-top: var(--dp2, 2px); }
+html.phone .brand { padding-top: round(2.4px, var(--dp, 1px)); padding-bottom: round(9.6px, var(--dp, 1px)); }
+html.phone #new-chat { margin-bottom: round(6.4px, var(--dp, 1px)); }
+html.phone .search-wrap { margin-top: round(6.4px, var(--dp, 1px)); }
+html.phone #search { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+html.phone .side-scroll { margin-top: round(1.6px, var(--dp, 1px)); margin-bottom: round(4px, var(--dp, 1px)); }
+html.phone .side-head { padding-top: round(14.4px, var(--dp, 1px)); padding-bottom: round(4px, var(--dp, 1px)); }
+html.phone :is(#pinned-list, #session-list) { row-gap: round(1.6px, var(--dp, 1px)); }
+html.phone .group-label { margin-top: round(4px, var(--dp, 1px)); margin-bottom: round(3.2px, var(--dp, 1px)); }
+html.phone .session-item { padding-top: round(4.8px, var(--dp, 1px)); padding-bottom: round(4.8px, var(--dp, 1px)); }
+html.phone .sidebar-foot { padding-top: round(6.4px, var(--dp, 1px)); margin-top: round(4px, var(--dp, 1px)); }
+html.phone #brand-sub { padding-top: round(4px, var(--dp, 1px)); padding-bottom: round(2px, var(--dp, 1px)); min-height: round(20px, var(--dp, 1px)); line-height: round(17px, var(--dp, 1px)); }
+html.phone #composer-wrap { padding-top: round(4px, var(--dp, 1px)); }
+html.phone .composer { padding-top: round(8px, var(--dp, 1px)); padding-bottom: round(9.6px, var(--dp, 1px)); }
+html.phone #input, html.phone #input-mirror { padding-top: round(2px, var(--dp, 1px)); padding-bottom: round(8px, var(--dp, 1px)); line-height: round(24px, var(--dp, 1px)); }
+html.phone #starters { margin-top: round(14.4px, var(--dp, 1px)); }
+html.phone #modal h2 { margin-bottom: round(4px, var(--dp, 1px)); line-height: round(29.4px, var(--dp, 1px)); }
+html.phone #modal .set-find { margin-bottom: round(10px, var(--dp, 1px)); }
+html.phone #modal .tabs { margin-top: round(10px, var(--dp, 1px)); }
+html.phone #modal label { line-height: round(21px, var(--dp, 1px)); }
+html.phone #modal .field > label { margin-bottom: round(5px, var(--dp, 1px)); }
+html.phone #modal :is(.help, .sub, .muted, .mr-info) { line-height: round(19.4px, var(--dp, 1px)); }
+html.phone #modal .help { margin-top: round(4px, var(--dp, 1px)); }
+html.phone #modal :is(select, .mp-list) { row-gap: round(6px, var(--dp, 1px)); }
+html.phone #modal select { padding-top: round(7.2px, var(--dp, 1px)); padding-bottom: round(7.2px, var(--dp, 1px)); }
+html.phone #modal .aux-actions { margin-top: round(6px, var(--dp, 1px)); margin-bottom: round(10px, var(--dp, 1px)); }
+html.phone #modal .modal-actions { margin-top: round(18px, var(--dp, 1px)); }
+
+/* Nothing stays lit after a tap */
+html.phone * { -webkit-tap-highlight-color: transparent; }

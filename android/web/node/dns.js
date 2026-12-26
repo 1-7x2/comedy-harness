@@ -1,0 +1,1 @@
+import { lookup, dnsLookup, resolve4, resolve6 } from './small.js'; export { lookup }; export const promises = { lookup: dnsLookup, resolve4, resolve6 }; export default { lookup, promises, setServers() {}, getServers: () => [] };

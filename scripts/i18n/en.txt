@@ -6184,3 +6184,61 @@
 6300	{0} refused this key, so it wasn’t saved.
 6301	Nothing answers at {0}, so it wasn’t added. Start that server first.
 6302	The key for {0} is saved, but it couldn’t be checked.
+6303	Your PC
+6304	Connect Your PC…
+6305	Your PC doesn’t answer
+6306	Comedy Chat on Your Phone
+6307	Comedy Chat is the Android app for chats. With this on, it can use the models on this PC over the same Wi-Fi. It gets nothing else: no files, no chats, no commands.
+6308	Connected To
+6309	The models run on your PC, so it has to be on, with Comedy Harness open. Your chats stay on this phone.
+6310	Use the models on your own PC, over the same Wi-Fi. Without a PC, models work with an API key.
+6311	On your PC, open Comedy Harness and turn on Settings → Permissions → Comedy Chat on Your Phone. It shows a code.
+6312	Find the PC here and enter that code.
+6313	Find My PC
+6314	Address of the PC
+6315	(when it isn’t found)
+6316	Use it at home, not on public Wi-Fi: what you write goes to your PC without encryption.
+6317	Connected · {0}
+6318	Disconnect from {0}?
+6319	Its models are gone from this phone until you connect again. Your chats stay.
+6320	Looking on this Wi-Fi…
+6321	No PC was found. Is the switch on, and is the phone on the same Wi-Fi? A firewall can hide it, too: then enter the address.
+6322	Find your PC first, or enter its address.
+6323	The code has 6 digits.
+6324	Connect to {0}?
+6325	This phone will use the models on that PC, and what you write goes there. Only go on when it is your own PC.
+6326	The Android app of Comedy Harness, for chats: with cloud models and an API key, or with the models on your own PC.
+6327	No accounts. Your chats, memory and settings are kept on this phone only. Removing the app deletes them: Export All saves them in one file first.
+6328	In Comedy Chat, open Settings → Your PC, tap Find My PC and enter this code. Or scan this with the phone’s camera. The address of this PC is {0}.
+6329	Add keys for as many providers as you like; their models show up in the model picker. Keys stay on this phone, locked by Android, and are only sent to that provider.
+6330	Web search works without a key. With one, that service is asked first, and the search on this phone fills up what is missing. Free tiers at tavily.com and brave.com/search/api.
+6331	Saved on this phone
+6332	Everything Comedy Chat has on this phone, in one file. Open it with Import All on another phone, or in Comedy Harness on your PC.
+6333	On the other phone, or in Comedy Harness on your PC, pick Import All.
+6334	No model available yet. Add an API key in Settings → Models & Keys, or connect your PC in Settings → Your PC.
+6335	Your PC doesn’t answer. Comedy Harness has to be open on it, and the phone on the same Wi-Fi.
+6336	Tap to choose the file
+6337	Personalization, custom instructions and what you chose in Settings
+6338	Memory Summary and From Chats
+6339	Comedy Chat loads again when you press Done, so you see all of it.
+6340	Models on Your PC
+6341	No models on your PC yet
+6342	Runs on your PC
+6343	on your PC
+6344	Add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**, or connect your PC in Settings → Your PC.
+6345	Your PC has no models yet. Get one there, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.
+6346	Runs on this phone, without a key and with nothing to install: it asks several search engines at once (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl and others), leaves out what doesn’t fit, and reads the best pages itself. Your search words go to these engines. More results take longer and use more of the model’s context window.
+6347	Explain Something
+6348	Explain this to me in simple words:
+6349	Look Something Up
+6350	Search the web and tell me what is new about
+6351	Write a Message
+6352	Write a short, friendly message about
+6353	This phone was removed on the PC. Disconnect here, then connect it again.
+6354	Comedy Chat on Your Phone is turned off on the PC.
+6355	That code is for approving requests. Make one under “Comedy Chat on Your Phone”.
+6356	That code is for the Comedy Chat app.
+6357	This connects Comedy Chat on this phone to your PC, so it can use the models there.
+6358	Open Comedy Chat
+6359	Nothing happens? Open Comedy Chat yourself, go to Settings → Your PC, and enter the 6-digit code.
+6360	That isn’t an address on your own network.

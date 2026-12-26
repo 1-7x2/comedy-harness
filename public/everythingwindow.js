@@ -3,11 +3,12 @@
 import { t as T, tr as trUi, num, many, dateLocale } from '/i18n.js';
 import { saveFrom } from '/savefile.js';
 import { pickState, setPick } from '/vaultpicks.js';
+import { onPhone } from '/phone.js';
 
 const PARTS = ['settings', 'memory', 'chats', 'files'];
 const NAMES = { settings: 'Settings', memory: 'Memory', chats: 'Chats', files: 'Files', vault: 'Obsidian Notes', keys: 'API Keys and Sign-Ins' };
 const PIECE = 16 * 1024 * 1024; // a file to import goes to the server in pieces of this size
-const SYSTEMS = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
+const SYSTEMS = { win32: 'Windows', darwin: 'macOS', linux: 'Linux', android: 'Android' };
 // What the page itself keeps, not the server: the best Block Cascade score, which commands you use most, the sidebar.
 const BEST = 'ch-blockcascade-best'; const PAGE_KEYS = [BEST, 'ch.commands', 'ch-side', 'ch.browserPaneWidth'];
 const pageThings = () => { const o = {}; for (const k of PAGE_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = v; } catch { /* storage off */ } } return o; };
@@ -112,7 +113,8 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
       if (id === 'keys') return T('Locked with a password. You need it again when you import them.');
       return on.vault && vault.size ? dot(vault.name, many(vault.size.count, '1 file', '{0} files'), vault.size.count ? size(vault.size.bytes) : '') : T('Pick a vault, and the notes and folders to take along');
     };
-    const rows = [...PARTS.filter((id) => id !== 'files' || info.files.path), 'vault', ...(info.keys.count ? ['keys'] : [])];
+    const rows = [...PARTS.filter((id) => id !== 'files' || (info.files.path && !onPhone())), ...(onPhone() ? [] : ['vault']), // (a phone has no vault, and no folder with files)
+      ...(info.keys.count ? ['keys'] : [])];
     // Until the vault has said which folders are private, everything in it counts as ticked: nothing is counted or exported then.
     const loading = () => on.vault && !!vault.path && !vault.inside.size;
     let asked = 0;

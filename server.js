@@ -63,6 +63,8 @@ import { formatWebResults, formatImageResults } from './lib/browsersearch.js';
 import { aboutIt } from './lib/webimages.js';
 import { ollamaLimits as readOllamaLimits, windowWhy } from './lib/ollamactx.js';
 import { PROVIDER_MAP, PROVIDERS } from './public/providers.js';
+import { createPhoneModels } from './lib/phonemodels.js'; // Comedy Chat's phones use this PC's models
+import { createPcLink, createPcLinkRoutes } from './lib/pclink.js'; // … and the phone's side of it
 import { detectLocalEngines, probeEngine, configuredLocalTargets, isLocalEngineId, isLocalProvider, isLoopbackUrl, loadLocalModel, unloadLocalModel } from './lib/localengines.js';
 import { serverTimingsFromTail } from './lib/servertimings.js';
 import { startSavedServers, startServer, startStatus, clearStartStatus, cleanStart, findStart, watchStarts, launch as launchServer, listening, startLine, strataCli, strataProfiles } from './lib/serverstart.js';
@@ -357,6 +359,8 @@ const DEFAULT_SETTINGS = {
   autoMemory: true,              // learn from chats by itself: after a message (public/app.js), and now and then from several chats (lib/learnmemory.js)
   showConfidence: true,          // confidence estimate under local-model answers
   phoneApprovals: false,        // Approve from your phone (lib/phone.js, roadmap Later 1): a page on this PC's Wi-Fi address, off by default
+  phoneModels: false,           // Comedy Chat on a phone may use this PC's models (lib/phonemodels.js), off by default
+  pcLink: null,                 // on a phone: the PC whose models it uses, { url, name, token } (lib/pclink.js); set through /api/pclink only
   phonePort: 7780,              // (the port of that page; the next free one is taken when it is busy)
   forkWake: true,               // a chat goes on by itself once when every chat its AI started has finished (public/forks.js wakeDecision, roadmap Step 6)
   videoFrames: true,             // hidden plugin: an attached video goes to the AI as its frames, 5 a second (public/plugins/videoframes.js)
@@ -657,8 +661,8 @@ const keyHints = (obj = {}) => Object.fromEntries(Object.entries(obj).filter(([,
 // MCP servers' variables and headers can hold keys too: the page sees their names only.
 const maskMcp = ({ mcpOauth, pluginConfig, ...c } = {}) => ({ ...c, pluginConfigKeys: Object.fromEntries(Object.entries(pluginConfig || {}).map(([n, v]) => [n, Object.keys(v || {})])), mcpServers: (c.mcpServers || []).map(({ env, headers, ...x }) => ({ ...x, envKeys: Object.keys(env || {}), headerKeys: Object.keys(headers || {}) })), mcpSignedIn: Object.keys(mcpOauth || {}).filter((k) => mcpOauth[k]?.access_token) }); // sign-in tokens never leave the server
 function publicSettings() {
-  const { apiKeys, searchKeys, customizations, providerOAuth, oauthTokens, ...rest } = settings;
-  return { ...rest, customizations: maskMcp(customizations), keys: keyHints(apiKeys), searchKeyHints: keyHints(searchKeys), keyring: keyringStatus(),
+  const { apiKeys, searchKeys, customizations, providerOAuth, oauthTokens, pcLink: link, ...rest } = settings;
+  return { ...rest, pcLink: link ? { name: link.name, url: link.url } : null, customizations: maskMcp(customizations), keys: keyHints(apiKeys), searchKeyHints: keyHints(searchKeys), keyring: keyringStatus(),
     providerOAuth: maskProviderOAuth(providerOAuth), oauthStatus: oauthStatusAll() };
 }
 // Shared API key helpers for PUT /api/settings and the CLI: never expose a key, and always save via saveSettings()
@@ -690,7 +694,7 @@ function apiKeySummary() {
 const maskProviderOAuth = (all = {}) => Object.fromEntries(Object.entries(all || {}).map(([id, { clientSecret, ...c } = {}]) => [id, { ...c, hasClientSecret: !!clientSecret }]));
 // Settings that are safe to carry to another device (never API keys, never local paths or endpoints).
 function portableSettings() {
-  const { apiKeys, searchKeys, providerUrls, otlpEndpoint, defaultWorkspace, projects, environments, defaultEnvironmentId, obsidianVault, customizations, providerOAuth, oauthTokens, localEngines: _engines, ...rest } = settings;
+  const { pcLink: _link, phoneModels: _models, apiKeys, searchKeys, providerUrls, otlpEndpoint, defaultWorkspace, projects, environments, defaultEnvironmentId, obsidianVault, customizations, providerOAuth, oauthTokens, localEngines: _engines, ...rest } = settings;
   const { mcpTrusted, ...cust } = maskMcp(customizations); // which project servers are allowed is about this PC's folders
   return { ...rest, customizations: { ...cust, mcpServers: cust.mcpServers.map(({ envKeys, headerKeys, ...x }) => x) } };
 }
@@ -1660,9 +1664,9 @@ const loadRoutes = () => routeFiles ||= Promise.all([
 ]).then((files) => Object.assign({}, ...files));
 let handleModelRoutes = null; // lib/routes/models.js (made on the first request, once everything it uses exists)
 // Approve from your phone (lib/phone.js): off by default; only the app's own server opens its port (not a CLI).
-const phoneBridge = createPhoneBridge({ dataDir: DATA, t: (s, ...a) => serverT(s, ...a), lang: () => settings.language || 'en', readChat: (id) => (ID_RE.test(id) ? readSession(id) : null), onAnswer: (a) => publishEvent('phone.answer', { id: a.id, sessionId: a.sessionId, answer: a.answer, by: a.by }) });
+const phoneBridge = createPhoneBridge({ dataDir: DATA, approvals: () => settings.phoneApprovals === true, models: createPhoneModels({ getSettings: () => settings, localEngines: () => localEngines(), ollamaLimits: (o) => ollamaLimits(o) }), t: (s, ...a) => serverT(s, ...a), lang: () => settings.language || 'en', readChat: (id) => (ID_RE.test(id) ? readSession(id) : null), onAnswer: (a) => publishEvent('phone.answer', { id: a.id, sessionId: a.sessionId, answer: a.answer, by: a.by }) });
 async function syncPhone() {
-  if (settings.phoneApprovals && process.env.COMEDY_NO_LISTEN !== '1') await phoneBridge.start(Number(settings.phonePort) || 7780);
+  if ((settings.phoneApprovals || settings.phoneModels) && process.env.COMEDY_NO_LISTEN !== '1' && process.env.COMEDY_PHONE !== '1') await phoneBridge.start(Number(settings.phonePort) || 7780);
   else await phoneBridge.stop();
 }
 let handlePhoneRoutes = null; // lib/routes/phone.js
@@ -2197,6 +2201,7 @@ useRea((name, args) => (findRea(settings) ? reaCall(name, args, '', settings, 18
 
 // Each local model's window on this PC (lib/ollamactx.js), with a line saying why, for the app, the CLI and Settings.
 async function ollamaLimits({ force = false } = {}) {
+  if (pcLink.on()) return pcLink.limits(); // (what fits on the PC, it knows best)
   const r = await readOllamaLimits(settings.ollamaUrl, { force });
   for (const x of Object.values(r.models)) if (x.auto) x.why = windowWhy(x, r.device);
   return r;
@@ -2235,13 +2240,17 @@ function cleanEngineEntry(e) {
   };
 }
 const engineScanList = () => (settings.localEngineScan === false ? [] : undefined);
-const engineTargets = () => configuredLocalTargets({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList() });
+// On a phone: the PC's models (lib/pclink.js). Its key goes along with every request to the PC.
+const pcLink = createPcLink({ getSettings: () => settings, saveSettings: () => saveSettings(), changed: () => { engineCache = null; } });
+if (process.env.COMEDY_PHONE === '1') globalThis.fetch = pcLink.withKey(globalThis.fetch);
+const handlePcLink = createPcLinkRoutes({ pcLink, send, readBody });
+const engineTargets = () => (pcLink.on() ? pcLink.targets() : configuredLocalTargets({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList() }));
 function localEngines({ force = false, fast = false } = {}) {
   if (!force && engineCache && Date.now() - engineCache.at < 20000) return engineCache.promise;
-  const promise = detectLocalEngines({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList(), timeoutMs: Number(process.env.COMEDY_ENGINE_PROBE_MS) || (force ? 2000 : 600) })
+  const promise = (pcLink.on() ? pcLink.engines() : detectLocalEngines({ localEngines: settings.localEngines, ollamaUrl: settings.ollamaUrl, builtIns: engineScanList(), timeoutMs: Number(process.env.COMEDY_ENGINE_PROBE_MS) || (force ? 2000 : 600) }))
     // Each server named after the app that runs it (Strata, Jan…), not only its engine (lib/serverapps.js). A forced
     // scan (the dialog) waits for that; fast status polls and unforced scans reuse cached names without respawning PS.
-    .then((r) => (process.env.COMEDY_ENGINE_APPS === '0' ? r : nameEngines(r, { force: force && !fast })))
+    .then((r) => (process.env.COMEDY_ENGINE_APPS === '0' || pcLink.on() ? r : nameEngines(r, { force: force && !fast })))
     .catch((e) => ({ engines: [], models: [], errors: { scan: e.message } }));
   const entry = { at: Date.now(), promise, last: engineCache?.last || null };
   engineCache = entry;
@@ -2500,6 +2509,7 @@ async function handleApi(req, res, url) {
     createMemoryRoutes, createEverythingRoutes,
   } = await loadRoutes();
   handlePhoneRoutes ||= createPhoneRoutes({ phone: phoneBridge, getSettings: () => settings, saveSettings, sync: syncPhone, send, readBody });
+  if (process.env.COMEDY_PHONE === '1' && await handlePcLink(req, res, url) !== false) return;
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
   handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles, stopServer, forget: (at) => engineKeeper.forget(at), childOf: (at) => engineKeeper.childOf(at) }, probeEngine, PROVIDER_MAP, catalogStore, checkProviderKey, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
@@ -2631,7 +2641,7 @@ async function handleApi(req, res, url) {
         continue;
       }
       if (k === 'githubUseCli') { settings.githubUseCli = v !== false; clearGhCache(); continue; }
-      if (k === 'oauthTokens' || k === 'providerOAuth') continue; // a sign-in writes the tokens; the OAuth app goes through /api/provider-oauth/config
+      if (k === 'oauthTokens' || k === 'providerOAuth' || k === 'pcLink') continue; // a sign-in writes the tokens; the OAuth app goes through /api/provider-oauth/config
       if (k === 'localEngines') {
         if (!Array.isArray(v)) continue;
         const prev = settings.localEngines || [];
@@ -2679,7 +2689,7 @@ async function handleApi(req, res, url) {
       settings[k] = k === 'savedInfo' ? normalizeSaved(v) : k === 'personalization' ? normalizePersonalization(v) : k === 'webResults' ? normalizeWebResults(v) : v;
     }
     await saveSettings({ memoryBy: String(body.memoryBy || 'you') });
-    if ('phoneApprovals' in body || 'phonePort' in body) await syncPhone().catch(() => {}); // (a reset turns the phone page off too)
+    if ('phoneApprovals' in body || 'phoneModels' in body || 'phonePort' in body) await syncPhone().catch(() => {}); // (a reset turns the phone page off too)
     return send(res, 200, publicSettings());
   }
 

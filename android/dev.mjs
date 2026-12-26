@@ -1,0 +1,76 @@
+// Comedy Chat in a browser on this PC, for trying it and for the checks: this program plays the phone. It answers what
+// Android answers in the app (node/phone.js), with a folder of its own as the phone's files.
+//   node android/dev.mjs [folder] [port]
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { ROOT, appFiles, bundled, pageFiles } from './files.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
+
+// ---------------------------------------------------------------- what Android does in the app (Phone.java)
+export function createPhone({ home, root = ROOT }) {
+  fs.mkdirSync(path.join(home, 'tmp'), { recursive: true }); const real = (p) => { const f = path.join(home, p.replace(/^\/phone/, '')); if (path.relative(home, f).startsWith('..')) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; }; const back = (f) => `/phone${f.slice(home.length).replaceAll('\\', '/')}`;
+  const kind = (s) => (s.isDirectory() ? 'dir' : s.isSymbolicLink() ? 'link' : 'file'); const stats = (s) => ({ kind: kind(s), size: s.size, mtimeMs: s.mtimeMs, mode: s.isDirectory() ? 0o40700 : 0o100600 }); const b = (x) => Buffer.from(x, 'base64');
+  const part = (f, from, len) => { const fd = fs.openSync(f, 'r'); try { const size = fs.fstatSync(fd).size; const n = Math.max(0, Math.min(len < 0 ? size : len, size - from)); const buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, from); return buf.toString('base64'); } finally { fs.closeSync(fd); } };
+  const app = (p) => { const f = path.join(root, p); if (path.relative(root, f).startsWith('..')) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; };
+  const saves = new Map(); const secret = crypto.createHash('sha256').update(home).digest(); // (Android's key store)
+  const nets = new Map(); let last = 0; const head = (o) => { const x = Buffer.from(JSON.stringify(o)); const n = Buffer.alloc(4); n.writeUInt32BE(x.length); return Buffer.concat([n, x]); };
+  const does = {
+    device: () => ({ home: '/phone', tmp: '/phone/tmp', model: 'Pretend Phone', release: '16', arch: 'arm64', ram: 8e9, free: 4e9, cores: 8 }),
+    networks: () => [['lo-dev', '127.0.0.9']], asset: ({ path: p, from = 0, len = -1 }) => part(app(p), from, len), assetText: ({ path: p }) => fs.readFileSync(app(p), 'utf8'),
+    stat: ({ path: p }) => stats(fs.statSync(real(p))), lstat: ({ path: p }) => stats(fs.lstatSync(real(p))), readdir: ({ path: p }) => fs.readdirSync(real(p), { withFileTypes: true }).map((e) => [e.name, kind(e)]),
+    read: ({ path: p, from = 0, len = -1 }) => part(real(p), from, len), readText: ({ path: p }) => fs.readFileSync(real(p), 'utf8'),
+    write: ({ path: p, flag, text, data, pos }) => { const d = text ?? b(data || ''); if (flag === 'r+') { const fd = fs.openSync(real(p), 'r+'); try { fs.writeSync(fd, typeof d === 'string' ? Buffer.from(d) : d, 0, undefined, pos); } finally { fs.closeSync(fd); } } else fs.writeFileSync(real(p), d, { flag }); },
+    mkdir: ({ path: p, recursive }) => { const r = fs.mkdirSync(real(p), { recursive }); return r ? back(r) : null; }, rm: ({ path: p, recursive, force }) => { fs.rmSync(real(p), { recursive, force, maxRetries: 5 }); }, unlink: ({ path: p }) => { fs.unlinkSync(real(p)); }, rmdir: ({ path: p }) => { fs.rmdirSync(real(p)); },
+    rename: ({ path: p, to }) => { fs.renameSync(real(p), real(to)); }, copy: ({ path: p, to }) => { fs.copyFileSync(real(p), real(to)); }, realpath: ({ path: p }) => back(fs.realpathSync.native(real(p))), readlink: ({ path: p }) => fs.readlinkSync(real(p)), symlink: ({ path: p, to }) => { fs.symlinkSync(to, real(p)); }, chmod: () => {},
+    utimes: ({ path: p, mtimeMs }) => { fs.utimesSync(real(p), mtimeMs / 1000, mtimeMs / 1000); }, truncate: ({ path: p, size }) => { fs.truncateSync(real(p), size); }, statfs: () => ({ bsize: 4096, blocks: 1e7, bfree: 5e6, bavail: 5e6 }),
+    digest: ({ alg, data }) => crypto.createHash(alg).update(b(data)).digest('base64'), hmac: ({ alg, key, data }) => crypto.createHmac(alg, b(key)).update(b(data)).digest('base64'),
+    aesgcm: ({ open, key, iv, aad, data }) => { const d = b(data); const c = open ? crypto.createDecipheriv(`aes-${b(key).length * 8}-gcm`, b(key), b(iv)) : crypto.createCipheriv(`aes-${b(key).length * 8}-gcm`, b(key), b(iv)); if (aad) c.setAAD(b(aad)); if (open) { c.setAuthTag(d.subarray(-16)); return Buffer.concat([c.update(d.subarray(0, -16)), c.final()]).toString('base64'); } return Buffer.concat([c.update(d), c.final(), c.getAuthTag()]).toString('base64'); },
+    zip: ({ how, open, level, data }) => ({ zlib: [zlib.deflateSync, zlib.inflateSync], raw: [zlib.deflateRawSync, zlib.inflateRawSync], gzip: [zlib.gzipSync, zlib.gunzipSync] })[how][open ? 1 : 0](b(data), open ? {} : { level }).toString('base64'),
+    lock: ({ text }) => { const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', secret, iv); return Buffer.concat([iv, c.update(text, 'utf8'), c.final(), c.getAuthTag()]).toString('base64'); },
+    unlock: ({ data }) => { const d = b(data); const c = crypto.createDecipheriv('aes-256-gcm', secret, d.subarray(0, 12)); c.setAuthTag(d.subarray(-16)); return Buffer.concat([c.update(d.subarray(12, -16)), c.final()]).toString('utf8'); },
+    // (the save window: whatever is called "cancel…" is closed without a place)
+    savePick: ({ name }) => { saves.set(++last, { name }); return last; }, savePicked: ({ id }) => { const s = saves.get(id); if (/^cancel/.test(s.name)) return {}; s.file = path.join(home, 'saved', path.basename(s.name)); fs.mkdirSync(path.dirname(s.file), { recursive: true }); fs.writeFileSync(s.file, ''); return { name: s.name }; },
+    saveWrite: ({ id, data }) => { fs.appendFileSync(saves.get(id).file, b(data)); }, saveEnd: ({ id, failed }) => { if (failed) fs.rmSync(saves.get(id).file, { force: true }); saves.delete(id); }, give: () => {},
+    netOpen: (q) => { nets.set(++last, { q }); return last; }, netStop: ({ id }) => { nets.get(id)?.req?.destroy(); nets.delete(id); },
+  };
+  return {
+    call(what, d) { try { return { v: does[what](d) ?? null }; } catch (e) { return { code: e.code || 'EIO', message: e.message }; } },
+    net(id, res) { // the answer of a request, as it arrives
+      const it = nets.get(id); if (!it) { res.writeHead(404); res.end(); return; } const { url, method, headers, body, ip } = it.q; const u = new URL(url);
+      const bad = (e) => { nets.delete(id); if (res.headersSent) { res.destroy(); return; } res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(head({ error: e.code || 'ECONNRESET', message: e.message })); };
+      it.req = (u.protocol === 'https:' ? https : http).request(u, { method, headers: { 'user-agent': 'Comedy Chat', ...headers, 'accept-encoding': 'gzip', ...(body ? { 'content-length': b(body).length } : {}) }, ...(ip ? { lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4)) } : {}) }, (r) => {
+        const packed = r.headers['content-encoding'] === 'gzip'; const list = []; for (let i = 0; i < r.rawHeaders.length; i += 2) list.push([r.rawHeaders[i], r.rawHeaders[i + 1]]);
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' }); res.write(head({ status: r.statusCode, text: r.statusMessage, headers: list, unpacked: packed }));
+        const from = packed ? r.pipe(zlib.createGunzip({ flush: zlib.constants.Z_SYNC_FLUSH })) : r; from.on('error', bad); r.on('error', bad); from.on('end', () => nets.delete(id)); from.pipe(res);
+      });
+      it.req.on('error', bad); res.on('close', () => { if (!res.writableFinished) it.req.destroy(); }); if (body) it.req.write(b(body)); it.req.end();
+    },
+  };
+}
+
+export function serve({ home, port = 0, root = ROOT, env = {} }) {
+  const phone = createPhone({ home, root }); const files = appFiles(root);
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1'); const p = decodeURIComponent(url.pathname); const out = (type, body) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
+    if (p.startsWith('/__phone/') && req.method === 'POST') { let s = ''; for await (const c of req.setEncoding('utf8')) s += c; return out('application/json', JSON.stringify(phone.call(p.slice(9), JSON.parse(s)))); }
+    if (p.startsWith('/__net/')) return phone.net(Number(p.slice(7)), res);
+    const own = pageFiles(root)[p.slice(1) || 'index.html']; if (own) return out(TYPES[path.extname(p) || '.html'], own); if (p === '/__app/files.js') return out(TYPES['.js'], `window.__appFiles = ${JSON.stringify(files)}; window.__phoneEnv = ${JSON.stringify(env)};`);
+    if (p === '/__app/page-all.js') return out(TYPES['.js'], await bundled('page', root)); if (p === '/__app/server-all.js') return out(TYPES['.js'], await bundled('server', root));
+    const [base, rel] = p.startsWith('/__app/') ? [path.join(HERE, 'web'), p.slice(7)] : p.startsWith('/engine/') ? [root, p.slice(8)] : [path.join(root, 'public'), p.slice(1)]; const f = path.join(base, rel);
+    if (path.relative(base, f).startsWith('..') || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end(); } return out(TYPES[path.extname(f)] || 'application/octet-stream', fs.readFileSync(f));
+  });
+  return new Promise((r) => { server.listen(port, '127.0.0.1', () => r({ port: server.address().port, phone, close: () => { server.closeAllConnections(); return new Promise((ok) => { server.close(ok); }); } })); });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const home = path.resolve(process.argv[2] || path.join(os.tmpdir(), 'comedy-chat-phone')); fs.mkdirSync(home, { recursive: true });
+  const { port } = await serve({ home, port: Number(process.argv[3]) || 7795 }); console.log(`Comedy Chat, played on this PC: http://127.0.0.1:${port} (its files: ${home})`);
+}

@@ -57,6 +57,7 @@ Standardmäßig aus (Einstellungen → Berechtigungen → **Vom Handy aus Freige
 - **Wenn keine kommt:** Die Einstellungen zeigen für jedes Handy, ob Benachrichtigungen an sind, und die Seite auf dem Handy kann eine Testbenachrichtigung senden. Lass ntfy im Hintergrund laufen (manche Handys legen Apps schlafen) und tippe erneut auf **ntfy Verbinden**, wenn dieser PC eine neue Adresse bekommen hat.
 - **Auf iPhone und iPad** kann ntfy keine Benachrichtigungen direkt von einem PC empfangen, deshalb erscheinen Anfragen nur, solange die Seite offen ist.
 - **Nur im selben WLAN**, außer du nutzt eine App für private Netze wie Tailscale. Die Verbindung ist einfaches HTTP: Nutze sie zu Hause, nicht im öffentlichen WLAN.
+- **Comedy Chat auf Deinem Handy** ist ein eigener Schalter mit eigenen Codes: Damit kann die [Android-App](install.md#comedy-chat-the-android-app) die Modelle auf diesem PC nutzen und sonst nichts. Ein Handy, das für das eine gekoppelt ist, kann das andere nicht.
 
 <a id="desktop-app"></a>
 

@@ -17,7 +17,7 @@
 
 Como instalar e iniciar o Comedy Harness (app desktop, versão para navegador ou terminal), o que a instalação e o desinstalador fazem e como levar suas conversas para outro dispositivo.
 
-**Nesta página:** [Instalar](#install-it) · [Iniciar](#start-it) · [A instalação e o desinstalador](#the-setup-and-the-uninstaller) · [Gerar e usar os instaladores](#building-and-using-the-installers) · [Mudar para outro dispositivo](#moving-to-another-device) · [Onde as coisas ficam](#where-things-live)
+**Nesta página:** [Instalar](#install-it) · [Iniciar](#start-it) · [A instalação e o desinstalador](#the-setup-and-the-uninstaller) · [Gerar e usar os instaladores](#building-and-using-the-installers) · [Comedy Chat, o aplicativo de Android](#comedy-chat-the-android-app) · [Mudar para outro dispositivo](#moving-to-another-device) · [Onde as coisas ficam](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Cada sistema operacional tem um script de instalador independente e opcional em 
 - **macOS:** `npm run installer:mac` (rodado no macOS) gera `dist/comedy-harness-<version>-macos-x64.dmg` e `dist/comedy-harness-<version>-macos-arm64.dmg` com o `hdiutil`, contendo o `Comedy Harness.app` e um link para `/Applications`. Abra o `.dmg` e arraste o app para Aplicativos. O app e a imagem de disco mostram o ícone do app (`build/icon.icns`, criado pelo `npm run icon`); antes, o app do Mac tinha o ícone do Electron.
 - **Linux:** `npm run installer:linux` (rodado no Linux) gera um `.deb` para Debian/Ubuntu (`dpkg-deb`: instala em `/opt/comedy-harness/`, inicializador `/usr/bin/comedy-harness` com core dumps desligados via `ulimit`, entrada `.desktop`, ícone hicolor e um script `postinst` que define o `chrome-sandbox` como `root:4755`) e um `.tar.gz` por usuário com `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, ícones — sem precisar de root; no Ubuntu 24.04+ veja a observação sobre o `chrome-sandbox` que o `install.sh` mostra). No `.tar.gz`, um clique duplo em **Comedy Harness Setup** abre a janela de instalação, sem terminal. O `.deb` traz dados AppStream (`/usr/share/metainfo`), assim o instalador de programas em que ele abre mostra o app com o nome e o ícone. Não é gerado um AppImage porque ele precisa baixar o `appimagetool`.
 - **Atualizações:** as Releases do GitHub publicam tanto os arquivos `.zip` portáteis (que o atualizador automático integrado prefere) quanto os instaladores acima, junto com o `SHA256SUMS`.
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Comedy Chat, o aplicativo de Android
+
+O Comedy Chat é o Comedy Harness no celular, só para conversas (`android/`). É novo e ainda não dá para baixar: `android/README.md` diz como compilar e testar.
+
+- **O que ele tem:** o Modo Chat com pesquisa na web, imagens da web, arquivos e fotos que você anexa, Toque Pessoal, Memória, xadrez e os outros comandos para conversas, nos mesmos dez idiomas. O que precisa de um PC fica de fora: pastas, comandos, uso do computador, o navegador e os outros modos.
+- **Modelos:** os modelos na nuvem funcionam com uma chave de API. O Android bloqueia a chave no celular, e ela só é enviada para aquele provedor. Os modelos do seu PC funcionam pelo mesmo Wi-Fi, sem chave.
+- **Conectar seu PC:** no PC, ligue Configurações → Permissões → **Comedy Chat no Seu Celular** (desligado por padrão, `lib/phonemodels.js`). No celular, abra Configurações → **Seu PC**, toque em **Encontrar Meu PC** e digite o código de 6 dígitos, ou escaneie o código QR com a câmera. O celular passa a usar os modelos do PC e mais nada: nem arquivos, nem conversas, nem comandos, e não consegue baixar nem excluir um modelo.
+- **Durante o uso:** o PC precisa estar ligado, com o Comedy Harness aberto. A conexão é HTTP simples: use em casa, não em um Wi-Fi público. O Android pausa aplicativos em segundo plano, então deixe o Comedy Chat aberto até a resposta terminar.
+- **Seus dados ficam separados:** conversas, memória e configurações ficam só no celular, e remover o aplicativo exclui tudo. **Exportar Tudo** salva tudo antes em um arquivo. **Importar Tudo** abre esse arquivo em outro celular ou no Comedy Harness em um PC, e um arquivo do PC abre no celular.
 
 <a id="moving-to-another-device"></a>
 

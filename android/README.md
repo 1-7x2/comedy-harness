@@ -1,0 +1,49 @@
+# Comedy Chat for Android
+
+Comedy Harness on a phone, for chats only. It is not a second program: the app holds the same `server.js` and the same page (`public/`) as the desktop app, so an improvement there is one here, too.
+
+## How it works
+
+An Android app may show a web page, and that is what this one does. A PC runs `server.js` in Node and the page in a browser. A phone has no Node, so both run in the web view (Android's built-in Chrome):
+
+| Part | What it does |
+|---|---|
+| `web/page.js` | runs first on the page: marks it as a phone (`html.phone`) and sends what it asks the server to `engine.js`, in a hidden frame. There is no port. |
+| `web/engine.js` | runs `server.js` in that frame, in the same way for every request |
+| `web/node/*` | stand-ins for Node's modules: files, streams, checksums, packing, requests. They give what Node gives; `comedy-chat-parts.test.mjs` compares the two. |
+| `java/…/Phone.java` | the little that needs Android itself, all through one function, `call(what, details)`: files in the app's own folder, the network's addresses, opening a link |
+| `java/…/Net.java` | requests to the internet and to the PC (a web page may not ask any server it likes) |
+| `java/…/Lock.java` | locks API keys with a key that Android keeps and never hands out |
+| `java/…/Saves.java` | "Save as" for Export All and other files |
+| `public/phone.js`, `public/phone.css` | what differs on a phone: which commands, tools and settings there are, and what a text says instead of "this PC" |
+| `public/pcpane.js`, `lib/pclink.js` | Settings → Your PC: finds the PC on the same Wi-Fi and uses its models |
+| `lib/phone.js`, `lib/phonemodels.js` | the PC's side of that. It lets a paired phone talk to the models, and nothing else. |
+
+Pages and pictures an AI made run in frames of their own and see the object `ComedyPhone`, too. So `call` wants a key that only the first script of the page gets, once (`claim`).
+
+## Build it
+
+Needs a JDK (17 or newer) and three packages of Google's Android SDK: `platform-tools`, a `platforms;android-…` and a `build-tools;…`. No Gradle, and no packages from anywhere else.
+
+```bash
+node android/build.mjs      # dist/comedy-chat-<version>.apk, signed with a key made on this PC
+adb install -r dist/comedy-chat-<version>.apk
+```
+
+`ANDROID_HOME` says where the SDK is when it isn't in one of the usual places. A release needs its own key, in `COMEDY_ANDROID_KEYSTORE` and `COMEDY_ANDROID_KEYSTORE_PASSWORD`. Android takes an update only when it is signed with the same key as the version before, so a lost key means that everybody has to remove the app, with their chats, and install it anew. The key never goes into the repository.
+
+## Try it without a phone
+
+```bash
+node android/dev.mjs        # the phone's version in a browser on this PC; this program plays Android
+node --test scripts/checks/comedy-chat.test.mjs scripts/checks/comedy-chat-parts.test.mjs
+```
+
+## What to know before a change
+
+- **One file for each side.** `bundle.mjs` puts the page's modules into one file, and the server's into another. Android takes 20 to 30 ms for each file, and there are about 640: the start took 27 seconds, and takes less than 10 now.
+- **No other programs.** `child_process` answers as on a PC where the program isn't there. A feature that needs one is left out in `public/phone.js`.
+- **A new Node function in `server.js` or `lib/`** needs its stand-in here. When one is missing, the check above says so, because the server doesn't start.
+- **A new text that says "this PC"** needs a phone's version in `PHONE_WORDS` (`public/phone.js`), in all ten languages.
+- **Android pauses an app in the background.** An answer that is on its way then can stop.
+- **Plain HTTP goes to the own network only** (`pcAddress` in `lib/pclink.js`), and only after somebody said yes to that PC.

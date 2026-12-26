@@ -57,6 +57,7 @@ Off by default (Settings → Permissions → **Approve from Your Phone**); turni
 - **If none comes:** Settings shows for each phone whether notifications are on, and the phone’s page can send a test. Let ntfy run in the background (some phones put apps to sleep), and press **Connect ntfy** again when this PC got a new address.
 - **On iPhone and iPad** ntfy can’t get notifications straight from a PC, so requests show only while the page is open.
 - **Same Wi-Fi only**, unless you use a private network app such as Tailscale. The connection is plain HTTP: use it at home, not on public Wi-Fi.
+- **Comedy Chat on Your Phone** is a switch of its own, with codes of its own: it lets the [Android app](install.md#comedy-chat-the-android-app) use the models on this PC, and nothing else. A phone paired for one of the two can’t do the other.
 
 <a id="desktop-app"></a>
 

@@ -57,6 +57,7 @@ Mati secara bawaan (Pengaturan → Izin → **Setujui dari Ponselmu**); menyalak
 - **Jika tidak ada yang masuk:** Pengaturan menunjukkan untuk setiap ponsel apakah notifikasinya aktif, dan halaman di ponsel bisa mengirim uji coba. Biarkan ntfy berjalan di latar belakang (beberapa ponsel menidurkan aplikasi), dan tekan **Hubungkan ntfy** lagi jika PC ini mendapat alamat baru.
 - **Di iPhone dan iPad** ntfy tidak bisa menerima notifikasi langsung dari PC, jadi permintaan hanya terlihat selama halaman itu terbuka.
 - **Hanya di Wi-Fi yang sama**, kecuali kamu memakai aplikasi jaringan pribadi seperti Tailscale. Koneksinya HTTP biasa: pakai di rumah, bukan di Wi-Fi umum.
+- **Comedy Chat di Ponselmu** adalah tombol tersendiri dengan kodenya sendiri: dengan ini [aplikasi Android](install.md#comedy-chat-the-android-app) bisa memakai model di PC ini, dan tidak ada yang lain. Ponsel yang dipasangkan untuk salah satunya tidak bisa melakukan yang lain.
 
 <a id="desktop-app"></a>
 
