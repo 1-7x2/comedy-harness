@@ -83,6 +83,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 - **기본적으로 신중함**: [프로젝트의 Markdown 파일을 먼저 읽기](docs/ko/agents.md#rules-files), [전용 브랜치, 전체 테스트, 풀 리퀘스트 전 질문과 그 뒤의 CI 결과](docs/ko/git.md#the-ais-own-branch-tests-and-pull-requests), [기다리는 동안의 타이머](docs/ko/agents.md#waiting-with-a-timer), [모든 답변의 추론 추적](docs/ko/agents.md#the-reasoning-loop-and-its-trace). 어떤 모델이든 같습니다
 - **안전**: [권한 프리셋, 하드 제한, Sandbox](docs/ko/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [정직한 작업 규칙](docs/ko/agents.md#honest-work-no-cheating-on-tests-no-rewrites)(테스트 속이기 금지), [AI의 파일 변경 되돌리기](docs/ko/agents.md#undo-the-ais-file-changes)
 - **기다리는 동안**: 앱과 [터미널](docs/ko/cli.md#terminal-cli)에서 하는 [Block Cascade](docs/ko/features.md#what-it-does), 그리고 내 모델과 두는 [체스](docs/ko/features.md#what-it-does)와 전체 대국 검토
+- **휴대폰에서**: 채팅용 Android 앱 [Comedy Chat](docs/ko/install.md#comedy-chat-the-android-app), API 키나 내 PC의 모델로 사용(아직 다운로드 없음)
 - **어디서나**: 데스크톱 앱, 브라우저 버전, [터미널 CLI](docs/ko/cli.md#terminal-cli)에서, 10개 언어로, Windows, macOS, Linux에서 사용할 수 있습니다
 
 [전체 기능](docs/ko/features.md#what-it-does)을 보세요.

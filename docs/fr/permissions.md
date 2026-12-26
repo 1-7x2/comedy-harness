@@ -57,6 +57,7 @@ Désactivé par défaut (Paramètres → Autorisations → **Approuver Depuis Vo
 - **Si aucune n’arrive :** les Paramètres indiquent pour chaque téléphone si les notifications sont activées, et la page du téléphone peut en envoyer une de test. Laissez ntfy fonctionner en arrière-plan (certains téléphones mettent les applications en veille), et appuyez de nouveau sur **Connecter ntfy** si ce PC a changé d’adresse.
 - **Sur iPhone et iPad**, ntfy ne peut pas recevoir de notifications directement d’un PC : les demandes ne s’affichent que tant que la page est ouverte.
 - **Même Wi-Fi uniquement**, sauf avec une application de réseau privé comme Tailscale. La connexion est en simple HTTP : utilisez-la chez vous, pas sur un Wi-Fi public.
+- **Comedy Chat sur Votre Téléphone** est un interrupteur à part, avec ses propres codes : il laisse l’[application Android](install.md#comedy-chat-the-android-app) utiliser les modèles de ce PC, et rien d’autre. Un téléphone associé pour l’un des deux ne peut pas faire l’autre.
 
 <a id="desktop-app"></a>
 

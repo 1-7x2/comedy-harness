@@ -9,6 +9,9 @@ export const PHONE_COMMANDS = new Set(['/new', '/compact', '/handoff', '/tree', 
   '/export', '/md', '/import', '/trace', '/help', '/think', '/fast', '/model', '/style', '/palette', '/about-me', '/memory', '/skills', '/settings', '/offline',
   '/calc', '/roll', '/flip', '/chess', '/block-cascade', '/joke', '/j']);
 export const phoneCommands = (list) => (onPhone() ? list.filter((x) => PHONE_COMMANDS.has(x.c)) : list);
+// Saved prompts about a folder of code (/review, /fix, /commit … come with the app) have nothing to work on there.
+const NEEDS_FOLDER = /working folder|the code named below|this project|Read the project|relevant files/;
+export const phonePrompts = (list) => (onPhone() ? list.filter((x) => !NEEDS_FOLDER.test(x.prompt || '')) : list);
 
 // Chat Mode's tools that need a PC: its screen, its programs, a browser that draws pictures and videos, or files made on it.
 const NEEDS_PC = new Set(['web_interact', 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'read_tasks',
@@ -76,6 +79,11 @@ export function setUpPhone({ T, topLayer, newChat }) {
   const plus = document.createElement('button'); plus.className = 'icon-btn'; plus.id = 'new-chat-top'; plus.title = T('New Chat'); plus.setAttribute('aria-label', T('New Chat')); plus.innerHTML = '<svg class="ic"><use href="#i-plus"/></svg>'; plus.onclick = () => newChat(); $('#topbar').append(plus);
   for (const tag of document.querySelectorAll('.brand-name .tag:not(.offline), .boot-name .tag')) tag.textContent = 'CHAT';
   const side = $('#sidebar'); document.addEventListener('pointerdown', (e) => { if (side.classList.contains('open') && !side.contains(e.target) && !e.target.closest('#open-sidebar, #modal-backdrop, .menu')) { side.classList.remove('open'); e.preventDefault(); } }, true);
+  // On the start screen the message box stands in the middle of what is left, so mostly between two of the screen's pixels,
+  // and what is in it a pixel too high. It moves onto the nearest one. (.composer: what is in it sits on whole pixels.)
+  const wrap = $('#composer-wrap'); const box = wrap.querySelector('.composer'); let was = 0;
+  const onPixels = () => { const y = (box.getBoundingClientRect().top - was) * devicePixelRatio; const next = (Math.round(y) - y) / devicePixelRatio; if (Math.abs(next - was) > 0.005) { was = next; wrap.style.top = `${next}px`; } };
+  const watch = new ResizeObserver(onPixels); for (const el of [$('#main'), $('#content'), $('#messages'), wrap]) if (el) watch.observe(el);
   // -> true: something was open and is closed now; false: the app goes to the background (MainActivity.java).
   window.__comedyBack = () => {
     const menu = [...document.querySelectorAll('.menu')].some((m) => m.getClientRects().length); const find = $('#find-bar');

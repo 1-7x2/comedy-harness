@@ -17,7 +17,7 @@
 
 Comedy Harness를 설치하고 시작하는 방법(데스크톱 앱, 브라우저 버전, 터미널), 설치 프로그램과 제거 프로그램이 하는 일, 다른 기기로 채팅을 옮기는 방법을 설명합니다.
 
-**이 페이지의 내용:** [설치하기](#install-it) · [시작하기](#start-it) · [설치 프로그램과 제거 프로그램](#the-setup-and-the-uninstaller) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
+**이 페이지의 내용:** [설치하기](#install-it) · [시작하기](#start-it) · [설치 프로그램과 제거 프로그램](#the-setup-and-the-uninstaller) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [Android 앱 Comedy Chat](#comedy-chat-the-android-app) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Windows 설치 프로그램, 디스크 이미지에서 연 macOS 앱, Linux 압�
 - **macOS:** `npm run installer:mac`(macOS에서 실행)은 `hdiutil`로 `dist/comedy-harness-<version>-macos-x64.dmg`와 `dist/comedy-harness-<version>-macos-arm64.dmg`를 빌드하며, 여기에는 `Comedy Harness.app`과 `/Applications` 링크가 들어 있습니다. `.dmg`를 열고 앱을 응용 프로그램(Applications) 폴더로 끌어다 놓으세요. 앱과 디스크 이미지에는 앱 아이콘이 표시됩니다(`build/icon.icns`, `npm run icon`으로 만듦). 이전에는 Mac 앱에 Electron 아이콘이 있었습니다.
 - **Linux:** `npm run installer:linux`(Linux에서 실행)는 Debian/Ubuntu용 `.deb`(`dpkg-deb`: `/opt/comedy-harness/`에 설치, `ulimit`로 코어 덤프를 끈 `/usr/bin/comedy-harness` 런처, `.desktop` 항목, hicolor 아이콘, `chrome-sandbox`를 `root:4755`로 설정하는 `postinst` 스크립트)와 `install.sh` / `uninstall.sh`가 든 사용자별 `.tar.gz`(`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, 아이콘 — root 권한 불필요; Ubuntu 24.04 이상에서는 `install.sh`가 출력하는 `chrome-sandbox` 안내를 보세요)를 빌드합니다. `.tar.gz`에서는 **Comedy Harness Setup**을 두 번 클릭하면 터미널 없이 설치 창이 열립니다. `.deb`에는 AppStream 데이터(`/usr/share/metainfo`)가 들어 있어, 열리는 소프트웨어 설치 프로그램에 앱의 이름과 아이콘이 표시됩니다. AppImage는 `appimagetool`을 다운로드해야 하므로 빌드하지 않습니다.
 - **업데이트:** GitHub Releases에는 포터블 `.zip` 압축 파일(내장 자동 업데이트 기능이 우선 사용)과 위의 설치 프로그램이 `SHA256SUMS`와 함께 올라갑니다.
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Android 앱 Comedy Chat
+
+Comedy Chat은 휴대폰에서 쓰는 채팅 전용 Comedy Harness입니다(`android/`). 새 앱이라 아직 다운로드할 수 없습니다. 빌드하고 써 보는 방법은 `android/README.md`에 있습니다.
+
+- **들어 있는 것:** 웹 검색, 웹의 그림, 첨부한 파일과 사진, 개인 맞춤, 메모리, 체스와 그 밖의 채팅 명령이 있는 채팅 모드. 언어는 같은 열 가지입니다. PC가 필요한 것(폴더, 명령, 컴퓨터 사용, 브라우저, 다른 모드)은 빠져 있습니다.
+- **모델:** 클라우드 모델은 API 키로 작동합니다. Android가 키를 휴대폰 안에서 잠그며, 키는 해당 제공업체에만 보내집니다. PC의 모델은 같은 Wi-Fi에서 키 없이 작동합니다.
+- **PC 연결하기:** PC에서 설정 → 권한 → **휴대폰의 Comedy Chat**을 켭니다(기본은 꺼짐, `lib/phonemodels.js`). 휴대폰에서 설정 → **내 PC**를 열고 **내 PC 찾기**를 누른 뒤 6자리 코드를 입력하거나 카메라로 QR 코드를 스캔합니다. 그러면 휴대폰은 PC의 모델만 쓸 수 있습니다. 파일, 채팅, 명령은 쓸 수 없고 모델을 다운로드하거나 삭제할 수도 없습니다.
+- **쓰는 동안:** PC가 켜져 있고 Comedy Harness가 열려 있어야 합니다. 연결은 암호화되지 않은 HTTP이니 공용 Wi-Fi가 아니라 집에서 사용하세요. Android는 백그라운드의 앱을 멈추므로 답변이 끝날 때까지 Comedy Chat을 열어 두세요.
+- **데이터는 따로:** 채팅, 메모리, 설정은 휴대폰에만 있고, 앱을 제거하면 삭제됩니다. 먼저 **모두 내보내기**로 파일 하나에 저장하세요. **모두 가져오기**로 그 파일을 다른 휴대폰이나 PC의 Comedy Harness에서 열 수 있고, PC의 파일을 휴대폰에서 열 수도 있습니다.
 
 <a id="moving-to-another-device"></a>
 

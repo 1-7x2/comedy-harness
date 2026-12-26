@@ -1723,7 +1723,7 @@ function emptyState() {
         ${state.settings.jokes ? ` · ${esc(pick(TAGLINES, `${seed}t`))}` : ''}
       </div>
     </div>
-    ${noModels ? `<p class="err">${esc(T('No models available yet'))} ${esc(T(state.models.ollamaOk ? 'Ollama is running but has no models. Open **Local Models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.' : 'Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.', CLOUD_COUNT - 5)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
+    ${noModels ? `<p class="err">${esc(T('No models available yet'))}<br>${esc(T(state.models.ollamaOk ? 'Ollama is running but has no models. Open **Local Models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.' : 'Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.', CLOUD_COUNT - 5)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
   </div>`;
 }
 // The reasoning trace (public/react.js): the turn an answer ends, from the message before it that you sent.

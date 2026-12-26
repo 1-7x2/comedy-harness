@@ -83,6 +83,7 @@ O trabalho em equipe está sempre ativo: os ajudantes trabalham ao mesmo tempo, 
 - **Cuidadosa por padrão**: [os arquivos Markdown do projeto lidos primeiro](docs/pt/agents.md#rules-files), [seu próprio branch, todos os testes, uma pergunta antes de um pull request e o resultado da CI depois](docs/pt/git.md#the-ais-own-branch-tests-and-pull-requests), [um temporizador enquanto espera](docs/pt/agents.md#waiting-with-a-timer) e [um rastro de raciocínio em cada resposta](docs/pt/agents.md#the-reasoning-loop-and-its-trace), com qualquer modelo
 - **Segurança**: [presets de permissão, limites rígidos e o Sandbox](docs/pt/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [regras de trabalho honesto](docs/pt/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (sem trapacear nos testes) e [desfazer as alterações de arquivos da IA](docs/pt/agents.md#undo-the-ais-file-changes)
 - **Enquanto você espera**: [Block Cascade](docs/pt/features.md#what-it-does) no app e no [terminal](docs/pt/cli.md#terminal-cli), e [xadrez](docs/pt/features.md#what-it-does) contra o seu modelo com uma revisão completa da partida
+- **No seu celular**: [Comedy Chat](docs/pt/install.md#comedy-chat-the-android-app), o aplicativo de Android para conversas, com uma chave de API ou os modelos do seu próprio PC (ainda sem download)
 - **Em todo lugar**: o app desktop, a versão para navegador e a [CLI de terminal](docs/pt/cli.md#terminal-cli), em 10 idiomas, no Windows, macOS e Linux
 
 Veja [todos os recursos](docs/pt/features.md#what-it-does).

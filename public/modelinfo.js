@@ -197,6 +197,7 @@ export function createModelInfo({
     const down = h > roomUp && roomDown > roomUp;
     menu.classList.toggle('down', down);
     menu.style.maxHeight = `${Math.max(140, down ? roomDown : roomUp)}px`;
+    if (onPhone()) { menu.style.top = down ? `${Math.round(r.bottom + 6)}px` : 'auto'; menu.style.bottom = down ? 'auto' : `${Math.round(innerHeight - r.top + 8)}px`; } // (phone.css: as wide as the screen, so placed on the screen)
   }
   function filterModelMenu(q) {
     const menu = $('#model-menu');

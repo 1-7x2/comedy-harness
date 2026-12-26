@@ -57,6 +57,7 @@ Desactivado de forma predeterminada (Configuración → Permisos → **Aprobar D
 - **Si no llega ninguna:** Configuración muestra para cada teléfono si las notificaciones están activadas, y la página del teléfono puede enviar una de prueba. Deja que ntfy funcione en segundo plano (algunos teléfonos duermen las apps) y pulsa **Conectar ntfy** otra vez si este PC tiene una dirección nueva.
 - **En iPhone y iPad**, ntfy no puede recibir notificaciones directamente de un PC, así que las peticiones solo se ven mientras la página está abierta.
 - **Solo en la misma Wi-Fi**, salvo que uses una app de red privada como Tailscale. La conexión es HTTP sin cifrar: úsala en casa, no en una Wi-Fi pública.
+- **Comedy Chat en Tu Teléfono** es un interruptor aparte, con sus propios códigos: deja que la [aplicación de Android](install.md#comedy-chat-the-android-app) use los modelos de este PC, y nada más. Un teléfono emparejado para una de las dos cosas no puede hacer la otra.
 
 <a id="desktop-app"></a>
 

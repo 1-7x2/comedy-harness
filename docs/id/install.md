@@ -17,7 +17,7 @@
 
 Cara memasang dan memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), apa yang dilakukan penyiapan dan pencopot pemasangan, dan cara memindahkan obrolanmu ke perangkat lain.
 
-**Di halaman ini:** [Memasangnya](#install-it) · [Memulai](#start-it) · [Penyiapan dan pencopot pemasangan](#the-setup-and-the-uninstaller) · [Membangun dan memakai installer](#building-and-using-the-installers) · [Pindah ke perangkat lain](#moving-to-another-device) · [Letak semua data](#where-things-live)
+**Di halaman ini:** [Memasangnya](#install-it) · [Memulai](#start-it) · [Penyiapan dan pencopot pemasangan](#the-setup-and-the-uninstaller) · [Membangun dan memakai installer](#building-and-using-the-installers) · [Comedy Chat, aplikasi Android](#comedy-chat-the-android-app) · [Pindah ke perangkat lain](#moving-to-another-device) · [Letak semua data](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Setiap OS punya skrip installer mandiri opsional di `scripts/installer/` yang ha
 - **macOS:** `npm run installer:mac` (dijalankan di macOS) membangun `dist/comedy-harness-<version>-macos-x64.dmg` dan `dist/comedy-harness-<version>-macos-arm64.dmg` dengan `hdiutil`, berisi `Comedy Harness.app` dan tautan `/Applications`. Buka `.dmg` lalu seret aplikasinya ke Applications. Aplikasi dan image disk-nya menampilkan ikon aplikasi (`build/icon.icns`, dibuat oleh `npm run icon`); sebelumnya aplikasi Mac memakai ikon Electron.
 - **Linux:** `npm run installer:linux` (dijalankan di Linux) membangun `.deb` untuk Debian/Ubuntu (`dpkg-deb`: memasang ke `/opt/comedy-harness/`, peluncur `/usr/bin/comedy-harness` dengan core dump dimatikan lewat `ulimit`, entri `.desktop`, ikon hicolor, dan skrip `postinst` yang mengatur `chrome-sandbox` ke `root:4755`) serta `.tar.gz` per pengguna dengan `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, ikon — tanpa perlu root; di Ubuntu 24.04+ lihat catatan `chrome-sandbox` yang dicetak oleh `install.sh`). Di `.tar.gz`, klik dua kali **Comedy Harness Setup** untuk membuka jendela penyiapan, tanpa terminal. `.deb` membawa data AppStream (`/usr/share/metainfo`), jadi penginstal perangkat lunak tempat ia dibuka menampilkan aplikasi dengan nama dan ikonnya. AppImage tidak dibangun karena butuh `appimagetool` yang harus diunduh.
 - **Pembaruan:** GitHub Releases menerbitkan arsip `.zip` portabel (yang diutamakan oleh pembaru otomatis bawaan) sekaligus installer di atas, beserta `SHA256SUMS`.
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Comedy Chat, aplikasi Android
+
+Comedy Chat adalah Comedy Harness di ponsel, khusus untuk mengobrol (`android/`). Aplikasi ini baru dan belum bisa diunduh: `android/README.md` menjelaskan cara membuat dan mencobanya.
+
+- **Isinya:** Mode Obrolan dengan pencarian web, gambar dari web, file dan foto yang kamu lampirkan, Personalisasi, Memori, catur, dan perintah lain untuk obrolan, dalam sepuluh bahasa yang sama. Yang butuh PC tidak ada: folder, perintah, computer use, browser, dan mode lainnya.
+- **Model:** model cloud bekerja dengan kunci API. Android mengunci kunci itu di ponsel, dan kunci hanya dikirim ke penyedia itu. Model di PC kamu bekerja lewat Wi-Fi yang sama, tanpa kunci.
+- **Menghubungkan PC kamu:** di PC, aktifkan Pengaturan → Izin → **Comedy Chat di Ponselmu** (nonaktif secara bawaan, `lib/phonemodels.js`). Di ponsel, buka Pengaturan → **PC Kamu**, ketuk **Cari PC Saya**, lalu masukkan kode 6 angka, atau pindai kode QR dengan kamera. Setelah itu ponsel bisa memakai model di PC dan tidak ada yang lain: tanpa file, tanpa obrolan, tanpa perintah, dan ponsel tidak bisa mengunduh atau menghapus model.
+- **Saat memakainya:** PC harus menyala dan Comedy Harness terbuka. Koneksinya HTTP biasa: pakai di rumah, jangan di Wi-Fi umum. Android menjeda aplikasi di latar belakang, jadi biarkan Comedy Chat terbuka sampai jawabannya selesai.
+- **Datamu terpisah:** obrolan, memori, dan pengaturan hanya ada di ponsel, dan menghapus aplikasinya ikut menghapus semuanya. **Ekspor Semua** menyimpannya dulu dalam satu file. **Impor Semua** membuka file itu di ponsel lain atau di Comedy Harness di PC, dan file dari PC bisa dibuka di ponsel.
 
 <a id="moving-to-another-device"></a>
 

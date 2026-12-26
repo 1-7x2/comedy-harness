@@ -17,7 +17,7 @@
 
 如何安装并启动 Comedy Harness（桌面应用、浏览器版或终端），安装程序和卸载程序会做什么，以及如何把聊天迁移到另一台设备。
 
-**本页内容：** [安装](#install-it) · [启动](#start-it) · [安装程序和卸载程序](#the-setup-and-the-uninstaller) · [构建和使用安装程序](#building-and-using-the-installers) · [迁移到另一台设备](#moving-to-another-device) · [文件存放位置](#where-things-live)
+**本页内容：** [安装](#install-it) · [启动](#start-it) · [安装程序和卸载程序](#the-setup-and-the-uninstaller) · [构建和使用安装程序](#building-and-using-the-installers) · [Android 应用 Comedy Chat](#comedy-chat-the-android-app) · [迁移到另一台设备](#moving-to-another-device) · [文件存放位置](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Windows 安装程序、从磁盘映像打开的 macOS 应用，以及 Linux 压�
 - **macOS：** `npm run installer:mac`（在 macOS 上运行）使用 `hdiutil` 构建 `dist/comedy-harness-<version>-macos-x64.dmg` 和 `dist/comedy-harness-<version>-macos-arm64.dmg`，其中包含 `Comedy Harness.app` 和一个指向 `/Applications` 的链接。打开 `.dmg`，把应用拖进“应用程序”文件夹即可。应用和磁盘映像都显示应用的图标（`build/icon.icns`，由 `npm run icon` 生成）；以前 Mac 应用用的是 Electron 自己的图标。
 - **Linux：** `npm run installer:linux`（在 Linux 上运行）会构建一个 Debian/Ubuntu 的 `.deb`（`dpkg-deb`：安装到 `/opt/comedy-harness/`，`/usr/bin/comedy-harness` 启动器通过 `ulimit` 禁用核心转储，包含 `.desktop` 条目、hicolor 图标，以及一个把 `chrome-sandbox` 设为 `root:4755` 的 `postinst` 脚本），以及一个按用户安装的 `.tar.gz`，附带 `install.sh` / `uninstall.sh`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、图标——无需 root；在 Ubuntu 24.04+ 上请查看 `install.sh` 打印的 `chrome-sandbox` 说明）。在 `.tar.gz` 里双击 **Comedy Harness Setup** 即可打开安装窗口，无需终端。`.deb` 带有 AppStream 数据（`/usr/share/metainfo`），所以打开它的软件安装器会显示应用的名称和图标。不构建 AppImage，因为它需要下载 `appimagetool`。
 - **更新：** GitHub Releases 会同时发布便携的 `.zip` 压缩包（内置的自动更新程序优先使用它们）和上面这些安装程序，并附带 `SHA256SUMS`。
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Android 应用 Comedy Chat
+
+Comedy Chat 是手机上的 Comedy Harness，只用于聊天（`android/`）。它是新应用，目前还不能下载：`android/README.md` 说明了如何构建和试用。
+
+- **包含什么：** 聊天模式，带网页搜索、网络图片、你附加的文件和照片、个性化、记忆、国际象棋以及其他聊天命令，支持同样的十种语言。需要电脑的功能不包含在内：文件夹、命令、电脑操控、浏览器和其他模式。
+- **模型：** 云端模型使用 API 密钥。Android 会把密钥锁在手机上，密钥只发送给对应的提供商。你电脑上的模型通过同一个 Wi-Fi 使用，无需密钥。
+- **连接你的电脑：** 在电脑上开启 设置 → 权限 → **手机上的 Comedy Chat**（默认关闭，`lib/phonemodels.js`）。在手机上打开 设置 → **你的电脑**，点按 **查找我的电脑** 并输入 6 位代码，或用相机扫描二维码。之后手机只能使用电脑上的模型：没有文件，没有聊天，没有命令，也不能下载或删除模型。
+- **使用时：** 电脑必须开机，并打开 Comedy Harness。连接使用普通 HTTP：请在家里使用，不要在公共 Wi-Fi 上使用。Android 会暂停后台应用，所以在回答完成之前请保持 Comedy Chat 打开。
+- **数据是分开的：** 聊天、记忆和设置只保存在手机上，移除应用会把它们删除。请先用 **全部导出** 把它们保存到一个文件中。**全部导入** 可以在另一部手机上或电脑上的 Comedy Harness 中打开该文件，电脑上的文件也可以在手机上打开。
 
 <a id="moving-to-another-device"></a>
 

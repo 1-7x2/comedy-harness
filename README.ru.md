@@ -83,6 +83,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 - **Осторожность по умолчанию**: [сначала читаются файлы Markdown проекта](docs/ru/agents.md#rules-files), [своя ветка, весь набор тестов, вопрос перед пул-реквестом и результат CI после него](docs/ru/git.md#the-ais-own-branch-tests-and-pull-requests), [таймер на время ожидания](docs/ru/agents.md#waiting-with-a-timer) и [ход рассуждений у каждого ответа](docs/ru/agents.md#the-reasoning-loop-and-its-trace), с любой моделью
 - **Безопасность**: [пресеты разрешений, жёсткие ограничения и Sandbox](docs/ru/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [правила честной работы](docs/ru/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (никакого жульничества с тестами) и [отмена изменений файлов, сделанных ИИ](docs/ru/agents.md#undo-the-ais-file-changes)
 - **Пока вы ждёте**: [Block Cascade](docs/ru/features.md#what-it-does) в приложении и в [терминале](docs/ru/cli.md#terminal-cli) и [шахматы](docs/ru/features.md#what-it-does) против вашей модели с полным разбором партии
+- **На телефоне**: [Comedy Chat](docs/ru/install.md#comedy-chat-the-android-app), приложение для Android, только для чатов, с API-ключом или моделями на вашем ПК (скачать пока нельзя)
 - **Везде**: настольное приложение, браузерная версия и [терминальный CLI](docs/ru/cli.md#terminal-cli), на 10 языках, в Windows, macOS и Linux
 
 Смотрите [все возможности](docs/ru/features.md#what-it-does).

@@ -15,7 +15,7 @@ html.phone .side-head:has(#add-project-btn), html.phone [data-pc-only], html.pho
 html.phone #main > #topbar { padding-left: 8px; padding-right: 8px; gap: 0; height: round(40px, var(--dp2, 2px)); }
 html.phone #topbar :is(.spacer, .token-meter) { display: none; }
 html.phone #topbar .icon-btn { --b: 40px; --i: 20px; }
-html.phone #chat-title { flex: 1; margin: 0 8px; }
+html.phone #chat-title { flex: 1; max-width: none; margin: 0 8px; }
 
 /* ---- the message box. 16px is what a phone's own text boxes have. */
 html.phone #composer-wrap { padding: 4px 8px 8px; }
@@ -43,7 +43,17 @@ html.phone .tabs button, html.phone .seg button { height: calc(round(38px - var(
 
 /* ---- under a message */
 html.phone .msg .meta { flex-wrap: wrap; row-gap: 0; }
+html.phone .msg.assistant .meta { margin-left: -6px; } html.phone .msg.assistant .meta > span:first-child { padding-left: 6px; } /* (in the second row a button begins where the text does) */
 html.phone .msg .meta button { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+
+/* ---- the short notes: under the bar at the top. At the bottom they would lie on the Send button. */
+html.phone #toasts { top: 64px; bottom: auto; left: 8px; right: 8px; align-items: center; pointer-events: none; }
+html.phone .toast { pointer-events: auto; max-width: 100%; }
+
+/* ---- sizes that style.css counts in a PC's screen pixels. A phone's are much smaller. */
+html.phone .toast-acts { top: round(calc(7.2px - .35em), var(--dp, 1px)); }
+html.phone .made-ic i { font-size: 9.2px; }
+html.phone .mdf-ui { --dp: var(--dp2, 2px); }
 
 /* ---- windows: one with pages, a list or a text takes the whole screen, a question stays a card */
 html.phone #modal-backdrop { padding: 0; }
@@ -63,7 +73,11 @@ html.phone #modal #pc-code { font-size: 22px; letter-spacing: 4px; text-indent: 
 
 /* ---- Spaces on whole pixels. style.css has them in steps of 0.8px, which are whole at 125%. A phone's scale is 2.625, 2.75, 3…:
    there every box below such a space would begin inside a pixel, and what is in it sits a row too high or too low. */
+html.phone #app { height: round(down, 100vh, var(--dp, 1px)); }
+html.phone #sidebar { bottom: auto; height: round(down, 100vh, var(--dp, 1px)); }
+html.phone .sidebar-foot { margin-top: round(4px, var(--dp, 1px)); padding-top: round(6.4px, var(--dp, 1px)); }
 html.phone #sidebar { padding-top: round(14.4px, var(--dp, 1px)); padding-bottom: round(9.6px, var(--dp, 1px)); row-gap: round(4px, var(--dp, 1px)); }
+html.phone .brand-name .tag { padding-top: var(--dp2, 2px); }
 html.phone .brand { padding-top: round(2.4px, var(--dp, 1px)); padding-bottom: round(9.6px, var(--dp, 1px)); }
 html.phone #new-chat { margin-bottom: round(6.4px, var(--dp, 1px)); }
 html.phone .search-wrap { margin-top: round(6.4px, var(--dp, 1px)); }

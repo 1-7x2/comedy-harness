@@ -75,7 +75,8 @@ export function bundle({ starts, sources, link }) {
     for (const n of m.ast.body) {
       if (n.type === 'ImportDeclaration' || n.type === 'ExportAllDeclaration' || (n.type === 'ExportNamedDeclaration' && !n.declaration)) blank(n.start, n.end);
       else if (n.type === 'ExportNamedDeclaration') cut(n.start, n.declaration.start);
-      else if (n.type === 'ExportDefaultDeclaration') cut(n.start, n.declaration.start, n.declaration.id && /Declaration$/.test(n.declaration.type) ? '' : 'const __default = ');
+      else if (n.type === 'ExportDefaultDeclaration') cut(n.start, n.declaration.start, n.declaration.id && /Declaration$/.test(n.declaration.type) ? '' : 'const __default = '); else continue;
+      if (n.type === 'ExportDefaultDeclaration' && !(n.declaration.id && /Declaration$/.test(n.declaration.type)) && m.text[n.end - 1] !== ';') cut(n.end, n.end, ';'); // (a function without a name is a value now)
     }
     const live = new Set(); const still = new Map(); const spaces = [];
     for (const [local, i] of m.ins) { if (i.name === '*') { spaces.push(`const ${local} = ${at(i.from)};`); continue; } const o = origin(i.from, i.name); if (o.name !== '*' && (ring.get(o.at) === ring.get(m.at) || ring.get(i.from) === ring.get(m.at) || mods.get(o.at).changes.has(o.local))) live.add(local); else still.set(i.from, [...(still.get(i.from) || []), i.name === local ? local : `${word(i.name)}: ${local}`]); }

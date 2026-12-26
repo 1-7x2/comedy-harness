@@ -17,7 +17,7 @@
 
 How to install and start Comedy Harness (desktop app, browser version or terminal), what the setup and the uninstaller do, and how to move your chats to another device.
 
-**On this page:** [Install it](#install-it) · [Start it](#start-it) · [The setup and the uninstaller](#the-setup-and-the-uninstaller) · [Building and using the installers](#building-and-using-the-installers) · [Moving to another device](#moving-to-another-device) · [Where things live](#where-things-live)
+**On this page:** [Install it](#install-it) · [Start it](#start-it) · [The setup and the uninstaller](#the-setup-and-the-uninstaller) · [Building and using the installers](#building-and-using-the-installers) · [Comedy Chat, the Android app](#comedy-chat-the-android-app) · [Moving to another device](#moving-to-another-device) · [Where things live](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -79,6 +79,18 @@ Each OS has an optional standalone installer script under `scripts/installer/` t
 - **macOS:** `npm run installer:mac` (run on macOS) builds `dist/comedy-harness-<version>-macos-x64.dmg` and `dist/comedy-harness-<version>-macos-arm64.dmg` with `hdiutil`, containing `Comedy Harness.app` and an `/Applications` link. Open the `.dmg` and drag the app into Applications. The app and the disk image show the app's icon (`build/icon.icns`, made by `npm run icon`); before, the Mac app had Electron's own.
 - **Linux:** `npm run installer:linux` (run on Linux) builds a Debian/Ubuntu `.deb` (`dpkg-deb`: installs to `/opt/comedy-harness/`, `/usr/bin/comedy-harness` launcher with core dumps disabled via `ulimit`, `.desktop` entry, hicolor icon, and a `postinst` script setting `chrome-sandbox` to `root:4755`) and a per-user `.tar.gz` with `install.sh` / `uninstall.sh` (`~/.local/opt/comedy-harness`, `~/.local/bin`, `~/.local/share/applications`, icons — no root needed; on Ubuntu 24.04+ see the `chrome-sandbox` note printed by `install.sh`). In the `.tar.gz`, double-click **Comedy Harness Setup** for the setup window, no terminal needed. The `.deb` carries AppStream data (`/usr/share/metainfo`), so the software installer it opens in shows the app with its name and icon. AppImage is not built because it needs a downloaded `appimagetool`.
 - **Updates:** GitHub Releases publish both the portable `.zip` archives (which the built-in self-updater prefers) and the installers above, along with `SHA256SUMS`.
+
+<a id="comedy-chat-the-android-app"></a>
+
+## Comedy Chat, the Android app
+
+Comedy Chat is Comedy Harness on a phone, for chats only (`android/`). It is new and has no download yet: `android/README.md` says how it is built and tried.
+
+- **What it has:** Chat Mode with web search, pictures from the web, files and photos you attach, Personalization, Memory, chess and the other commands for chats, in the same ten languages. What needs a PC is left out: folders, commands, computer use, the browser and the other modes.
+- **Models:** cloud models work with an API key. Android locks the key on the phone, and it is sent only to that provider. The models on your PC work over the same Wi-Fi, without a key.
+- **Connect your PC:** on the PC, turn on Settings → Permissions → **Comedy Chat on Your Phone** (off by default, `lib/phonemodels.js`). On the phone, open Settings → **Your PC**, tap **Find My PC** and enter the 6-digit code, or scan the QR code with the camera. The phone can then use the models on the PC and nothing else: no files, no chats, no commands, and it can’t download or delete a model.
+- **While you use it:** the PC has to be on, with Comedy Harness open. The connection is plain HTTP: use it at home, not on public Wi-Fi. Android pauses apps in the background, so keep Comedy Chat open until an answer is done.
+- **Your data stays apart:** chats, memory and settings are only on the phone, and removing the app deletes them. **Export All** saves them into one file first. **Import All** opens that file on another phone or in Comedy Harness on a PC, and a file from the PC opens on the phone.
 
 <a id="moving-to-another-device"></a>
 

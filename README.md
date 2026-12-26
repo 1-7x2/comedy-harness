@@ -83,6 +83,7 @@ Teamwork is always on: helpers work at the same time, you can write your own hel
 - **Careful by default**: [the project's Markdown files read first](docs/en/agents.md#rules-files), [its own branch, the full test suite, a question before a pull request and the CI result after it](docs/en/git.md#the-ais-own-branch-tests-and-pull-requests), [a timer while it waits](docs/en/agents.md#waiting-with-a-timer), and [a reasoning trace for every answer](docs/en/agents.md#the-reasoning-loop-and-its-trace), with any model
 - **Safety**: [permission presets, hard limits and the Sandbox](docs/en/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [honest work rules](docs/en/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (no cheating on tests) and [undo for the AI's file changes](docs/en/agents.md#undo-the-ais-file-changes)
 - **While you wait**: [Block Cascade](docs/en/features.md#what-it-does) in the app and the [terminal](docs/en/cli.md#terminal-cli), and [chess](docs/en/features.md#what-it-does) against your model with a full game review
+- **On your phone**: [Comedy Chat](docs/en/install.md#comedy-chat-the-android-app), the Android app for chats, with an API key or the models on your own PC (no download yet)
 - **Everywhere**: the desktop app, the browser version and the [terminal CLI](docs/en/cli.md#terminal-cli), in 10 languages, on Windows, macOS and Linux
 
 See [all features](docs/en/features.md#what-it-does).
