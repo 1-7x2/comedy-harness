@@ -11,6 +11,7 @@ import { hearPcm, hearPair, keptSound } from '/hearing/page.js';
 import { intentText, writtenIn } from '/plugins/intents.js';
 import { chatPictures, findPicture, pictureListText } from '/lookback.js';
 import * as CG from '/chess/game.js';
+import { exactOf, extraNote, extraOn } from '/extraresponse.js';
 
 export function createStudioTools({
   activeModel, api, appendMessageEl, chatSounds, chessLive, chessOfferedLast, dropMessageEl, effectivePerm, esc,
@@ -219,7 +220,11 @@ export function createStudioTools({
       if (res.meta?.studio) noteFile(s, res.meta.studio);
       // A roll or a flip a small model asked for ("again"): the harness says the result itself, exactly, and the
       // model's turn ends there (small models misread them: "Heads" under a card showing Tails).
-      if (['roll_dice', 'flip_coin'].includes(tc.name) && res.ok !== false && res.meta?.studio && weakFor(s, physicalModelFor(s))) { run.sayAfter = studioReply(res.meta.studio, sayLangs.get(s.id)); return { ...res, studio: res.meta.studio, stop: true }; }
+      if (['roll_dice', 'flip_coin'].includes(tc.name) && res.ok !== false && res.meta?.studio && weakFor(s, physicalModelFor(s))) {
+        const said = studioReply(res.meta.studio, sayLangs.get(s.id));
+        if (extraOn(state.settings)) { run.extra = { text: said, exact: exactOf(res.meta.studio, said) }; run.skipTools = new Set([...(run.skipTools || []), tc.name]); return { ...res, studio: res.meta.studio }; } // (the model says it, and it is checked)
+        run.sayAfter = said; return { ...res, studio: res.meta.studio, stop: true };
+      }
       return { ...res, studio: res.meta?.studio };
     } catch (e) { return { ok: false, output: `Error: ${e.message}` }; }
   }
@@ -251,6 +256,16 @@ export function createStudioTools({
     s.messages.push(m);
     if (state.current?.id === s.id) appendMessageEl(s, m);
     return m;
+  }
+  // What the harness has to say about the user's message: it says it itself and the turn ends there, or, with Extra Response
+  // Mode on, the model says it (public/extraresponse.js). ask: a question back. exact: what has to be in the reply (exactOf).
+  // only: there is nothing else to do, so the model gets no tools (small ones would do the work a second time).
+  function harnessSay(s, run, text, { exact = [], ask = false, only = ask, ...extra } = {}) {
+    const m = extraOn(state.settings) && lastUserMsg(s);
+    if (!m) { studioSay(s, text, extra); run.final = true; return; }
+    const said = extra.own ? text : localize(text, sayLangs.get(s.id));
+    m.harnessSaid = extraNote(said, { ask }); run.extra = { text: said, exact, only, quick: extra.quick };
+    run.skipTools = new Set([...(run.skipTools || []), 'roll_dice', 'flip_coin']);
   }
   // The language the harness writes its own replies in (studioSay: dice, notes, "which die?"): the one the user wrote
   // in when the app has a dictionary for it ("lempar dadu" → Indonesian, "サイコロを振って" → Japanese), English for an
@@ -292,6 +307,7 @@ export function createStudioTools({
   // and under the reply that offered a chess game (once per chat), a /chess button.
   function afterHarnessTurn(s, run) {
     if (run.sayAfter) studioSay(s, run.sayAfter, { own: true });
+    if (run.extra?.quick) { const reply = s.messages.at(-1); if (reply?.role === 'assistant' && reply.content) reply.quick = run.extra.quick; } // (the buttons under a question back)
     if (run.chessOffer && !chessLive(s)) {
       const reply = s.messages.at(-1);
       if (reply?.role === 'assistant' && reply.content) { reply.chessOffer = true; reply.quick = [...(reply.quick || []), '/chess']; }
@@ -299,7 +315,7 @@ export function createStudioTools({
   }
 
   return {
-    afterHarnessTurn, againStudio, allChatImages, chatImages, harnessWanted, listenToSound, lookBackCard, noteFile,
+    afterHarnessTurn, againStudio, allChatImages, chatImages, harnessSay, harnessWanted, listenToSound, lookBackCard, noteFile,
     picturesOf, runStudioTool, sayLangFor, sayLangs, studioSay, studioStep, studioTool, viewCache, viewChatImage,
     viewedPicture,
   };

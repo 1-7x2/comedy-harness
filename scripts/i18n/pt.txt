@@ -439,7 +439,7 @@
 454	Criar uma planilha do Excel: /sheet o que ela registra
 455	Nota do Obsidian: /note tema, /note add "texto" to Nota, /note link A and B, /note search palavra
 456	Escolher seu cofre do Obsidian (Configurações → Obsidian)
-457	Contar uma piada (sem gastar tokens)
+457	Contar uma piada (sem gastar tokens, exceto no Modo Resposta Extra)
 458	Mostrar comandos
 459	Criar uma nota do Obsidian
 460	No meu cofre do Obsidian: {0}
@@ -6133,3 +6133,16 @@
 6263	Tem certeza de que quer desligar isto?
 6264	Tem certeza de que quer marcar isto?
 6265	Tem certeza de que quer desmarcar isto?
+6266	Modo Resposta Extra
+6267	Um modelo de verdade responde a todas as perguntas, também às que o Comedy Harness responde sozinho, como dados, contas e /joke. Demora um pouco mais.
+6268	Traiçoeiro
+6269	{0} é traiçoeiro: não é o melhor lance, mas é difícil de responder.
+6270	Guia
+6271	Como usar o Comedy Harness, com uma imagem para cada função básica. Abre no seu navegador.
+6272	É a sua primeira vez? O guia mostra o básico, com uma imagem para cada coisa. Ele abre no seu navegador.
+6273	Abrir o Guia
+6274	Modo Resposta Extra com modelos na nuvem
+6275	Dados, contas e as outras respostas rápidas também passam a vir desse modelo. Com um modelo neste PC, tudo continua funcionando.
+6276	Páginas do guia
+6277	O guia da barra lateral fica na internet. O Guia de Configuração, nas Configurações, funciona offline.
+6278	Dados, contas, xadrez e Block Cascade

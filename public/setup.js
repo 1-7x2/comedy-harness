@@ -5,10 +5,11 @@
 //   ?in=uninstall   the uninstaller: what goes, what you keep, removing, done
 // Text is English here and translated on screen by public/i18n.js like the rest of the app.
 import { screenPixels, centerInk } from '/center.js';
-import { setLanguage, t, tl, tr, dec, byteUnit, LANGS } from '/i18n.js';
+import { lang, setLanguage, t, tl, tr, dec, byteUnit, LANGS } from '/i18n.js';
 import { GUIDES } from '/setupguides.js';
 import { USE_GUIDES } from '/useguides.js';
 import '/suretoggle.js'; // asks before a checkbox changes
+import { guideUrl } from '/guidelink.js';
 
 screenPixels();
 centerInk('.btn, .tabs button, .os button, .copy, .tag, .brand-tag, .v-b, .try');
@@ -345,6 +346,8 @@ function renderDone(el) {
   el.innerHTML = `<div class="done-mark">${ic('check')}</div><h1>Comedy Harness is ready</h1>
     ${asking ? `<div class="note-box">Some downloads are still running. Closing the setup now stops them. <button class="btn small" id="keep-waiting">Keep Waiting</button> <button class="btn small" id="close-anyway">Close Anyway</button></div>` : ''}
     <p class="lead">${running && where !== 'app' ? 'A few downloads are still running. Wait for them to finish before you close the setup.' : running ? 'A few downloads are still running. If you open Comedy Harness now, it finishes them by itself.' : where === 'setup' ? 'Open it from the Start menu, the desktop or your apps any time.' : 'You can open these guides again from Settings → General → Setup Guide.'}</p>
+    <p class="lead">New to it? The guide shows the basics, with a picture for each. It opens in your browser.</p>
+    <p><a class="btn" id="web-guide" target="_blank" rel="noopener" href="${guideUrl(lang())}">Open the Guide</a></p>
     ${failed.length ? `<h2>Didn’t work</h2><div class="prog">${failed.map((s) => rowHtml(s, S.job)).join('')}</div>` : ''}`;
   bar(flow() === 'setup' ? [{ id: 'close', label: 'Close', on: () => finishSetup(false) }, { id: 'open', label: 'Open Comedy Harness', kind: 'primary', on: () => finishSetup(true) }]
     : flow() === 'standalone' ? [{ id: 'close', label: 'Close', kind: 'primary', on: () => finishSetup(false) }]

@@ -79,6 +79,7 @@ svg.ic { width: calc(round(15.2px - var(--dp), var(--dp2)) + var(--dp)); height:
 #bar { display: flex; align-items: center; gap: var(--gap-10); padding: var(--gap-14) 44px; border-top: 1px solid var(--line); background: var(--bg); }
 #bar .spacer { flex: 1; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: calc(round(34.4px - var(--dp), var(--dp2)) + var(--dp)); padding: 0 16px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel); font-weight: 600; }
+a.btn { color: var(--text); text-decoration: none; }
 .btn:hover { background: #333; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.primary:hover { background: #d81f4a; }

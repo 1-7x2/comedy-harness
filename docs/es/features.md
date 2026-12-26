@@ -73,6 +73,8 @@ Todo lo que hace Comedy Harness, de un vistazo, y cómo funcionan los chats, los
 
 Forma parte del prompt de sistema de cada modelo (`public/personalization.js`), con un breve recordatorio junto a tu mensaje más reciente, así que un chat largo no lo desgasta y compactar no quita nada. En la terminal, `comedy personalization` y `/about-me` hacen lo mismo.
 
+Con **Modo Respuesta Extra**, el interruptor justo debajo de **Usar en los Chats**, un modelo real responde a todo, también a lo que Comedy Harness responde normalmente por sí mismo: dados, monedas, cálculos, los colores y el texto de una imagen, `/joke`. Comedy Harness sigue lanzando los dados y haciendo las cuentas; el modelo escribe la respuesta alrededor del resultado, y una sin el resultado exacto se vuelve a escribir. Tarda un poco más y gasta tokens. En la terminal: `comedy personalization extra on`.
+
 <a id="memory"></a>
 
 ## Memoria

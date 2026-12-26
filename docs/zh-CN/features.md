@@ -73,6 +73,8 @@ Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidia
 
 它是每个模型系统提示词（`public/personalization.js`）的一部分，并在你最新的消息旁附上简短提醒，所以聊天再长也不会淡忘，压缩也不会丢掉任何内容。在终端中，`comedy personalization` 和 `/about-me` 也能做同样的事。
 
+打开 **在聊天中使用** 正下方的开关 **额外回复模式** 后，所有内容都由真正的模型回答，包括平时由 Comedy Harness 自己回答的：掷骰子、抛硬币、计算、图片的颜色和文字、`/joke`。掷骰子和计算仍由 Comedy Harness 完成；模型围绕结果写出回答，如果回答里没有准确的结果，就会重写。这样会稍慢一些，并会消耗 token。在终端中：`comedy personalization extra on`。
+
 <a id="memory"></a>
 
 ## 记忆

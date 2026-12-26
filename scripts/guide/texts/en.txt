@@ -1,0 +1,88 @@
+# The guide's words (docs/guide, on the web: https://1-7x2.github.io/comedy-harness/). One text per line: key<tab>text.
+# [[Yes]] is a name of the app: build.mjs puts what stands on the button in that language. ((ctrl+k)) are keys, drawn as key caps.
+# `/note` stays as it is typed. Every language file has the same keys. After a change: node scripts/guide/build.mjs, and when
+# the app itself changed: node scripts/guide/shots.mjs (the pictures). How to write: scripts/i18n/text-rules.md.
+title	Comedy Harness guide
+lead	The basics, one at a time, with a picture for each. Every picture shows the real app.
+download	Download
+docs	All the documentation
+contents	In this guide
+language	Language
+window.h	The window at a glance
+window.p	This is what you see when you start.
+window.1	[[New Chat]] starts an empty chat.
+window.2	Your chats and projects. Click one to open it.
+window.3	The message box. What you want from the AI goes in here.
+window.4	The buttons around it: the folder, the mode, the model, and what the AI may do.
+window.5	Opens the side pane with tasks, files and a browser.
+window.alt	The window of Comedy Harness with five numbered places
+send.h	Send a message
+send.p	Type what you want and press ((enter)), or click the round arrow. ((shift+enter)) starts a new line. While the AI works, the arrow turns into a square: click it to stop.
+send.alt	The message box with a question in it
+model.h	Pick a model
+model.p	Click the model’s name in the message box and pick another one from the list. Models on this PC also work without the internet.
+model.p2	No model yet? The chip beside [[Settings]] opens [[Local Ollama Models]], where you can download one. Keys for cloud models go into [[Settings]] → [[Models & Keys]].
+model.alt	The open list of models
+menu.h	A small arrow opens a menu
+menu.p	A button with a small arrow has more to pick from. Click it, then click what you want. A click beside the menu closes it, and nothing changes.
+menu.p2	This one is the mode: [[Agent]] does the work, [[Plan Mode]] shows you a plan first, and [[Chat Mode]] only talks.
+menu.alt	The open menu with the modes
+toggle.h	Toggles
+toggle.p	A toggle turns something on or off. Pink, with the dot on the right, is on. Gray, with the dot on the left, is off.
+toggle.p2	Click it and Comedy Harness asks if you are sure. [[Yes]] changes it, [[No]] leaves it as it was.
+toggle.alt	Two toggles: the first one is on, the second one is off
+toggle.alt2	The question before a toggle changes, with No and Yes
+checkbox.h	Checkboxes
+checkbox.p	A checkbox with a check mark means yes, an empty one means no. You can click the box or the words beside it. It asks if you are sure, too.
+checkbox.p2	In a list, like the chats you select, it doesn’t ask: there a check mark only picks something out.
+checkbox.alt	Three checkboxes in the settings
+right.h	Right-click for more
+right.p	Right-click a chat, and you see everything you can do with it: rename it, pin it, export it, delete it.
+right.p2	Try it on projects, messages, pictures, links and models as well. On a Mac, click with two fingers.
+right.alt	The menu after a right-click on a chat
+hover.h	Point at something to learn more
+hover.p	Leave the mouse on a button for a moment, and a small note says what it does.
+hover.p2	Some buttons only show up when you point there: [[Copy]], [[Quote]] and [[Edit]] under your message, or the pin on a chat.
+hover.alt	A small note under the button the mouse is on
+hover.alt2	The buttons that show up under a message
+allow.h	You decide what the AI may do
+allow.p	The button with the shield says what runs without asking. With [[Auto-Read]] the AI may read and look things up, and asks before it changes a file or runs a command.
+allow.p2	When it asks, a card shows what it wants to do. Nothing happens until you click.
+allow.alt	The open menu with the permissions
+allow.alt2	A card that asks before a command runs
+files.h	Add files and pictures
+files.p	Click the plus in the message box, drag files into the window, or paste a picture with ((ctrl+v)).
+files.alt	The open menu of the plus button
+slash.h	Commands and mentions
+slash.p	Type `/` in the message box, and a list of commands opens. Try `/chess` for a game or `/note` for a note.
+slash.p2	Type `@` to mention a file, a note or another chat.
+slash.alt	The list of commands above the message box
+folder.h	Work in a folder
+folder.p	Click the folder button above the message box and pick a project, or [[Choose Folder…]]. The AI then works with the files in it.
+folder.p2	[[No Project]] is for everything else: questions, ideas, a quick picture.
+folder.alt	The open menu with the folders
+find.h	Find a chat again
+find.p	Type a word into [[Search Chats]], or press ((ctrl+k)) first. A chat you need often can be pinned: it then stays at the top, under [[Pinned Chats]].
+find.alt	The search box with a word in it and the chat it found
+panel.h	The side pane
+panel.p	The button at the top right opens it. Its tabs show the steps the AI is working on, what it made, the files it changed, and a browser you both use.
+panel.alt	The side pane beside a chat
+settings.h	Make it yours
+settings.p	[[Settings]] has the language, your keys and the shortcuts. In [[Personalization]] you choose how the AI sounds and what it calls you.
+settings.alt	The settings with the language at the top
+end.h	That’s all you need to start
+end.p	Something isn’t clear, or doesn’t work? Tell us on GitHub.
+end.issue	Open an issue
+demo.chat1	Plan a weekend trip
+demo.chat2	A name for my cat
+demo.chat3	Fix the login page
+demo.chat4	Recipe for tomato soup
+demo.ask	What can I cook with tomatoes and rice?
+demo.answer	A tomato risotto. You need an onion, some stock and about half an hour.
+demo.typed	Write a short thank-you note to my neighbor
+demo.word	soup
+demo.file	shopping-list.md
+demo.list	Tomatoes | Rice | One onion
+demo.step1	Find recipes for tomato soup
+demo.step2	Compare how long they take
+demo.step3	Write down the best one

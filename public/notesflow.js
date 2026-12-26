@@ -13,7 +13,7 @@ export const INSTALL_YES = /^(yes|yeah|yep|ya|iya|sure|ok|okay|go ahead|go|do it
 
 export function createNotesFlow({
   api, getState, getSayLangs, effectivePerm, waitFor, scheduleUpdate, putSettings, studioStep,
-  dropMessageEl, stripToneTags, userWords, studioSay, hasCap, toast, uid, appendMessageEl,
+  dropMessageEl, stripToneTags, userWords, harnessSay, hasCap, toast, uid, appendMessageEl,
   complete, attachmentText,
 }) {
   // ------------------------------------------------------------------ Obsidian notes (see notes.js and lib/obsidian.js)
@@ -117,11 +117,11 @@ export function createNotesFlow({
     // In another language the question's own words would count as a "topic" ("Kannst du Notizen in Obsidian machen?"),
     // so it is also read in English, and a "what can you do?" in the same message always makes it a question.
     if (!pend && asksAbout(text) && (noteTopic(text, {}).length < 3 || noteTopic(said, {}).length < 3 || /\bwhat can you do\b/i.test(said))) return;
-    const say = (reply, extra) => { studioSay(s, reply, extra); run.final = true; };
+    const say = (reply, extra) => harnessSay(s, run, reply, { only: true, ...extra });
     const result = (ev) => say(ev.ok ? noteReply(ev.studio, tIn(sayLangs.get(s.id))) : studioReply(ev.studio, sayLangs.get(s.id)), { own: true }); // (in the chat's language)
     const words = [pend?.words, lastUser.slash ?? text].filter(Boolean).join('\n'); // what the user wrote themselves: its language is the note's
     const inTheirs = () => { const l = docLanguage(words, sayLangs.get(s.id) || uiLang()); return l === 'en' ? '' : `\n\nWrite it in ${langName(l)}.`; };
-    const ask = (reply, pending, extra) => { s.pendingStudio = { ...pending, words }; say(reply, extra); };
+    const ask = (reply, pending, extra) => { s.pendingStudio = { ...pending, words }; say(reply, { ask: true, ...extra }); };
     const tools = hasCap(model, 'tools') && model.provider !== 'ollama'; // cloud models with tools write notes themselves
     let st = await vaultStatus(s.workspace, !!pend);
     let intent = null; let request = text;

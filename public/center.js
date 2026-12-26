@@ -132,6 +132,12 @@ function opticalCentre(el) {
   put(l, r);
   return { el, widen: (by) => { l += by / 2; r += by / 2; put(l, r); }, along: shape ? (by) => put(...moved(l, r, by)) : null };
 }
+// How wide a control is laid out. Not its rectangle on the screen: a dialog opens with a short zoom, and what was rounded up while it was
+// 2% smaller ended on a part of a pixel, with its letters beside the middle.
+function widthOf(el) {
+  const seen = el.getBoundingClientRect().width; if (!seen) return 0; // not shown
+  const cs = getComputedStyle(el); return (cs.boxSizing === 'border-box' && parseFloat(cs.width)) || seen;
+}
 export function centerInk(controls) {
   let queue = new Set(), frame = 0, rest = 0;
   // The shape around a number is painted on whole screen pixels, its digits are not. Where a shape starts between two pixels (a tab behind
@@ -154,7 +160,7 @@ export function centerInk(controls) {
       for (const r of roots) { if (!r.isConnected) continue; const own = r.closest(controls); if (own) els.add(own); for (const e of r.querySelectorAll(controls)) els.add(e); numbersIn(r, controls, els); }
       const moved = []; // written first, then measured together: one layout for all of them
       for (const e of els) { try { const m = opticalCentre(e); if (m) moved.push(m); } catch { /* never break the page over a pixel */ } }
-      const dpr = window.devicePixelRatio || 1; const widths = moved.map((m) => m.el.getBoundingClientRect().width * dpr);
+      const dpr = window.devicePixelRatio || 1; const widths = moved.map((m) => widthOf(m.el) * dpr);
       moved.forEach((m, i) => {
         const w = widths[i]; if (!w) { delete m.el.dataset.ok; return; } // not shown yet: again when it is
         const by = Math.ceil(w - 0.02) - w; if (by > 0.02) m.widen(by / dpr);

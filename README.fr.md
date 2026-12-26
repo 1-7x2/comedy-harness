@@ -54,6 +54,8 @@ La configuration propose aussi Ollama, Obsidian, Git et GitHub CLI, met CodeGrap
 
 La CLI du terminal est fournie avec : tapez `comedy` dans un terminal. Plus de détails dans [Installer et démarrer](docs/fr/install.md).
 
+C’est votre première fois ? Le [guide](https://1-7x2.github.io/comedy-harness/docs/guide/fr/) montre les bases, avec une image pour chacune.
+
 ### Modèles
 
 Des modèles locaux via [Ollama](https://ollama.com) (ainsi que LM Studio, llama.cpp ou vLLM sur ce PC), ou 36 fournisseurs cloud comme DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral et xAI. Les clés restent sur ce PC (sous Windows, scellées avec votre compte Windows). En savoir plus sur les [modèles et fournisseurs](docs/fr/models.md).
@@ -88,6 +90,7 @@ Voir [toutes les fonctionnalités](docs/fr/features.md#what-it-does).
 
 | Page | Contenu |
 | --- | --- |
+| [Guide en images](https://1-7x2.github.io/comedy-harness/docs/guide/fr/) | Les bases, une par une : messages, modèles, interrupteurs, menus, clic droit, autorisations |
 | [Installer et démarrer](docs/fr/install.md) | L’installer, la démarrer, la configuration et le désinstalleur, passer à un autre appareil |
 | [Fonctionnalités](docs/fr/features.md) | Tout en un coup d’œil, les discussions, les documents, les notes Obsidian, les raccourcis |
 | [Agents et modes](docs/fr/agents.md) | Les modes, les agents assistants, les automatisations, les outils et guides à la demande, les règles de travail honnête |

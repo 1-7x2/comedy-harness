@@ -56,11 +56,21 @@ test('Miss is a chance the other side gave that was not taken; the mate it misse
   const late = reviewMove(quiet, slow, {}); assert.ok(late.c !== 'blunder' || late.d >= 20);
   assert.equal(classify({ drop: 25, best: false, miss: true }), 'miss');
 });
-test('the classes in their order: Brilliant above Great above Best, Miss below Mistake', () => {
-  assert.deepEqual(CLASSES, ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']);
+test('the classes in their order: Brilliant above Great above Tricky above Best, Miss below Mistake', () => {
+  assert.deepEqual(CLASSES, ['brilliant', 'great', 'tricky', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']);
   for (const c of CLASSES) { assert.ok(CLASS_NAMES[c]); assert.match(read('public/chessview.js'), new RegExp(`\\b${c}: (?:icon16|qMark)\\(`), `${c} has a mark`); assert.match(read('public/style.css'), new RegExp(`\\.cr-${c} \\{ --cr:`)); assert.match(read('public/style.css'), new RegExp(`\\.cr-t-${c} \\{ color:`)); }
   assert.equal(classCounts([{ c: 'brilliant', a: 100 }, { c: 'miss', a: 40 }], 'b').miss, 1);
   const e = startEval(''); assert.ok(Math.abs(e.cp) < 80);
+});
+test('Tricky is a move that is not the best, but gives something up or threatens something the other side has to answer right', () => {
+  const at = (fen, san) => { const pos = parseFen(fen); const legal = legalMoves(pos); return reviewMove(pos, legal.find((m) => toSan(pos, m, legal) === san), { legal }); };
+  const two = gamePositions('', 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5'.split(' ')).steps; const ng5 = reviewStep(two, 6, []); assert.equal(ng5.c, 'tricky', 'the knight and the bishop look at f7, and only 4...d5 is good'); assert.ok(ng5.d >= 2 && ng5.d < 10 && ng5.b && ng5.r === 'd5', JSON.stringify(ng5));
+  assert.equal(at('r5k1/1p3ppp/4b3/2bp2P1/P2N3P/1Pn1r3/2PR2Q1/6KR b - - 3 31', 'Re1+').c, 'tricky', 'a check with one good answer'); assert.equal(at('6k1/r1p2qp1/1bp5/3p1b1p/5P2/P1P1B3/1P2R1P1/R6K b - - 4 28', 'Rxa3').c, 'tricky', 'it gives up a rook and is nearly as good as the best move');
+  // Never the best move, a bad one, or a threat that is easy to answer (3.Qh5 wants mate on f7, and many moves stop it).
+  const flags = { drop: 5, best: false, tricky: true }; assert.equal(classify(flags), 'tricky'); assert.equal(classify({ ...flags, best: true }), 'best'); assert.equal(classify({ ...flags, drop: 12 }), 'mistake'); assert.equal(classify({ ...flags, drop: 1 }), 'excellent'); assert.equal(classify({ ...flags, book: true }), 'book'); assert.equal(classify({ ...flags, great: true }), 'great');
+  const easy = gamePositions('', 'e4 e5 Bc4 Nc6 Qh5'.split(' ')).steps; assert.notEqual(reviewStep(easy, 4, []).c, 'tricky');
+  const quiet = review('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3'); assert.ok(!quiet.some((p) => p.c === 'tricky'));
+  assert.match(read('public/chessview.js'), /g\.review\.tricky && g\.review\.done/, 'a review from before it is done again');
 });
 test('a review saved before this one is done again, and the Hint uses the same search', () => {
   const view = read('public/chessview.js'); assert.match(view, /g\.review\?\.v === 2/); assert.match(view, /g\.review = \{ v: 2/); assert.match(view, /analyse\(replay\(g\.fen0, g\.sans\)\.pos/);

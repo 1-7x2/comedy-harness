@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/fr.txt. Change it there. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide de Comedy Harness</title>
+<meta name="description" content="Les bases, une par une, avec une image pour chacune. Toutes les images montrent la vraie application.">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="Langue: Français">Français<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr" aria-current="page">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">Télécharger</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>Dans ce guide</b><nav><a href="#window">La fenêtre en un coup d’œil</a><a href="#send">Envoyer un message</a><a href="#model">Choisir un modèle</a><a href="#menu">Une petite flèche ouvre un menu</a><a href="#toggle">Les interrupteurs</a><a href="#checkbox">Les cases à cocher</a><a href="#right">Un clic droit pour en voir plus</a><a href="#hover">Pointez quelque chose pour en savoir plus</a><a href="#allow">Vous décidez de ce que l’IA peut faire</a><a href="#files">Ajouter des fichiers et des images</a><a href="#slash">Commandes et mentions</a><a href="#folder">Travailler dans un dossier</a><a href="#find">Retrouver une discussion</a><a href="#panel">Le volet latéral</a><a href="#settings">À votre façon</a></nav></aside>
+<main>
+<h1>Guide de Comedy Harness</h1>
+<p class="lead">Les bases, une par une, avec une image pour chacune. Toutes les images montrent la vraie application.</p>
+<section id="window">
+<h2>La fenêtre en un coup d’œil</h2>
+<p>Voici ce que vous voyez au départ.</p>
+<figure><img src="window.webp" width="1280" height="800" alt="La fenêtre de Comedy Harness avec cinq endroits numérotés"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">Nouvelle Discussion</b> commence une discussion vide.</span></li>
+<li><span class="n">2</span><span>Vos discussions et vos projets. Cliquez sur l’un d’eux pour l’ouvrir.</span></li>
+<li><span class="n">3</span><span>La zone de message. Vous y écrivez ce que vous attendez de l’IA.</span></li>
+<li><span class="n">4</span><span>Les boutons autour : le dossier, le mode, le modèle et ce que l’IA a le droit de faire.</span></li>
+<li><span class="n">5</span><span>Ouvre le volet latéral avec les tâches, les fichiers et un navigateur.</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>Envoyer un message</h2>
+<p>Écrivez ce que vous voulez et appuyez sur <span data-keys="enter"><kbd>Entrée</kbd></span>, ou cliquez sur la flèche ronde. <span data-keys="shift+enter"><kbd>Maj</kbd> <kbd>Entrée</kbd></span> commence une nouvelle ligne. Pendant que l’IA travaille, la flèche devient un carré : cliquez dessus pour l’arrêter.</p>
+<figure><img src="send.webp" width="828" height="158" alt="La zone de message avec une demande" loading="lazy"></figure>
+</section>
+<section id="model" class="side">
+<div>
+<h2>Choisir un modèle</h2>
+<p>Cliquez sur le nom du modèle dans la zone de message et choisissez-en un autre dans la liste. Les modèles sur ce PC fonctionnent aussi sans Internet.</p>
+<p>Pas encore de modèle ? La puce à côté de <b class="ui">Paramètres</b> ouvre <b class="ui">Modèles Ollama Locaux</b>, où vous pouvez en télécharger un. Les clés des modèles cloud vont dans <b class="ui">Paramètres</b> → <b class="ui">Modèles et Clés</b>.</p>
+</div>
+<figure><img src="model.webp" width="468" height="487" alt="La liste des modèles ouverte" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>Une petite flèche ouvre un menu</h2>
+<p>Un bouton avec une petite flèche propose plusieurs choix. Cliquez dessus, puis sur ce que vous voulez. Un clic à côté du menu le ferme, et rien ne change.</p>
+<p>Ici, c’est le mode : <b class="ui">Agent</b> fait le travail, <b class="ui">Mode Plan</b> vous montre d’abord un plan, et <b class="ui">Mode Discussion</b> ne fait que discuter.</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="Le menu des modes ouvert" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>Les interrupteurs</h2>
+<p>Un interrupteur active ou désactive quelque chose. Rose, avec le point à droite : c’est activé. Gris, avec le point à gauche : c’est désactivé.</p>
+<p>Cliquez dessus, et Comedy Harness demande confirmation. <b class="ui">Oui</b> le change, <b class="ui">Non</b> le laisse comme il était.</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="Deux interrupteurs : le premier est activé, le second est désactivé" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="La question avant qu’un interrupteur change, avec Non et Oui" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>Les cases à cocher</h2>
+<p>Une case cochée veut dire oui, une case vide veut dire non. Vous pouvez cliquer sur la case ou sur les mots à côté. Là aussi, une confirmation est demandée.</p>
+<p>Dans une liste, comme celle des discussions que vous sélectionnez, rien n’est demandé : cocher sert seulement à choisir.</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="Trois cases à cocher dans les paramètres" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>Un clic droit pour en voir plus</h2>
+<p>Faites un clic droit sur une discussion, et vous voyez tout ce que vous pouvez en faire : la renommer, l’épingler, l’exporter, la supprimer.</p>
+<p>Essayez aussi sur les projets, les messages, les images, les liens et les modèles. Sur un Mac, cliquez avec deux doigts.</p>
+</div>
+<figure><img src="right.webp" width="403" height="476" alt="Le menu après un clic droit sur une discussion" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>Pointez quelque chose pour en savoir plus</h2>
+<p>Laissez la souris un instant sur un bouton, et une petite note dit ce qu’il fait.</p>
+<p>Certains boutons n’apparaissent que lorsque vous pointez là : <b class="ui">Copier</b>, <b class="ui">Citation</b> et <b class="ui">Modifier</b> sous votre message, ou l’épingle d’une discussion.</p>
+<figure><img src="hover.webp" width="534" height="135" alt="Une petite note sous le bouton pointé par la souris" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="405" height="95" alt="Les boutons qui apparaissent sous un message" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>Vous décidez de ce que l’IA peut faire</h2>
+<p>Le bouton au bouclier dit ce qui se fait sans demander. Avec <b class="ui">Lecture Auto</b>, l’IA peut lire et faire des recherches, et elle demande avant de modifier un fichier ou d’exécuter une commande.</p>
+<p>Quand elle demande, une carte montre ce qu’elle veut faire. Rien ne se passe avant votre clic.</p>
+<figure><img src="allow.webp" width="510" height="493" alt="Le menu des autorisations ouvert" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="Une carte qui demande avant d’écrire un fichier" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>Ajouter des fichiers et des images</h2>
+<p>Cliquez sur le plus dans la zone de message, faites glisser des fichiers dans la fenêtre ou collez une image avec <span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span>.</p>
+</div>
+<figure><img src="files.webp" width="411" height="203" alt="Le menu du bouton plus ouvert" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>Commandes et mentions</h2>
+<p>Écrivez <code>/</code> dans la zone de message, et une liste de commandes s’ouvre. Essayez <code>/chess</code> pour une partie d’échecs ou <code>/note</code> pour une note.</p>
+<p>Écrivez <code>@</code> pour mentionner un fichier, une note ou une autre discussion.</p>
+<figure><img src="slash.webp" width="828" height="448" alt="La liste des commandes au-dessus de la zone de message" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>Travailler dans un dossier</h2>
+<p>Cliquez sur le bouton du dossier au-dessus de la zone de message et choisissez un projet ou <b class="ui">Choisir un Dossier…</b>. L’IA travaille alors avec les fichiers qu’il contient.</p>
+<p><b class="ui">Aucun Projet</b> sert à tout le reste : des questions, des idées, une image rapide.</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="Le menu des dossiers ouvert" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>Retrouver une discussion</h2>
+<p>Écrivez un mot dans <b class="ui">Rechercher dans les Discussions</b>, ou appuyez d’abord sur <span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span>. Une discussion dont vous avez souvent besoin peut être épinglée : elle reste alors en haut, sous <b class="ui">Discussions Épinglées</b>.</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="Le champ de recherche avec un mot et la discussion trouvée" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>Le volet latéral</h2>
+<p>Le bouton en haut à droite l’ouvre. Ses onglets montrent les étapes sur lesquelles l’IA travaille, ce qu’elle a créé, les fichiers qu’elle a modifiés et un navigateur que vous utilisez tous les deux.</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="Le volet latéral à côté d’une discussion" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>À votre façon</h2>
+<p>Dans <b class="ui">Paramètres</b>, vous trouvez la langue, vos clés et les raccourcis. Dans <b class="ui">Touche Personnelle</b>, vous choisissez le ton de l’IA et la façon dont elle vous appelle.</p>
+<figure><img src="settings.webp" width="664" height="230" alt="Les paramètres, avec la langue en haut" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>C’est tout ce qu’il faut pour commencer</h2>
+<p>Quelque chose n’est pas clair ou ne marche pas ? Dites-le-nous sur GitHub.</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/fr/README.md">Toute la documentation</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">Ouvrir un ticket</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

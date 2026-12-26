@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/en.txt. Change it there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comedy Harness guide</title>
+<meta name="description" content="The basics, one at a time, with a picture for each. Every picture shows the real app.">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="Language: English">English<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en" aria-current="page">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">Download</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>In this guide</b><nav><a href="#window">The window at a glance</a><a href="#send">Send a message</a><a href="#model">Pick a model</a><a href="#menu">A small arrow opens a menu</a><a href="#toggle">Toggles</a><a href="#checkbox">Checkboxes</a><a href="#right">Right-click for more</a><a href="#hover">Point at something to learn more</a><a href="#allow">You decide what the AI may do</a><a href="#files">Add files and pictures</a><a href="#slash">Commands and mentions</a><a href="#folder">Work in a folder</a><a href="#find">Find a chat again</a><a href="#panel">The side pane</a><a href="#settings">Make it yours</a></nav></aside>
+<main>
+<h1>Comedy Harness guide</h1>
+<p class="lead">The basics, one at a time, with a picture for each. Every picture shows the real app.</p>
+<section id="window">
+<h2>The window at a glance</h2>
+<p>This is what you see when you start.</p>
+<figure><img src="window.webp" width="1280" height="800" alt="The window of Comedy Harness with five numbered places"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">New Chat</b> starts an empty chat.</span></li>
+<li><span class="n">2</span><span>Your chats and projects. Click one to open it.</span></li>
+<li><span class="n">3</span><span>The message box. What you want from the AI goes in here.</span></li>
+<li><span class="n">4</span><span>The buttons around it: the folder, the mode, the model, and what the AI may do.</span></li>
+<li><span class="n">5</span><span>Opens the side pane with tasks, files and a browser.</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>Send a message</h2>
+<p>Type what you want and press <span data-keys="enter"><kbd>Enter</kbd></span>, or click the round arrow. <span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> starts a new line. While the AI works, the arrow turns into a square: click it to stop.</p>
+<figure><img src="send.webp" width="828" height="158" alt="The message box with a question in it" loading="lazy"></figure>
+</section>
+<section id="model" class="side">
+<div>
+<h2>Pick a model</h2>
+<p>Click the model’s name in the message box and pick another one from the list. Models on this PC also work without the internet.</p>
+<p>No model yet? The chip beside <b class="ui">Settings</b> opens <b class="ui">Local Ollama Models</b>, where you can download one. Keys for cloud models go into <b class="ui">Settings</b> → <b class="ui">Models &amp; Keys</b>.</p>
+</div>
+<figure><img src="model.webp" width="462" height="487" alt="The open list of models" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>A small arrow opens a menu</h2>
+<p>A button with a small arrow has more to pick from. Click it, then click what you want. A click beside the menu closes it, and nothing changes.</p>
+<p>This one is the mode: <b class="ui">Agent</b> does the work, <b class="ui">Plan Mode</b> shows you a plan first, and <b class="ui">Chat Mode</b> only talks.</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="The open menu with the modes" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>Toggles</h2>
+<p>A toggle turns something on or off. Pink, with the dot on the right, is on. Gray, with the dot on the left, is off.</p>
+<p>Click it and Comedy Harness asks if you are sure. <b class="ui">Yes</b> changes it, <b class="ui">No</b> leaves it as it was.</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="Two toggles: the first one is on, the second one is off" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="The question before a toggle changes, with No and Yes" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>Checkboxes</h2>
+<p>A checkbox with a check mark means yes, an empty one means no. You can click the box or the words beside it. It asks if you are sure, too.</p>
+<p>In a list, like the chats you select, it doesn’t ask: there a check mark only picks something out.</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="Three checkboxes in the settings" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>Right-click for more</h2>
+<p>Right-click a chat, and you see everything you can do with it: rename it, pin it, export it, delete it.</p>
+<p>Try it on projects, messages, pictures, links and models as well. On a Mac, click with two fingers.</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="The menu after a right-click on a chat" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>Point at something to learn more</h2>
+<p>Leave the mouse on a button for a moment, and a small note says what it does.</p>
+<p>Some buttons only show up when you point there: <b class="ui">Copy</b>, <b class="ui">Quote</b> and <b class="ui">Edit</b> under your message, or the pin on a chat.</p>
+<figure><img src="hover.webp" width="534" height="135" alt="A small note under the button the mouse is on" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="404" height="95" alt="The buttons that show up under a message" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>You decide what the AI may do</h2>
+<p>The button with the shield says what runs without asking. With <b class="ui">Auto-Read</b> the AI may read and look things up, and asks before it changes a file or runs a command.</p>
+<p>When it asks, a card shows what it wants to do. Nothing happens until you click.</p>
+<figure><img src="allow.webp" width="510" height="493" alt="The open menu with the permissions" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="A card that asks before a command runs" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>Add files and pictures</h2>
+<p>Click the plus in the message box, drag files into the window, or paste a picture with <span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span>.</p>
+</div>
+<figure><img src="files.webp" width="365" height="203" alt="The open menu of the plus button" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>Commands and mentions</h2>
+<p>Type <code>/</code> in the message box, and a list of commands opens. Try <code>/chess</code> for a game or <code>/note</code> for a note.</p>
+<p>Type <code>@</code> to mention a file, a note or another chat.</p>
+<figure><img src="slash.webp" width="828" height="448" alt="The list of commands above the message box" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>Work in a folder</h2>
+<p>Click the folder button above the message box and pick a project, or <b class="ui">Choose Folder…</b>. The AI then works with the files in it.</p>
+<p><b class="ui">No Project</b> is for everything else: questions, ideas, a quick picture.</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="The open menu with the folders" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>Find a chat again</h2>
+<p>Type a word into <b class="ui">Search Chats</b>, or press <span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span> first. A chat you need often can be pinned: it then stays at the top, under <b class="ui">Pinned Chats</b>.</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="The search box with a word in it and the chat it found" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>The side pane</h2>
+<p>The button at the top right opens it. Its tabs show the steps the AI is working on, what it made, the files it changed, and a browser you both use.</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="The side pane beside a chat" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>Make it yours</h2>
+<p><b class="ui">Settings</b> has the language, your keys and the shortcuts. In <b class="ui">Personalization</b> you choose how the AI sounds and what it calls you.</p>
+<figure><img src="settings.webp" width="664" height="230" alt="The settings with the language at the top" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>That’s all you need to start</h2>
+<p>Something isn’t clear, or doesn’t work? Tell us on GitHub.</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/en/README.md">All the documentation</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">Open an issue</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

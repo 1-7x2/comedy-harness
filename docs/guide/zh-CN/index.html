@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/zh-CN.txt. Change it there. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comedy Harness 指南</title>
+<meta name="description" content="逐一介绍基本功能，每项都配有图片。所有图片都来自真实的应用。">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="语言: 中文（简体）">中文（简体）<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN" aria-current="page">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">下载</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>本指南内容</b><nav><a href="#window">窗口一览</a><a href="#send">发送消息</a><a href="#model">选择模型</a><a href="#menu">小箭头会打开菜单</a><a href="#toggle">开关</a><a href="#checkbox">复选框</a><a href="#right">右键点击查看更多</a><a href="#hover">把鼠标移上去了解更多</a><a href="#allow">AI 可以做什么由你决定</a><a href="#files">添加文件和图片</a><a href="#slash">命令和提及</a><a href="#folder">在文件夹中工作</a><a href="#find">重新找到聊天</a><a href="#panel">侧窗格</a><a href="#settings">按你的喜好设置</a></nav></aside>
+<main>
+<h1>Comedy Harness 指南</h1>
+<p class="lead">逐一介绍基本功能，每项都配有图片。所有图片都来自真实的应用。</p>
+<section id="window">
+<h2>窗口一览</h2>
+<p>启动后你会看到这个界面。</p>
+<figure><img src="window.webp" width="1280" height="800" alt="标出五个编号位置的 Comedy Harness 窗口"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">新聊天</b>：开始一个空白聊天。</span></li>
+<li><span class="n">2</span><span>你的聊天和项目。点击即可打开。</span></li>
+<li><span class="n">3</span><span>消息框。在这里写下你想让 AI 做的事。</span></li>
+<li><span class="n">4</span><span>周围的按钮：文件夹、模式、模型，以及 AI 可以做什么。</span></li>
+<li><span class="n">5</span><span>打开侧窗格，里面有任务、文件和浏览器。</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>发送消息</h2>
+<p>输入你想要的内容，然后按 <span data-keys="enter"><kbd>Enter</kbd></span>，或点击圆形箭头。<span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> 可以换行。AI 工作时，箭头会变成方块：点击它即可停止。</p>
+<figure><img src="send.webp" width="828" height="158" alt="写有请求的消息框" loading="lazy"></figure>
+</section>
+<section id="model" class="side">
+<div>
+<h2>选择模型</h2>
+<p>点击消息框里的模型名称，从列表中选择另一个。本机上的模型没有网络也能使用。</p>
+<p>还没有模型？<b class="ui">设置</b> 旁边的芯片图标会打开 <b class="ui">本地 Ollama 模型</b>，你可以在那里下载。云端模型的密钥填在 <b class="ui">设置</b> → <b class="ui">模型和密钥</b>。</p>
+</div>
+<figure><img src="model.webp" width="402" height="487" alt="打开的模型列表" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>小箭头会打开菜单</h2>
+<p>带小箭头的按钮还有更多选项。先点击按钮，再点击你想要的选项。点击菜单以外的地方会关闭菜单，什么都不会改变。</p>
+<p>这是模式菜单：<b class="ui">代理</b> 会动手完成工作，<b class="ui">计划模式</b> 会先给你看计划，<b class="ui">聊天模式</b> 只聊天。</p>
+</div>
+<figure><img src="menu.webp" width="460" height="409" alt="打开的模式菜单" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>开关</h2>
+<p>开关用来开启或关闭某项功能。粉色、圆点在右边表示开启；灰色、圆点在左边表示关闭。</p>
+<p>点击后，Comedy Harness 会问你是否确定。选择<b class="ui">是</b>就会更改，选择<b class="ui">不</b>则保持不变。</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="两个开关：第一个已开启，第二个已关闭" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="开关更改前的提问，带有“否”和“是”" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>复选框</h2>
+<p>打了勾表示“是”，空着表示“否”。你可以点击方框，也可以点击旁边的文字。这里同样会问你是否确定。</p>
+<p>在列表里（例如选择聊天时）不会提问：在那里打勾只是用来挑选。</p>
+<figure><img src="checkbox.webp" width="639" height="125" alt="设置中的三个复选框" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>右键点击查看更多</h2>
+<p>右键点击一个聊天，就能看到可以对它做的所有操作：重命名、置顶、导出、删除。</p>
+<p>也可以在项目、消息、图片、链接和模型上试试。在 Mac 上，请用两根手指点按。</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="右键点击聊天后出现的菜单" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>把鼠标移上去了解更多</h2>
+<p>让鼠标在按钮上停留片刻，就会出现一条小提示，说明它的作用。</p>
+<p>有些按钮只有在鼠标移上去时才会出现：你的消息下方的<b class="ui">复制</b>、<b class="ui">引用</b>和<b class="ui">编辑</b>，或聊天上的图钉。</p>
+<figure><img src="hover.webp" width="501" height="118" alt="鼠标所在按钮下方的小提示" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="335" height="95" alt="消息下方出现的按钮" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>AI 可以做什么由你决定</h2>
+<p>带盾牌的按钮决定哪些操作无需询问就能执行。选择<b class="ui">自动读取</b>时，AI 可以读取和查找内容，但在更改文件或运行命令之前会先询问。</p>
+<p>询问时，会有一张卡片显示它想做什么。在你点击之前，什么都不会发生。</p>
+<figure><img src="allow.webp" width="510" height="493" alt="打开的权限菜单" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="写入文件之前进行询问的卡片" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>添加文件和图片</h2>
+<p>点击消息框里的加号，把文件拖进窗口，或用 <span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span> 粘贴图片。</p>
+</div>
+<figure><img src="files.webp" width="300" height="203" alt="打开的加号按钮菜单" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>命令和提及</h2>
+<p>在消息框里输入 <code>/</code>，就会打开命令列表。试试用 <code>/chess</code> 下国际象棋，或用 <code>/note</code> 写笔记。</p>
+<p>输入 <code>@</code> 可以提及文件、笔记或另一个聊天。</p>
+<figure><img src="slash.webp" width="828" height="448" alt="消息框上方的命令列表" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>在文件夹中工作</h2>
+<p>点击消息框上方的文件夹按钮，选择一个项目或<b class="ui">选择文件夹…</b>。之后 AI 就会使用其中的文件工作。</p>
+<p><b class="ui">无项目</b>适合其他一切：提问、想法、随手做张图片。</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="打开的文件夹菜单" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>重新找到聊天</h2>
+<p>在<b class="ui">搜索聊天</b>中输入一个词，也可以先按 <span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span>。常用的聊天可以置顶：它会一直留在上方的<b class="ui">已置顶的聊天</b>里。</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="输入了一个词的搜索框和找到的聊天" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>侧窗格</h2>
+<p>点击右上角的按钮即可打开。它的标签页显示 AI 正在进行的步骤、它制作的内容、它更改的文件，以及你们共用的浏览器。</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="聊天旁边的侧窗格" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>按你的喜好设置</h2>
+<p><b class="ui">设置</b>里有语言、你的密钥和快捷键。在<b class="ui">个性化</b>中，你可以选择 AI 的语气，以及它怎么称呼你。</p>
+<figure><img src="settings.webp" width="664" height="230" alt="顶部有语言选项的设置" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>这样就可以开始了</h2>
+<p>有什么不清楚或无法使用的地方吗？在 GitHub 上告诉我们。</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/zh-CN/README.md">全部文档</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">提交 issue</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

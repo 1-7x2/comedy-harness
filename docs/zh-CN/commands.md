@@ -184,7 +184,7 @@
 | `/flip`, `/coin` | 抛硬币：/flip、/flip 5 | 多少次 | ✓ | ✓ | ✓ |
 | `/chess` | 与此聊天的模型下国际象棋：/chess、/chess black 5、/chess 3+2、/chess no timer | black、难度、计时 | ✓ |  |  |
 | `/block-cascade` | 玩 Block Cascade（下落方块游戏），正在写回复时也可以 |  | ✓ | ✓ |  |
-| `/joke` | 讲个笑话（不消耗 token） |  | ✓ | ✓ | ✓ |
+| `/joke` | 讲个笑话（不消耗 token，额外回复模式除外） |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | 说笑话：笑话和双关语助手会读取这条消息（消息中任意位置写 /j 或 /hj） | 你的笑话（必填） | ✓ | ✓ | ✓ |
 
 <a id="saved-prompts"></a>

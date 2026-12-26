@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/es.txt. Change it there. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía de Comedy Harness</title>
+<meta name="description" content="Lo básico, paso a paso y con una imagen para cada cosa. Todas las imágenes muestran la aplicación real.">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="Idioma: Español">Español<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es" aria-current="page">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">Descargar</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>En esta guía</b><nav><a href="#window">La ventana de un vistazo</a><a href="#send">Enviar un mensaje</a><a href="#model">Elegir un modelo</a><a href="#menu">Una flecha pequeña abre un menú</a><a href="#toggle">Interruptores</a><a href="#checkbox">Casillas</a><a href="#right">Clic derecho para ver más</a><a href="#hover">Señala algo para saber más</a><a href="#allow">Tú decides qué puede hacer la IA</a><a href="#files">Agregar archivos e imágenes</a><a href="#slash">Comandos y menciones</a><a href="#folder">Trabajar en una carpeta</a><a href="#find">Volver a encontrar un chat</a><a href="#panel">El panel lateral</a><a href="#settings">Hazlo tuyo</a></nav></aside>
+<main>
+<h1>Guía de Comedy Harness</h1>
+<p class="lead">Lo básico, paso a paso y con una imagen para cada cosa. Todas las imágenes muestran la aplicación real.</p>
+<section id="window">
+<h2>La ventana de un vistazo</h2>
+<p>Esto es lo que ves al empezar.</p>
+<figure><img src="window.webp" width="1280" height="800" alt="La ventana de Comedy Harness con cinco lugares numerados"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">Nuevo Chat</b> empieza un chat vacío.</span></li>
+<li><span class="n">2</span><span>Tus chats y proyectos. Haz clic en uno para abrirlo.</span></li>
+<li><span class="n">3</span><span>El cuadro de mensaje. Aquí escribes lo que quieres de la IA.</span></li>
+<li><span class="n">4</span><span>Los botones de alrededor: la carpeta, el modo, el modelo y lo que la IA puede hacer.</span></li>
+<li><span class="n">5</span><span>Abre el panel lateral con tareas, archivos y un navegador.</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>Enviar un mensaje</h2>
+<p>Escribe lo que quieras y pulsa <span data-keys="enter"><kbd>Enter</kbd></span>, o haz clic en la flecha redonda. <span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> empieza una línea nueva. Mientras la IA trabaja, la flecha se convierte en un cuadrado: haz clic en él para detenerla.</p>
+<figure><img src="send.webp" width="828" height="158" alt="El cuadro de mensaje con una petición escrita" loading="lazy"></figure>
+</section>
+<section id="model">
+<h2>Elegir un modelo</h2>
+<p>Haz clic en el nombre del modelo, en el cuadro de mensaje, y elige otro de la lista. Los modelos de este PC también funcionan sin internet.</p>
+<p>¿Todavía no tienes ninguno? El chip junto a <b class="ui">Configuración</b> abre <b class="ui">Modelos Locales de Ollama</b>, donde puedes descargar uno. Las claves de los modelos en la nube van en <b class="ui">Configuración</b> → <b class="ui">Modelos y Claves</b>.</p>
+<figure><img src="model.webp" width="527" height="487" alt="La lista de modelos abierta" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>Una flecha pequeña abre un menú</h2>
+<p>Un botón con una flecha pequeña tiene más opciones. Haz clic en él y luego en lo que quieras. Un clic fuera del menú lo cierra, y no cambia nada.</p>
+<p>Este es el modo: <b class="ui">Agente</b> hace el trabajo, <b class="ui">Modo Plan</b> te enseña primero un plan y <b class="ui">Modo Chat</b> solo conversa.</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="El menú de los modos abierto" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>Interruptores</h2>
+<p>Un interruptor activa o desactiva algo. En rosa, con el punto a la derecha, está activado. En gris, con el punto a la izquierda, está desactivado.</p>
+<p>Haz clic en él y Comedy Harness te pide confirmación. <b class="ui">Sí</b> lo cambia, <b class="ui">No</b> lo deja como estaba.</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="Dos interruptores: el primero está activado y el segundo, desactivado" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="La pregunta antes de cambiar un interruptor, con No y Sí" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>Casillas</h2>
+<p>Una casilla marcada significa sí, una vacía significa no. Puedes hacer clic en la casilla o en las palabras de al lado. También te pide confirmación.</p>
+<p>En una lista, como la de los chats que seleccionas, no pregunta: ahí marcar solo sirve para elegir.</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="Tres casillas de la configuración" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>Clic derecho para ver más</h2>
+<p>Haz clic derecho en un chat y verás todo lo que puedes hacer con él: cambiarle el nombre, fijarlo, exportarlo, eliminarlo.</p>
+<p>Pruébalo también en proyectos, mensajes, imágenes, enlaces y modelos. En un Mac, haz clic con dos dedos.</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="El menú tras un clic derecho en un chat" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>Señala algo para saber más</h2>
+<p>Deja el ratón un momento sobre un botón y una pequeña nota te dice qué hace.</p>
+<p>Algunos botones solo aparecen cuando señalas ahí: <b class="ui">Copiar</b>, <b class="ui">Cita</b> y <b class="ui">Editar</b> debajo de tu mensaje, o la chincheta de un chat.</p>
+<figure><img src="hover.webp" width="534" height="135" alt="Una pequeña nota debajo del botón que señala el ratón" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="410" height="95" alt="Los botones que aparecen debajo de un mensaje" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>Tú decides qué puede hacer la IA</h2>
+<p>El botón del escudo dice qué se ejecuta sin preguntar. Con <b class="ui">Lectura Automática</b>, la IA puede leer y buscar cosas, y pregunta antes de cambiar un archivo o ejecutar un comando.</p>
+<p>Cuando pregunta, una tarjeta muestra lo que quiere hacer. No pasa nada hasta que haces clic.</p>
+<figure><img src="allow.webp" width="510" height="493" alt="El menú de los permisos abierto" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="Una tarjeta que pregunta antes de escribir un archivo" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>Agregar archivos e imágenes</h2>
+<p>Haz clic en el signo más del cuadro de mensaje, arrastra archivos a la ventana o pega una imagen con <span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span>.</p>
+</div>
+<figure><img src="files.webp" width="433" height="203" alt="El menú del botón más abierto" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>Comandos y menciones</h2>
+<p>Escribe <code>/</code> en el cuadro de mensaje y se abre una lista de comandos. Prueba <code>/chess</code> para jugar al ajedrez o <code>/note</code> para una nota.</p>
+<p>Escribe <code>@</code> para mencionar un archivo, una nota u otro chat.</p>
+<figure><img src="slash.webp" width="828" height="448" alt="La lista de comandos encima del cuadro de mensaje" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>Trabajar en una carpeta</h2>
+<p>Haz clic en el botón de la carpeta, encima del cuadro de mensaje, y elige un proyecto o <b class="ui">Elegir Carpeta…</b>. La IA trabaja entonces con los archivos que hay dentro.</p>
+<p><b class="ui">Sin Proyecto</b> es para todo lo demás: preguntas, ideas, una imagen rápida.</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="El menú de las carpetas abierto" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>Volver a encontrar un chat</h2>
+<p>Escribe una palabra en <b class="ui">Buscar Chats</b>, o pulsa antes <span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span>. Un chat que necesitas a menudo se puede fijar: así se queda arriba, en <b class="ui">Chats Fijados</b>.</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="El cuadro de búsqueda con una palabra y el chat encontrado" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>El panel lateral</h2>
+<p>El botón de arriba a la derecha lo abre. Sus pestañas muestran los pasos en los que trabaja la IA, lo que ha creado, los archivos que ha cambiado y un navegador que compartes con la IA.</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="El panel lateral junto a un chat" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>Hazlo tuyo</h2>
+<p>En <b class="ui">Configuración</b> están el idioma, tus claves y los atajos. En <b class="ui">Toque Personal</b> eliges cómo suena la IA y cómo te llama.</p>
+<figure><img src="settings.webp" width="664" height="230" alt="La configuración, con el idioma arriba" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>Con esto ya puedes empezar</h2>
+<p>¿Algo no queda claro o no funciona? Cuéntanoslo en GitHub.</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/es/README.md">Toda la documentación</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">Abrir un issue</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

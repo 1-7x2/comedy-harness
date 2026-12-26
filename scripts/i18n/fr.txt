@@ -440,7 +440,7 @@
 454	Créer une feuille Excel : /sheet ce qu’elle suit
 455	Note Obsidian : /note sujet, /note add "texte" to Note, /note link A and B, /note search mot
 456	Choisir votre coffre Obsidian (Paramètres → Obsidian)
-457	Raconter une blague (sans dépenser de tokens)
+457	Raconter une blague (sans dépenser de tokens, sauf en Mode Réponse en Plus)
 458	Afficher les commandes
 459	Créer une note Obsidian
 460	Dans mon coffre Obsidian : {0}
@@ -6134,3 +6134,16 @@
 6263	Voulez-vous vraiment désactiver ceci ?
 6264	Voulez-vous vraiment cocher ceci ?
 6265	Voulez-vous vraiment décocher ceci ?
+6266	Mode Réponse en Plus
+6267	Un vrai modèle répond à toutes les questions, même à celles auxquelles Comedy Harness répond lui-même, comme les dés, les calculs et /joke. C’est un peu plus long.
+6268	Piégeux
+6269	{0} est piégeux : ce n’est pas le meilleur coup, mais il est difficile d’y répondre.
+6270	Guide
+6271	Comment utiliser Comedy Harness, avec une image pour chaque fonction de base. S’ouvre dans votre navigateur.
+6272	Vous débutez ? Le guide montre les bases, avec une image pour chacune. Il s’ouvre dans votre navigateur.
+6273	Ouvrir le Guide
+6274	Mode Réponse en Plus sur des modèles cloud
+6275	Les dés, les calculs et les autres réponses rapides viennent alors aussi de ce modèle. Avec un modèle sur ce PC, tout continue de fonctionner.
+6276	Pages du guide
+6277	Le guide de la barre latérale est sur Internet. Le Guide de Configuration des Paramètres fonctionne hors ligne.
+6278	Dés, calculs, échecs et Block Cascade

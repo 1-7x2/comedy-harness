@@ -447,7 +447,7 @@
 454	Build an Excel spreadsheet: /sheet what it tracks
 455	Obsidian note: /note topic, /note add "text" to Note, /note link A and B, /note search word
 456	Choose your Obsidian vault (Settings → Obsidian)
-457	Tell a joke (no tokens spent)
+457	Tell a joke (no tokens spent, except in Extra Response Mode)
 458	Show commands
 459	Create an Obsidian note
 460	In my Obsidian vault: {0}
@@ -6147,3 +6147,16 @@
 6263	Are you sure you want to toggle this off?
 6264	Are you sure you want to check this?
 6265	Are you sure you want to uncheck this?
+6266	Extra Response Mode
+6267	A real model answers every question, also the ones Comedy Harness answers by itself, like dice, math and /joke. Takes a little longer.
+6268	Tricky
+6269	{0} is tricky: not the best move, but hard to answer.
+6270	Guide
+6271	How to use Comedy Harness, with a picture for each of the basics. Opens in your browser.
+6272	New to it? The guide shows the basics, with a picture for each. It opens in your browser.
+6273	Open the Guide
+6274	Extra Response Mode on cloud models
+6275	Dice, math and the other quick answers then come from that model too. With a model on this PC they keep working.
+6276	Guide pages
+6277	The guide in the sidebar is on the web. The Setup Guide in Settings works offline.
+6278	Dice, math, chess and Block Cascade

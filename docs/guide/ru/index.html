@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/ru.txt. Change it there. -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Руководство по Comedy Harness</title>
+<meta name="description" content="Основы по порядку, и к каждой есть картинка. На всех картинках настоящее приложение.">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="Язык: Русский">Русский<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru" aria-current="page">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">Скачать</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>В этом руководстве</b><nav><a href="#window">Окно с первого взгляда</a><a href="#send">Отправить сообщение</a><a href="#model">Выбрать модель</a><a href="#menu">Маленькая стрелка открывает меню</a><a href="#toggle">Переключатели</a><a href="#checkbox">Флажки</a><a href="#right">Правая кнопка мыши покажет больше</a><a href="#hover">Наведите мышь, чтобы узнать больше</a><a href="#allow">Вы решаете, что можно ИИ</a><a href="#files">Добавить файлы и картинки</a><a href="#slash">Команды и упоминания</a><a href="#folder">Работать в папке</a><a href="#find">Снова найти чат</a><a href="#panel">Боковая область</a><a href="#settings">Настройте под себя</a></nav></aside>
+<main>
+<h1>Руководство по Comedy Harness</h1>
+<p class="lead">Основы по порядку, и к каждой есть картинка. На всех картинках настоящее приложение.</p>
+<section id="window">
+<h2>Окно с первого взгляда</h2>
+<p>Это вы видите в самом начале.</p>
+<figure><img src="window.webp" width="1280" height="800" alt="Окно Comedy Harness с пятью пронумерованными местами"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">Новый Чат</b> начинает пустой чат.</span></li>
+<li><span class="n">2</span><span>Ваши чаты и проекты. Нажмите на любой, чтобы открыть его.</span></li>
+<li><span class="n">3</span><span>Поле сообщения. Сюда вы пишете, что хотите от ИИ.</span></li>
+<li><span class="n">4</span><span>Кнопки вокруг него: папка, режим, модель и то, что разрешено ИИ.</span></li>
+<li><span class="n">5</span><span>Открывает боковую область с задачами, файлами и браузером.</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>Отправить сообщение</h2>
+<p>Напишите, что вам нужно, и нажмите <span data-keys="enter"><kbd>Enter</kbd></span> или круглую стрелку. <span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> начинает новую строку. Пока ИИ работает, вместо стрелки виден квадрат: нажмите на него, чтобы остановить ИИ.</p>
+<figure><img src="send.webp" width="828" height="158" alt="Поле сообщения с просьбой" loading="lazy"></figure>
+</section>
+<section id="model">
+<h2>Выбрать модель</h2>
+<p>Нажмите на название модели в поле сообщения и выберите другую из списка. Модели на этом ПК работают и без интернета.</p>
+<p>Ещё нет модели? Значок чипа рядом с кнопкой <b class="ui">Настройки</b> открывает окно <b class="ui">Локальные Модели Ollama</b>, где её можно скачать. Ключи облачных моделей вводятся здесь: <b class="ui">Настройки</b> → <b class="ui">Модели и Ключи</b>.</p>
+<figure><img src="model.webp" width="535" height="487" alt="Открытый список моделей" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>Маленькая стрелка открывает меню</h2>
+<p>За кнопкой с маленькой стрелкой есть другие варианты. Нажмите на неё, а потом на то, что вам нужно. Щелчок мимо меню закрывает его, и ничего не меняется.</p>
+<p>Здесь это режим: <b class="ui">Агент</b> выполняет работу, <b class="ui">Режим Плана</b> сначала показывает план, а <b class="ui">Режим Чата</b> только разговаривает.</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="Открытое меню с режимами" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>Переключатели</h2>
+<p>Переключатель включает или выключает что-то. Розовый, с точкой справа, включён. Серый, с точкой слева, выключен.</p>
+<p>Нажмите на него, и Comedy Harness спросит, уверены ли вы. <b class="ui">Да</b> меняет его, <b class="ui">Нет</b> оставляет всё как было.</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="Два переключателя: первый включён, второй выключен" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="Вопрос перед переключением с кнопками «Нет» и «Да»" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>Флажки</h2>
+<p>Флажок с галочкой означает «да», пустой означает «нет». Нажимать можно и на сам флажок, и на слова рядом. Здесь вас тоже спросят, уверены ли вы.</p>
+<p>В списке, например при выборе чатов, вопроса нет: там галочка просто выбирает нужное.</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="Три флажка в настройках" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>Правая кнопка мыши покажет больше</h2>
+<p>Щёлкните чат правой кнопкой мыши, и вы увидите всё, что с ним можно сделать: переименовать, закрепить, экспортировать, удалить.</p>
+<p>Попробуйте это и на проектах, сообщениях, картинках, ссылках и моделях. На Mac щёлкните двумя пальцами.</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="Меню после щелчка правой кнопкой по чату" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>Наведите мышь, чтобы узнать больше</h2>
+<p>Задержите мышь на кнопке, и небольшая подсказка скажет, что она делает.</p>
+<p>Некоторые кнопки видны, только когда вы наводите туда мышь: <b class="ui">Копировать</b>, <b class="ui">Цитата</b> и <b class="ui">Изменить</b> под вашим сообщением или булавка у чата.</p>
+<figure><img src="hover.webp" width="534" height="135" alt="Небольшая подсказка под кнопкой, на которую наведена мышь" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="429" height="95" alt="Кнопки, которые появляются под сообщением" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>Вы решаете, что можно ИИ</h2>
+<p>Кнопка со щитом определяет, что выполняется без вопросов. В режиме <b class="ui">Авточтение</b> ИИ может читать и искать, но спрашивает, прежде чем изменить файл или выполнить команду.</p>
+<p>Когда он спрашивает, карточка показывает, что он хочет сделать. Пока вы не нажмёте, ничего не произойдёт.</p>
+<figure><img src="allow.webp" width="510" height="493" alt="Открытое меню с разрешениями" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="Карточка с вопросом перед записью файла" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>Добавить файлы и картинки</h2>
+<p>Нажмите на плюс в поле сообщения, перетащите файлы в окно или вставьте картинку клавишами <span data-keys="ctrl+v"><kbd>Ctrl</kbd> <kbd>V</kbd></span>.</p>
+</div>
+<figure><img src="files.webp" width="460" height="203" alt="Открытое меню кнопки с плюсом" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>Команды и упоминания</h2>
+<p>Введите <code>/</code> в поле сообщения, и откроется список команд. Попробуйте <code>/chess</code>, чтобы сыграть в шахматы, или <code>/note</code>, чтобы сделать заметку.</p>
+<p>Введите <code>@</code>, чтобы упомянуть файл, заметку или другой чат.</p>
+<figure><img src="slash.webp" width="828" height="448" alt="Список команд над полем сообщения" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>Работать в папке</h2>
+<p>Нажмите кнопку папки над полем сообщения и выберите проект или пункт <b class="ui">Выбрать Папку…</b>. Тогда ИИ работает с файлами в этой папке.</p>
+<p><b class="ui">Без Проекта</b> подходит для всего остального: вопросов, идей, быстрой картинки.</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="Открытое меню с папками" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>Снова найти чат</h2>
+<p>Введите слово в поле <b class="ui">Поиск по Чатам</b> или сначала нажмите <span data-keys="ctrl+k"><kbd>Ctrl</kbd> <kbd>K</kbd></span>. Чат, который нужен часто, можно закрепить: он останется вверху, в списке <b class="ui">Закреплённые Чаты</b>.</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="Поле поиска со словом и найденный чат" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>Боковая область</h2>
+<p>Её открывает кнопка справа вверху. На вкладках видны шаги, над которыми работает ИИ, то, что он сделал, изменённые им файлы и браузер, которым вы пользуетесь вместе.</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="Боковая область рядом с чатом" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>Настройте под себя</h2>
+<p>В окне <b class="ui">Настройки</b> находятся язык, ваши ключи и сочетания клавиш. В окне <b class="ui">Персонализация</b> вы выбираете, как говорит ИИ и как он к вам обращается.</p>
+<figure><img src="settings.webp" width="664" height="230" alt="Настройки с языком вверху" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>Этого достаточно, чтобы начать</h2>
+<p>Что-то непонятно или не работает? Напишите нам на GitHub.</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/ru/README.md">Вся документация</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">Открыть issue</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,85 @@
+# The guide in Indonesian: the same keys as en.txt, which says how.
+title	Panduan Comedy Harness
+lead	Hal-hal dasar, satu per satu, masing-masing dengan gambar. Semua gambar menunjukkan aplikasi yang sebenarnya.
+download	Unduh
+docs	Semua dokumentasi
+contents	Di panduan ini
+language	Bahasa
+window.h	Sekilas tentang jendelanya
+window.p	Inilah yang kamu lihat saat mulai.
+window.1	[[New Chat]] memulai obrolan kosong.
+window.2	Obrolan dan proyekmu. Klik salah satu untuk membukanya.
+window.3	Kotak pesan. Tulis di sini apa yang kamu mau dari AI.
+window.4	Tombol di sekitarnya: folder, mode, model, dan apa yang boleh dilakukan AI.
+window.5	Membuka panel samping dengan tugas, file, dan browser.
+window.alt	Jendela Comedy Harness dengan lima tempat bernomor
+send.h	Kirim pesan
+send.p	Ketik apa yang kamu mau lalu tekan ((enter)), atau klik panah bulat. ((shift+enter)) memulai baris baru. Selama AI bekerja, panahnya berubah menjadi kotak: klik untuk menghentikannya.
+send.alt	Kotak pesan berisi sebuah permintaan
+model.h	Pilih model
+model.p	Klik nama model di kotak pesan dan pilih yang lain dari daftar. Model di PC ini juga berfungsi tanpa internet.
+model.p2	Belum punya model? Ikon chip di sebelah [[Settings]] membuka [[Local Ollama Models]], tempat kamu bisa mengunduhnya. Kunci untuk model cloud dimasukkan di [[Settings]] → [[Models & Keys]].
+model.alt	Daftar model yang terbuka
+menu.h	Panah kecil membuka menu
+menu.p	Tombol dengan panah kecil punya pilihan lain. Klik tombolnya, lalu klik yang kamu mau. Klik di luar menu untuk menutupnya, dan tidak ada yang berubah.
+menu.p2	Yang ini adalah mode: [[Agent]] mengerjakan tugasnya, [[Plan Mode]] menunjukkan rencana dulu, dan [[Chat Mode]] hanya mengobrol.
+menu.alt	Menu mode yang terbuka
+toggle.h	Sakelar
+toggle.p	Sakelar menyalakan atau mematikan sesuatu. Merah muda dengan titik di kanan berarti menyala. Abu-abu dengan titik di kiri berarti mati.
+toggle.p2	Klik, dan Comedy Harness bertanya apakah kamu yakin. [[Yes]] mengubahnya, [[No]] membiarkannya seperti semula.
+toggle.alt	Dua sakelar: yang pertama menyala, yang kedua mati
+toggle.alt2	Pertanyaan sebelum sakelar berubah, dengan Tidak dan Ya
+checkbox.h	Kotak centang
+checkbox.p	Kotak yang dicentang berarti ya, yang kosong berarti tidak. Kamu bisa mengeklik kotaknya atau kata-kata di sebelahnya. Di sini juga ditanya apakah kamu yakin.
+checkbox.p2	Di dalam daftar, misalnya obrolan yang kamu pilih, tidak ada pertanyaan: di sana centang hanya untuk memilih.
+checkbox.alt	Tiga kotak centang di pengaturan
+right.h	Klik kanan untuk melihat lebih banyak
+right.p	Klik kanan sebuah obrolan, dan kamu melihat semua yang bisa kamu lakukan dengannya: ganti nama, sematkan, ekspor, hapus.
+right.p2	Coba juga di proyek, pesan, gambar, tautan, dan model. Di Mac, klik dengan dua jari.
+right.alt	Menu setelah klik kanan pada obrolan
+hover.h	Arahkan mouse untuk tahu lebih banyak
+hover.p	Diamkan mouse sebentar di atas tombol, dan catatan kecil menjelaskan kegunaannya.
+hover.p2	Beberapa tombol baru muncul saat kamu mengarahkan mouse ke sana: [[Copy]], [[Quote]], dan [[Edit]] di bawah pesanmu, atau pin di sebuah obrolan.
+hover.alt	Catatan kecil di bawah tombol yang ditunjuk mouse
+hover.alt2	Tombol yang muncul di bawah pesan
+allow.h	Kamu yang menentukan apa yang boleh dilakukan AI
+allow.p	Tombol bergambar perisai menentukan apa yang berjalan tanpa bertanya. Dengan [[Auto-Read]], AI boleh membaca dan mencari, dan bertanya dulu sebelum mengubah file atau menjalankan perintah.
+allow.p2	Saat bertanya, sebuah kartu menunjukkan apa yang ingin dilakukannya. Tidak ada yang terjadi sebelum kamu mengeklik.
+allow.alt	Menu izin yang terbuka
+allow.alt2	Kartu yang bertanya sebelum menulis file
+files.h	Tambahkan file dan gambar
+files.p	Klik tanda plus di kotak pesan, seret file ke jendela, atau tempel gambar dengan ((ctrl+v)).
+files.alt	Menu tombol plus yang terbuka
+slash.h	Perintah dan sebutan
+slash.p	Ketik `/` di kotak pesan, dan daftar perintah terbuka. Coba `/chess` untuk bermain catur atau `/note` untuk membuat catatan.
+slash.p2	Ketik `@` untuk menyebut file, catatan, atau obrolan lain.
+slash.alt	Daftar perintah di atas kotak pesan
+folder.h	Bekerja di sebuah folder
+folder.p	Klik tombol folder di atas kotak pesan dan pilih proyek, atau [[Choose Folder…]]. AI lalu bekerja dengan file di dalamnya.
+folder.p2	[[No Project]] untuk semua yang lain: pertanyaan, ide, gambar singkat.
+folder.alt	Menu folder yang terbuka
+find.h	Temukan lagi sebuah obrolan
+find.p	Ketik sebuah kata di [[Search Chats]], atau tekan ((ctrl+k)) dulu. Obrolan yang sering kamu perlukan bisa disematkan: obrolan itu tetap di atas, di bawah [[Pinned Chats]].
+find.alt	Kotak pencarian berisi sebuah kata dan obrolan yang ditemukan
+panel.h	Panel samping
+panel.p	Tombol di kanan atas membukanya. Tab-tabnya menunjukkan langkah yang sedang dikerjakan AI, apa yang dibuatnya, file yang diubahnya, dan browser yang kalian pakai bersama.
+panel.alt	Panel samping di sebelah obrolan
+settings.h	Sesuaikan dengan seleramu
+settings.p	[[Settings]] berisi bahasa, kunci, dan pintasanmu. Di [[Personalization]] kamu memilih gaya bicara AI dan bagaimana ia memanggilmu.
+settings.alt	Pengaturan dengan bahasa di bagian atas
+end.h	Itu saja yang kamu perlukan untuk mulai
+end.p	Ada yang kurang jelas atau tidak berfungsi? Beri tahu kami di GitHub.
+end.issue	Buka issue
+demo.chat1	Rencana liburan akhir pekan
+demo.chat2	Nama untuk kucingku
+demo.chat3	Perbaiki halaman login
+demo.chat4	Resep sup tomat
+demo.ask	Aku bisa masak apa dengan tomat dan beras?
+demo.answer	Risotto tomat. Kamu perlu satu bawang bombai, sedikit kaldu, dan waktu sekitar setengah jam.
+demo.typed	Tulis ucapan terima kasih singkat untuk tetanggaku
+demo.word	sup
+demo.file	daftar-belanja.md
+demo.list	Tomat | Beras | Satu bawang bombai
+demo.step1	Cari resep sup tomat
+demo.step2	Bandingkan lama memasaknya
+demo.step3	Catat yang terbaik

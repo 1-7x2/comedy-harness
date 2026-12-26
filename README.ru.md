@@ -54,6 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 Терминальный CLI идёт в комплекте: введите `comedy` в терминале. Подробнее — в разделе [Установка и запуск](docs/ru/install.md).
 
+Вы здесь впервые? [Руководство](https://1-7x2.github.io/comedy-harness/docs/guide/ru/) показывает основы, и к каждой есть картинка.
+
 ### Модели
 
 Локальные модели через [Ollama](https://ollama.com) (а также LM Studio, llama.cpp или vLLM на этом ПК) или 36 облачных провайдеров, например DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral и xAI. Ключи остаются на этом ПК (в Windows они зашифрованы привязкой к вашей учётной записи Windows). Подробнее о [моделях и провайдерах](docs/ru/models.md).
@@ -88,6 +90,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 | Страница | Что на ней |
 | --- | --- |
+| [Руководство с картинками](https://1-7x2.github.io/comedy-harness/docs/guide/ru/) | Основы по порядку: сообщения, модели, переключатели, меню, правая кнопка мыши, разрешения |
 | [Установка и запуск](docs/ru/install.md) | Установка, запуск, мастер установки и удаление, переезд на другое устройство |
 | [Возможности](docs/ru/features.md) | Всё с первого взгляда, чаты, документы, заметки Obsidian, сочетания клавиш |
 | [Агенты и режимы](docs/ru/agents.md) | Режимы, агенты-помощники, автоматизации, инструменты и руководства по требованию, правила честной работы |

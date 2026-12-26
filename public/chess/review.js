@@ -2,17 +2,18 @@
 // every move is searched by the built-in engine (search.js) and compared with the best move it finds in that position.
 // The difference, turned into a winning chance, gives each move its class (Best, Excellent, Good, Inaccuracy, Mistake,
 // Blunder, plus Book for known opening moves and Forced when there was only one legal move), each side an accuracy
-// in %, and the bar beside the board its evaluation. Three classes say more than the difference (since 2026-12-22):
+// in %, and the bar beside the board its evaluation. Four classes say more than the difference (since 2026-12-22):
 // Brilliant, a sacrifice that works; Great, the one move that holds or wins the game; Miss, a chance the other side
-// gave that was not taken. The engine is small (some moves deep): the review says what it can see, not what a full
+// gave that was not taken; and Tricky (2026-12-25), a move that is not the best but gives something up or threatens
+// something, so that the other side has to be careful. The engine is small (some moves deep): the review says what it can see, not what a full
 // engine would. Pure functions, no DOM.
-import { parseFen, START_FEN, legalMoves, parseMove, toSan, makeMove, status } from './rules.js';
+import { parseFen, START_FEN, legalMoves, parseMove, toSan, makeMove, status, attacked, inCheck, other } from './rules.js';
 import { MATE_SCORE } from './engine.js';
 import { analyse } from './fast.js';
 
-export const CLASSES = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']; // as the review lists them
+export const CLASSES = ['brilliant', 'great', 'tricky', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']; // as the review lists them
 // The English names the page translates.
-export const CLASS_NAMES = { brilliant: 'Brilliant', great: 'Great', miss: 'Miss', book: 'Book', forced: 'Forced', best: 'Best', excellent: 'Excellent', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' };
+export const CLASS_NAMES = { brilliant: 'Brilliant', great: 'Great', tricky: 'Tricky', miss: 'Miss', book: 'Book', forced: 'Forced', best: 'Best', excellent: 'Excellent', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' };
 export const REVIEW_DEPTH = 12; // at most: the count of positions looked at ends it before (about 8 in a middle game)
 
 // A score (centipawns for the side to move; mates are near MATE_SCORE) as the side's winning chance, 0..100 (the
@@ -23,12 +24,13 @@ export function winChance(cp) {
 }
 // A move's accuracy from how much winning chance it gave away (lichess's formula), 0..100.
 export const moveAccuracy = (drop) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, drop)) - 3.1669));
-export function classify({ drop, best, forced, book, brilliant, great, miss }) {
+export function classify({ drop, best, forced, book, brilliant, great, miss, tricky }) {
   if (book) return 'book';
   if (forced) return 'forced';
   if (brilliant) return 'brilliant';
   if (great) return 'great';
   if (miss) return 'miss';
+  if (tricky && !best && drop >= 2 && drop < 10) return 'tricky'; // (else a Good move or an Inaccuracy)
   if (best || drop <= 0.5) return 'best';
   if (drop < 2) return 'excellent';
   if (drop < 5) return 'good';
@@ -57,6 +59,24 @@ export function gamePositions(fen0, sans) {
   return { steps: out, last: pos };
 }
 
+// Is a Good move or an Inaccuracy one that sets the other side a problem? r: what analyse says about the position before it.
+//  - It gives something up on purpose and is still nearly as good as the best move (a gambit), or
+//  - it threatens more than there was to win before it, and only one answer is good.
+// Not when the best move does the same, when the game is decided, for taking back, or for moving an attacked piece away.
+const OFFER = 150; // centipawns: more than a pawn
+function isTricky(pos, move, after, r, { now, best, takesBack, depth, nodes, ms }) {
+  if (takesBack || now < 25 || now > 88) return false;
+  if (r.offer >= OFFER) return analyse(pos, { played: best, depth: 6, count: nodes / 6, ms }).offer < OFFER;
+  const back = pos.turn === 'w' ? (move.to >> 3) < (move.from >> 3) : (move.to >> 3) > (move.from >> 3);
+  if (back && attacked(pos.board, move.from, other(pos.turn))) return false;
+  // A check, or what it would win if the other side did nothing.
+  const threat = (p) => { if (inCheck(p)) return true; const free = analyse({ ...p, turn: pos.turn, ep: -1 }, { depth: 6, count: nodes / 6, ms }).best; return !!free && winChance(free.score) - winChance(r.best.score) >= 10 && free.score - r.best.score >= 100; };
+  if (!threat(after)) return false;
+  const reply = analyse(after, { second: true, depth, count: nodes / 2, ms });
+  if (!reply.second || reply.best.move.to === move.to || winChance(reply.best.score) - winChance(reply.second.score) < 8) return false; // (any other answer is worse than an inaccuracy)
+  return !threat(makeMove(pos, best));
+}
+
 // Reviews one move: the position before it and the move played. book: the move is still in a known opening line.
 // prev: { ply: what this gave for the move before, move: that move }, seen: the positions before this one (a draw by
 // repetition). Returns { c: class, a: accuracy, d: the winning chance given away, b: the best move's SAN when another
@@ -82,10 +102,11 @@ export function reviewMove(pos, move, { legal = legalMoves(pos), book = false, p
   const takesBack = !!move.captured && !!prev?.move?.captured && prev.move.to === move.to;
   const great = !quick && !st.over && same && now >= 40 && now - without >= 15 && legal.length > 3 && !takesBack && r.won < 100;
   const miss = !quick && !same && drop >= 10 && now >= 40 && winChance(top) >= 65 && (isMate(top) || (prev?.ply?.d || 0) >= 10);
-  const c = classify({ drop, best: same, forced, book, brilliant, great, miss });
+  const tricky = !quick && !st.over && !same && !brilliant && !miss && drop >= 2 && drop < 10 && isTricky(pos, move, after, r, { now, best: full(legal, r.best.move), takesBack, depth, nodes, ms });
+  const c = classify({ drop, best: same, forced, book, brilliant, great, miss, tricky });
   const e = st.over ? (mate ? { mate: 0, won: pos.turn } : { cp: 0, draw: true }) : whiteEval(played, pos.turn);
   const out = { c, a: quick ? 100 : Math.round(moveAccuracy(drop) * 10) / 10, d: quick ? 0 : Math.round(drop * 10) / 10, b: '', e };
-  if (!same && !quick && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(c)) {
+  if (!same && !quick && ['tricky', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(c)) {
     out.b = toSan(pos, full(legal, r.best.move), legal);
     if (isMate(r.best.score) && !isMate(played)) out.mm = inMoves(r.best.score);
     if (isMate(-played) && !isMate(-r.best.score)) out.ml = inMoves(played);

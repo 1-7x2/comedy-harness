@@ -765,12 +765,12 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
   flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mw > * { flex: none; } .mw .sub { margin-bottom: 9.6px; } .mw [hidden] { display: none; }
 /* Personalization (public/personalizationwindow.js): rows with a menu at their right, then the text fields. */
-.pz .pz-on, .pz .pz-rows .mm-row { padding: 9.6px 0; font-size: 14px; } .pz .pz-on { border-top: 0; cursor: pointer; }
+.pz .pz-on, .pz .pz-extra, .pz .pz-rows .mm-row { padding: 9.6px 0; font-size: 14px; } .pz .pz-on { border-top: 0; } .pz .pz-on, .pz .pz-extra { cursor: pointer; }
 .pz .mm-row small { margin-top: 1.6px; font-size: 12.5px; line-height: 17.6px; }
 .pz-rows { margin-bottom: 20px; border-bottom: 1px solid var(--line); }
 .pz-pick { flex: none; border-radius: 999px; } .pz-pick .lbl { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pz-tone:not(:empty) { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; } .pz-tone .mw-acts { margin-top: 0; } .pz-tone-text { margin-bottom: 12px; color: var(--muted); font-size: 13px; line-height: 19.2px; white-space: pre-wrap; overflow-wrap: anywhere; } .pz-tone .mw-err:not(:empty) { margin-bottom: 8px; }
-.pz.off .pz-rows, .pz.off > .field { opacity: .5; } .pz-said { color: var(--muted); font-size: 12.5px; line-height: normal; align-self: center; }
+.pz.off .pz-extra, .pz.off .pz-rows, .pz.off > .field { opacity: .5; } .pz-said { color: var(--muted); font-size: 12.5px; line-height: normal; align-self: center; }
 .menu.pz-menu { min-width: 232px; max-width: 320px; }
 /* Export All and Import All (public/everythingwindow.js): a row with a switch for each part, what a part asks below its row,
    and the notes of a vault as a tree. */
@@ -1519,11 +1519,11 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .cr-ic svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cr-ic .cr-bg { fill: var(--cr, #3a3a3a); }
 .cr-ic.sm { width: 15.2px; height: 15.2px; font-size: 8.5px; }
-.cr-brilliant { --cr: #17a673; } .cr-great { --cr: #4a9c7c; } .cr-miss { --cr: #e0705f; }
+.cr-brilliant { --cr: #17a673; } .cr-great { --cr: #4a9c7c; } .cr-tricky { --cr: #9a5bd6; } .cr-miss { --cr: #e0705f; }
 .cr-book { --cr: #a88764; } .cr-forced { --cr: #8e9f84; } .cr-best { --cr: #81b64c; } .cr-excellent { --cr: #5fa35a; }
 .cr-good { --cr: #77a07a; } .cr-inaccuracy { --cr: #e6b93c; } .cr-mistake { --cr: #e58f2a; } .cr-blunder { --cr: #ca3431; }
 .cr-wait { background: #3a3a3a; }
-.cr-t-brilliant { color: #35cf98; } .cr-t-great { color: #72c2a2; } .cr-t-miss { color: #f08d7d; }
+.cr-t-brilliant { color: #35cf98; } .cr-t-great { color: #72c2a2; } .cr-t-tricky { color: #c195f2; } .cr-t-miss { color: #f08d7d; }
 .cr-t-book { color: #c9a37a; } .cr-t-forced { color: #a9b99f; } .cr-t-best { color: #95c95f; } .cr-t-excellent { color: #79bd73; }
 .cr-t-good { color: #93bb95; } .cr-t-inaccuracy { color: #f0c65a; } .cr-t-mistake { color: #f0a04a; } .cr-t-blunder { color: #ee5a56; }
 /* The game review pop-up (public/chessview.js openReview): the replay board with its evaluation bar on the left; the

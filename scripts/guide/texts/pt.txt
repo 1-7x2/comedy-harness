@@ -1,0 +1,85 @@
+# The guide in Portuguese: the same keys as en.txt, which says how.
+title	Guia do Comedy Harness
+lead	O básico, uma coisa de cada vez, sempre com uma imagem. Todas as imagens mostram o aplicativo de verdade.
+download	Baixar
+docs	Toda a documentação
+contents	Neste guia
+language	Idioma
+window.h	A janela em um relance
+window.p	Isto é o que você vê ao começar.
+window.1	[[New Chat]] começa uma conversa vazia.
+window.2	Suas conversas e projetos. Clique em um deles para abrir.
+window.3	A caixa de mensagem. É aqui que você escreve o que quer da IA.
+window.4	Os botões em volta: a pasta, o modo, o modelo e o que a IA pode fazer.
+window.5	Abre o painel lateral com tarefas, arquivos e um navegador.
+window.alt	A janela do Comedy Harness com cinco lugares numerados
+send.h	Enviar uma mensagem
+send.p	Escreva o que você quer e pressione ((enter)), ou clique na seta redonda. ((shift+enter)) começa uma linha nova. Enquanto a IA trabalha, a seta vira um quadrado: clique nele para parar.
+send.alt	A caixa de mensagem com um pedido
+model.h	Escolher um modelo
+model.p	Clique no nome do modelo na caixa de mensagem e escolha outro na lista. Os modelos neste PC também funcionam sem internet.
+model.p2	Ainda não tem um modelo? O chip ao lado de [[Settings]] abre [[Local Ollama Models]], onde você pode baixar um. As chaves dos modelos na nuvem ficam em [[Settings]] → [[Models & Keys]].
+model.alt	A lista de modelos aberta
+menu.h	Uma setinha abre um menu
+menu.p	Um botão com uma setinha tem mais opções. Clique nele e depois no que você quer. Um clique fora do menu o fecha, e nada muda.
+menu.p2	Este é o modo: [[Agent]] faz o trabalho, [[Plan Mode]] mostra primeiro um plano, e [[Chat Mode]] só conversa.
+menu.alt	O menu dos modos aberto
+toggle.h	Interruptores
+toggle.p	Um interruptor liga ou desliga algo. Rosa, com o ponto à direita, está ligado. Cinza, com o ponto à esquerda, está desligado.
+toggle.p2	Clique nele e o Comedy Harness pergunta se você tem certeza. [[Yes]] muda, [[No]] deixa como estava.
+toggle.alt	Dois interruptores: o primeiro está ligado, o segundo está desligado
+toggle.alt2	A pergunta antes de um interruptor mudar, com Não e Sim
+checkbox.h	Caixas de seleção
+checkbox.p	Uma caixa marcada quer dizer sim, uma vazia quer dizer não. Você pode clicar na caixa ou nas palavras ao lado. Aqui também aparece a pergunta se você tem certeza.
+checkbox.p2	Em uma lista, como a das conversas que você seleciona, não há pergunta: ali marcar serve só para escolher.
+checkbox.alt	Três caixas de seleção nas configurações
+right.h	Clique com o botão direito para ver mais
+right.p	Clique com o botão direito em uma conversa e você vê tudo o que pode fazer com ela: renomear, fixar, exportar, excluir.
+right.p2	Experimente também em projetos, mensagens, imagens, links e modelos. Em um Mac, clique com dois dedos.
+right.alt	O menu depois de um clique com o botão direito em uma conversa
+hover.h	Aponte para algo e saiba mais
+hover.p	Deixe o mouse um instante sobre um botão, e uma pequena nota diz o que ele faz.
+hover.p2	Alguns botões só aparecem quando você aponta ali: [[Copy]], [[Quote]] e [[Edit]] embaixo da sua mensagem, ou o alfinete em uma conversa.
+hover.alt	Uma pequena nota embaixo do botão apontado pelo mouse
+hover.alt2	Os botões que aparecem embaixo de uma mensagem
+allow.h	Você decide o que a IA pode fazer
+allow.p	O botão com o escudo diz o que roda sem perguntar. Com [[Auto-Read]], a IA pode ler e pesquisar, e pergunta antes de mudar um arquivo ou executar um comando.
+allow.p2	Quando ela pergunta, um cartão mostra o que ela quer fazer. Nada acontece até você clicar.
+allow.alt	O menu das permissões aberto
+allow.alt2	Um cartão que pergunta antes de gravar um arquivo
+files.h	Adicionar arquivos e imagens
+files.p	Clique no sinal de mais na caixa de mensagem, arraste arquivos para a janela ou cole uma imagem com ((ctrl+v)).
+files.alt	O menu do botão de mais aberto
+slash.h	Comandos e menções
+slash.p	Digite `/` na caixa de mensagem, e uma lista de comandos se abre. Experimente `/chess` para jogar xadrez ou `/note` para uma nota.
+slash.p2	Digite `@` para mencionar um arquivo, uma nota ou outra conversa.
+slash.alt	A lista de comandos acima da caixa de mensagem
+folder.h	Trabalhar em uma pasta
+folder.p	Clique no botão da pasta acima da caixa de mensagem e escolha um projeto ou [[Choose Folder…]]. A IA passa a trabalhar com os arquivos que estão nela.
+folder.p2	[[No Project]] é para todo o resto: perguntas, ideias, uma imagem rápida.
+folder.alt	O menu das pastas aberto
+find.h	Achar uma conversa de novo
+find.p	Digite uma palavra em [[Search Chats]], ou pressione antes ((ctrl+k)). Uma conversa de que você precisa sempre pode ser fixada: ela fica no topo, em [[Pinned Chats]].
+find.alt	A caixa de busca com uma palavra e a conversa encontrada
+panel.h	O painel lateral
+panel.p	O botão no canto superior direito abre o painel. As abas mostram as etapas em que a IA está trabalhando, o que ela criou, os arquivos que mudou e um navegador que vocês dois usam.
+panel.alt	O painel lateral ao lado de uma conversa
+settings.h	Deixe do seu jeito
+settings.p	Em [[Settings]] ficam o idioma, suas chaves e os atalhos. Em [[Personalization]] você escolhe o tom da IA e como ela chama você.
+settings.alt	As configurações com o idioma no topo
+end.h	É só isso que você precisa para começar
+end.p	Algo não ficou claro ou não funciona? Conte para nós no GitHub.
+end.issue	Abrir uma issue
+demo.chat1	Planejar uma viagem de fim de semana
+demo.chat2	Um nome para o meu gato
+demo.chat3	Consertar a página de login
+demo.chat4	Receita de sopa de tomate
+demo.ask	O que posso cozinhar com tomate e arroz?
+demo.answer	Um risoto de tomate. Você precisa de uma cebola, um pouco de caldo e cerca de meia hora.
+demo.typed	Escreva um bilhete curto de agradecimento para a minha vizinha
+demo.word	sopa
+demo.file	lista-de-compras.md
+demo.list	Tomates | Arroz | Uma cebola
+demo.step1	Procurar receitas de sopa de tomate
+demo.step2	Comparar quanto tempo levam
+demo.step3	Anotar a melhor

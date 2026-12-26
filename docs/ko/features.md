@@ -73,6 +73,8 @@ Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 �
 
 모든 모델의 시스템 프롬프트(`public/personalization.js`)에 들어 있고 최신 메시지 옆에도 짧게 다시 전해지므로, 긴 채팅에서도 흐려지지 않고 압축해도 사라지지 않습니다. 터미널에서는 `comedy personalization`과 `/about-me`이 같은 일을 합니다.
 
+**채팅에서 사용** 바로 아래의 토글 **추가 응답 모드**을(를) 켜면 주사위, 동전, 계산, 이미지의 색과 글자, `/joke`처럼 평소 Comedy Harness가 직접 답하던 것까지 모두 실제 모델이 답합니다. 주사위를 굴리고 계산하는 일은 여전히 Comedy Harness가 합니다. 모델은 그 결과로 답을 쓰고, 정확한 결과가 빠진 답은 다시 씁니다. 조금 더 걸리고 토큰을 씁니다. 터미널에서는: `comedy personalization extra on`.
+
 <a id="memory"></a>
 
 ## 메모리

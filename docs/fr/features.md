@@ -73,6 +73,8 @@ Tout ce que fait Comedy Harness, en un coup d’œil, ainsi que le fonctionnemen
 
 Cela fait partie du prompt système de chaque modèle (`public/personalization.js`), avec un court rappel à côté de votre dernier message : une longue discussion ne l’use pas, et le compactage n’enlève rien. Dans le terminal, `comedy personalization` et `/about-me` font la même chose.
 
+Avec **Mode Réponse en Plus**, l’interrupteur juste en dessous de **Utiliser dans les Discussions**, un vrai modèle répond à tout, même à ce à quoi Comedy Harness répond d’habitude lui-même : dés, pièces, calculs, couleurs et texte d’une image, `/joke`. Comedy Harness lance toujours les dés et fait les calculs ; le modèle écrit la réponse autour du résultat, et une réponse sans le résultat exact est réécrite. C’est un peu plus long et cela consomme des tokens. Dans le terminal : `comedy personalization extra on`.
+
 <a id="memory"></a>
 
 ## Mémoire

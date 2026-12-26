@@ -439,7 +439,7 @@
 454	Excel-Tabelle erstellen: /sheet was sie erfasst
 455	Obsidian-Notiz: /note Thema, /note add "Text" to Notiz, /note link A and B, /note search Wort
 456	Deinen Obsidian-Vault wählen (Einstellungen → Obsidian)
-457	Einen Witz erzählen (kostet keine Tokens)
+457	Einen Witz erzählen (kostet keine Tokens, außer im Extra-Antwort-Modus)
 458	Befehle anzeigen
 459	Eine Obsidian-Notiz erstellen
 460	In meinem Obsidian-Vault: {0}
@@ -6133,3 +6133,16 @@
 6263	Möchtest du das wirklich ausschalten?
 6264	Möchtest du hier wirklich das Häkchen setzen?
 6265	Möchtest du das Häkchen hier wirklich entfernen?
+6266	Extra-Antwort-Modus
+6267	Ein echtes Modell beantwortet jede Frage, auch die, die Comedy Harness selbst beantwortet, etwa Würfel, Rechnen und /joke. Dauert etwas länger.
+6268	Knifflig
+6269	{0} ist knifflig: nicht der beste Zug, aber schwer zu beantworten.
+6270	Anleitung
+6271	So benutzt du Comedy Harness, mit einem Bild zu jeder Grundlage. Öffnet sich in deinem Browser.
+6272	Neu hier? Die Anleitung zeigt die Grundlagen, jede mit einem Bild. Sie öffnet sich in deinem Browser.
+6273	Anleitung Öffnen
+6274	Extra-Antwort-Modus mit Cloud-Modellen
+6275	Würfel, Rechnen und die anderen schnellen Antworten kommen dann auch von diesem Modell. Mit einem Modell auf diesem PC funktionieren sie weiter.
+6276	Seiten der Anleitung
+6277	Die Anleitung in der Seitenleiste steht im Internet. Die Einrichtungsanleitung in den Einstellungen funktioniert offline.
+6278	Würfel, Rechnen, Schach und Block Cascade

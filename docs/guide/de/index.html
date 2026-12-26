@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Made by scripts/guide/build.mjs from scripts/guide/texts/de.txt. Change it there. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anleitung für Comedy Harness</title>
+<meta name="description" content="Die Grundlagen, eine nach der anderen, jede mit einem Bild. Alle Bilder zeigen die echte App.">
+<link rel="icon" href="../../../public/icon.png">
+<link rel="stylesheet" href="../guide.css">
+<link rel="alternate" hreflang="zh-CN" href="../zh-CN/">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="alternate" hreflang="fr" href="../fr/">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="alternate" hreflang="id" href="../id/">
+<link rel="alternate" hreflang="ja" href="../ja/">
+<link rel="alternate" hreflang="ko" href="../ko/">
+<link rel="alternate" hreflang="pt" href="../pt/">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<link rel="alternate" hreflang="es" href="../es/">
+<script type="module" src="../guide.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#top"><img src="../../../public/icon.png" alt=""><span>Comedy Harness</span></a>
+<details class="langs"><summary aria-label="Sprache: Deutsch">Deutsch<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="../zh-CN/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de" aria-current="page">Deutsch</a><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../pt/" hreflang="pt" lang="pt">Português</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
+<a class="btn" href="https://github.com/1-7x2/comedy-harness">GitHub</a>
+<a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">Herunterladen</a>
+</header>
+<div class="page" id="top">
+<aside class="toc"><b>In dieser Anleitung</b><nav><a href="#window">Das Fenster auf einen Blick</a><a href="#send">Eine Nachricht senden</a><a href="#model">Ein Modell wählen</a><a href="#menu">Ein kleiner Pfeil öffnet ein Menü</a><a href="#toggle">Schalter</a><a href="#checkbox">Kontrollkästchen</a><a href="#right">Rechtsklick für mehr</a><a href="#hover">Zeig auf etwas, um mehr zu erfahren</a><a href="#allow">Du entscheidest, was die KI darf</a><a href="#files">Dateien und Bilder hinzufügen</a><a href="#slash">Befehle und Erwähnungen</a><a href="#folder">In einem Ordner arbeiten</a><a href="#find">Einen Chat wiederfinden</a><a href="#panel">Der Seitenbereich</a><a href="#settings">Mach es zu deinem</a></nav></aside>
+<main>
+<h1>Anleitung für Comedy Harness</h1>
+<p class="lead">Die Grundlagen, eine nach der anderen, jede mit einem Bild. Alle Bilder zeigen die echte App.</p>
+<section id="window">
+<h2>Das Fenster auf einen Blick</h2>
+<p>Das siehst du, wenn du anfängst.</p>
+<figure><img src="window.webp" width="1280" height="800" alt="Das Fenster von Comedy Harness mit fünf nummerierten Stellen"></figure>
+<ol class="places">
+<li><span class="n">1</span><span><b class="ui">Neuer Chat</b> beginnt einen leeren Chat.</span></li>
+<li><span class="n">2</span><span>Deine Chats und Projekte. Ein Klick öffnet sie.</span></li>
+<li><span class="n">3</span><span>Das Nachrichtenfeld. Hier schreibst du hinein, was die KI tun soll.</span></li>
+<li><span class="n">4</span><span>Die Knöpfe darum: der Ordner, der Modus, das Modell und was die KI darf.</span></li>
+<li><span class="n">5</span><span>Öffnet den Seitenbereich mit Aufgaben, Dateien und einem Browser.</span></li>
+</ol>
+</section>
+<section id="send">
+<h2>Eine Nachricht senden</h2>
+<p>Schreib, was du möchtest, und drück <span data-keys="enter"><kbd>Enter</kbd></span> oder klick auf den runden Pfeil. <span data-keys="shift+enter"><kbd>Umschalt</kbd> <kbd>Enter</kbd></span> beginnt eine neue Zeile. Während die KI arbeitet, wird aus dem Pfeil ein Quadrat: Ein Klick darauf hält sie an.</p>
+<figure><img src="send.webp" width="828" height="158" alt="Das Nachrichtenfeld mit einer Frage darin" loading="lazy"></figure>
+</section>
+<section id="model">
+<h2>Ein Modell wählen</h2>
+<p>Klick im Nachrichtenfeld auf den Namen des Modells und wähl ein anderes aus der Liste. Modelle auf diesem PC funktionieren auch ohne Internet.</p>
+<p>Noch kein Modell? Der Chip neben <b class="ui">Einstellungen</b> öffnet <b class="ui">Lokale Ollama-Modelle</b>, dort kannst du eines herunterladen. Schlüssel für Cloud-Modelle kommen in <b class="ui">Einstellungen</b> → <b class="ui">Modelle &amp; Schlüssel</b>.</p>
+<figure><img src="model.webp" width="499" height="487" alt="Die geöffnete Liste der Modelle" loading="lazy"></figure>
+</section>
+<section id="menu" class="side">
+<div>
+<h2>Ein kleiner Pfeil öffnet ein Menü</h2>
+<p>Hinter einem Knopf mit einem kleinen Pfeil gibt es mehr zur Auswahl. Klick darauf und dann auf das, was du möchtest. Ein Klick neben das Menü schließt es, und nichts ändert sich.</p>
+<p>Hier ist es der Modus: <b class="ui">Agent</b> erledigt die Arbeit, <b class="ui">Plan-Modus</b> zeigt dir erst einen Plan, und <b class="ui">Chat-Modus</b> redet nur.</p>
+</div>
+<figure><img src="menu.webp" width="460" height="413" alt="Das geöffnete Menü mit den Modi" loading="lazy"></figure>
+</section>
+<section id="toggle">
+<h2>Schalter</h2>
+<p>Ein Schalter macht etwas an oder aus. Pink, mit dem Punkt rechts, ist an. Grau, mit dem Punkt links, ist aus.</p>
+<p>Klick darauf, und Comedy Harness fragt, ob du sicher bist. <b class="ui">Ja</b> ändert es, <b class="ui">Nein</b> lässt alles, wie es war.</p>
+<figure><img src="toggle.webp" width="639" height="159" alt="Zwei Schalter: Der erste ist an, der zweite ist aus" loading="lazy"></figure>
+<figure><img src="toggle-ask.webp" width="468" height="143" alt="Die Frage, bevor ein Schalter sich ändert, mit Nein und Ja" loading="lazy"></figure>
+</section>
+<section id="checkbox">
+<h2>Kontrollkästchen</h2>
+<p>Ein Kästchen mit Häkchen heißt ja, ein leeres heißt nein. Du kannst auf das Kästchen klicken oder auf die Wörter daneben. Auch hier wirst du gefragt, ob du sicher bist.</p>
+<p>In einer Liste, etwa bei Chats, die du auswählst, wirst du nicht gefragt: Dort sucht ein Häkchen nur etwas aus.</p>
+<figure><img src="checkbox.webp" width="639" height="147" alt="Drei Kontrollkästchen in den Einstellungen" loading="lazy"></figure>
+</section>
+<section id="right" class="side">
+<div>
+<h2>Rechtsklick für mehr</h2>
+<p>Klick mit der rechten Maustaste auf einen Chat, und du siehst alles, was du damit tun kannst: umbenennen, anheften, exportieren, löschen.</p>
+<p>Probier es auch bei Projekten, Nachrichten, Bildern, Links und Modellen. Auf einem Mac klickst du mit zwei Fingern.</p>
+</div>
+<figure><img src="right.webp" width="362" height="476" alt="Das Menü nach einem Rechtsklick auf einen Chat" loading="lazy"></figure>
+</section>
+<section id="hover">
+<h2>Zeig auf etwas, um mehr zu erfahren</h2>
+<p>Lass die Maus einen Moment auf einem Knopf stehen, und ein kleiner Hinweis sagt, was er tut.</p>
+<p>Manche Knöpfe erscheinen erst, wenn du dorthin zeigst: <b class="ui">Kopieren</b>, <b class="ui">Zitat</b> und <b class="ui">Bearbeiten</b> unter deiner Nachricht oder die Nadel an einem Chat.</p>
+<figure><img src="hover.webp" width="534" height="135" alt="Ein kleiner Hinweis unter dem Knopf, auf dem die Maus steht" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="427" height="95" alt="Die Knöpfe, die unter einer Nachricht erscheinen" loading="lazy"></figure>
+</section>
+<section id="allow">
+<h2>Du entscheidest, was die KI darf</h2>
+<p>Der Knopf mit dem Schild sagt, was ohne Nachfrage läuft. Mit <b class="ui">Auto-Lesen</b> darf die KI lesen und nachschlagen, und sie fragt, bevor sie eine Datei ändert oder einen Befehl ausführt.</p>
+<p>Wenn sie fragt, zeigt eine Karte, was sie tun möchte. Nichts geschieht, bevor du klickst.</p>
+<figure><img src="allow.webp" width="510" height="493" alt="Das geöffnete Menü mit den Berechtigungen" loading="lazy"></figure>
+<figure><img src="allow-ask.webp" width="800" height="255" alt="Eine Karte, die fragt, bevor eine Datei geschrieben wird" loading="lazy"></figure>
+</section>
+<section id="files" class="side">
+<div>
+<h2>Dateien und Bilder hinzufügen</h2>
+<p>Klick im Nachrichtenfeld auf das Plus, zieh Dateien ins Fenster oder füge ein Bild mit <span data-keys="ctrl+v"><kbd>Strg</kbd> <kbd>V</kbd></span> ein.</p>
+</div>
+<figure><img src="files.webp" width="360" height="203" alt="Das geöffnete Menü des Plus-Knopfs" loading="lazy"></figure>
+</section>
+<section id="slash">
+<h2>Befehle und Erwähnungen</h2>
+<p>Schreib <code>/</code> ins Nachrichtenfeld, und eine Liste mit Befehlen öffnet sich. Probier <code>/chess</code> für eine Partie Schach oder <code>/note</code> für eine Notiz.</p>
+<p>Schreib <code>@</code>, um eine Datei, eine Notiz oder einen anderen Chat zu erwähnen.</p>
+<figure><img src="slash.webp" width="828" height="448" alt="Die Liste der Befehle über dem Nachrichtenfeld" loading="lazy"></figure>
+</section>
+<section id="folder" class="side">
+<div>
+<h2>In einem Ordner arbeiten</h2>
+<p>Klick auf den Ordner-Knopf über dem Nachrichtenfeld und wähl ein Projekt oder <b class="ui">Ordner Wählen…</b>. Die KI arbeitet dann mit den Dateien darin.</p>
+<p><b class="ui">Kein Projekt</b> ist für alles andere: Fragen, Ideen, ein schnelles Bild.</p>
+</div>
+<figure><img src="folder.webp" width="460" height="413" alt="Das geöffnete Menü mit den Ordnern" loading="lazy"></figure>
+</section>
+<section id="find" class="side">
+<div>
+<h2>Einen Chat wiederfinden</h2>
+<p>Schreib ein Wort in <b class="ui">Chats Durchsuchen</b> oder drück vorher <span data-keys="ctrl+k"><kbd>Strg</kbd> <kbd>K</kbd></span>. Einen Chat, den du oft brauchst, kannst du anheften: Er bleibt dann oben, unter <b class="ui">Angeheftete Chats</b>.</p>
+</div>
+<figure><img src="find.webp" width="272" height="150" alt="Das Suchfeld mit einem Wort darin und dem gefundenen Chat" loading="lazy"></figure>
+</section>
+<section id="panel">
+<h2>Der Seitenbereich</h2>
+<p>Der Knopf oben rechts öffnet ihn. Seine Tabs zeigen die Schritte, an denen die KI arbeitet, was sie gemacht hat, welche Dateien sie geändert hat, und einen Browser, den ihr beide benutzt.</p>
+<figure><img src="panel.webp" width="1006" height="560" alt="Der Seitenbereich neben einem Chat" loading="lazy"></figure>
+</section>
+<section id="settings">
+<h2>Mach es zu deinem</h2>
+<p>In <b class="ui">Einstellungen</b> findest du die Sprache, deine Schlüssel und die Tastenkürzel. In <b class="ui">Personalisierung</b> legst du fest, wie die KI klingt und wie sie dich nennt.</p>
+<figure><img src="settings.webp" width="664" height="230" alt="Die Einstellungen mit der Sprache ganz oben" loading="lazy"></figure>
+</section>
+<section class="end">
+<h2>Mehr brauchst du für den Anfang nicht</h2>
+<p>Etwas ist unklar oder funktioniert nicht? Sag es uns auf GitHub.</p>
+<div class="acts"><a class="btn" href="https://github.com/1-7x2/comedy-harness/blob/main/docs/de/README.md">Die ganze Dokumentation</a><a class="btn" href="https://github.com/1-7x2/comedy-harness/issues/new/choose">Ein Issue öffnen</a></div>
+</section>
+</main>
+</div>
+</body>
+</html>

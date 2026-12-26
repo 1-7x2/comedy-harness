@@ -54,6 +54,8 @@ Das Setup bietet auch Ollama, Obsidian, Git und GitHub CLI an, richtet CodeGraph
 
 Die Terminal-CLI ist mit dabei: Tippe `comedy` in ein Terminal. Mehr dazu unter [Installieren und starten](docs/de/install.md).
 
+Zum ersten Mal hier? Die [Anleitung](https://1-7x2.github.io/comedy-harness/docs/guide/de/) zeigt die Grundlagen, jede mit einem Bild.
+
 ### Modelle
 
 Lokale Modelle über [Ollama](https://ollama.com) (sowie LM Studio, llama.cpp oder vLLM auf diesem PC) oder 36 Cloud-Anbieter wie DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral und xAI. Schlüssel bleiben auf diesem PC (unter Windows mit deinem Windows-Konto versiegelt). Mehr über [Modelle und Anbieter](docs/de/models.md).
@@ -88,6 +90,7 @@ Siehe [alle Funktionen](docs/de/features.md#what-it-does).
 
 | Seite | Was drinsteht |
 | --- | --- |
+| [Anleitung mit Bildern](https://1-7x2.github.io/comedy-harness/docs/guide/de/) | Die Grundlagen, eine nach der anderen: Nachrichten, Modelle, Schalter, Menüs, Rechtsklick, Berechtigungen |
 | [Installieren und starten](docs/de/install.md) | Installieren, starten, Setup und Deinstallation, Umzug auf ein anderes Gerät |
 | [Funktionen](docs/de/features.md) | Alles auf einen Blick, Chats, Dokumente, Obsidian-Notizen, Tastenkürzel |
 | [Agenten und Modi](docs/de/agents.md) | Modi, Helfer-Agenten, Automatisierungen, Werkzeuge und Leitfäden nach Bedarf, Regeln für ehrliche Arbeit |

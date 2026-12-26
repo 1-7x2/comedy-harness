@@ -54,6 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 터미널 CLI도 함께 들어 있습니다. 터미널에서 `comedy`를 입력하세요. 자세한 내용은 [설치와 시작](docs/ko/install.md)을 보세요.
 
+처음이신가요? [가이드](https://1-7x2.github.io/comedy-harness/docs/guide/ko/)에서 기본 기능을 하나씩 이미지와 함께 볼 수 있습니다.
+
 ### 모델
 
 [Ollama](https://ollama.com)를 통한 로컬 모델(이 PC의 LM Studio, llama.cpp, vLLM도 가능), 또는 DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, xAI 같은 36개 클라우드 제공업체를 쓸 수 있습니다. 키는 이 PC에만 저장됩니다(Windows에서는 내 Windows 계정으로 봉인됩니다). [모델과 제공업체](docs/ko/models.md)에 대해 더 알아보세요.
@@ -88,6 +90,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 
 | 페이지 | 내용 |
 | --- | --- |
+| [이미지로 보는 가이드](https://1-7x2.github.io/comedy-harness/docs/guide/ko/) | 기본 기능을 하나씩: 메시지, 모델, 토글, 메뉴, 마우스 오른쪽 버튼, 권한 |
 | [설치와 시작](docs/ko/install.md) | 설치, 시작, 설치 프로그램과 제거 프로그램, 다른 기기로 옮기기 |
 | [기능](docs/ko/features.md) | 한눈에 보는 전체 기능, 채팅, 문서, Obsidian 노트, 단축키 |
 | [에이전트와 모드](docs/ko/agents.md) | 모드, 도우미 에이전트, 자동화, 필요할 때 불러오는 도구와 가이드, 정직한 작업 규칙 |
