@@ -11,6 +11,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.ActionMode;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.WindowInsets;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
@@ -42,7 +45,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
     phone = new Phone(this);
-    web = new WebView(this);
+    web = new Words(this);
     web.setBackgroundColor(Color.rgb(0x1f, 0x1f, 0x1f));
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setMediaPlaybackRequiresUserGesture(false);
@@ -52,8 +55,8 @@ public class MainActivity extends Activity {
     web.setWebChromeClient(new WebChromeClient() {
       // Attaching files, and Import All: Android's window to pick them with
       @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> done, FileChooserParams how) {
-        if (picking != null) picking.onReceiveValue(null); picking = done; Intent i = how.createIntent().addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, how.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-        if (i.getType() == null || i.getType().isEmpty() || !i.getType().contains("/")) i.setType("*/*");
+        if (picking != null) picking.onReceiveValue(null); picking = done; boolean many = how.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE; Intent i = photos(how, many);
+        if (i == null) { i = how.createIntent().addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many); if (i.getType() == null || i.getType().isEmpty() || !i.getType().contains("/")) i.setType("*/*"); }
         try { startActivityForResult(i, PICK); return true; } catch (ActivityNotFoundException e) { picking = null; return false; }
       }
       @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.println(m.messageLevel() == ConsoleMessage.MessageLevel.ERROR ? Log.ERROR : Log.INFO, TAG, m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")"); return true; }
@@ -69,6 +72,37 @@ public class MainActivity extends Activity {
     link(getIntent()); web.loadUrl(HOME);
   }
 
+  // The page, with "Ask About This" in the bar Android shows at highlighted text, beside Copy. The page says when, and what it is
+  // called in its language (public/quotes.js).
+  private static class Words extends WebView {
+    private static final int ASK = 0x00c0edee; private String ask = "";
+    Words(android.content.Context c) { super(c); }
+    @Override public ActionMode startActionMode(ActionMode.Callback cb) { return super.startActionMode(new Bar(cb)); }
+    @Override public ActionMode startActionMode(ActionMode.Callback cb, int type) { return super.startActionMode(new Bar(cb), type); }
+    private class Bar extends ActionMode.Callback2 {
+      private final ActionMode.Callback own; private boolean open = true;
+      Bar(ActionMode.Callback cb) { own = cb; ask = ""; }
+      private void look(ActionMode m) {
+        evaluateJavascript("window.__comedyQuote ? window.__comedyQuote() : ''", (v) -> {
+          String now = ""; try { now = String.valueOf(new org.json.JSONTokener(v).nextValue()); } catch (org.json.JSONException e) { /* nothing to ask about */ }
+          if (open && !now.equals(ask)) { ask = now; m.invalidate(); }
+        });
+      }
+      @Override public boolean onCreateActionMode(ActionMode m, Menu menu) { return own.onCreateActionMode(m, menu); }
+      @Override public boolean onPrepareActionMode(ActionMode m, Menu menu) {
+        boolean changed = own.onPrepareActionMode(m, menu); menu.removeItem(ASK);
+        if (!ask.isEmpty()) menu.add(Menu.NONE, ASK, Menu.NONE, ask).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        look(m); return changed || !ask.isEmpty();
+      }
+      @Override public boolean onActionItemClicked(ActionMode m, MenuItem i) {
+        if (i.getItemId() != ASK) return own.onActionItemClicked(m, i);
+        evaluateJavascript("window.__comedyQuote && window.__comedyQuote(true)", (v) -> m.finish()); return true; // (the bar goes after that: with it goes what is highlighted)
+      }
+      @Override public void onDestroyActionMode(ActionMode m) { open = false; own.onDestroyActionMode(m); }
+      @Override public void onGetContentRect(ActionMode m, android.view.View v, android.graphics.Rect r) { if (own instanceof ActionMode.Callback2) ((ActionMode.Callback2) own).onGetContentRect(m, v, r); else super.onGetContentRect(m, v, r); }
+    }
+  }
+
   // Back closes what is on top in the page (public/phone.js); with nothing open, the app goes to the background.
   private void back() { web.evaluateJavascript("!!(window.__comedyBack && window.__comedyBack())", (r) -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
   // The PC's QR code (lib/phone.js): the page asks before it connects (public/pcpane.js). It may still be starting.
@@ -76,6 +110,14 @@ public class MainActivity extends Activity {
     Uri u = i == null ? null : i.getData(); if (u == null || !"comedychat".equals(u.getScheme()) || !"pair".equals(u.getHost())) return;
     String js = "(function go(n) { if (window.__comedyPair) window.__comedyPair(" + org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("u"))) + ", " + org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("s"))) + "); else if (n) setTimeout(function () { go(n - 1); }, 500); })(60)";
     if (web.getUrl() == null) waiting = js; else web.evaluateJavascript(js, null);
+  }
+  // A field that takes pictures and videos only (setUpPhone in public/phone.js): Android's own photo picker, which shows them and gives the
+  // app nothing but what is picked. Before Android 13 the apps that have photos are offered.
+  private static Intent photos(WebChromeClient.FileChooserParams how, boolean many) {
+    String[] kinds = how.getAcceptTypes(); if (kinds == null || kinds.length == 0) return null;
+    for (String k : kinds) if (!k.startsWith("image/") && !k.startsWith("video/")) return null;
+    if (Build.VERSION.SDK_INT < 33) return new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kinds.length == 1 ? kinds[0] : "*/*").putExtra(Intent.EXTRA_MIME_TYPES, kinds).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many);
+    Intent i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES); if (many) i.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(20, android.provider.MediaStore.getPickImagesMaxLimit())); return i;
   }
   private String waiting;
   private static final int PICK = 1; private android.webkit.ValueCallback<Uri[]> picking;

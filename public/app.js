@@ -10,7 +10,7 @@ import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
-import { chatOnPhone, onPhone, openOutside, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WORDS } from '/phone.js';
+import { chatOnPhone, onPhone, openOutside, phoneOwnMenu, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, phoneWord, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS } from '/phone.js';
 import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
@@ -167,6 +167,7 @@ import { createChatBranches } from '/chatbranches.js';
 import { createChatEnv } from '/chatenv.js';
 import { createSidebarBits } from '/sidebarbits.js';
 import { createFollow } from '/follow.js';
+import { joinBytes } from '/leaks.js';
 import { createSidePanel } from '/sidepanel.js';
 import { createWorkLine } from '/workline.js';
 import { createForkCards } from '/forkcards.js';
@@ -428,7 +429,7 @@ async function init() {
   state.projects = state.settings.projects || [];
   keepBootChoice();
   if (MAC) useMacKeys(); // "Ctrl+N" in a text is ⌘N
-  if (onPhone()) useWords(PHONE_WORDS); // (Comedy Chat, public/phone.js)
+  if (onPhone()) useWords({ get: phoneWord }); // (Comedy Chat, public/phone.js)
   await setLanguage(state.settings.language || 'en'); // the app's language (Settings → General); English unless changed
   bootPart('app', 'ok', state.info.version ? T('Version {0}', state.info.version) : '');
   if (state.projects[0]) state.expandedProjects.add(state.projects[0].id);
@@ -656,7 +657,7 @@ function renderModelMenu(ifNew = false) {
     const side = where === 'pinned' ? `<button type="button" class="m-pin on" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Unpin'))}" aria-label="${esc(T('Unpin'))}">${pinIcon(true)}</button>`
       : where === 'recent' ? `<button type="button" class="m-pin" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently Used'))}" aria-label="${esc(T('Remove from Recently Used'))}">${ic('x')}</button>${pinBtn(x)}` : pinBtn(x);
     const tip = x.name;
-    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${where ? ' data-recent="1"' : ''} title="${esc(tip)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(where ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${side}</div>`;
+    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}${(x.label || x.name).length > 32 ? ' long' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${where ? ' data-recent="1"' : ''} title="${esc(tip)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(where ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${side}</div>`;
   };
   const item = (x) => row(x); // one argument: it is used with .map
   const provs = configuredProviders();
@@ -724,8 +725,9 @@ async function refreshSessions() {
 const normWs = (p) => String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 const projectForWs = (ws) => (state.projects || []).find((p) => normWs(p.path) === normWs(ws)) || null;
 // Projects work like folders: a chat is listed in the project with its working folder, unless it was moved out
-// to Conversations (noProject), and never in two places.
-const chatProject = (s) => (s && !s.noProject ? projectForWs(s.workspace) : null);
+// to Conversations (noProject), and never in two places. A phone has no projects: a chat that Import All brought from
+// one on the PC is in the list with the others.
+const chatProject = (s) => (s && !s.noProject && !onPhone() ? projectForWs(s.workspace) : null);
 // No project (2026-12-10): the chat works in the shared Comedy Harness folder (Documents\Comedy Harness, the same
 // place on macOS and Linux: lib/workfolders.js outputRoot), so commands and files work there. It still shows as No
 // project, an app it builds still gets its own folder in Projects, and it has no project notes in the vault. (From
@@ -1183,7 +1185,7 @@ function renderSidebar() {
   renderPinned();
   renderProjects();
   const list = $('#session-list');
-  const byFolder = state.settings.groupBy === 'folder';
+  const byFolder = state.settings.groupBy === 'folder' && !onPhone(); // (switched on before, or on the PC the settings come from)
   $('#group-btn').title = byFolder ? 'Grouped by folder. Click to group by date' : 'Grouped by date. Click to group by folder';
   $('#group-btn').style.color = byFolder ? 'var(--accent)' : '';
   $('#sidebar').classList.toggle('searching', !!state.searchResults);
@@ -1229,7 +1231,7 @@ function sessionItem(s, snippet, at) {
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
       <button class="icon-btn" data-act="export" title="Export This Chat">${ic('download')}</button>
       <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>`;
-  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
+  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title" title="${esc(shownTitle(s.title))}" data-keep="title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
 }
 const MODES = {
   agent: { label: 'Agent Mode', badge: 'Recommended', desc: 'Reads, writes, browses and runs commands with your policy' },
@@ -1284,7 +1286,7 @@ const shownTitle = (t) => (!t || t === 'Untitled' ? T('Untitled') : isUnnamed(t)
 function renderHeader() {
   const s = state.current;
   const title = s?.title || NEW_CHAT;
-  $('#chat-title').textContent = shownTitle(title); $('#chat-title').title = T('Click to rename'); // (the page translator leaves a chat's title alone, its tooltip too)
+  $('#chat-title').textContent = shownTitle(title); $('#chat-title').title = onPhone() ? shownTitle(title) : `${shownTitle(title)}\n${T('Click to rename')}`; // (the page translator leaves a chat's title alone, its tooltip too)
   document.title = `${title && !isUnnamed(title) ? `${title} · ` : ''}Comedy Harness`;
   const cmode = customMode(s);
   if (s?.mode && !MODES[s.mode] && !customModes.has(wsKey(s.workspace || ''))) loadCustomModes(s.noFolder ? '' : s.workspace).then(() => renderHeader());
@@ -1676,8 +1678,8 @@ async function renderAuxPaneInner() {
 
 function renderAll() { renderSidebar(); renderHeader(); renderMessages(); renderAttachments(); updateComposer(); syncKeyTips(); }
 
-// following the reply down the page: public/follow.js
-const { follow, toBottom, updateJumpButtons, wireFollow } = createFollow({
+// the chat's place on the screen while a reply is written: public/follow.js
+const { cameIn, follow, openAtEnd, pinTo, showCard, toBottom, updateJumpButtons, wireFollow } = createFollow({
   $, updateRail: (...a) => updateRail(...a),
   live: { get rail() { return rail; } },
 });
@@ -1689,15 +1691,16 @@ function renderMessages() {
   const visible = (s?.messages || []).filter((m) => m.role !== 'tool');
   learnFromChat(s); // the web pictures its answers show
   $('#main').classList.toggle('is-empty', !visible.length);
-  if (!visible.length) { box.innerHTML = emptyState(); $('#starters').innerHTML = startersHtml(); updateComposer(); return; }
+  if (!visible.length) { follow.chat = s?.id || null; box.innerHTML = emptyState(); $('#starters').innerHTML = startersHtml(); updateComposer(); return; }
   $('#starters').innerHTML = '';
   const keep = box.scrollTop;
   box.innerHTML = visible.map((m) => `<div class="msg ${m.wake ? 'event' : m.role}${m.hidden ? ' hidden-msg' : ''}" id="m-${m.id}">${messageInner(s, m)}</div>`).join('');
   $$('.msg', box).forEach(placeCaret);
   paintLinks(box); paintPaths(box); paintCarousels(box);
   for (const m of visible) if (m.kind === 'chess') wakeChess(m.id);
-  // Another chat opens at its latest message; a redraw of this one stays where you were reading.
-  if (follow.chat !== s.id) { follow.chat = s.id; toBottom(box, true); } else if (follow.on) toBottom(box); else box.scrollTop = keep;
+  // Your message goes to the top; another chat opens at its latest one; a redraw of this one stays where you were reading.
+  const other = follow.chat !== s.id; follow.chat = s.id;
+  if (cameIn(visible.at(-1), isRunning(s.id), box) && !other) { /* what your command answered */ } else if (follow.pin && pinTo(follow.pin, box)) { /* it stands there now */ } else if (other) openAtEnd(box); else { toBottom(box); if (!follow.on) box.scrollTop = keep; }
   renderRail();
   updateJumpButtons();
   refreshChatFind(); // Find in this chat: its matches again in the redrawn chat
@@ -3633,7 +3636,8 @@ function appendMessageEl(s, m) {
   box.append(el);
   paintLinks(el); paintPaths(el);
   syncLine(s);
-  toBottom(box, m.role === 'user'); // your own message always brings you back down
+  if (m.role === 'user' && !m.wake && pinTo(el.id, box)) return; // your own message goes to the top of the view
+  if (!cameIn(m, isRunning(s.id), box)) toBottom(box);
 }
 
 // What "Allow for this chat" remembers: the tool itself, or (for an OK given because of the External files policy)
@@ -4004,7 +4008,7 @@ async function chessAsk(model, messages, { signal, reply = { content: '' } } = {
   if (model.provider !== 'ollama') {
     Object.assign(reply, { reasoning: '', toolCalls: [], detached: true });
     await streamCloud({ id: '' }, reply, model, messages, [], signal);
-    return reply.content;
+    return joinBytes(reply.content);
   }
   const payload = { model: model.name, messages, stream: true, keep_alive: OLLAMA_KEEP, options: { num_ctx: chessCtx(model, messages), num_predict: 400 }, ...(hasCap(model, 'thinking') ? { think: false } : {}) };
   ollamaLoaded.set(model.name, payload.options.num_ctx);
@@ -4055,7 +4059,7 @@ const { noteTool, clearVaultCache, vaultStatus, runNoteTool, connectVault, autoN
 // Waiting for an OK, here or on the phone, and the phone’s part of Settings, moved out of public/app.js: public/phoneui.js
 const pcPane = createPcPane({ $, api, confirmDialog: (...a) => confirmDialog(...a), esc, ic, loadModels: (...a) => loadModels(...a), openSettings: (...a) => openSettings(...a), state, toast }); // Comedy Chat: the PC whose models it uses
 const { waitFor, mountPhone } = createPhoneUi({
-  $, agoText, api, chatOf, esc, notify, scheduleUpdate, shownTitle, state, timeLocale, toast,
+  $, agoText, api, chatOf, esc, notify, isTyping: (m) => isTyping(m), scheduleUpdate, showCard, shownTitle, state, timeLocale, toast,
   live: { get computerTouched() { return computerTouched; } },
 });
 // Your hooks (lib/hooks.js) for a chat's folder, asked for at most every 15 seconds, so /api/hooks/run is only called
@@ -4299,7 +4303,7 @@ async function send(opts = {}) {
   const boxQuotes = fromBox ? (state.quotes || []) : [];
   // A command that doesn't exist: the menu says so and offers the ones it may have meant; nothing is sent by itself.
   if (fromBox && !opts.anyway && !opts.steer && (!isRunning(s.id) || opts.queue === true) && looksUnknown(input.value) && await unknownCommand(s, input.value)) return;
-  if (fromBox) noteCommand(commandOf(input.value)?.name);
+  if (fromBox) { noteCommand(commandOf(input.value)?.name); if (!isRunning(s.id)) follow.asked = performance.now(); }
   if (isRunning(s.id)) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
     const waiting = input.value.trim();
@@ -4441,7 +4445,7 @@ async function send(opts = {}) {
     if (wasEditing) restoreDraft(s); else dropDraft(s.id); // sent: nothing left to keep (after an edit, your parked draft comes back)
   }
   touch(s, true);
-  follow.on = true; // sending brings you back to the bottom, and the reply is followed from there
+  follow.on = false; follow.pin = `m-${s.messages.at(-1).id}`; // sending brings your message to the top, and the answer comes below it
   renderMessages();
   await runTurn(s);
 }
@@ -5406,10 +5410,10 @@ function insightsReport(r, themes = '') {
   const n = (x) => num(x);
   const table = (head, rows) => (rows.length ? `| ${head[0]} | ${head[1]} |\n|---|---:|\n${rows.map(([k, v]) => `| ${String(k).replace(/\|/g, '\\|')} | ${n(v)} |`).join('\n')}\n` : '');
   return [
-    `**${many(r.days, 'Your Chats in the Last Day', 'Your Chats in the Last {0} Days')}**: ${[many(r.chats, '1 chat', '{0} chats'), many(r.userMessages, '1 message from you', '{0} messages from you'), many(r.replies, '1 reply', '{0} replies'), T('about {0} tokens', n(r.tokens)), many(r.filesChanged, '1 file changed', '{0} files changed')].join(' · ')}${r.cost ? ` ${T('Cost reported by providers: ${0}', num(r.cost, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}` : ''}`,
+    `**${many(r.days, 'Your Chats in the Last Day', 'Your Chats in the Last {0} Days')}**: ${[many(r.chats, '1 chat', '{0} chats'), many(r.userMessages, '1 message from you', '{0} messages from you'), many(r.replies, '1 reply', '{0} replies'), T('about {0} tokens', n(r.tokens)), ...(onPhone() ? [] : [many(r.filesChanged, '1 file changed', '{0} files changed')])].join(' · ')}${r.cost ? ` ${T('Cost reported by providers: ${0}', num(r.cost, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}` : ''}`,
     themes ? `**${T('What They Were About')}**\n${themes}` : '',
     table([T('Tool'), T('Calls')], r.tools), r.failedTools.length ? table([T('Tool That Failed Most'), T('Failures')], r.failedTools) : '',
-    table([T('Model'), T('Replies')], r.models), table([T('Project'), T('Chats')], r.projects), table([T('Where'), T('Chats')], r.sources),
+    table([T('Model'), T('Replies')], r.models), ...(onPhone() ? [] : [table([T('Project'), T('Chats')], r.projects), table([T('Where'), T('Chats')], r.sources)]),
     r.busiestDays.length ? `${T('Busiest Days')}: ${r.busiestDays.map(([d, c]) => `${d}${inBrackets(num(c))}`).join(', ')}` : '',
   ].filter(Boolean).join('\n\n');
 }
@@ -5460,7 +5464,7 @@ const KEY_ACTIONS = {
 if (MAC) { KEY_ACTIONS.prevChat.key = 'ctrl+['; KEY_ACTIONS.nextChat.key = 'ctrl+]'; }
 const keysNow = () => Object.fromEntries(Object.entries(KEY_ACTIONS).map(([a, v]) => [a, (state.settings.keybindings && a in state.settings.keybindings ? state.settings.keybindings[a] : v.key) || '']));
 // The keys of an action as they are now, for tooltips, menus and /help: "Ctrl+N", "⌘N", or '' when it has none.
-const keyText = (action) => { const k = keysNow()[action]; return k ? keyCaps(k).join(MAC ? '' : '+') : ''; };
+const keyText = (action) => { const k = !onPhone() && keysNow()[action]; return k ? keyCaps(k).join(MAC ? '' : '+') : ''; };
 // The buttons whose tooltip names a shortcut: the one you have now, not the one it came with.
 const KEY_TIPS = { newChat: ['#new-chat', 'New Chat'], search: ['#nav-search', 'Search Chats'], focusMode: ['#focus-btn', 'Focus Mode'], prevChat: ['#nav-back', 'Previous Chat'], nextChat: ['#nav-fwd', 'Next Chat'], toggleSidebar: ['#open-sidebar', 'Toggle Sidebar'], togglePane: ['#toggle-panel', 'Tasks, Artifacts, Agents, Terminals, Files & Browser'] };
 function syncKeyTips() {
@@ -5891,6 +5895,7 @@ const {
   isNoProject, isRunning, noProjectDir, normWs, openCustomizationsModal, openDoctor, openEnvironments, openModal,
   openRewind, openTerminal, placePop, popAt, popMenu, projectForWs, putSettings, renderAuxPane, renderHeader,
   renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName, openMemory: (o) => openMemory(o), openTools, toolCount,
+  renameSession: (id) => renameSession(id), exportSessions: (...a) => exportSessions(...a),
 });
 
 // The removals of the Customizations window (a marketplace, an MCP server): each asks first.
@@ -6352,8 +6357,9 @@ function pictureAt(t) {
 }
 // ------------------------------------------------------------------ app-style right-click menu
 document.addEventListener('contextmenu', (e) => {
-  e.preventDefault(); // never show the browser's own menu
   const t = e.target;
+  if (phoneOwnMenu(t)) { closePop(); return; } // (highlighting text on a phone: Android's own bar, with Copy and Ask About This)
+  e.preventDefault(); // never show the browser's own menu
   const field = t.closest('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), textarea');
   const selected = field ? field.value.slice(field.selectionStart, field.selectionEnd) : String(getSelection());
   const sessionEl = t.closest('.session-item, .proj-chat');
@@ -6406,7 +6412,7 @@ document.addEventListener('contextmenu', (e) => {
       if (m && m.role !== 'event') items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
     }
     if (items.at(-1)?.sep) items.pop();
-    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) }, { label: 'Import Chats…', run: () => openTransfer('import') });
+    if (state.current?.messages.length && !onPhone() && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) }, { label: 'Import Chats…', run: () => openTransfer('import') });
   }
   if (items.length) popAt(e.clientX, e.clientY, items, (it) => it.run());
   else closePop();
@@ -7089,10 +7095,9 @@ function bindEvents() {
     const it = e.target.closest('[data-attach]'); if (!it) return;
     closeAttachMenu();
     if (it.dataset.attach === 'ratio') { openRatioMenu($('#attach-btn')); return; }
-    if (it.dataset.attach === 'files') $('#file-input').click(); else addFolder();
+    if (it.dataset.attach === 'files') $('#file-input').click(); else if (it.dataset.attach === 'photos') $('#photo-input').click(); else addFolder();
   };
   $('#ratio-chip').onclick = () => openRatioMenu($('#ratio-chip'));
-  if (onPhone()) $('#attach-btn').onclick = () => $('#file-input').click(); // (files are all there is to add)
   attachMenu.onkeydown = (e) => {
     const items = $$('.m-item', attachMenu); const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }

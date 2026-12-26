@@ -6248,3 +6248,28 @@
 6364	Tap to choose the files
 6365	Tap: turn · Drag: move · Flick down: drop · Tap Kept: keep
 6366	While the AI works: it reads this at its next step, no Stop
+6367	Photos and Videos
+6368	What stopped Comedy Chat: when, on which system and where in the code. It stays on this phone.
+6369	Deleted chats wait here for 30 days, on this phone. Then they are gone for good.
+6370	Kept as files on this phone.
+6371	Keeps lasting things you say about yourself: right after a reply, and every few hours from the chats that changed, while nothing runs. Questions and one-off tasks are never kept. It asks your chat’s own model, and one on your PC only while it is loaded.
+6372	Its saved API key, base URL and extra models are deleted from this phone. Chats that used its models stay.
+6373	/steer: the AI reads it at its next step. /inject: context only.
+6374	Chess board: tap a piece, then the square it goes to.
+6375	Your queued message is in the box: tap the arrow to send it.
+6376	Files and quotes go along once this reply is done. Your message stays in the box: tap the arrow again then, or remove them to send only the text now.
+6377	A report on your chats: activity, tools and models
+6378	What is kept from one chat to the next: /memory [summary|chats|history], or /memory add <text>
+6379	e.g. Answer briefly. I’m learning to cook. Puns are mandatory.
+6380	{0} is a command of Comedy Harness on a PC, not of this app.
+6381	A model on your PC: nothing to pay.
+6382	Window on your PC: {0}
+6383	Pictures, diagrams and things to tap inside a reply
+6384	Keys, tokens, passwords and emails are replaced before the file is saved.
+6385	There is no image here yet. Attach the one you want the colors from (with the + button), then send it.
+6386	Recap this chat for me: what I asked for, what came out of it, and what is still open. A few short bullets.
+6387	Ask it like this: /btw what does this word mean?
+6388	A new chat starts from a short brief of this one. Edit it before it is sent.
+6389	Found notes from earlier chats
+6390	Where each chat’s window starts (Ollama’s {0}), never past what the model itself supports. It grows by itself as a chat gets longer, up to what fits on your PC for each model; set it higher to go past that. Bigger remembers more but uses more memory and is slower.
+6391	Your PC: {0}{1}, {2} GB RAM.{3}

@@ -211,7 +211,8 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     choose(info, drop);
   }
   function choose(info, drop) {
-    const parts = PARTS.filter((p) => info.parts[p]); const rows = [...parts, ...(info.parts.vault ? ['vault'] : []), ...(info.keys ? ['keys'] : [])]; const on = Object.fromEntries(rows.map((id) => [id, id !== 'keys'])); let vaultTo = info.vaultTo || '';
+    const parts = PARTS.filter((p) => info.parts[p] && !(p === 'files' && onPhone())); const rows = [...parts, ...(info.parts.vault && !onPhone() ? ['vault'] : []), // (a phone has no folder for them)
+       ...(info.keys ? ['keys'] : [])]; const on = Object.fromEntries(rows.map((id) => [id, id !== 'keys'])); let vaultTo = info.vaultTo || '';
     const dot = (...x) => x.filter(Boolean).join(' · ');
     const about = (id) => {
       const p = info.parts[id];
@@ -227,7 +228,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     const keysMore = `<div class="field"><label for="ev-pass">${esc(T('Password'))}</label><input type="password" id="ev-pass" autocomplete="off" spellcheck="false"></div>`;
     const vaultMore = `<div class="field"><label for="ev-to">${esc(T('Where They Go'))}</label><div class="with-browse"><input type="text" id="ev-to" class="notranslate" value="${esc(vaultTo)}" spellcheck="false"><button type="button" class="btn" data-x="folder">${esc(T('Pick a Folder…'))}</button></div><div class="help">${esc(T('A vault you have already, or a new folder.'))}</div></div>`;
     show('import-all', `<div class="ev"><h2>${esc(T('Import All'))}</h2><p class="sub notranslate">${esc(from)}</p><div class="ev-list">${rows.map((id) => row(id, about(id), on[id], id === 'vault' ? vaultMore : id === 'keys' ? keysMore : '')).join('')}</div>
-      <p class="ev-warn">${ic('alert', 'inl')} <span>${esc(runs ? T('It brings what can run programs on this PC: {0}. Only import a file you made yourself.', runs) : T('Only import a file you made yourself.'))}</span></p><div class="ev-err" role="alert"></div>
+      <p class="ev-warn">${ic('alert', 'inl')} <span>${esc(runs && !onPhone() ? T('It brings what can run programs on this PC: {0}. Only import a file you made yourself.', runs) : T('Only import a file you made yourself.'))}</span></p><div class="ev-err" role="alert"></div>
       <div class="modal-actions"><button type="button" class="btn" data-x="close">${esc(T('Cancel'))}</button><button type="button" class="btn primary" data-x="go" data-cursor>${esc(T('Import'))}</button></div></div>`, (el) => {
       $('[data-x=close]', el).onclick = () => { drop(); closeModal(); };
       for (const s of el.querySelectorAll('[data-part]')) s.onchange = () => { const id = s.dataset.part; on[id] = s.checked; $(`[data-more=${id}]`, el).hidden = !s.checked; err(el, ''); if (id === 'keys' && s.checked) $('#ev-pass', el).focus(); $('[data-x=go]', el).disabled = !Object.values(on).some(Boolean); };

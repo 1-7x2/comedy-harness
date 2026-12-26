@@ -157,7 +157,7 @@ function playerBar(g, side, label, isBot, moves, clocks = true) {
   const c = clocks ? G.clocks(g) : null;
   const clock = c ? `<span class="cb-clock${c.side === side ? ' on' : ''}${c[side] < 20000 ? ' low' : ''}" data-clock="${side}">${fmtClock(c[side])}</span>` : '';
   const avatar = `<span class="cb-av">${pieceSvg(isBot ? (side === 'w' ? 'N' : 'n') : (side === 'w' ? 'P' : 'p'))}</span>`;
-  return `<div class="cb-player">${avatar}<span class="cb-name${isBot ? ' notranslate' : ''}">${esc(label)}</span>${g.phase !== 'setup' ? capturedOf(moves, side) : ''}${clock}</div>`;
+  return `<div class="cb-player">${avatar}<span class="cb-name${isBot ? ' notranslate' : ''}" title="${esc(label)}">${esc(label)}</span>${g.phase !== 'setup' ? capturedOf(moves, side) : ''}${clock}</div>`;
 }
 function promoHtml(pr, side, flipped) {
   const col = flipped ? 7 - (pr.to & 7) : pr.to & 7;

@@ -3,7 +3,7 @@
 import { skillAbout } from '/toolabout.js';
 import { commandsFor, findCommand, commandOf, isToneTag, searchCommands, groupCommands } from '/commands.js';
 import { mentionAt, mentionKind, matching } from '/mentions.js';
-import { phoneCommands, phonePrompts } from '/phone.js';
+import { phoneCommands, phonePrompts, phoneSkills } from '/phone.js';
 import { t as T, many } from '/i18n.js';
 import { numberImages } from '/plugins/imagetags.js';
 import { chatView } from '/mods.js';
@@ -194,7 +194,7 @@ export function createSlashMenu({
       { k: 'image', title: T('Pictures in This Chat (@image)'), ...listed('image', pics, (x) => `${x.no} image ${T('Image {0}', x.no)} ${x.a.name}`), row: (x) => ({ val: String(x.no), img: x.a, text: T('Image {0}', x.no), small: x.a.name }) },
       { k: 'artifact', title: T('Artifacts (@artifact:)'), ...listed('artifact', [...(s.artifacts || [])].reverse().map((a) => ({ a })), (x) => x.a.title), row: (x) => ({ val: String(s.artifacts.indexOf(x.a)), label: x.a.title, icon: 'sparkles', text: x.a.title, small: x.a.type === 'file' ? x.a.fileType || 'file' : x.a.type }) },
       { k: 'note', title: T('Notes in {0} (@note:)', noteRes?.vault || 'Obsidian'), rows: noteRes?.notes || [], total: noteRes?.total || 0, row: (n) => ({ val: n.rel, label: n.name, icon: 'note', text: n.name, small: n.folder }) },
-      { k: 'skill', title: T('Skills (@skill:)'), ...listed('skill', cust.skills || [], (k) => k.name), row: (k) => ({ val: k.name, icon: 'zap', text: `skill:${k.name}`, small: skillAbout(k, T), tip: true }) },
+      { k: 'skill', title: T('Skills (@skill:)'), ...listed('skill', phoneSkills(cust.skills || []), (k) => k.name), row: (k) => ({ val: k.name, icon: 'zap', text: `skill:${k.name}`, small: skillAbout(k, T), tip: true }) },
       { k: 'rule', title: T('Rules (@rule:)'), ...listed('rule', cust.rules || [], (r) => r.name), row: (r) => ({ val: r.name, icon: 'bookmark', text: `rule:${r.name}` }) },
       { k: 'terminal', title: T('Terminals (@terminal)'), ...listed('terminal', wantTerms && !(kind || !needle) ? (termRes?.terms || []).map((t) => ({ ...t, any: true })) : termRes?.terms || [], (t) => (t.any ? needle : t.name || t.id)), row: (t) => ({ val: t.id, label: t.name || t.id, icon: 'terminal', text: `terminal:${t.name || t.id}`, small: t.cwd || '' }) },
       { k: 'chat', title: T('Past Chats (@chat:)'), ...listed('chat', (state.sessions || []).filter((x) => x.id !== s.id), (c) => shownTitle(c.title) || T('Untitled')), row: (c) => ({ val: c.id, label: shownTitle(c.title) || T('Untitled'), icon: 'layers', text: `chat:${shownTitle(c.title) || T('Untitled')}`, small: c.updated ? agoText(c.updated) : '' }) },

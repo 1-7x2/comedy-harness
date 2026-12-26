@@ -6234,3 +6234,28 @@
 6364	Toca para elegir los archivos
 6365	Tocar: girar · Arrastrar: mover · Deslizar rápido abajo: soltar · Tocar Guardada: guardar
 6366	Mientras la IA trabaja: lo lee en su siguiente paso, sin detenerla
+6367	Fotos y Vídeos
+6368	Qué hizo que Comedy Chat fallara: cuándo, en qué sistema y en qué parte del código. El registro se queda en este teléfono.
+6369	Los chats eliminados esperan aquí 30 días, en este teléfono. Después desaparecen para siempre.
+6370	Se guardan como archivos en este teléfono.
+6371	Guarda lo duradero que dices sobre ti: justo después de una respuesta y cada pocas horas de los chats que cambiaron, mientras no hay nada en marcha. Las preguntas y las tareas puntuales nunca se guardan. Pregunta al modelo de tu chat, y a uno de tu PC solo mientras está cargado.
+6372	Su clave de API, URL base y modelos adicionales se eliminan de este teléfono. Los chats que usaron sus modelos se quedan.
+6373	/steer: la IA lo lee en su siguiente paso. /inject: solo contexto.
+6374	Tablero de ajedrez: toca una pieza y luego la casilla a la que va.
+6375	Tu mensaje en cola está en el cuadro: toca la flecha para enviarlo.
+6376	Los archivos y las citas se envían cuando termine esta respuesta. Tu mensaje se queda en el cuadro: toca la flecha entonces, o quítalos para enviar ahora solo el texto.
+6377	Un informe de tus chats: actividad, herramientas y modelos
+6378	Lo que se conserva de un chat a otro: /memory [summary|chats|history], o /memory add <text>
+6379	p. ej. Responde breve. Estoy aprendiendo a cocinar. Los juegos de palabras son obligatorios.
+6380	{0} es un comando de Comedy Harness en un PC, no de esta app.
+6381	Un modelo en tu PC: no hay nada que pagar.
+6382	Ventana en tu PC: {0}
+6383	Imágenes, diagramas y cosas que tocar dentro de una respuesta
+6384	Las claves, tokens, contraseñas y correos se reemplazan antes de guardar el archivo.
+6385	Todavía no hay ninguna imagen. Adjunta la que quieres para sacar sus colores (con el botón +) y envíala.
+6386	Resúmeme este chat: qué pedí, qué salió de ello y qué queda pendiente. Unos pocos puntos breves.
+6387	Pregúntalo así: /btw ¿qué significa esta palabra?
+6388	Un chat nuevo empieza con un resumen breve de este. Edítalo antes de enviarlo.
+6389	Se encontraron notas de chats anteriores
+6390	Dónde empieza la ventana de cada chat (el {0} de Ollama), nunca más allá de lo que admite el propio modelo. Crece solo a medida que el chat se alarga, hasta lo que cabe en tu PC para cada modelo; súbelo para ir más allá. Más grande recuerda más, pero usa más memoria y es más lento.
+6391	Tu PC: {0}{1}, {2} GB de RAM.{3}

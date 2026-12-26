@@ -8,7 +8,7 @@
 @font-face { font-family: "CH UI"; src: local("Roboto"), local("Roboto-Regular"); font-weight: 1 1000; font-style: normal; ascent-override: 108%; descent-override: 33.5%; line-gap-override: 0%; }
 
 /* ---- not on a phone: folders, terminals, modes, permissions, the side panel, the mouse and the keyboard */
-html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #offline-more, #project-tree, #conv-new-btn, #close-sidebar) { display: none !important; }
+html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #offline-more, #project-tree, #conv-new-btn, #close-sidebar, #group-btn) { display: none !important; }
 html.phone .boot-list [data-boot=tools] { display: none; }
 html.phone .side-head:has(#add-project-btn), html.phone [data-pc-only], html.phone .mw-tabs [data-tab=project] { display: none !important; } /* (Project Memory belongs to a folder) */
 
@@ -39,6 +39,8 @@ html.phone .session-item:hover .s-actions { display: none; } /* (hold a chat for
 html.phone .session-item:hover .s-time { display: inline-flex; }
 html.phone .menu .m-item { min-height: round(44px, var(--dp2, 2px)); }
 html.phone .menu.pop { max-width: calc(100vw - 16px); }
+html.phone #attach-menu :is([data-attach=folder], [data-attach=ratio], .m-sep) { display: none; }
+html.phone #attach-menu { min-width: 0; }
 html.phone .menu .m-item > span:first-child { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 html.phone #model-menu { position: fixed; left: 8px !important; right: 8px !important; width: auto; max-width: none; }
 html.phone .btn { min-height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }

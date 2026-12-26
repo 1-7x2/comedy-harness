@@ -6235,3 +6235,28 @@
 6364	Touchez pour choisir les fichiers
 6365	Toucher : tourner · Glisser : déplacer · Glisser vite vers le bas : lâcher · Toucher En Réserve : réserver
 6366	Pendant que l’IA travaille : elle le lit à sa prochaine étape, sans l’arrêter
+6367	Photos et Vidéos
+6368	Ce qui a fait planter Comedy Chat : quand, sur quel système et à quel endroit du code. Le journal reste sur ce téléphone.
+6369	Les discussions supprimées restent ici 30 jours, sur ce téléphone. Ensuite, elles disparaissent définitivement.
+6370	Gardées sous forme de fichiers sur ce téléphone.
+6371	Garde ce que vous dites de durable sur vous : juste après une réponse, puis toutes les quelques heures à partir des discussions modifiées, quand rien ne tourne. Les questions et les tâches ponctuelles ne sont jamais gardées. C’est le modèle de votre discussion qui est interrogé, et un modèle de votre PC seulement tant qu’il est chargé.
+6372	Sa clé API, son URL de base et ses modèles supplémentaires sont supprimés de ce téléphone. Les discussions qui utilisaient ses modèles restent.
+6373	/steer : l’IA le lit à sa prochaine étape. /inject : contexte seulement.
+6374	Échiquier : touchez une pièce, puis la case où elle va.
+6375	Votre message en attente est dans la zone : touchez la flèche pour l’envoyer.
+6376	Les fichiers et les citations partent une fois cette réponse terminée. Votre message reste dans la zone : touchez de nouveau la flèche à ce moment-là, ou retirez-les pour n’envoyer que le texte maintenant.
+6377	Un rapport sur vos discussions : activité, outils et modèles
+6378	Ce qui est gardé d’une discussion à l’autre : /memory [summary|chats|history], ou /memory add <text>
+6379	par ex. Réponds brièvement. J’apprends à cuisiner. Les jeux de mots sont obligatoires.
+6380	{0} est une commande de Comedy Harness sur un PC, pas de cette application.
+6381	Un modèle sur votre PC : rien à payer.
+6382	Fenêtre sur votre PC : {0}
+6383	Images, schémas et éléments à toucher dans une réponse
+6384	Les clés, jetons, mots de passe et e-mails sont remplacés avant l’enregistrement du fichier.
+6385	Il n’y a pas encore d’image ici. Joignez celle dont vous voulez les couleurs (avec le bouton +), puis envoyez.
+6386	Résume-moi cette discussion : ce que j’ai demandé, ce qui en est sorti et ce qui reste à faire. Quelques points courts.
+6387	Demandez comme ceci : /btw que veut dire ce mot ?
+6388	Une nouvelle discussion démarre à partir d’un court résumé de celle-ci. Modifiez-le avant l’envoi.
+6389	Notes trouvées dans des discussions précédentes
+6390	Où démarre la fenêtre de chaque discussion (le {0} d’Ollama), jamais au-delà de ce que le modèle accepte. Elle grandit d’elle-même au fil de la discussion, jusqu’à ce qui tient sur votre PC pour chaque modèle ; augmentez-la pour aller au-delà. Plus grande, elle retient plus mais utilise plus de mémoire et ralentit.
+6391	Votre PC : {0}{1}, {2} Go de RAM.{3}

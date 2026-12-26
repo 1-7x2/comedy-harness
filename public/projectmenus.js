@@ -6,6 +6,7 @@ import { folderChanged, leaveEnvironment } from '/extrafolders.js';
 import { num, t as T } from '/i18n.js';
 import { openGitHubModal, openBranches, openNewPr, unifiedHtml, sideBySideHtml } from '/gitpane.js';
 import { renderProjectPanel } from '/projectpanel.js';
+import { onPhone } from '/phone.js';
 
 export function createProjectMenus({
   $, agoText, api, applyCheckout, applyEnvironmentToChat, backdropCloses, chatProject, CHECKOUT_MODES, chooseFolder,
@@ -13,6 +14,7 @@ export function createProjectMenus({
   isNoProject, isRunning, noProjectDir, normWs, openCustomizationsModal, openDoctor, openEnvironments, openModal,
   openRewind, openTerminal, placePop, popAt, popMenu, projectForWs, putSettings, renderAuxPane, renderHeader,
   renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName, openMemory, openTools, toolCount,
+  renameSession, exportSessions,
 }) {
   function openWorkspaceMenu(anchor) {
     const s = state.current; if (!s) return;
@@ -181,6 +183,7 @@ export function createProjectMenus({
   }
   function topbarItems() {
     const s = state.current;
+    if (onPhone()) return s?.messages.length ? [{ label: 'Rename…', run: () => renameSession(s.id) }, { label: 'Export This Chat', run: () => exportSessions([s.id], false) }, { label: 'Export Chat as Markdown', run: () => exportMarkdown(s) }, { label: 'Fork Chat', run: () => forkChat(s) }] : [];
     const ws = s?.noFolder ? '' : s?.workspace || state.info.home; // No project: no folder to open or copy
     return [
       { label: 'Open in Antigravity IDE', run: () => launchIde(ws, 'antigravity') },

@@ -3,6 +3,7 @@
 import { t as T } from '/i18n.js';
 import { MAX_QUOTES, cleanQuote, quoteLabel } from '/messagebox.js';
 import { ownText } from '/chattitle.js';
+import { onPhone } from '/phone.js';
 
 export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast }) {
   // ---- quotes ("Ask About This", public/messagebox.js): select text in a message and press the button that comes up,
@@ -36,6 +37,7 @@ export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast }) {
     return { q: { text, msg: id, role: msgEl.classList.contains('user') ? 'user' : 'assistant' }, rect: r.getBoundingClientRect() };
   }
   function showSelQuote() {
+    if (onPhone()) return; // (it is in Android's own bar there, below)
     const got = selectionQuote();
     if (!got) { hideSelQuote(); return; }
     if (!selBtn.el) {
@@ -53,6 +55,13 @@ export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast }) {
     selBtn.el.style.left = `${Math.round(x)}px`;
     selBtn.el.style.top = `${Math.round(below ? got.rect.bottom + 8 : Math.max(8, got.rect.top - h - 8))}px`;
   }
+
+  // On a phone Android shows a bar of its own at highlighted text (Copy, Share…), in the same place as this button: so "Ask
+  // About This" is in that bar (MainActivity.java). It asks what the button is called, '' when there is nothing to quote;
+  // with press it is pressed.
+  if (onPhone()) window.__comedyQuote = (press) => {
+    const got = selectionQuote(); if (!got) return ''; if (press) { getSelection()?.removeAllRanges(); addQuote(got.q); } return T('Ask About This');
+  };
 
   // A quote above a sent message: back to where it came from, the quoted words lit for a moment.
   function goToQuote(msgId, i) {

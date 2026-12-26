@@ -1,5 +1,6 @@
 // Studio quick answers (dice, coins, vision, OCR, palette, exact math), local-model Office file builder,
 // and studio card click handlers, moved out of public/app.js.
+import { onPhone } from '/phone.js';
 import { forVision } from '/topng.js';
 import { coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_ASK, studioReply, docLanguage, askedLanguage, langName as docLangName } from '/studio.js';
 import { lang as uiLang, t as T, tIn, localize } from '/i18n.js';
@@ -60,12 +61,12 @@ export function createStudioFlow({
     // "Make a website in this picture's colours" asks for a website: the colours go to the model (below), no palette reply.
     // So is the colour of one part ("the hex of the Save button"): the model says which colour that part is.
     const wantPalette = pickWant !== 'use' && !(pickWant && colorPartAsk(text, said)) && (paletteIntent(said) || (run.pendingWas?.kind === 'palette' && mine.length > 0));
-    const wantRead = (readTextIntent(said) && (mine.length > 0 || aboutImage)) || (run.pendingWas?.kind === 'ocr' && mine.length > 0);
+    const wantRead = !onPhone() && ((readTextIntent(said) && (mine.length > 0 || aboutImage)) || (run.pendingWas?.kind === 'ocr' && mine.length > 0)); // (the text recognition is a program on the PC: on a phone the model reads the picture itself)
     const imgs = mine.length ? mine : chatImages(s) || [];
     const only = text.length < 110; // the message asks for this and nothing else
     if (!imgs.length && only && !/https?:\/\//i.test(text) && ((paletteIntent(said) && (aboutImage || /\b(detect|extract|scan|identify|pull)\b/i.test(said))) || (wantRead && aboutImage))) {
       s.pendingStudio = { kind: wantRead && !paletteIntent(said) ? 'ocr' : 'palette' };
-      return done(s.pendingStudio.kind === 'ocr' ? 'There is no image here yet. Attach the one you want me to read (drag it in, paste it, or use the + button), then send it.' : 'There is no image here yet. Attach the one you want the colors from (drag it in, paste it, or use the + button), then send it.', { ask: true });
+      return done(s.pendingStudio.kind === 'ocr' ? 'There is no image here yet. Attach the one you want me to read (drag it in, paste it, or use the + button), then send it.' : onPhone() ? 'There is no image here yet. Attach the one you want the colors from (with the + button), then send it.' : 'There is no image here yet. Attach the one you want the colors from (drag it in, paste it, or use the + button), then send it.', { ask: true });
     }
     const replies = [];
     const pics = (list) => forVision(list, state.info.platform);

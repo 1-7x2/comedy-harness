@@ -6,6 +6,7 @@
 // them copied back. None of it is meant for the user, so it is taken out of the answer: once for good when the reply
 // is finished (public/turnloop.js), and while it is written, on its way to the screen (hold: a tag that is only half
 // there waits). Code stays as it is: a fenced block or `inline code` can be about exactly these tags.
+// And the bytes of a character, written out one by one (joinBytes).
 // Pure: no browser or Node APIs, so the page and the terminal share it.
 import { TOOL_ALIASES } from './toolrepair.js';
 
@@ -17,6 +18,36 @@ const NOTES = /^[ \t]*\[(?:Silent (?:pixel measurements|summary)|Built-in vision
 const CODE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|``[^\n]*?``|`[^`\n]*`)/;
 // A block that holds no words for the user: nothing, a file name, an address or path, a number, or JSON.
 const bare = (t, hold) => { const s = t.trim(); return !s || (hold && /^\S{1,120}$/.test(s)) || /^[\w .()@+-]{1,120}\.\w{2,5}$/.test(s) || /^(?:https?:|data:|file:|[A-Za-z]:[\\/]|\.{0,2}\/)\S*$/.test(s) || /^[\d\s.,x×-]+$/.test(s) || /^[[{][\s\S]*[\]}]$/.test(s); };
+
+// "<0xF0><0x9F><0x94><0x80>" is 🔀. A model without that character in its vocabulary spells it in bytes, and some servers pass
+// the names of those pieces on instead of the character. Here they become it again.
+//   hold    the text is still being written: a character that is only half there waits
+//   strict  only whole characters of two bytes and more; a byte alone stays as it is (files and other things a tool writes)
+// In `inline code` they stay: that is how one writes about them.
+function charsOf(run, strict) {
+  const tags = run.match(/<0x[0-9a-f]{2}>/gi); const b = tags.map((x) => parseInt(x.slice(3, 5), 16)); let out = '';
+  for (let i = 0; i < b.length;) {
+    const x = b[i]; const n = x >= 0xc2 && x <= 0xdf ? 2 : x >= 0xe0 && x <= 0xef ? 3 : x >= 0xf0 && x <= 0xf4 ? 4 : 1; const rest = b.slice(i + 1, i + n);
+    if (n > 1 && rest.length === n - 1 && rest.every((y) => y >> 6 === 2)) { const cp = rest.reduce((c, y) => (c << 6) | (y & 63), x & (255 >> (n + 1))); if (cp >= [0, 0, 128, 2048, 65536][n] && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff)) { out += String.fromCodePoint(cp); i += n; continue; } }
+    if (strict) out += tags[i]; else if (x === 9 || x === 10 || (x > 31 && x < 127)) out += String.fromCharCode(x); // (a byte that is no character is nothing to read)
+    i++;
+  }
+  return out;
+}
+export function joinBytes(text, { hold = false, strict = false } = {}) {
+  let src = String(text ?? ''); if (!/<0x[0-9a-f]/i.test(src) && !(hold && /<0?x?$/i.test(src))) return src;
+  if (hold) {
+    src = src.replace(/<(?:0(?:x[0-9a-f]{0,2})?)?$/i, ''); const tail = /(?:<0x[0-9a-f]{2}>)+$/i.exec(src)?.[0] || ''; const last = (tail.match(/<0x[0-9a-f]{2}>/gi) || []).map((x) => parseInt(x.slice(3, 5), 16)); let k = 1; while (k < 4 && k < last.length && last[last.length - k] >> 6 === 2) k++;
+    const lead = last[last.length - k] || 0; if ((lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1) > k) src = src.slice(0, src.length - 6 * k); // (its last bytes are still to come)
+  }
+  const parts = src.split(CODE); for (let i = 0; i < parts.length; i++) if (i % 2 === 0 || /^(?:```|~~~)/.test(parts[i])) parts[i] = parts[i].replace(/(?:<0x[0-9a-f]{2}>)+/gi, (run) => charsOf(run, strict || i % 2 === 1));
+  return parts.join('');
+}
+// The same in everything a tool is given: a file with such a character in it is written with the character.
+export function joinBytesIn(v) {
+  if (typeof v === 'string') return v.includes('<0x') ? v.replace(/(?:<0x[0-9a-f]{2}>)+/gi, (run) => charsOf(run, true)) : v;
+  if (Array.isArray(v)) return v.map(joinBytesIn); return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, joinBytesIn(x)])) : v;
+}
 
 const cache = new Map();
 function tagNames(names) {
@@ -32,7 +63,7 @@ function tagNames(names) {
 }
 // names: the tools the model has (their names start most of these tags).
 export function cleanLeaks(text, names = [], { hold = false } = {}) {
-  const src = String(text ?? '');
+  const src = joinBytes(text, { hold });
   if (!/<|\[\/?[A-Z]|^[ \t]*[[(]/m.test(src)) return src;
   const { pair, one } = tagNames(names);
   const parts = src.split(CODE);

@@ -4,7 +4,7 @@ import { MUST_ASK_TEXT } from '/askcards.js';
 import { askSpecs } from '/turnend.js';
 
 export function createPhoneUi({
-  $, agoText, api, chatOf, esc, notify, scheduleUpdate, shownTitle, state, timeLocale, toast, live,
+  $, agoText, api, chatOf, esc, notify, isTyping, scheduleUpdate, showCard, shownTitle, state, timeLocale, toast, live,
 }) {
   function waitFor(s, tc, run, asst) {
     return new Promise((resolve) => {
@@ -13,7 +13,7 @@ export function createPhoneUi({
       const onAbort = () => done(null);
       run.pending.set(tc.id, done);
       run.ac.signal.addEventListener('abort', onAbort);
-      scheduleUpdate(s, asst);
+      scheduleUpdate(s, asst); showCard(tc.id, () => !isTyping(asst));
       // Comedy Harness is a small corner window while the AI uses the computer: the server keeps it in view for the
       // answer, and the user's mouse meanwhile is not a take-over.
       if (live.computerTouched) api('/api/computer/surface', { method: 'POST', body: JSON.stringify({ sessionId: (s.subagent ? chatOf(s.id) || s : s).id }) }).catch(() => {});

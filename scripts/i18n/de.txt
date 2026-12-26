@@ -6234,3 +6234,28 @@
 6364	Tippe, um die Dateien auszuwählen
 6365	Tippen: drehen · Ziehen: bewegen · Schnell nach unten: fallen lassen · Behalten antippen: behalten
 6366	Während die KI arbeitet: Sie liest das bei ihrem nächsten Schritt, ohne Stopp
+6367	Fotos und Videos
+6368	Was Comedy Chat zum Absturz gebracht hat: wann, auf welchem System und an welcher Stelle im Code. Das Protokoll bleibt auf diesem Handy.
+6369	Gelöschte Chats bleiben hier 30 Tage, auf diesem Handy. Danach sind sie endgültig weg.
+6370	Als Dateien auf diesem Handy gespeichert.
+6371	Behält, was du Dauerhaftes über dich sagst: gleich nach einer Antwort und alle paar Stunden aus geänderten Chats, während nichts läuft. Fragen und einmalige Aufgaben werden nie behalten. Gefragt wird das Modell deines Chats, eines auf deinem PC nur, solange es geladen ist.
+6372	Sein API-Schlüssel, die Basis-URL und zusätzliche Modelle werden von diesem Handy gelöscht. Chats, die seine Modelle genutzt haben, bleiben.
+6373	/steer: Die KI liest es bei ihrem nächsten Schritt. /inject: nur Kontext.
+6374	Schachbrett: Tippe auf eine Figur und dann auf ihr Zielfeld.
+6375	Deine Nachricht in der Warteschlange steht im Feld: Tippe auf den Pfeil, um sie zu senden.
+6376	Dateien und Zitate gehen mit, sobald diese Antwort fertig ist. Deine Nachricht bleibt im Feld: Tippe dann noch einmal auf den Pfeil, oder entferne sie, um jetzt nur den Text zu senden.
+6377	Ein Bericht über deine Chats: Aktivität, Werkzeuge und Modelle
+6378	Was von einem Chat zum nächsten bleibt: /memory [summary|chats|history] oder /memory add <text>
+6379	z. B. Antworte kurz. Ich lerne gerade kochen. Wortspiele sind Pflicht.
+6380	{0} ist ein Befehl von Comedy Harness auf einem PC, nicht dieser App.
+6381	Ein Modell auf deinem PC: nichts zu bezahlen.
+6382	Fenster auf deinem PC: {0}
+6383	Bilder, Diagramme und Antippbares in einer Antwort
+6384	Schlüssel, Tokens, Passwörter und E-Mails werden ersetzt, bevor die Datei gespeichert wird.
+6385	Hier ist noch kein Bild. Häng das an, dessen Farben du willst (mit der +-Taste), und schick es dann.
+6386	Fass diesen Chat für mich zusammen: was ich wollte, was dabei herauskam und was noch offen ist. Ein paar kurze Stichpunkte.
+6387	Frag so: /btw was bedeutet dieses Wort?
+6388	Ein neuer Chat beginnt mit einer kurzen Zusammenfassung dieses Chats. Bearbeite sie, bevor sie gesendet wird.
+6389	Notizen aus früheren Chats gefunden
+6390	Wo das Fenster jedes Chats beginnt (Ollamas {0}), nie über das hinaus, was das Modell selbst kann. Es wächst von selbst, wenn ein Chat länger wird, bis zu dem, was auf deinem PC pro Modell passt; stell es höher, um darüber hinauszugehen. Größer merkt sich mehr, braucht aber mehr Speicher und ist langsamer.
+6391	Dein PC: {0}{1}, {2} GB RAM.{3}

@@ -18,14 +18,17 @@ export function createSliders({ $ }) {
   const ctxLabel = (n) => `${Math.round(n / 1024)}k`;
   function mountCtxSlider(el) {
     const r = $('#s-ctx', el); if (!r) return;
+    // Its own numbers only: the Web Search slider above has some, too (public/websearchset.js). Counted together, 256k lit up 4k,
+    // and a click on one of theirs moved this slider.
+    const stops = r.closest('.ctx-slider').querySelectorAll('.ctx-stops span');
     const show = () => {
       const i = Number(r.value);
       r.setAttribute('aria-valuetext', ctxLabel(CTX_STOPS[i]));
-      el.querySelectorAll('.ctx-stops span').forEach((s, k) => s.classList.toggle('on', k === i));
+      stops.forEach((s, k) => s.classList.toggle('on', k === i));
       paintRange(r);
     };
     r.addEventListener('input', show);
-    el.querySelectorAll('.ctx-stops span').forEach((s, k) => s.addEventListener('click', () => { r.value = String(k); show(); r.focus(); }));
+    stops.forEach((s, k) => s.addEventListener('click', () => { r.value = String(k); show(); r.focus(); }));
     show();
     // Every stop on a whole screen pixel. Chromium rounds the thumb's position to the pixel grid (after truncating it
     // to its 1/64 layout grid) but places the labels at the exact fraction, so in a dialog that sits half a pixel off

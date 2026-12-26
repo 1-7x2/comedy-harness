@@ -78,7 +78,7 @@ export function createSendingAids({
     if (s.noFolder || !s.workspace) { toast(T('!command runs in the chat’s project folder. Pick a folder for this chat first.'), true); return; }
     const m = { id: uid(), role: 'user', content: '', shell: { command, running: true }, ts: Date.now() };
     s.messages.push(m);
-    follow.on = true; renderMessages();
+    follow.on = false; follow.pin = `m-${m.id}`; renderMessages();
     const body = { sessionId: s.id, ws: s.workspace, command, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), turn: turnFor(s) };
     const post = (extra = {}) => api('/api/shell-escape', { method: 'POST', body: JSON.stringify({ ...body, ...extra }) }).catch((e) => ({ ok: false, error: e.message }));
     let r = await post();

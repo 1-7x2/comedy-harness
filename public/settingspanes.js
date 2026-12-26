@@ -1,6 +1,7 @@
 // Settings sub-panes (Models & Keys provider form, Obsidian tab, Language picker, Settings search,
 // Notifications state, GitHub CLI settings, IDE/ACP connection, OS Sandbox, Open CLI and Update All),
 // moved out of public/app.js.
+import { phoneFinds } from '/phone.js';
 import { PROVIDERS, PROVIDER_MAP } from '/providers.js';
 import { langInfo, sortedLangs, setLanguage, availablePacks, lang as uiLang, t as T, tr, num, dec, inBrackets, many, htmlLang } from '/i18n.js';
 import { vaultLabels } from '/notes.js';
@@ -302,7 +303,7 @@ export function createSettingsPanes({
     const tabName = (k) => T(SETTINGS_TABS.find(([x]) => x === k)?.[1] || k);
     const draw = () => {
       const q = input.value.trim(); found.classList.toggle('hidden', !q); page.hidden = !!q; if (!q) return;
-      hits = findSettings(all(), q, tabName);
+      hits = findSettings(phoneFinds(all()), q, tabName);
       found.innerHTML = hits.length ? moreList(hits.map((h, i) => `<button type="button" class="set-hit" data-hit="${i}"><b${h.provider ? ' class="notranslate"' : ''}>${esc(h.title)}</b><small>${esc([tabName(h.tab), h.help.length > 130 ? `${h.help.slice(0, 130).replace(/\s+\S*$/, '')}…` : h.help].filter(Boolean).join(' · '))}</small></button>`), 12) : `<p class="empty-note">${esc(T('No matching settings'))}</p>`;
     };
     input.oninput = draw;

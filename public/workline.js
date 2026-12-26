@@ -4,7 +4,7 @@ import { toolIcon } from '/toolwords.js';
 import { onPhone, phoneStarters } from '/phone.js';
 import { traceOf, traceSummary } from '/react.js';
 import { traceHtml, traceTime } from '/traceview.js';
-import { cleanLeaks, splitThink } from '/leaks.js';
+import { cleanLeaks, joinBytes, splitThink } from '/leaks.js';
 import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
 import { t as T, tl as Tl, lang as uiLang } from '/i18n.js';
 
@@ -153,7 +153,7 @@ export function createWorkLine({
 
   function shownThink(m) {
     const n = typedThink.get(m);
-    return n == null ? (m.reasoning || '') : (m.reasoning || '').slice(0, Math.floor(n));
+    return n == null ? joinBytes(m.reasoning) : joinBytes((m.reasoning || '').slice(0, Math.floor(n)), { hold: true });
   }
 
   return {
