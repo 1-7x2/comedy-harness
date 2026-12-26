@@ -52,7 +52,7 @@ test('the server: shell escape runs guarded, export gains html/markdown/sanitize
       { role: 'tool', toolCallId: 't1', toolName: 'run_command', content: 'v26.0.0', ok: true },
     ],
   }));
-  const port = 7680 + Math.floor(Math.random() * 60);
+  const port = 7681 + Math.floor(Math.random() * 60);
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_NO_REVEAL: '1', COMEDY_LSP_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_POLICY_FILE: path.join(tmp, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'nomanaged') }, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     let errLog = '';

@@ -48,7 +48,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
   fs.writeFileSync(path.join(data, 'plugins', 'remote', 'plugin.json'), JSON.stringify({ name: 'remote', version: '1.0.0' }));
   fs.writeFileSync(path.join(data, 'plugins.json'), JSON.stringify({ plugins: { remote: { version: '1.0.0', source: 'npm:comedy-remote-plugin-test', kind: 'plugin', enabled: true } }, marketplaces: [] }));
 
-  const port = 7680 + Math.floor(Math.random() * 80);
+  const port = 7681 + Math.floor(Math.random() * 80);
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, USERPROFILE: home, HOME: home, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_NO_REVEAL: '1', COMEDY_LSP_AUTO: '0', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_POLICY_FILE: path.join(tmp, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'nomanaged') }, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     await new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('server did not start')), 20000); child.stdout.on('data', (d) => { if (/127\.0\.0\.1/.test(String(d))) { clearTimeout(t); resolve(); } }); child.on('exit', () => reject(new Error('server exited'))); });
