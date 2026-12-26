@@ -1741,7 +1741,7 @@
 1791	Esto copia la extensión y un pequeño ayudante en la carpeta de datos de Comedy Harness y registra el ayudante en los navegadores de este PC que pueden usarlo (Chrome, Edge, Brave, Chromium, Vivaldi), en tu propia configuración de usuario; sin administrador.
 1792	Configurado. Ahora carga la extensión en tu navegador.
 1793	¿Quitar el puente del navegador?
-1794	La IA ya no podrá usar tu navegador. Quita también la extensión en el navegador.
+1794	La IA ya no podrá usar tu navegador. La extensión también se quita sola del navegador.
 1795	Pruebas de extremo a extremo: /e2e las ejecuta, /e2e qué probar escribe una
 1796	Carpeta SSH…
 1797	Carpeta SSH
@@ -6162,3 +6162,4 @@
 6292	un nombre y su nuevo valor
 6293	Lee una página web o busca en la web: /browser <dirección o palabras>
 6294	Ver o cambiar un ajuste: /settings [<nombre> [<valor>]]
+6295	Si Comedy Harness Bridge sigue en la página de extensiones de tu navegador después de unos segundos, reinicia el navegador o quítala ahí.

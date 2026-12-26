@@ -1741,7 +1741,7 @@
 1791	Das kopiert die Erweiterung und ein kleines Hilfsprogramm in den Datenordner von Comedy Harness und meldet das Hilfsprogramm bei den Browsern auf diesem PC an, die es nutzen können (Chrome, Edge, Brave, Chromium, Vivaldi), in deinen eigenen Benutzereinstellungen; ohne Admin.
 1792	Eingerichtet. Lade jetzt die Erweiterung in deinem Browser.
 1793	Die Browser-Brücke entfernen?
-1794	Die KI kann deinen Browser dann nicht mehr nutzen. Entferne die Erweiterung auch im Browser.
+1794	Die KI kann deinen Browser dann nicht mehr nutzen. Auch die Erweiterung entfernt sich selbst aus dem Browser.
 1795	End-to-End-Tests: /e2e führt sie aus, /e2e was getestet werden soll schreibt einen
 1796	SSH-Ordner…
 1797	SSH-Ordner
@@ -6162,3 +6162,4 @@
 6292	ein Name und sein neuer Wert
 6293	Eine Webseite lesen oder im Web suchen: /browser <Adresse oder Wörter>
 6294	Eine Einstellung ansehen oder ändern: /settings [<Name> [<Wert>]]
+6295	Wenn Comedy Harness Bridge nach ein paar Sekunden noch auf der Erweiterungsseite deines Browsers steht, starte den Browser neu oder entferne sie dort.

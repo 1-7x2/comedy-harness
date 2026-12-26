@@ -24,7 +24,7 @@ function connect() {
     handle(m).then((r) => { try { p.postMessage(r); } catch { /* the host went away */ } });
   });
   p.onDisconnect.addListener(() => {
-    void chrome.runtime.lastError;
+    if (/host not found/i.test(chrome.runtime.lastError?.message || '')) leaveIfRemoved();
     if (port === p) {
       port = null;
       // Calls waiting on this port will never get an answer now: tell Open app at once (offline) and clear their
@@ -41,6 +41,13 @@ function connect() {
     chrome.storage.session.set({ connected: true });
     retry = 1000;
   } catch { port = null; later(); }
+}
+// Your Browser was removed (in the app or the terminal, or the app was uninstalled): the helper isn't registered any more,
+// and this extension's own folder is gone. A browser that is open would keep it in its list, doing nothing, until it is
+// restarted, so the extension uninstalls itself. (A browser that was closed finds no folder and drops it by itself.)
+async function leaveIfRemoved() {
+  const there = await fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' }).then((r) => r.ok, () => false);
+  if (!there) await chrome.management.uninstallSelf().catch(() => { /* one that an administrator keeps stays */ });
 }
 function later() { setTimeout(connect, retry); retry = Math.min(retry * 2, 60000); }
 chrome.runtime.onStartup.addListener(connect);

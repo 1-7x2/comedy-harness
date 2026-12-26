@@ -10265,6 +10265,7 @@ function bindEvents() {
     // extensions page (lib/userbrowser.js findBrowsers, openExtensionsPage); the dialog turns green by itself when the
     // extension connects (the status every 2 seconds, only while this dialog is open).
     let browsers = null; let gen = 0;
+    let gone = false; // removed in this dialog: what to do when a browser still lists the extension
     const show = async () => {
       const mine = ++gen;
       const [st, br] = await Promise.all([api('/api/userbrowser/status').catch(() => ({})), browsers || api('/api/userbrowser/browsers').catch(() => ({}))]);
@@ -10283,6 +10284,7 @@ function bindEvents() {
       openModal(`<h2 data-ub="1">${esc(T('Your Browser'))}</h2>
         <p class="sub">${esc(T('With the Comedy Harness Bridge extension the AI can use your own Chrome, Edge, Brave or Vivaldi, where you are signed in: read a tab, click, type, take a screenshot. You are asked before every action, and it never types passwords. You can pause it any time from the extension’s button.'))}</p>
         <p style="margin:8px 0"><span class="dot ${st.connected ? 'ok' : ''}"></span> ${esc(line)}</p>
+        ${gone ? `<p class="muted" style="font-size:12px;margin:8px 0">${esc(T('If Comedy Harness Bridge is still on your browser’s extensions page after a few seconds, restart the browser or remove it there.'))}</p>` : ''}
         ${steps}
         ${st.node ? '' : `<p class="muted" style="font-size:12px">${esc(T('The bridge needs Node.js on this PC (nodejs.org) to run its small helper.'))}</p>`}
         <div class="modal-actions"><button class="btn" data-x="close">Close</button>${st.manifest || st.connected ? `<button class="btn" data-x="remove">${esc(T('Remove'))}</button>` : ''}${st.setup ? `<button class="btn" data-x="folder">${esc(T('Show Folder'))}</button>` : ''}${st.node && st.setup ? `<button class="btn" data-x="setup">${esc(T('Set Up Again'))}</button>` : ''}</div>`, (el) => {
@@ -10294,7 +10296,7 @@ function bindEvents() {
           if (!st.setup && !(await confirmDialog(T('Set up the browser bridge?'), T('This copies the extension and a small helper into Comedy Harness’s data folder and registers the helper with the browsers on this PC that can use it (Chrome, Edge, Brave, Chromium, Vivaldi), in your own user settings; no admin.'), T('Set Up')))) { show(); return false; }
           const r = await api('/api/userbrowser/setup', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
           if (r.error) { toast(r.error, true); show(); return false; }
-          state.settings.userBrowser = true;
+          state.settings.userBrowser = true; gone = false;
           return true;
         };
         on('copy', async () => { if (await copyDir()) toast(T('Copied the folder')); });
@@ -10313,9 +10315,9 @@ function bindEvents() {
           show();
         }; });
         on('remove', async () => {
-          if (!(await confirmDialog(T('Remove the browser bridge?'), T('The AI can no longer use your browser. Remove the extension in the browser too.'), T('Remove')))) { show(); return; }
+          if (!(await confirmDialog(T('Remove the browser bridge?'), T('The AI can no longer use your browser. The extension removes itself from the browser, too.'), T('Remove')))) { show(); return; }
           const r = await api('/api/userbrowser/remove', { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
-          if (r.error) toast(r.error, true); else state.settings.userBrowser = false;
+          if (r.error) toast(r.error, true); else { state.settings.userBrowser = false; gone = true; }
           show();
         });
         if (st.connected || st.setup) {

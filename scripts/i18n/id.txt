@@ -1739,7 +1739,7 @@
 1791	Ini menyalin ekstensi dan pembantu kecil ke folder data Comedy Harness dan mendaftarkan pembantu itu ke browser di PC ini yang bisa memakainya (Chrome, Edge, Brave, Chromium, Vivaldi), di pengaturan pengguna kamu sendiri; tanpa admin.
 1792	Sudah disiapkan. Sekarang muat ekstensi di browser kamu.
 1793	Hapus jembatan browser?
-1794	AI tidak bisa lagi memakai browser kamu. Hapus juga ekstensinya di browser.
+1794	AI tidak bisa lagi memakai browser kamu. Ekstensinya juga menghapus dirinya sendiri dari browser.
 1795	Tes end-to-end: /e2e menjalankannya, /e2e apa yang diuji menulis satu
 1796	Folder SSH…
 1797	Folder SSH
@@ -6160,3 +6160,4 @@
 6292	sebuah nama, dan nilai barunya
 6293	Baca halaman web, atau cari di web: /browser <alamat atau kata>
 6294	Lihat atau ubah pengaturan: /settings [<nama> [<nilai>]]
+6295	Kalau Comedy Harness Bridge masih ada di halaman ekstensi browser kamu setelah beberapa detik, mulai ulang browser atau hapus di sana.
