@@ -14,6 +14,7 @@ import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { createPcLink, neighbours, pcAddress } from '../../lib/pclink.js';
 import { createPhoneBridge } from '../../lib/phone.js';
 import { createPhoneModels } from '../../lib/phonemodels.js';
+import { apkFilename, checkPhoneUpdate } from '../../lib/phoneupdate.js';
 import { findBrowser } from '../../lib/shot.js';
 import { openZip } from '../../lib/ziparchive.js';
 import { mergeSettings, splitSettings } from '../../lib/everything.js';
@@ -98,4 +99,28 @@ test('the whole app: Chat Mode only, a cloud model, the PC’s model, locked key
 test('a PC does not change: nothing of the phone is on in a normal page or server', () => {
   const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.ok(!/phone\.css/.test(read('public/index.html')), 'the phone’s styles are for the app only'); for (const m of read('public/phone.css').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) for (const sel of m[1].split(/,(?![^(]*\))/)) assert.match(sel.trim(), /^html\.phone\b/, sel.trim());
   assert.match(read('server.js'), /phoneModels: false,/, 'off until somebody turns it on'); assert.match(read('server.js'), /COMEDY_PHONE === '1' && await handlePcLink/); assert.match(read('server.js'), /COMEDY_PHONE !== '1'\) await phoneBridge\.start\(/);
+});
+
+// GitHub's pages of the releases, played here: "latest" leads to the newest one, and a file is there or not
+function github() {
+  const say = { tag: 'v9.8.7', app: true, up: true }; const asked = []; const server = http.createServer((q, r) => { asked.push(`${q.method} ${q.url}`); if (!say.up) { q.socket.destroy(); return; } const file = q.url.startsWith('/releases/download/'); r.writeHead(file && !say.app ? 404 : 302, { location: file ? 'https://files.test/x' : `http://127.0.0.1/1-7x2/comedy-harness/releases/${say.tag ? `tag/${say.tag}` : ''}` }); r.end(); }); return { say, asked, server };
+}
+
+test('a newer version: the number of the newest release, and only when the app is in it', async () => {
+  const { say, asked, server } = github(); const releases = `http://127.0.0.1:${await listen(server)}/releases`; const look = async (currentVersion) => { const r = await checkPhoneUpdate({ currentVersion, releases }); return [r.state, r.remote?.version, r.url]; };
+  assert.deepEqual(await look('9.8.6'), ['available', '9.8.7', `${releases}/download/v9.8.7/${apkFilename('9.8.7')}`]); assert.deepEqual(asked.splice(0), ['GET /releases/latest', 'HEAD /releases/download/v9.8.7/comedy-chat-9.8.7-android.apk'], 'two small questions, and no file is downloaded');
+  assert.equal((await look('9.8.7'))[0], 'current'); assert.equal((await look('9.10.0'))[0], 'current', '10 is more than 8'); say.app = false; assert.equal((await look('1.0.0'))[0], 'current', 'a release without the app is nothing to offer');
+  say.app = true; for (const bad of ['v9.8.7-beta', 'latest', '']) { say.tag = bad; assert.equal((await look('1.0.0'))[0], 'unknown', bad); } say.up = false; assert.equal((await look('1.0.0'))[0], 'unknown', 'no internet');
+});
+
+test('the app says when there is a newer version, and its button gets it', { timeout: 120000 }, async (t) => {
+  if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const { asked, server } = github(); const releases = `http://127.0.0.1:${await listen(server)}/releases`; const home = path.join(tmp, 'phone-update'); fs.mkdirSync(path.join(home, 'data'), { recursive: true }); fs.writeFileSync(path.join(home, 'data', 'settings.json'), JSON.stringify({ language: 'en', localEngineScan: false, ollamaUrl: 'http://127.0.0.1:9' }));
+  const app = await serve({ home, env: { COMEDY_RELEASES: releases } }); closers.push(() => app.close()); const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profile-update'), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('u', 'open', { url: `http://127.0.0.1:${app.port}/` });
+  const js = async (code) => (await askPage(engine, 'u', `(async () => { const $ = (s, e = document) => e.querySelector(s); const until = async (f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } throw new Error('waited too long for ' + f); }; const b = () => { const x = $('#update-btn'); const r = x.getBoundingClientRect(); return x.getClientRects().length && r.left >= 0 && r.right <= innerWidth && r.top >= 0 ? x : null; }; ${code} })()`)).value;
+  await js("await until(() => window.__engineMs && $('#open-settings')?.onclick && !$('#boot')); await until(b, 30000); return 1;"); assert.equal(await js("return b().innerText.trim() + ' / ' + b().title;"), 'Update / Comedy Chat 9.8.7 is ready on GitHub Releases');
+  assert.equal(await js("window.__went = []; document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { e.preventDefault(); window.__went.push(a.href); } }, true); b().click(); const m = await until(() => /Update to 9\\.8\\.7\\?/.test($('#modal')?.innerText || '') && $('#modal')); if (!/Android installs it over this one/.test(m.innerText)) throw new Error(m.innerText); [...m.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Download').click(); await until(() => window.__went.length); return window.__went.join();"), `${releases}/download/v9.8.7/comedy-chat-9.8.7-android.apk`);
+  assert.ok(asked.every((x) => !x.startsWith('GET /releases/download')), 'the browser downloads it, not the app');
+  // Settings → General turns it off, and it stays off
+  assert.equal(await js("$('#open-settings').click(); const box = await until(() => $('#s-update-check')); const row = box.closest('label'); if (row.hidden || !/newer version of Comedy Chat/.test(row.innerText)) throw new Error('the setting: ' + row.innerText); await fetch('/api/settings', { method: 'PUT', headers: { 'x-comedy': '1', 'content-type': 'application/json' }, body: JSON.stringify({ updateCheck: false }) }); return (await (await fetch('/api/self-update?force=1', { headers: { 'x-comedy': '1' } })).json()).state;"), 'off');
 });

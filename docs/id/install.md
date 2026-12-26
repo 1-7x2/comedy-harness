@@ -84,8 +84,9 @@ Setiap OS punya skrip installer mandiri opsional di `scripts/installer/` yang ha
 
 ## Comedy Chat, aplikasi Android
 
-Comedy Chat adalah Comedy Harness di ponsel, khusus untuk mengobrol (`android/`). Aplikasi ini baru dan belum bisa diunduh: `android/README.md` menjelaskan cara membuat dan mencobanya.
+Comedy Chat adalah Comedy Harness di ponsel, khusus untuk mengobrol (`android/`). `android/README.md` menjelaskan cara membuatnya dan cara kerjanya.
 
+- **Cara mendapatkannya:** di ponsel, buka [Releases](https://github.com/1-7x2/comedy-harness/releases/latest), unduh `comedy-chat-<version>-android.apk`, lalu buka filenya. Android bertanya sekali apakah browsermu boleh memasang aplikasi, karena aplikasi ini tidak berasal dari Play Store. Butuh Android 8 atau yang lebih baru. Kalau ada versi baru, **Perbarui** muncul di bagian atas aplikasi (`lib/phoneupdate.js`): tombol itu mengambil filenya, kamu membukanya, dan versi baru menimpa yang lama. Obrolanmu tetap ada.
 - **Isinya:** Mode Obrolan dengan pencarian web, gambar dari web, file dan foto yang kamu lampirkan, Personalisasi, Memori, catur, dan perintah lain untuk obrolan, dalam sepuluh bahasa yang sama. Yang butuh PC tidak ada: folder, perintah, computer use, browser, dan mode lainnya.
 - **Model:** model cloud bekerja dengan kunci API. Android mengunci kunci itu di ponsel, dan kunci hanya dikirim ke penyedia itu. Model di PC kamu bekerja lewat Wi-Fi yang sama, tanpa kunci.
 - **Menghubungkan PC kamu:** di PC, aktifkan Pengaturan → Izin → **Comedy Chat di Ponselmu** (nonaktif secara bawaan, `lib/phonemodels.js`). Di ponsel, buka Pengaturan → **PC Kamu**, ketuk **Cari PC Saya**, lalu masukkan kode 6 angka, atau pindai kode QR dengan kamera. Setelah itu ponsel bisa memakai model di PC dan tidak ada yang lain: tanpa file, tanpa obrolan, tanpa perintah, dan ponsel tidak bisa mengunduh atau menghapus model.

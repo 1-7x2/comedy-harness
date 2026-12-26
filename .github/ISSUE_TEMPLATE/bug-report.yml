@@ -34,6 +34,7 @@ body:
         - Terminal CLI
         - IDE (over ACP)
         - Phone approvals
+        - Comedy Chat (the Android app)
     validations:
       required: true
 
@@ -41,7 +42,7 @@ body:
     id: os
     attributes:
       label: Operating system
-      description: For phone approvals, also the phone's.
+      description: For Comedy Chat, the phone's. For phone approvals, both.
       multiple: true
       options:
         - Windows

@@ -23,7 +23,8 @@
 
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
-- **Android 应用 Comedy Chat 的第一个版本**（`android/`、`lib/phonemodels.js`、`lib/pclink.js`、`public/phone.js`）。手机上的 Comedy Harness，只用于聊天，支持同样的十种语言：聊天模式，带网页搜索、文件、个性化和记忆。云端模型使用由 Android 锁定的 API 密钥，你电脑上的模型通过同一个 Wi-Fi 使用：在 **设置 → 权限** 中开启 **手机上的 Comedy Chat**，然后用代码或相机配对。聊天留在手机上，**全部导出** 和 **全部导入** 可以把它们带到另一部手机或电脑上，再带回来。目前还不能下载：签名版本是下一步。参见 [Android 应用 Comedy Chat](install.md#comedy-chat-the-android-app)。
+- **Android 应用 Comedy Chat 的第一个版本**（`android/`、`lib/phonemodels.js`、`lib/pclink.js`、`public/phone.js`）。手机上的 Comedy Harness，只用于聊天，支持同样的十种语言：聊天模式，带网页搜索、文件、个性化和记忆。云端模型使用由 Android 锁定的 API 密钥，你电脑上的模型通过同一个 Wi-Fi 使用：在 **设置 → 权限** 中开启 **手机上的 Comedy Chat**，然后用代码或相机配对。聊天留在手机上，**全部导出** 和 **全部导入** 可以把它们带到另一部手机或电脑上，再带回来。每个发布版本中都有它：`comedy-chat-<version>-android.apk`；有新版本时，应用会显示 **更新**。参见 [Android 应用 Comedy Chat](install.md#comedy-chat-the-android-app)。
+- **修复**：如果在即将下载代码工具时连接中断（例如电脑刚从睡眠中恢复），应用会立即再试一次（`lib/codetools.js`）。以前要等六个小时。
 - **修复**：**设置 → 模型和密钥** 中的 **你的提供商** 只保留真正的密钥（`lib/keycheck.js`）。以前，只要保存设置时表单里正显示着 **Custom**，它就会以“无密钥”被添加，**移除** 之后还会再出现。现在保存密钥之前会先询问提供商：被拒绝的密钥不会保存，在应用中和使用 `comedy keys add` 时都一样。**全部导出** 会等进度条真正画满之后才询问保存位置，在较慢的电脑上也是如此。另外，**代理** 这个模式现在叫 **代理模式**，与其他四个一致。
 - **修复**：你最后打开的窗口或标签页会保持不变（`public/windowturn.js`）。以前，如果前一个加载较慢，它会晚一步出现并盖住新的那个：例如记忆盖住设置，或者在 **自定义** 中跳回前一个标签页。另外，打开 **全部导出** 时后台不再出错（`public/everythingwindow.js`）。
 - **“设置”会直接打开扩展页面，适用于所有基于 Chromium 的浏览器**（`lib/extensionspage.js`, `lib/addressbar.cs`，扩展 1.2.3）。**设置 → 你的浏览器** 中的 **在 Chrome 中设置** 现在会到达那个页面。以前浏览器只显示一个新标签页，因为浏览器不接受由程序传来的这个地址。使用 Wayland 的 Linux 不允许一个程序在另一个程序中输入：在那里，应用会显示该地址并提供 **复制**。Opera 和 Opera GX 有自己的按钮，电脑上找到的其他基于 Chromium 的浏览器也有。Firefox 和 Safari 无法使用，窗口中也写明了这一点。在终端中，`comedy browser setup chrome` 可以做同样的事。另外，已连接的 Brave 或 Opera GX 会显示自己的名字，而不是“Chrome”或“Opera”。

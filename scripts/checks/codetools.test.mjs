@@ -467,3 +467,12 @@ if (how !== 'no-frida') fs.mkdirSync(path.join(dir, 'node_modules', 'frida'), { 
     assert.ok(!fs.existsSync(`${toolDir('rea')}.new`));
   } finally { process.env.COMEDY_NPM = was; }
 });
+
+test('code tools: a connection that closes just as it is used again (the PC slept) is asked once more, and not for ever', async () => {
+  const asked = {}; let drops = 1; const dl = http.createServer((q, r) => { asked[q.url] = (asked[q.url] || 0) + 1; if (asked[q.url] <= drops) { q.socket.destroy(); return; } r.end(q.url.endsWith('.json') ? '[{"version":"v26.13.0","lts":"Krypton"}]' : 'nothing for this PC'); });
+  await new Promise((r) => dl.listen(0, '127.0.0.1', r)); const was = process.env.COMEDY_NODE_DL; process.env.COMEDY_NODE_DL = `http://127.0.0.1:${dl.address().port}`;
+  try {
+    await assert.rejects(ct.latestNode(), /has no checksum/, 'both files were read, each on the second try'); assert.deepEqual(asked, { '/index.json': 2, '/v26.13.0/SHASUMS256.txt': 2 });
+    drops = 9; for (const k of Object.keys(asked)) delete asked[k]; await assert.rejects(ct.latestNode(), /fetch failed/); assert.deepEqual(asked, { '/index.json': 2 });
+  } finally { if (was === undefined) delete process.env.COMEDY_NODE_DL; else process.env.COMEDY_NODE_DL = was; dl.closeAllConnections(); dl.close(); }
+});

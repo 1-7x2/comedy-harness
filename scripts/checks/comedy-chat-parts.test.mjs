@@ -13,10 +13,12 @@ import vm from 'node:vm';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createPhone } from '../../android/dev.mjs';
-import { bundled, pageFiles, sourcesOf } from '../../android/files.mjs';
+import { SIGNED_BY, apkFilename, bundled, pageFiles, sourcesOf } from '../../android/files.mjs';
+import { pickPlatformAsset } from '../../lib/selfupdate.js';
 import { COMMANDS } from '../../public/commands.js';
 import { PHONE_COMMANDS, PHONE_WORDS, phoneStarters } from '../../public/phone.js';
 import { readCatalog, readLanguage } from '../i18n/build.mjs';
+import { androidFiles, checkFiles, releaseFiles, releaseNotes } from '../release/files.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-chat-parts-'))); after(() => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* a moment longer */ } });
@@ -118,4 +120,20 @@ test('what a phone says and offers: every text in ten languages, every command a
   const at = new Map([...en].map(([n, t]) => [t.replace(/:t\}/g, '}'), n])); for (const l of ['de', 'es', 'fr', 'id', 'ja', 'ko', 'pt', 'ru', 'zh-CN']) { const { strings } = readLanguage(l, en); const has = new Set(Object.keys(strings)); for (const t of [...pairs.map(([, x]) => x), ...phoneStarters().flat().filter((x) => !x.startsWith('/'))]) assert.ok(has.has(en.get(at.get(t))) || has.has(String(at.get(t))) || has.has(t), `${l}: ${t}`); }
   for (const c of PHONE_COMMANDS) assert.ok(COMMANDS.some((x) => x.c === c && x.in.includes('a')), `${c} isn’t a command of the app`);
   for (const gone of ['/agent', '/plan', '/goal', '/boost', '/perm', '/folder', '/terminal']) assert.ok(!PHONE_COMMANDS.has(gone));
+});
+
+test('every release has the app, and a computer never takes it for its own update', () => {
+  const v = '1.2.3'; const apk = apkFilename(v); assert.equal(apk, 'comedy-chat-1.2.3-android.apk'); assert.deepEqual(androidFiles(v), [apk]); const as = (name, size) => ({ name, size, sha256: 'a'.repeat(64) });
+  const pcs = Object.values(releaseFiles(v)).flat().map((n) => as(n, 1e8)); assert.deepEqual(checkFiles(v, [...pcs, as(apk, 12e6)], { android: true }), []); assert.deepEqual(checkFiles(v, pcs, { android: true }), [`${apk} is missing`]); assert.match(checkFiles(v, [...pcs, as(apk, 9000)], { android: true }).join(), /too small/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'scripts', 'release', 'files.mjs'), 'utf8'), /checkFiles\(version, files, \{ android: true \}\)/, 'the release job looks for it'); assert.ok(releaseNotes(v).includes(`\`${apk}\``));
+  for (const [platform, arch] of [['win32', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64'], ['linux', 'x64']]) { assert.match(pickPlatformAsset([{ name: apk }, ...pcs], { platform, arch }).name, /^comedy-harness-/); assert.ok(!pickPlatformAsset([{ name: apk }], { platform, arch })); }
+});
+
+test('the signing key: only a release from main or a version tag gets it, and it is in no file of the project', async () => {
+  const dir = path.join(ROOT, '.github', 'workflows'); const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n'); for (const f of fs.readdirSync(dir)) if (f !== 'build.yml') assert.doesNotMatch(read(f), /ANDROID_KEYSTORE|android-release/, f);
+  const yml = read('build.yml'); const job = (n) => new RegExp(`\\n  ${n}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\n  #|$)`).exec(yml)[1]; const android = job('android');
+  assert.ok(android.includes("environment: ${{ github.event_name != 'pull_request' && 'android-release' || '' }}")); assert.doesNotMatch(android, /: write/); assert.match(job('linux'), /needs: \[plan, android\]/, 'the release waits for linux, and so for the app');
+  const steps = android.split(/\n      - /); const secret = steps.filter((x) => x.includes('secrets.')); assert.equal(secret.length, 1); assert.match(secret[0], /^name: Build and sign the app\n        if: github\.event_name != 'pull_request'\n/); assert.match(secret[0], /trap 'rm -f/, 'the key’s file is gone afterwards'); assert.equal(yml.split('secrets.ANDROID').length, 3);
+  assert.match(SIGNED_BY, /^[0-9a-f]{64}$/); assert.match(fs.readFileSync(path.join(ROOT, 'android', 'build.mjs'), 'utf8'), /if \(process\.env\.COMEDY_ANDROID_KEYSTORE && by !== SIGNED_BY\) \{ fs\.rmSync\(apk\);/, 'an app that another key signed never goes out');
+  const files = await new Promise((ok) => { execFile('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 }, (e, out) => ok(e ? '' : out)); }); assert.doesNotMatch(files, /\.(p12|pfx|jks|keystore)$/m);
 });

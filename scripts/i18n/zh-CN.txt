@@ -6229,3 +6229,6 @@
 6358	打开 Comedy Chat
 6359	没有反应？请自己打开 Comedy Chat，进入 设置 → 你的电脑，然后输入 6 位代码。
 6360	这不是你自己网络中的地址。
+6361	Comedy Chat {0} 已在 GitHub Releases 上发布
+6362	在 GitHub 上检查 Comedy Chat 是否有新版本。有新版本时，顶部会显示“更新”按钮。
+6363	你的浏览器会从 GitHub 下载新版本。打开该文件，Android 会把它安装并覆盖当前版本。你的聊天会保留。

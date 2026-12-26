@@ -47,6 +47,7 @@ Das lädt das Setup der neuesten Version herunter, prüft es und öffnet es. Fü
 | macOS (Apple Silicon) | `comedy-harness-<version>-macos-arm64.dmg` oder `comedy-harness-<version>-macos-arm64.zip` |
 | macOS (Intel) | `comedy-harness-<version>-macos-x64.dmg` oder `comedy-harness-<version>-macos-x64.zip` |
 | Linux | `comedy-harness-<version>-linux-x64.deb`, `comedy-harness-<version>-linux-x64.tar.gz` oder `comedy-harness-<version>-linux-x64.zip` |
+| Android (Comedy Chat, nur für Chats) | `comedy-chat-<version>-android.apk` |
 
 Die Setups sind noch nicht codesigniert, deshalb warnen Windows oder macOS dich beim ersten Öffnen eventuell. `SHA256SUMS` in jedem Release listet die Prüfsumme jeder Datei.
 
@@ -83,7 +84,7 @@ Teamarbeit ist immer an: Helfer arbeiten gleichzeitig, du kannst eigene Helfer-A
 - **Von Haus aus vorsichtig**: [zuerst die Markdown-Dateien des Projekts lesen](docs/de/agents.md#rules-files), [ein eigener Branch, die ganze Testsuite, eine Frage vor einem Pull Request und danach das CI-Ergebnis](docs/de/git.md#the-ais-own-branch-tests-and-pull-requests), [ein Timer, während sie wartet](docs/de/agents.md#waiting-with-a-timer) und [ein Denkverlauf zu jeder Antwort](docs/de/agents.md#the-reasoning-loop-and-its-trace), mit jedem Modell
 - **Sicherheit**: [Berechtigungsvoreinstellungen, harte Grenzen und die Sandbox](docs/de/permissions.md#permissions-hard-limits-the-sandbox-and-your-own-rules), [Regeln für ehrliche Arbeit](docs/de/agents.md#honest-work-no-cheating-on-tests-no-rewrites) (kein Schummeln bei Tests) und [Rückgängigmachen der Dateiänderungen der KI](docs/de/agents.md#undo-the-ais-file-changes)
 - **Während du wartest**: [Block Cascade](docs/de/features.md#what-it-does) in der App und im [Terminal](docs/de/cli.md#terminal-cli) und [Schach](docs/de/features.md#what-it-does) gegen dein Modell mit einer vollständigen Partieanalyse
-- **Auf dem Handy**: [Comedy Chat](docs/de/install.md#comedy-chat-the-android-app), die Android-App für Chats, mit einem API-Schlüssel oder den Modellen auf deinem eigenen PC (noch nicht zum Herunterladen)
+- **Auf dem Handy**: [Comedy Chat](docs/de/install.md#comedy-chat-the-android-app), die Android-App für Chats, mit einem API-Schlüssel oder den Modellen auf deinem eigenen PC
 - **Überall**: die Desktop-App, die Browserversion und die [Terminal-CLI](docs/de/cli.md#terminal-cli), in 10 Sprachen, unter Windows, macOS und Linux
 
 Siehe [alle Funktionen](docs/de/features.md#what-it-does).

@@ -1,7 +1,7 @@
 // The files a release is made of. build.yml's build jobs write down what they built (`list`), and its release job
 // checks that the whole set is there and writes SHA256SUMS (`check`). On a pull request only those lists travel
 // between the jobs, so checking a release costs no storage.
-//   node scripts/release/files.mjs list <windows|linux|macos> <version> <out.json>
+//   node scripts/release/files.mjs list <windows|linux|macos|android> <version> <out.json>
 //   node scripts/release/files.mjs check <version> <folder with the lists, or with the files themselves> <SHA256SUMS>
 //   node scripts/release/files.mjs notes <version>      the text above GitHub's own "What's Changed" list
 import crypto from 'node:crypto';
@@ -12,10 +12,12 @@ import { setupFilename } from '../installer/windows.mjs';
 import { dmgFilename } from '../installer/macos.mjs';
 import { debFilename, tarFilename } from '../installer/linux.mjs';
 import { formatBytes, releaseFilename } from '../installer/common.mjs';
+import { apkFilename } from '../../android/files.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Smaller than this is a broken build: every file holds the whole app, about 100 MB or more.
 const MIN_BYTES = 40 * 1024 * 1024;
+const MIN_APK_BYTES = 5 * 1024 * 1024; // (about 12 MB: Android brings the browser and there is no Node in it)
 
 export function releaseFiles(version) {
   return {
@@ -25,14 +27,18 @@ export function releaseFiles(version) {
   };
 }
 
+// Comedy Chat, the Android app: in every release beside the files of Comedy Harness.
+export const androidFiles = (version) => [apkFilename(version)];
+
 // What is wrong with a set of built files: missing ones, ones nobody expects, ones too small to hold the app.
-export function checkFiles(version, files, { minBytes = MIN_BYTES } = {}) {
-  const want = Object.values(releaseFiles(version)).flat();
+// android: with the Android app, as in a release.
+export function checkFiles(version, files, { minBytes = MIN_BYTES, android = false } = {}) {
+  const apk = android ? androidFiles(version) : []; const want = [...Object.values(releaseFiles(version)).flat(), ...apk];
   const have = new Map(files.map((f) => [f.name, f]));
   return [
     ...want.filter((n) => !have.has(n)).map((n) => `${n} is missing`),
     ...files.filter((f) => !want.includes(f.name)).map((f) => `${f.name} isn't one of the release's files`),
-    ...files.filter((f) => want.includes(f.name) && f.size < minBytes).map((f) => `${f.name} is only ${formatBytes(f.size)}, too small to hold the app`),
+    ...files.filter((f) => want.includes(f.name) && f.size < (apk.includes(f.name) ? MIN_APK_BYTES : minBytes)).map((f) => `${f.name} is only ${formatBytes(f.size)}, too small to hold the app`),
     ...files.filter((f) => !/^[0-9a-f]{64}$/.test(f.sha256 || '')).map((f) => `${f.name} has no checksum`),
   ];
 }
@@ -55,8 +61,9 @@ export function releaseNotes(version) {
     row('macOS (Apple Silicon)', [f.macos[3]], f.macos[1]),
     row('macOS (Intel)', [f.macos[2]], f.macos[0]),
     row('Linux', [f.linux[1], f.linux[2]], f.linux[0]),
+    `| Android 8 or newer (Comedy Chat, for chats only) | \`${androidFiles(version)[0]}\` | |`,
     '',
-    'The Update button in the app gets this version by itself. `SHA256SUMS` lists every file\'s checksum. The setups aren\'t code-signed yet, so Windows or macOS may warn you the first time you open one.',
+    'The Update button in the desktop app gets this version by itself; on Android, install the new file over the old one, and your chats stay. `SHA256SUMS` lists every file\'s checksum. The setups aren\'t code-signed yet, so Windows or macOS may warn you the first time you open one.',
     '',
   ].join('\n');
 }
@@ -64,7 +71,7 @@ export function releaseNotes(version) {
 function main([cmd, ...rest]) {
   if (cmd === 'list') {
     const [os, version, out] = rest;
-    const names = releaseFiles(version)[os];
+    const names = os === 'android' ? androidFiles(version) : releaseFiles(version)[os];
     if (!names) throw new Error(`Unknown platform "${os}".`);
     const missing = names.filter((n) => !fs.existsSync(path.join(ROOT, 'dist', n)));
     if (missing.length) throw new Error(`The build didn't make ${missing.join(', ')}.`);
@@ -78,7 +85,7 @@ function main([cmd, ...rest]) {
     const all = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
     const lists = all.filter((f) => f.endsWith('.json'));
     const files = lists.length ? lists.flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8'))) : all.filter((f) => path.basename(f) !== 'SHA256SUMS').map(describe);
-    const problems = checkFiles(version, files);
+    const problems = checkFiles(version, files, { android: true });
     for (const p of problems) console.error(`::error::${p}`);
     if (problems.length) process.exit(1);
     fs.writeFileSync(sums, sumsText(files));

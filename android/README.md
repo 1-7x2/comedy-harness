@@ -17,6 +17,7 @@ An Android app may show a web page, and that is what this one does. A PC runs `s
 | `java/…/Saves.java` | "Save as" for Export All and other files |
 | `public/phone.js`, `public/phone.css` | what differs on a phone: which commands, tools and settings there are, and what a text says instead of "this PC" |
 | `public/pcpane.js`, `lib/pclink.js` | Settings → Your PC: finds the PC on the same Wi-Fi and uses its models |
+| `lib/phoneupdate.js` | is there a newer version? No store tells the app, so it looks at GitHub's newest release every half hour while it is open |
 | `lib/phone.js`, `lib/phonemodels.js` | the PC's side of that. It lets a paired phone talk to the models, and nothing else. |
 
 Pages and pictures an AI made run in frames of their own and see the object `ComedyPhone`, too. So `call` wants a key that only the first script of the page gets, once (`claim`).
@@ -26,11 +27,24 @@ Pages and pictures an AI made run in frames of their own and see the object `Com
 Needs a JDK (17 or newer) and three packages of Google's Android SDK: `platform-tools`, a `platforms;android-…` and a `build-tools;…`. No Gradle, and no packages from anywhere else.
 
 ```bash
-node android/build.mjs      # dist/comedy-chat-<version>.apk, signed with a key made on this PC
-adb install -r dist/comedy-chat-<version>.apk
+node android/build.mjs      # dist/comedy-chat-<version>-android.apk, signed with a key made on this PC
+adb install -r dist/comedy-chat-<version>-android.apk
 ```
 
-`ANDROID_HOME` says where the SDK is when it isn't in one of the usual places. A release needs its own key, in `COMEDY_ANDROID_KEYSTORE` and `COMEDY_ANDROID_KEYSTORE_PASSWORD`. Android takes an update only when it is signed with the same key as the version before, so a lost key means that everybody has to remove the app, with their chats, and install it anew. The key never goes into the repository.
+`ANDROID_HOME` says where the SDK is when it isn't in one of the usual places.
+
+## The release and its key
+
+Every release has the app beside the setups for computers (the `android` job in `.github/workflows/build.yml`). It is signed with a key of its own. Android takes an update only when it is signed with the same key as the version before, so a lost key means that everybody has to remove the app, with their chats, and install it anew.
+
+- **The original** is on the maintainer's PC, never in the repository.
+- **A copy** is on GitHub, as the secrets `ANDROID_KEYSTORE` (the file as base64) and `ANDROID_KEYSTORE_PASSWORD` of the environment `android-release`. Only `main` and version tags may use that environment, so no pull request can read them.
+- **The right one?** `SIGNED_BY` in `files.mjs` is the SHA-256 of its certificate, which is public. `build.mjs` throws a release away that another key has signed.
+- To sign one here: `COMEDY_ANDROID_KEYSTORE` (the file) and `COMEDY_ANDROID_KEYSTORE_PASSWORD`.
+
+An app signed on your PC for trying it out and one from a release can't replace each other: remove the one, then install the other. That deletes its chats.
+
+**Google's developer verification:** since 30 September 2026, app stores in Brazil, Indonesia, Singapore and Thailand may only offer apps of developers who are registered with Google; more countries follow from January 2027. Files that somebody downloads and installs by hand are not covered yet, but Google says it wants to include them. Then this app has to be registered with this key, or people need Android's way for unregistered apps, which takes a day once. `adb install` always works. See [developer.android.com/developer-verification](https://developer.android.com/developer-verification).
 
 ## Try it without a phone
 

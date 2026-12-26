@@ -3,6 +3,7 @@
 #   Windows  -windows-x64.exe (a setup program with the app's icon) and -windows-x64.zip (portable)
 #   Linux    -linux-x64.deb, -linux-x64.tar.gz (with a setup in it) and -linux-x64.zip (portable)
 #   macOS    -macos-arm64.dmg, -macos-x64.dmg, and the same two as .zip (portable)
+#   Android  comedy-chat-<version>-android.apk, Comedy Chat (android/README.md)
 #   Release  SHA256SUMS covering every uploaded release file (used by lib/selfupdate.js)
 #
 # Every merge to main is a release: the full test suite runs on all three systems (Windows, Linux, macOS), the setups
@@ -197,8 +198,49 @@ jobs:
             dist/comedy-harness-*.exe
           retention-days: 3
 
-  linux:
+  # Comedy Chat, the Android app (android/README.md). Java and Google's Android tools are on GitHub's machine already.
+  # Android takes an update only when it is signed with the same key as before. That key is a secret of the environment
+  # "android-release", which only main and version tags may use: no pull request can read it. A pull request signs with a
+  # key made on the spot, to see that everything builds. android/build.mjs stops when the key isn't the right one.
+  android:
     needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ github.event_name != 'pull_request' && 'android-release' || '' }}
+    env:
+      COMEDY_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - name: Build the app (pull request)
+        if: github.event_name == 'pull_request'
+        run: node android/build.mjs
+      - name: Build and sign the app
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          COMEDY_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          COMEDY_ANDROID_KEYSTORE: ${{ runner.temp }}/comedy-chat.p12
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "::error::The signing key of Comedy Chat isn't there (the secrets of the environment android-release)."; exit 1; }
+          trap 'rm -f "$COMEDY_ANDROID_KEYSTORE"' EXIT
+          (umask 077; base64 -d <<< "$KEYSTORE" > "$COMEDY_ANDROID_KEYSTORE")
+          node android/build.mjs
+      - name: List what was built
+        run: node scripts/release/files.mjs list android "$COMEDY_VERSION" files-android.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
+        with: { name: files-android, path: files-android.json, retention-days: 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: Comedy-Chat-android
+          path: dist/comedy-chat-*-android.apk
+          retention-days: 3
+
+  linux:
+    needs: [plan, android] # (the release waits for this one, and so for the Android app: about a minute)
     runs-on: ubuntu-24.04
     env:
       COMEDY_VERSION: ${{ needs.plan.outputs.version }}
