@@ -11,8 +11,6 @@
 # offers it once every check on that commit is green. Two merges close together can become one release: a waiting run
 # makes room for a newer one. Pushing a tag like v1.2.0 releases that version. Nothing here adds a commit to main, so its
 # newest commit is always a merge with its own result.
-# On manual runs: the full checks, nothing is published, and the commit shows the result as "Full checks"
-# (scripts/release/mark.mjs), because GitHub shows no mark for a run that was started by hand.
 # On pull requests: builds every setup and verifies the release set without publishing. The slow full-suite tests job
 # runs only when the pull request is big (the "big" job decides, scripts/release/big-change.mjs); small ones skip it
 # because main checks all three systems on merge and Comedy Agent review runs fast targeted checks immediately. Only a
@@ -24,36 +22,17 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 # A newer push to a pull request stops the older run. On main the merges' runs wait for each other, so every release
-# gets its own number; a manual run waits on its own, so it never takes a waiting merge's place.
+# gets its own number.
 concurrency:
   group: build-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A manual run: its commit says that the full checks are running, and in the last job (mark-result) how they ended.
-  mark-start:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      statuses: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Show on the commit that the checks are running
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          RUN_ID: ${{ github.run_id }}
-        run: node scripts/release/mark.mjs start
-
   plan:
     runs-on: ubuntu-latest
     permissions:
@@ -95,7 +74,7 @@ jobs:
           node scripts/release/plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Decides whether a pull request is big enough to need the full suite before it merges (scripts/release/big-change.mjs).
-  # Runs on every event so the tests job can read its output; on a merge, tag or manual run it simply says "big".
+  # Runs on every event so the tests job can read its output; on a merge or tag it simply says "big".
   big:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -114,7 +93,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: node scripts/release/big-change.mjs
 
-  # Full test suite across Windows, Linux and macOS on merges to main, version tags, manual runs, and big pull requests
+  # Full test suite across Windows, Linux and macOS on merges to main, version tags, and big pull requests
   # (the "big" job decides which pull requests are big). Small pull requests skip this slow job because main checks all
   # three systems before publishing any release (and Comedy Agent review runs fast targeted checks immediately).
   # scripts/checks/ci-known-failures.txt quarantines runner-only failures.
@@ -288,7 +267,7 @@ jobs:
             dist/*.dmg
           retention-days: 3
 
-  # Runs on every pull request and merge. On main/tags/manual runs, tests on all three systems MUST pass before
+  # Runs on every pull request and merge. On main and tags, tests on all three systems MUST pass before
   # publishing; on pull requests this verifies every built setup without publishing (the full tests run too when the
   # pull request is big, and a small one skips them).
   release:
@@ -343,23 +322,3 @@ jobs:
           fi
           gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "Comedy Harness $VERSION" --notes-file notes.md --generate-notes --latest
           echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
-
-  mark-result:
-    needs: [plan, tests, windows, linux, macos, release]
-    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read # the names of the jobs that failed
-      statuses: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Show the result on the commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          RUN_ID: ${{ github.run_id }}
-          NEEDS: ${{ toJSON(needs) }}
-        run: node scripts/release/mark.mjs result

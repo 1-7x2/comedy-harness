@@ -70,7 +70,7 @@ Every merge to `main` makes a release with all setups attached, under the next v
 
 The GitHub Actions in `.github/workflows/` are pinned to exact commits. Dependabot opens one pull request a month with newer ones. An issue labelled `needs info` is closed after 14 quiet days, and a maintainer's `spam` label closes and locks an issue or pull request.
 
-The full test suite runs across Windows, Linux and macOS on merges to `main`, tags, manual runs, and big pull requests (blocking any release if a new failure appears). A pull request counts as big when it changes a lot of app code, rewires the core files, or spans many app-code files (`scripts/release/big-change.mjs` decides; docs-only, translation-only, Comedy Agent-only and small-fix pull requests stay small). A manual run (`gh workflow run build.yml --ref <branch>`) shows its result on the branch's newest commit, and so on its pull request, as **Full checks**. Small pull requests run fast translation/syntax checks and **Comedy Agent review** immediately without waiting on the full Windows test matrix.
+The full test suite runs across Windows, Linux and macOS on merges to `main`, tags, and big pull requests (blocking any release if a new failure appears). A pull request counts as big when it changes a lot of app code, rewires the core files, or spans many app-code files (`scripts/release/big-change.mjs` decides; docs-only, translation-only, Comedy Agent-only and small-fix pull requests stay small). Small pull requests run fast translation/syntax checks and **Comedy Agent review** immediately without waiting on the full Windows test matrix.
 
 ## License
 
