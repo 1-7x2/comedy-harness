@@ -1726,7 +1726,7 @@
 1776	Speichern Als…
 1777	Dein Browser…
 1778	Dein Browser
-1779	Mit der Erweiterung Comedy Harness Bridge kann die KI deinen eigenen Chrome, Edge, Brave oder Vivaldi nutzen, in dem du angemeldet bist: einen Tab lesen, klicken, tippen, einen Screenshot machen. Du wirst vor jeder Aktion gefragt, und sie tippt nie Passwörter. Über die Schaltfläche der Erweiterung kannst du sie jederzeit pausieren.
+1779	Mit der Erweiterung Comedy Harness Bridge kann die KI deinen eigenen Browser nutzen, in dem du angemeldet bist: einen Tab lesen, klicken, tippen, einen Screenshot machen. Du wirst vor jeder Aktion gefragt, und sie tippt nie Passwörter. Über die Schaltfläche der Erweiterung kannst du sie jederzeit pausieren.
 1780	Verbunden: {0}
 1781	Eingerichtet, aber noch kein Browser verbunden.
 1782	Nicht eingerichtet
@@ -1738,7 +1738,7 @@
 1788	Einrichten
 1789	Ordner Anzeigen
 1790	Die Browser-Brücke einrichten?
-1791	Das kopiert die Erweiterung und ein kleines Hilfsprogramm in den Datenordner von Comedy Harness und meldet das Hilfsprogramm bei den Browsern auf diesem PC an, die es nutzen können (Chrome, Edge, Brave, Chromium, Vivaldi), in deinen eigenen Benutzereinstellungen; ohne Admin.
+1791	Das kopiert die Erweiterung und ein kleines Hilfsprogramm in den Datenordner von Comedy Harness und meldet das Hilfsprogramm bei den Browsern auf diesem PC an, die es nutzen können (Chrome, Edge, Brave, Opera, Vivaldi und andere auf Chromium-Basis), in deinen eigenen Benutzereinstellungen; ohne Admin.
 1792	Eingerichtet. Lade jetzt die Erweiterung in deinem Browser.
 1793	Die Browser-Brücke entfernen?
 1794	Die KI kann deinen Browser dann nicht mehr nutzen. Auch die Erweiterung entfernt sich selbst aus dem Browser.
@@ -5591,7 +5591,7 @@
 5719	Dieses Panel gibt es nicht mehr.
 5720	Diese Automatisierung gibt es nicht mehr.
 5721	Diese Automatisierung läuft schon.
-5722	Chrome, Edge, Brave, Chromium oder Vivaldi wurde nicht gefunden. Öffne den Browser einmal, dann richte ihn erneut ein.
+5722	Kein Browser auf Chromium-Basis gefunden (Chrome, Edge, Brave, Opera, Vivaldi oder ein anderer). Öffne den Browser einmal, dann richte ihn erneut ein.
 5723	Dieser Browser wurde auf diesem PC nicht gefunden.
 5724	{0} wurde auf diesem PC nicht gefunden.
 5725	der Download passte nicht zu seiner Prüfsumme
@@ -6163,3 +6163,6 @@
 6293	Eine Webseite lesen oder im Web suchen: /browser <Adresse oder Wörter>
 6294	Eine Einstellung ansehen oder ändern: /settings [<Name> [<Wert>]]
 6295	Wenn Comedy Harness Bridge nach ein paar Sekunden noch auf der Erweiterungsseite deines Browsers steht, starte den Browser neu oder entferne sie dort.
+6296	Das geht nur in Browsern auf Chromium-Basis: Chrome, Edge, Brave, Opera, Vivaldi und anderen. Firefox und Safari können es nicht nutzen.
+6297	{0} hat die Seite nicht von selbst geöffnet. Füge das in die Adressleiste ein:
+6298	Klicke auf „Entpackte Erweiterung laden“, kopiere diesen Ordner, füge ihn dort ein und wähle ihn:

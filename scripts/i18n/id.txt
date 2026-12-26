@@ -1724,7 +1724,7 @@
 1776	Simpan Sebagai…
 1777	Browser Kamu…
 1778	Browser Kamu
-1779	Dengan ekstensi Comedy Harness Bridge, AI bisa memakai Chrome, Edge, Brave, atau Vivaldi kamu sendiri, tempat kamu sudah masuk: membaca tab, mengklik, mengetik, mengambil tangkapan layar. Kamu ditanya sebelum setiap tindakan, dan ia tidak pernah mengetik kata sandi. Kamu bisa menjedanya kapan saja dari tombol ekstensi.
+1779	Dengan ekstensi Comedy Harness Bridge, AI bisa memakai browser kamu sendiri, tempat kamu sudah masuk: membaca tab, mengklik, mengetik, mengambil tangkapan layar. Kamu ditanya sebelum setiap tindakan, dan ia tidak pernah mengetik kata sandi. Kamu bisa menjedanya kapan saja dari tombol ekstensi.
 1780	Terhubung: {0}
 1781	Sudah disiapkan, tetapi belum ada browser yang terhubung.
 1782	Belum disiapkan
@@ -1736,7 +1736,7 @@
 1788	Siapkan
 1789	Tampilkan Folder
 1790	Siapkan jembatan browser?
-1791	Ini menyalin ekstensi dan pembantu kecil ke folder data Comedy Harness dan mendaftarkan pembantu itu ke browser di PC ini yang bisa memakainya (Chrome, Edge, Brave, Chromium, Vivaldi), di pengaturan pengguna kamu sendiri; tanpa admin.
+1791	Ini menyalin ekstensi dan pembantu kecil ke folder data Comedy Harness dan mendaftarkan pembantu itu ke browser di PC ini yang bisa memakainya (Chrome, Edge, Brave, Opera, Vivaldi, dan lainnya yang berbasis Chromium), di pengaturan pengguna kamu sendiri; tanpa admin.
 1792	Sudah disiapkan. Sekarang muat ekstensi di browser kamu.
 1793	Hapus jembatan browser?
 1794	AI tidak bisa lagi memakai browser kamu. Ekstensinya juga menghapus dirinya sendiri dari browser.
@@ -5589,7 +5589,7 @@
 5719	Panel itu sudah tidak ada.
 5720	Otomatisasi itu sudah tidak ada.
 5721	Otomatisasi ini sudah berjalan.
-5722	Chrome, Edge, Brave, Chromium, atau Vivaldi tidak ditemukan. Buka browsernya sekali, lalu siapkan lagi.
+5722	Browser berbasis Chromium tidak ditemukan (Chrome, Edge, Brave, Opera, Vivaldi, atau yang lain). Buka browsernya sekali, lalu siapkan lagi.
 5723	Browser itu tidak ditemukan di PC ini.
 5724	{0} tidak ditemukan di PC ini.
 5725	unduhannya tidak cocok dengan checksum-nya
@@ -6161,3 +6161,6 @@
 6293	Baca halaman web, atau cari di web: /browser <alamat atau kata>
 6294	Lihat atau ubah pengaturan: /settings [<nama> [<nilai>]]
 6295	Kalau Comedy Harness Bridge masih ada di halaman ekstensi browser kamu setelah beberapa detik, mulai ulang browser atau hapus di sana.
+6296	Ini hanya berfungsi di browser berbasis Chromium: Chrome, Edge, Brave, Opera, Vivaldi, dan lainnya. Firefox dan Safari tidak bisa memakainya.
+6297	{0} tidak membuka halaman itu sendiri. Tempel ini di bilah alamatnya:
+6298	Klik “Muat yang belum dikemas”, salin folder ini, tempel di sana, lalu pilih:

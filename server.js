@@ -98,6 +98,7 @@ import { readStamp, appVersion, compareVersions } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { createStartupChecks } from './lib/startup.js';
 import { createUserBrowser, callInApp, setupBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
+import { allBrowsers } from './lib/extensionspage.js';
 import { revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { isRemote, parseRemote, remoteInside, remoteTools, REMOTE_TOOLS, sshRun, createAskpass, toRemoteUrl, defaultSshPool } from './lib/remote.js';
@@ -4699,10 +4700,10 @@ server.on('listening', () => {
   // and Edge cannot start (they launch a native host with CreateProcess, and that cannot run a .bat), so the
   // extension never connected. Setup again writes the real launcher and refreshes the extension folder; the
   // registry keys point at the manifest file, which stays where it was. Only when the user already set it up.
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
       if (process.env.COMEDY_BRIDGE_AUTO !== '0' && (settings.userBrowser || fs.existsSync(path.join(DATA, 'browser-bridge', 'com.comedy.harness.json')))) { // (0: a test server on copied settings took the user's own browser away from their app)
-        setupBridge({ data: DATA, root: ROOT, node: systemNode() });
+        setupBridge({ data: DATA, root: ROOT, node: systemNode(), browsers: await answered(() => allBrowsers()) });
         writeBridgePort(DATA, PORT, APP_LAUNCH);
       }
     } catch { /* no browser found, or no Node: Settings says what is missing */ }

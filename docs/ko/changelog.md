@@ -23,6 +23,7 @@
 
 ## 2026년 12월의 새 기능: 코드 모드, ACP로 연결하는 IDE, 오프라인 안내, 업데이트 버튼, 환경 고정
 
+- **설정이 확장 프로그램 페이지를 바로 엽니다(모든 Chromium 기반 브라우저)** (`lib/extensionspage.js`, `lib/addressbar.cs`, 확장 프로그램 1.2.3). **설정 → 내 브라우저**의 **Chrome에서 설정**이 이제 그 페이지로 갑니다. 전에는 새 탭만 나왔습니다. 프로그램이 넘겨준 그 주소를 브라우저가 거부하기 때문입니다. Wayland를 쓰는 Linux에서는 프로그램이 다른 프로그램에 입력할 수 없어서, 앱이 주소를 **복사** 버튼과 함께 보여 줍니다. Opera와 Opera GX에는 전용 버튼이 있고, PC에서 찾은 다른 Chromium 기반 브라우저에도 버튼이 생깁니다. Firefox와 Safari에서는 사용할 수 없으며, 창에도 그렇게 적혀 있습니다. 터미널에서는 `comedy browser setup chrome`이 같은 일을 합니다. 그리고 연결된 Brave나 Opera GX는 “Chrome”이나 “Opera” 대신 자기 이름으로 나옵니다.
 - **제거하면 확장 프로그램도 함께 사라집니다**(확장 프로그램 1.2.2). 이제 **설정 → 내 브라우저**의 **제거**, `comedy browser remove` 또는 제거 프로그램을 쓰면 Comedy Harness Bridge가 브라우저의 확장 프로그램 페이지에서 스스로 사라집니다. 브라우저가 열려 있으면 몇 초 안에, 닫혀 있으면 다음에 시작할 때 사라집니다. 전에는 열려 있는 브라우저의 목록에 아무 일도 하지 않은 채 남아 있었습니다. 그리고 앱을 업데이트하는 동안 열려 있던 브라우저는 다시 시작하지 않아도 새 확장 프로그램을 불러옵니다.
 - **내 PC에서 실행되는 웹 검색**(`lib/localsearch.js`, `rust/pages.rs`). 키도, 계정도, 설치도 필요 없고 Windows, macOS, Linux에서 똑같습니다. 여러 검색 엔진에 동시에 묻고, 질문과 상관없는 목록은 버리고, 가장 좋은 페이지는 직접 읽습니다. 손잡이가 두 개인 슬라이더로 답변 하나에 가져올 결과 수를 1에서 50까지, **직접 정한 개수**로는 500까지 정합니다. [이 PC에서 하는 웹 검색](tools.md#web-search-more-providers)을 참고하세요.
 - **터미널이 앱이 하는 일을 합니다**(`lib/cli/`). `comedy settings`, `comedy export-all`, `comedy import-all`, `comedy storage`, `comedy crash-log`, 프로젝트와 MCP 서버 추가 및 제거, `/browser`, `/chess`. `comedy help`는 이제 도움말을 보여 줍니다. 전에는 “help”라는 말이 모델로 전송되었습니다. 앱 창만 할 수 있는 일은 이유와 함께 `public/toolparity.js`에 적혀 있습니다. [터미널 CLI](cli.md#terminal-cli)를 참고하세요.
