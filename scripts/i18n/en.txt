@@ -1755,7 +1755,7 @@
 1791	This copies the extension and a small helper into Comedy Harness’s data folder and registers the helper with the browsers on this PC that can use it (Chrome, Edge, Brave, Chromium, Vivaldi), in your own user settings; no admin.
 1792	Set up. Now load the extension in your browser.
 1793	Remove the browser bridge?
-1794	The AI can no longer use your browser. Remove the extension in the browser too.
+1794	The AI can no longer use your browser. The extension removes itself from the browser, too.
 1795	End-to-end tests: /e2e runs them, /e2e what to test writes one
 1796	SSH Folder…
 1797	SSH Folder
@@ -6176,3 +6176,4 @@
 6292	a name, and its new value
 6293	Read a web page, or search the web: /browser <address or words>
 6294	See or change a setting: /settings [<name> [<value>]]
+6295	If Comedy Harness Bridge is still on your browser’s extensions page after a few seconds, restart the browser or remove it there.

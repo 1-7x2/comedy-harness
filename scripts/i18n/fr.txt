@@ -1742,7 +1742,7 @@
 1791	Cela copie l’extension et un petit assistant dans le dossier de données de Comedy Harness et enregistre l’assistant auprès des navigateurs de ce PC qui peuvent l’utiliser (Chrome, Edge, Brave, Chromium, Vivaldi), dans vos propres paramètres utilisateur ; sans administrateur.
 1792	Configuré. Chargez maintenant l’extension dans votre navigateur.
 1793	Supprimer le pont vers le navigateur ?
-1794	L’IA ne pourra plus utiliser votre navigateur. Supprimez aussi l’extension dans le navigateur.
+1794	L’IA ne pourra plus utiliser votre navigateur. L’extension se retire aussi d’elle-même du navigateur.
 1795	Tests de bout en bout : /e2e les lance, /e2e ce qu’il faut tester en écrit un
 1796	Dossier SSH…
 1797	Dossier SSH
@@ -6163,3 +6163,4 @@
 6292	un nom, et sa nouvelle valeur
 6293	Lire une page web, ou chercher sur le web : /browser <adresse ou mots>
 6294	Voir ou changer un paramètre : /settings [<nom> [<valeur>]]
+6295	Si Comedy Harness Bridge figure encore sur la page des extensions de votre navigateur après quelques secondes, redémarrez le navigateur ou retirez-la sur cette page.

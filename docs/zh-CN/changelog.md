@@ -23,6 +23,7 @@
 
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
+- **移除时扩展也会一起消失**（扩展 1.2.2）。现在，在 **设置 → 你的浏览器** 中点击 **移除**、使用 `comedy browser remove` 或卸载程序后，Comedy Harness Bridge 会自动从浏览器的扩展页面消失：浏览器打开时只需几秒，否则在它下次启动时。以前，打开着的浏览器会把它留在列表中，但它什么也不做。另外，应用更新期间一直打开的浏览器无需重启就会加载新扩展。
 - **在你的 PC 上运行的网页搜索**（`lib/localsearch.js`、`rust/pages.rs`）。无需密钥、账号，也无需安装，在 Windows、macOS 和 Linux 上都一样：它同时询问多个搜索引擎，丢弃与问题无关的列表，并自己阅读最好的网页。一个带两个手柄的滑块决定每个回答带来多少条结果，从 1 到 50，用**自定义数量**则可填 500 以内的任意数字。参见[在这台 PC 上的网页搜索](tools.md#web-search-more-providers)。
 - **应用能做的，终端也能做**（`lib/cli/`）。`comedy settings`、`comedy export-all`、`comedy import-all`、`comedy storage`、`comedy crash-log`、添加和移除项目与 MCP 服务器、`/browser` 和 `/chess`。`comedy help` 现在会显示帮助；以前“help”这个词会被发给模型。只有应用窗口能做的事，连同原因都写在 `public/toolparity.js` 中。参见[终端 CLI](cli.md#terminal-cli)。
 - **修复**：浏览器打开时，在 **设置 → 你的浏览器** 中点击 **移除**。窗口仍然显示“已连接”，**移除** 按钮却不见了，下次启动时又会全部重新设置。现在浏览器会立即断开，并保持移除状态；应用运行时，`comedy browser remove` 也是如此。另外，通过 **设置** 中的搜索打开的设置项会以更亮的粉色亮起，并带有边框，一眼就能看到。

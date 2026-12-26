@@ -16,7 +16,7 @@ import vm from 'node:vm';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
-import { findBrowser } from '../../lib/shot.js';
+import { findBrowser, ONE_PROCESS } from '../../lib/shot.js';
 import { createUserBrowser, bridgeInfo, removeBridge, BRIDGE_HOST } from '../../lib/userbrowser.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -251,4 +251,66 @@ test('back: the page goes back itself, the browser’s own button only where scr
   let x = load({ length: 3 }); assert.equal((await x.back()).ok, true); assert.deepEqual(x.did, ['history.back']);
   x = load({ length: 1 }); const r = await x.back(); assert.equal(r.ok, false); assert.match(r.error, /no page to go back to/); assert.deepEqual(x.did, []);
   x = load(null); assert.equal((await x.back()).ok, true); assert.deepEqual(x.did, ['goBack']);
+});
+
+// ---------------------------------------------------------------- removed: the extension goes, too
+// Until 1.2.2 a browser that was open kept the extension in its list after Remove, on and doing nothing, until it was
+// restarted: its helper and its folder were gone, but nobody had uninstalled it.
+test('the extension uninstalls itself only when its helper isn’t registered and its folder is gone', async () => {
+  const after = async (why, folder) => {
+    const did = []; let drop = null; const nothing = { addListener() {}, removeListener() {} };
+    const chrome = { runtime: { lastError: null, connectNative: () => ({ onMessage: nothing, onDisconnect: { addListener(fn) { drop = fn; } }, postMessage() {} }), getURL: (f) => `chrome-extension://me/${f}`, getManifest: () => ({ version: '1' }), onStartup: nothing, onInstalled: nothing, onMessage: nothing }, alarms: { create() {}, onAlarm: nothing }, action: { setBadgeText() {}, setBadgeBackgroundColor() {} },
+      storage: { local: { get: async () => ({}), set: async () => {} }, session: { set: async () => {} } }, management: { async uninstallSelf() { did.push('uninstalled'); } } };
+    const box = vm.createContext({ chrome, navigator: { userAgent: 'x' }, console, fetch: async (u) => { assert.equal(u, 'chrome-extension://me/manifest.json'); if (!folder) throw new TypeError('Failed to fetch'); return { ok: true }; }, setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), clearTimeout }); vm.runInContext(EXTENSION, box);
+    chrome.runtime.lastError = { message: why }; drop(); await sleep(20); return did;
+  };
+  const NONE = 'Specified native messaging host not found.';
+  assert.deepEqual(await after(NONE, false), ['uninstalled'], 'removed');
+  assert.deepEqual(await after(NONE, true), [], 'loaded before it was set up');
+  assert.deepEqual(await after('Native host has exited.', false), [], 'the helper only ended');
+});
+
+test('Remove with the browser open: a real browser has the extension in its list until its folder goes', { timeout: 120000 }, async (t) => {
+  const exe = findBrowser(); if (!exe) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  // Loaded the way "Load unpacked" does it. This copy asks for a helper nobody has, so it never reaches an app on this PC.
+  const ext = path.join(tmp, 'loaded'); fs.cpSync(path.join(ROOT, 'extension'), ext, { recursive: true });
+  const mine = EXTENSION.replace("'com.comedy.harness'", "'com.comedy.nobody'"); assert.notEqual(mine, EXTENSION); fs.writeFileSync(path.join(ext, 'background.js'), mine);
+  const child = spawn(exe, ['--headless=new', ONE_PROCESS, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-sync', '--disable-background-networking', `--user-data-dir=${path.join(tmp, 'list-profile')}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true });
+  const ended = new Promise((r) => { child.on('exit', r); child.on('error', r); }); let n = 0; let buf = ''; const wait = new Map();
+  for (const s of [child.stdio[3], child.stdio[4]]) s.on('error', () => { /* the browser ended */ });
+  child.stdio[4].on('data', (d) => { buf += d; for (let i; (i = buf.indexOf('\0')) >= 0; buf = buf.slice(i + 1)) { const m = JSON.parse(buf.slice(0, i)); wait.get(m.id)?.(m); wait.delete(m.id); } });
+  const cdp = async (method, params = {}, sessionId = undefined) => { let timer; const m = await Promise.race([new Promise((r) => { wait.set(++n, r); child.stdio[3].write(`${JSON.stringify({ id: n, method, params, sessionId })}\0`); }), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`no answer to ${method}`)), 40000); })]).finally(() => clearTimeout(timer)); if (m.error) throw new Error(`${method}: ${m.error.message}`); return m.result; };
+  closers.push(async () => { const kill = setTimeout(() => child.kill(), 5000); cdp('Browser.close').catch(() => {}); await ended; clearTimeout(kill); });
+  const { id } = await cdp('Extensions.loadUnpacked', { path: ext });
+  const { targetId } = await cdp('Target.createTarget', { url: /edge/i.test(exe) ? 'edge://extensions/' : 'chrome://extensions/' }); const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
+  const listed = async () => (await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `new Promise((r) => { const go = () => (globalThis.chrome?.developerPrivate ? chrome.developerPrivate.getExtensionsInfo({ includeDisabled: true, includeTerminated: true }, (l) => r(l.map((e) => e.id).includes('${id}'))) : setTimeout(go, 100)); go(); })` }, sessionId)).result.value;
+  assert.equal(await listed(), true); await sleep(4000);
+  assert.equal(await listed(), true, 'not set up yet: it waits');
+  fs.rmSync(ext, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await until(async () => (await listed()) === false, 'the extension to leave the list', 40000);
+});
+
+test('a browser that stayed open during an update of the app hears of the new extension, once', async () => {
+  const ub = createUserBrowser(); const who = { id: 'h', browser: 'Chrome', version: '1.2.9', latest: '1.2.10' };
+  assert.deepEqual(await ub.next(who), [{ type: 'reload', version: '1.2.10' }]);
+  assert.equal(ub.status().connected, false, 'it starts anew: the old one isn’t counted beside the new one');
+  const again = ub.next(who); assert.equal(ub.status().connected, true, 'one that can’t load it still works');
+  const call = ub.call('tabs', {}, 5000); const [c] = await again; assert.equal(c.action, 'tabs'); ub.result({ id: c.id, ok: true, value: [] }); await call;
+  for (const version of ['1.2.10', '1.3.0', '']) { const x = createUserBrowser(); let got = null; x.next({ ...who, version }).then((v) => { got = v; }); await sleep(10); assert.equal(got, null, `${version || 'no version'}: nothing to load`); }
+  // The app itself: its folder has this version, the browser still runs an older one.
+  const { data } = setUp('updated'); const server = await startServer(data);
+  assert.deepEqual((await server('/api/userbrowser/next?browser=Chrome&version=1.2.0&id=one')).commands, [{ type: 'reload', version: VERSION }]);
+});
+
+test('a helper whose drive was unplugged goes on, one that was removed ends', async () => {
+  const start = (name, there) => {
+    const dir = path.join(tmp, name); const data = path.join(dir, 'drive', 'app', 'data'); fs.mkdirSync(there ? data : dir, { recursive: true });
+    const file = path.join(dir, 'host.mjs'); fs.copyFileSync(path.join(ROOT, 'lib', 'bridgehost.mjs'), file);
+    const child = spawn(process.execPath, [file, data], { cwd: tmp, stdio: ['pipe', 'ignore', 'ignore'] }); closers.push(() => child.kill());
+    const b = { file, over: false }; b.ended = new Promise((r) => { child.on('exit', () => { b.over = true; r(true); }); }); return b;
+  };
+  const removed = start('was-removed', true); const away = start('is-away', false); await sleep(1200);
+  for (const b of [removed, away]) fs.rmSync(b.file);
+  await ends(removed, 'the removed helper'); await sleep(3500);
+  assert.equal(away.over, false);
 });
