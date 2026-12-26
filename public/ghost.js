@@ -12,7 +12,7 @@ const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) 
 // llama.cpp, vLLM and any custom server on this PC) only when asked.
 const isLocal = (m) => !!m && (m.local === true || m.provider === 'ollama' || /^(?:llamacpp(?:-router)?|lmstudio|vllm|local-)/.test(String(m.provider || '')));
 export function ghostWanted(settings = {}, model = null) {
-  if (!model || settings.ghostSuggest === false) return false;
+  if (!model || settings.ghostSuggest === false || globalThis.document?.documentElement?.classList.contains('phone')) return false; // (a phone has no Tab key to take it)
   if (isLocal(model)) return settings.ghostSuggestLocal === true;
   return true;
 }

@@ -6170,3 +6170,61 @@
 6300	{0} rechazó esta clave, así que no se guardó.
 6301	Nada responde en {0}, así que no se agregó. Inicia primero ese servidor.
 6302	La clave de {0} está guardada, pero no se pudo comprobar.
+6303	Tu PC
+6304	Conectar Tu PC…
+6305	Tu PC no responde
+6306	Comedy Chat en Tu Teléfono
+6307	Comedy Chat es la app de Android para chats. Con esto activado, puede usar los modelos de este PC por el mismo Wi-Fi. No recibe nada más: ni archivos, ni chats, ni comandos.
+6308	Conectado A
+6309	Los modelos corren en tu PC, así que tiene que estar en marcha y con Comedy Harness abierto. Tus chats se quedan en este teléfono.
+6310	Usa los modelos de tu propio PC por el mismo Wi-Fi. Sin un PC, los modelos funcionan con una clave de API.
+6311	En tu PC, abre Comedy Harness y activa Configuración → Permisos → Comedy Chat en Tu Teléfono. Ahí aparece un código.
+6312	Busca el PC aquí y escribe ese código.
+6313	Buscar Mi PC
+6314	Dirección del PC
+6315	(cuando no aparece)
+6316	Úsalo en casa, no en un Wi-Fi público: lo que escribes va a tu PC sin cifrar.
+6317	Conectado · {0}
+6318	¿Desconectar de {0}?
+6319	Sus modelos desaparecen de este teléfono hasta que vuelvas a conectarlo. Tus chats se quedan.
+6320	Buscando en este Wi-Fi…
+6321	No se encontró ningún PC. ¿Está activado el interruptor y está el teléfono en el mismo Wi-Fi? Un cortafuegos también puede ocultarlo: en ese caso, escribe la dirección.
+6322	Busca primero tu PC o escribe su dirección.
+6323	El código tiene 6 dígitos.
+6324	¿Conectar con {0}?
+6325	Este teléfono usará los modelos de ese PC, y lo que escribas irá allí. Sigue solo si es tu propio PC.
+6326	La app de Android de Comedy Harness, para chats: con modelos en la nube y una clave de API, o con los modelos de tu propio PC.
+6327	Sin cuentas. Tus chats, tu memoria y tu configuración están solo en este teléfono. Si quitas la app, se eliminan: Exportar Todo los guarda antes en un archivo.
+6328	En Comedy Chat, abre Configuración → Tu PC, toca Buscar Mi PC y escribe este código. O escanea esto con la cámara del teléfono. La dirección de este PC es {0}.
+6329	Agrega claves de todos los proveedores que quieras; sus modelos aparecen en el selector de modelos. Las claves se quedan en este teléfono, bloqueadas por Android, y solo se envían a ese proveedor.
+6330	La búsqueda web funciona sin clave. Con una, primero se pregunta a ese servicio, y la búsqueda de este teléfono completa lo que falta. Hay planes gratis en tavily.com y brave.com/search/api.
+6331	Guardado en este teléfono
+6332	Todo lo que Comedy Chat tiene en este teléfono, en un solo archivo. Ábrelo con Importar Todo en otro teléfono, o en Comedy Harness en tu PC.
+6333	En el otro teléfono, o en Comedy Harness en tu PC, elige Importar Todo.
+6334	Todavía no hay modelo disponible. Agrega una clave de API en Configuración → Modelos y Claves, o conecta tu PC en Configuración → Tu PC.
+6335	Tu PC no responde. Comedy Harness tiene que estar abierto en él, y el teléfono en el mismo Wi-Fi.
+6336	Toca para elegir el archivo
+6337	Toque personal, instrucciones personalizadas y lo que elegiste en Configuración
+6338	Resumen de la Memoria y De los Chats
+6339	Comedy Chat se vuelve a cargar cuando pulsas Listo, y así lo ves todo.
+6340	Modelos en Tu PC
+6341	Todavía no hay modelos en tu PC
+6342	Corre en tu PC
+6343	en tu PC
+6344	Agrega una clave de API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y Claves**, o conecta tu PC en Configuración → Tu PC.
+6345	Tu PC todavía no tiene modelos. Consigue uno allí, o agrega una clave de API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter y {0} más) en **Configuración → Modelos y Claves**.
+6346	Funciona en este teléfono, sin clave y sin instalar nada: pregunta a varios buscadores a la vez (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl y otros), descarta lo que no encaja y lee ella misma las mejores páginas. Tus palabras de búsqueda van a esos buscadores. Más resultados tardan más y ocupan más de la ventana de contexto del modelo.
+6347	Explicar Algo
+6348	Explícame esto con palabras sencillas:
+6349	Buscar Algo
+6350	Busca en la web y dime qué hay de nuevo sobre
+6351	Escribir un Mensaje
+6352	Escribe un mensaje corto y amable sobre
+6353	Este teléfono se quitó en el PC. Desconéctalo aquí y vuelve a conectarlo.
+6354	Comedy Chat en Tu Teléfono está desactivado en el PC.
+6355	Ese código es para aprobar solicitudes. Crea uno en “Comedy Chat en Tu Teléfono”.
+6356	Ese código es para la app Comedy Chat.
+6357	Esto conecta Comedy Chat en este teléfono con tu PC, para que pueda usar los modelos de allí.
+6358	Abrir Comedy Chat
+6359	¿No pasa nada? Abre tú Comedy Chat, ve a Configuración → Tu PC y escribe el código de 6 dígitos.
+6360	Esa no es una dirección de tu propia red.

@@ -4,9 +4,9 @@ import { call } from './phone.js';
 import { toBase64 } from './buffer.js';
 const own = globalThis.fetch.bind(globalThis);
 const failed = (code, message) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(message || code), { code }) });
-async function once(url, { method, headers, body: sent, signal, ip }) {
+async function once(url, { method, headers, body: sent, signal, ip, connectTimeout }) {
   if (signal?.aborted) throw signal.reason;
-  const id = call('netOpen', { url, method, headers, ...(sent ? { body: toBase64(sent) } : {}), ...(ip ? { ip } : {}) }); const stop = () => { try { call('netStop', { id }); } catch { /* over */ } };
+  const id = call('netOpen', { url, method, headers, ...(sent ? { body: toBase64(sent) } : {}), ...(ip ? { ip } : {}), ...(connectTimeout ? { connectTimeout } : {}) }); const stop = () => { try { call('netStop', { id }); } catch { /* over */ } };
   signal?.addEventListener('abort', stop, { once: true });
   let r; try { r = await own(`/__net/${id}`, { signal, cache: 'no-store' }); } catch (e) { if (signal?.aborted) throw signal.reason; throw failed('ECONNRESET', e.message); }
   // Four bytes with the length of the head, the head as JSON, then the body: { status, text, headers: [[name, value]…] }
@@ -23,7 +23,7 @@ export async function outside(input, init = {}) {
   let body; if (init.body != null) { const x = new Response(init.body); if (!headers['content-type'] && x.headers.get('content-type')) headers['content-type'] = x.headers.get('content-type'); body = new Uint8Array(await x.arrayBuffer()); } else if (asked && method !== 'GET' && method !== 'HEAD') body = new Uint8Array(await asked.arrayBuffer());
   let redirected = false;
   for (let i = 0; ; i++) {
-    const r = await once(url.href, { method, headers, body, signal, ip: init.ip }); const to = r.headers.get('location');
+    const r = await once(url.href, { method, headers, body, signal, ip: init.ip, connectTimeout: init.connectTimeout }); const to = r.headers.get('location');
     if (follow !== 'manual' && to && [301, 302, 303, 307, 308].includes(r.status)) {
       if (follow === 'error' || i >= 20) throw failed('ERR_REDIRECT', 'redirect count exceeded'); r.body?.cancel().catch(() => {}); const next = new URL(to, url);
       if (next.origin !== url.origin) for (const k of ['authorization', 'cookie', 'host', 'proxy-authorization']) delete headers[k]; if (r.status === 303 || (r.status < 303 && method === 'POST')) { if (method !== 'HEAD') method = 'GET'; body = undefined; delete headers['content-type']; delete headers['content-length']; } url = next; redirected = true; continue;

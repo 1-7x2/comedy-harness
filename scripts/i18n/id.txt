@@ -6168,3 +6168,61 @@
 6300	{0} menolak kunci ini, jadi tidak disimpan.
 6301	Tidak ada yang menjawab di {0}, jadi tidak ditambahkan. Jalankan server itu dulu.
 6302	Kunci untuk {0} sudah disimpan, tetapi tidak bisa diperiksa.
+6303	PC Kamu
+6304	Hubungkan PC Kamu…
+6305	PC kamu tidak menjawab
+6306	Comedy Chat di Ponselmu
+6307	Comedy Chat adalah aplikasi Android untuk mengobrol. Kalau ini aktif, ia bisa memakai model di PC ini lewat Wi-Fi yang sama. Tidak ada yang lain yang didapatnya: tanpa file, tanpa obrolan, tanpa perintah.
+6308	Terhubung Ke
+6309	Modelnya berjalan di PC kamu, jadi PC harus menyala dan Comedy Harness terbuka. Obrolanmu tetap di ponsel ini.
+6310	Pakai model di PC kamu sendiri lewat Wi-Fi yang sama. Tanpa PC, model bekerja dengan kunci API.
+6311	Di PC kamu, buka Comedy Harness dan aktifkan Pengaturan → Izin → Comedy Chat di Ponselmu. Di sana muncul sebuah kode.
+6312	Cari PC-nya di sini lalu masukkan kode itu.
+6313	Cari PC Saya
+6314	Alamat PC
+6315	(kalau tidak ditemukan)
+6316	Pakai di rumah, jangan di Wi-Fi umum: yang kamu tulis dikirim ke PC kamu tanpa enkripsi.
+6317	Terhubung · {0}
+6318	Putuskan dari {0}?
+6319	Modelnya hilang dari ponsel ini sampai kamu menghubungkannya lagi. Obrolanmu tetap ada.
+6320	Mencari di Wi-Fi ini…
+6321	Tidak ada PC yang ditemukan. Apakah tombolnya aktif, dan ponsel di Wi-Fi yang sama? Firewall juga bisa menyembunyikannya: kalau begitu, masukkan alamatnya.
+6322	Cari PC kamu dulu, atau masukkan alamatnya.
+6323	Kodenya 6 angka.
+6324	Hubungkan ke {0}?
+6325	Ponsel ini akan memakai model di PC itu, dan yang kamu tulis dikirim ke sana. Lanjutkan hanya kalau itu PC kamu sendiri.
+6326	Aplikasi Android dari Comedy Harness, untuk mengobrol: dengan model cloud dan kunci API, atau dengan model di PC kamu sendiri.
+6327	Tanpa akun. Obrolan, memori, dan pengaturanmu hanya ada di ponsel ini. Kalau aplikasinya dihapus, semuanya ikut terhapus: Ekspor Semua menyimpannya dulu dalam satu file.
+6328	Di Comedy Chat, buka Pengaturan → PC Kamu, ketuk Cari PC Saya, lalu masukkan kode ini. Atau pindai ini dengan kamera ponsel. Alamat PC ini {0}.
+6329	Tambahkan kunci untuk penyedia sebanyak yang kamu mau; modelnya muncul di pemilih model. Kunci tetap di ponsel ini, dikunci oleh Android, dan hanya dikirim ke penyedia itu.
+6330	Pencarian web bekerja tanpa kunci. Jika ada kunci, layanan itu ditanya lebih dulu, dan pencarian di ponsel ini melengkapi yang kurang. Paket gratis di tavily.com dan brave.com/search/api.
+6331	Tersimpan di ponsel ini
+6332	Semua yang dimiliki Comedy Chat di ponsel ini, dalam satu file. Buka dengan Impor Semua di ponsel lain, atau di Comedy Harness di PC kamu.
+6333	Di ponsel lain, atau di Comedy Harness di PC kamu, pilih Impor Semua.
+6334	Belum ada model. Tambahkan kunci API di Pengaturan → Model & Kunci, atau hubungkan PC kamu di Pengaturan → PC Kamu.
+6335	PC kamu tidak menjawab. Comedy Harness harus terbuka di sana, dan ponsel di Wi-Fi yang sama.
+6336	Ketuk untuk memilih filenya
+6337	Personalisasi, instruksi kustom, dan pilihanmu di Pengaturan
+6338	Ringkasan Memori dan Dari Obrolan
+6339	Comedy Chat dimuat ulang saat kamu menekan Selesai, jadi semuanya terlihat.
+6340	Model di PC Kamu
+6341	Belum ada model di PC kamu
+6342	Berjalan di PC kamu
+6343	di PC kamu
+6344	Tambahkan kunci API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, dan {0} lainnya) di **Pengaturan → Model & Kunci**, atau hubungkan PC kamu di Pengaturan → PC Kamu.
+6345	PC kamu belum punya model. Ambil satu di sana, atau tambahkan kunci API (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, dan {0} lainnya) di **Pengaturan → Model & Kunci**.
+6346	Berjalan di ponsel ini, tanpa kunci dan tanpa memasang apa pun: ia bertanya ke beberapa mesin pencari sekaligus (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl dan lainnya), membuang yang tidak cocok, dan membaca sendiri halaman terbaiknya. Kata pencarianmu dikirim ke mesin-mesin itu. Makin banyak hasil, makin lama dan makin banyak jendela konteks model yang terpakai.
+6347	Jelaskan Sesuatu
+6348	Jelaskan ini dengan kata-kata sederhana:
+6349	Cari Sesuatu
+6350	Cari di web dan beri tahu aku apa yang baru tentang
+6351	Tulis Pesan
+6352	Tulis pesan singkat yang ramah tentang
+6353	Ponsel ini sudah dihapus di PC. Putuskan di sini, lalu hubungkan lagi.
+6354	Comedy Chat di Ponselmu dimatikan di PC.
+6355	Kode itu untuk menyetujui permintaan. Buat satu di “Comedy Chat di Ponselmu”.
+6356	Kode itu untuk aplikasi Comedy Chat.
+6357	Ini menghubungkan Comedy Chat di ponsel ini ke PC kamu, supaya bisa memakai model di sana.
+6358	Buka Comedy Chat
+6359	Tidak terjadi apa-apa? Buka sendiri Comedy Chat, masuk ke Pengaturan → PC Kamu, dan masukkan kode 6 angkanya.
+6360	Itu bukan alamat di jaringanmu sendiri.

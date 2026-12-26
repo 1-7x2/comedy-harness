@@ -9,7 +9,9 @@ import { EMOJI } from '/emoji.js';
 import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
-import { initByKeys, sayAloud, cursorLater } from '/bykeys.js';
+import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
+import { chatOnPhone, onPhone, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WORDS } from '/phone.js';
+import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
 import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
@@ -55,7 +57,7 @@ import '/suretoggle.js'; // asks before a toggle or a checkbox changes
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, byteUnit, inBrackets, many, spanText, dateLocale, useMacKeys, htmlLang } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, byteUnit, inBrackets, many, spanText, dateLocale, useMacKeys, useWords, htmlLang } from '/i18n.js';
 import { openImageViewer, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
 import { saveFile } from '/savefile.js';
@@ -426,6 +428,7 @@ async function init() {
   state.projects = state.settings.projects || [];
   keepBootChoice();
   if (MAC) useMacKeys(); // "Ctrl+N" in a text is ⌘N
+  if (onPhone()) useWords(PHONE_WORDS); // (Comedy Chat, public/phone.js)
   await setLanguage(state.settings.language || 'en'); // the app's language (Settings → General); English unless changed
   bootPart('app', 'ok', state.info.version ? T('Version {0}', state.info.version) : '');
   if (state.projects[0]) state.expandedProjects.add(state.projects[0].id);
@@ -460,6 +463,7 @@ async function init() {
   bindEvents();
   // Menus, pop-ups and the chat list without a mouse (public/bykeys.js).
   initByKeys({ closePop, rename: (id) => renameSession(id) });
+  setUpPhone({ T, topLayer, newChat: () => { closeSidebarMobile(); newChat(); } });
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
     api, esc, ic, T, toast, popMenu, confirmDialog, openModal, closeModal,
@@ -672,9 +676,9 @@ function renderModelMenu(ifNew = false) {
     h += state.models.cloud.filter((x) => x.provider === p.id).map(item).join('');
     if (state.models.errors[p.id]) h += `<div class="m-item muted m-note" data-action="settings"><span>${ic('alert', 'inl')} ${esc(state.models.errors[p.id])}</span></div>`;
   }
-  h += '<div class="m-group">Ollama · On This PC</div>';
-  h += state.models.ollamaOk ? (state.models.ollama.map(item).join('') || '<div class="m-item" data-action="models"><span>No local models yet. Get one →</span></div>')
-    : `<div class="m-item muted" data-action="models"><span>Ollama isn’t reachable at ${esc(state.settings.ollamaUrl)}</span></div>`;
+  if (!onPhone() || state.settings.pcLink) h += `<div class="m-group">${onPhone() ? `<span class="notranslate">${esc(state.settings.pcLink.name)}</span>` : 'Ollama · On This PC'}</div>`; else h += `<div class="m-group">${esc(T('Your PC'))}</div><div class="m-item" data-action="pc"><span>${esc(T('Connect Your PC…'))}</span></div>`;
+  if (!onPhone() || state.settings.pcLink) h += state.models.ollamaOk ? (state.models.ollama.map(item).join('') || '<div class="m-item" data-action="models"><span>No local models yet. Get one →</span></div>')
+    : `<div class="m-item muted" data-action="models"><span>${onPhone() ? esc(T('Your PC doesn’t answer')) : `Ollama isn’t reachable at ${esc(state.settings.ollamaUrl)}`}</span></div>`;
   for (const e of state.models.engineList || []) {
     h += `<div class="m-group"><span class="notranslate">${esc(e.name)}</span> · ${esc(Tl('on this PC'))}</div>`;
     h += state.models.engines.filter((x) => x.provider === e.id).map(item).join('') || `<div class="m-item muted" data-action="engines"><span>${esc(T('No models loaded'))}</span></div>`;
@@ -684,7 +688,7 @@ function renderModelMenu(ifNew = false) {
   h += `<label class="mm-row"><span>Web Search<small>Let the AI look things up online when it helps</small></span><input type="checkbox" class="switch" id="web-switch" ${state.settings.webSearch !== false ? 'checked' : ''}></label>`;
   // The model above belongs to this chat only; new chats start with the one used last (newChatModel).
   h += '<div class="mm-row"><span>New Chats<small>Start with the model you used last</small></span></div>';
-  h += '<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API Keys and Providers…</span></div><div class="m-item" data-action="models"><span>Manage Local Models…</span></div><div class="m-item" data-action="websearch"><span>Web Results per Answer…</span></div>';
+  h += `<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API Keys and Providers…</span></div>${onPhone() ? '' : '<div class="m-item" data-action="models"><span>Manage Local Models…</span></div>'}<div class="m-item" data-action="websearch"><span>Web Results per Answer…</span></div>`;
   if (ifNew === true && menu.drawnFrom === h) return;
   menu.innerHTML = menu.drawnFrom = h;
   if (at) $('.mm-list', menu).scrollTop = at;
@@ -956,7 +960,7 @@ function prepareChat(s) {
     if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
   }
   for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
-  s.mode ||= 'agent'; s.checkoutMode ||= 'local';
+  s.mode ||= 'agent'; s.checkoutMode ||= 'local'; chatOnPhone(s);
   // No project works in the shared Comedy Harness folder again (2026-12-10): a chat from when it meant no folder at
   // all moves there.
   if (s.noFolder && noProjectDir()) { delete s.noFolder; s.noProject = true; s.workspace = noProjectDir(); }
@@ -2442,6 +2446,7 @@ function toolCatalog(s, model, skip, light, notes) {
   if (!canSaveAny()) names = names.filter((n) => n !== 'remember'); // (Memory Summary and From Chats both turned off)
   const kept = light ? memoryNames(s, { light }) : []; if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || kept.includes(n) || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
+  names = phoneTools(names);
   if (!screenVisible()) names = names.filter((n) => n !== 'screen_capture'); // (no screen to see from here: Linux with no display, another OS)
   const cmode = customMode(s);
   if (cmode?.tools) names = names.filter((n) => modeAllowsTool(cmode, n)); // a custom mode's own tools list
@@ -2686,7 +2691,7 @@ ${craft(w)}`);
     if (has('edit_file') || has('write_file')) p.push(OPTIMIZE_RULE, BUGFIX_RULE, REPORT_RULE);
     else if (s.mode === 'plan') p.push(BUGFIX_RULE_PLAN);
   }
-  if (s.mode === 'chat' || !agentTools) p.push(BUGFIX_RULE_CHAT);
+  if (onPhone()) p.push(PHONE_NOTE); else if (s.mode === 'chat' || !agentTools) p.push(BUGFIX_RULE_CHAT);
   if (!lean) p.push(...uiRule(s, isLocalModel(model))); // (a local model gets the short version, whatever the mode)
   if (!lean && !w.plain && tools.some((t) => t.function.name === FIND_IMAGES_TOOL)) p.push(PICTURES_RULE);
   if (hasWebTool && !lean) p.push(LOOKUP_RULE); // the lean prompt has its own line
@@ -2744,7 +2749,7 @@ ${craft(w)}`);
   if (hasWebTool || turnSearchResults(s)) p.push(SEARCH_RULE);
   // A question about the AI itself ("can you see my earlier chats?", "what tools do you have?"): what Comedy Harness
   // lets it do, so it doesn't answer from its training that it can't (public/abilities.js).
-  if (lastUser && !s.subagent && asksAbout(userWords(lastUser))) p.push(abilityNote({ mode: s.mode, tools: hasCap(model, 'tools'), vision: hasCap(model, 'vision'), internet: webOn() && effectivePerm(s).internetAccess !== 'off', folder: !s.noFolder }));
+  if (lastUser && !s.subagent && asksAbout(userWords(lastUser))) p.push(onPhone() ? PHONE_ABILITIES : abilityNote({ mode: s.mode, tools: hasCap(model, 'tools'), vision: hasCap(model, 'vision'), internet: webOn() && effectivePerm(s).internetAccess !== 'off', folder: !s.noFolder }));
   if (turnRecallLatest(s)) p.push('The user\'s latest earlier chats are attached to their latest message, newest first: [1] is their previous conversation. You can see them, so answer from them: say what [1] was about first (its title and what they asked), then the others if useful. Do not say you cannot see or find earlier chats. Never make up what was said.');
   else if (turnRecall(s)) p.push('Parts of the user\'s earlier chats are attached to their latest message. Answer what they are asking about from those parts. If the parts do not cover it, say you could not find it in earlier chats. Never make up what was said before.');
   else if (tools.some((t) => t.function.name === 'search_chats')) p.push(RECALL_RULE);
@@ -4043,6 +4048,7 @@ const { noteTool, clearVaultCache, vaultStatus, runNoteTool, connectVault, autoN
 });
 
 // Waiting for an OK, here or on the phone, and the phone’s part of Settings, moved out of public/app.js: public/phoneui.js
+const pcPane = createPcPane({ $, api, confirmDialog: (...a) => confirmDialog(...a), esc, ic, loadModels: (...a) => loadModels(...a), openSettings: (...a) => openSettings(...a), state, toast }); // Comedy Chat: the PC whose models it uses
 const { waitFor, mountPhone } = createPhoneUi({
   $, agoText, api, chatOf, esc, notify, scheduleUpdate, shownTitle, state, timeLocale, toast,
   live: { get computerTouched() { return computerTouched; } },
@@ -5350,7 +5356,7 @@ function openModal(html, onMount, { onClose = null } = {}) {
   if ($('#modal-backdrop').classList.contains('hidden')) $('#find-q')?.blur(); // a dialog that opens takes the cursor from Find; after that Find keeps it (cursorLater)
   $('#modal-backdrop').classList.remove('hidden');
   onMount?.($('#modal'));
-  cursorLater(() => ($('#modal [data-cursor]') || $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary'))?.focus({ preventScroll: true }), 30); // data-cursor: what the dialog itself starts on
+  if (!onPhone()) cursorLater(() => ($('#modal [data-cursor]') || $('#modal').querySelector('input:not([type=checkbox]):not([type=radio]),textarea,button.primary'))?.focus({ preventScroll: true }), 30); // data-cursor: what the dialog itself starts on
 }
 function closeModal() { $('#modal-backdrop').classList.add('hidden'); $('#modal-backdrop').onclick = null; typedIn.clear(); $('#modal').classList.remove('wide', 'lang-modal'); $('#modal').innerHTML = ''; if (staleBehind) { staleBehind = false; renderAll(); } }
 // Which list a dialog shows (set by the page that drew it), so Undo can draw it again while it is still open.
@@ -5458,7 +5464,7 @@ function syncKeyTips() {
     const keys = keyText(action); el.dataset.keep = 'title'; el.title = keys ? T('{0} ({1})', T(name), keys) : T(name);
   }
   const box = $('#search'); const k = keysNow().search; // (the search box names its keys too)
-  if (box) { box.dataset.keep = 'placeholder'; box.placeholder = k ? `${T('Search Chats')}  ·  ${keyCaps(k).join(' ')}` : T('Search Chats'); }
+  if (box) { box.dataset.keep = 'placeholder'; box.placeholder = k && !onPhone() ? `${T('Search Chats')}  ·  ${keyCaps(k).join(' ')}` : T('Search Chats'); }
 }
 function keyAction(e) {
   if (['control', 'shift', 'alt', 'meta'].includes(String(e.key).toLowerCase())) return '';
@@ -5543,7 +5549,7 @@ setInterval(tailOutsideChat, 2000);
 // What the model lists of settings and forms are made of (public/modelpick.js): the models of the model menu.
 const pickModels = () => physicalModels().map((m) => ({ provider: m.provider, name: m.name }));
 const pickOpts = (none) => ({ none, groupName: (p) => (p === 'ollama' ? 'Ollama' : providerName(p)), gone: T('not available now') });
-const SETTINGS_TABS = [['general', 'General'], ['models', 'Models & Keys'], ['permissions', 'Permissions'], ['obsidian', 'Obsidian'], ['about', 'About']];
+const SETTINGS_TABS = [['general', 'General'], ['models', 'Models & Keys'], ...(onPhone() ? [['pc', 'Your PC']] : []), ['permissions', 'Permissions'], ['obsidian', 'Obsidian'], ['about', 'About']].filter(([k]) => !onPhone() || PHONE_TABS.includes(k));
 // find: the id of a setting to go to once the page is drawn (the search box above the tabs).
 function openSettings(tab = 'general', find = null) {
   const st = state.settings;
@@ -5606,8 +5612,13 @@ function openSettings(tab = 'general', find = null) {
       <div class="field" style="margin-top:14px"><label>${esc(T('Approve from Your Phone'))}</label>
         <div class="help" style="margin:0 0 6px">${esc(T('Pair your phone like a TV remote app: it scans a QR code, then it can press Allow or Deny for the AI’s requests and read the chat they come from, on the same Wi-Fi. No account, and nothing goes through the internet.'))}</div>
         <label class="check"><input type="checkbox" id="s-phone" ${st.phoneApprovals ? 'checked' : ''}> <span><b>${esc(T('Approve from Your Phone'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Opens a port on your home network'))}</span></span></label>
-        <div id="s-phone-box"></div></div>`,
-    about: `
+        <div id="s-phone-box"></div></div>
+      <div class="field" style="margin-top:14px"><label>${esc(T('Comedy Chat on Your Phone'))}</label>
+        <div class="help" style="margin:0 0 6px">${esc(T('Comedy Chat is the Android app for chats. With this on, it can use the models on this PC over the same Wi-Fi. It gets nothing else: no files, no chats, no commands.'))}</div>
+        <label class="check"><input type="checkbox" id="s-phone-models" ${st.phoneModels ? 'checked' : ''}> <span><b>${esc(T('Comedy Chat on Your Phone'))}</b> <span class="cust-badge warn">${ic('alert')} ${esc(T('Opens a port on your home network'))}</span></span></label>
+        <div id="s-phone-models-box"></div></div>`,
+    pc: onPhone() ? pcPane.html() : '',
+    about: onPhone() ? phoneAbout({ T, esc, version: state.info.version }) : `
       <p><b>Comedy Harness ${esc(state.info.version)}</b> — a workspace for local and cloud AI models, with projects, customizations, permissions next to the chat, an interactive browser, Reverse Engineer Anything (REA) and a terminal version.</p>
       <p class="muted">No accounts. Your chats &amp; settings live in plain JSON files on this PC:<br><code>${esc(state.info.dataDir)}</code></p>
       <p class="muted">The terminal CLI is built in: click ${ic('terminal')} at the bottom of the sidebar, type <code>/cli</code>, or run <code>comedy</code>. It shares these chats and settings.</p>
@@ -5618,12 +5629,12 @@ function openSettings(tab = 'general', find = null) {
     <div id="s-found" class="set-found hidden"></div><div id="s-body">${body[tab]}</div>
     <div class="modal-actions">${RESETTABLE[tab] ? '<button class="btn danger" data-x="reset" title="Put this tab back to how it was on first launch">Reset to Defaults</button><div class="spacer"></div>' : ''}<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = async () => { await saveSettingsFrom(el, tab, true); openSettings(b.dataset.tab); });
-    mountSettingsSearch(el, tab, body, find);
+    phoneSettings(el); mountSettingsSearch(el, tab, body, find);
     mountNotifyState(el);
     mountModelLists(el, { models: pickModels(), groupName: pickOpts().groupName, T, ic });
     mountCtxSlider(el);
     mountSandbox(el);
-    mountPhone(el);
+    mountPhone(el); if (onPhone()) pcPane.mount(el);
     mountIdeSettings(el);
     // Storage, webhooks and trusted folders (public/settingsmore.js).
     for (const [id, open] of [['#s-storage', openStorageModal], ['#s-webhooks', openWebhooksModal], ['#s-trust', openTrustModal]]) {
@@ -6895,6 +6906,7 @@ function bindEvents() {
     if (it.dataset.key) selectModel(it.dataset.key);
     if (it.dataset.action === 'settings' || it.dataset.action === 'keys') openSettings('models');
     else if (it.dataset.action === 'websearch') openSettings('models', { id: 's-web-min' });
+    if (onPhone() && ['pc', 'models', 'engines'].includes(it.dataset.action)) { openSettings('pc'); return; }
     if (it.dataset.action === 'models') openModels();
     if (it.dataset.action === 'engines') openLocalEnginesModal(modelSourcesCtx());
   };
@@ -7041,6 +7053,7 @@ function bindEvents() {
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.isComposing && state.current && isRunning(state.current.id)) { e.preventDefault(); hideSlash(); send({ steer: true }); return; }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      if (onPhone() && !open) return; // (a new line, as in every chat app: the arrow sends)
       e.preventDefault();
       if (open && items.length && stillFits(items[i])) { pickMenuItem(items[i], 'enter'); return; }
       if (open) hideSlash();
@@ -7067,6 +7080,7 @@ function bindEvents() {
     if (it.dataset.attach === 'files') $('#file-input').click(); else addFolder();
   };
   $('#ratio-chip').onclick = () => openRatioMenu($('#ratio-chip'));
+  if (onPhone()) $('#attach-btn').onclick = () => $('#file-input').click(); // (files are all there is to add)
   attachMenu.onkeydown = (e) => {
     const items = $$('.m-item', attachMenu); const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }

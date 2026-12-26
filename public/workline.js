@@ -1,6 +1,7 @@
 // Thinking and searching as lines above a reply, the trace of a turn, and the cards of your own commands. Moved out of
 // public/app.js.
 import { toolIcon } from '/toolwords.js';
+import { onPhone, phoneStarters } from '/phone.js';
 import { traceOf, traceSummary } from '/react.js';
 import { traceHtml, traceTime } from '/traceview.js';
 import { cleanLeaks, splitThink } from '/leaks.js';
@@ -12,6 +13,7 @@ export function createWorkLine({
   updateMessageEl, userWords, live,
 }) {
   function startersHtml() {
+    if (onPhone()) return phoneStarters().map(([t, p]) => `<button class="starter" data-prompt="${esc(p.startsWith('/') ? p : `${T(p)} `)}">${esc(T(t))}</button>`).join('');
     const starters = [
       ['Tour this project', 'Look around the working folder, read key files, and explain the architecture.'],
       ['Inspect link / site', 'Use web_interact to open a web page, extract its main content and links, and summarize it.'],

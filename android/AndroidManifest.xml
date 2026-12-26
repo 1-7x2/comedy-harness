@@ -9,6 +9,13 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <!-- The button behind the PC's QR code: comedychat://pair?u=<address>&s=<one-time secret>. The app asks before it connects. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="comedychat" android:host="pair" />
+      </intent-filter>
     </activity>
   </application>
 </manifest>

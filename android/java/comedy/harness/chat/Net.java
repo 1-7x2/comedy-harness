@@ -31,13 +31,27 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 class Net {
-  private final Map<String, Answer> open = new ConcurrentHashMap<>();
+  private final Map<String, InputStream> open = new ConcurrentHashMap<>();
   private final AtomicInteger last = new AtomicInteger();
 
   int open(JSONObject q) { int id = last.incrementAndGet(); Answer a = new Answer(q); open.put(String.valueOf(id), a); a.start(); return id; }
-  void stop(String id) { Answer a = open.remove(id); if (a != null) a.close(); }
+  void stop(String id) { InputStream a = open.remove(id); if (a != null) try { a.close(); } catch (IOException e) { /* closed */ } }
   void stopAll() { for (String id : open.keySet()) stop(id); }
-  InputStream answer(String id) { Answer a = open.get(id); return a == null ? new ByteArrayInputStream(new byte[0]) : a; }
+  InputStream answer(String id) { InputStream a = open.get(id); return a == null ? new ByteArrayInputStream(new byte[0]) : a; }
+
+  // What a tag on the page asked for (<img src>), brought by the page itself, piece by piece (give in android/web/engine.js)
+  String waitFor() { String id = "g" + last.incrementAndGet(); open.put(id, new Given()); return id; }
+  void given(String id, byte[] data, boolean end, boolean failed) { InputStream a = open.get(id); if (!(a instanceof Given)) return; if (data != null) ((Given) a).parts.add(data); if (end) { ((Given) a).parts.add(failed ? BAD : END); open.remove(id); } }
+  private static final byte[] END = new byte[0]; private static final byte[] BAD = new byte[0];
+  private static class Given extends InputStream {
+    final java.util.concurrent.LinkedBlockingQueue<byte[]> parts = new java.util.concurrent.LinkedBlockingQueue<>(); private byte[] now = {1}; private int at = 1;
+    @Override public int read() throws IOException { byte[] one = new byte[1]; int n = read(one, 0, 1); return n < 0 ? -1 : one[0] & 255; }
+    @Override public int read(byte[] b, int off, int len) throws IOException {
+      while (at >= now.length) { if (now == END) return -1; if (now == BAD) throw new IOException("no answer"); try { byte[] next = parts.poll(60, java.util.concurrent.TimeUnit.SECONDS); now = next == null ? BAD : next; at = 0; } catch (InterruptedException e) { throw new IOException("stopped"); } }
+      int n = Math.min(len, now.length - at); System.arraycopy(now, at, b, off, n); at += n; return n;
+    }
+    @Override public int available() { return 0; }
+  }
 
   static String codeOf(Throwable e) {
     if (e instanceof UnknownHostException) return "ENOTFOUND";
@@ -66,7 +80,7 @@ class Net {
       // Another way to the same address, when the network's own name server lies about it (requestSecureDns in lib/websearch.js):
       // connected to the number, but the name is still the one the certificate has to be for.
       URL to = ip.isEmpty() ? url : new URL(url.getProtocol(), ip.contains(":") ? "[" + ip + "]" : ip, url.getPort(), url.getFile());
-      c = (HttpURLConnection) to.openConnection(); c.setInstanceFollowRedirects(false); c.setUseCaches(false); c.setConnectTimeout(20000); c.setReadTimeout(0);
+      c = (HttpURLConnection) to.openConnection(); c.setInstanceFollowRedirects(false); c.setUseCaches(false); c.setConnectTimeout(q.optInt("connectTimeout", 20000)); c.setReadTimeout(0);
       if (!ip.isEmpty() && c instanceof HttpsURLConnection) { HttpsURLConnection s = (HttpsURLConnection) c; s.setSSLSocketFactory(new Named(s.getSSLSocketFactory(), host)); s.setHostnameVerifier((h, session) -> HttpsURLConnection.getDefaultHostnameVerifier().verify(host, session)); }
       c.setRequestMethod(q.getString("method")); c.setRequestProperty("User-Agent", "Comedy Chat");
       JSONObject h = q.optJSONObject("headers"); if (h != null) for (Iterator<String> i = h.keys(); i.hasNext();) { String k = i.next(); if (!k.equalsIgnoreCase("content-length") && !k.equalsIgnoreCase("accept-encoding")) c.setRequestProperty(k, h.getString(k)); }

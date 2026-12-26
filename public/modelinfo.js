@@ -4,6 +4,7 @@ import { many, t as T, inBrackets, tr as trUi } from '/i18n.js';
 import { isEffortError } from '/wire.js';
 import { isVirtualModel, formatRoutedLabel } from '/lib/router.js';
 import { windowChars } from '/context.js';
+import { onPhone } from '/phone.js';
 
 export function createModelInfo({
   $, $$, allModels, api, canThink, chatOf, cloudCache, configuredProviders, ctxForChars, effortOf, EFFORTS, esc,
@@ -144,7 +145,7 @@ export function createModelInfo({
 
   function renderStatus() {
     const m = state.models;
-    const parts = [`<span><i class="led ${m.ollamaOk ? 'ok' : 'off'}"></i>Ollama · ${esc(m.ollamaOk ? many(m.ollama.length, '1 model', '{0} models') : T('offline'))}</span>`];
+    const parts = onPhone() && !state.settings.pcLink ? [] : [`<span><i class="led ${m.ollamaOk ? 'ok' : 'off'}"></i>${onPhone() ? `<span class="notranslate">${esc(state.settings.pcLink.name)}</span>` : 'Ollama'} · ${esc(m.ollamaOk ? many(m.ollama.length, '1 model', '{0} models') : T('offline'))}</span>`];
     const provs = configuredProviders();
     if (provs.length) {
       const bad = provs.filter((p) => m.errors[p.id] && !m.cloud.some((x) => x.provider === p.id));

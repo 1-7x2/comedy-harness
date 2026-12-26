@@ -1,6 +1,7 @@
 // A chat is made, loaded, opened or gets a message from elsewhere, and a turn another window left running on the server
 // goes on in this one. Moved out of public/app.js.
 import { runtimeStatus, RUNNER, runtimeAdoptable, runtimeAdopt, runtimeEnd, inboxTake } from '/ui/turnhost.js';
+import { chatOnPhone } from '/phone.js';
 import { NEW_CHAT, isUnnamed } from '/chattitle.js';
 import { fromTree } from '/sessiontree.js';
 
@@ -37,7 +38,7 @@ export function createOpenChat({
       if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
     }
     for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
-    s.mode ||= 'agent'; s.checkoutMode ||= 'local';
+    s.mode ||= 'agent'; s.checkoutMode ||= 'local'; chatOnPhone(s);
     settleStale(s);
     state.loaded.set(id, s);
     return s;
@@ -62,14 +63,14 @@ export function createOpenChat({
     const opts = over && !(over instanceof Event) ? over : {};
     const ws = opts.noFolder ? '' : opts.workspace || state.settings.defaultWorkspace || state.info.home;
     const proj = projectForWs(ws);
-    return {
+    return chatOnPhone({
       id: uid(), title: NEW_CHAT, created: Date.now(), updated: Date.now(),
       model: newChatModel(), mode: 'agent', think: state.settings.think,
       permission: proj?.permissions?.toolApproval || permOf(null),
       checkoutMode: proj?.checkoutMode || 'local',
       workspace: ws, messages: [], todos: [], artifacts: [], fileChanges: [], subagentLogs: [],
       allowedTools: [], pinned: false, ...opts,
-    };
+    });
   }
   function newChat(over = {}) {
     clearGhost();

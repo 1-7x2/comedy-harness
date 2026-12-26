@@ -197,12 +197,17 @@ function trIn(tb, text, exactOnly, page = false) {
 // On a Mac, the keys a text names are the Mac's (public/keys.js), in English too.
 let macOn = false;
 export const useMacKeys = (on = true) => { macOn = !!on; };
-const busy = () => !!cur || macOn; // is there anything to change on the page?
+// On a phone some texts say something else than on a PC (PHONE_WORDS in public/phone.js): one text of the app for another.
+let words = null;
+export const useWords = (map) => { words = map; };
+const other = (en) => words?.get(en) ?? en;
+const busy = () => !!cur || macOn || !!words; // is there anything to change on the page?
 const shown = (text) => (macOn && text ? macKeys(text) : text);
 // Translates a UI string into the app's language, keeping the spaces around it. Unknown text comes back as it was.
-export function tr(text, exactOnly = false) { const out = trIn(cur, text, exactOnly, true); return out === text ? shown(text) : say(shown(out)); }
+export function tr(text, exactOnly = false) { if (words && typeof text === 'string') { const x = text.trim(); const y = other(x); if (y !== x) text = text.replace(x, () => y); } const out = trIn(cur, text, exactOnly, true); return out === text ? shown(text) : say(shown(out)); }
 // For text the code writes itself (a toast, a label): t('Moved “{0}” to {1}', a, b).
 export function t(en, ...args) {
+  en = other(en);
   const p = cur && /\{\d+\}/.test(en) ? cur.pats.find((x) => x.key === en) : null; const own = cur ? cur.dict.get(en) ?? p?.out : null;
   // A {0:t} slot: "Couldn’t get the plugin: {0:t}" says the server's reason in this language too, when it is a known text.
   for (const g of p?.groups || []) { const v = args[g.n]; if (g.ui && typeof v === 'string' && v.trim() && !isSaid(v.trim())) args[g.n] = lookupWords(cur, v.trim()) ?? v; }

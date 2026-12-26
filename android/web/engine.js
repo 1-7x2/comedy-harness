@@ -1,7 +1,7 @@
 // Comedy Chat's server side. The phone runs the same server.js as the PC, in a frame nobody sees: Node's modules are stood
 // in for (node/), and instead of listening on a port, the server gets the page's requests handed over (page.js).
 import { call } from './node/phone.js';
-import { Buffer } from './node/buffer.js';
+import { Buffer, toBase64 } from './node/buffer.js';
 import { EventEmitter } from './node/events.js';
 import { hand, servers } from './node/http.js';
 import { outside } from './node/web.js';
@@ -27,6 +27,8 @@ Object.assign(globalThis, {
   global: globalThis, process, Buffer,
   setTimeout: (f, ms, ...a) => new Timer(start(f, Math.min(ms || 0, 2 ** 31 - 1), ...a), false), clearTimeout: (t) => stop(id(t)), setInterval: (f, ms, ...a) => new Timer(every(f, ms, ...a), true), clearInterval: (t) => stopEvery(id(t)), setImmediate: (f, ...a) => new Timer(start(f, 0, ...a), false), clearImmediate: (t) => stop(id(t)),
 });
+// API keys are locked with a key that Android keeps and never gives out (lib/secrets.js).
+globalThis.__comedyLock = { lock: (text) => call('lock', { text }), open: (data) => call('unlock', { data }) };
 const own = globalThis.fetch.bind(globalThis);
 globalThis.fetch = async (input, init) => {
   const url = new URL(typeof input === 'object' && 'url' in input ? input.url : String(input), location.href);
@@ -39,5 +41,16 @@ globalThis.fetch = async (input, init) => {
 await import('/engine/server.js'); // (read already: android/files.mjs puts all of it in one file)
 const server = servers.get(PORT); if (!server) throw new Error('The server didn’t start.');
 // The page's side: a request in, { status, headers, body } out.
-export const ask = ({ method, url, headers = {}, body = null, signal }) => hand(server, { method, url, headers: { ...headers, host: `127.0.0.1:${PORT}` }, body, signal });
-window.parent.__comedyEngine(ask, Math.round(performance.now() - began));
+const ask = ({ method, url, headers = {}, body = null, signal }) => hand(server, { method, url, headers: { ...headers, host: `127.0.0.1:${PORT}` }, body, signal });
+const wait = (ms) => new Promise((r) => { start(r, ms); });
+// The answer to a tag's request, handed to Android piece by piece (Given in Net.java).
+async function give(id, url) {
+  try { const a = await ask({ method: 'GET', url, headers: {} }); if (a.status !== 200) throw new Error(`HTTP ${a.status}`); const from = a.body.getReader(); for (;;) { const { done, value } = await from.read(); if (done) break; for (let i = 0; i < value.length; i += 262144) call('give', { id, data: toBase64(value.subarray(i, i + 262144)) }); } call('give', { id, end: true }); } catch (e) { call('give', { id, end: true, error: String(e.message) }); }
+}
+// Android's window asks where the file goes; only then is it read, and written there.
+async function save(name, open) {
+  const id = call('savePick', { name }); let at; while ((at = call('savePicked', { id })) === null) await wait(200); if (!at.name) return { saved: false, name, path: '' };
+  try { const r = await open(); if (!r.ok) throw new Error(`HTTP ${r.status}`); const from = r.body.getReader(); for (;;) { const { done, value } = await from.read(); if (done) break; for (let i = 0; i < value.length; i += 524288) { call('saveWrite', { id, data: toBase64(value.subarray(i, i + 524288)) }); await wait(0); } } call('saveEnd', { id }); return { saved: true, name: at.name, path: '' }; }
+  catch (e) { console.error(e); try { call('saveEnd', { id, failed: true }); } catch { /* gone */ } return { saved: false, name, path: '', failed: true }; }
+}
+window.parent.__comedyEngine({ ask, give, save }, Math.round(performance.now() - began));

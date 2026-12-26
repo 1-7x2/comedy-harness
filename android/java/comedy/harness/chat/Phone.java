@@ -41,7 +41,8 @@ import org.json.JSONObject;
 public class Phone {
   final Net net = new Net();
   private final Context app; private String key = ""; private boolean given;
-  Phone(Context app) { this.app = app; newPage(); }
+  final Saves saves;
+  Phone(MainActivity app) { this.app = app; saves = new Saves(app); newPage(); }
 
   // Every frame of the page sees this object, also one with a page an AI wrote. The key is given out once for each start of
   // the page, and the server's frame is there first.
@@ -70,6 +71,11 @@ public class Phone {
       case "device": {
         ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo(); ((ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
         return new JSONObject().put("home", app.getFilesDir().getPath()).put("tmp", app.getCacheDir().getPath()).put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim()).put("release", Build.VERSION.RELEASE).put("arch", Build.SUPPORTED_ABIS[0].startsWith("x86") ? "x64" : "arm64").put("ram", m.totalMem).put("free", m.availMem).put("cores", Runtime.getRuntime().availableProcessors());
+      }
+      case "networks": {
+        JSONArray out = new JSONArray(); java.util.Enumeration<java.net.NetworkInterface> all = java.net.NetworkInterface.getNetworkInterfaces();
+        while (all != null && all.hasMoreElements()) { java.net.NetworkInterface n = all.nextElement(); if (!n.isUp() || n.isLoopback()) continue; for (java.net.InterfaceAddress a : n.getInterfaceAddresses()) if (!a.getAddress().isLinkLocalAddress()) out.put(new JSONArray().put(n.getName()).put(a.getAddress().getHostAddress().split("%")[0])); }
+        return out;
       }
       case "asset": try (InputStream in = app.getAssets().open("app/" + p)) { return b(part(in, d.optLong("from"), d.optInt("len", -1))); }
       case "assetText": try (InputStream in = app.getAssets().open("app/" + p)) { return new String(part(in, 0, -1), StandardCharsets.UTF_8); }
@@ -102,6 +108,13 @@ public class Phone {
       case "hmac": { String a = "Hmac" + d.getString("alg").toUpperCase(java.util.Locale.ROOT); Mac m = Mac.getInstance(a); byte[] k = b(d.getString("key")); m.init(new SecretKeySpec(k.length == 0 ? new byte[1] : k, a)); return b(m.doFinal(b(d.getString("data")))); }
       case "aesgcm": { Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(d.optBoolean("open") ? Cipher.DECRYPT_MODE : Cipher.ENCRYPT_MODE, new SecretKeySpec(b(d.getString("key")), "AES"), new GCMParameterSpec(128, b(d.getString("iv")))); if (d.has("aad")) c.updateAAD(b(d.getString("aad"))); return b(c.doFinal(b(d.getString("data")))); }
       case "zip": return b(zip(d.getString("how"), d.optBoolean("open"), d.optInt("level", -1), b(d.getString("data"))));
+      case "lock": return Lock.lock(d.getString("text"));
+      case "unlock": return Lock.open(d.getString("data"));
+      case "savePick": return saves.pick(d.getString("name"));
+      case "savePicked": return saves.picked(d.getInt("id"));
+      case "saveWrite": saves.write(d.getInt("id"), b(d.getString("data"))); return null;
+      case "saveEnd": saves.end(d.getInt("id"), d.optBoolean("failed")); return null;
+      case "give": net.given(d.getString("id"), d.has("data") ? b(d.getString("data")) : null, d.optBoolean("end"), d.has("error")); return null;
       case "netOpen": return net.open(d);
       case "netStop": net.stop(d.getString("id")); return null;
       default: throw new Named("ENOSYS", what);

@@ -2,9 +2,14 @@
 // frame beside it (engine.js), not over a network.
 (() => {
   const SERVER = /^\/(?:api|oauth|mods|web-image|export-all)\//; const own = window.fetch.bind(window); let ready; const engine = new Promise((ok) => { ready = ok; });
-  window.__comedyEngine = (ask, ms) => { window.__engineMs = ms; ready(ask); };
-  window.__comedyAsk = async (what) => (await engine)(what);
+  window.__comedyEngine = (side, ms) => { window.__engineMs = ms; ready(side); };
+  window.__comedyAsk = async (what) => (await engine).ask(what);
+  // A picture or another file that a tag on the page asks for (<img src="/web-image/…">): Android can't answer that, the server can.
+  window.__comedyGet = async (id, url) => (await engine).give(id, url);
+  // Saving a file (public/savefile.js): from the server, or one the page made (blob:).
+  window.comedyPhone = { save: async (url, name) => { try { return await (await engine).save(name, async () => window.fetch(url)); } catch (e) { console.error(e); return { saved: false, name, path: '', failed: true }; } } };
   document.documentElement.classList.add('phone');
+  document.addEventListener('DOMContentLoaded', () => { const t = document.querySelector('.boot-name .tag'); if (t) t.textContent = 'CHAT'; }, { once: true }); // (the loading screen, before anything of the page runs)
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
     if (url.origin !== location.origin || !SERVER.test(url.pathname)) return own(input, init);

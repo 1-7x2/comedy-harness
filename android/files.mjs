@@ -14,7 +14,7 @@ export function appFiles(root = ROOT) {
 // the router, which the page and the server share (serveStatic in lib/pagefiles.js does the same).
 export function pageFiles(root = ROOT) {
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-  return { 'index.html': read('public/index.html').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <script src="/__app/page.js"></script>').replace(/<script src="\/boot\.js" type="module"><\/script>\s*<script src="\/app\.js" type="module"><\/script>/, '<script src="/__app/page-all.js" defer></script>'), 'lib/router.js': read('lib/router.js').replace(/from\s+(['"])\.\.\/public\//g, 'from $1/') };
+  return { 'index.html': read('public/index.html').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <script src="/__app/page.js"></script>').replace(/<script src="\/boot\.js" type="module"><\/script>\s*<script src="\/app\.js" type="module"><\/script>/, '<script src="/__app/page-all.js" defer></script>').replace('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="/style.css">\n  <link rel="stylesheet" href="/phone.css">'), 'lib/router.js': read('lib/router.js').replace(/from\s+(['"])\.\.\/public\//g, 'from $1/') };
 }
 
 // The modules of a side ('page' or 'server'), everything it can reach: their texts, and where an import leads. One file is

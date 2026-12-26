@@ -2,6 +2,7 @@
 //   saved: true    it is on the disk, called `name` (the name you gave it in the save window), at `path`
 //   saved: false   you closed the save window; or, with failed: true, it couldn't be written
 //   saved: null    a browser doesn't say: it shows the download itself
+// Comedy Chat on a phone asks Android where to put it, and writes it there piece by piece (android/web/engine.js).
 // The desktop app (Windows, macOS, Linux) says how each one ended (electron/main.js, ch:saved).
 const waiting = new WeakMap(); // the desktop app's bridge -> Map(the file's blob: address -> who waits for it)
 
@@ -30,6 +31,7 @@ export const saveFrom = (address, name, { desktop = globalThis.window?.comedyDes
 
 // free: gives back what the address holds, once it is saved (a browser doesn't say when: after a minute).
 async function save(url, name, desktop, doc, free = null) {
+  const phone = globalThis.window?.comedyPhone; if (phone) { const r = await phone.save(url, name); free?.(); return r; }
   const ended = typeof desktop?.onSaved === 'function' ? new Promise((resolve) => { answersOf(desktop).set(url, resolve); }) : null;
   const a = doc.createElement('a');
   a.href = url; a.download = name;

@@ -50,6 +50,12 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(phone, "ComedyPhone");
     web.setWebViewClient(new Pages());
     web.setWebChromeClient(new WebChromeClient() {
+      // Attaching files, and Import All: Android's window to pick them with
+      @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> done, FileChooserParams how) {
+        if (picking != null) picking.onReceiveValue(null); picking = done; Intent i = how.createIntent().addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, how.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+        if (i.getType() == null || i.getType().isEmpty() || !i.getType().contains("/")) i.setType("*/*");
+        try { startActivityForResult(i, PICK); return true; } catch (ActivityNotFoundException e) { picking = null; return false; }
+      }
       @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.println(m.messageLevel() == ConsoleMessage.MessageLevel.ERROR ? Log.ERROR : Log.INFO, TAG, m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")"); return true; }
     });
     // The page ends above the keyboard and the bars of the system.
@@ -59,17 +65,42 @@ public class MainActivity extends Activity {
     });
     android.widget.FrameLayout box = new android.widget.FrameLayout(this); box.setBackgroundColor(Color.rgb(0x1f, 0x1f, 0x1f));
     box.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1)); setContentView(box);
-    web.loadUrl(HOME);
+    if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+    link(getIntent()); web.loadUrl(HOME);
   }
 
-  @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
+  // Back closes what is on top in the page (public/phone.js); with nothing open, the app goes to the background.
+  private void back() { web.evaluateJavascript("!!(window.__comedyBack && window.__comedyBack())", (r) -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
+  // The PC's QR code (lib/phone.js): the page asks before it connects (public/pcpane.js). It may still be starting.
+  private void link(Intent i) {
+    Uri u = i == null ? null : i.getData(); if (u == null || !"comedychat".equals(u.getScheme()) || !"pair".equals(u.getHost())) return;
+    String js = "(function go(n) { if (window.__comedyPair) window.__comedyPair(" + org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("u"))) + ", " + org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("s"))) + "); else if (n) setTimeout(function () { go(n - 1); }, 500); })(60)";
+    if (web.getUrl() == null) waiting = js; else web.evaluateJavascript(js, null);
+  }
+  private String waiting;
+  private static final int PICK = 1; private android.webkit.ValueCallback<Uri[]> picking;
+  @Override protected void onActivityResult(int which, int result, Intent got) {
+    super.onActivityResult(which, result, got);
+    if (which > Saves.FIRST) { phone.saves.answer(which, result == RESULT_OK && got != null ? got.getData() : null); return; }
+    if (which != PICK || picking == null) return; Uri[] list = null;
+    if (result == RESULT_OK && got != null) { if (got.getClipData() != null) { list = new Uri[got.getClipData().getItemCount()]; for (int i = 0; i < list.length; i++) list[i] = got.getClipData().getItemAt(i).getUri(); } else if (got.getData() != null) list = new Uri[] {got.getData()}; }
+    picking.onReceiveValue(list); picking = null;
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); link(i); }
+
+  @Override public void onBackPressed() { back(); }
   @Override protected void onDestroy() { phone.net.stopAll(); web.destroy(); super.onDestroy(); }
 
   private class Pages extends WebViewClient {
+    @Override public void onPageFinished(WebView v, String url) { if (waiting != null) { String js = waiting; waiting = null; v.evaluateJavascript(js, null); } }
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
       Uri u = q.getUrl(); if (!HOST.equals(u.getHost())) return none(); // the page itself never asks the internet
       String p = u.getPath(); if (p == null || p.isEmpty() || p.equals("/")) { if (q.isForMainFrame()) phone.newPage(); p = "/index.html"; }
       if (p.startsWith("/__net/")) return answer("application/octet-stream", phone.net.answer(p.substring(7)));
+      if (p.startsWith("/api/") || p.startsWith("/web-image/")) { // a tag on the page asks the server: page.js brings its answer
+        if (!"GET".equals(q.getMethod())) return none(); String id = phone.net.waitFor(); String js = "window.__comedyGet && window.__comedyGet(" + org.json.JSONObject.quote(id) + ", " + org.json.JSONObject.quote(p + (u.getEncodedQuery() == null ? "" : "?" + u.getEncodedQuery())) + ")";
+        runOnUiThread(() -> web.evaluateJavascript(js, null)); return new WebResourceResponse(p.endsWith(".svg") ? "image/svg+xml" : "image/png", null, phone.net.answer(id)); // (the web view looks for itself what kind of picture it is)
+      }
       try { return answer(typeOf(p), getAssets().open(assetOf(p))); } catch (IOException e) { return none(); }
     }
     @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {

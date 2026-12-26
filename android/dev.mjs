@@ -20,10 +20,11 @@ export function createPhone({ home, root = ROOT }) {
   const kind = (s) => (s.isDirectory() ? 'dir' : s.isSymbolicLink() ? 'link' : 'file'); const stats = (s) => ({ kind: kind(s), size: s.size, mtimeMs: s.mtimeMs, mode: s.isDirectory() ? 0o40700 : 0o100600 }); const b = (x) => Buffer.from(x, 'base64');
   const part = (f, from, len) => { const fd = fs.openSync(f, 'r'); try { const size = fs.fstatSync(fd).size; const n = Math.max(0, Math.min(len < 0 ? size : len, size - from)); const buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, from); return buf.toString('base64'); } finally { fs.closeSync(fd); } };
   const app = (p) => { const f = path.join(root, p); if (path.relative(root, f).startsWith('..')) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; };
+  const saves = new Map(); const secret = crypto.createHash('sha256').update(home).digest(); // (Android's key store)
   const nets = new Map(); let last = 0; const head = (o) => { const x = Buffer.from(JSON.stringify(o)); const n = Buffer.alloc(4); n.writeUInt32BE(x.length); return Buffer.concat([n, x]); };
   const does = {
     device: () => ({ home: '/phone', tmp: '/phone/tmp', model: 'Pretend Phone', release: '16', arch: 'arm64', ram: 8e9, free: 4e9, cores: 8 }),
-    asset: ({ path: p, from = 0, len = -1 }) => part(app(p), from, len), assetText: ({ path: p }) => fs.readFileSync(app(p), 'utf8'),
+    networks: () => [['lo-dev', '127.0.0.9']], asset: ({ path: p, from = 0, len = -1 }) => part(app(p), from, len), assetText: ({ path: p }) => fs.readFileSync(app(p), 'utf8'),
     stat: ({ path: p }) => stats(fs.statSync(real(p))), lstat: ({ path: p }) => stats(fs.lstatSync(real(p))), readdir: ({ path: p }) => fs.readdirSync(real(p), { withFileTypes: true }).map((e) => [e.name, kind(e)]),
     read: ({ path: p, from = 0, len = -1 }) => part(real(p), from, len), readText: ({ path: p }) => fs.readFileSync(real(p), 'utf8'),
     write: ({ path: p, flag, text, data, pos }) => { const d = text ?? b(data || ''); if (flag === 'r+') { const fd = fs.openSync(real(p), 'r+'); try { fs.writeSync(fd, typeof d === 'string' ? Buffer.from(d) : d, 0, undefined, pos); } finally { fs.closeSync(fd); } } else fs.writeFileSync(real(p), d, { flag }); },
@@ -33,6 +34,11 @@ export function createPhone({ home, root = ROOT }) {
     digest: ({ alg, data }) => crypto.createHash(alg).update(b(data)).digest('base64'), hmac: ({ alg, key, data }) => crypto.createHmac(alg, b(key)).update(b(data)).digest('base64'),
     aesgcm: ({ open, key, iv, aad, data }) => { const d = b(data); const c = open ? crypto.createDecipheriv(`aes-${b(key).length * 8}-gcm`, b(key), b(iv)) : crypto.createCipheriv(`aes-${b(key).length * 8}-gcm`, b(key), b(iv)); if (aad) c.setAAD(b(aad)); if (open) { c.setAuthTag(d.subarray(-16)); return Buffer.concat([c.update(d.subarray(0, -16)), c.final()]).toString('base64'); } return Buffer.concat([c.update(d), c.final(), c.getAuthTag()]).toString('base64'); },
     zip: ({ how, open, level, data }) => ({ zlib: [zlib.deflateSync, zlib.inflateSync], raw: [zlib.deflateRawSync, zlib.inflateRawSync], gzip: [zlib.gzipSync, zlib.gunzipSync] })[how][open ? 1 : 0](b(data), open ? {} : { level }).toString('base64'),
+    lock: ({ text }) => { const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', secret, iv); return Buffer.concat([iv, c.update(text, 'utf8'), c.final(), c.getAuthTag()]).toString('base64'); },
+    unlock: ({ data }) => { const d = b(data); const c = crypto.createDecipheriv('aes-256-gcm', secret, d.subarray(0, 12)); c.setAuthTag(d.subarray(-16)); return Buffer.concat([c.update(d.subarray(12, -16)), c.final()]).toString('utf8'); },
+    // (the save window: whatever is called "cancel…" is closed without a place)
+    savePick: ({ name }) => { saves.set(++last, { name }); return last; }, savePicked: ({ id }) => { const s = saves.get(id); if (/^cancel/.test(s.name)) return {}; s.file = path.join(home, 'saved', path.basename(s.name)); fs.mkdirSync(path.dirname(s.file), { recursive: true }); fs.writeFileSync(s.file, ''); return { name: s.name }; },
+    saveWrite: ({ id, data }) => { fs.appendFileSync(saves.get(id).file, b(data)); }, saveEnd: ({ id, failed }) => { if (failed) fs.rmSync(saves.get(id).file, { force: true }); saves.delete(id); }, give: () => {},
     netOpen: (q) => { nets.set(++last, { q }); return last; }, netStop: ({ id }) => { nets.get(id)?.req?.destroy(); nets.delete(id); },
   };
   return {
