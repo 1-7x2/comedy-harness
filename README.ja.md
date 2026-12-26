@@ -75,6 +75,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 ### できること
 
 - **組み込みツール**：[REA](docs/ja/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/ja/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP サーバー](docs/ja/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、AI と共有する[ブラウザータブ](docs/ja/tools.md#the-browser-tab-shared-with-the-ai)、どのモデルも読み返せる[バックグラウンドタスク](docs/ja/tools.md#background-tasks-what-runs-and-ran-in-a-chat)、[コンピューター操作](docs/ja/tools.md#computer-use-the-ai-works-on-your-windows-desktop)、そして画像・サウンド・動画・3D のための[メディアスタジオ](docs/ja/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
+- **この PC でのウェブ検索**：[複数の検索エンジンに同時に](docs/ja/tools.md#web-search-more-providers)聞きます。キーもインストールも不要で、1 つの回答に使う結果の数を選べます
 - **隠しプラグイン**（すべてのモデルで動作）：[内蔵ビジョン](docs/ja/plugins.md#hidden-plugin-built-in-vision)、[カラーピッカー](docs/ja/plugins.md#hidden-plugin-the-colour-picker)、[動画フレーム](docs/ja/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[聴覚](docs/ja/plugins.md#hidden-plugin-hearing)、[言葉遊びとジョーク](docs/ja/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[パーソナライズ](docs/ja/features.md#personalization)**：口調、カスタム指示、ニックネーム、代名詞。どのチャットでも、すべてのモデルが守ります
 - 3 つに分かれ、それぞれにスイッチがある**メモリー**：[メモリーの要約、チャットから、プロジェクトメモリー](docs/ja/features.md#memory)

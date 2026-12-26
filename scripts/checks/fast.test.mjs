@@ -15,7 +15,8 @@ import { colorCounts, medianCut } from '../../lib/vision/colors.js';
 import { cleanPaletteOf, plainLoops } from '../../lib/vision/pick.js';
 import { decodePng as mediaPng } from '../../lib/media/png.js';
 import { decodePng as screenPng } from '../../lib/computer/imaging.js';
-import { pngPixels, resized, countColors, cutColors, paletteLoops } from '../../lib/fast.js';
+import { pngPixels, resized, countColors, cutColors, paletteLoops, pagePassages } from '../../lib/fast.js';
+import { passages, passagesJs } from '../../lib/passages.js';
 import { analyse as plainAnalyse } from '../../public/chess/search.js';
 import * as fastChess from '../../public/chess/fast.js';
 import { parseFen, START_FEN, legalMoves, makeMove, replay, status } from '../../public/chess/rules.js';
@@ -129,6 +130,19 @@ test('the Hint is answered by the worker, also while a review runs there, and th
     await self.onmessage({ data: { hint: true, fen0: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', sans: [] } }); assert.equal(said.at(-1).move, null, 'no move left: said so, not left waiting');
   } finally { if (was === undefined) delete globalThis.self; else globalThis.self = was; }
   const view = fs.readFileSync(path.join(ROOT, 'public', 'chessview.js'), 'utf8'); assert.match(view, /w = newWorker\(\); w\.onmessage = \(ev\) => end\(ev\.data\.move\); w\.onerror = \(\) => end\(here\(\)\);/); assert.match(view, /w\?\.terminate\(\); resolve\(move\);/, 'and it is closed again');
+});
+
+test('a web page: the same paragraphs, byte for byte, also from broken HTML and in every alphabet', () => {
+  const enc = new TextEncoder(); const WORDS = ['tomato', 'Tomatoes', 'BALCONY', 'balconies', 'water', 'the', 'a', 'and', 'sun.', 'pot!', 'why?', 'Île', 'ÉTÉ', 'été', 'Straße', 'İstanbul', 'ΣΟΦΟΣ', 'томат', 'ТОМАТЫ', 'トマト', '栽培方法', '토마토', '🍅', 'x'.repeat(90), '&amp;', '&nbsp;', '&eacute;t&eacute;', '&#233;', '&#x1F345;', '&#xD800;', '&#99999999;', '&bogus;', '&', '< 5', '<', '>', '\u00a0', '|'];
+  const TAGS = ['p', 'div', 'li', 'h1', 'h2', 'H3', 'br', 'td', 'th', 'tr', 'b', 'span', 'a href="/x?a=1&b=2"', 'a title=">"', 'nav', 'footer', 'script', 'style', 'svg', 'button', 'aside', 'title', 'form', 'p class=\'q>r\'', 'custom-tag', 'verylongtagname123']; const terms = [['tomato', 2], ['balcon', 1], ['water', 1], ['été', 1], ['томат', 2], ['トマ', 1], ['栽培', 1], ['토마토', 3], ['σοφοσ', 1]];
+  const doc = () => { let s = pick(['', '<!DOCTYPE html>', '<?xml version="1.0"?>', '<html><body>']); for (let n = int(0, 160); n > 0; n--) { const r = rnd(); s += r < 0.62 ? `${pick(WORDS)}${pick([' ', ' ', '\n', '\t', ''])}` : r < 0.8 ? `<${pick(TAGS)}>` : r < 0.96 ? `</${pick(TAGS).split(' ')[0]}>` : pick(['<!-- a <p> comment -->', '<!-- never closed', '<!', '</', '<p', '<a href="open']); } return s; };
+  const both = (b, limit, what) => { const list = terms.map(([w, n]) => [enc.encode(w), n]); const r = pagePassages(b, list, limit); assert.ok(r, `${what}: Rust answers`); const j = passagesJs(b, list, limit); assert.ok(bytes(r.bytes).equals(bytes(j.bytes)) && r.score === j.score, `${what}: ${JSON.stringify([new TextDecoder().decode(r.bytes), new TextDecoder().decode(j.bytes)])}`); return r; };
+  let found = 0; for (let i = 0; i < 1500; i++) { const b = enc.encode(doc()); if (i % 3 === 0) for (let k = int(1, 4); k > 0 && b.length; k--) b[int(0, b.length - 1)] = int(0, 255); if (b.length) found += both(b, pick([60, 120, 300, 700, 5000]), `page ${i}`).bytes.length > 0; }
+  assert.ok(found > 300, `only ${found} pages had something in them`);
+  const long = `<p>${'Nothing to see here at all. '.repeat(40)}The tomato on the balcony needs water. ${'More words follow. '.repeat(60)}</p>`; both(enc.encode(long), 300, 'a long paragraph');
+  assert.match(passages(long, ['tomato', 'balcon'], 300).text, /^… (?:Nothing to see here at all\. )*The tomato on the balcony needs water\..*…$/s); same(() => enc.encode(passages(long, ['tomato'], 200).text), 'without Rust');
+  // Nested and never closed: neither may take the rest of the page, or minutes.
+  const t0 = performance.now(); both(enc.encode('<nav>'.repeat(20000) + '<p>The tomato on the balcony needs water every day, twice in July.</p>'), 300, 'open for good'); assert.ok(performance.now() - t0 < 4000);
 });
 
 test('without WebAssembly everything still works: the JavaScript does it', () => {

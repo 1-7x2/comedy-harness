@@ -530,7 +530,7 @@
 545	(facultatif, séparés par des virgules)
 546	Vos Fournisseurs
 547	Clés de Recherche Web
-548	La recherche web fonctionne sans clé (DuckDuckGo, puis Wikipédia). Une clé donne de meilleurs résultats et aide là où DuckDuckGo est bloqué. Offres gratuites sur tavily.com et brave.com/search/api.
+548	La recherche web fonctionne sans clé. Avec une clé, ce service est interrogé en premier, et la recherche sur ce PC complète ce qui manque. Offres gratuites sur tavily.com et brave.com/search/api.
 549	URL d’Ollama
 550	Longueur du Contexte
 551	Quelle part d’une discussion les modèles locaux peuvent retenir et utiliser pour répondre.
@@ -592,7 +592,7 @@
 613	Instructions Personnalisées
 614	Ajoutées à chaque discussion.
 615	, les règles du projet et vos personnalisations sont chargées automatiquement.
-616	Laisser l’IA chercher et naviguer sur le web quand c’est utile (DuckDuckGo, Wikipédia, Navigateur Interactif).
+616	Laisser l’IA chercher et naviguer sur le web quand c’est utile
 617	Nommer automatiquement les discussions avec le modèle
 618	Afficher une estimation de confiance sous les réponses des modèles locaux
 619	Touche comique (slogans et blagues de chargement). Désactivez-la si vous avez une journée sérieuse.
@@ -6147,3 +6147,19 @@
 6276	Pages du guide
 6277	Le guide de la barre latérale est sur Internet. Le Guide de Configuration des Paramètres fonctionne hors ligne.
 6278	Dés, calculs, échecs et Block Cascade
+6279	Au moins {0} et au plus {1} résultats web dans chaque réponse
+6280	1 résultat web dans chaque réponse
+6281	{0} résultats web dans chaque réponse
+6282	Minimum
+6283	Maximum
+6284	Nombres Personnalisés
+6285	N’importe quel nombre de 1 à {0}, sans le curseur.
+6286	Fonctionne sur ce PC, sans clé et sans rien à installer : elle interroge plusieurs moteurs de recherche à la fois (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl et d’autres), écarte ce qui ne correspond pas et lit elle-même les meilleures pages. Vos mots de recherche sont envoyés à ces moteurs. Plus il y a de résultats, plus c’est long et plus la fenêtre de contexte du modèle se remplit.
+6287	Le minimum est 1. Pour ne plus chercher, désactivez Recherche Web.
+6288	Le maximum est {0}
+6289	Résultats Web par Réponse…
+6290	Ouvrir Paramètres, ou en chercher un : /settings recherche web
+6291	ce que vous cherchez
+6292	un nom, et sa nouvelle valeur
+6293	Lire une page web, ou chercher sur le web : /browser <adresse ou mots>
+6294	Voir ou changer un paramètre : /settings [<nom> [<valeur>]]

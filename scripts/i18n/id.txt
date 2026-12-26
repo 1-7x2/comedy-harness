@@ -528,7 +528,7 @@
 545	(opsional, pisahkan dengan koma)
 546	Penyedia Kamu
 547	Kunci Pencarian Web
-548	Pencarian web bekerja tanpa kunci (DuckDuckGo, lalu Wikipedia). Kunci memberi hasil lebih baik, dan membantu di tempat DuckDuckGo diblokir. Paket gratis di tavily.com dan brave.com/search/api.
+548	Pencarian web bekerja tanpa kunci. Jika ada kunci, layanan itu ditanya lebih dulu, dan pencarian di PC ini melengkapi yang kurang. Paket gratis di tavily.com dan brave.com/search/api.
 549	URL Ollama
 550	Panjang Konteks
 551	Seberapa banyak isi obrolan yang bisa diingat dan dipakai model lokal saat menjawab.
@@ -590,7 +590,7 @@
 613	Instruksi Kustom
 614	Ditambahkan ke setiap obrolan.
 615	, aturan proyek, dan kustomisasimu dimuat otomatis.
-616	Biarkan AI mencari & menjelajah web jika membantu (DuckDuckGo, Wikipedia, Browser Interaktif).
+616	Biarkan AI mencari & menjelajah web jika membantu
 617	Beri nama obrolan otomatis dengan model
 618	Tampilkan perkiraan keyakinan di bawah jawaban model lokal
 619	Rasa komedi (slogan dan lelucon saat memuat). Matikan kalau harimu sedang serius.
@@ -6144,3 +6144,19 @@
 6276	Halaman panduan
 6277	Panduan di bilah samping ada di internet. Panduan Penyiapan di Pengaturan bisa dipakai offline.
 6278	Dadu, hitungan, catur, dan Block Cascade
+6279	Paling sedikit {0} dan paling banyak {1} hasil web di setiap jawaban
+6280	1 hasil web di setiap jawaban
+6281	{0} hasil web di setiap jawaban
+6282	Minimum
+6283	Maksimum
+6284	Angka Sendiri
+6285	Angka berapa pun dari 1 sampai {0}, tanpa penggeser.
+6286	Berjalan di PC ini, tanpa kunci dan tanpa memasang apa pun: ia bertanya ke beberapa mesin pencari sekaligus (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl dan lainnya), membuang yang tidak cocok, dan membaca sendiri halaman terbaiknya. Kata pencarianmu dikirim ke mesin-mesin itu. Makin banyak hasil, makin lama dan makin banyak jendela konteks model yang terpakai.
+6287	Paling sedikit 1. Supaya tidak mencari lagi, matikan Pencarian Web.
+6288	Paling banyak {0}
+6289	Hasil Web per Jawaban…
+6290	Buka Pengaturan, atau cari salah satunya: /settings pencarian web
+6291	yang kamu cari
+6292	sebuah nama, dan nilai barunya
+6293	Baca halaman web, atau cari di web: /browser <alamat atau kata>
+6294	Lihat atau ubah pengaturan: /settings [<nama> [<nilai>]]

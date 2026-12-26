@@ -117,7 +117,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/folder` | Change the working folder | a folder | ✓ | ✓ |  |
 | `/add-dir` | Let this chat work in another folder too: /add-dir [path] | a folder | ✓ | ✓ |  |
 | `/attach` | Attach a file to your next message: /attach &lt;file&gt; (/attach clear takes them away) | a file |  | ✓ |  |
-| `/browser` | Open the Browser tab, or go to an address | an address, or words to search for | ✓ |  |  |
+| `/browser` | Open the Browser tab, or go to an address | an address, or words to search for | ✓ | ✓ |  |
 | `/fetch` | Read a web page: /fetch &lt;address&gt; | an address (required) |  | ✓ |  |
 | `/click` | Open a link of the page you read last: /click &lt;number or text&gt; | a number or text (required) |  | ✓ |  |
 | `/terminal` | Open a terminal in the working folder (Terms tab) |  | ✓ |  |  |
@@ -165,6 +165,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/reload-skills`, `/reload` | Reload skills and customizations |  | ✓ | ✓ | ✓ |
 | `/focus` | Focus Mode on or off (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Open the terminal CLI in a new window (same chats) |  | ✓ |  |  |
+| `/settings` | Open Settings, or look for one: /settings web search | what you look for · Terminal: a name, and its new value | ✓ | ✓ |  |
 | `/offline` | What won’t work without internet |  | ✓ | ✓ |  |
 | `/update` | Update plugins and restart MCP servers |  | ✓ | ✓ |  |
 | `/login` | Sign in to a provider with your own OAuth app: /login &lt;provider&gt; | a provider |  | ✓ |  |
@@ -182,7 +183,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/calc`, `/calculate`, `/math` | Exact calculator: /calc 15% of 240 | a sum, like 15% of 240 (required) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Flip a coin: /flip, /flip 5 | how many | ✓ | ✓ | ✓ |
-| `/chess` | Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer | black, a level, a clock | ✓ |  |  |
+| `/chess` | Play chess against this chat’s model: /chess, /chess black 5, /chess 3+2, /chess no timer | black, a level, a clock | ✓ | ✓ |  |
 | `/block-cascade` | Play Block Cascade (falling blocks), also while a reply is being written |  | ✓ | ✓ |  |
 | `/joke` | Tell a joke (no tokens spent, except in Extra Response Mode) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Joking: the joke and pun helper reads this message (/j or /hj anywhere in it) | your joke (required) | ✓ | ✓ | ✓ |

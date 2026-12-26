@@ -6,6 +6,8 @@ extern crate alloc;
 #[forbid(unsafe_code)]
 pub mod chess;
 #[forbid(unsafe_code)]
+pub mod pages;
+#[forbid(unsafe_code)]
 pub mod pixels;
 #[cfg(target_arch = "wasm32")]
 mod wasm;

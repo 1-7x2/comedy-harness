@@ -34,6 +34,7 @@
 - 来自 shell 的更多命令：`comedy trust [list|status|session|restrict|revoke] [path]`（哪些文件夹可以加载自己的设置）、`comedy ci-init`（一个用于在议题和拉取请求上使用 `/comedy` 的 GitHub 工作流）、`comedy sessions --archived`。
 - 你自己的助手代理和 `isolation: "worktree"` 在 CLI 的 `delegate_task` 中也能用。`--title "<name>"` 给新聊天命名。
 - Anthropic 和 Responses API 现在可以在 CLI 中使用了（以前，一条回复中的工具结果会作为单独的消息送回去，而 Anthropic 会拒绝这样做）。
+- **应用窗口能做的，这里也能做**：`comedy settings` 列出设置窗口里的各项并可更改（`comedy settings style concise`，或在聊天中用 `/settings`）。`comedy export-all` 和 `comedy import-all <file>`（加上 `--vault` 还会包含 Obsidian 库中的笔记） 把所有内容带到另一台 PC，`comedy storage [clean]` 和 `comedy crash-log` 与对应按钮的作用相同。`comedy projects add <folder>`、`comedy projects set <name> command "npm test"`、`comedy prompts add <name> "<prompt>"`、`comedy env add <name> <folder>`、`comedy schedule add "daily at 9:00" "<prompt>"`、`comedy schedule change <name> when "mon at 7:30"`、`comedy skills off <name>` 和 `comedy mcp add <name> <address>` 可更改侧边栏和**自定义**中的内容。`/browser` 读取网页或搜索网络，`/chess` 与你的模型对弈：在终端开始的对局可以在应用中继续，反之亦然。
 - **等待时玩 Block Cascade**：在写回复时按 Ctrl+T，或输入 `/block-cascade`。回复就绪或 AI 提问时游戏会停下，回复的内容不会丢失。窗口需要 42 列、23 行。
 - `comedy upgrade` 更新 Comedy Harness 本身（只有当 GitHub 上的 `main` 更新、并且全部通过检查时；源码文件夹必须在 `main` 上，并且没有未提交的内容）。`comedy acp` 把它作为 ACP 代理运行，供 IDE 使用；`comedy setup-ide [--dry-run|--uninstall|--doctor]` 连接这台电脑上的 IDE。`/offline` 会列出没有互联网就无法使用的内容；没有互联网时，横幅会显示“offline”。
 - **推理轨迹**：`/trace` 显示 AI 在上一轮想了什么、做了什么、看到了什么；`/trace save [file]` 和 `comedy run "…" --trace run.jsonl` 将其写成 JSON Lines。

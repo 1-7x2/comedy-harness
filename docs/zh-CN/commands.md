@@ -117,7 +117,7 @@
 | `/folder` | 更改工作文件夹 | 一个文件夹 | ✓ | ✓ |  |
 | `/add-dir` | 让此聊天同时在另一个文件夹中工作：/add-dir [路径] | 一个文件夹 | ✓ | ✓ |  |
 | `/attach` | 把文件附加到下一条消息：/attach &lt;file&gt;（/attach clear 会全部移除） | 一个文件 |  | ✓ |  |
-| `/browser` | 打开“浏览器”标签页，或前往某个网址 | 网址，或要搜索的词 | ✓ |  |  |
+| `/browser` | 打开“浏览器”标签页，或前往某个网址 | 网址，或要搜索的词 | ✓ | ✓ |  |
 | `/fetch` | 读取网页：/fetch &lt;address&gt; | 一个网址（必填） |  | ✓ |  |
 | `/click` | 打开刚读过的页面上的链接：/click &lt;number or text&gt; | 编号或文字（必填） |  | ✓ |  |
 | `/terminal` | 在工作文件夹中打开终端（“终端”标签页） |  | ✓ |  |  |
@@ -165,6 +165,7 @@
 | `/reload-skills`, `/reload` | 重新加载技能和自定义 |  | ✓ | ✓ | ✓ |
 | `/focus` | 专注模式开关（Alt+Shift+F） |  | ✓ |  |  |
 | `/cli` | 在新窗口中打开终端 CLI（相同的聊天） |  | ✓ |  |  |
+| `/settings` | 打开设置，或查找某一项：/settings 网页搜索 | 你要找的内容 · 终端: 名称和它的新值 | ✓ | ✓ |  |
 | `/offline` | 没有网络时哪些功能不可用 |  | ✓ | ✓ |  |
 | `/update` | 更新插件并重启 MCP 服务器 |  | ✓ | ✓ |  |
 | `/login` | 用你自己的 OAuth 应用登录提供商：/login &lt;provider&gt; | 一个提供商 |  | ✓ |  |
@@ -182,7 +183,7 @@
 | `/calc`, `/calculate`, `/math` | 精确计算器：/calc 15% of 240 | 算式，例如 15% of 240（必填） | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | 掷骰子：/roll d20、/roll 2d6+3（不写类型 = 询问用哪种骰子） | d20、2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | 抛硬币：/flip、/flip 5 | 多少次 | ✓ | ✓ | ✓ |
-| `/chess` | 与此聊天的模型下国际象棋：/chess、/chess black 5、/chess 3+2、/chess no timer | black、难度、计时 | ✓ |  |  |
+| `/chess` | 与此聊天的模型下国际象棋：/chess、/chess black 5、/chess 3+2、/chess no timer | black、难度、计时 | ✓ | ✓ |  |
 | `/block-cascade` | 玩 Block Cascade（下落方块游戏），正在写回复时也可以 |  | ✓ | ✓ |  |
 | `/joke` | 讲个笑话（不消耗 token，额外回复模式除外） |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | 说笑话：笑话和双关语助手会读取这条消息（消息中任意位置写 /j 或 /hj） | 你的笑话（必填） | ✓ | ✓ | ✓ |

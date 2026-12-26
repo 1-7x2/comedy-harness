@@ -11,6 +11,7 @@ const BEHIND = {
   's-storage': 'disk clean up delete old retention traces telemetry screenshots space', 's-webhooks': 'http post github stripe listener port',
   's-trust': 'project folder hooks allow', 's-ms-local': 'lm studio llama.cpp vllm strata server port', 's-ms-signin': 'oauth login account client id',
   's-ms-prices': 'cost budget spend cap limit usd money models.dev', 's-ms-check': 'test provider key streaming', 's-phone': 'qr pair mobile android iphone ntfy',
+  's-web-min': 'web results per answer minimum maximum how many number count slider searxng internet google',
 };
 const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 // The words of an element in the app's language, without the ones in "skip".

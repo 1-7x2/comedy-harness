@@ -117,7 +117,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/folder` | 작업 폴더 바꾸기 | 폴더 | ✓ | ✓ |  |
 | `/add-dir` | 이 채팅에서 다른 폴더도 함께 작업: /add-dir [경로] | 폴더 | ✓ | ✓ |  |
 | `/attach` | 다음 메시지에 파일 첨부: /attach &lt;file&gt; (/attach clear로 모두 뺍니다) | 파일 |  | ✓ |  |
-| `/browser` | 브라우저 탭 열기 또는 주소로 이동 | 주소, 또는 검색할 말 | ✓ |  |  |
+| `/browser` | 브라우저 탭 열기 또는 주소로 이동 | 주소, 또는 검색할 말 | ✓ | ✓ |  |
 | `/fetch` | 웹 페이지 읽기: /fetch &lt;address&gt; | 주소 (필수) |  | ✓ |  |
 | `/click` | 마지막으로 읽은 페이지의 링크 열기: /click &lt;number or text&gt; | 번호 또는 글자 (필수) |  | ✓ |  |
 | `/terminal` | 작업 폴더에서 터미널 열기(터미널 탭) |  | ✓ |  |  |
@@ -165,6 +165,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/reload-skills`, `/reload` | 스킬 및 사용자 지정 다시 불러오기 |  | ✓ | ✓ | ✓ |
 | `/focus` | 집중 모드 켜기/끄기(Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | 새 창에서 터미널 CLI 열기(같은 채팅) |  | ✓ |  |  |
+| `/settings` | 설정을 열거나 찾기: /settings 웹 검색 | 찾는 것 · 터미널: 이름과 새 값 | ✓ | ✓ |  |
 | `/offline` | 인터넷이 없으면 안 되는 것 |  | ✓ | ✓ |  |
 | `/update` | 플러그인을 업데이트하고 MCP 서버를 다시 시작합니다 |  | ✓ | ✓ |  |
 | `/login` | 내 OAuth 앱으로 제공업체에 로그인: /login &lt;provider&gt; | 제공업체 |  | ✓ |  |
@@ -182,7 +183,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/calc`, `/calculate`, `/math` | 정확한 계산기: /calc 15% of 240 | 계산식, 예: 15% of 240 (필수) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | 주사위 굴리기: /roll d20, /roll 2d6+3(종류가 없으면 어떤 주사위인지 물어봄) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | 동전 던지기: /flip, /flip 5 | 몇 개 | ✓ | ✓ | ✓ |
-| `/chess` | 이 채팅의 모델과 체스 두기: /chess, /chess black 5, /chess 3+2, /chess no timer | black, 난이도, 시계 | ✓ |  |  |
+| `/chess` | 이 채팅의 모델과 체스 두기: /chess, /chess black 5, /chess 3+2, /chess no timer | black, 난이도, 시계 | ✓ | ✓ |  |
 | `/block-cascade` | Block Cascade(떨어지는 블록 게임) 하기, 답변이 작성되는 동안에도 가능 |  | ✓ | ✓ |  |
 | `/joke` | 농담하기(추가 응답 모드가 아니면 토큰 안 씀) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | 농담: 농담·말장난 도우미가 이 메시지를 읽습니다(메시지 어디든 /j 또는 /hj) | 농담 (필수) | ✓ | ✓ | ✓ |

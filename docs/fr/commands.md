@@ -117,7 +117,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/folder` | Changer le dossier de travail | un dossier | ✓ | ✓ |  |
 | `/add-dir` | Laisser cette discussion travailler aussi dans un autre dossier : /add-dir [chemin] | un dossier | ✓ | ✓ |  |
 | `/attach` | Joindre un fichier à votre prochain message : /attach &lt;file&gt; (/attach clear les enlève) | un fichier |  | ✓ |  |
-| `/browser` | Ouvrir l’onglet Navigateur ou aller à une adresse | une adresse, ou des mots à chercher | ✓ |  |  |
+| `/browser` | Ouvrir l’onglet Navigateur ou aller à une adresse | une adresse, ou des mots à chercher | ✓ | ✓ |  |
 | `/fetch` | Lire une page web : /fetch &lt;address&gt; | une adresse (obligatoire) |  | ✓ |  |
 | `/click` | Ouvrir un lien de la dernière page lue : /click &lt;number or text&gt; | un numéro ou du texte (obligatoire) |  | ✓ |  |
 | `/terminal` | Ouvrir un terminal dans le dossier de travail (onglet Terminaux) |  | ✓ |  |  |
@@ -165,6 +165,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/reload-skills`, `/reload` | Recharger les compétences et personnalisations |  | ✓ | ✓ | ✓ |
 | `/focus` | Activer ou désactiver le Mode Concentration (Alt+Maj+F) |  | ✓ |  |  |
 | `/cli` | Ouvrir la CLI du terminal dans une nouvelle fenêtre (mêmes discussions) |  | ✓ |  |  |
+| `/settings` | Ouvrir Paramètres, ou en chercher un : /settings recherche web | ce que vous cherchez · Terminal: un nom, et sa nouvelle valeur | ✓ | ✓ |  |
 | `/offline` | Ce qui ne marche pas sans internet |  | ✓ | ✓ |  |
 | `/update` | Mettre à jour les plugins et redémarrer les serveurs MCP |  | ✓ | ✓ |  |
 | `/login` | Se connecter à un fournisseur avec votre propre application OAuth : /login &lt;provider&gt; | un fournisseur |  | ✓ |  |
@@ -182,7 +183,7 @@ Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée
 | `/calc`, `/calculate`, `/math` | Calculatrice exacte : /calc 15% de 240 | un calcul, comme 15% of 240 (obligatoire) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Lancer des dés : /roll d20, /roll 2d6+3 (sans type = demande quel dé) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lancer une pièce : /flip, /flip 5 | combien | ✓ | ✓ | ✓ |
-| `/chess` | Jouer aux échecs contre le modèle de cette discussion : /chess, /chess black 5, /chess 3+2, /chess no timer | black, un niveau, une pendule | ✓ |  |  |
+| `/chess` | Jouer aux échecs contre le modèle de cette discussion : /chess, /chess black 5, /chess 3+2, /chess no timer | black, un niveau, une pendule | ✓ | ✓ |  |
 | `/block-cascade` | Jouer à Block Cascade (blocs qui tombent), même pendant qu’une réponse s’écrit |  | ✓ | ✓ |  |
 | `/joke` | Raconter une blague (sans dépenser de tokens, sauf en Mode Réponse en Plus) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Blague : l’assistant blagues et jeux de mots lit ce message (/j ou /hj n’importe où dedans) | votre blague (obligatoire) | ✓ | ✓ | ✓ |

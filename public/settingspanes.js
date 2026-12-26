@@ -8,6 +8,7 @@ import { moreList } from '/morelist.js';
 import { readSettings, findSettings } from '/settingsfind.js';
 import { cursorLater } from '/bykeys.js';
 import { openGhSetupModal } from '/gitpane.js';
+import { webSearchHtml } from '/websearchset.js';
 
 // Settings → Obsidian: where notes go, and a short tutorial with example requests (a click puts one in the message box).
 export const NOTE_EXAMPLES = [
@@ -83,11 +84,12 @@ export function createSettingsPanes({
       <div style="display:flex;gap:8px;align-items:center"><button class="btn primary small" id="s-prov-save">${hint ? `Update ${esc(p.name)}` : `Add ${esc(p.name)}`}</button><span class="muted" id="s-prov-status" style="font-size:12.5px"></span></div>
       <div class="field" style="margin-top:18px"><label>Your Providers</label>${rows || '<p class="muted" style="margin:4px 0">None yet. Pick one above and paste its key.</p>'}</div>
       <div class="aux-actions ms-actions"><button type="button" class="btn small" id="s-ms-local">${ic('cpu')} ${esc(T('Model Servers on This PC…'))}</button><button type="button" class="btn small" id="s-ms-signin">${ic('lock')} ${esc(T('Sign In to a Provider…'))}</button><button type="button" class="btn small" id="s-ms-prices">${ic('weight')} ${esc(T('Prices & Spending…'))}</button><button type="button" class="btn small" id="s-ms-check">${ic('check')} ${esc(T('Check Providers…'))}</button></div>
+      ${webSearchHtml(st, { esc, ic })}
       <div class="field" style="margin-top:18px"><label>Web Search Keys <span class="muted">(optional)</span></label>
         <div class="field-row"><input type="password" id="s-tavily" placeholder="${st.searchKeyHints?.tavily ? `Tavily: saved (${esc(st.searchKeyHints.tavily)})` : 'Tavily API Key'}" autocomplete="off"><input type="password" id="s-brave" placeholder="${st.searchKeyHints?.brave ? `Brave Search: saved (${esc(st.searchKeyHints.brave)})` : 'Brave Search API Key'}" autocomplete="off">
           <input type="password" id="s-exa" placeholder="${st.searchKeyHints?.exa ? esc(T('Exa: saved ({0})', st.searchKeyHints.exa)) : esc(T('Exa API Key'))}" autocomplete="off"><input type="password" id="s-kagi" placeholder="${st.searchKeyHints?.kagi ? esc(T('Kagi: saved ({0})', st.searchKeyHints.kagi)) : esc(T('Kagi API Key (Bot token)'))}" autocomplete="off">
           <input type="password" id="s-pplx" placeholder="${st.searchKeyHints?.perplexity ? esc(T('Perplexity: saved ({0})', st.searchKeyHints.perplexity)) : esc(T('Perplexity API Key'))}" autocomplete="off"><input type="url" id="s-searxng" class="mono notranslate" value="${esc(st.searxngUrl || '')}" placeholder="http://localhost:8080" title="${esc(T('SearXNG URL'))}" spellcheck="false"></div>
-        <div class="help">Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.<span> ${esc(T('SearXNG: your own instance (JSON format enabled), used first when set.'))}</span>${['tavily', 'brave', 'exa', 'kagi', 'perplexity'].some((k) => st.searchKeyHints?.[k]) ? ' <a href="#" id="s-search-clear">Remove Search Keys</a>' : ''}</div></div>
+        <div class="help">Web search works without a key. With one, that service is asked first, and the search on this PC fills up what is missing. Free tiers at tavily.com and brave.com/search/api.<span> ${esc(T('SearXNG: your own instance (JSON format enabled), used first when set.'))}</span>${['tavily', 'brave', 'exa', 'kagi', 'perplexity'].some((k) => st.searchKeyHints?.[k]) ? ' <a href="#" id="s-search-clear">Remove Search Keys</a>' : ''}</div></div>
       <div class="field" style="margin-top:18px"><label>GitHub</label>
         <label class="check gh-check"><input type="checkbox" id="s-gh-cli" ${st.githubUseCli !== false ? 'checked' : ''}> <span>${esc(T('Use GitHub CLI (gh) by default'))} <span class="muted">${esc(T('(optional)'))}</span></span></label>
         <div class="help">${esc(T('Recommended: it signs in once for pull requests, issues, Actions, and git push and pull. Turn it off to use a personal access token or Git’s own credentials instead.'))}</div>

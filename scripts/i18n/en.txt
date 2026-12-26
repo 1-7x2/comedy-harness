@@ -538,7 +538,7 @@
 545	(optional, comma-separated)
 546	Your Providers
 547	Web Search Keys
-548	Web search works without a key (DuckDuckGo, then Wikipedia). A key gives better results, and helps where DuckDuckGo is blocked. Free tiers at tavily.com and brave.com/search/api.
+548	Web search works without a key. With one, that service is asked first, and the search on this PC fills up what is missing. Free tiers at tavily.com and brave.com/search/api.
 549	Ollama URL
 550	Context Length
 551	How much of a chat local models can remember and use when they answer.
@@ -601,7 +601,7 @@
 613	Custom Instructions
 614	Added to every chat.
 615	, the project’s rules and your customizations are loaded automatically.
-616	Let the AI search & browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).
+616	Let the AI search & browse the web when it helps
 617	Auto-name chats with the model
 618	Show a confidence estimate under answers from local models
 619	Comedy flavor (taglines and loading jokes). Turn off if you’re having a serious day.
@@ -6160,3 +6160,19 @@
 6276	Guide pages
 6277	The guide in the sidebar is on the web. The Setup Guide in Settings works offline.
 6278	Dice, math, chess and Block Cascade
+6279	At least {0} and at most {1} web results in each answer
+6280	1 web result in each answer
+6281	{0} web results in each answer
+6282	Minimum
+6283	Maximum
+6284	Custom Numbers
+6285	Any number from 1 to {0}, without the slider.
+6286	Runs on this PC, without a key and with nothing to install: it asks several search engines at once (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl and others), leaves out what doesn’t fit, and reads the best pages itself. Your search words go to these engines. More results take longer and use more of the model’s context window.
+6287	1 is the least. To stop searching, turn Web Search off.
+6288	{0} is the most
+6289	Web Results per Answer…
+6290	Open Settings, or look for one: /settings web search
+6291	what you look for
+6292	a name, and its new value
+6293	Read a web page, or search the web: /browser <address or words>
+6294	See or change a setting: /settings [<name> [<value>]]

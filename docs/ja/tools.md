@@ -17,7 +17,7 @@
 
 Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、バックグラウンドタスク、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
 
-**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [ウェブ検索：さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
+**このページの内容：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [この PC でのウェブ検索と、さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -238,9 +238,16 @@ AI がコードを理解し、整えるために使うもので、すべての�
 
 <a id="web-search-more-providers"></a>
 
-## ウェブ検索：さらに多くのプロバイダー
+## この PC でのウェブ検索と、さらに多くのプロバイダー
 
-`web_search` は、まずあなた自身の情報源を試し、次に無料のものを試します：**SearXNG**（`settings.json` の `searxngUrl`：JSON 出力をオンにした自分のインスタンスのアドレス）、次に Tavily、Brave、**Exa**、**Kagi**（Bot トークン）、**Perplexity**、そして DuckDuckGo、その後に Wikipedia とファンの wiki です。有料のもののキーは `searchKeys`（`tavily` や `brave` と同じく、`exa`、`kagi`、`perplexity`）に入れ、ほかのキーと同じく封印され、エクスポートされることはありません。最初に応答した情報源が使われます。コードは `lib/searchproviders.js` にあります。
+`web_search` にはキーもアカウントもインストールも要りません。SearXNG のように他の検索エンジンに聞く検索エンジンですが、Comedy Harness の一部で、Windows、macOS、Linux のどれでも同じです（SearXNG には Python が、Windows ではさらに WSL が必要です）。1 つの質問が DuckDuckGo、Bing、Yahoo Japan、Seznam、Mwmbl、Right Dao に同時に送られ、Wikipedia にも、合う場合は Naver や Bing News にも送られます。プログラムはあなたの PC で動きます。検索する言葉は、ブラウザーと同じようにこれらのエンジンに送られます。
+
+- **合うものだけ。** 信用していないプログラムに、まったく別の話題のリストを、成人向けサイトさえ送ってくるエンジンがあります。そのため、リスト全体が質問に合っていなければ 1 行も使いません。そのようなリストを送る、拒否する、またはロボットチェックを求めるエンジンは、しばらくそっとしておきます。ロボットチェックを回避することは決してありません。
+- **ページを読みます。** 良いページはすぐに開かれ、モデルは 1 行の説明ではなく、質問に答える段落を受け取ります。この部分は Rust で書かれています（`rust/pages.rs`）。開くのは公開ページだけで、**許可したサイトのみ**ならそのサイトだけです。
+- **結果の数。** **設定 → モデルとキー → ウェブ検索**に、1 から 50 までのつまみが 2 つあるスライダーがあります。どの検索も少なくとも最小の数を持ってきて、1 つの回答の検索すべてを合わせても最大の数までです。**数を自分で決める**なら 500 までの好きな数にできます。0 にはできません。検索をやめるにはウェブ検索をオフにしてください。すべてのモデルに、アプリでも、ターミナル（`comedy settings web-min 5`、`comedy settings web-max 20`）でも、IDE でも適用されます。合うものがウェブに少ないときは、結果も少なくなります。
+- **自分のプロバイダー。** 次のどれかに先に聞き、足りない分をこの PC の検索が補います：**SearXNG**（`settings.json` の `searxngUrl`：JSON 出力をオンにした自分のインスタンスのアドレス）、次に Tavily、Brave、**Exa**、**Kagi**（Bot トークン）、**Perplexity**。キーは `searchKeys`（`tavily` や `brave` と同じく `exa`、`kagi`、`perplexity`）に入り、他のキーと同じように封印され、エクスポートされることはありません。
+
+コードは `lib/localsearch.js`、`lib/searchsources.js`、`lib/passages.js`、`lib/searchproviders.js` にあります。
 
 <a id="replies-with-interface-and-web-pictures"></a>
 

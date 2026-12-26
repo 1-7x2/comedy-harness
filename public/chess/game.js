@@ -6,6 +6,7 @@
 import { START_FEN, replay, status, legalMoves, toSan, parseMove, boardText, toPgn, toFen, other, canEverMate, colorOf, sqName, inCheck, PIECE_NAMES, parseFen, makeMove, positionKey } from './rules.js';
 import { positionFacts, material } from './engine.js';
 import { openingAt } from './openings.js';
+import { CHESS_TEXT_RULE, CHESS_WORDS } from './words.js';
 
 // Like chess.com's list. [id, minutes, increment seconds]; '0' is no timer.
 export const TIME_CONTROLS = {
@@ -18,6 +19,21 @@ export const DEFAULT_TIME = '10|0';
 export const timeOf = (id) => Object.values(TIME_CONTROLS).flat().find((x) => x[0] === id) || null;
 // "10 min", "15 | 10", "No Timer" (the words are translated by the page)
 export const timeLabel = (id) => { const t = timeOf(id); if (!t || !t[1]) return 'No Timer'; return t[2] ? `${t[1]} | ${t[2]}` : `${t[1]}min`; };
+// The time and colour asked for ("/chess black 5", "3+2", "no timer"; start_chess { color, minutes }), when said.
+// loose: a bare number is the minutes (the slash command); in a sentence only "5 min" is.
+export function chessPick(words = '', args = {}, loose = false) {
+  const t = String(words || '').toLowerCase();
+  const pick = {};
+  const color = String(args.color || (/\bblack\b/.test(t) ? 'black' : /\bwhite\b/.test(t) ? 'white' : /\brandom\b/.test(t) ? 'random' : '')).toLowerCase();
+  if (['white', 'w'].includes(color)) pick.color = 'w'; else if (['black', 'b'].includes(color)) pick.color = 'b'; else if (color === 'random') pick.color = 'random';
+  const inc = t.match(/\b(\d{1,2})\s*[+|]\s*(\d{1,2})\b/);
+  const given = args.minutes != null && args.minutes !== '' && Number.isFinite(Number(args.minutes));
+  const min = given ? Number(args.minutes) : Number((t.match(loose ? /(?:^|\s)(\d{1,3})(?:\s*(?:m|mins?|minutes?))?(?=\s|$)/ : /\b(\d{1,3})\s*-?\s*(?:m|mins?|minutes?)\b/) || [])[1] ?? NaN);
+  if (/\b(no|without)\s+(timer|clock|time limit)\b|\b(untimed|unlimited)\b/.test(t) || min === 0) pick.time = '0';
+  else if (inc && timeOf(`${Number(inc[1])}|${Number(inc[2])}`)) pick.time = `${Number(inc[1])}|${Number(inc[2])}`;
+  else if (min > 0) pick.time = Object.values(TIME_CONTROLS).flat().filter((x) => x[1] && !x[2]).sort((a, b) => Math.abs(a[1] - min) - Math.abs(b[1] - min))[0][0];
+  return pick;
+}
 const MAX_TRIES = 3;
 
 const rid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -356,11 +372,10 @@ export const bookPlies = (sans = [], fen0 = '') => openingAt(sans, fen0).plies;
 
 // The chat model's rules about chess in the chat itself (app.js systemPrompt).
 export const CHESS_OFFER_RULE = 'The user is talking about chess. Answer them as usual, then end with one short line in their language offering to start a real chess board here so they can play against you (for example: "I can start a chess board here if you want to play, just let me know!"). Offer it only this once, and do not start a game unless they ask.';
-export const CHESS_TEXT_RULE = 'Never play chess in plain text (no game of moves or boards written out). If the user wants to play, tell them to type /chess for a real board, where you play them and the rules are kept.';
+export { CHESS_TEXT_RULE };
 
 // ---------------------------------------------------------------- words in the user's messages
 // Talk about chess, for the one-time offer to start a game ("I can start a board here if you want to play!").
-const CHESS_WORDS = /\b(chess|chessboard|checkmate|stalemate|en passant|castling|gambit|sicilian|ruy lopez|caro[- ]kann|french defen[cs]e|king'?s indian|queen'?s gambit|grandmaster|magnus carlsen|hikaru|stockfish|lichess|chess\.com|catur|skakmat|ajedrez|xadrez|échecs|echecs|schach|scacchi)\b|шахмат|チェス|체스|国际象棋|國際象棋|象棋/i;
 export const chessTalk = (text, english = '') => CHESS_WORDS.test(String(text || '')) || CHESS_WORDS.test(String(english || ''));
 // A clear ask to play (for models without tools, and small models that tend to play in the text instead).
 const PLAY_ASK = /\b(play|start|begin|set up|setup|open|show|bring|let'?s|wanna|want to|could we|can we|game of|ayo|main|mau main)\b[^.?!\n]{0,30}\b(chess|catur|chessboard)\b|\b(chess|catur)\b[^.?!\n]{0,8}\b(game|match|board|yuk|ayo|dong)\b/i;

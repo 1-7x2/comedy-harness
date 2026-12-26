@@ -75,6 +75,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 ### 기능
 
 - **내장 도구**: [REA](docs/ko/tools.md#rea-reverse-engineer-anything-built-in)(Reverse Engineer Anything), [CodeGraph](docs/ko/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP 서버](docs/ko/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), AI와 함께 쓰는 [브라우저 탭](docs/ko/tools.md#the-browser-tab-shared-with-the-ai), 어떤 모델이든 다시 읽을 수 있는 [백그라운드 작업](docs/ko/tools.md#background-tasks-what-runs-and-ran-in-a-chat), [컴퓨터 사용](docs/ko/tools.md#computer-use-the-ai-works-on-your-windows-desktop), 그리고 이미지, 소리, 동영상, 3D를 위한 [미디어 스튜디오](docs/ko/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
+- **이 PC에서 하는 웹 검색**: [여러 검색 엔진에 동시에](docs/ko/tools.md#web-search-more-providers) 묻습니다. 키도 설치도 필요 없고, 답변 하나에 결과를 몇 개 가져올지 고를 수 있습니다
 - 모든 모델에서 작동하는 **숨은 플러그인**: [내장 비전](docs/ko/plugins.md#hidden-plugin-built-in-vision), [색 선택기](docs/ko/plugins.md#hidden-plugin-the-colour-picker), [동영상 프레임](docs/ko/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [듣기](docs/ko/plugins.md#hidden-plugin-hearing), [말장난과 농담](docs/ko/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[개인 맞춤](docs/ko/features.md#personalization)**: 말투, 사용자 지정 지침, 별명과 대명사를 모든 모델이 모든 채팅에서 지킵니다
 - 각각 스위치가 있는 세 부분의 **메모리**: [메모리 요약, 채팅에서, 프로젝트 메모리](docs/ko/features.md#memory)

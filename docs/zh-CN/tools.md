@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [网页搜索：更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [在这台 PC 上的网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -238,9 +238,16 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
 
 <a id="web-search-more-providers"></a>
 
-## 网页搜索：更多提供商
+## 在这台 PC 上的网页搜索，以及更多提供商
 
-`web_search` 先试你自己的来源，再试免费的：**SearXNG**（`settings.json` 中的 `searxngUrl`：你自己实例的地址，需要开启 JSON 输出），然后是 Tavily、Brave、**Exa**、**Kagi**（一个 Bot 令牌）和 **Perplexity**，再是 DuckDuckGo，之后是 Wikipedia 和各种粉丝维基。付费来源的密钥放在 `searchKeys` 中（`exa`、`kagi`、`perplexity`，和 `tavily`、`brave` 一样），像其他密钥一样被加密保存，而且绝不会被导出。使用第一个给出答案的来源。代码在 `lib/searchproviders.js`。
+`web_search` 不需要密钥、账号，也不需要安装任何东西。它是一个会询问其他搜索引擎的搜索引擎，和 SearXNG 类似，但它是 Comedy Harness 的一部分，在 Windows、macOS 和 Linux 上都一样（SearXNG 需要 Python，在 Windows 上还需要 WSL）。一个问题会同时发给 DuckDuckGo、Bing、Yahoo Japan、Seznam、Mwmbl 和 Right Dao，也会发给 Wikipedia，合适时还会发给 Naver 或 Bing News。程序在你的 PC 上运行；你的搜索词会像在浏览器中一样发送给这些引擎。
+
+- **只要相关的。** 有些引擎会给它不信任的程序返回一份完全无关的列表，甚至是成人网站。所以一份列表必须整体上与问题相关，其中的内容才会被采用；返回这种列表、拒绝请求或要求机器人验证的引擎，会先放一段时间不去打扰。机器人验证绝不会被绕过。
+- **它会读网页。** 最好的网页会立即打开，模型得到的是回答问题的段落，而不是一行摘要。这部分用 Rust 编写（`rust/pages.rs`）。只会打开公开网页；选择**仅允许的网站**时，只打开这些网站。
+- **多少条结果。** **设置 → 模型和密钥 → 网页搜索** 有一个带两个手柄的滑块，从 1 到 50：每次搜索至少带来最少的数量，一个回答的所有搜索加起来最多不超过最多的数量。**自定义数量** 可填 500 以内的任意数字。不能为 0；若不想再搜索，请关闭网页搜索。它适用于所有模型，在应用、终端（`comedy settings web-min 5`、`comedy settings web-max 20`）和你的 IDE 中都有效。如果网上相关的内容更少，得到的结果也会更少。
+- **你自己的提供商。** 会先询问其中一个，不足的部分由这台 PC 上的搜索补上：**SearXNG**（`settings.json` 中的 `searxngUrl`：你自己实例的地址，需要开启 JSON 输出），然后是 Tavily、Brave、**Exa**、**Kagi**（一个 Bot 令牌）和 **Perplexity**。它们的密钥放在 `searchKeys` 中（`exa`、`kagi`、`perplexity`，与 `tavily` 和 `brave` 相同），和其他密钥一样会被密封，并且绝不会导出。
+
+代码在 `lib/localsearch.js`、`lib/searchsources.js`、`lib/passages.js` 和 `lib/searchproviders.js` 中。
 
 <a id="replies-with-interface-and-web-pictures"></a>
 

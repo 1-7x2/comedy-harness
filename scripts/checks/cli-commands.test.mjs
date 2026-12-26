@@ -433,6 +433,9 @@ async function runTerminalReplTest() {
     track('/copy'),
     track('/rewind'),
     track('/block-cascade'), // (needs a terminal window: it says so here)
+    track('/chess'), // (the same)
+    track('/browser example.org'), // (web pages are turned off here: it says so)
+    track('/settings web-min 7'),
     track('/retry'),
     track('/compact'),
     // Usage hints for commands that need words (must NOT say "Unknown command")
