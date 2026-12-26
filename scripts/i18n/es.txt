@@ -529,7 +529,7 @@
 545	(opcional, separados por comas)
 546	Tus Proveedores
 547	Claves de Búsqueda Web
-548	La búsqueda web funciona sin clave (DuckDuckGo y luego Wikipedia). Una clave da mejores resultados y ayuda donde DuckDuckGo está bloqueado. Hay planes gratis en tavily.com y brave.com/search/api.
+548	La búsqueda web funciona sin clave. Con una, primero se pregunta a ese servicio, y la búsqueda de este PC completa lo que falta. Hay planes gratis en tavily.com y brave.com/search/api.
 549	URL de Ollama
 550	Longitud de Contexto
 551	Cuánto de un chat pueden recordar y usar los modelos locales al responder.
@@ -591,7 +591,7 @@
 613	Instrucciones Personalizadas
 614	Se agregan a cada chat.
 615	, las reglas del proyecto y tus personalizaciones se cargan automáticamente.
-616	Deja que la IA busque y navegue en la web cuando ayude (DuckDuckGo, Wikipedia, Navegador Interactivo).
+616	Deja que la IA busque y navegue en la web cuando ayude
 617	Poner nombre a los chats automáticamente con el modelo
 618	Mostrar una estimación de confianza bajo las respuestas de modelos locales
 619	Toque cómico (frases y chistes de carga). Desactívalo si tienes un día serio.
@@ -6146,3 +6146,16 @@
 6276	Páginas de la guía
 6277	La guía de la barra lateral está en internet. La Guía de Configuración, en Configuración, funciona sin conexión.
 6278	Dados, cálculos, ajedrez y Block Cascade
+6279	Al menos {0} y como máximo {1} resultados web en cada respuesta
+6280	1 resultado web en cada respuesta
+6281	{0} resultados web en cada respuesta
+6282	Mínimo
+6283	Máximo
+6284	Números Personalizados
+6285	Cualquier número del 1 al {0}, sin el control deslizante.
+6286	Funciona en este PC, sin clave y sin instalar nada: pregunta a varios buscadores a la vez (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl y otros), descarta lo que no encaja y lee ella misma las mejores páginas. Tus palabras de búsqueda van a esos buscadores. Más resultados tardan más y ocupan más de la ventana de contexto del modelo.
+6287	El mínimo es 1. Para no buscar más, desactiva Búsqueda Web.
+6288	El máximo es {0}
+6289	Resultados Web por Respuesta…
+6290	Abre Configuración o busca una opción: /settings búsqueda web
+6291	lo que buscas

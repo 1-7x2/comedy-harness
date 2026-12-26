@@ -103,6 +103,7 @@ import { createCliPlugins } from './lib/cli/plugins.js';
 import { createCliSetup } from './lib/cli/setup.js';
 import { createCliRecorder } from './lib/cli/recorder.js';
 import { createSubcommands } from './lib/cli/subcommands.js';
+import { manageSettings } from './lib/cli/settings.js';
 import { tasksCommand } from './lib/cli/tasks.js';
 import { answered } from './lib/ask.js';
 import { gitAvailable } from './lib/snapshots.js';
@@ -110,7 +111,7 @@ import { unsealAhead } from './lib/secrets.js';
 import { noteCrash, watchCrashes } from './lib/crashlog.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'personalization', 'schedule', 'automations']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'personalization', 'schedule', 'automations', 'settings', 'export-all', 'import-all', 'storage', 'crash-log', 'help', 'version']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -318,6 +319,8 @@ function parseFlags(argv) {
     else if (a === '--trust') opts.trust = 'trusted';
     else if (a.startsWith('--trust=')) opts.trust = a.slice('--trust='.length).toLowerCase() === 'session' ? 'session' : 'trusted';
     else if (a === '--sha256' && next) opts.sha256 = String(argv[++i]).trim();
+    else if (a === '--only' && next) opts.only = String(argv[++i]); // comedy export-all / import-all: only these parts
+    else if (a === '--keys') opts.keys = true; // comedy export-all / import-all: the API keys too, locked with a password
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--version' || a === '-v') opts.version = true;
     else if (a === '-') opts.stdin = true; // read the prompt from what is piped in
@@ -1921,6 +1924,21 @@ async function cliBlockCascade(running = () => false) {
   const r = await playBlockCascade({ best, saveBest: (n) => { try { fs.writeFileSync(file, JSON.stringify({ best: n })); } catch { /* not kept */ } }, status: () => (cliAsking ? 'ask' : running() ? 'running' : 'idle') });
   return r.ok ? `Block Cascade: ${r.score.toLocaleString('en-US')} points.` : r.why === 'small' ? `Block Cascade needs a window of at least ${BLOCK_CASCADE_COLS} × ${BLOCK_CASCADE_ROWS} characters.` : r.why === 'no-terminal' ? 'Block Cascade needs a terminal window.' : '';
 }
+// /chess: the chat's newest game goes on, or a new one starts, against the chat's model (lib/cli/chess.js).
+async function cliPlayChess({ arg, rec, model, askText, signal }) {
+  const { playChess } = await import('./lib/cli/chess.js'); const { chessPick, mercyWords } = await import('./public/chess/game.js');
+  const s = rec.session; let m = [...s.messages].reverse().find((x) => x.kind === 'chess' && x.chess && x.chess.phase !== 'over');
+  const by = (m?.chess.phase === 'play' && m.chess.opponent && modelFromRef(`${m.chess.opponent.provider}:${m.chess.opponent.name}`)) || model; const name = m?.chess.against || by.label || by.name;
+  const askModel = async (messages, { signal: stop, reply }) => { const r = await callCliModel(by, messages, [], { signal: stop, effort: 'off', onText: (t) => { reply.content += t; } }); return r.content || reply.content; };
+  // A model of this PC is put into memory first: that time is not its own.
+  const readyModel = by.provider === 'ollama' ? async (_messages, { signal: stop }) => { await callCliModel(by, [{ role: 'user', content: 'Answer with: ok' }], [], { signal: stop, effort: 'off' }).catch(() => {}); } : null; let warm = false;
+  const g = await playChess({
+    game: m?.chess || null, pick: chessPick(arg, {}, true), mercy: mercyWords(arg) === 'mercy', opponent: { provider: by.provider, name: by.name }, name, ask: (q) => askText(q, signal), askModel, readyModel: readyModel && (async (...a) => { if (!warm) { await readyModel(...a); warm = true; } }),
+    langLine: srv.settings.language && srv.settings.language !== 'en' ? `Write what you say in ${langName(srv.settings.language)}.` : '',
+    keep: (game) => { if (!m) { m = appendMessage(s, { id: cliId(), role: 'event', kind: 'chess', content: 'Chess game', chess: game, ts: Date.now() }, { idGen: cliId }); if (s.title === NEW_CHAT) s.title = `Chess with ${name}`; } m.chess = game; rec.save(); },
+  });
+  await rec.save(); return g;
+}
 // Active only while an interactive `comedy chat` REPL is open ({ start, stop, list }); null in one-shot `comedy run`.
 let cliLoopsApi = null;
 // A GitHub step without GitHub CLI: asked here, as in the app (askGitHubCli). Nothing is installed without a yes.
@@ -2076,7 +2094,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   let lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
   // What the user wrote before, the newest first: "work on main" stays true in this chat (public/mainbranch.js).
   const saidBefore = helper ? [...cliGoals].reverse() : [...(rec?.session?.messages || [])].reverse().filter((m) => m.role === 'user').map((m) => String(m.memText ?? m.content ?? ''));
-  const turn = { ...turnFlags(typed, saidBefore), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
+  const turn = { ...turnFlags(typed, saidBefore), created: [], chat: ckChat === undefined ? rec?.id : ckChat, id: turnId, answer: cliId() }; // what the user's own words allow (public/integrity.js); the server remembers what this run created; chat + id: file checkpoints
   const scratchHere = srv.scratchDirFor(rec?.id || 'cli'); // this chat's scratchpad (public/scratchpad.js)
   const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
   const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
@@ -2268,6 +2286,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (hit) return connect(hit);
     done(`Your Obsidian has ${vaults.length} vaults: ${vaults.map((v) => v.name).join(', ')}. Say which one notes should go to, like "in my vault at ${vaults[0].path}".`);
   };
+  // A search of the harness's own, counted for this answer like the model's (public/searchlimits.js).
+  const searchWeb = (query) => srv.webSearch(query, { turn: turn.answer, signal, mayRead: srv.searchReads(workspace, perm) });
   // A factual question about a named thing, or one about the news, is searched first.
   const searchFirst = async () => {
     if (!cliWebOn() || !typed) return;
@@ -2275,7 +2295,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (!query) return;
     harnessLine('web_search', query, 'searched first by Comedy Harness');
     try {
-      const r = await srv.webSearch(query);
+      const r = await searchWeb(query);
       if (!r.results?.length) return;
       t.found = resultsText(r.results); t.searchedFirst = query;
       noteOnUser(searchNote(t.found));
@@ -2761,8 +2781,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       console.log(`  ${C.accent}●${C.reset} ${C.bold}${C.text}web_search${C.reset} ${C.accentSoft}${gap.term}${C.reset} ${C.faint}(auto-lookup "${gap.query}")${C.reset}`);
       let hits = [];
       try {
-        hits = resultsMention((await srv.webSearch(gap.query)).results, gap.term);
-        if (!hits.length && gap.query.toLowerCase() !== gap.term.toLowerCase()) hits = resultsMention((await srv.webSearch(gap.term)).results, gap.term);
+        hits = resultsMention((await searchWeb(gap.query)).results, gap.term);
+        if (!hits.length && gap.query.toLowerCase() !== gap.term.toLowerCase()) hits = resultsMention((await searchWeb(gap.term)).results, gap.term);
       } catch { /* nothing found */ }
       if (!hits.length) return false;
       console.log(`  ${C.rule}╰─${C.reset} ${C.muted}${hits.length} result${hits.length === 1 ? '' : 's'}: ${hits.map((x) => x.title).join(' | ').slice(0, 110)}${C.reset}`);
@@ -3035,6 +3055,8 @@ function cliView(messages, model, log, plan, summaryText = cliSummary, keptFor =
 
 async function main() {
   const opts = parseFlags(cmd ? rawArgs.slice(1) : rawArgs);
+  if (cmd === 'help') opts.help = true;
+  if (cmd === 'version') opts.version = true;
   if (opts.version) { console.log(`comedy-harness ${srv.APP_VERSION}`); return; }
   if (opts.help) { showHelp(); return; }
 
@@ -3049,6 +3071,7 @@ async function main() {
     const r = await cliMem.manage(opts.rest, { workspace, category: opts.category || '', project: !!opts.project, yes: !!opts.yes, useStdin: !!opts.stdin });
     process.exit(r.ok ? 0 : 1);
   }
+  if (cmd === 'settings') { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); process.exit((await manageSettings(srv, opts.rest, { ask: askOn(rl), yes: !!opts.yes })).ok ? 0 : 1); }
   if (cmd === 'personalization') process.exit((await managePersonalization(srv, opts.rest)).ok ? 0 : 1);
   if (cmd === 'sessions') {
     const r = await cliManageSessions(opts.rest, { workspace, all: !!opts.all, archived: !!opts.archived });
@@ -3070,7 +3093,7 @@ async function main() {
     return;
   }
 
-  if (cmd === 'projects') {
+  if (cmd === 'projects' && !opts.rest.length) {
     console.log(`${C.bold}${C.accent}Configured Projects:${C.reset}`);
     for (const p of srv.settings.projects || []) {
       const exists = fs.existsSync(p.path) ? `${C.ok}\u25cf${C.reset}` : `${C.bad}\u25cb${C.reset}`;
@@ -3080,7 +3103,7 @@ async function main() {
   }
   const runSubcommand = createSubcommands({
     askOn, CLI_FILE, cliAgo, cliFmtBytes, cliManageOllama, cliReaLook, cliSkillDoctor, mcpServe, normalizePerm,
-    rawArgs, realStdout, srv,
+    rawArgs, realStdout, srv, askTextOn,
   });
   if (await runSubcommand(cmd, opts, workspace) !== false) return; // comedy lsp, env, pr, trust, models, providers, mcp and the like (lib/cli/subcommands.js)
 
@@ -3950,6 +3973,11 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   };
   // What --restricted and a managed policy leave of the permission presets.
   const permAllowed = (p) => (CLI_PROFILE !== 'restricted' || ['ask', 'reads', 'sandbox'].includes(p)) && !(p === 'all' && srv.managedPolicy().disableTurbo);
+  const cliChess = async (arg, env, say) => {
+    if (!env.interactive || !env.askText || !process.stdin.isTTY) return say('/chess needs a terminal window. Start a chat there with: comedy');
+    if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
+    await cliPlayChess({ arg, rec, model, askText: env.askText }); return { handled: true, reply: '' };
+  };
   const handleSlashLine = async (line, env) => {
     const isIde = env.surface === 'ide';
     const say = (plain, styled = null) => {
@@ -3998,6 +4026,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       const placeCode = isIde ? 'i' : 't';
       if (!def.in.includes(placeCode)) {
         if (!isIde || def.in === 'a') return say(`${typedCmd} needs the app’s window. Open it with: comedy serve`);
+        if (def.c === '/chess') return say('/chess needs the app’s window or a terminal, to have a board. Open one with: comedy serve, or: comedy chat');
         if (def.in === 't') return say(`${typedCmd} only works in the terminal chat. Open it with: comedy chat`);
         return say(`${typedCmd} works in the app or terminal, not in an IDE chat.`);
       }
@@ -5094,6 +5123,18 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/block-cascade': {
           const line = await cliBlockCascade();
           return say(line);
+        }
+        case '/settings': {
+          const r = await manageSettings(srv, arg ? arg.split(/\s+/) : [], { say, sayErr, ask: isIde ? null : env.askConfirm });
+          return r.out;
+        }
+        case '/chess': return cliChess(arg, env, say);
+        case '/browser': { // an address is read as /fetch does; words are searched for
+          if (!arg) return say('Usage: /browser <address, or words to search for> (then /click <number> opens a link)');
+          if (!cliWebOn()) return say('Web search and web pages are turned off (comedy settings web-search on)');
+          if (/^\S+\.[a-z]{2,}(?:[/:?#]\S*)?$/i.test(arg) || /^https?:/i.test(arg)) { const page = await srv.browserInteract({ action: 'navigate', url: arg }, 'cli'); return say(page.text); }
+          const r = await srv.webSearch(arg, { mayRead: srv.searchReads(workspace, perm) });
+          return r.results.length ? say(r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n'), r.results.map((x, i) => `${C.accentSoft}[${i + 1}]${C.reset} ${C.bold}${x.title}${C.reset}\n    ${C.dim}${x.url}${C.reset}\n    ${x.snippet.replace(/\n/g, '\n    ')}`).join('\n\n')) : say(`Nothing found for “${arg}”`);
         }
         case '/joke':
           if (model && extraMode()) {

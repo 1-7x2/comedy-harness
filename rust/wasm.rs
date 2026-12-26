@@ -4,6 +4,7 @@
 
 use crate::{
     chess::{Chess, Place, Report},
+    pages,
     pixels::{self, Area, Fit},
 };
 use alloc::vec::Vec;
@@ -196,6 +197,21 @@ extern "C" fn details(
 #[unsafe(no_mangle)]
 extern "C" fn farthest(px: *const u32, n: usize, of: *const u32, many: usize, from: u32, keep: usize) -> u32 {
     pixels::farthest(list(px, n), list(of, many), from, keep)
+}
+
+// ---------------------------------------------------------------- web pages
+/// words: all of them, one after the other. about: for each its length and its weight.
+#[unsafe(no_mangle)]
+extern "C" fn passages(html: *const u8, len: usize, words: *const u8, about: *const [u32; 2], many: usize, limit: usize) -> *const u8 {
+    let mut at = 0;
+    let mut terms: Vec<(&[u8], u32)> = Vec::with_capacity(many);
+    for [n, weight] in list(about, many) {
+        terms.push((list(unsafe { words.add(at) }, *n as usize), *weight));
+        at += *n as usize;
+    }
+    let (text, score) = pages::passages(list(html, len), &terms, limit);
+    say([text.len() as u32, score, 0, 0]);
+    keep(text)
 }
 
 // ---------------------------------------------------------------- chess

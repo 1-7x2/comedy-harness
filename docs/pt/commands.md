@@ -117,7 +117,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/folder` | Trocar a pasta de trabalho | uma pasta | ✓ | ✓ |  |
 | `/add-dir` | Permitir que esta conversa trabalhe em outra pasta também: /add-dir [caminho] | uma pasta | ✓ | ✓ |  |
 | `/attach` | Anexar um arquivo à sua próxima mensagem: /attach &lt;file&gt; (/attach clear tira todos) | um arquivo |  | ✓ |  |
-| `/browser` | Abrir a aba Navegador ou ir para um endereço | um endereço, ou palavras para pesquisar | ✓ |  |  |
+| `/browser` | Abrir a aba Navegador ou ir para um endereço | um endereço, ou palavras para pesquisar | ✓ | ✓ |  |
 | `/fetch` | Ler uma página da web: /fetch &lt;address&gt; | um endereço (obrigatório) |  | ✓ |  |
 | `/click` | Abrir um link da última página lida: /click &lt;number or text&gt; | um número ou texto (obrigatório) |  | ✓ |  |
 | `/terminal` | Abrir um terminal na pasta de trabalho (aba Terminais) |  | ✓ |  |  |
@@ -165,6 +165,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/reload-skills`, `/reload` | Recarregar habilidades e personalizações |  | ✓ | ✓ | ✓ |
 | `/focus` | Ligar ou desligar o Modo Foco (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Abrir a CLI do terminal em uma nova janela (mesmas conversas) |  | ✓ |  |  |
+| `/settings` | Abrir Configurações ou procurar uma: /settings pesquisa na web | o que você procura · Terminal: a name, and its new value | ✓ | ✓ |  |
 | `/offline` | O que não funciona sem internet |  | ✓ | ✓ |  |
 | `/update` | Atualizar os plugins e reiniciar os servidores MCP |  | ✓ | ✓ |  |
 | `/login` | Entrar em um provedor com seu próprio app OAuth: /login &lt;provider&gt; | um provedor |  | ✓ |  |
@@ -182,7 +183,7 @@ Todos os comandos `/` do Comedy Harness, vindos de uma única lista compartilhad
 | `/calc`, `/calculate`, `/math` | Calculadora exata: /calc 15% de 240 | uma conta, como 15% of 240 (obrigatório) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Rolar dados: /roll d20, /roll 2d6+3 (sem tipo = pergunta qual dado) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Jogar uma moeda: /flip, /flip 5 | quantas | ✓ | ✓ | ✓ |
-| `/chess` | Jogue xadrez contra o modelo desta conversa: /chess, /chess black 5, /chess 3+2, /chess no timer | black, um nível, um relógio | ✓ |  |  |
+| `/chess` | Jogue xadrez contra o modelo desta conversa: /chess, /chess black 5, /chess 3+2, /chess no timer | black, um nível, um relógio | ✓ | ✓ |  |
 | `/block-cascade` | Jogue Block Cascade (blocos que caem), também enquanto uma resposta é escrita |  | ✓ | ✓ |  |
 | `/joke` | Contar uma piada (sem gastar tokens, exceto no Modo Resposta Extra) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Piada: o ajudante de piadas e trocadilhos lê esta mensagem (/j ou /hj em qualquer parte dela) | sua piada (obrigatório) | ✓ | ✓ | ✓ |

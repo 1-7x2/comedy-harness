@@ -529,7 +529,7 @@
 545	(opcional, separados por vírgula)
 546	Seus Provedores
 547	Chaves de Pesquisa na Web
-548	A pesquisa na web funciona sem chave (DuckDuckGo e depois Wikipedia). Uma chave dá resultados melhores e ajuda onde o DuckDuckGo é bloqueado. Há planos grátis em tavily.com e brave.com/search/api.
+548	A pesquisa na web funciona sem chave. Com uma, esse serviço é consultado primeiro, e a pesquisa neste PC completa o que falta. Há planos grátis em tavily.com e brave.com/search/api.
 549	URL do Ollama
 550	Tamanho do Contexto
 551	Quanto de uma conversa os modelos locais conseguem lembrar e usar ao responder.
@@ -591,7 +591,7 @@
 613	Instruções Personalizadas
 614	Adicionadas a todas as conversas.
 615	, as regras do projeto e as suas personalizações são carregadas automaticamente.
-616	Deixar a IA pesquisar e navegar na web quando ajudar (DuckDuckGo, Wikipedia, Navegador Interativo).
+616	Deixar a IA pesquisar e navegar na web quando ajudar
 617	Dar nome às conversas automaticamente com o modelo
 618	Mostrar uma estimativa de confiança nas respostas de modelos locais
 619	Toque de humor (frases e piadas de carregamento). Desligue se o dia estiver sério.
@@ -6146,3 +6146,16 @@
 6276	Páginas do guia
 6277	O guia da barra lateral fica na internet. O Guia de Configuração, nas Configurações, funciona offline.
 6278	Dados, contas, xadrez e Block Cascade
+6279	No mínimo {0} e no máximo {1} resultados da web em cada resposta
+6280	1 resultado da web em cada resposta
+6281	{0} resultados da web em cada resposta
+6282	Mínimo
+6283	Máximo
+6284	Números Personalizados
+6285	Qualquer número de 1 a {0}, sem o controle deslizante.
+6286	Funciona neste PC, sem chave e sem nada para instalar: consulta vários buscadores ao mesmo tempo (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl e outros), descarta o que não combina e lê as melhores páginas por conta própria. As palavras da sua pesquisa vão para esses buscadores. Mais resultados demoram mais e ocupam mais da janela de contexto do modelo.
+6287	O mínimo é 1. Para não pesquisar mais, desligue a Pesquisa na Web.
+6288	O máximo é {0}
+6289	Resultados da Web por Resposta…
+6290	Abrir Configurações ou procurar uma: /settings pesquisa na web
+6291	o que você procura

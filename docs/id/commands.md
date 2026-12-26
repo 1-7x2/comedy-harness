@@ -117,7 +117,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/folder` | Ganti folder kerja | sebuah folder | ✓ | ✓ |  |
 | `/add-dir` | Izinkan obrolan ini bekerja di folder lain juga: /add-dir [jalur] | sebuah folder | ✓ | ✓ |  |
 | `/attach` | Lampirkan file ke pesan berikutnya: /attach &lt;file&gt; (/attach clear menghapus semuanya) | sebuah file |  | ✓ |  |
-| `/browser` | Buka tab Browser, atau buka sebuah alamat | alamat, atau kata yang dicari | ✓ |  |  |
+| `/browser` | Buka tab Browser, atau buka sebuah alamat | alamat, atau kata yang dicari | ✓ | ✓ |  |
 | `/fetch` | Baca halaman web: /fetch &lt;address&gt; | sebuah alamat (wajib) |  | ✓ |  |
 | `/click` | Buka tautan dari halaman yang terakhir dibaca: /click &lt;number or text&gt; | nomor atau teks (wajib) |  | ✓ |  |
 | `/terminal` | Buka terminal di folder kerja (tab Terminal) |  | ✓ |  |  |
@@ -165,6 +165,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/reload-skills`, `/reload` | Muat ulang keahlian dan kustomisasi |  | ✓ | ✓ | ✓ |
 | `/focus` | Aktifkan atau matikan Mode Fokus (Alt+Shift+F) |  | ✓ |  |  |
 | `/cli` | Buka CLI terminal di jendela baru (obrolan yang sama) |  | ✓ |  |  |
+| `/settings` | Buka Pengaturan, atau cari salah satunya: /settings pencarian web | yang kamu cari · Terminal: a name, and its new value | ✓ | ✓ |  |
 | `/offline` | Apa yang tidak jalan tanpa internet |  | ✓ | ✓ |  |
 | `/update` | Perbarui plugin dan mulai ulang server MCP |  | ✓ | ✓ |  |
 | `/login` | Masuk ke penyedia dengan aplikasi OAuth milikmu: /login &lt;provider&gt; | sebuah penyedia |  | ✓ |  |
@@ -182,7 +183,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/calc`, `/calculate`, `/math` | Kalkulator persis: /calc 15% dari 240 | hitungan, misalnya 15% of 240 (wajib) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Lempar koin: /flip, /flip 5 | berapa kali | ✓ | ✓ | ✓ |
-| `/chess` | Main catur melawan model obrolan ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ |  |  |
+| `/chess` | Main catur melawan model obrolan ini: /chess, /chess black 5, /chess 3+2, /chess no timer | black, tingkat, jam | ✓ | ✓ |  |
 | `/block-cascade` | Main Block Cascade (balok jatuh), juga saat balasan sedang ditulis |  | ✓ | ✓ |  |
 | `/joke` | Ceritakan lelucon (tanpa memakai token, kecuali di Mode Respons Ekstra) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Melawak: pembantu lelucon dan plesetan membaca pesan ini (/j atau /hj di mana saja di dalamnya) | leluconmu (wajib) | ✓ | ✓ | ✓ |

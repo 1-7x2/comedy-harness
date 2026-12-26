@@ -18,6 +18,21 @@ export const DEFAULT_TIME = '10|0';
 export const timeOf = (id) => Object.values(TIME_CONTROLS).flat().find((x) => x[0] === id) || null;
 // "10 min", "15 | 10", "No Timer" (the words are translated by the page)
 export const timeLabel = (id) => { const t = timeOf(id); if (!t || !t[1]) return 'No Timer'; return t[2] ? `${t[1]} | ${t[2]}` : `${t[1]}min`; };
+// The time and colour asked for ("/chess black 5", "3+2", "no timer"; start_chess { color, minutes }), when said.
+// loose: a bare number is the minutes (the slash command); in a sentence only "5 min" is.
+export function chessPick(words = '', args = {}, loose = false) {
+  const t = String(words || '').toLowerCase();
+  const pick = {};
+  const color = String(args.color || (/\bblack\b/.test(t) ? 'black' : /\bwhite\b/.test(t) ? 'white' : /\brandom\b/.test(t) ? 'random' : '')).toLowerCase();
+  if (['white', 'w'].includes(color)) pick.color = 'w'; else if (['black', 'b'].includes(color)) pick.color = 'b'; else if (color === 'random') pick.color = 'random';
+  const inc = t.match(/\b(\d{1,2})\s*[+|]\s*(\d{1,2})\b/);
+  const given = args.minutes != null && args.minutes !== '' && Number.isFinite(Number(args.minutes));
+  const min = given ? Number(args.minutes) : Number((t.match(loose ? /(?:^|\s)(\d{1,3})(?:\s*(?:m|mins?|minutes?))?(?=\s|$)/ : /\b(\d{1,3})\s*-?\s*(?:m|mins?|minutes?)\b/) || [])[1] ?? NaN);
+  if (/\b(no|without)\s+(timer|clock|time limit)\b|\b(untimed|unlimited)\b/.test(t) || min === 0) pick.time = '0';
+  else if (inc && timeOf(`${Number(inc[1])}|${Number(inc[2])}`)) pick.time = `${Number(inc[1])}|${Number(inc[2])}`;
+  else if (min > 0) pick.time = Object.values(TIME_CONTROLS).flat().filter((x) => x[1] && !x[2]).sort((a, b) => Math.abs(a[1] - min) - Math.abs(b[1] - min))[0][0];
+  return pick;
+}
 const MAX_TRIES = 3;
 
 const rid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;

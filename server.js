@@ -3,6 +3,7 @@
 // as plain JSON files, proxies model APIs (DeepSeek + Ollama) and runs agent tools.
 
 import http from 'node:http';
+import { Readable, Writable } from 'node:stream';
 import https from 'node:https';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -78,7 +79,9 @@ import { createCatalogStore } from './lib/modelcatalog.js';
 import { createProviderOAuth, normalizeOAuthConfig } from './lib/provideroauth.js';
 import { keepRelevant, recallChats, relevance } from './public/textrules.js';
 import { SEARCH_UA, createWebSearch } from './lib/websearch.js';
-import { openAddress, readAnswer } from './lib/webread.js'; // what an address answers: web_fetch and http_request
+import { readable } from './lib/localsearch.js';
+import { WEB_RESULTS, normalizeWebResults } from './public/searchlimits.js';
+import { openAddress, pageText, readAnswer } from './lib/webread.js'; // what an address answers: web_fetch and http_request
 import { htmlToRichPage, createBrowserEngine, wordsIn } from './lib/browserengine.js';
 import { lspTool, lspStatus, ensureServers, stopLsp, systemNode, postEditDiagnostics, warmLsp } from './lib/lsp.js';
 import { formatAndRefresh, isAutoFormatEnabled } from './lib/formatter.js';
@@ -276,6 +279,7 @@ const DEFAULT_SETTINGS = {
   projectScripts: {},            // project folder (lower case on Windows/macOS) -> [{ id, name, command, icon, onWorktree }]
   searxngUrl: '',                // a SearXNG instance the user runs (base URL, JSON format); used first when set
   webSearch: true,               // the AI may search the web (tool, or automatic search for models without tools)
+  webResults: WEB_RESULTS,       // how many web results an answer brings in: { min, max, custom } (public/searchlimits.js)
   browserSearch: 'duckduckgo',   // the Browser tab's search engine (public/searchengines.js): duckduckgo | google | bing | brave
   ollamaUrl: 'http://127.0.0.1:11434',
   defaultModel: null,            // { provider, name }: only a fallback now
@@ -1666,10 +1670,11 @@ const { listGuides, matchGuides, findGuide } = createGuides({ dataDir: DATA, get
 function cleanTurn(turn) {
   if (!turn || typeof turn !== 'object') return {};
   const id = (v) => (typeof v === 'string' && ID_RE.test(v) ? v : undefined);
-  // chat and id: the chat and the user message this turn answers, for file checkpoints (lib/checkpoints.js).
+  // chat and id: the chat and the user message this turn answers, for file checkpoints (lib/checkpoints.js). answer: this
+  // one try at it (Retry is another), which the web results are counted for (public/searchlimits.js).
   // allowMain / allowUntested / asked: the branch and test gates (lib/gitflow.js, lib/testgate.js); asked is the
   // user's own words (first 300 characters), which name the new branch.
-  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, wantsUndo: turn.wantsUndo === true, allowMain: turn.allowMain === true, allowUntested: turn.allowUntested === true, asked: typeof turn.asked === 'string' ? turn.asked.slice(0, 300) : '', created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id) };
+  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, wantsUndo: turn.wantsUndo === true, allowMain: turn.allowMain === true, allowUntested: turn.allowUntested === true, asked: typeof turn.asked === 'string' ? turn.asked.slice(0, 300) : '', created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id), answer: id(turn.answer) };
 }
 // Every tool result passes through here (the app's route and the CLI): a sub-folder's own rules are added the first
 // time a file tool touches it, and a very long output is saved to a file the model can read in parts, instead of
@@ -2920,7 +2925,7 @@ const tools = {
     });
   },
 
-  async web_search({ query, type } = {}, _ws, ctx) {
+  async web_search({ query, type, count } = {}, ws, ctx) {
     if (!query) throw new Error('query is required');
     // A sum ("236x231 equals") is worked out here, not looked up: small models search for one all the same.
     const sum = type ? null : sumInSearch(query);
@@ -2933,8 +2938,10 @@ const tools = {
       if (!b.images.length) throw new Error(`No pictures found for "${query}" (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no search engine answered'}).`);
       return { text: formatImageResults(query, b), meta: { browserState: b.state, ...(b.screenshot ? { image: b.screenshot } : {}) } };
     }
-    const r = await webSearch(query);
-    if (r.results.length) return `${r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.)`;
+    const r = await webSearch(query, { count, turn: ctx?.turn?.answer || '', signal: ctx?.signal, mayRead: searchReads(ws, ctx?.preset) });
+    const last = r.full ? ` This answer now has the ${r.limits.max} web results the user allows for one answer, so don't search again: answer with these, or read one of the pages with web_fetch.` : '';
+    if (r.results.length) return `${r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.${last})`;
+    if (r.full) return `Not searched.${last}`;
     // Nothing from the search sources (no key, DuckDuckGo's robot check, a blocked network…): the same search on a
     // real search engine page in the built-in browser.
     const failed = Object.keys(r.errors).length ? ` Providers failed: ${Object.entries(r.errors).map(([k, v]) => `${k} (${v})`).join(', ')}` : '';
@@ -3432,7 +3439,17 @@ async function ollamaLimits({ force = false } = {}) {
   for (const x of Object.values(r.models)) if (x.auto) x.why = windowWhy(x, r.device);
   return r;
 }
-const { webSearch } = createWebSearch({ getSettings: () => settings });
+// A page the web search reads by itself: only public ones, also after a redirect, and never more than 1.5 MB of it.
+async function openForSearch(address) {
+  const r = await openAddress(address, { blocked: (u) => blockedAddress(u) || (readable(u) ? '' : 'not a public page'), request: { headers: { 'user-agent': SEARCH_UA, accept: 'text/html,application/xhtml+xml', 'accept-language': `${settings.language || 'en'},en;q=0.7` } }, timeout: 4000, max: 1.5e6 });
+  return r.status === 200 && /html|^$/i.test(r.type) ? pageText(r.buf, r.type) || '' : '';
+}
+const { webSearch } = createWebSearch({ getSettings: () => settings, open: openForSearch });
+// With "Allowed Sites Only", the search reads only pages of those sites; of the others there is the search engine's line.
+function searchReads(ws, preset) {
+  const pol = policyFor(ws, preset); if (pol.internetAccess !== 'allowlist') return undefined;
+  return (address) => { let host = ''; try { host = new URL(address).hostname.toLowerCase(); } catch { return false; } return pol.allowlistDomains.some((d) => host === String(d).toLowerCase() || host.endsWith(`.${String(d).toLowerCase()}`)); };
+}
 
 // ---------------------------------------------------------------- native folder picker
 // the system's own window to choose a folder: lib/folderwindow.js
@@ -3725,7 +3742,7 @@ async function handleApi(req, res, url) {
   if (await handlePhoneRoutes(req, res, url) !== false) return; // Approve from your phone (lib/routes/phone.js)
   handleModelRoutes ||= createModelRoutes({ getSettings: () => settings, resetEngineCache: () => { engineCache = null; }, send, readBody, cleanEngineEntry, serverStart: { findStart, launch: launchServer, startServer, startStatus, clearStartStatus, listening, startLine, strataCli, strataProfiles, stopServer, forget: (at) => engineKeeper.forget(at), childOf: (at) => engineKeeper.childOf(at) }, probeEngine, PROVIDER_MAP, catalogStore, cloudTarget, discoverModels, durableOf, engineTargets, loadLocalModel, localEngines, netError, normalizeOAuthConfig, oauthStatusAll, ollamaLimits, pricingFor, providerHeaders, providerLogin, providerOAuth, proxy, saveSettings, signInRuns, unloadLocalModel, unreadableKeys, watchOllamaPull });
   if (await handleModelRoutes(req, res, url) !== false) return; // the model proxies, catalog, sign-in and local engines (lib/routes/models.js)
-  handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch });
+  handleTurnRoutes ||= createTurnRoutes({ send, readBody, ID_RE, resolveIn, detectApp, shipState, workCheck, snapshotTurn, runtimeRunner, recallFromIndex, webSearch, searchReads });
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
   handleGitRoutes ||= createGitRoutes({ send, readBody, resolveIn, getSettings: () => settings, github, serverLlm, installGhCli, prWatcher, codeHost });
   if (await handleGitRoutes(req, res, url) !== false) return; // Git, GitHub and PR watcher routes (lib/routes/git.js)
@@ -3898,7 +3915,7 @@ async function handleApi(req, res, url) {
         if (v && typeof v === 'object') settings.customizations = { ...settings.customizations, ...v, mcpServers: settings.customizations.mcpServers, mcpTrusted: settings.customizations.mcpTrusted, mcpOauth: settings.customizations.mcpOauth, pluginConfig: settings.customizations.pluginConfig, modStorage: settings.customizations.modStorage };
         continue;
       }
-      settings[k] = k === 'savedInfo' ? normalizeSaved(v) : k === 'personalization' ? normalizePersonalization(v) : v;
+      settings[k] = k === 'savedInfo' ? normalizeSaved(v) : k === 'personalization' ? normalizePersonalization(v) : k === 'webResults' ? normalizeWebResults(v) : v;
     }
     await saveSettings({ memoryBy: String(body.memoryBy || 'you') });
     if ('phoneApprovals' in body || 'phonePort' in body) await syncPhone().catch(() => {}); // (a reset turns the phone page off too)
@@ -4257,6 +4274,18 @@ const previewSitesParts = createPreviewSites({
 const { mcpAppCsp, artifactUrl, artifactView } = previewSitesParts;
 export const { previewUrlFor } = previewSitesParts;
 
+// One of the window's own requests, from the terminal: the same route answers it, in this process, with no server listening.
+// -> what the window would get; an error of the route is thrown.
+async function callApi(method, address, body) {
+  const url = new URL(address, 'http://127.0.0.1'); const parts = []; let status = 200;
+  const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), { method, url: address, headers: { 'x-comedy': '1' }, socket: {} });
+  const res = new Writable({ write(chunk, _enc, done) { parts.push(Buffer.from(chunk)); done(); } });
+  Object.assign(res, { writeHead: (code) => { status = code; return res; }, setHeader: () => res, getHeader: () => undefined, flushHeaders: () => {} });
+  await handleApi(req, res, url); const text = Buffer.concat(parts).toString('utf8');
+  let data = text; try { data = text ? JSON.parse(text) : {}; } catch { /* a text */ }
+  if (status >= 400) throw new Error(data?.error || `HTTP ${status}`);
+  return data;
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || HOST}`);
   try {
@@ -4438,7 +4467,7 @@ export {
   pcTools,
   cleanTurn,
   listGuides,
-  webSearch,
+  webSearch, searchReads, callApi, everythingUse,
   ollamaLimits,
   ollamaModels,
   ollamaPull,

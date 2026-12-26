@@ -21,6 +21,19 @@ export const APP_ONLY = {
 // In the terminal, not in the app.
 export const TERMINAL_ONLY = {};
 
+// "/" commands (public/commands.js) and settings that only the app's window has, and why. A new one works in the terminal
+// too, or is written down here (scripts/checks/cli-like-app.test.mjs).
+export const APP_ONLY_COMMANDS = {
+  '/terminal': 'It opens a terminal in the window; whoever types it in a terminal has one.',
+  '/cli': 'It opens the terminal chat from the window; here it is open already.',
+  '/focus': 'It hides the window’s sidebar and panels, which a terminal doesn’t have.',
+  '/customizations': 'Its window is one place for what the terminal has as commands: comedy skills, mcp, plugin and trust.',
+};
+export const APP_ONLY_SETTINGS = {
+  providerUrls: 'The address of a provider is asked for together with its key: comedy providers add <provider>.',
+  extraModels: 'In the terminal any model can be named directly: --model provider:name, or /model provider:name.',
+};
+
 // Chat mode's tools, shared by the app (toolCatalog in public/app.js) and the terminal (cliModeTools in cli.js).
 // In the terminal, tools in APP_ONLY are omitted because a terminal cannot run them: start_chess needs the app's
 // chess board, and inspect_frame / scrub_clip / diff_frames need the app's video player. Web tools need web search

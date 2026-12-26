@@ -117,7 +117,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/folder` | Arbeitsordner wechseln | ein Ordner | ✓ | ✓ |  |
 | `/add-dir` | Diesen Chat auch in einem anderen Ordner arbeiten lassen: /add-dir [Pfad] | ein Ordner | ✓ | ✓ |  |
 | `/attach` | Eine Datei an deine nächste Nachricht hängen: /attach &lt;file&gt; (/attach clear nimmt sie weg) | eine Datei |  | ✓ |  |
-| `/browser` | Den Tab „Browser“ öffnen oder zu einer Adresse gehen | eine Adresse oder Suchwörter | ✓ |  |  |
+| `/browser` | Den Tab „Browser“ öffnen oder zu einer Adresse gehen | eine Adresse oder Suchwörter | ✓ | ✓ |  |
 | `/fetch` | Eine Webseite lesen: /fetch &lt;address&gt; | eine Adresse (erforderlich) |  | ✓ |  |
 | `/click` | Einen Link der zuletzt gelesenen Seite öffnen: /click &lt;number or text&gt; | eine Nummer oder Text (erforderlich) |  | ✓ |  |
 | `/terminal` | Ein Terminal im Arbeitsordner öffnen (Tab „Terminals“) |  | ✓ |  |  |
@@ -165,6 +165,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/reload-skills`, `/reload` | Fähigkeiten und Anpassungen neu laden |  | ✓ | ✓ | ✓ |
 | `/focus` | Fokusmodus an oder aus (Alt+Umschalt+F) |  | ✓ |  |  |
 | `/cli` | Terminal-CLI in einem neuen Fenster öffnen (dieselben Chats) |  | ✓ |  |  |
+| `/settings` | Einstellungen öffnen oder eine suchen: /settings websuche | was du suchst · Terminal: a name, and its new value | ✓ | ✓ |  |
 | `/offline` | Was ohne Internet nicht geht |  | ✓ | ✓ |  |
 | `/update` | Plugins aktualisieren und MCP-Server neu starten |  | ✓ | ✓ |  |
 | `/login` | Mit deiner eigenen OAuth-App bei einem Anbieter anmelden: /login &lt;provider&gt; | ein Anbieter |  | ✓ |  |
@@ -182,7 +183,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/calc`, `/calculate`, `/math` | Exakter Rechner: /calc 15% von 240 | eine Rechnung, zum Beispiel 15% of 240 (erforderlich) | ✓ | ✓ | ✓ |
 | `/roll`, `/dice` | Würfeln: /roll d20, /roll 2d6+3 (ohne Typ = fragt, welcher Würfel) | d20, 2d6+3… | ✓ | ✓ | ✓ |
 | `/flip`, `/coin` | Eine Münze werfen: /flip, /flip 5 | wie viele | ✓ | ✓ | ✓ |
-| `/chess` | Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer | black, eine Stufe, eine Uhr | ✓ |  |  |
+| `/chess` | Schach gegen das Modell dieses Chats: /chess, /chess black 5, /chess 3+2, /chess no timer | black, eine Stufe, eine Uhr | ✓ | ✓ |  |
 | `/block-cascade` | Block Cascade (fallende Blöcke) spielen, auch während eine Antwort geschrieben wird |  | ✓ | ✓ |  |
 | `/joke` | Einen Witz erzählen (kostet keine Tokens, außer im Extra-Antwort-Modus) |  | ✓ | ✓ | ✓ |
 | `/j`, `/hj` | Witzeln: Der Witz- und Wortspiel-Helfer liest diese Nachricht (/j oder /hj irgendwo darin) | dein Witz (erforderlich) | ✓ | ✓ | ✓ |

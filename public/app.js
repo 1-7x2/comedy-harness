@@ -130,6 +130,7 @@ import { MUST_ASK_TEXT, planNotesMessage, createAskCards } from '/askcards.js';
 import { createNotesFlow } from '/notesflow.js';
 import { createStudioFlow } from '/studioflow.js';
 import { createSettingsPanes } from '/settingspanes.js';
+import { mountWebSearch, webSearchPatch } from '/websearchset.js'; // Settings → Models & Keys → Web Search
 import { createRewind } from '/rewind.js';
 import { cleanQuote, quoteLabel, quotesNote, queueRowsHtml } from '/messagebox.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, viewedNote } from '/lookback.js';
@@ -914,7 +915,7 @@ function renderModelMenu(ifNew = false) {
   h += `<label class="mm-row"><span>Web Search<small>Let the AI look things up online when it helps</small></span><input type="checkbox" class="switch" id="web-switch" ${state.settings.webSearch !== false ? 'checked' : ''}></label>`;
   // The model above belongs to this chat only; new chats start with the one used last (newChatModel).
   h += '<div class="mm-row"><span>New Chats<small>Start with the model you used last</small></span></div>';
-  h += '<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API Keys and Providers…</span></div><div class="m-item" data-action="models"><span>Manage Local Models…</span></div>';
+  h += '<div class="m-sep"></div><div class="m-item" data-action="keys"><span>API Keys and Providers…</span></div><div class="m-item" data-action="models"><span>Manage Local Models…</span></div><div class="m-item" data-action="websearch"><span>Web Results per Answer…</span></div>';
   if (ifNew === true && menu.drawnFrom === h) return;
   menu.innerHTML = menu.drawnFrom = h;
   if (at) $('.mm-list', menu).scrollTop = at;
@@ -4095,7 +4096,7 @@ async function autoSearch(s, model, run) {
   s.messages.push(ev);
   if (state.current?.id === s.id) appendMessageEl(s, ev);
   try {
-    const r = await api('/api/search', { method: 'POST', body: JSON.stringify({ query }), signal: run.ac.signal });
+    const r = await searchWeb(s, query, run.ac.signal);
     const failed = Object.entries(r.errors || {}).map(([k, v]) => `${k}: ${v}`).join(', ');
     ev.summary = r.results.length ? resultsText(r.results) : `No results.${failed ? ` (${failed})` : ''}`;
     ev.ok = r.results.length > 0;
@@ -4223,14 +4224,17 @@ async function projectNotesHint(s, text, run) {
   if (state.current?.id === s.id) appendMessageEl(s, ev);
 }
 const factRedo = new Map(); // session id -> names the first draft made up, while that answer is being redone
+const answerIds = new Map(); // session id -> the answer being written (its web results are counted: public/searchlimits.js)
+// A search of the harness's own, counted for that answer like the model's.
+const searchWeb = (s, query, signal) => api('/api/search', { method: 'POST', body: JSON.stringify({ query, answer: answerIds.get(s.id), workspace: s.workspace || '', preset: effectivePerm(s).preset }), signal });
 const lookupRedo = new Map(); // session id -> the term a reply did not know, while it is answered again from a search
 // The term with words from the user's sentence first (an acronym finds what they mean); when nothing that comes back
 // mentions the term, the term alone once more (the extra words can throw Wikipedia off). At most two queries.
-async function lookupSearch(gap, signal) {
-  let r = await api('/api/search', { method: 'POST', body: JSON.stringify({ query: gap.query }), signal });
+async function lookupSearch(s, gap, signal) {
+  let r = await searchWeb(s, gap.query, signal);
   let hits = resultsMention(r.results, gap.term); let query = gap.query;
   if (!hits.length && gap.query.toLowerCase() !== gap.term.toLowerCase()) {
-    r = await api('/api/search', { method: 'POST', body: JSON.stringify({ query: gap.term }), signal });
+    r = await searchWeb(s, gap.term, signal);
     hits = resultsMention(r.results, gap.term); query = gap.term;
   }
   return { hits, query, errors: r.errors || {} };
@@ -4249,7 +4253,7 @@ async function lookupGap(s, run, gap, reply) {
   }
   let hits = [];
   try {
-    const r = await lookupSearch(gap, run.ac.signal);
+    const r = await lookupSearch(s, gap, run.ac.signal);
     hits = r.hits;
     if (r.query !== gap.query) ev.content = `Didn’t know “${gap.term.slice(0, 60)}”, so searched the web for it`;
     ev.summary = hits.length ? hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n') : `Nothing that mentions “${gap.term}”.${Object.keys(r.errors || {}).length ? ` (${Object.entries(r.errors).map(([k, v]) => `${k}: ${v}`).join(', ')})` : ''}`;
@@ -5476,6 +5480,7 @@ async function runTurn(s, opts = {}) {
   if (!model) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; }
   const selectedRef = { provider: model.provider, name: model.name };
   if (!resume) s.model = selectedRef;
+  if (!s.subagent) answerIds.set(s.id, uid());
   const run = { ac: new AbortController(), pending: new Map(), overflowRetries: 0, telStart: Date.now(), telTurn: s.subagent ? '' : turnFor(s).id || '' };
   if (isVirtualModel(model)) {
     const turnRouter = createTurnRouter();
@@ -6010,7 +6015,7 @@ function turnFor(s) {
   const answers = real.messages.slice(from).filter((m) => m.role === 'tool' && m.toolName === 'ask_user' && m.ok !== false).map((m) => String(m.content || '').slice(0, 500));
   const typed = lastUser ? userWords(lastUser) : '';
   const before = real.messages.slice(0, Math.max(0, from - 1)).filter((m) => m.role === 'user').map(userWords).reverse(); // ("work on main" stays true in this chat: public/mainbranch.js)
-  return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n'), before), asked: typed.slice(0, 300), created, ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
+  return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n'), before), asked: typed.slice(0, 300), created, answer: answerIds.get(real.id), ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
 }
 let computerTouched = false; // a model used the computer: turns end by giving the screen back (helpers use their chat's)
 async function executeTool(s, tc, run, asst) {
@@ -6545,21 +6550,7 @@ async function chessReady(model, messages, { signal } = {}) {
 }
 function chessName(s, g) { if (g?.against) return g.against; const m = chessModel(s, g); // (against: a game opened from a file)
   return m?.label || m?.name || g?.opponent?.name || 'AI'; }
-// The time and colour asked for ("/chess black 5", "3+2", "no timer"; start_chess { color, minutes }), when said.
-// loose: a bare number is the minutes (the slash command); in a sentence only "5 min" is.
-function chessPick(words = '', args = {}, loose = false) {
-  const t = String(words || '').toLowerCase();
-  const pick = {};
-  const color = String(args.color || (/\bblack\b/.test(t) ? 'black' : /\bwhite\b/.test(t) ? 'white' : /\brandom\b/.test(t) ? 'random' : '')).toLowerCase();
-  if (['white', 'w'].includes(color)) pick.color = 'w'; else if (['black', 'b'].includes(color)) pick.color = 'b'; else if (color === 'random') pick.color = 'random';
-  const inc = t.match(/\b(\d{1,2})\s*[+|]\s*(\d{1,2})\b/);
-  const given = args.minutes != null && args.minutes !== '' && Number.isFinite(Number(args.minutes));
-  const min = given ? Number(args.minutes) : Number((t.match(loose ? /(?:^|\s)(\d{1,3})(?:\s*(?:m|mins?|minutes?))?(?=\s|$)/ : /\b(\d{1,3})\s*-?\s*(?:m|mins?|minutes?)\b/) || [])[1] ?? NaN);
-  if (/\b(no|without)\s+(timer|clock|time limit)\b|\b(untimed|unlimited)\b/.test(t) || min === 0) pick.time = '0';
-  else if (inc && CG.timeOf(`${Number(inc[1])}|${Number(inc[2])}`)) pick.time = `${Number(inc[1])}|${Number(inc[2])}`;
-  else if (min > 0) pick.time = Object.values(CG.TIME_CONTROLS).flat().filter((x) => x[1] && !x[2]).sort((a, b) => Math.abs(a[1] - min) - Math.abs(b[1] - min))[0][0];
-  return pick;
-}
+const { chessPick } = CG;
 // A new board at the end of the chat, waiting for the user's time and colour (and Play).
 function postChessBoard(s, pick = {}, mercy = false) {
   const g = CG.newGame(pick);
@@ -7332,6 +7323,7 @@ async function runSlash(text) {
     case '/cli': openCli(); return true;
     case '/env': openEnvironments(s); return true;
     case '/skills': openSkills(); return true;
+    case '/settings': { openSettings('general'); const f = arg && $('#s-find'); if (f) { f.value = arg; f.dispatchEvent(new Event('input')); } return true; }
     case '/offline': openOfflineList(); return true;
     case '/update': updateEverything(); return true;
     case '/retry':
@@ -8581,7 +8573,7 @@ function formDialog(title, fields, okText = 'Save') {
 const RESETTABLE = {
   // everything the General page saves (checked by scripts/checks/roadmap-part1.test.mjs)
   general: ['defaultWorkspace', 'autoTitle', 'ghostSuggest', 'ghostSuggestLocal', 'showConfidence', 'jokes', 'webSearch', 'notify', 'updateCheck', 'loadingScreen', 'aiBranches', 'midJobSend', 'videoFrames', 'oldPicsOnRequest', 'forkWake', 'ideAutoConnect', 'outputStyle', 'fastModel', 'fallbackModels', 'persistentTerminals'],
-  models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'githubUseCli'],
+  models: ['providerUrls', 'extraModels', 'ollamaUrl', 'contextLength', 'webResults', 'githubUseCli'],
 };
 let settingsProvider = null; // provider shown in the Models & Keys form
 const {
@@ -8819,7 +8811,7 @@ function openSettings(tab = 'general', find = null) {
         <div class="help">Leave it empty (or your home folder) and new chats start in No Project. A project’s own + starts a chat in that project.</div></div>
       ${state.info.outputDir ? `<div class="field"><label>${esc(T('Comedy Harness Folder'))}</label><div class="wf-line"><code class="notranslate" title="${esc(state.info.outputDir)}">${esc(state.info.outputDir)}</code><button type="button" class="btn small" id="s-workfolder-open">${esc(T('Open'))}</button></div>
         <div class="help">${esc(T('Files a chat in No Project makes go here, sorted into Images, Documents, Videos, Sounds, 3D and Projects. Drafts stay in each chat’s scratchpad until you keep them.'))}</div></div>` : ''}
-      <label class="check"><input type="checkbox" id="s-web" ${st.webSearch !== false ? 'checked' : ''}> <span>Let the AI search &amp; browse the web when it helps (DuckDuckGo, Wikipedia, Interactive Browser).</span></label>
+      <label class="check"><input type="checkbox" id="s-web" ${st.webSearch !== false ? 'checked' : ''}> <span>Let the AI search &amp; browse the web when it helps</span></label>
       <label class="check"><input type="checkbox" id="s-title" ${st.autoTitle ? 'checked' : ''}> <span>Auto-name chats with the model</span></label>
       <label class="check"><input type="checkbox" id="s-ghost" ${st.ghostSuggest !== false ? 'checked' : ''}> <span>${esc(T('Suggest my next message'))} <span class="muted">${esc(T('Gray text in the empty box after a reply. Tab puts it in the box. One short extra model call.'))}</span></span></label>
       <label class="check"><input type="checkbox" id="s-ghost-local" ${st.ghostSuggestLocal ? 'checked' : ''}> <span>${esc(T('Also with local models'))} <span class="muted">${esc(T('Off by default: your own PC writes one more short reply after every answer.'))}</span></span></label>
@@ -8917,6 +8909,7 @@ function openSettings(tab = 'general', find = null) {
         try { await saveProvider(el); } catch (e) { toast(e.message, true); }
         openSettings('models');
       };
+      mountWebSearch(el, { toast });
       const clearSearch = $('#s-search-clear', el);
       if (clearSearch) clearSearch.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { tavily: '', brave: '', exa: '', kagi: '', perplexity: '' } }); openSettings('models'); toast('Search keys removed'); };
       // The model sources beside API keys (public/modelsources.js): each dialog comes back here when it closes.
@@ -8958,6 +8951,7 @@ async function saveSettingsFrom(el, tab, quiet = false) {
     const sk = Object.fromEntries([['tavily', v('s-tavily').value.trim()], ['brave', v('s-brave').value.trim()], ['exa', v('s-exa')?.value.trim() || ''], ['kagi', v('s-kagi')?.value.trim() || ''], ['perplexity', v('s-pplx')?.value.trim() || ''], ['github', v('s-gh-token')?.value.trim() || '']].filter(([, k]) => k));
     if (Object.keys(sk).length) patch.searchKeys = sk;
     const sx = v('s-searxng'); if (sx && sx.value.trim() !== (state.settings.searxngUrl || '')) patch.searxngUrl = sx.value.trim();
+    const web = webSearchPatch(el, state.settings); if (web) patch.webResults = web;
     const ghCliEl = v('s-gh-cli');
     if (ghCliEl && ghCliEl.checked !== (state.settings.githubUseCli !== false)) patch.githubUseCli = ghCliEl.checked;
     if (providerPatch(el)) { await saveProvider(el); provider = true; }
@@ -9693,7 +9687,7 @@ ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.bod
       logEntry.steps.push(`→ ${T('didn’t know “{0}”, so it searched the web for “{1}”', gap.term, gap.query)}`);
       live();
       let hits = [];
-      try { hits = (await lookupSearch(gap, run.ac.signal)).hits; } catch (e) { if (e.name === 'AbortError') throw e; }
+      try { hits = (await lookupSearch(s, gap, run.ac.signal)).hits; } catch (e) { if (e.name === 'AbortError') throw e; }
       if (!hits.length) return false;
       sub.messages.push({ id: uid(), role: 'event', kind: 'search', ok: true, query: gap.query, lookup: gap.term, summary: resultsText(hits) }); // for the fact check (events are not sent to the model)
       note(`[Web search results fetched just now by Comedy Harness:\n${resultsText(hits)}\n]\n\n${lookupNote(gap.term)}`);
@@ -10401,6 +10395,7 @@ function bindEvents() {
     $('#model-menu').classList.add('hidden');
     if (it.dataset.key) selectModel(it.dataset.key);
     if (it.dataset.action === 'settings' || it.dataset.action === 'keys') openSettings('models');
+    else if (it.dataset.action === 'websearch') openSettings('models', { id: 's-web-min' });
     if (it.dataset.action === 'models') openModels();
     if (it.dataset.action === 'engines') openLocalEnginesModal(modelSourcesCtx());
   };

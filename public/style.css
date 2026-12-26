@@ -1920,6 +1920,20 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .ctx-stops span.on { color: var(--text); font-weight: 600; }
 .ctx-slider + .help { margin-top: 12px; }
 
+/* ---- Settings → Models & Keys → Web Search (public/websearchset.js): the same slider with two handles. The line is drawn
+   once, by the box around both; each input shows only its handle and lets a press on the line through to the box. --a and
+   --b (0 to 1) are where the handles are. Chromium rounds a handle to the screen pixel, so the numbers are rounded the
+   same way (49 steps don't fit into whole pixels as the seven of the other slider do). */
+.web-set { margin-top: 18px; }
+.two-track { position: relative; height: var(--t); cursor: pointer; touch-action: none;
+  background: linear-gradient(to right, rgba(255, 255, 255, .12) 0 calc(var(--t) / 2 + (100% - var(--t)) * var(--a)), var(--accent) 0 calc(var(--t) / 2 + (100% - var(--t)) * var(--b)), rgba(255, 255, 255, .12) 0 100%) 0 calc((var(--t) - 3.2px) / 2) / 100% 3.2px no-repeat; }
+.field .two-track input[type=range] { position: absolute; inset: 0; pointer-events: none; }
+.two-track input[type=range]::-webkit-slider-runnable-track { background: none; }
+.two-track input[type=range]::-webkit-slider-thumb { pointer-events: auto; }
+.two-slider .ctx-stops span { left: calc(var(--t) / 2 + round((100% - var(--t)) * var(--i) / var(--n), var(--dp, 1px))); cursor: default; }
+.two-slider.off { opacity: .4; } .two-slider.off .two-track, .two-slider.off input { cursor: default; } .two-slider.off ::-webkit-slider-thumb { pointer-events: none !important; cursor: default; }
+.web-custom { margin-top: 10px; } .web-nums { margin-top: 4px; }
+
 /* ---- Settings → General → Language: the picker (openLanguagePicker in app.js), laid out like a system language
    list. Three columns of the language's own name over its name in the app's language, a check on the one in use,
    and a search box over the list (the name in any of the three ways, or the code: "de", "pt"). Only the grid

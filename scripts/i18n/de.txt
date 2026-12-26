@@ -529,7 +529,7 @@
 545	(optional, durch Kommas getrennt)
 546	Deine Anbieter
 547	Schlüssel für die Websuche
-548	Die Websuche funktioniert ohne Schlüssel (DuckDuckGo, dann Wikipedia). Ein Schlüssel liefert bessere Ergebnisse und hilft, wo DuckDuckGo blockiert ist. Kostenlose Tarife bei tavily.com und brave.com/search/api.
+548	Die Websuche funktioniert ohne Schlüssel. Mit einem wird zuerst dieser Dienst gefragt, und die Suche auf diesem PC ergänzt, was fehlt. Kostenlose Tarife bei tavily.com und brave.com/search/api.
 549	Ollama-URL
 550	Kontextlänge
 551	Wie viel eines Chats lokale Modelle sich merken und beim Antworten nutzen können.
@@ -591,7 +591,7 @@
 613	Eigene Anweisungen
 614	Werden jedem Chat hinzugefügt.
 615	, die Regeln des Projekts und deine Anpassungen werden automatisch geladen.
-616	Die KI im Web suchen & browsen lassen, wenn es hilft (DuckDuckGo, Wikipedia, interaktiver Browser).
+616	Die KI im Web suchen & browsen lassen, wenn es hilft
 617	Chats automatisch vom Modell benennen lassen
 618	Eine Sicherheitsschätzung unter Antworten lokaler Modelle anzeigen
 619	Comedy-Würze (Slogans und Ladewitze). Schalte sie aus, wenn du einen ernsten Tag hast.
@@ -6146,3 +6146,16 @@
 6276	Seiten der Anleitung
 6277	Die Anleitung in der Seitenleiste steht im Internet. Die Einrichtungsanleitung in den Einstellungen funktioniert offline.
 6278	Würfel, Rechnen, Schach und Block Cascade
+6279	Mindestens {0} und höchstens {1} Webergebnisse in jeder Antwort
+6280	1 Webergebnis in jeder Antwort
+6281	{0} Webergebnisse in jeder Antwort
+6282	Minimum
+6283	Maximum
+6284	Eigene Zahlen
+6285	Jede Zahl von 1 bis {0}, ohne den Regler.
+6286	Läuft auf diesem PC, ohne Schlüssel und ohne dass du etwas installierst: Sie fragt mehrere Suchmaschinen auf einmal (DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl und andere), lässt weg, was nicht passt, und liest die besten Seiten selbst. Deine Suchwörter gehen an diese Suchmaschinen. Mehr Ergebnisse dauern länger und brauchen mehr vom Kontextfenster des Modells.
+6287	1 ist das Wenigste. Damit nicht mehr gesucht wird, schalte die Websuche aus.
+6288	Höchstens {0}
+6289	Webergebnisse Pro Antwort…
+6290	Einstellungen öffnen oder eine suchen: /settings websuche
+6291	was du suchst
