@@ -6,6 +6,7 @@
 
 import { dateLocale, many, tl as Tl, tr } from './i18n.js';
 import { osWords, hasWsl } from './os.js';
+import { windowTurn } from '/windowturn.js';
 const enc = encodeURIComponent;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 const ic = (n, size = 0) => `<svg class="ic${size ? '' : ' sm'}"${size ? ` style="width:${size}px;height:${size}px"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -74,10 +75,12 @@ export async function openEnvironmentsModal(ctx) {
 
 // ---- the list
 async function envList(ctx) {
+  const still = windowTurn();
   const { esc, T } = ctx;
   const r = await ctx.api('/api/environments').catch((e) => ({ error: e.message }));
   S.envs = [...(r.environments || [])].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)); S.defaultId = r.defaultEnvironmentId || '';
   const card = (e) => cardHtml(ctx, e);
+  if (!still()) return;
   ctx.openModal(`<h2>${esc(T('Environments'))}</h2>
     <p class="sub">${esc(hasWsl(ctx.platform) ? T('Where the AI works: a folder on this PC, an isolated Git worktree, another machine over SSH, or a WSL distribution. Each keeps its own variables and setup script.') : T('Where the AI works: a folder on this PC, an isolated Git worktree, or another machine over SSH. Each keeps its own variables and setup script.'))}</p>
     <div class="aux-actions" style="margin:0 0 12px">

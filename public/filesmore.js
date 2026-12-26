@@ -12,6 +12,7 @@
 
 import { many } from './i18n.js';
 import { moreList, nameList } from './morelist.js';
+import { windowTurn } from '/windowturn.js';
 const enc = encodeURIComponent;
 const post = (ctx, url, body) => ctx.api(url, { method: 'POST', body: JSON.stringify(body) });
 const STATUS = { added: 'Added', deleted: 'Deleted', modified: 'Changed', renamed: 'Renamed' };
@@ -147,10 +148,12 @@ export async function mountScratch(box, ctx, s) {
 
 // ---- Helper branches: View diff and Merge
 export async function openBranchDiff(ctx, s, name) {
+  const still = windowTurn();
   const { esc, T } = ctx;
   let d;
   try { d = await ctx.api(`/api/worktrees/diff?workspace=${enc(s.workspace)}&branch=${enc(name)}`); } catch (e) { ctx.toast(e.message, true); return; }
   const files = d.files || [];
+  if (!still()) return;
   ctx.openModal(`<h2>${esc(T('Changes on {0}', name))}</h2>
     <p class="sub">${esc(files.length ? many(files.length, '1 file changed since this branch left the current one.', '{0} files changed since this branch left the current one.') : T('This branch has no changes the current one doesn’t have.'))}</p>
     ${files.length ? `<div class="wt-files">${files.map((f) => `<div class="dlv-row">${statusHtml(ctx, f.status)}<span class="mono notranslate dlv-name">${esc(f.path)}</span>${f.binary ? '' : badge(f)}</div>`).join('')}</div>

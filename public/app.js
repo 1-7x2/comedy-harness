@@ -190,6 +190,7 @@ import { createChatExport } from '/chatexport.js';
 import { createInlineApps } from '/inlineapps.js';
 import { createSendingAids } from '/sendingaids.js';
 import { createReplyStream } from '/replystream.js';
+import { windowTurn } from '/windowturn.js';
 // Hooks for anything that follows the agent (public/context.js): turn:start, usage, tool:start, tool:end, compact,
 // turn:end. Plugins can listen through window.comedyHooks.
 const hooks = createHooks();
@@ -1492,7 +1493,7 @@ async function renderAuxPaneInner() {
       const btn = e.target.closest('[data-bg-act]'); if (!btn) return;
       const id = btn.closest('[data-bg]').dataset.bg; const act = btn.dataset.bgAct;
       const b = (state.bgAgents || []).find((x) => x.id === id);
-      if (act === 'log') { const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`); openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
+      if (act === 'log') { const still = windowTurn(); const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`); if (!still()) return; openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
       if (act === 'open') { await refreshSessions().catch(() => {}); openSession(b.sessionId); return; }
       const r = await api('/api/bg/act', { method: 'POST', body: JSON.stringify({ id, action: act }) }).catch((er) => ({ ok: false, error: er.message }));
       if (r.ok === false) toast(r.error, true);
@@ -5337,6 +5338,7 @@ const {
 // The same question inside a dialog that stays open (another entry, another tab): go runs at once when nothing was typed.
 function leaveTyped(go) { const gone = () => { $('#modal .modal-ask')?.remove(); return go(); }; $('#modal .modal-ask')?.remove(); return onOutside(gone)({ target: { id: 'modal-backdrop' } }); }
 function openModal(html, onMount, { onClose = null } = {}) {
+  windowTurn(); // a slower window asked for before this one gives way (public/windowturn.js)
   const was = $('#modal').querySelector('h2')?.textContent || '';
   typedIn.clear(); delete $('#modal').dataset.page;
   $('#modal-backdrop').onclick = onOutside(() => { closeModal(); onClose?.(); });
@@ -5784,10 +5786,12 @@ const { modelSourcesCtx, openModels, settingsMoreCtx } = createModelsWindow({
 });
 
 async function openWorkspacePicker(startPath) {
+  const still = windowTurn();
   const s = state.current;
   let data;
   try { data = await api('/api/fs/dirs', { method: 'POST', body: JSON.stringify({ path: startPath || s?.workspace }) }); }
   catch { data = await api('/api/fs/dirs', { method: 'POST', body: JSON.stringify({ path: state.info.home }) }); }
+  if (!still()) return;
   openModal(`<h2>Working Folder</h2><p class="sub">The agent reads, writes and runs commands here.</p>
     <div class="field" style="display:flex;gap:8px"><input type="text" id="ws-path" value="${esc(data.path)}"><button class="btn" id="ws-go">Go</button></div>
     <div class="dir-list">${data.parent ? `<div data-dir="${esc(data.parent)}">${ic('up', 'inl')} ..</div>` : ''}${data.dirs.map((d) => `<div data-dir="${esc(`${data.path.replace(/[\\/]$/, '')}${state.info.platform === 'win32' ? '\\' : '/'}${d}`)}">${ic('folder', 'inl')} ${esc(d)}</div>`).join('') || '<div class="muted">(no subfolders)</div>'}</div>
@@ -6663,6 +6667,7 @@ function bindEvents() {
   // or with Install missing; the list follows an install as it runs, without redrawing what the user is editing.
   document.addEventListener('click', async (e) => {
     if (!e.target.closest?.('#s-lsp')) return;
+    const still = windowTurn();
     const ws = state.current && !state.current.noFolder ? state.current.workspace || '' : '';
     const load = () => api(`/api/lsp/status${ws ? `?workspace=${encodeURIComponent(ws)}` : ''}`).catch(() => ({ servers: {}, tools: { tools: [] } }));
     // Node.js, Go, the .NET SDK and Java last: the npm tools and REA, gopls, csharp-ls and jdtls run on them (and gofmt and dotnet format come with them).
@@ -6690,6 +6695,7 @@ function bindEvents() {
     const fmts = (st.formatters || []).map((f) => `<li><b class="notranslate">${esc(f.label)}</b> <span class="muted notranslate">${esc(f.config)}</span>: ${esc(T(f.installed ? 'ready' : 'config found, program not installed'))}</li>`).join('');
     const custom = cfg.lspServers && Object.keys(cfg.lspServers).length ? JSON.stringify(cfg.lspServers, null, 2) : '';
     const installBtn = (s2) => `<button class="btn" data-x="install" ${s2.tools?.running || !missingCount(s2) ? 'disabled' : ''}>${esc(s2.tools?.running ? T('Installing') : T('Install Missing ({0})', missingCount(s2)))}</button>`;
+    if (!still()) return;
     openModal(`<h2 data-lsp="1">${esc(T('Code Intelligence'))}</h2>
       <p class="sub">${esc(T('With language servers the AI can see a file’s errors, find where a name is defined and used, and preview a rename (the lsp tool).'))}</p>
       <div id="ci-tools">${list(st)}</div>
@@ -6747,7 +6753,7 @@ function bindEvents() {
     let gone = false; // removed in this dialog: what to do when a browser still lists the extension
     let miss = null; // { browser, page }: that browser opened, but not on its extensions page (Wayland, for one)
     const show = async () => {
-      const mine = ++gen;
+      const mine = ++gen; const still = windowTurn();
       const [st, br] = await Promise.all([api('/api/userbrowser/status').catch(() => ({})), browsers || api('/api/userbrowser/browsers').catch(() => ({}))]);
       browsers = br;
       const found = br?.browsers || [];
@@ -6761,6 +6767,7 @@ function bindEvents() {
           ${found.length ? `<li>${esc(T('In that page, turn on Developer mode.'))}</li>` : ''}
           <li>${esc(T(miss ? 'Click “Load unpacked”, copy this folder, paste it there and choose it:' : 'Click “Load unpacked”, paste the folder (it is copied already) and choose it:'))} ${dir}</li></ol>
         <p class="muted" style="font-size:12px;margin:8px 0 0">${esc(T('This turns green by itself when the extension connects. If it doesn’t within a minute, restart the browser.'))}</p>`;
+      if (!still()) return;
       openModal(`<h2 data-ub="1">${esc(T('Your Browser'))}</h2>
         <p class="sub">${esc(T('With the Comedy Harness Bridge extension the AI can use your own browser, where you are signed in: read a tab, click, type, take a screenshot. You are asked before every action, and it never types passwords. You can pause it any time from the extension’s button.'))}</p>
         <p class="sub" data-only="1">${esc(T('It works only in browsers based on Chromium: Chrome, Edge, Brave, Opera, Vivaldi and others. Firefox and Safari can’t use it.'))}</p>

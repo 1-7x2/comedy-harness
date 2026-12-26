@@ -11,6 +11,7 @@
 import { prCheckCounts } from './checks.js';
 import { many, dateLocale, tl as Tl, tr, inBrackets } from './i18n.js';
 import { cursorLater } from './bykeys.js';
+import { windowTurn } from '/windowturn.js';
 
 const enc = encodeURIComponent;
 const ui = new Map(); // folder -> { open: Set, sbs, msg, diffs: Map, comments: [{ id, file, view, side, line, code, note }] }
@@ -387,6 +388,7 @@ export async function renderGit(box, ctx) {
 // ---- branches
 // (also the project panel's branch row, public/projectpanel.js)
 export async function openBranches(ctx, st) {
+  const still = windowTurn();
   const { esc, T } = ctx;
   const r = await gget(ctx, 'branches');
   const cur = r.current || st.branch || '';
@@ -405,6 +407,7 @@ export async function openBranches(ctx, st) {
       ${b.current ? '' : `<button type="button" class="aux-mini" data-bx="switch">${esc(T('Switch'))}</button>`}
       ${!b.current && !b.remote ? `<button type="button" class="aux-mini danger" data-bx="delete">${esc(T('Delete'))}</button>` : ''}</div>`;
   const tool = 'display:inline-flex;align-items:center;gap:var(--gap-6)';
+  if (!still()) return;
   ctx.openModal(`<h2>${esc(T('Branches'))}</h2>
     <p class="sub">${fill(esc, T('You are on {0}.', MARK(0)), `<b class="mono notranslate">${esc(cur || '?')}</b>`)}${def ? ` ${fill(esc, T('The default branch is {0}.', MARK(0)), `<span class="mono notranslate">${esc(def)}</span>`)}` : ''}</p>
     ${r.error ? errHtml(esc, r.error) : ''}
@@ -483,10 +486,12 @@ function stashFilesHtml({ files = [], more = 0 }, esc, T) {
   return (rows || `<div class="muted">${esc(T('No changes in it'))}</div>`) + (more ? `<div class="muted">${esc(many(more, '1 more file isn’t shown.', '{0} more files aren’t shown.'))}</div>` : '');
 }
 async function openStashes(ctx, st) {
+  const still = windowTurn();
   const { esc, T } = ctx;
   const r = await gget(ctx, 'stashes');
   const list = r.stashes || [];
   const dirty = (st.files || []).length > 0;
+  if (!still()) return;
   ctx.openModal(`<h2>${esc(T('Stashes'))}</h2>
     <p class="sub">${esc(T('Put your uncommitted changes aside, and bring them back later.'))}</p>
     ${r.error ? errHtml(esc, r.error) : ''}

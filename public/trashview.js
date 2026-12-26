@@ -1,3 +1,4 @@
+import { windowTurn } from './windowturn.js';
 // "Recently Deleted": the chats you deleted in the last 30 days (lib/trash.js). Bring one back, or delete it right away.
 // ctx: { api, esc, ic, T, many, openModal, closeModal, confirmDialog, toast, agoText, shownTitle, restored(chats), changed(n) }
 const DAY = 864e5;
@@ -8,9 +9,11 @@ export const trashRow = (c, { esc, T, many, agoText, shownTitle }, now = Date.no
     <button type="button" class="btn small" data-tr-do="restore">${esc(T('Restore'))}</button><button type="button" class="btn small danger" data-tr-do="delete">${esc(T('Delete Now'))}</button></div>`;
 };
 export async function openTrash(ctx) {
+  const still = windowTurn();
   const { esc, T, many } = ctx; const r = await ctx.api('/api/trash').catch((e) => ({ error: e.message }));
   if (r.error) { ctx.toast(r.error, true); return; }
   let chats = r.chats || []; ctx.changed(chats.length);
+  if (!still()) return;
   ctx.openModal(`<h2>${esc(T('Recently Deleted'))}</h2><p class="sub">${esc(T('Deleted chats wait here for 30 days, on this PC. Then they are gone for good.'))}</p>
     ${chats.length > 8 ? `<div class="field"><input type="text" id="tr-filter" placeholder="${esc(T('Filter by title'))}"></div>` : ''}
     <div class="cp-list" id="tr-list"></div>

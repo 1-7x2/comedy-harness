@@ -4,6 +4,7 @@ import { checkMessages, CHECK_TOOL, judgeCheck } from '/providercheck.js';
 import { ctxText } from '/ctxtext.js';
 import { usageCostUsd } from '/spendcap.js';
 import { tl as Tl, num, t as T, byteUnit } from '/i18n.js';
+import { windowTurn } from '/windowturn.js';
 
 export function createModelsWindow({
   $, api, backdropCloses, closeModal, cloudCache, confirmDialog, esc, fmtBytes, formDialog, ic, loadModels,
@@ -11,6 +12,7 @@ export function createModelsWindow({
   state, streamCloud, timeLocale, toast, uid, live,
 }) {
   async function openModels() {
+    const still = windowTurn();
     let ps = [];
     try { ps = (await ollama('/api/ps', undefined, 'GET')).models || []; } catch { /* ignore */ }
     const running = new Set(ps.map((p) => p.name));
@@ -20,6 +22,7 @@ export function createModelsWindow({
       <button class="btn small" data-m="use">Use</button>
       ${running.has(m.name) ? '<button class="btn small" data-m="unload" title="Free Memory">Unload</button>' : ''}
       <button class="btn small danger" data-m="delete">Delete</button></div>`).join('');
+    if (!still()) return;
     openModal(`<h2>Local Models</h2>
     <p class="sub">${state.models.ollamaOk ? `Ollama is running at ${esc(state.settings.ollamaUrl)}.` : `${ic('alert', 'inl')} Can’t reach Ollama at ${esc(state.settings.ollamaUrl)}. Start the Ollama app, then reopen this.`}</p>
     ${rows || '<p class="muted">No local models installed</p>'}

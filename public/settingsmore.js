@@ -7,10 +7,12 @@
 
 import { many, byteUnit } from './i18n.js';
 import { moreList } from './morelist.js';
+import { windowTurn } from '/windowturn.js';
 const isLoopback = (h) => /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i.test(String(h || '').trim());
 
 // ---------------------------------------------------------------- storage & traces
 export async function openStorageModal(ctx) {
+  const still = windowTurn();
   const { api, esc, T, toast, confirmDialog, openModal, closeModal } = ctx;
   const st = ctx.getSettings();
   let info;
@@ -41,6 +43,7 @@ export async function openStorageModal(ctx) {
     ? (inf.reclaimableFiles ? '' : many(inf.retentionDays, 'Nothing is older than 1 day yet.', 'Nothing is older than {0} days yet.'))
     : T('Never: old files stay until you pick a limit.'));
   const last = info.lastClean ? T('Last cleaned {0}: {1} removed, {2} freed.', ctx.fmtDate(info.lastClean.at), files(info.lastClean.removedFiles), size(info.lastClean.freedBytes)) : '';
+  if (!still()) return;
   openModal(`<h2>${esc(T('Storage & Traces'))}</h2>
     <p class="sub">${esc(T('What Comedy Harness keeps on this PC. Command outputs, checkpoints, snapshots and screenshots older than the limit below are removed by themselves once a day. Chats are never removed.'))}</p>
     <div id="st-live">${live(info)}</div>
@@ -105,6 +108,7 @@ const ACTIONS = [
 ];
 
 export async function openWebhooksModal(ctx, draft = null) {
+  const still = windowTurn();
   const { api, esc, T, toast, openModal, closeModal, confirmDialog } = ctx;
   let st;
   try { st = await api('/api/webhooks'); } catch (e) { toast(e.message, true); return; }
@@ -133,6 +137,7 @@ export async function openWebhooksModal(ctx, draft = null) {
     const what = [d.event, rule ? rule.name : '', d.error].filter(Boolean).join(' · ');
     return `<div class="sub-line wh-del"><span class="t-arg">${esc(ctx.fmtDate(d.at))}</span> <span class="badge ${ok ? '' : 'bad'}">${esc(String(d.status))}</span> <span class="t-name notranslate">${esc(d.path || '')}</span> <span class="muted">${esc(what)}</span></div>`;
   }), 12);
+  if (!still()) return;
   openModal(`<h2>${esc(T('Webhooks'))}</h2>
     <p class="sub">${esc(T('A separate listener for GitHub, Stripe and other services. A signed POST to one of its paths tells a chat, runs an automation or runs a prompt. It is off until you turn it on.'))}</p>
     <label class="check"><input type="checkbox" id="wh-on" ${cfg.enabled ? 'checked' : ''}> <span><b>${esc(T('Listen for webhooks'))}</b> <span class="muted">${esc(statusLine)}</span></span></label>
@@ -210,6 +215,7 @@ const TRUST_SOURCE = {
 };
 
 export async function openTrustModal(ctx) {
+  const still = windowTurn();
   const { api, esc, T, toast, openModal, closeModal, confirmDialog } = ctx;
   let r;
   try { r = await api('/api/trust'); } catch (e) { toast(e.message, true); return; }
@@ -218,6 +224,7 @@ export async function openTrustModal(ctx) {
     const info = [T(TRUST_STATE[f.state] || f.state), TRUST_SOURCE[f.source] ? T(TRUST_SOURCE[f.source]) : '', f.updatedAt ? ctx.fmtDate(f.updatedAt) : ''].filter(Boolean).join(' · ');
     return `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name notranslate" title="${esc(f.path)}">${esc(f.path)}</div><div class="mr-info">${esc(info)}</div></div><button class="btn small" data-k="revoke">${esc(T('Revoke Trust'))}</button></div>`;
   }).join('');
+  if (!still()) return;
   openModal(`<h2>${esc(T('Trusted Folders'))}</h2>
     <p class="sub">${esc(T('In a trusted folder, the project’s own hooks, MCP servers, extensions and settings may run. A folder that isn’t trusted asks the first time a chat opens it. Restricted folders open with all of that turned off.'))}</p>
     ${rows || `<p class="empty-note">${esc(T('No folders yet. Each folder asks the first time a chat opens it.'))}</p>`}

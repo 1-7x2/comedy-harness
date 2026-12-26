@@ -2,6 +2,7 @@
 import { htmlLang, lang as uiLang, many, t as T, tl as Tl, tr } from '/i18n.js';
 import { TIME_LIMITS, cronMeaning, cronProblem, limitMinutes, nextRun as nextRunAt, weeklyCron, weeklyOf } from '/schedule.js';
 import { modelSelect } from '/modelpick.js';
+import { windowTurn } from '/windowturn.js';
 
 export function createAutomationsUi({
   $, $$, EFFORTS, PERMS, activeModel, agoText, api, askNotifications, backdropCloses, closeModal, confirmDialog, esc,
@@ -39,9 +40,11 @@ export function createAutomationsUi({
   }
   // from: one to start the new automation from (Duplicate).
   async function openAutomations(edit, from = null) {
+    const still = windowTurn();
     let full = [];
     try { full = (await api('/api/automations')).automations || []; } catch { full = state.settings.automations || []; }
     const list = full.map(({ nextRun: _n, running: _r, cronError: _c, folderGone: _g, ...x }) => x);
+    if (!still()) return;
     if (edit !== undefined) {
       const cur = state.current;
       const chatModel = activeModel() ? { provider: activeModel().provider, name: activeModel().name } : null;
