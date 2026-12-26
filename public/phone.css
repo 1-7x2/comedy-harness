@@ -41,6 +41,7 @@ html.phone .menu .m-item { min-height: round(44px, var(--dp2, 2px)); }
 html.phone .menu.pop { max-width: calc(100vw - 16px); }
 html.phone #attach-menu :is([data-attach=folder], [data-attach=ratio], .m-sep) { display: none; }
 html.phone #attach-menu { min-width: 0; }
+html.phone :is(#attach-menu, .menu.pop) .m-item { font-size: 15px; } /* (at 14.5px Android puts Roboto's capitals two pixels too high, at 15px they are in the middle) */
 html.phone .menu .m-item > span:first-child { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 html.phone #model-menu { position: fixed; left: 8px !important; right: 8px !important; width: auto; max-width: none; }
 html.phone .btn { min-height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }

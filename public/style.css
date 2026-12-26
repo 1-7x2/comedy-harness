@@ -220,6 +220,7 @@ textarea:focus-visible, input:focus-visible { outline: none; }
 /* One line per item, wide enough for the longest (the menu sits in a 41 px box, so it would shrink to min-width and
    wrap): the shape item has its value at the right end. */
 #attach-menu { width: max-content; }
+#attach-menu .m-item > :is(span, small) { line-height: normal; } /* (its letters in the middle, beside the icon: Exact centring, below) */
 #attach-menu .m-item > span { white-space: nowrap; }
 #attach-menu .m-item > small { flex: none; padding-left: 16px; }
 .menu { position: absolute; z-index: 30; background: var(--raise); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; min-width: 300px; max-height: 62vh; overflow-y: auto; right: 0; top: calc(100% + 6px); animation: pop .12s ease; }
@@ -524,10 +525,11 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .md .callout { --tone: var(--muted); margin: 10px 0 12px; border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent); border-left: 3px solid var(--tone); border-radius: 8px; background: color-mix(in srgb, var(--tone) 8%, transparent); overflow: hidden; }
 .md .callout[data-tone="accent"] { --tone: var(--accent); } .md .callout[data-tone="ok"] { --tone: var(--ok); } .md .callout[data-tone="warn"] { --tone: var(--warn); }
 .md .callout[data-tone="bad"] { --tone: var(--bad); } .md .callout[data-tone="violet"] { --tone: var(--violet); }
-.md .callout-title { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; font-weight: 600; color: var(--tone); list-style: none; }
+.md .callout-title { display: flex; align-items: flex-start; gap: 8px; padding: round(10.4px, var(--dp, 1px)) 12px; line-height: normal; font-weight: 600; color: var(--tone); list-style: none; }
 .md .callout[data-tone="note"] .callout-title { color: var(--text); }
 .md details.callout > summary { cursor: pointer; } .md details.callout > summary::-webkit-details-marker { display: none; }
 .md .callout-icon, .md .callout-fold { display: inline-flex; align-items: center; flex-shrink: 0; height: 1lh; } /* (as high as a line: in the middle of the title's first one) */
+.md :is(.callout-icon, .callout-fold) > svg { width: calc(round(16.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(16.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); } /* 21 px: odd, like the capitals and the box of 53 (the box starts on a whole row: onWholeRows in center.js) */
 .md .callout-fold { margin-left: auto; transition: transform .15s; } .md details.callout:not([open]) .callout-fold { transform: rotate(-90deg); }
 .md .callout-body { padding: 0 12px 10px 36px; }
 .md .callout-body > :first-child { margin-top: 0; } .md .callout-body > :last-child { margin-bottom: 0; }
@@ -1409,12 +1411,12 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
    on a whole screen pixel and board and side panel still fit side by side in a message. */
 .chess-card { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; align-items: flex-start; user-select: none; -webkit-user-select: none; }
 .chess-left { display: flex; flex-direction: column; gap: 6px; width: 448px; max-width: 100%; }
-.cb-player { display: flex; align-items: center; gap: 8px; height: 36px; }
+.cb-player { display: flex; align-items: center; gap: 8px; height: round(35.2px, var(--dp2, 2px)); } /* 44 px: even, like the picture and the name's capitals */
 .cb-av { width: 32px; height: 32px; border-radius: 6px; background: #3a3a3a; display: grid; place-items: center; flex: none; overflow: hidden; }
 .cb-av .cp { width: 28px; height: 28px; }
 .cb-av.big { width: 56px; height: 56px; border-radius: 10px; }
 .cb-av.big .cp { width: 48px; height: 48px; }
-.cb-name { font-size: 13.5px; font-weight: 600; color: var(--text); overflow: hidden; max-width: 260px; line-height: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; } /* (two lines for a long model name) */
+.cb-name { font-size: 13.5px; font-weight: 600; color: var(--text); overflow: hidden; max-width: 260px; line-height: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; } /* (two lines for a long model name) */
 .cp-taken { display: flex; align-items: center; min-width: 0; overflow: hidden; }
 /* The taken pieces overlap a little; the last one keeps its full width, or the strip's overflow cut its right side off. */
 .cp-taken .cp.mini { width: 16px; height: 16px; margin-right: -5px; }

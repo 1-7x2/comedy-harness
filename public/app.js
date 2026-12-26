@@ -130,6 +130,7 @@ import { cleanQuote, quoteLabel, quotesNote } from '/messagebox.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, viewedNote } from '/lookback.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from '/mcpprompts.js'; // MCP prompts as "/" commands, read as the terminal reads them
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
+import { onWholeRows } from '/center.js';
 import { setupChess, chessCardHtml, wakeChess } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
 import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
@@ -550,7 +551,7 @@ addEventListener('blur', hideTip);
 // tab and pill the ink is measured (canvas text metrics, icon drawing bounds) and the padding is shifted so the ink
 // itself is in the middle. The box keeps its size. Runs for new and changed elements.
 const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .cust-badge, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal, .cs-review';
-centerInk(OPTICAL);
+centerInk(OPTICAL); onWholeRows('.callout, .chess-card'); // (tip boxes in answers, the chess board)
 
 // the sliders of Settings: public/sliders.js
 const { CTX_STOPS, ctxLabel, ctxStop, mountCtxSlider, paintRange } = createSliders({ $ });

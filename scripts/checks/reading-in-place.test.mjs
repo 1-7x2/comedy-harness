@@ -24,7 +24,7 @@ after(async () => { for (const c of closers.reverse()) { try { await c(); } catc
 
 // ---- a pretend model: a long answer, word by word, with its headings in bytes
 const LINES = ['rice', 'stock', 'onions', 'butter', 'wine', 'cheese', 'basil', 'lemon', 'garlic', 'bread', 'salt', 'pepper'].map((w, i) => `## ${i % 3 ? '' : `${SHUFFLE} `}${i + 1}. About ${w}\n\nFirst the ${w}, and then a little more of it, until it smells good. It takes ${i + 3} minutes, and nobody should walk away from the ${w} while it does.\n\n`);
-const ANSWER = `${LINES.join('')}THE END`;
+const ANSWER = `${LINES.join('')}> [!tip] Rest it\n> Five minutes.\n\nA line.\n\n> [!note] And then\n> Eat it.\n\nTHE END`;
 async function startModel() {
   const s = http.createServer(async (q, r) => {
     let sent = ''; for await (const c of q) sent += c; const ask = sent.includes('Ask me first') && !sent.includes('"role":"tool"'); if (q.url.endsWith('/models')) { r.writeHead(200, { 'content-type': 'application/json' }); r.end('{"data":[{"id":"stand-in"}]}'); return; }
@@ -66,6 +66,8 @@ for (const [where, size] of [['Comedy Harness', { width: 1280, height: 800 }], [
   // The next message goes to the top as well
   const second = JSON.parse(await js("await until(() => /THE END/.test(box.innerText) && !/^Stop/.test($('#send-btn').title)); await say('And another one'); await until(() => $$('.msg.assistant').length === 2 && /About rice/.test($$('.msg.assistant').at(-1).innerText)); const a = at(); await until(() => /THE END/.test($$('.msg.assistant').at(-1).innerText) && !/^Stop/.test($('#send-btn').title)); return JSON.stringify([a, at()]);"));
   assert.ok(second.every((x) => x >= 0 && x <= 40), `the second one, too: ${second}`);
+  // A tip box starts on a whole row of the screen, wherever the lines above it end: else its letters and its icon stand a pixel apart (public/center.js)
+  assert.deepEqual(JSON.parse(await js("await pause(500); return JSON.stringify($$('.callout').map((x) => { const y = x.getBoundingClientRect().top * devicePixelRatio; return Math.abs(y - Math.round(y)) < 0.05; }));")), [true, true, true, true], 'whole rows');
   // What a command answers comes into view, though the view stands still otherwise
   const cost = JSON.parse(await js("box.scrollTop = 0; await say('/cost'); await until(() => $$('.msg.assistant').length === 3); await pause(200); const r = $$('.msg').at(-1).getBoundingClientRect(); const b = box.getBoundingClientRect(); return JSON.stringify([r.top >= b.top - 1, r.bottom <= b.bottom + 1]);")); assert.deepEqual(cost, [true, true]);
   // A question of the AI waits for you: its card comes into view, or nobody would see it (Agent Mode, so on the PC)
