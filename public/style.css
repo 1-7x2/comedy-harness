@@ -754,8 +754,11 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .set-hit { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .set-hit b { display: block; font-weight: 500; font-size: 13.5px; } .set-hit small { color: var(--muted); font-size: 12px; }
 .set-hit:hover, .set-hit:focus-visible { background: var(--hover); outline: 0; }
-.set-here { border-radius: 9px; animation: set-here 2.6s ease-out; }
-@keyframes set-here { 0%, 55% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); } 100% { box-shadow: 0 0 0 6px transparent; background: transparent; } }
+/* The setting the search took you to, for 2.6 s (public/settingspanes.js). In the light pink with a line around it: the red of
+   the ticks was hardly lighter than the page. The line lies on the edge of the glow, on whole screen pixels. */
+.set-here { --glow: round(5.6px, var(--dp, 1px)); /* 7 px */ border-radius: 9px; background: color-mix(in srgb, var(--accent-2) 30%, transparent); box-shadow: 0 0 0 var(--glow) color-mix(in srgb, var(--accent-2) 30%, transparent);
+  outline: var(--dp2, 2px) solid var(--accent-2); outline-offset: calc(var(--glow) - var(--dp2, 2px)); animation: set-here 1.2s 1.4s ease-out forwards; }
+@keyframes set-here { to { background: transparent; box-shadow: 0 0 0 var(--glow) transparent; outline-color: transparent; } }
 .mp-list { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .mp-row { display: flex; align-items: center; gap: 8px; width: 100%; } .mp-row select { flex: 1; min-width: 0; } .mp-n { flex: none; min-width: 12px; color: var(--muted); font-size: 12px; text-align: right; }
 /* The Memory window (public/memorywindow.js): a tab for each kind with its switch, the list, and the entry that is open.

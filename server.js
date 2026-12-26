@@ -94,7 +94,7 @@ import { startGhLogin, stopGhLogin, ghLoginStatus } from './lib/ghlogin.js';
 import { readStamp, appVersion, compareVersions } from './lib/selfupdate.js';
 import { createNetWatch } from './lib/netcheck.js';
 import { createStartupChecks } from './lib/startup.js';
-import { createUserBrowser, setupBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
+import { createUserBrowser, callInApp, setupBridge, bridgeInfo, writeBridgePort } from './lib/userbrowser.js';
 import { revealExisting } from './lib/reveal.js';
 import { runSpecs, reportText as e2eReport, listSpecs } from './lib/e2e.js';
 import { isRemote, parseRemote, remoteInside, remoteTools, REMOTE_TOOLS, sshRun, createAskpass, toRemoteUrl, defaultSshPool } from './lib/remote.js';
@@ -2505,9 +2505,11 @@ const tools = {
   // the user (public/approval.js); the extension never types into password fields.
   async user_browser(args = {}) {
     const action = String(args.action || 'tabs');
+    if (!userBrowser.status().connected && process.env.COMEDY_NO_LISTEN === '1') { const r = await callInApp({ data: DATA, args }); if (r) return r; } // (the terminal: the browser is connected to the app)
     if (!userBrowser.status().connected) throw new Error(bridgeInfo({ data: DATA }).setup ? "The user's browser is not connected: it must be open, with the Comedy Harness Bridge extension loaded and not paused." : "The user's browser is not set up. The user can set it up in Settings → Your Browser…");
-    const { action: _a, ...rest } = args;
-    const r = await userBrowser.call(action, rest, ['open', 'navigate', 'click', 'type'].includes(action) ? 45000 : 30000);
+    const { action: _a, browser = '', ...rest } = args;
+    const r = await userBrowser.call(action, rest, ['open', 'navigate', 'click', 'type'].includes(action) ? 45000 : 30000, browser);
+    if (action === 'tabs') { const { used, others } = userBrowser.names(); if (others.length) return clip(`The tabs of ${used}. Also connected: ${others.join(', ')} (name it in "browser" to use it; the next calls stay there).\n${JSON.stringify(r, null, 1)}`, 20000); }
     if (action === 'screenshot') return { text: `Screenshot of tab ${r.tab} in the user's browser. A model that can see images gets it with this result. It may show private things: describe only what the task needs.`, meta: { image: r.image } };
     if (action === 'read') return clip(`Tab ${r.tab}: ${r.title}\n${r.url}\n\n${r.text}\n\nElements (use index with click or type):\n${r.elements}`, 40000);
     return clip(JSON.stringify(r, null, 1), 20000);
