@@ -87,6 +87,15 @@ test('8. the browser’s graphics part stops while a video is made: it is made a
   const blank = await renderVideo({ ...moving(1), code: 'function draw() {}' }); assert.match(blank.checks.join(), /came out empty/); assert.ok(!/stopped twice/.test(blank.warnings.join()));
 });
 
+// Seen on 2026-12-28 in 2 of 5 tries: when the graphics part stops while the encoder is only just starting, the browser uses other words for it.
+test('8a. the encoder breaks off as it starts: that is the graphics part, too, and the video is tried again', { timeout: 60000 }, async (t) => {
+  const { mediaBrowser, renderBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  await renderVideo(moving(1)); const first = renderBrowser();
+  const breaks = "const Own = VideoEncoder; globalThis.VideoEncoder = class extends Own { constructor(o) { super(o); setTimeout(() => o.error(new DOMException('Encoder initialization error.', 'OperationError')), 30); } };\n"; const o = moving(2);
+  await assert.rejects(renderVideo({ ...o, code: breaks + o.code }), /stopped twice.*Encoder initialization error/); assert.notEqual(renderBrowser(), first, 'in a new browser');
+  assert.ok((await renderVideo(moving(1))).bytes.length > 1500, 'the next one is fine');
+});
+
 test('8b. a system whose own encoder stops answering: the browser’s encoder makes the video', { timeout: 120000 }, async (t) => {
   const { mediaBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   const deaf = "const can = VideoEncoder.isConfigSupported.bind(VideoEncoder); VideoEncoder.isConfigSupported = (c) => (c.hardwareAcceleration === 'prefer-hardware' ? new Promise(() => {}) : can(c));\n";
