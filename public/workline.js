@@ -61,7 +61,7 @@ export function createWorkLine({
   const leakNames = () => [...Object.keys(live.TOOL_DEFS), ...live.MCP_INFO.keys()];
   // An answer as it is shown: the thinking a server left inside it apart, made-up tags out (public/leaks.js).
   function answerParts(m) {
-    const typing = isTyping(m) || (!!m.streaming && typed.has(m));
+    const typing = isTyping(m) || !!m.streaming; // (also without the typewriter: a system set to "no animations" gets the words as they come)
     const { think, text } = splitThink(shownText(m));
     return { think, text: cleanLeaks(text, leakNames(), { hold: typing }) };
   }
@@ -153,7 +153,7 @@ export function createWorkLine({
 
   function shownThink(m) {
     const n = typedThink.get(m);
-    return n == null ? cleanLeaks(m.reasoning) : cleanLeaks((m.reasoning || '').slice(0, Math.floor(n)), [], { hold: true });
+    return cleanLeaks(n == null ? m.reasoning : (m.reasoning || '').slice(0, Math.floor(n)), [], { hold: n != null || !!m.streaming });
   }
 
   return {

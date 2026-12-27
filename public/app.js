@@ -1790,9 +1790,10 @@ function messageInner(s, m) {
   if (line?.hidden) return '';
   const shown = thinkTyping || (line && !line.answer) ? '' : answerParts(m).text;
   const typingNow = isTyping(m) || (!!m.streaming && typed.has(m) && !!shown);
+  const unfinished = typingNow || !!m.streaming; // (without the typewriter, too: a system set to "no animations")
   const lineLive = state.running.has(s.id) && !shown && !m.error && !m.stopped && s.messages.findLast((x) => x.role !== 'tool') === m;
   if (line) h += lineBlock(line.steps, line.key, { live: lineLive, typing: thinkingNow });
-  if (shown) h += `<div class="md body${typingNow ? ' typing-live' : ''}">${withMessage(s, m, typingNow, () => md(typingNow ? holdOpenFence(shown) : shown))}</div>`; // a half-typed closing ``` would show as one more code line
+  if (shown) h += `<div class="md body${typingNow ? ' typing-live' : ''}">${withMessage(s, m, unfinished, () => md(unfinished ? holdOpenFence(shown) : shown))}</div>`; // a half-typed closing ``` would show as one more code line
   if (m.quick?.length && s.messages.at(-1)?.id === m.id && !state.running.has(s.id)) h += `<div class="quick-opts">${m.quick.map((o) => `<button class="btn small" data-quick-send="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   if (line?.tail.length) h += lineBlock(joinReads(line.tail), `${m.id}-after`, { live: false });
   for (const tc of m.toolCalls || []) if (!line || !inLine(s, tc)) h += toolCard(s, tc) + dataFlagHtml(toolResult(s, tc));
