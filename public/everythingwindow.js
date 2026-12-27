@@ -9,8 +9,9 @@ const PARTS = ['settings', 'memory', 'chats', 'files'];
 const NAMES = { settings: 'Settings', memory: 'Memory', chats: 'Chats', files: 'Files', vault: 'Obsidian Notes', keys: 'API Keys and Sign-Ins' };
 const PIECE = 16 * 1024 * 1024; // a file to import goes to the server in pieces of this size
 const SYSTEMS = { win32: 'Windows', darwin: 'macOS', linux: 'Linux', android: 'Android' };
-// What the page itself keeps, not the server: the best Block Cascade score, which commands you use most, the sidebar.
-const BEST = 'ch-blockcascade-best'; const PAGE_KEYS = [BEST, 'ch.commands', 'ch-side', 'ch.browserPaneWidth'];
+// What the page itself keeps, not the server: the best Block Cascade score, which commands you use most, the sidebar, whether
+// the chess board makes sounds. (A new one belongs here, or on the list in scripts/checks/export-all-complete.test.mjs.)
+const BEST = 'ch-blockcascade-best'; const PAGE_KEYS = [BEST, 'ch.commands', 'ch-side', 'ch.browserPaneWidth', 'ch.chessSound'];
 const pageThings = () => { const o = {}; for (const k of PAGE_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = v; } catch { /* storage off */ } } return o; };
 function keepPageThings(o) {
   for (const k of PAGE_KEYS) {

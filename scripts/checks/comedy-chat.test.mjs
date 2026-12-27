@@ -15,6 +15,7 @@ import { createPcLink, neighbours, pcAddress } from '../../lib/pclink.js';
 import { createPhoneBridge } from '../../lib/phone.js';
 import { createPhoneModels } from '../../lib/phonemodels.js';
 import { apkFilename, checkPhoneUpdate } from '../../lib/phoneupdate.js';
+import { createSelfUpdates } from '../../lib/selfupdates.js';
 import { findBrowser } from '../../lib/shot.js';
 import { openZip } from '../../lib/ziparchive.js';
 import { mergeSettings, splitSettings } from '../../lib/everything.js';
@@ -111,6 +112,19 @@ test('a newer version: the number of the newest release, and only when the app i
   assert.deepEqual(await look('9.8.6'), ['available', '9.8.7', `${releases}/download/v9.8.7/${apkFilename('9.8.7')}`]); assert.deepEqual(asked.splice(0), ['GET /releases/latest', 'HEAD /releases/download/v9.8.7/comedy-chat-9.8.7-android.apk'], 'two small questions, and no file is downloaded');
   assert.equal((await look('9.8.7'))[0], 'current'); assert.equal((await look('9.10.0'))[0], 'current', '10 is more than 8'); say.app = false; assert.equal((await look('1.0.0'))[0], 'current', 'a release without the app is nothing to offer');
   say.app = true; for (const bad of ['v9.8.7-beta', 'latest', '']) { say.tag = bad; assert.equal((await look('1.0.0'))[0], 'unknown', bad); } say.up = false; assert.equal((await look('1.0.0'))[0], 'unknown', 'no internet');
+});
+
+// 1.0.64 was four minutes old, and the app said nothing: it had looked just before, and "nothing new" counted for half an hour, also
+// after closing and opening it. (2026-12-27; the PC's app did the same.)
+test('a release that just came out: "nothing new" is not remembered for long, and not across a restart', async (t) => {
+  const { say, asked, server } = github(); const phone = [process.env.COMEDY_PHONE, process.env.COMEDY_RELEASES]; const put = (a, b) => { for (const [k, v] of [['COMEDY_PHONE', a], ['COMEDY_RELEASES', b]]) if (v === undefined) delete process.env[k]; else process.env[k] = v; }; t.after(() => put(...phone));
+  const start = (DATA, o = {}) => createSelfUpdates({ APP_VERSION: '9.8.6', DATA, ROOT, live: { settings: {} }, ...o }); const older = (DATA, minutes) => { const f = path.join(DATA, 'self-update.json'); const j = JSON.parse(fs.readFileSync(f, 'utf8')); fs.writeFileSync(f, JSON.stringify({ ...j, checkedAt: Date.now() - minutes * 60e3 })); };
+  put('1', `http://127.0.0.1:${await listen(server)}/releases`); const a = fs.mkdtempSync(path.join(tmp, 'upd-')); say.tag = 'v9.8.6';
+  let app = start(a); assert.equal((await app.selfUpdateState()).state, 'current'); asked.splice(0); await app.selfUpdateState(); assert.deepEqual(asked, [], 'not asked again at once'); say.tag = 'v9.8.7';
+  older(a, 2); app = start(a); assert.equal((await app.selfUpdateState()).state, 'available', 'the phone, two minutes later'); asked.splice(0); older(a, 20); app = start(a); assert.equal((await app.selfUpdateState()).state, 'available'); assert.deepEqual(asked, [], 'what is there stays there');
+  // The PC: GitHub's API is asked again after a restart, but not at every start in a row, and every half hour while it runs
+  put(undefined, undefined); let calls = 0; const pcApp = () => start(b, { github: { api: async () => { calls++; return []; } }, netWatch: { get: async () => ({ online: true }) } }); const b = fs.mkdtempSync(path.join(tmp, 'upd-')); const ask = async (x) => { const n = calls; const r = await x.selfUpdateState(); return `${r.state} ${calls > n}`; };
+  let desk = pcApp(); assert.equal(await ask(desk), 'current true'); assert.equal(await ask(desk), 'current false'); desk = pcApp(); assert.equal(await ask(desk), 'current false', 'opened again at once'); older(b, 10); desk = pcApp(); assert.equal(await ask(desk), 'current true', 'opened again ten minutes later'); assert.equal(await ask(desk), 'current false');
 });
 
 test('the app says when there is a newer version, and its button gets it', { timeout: 120000 }, async (t) => {

@@ -18,7 +18,7 @@ An Android app may show a web page, and that is what this one does. A PC runs `s
 | `java/…/Saves.java` | "Save as" for Export All and other files |
 | `public/phone.js`, `public/phone.css` | what differs on a phone: which commands, tools and settings there are, and what a text says instead of "this PC" |
 | `public/pcpane.js`, `lib/pclink.js` | Settings → Your PC: finds the PC on the same Wi-Fi and uses its models |
-| `lib/phoneupdate.js` | is there a newer version? No store tells the app, so it looks at GitHub's newest release every half hour while it is open |
+| `lib/phoneupdate.js` | is there a newer version? No store tells the app, so it looks at GitHub's newest release when it opens, when you come back to it, and every ten minutes while it is open |
 | `lib/phone.js`, `lib/phonemodels.js` | the PC's side of that. It lets a paired phone talk to the models, and nothing else. |
 
 Pages and pictures an AI made run in frames of their own and see the object `ComedyPhone`, too. So `call` wants a key that only the first script of the page gets, once (`claim`).

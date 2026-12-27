@@ -130,6 +130,7 @@ html.phone #composer-wrap { padding-top: round(4px, var(--dp, 1px)); }
 html.phone .composer { padding-top: round(8px, var(--dp, 1px)); padding-bottom: round(9.6px, var(--dp, 1px)); }
 html.phone #input, html.phone #input-mirror { padding-top: round(2px, var(--dp, 1px)); padding-bottom: round(8px, var(--dp, 1px)); line-height: round(24px, var(--dp, 1px)); }
 html.phone #starters { margin-top: round(14.4px, var(--dp, 1px)); }
+@media (max-height: 560px) { html.phone #main.is-empty #composer-wrap { padding-bottom: round(8px, var(--dp, 1px)); } html.phone #starters { display: none; } } /* the keyboard is open: its room is for what you write */
 html.phone #modal h2 { margin-bottom: round(4px, var(--dp, 1px)); line-height: round(29.4px, var(--dp, 1px)); }
 html.phone #modal .set-find { margin-bottom: round(10px, var(--dp, 1px)); }
 html.phone #modal .tabs { margin-top: round(10px, var(--dp, 1px)); }
