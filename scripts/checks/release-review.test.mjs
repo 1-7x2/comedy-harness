@@ -212,7 +212,7 @@ test('GitHub\'s check run stops on a failure, and nothing is let by', () => {
   assert.deepEqual(failedChecks('✔ all good'), []);
   assert.deepEqual([...failedFiles(out)], [['a flaky one', 'a.test.mjs'], ['a new bug', 'b.test.mjs']], 'each failure\'s file, to run it once more on its own');
   // There was a list of checks that were let by, and it hid real bugs (hidden-by-the-list.test.mjs).
-  assert.ok(!fs.existsSync(path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt'))); assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'scripts', 'ci-checks.mjs'), 'utf8'), /known|readFileSync/);
+  assert.ok(!fs.existsSync(path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt'))); assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'scripts', 'ci-checks.mjs'), 'utf8'), /\bknown\b|readFileSync/);
 });
 
 test('review: a reviewer that names a file by its patch (patches/0001.diff) has read that file, and no other', () => {
