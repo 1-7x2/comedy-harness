@@ -87,6 +87,12 @@ test('8. the browser’s graphics part stops while a video is made: it is made a
   const blank = await renderVideo({ ...moving(1), code: 'function draw() {}' }); assert.match(blank.checks.join(), /came out empty/); assert.ok(!/stopped twice/.test(blank.warnings.join()));
 });
 
+test('8b. a system whose own encoder stops answering: the browser’s encoder makes the video', { timeout: 120000 }, async (t) => {
+  const { mediaBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const deaf = "const can = VideoEncoder.isConfigSupported.bind(VideoEncoder); VideoEncoder.isConfigSupported = (c) => (c.hardwareAcceleration === 'prefer-hardware' ? new Promise(() => {}) : can(c));\n";
+  for (const format of ['mp4', 'webm']) { const o = moving(1); const began = Date.now(); const r = await renderVideo({ ...o, code: deaf + o.code, format }); assert.ok(r.bytes.length > 1500, `${format}: ${r.bytes.length} bytes`); assert.deepEqual(r.checks, []); t.diagnostic(`${format}: ${r.ext}, ${r.videoCodec}, ${Date.now() - began} ms`); }
+});
+
 test('9. a Mac: Cmd+A selects, so typing into a field replaces what was in it', async (t) => {
   const { press } = await import('../../lib/browserops.js'); const was = Object.getOwnPropertyDescriptor(process, 'platform'); const sent = async (key, platform) => { const got = []; Object.defineProperty(process, 'platform', { ...was, value: platform }); try { await press({ send: async (m, p) => { got.push(p); } }, { key }); } finally { Object.defineProperty(process, 'platform', was); } return got[0].commands; };
   assert.deepEqual(await sent('Meta+A', 'darwin'), ['selectAll']); assert.deepEqual(await sent('Meta+Shift+Z', 'darwin'), ['redo']); assert.equal(await sent('Control+A', 'darwin'), undefined); assert.equal(await sent('a', 'darwin'), undefined); assert.equal(await sent('Meta+A', 'win32'), undefined);
