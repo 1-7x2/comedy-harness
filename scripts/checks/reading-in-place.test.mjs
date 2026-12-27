@@ -16,7 +16,7 @@ import { serve } from '../../android/dev.mjs';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { findBrowser } from '../../lib/shot.js';
 import { cleanLeaks, joinBytes, joinBytesIn } from '../../public/leaks.js';
-import { askPage } from './fixtures/page-ready.mjs';
+import { askPage, sizePage } from './fixtures/page-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const SHUFFLE = '<0xF0><0x9F><0x94><0x80>';
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-reading-'))); const closers = [];
@@ -51,7 +51,7 @@ for (const [where, size] of [['Comedy Harness', { width: 1280, height: 800 }], [
   const home = path.join(tmp, where.replace(' ', '-')); writeData(path.join(home, 'data'), await startModel()); let port;
   if (where === 'Comedy Chat') { const app = await serve({ home }); closers.push(() => app.close()); port = app.port; } else port = await startPc(home);
   const engine = createCdpBrowser({ profileRoot: path.join(tmp, `profile-${size.width}`), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy());
-  await engine.op('s', 'open', { url: `http://127.0.0.1:${port}/` }); await engine.op('s', 'resize', size);
+  await engine.op('s', 'open', { url: `http://127.0.0.1:${port}/` }); await sizePage(engine, 's', size);
   // at(): how far your last message is below the top of the view · where the view is · how far the view could go · is there something below it
   const js = async (code) => (await askPage(engine, 's', `(async () => { const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)]; const pause = (ms) => new Promise((r) => setTimeout(r, ms)); const until = async (f, ms = 85000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await pause(30); } throw new Error('waited too long for ' + f); };
     const box = $('#messages'); const at = () => Math.round($$('.msg.user').at(-1).getBoundingClientRect().top - box.getBoundingClientRect().top); const taller = (n) => until(() => box.scrollHeight - box.clientHeight > box.scrollTop + n); const say = async (v) => { const i = $('#input'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); await pause(80); $('#send-btn').click(); }; const mine = (dy) => { box.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true })); box.scrollTop += dy; }; ${code} })()`, { ms: 100000 })).value;

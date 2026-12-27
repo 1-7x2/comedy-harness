@@ -150,9 +150,8 @@ test('denylist catches obfuscated / chained / nested / split-flag / encoded comm
 });
 
 test('sandbox AST path containment catches nested escapes, redirections, aliases, and -enc', () => {
-  const root = path.join(tmp, 'proj');
-  fs.mkdirSync(root, { recursive: true });
-  const inside = (dir, p) => { const rel = path.relative(path.resolve(dir), path.resolve(p)); return !rel || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+  const P = path.win32; const root = 'C:\\work\\proj'; // (what Windows' own shells are asked, so with Windows' paths on every system)
+  const inside = (dir, p) => { const rel = P.relative(P.resolve(dir), P.resolve(p)); return !rel || (!rel.startsWith('..') && !P.isAbsolute(rel)); };
   const check = (c) => astSandboxProblem(c, { root, systemDirs: ['C:\\Program Files', 'C:\\Windows'], insideDir: inside, platform: 'win32' });
 
   const bad = [
@@ -174,7 +173,7 @@ test('sandbox AST path containment catches nested escapes, redirections, aliases
     'node src/app.js',
     '& "C:\\Program Files\\nodejs\\node.exe" -v',
     'echo 1..5',
-    `type "${path.join(root, 'src', 'a.js')}"`,
+    `type "${P.join(root, 'src', 'a.js')}"`,
     'git log HEAD~1..HEAD',
   ];
   for (const c of good) assert.equal(check(c), '', `unexpected sandbox block: ${c}`);

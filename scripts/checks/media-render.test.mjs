@@ -201,7 +201,7 @@ describe('media renderhost', { skip: !browser.ok ? browser.reason : false }, () 
     assert.equal(res.bytes.toString('latin1', 4, 8), 'ftyp');
     const txt = res.bytes.toString('latin1');
     assert.ok(txt.includes('avc1'), 'expected avc1 track box in MP4');
-    assert.ok(txt.includes('mp4a'), 'expected mp4a audio track box in MP4');
+    if (process.platform === 'linux' && res.audioCodec === 'opus') assert.ok(txt.includes('Opus') && txt.includes('dOps'), 'Chrome on Linux has no AAC: the sound is Opus'); else assert.ok(txt.includes('mp4a'), 'expected mp4a audio track box in MP4');
 
     const posterSz = pngSize(res.poster);
     assert.deepEqual(posterSz, { width: 320, height: 240 });

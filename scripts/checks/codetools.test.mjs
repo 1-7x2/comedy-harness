@@ -16,7 +16,7 @@ test.after(() => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetri
 
 // A PC with none of the tools: no PATH (so nothing of the user's is found), its own home and app-data folders.
 const home = path.join(tmp, 'home'); fs.mkdirSync(home, { recursive: true });
-Object.assign(process.env, { PATH: path.dirname(process.execPath), Path: path.dirname(process.execPath), LOCALAPPDATA: path.join(home, 'local'), APPDATA: path.join(home, 'roaming'), USERPROFILE: home, HOME: home });
+Object.assign(process.env, { PATH: path.dirname(process.execPath), Path: path.dirname(process.execPath), ProgramFiles: path.join(home, 'programs'), LOCALAPPDATA: path.join(home, 'local'), APPDATA: path.join(home, 'roaming'), USERPROFILE: home, HOME: home });
 delete process.env.JAVA_HOME;
 
 // A program stand-in: a .mjs run with this Node, behind a .cmd (Windows) or a shell script.
@@ -254,7 +254,7 @@ test('code tools: Go, the .NET SDK and Java download when a server needs them; g
   // A Go of yours on PATH: gopls shares its caches. None: they stay in the data folder.
   const mine = path.join(tmp, 'mine'); fs.mkdirSync(mine, { recursive: true }); fs.writeFileSync(path.join(mine, `go${X}`), 'go');
   assert.deepEqual(toolchainEnv('go', { Path: mine }), { Path: `${mine}${path.delimiter}${path.dirname(ownTool('go').bin)}` });
-  const pcGo = WIN && fs.existsSync('C:\\Program Files\\Go\\bin\\go.exe');
+  const pcGo = WIN && fs.existsSync(path.join(process.env.ProgramFiles, 'Go', 'bin', 'go.exe'));
   const noGo = toolchainEnv('go', { Path: path.join(tmp, 'nothing') });
   const goCache = path.join(data, 'tools', 'go-cache');
   if (!pcGo) assert.deepEqual([noGo.GOPATH, noGo.GOMODCACHE, noGo.GOCACHE, noGo.GOPLSCACHE, noGo.GOFLAGS], [path.join(goCache, 'path'), path.join(goCache, 'mod'), path.join(goCache, 'build'), path.join(goCache, 'gopls'), '-modcacherw']);
@@ -263,7 +263,7 @@ test('code tools: Go, the .NET SDK and Java download when a server needs them; g
   assert.equal(dn.DOTNET_ROOT, path.dirname(ownTool('dotnet').bin));
   assert.deepEqual([dn.DOTNET_CLI_HOME, dn.DOTNET_ADD_GLOBAL_TOOLS_TO_PATH, dn.DOTNET_GENERATE_ASPNET_CERTIFICATE, dn.DOTNET_CLI_TELEMETRY_OPTOUT], [path.join(data, 'tools', 'dotnet-home'), '0', 'false', '1']);
   // NuGet's caches: in the data folder unless you have an SDK of your own (a .NET runtime alone does not count).
-  const pcSdk = WIN && (() => { try { return fs.readdirSync('C:\\Program Files\\dotnet\\sdk').some((v) => /^\d+\.\d+\.\d+/.test(v)); } catch { return false; } })();
+  const pcSdk = WIN && (() => { try { return fs.readdirSync(path.join(process.env.ProgramFiles, 'dotnet', 'sdk')).some((v) => /^\d+\.\d+\.\d+/.test(v)); } catch { return false; } })();
   if (!pcSdk) assert.equal(dn.NUGET_PACKAGES, path.join(data, 'tools', 'dotnet-cache', 'packages'));
   const rt = path.join(tmp, 'runtime-only'); fs.mkdirSync(rt, { recursive: true }); fs.writeFileSync(path.join(rt, `dotnet${X}`), 'dotnet');
   if (!pcSdk) assert.equal(toolchainEnv('dotnet', { Path: rt }).NUGET_HTTP_CACHE_PATH, path.join(data, 'tools', 'dotnet-cache', 'http'));

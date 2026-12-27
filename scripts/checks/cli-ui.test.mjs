@@ -146,7 +146,7 @@ test('cli.js subprocess smoke checks (--help, --version, projects, skills, piped
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-cli-ui-'));
   try {
     const env = { ...process.env, COMEDY_DATA: dir, COMEDY_NO_LISTEN: '1' };
-    const helpColored = spawnSync(process.execPath, ['cli.js', '--help'], { cwd: ROOT, env: { ...env, TERM: 'xterm-256color', FORCE_COLOR: '1' }, encoding: 'utf8' });
+    const helpColored = spawnSync(process.execPath, ['cli.js', '--help'], { cwd: ROOT, env: { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_COLOR: '1' }, encoding: 'utf8' }); // (a terminal on macOS or Linux says itself that it has all colors)
     assert.equal(helpColored.status, 0);
     assert.match(helpColored.stdout, /\x1b\[38;2;237;37;83m/);
     assert.doesNotMatch(helpColored.stdout, LEGACY_COLOR_RE);

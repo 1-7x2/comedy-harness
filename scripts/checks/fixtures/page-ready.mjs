@@ -17,6 +17,11 @@ export async function pageReady(engine, id, { ms = 90000 } = {}) {
   throw new Error(`The app's page didn't start to work within ${ms / 1000} seconds: ${last}`);
 }
 
+// The size of the page. A browser that has only just started, on a PC with much to do, may not answer in those 15 seconds: asked again.
+export async function sizePage(engine, id, size, { tries = 4 } = {}) {
+  for (let n = 1; ; n++) { try { return await engine.op(id, 'resize', size); } catch (e) { if (n >= tries || !/in time/.test(e.message)) throw e; } }
+}
+
 // A step in the page that may take longer than those 15 seconds: it is started there, and then asked for until it is done.
 //   const { value } = await askPage(engine, 'x', '(async () => { … return 1; })()');
 let asked = 0;

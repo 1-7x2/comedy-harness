@@ -77,7 +77,8 @@ const effects = [{ type: 'flash', at: 0.8, duration: 0.25 }, { type: 'vignette',
     assert.match(r.text, /Timeline: 0–1\.5 s scene 1 \(2D\); 1–1\.5 s dissolve; 1–2\.5 s scene 2 \(3D\)/);
     assert.match(r.text, /contact sheet of 9 labelled moments/);
     assert.doesNotMatch(r.text, /NONE|none sound/i);
-    assert.ok(fs.statSync(path.join(ws, 'film.mp4')).size > 5000);
+    const film = fs.readFileSync(path.join(ws, 'film.mp4')); const at = film.indexOf('stsz') + 12; const sizes = Array.from({ length: at > 12 ? film.readUInt32BE(at) : 0 }, (_, i) => film.readUInt32BE(at + 4 + i * 4)); // (how big each picture of the video is)
+    assert.ok(film.length > 5000, `an empty video: ${film.length} bytes, pictures of ${sizes.join(' ')}. ${r.text}`); assert.equal(sizes.length, 30); assert.doesNotMatch(r.text, /Warnings/);
     const sheet = Buffer.from(r.meta.image.split(',')[1], 'base64');
     assert.ok(pngSize(sheet).width > 600);
   });

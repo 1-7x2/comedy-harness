@@ -18,7 +18,7 @@ import { commandAdvice } from '../../lib/shellfix.js';
 import { summarizeChecks, createPrWatcher } from '../../lib/prwatch.js';
 import { loadLaunchConfig, saveLaunchConfig, detectLaunchConfigs, createPreviewManager } from '../../lib/previewmcp.js';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-envgh-'));
+const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-envgh-'))); // (the real path, as Git gives it)
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const mkdirp = (p) => { fs.mkdirSync(p, { recursive: true }); return p; };

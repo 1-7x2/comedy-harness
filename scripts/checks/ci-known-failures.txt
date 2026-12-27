@@ -1,39 +1,6 @@
-# Checks that fail on GitHub's machines for reasons outside the code (8.3 short paths like RUNNER~1, tools the machine
-# already has, ports that are taken, a system that isn't Windows). scripts/ci-checks.mjs lets these fail there and stops
-# on any other. One per line, "<windows|linux|macos>: <the check's name>". The whole suite still has to pass on a
-# developer's PC. A check that passes again on GitHub is reported in the run's summary: take it off this list then.
-# Read a check's reason in the log before it goes on this list: until 2026-12-27 seven real bugs stood here
-# (scripts/checks/hidden-by-the-list.test.mjs).
-windows: code tools: a PC without them lists each as missing, needed or coming with its language
-windows: code tools: Go, the .NET SDK and Java download when a server needs them; gofmt and dotnet format come with them
-windows: environments: testEnvironment on folders and repos, setup scripts run with env vars
-windows: a 2D and a 3D scene with a transition, effects and the rig make one video as long as the scenes
-windows: the server: check commands by project kind, ripgrep, recall through the index, @ mentions, support bundle
-windows: Changes vs origin/main, the scripts' folder for a worktree, and committing only chosen files
-linux: cli.js subprocess smoke checks (--help, --version, projects, skills, piped /exit)
-linux: Sandbox: files and commands stay in the working folder; the denylist matches whole phrases
-linux: the server: approvals required and used once, Don't ask refuses, scopes, shells, fetch-then-eval
-linux: Windows installer templates: .sed, install.cmd, install.ps1, uninstall.cmd
-linux: the guard: stale reads, tests stay on, no shell rewrites of existing files
-linux: the server: check commands by project kind, ripgrep, recall through the index, @ mentions, support bundle
-linux: it runs in the working folder and asks outside it
-linux: renderVideo canvas mode produces MP4 with avc1 + mp4a, poster, and contact sheet
-linux: media tools run in the working folder and ask outside it
-linux: Changes vs origin/main, the scripts' folder for a worktree, and committing only chosen files
-linux: sandbox AST path containment catches nested escapes, redirections, aliases, and -enc
-linux: a vault at the top of a drive has no folder name: it goes by its path
-linux: a 2D and a 3D scene with a transition, effects and the rig make one video as long as the scenes
-macos: type: focus, select-all, delete, then Input.insertText (never a .value assignment); Enter when submit
-macos: cli.js subprocess smoke checks (--help, --version, projects, skills, piped /exit)
-macos: code tools: a download that does not match its checksum is refused; a failure waits 6 hours, Install missing tries at once
-macos: environments: testEnvironment on folders and repos, setup scripts run with env vars
-macos: Sandbox: files and commands stay in the working folder; the denylist matches whole phrases
-macos: the server: approvals required and used once, Don't ask refuses, scopes, shells, fetch-then-eval
-macos: Windows installer templates: .sed, install.cmd, install.ps1, uninstall.cmd
-macos: the guard: stale reads, tests stay on, no shell rewrites of existing files
-macos: the server: check commands by project kind, ripgrep, recall through the index, @ mentions, support bundle
-macos: it runs in the working folder and asks outside it
-macos: media tools run in the working folder and ask outside it
-macos: Changes vs origin/main, the scripts' folder for a worktree, and committing only chosen files
-macos: sandbox AST path containment catches nested escapes, redirections, aliases, and -enc
-macos: a vault at the top of a drive has no folder name: it goes by its path
+# Checks that may fail on GitHub's machines without stopping the run (scripts/ci-checks.mjs). It is empty, and should stay so.
+# Until 2026-12-27 there were 52 names here "for reasons outside the code". Every one was looked at: 17 hid a real bug
+# of the app (3D text without fonts, empty videos, a helper in the wrong folder), the others were checks that asked a Mac about
+# C:\Windows. A check stops at its first wrong line, so a name here also hides everything after that line.
+# If one has to be here for a while: first a line "# why: …" with the reason from the log and what is being done about it, then
+# "<windows|linux|macos>: <the check's name>".

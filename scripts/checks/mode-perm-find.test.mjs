@@ -280,7 +280,7 @@ test('live browser: mode colors, permission colors, and Ctrl+F typing without fo
     // A dialog opened with the cursor in the find bar takes it, as from anywhere else.
     await closeDialog();
     await evalJs(`(() => { document.querySelector('#find-q').focus(); document.querySelector('#open-settings').click(); })()`);
-    for (let i = 0; i < 40 && !(await evalJs(at)).inDialog; i++) await sleep(50);
+    for (let i = 0; i < 100 && (await evalJs(at)).active !== 's-find'; i++) await sleep(50); // (first the dialog itself has it, its field a little later)
     assert.deepEqual(await evalJs(`document.activeElement?.id`), 's-find');
     await evalJs(`document.querySelector('#find-bar [data-find=close]').click()`); await closeDialog();
 

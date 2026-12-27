@@ -1,4 +1,4 @@
-// Seven bugs on macOS and Linux (three of them on Windows, too) that scripts/checks/ci-known-failures.txt had been hiding: a check
+// Bugs, most of them on macOS and Linux, that scripts/checks/ci-known-failures.txt had been hiding: a check
 // on that list fails on GitHub "for reasons outside the code", and in these it was the code. Found on 2026-12-27 by reading every
 // reason. Where a bug needs another system, its part is given that system's answers here. Run: node --test scripts/checks.
 import test, { after } from 'node:test';
@@ -72,4 +72,29 @@ test('7. macOS and Linux: 3D text finds the installed fonts, and one like it for
   assert.equal(find('Segoe UI Black').file, bold, 'the font of the guide in skills/3d-craft'); assert.equal(find('Segoe UI').file, plain); assert.equal(find('seguibl.ttf').file, bold); assert.equal(find('Consolas').file, menlo); assert.equal(closestFont('Consolas', new Map([['liberation mono', mono]])), mono);
   assert.match(find('No Such Font 12345').error, /"No Such Font 12345" is not installed.*DejaVu Sans, DejaVu Sans Bold/); assert.match(find('Malgun Gothic').error, /not installed/, 'no Korean letters in these'); assert.match(findFont('No Such Font 12345', new Map(), 'win32').error, /is not installed/);
   if (process.platform !== 'win32') { const here = unixFonts(); if (here.size) assert.ok(find('Segoe UI Black', here).file, `${here.size} names, none like it`); }
+});
+
+const moving = (seconds) => ({ mode: 'canvas', code: 'function draw(ctx, t, info) { ctx.fillStyle = "#223"; ctx.fillRect(0, 0, info.width, info.height); ctx.fillStyle = "hsl(" + t * 120 + " 80% 50%)"; ctx.fillRect(t * 40, 10, 60, 60); }', width: 160, height: 96, fps: 10, duration: seconds, format: 'mp4' });
+test('8. the browser’s graphics part stops while a video is made: it is made again, never handed over empty', { timeout: 150000 }, async (t) => {
+  const { mediaBrowser, renderBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const plain = await renderVideo(moving(2)); let stopped = 0; const stop = (times) => ({ onProgress: ({ frame, phase }) => { if (phase === 'encode' && frame === 6 && stopped < times) { stopped++; renderBrowser().cdp.send('Browser.crashGpuProcess').catch(() => {}); } } });
+  const again = await renderVideo({ ...moving(2), ...stop(1) }); assert.equal(stopped, 1); assert.ok(again.bytes.length > plain.bytes.length * 0.8, `${again.bytes.length} bytes, left alone ${plain.bytes.length}`); assert.deepEqual(again.warnings, plain.warnings);
+  stopped = 0; const twice = await renderVideo({ ...moving(2), ...stop(2) }).catch((e) => e); assert.equal(stopped, 2); assert.match(twice instanceof Error ? twice.message : twice.warnings.join(), /graphics part of the browser stopped twice/, 'and it says so when that doesn’t help'); assert.ok((await renderVideo(moving(2))).bytes.length > plain.bytes.length * 0.8, 'the next one is fine');
+});
+
+test('9. a Mac: Cmd+A selects, so typing into a field replaces what was in it', async (t) => {
+  const { press } = await import('../../lib/browserops.js'); const was = Object.getOwnPropertyDescriptor(process, 'platform'); const sent = async (key, platform) => { const got = []; Object.defineProperty(process, 'platform', { ...was, value: platform }); try { await press({ send: async (m, p) => { got.push(p); } }, { key }); } finally { Object.defineProperty(process, 'platform', was); } return got[0].commands; };
+  assert.deepEqual(await sent('Meta+A', 'darwin'), ['selectAll']); assert.deepEqual(await sent('Meta+Shift+Z', 'darwin'), ['redo']); assert.equal(await sent('Control+A', 'darwin'), undefined); assert.equal(await sent('a', 'darwin'), undefined); assert.equal(await sent('Meta+A', 'win32'), undefined);
+  // and for real, in this system's own browser
+  const { findBrowser } = await import('../../lib/shot.js'); if (!findBrowser()) { t.diagnostic('no browser here'); return; } const { createCdpBrowser } = await import('../../lib/cdpbrowser.js'); const http = await import('node:http');
+  const site = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end('<input id="q" value="what was there">'); }); await new Promise((r) => { site.listen(0, '127.0.0.1', r); }); const engine = createCdpBrowser({ profileRoot: path.join(tmp, 'profile-type'), launchTimeoutMs: 40000 });
+  try { await engine.op('t', 'open', { url: `http://127.0.0.1:${site.address().port}/` }); await engine.op('t', 'type', { selector: '#q', text: 'tomato rice' }); assert.equal((await engine.op('t', 'evaluate', { js: "document.querySelector('#q').value" })).value, 'tomato rice'); } finally { await engine.destroy(); site.close(); }
+});
+
+test('10. Windows on another drive: Go and .NET are looked for in its own Program Files', { skip: process.platform !== 'win32' && 'Windows' }, async () => {
+  const { programFiles } = await import('../../lib/toolhome.js'); const was = process.env.ProgramFiles; process.env.ProgramFiles = path.join(tmp, 'E', 'Program Files'); try { assert.equal(programFiles('Go', 'bin'), path.join(tmp, 'E', 'Program Files', 'Go', 'bin')); } finally { process.env.ProgramFiles = was; }
+});
+
+test('the list of checks that may fail on GitHub: every name on it has its reason right above it', () => {
+  const L = fs.readFileSync(new URL('./ci-known-failures.txt', import.meta.url), 'utf8').split(/\r?\n/); for (const [i, l] of L.entries()) if (/^(windows|linux|macos): /.test(l)) assert.match(L[i - 1] || '', /^# why: .{20,}/, l);
 });

@@ -1004,7 +1004,7 @@ function wslReady() {
 function shellFor(sh, command, cwd) {
   if (sh === 'cmd') { if (process.platform !== 'win32') throw new Error('cmd is only on Windows.'); return { cmd: 'cmd.exe', args: ['/d', '/s', '/c', command], label: 'cmd' }; }
   if (sh === 'bash') { const b = gitBash(); if (!b) throw new Error('Git Bash is not installed on this computer (it comes with Git for Windows). Use the default shell (PowerShell).'); return { cmd: b, args: ['-lc', command], label: 'Git Bash' }; }
-  if (sh === 'wsl') { if (!wslReady()) throw new Error('WSL (Windows Subsystem for Linux) is not installed on this computer, so there is no Linux shell. Use the default shell, or ask the user to install WSL (wsl --install, a download).'); return { cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' }; }
+  if (sh === 'wsl') { if (process.platform !== 'win32') throw new Error('WSL is only on Windows. The shell here is one of Linux or macOS already: leave shell out.'); if (!wslReady()) throw new Error('WSL (Windows Subsystem for Linux) is not installed on this computer, so there is no Linux shell. Use the default shell, or ask the user to install WSL (wsl --install, a download).'); return { cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' }; }
   if (sh === 'powershell') return { cmd: 'pwsh', args: ['-NoProfile', '-Command', command], label: 'PowerShell' };
   return null;
 }

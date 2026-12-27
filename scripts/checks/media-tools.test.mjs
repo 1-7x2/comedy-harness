@@ -138,7 +138,7 @@ describe('wiring', () => {
     const ctx = { preset: 'workspace', inside: (p) => !path.isAbsolute(p) || p.startsWith(ws), inAdded: () => false, grants: [] };
     assert.equal(needsApproval({ name: 'create_sound', args: { preset: 'beep' } }, ctx), false);
     assert.equal(needsApproval({ name: 'create_image', args: { svg: '<svg/>', path: 'build/icon.ico' } }, ctx), false);
-    assert.equal(needsApproval({ name: 'create_video', args: { code: 'x', path: 'C:\\Windows\\x.mp4' } }, ctx), true);
+    assert.equal(needsApproval({ name: 'create_video', args: { code: 'x', path: process.platform === 'win32' ? 'C:\\Windows\\x.mp4' : '/etc/x.mp4' } }, ctx), true);
   });
 
   test('the user\'s words load the right tool, and only that', () => {
