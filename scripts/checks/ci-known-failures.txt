@@ -1,6 +1,0 @@
-# Checks that may fail on GitHub's machines without stopping the run (scripts/ci-checks.mjs). It is empty, and should stay so.
-# Until 2026-12-27 there were 52 names here "for reasons outside the code". Every one was looked at: 17 hid a real bug
-# of the app (3D text without fonts, empty videos, a helper in the wrong folder), the others were checks that asked a Mac about
-# C:\Windows. A check stops at its first wrong line, so a name here also hides everything after that line.
-# If one has to be here for a while: first a line "# why: …" with the reason from the log and what is being done about it, then
-# "<windows|linux|macos>: <the check's name>".

@@ -12,7 +12,7 @@ import { planRelease, nextVersion, bumpFrom, parseLabels, readTags, renderPlanSu
 import { releaseFiles, checkFiles, sumsText, releaseNotes } from '../release/files.mjs';
 import { splitDiff, filesToReview, isGenerated, noteLines, noteLine, readReviewer, mergeFindings, readVerdicts, renderSummary, renderNote, lastReviewed, quiet, MARK, earlierNotes, uncheckedFiles, writeBefore } from '../comedy-agent/review-engine.mjs';
 import { appVersion, checkReleaseUpdate } from '../../lib/selfupdate.js';
-import { failedChecks, failedFiles, knownFor, judge } from '../ci-checks.mjs';
+import { failedChecks, failedFiles } from '../ci-checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const workflow = (name) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', name), 'utf8').replace(/\r\n/g, '\n');
@@ -206,16 +206,13 @@ test('every label that makes the automation act is guarded: only people who can 
   assert.doesNotMatch(triage, /actions\/checkout/, 'nothing from an issue or a pull request is ever checked out here');
 });
 
-test('GitHub\'s check run stops on a new failure, lets the known ones by, and says which known ones pass again', () => {
+test('GitHub\'s check run stops on a failure, and nothing is let by', () => {
   const out = 'ok 1\n✖ a flaky one (12.5ms)\n✔ fine (1ms)\n\n✖ failing tests:\n\ntest at a.test.mjs:1:1\n✖ a flaky one (12.5ms)\n  AssertionError\n\ntest at b.test.mjs:2:1\n✖ a new bug (3ms)\n';
   assert.deepEqual(failedChecks(out), ['a flaky one', 'a new bug']);
   assert.deepEqual(failedChecks('✔ all good'), []);
   assert.deepEqual([...failedFiles(out)], [['a flaky one', 'a.test.mjs'], ['a new bug', 'b.test.mjs']], 'each failure\'s file, to run it once more on its own');
-  const known = knownFor('# comment\nwindows: a flaky one\nlinux: a new bug\nwindows: fixed since\n', 'windows');
-  assert.deepEqual(known, ['a flaky one', 'fixed since']);
-  assert.deepEqual(judge(failedChecks(out), known), { unknown: ['a new bug'], fixed: ['fixed since'] });
-  const list = fs.readFileSync(path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt'), 'utf8');
-  for (const line of list.split(/\r?\n/).filter((l) => l && !l.startsWith('#'))) assert.match(line, /^(windows|linux|macos): \S/, line);
+  // There was a list of checks that were let by, and it hid real bugs (hidden-by-the-list.test.mjs).
+  assert.ok(!fs.existsSync(path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt'))); assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'scripts', 'ci-checks.mjs'), 'utf8'), /known|readFileSync/);
 });
 
 test('review: a reviewer that names a file by its patch (patches/0001.diff) has read that file, and no other', () => {

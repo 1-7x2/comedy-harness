@@ -97,7 +97,7 @@ jobs:
   # Full test suite across Windows, Linux and macOS on merges to main, version tags, and big pull requests
   # (the "big" job decides which pull requests are big). Small pull requests skip this slow job because main checks all
   # three systems before publishing any release (and Comedy Agent review runs fast targeted checks immediately).
-  # scripts/checks/ci-known-failures.txt quarantines runner-only failures.
+  # A check that fails is run once more on its own (scripts/ci-checks.mjs); none is let by.
   tests:
     needs: big
     if: github.event_name != 'pull_request' || needs.big.outputs.big == 'true'

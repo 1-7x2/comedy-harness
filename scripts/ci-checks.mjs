@@ -1,10 +1,7 @@
-// Runs every check (node --test scripts/checks) on GitHub's machines and decides whether the run passed, like
-// OpenCode's quarantine list. The checks were written on a real Windows PC, and some of them fail on GitHub's machines
-// for reasons outside the code: 8.3 short paths (RUNNER~1), tools the machine already has, ports that are taken, a
-// system that isn't Windows. Those are listed in scripts/checks/ci-known-failures.txt, one per system. A failure that
-// is not on that list is run once more on its own (a check that only lost a race with the others passes then); one that
-// fails again fails the run. A listed check that passes is reported, so the list can only get shorter.
-// The whole suite must still pass on a developer's PC (CLAUDE.md): this only decides what GitHub's run means.
+// Runs every check (node --test scripts/checks) on GitHub's machines. One that fails is run once more on its own: a check that
+// only lost a race with the others passes then, and is named in the summary. One that fails again fails the run.
+// There was a list of checks that were let by "for reasons outside the code". It hid real bugs (hidden-by-the-list.test.mjs in
+// scripts/checks), and is gone since 2026-12-27: a check asks each system about its own paths and programs instead.
 //   node scripts/ci-checks.mjs <windows|linux|macos>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +9,6 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LIST = path.join(ROOT, 'scripts', 'checks', 'ci-known-failures.txt');
 // Ends a file that would never end by itself, so one of them can't hold up the run for 45 minutes.
 const WATCH = pathToFileURL(path.join(ROOT, 'scripts', 'checks', 'fixtures', 'still-running.mjs')).href;
 
@@ -34,7 +30,7 @@ export function failedFiles(output) {
   }
   return files;
 }
-// After the new failures ran once more on their own: those that passed then are flaky, the rest still fail. A rerun
+// After the failures ran once more on their own: those that passed then are flaky, the rest still fail. A rerun
 // that ended badly without its summary (a crash, a file that didn't load) proves nothing, so all of them still fail.
 export function afterRerun(unknown, where, again) {
   const still = failedChecks(again.out);
@@ -42,14 +38,6 @@ export function afterRerun(unknown, where, again) {
   const flaky = unknown.filter((n) => where.get(n) && !still.includes(n));
   return { flaky, unknown: unknown.filter((n) => !flaky.includes(n)) };
 }
-export function knownFor(text, os) {
-  return String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
-    .map((l) => /^([a-z]+): (.+)$/.exec(l)).filter((m) => m && m[1] === os).map((m) => m[2]);
-}
-export function judge(failed, known) {
-  return { unknown: failed.filter((n) => !known.includes(n)), fixed: known.filter((n) => !failed.includes(n)) };
-}
-
 function run(args) {
   let out = '';
   return new Promise((resolve) => {
@@ -62,9 +50,8 @@ function run(args) {
 async function main(os) {
   if (!['windows', 'linux', 'macos'].includes(os)) throw new Error('Usage: ci-checks.mjs <windows|linux|macos>');
   const { code, out } = await run(['--test-concurrency=4', 'scripts/checks']);
-  const failed = failedChecks(out);
-  let { unknown, fixed } = judge(failed, knownFor(fs.readFileSync(LIST, 'utf8'), os));
-  // The new failures once more, file by file, on their own.
+  const failed = failedChecks(out); let unknown = failed;
+  // Once more, file by file, on their own.
   let flaky = [];
   if (unknown.length) {
     const where = failedFiles(out);
@@ -75,10 +62,9 @@ async function main(os) {
       ({ flaky, unknown } = afterRerun(unknown, where, again));
     }
   }
-  const lines = [`### Checks on ${os}`, '', `${failed.length} failed, ${failed.length - unknown.length - flaky.length} of them known to fail on GitHub's machines.`];
+  const lines = [`### Checks on ${os}`, '', failed.length ? `${failed.length} failed.` : 'Every check passed.'];
   if (flaky.length) lines.push('', '**Failed with the others, passed on their own** (not stopping the run):', ...flaky.map((n) => `- ${n}`));
-  if (unknown.length) lines.push('', '**New failures (these stop the run):**', ...unknown.map((n) => `- ${n}`));
-  if (fixed.length) lines.push('', '**Known failures that passed this time** (they can come off scripts/checks/ci-known-failures.txt):', ...fixed.map((n) => `- ${n}`));
+  if (unknown.length) lines.push('', '**Failed again on their own (these stop the run):**', ...unknown.map((n) => `- ${n}`));
   const summary = lines.join('\n');
   console.log(`\n${summary}`);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
