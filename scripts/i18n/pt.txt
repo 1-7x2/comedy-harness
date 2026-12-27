@@ -4153,7 +4153,7 @@
 4274	restam {0} dias
 4275	some hoje
 4276	Excluir Agora
-4277	Os conversas excluídas ficam aqui por 30 dias, neste PC. Depois somem de vez.
+4277	As conversas excluídas ficam aqui por 30 dias, neste PC. Depois somem de vez.
 4278	Filtrar por título
 4279	Excluir Tudo Agora
 4280	Nada aqui
@@ -6231,3 +6231,31 @@
 6361	O Comedy Chat {0} está pronto no GitHub Releases
 6362	Verificar no GitHub se há uma versão mais nova do Comedy Chat. Quando houver, o botão Atualizar aparece no alto.
 6363	Seu navegador baixa a versão nova do GitHub. Abra o arquivo, e o Android a instala por cima desta. Suas conversas ficam.
+6364	Toque para escolher os arquivos
+6365	Tocar: girar · Arrastar: mover · Deslizar rápido para baixo: soltar · Tocar em Guardada: guardar
+6366	Enquanto a IA trabalha: ela lê isto no próximo passo, sem Parar
+6367	Fotos e Vídeos
+6368	O que fez o Comedy Chat travar: quando, em qual sistema e em que parte do código. O registro fica neste celular.
+6369	As conversas excluídas ficam aqui por 30 dias, neste celular. Depois somem de vez.
+6370	Guardadas como arquivos neste celular.
+6371	Guarda o que você diz de duradouro sobre si: logo após uma resposta e, a cada poucas horas, das conversas que mudaram, enquanto nada está rodando. Perguntas e tarefas pontuais nunca são guardadas. Quem responde é o modelo da sua conversa, e um do seu PC só enquanto está carregado.
+6372	A chave de API, a URL base e os modelos extras são excluídos deste celular. As conversas que usaram seus modelos continuam.
+6373	/steer: a IA lê no próximo passo. /inject: só contexto.
+6374	Tabuleiro de xadrez: toque em uma peça e depois na casa para onde ela vai.
+6375	Sua mensagem na fila está na caixa: toque na seta para enviá-la.
+6376	Arquivos e citações vão junto quando esta resposta terminar. Sua mensagem fica na caixa: toque na seta de novo depois, ou remova-os para enviar só o texto agora.
+6377	Um relatório das suas conversas: atividade, ferramentas e modelos
+6378	O que fica de uma conversa para a outra: /memory [summary|chats|history], ou /memory add <text>
+6379	ex.: Responda de forma breve. Estou aprendendo a cozinhar. Trocadilhos são obrigatórios.
+6380	{0} é um comando do Comedy Harness em um PC, não deste app.
+6381	Um modelo no seu PC: nada a pagar.
+6382	Janela no seu PC: {0}
+6383	Imagens, diagramas e coisas para tocar dentro de uma resposta
+6384	Chaves, tokens, senhas e e-mails são substituídos antes de o arquivo ser salvo.
+6385	Ainda não há imagem aqui. Anexe a imagem de onde quer as cores (com o botão +) e envie.
+6386	Resuma esta conversa para mim: o que pedi, o que saiu disso e o que ainda está em aberto. Alguns tópicos curtos.
+6387	Pergunte assim: /btw o que significa esta palavra?
+6388	Uma nova conversa começa a partir de um resumo curto desta. Edite-o antes de enviar.
+6389	Notas de conversas anteriores encontradas
+6390	Onde a janela de cada conversa começa (o {0} do Ollama), nunca além do que o próprio modelo suporta. Cresce sozinha conforme a conversa fica mais longa, até o que cabe no seu PC para cada modelo; aumente para ir além. Maior lembra mais, mas usa mais memória e fica mais lento.
+6391	Seu PC: {0}{1}, {2} GB de RAM.{3}

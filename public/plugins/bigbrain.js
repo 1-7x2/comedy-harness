@@ -212,8 +212,7 @@ const ECHO = /^[ \t]*[[(*_]*\s*worked out exactly by comedy harness\b[^\n\w]*(?:
 export function brainFix(text, reply, { now } = {}) {
   let out = String(reply || '');
   if (!out.trim()) return out;
-  const cut = out.replace(ECHO, '').replace(/\n{3,}/g, '\n\n').trim();
-  if (cut) out = cut;
+  const cut = out.replace(ECHO, ''); if (cut !== out && cut.trim()) out = cut.replace(/\n{3,}/g, '\n\n').trim(); // (nothing taken out: code keeps its empty lines)
   try {
     const wrong = exactFacts(text, { now }).filter((f) => !f.check(out)).map((f) => f.text);
     // and every sum the reply wrote out itself

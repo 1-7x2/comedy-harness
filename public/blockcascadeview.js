@@ -50,6 +50,7 @@ export function openBlockCascade() {
   el.addEventListener('focusout', (e) => { if (el && !note && !el.contains(e.relatedTarget)) pause('paused'); });
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-bc]'); if (!b) return; if (b.dataset.bc === 'close') closeBlockCascade(); else if (note) go(); else pause('paused'); });
   drag(el.querySelector('.bc-head')); touch($('.bc-well'));
+  $('.bc-kept').addEventListener('click', () => { if (!note && g && !g.over) { keep(g); paint(); focus(); } }); // (a finger has no C key)
   document.addEventListener('visibilitychange', onHide); window.addEventListener('resize', onSize);
   chat = host.chat(); told = host.status(chat); document.getElementById('block-cascade-btn')?.setAttribute('aria-pressed', 'true');
   onSize(); note = null; go(); watch();

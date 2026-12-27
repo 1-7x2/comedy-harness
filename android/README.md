@@ -13,6 +13,7 @@ An Android app may show a web page, and that is what this one does. A PC runs `s
 | `web/node/*` | stand-ins for Node's modules: files, streams, checksums, packing, requests. They give what Node gives; `comedy-chat-parts.test.mjs` compares the two. |
 | `java/…/Phone.java` | the little that needs Android itself, all through one function, `call(what, details)`: files in the app's own folder, the network's addresses, opening a link |
 | `java/…/Net.java` | requests to the internet and to the PC (a web page may not ask any server it likes) |
+| `java/…/Knock.java` | who opens at a list of addresses, all tried at once: how the app finds the PC |
 | `java/…/Lock.java` | locks API keys with a key that Android keeps and never hands out |
 | `java/…/Saves.java` | "Save as" for Export All and other files |
 | `public/phone.js`, `public/phone.css` | what differs on a phone: which commands, tools and settings there are, and what a text says instead of "this PC" |

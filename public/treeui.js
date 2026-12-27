@@ -20,7 +20,7 @@ export function createTreeUi({
       const draft = $('#ho-draft', el);
       let summary = '';
       let edited = false;
-      const fill = () => { if (!edited) draft.value = buildHandoffDraft(s, $('#ho-goal', el).value, { summary, T }); };
+      const fill = () => { if (!edited && draft.isConnected) draft.value = buildHandoffDraft(s, $('#ho-goal', el).value, { summary, T }); };
       fill();
       draft.oninput = () => { edited = true; };
       $('#ho-goal', el).oninput = fill;

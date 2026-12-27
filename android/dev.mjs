@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -22,7 +23,9 @@ export function createPhone({ home, root = ROOT }) {
   const app = (p) => { const f = path.join(root, p); if (path.relative(root, f).startsWith('..')) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; };
   const saves = new Map(); const secret = crypto.createHash('sha256').update(home).digest(); // (Android's key store)
   const nets = new Map(); let last = 0; const head = (o) => { const x = Buffer.from(JSON.stringify(o)); const n = Buffer.alloc(4); n.writeUInt32BE(x.length); return Buffer.concat([n, x]); };
+  const knocks = new Map();
   const does = {
+    knock: ({ list, ms }) => { const id = ++last; knocks.set(id, null); Promise.all(list.map((h) => new Promise((ok) => { const [host, port] = h.split(':'); const s = net.connect(Number(port), host); const end = (v) => { s.destroy(); ok(v); }; s.setTimeout(ms, () => end(null)); s.on('connect', () => end(h)); s.on('error', () => end(null)); }))).then((r) => knocks.set(id, r.filter(Boolean))); return id; }, knocked: ({ id }) => knocks.get(id),
     device: () => ({ home: '/phone', tmp: '/phone/tmp', model: 'Pretend Phone', release: '16', arch: 'arm64', ram: 8e9, free: 4e9, cores: 8 }),
     networks: () => [['lo-dev', '127.0.0.9']], asset: ({ path: p, from = 0, len = -1 }) => part(app(p), from, len), assetText: ({ path: p }) => fs.readFileSync(app(p), 'utf8'),
     stat: ({ path: p }) => stats(fs.statSync(real(p))), lstat: ({ path: p }) => stats(fs.lstatSync(real(p))), readdir: ({ path: p }) => fs.readdirSync(real(p), { withFileTypes: true }).map((e) => [e.name, kind(e)]),

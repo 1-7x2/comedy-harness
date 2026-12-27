@@ -309,6 +309,7 @@
     example: ['Example', 'violet', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
     quote: ['Quote', 'note', '<path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/>'],
   };
+  const TITLE_MAX = 60; // longer than this is no title any more, it is the text
   const CALLOUT_ALIAS = { summary: 'abstract', tldr: 'abstract', hint: 'tip', check: 'success', done: 'success', help: 'question', faq: 'question', caution: 'warning', attention: 'warning', fail: 'failure', missing: 'failure', error: 'danger', cite: 'quote' };
 
   // ------------------------------------------------------------------ the Markdown reader
@@ -463,8 +464,21 @@
       const body = (end < 0 ? lines : lines.slice(0, end)).join('\n'); const raw = end < 0 ? src : m[0] + lines.slice(0, end + 1).join('\n') + (end + 1 < lines.length ? '\n' : '');
       return { type: 'box', raw, kind: m[2].toLowerCase(), title: m[3].replace(/^\[(.*)\]$/, '$1').replace(/^\{.*\}$/, '').trim(), tokens: this.lexer.blockTokens(body) };
     },
-    renderer(t) { return calloutHtml(t.kind === 'details' ? 'note' : t.kind, t.kind === 'details' ? '-' : '', t.title, this.parser.parse(t.tokens)); },
+    renderer(t) { return calloutHtml(t.kind === 'details' ? 'note' : t.kind, t.kind === 'details' ? '-' : '', t.title, this.parser.parse(unquoted(t.tokens))); },
   };
+  // One look for every box, however a model writes it: a short title, and the text below it.
+  // Text that is quoted once more inside the box ("> > like this") is the box's text, not a quote in it.
+  function unquoted(tokens) {
+    const real = tokens.filter((t) => t.type !== 'space');
+    return real.length && real.every((t) => t.type === 'blockquote' && !/^\s*>\s*\[!/.test(t.raw || '')) ? real.flatMap((t) => t.tokens) : tokens;
+  }
+  // The whole tip on the title's line ("> [!tip] **Pro tip:** let it rest for five minutes, then…"): its bold start is the
+  // title, or the box's own name, and the rest is its text.
+  function titleAndText(line) {
+    const lead = /^\*\*([^*\n]{1,60})\*\*[ \t]*[:：]?[ \t]*(\S[\s\S]*)$/.exec(line);
+    if (lead && (/[:：.!?。！？]$/.test(lead[1].trim()) || /^\*\*[^*\n]+\*\*[ \t]*[:：]/.test(line) || line.length > TITLE_MAX)) return [lead[1].trim().replace(/[:：.]$/, ''), lead[2]];
+    return line.length > TITLE_MAX ? ['', line] : [line, ''];
+  }
   function calloutHtml(type, fold, title, body) {
     const def = CALLOUT[CALLOUT_ALIAS[type] || type] || CALLOUT.note;
     const known = !!CALLOUT[CALLOUT_ALIAS[type] || type];
@@ -508,8 +522,9 @@
         const hidden = /^>!\s*([\s\S]*\S)\s*!<\s*$/.exec(raw || ''); if (hidden) return `<p>${spoilerHtml(marked.parseInline(hidden[1]))}</p>\n`; // >!a spoiler on a line of its own!<
         const m = first?.type === 'paragraph' && String(first.text || '').match(/^\[!([\w-]+)\]([+-])?[ \t]*([^\n]*)(?:\n([\s\S]*))?$/);
         if (!m) return `<blockquote>${this.parser.parse(tokens)}</blockquote>`;
-        const body = (m[4]?.trim() ? marked.parse(m[4]) : '') + (tokens.length > 1 ? this.parser.parse(tokens.slice(1)) : '');
-        return calloutHtml(m[1].toLowerCase(), m[2], m[3].trim(), body);
+        const [title, text] = titleAndText(m[3].trim());
+        const body = [text, m[4]].map((x) => (x?.trim() ? marked.parse(x) : '')).join('') + (tokens.length > 1 ? this.parser.parse(unquoted(tokens.slice(1))) : '');
+        return calloutHtml(m[1].toLowerCase(), m[2], title, body);
       },
       // A line of found pictures is a row (or one large picture), not a paragraph of text.
       paragraph({ tokens }) {

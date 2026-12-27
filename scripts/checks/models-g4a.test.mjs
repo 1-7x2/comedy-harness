@@ -172,7 +172,7 @@ test("sign-in with the user's own OAuth app: device code and browser (PKCE), the
   const start = await call('/api/provider-oauth/start', { provider: 'openrouter' });
   assert.equal(start.status, 200); assert.equal(start.body.userCode, 'ABCD-1234');
   let st = null;
-  for (const end = Date.now() + 15000; Date.now() < end;) { st = (await get('/api/provider-oauth')).providers.openrouter; if (st.signedIn) break; await new Promise((r) => setTimeout(r, 200)); }
+  for (const end = Date.now() + 15000; Date.now() < end;) { st = (await get('/api/provider-oauth')).providers.openrouter; if (st.signedIn && st.run?.status !== 'waiting') break; await new Promise((r) => setTimeout(r, 200)); } // (the token is kept a moment before the run says it is done)
   assert.equal(st.signedIn, true, JSON.stringify(st)); assert.equal(st.hasRefresh, true); assert.equal(st.run.status, 'done');
   assert.ok(!JSON.stringify(await get('/api/settings')).includes('oauth-access-1'), 'tokens never reach the page');
   // the token is the key for that provider

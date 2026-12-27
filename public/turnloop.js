@@ -21,7 +21,7 @@ import { intentText } from './plugins/intents.js';
 import { missingExact } from './extraresponse.js';
 import { cleanEcho, ECHO_RE } from './steer.js';
 import { askedMeanwhile } from './steering.js';
-import { cleanLeaks, splitThink } from './leaks.js';
+import { cleanLeaks, joinBytesIn, splitThink } from './leaks.js';
 import { needsFacts, sumOnly, unsupportedNames } from './textrules.js';
 import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
 import { knowledgeGap, lookupEmpty } from './lookup.js';
@@ -717,10 +717,13 @@ export async function runTurnLoop(host, t) {
 // What a model wrote that is not meant for the user is taken out of its answer (public/leaks.js, public/steer.js):
 // made-up tags, marks of its chat format, the harness's notes copied back. Thinking sent inside the answer goes where
 // thinking goes.
-function tidyAnswer(reply, tools = []) {
+export function tidyAnswer(reply, tools = []) {
+  if (reply.reasoning) reply.reasoning = cleanLeaks(reply.reasoning);
+  for (const tc of reply.toolCalls || []) if (tc.args && typeof tc.args === 'object') tc.args = joinBytesIn(tc.args);
   if (!reply.content) return;
   const { think, text } = splitThink(reply.content);
-  if (think) { reply.reasoning = [reply.reasoning, think].filter((x) => String(x || '').trim()).join('\n\n'); reply.content = text; }
+  if (think) reply.reasoning = [reply.reasoning, cleanLeaks(think)].filter((x) => String(x || '').trim()).join('\n\n');
+  reply.content = text; // (also after an empty thought, which Gemma 4 writes when it has none)
   reply.content = cleanEcho(cleanLeaks(reply.content, tools.map((d) => d.function?.name || d.name || '')));
 }
 

@@ -10,7 +10,7 @@ import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
-import { chatOnPhone, onPhone, openOutside, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WORDS } from '/phone.js';
+import { chatOnPhone, onPhone, openOutside, phoneOwnMenu, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, phoneWord, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS } from '/phone.js';
 import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
@@ -109,7 +109,7 @@ import { mountDownloads } from '/downloads.js';
 import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
 import { WRITE_TOOLS, prepareTurn, findLinks, LINK_RE, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } from '/turnloop.js';
-import { appRequest as sharedAppRequest, shipRequest, withReport, runTurnLoop, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
+import { appRequest as sharedAppRequest, shipRequest, withReport, runTurnLoop, tidyAnswer, BUSY_BUDGET_MS, factRedoNote } from '/turnloop.js';
 import { reactTools, REACT_MORE, REACT_RULE, REACT_RULE_LEAN, reactSystem, reactMessages } from '/react.js'; // ReAct: the JSON protocol for models without native tools, and thinking out loud
 import { steerNote, hasSteer, parseDelivery, joinsJob } from '/steering.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from '/extra-tools.js';
@@ -130,6 +130,7 @@ import { cleanQuote, quoteLabel, quotesNote } from '/messagebox.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, viewedNote } from '/lookback.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from '/mcpprompts.js'; // MCP prompts as "/" commands, read as the terminal reads them
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
+import { onWholeRows } from '/center.js';
 import { setupChess, chessCardHtml, wakeChess } from '/chessview.js'; // a chess board in a chat, against the chat's model
 import * as CG from '/chess/game.js';
 import { setupBlockCascade, blockCascadeButton, openBlockCascade } from '/blockcascadeview.js'; // a game while a reply is being written
@@ -167,6 +168,7 @@ import { createChatBranches } from '/chatbranches.js';
 import { createChatEnv } from '/chatenv.js';
 import { createSidebarBits } from '/sidebarbits.js';
 import { createFollow } from '/follow.js';
+import { cleanAnswer, joinBytes } from '/leaks.js';
 import { createSidePanel } from '/sidepanel.js';
 import { createWorkLine } from '/workline.js';
 import { createForkCards } from '/forkcards.js';
@@ -428,7 +430,7 @@ async function init() {
   state.projects = state.settings.projects || [];
   keepBootChoice();
   if (MAC) useMacKeys(); // "Ctrl+N" in a text is ⌘N
-  if (onPhone()) useWords(PHONE_WORDS); // (Comedy Chat, public/phone.js)
+  if (onPhone()) useWords({ get: phoneWord }); // (Comedy Chat, public/phone.js)
   await setLanguage(state.settings.language || 'en'); // the app's language (Settings → General); English unless changed
   bootPart('app', 'ok', state.info.version ? T('Version {0}', state.info.version) : '');
   if (state.projects[0]) state.expandedProjects.add(state.projects[0].id);
@@ -549,7 +551,7 @@ addEventListener('blur', hideTip);
 // tab and pill the ink is measured (canvas text metrics, icon drawing bounds) and the padding is shifted so the ink
 // itself is in the middle. The box keeps its size. Runs for new and changed elements.
 const OPTICAL = '.btn, .new-btn, .ctx-btn, .seg button, .tabs button, .cust-tabs button, .aux-tabs button, .aux-mini, .chip, .badge, .cust-badge, .pp-rec, .conf, .proj-closed-pill, .msg .meta button, .ev-open, .brand-name .tag, .task-num, .task-ring span, .die, .coin-face, .starter, .code-wrap .code-head .icon-btn, .tip, .quick-opts button, .note-tags span, .note-links span, .made-ic i, .ctx-stops span, #keys-modal .key-cap kbd, .pr-pill, .up-pill, .gh-badge, .gh-label, .env-default-badge, .doctor-badge, .g-conflict-badge, .g-note-count, .br-dev-btn, .pf-reveal, .cs-review';
-centerInk(OPTICAL);
+centerInk(OPTICAL); onWholeRows('.callout, .chess-card'); // (tip boxes in answers, the chess board)
 
 // the sliders of Settings: public/sliders.js
 const { CTX_STOPS, ctxLabel, ctxStop, mountCtxSlider, paintRange } = createSliders({ $ });
@@ -656,7 +658,7 @@ function renderModelMenu(ifNew = false) {
     const side = where === 'pinned' ? `<button type="button" class="m-pin on" data-pin-model="${esc(modelKey(x))}" title="${esc(T('Unpin'))}" aria-label="${esc(T('Unpin'))}">${pinIcon(true)}</button>`
       : where === 'recent' ? `<button type="button" class="m-pin" data-recent-x="${esc(modelKey(x))}" title="${esc(T('Remove from Recently Used'))}" aria-label="${esc(T('Remove from Recently Used'))}">${ic('x')}</button>${pinBtn(x)}` : pinBtn(x);
     const tip = x.name;
-    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${where ? ' data-recent="1"' : ''} title="${esc(tip)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(where ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${side}</div>`;
+    return `<div class="m-item ${modelKey(x) === cur ? 'sel' : ''}${(x.label || x.name).length > 32 ? ' long' : ''}" data-key="${esc(modelKey(x))}" data-find="${esc(find)}"${where ? ' data-recent="1"' : ''} title="${esc(tip)}" data-keep="title"><span class="notranslate">${esc(x.label || x.name)}</span> ${caps}<small>${esc(where ? `${x.provider === 'ollama' ? 'Ollama' : providerName(x.provider)}${info ? ` · ${info}` : ''}` : info)}</small>${side}</div>`;
   };
   const item = (x) => row(x); // one argument: it is used with .map
   const provs = configuredProviders();
@@ -724,8 +726,9 @@ async function refreshSessions() {
 const normWs = (p) => String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 const projectForWs = (ws) => (state.projects || []).find((p) => normWs(p.path) === normWs(ws)) || null;
 // Projects work like folders: a chat is listed in the project with its working folder, unless it was moved out
-// to Conversations (noProject), and never in two places.
-const chatProject = (s) => (s && !s.noProject ? projectForWs(s.workspace) : null);
+// to Conversations (noProject), and never in two places. A phone has no projects: a chat that Import All brought from
+// one on the PC is in the list with the others.
+const chatProject = (s) => (s && !s.noProject && !onPhone() ? projectForWs(s.workspace) : null);
 // No project (2026-12-10): the chat works in the shared Comedy Harness folder (Documents\Comedy Harness, the same
 // place on macOS and Linux: lib/workfolders.js outputRoot), so commands and files work there. It still shows as No
 // project, an app it builds still gets its own folder in Projects, and it has no project notes in the vault. (From
@@ -963,6 +966,7 @@ function prepareChat(s) {
     delete m.streaming; delete m.checking; delete m.review; // (old answer-check results)
     if (m.attachments != null && !Array.isArray(m.attachments)) m.attachments = typeof m.attachments === 'object' && m.attachments.kind ? [m.attachments] : [];
     if (m.toolCalls != null && !Array.isArray(m.toolCalls)) m.toolCalls = [];
+    if (m.role === 'assistant') tidyAnswer(m); // (saved before a leak was known: what you copy, quote and export is clean, too)
   }
   for (const k of ['todos', 'artifacts', 'fileChanges', 'subagentLogs', 'allowedTools']) if (!Array.isArray(s[k])) s[k] = [];
   s.mode ||= 'agent'; s.checkoutMode ||= 'local'; chatOnPhone(s);
@@ -1183,7 +1187,7 @@ function renderSidebar() {
   renderPinned();
   renderProjects();
   const list = $('#session-list');
-  const byFolder = state.settings.groupBy === 'folder';
+  const byFolder = state.settings.groupBy === 'folder' && !onPhone(); // (switched on before, or on the PC the settings come from)
   $('#group-btn').title = byFolder ? 'Grouped by folder. Click to group by date' : 'Grouped by date. Click to group by folder';
   $('#group-btn').style.color = byFolder ? 'var(--accent)' : '';
   $('#sidebar').classList.toggle('searching', !!state.searchResults);
@@ -1229,7 +1233,7 @@ function sessionItem(s, snippet, at) {
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
       <button class="icon-btn" data-act="export" title="Export This Chat">${ic('download')}</button>
       <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>`;
-  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
+  return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title" title="${esc(shownTitle(s.title))}" data-keep="title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
 }
 const MODES = {
   agent: { label: 'Agent Mode', badge: 'Recommended', desc: 'Reads, writes, browses and runs commands with your policy' },
@@ -1280,11 +1284,11 @@ const CHECKOUT_MODES = {
 
 // A chat's title as it shows: the user's (or the AI's) own words as they are; only the app's own placeholder
 // titles ("New Chat", "Untitled") follow Settings → Language.
-const shownTitle = (t) => (!t || t === 'Untitled' ? T('Untitled') : isUnnamed(t) ? T(NEW_CHAT) : t);
+const shownTitle = (t) => (!t || t === 'Untitled' ? T('Untitled') : isUnnamed(t) ? T(NEW_CHAT) : joinBytes(t)); // (a name a model gave before its bytes were read)
 function renderHeader() {
   const s = state.current;
   const title = s?.title || NEW_CHAT;
-  $('#chat-title').textContent = shownTitle(title); $('#chat-title').title = T('Click to rename'); // (the page translator leaves a chat's title alone, its tooltip too)
+  $('#chat-title').textContent = shownTitle(title); $('#chat-title').title = onPhone() ? shownTitle(title) : `${shownTitle(title)}\n${T('Click to rename')}`; // (the page translator leaves a chat's title alone, its tooltip too)
   document.title = `${title && !isUnnamed(title) ? `${title} · ` : ''}Comedy Harness`;
   const cmode = customMode(s);
   if (s?.mode && !MODES[s.mode] && !customModes.has(wsKey(s.workspace || ''))) loadCustomModes(s.noFolder ? '' : s.workspace).then(() => renderHeader());
@@ -1676,8 +1680,8 @@ async function renderAuxPaneInner() {
 
 function renderAll() { renderSidebar(); renderHeader(); renderMessages(); renderAttachments(); updateComposer(); syncKeyTips(); }
 
-// following the reply down the page: public/follow.js
-const { follow, toBottom, updateJumpButtons, wireFollow } = createFollow({
+// the chat's place on the screen while a reply is written: public/follow.js
+const { cameIn, follow, openAtEnd, pinTo, showCard, toBottom, updateJumpButtons, wireFollow } = createFollow({
   $, updateRail: (...a) => updateRail(...a),
   live: { get rail() { return rail; } },
 });
@@ -1689,15 +1693,16 @@ function renderMessages() {
   const visible = (s?.messages || []).filter((m) => m.role !== 'tool');
   learnFromChat(s); // the web pictures its answers show
   $('#main').classList.toggle('is-empty', !visible.length);
-  if (!visible.length) { box.innerHTML = emptyState(); $('#starters').innerHTML = startersHtml(); updateComposer(); return; }
+  if (!visible.length) { follow.chat = s?.id || null; box.innerHTML = emptyState(); $('#starters').innerHTML = startersHtml(); updateComposer(); return; }
   $('#starters').innerHTML = '';
   const keep = box.scrollTop;
   box.innerHTML = visible.map((m) => `<div class="msg ${m.wake ? 'event' : m.role}${m.hidden ? ' hidden-msg' : ''}" id="m-${m.id}">${messageInner(s, m)}</div>`).join('');
   $$('.msg', box).forEach(placeCaret);
   paintLinks(box); paintPaths(box); paintCarousels(box);
   for (const m of visible) if (m.kind === 'chess') wakeChess(m.id);
-  // Another chat opens at its latest message; a redraw of this one stays where you were reading.
-  if (follow.chat !== s.id) { follow.chat = s.id; toBottom(box, true); } else if (follow.on) toBottom(box); else box.scrollTop = keep;
+  // Your message goes to the top; another chat opens at its latest one; a redraw of this one stays where you were reading.
+  const other = follow.chat !== s.id; follow.chat = s.id;
+  if (cameIn(visible.at(-1), isRunning(s.id), box) && !other) { /* what your command answered */ } else if (follow.pin && pinTo(follow.pin, box)) { /* it stands there now */ } else if (other) openAtEnd(box); else { toBottom(box); if (!follow.on) box.scrollTop = keep; }
   renderRail();
   updateJumpButtons();
   refreshChatFind(); // Find in this chat: its matches again in the redrawn chat
@@ -1785,9 +1790,10 @@ function messageInner(s, m) {
   if (line?.hidden) return '';
   const shown = thinkTyping || (line && !line.answer) ? '' : answerParts(m).text;
   const typingNow = isTyping(m) || (!!m.streaming && typed.has(m) && !!shown);
+  const unfinished = typingNow || !!m.streaming; // (without the typewriter, too: a system set to "no animations")
   const lineLive = state.running.has(s.id) && !shown && !m.error && !m.stopped && s.messages.findLast((x) => x.role !== 'tool') === m;
   if (line) h += lineBlock(line.steps, line.key, { live: lineLive, typing: thinkingNow });
-  if (shown) h += `<div class="md body${typingNow ? ' typing-live' : ''}">${withMessage(s, m, typingNow, () => md(typingNow ? holdOpenFence(shown) : shown))}</div>`; // a half-typed closing ``` would show as one more code line
+  if (shown) h += `<div class="md body${typingNow ? ' typing-live' : ''}">${withMessage(s, m, unfinished, () => md(unfinished ? holdOpenFence(shown) : shown))}</div>`; // a half-typed closing ``` would show as one more code line
   if (m.quick?.length && s.messages.at(-1)?.id === m.id && !state.running.has(s.id)) h += `<div class="quick-opts">${m.quick.map((o) => `<button class="btn small" data-quick-send="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   if (line?.tail.length) h += lineBlock(joinReads(line.tail), `${m.id}-after`, { live: false });
   for (const tc of m.toolCalls || []) if (!line || !inLine(s, tc)) h += toolCard(s, tc) + dataFlagHtml(toolResult(s, tc));
@@ -3528,7 +3534,7 @@ async function runTurn(s, opts = {}) {
   } finally {
     clearInterval(autosave);
     if (run.lost) return letGo(s); // another window adopted this turn: it drives (and saves) it from here
-    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; }
+    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; tidyAnswer(current); }
     if (!s.subagent) finishTurnPictures(s, run.ac.signal.aborted);
     if (!s.subagent && run.durable) runtimeEnd(s.id, run.ac.signal.aborted ? 'stopped' : current?.error ? 'error' : 'done');
     // The turn's own span: the model and tool spans the server recorded for it (x-comedy-turn) hang under it in /insights.
@@ -3633,7 +3639,8 @@ function appendMessageEl(s, m) {
   box.append(el);
   paintLinks(el); paintPaths(el);
   syncLine(s);
-  toBottom(box, m.role === 'user'); // your own message always brings you back down
+  if (m.role === 'user' && !m.wake && pinTo(el.id, box)) return; // your own message goes to the top of the view
+  if (!cameIn(m, isRunning(s.id), box)) toBottom(box);
 }
 
 // What "Allow for this chat" remembers: the tool itself, or (for an OK given because of the External files policy)
@@ -4004,7 +4011,7 @@ async function chessAsk(model, messages, { signal, reply = { content: '' } } = {
   if (model.provider !== 'ollama') {
     Object.assign(reply, { reasoning: '', toolCalls: [], detached: true });
     await streamCloud({ id: '' }, reply, model, messages, [], signal);
-    return reply.content;
+    return cleanAnswer(reply.content);
   }
   const payload = { model: model.name, messages, stream: true, keep_alive: OLLAMA_KEEP, options: { num_ctx: chessCtx(model, messages), num_predict: 400 }, ...(hasCap(model, 'thinking') ? { think: false } : {}) };
   ollamaLoaded.set(model.name, payload.options.num_ctx);
@@ -4013,7 +4020,7 @@ async function chessAsk(model, messages, { signal, reply = { content: '' } } = {
     if (j.error) throw new Error(j.error);
     reply.content += j.message?.content || '';
   }
-  return reply.content;
+  return cleanAnswer(reply.content);
 }
 function chessName(s, g) { if (g?.against) return g.against; const m = chessModel(s, g); // (against: a game opened from a file)
   return m?.label || m?.name || g?.opponent?.name || 'AI'; }
@@ -4055,7 +4062,7 @@ const { noteTool, clearVaultCache, vaultStatus, runNoteTool, connectVault, autoN
 // Waiting for an OK, here or on the phone, and the phone’s part of Settings, moved out of public/app.js: public/phoneui.js
 const pcPane = createPcPane({ $, api, confirmDialog: (...a) => confirmDialog(...a), esc, ic, loadModels: (...a) => loadModels(...a), openSettings: (...a) => openSettings(...a), state, toast }); // Comedy Chat: the PC whose models it uses
 const { waitFor, mountPhone } = createPhoneUi({
-  $, agoText, api, chatOf, esc, notify, scheduleUpdate, shownTitle, state, timeLocale, toast,
+  $, agoText, api, chatOf, esc, notify, isTyping: (m) => isTyping(m), scheduleUpdate, showCard, shownTitle, state, timeLocale, toast,
   live: { get computerTouched() { return computerTouched; } },
 });
 // Your hooks (lib/hooks.js) for a chat's folder, asked for at most every 15 seconds, so /api/hooks/run is only called
@@ -4299,7 +4306,7 @@ async function send(opts = {}) {
   const boxQuotes = fromBox ? (state.quotes || []) : [];
   // A command that doesn't exist: the menu says so and offers the ones it may have meant; nothing is sent by itself.
   if (fromBox && !opts.anyway && !opts.steer && (!isRunning(s.id) || opts.queue === true) && looksUnknown(input.value) && await unknownCommand(s, input.value)) return;
-  if (fromBox) noteCommand(commandOf(input.value)?.name);
+  if (fromBox) { noteCommand(commandOf(input.value)?.name); if (!isRunning(s.id)) follow.asked = performance.now(); }
   if (isRunning(s.id)) {
     if (opts.queue !== true && !opts.steer) { stopRun(s.id); return; }
     const waiting = input.value.trim();
@@ -4441,7 +4448,7 @@ async function send(opts = {}) {
     if (wasEditing) restoreDraft(s); else dropDraft(s.id); // sent: nothing left to keep (after an edit, your parked draft comes back)
   }
   touch(s, true);
-  follow.on = true; // sending brings you back to the bottom, and the reply is followed from there
+  follow.on = false; follow.pin = `m-${s.messages.at(-1).id}`; // sending brings your message to the top, and the answer comes below it
   renderMessages();
   await runTurn(s);
 }
@@ -4862,7 +4869,7 @@ async function runSlash(text) {
     }
     case '/help': { // written in the app's language (a reply's text is never translated afterwards)
       const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? inBrackets(x.also.map((a) => `\`${a}\``).join(', ')) : ''} — ${x.own ? x.d : T(x.d)}`).join('\n')}`);
-      s.messages.push({ id: uid(), role: 'assistant', content: `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${[...Object.keys(KEY_ACTIONS).filter((a) => keyText(a)).map((a) => `\`${keyText(a)}\` ${T(KEY_ACTIONS[a].label)}`), `\`Esc\` ${T('Stop the Reply')}`].join(' · ')}\n\n${T('Every shortcut can be changed in Settings → General → Keyboard Shortcuts.')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
+      s.messages.push({ id: uid(), role: 'assistant', content: onPhone() ? groups.join('\n\n') : `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${[...Object.keys(KEY_ACTIONS).filter((a) => keyText(a)).map((a) => `\`${keyText(a)}\` ${T(KEY_ACTIONS[a].label)}`), `\`Esc\` ${T('Stop the Reply')}`].join(' · ')}\n\n${T('Every shortcut can be changed in Settings → General → Keyboard Shortcuts.')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
       touch(s); renderMessages(); return true;
     }
     default: return false;
@@ -5406,10 +5413,10 @@ function insightsReport(r, themes = '') {
   const n = (x) => num(x);
   const table = (head, rows) => (rows.length ? `| ${head[0]} | ${head[1]} |\n|---|---:|\n${rows.map(([k, v]) => `| ${String(k).replace(/\|/g, '\\|')} | ${n(v)} |`).join('\n')}\n` : '');
   return [
-    `**${many(r.days, 'Your Chats in the Last Day', 'Your Chats in the Last {0} Days')}**: ${[many(r.chats, '1 chat', '{0} chats'), many(r.userMessages, '1 message from you', '{0} messages from you'), many(r.replies, '1 reply', '{0} replies'), T('about {0} tokens', n(r.tokens)), many(r.filesChanged, '1 file changed', '{0} files changed')].join(' · ')}${r.cost ? ` ${T('Cost reported by providers: ${0}', num(r.cost, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}` : ''}`,
+    `**${many(r.days, 'Your Chats in the Last Day', 'Your Chats in the Last {0} Days')}**: ${[many(r.chats, '1 chat', '{0} chats'), many(r.userMessages, '1 message from you', '{0} messages from you'), many(r.replies, '1 reply', '{0} replies'), T('about {0} tokens', n(r.tokens)), ...(onPhone() ? [] : [many(r.filesChanged, '1 file changed', '{0} files changed')])].join(' · ')}${r.cost ? ` ${T('Cost reported by providers: ${0}', num(r.cost, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}` : ''}`,
     themes ? `**${T('What They Were About')}**\n${themes}` : '',
     table([T('Tool'), T('Calls')], r.tools), r.failedTools.length ? table([T('Tool That Failed Most'), T('Failures')], r.failedTools) : '',
-    table([T('Model'), T('Replies')], r.models), table([T('Project'), T('Chats')], r.projects), table([T('Where'), T('Chats')], r.sources),
+    table([T('Model'), T('Replies')], r.models), ...(onPhone() ? [] : [table([T('Project'), T('Chats')], r.projects), table([T('Where'), T('Chats')], r.sources)]),
     r.busiestDays.length ? `${T('Busiest Days')}: ${r.busiestDays.map(([d, c]) => `${d}${inBrackets(num(c))}`).join(', ')}` : '',
   ].filter(Boolean).join('\n\n');
 }
@@ -5434,7 +5441,7 @@ const sideTab = (tab) => () => { const panel = $('#side-panel'); if (state.auxTa
 // Keyboard shortcuts: settings.keybindings { action: "ctrl+shift+n" } over the defaults; "" turns one off.
 const KEY_ACTIONS = {
   newChat: { label: 'New Chat', key: 'ctrl+n', run: () => newChat() },
-  search: { label: 'Search Chats', key: 'ctrl+k', run: () => $('#search').focus() },
+  search: { label: 'Search Chats', key: 'ctrl+k', run: () => searchChats() },
   focusInput: { label: 'Focus the Message Box', key: 'ctrl+l', run: () => $('#input')?.focus() },
   toggleSidebar: { label: 'Show or Hide the Sidebar', key: 'ctrl+b', run: () => $('#open-sidebar')?.click() },
   togglePane: { label: 'Show or Hide the Side Pane', key: 'ctrl+j', run: () => $('#toggle-panel')?.click() },
@@ -5460,7 +5467,7 @@ const KEY_ACTIONS = {
 if (MAC) { KEY_ACTIONS.prevChat.key = 'ctrl+['; KEY_ACTIONS.nextChat.key = 'ctrl+]'; }
 const keysNow = () => Object.fromEntries(Object.entries(KEY_ACTIONS).map(([a, v]) => [a, (state.settings.keybindings && a in state.settings.keybindings ? state.settings.keybindings[a] : v.key) || '']));
 // The keys of an action as they are now, for tooltips, menus and /help: "Ctrl+N", "⌘N", or '' when it has none.
-const keyText = (action) => { const k = keysNow()[action]; return k ? keyCaps(k).join(MAC ? '' : '+') : ''; };
+const keyText = (action) => { const k = !onPhone() && keysNow()[action]; return k ? keyCaps(k).join(MAC ? '' : '+') : ''; };
 // The buttons whose tooltip names a shortcut: the one you have now, not the one it came with.
 const KEY_TIPS = { newChat: ['#new-chat', 'New Chat'], search: ['#nav-search', 'Search Chats'], focusMode: ['#focus-btn', 'Focus Mode'], prevChat: ['#nav-back', 'Previous Chat'], nextChat: ['#nav-fwd', 'Next Chat'], toggleSidebar: ['#open-sidebar', 'Toggle Sidebar'], togglePane: ['#toggle-panel', 'Tasks, Artifacts, Agents, Terminals, Files & Browser'] };
 function syncKeyTips() {
@@ -5891,6 +5898,7 @@ const {
   isNoProject, isRunning, noProjectDir, normWs, openCustomizationsModal, openDoctor, openEnvironments, openModal,
   openRewind, openTerminal, placePop, popAt, popMenu, projectForWs, putSettings, renderAuxPane, renderHeader,
   renderProjects, renderSidebar, schedulePrPill, startersHtml, state, toast, touch, turnFor, wsName, openMemory: (o) => openMemory(o), openTools, toolCount,
+  renameSession: (id) => renameSession(id), exportSessions: (...a) => exportSessions(...a),
 });
 
 // The removals of the Customizations window (a marketplace, an MCP server): each asks first.
@@ -5949,7 +5957,8 @@ function openSkills(edit) {
     backdropCloses();
     return;
   }
-  const rows = skills.map((k, i) => `<div class="model-row" data-i="${i}" data-sk="/${esc(k.name)}"><div class="grow"><div class="mr-name mono">/${esc(k.name)}</div><div class="mr-info">${esc(k.description || k.prompt.slice(0, 90))}</div></div>
+  const fit = new Set(phonePrompts(skills)); // (on a phone without the ones about a folder of code, as in the "/" menu)
+  const rows = skills.map((k, i) => !fit.has(k) ? '' : `<div class="model-row" data-i="${i}" data-sk="/${esc(k.name)}"><div class="grow"><div class="mr-name mono">/${esc(k.name)}</div><div class="mr-info">${esc(k.description || k.prompt.slice(0, 90))}</div></div>
     <button class="btn small" data-k="use">Use</button><button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>`).join('');
   // Every other command, from the same list as the "/" menu: they can't be edited or deleted here, only used.
   const all = allCommands();
@@ -5958,14 +5967,14 @@ function openSkills(edit) {
   const books = (state.customizations?.skills || []).filter((k) => k.enabled !== false).length;
   openModal(`<h2>Skills</h2><p class="sub">Everything you can run from a chat by typing <code>/name</code>. Your saved prompts travel with your settings when you export.</p>
     <div class="field"><input type="text" id="sk-find" placeholder="${esc(T('Find a command by its name or what it does'))}" autocomplete="off" spellcheck="false"></div>
-    <section data-sk-group><h3 class="set-h">Saved Prompts <span class="muted">· ${skills.length}</span></h3>${rows || '<p class="empty-note">No saved prompts yet</p>'}</section>
+    <section data-sk-group><h3 class="set-h">Saved Prompts <span class="muted">· ${fit.size}</span></h3>${rows || '<p class="empty-note">No saved prompts yet</p>'}</section>
     ${cmds}<p class="empty-note hidden" id="sk-none">${esc(T('No command like that. Try another word.'))}</p>
-    <h3 class="set-h">Playbooks <span class="muted">· ${books}</span></h3>
-    <div class="model-row"><div class="grow"><div class="mr-info">SKILL.md playbooks the agent loads when a job needs one (Obsidian notes, running and checking apps, Git and GitHub, scheduled automations…). Attach one to a message with <code>@skill:name</code>.</div></div><button class="btn small" data-x="books">Manage</button></div>
+    ${onPhone() ? '' : `<h3 class="set-h">Playbooks <span class="muted">· ${books}</span></h3>
+    <div class="model-row"><div class="grow"><div class="mr-info">SKILL.md playbooks the agent loads when a job needs one (Obsidian notes, running and checking apps, Git and GitHub, scheduled automations…). Attach one to a message with <code>@skill:name</code>.</div></div><button class="btn small" data-x="books">Manage</button></div>`}
     <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New Saved Prompt</button></div>`, (el) => {
     el.querySelector('[data-x=close]').onclick = closeModal;
     el.querySelector('[data-x=new]').onclick = () => openSkills(-1);
-    el.querySelector('[data-x=books]').onclick = () => openCustomizationsModal('skills');
+    const manage = el.querySelector('[data-x=books]'); if (manage) manage.onclick = () => openCustomizationsModal('skills');
     el.querySelectorAll('[data-use-cmd]').forEach((b) => { b.onclick = () => { closeModal(); const inp = $('#input'); inp.value = `${b.dataset.useCmd} `; inp.focus(); }; });
     $('#sk-find', el).oninput = (e) => {
       const q = e.target.value.trim();
@@ -6351,8 +6360,9 @@ function pictureAt(t) {
 }
 // ------------------------------------------------------------------ app-style right-click menu
 document.addEventListener('contextmenu', (e) => {
-  e.preventDefault(); // never show the browser's own menu
   const t = e.target;
+  if (phoneOwnMenu(t)) { closePop(); return; } // (highlighting text on a phone: Android's own bar, with Copy and Ask About This)
+  e.preventDefault(); // never show the browser's own menu
   const field = t.closest('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), textarea');
   const selected = field ? field.value.slice(field.selectionStart, field.selectionEnd) : String(getSelection());
   const sessionEl = t.closest('.session-item, .proj-chat');
@@ -6405,7 +6415,7 @@ document.addEventListener('contextmenu', (e) => {
       if (m && m.role !== 'event') items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
     }
     if (items.at(-1)?.sep) items.pop();
-    if (state.current?.messages.length && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) }, { label: 'Import Chats…', run: () => openTransfer('import') });
+    if (state.current?.messages.length && !onPhone() && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) }, { label: 'Import Chats…', run: () => openTransfer('import') });
   }
   if (items.length) popAt(e.clientX, e.clientY, items, (it) => it.run());
   else closePop();
@@ -6534,6 +6544,11 @@ const { confBadge, scoreAnswer } = createConfidence({
 // The height is rounded up to whole screen pixels, so the buttons below the box stay on the pixel grid (crisp, centred icons).
 function autosize() { const t = $('#input'); const dpr = window.devicePixelRatio || 1; t.style.height = 'auto'; t.style.height = `${Math.ceil(Math.min(t.scrollHeight, 240) * dpr - 0.01) / dpr}px`; renderInputMirror(); }
 function closeSidebarMobile() { $('#sidebar').classList.remove('open'); }
+// The search field is in the sidebar: a closed one opens first, or the letters would go where nobody sees them.
+function searchChats() {
+  if (matchMedia('(max-width: 860px)').matches) $('#sidebar').classList.add('open'); else if ($('#app').classList.contains('side-collapsed')) $('#open-sidebar').click();
+  $('#search').focus(); $('#search').select();
+}
 
 // The search box over your chats (public/chatsearch.js, on the server): state.searchResults is what the list shows,
 // state.searchInfo what it was for: { q, limit, total, words }.
@@ -6629,7 +6644,7 @@ function bindEvents() {
   $('#close-sidebar').onclick = closeSidebarMobile;
   $('#nav-back').onclick = () => navStep(-1);
   $('#nav-fwd').onclick = () => navStep(1);
-  $('#nav-search').onclick = () => { $('#search').focus(); $('#search').select(); };
+  $('#nav-search').onclick = searchChats;
   $('#workspace-chip').onclick = (e) => openWorkspaceMenu(e.currentTarget);
   $('#checkout-btn').onclick = (e) => openCheckoutMenu(e.currentTarget);
   // Stage 2: environments, the PR pill and Focus mode.
@@ -7083,10 +7098,9 @@ function bindEvents() {
     const it = e.target.closest('[data-attach]'); if (!it) return;
     closeAttachMenu();
     if (it.dataset.attach === 'ratio') { openRatioMenu($('#attach-btn')); return; }
-    if (it.dataset.attach === 'files') $('#file-input').click(); else addFolder();
+    if (it.dataset.attach === 'files') $('#file-input').click(); else if (it.dataset.attach === 'photos') $('#photo-input').click(); else addFolder();
   };
   $('#ratio-chip').onclick = () => openRatioMenu($('#ratio-chip'));
-  if (onPhone()) $('#attach-btn').onclick = () => $('#file-input').click(); // (files are all there is to add)
   attachMenu.onkeydown = (e) => {
     const items = $$('.m-item', attachMenu); const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }

@@ -1,4 +1,5 @@
 // Questions in a window of their own, and menus that open at a button. Moved out of public/app.js.
+import { onPhone } from '/phone.js';
 import { MAC, macKeys } from '/keys.js';
 import { cursorLater } from '/bykeys.js';
 import { t as T } from '/i18n.js';
@@ -131,7 +132,7 @@ export function createDialogs({
     closePop();
     const el = document.createElement('div');
     el.className = 'menu pop ctx'; el.id = 'pop';
-    el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>' : `<div class="m-item ${it.dis ? 'dis' : ''}" data-i="${i}"${it.title ? ` title="${esc(it.title)}"` : ''}><div class="mi-text"><b>${esc(it.label)}</b></div>${it.key ? `<small>${esc(MAC ? macKeys(it.key) : it.key)}</small>` : ''}</div>`)).join('');
+    el.innerHTML = items.map((it, i) => (it.sep ? '<div class="m-sep"></div>' : `<div class="m-item ${it.dis ? 'dis' : ''}" data-i="${i}"${it.title ? ` title="${esc(it.title)}"` : ''}><div class="mi-text"><b>${esc(it.label)}</b></div>${it.key && !onPhone() ? `<small>${esc(MAC ? macKeys(it.key) : it.key)}</small>` : ''}</div>`)).join('');
     document.body.append(el);
     el.style.left = `${Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8))}px`;
     el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`;

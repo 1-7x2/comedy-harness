@@ -99,7 +99,7 @@ export const pictureMd = (x, caption = '') => `![${(caption || x.title || x.site
 export function finishPictures(reply, found, { known = () => false } = {}) {
   let text = String(reply || '');
   // A made-up name would show as nothing: take the picture out. (Its caption said nothing the text doesn't.)
-  text = text.replace(MD_WEB, (all, _cap, id) => (known(id.toLowerCase()) ? all : '')).replace(/\n{3,}/g, '\n\n');
+  const kept = text.replace(MD_WEB, (all, _cap, id) => (known(id.toLowerCase()) ? all : '')); if (kept !== text) text = kept.replace(/\n{3,}/g, '\n\n'); // (nothing taken out: code keeps its empty lines)
   const last = [...found].reverse().find((f) => f?.images?.length);
   if (!last) return text === String(reply || '') ? text : text.trimEnd();
   if (pictureNames(text).some((id) => known(id))) return text;

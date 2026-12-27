@@ -6229,3 +6229,31 @@
 6361	Comedy Chat {0} sudah tersedia di GitHub Releases
 6362	Cek GitHub untuk versi Comedy Chat yang lebih baru. Kalau ada, tombol Perbarui muncul di atas.
 6363	Browsermu mengunduh versi baru dari GitHub. Buka filenya, lalu Android memasangnya menimpa versi ini. Obrolanmu tetap ada.
+6364	Ketuk untuk memilih file-filenya
+6365	Ketuk: putar · Geser: geser · Sentak ke bawah: jatuhkan · Ketuk Disimpan: simpan
+6366	Saat AI bekerja: ia membacanya di langkah berikutnya, tanpa Berhenti
+6367	Foto dan Video
+6368	Apa yang membuat Comedy Chat crash: kapan, di sistem apa, dan di bagian kode mana. Log ini tetap di ponsel ini.
+6369	Obrolan yang dihapus menunggu di sini selama 30 hari, di ponsel ini. Setelah itu hilang selamanya.
+6370	Disimpan sebagai file di ponsel ini.
+6371	Menyimpan hal-hal tetap yang kamu katakan tentang dirimu: tepat setelah balasan, dan tiap beberapa jam dari obrolan yang berubah saat tidak ada yang berjalan. Pertanyaan dan tugas sekali jalan tidak pernah disimpan. Yang ditanya adalah model obrolanmu sendiri, dan model di PC kamu hanya selama sudah dimuat.
+6372	Kunci API, URL dasar, dan model tambahannya dihapus dari ponsel ini. Obrolan yang memakai modelnya tetap ada.
+6373	/steer: AI membacanya di langkah berikutnya. /inject: hanya konteks.
+6374	Papan catur: ketuk bidak, lalu petak tujuannya.
+6375	Pesan antreanmu ada di kotak: ketuk panah untuk mengirimnya.
+6376	File dan kutipan ikut terkirim setelah balasan ini selesai. Pesanmu tetap di kotak: ketuk panah lagi nanti, atau hapus keduanya untuk mengirim teksnya saja sekarang.
+6377	Laporan tentang obrolanmu: aktivitas, alat, dan model
+6378	Yang disimpan dari satu obrolan ke obrolan berikutnya: /memory [summary|chats|history], atau /memory add <text>
+6379	mis. Jawab singkat. Aku sedang belajar masak. Wajib ada plesetan.
+6380	{0} adalah perintah Comedy Harness di PC, bukan aplikasi ini.
+6381	Model di PC kamu: tidak ada yang perlu dibayar.
+6382	Jendela di PC kamu: {0}
+6383	Gambar, diagram, dan hal yang bisa diketuk di dalam jawaban
+6384	Kunci, token, kata sandi, dan email diganti sebelum file disimpan.
+6385	Belum ada gambar di sini. Lampirkan gambar yang ingin diambil warnanya (dengan tombol +), lalu kirim.
+6386	Rangkum obrolan ini untukku: apa yang kuminta, apa hasilnya, dan apa yang masih terbuka. Beberapa poin singkat.
+6387	Tanyakan seperti ini: /btw apa arti kata ini?
+6388	Obrolan baru dimulai dari ringkasan singkat obrolan ini. Edit dulu sebelum dikirim.
+6389	Menemukan catatan dari obrolan sebelumnya
+6390	Tempat jendela tiap obrolan dimulai (pengaturan Ollama {0}), tidak pernah melebihi batas model itu sendiri. Bertambah sendiri saat obrolan makin panjang, sampai batas yang muat di PC kamu untuk tiap model; setel lebih tinggi untuk melewatinya. Lebih besar berarti lebih banyak yang diingat, tapi memakai lebih banyak memori dan lebih lambat.
+6391	PC Kamu: {0}{1}, RAM {2} GB.{3}

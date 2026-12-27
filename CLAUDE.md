@@ -1,9 +1,11 @@
 # Comedy Harness
 
-An AI agent harness that can do what Claude Code and the other harnesses can do: a desktop app, a browser version and a terminal (`comedy`), for models on this PC and cloud providers. **Local first** (that can change later). No accounts: whatever can be exported can be imported again.
+An AI agent harness that can do what Claude Code and the other harnesses can do: a desktop app, a browser version, a terminal (`comedy`) and Comedy Chat, an Android app for chats, for models on this PC and cloud providers. **Local first** (that can change later). No accounts: whatever can be exported can be imported again.
 
 - **Every system the same.** Something made for Windows gets the same on macOS and Linux, or the closest thing there is, so nobody notices a difference.
 - **The app and the terminal the same.** What works in the window works in `cli.js` too. What only the window can do is listed with its reason in `public/toolparity.js`; `cli-like-app.test.mjs` and `tool-parity.test.mjs` look for it. The vault note `CLI` shows both side by side: keep it current.
+- **A bug in Comedy Chat is a bug in Comedy Harness, too.** Both are the same page, so what breaks on the phone is probably broken in the window and the terminal as well, and the other way round. Look there and fix it in all of them, in the same pull request.
+- **Comedy Chat shows nothing that only a PC has:** no key names, folders, editors, projects or “this PC”. What differs on a phone is decided in `public/phone.js`; `comedy-chat-no-pc-things.test.mjs` reads every screen.
 - **Every model the same.** A feature has to work with small local models (gemma4:e4b is the bar) and with every provider, not with one.
 - **Every place that names a feature is up to date.** New: README, `docs/`, changelog, labels. Removed: it is gone from there too.
 
@@ -15,6 +17,7 @@ An AI agent harness that can do what Claude Code and the other harnesses can do:
 | `public/` | the page (no build step), and what page, server and terminal share: `turnloop.js` (one turn), `commands.js` (every "/" command), `coretools.js` (what models read about a tool) |
 | `cli.js`, `lib/cli/`, `lib/cli-ui.js` | the terminal. `callApi` in `server.js` calls the window's own routes from there, so both keep the same rules |
 | `electron/` | the desktop shell |
+| `android/`, `public/phone.js`, `public/phone.css` | Comedy Chat: the same `server.js` and `public/` inside an Android app (`android/README.md`). `node android/dev.mjs` plays the phone on this PC |
 | `rust/` | the few loops where the calculating itself takes the time, built into `public/fast.wasm` (in the repository) |
 | `lib/localsearch.js`, `lib/searchsources.js`, `lib/passages.js` | the web search on this PC; `public/searchlimits.js` how many results an answer brings in |
 | `scripts/checks/` | the tests. `scripts/i18n/` the texts. `scripts/comedy-agent/` the review bot |

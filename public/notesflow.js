@@ -1,5 +1,6 @@
 // Obsidian notes flow (vault lookup, install step, note tools and autoNotes),
 // moved out of public/app.js.
+import { onPhone } from '/phone.js';
 import { NOTE_WRITE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { extractJson, studioReply, docLanguage, langName } from '/studio.js';
 import { asksAbout } from '/abilities.js';
@@ -105,7 +106,7 @@ export function createNotesFlow({
   async function autoNotes(s, model, run) {
     const state = getState();
     const sayLangs = getSayLangs();
-    if (s.subagent || s.automation) return;
+    if (s.subagent || s.automation || onPhone()) return; // (notes are files in a vault on a PC)
     const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
     if (!lastUser || s.messages.at(-1)?.role === 'assistant') return;
     let text = stripToneTags(userWords(lastUser)).replace(/\s+/g, ' ').trim();

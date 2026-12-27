@@ -95,8 +95,8 @@ export function createAttachments({
   function visionChipNote(a) {
     const on = visionOn(a, state.current);
     return on
-      ? `<div class="attach-warn seen">${esc(VISION_TEXT.cant)}. ${esc(VISION_TEXT.on)} <button class="attach-act" data-vision-off="${a.id}">${esc(VISION_TEXT.off)}</button></div>`
-      : `<div class="attach-warn">${esc(VISION_TEXT.cant)}. <button class="attach-act" data-vision="${a.id}">${esc(VISION_TEXT.offer)}</button> ${esc(VISION_TEXT.caution)}</div>`;
+      ? `<div class="attach-warn seen">${esc(VISION_TEXT.cant)} ${esc(VISION_TEXT.on)} <button class="attach-act" data-vision-off="${a.id}">${esc(VISION_TEXT.off)}</button></div>`
+      : `<div class="attach-warn">${esc(VISION_TEXT.cant)} <button class="attach-act" data-vision="${a.id}">${esc(VISION_TEXT.offer)}</button> ${esc(VISION_TEXT.caution)}</div>`;
   }
   function renderAttachments() {
     const model = activeModel();

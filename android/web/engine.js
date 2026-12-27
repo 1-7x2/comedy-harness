@@ -29,6 +29,8 @@ Object.assign(globalThis, {
 });
 // API keys are locked with a key that Android keeps and never gives out (lib/secrets.js).
 globalThis.__comedyLock = { lock: (text) => call('lock', { text }), open: (data) => call('unlock', { data }) };
+// Who opens at one of these addresses? All of them at once (lib/pclink.js looks for the PC that way).
+globalThis.__comedyKnock = async (urls, ms = 3000) => { const id = call('knock', { list: urls.map((u) => new URL(u).host), ms }); for (let r; ;) { await new Promise((ok) => { start(ok, 100); }); r = call('knocked', { id }); if (r) return r.map((h) => `http://${h}`); } };
 const own = globalThis.fetch.bind(globalThis);
 globalThis.fetch = async (input, init) => {
   const url = new URL(typeof input === 'object' && 'url' in input ? input.url : String(input), location.href);

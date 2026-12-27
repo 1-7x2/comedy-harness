@@ -18,6 +18,20 @@ export function screenPixels() {
   matchMedia(`(resolution: ${dpr}dppx)`).addEventListener('change', screenPixels, { once: true });
 }
 
+// Up and down in flowing text: a box in an answer starts wherever the lines above it end, mostly between two screen pixels. Its
+// letters are then painted on one of them and its icon on the other, a pixel apart. So the box itself starts on a whole one: it is moved by
+// the part of a pixel, in the same moment it is drawn (an answer that is being typed is drawn many times a second).
+export function onWholeRows(boxes) {
+  let rest = 0;
+  const put = () => {
+    const dpr = window.devicePixelRatio || 1; const els = [...document.querySelectorAll(boxes)].filter((el) => !el.parentElement.closest(boxes)); if (!els.length) return;
+    const at = els.map((el) => el.getBoundingClientRect().top - (parseFloat(el.style.top) || 0)); // (where it would be by itself)
+    els.forEach((el, i) => { const by = (Math.round(at[i] * dpr) - at[i] * dpr) / dpr; const top = Math.abs(by) < 0.01 ? '' : `${by}px`; if (el.style.top !== top) { el.style.position = top ? 'relative' : ''; el.style.top = top; } });
+  };
+  const later = () => { put(); clearTimeout(rest); rest = setTimeout(put, 320); }; // (a new message rises into its place first)
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', later); later();
+}
+
 // Left and right: letters have uneven empty space beside them ("R" starts a pixel in, "y" ends flush) and icons don't fill
 // their boxes. For every centred control the ink is measured (the letters on a canvas, an icon by its drawing) and the
 // padding is shifted so the ink itself is in the middle. The box keeps its size, rounded up to whole screen pixels: a tab

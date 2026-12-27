@@ -55,7 +55,7 @@ export function createOpenChat({
     if (!s.model?.name) { const m = activeModel(); if (!m) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; } s.model = { provider: m.provider, name: m.name }; }
     s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now(), ...extra });
     touch(s, true);
-    if (state.current?.id === s.id) { follow.on = true; renderMessages(); updateComposer(); }
+    if (state.current?.id === s.id) { if (!follow.up) { follow.on = false; follow.pin = `m-${s.messages.at(-1).id}`; } renderMessages(); updateComposer(); }
     runTurn(s);
   }
 

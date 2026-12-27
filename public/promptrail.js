@@ -84,9 +84,9 @@ export function createPromptRail({ $, $$, esc, follow, state }) {
   function jumpTo(where) {
     const box = $('#messages');
     rail.pick = '';
-    const target = where === 'first' ? 0 : box.scrollHeight - box.clientHeight;
+    const target = where === 'first' ? 0 : follow.end(box);
     const glide = Math.min(600, box.clientHeight);
-    follow.on = where !== 'first';
+    follow.on = where !== 'first'; // (the latest: from here the view goes along with the reply, until you scroll)
     if (Math.abs(box.scrollTop - target) > glide * 2) box.scrollTo({ top: where === 'first' ? target + glide : target - glide, behavior: 'instant' });
     box.scrollTo({ top: target, behavior: 'smooth' });
   }
