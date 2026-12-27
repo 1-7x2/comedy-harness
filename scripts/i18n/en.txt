@@ -6218,7 +6218,7 @@
 6334	No model available yet. Add an API key in Settings → Models & Keys, or connect your PC in Settings → Your PC.
 6335	Your PC doesn’t answer. Comedy Harness has to be open on it, and the phone on the same Wi-Fi.
 6336	Tap to choose the file
-6337	Personalization, custom instructions and what you chose in Settings
+6337	Personalization, instructions and what you chose in Settings
 6338	Memory Summary and From Chats
 6339	Comedy Chat loads again when you press Done, so you see all of it.
 6340	Models on Your PC
@@ -6273,3 +6273,6 @@
 6389	Found notes from earlier chats
 6390	Where each chat’s window starts (Ollama’s {0}), never past what the model itself supports. It grows by itself as a chat gets longer, up to what fits on your PC for each model; set it higher to go past that. Bigger remembers more but uses more memory and is slower.
 6391	Your PC: {0}{1}, {2} GB RAM.{3}
+6392	Brings in a file from Export All. What you have stays, and of two versions of a chat the newer one wins.
+6393	An AI is still working. Import when it is done, because Comedy Chat loads again afterwards.
+6394	A newer version made this file. Update Comedy Chat first.

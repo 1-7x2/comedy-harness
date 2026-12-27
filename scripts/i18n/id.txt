@@ -6202,7 +6202,7 @@
 6334	Belum ada model. Tambahkan kunci API di Pengaturan → Model & Kunci, atau hubungkan PC kamu di Pengaturan → PC Kamu.
 6335	PC kamu tidak menjawab. Comedy Harness harus terbuka di sana, dan ponsel di Wi-Fi yang sama.
 6336	Ketuk untuk memilih filenya
-6337	Personalisasi, instruksi kustom, dan pilihanmu di Pengaturan
+6337	Personalisasi, instruksi, dan pilihanmu di Pengaturan
 6338	Ringkasan Memori dan Dari Obrolan
 6339	Comedy Chat dimuat ulang saat kamu menekan Selesai, jadi semuanya terlihat.
 6340	Model di PC Kamu
@@ -6257,3 +6257,6 @@
 6389	Menemukan catatan dari obrolan sebelumnya
 6390	Tempat jendela tiap obrolan dimulai (pengaturan Ollama {0}), tidak pernah melebihi batas model itu sendiri. Bertambah sendiri saat obrolan makin panjang, sampai batas yang muat di PC kamu untuk tiap model; setel lebih tinggi untuk melewatinya. Lebih besar berarti lebih banyak yang diingat, tapi memakai lebih banyak memori dan lebih lambat.
 6391	PC Kamu: {0}{1}, RAM {2} GB.{3}
+6392	Memasukkan file dari Ekspor Semua. Yang kamu punya tetap ada, dan dari dua versi obrolan, yang lebih baru yang dipakai.
+6393	AI masih bekerja. Impor setelah selesai, karena Comedy Chat dimuat ulang sesudahnya.
+6394	File ini dibuat versi yang lebih baru. Perbarui Comedy Chat dulu.

@@ -6204,7 +6204,7 @@
 6334	Noch kein Modell verfügbar. Füge unter Einstellungen → Modelle & Schlüssel einen API-Schlüssel hinzu oder verbinde deinen PC unter Einstellungen → Dein PC.
 6335	Dein PC antwortet nicht. Comedy Harness muss dort offen sein und das Handy im selben WLAN.
 6336	Tippe, um die Datei auszuwählen
-6337	Personalisierung, eigene Anweisungen und was du in den Einstellungen gewählt hast
+6337	Personalisierung, Anweisungen und was du in den Einstellungen gewählt hast
 6338	Gedächtnis-Zusammenfassung und Aus Chats
 6339	Comedy Chat lädt neu, wenn du Fertig drückst. Dann siehst du alles.
 6340	Modelle auf Deinem PC
@@ -6259,3 +6259,6 @@
 6389	Notizen aus früheren Chats gefunden
 6390	Wo das Fenster jedes Chats beginnt (Ollamas {0}), nie über das hinaus, was das Modell selbst kann. Es wächst von selbst, wenn ein Chat länger wird, bis zu dem, was auf deinem PC pro Modell passt; stell es höher, um darüber hinauszugehen. Größer merkt sich mehr, braucht aber mehr Speicher und ist langsamer.
 6391	Dein PC: {0}{1}, {2} GB RAM.{3}
+6392	Holt eine Datei von Alles Exportieren herein. Was du hast, bleibt, und von zwei Fassungen eines Chats gewinnt die neuere.
+6393	Eine KI arbeitet noch. Importiere, wenn sie fertig ist, denn Comedy Chat lädt danach neu.
+6394	Diese Datei kommt von einer neueren Version. Aktualisiere zuerst Comedy Chat.
