@@ -75,14 +75,22 @@ test('7. macOS and Linux: 3D text finds the installed fonts, and one like it for
 });
 
 const moving = (seconds) => ({ mode: 'canvas', code: 'function draw(ctx, t, info) { ctx.fillStyle = "#223"; ctx.fillRect(0, 0, info.width, info.height); ctx.fillStyle = "hsl(" + t * 120 + " 80% 50%)"; ctx.fillRect(t * 40, 10, 60, 60); }', width: 160, height: 96, fps: 10, duration: seconds, format: 'mp4' });
+// A virtual Mac (all of GitHub's are) can't take this check with macOS's own encoder: when the graphics part stops in the middle of a
+// video, that encoder waits for good for the computer the Mac runs on (AppleVideoToolboxParavirtualization, a driver only virtual Macs
+// have), and no program there gets a video from it any more, not even after it was ended by force. In about one of three runs, every
+// later check with a video failed because of that.
+// The app is asked the same there, with the browser's own encoder.
+const virtualMac = process.platform === 'darwin' && execFileSync('/usr/sbin/sysctl', ['-n', 'kern.hv_vmm_present'], { encoding: 'utf8' }).trim() === '1';
+const OWN = "const canHere = VideoEncoder.isConfigSupported.bind(VideoEncoder); VideoEncoder.isConfigSupported = async (c) => (c.hardwareAcceleration === 'prefer-hardware' ? { supported: false, config: c } : canHere(c));\n";
+const stoppable = (seconds) => { const o = moving(seconds); return virtualMac ? { ...o, code: OWN + o.code } : o; };
 test('8. the browser’s graphics part stops while a video is made: it is made again, never handed over empty', { timeout: 150000 }, async (t) => {
   const { mediaBrowser, renderBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
-  const plain = await renderVideo(moving(4)); let stopped = 0; const stop = (times) => { stopped = 0; return { onProgress: ({ frame, phase }) => { if (phase === 'encode' && frame === 6 && stopped < times) { stopped++; renderBrowser().cdp.send('Browser.crashGpuProcess').catch(() => {}); } } }; };
+  const plain = await renderVideo(stoppable(4)); let stopped = 0; const stop = (times) => { stopped = 0; return { onProgress: ({ frame, phase }) => { if (phase === 'encode' && frame === 6 && stopped < times) { stopped++; renderBrowser().cdp.send('Browser.crashGpuProcess').catch(() => {}); } } }; };
   const whole = (r) => r.bytes.length > plain.bytes.length * 0.8; const about = (r) => `${r.bytes.length} bytes, left alone ${plain.bytes.length}`;
-  const again = await renderVideo({ ...moving(4), ...stop(1) }); assert.ok(whole(again), about(again)); assert.deepEqual(again.warnings, plain.warnings);
+  const again = await renderVideo({ ...stoppable(4), ...stop(1) }); assert.ok(whole(again), about(again)); assert.deepEqual(again.warnings, plain.warnings);
   // Twice in a row it may not work out (on a PC that draws without its graphics card it does), but it is never an empty one without a word.
-  const twice = await renderVideo({ ...moving(4), ...stop(2) }).catch((e) => e); if (twice instanceof Error) assert.match(twice.message, /graphics part of the browser stopped twice/); else assert.ok(whole(twice) || /stopped twice/.test(twice.warnings.join()), about(twice));
-  assert.ok(whole(await renderVideo(moving(4))), 'the next one is fine'); t.diagnostic(`the second time: ${twice instanceof Error ? twice.message.slice(0, 60) : about(twice)}, stopped ${stopped} times`);
+  const twice = await renderVideo({ ...stoppable(4), ...stop(2) }).catch((e) => e); if (twice instanceof Error) assert.match(twice.message, /graphics part of the browser stopped twice/); else assert.ok(whole(twice) || /stopped twice/.test(twice.warnings.join()), about(twice));
+  assert.ok(whole(await renderVideo(stoppable(4))), 'the next one is fine'); t.diagnostic(`the second time: ${twice instanceof Error ? twice.message.slice(0, 60) : about(twice)}, stopped ${stopped} times`);
   // A scene that draws nothing is tried twice as well, and then it is the scene
   const blank = await renderVideo({ ...moving(1), code: 'function draw() {}' }); assert.match(blank.checks.join(), /came out empty/); assert.ok(!/stopped twice/.test(blank.warnings.join()));
 });
@@ -91,7 +99,7 @@ test('8. the browser’s graphics part stops while a video is made: it is made a
 test('8a. the encoder breaks off as it starts: that is the graphics part, too, and the video is tried again', { timeout: 60000 }, async (t) => {
   const { mediaBrowser, renderBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   await renderVideo(moving(1)); const first = renderBrowser();
-  const breaks = "const Own = VideoEncoder; globalThis.VideoEncoder = class extends Own { constructor(o) { super(o); setTimeout(() => o.error(new DOMException('Encoder initialization error.', 'OperationError')), 30); } };\n"; const o = moving(2);
+  const breaks = "const Own = VideoEncoder; globalThis.VideoEncoder = class extends Own { constructor(o) { super(o); setTimeout(() => o.error(new DOMException('Encoder initialization error.', 'OperationError')), 30); } };\n"; const o = stoppable(2);
   await assert.rejects(renderVideo({ ...o, code: breaks + o.code }), /stopped twice.*Encoder initialization error/); assert.notEqual(renderBrowser(), first, 'in a new browser');
   assert.ok((await renderVideo(moving(1))).bytes.length > 1500, 'the next one is fine');
 });
@@ -100,6 +108,14 @@ test('8b. a system whose own encoder stops answering: the browser’s encoder ma
   const { mediaBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   const deaf = "const can = VideoEncoder.isConfigSupported.bind(VideoEncoder); VideoEncoder.isConfigSupported = (c) => (c.hardwareAcceleration === 'prefer-hardware' ? new Promise(() => {}) : can(c));\n";
   for (const format of ['mp4', 'webm']) { const o = moving(1); const began = Date.now(); const r = await renderVideo({ ...o, code: deaf + o.code, format }); assert.ok(r.bytes.length > 1500, `${format}: ${r.bytes.length} bytes`); assert.deepEqual(r.checks, []); t.diagnostic(`${format}: ${r.ext}, ${r.videoCodec}, ${Date.now() - began} ms`); }
+});
+
+// What macOS's encoder does to a browser when it is stuck like that, seen on GitHub's Mac on 2026-12-28: AAC is there and never comes.
+test('8d. in that state a video with sound is made, too, with the sound the browser makes itself', { timeout: 60000 }, async (t) => {
+  const { mediaBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const deaf = "const can = VideoEncoder.isConfigSupported.bind(VideoEncoder); VideoEncoder.isConfigSupported = (c) => (c.hardwareAcceleration === 'prefer-hardware' ? new Promise(() => {}) : can(c)); const Sound = AudioEncoder; globalThis.AudioEncoder = class extends Sound { configure(c) { this.aac = /^mp4a/.test(c.codec); super.configure(c); } flush() { return this.aac ? new Promise(() => {}) : super.flush(); } };\n";
+  const rate = 44100; const left = Float32Array.from({ length: rate }, (_, i) => Math.sin((i / rate) * 440 * 2 * Math.PI) / 2); const o = moving(1);
+  const r = await renderVideo({ ...o, code: deaf + o.code, format: 'mp4', audio: { left, right: left, sampleRate: rate } }); assert.equal(r.audioCodec, 'opus'); assert.ok(r.bytes.length > 3000, `${r.bytes.length} bytes`); assert.ok(!r.warnings.some((w) => /silent/.test(w)), String(r.warnings));
 });
 
 test('8c. a browser that stops answering while a page is closed or opened: the job ends, and the next one is not held up', { timeout: 120000 }, async (t) => {
