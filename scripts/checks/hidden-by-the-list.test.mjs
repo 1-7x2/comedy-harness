@@ -93,6 +93,15 @@ test('8b. a system whose own encoder stops answering: the browser’s encoder ma
   for (const format of ['mp4', 'webm']) { const o = moving(1); const began = Date.now(); const r = await renderVideo({ ...o, code: deaf + o.code, format }); assert.ok(r.bytes.length > 1500, `${format}: ${r.bytes.length} bytes`); assert.deepEqual(r.checks, []); t.diagnostic(`${format}: ${r.ext}, ${r.videoCodec}, ${Date.now() - began} ms`); }
 });
 
+test('8c. a browser that stops answering while a page is closed or opened: the job ends, and the next one is not held up', { timeout: 120000 }, async (t) => {
+  const { mediaBrowser, renderBrowser, renderImage } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const picture = () => renderImage({ html: '<b>tomato</b>', width: 120, height: 60 }); await picture();
+  const deaf = (method) => { const { cdp } = renderBrowser(); const send = cdp.send.bind(cdp); cdp.send = (m, ...a) => (m === method ? new Promise(() => {}) : send(m, ...a)); return renderBrowser(); };
+  const first = deaf('Target.disposeBrowserContext'); assert.ok((await picture()).bytes.length > 100, 'the picture was made, only closing its page hangs'); assert.notEqual(renderBrowser(), first, 'that browser is closed');
+  assert.ok((await picture()).bytes.length > 100, 'the next one'); deaf('Target.createBrowserContext');
+  await assert.rejects(picture(), /Opening a page timed out/); assert.ok((await picture()).bytes.length > 100, 'and the one after that');
+});
+
 test('9. a Mac: Cmd+A selects, so typing into a field replaces what was in it', async (t) => {
   const { press } = await import('../../lib/browserops.js'); const was = Object.getOwnPropertyDescriptor(process, 'platform'); const sent = async (key, platform) => { const got = []; Object.defineProperty(process, 'platform', { ...was, value: platform }); try { await press({ send: async (m, p) => { got.push(p); } }, { key }); } finally { Object.defineProperty(process, 'platform', was); } return got[0].commands; };
   assert.deepEqual(await sent('Meta+A', 'darwin'), ['selectAll']); assert.deepEqual(await sent('Meta+Shift+Z', 'darwin'), ['redo']); assert.equal(await sent('Control+A', 'darwin'), undefined); assert.equal(await sent('a', 'darwin'), undefined); assert.equal(await sent('Meta+A', 'win32'), undefined);
