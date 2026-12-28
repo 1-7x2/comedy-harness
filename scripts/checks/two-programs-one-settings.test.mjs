@@ -61,3 +61,17 @@ test('a plugin whose new version can’t be copied keeps the one that is there',
   try { await assert.rejects(reg.install(src), /no space/); } finally { fs.promises.cp = cp; } assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'plugin.json'), 'utf8')).version, '1.0.0'); assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['hat']);
   await reg.install(src); assert.equal(reg.list()[0].version, '2.0.0'); assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['hat']);
 });
+
+// On a Mac whose Keychain doesn't answer, each question takes 15 seconds. A save asked twice, so the plugin check on macOS ran into its time limit.
+test('a save asks for the lock of the keys once, also when it doesn’t work', { timeout: 60000 }, async () => {
+  const data = path.join(tmp, 'locked'); const bin = path.join(tmp, 'locked-bin'); for (const d of [data, bin]) fs.mkdirSync(d, { recursive: true }); const asked = path.join(tmp, 'asked.txt'); fs.writeFileSync(asked, '');
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ projectsSeeded: true, apiKeys: { openai: 'sk-one' } }));
+  // The Keychain (macOS) and secret-tool (Linux) are programs on PATH; Windows' own PowerShell is stopped where it would start.
+  for (const n of ['security', 'secret-tool']) fs.writeFileSync(path.join(bin, n), `#!/bin/sh\necho x >> "${asked}"\nexit 1\n`, { mode: 0o755 });
+  const stop = path.join(tmp, 'stop.mjs'); fs.writeFileSync(stop, `import cp from 'node:child_process'; import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const real = cp.spawn;
+cp.spawn = (file, args, o) => { if (process.platform !== 'win32' || !String(args).includes('ProtectedData')) return real(file, args, o); fs.appendFileSync(${JSON.stringify(asked)}, 'x\\n'); return real(process.execPath, ['-e', 'process.exit(1)'], o); }; syncBuiltinESMExports();`);
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, COMEDY_DATA: data, COMEDY_OUTPUT_DIR: path.join(tmp, 'out'), COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_NO_LISTEN: '1', COMEDY_NO_REVEAL: '1', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_BRIDGE_AUTO: '0', COMEDY_IDE_AUTO: '0' }; delete env.COMEDY_PLAIN_KEYS;
+  const code = `const fs = await import('node:fs'); const s = await import(${JSON.stringify(new URL('../../server.js', import.meta.url).href)}); await s.ready; await new Promise((r) => { setTimeout(r, 1500); }); const n = () => fs.readFileSync(${JSON.stringify(asked)}, 'utf8').split('\\n').length - 1; const before = n(); for (const v of [1, 2, 3]) await s.callApi('PUT', '/api/settings', { spendCapChat: v }); console.log('ASKED ' + (n() - before)); process.exit(0);`;
+  const p = spawn(process.execPath, ['--import', new URL(`file://${process.platform === 'win32' ? '/' : ''}${stop.replace(/\\/g, '/')}`).href, '--input-type=module', '-e', code], { cwd: ROOT, env, windowsHide: true }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); await new Promise((r) => { p.on('close', r); });
+  assert.equal(/ASKED (\d+)/.exec(out)?.[1], '3', out.slice(-1500)); assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).spendCapChat, 3, 'and it is saved all the same');
+});

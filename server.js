@@ -644,7 +644,8 @@ let savedLang = settings.language;
 let saving = Promise.resolve();
 function saveSettings(opts) { const mine = saving.then(() => saveSettingsNow(opts)); saving = mine.catch(() => {}); return mine; }
 async function saveSettingsNow(opts) {
-  if (sealingAvailable()) await seal(secretSlots(settings).map(([o, k]) => o[k])).catch(() => {}); // (a new key takes a second: before the file is read, not after)
+  // (a new key takes a second: before the file is read, not after. A Mac's Keychain that doesn't answer takes 15: it is asked once for a save)
+  const noSeal = sealingAvailable() ? await seal(secretSlots(settings).map(([o, k]) => o[k])).then(() => null, (e) => e) : null;
   const theirs = await settingsKeeper.take(); if (theirs === 'damaged') settingsDamaged = true;
   if (theirs === 'taken') { rulesCache.clear(); skillListCache.clear(); engineCache = null; clearGhCache(); }
   setNumberLang(settings.language);
@@ -655,6 +656,7 @@ async function saveSettingsNow(opts) {
     const copy = JSON.parse(JSON.stringify(settings));
     const slots = secretSlots(copy);
     try {
+      if (noSeal) throw noSeal;
       const sealed = await seal(slots.map(([o, k]) => o[k]));
       slots.forEach(([o, k], i) => { o[k] = sealed[i]; });
     } catch (e) { console.error(`Keys saved without encryption this time: ${e.message}`); }
