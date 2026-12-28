@@ -6342,3 +6342,5 @@
 6458	Needs the Internet
 6459	No internet connection
 6460	Not on this phone
+6461	Installed, used by {0}
+6462	The only Linux in WSL is the one {0} keeps for itself. For one the AI can work in, run `wsl --install Ubuntu`.

@@ -92,7 +92,7 @@ import { createUserBrowser, setupBridge, writeBridgePort } from './lib/userbrows
 import { allBrowsers } from './lib/extensionspage.js';
 import { revealExisting } from './lib/reveal.js';
 import { isRemote, parseRemote, remoteInside, REMOTE_TOOLS, toRemoteUrl, defaultSshPool } from './lib/remote.js';
-import { isWsl, parseWsl, toWslUrl, wslInside, WSL_TOOLS, parseWslList, decodeWslOutput } from './lib/wsl.js';
+import { isWsl, parseWsl, toWslUrl, wslInside, WSL_TOOLS, listWslDistros, startedDirectly } from './lib/wsl.js';
 import { isDocker, parseDocker, toDockerUrl, dockerInside, DOCKER_TOOLS } from './lib/docker.js';
 import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmentProcessEnv, runSetupScript, findEnvironmentForWorkspace } from './lib/environments.js';
 import { createPrWatcher } from './lib/prwatch.js';
@@ -995,21 +995,23 @@ function gitBash() {
   gitBashPath = tries.find((f) => fs.existsSync(f)) || '';
   return gitBashPath;
 }
-let wslName; // the Linux a "wsl" command runs in: the default one, or the first when the default is Docker's own ('': none)
-function wslReady() {
-  if (wslName === undefined) {
-    try { const found = parseWslList(decodeWslOutput(execFileSync('wsl.exe', ['-l', '-v'], { windowsHide: true, timeout: 8000 }))); wslName = (found.find((d) => d.isDefault) || found[0])?.name || ''; } catch { wslName = ''; }
+// The Linux a "wsl" command runs in: the default one, or the first when the default is Docker's own. Asked again until there is
+// one: it may be installed while the app is open.
+let wslName = '';
+async function wslShell(command, cwd) {
+  if (!wslName) {
+    const { installed, distros: found } = await listWslDistros(); wslName = (found.find((d) => d.isDefault) || found[0])?.name || '';
+    if (!wslName) throw new Error(`${installed ? 'WSL (Windows Subsystem for Linux) is on this computer, but it has no Linux to run commands in' : 'WSL (Windows Subsystem for Linux) is not installed on this computer'}, so there is no Linux shell. Use the default shell, or ask the user to install one (${installed ? 'wsl --install Ubuntu' : 'wsl --install'}, a download).`);
   }
-  return !!wslName;
+  return startedDirectly({ cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' });
 }
 function shellFor(sh, command, cwd) {
   if (sh === 'cmd') { if (process.platform !== 'win32') throw new Error('cmd is only on Windows.'); return { cmd: 'cmd.exe', args: ['/d', '/s', '/c', command], label: 'cmd' }; }
   if (sh === 'bash') { const b = gitBash(); if (!b) throw new Error('Git Bash is not installed on this computer (it comes with Git for Windows). Use the default shell (PowerShell).'); return { cmd: b, args: ['-lc', command], label: 'Git Bash' }; }
-  if (sh === 'wsl') { if (process.platform !== 'win32') throw new Error('WSL is only on Windows. The shell here is one of Linux or macOS already: leave shell out.'); if (!wslReady()) throw new Error('WSL (Windows Subsystem for Linux) is not installed on this computer, so there is no Linux shell. Use the default shell, or ask the user to install WSL (wsl --install, a download).'); return { cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' }; }
+  if (sh === 'wsl') { if (process.platform !== 'win32') throw new Error('WSL is only on Windows. The shell here is one of Linux or macOS already: leave shell out.'); return wslShell(command, cwd); }
   if (sh === 'powershell') return { cmd: 'pwsh', args: ['-NoProfile', '-Command', command], label: 'PowerShell' };
   return null;
 }
-const shellsHere = () => ({ powershell: process.platform === 'win32', bash: process.platform !== 'win32' || !!gitBash(), cmd: process.platform === 'win32', wsl: process.platform === 'win32' && wslReady() });
 
 // ---------------------------------------------------------------- approvals (public/approval.js, lib/approvals.js)
 // The server decides from its own copy of the policy whether a call needs the user's OK, and runs it only with a
@@ -1965,7 +1967,7 @@ const tools = {
     const isWin = process.platform === 'win32';
     // Windows PowerShell 5.1 has no &&, ls -la, rm -rf, mkdir -p...: bash habits are rewritten (lib/shellfix.js).
     // Another shell when asked for: Git Bash, cmd, or WSL (shellFor below; a missing one is a plain error).
-    const other = sh && !(sh === 'powershell' && isWin) && !(sh === 'bash' && !isWin) ? shellFor(sh, command, cwd) : null;
+    const other = sh && !(sh === 'powershell' && isWin) && !(sh === 'bash' && !isWin) ? await shellFor(sh, command, cwd) : null;
     // RTK (lib/rtk.js) rewrites a command so its output reaches the model compressed. The permission and honesty
     // checks above judged the original command, which is what the user reads. Another shell (cmd, WSL, Git Bash) and
     // the Sandbox preset run the command as typed: only the normal PowerShell/bash path is rewritten.

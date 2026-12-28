@@ -6329,3 +6329,5 @@
 6458	A Besoin d’Internet
 6459	Pas de connexion Internet
 6460	Pas sur ce téléphone
+6461	Installé, utilisé par {0}
+6462	Le seul Linux dans WSL est celui que {0} se réserve. Pour en avoir un où l’IA peut travailler, exécutez `wsl --install Ubuntu`.
