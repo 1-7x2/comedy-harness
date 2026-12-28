@@ -1065,8 +1065,8 @@ const countTrash = () => api('/api/trash').then((r) => trashCtx().changed((r.cha
 const parseTags = (v) => String(v || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
 // saving, archiving, tagging and deleting chats: public/chatkeeping.js
 const {
-  archiveChat, chatsRestored, deleteSession, editTags, forkById, patchChatMeta, removeTags, restoreChats, saveNow,
-  setArchived, togglePin,
+  archiveChat, chatsRestored, deleteSession, editTags, forkById, lookAgain, patchChatMeta, removeTags, restoreChats, saveNow,
+  setArchived, takeFresh, togglePin,
 } = createChatKeeping({
   api, confirmDialog: (...a) => confirmDialog(...a), ensureLoaded: (...a) => ensureLoaded(...a), flushDrafts, forkChat,
   formDialog: (...a) => formDialog(...a), isRunning, keepDraft, openSession: (...a) => openSession(...a), parseTags,
@@ -3623,7 +3623,7 @@ const {
   adoptTurns, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
 } = createOpenChat({
   $, activeModel, api, chatProject, clearGhost: (...a) => clearGhost(...a), closeSidebarMobile, follow, isNoProjectWs,
-  isRunning, modelInfo, newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat,
+  isRunning, lookAgain, modelInfo, newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat,
   projectForWs, pushNavHistory, queueChanged: (...a) => queueChanged(...a), renderAll, renderAuxPane, renderMessages,
   renderSidebar, restoreDraft, runTurn, saveTimers, settleStale, stashDraft, state, toast, touch, uid, updateComposer,
 });
@@ -5595,10 +5595,11 @@ async function tailOutsideChat() {
   s.tailAt = Date.now();
   let fresh;
   try { fresh = await api(`/api/sessions/${encodeURIComponent(s.id)}`); } catch { return; }
-  if (!fresh || (fresh.updated || 0) <= (s.updated || 0) || state.current?.id !== s.id || isRunning(s.id)) return;
-  for (const k of ['messages', 'updated', 'title', 'todos', 'fileChanges', 'summary', 'artifacts']) if (k in fresh) s[k] = fresh[k];
+  if (!fresh || state.current?.id !== s.id || !takeFresh(s, fresh)) return;
   renderMessages(); renderSidebar();
 }
+// Back in this window: a terminal or another window may have gone on with the chat that is open here.
+async function backInWindow() { await refreshSessions().catch(() => {}); const s = state.current; if (s && await lookAgain(s) && state.current === s) { renderMessages(); renderSidebar(); } }
 setInterval(tailOutsideChat, 2000);
 
 // What the model lists of settings and forms are made of (public/modelpick.js): the models of the model menu.
@@ -7316,8 +7317,8 @@ function bindEvents() {
     }
   });
   // Coming back to the window: pick up chats made meanwhile (for example in the terminal CLI).
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderHeader(); refreshSessions().catch(() => {}); } });
-  window.addEventListener('focus', () => refreshSessions().catch(() => {}));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderHeader(); backInWindow(); } });
+  window.addEventListener('focus', () => backInWindow());
   window.addEventListener('beforeunload', (e) => { if (state.running.size) { e.preventDefault(); e.returnValue = ''; } });
 }
 

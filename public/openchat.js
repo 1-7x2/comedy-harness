@@ -7,7 +7,7 @@ import { NEW_CHAT, isUnnamed } from '/chattitle.js';
 import { fromTree } from '/sessiontree.js';
 
 export function createOpenChat({
-  $, activeModel, api, chatProject, clearGhost, closeSidebarMobile, follow, isNoProjectWs, isRunning, modelInfo,
+  $, activeModel, api, chatProject, clearGhost, closeSidebarMobile, follow, isNoProjectWs, isRunning, lookAgain, modelInfo,
   newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat, projectForWs,
   pushNavHistory, queueChanged, renderAll, renderAuxPane, renderMessages, renderSidebar, restoreDraft, runTurn,
   saveTimers, settleStale, stashDraft, state, toast, touch, uid, updateComposer,
@@ -110,7 +110,7 @@ export function createOpenChat({
 
   async function openSession(id) {
     clearGhost();
-    let s = state.loaded.get(id);
+    let s = state.loaded.get(id); if (s) lookAgain(s).then((newer) => { if (newer && state.current === s) renderAll(); }); // (a terminal may have gone on with it)
     if (!s) {
       try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); }
       catch (e) { toast(`Couldn’t open chat: ${e.message}`, true); return; }

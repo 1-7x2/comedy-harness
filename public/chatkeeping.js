@@ -1,7 +1,7 @@
 // Chats are saved, archived, tagged, pinned and deleted. Moved out of public/app.js.
 import { runtimeDetach, rememberChat } from '/ui/turnhost.js';
 import { trashCall } from '/trashview.js';
-import { toTree, fromTree } from '/sessiontree.js';
+import { toTree, fromTree, syncedAt } from '/sessiontree.js';
 import { t as T } from '/i18n.js';
 
 export function createChatKeeping({
@@ -19,15 +19,32 @@ export function createChatKeeping({
     renderSidebar();
   }
 
+  // A terminal or another window wrote into the chat this page has open. Not while a reply is written here, or with something of
+  // ours not saved yet: then the save keeps both (writeSession in lib/chatstore.js), and what they wrote is the other version.
+  function takeFresh(s, fresh) {
+    if (!fresh?.messages || (fresh.updated || 0) <= (syncedAt.get(s) ?? s.updated ?? 0) || isRunning(s.id) || pendingSave.has(s.id) || (syncedAt.has(s) && s.updated !== syncedAt.get(s))) return false;
+    fromTree(fresh); for (const k of ['messages', 'updated', 'title', 'todos', 'fileChanges', 'summary', 'artifacts', 'activeLeaf']) if (k in fresh) s[k] = fresh[k];
+    if (fresh.treeRest) s.treeRest = fresh.treeRest; else delete s.treeRest; syncedAt.set(s, s.updated || 0); return true;
+  }
+  async function lookAgain(s) {
+    if (!s?.messages?.length || s.subagent || s.gone || isRunning(s.id) || !syncedAt.has(s) || !((state.sessions.find((x) => x.id === s.id)?.updated || 0) > syncedAt.get(s))) return false; // (the list says when each was last written)
+    const fresh = await api(`/api/sessions/${encodeURIComponent(s.id)}`).catch(() => null); return !!fresh && takeFresh(s, fresh);
+  }
+  async function keepOthers(s) {
+    const there = await api(`/api/sessions/${encodeURIComponent(s.id)}`).catch(() => null); if (!there?.messages) return; const have = new Set([...s.messages, ...(s.treeRest || [])].map((m) => m.id));
+    const more = there.messages.filter((m) => !have.has(m.id)); if (!more.length) return; toTree({ treeRest: [1] }, s.messages); s.treeRest = [...(s.treeRest || []), ...more];
+  }
+
   const saveChain = new Map();
   function saveNow(s) {
     clearTimeout(saveTimers.get(s.id)); saveTimers.delete(s.id); pendingSave.delete(s.id);
     if (!s.messages?.length || s.subagent || s.gone) return Promise.resolve(); // (gone: it is in Recently deleted)
     const { treeRest, ...saved } = s;
     const body = JSON.stringify({ ...saved, ...toTree(s, s.messages.map(({ streaming, checking, ...m }) => m)) });
+    const at = s.updated || 0; let base = 0;
     const p = (saveChain.get(s.id) || Promise.resolve())
-      .then(() => api(`/api/sessions/${encodeURIComponent(s.id)}`, { method: 'PUT', body, keepalive: body.length < 60000 }))
-      .then((r) => { // the saved folder deleted or back: "(missing)" follows it
+      .then(() => { base = syncedAt.get(s) || 0; return api(`/api/sessions/${encodeURIComponent(s.id)}${base ? `?base=${base}` : ''}`, { method: 'PUT', body, keepalive: body.length < 60000 }); })
+      .then((r) => { syncedAt.set(s, at); if (r?.added) keepOthers(s); // the saved folder deleted or back: "(missing)" follows it
         const sum = state.sessions.find((x) => x.id === s.id);
         if (!sum || typeof r?.workspaceExists !== 'boolean' || (r.workspace || '') !== (sum.workspace || '') || sum.workspaceExists === r.workspaceExists) return;
         sum.workspaceExists = r.workspaceExists;
@@ -128,7 +145,7 @@ export function createChatKeeping({
   }
 
   return {
-    archiveChat, chatsRestored, deleteSession, editTags, forkById, patchChatMeta, removeTags, restoreChats, saveNow,
-    setArchived, togglePin,
+    archiveChat, chatsRestored, deleteSession, editTags, forkById, lookAgain, patchChatMeta, removeTags, restoreChats, saveNow,
+    setArchived, takeFresh, togglePin,
   };
 }
