@@ -36,3 +36,10 @@ test('after a lost connection, a search service is asked the usual way again whe
   globalThis.fetch = async (u) => { const h = new URL(u).hostname; asked.push(h); if (offline || /^[\d.]+$/.test(h)) throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) }); return new Response('fine'); };
   try { await assert.rejects(searchFetch('https://api.search.test-service.com/x')); offline = false; asked.length = 0; assert.equal((await searchFetch('https://api.search.test-service.com/x')).text, 'fine'); assert.deepEqual(asked, ['api.search.test-service.com']); assert.equal(await (await pageFetch(new URL('https://page.test-service.com/'), {})).text(), 'fine'); } finally { globalThis.fetch = real; }
 });
+
+test('nothing on a slide gets lost when the model gives no layout, and a \\| in a Word table is no new cell', async () => {
+  const { normalizeDeck } = await import('../../lib/office/pptx.js'); const layouts = (slides) => normalizeDeck({ title: 'Deck', slides }).slides.map((s) => `${s.layout}:${s.title}`);
+  assert.deepEqual(layouts([{ title: 'Bees', bullets: ['They dance', 'They fly'] }]), ['title:Deck', 'bullets:Bees'], 'one slide about bees'); assert.deepEqual(normalizeDeck({ slides: [{ title: 'Bees', text: 'They dance' }] }).slides.at(-1).bullets, ['They dance']);
+  assert.deepEqual(layouts([{ title: 'Deck' }, { title: 'T', table: [['a', 'b'], ['1', '2']] }, { title: 'S', stats: ['5 bees', '6 hives'] }, { title: 'L', left_bullets: ['a'], right_bullets: ['b'] }]), ['title:Deck', 'table:T', 'stats:S', 'two_column:L']); assert.deepEqual(layouts([{ title: 'Deck', subtitle: 'x' }, { title: 'One', bullets: ['a'] }]), ['title:Deck', 'bullets:One']);
+  const docx = await import('../../lib/office/docx.js'); const { extractText } = await import('../../lib/extract.js'); const make = docx.buildDocx || docx.createDocx || docx.makeDocx; const r = make({ title: 'D', content: '| A\\|B | C |\n|---|---|\n| 1 | 2 |' }); assert.match(JSON.stringify(await extractText('a.docx', r.buffer || r)), /\| A\|B \| C \|/);
+});
