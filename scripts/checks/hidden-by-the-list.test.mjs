@@ -4,6 +4,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,6 +42,12 @@ test('4. run_code with the data folder behind a link; and when Node can’t star
   const run = async (hostDir) => { const r = createCodeRunner({ nodeBin: () => process.execPath, hostDir }); try { return await r.run('k', 'return 6 * 7', { onCall: async () => '' }); } finally { r.stop?.('k'); r.stopAll?.(); } };
   assert.equal((await run(path.join(link, 'coderun'))).value, '42');
   const was = process.env.NODE_OPTIONS; process.env.NODE_OPTIONS = '--no-such-switch'; const began = Date.now(); try { await assert.rejects(run(path.join(real, 'coderun')), /the code runner did not start: .*--no-such-switch/); } finally { if (was === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = was; } assert.ok(Date.now() - began < 10000, 'not after 15 seconds of waiting');
+});
+
+// Seen on GitHub's Mac on 2026-12-28: the program was gone before its reason had arrived, and the reason was left out.
+test('4a. run_code says why Node can’t start, also when the reason arrives after the end', async () => {
+  const gone = (last) => () => { const child = Object.assign(new EventEmitter(), { stderr: new EventEmitter(), kill() {}, send() {}, connected: false }); setTimeout(() => { child.emit('exit', 9); setTimeout(() => { child.stderr.emit('data', 'node: error: no memory left\n'); if (last) child.emit('close', 9); }, 60); }, 5); return child; };
+  for (const last of [true, false]) { const r = createCodeRunner({ nodeBin: () => process.execPath, hostDir: path.join(real, 'coderun'), spawnImpl: gone(last) }); const began = Date.now(); await assert.rejects(r.run('k', 'return 1', { onCall: async () => '' }), /the code runner did not start: node: error: no memory left/); assert.ok(Date.now() - began < 5000); r.stopAll?.(); }
 });
 
 test('5. a browser without AAC (Chrome on Linux): an MP4 has its sound all the same', { timeout: 120000 }, async (t) => {
