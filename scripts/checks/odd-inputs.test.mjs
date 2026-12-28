@@ -30,3 +30,9 @@ test('a long command on the phone shows both its ends and how much is missing', 
   const ask = phone.addAsk({ id: 'x', tool: 'run_command', summary: command }); for (const s of [ask.summary, ask.short]) { assert.ok(s.startsWith('echo aaa') && s.endsWith('; rm -rf /home/me'), s.slice(-40)); assert.match(s, /\n… \d+ more characters: read them in Comedy Harness …\n/); } assert.ok(ask.summary.length < 4100 && ask.short.length < 760);
   assert.equal(phone.addAsk({ id: 'y', tool: 'run_command', summary: 'npm test' }).summary, 'npm test');
 });
+
+test('after a lost connection, a search service is asked the usual way again when Secure DNS is closed', async () => {
+  const { searchFetch, pageFetch } = await import('../../lib/websearch.js'); const real = globalThis.fetch; let offline = true; const asked = [];
+  globalThis.fetch = async (u) => { const h = new URL(u).hostname; asked.push(h); if (offline || /^[\d.]+$/.test(h)) throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) }); return new Response('fine'); };
+  try { await assert.rejects(searchFetch('https://api.search.test-service.com/x')); offline = false; asked.length = 0; assert.equal((await searchFetch('https://api.search.test-service.com/x')).text, 'fine'); assert.deepEqual(asked, ['api.search.test-service.com']); assert.equal(await (await pageFetch(new URL('https://page.test-service.com/'), {})).text(), 'fine'); } finally { globalThis.fetch = real; }
+});
