@@ -449,9 +449,15 @@ function normalizeInternet(v) {
   return 'on'; // 'on', the old 'allow' / 'ask', or missing: all URLs
 }
 // given: settings from somewhere else (Import All), made right the same way; nothing is read or written then.
+let settingsDamaged = false; // settings.json is there but isn't JSON (a comma too many, written by hand)
 function loadSettings(given = null) {
   let saved = given;
-  if (!given) { try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { /* first run */ } }
+  if (!given) {
+    try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { // (none on the first run)
+      settingsDamaged = fs.existsSync(SETTINGS_FILE);
+      if (settingsDamaged) console.error(`${SETTINGS_FILE} can't be read (${e.message}), so the defaults are used. It is kept as settings-unreadable.json when something new is saved.`);
+    }
+  }
   // cloudAuth, cacheWarmer, geminiExplicitCache, mediaGen: removed features, dropped from old settings files.
   // userName: the greeting's name, which is the Nickname in Personalization now (below).
   const { airplane, userName: greeted, deepseekKey, deepseekBaseUrl, cloudAuth: _cloudAuth, cacheWarmer: _warmer, geminiExplicitCache: _gcache, mediaGen: _mediaGen, ...rest } = saved || {};
@@ -615,10 +621,17 @@ async function unsealSettings() {
   }
   // Keys saved by an older version are plain text: sealed now.
   if (sealingAvailable() && slots.some(([o, k]) => o[k] && !isSealed(o[k])) && fs.existsSync(SETTINGS_FILE)) {
-    const raw = fs.readFileSync(SETTINGS_FILE, 'utf8');
+    const raw = fs.readFileSync(SETTINGS_FILE, 'utf8').replace(/^\uFEFF/, '');
     if (secretSlots(JSON.parse(raw)).some(([o, k]) => !isSealed(o[k]))) await saveSettings().catch((e) => console.error(`Could not encrypt the saved keys: ${e.message}`));
   } else if (!sealingAvailable() && slots.length) {
     warnIfPlaintext();
+  }
+}
+// The defaults must not write over the only copy of somebody's keys, memories and automations.
+function keepDamagedSettings() {
+  for (let n = 1; settingsDamaged; n++) {
+    try { fs.copyFileSync(SETTINGS_FILE, path.join(DATA, `settings-unreadable${n > 1 ? `-${n}` : ''}.json`), fs.constants.COPYFILE_EXCL); settingsDamaged = false; }
+    catch (e) { if (e.code === 'ENOENT') settingsDamaged = false; else if (e.code !== 'EEXIST') throw e; }
   }
 }
 let savedLang = settings.language;
@@ -640,6 +653,7 @@ async function saveSettings(opts) {
   } else if (secretSlots(settings).length) {
     warnIfPlaintext();
   }
+  if (settingsDamaged) keepDamagedSettings();
   await atomicWrite(SETTINGS_FILE, JSON.stringify(out, null, 2));
   if (process.platform !== 'win32') { try { fs.chmodSync(SETTINGS_FILE, 0o600); } catch { /* ignore */ } }
   memoryKeeper.saved();
@@ -2290,7 +2304,7 @@ const startupChecks = createStartupChecks({
   readSettings: () => {
     // What loadSettings did: a file it could not parse counts as "no settings yet" and is left on disk untouched.
     let text;
-    try { text = fs.readFileSync(SETTINGS_FILE, 'utf8'); } catch { return { exists: false }; }
+    try { text = fs.readFileSync(SETTINGS_FILE, 'utf8').replace(/^\uFEFF/, ''); } catch { return { exists: false }; }
     try { JSON.parse(text); return { exists: true, parsed: true }; } catch { return { exists: true, parsed: false }; }
   },
   ollamaModels: async () => {

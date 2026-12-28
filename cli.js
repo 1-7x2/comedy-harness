@@ -893,7 +893,7 @@ const OUTPUT_STYLES = {
 };
 // --json-schema: a file or the JSON itself.
 function readSchema(v) {
-  const text = fs.existsSync(v) ? fs.readFileSync(v, 'utf8') : v;
+  const text = fs.existsSync(v) ? fs.readFileSync(v, 'utf8').replace(/^\uFEFF/, '') : v;
   try { return JSON.parse(text); } catch { console.error('--json-schema: not JSON (give a file or the schema itself).'); process.exit(1); }
 }
 // --from-pr: a GitHub pull request's title, description and diff, from the folder's GitHub remote (gh when it is
