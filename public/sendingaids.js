@@ -12,7 +12,7 @@ import { ghostWanted, ghostMessages, cleanGhost } from '/ghost.js';
 export function createSendingAids({
   $, addedFolders, api, askMany, askManyAnswer, askManyState, askPicks, autosize, complete, confirmDialog, esc, follow,
   goingIn, grantsOf, ic, isAsleep, isRunning, keepDraft, modelKey, permOf, physicalModels, popMenu, providerName,
-  putDraftOf, renderAttachments, renderMessages, retryAnswer, sendQueued, state, toast, touch, turnFor, uid,
+  putDraftOf, renderAttachments, renderMessages, renderQuotes, retryAnswer, sendQueued, state, toast, touch, turnFor, uid,
   updateComposer, live,
 }) {
   // The queue of a chat changed (queued, sent, edited, removed): kept with its draft, and shown above the box.
@@ -103,9 +103,10 @@ export function createSendingAids({
   // to write instead, from "/edit new words".
   function editMessage(s, m, text = '') {
     if (state.current !== s) return;
+    if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; } // (what you change would go to the AI as a new message)
     const input = $('#input');
-    keepDraft(); state.editing = m.id; input.value = text || ownText(m); state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
-    renderAttachments(); autosize(); input.focus(); updateComposer();
+    keepDraft(); state.editing = m.id; input.value = text || ownText(m); state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() })); state.quotes = (m.quotes || []).map((q) => ({ ...q })); // (what it quoted belongs to it)
+    renderAttachments(); renderQuotes(); autosize(); input.focus(); updateComposer();
   }
 
   // The AI's question that waits for an answer (ask_user), answered with words typed in the message box: they count as

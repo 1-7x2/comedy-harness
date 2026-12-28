@@ -29,7 +29,7 @@ export async function askPage(engine, id, expression, { ms = 90000 } = {}) {
   const at = `__asked${++asked}`;
   await engine.op(id, 'evaluate', { js: `window.${at} = {}; Promise.resolve(${expression}).then((value) => { window.${at} = { done: true, value }; }, (e) => { window.${at} = { done: true, error: String(e?.message || e) }; }); true` });
   for (const end = Date.now() + ms; Date.now() < end;) {
-    const { value: r } = await engine.op(id, 'evaluate', { js: `window.${at}` });
+    const { value: r } = await engine.op(id, 'evaluate', { js: `window.${at}` }).catch((e) => { if (!/in time/.test(e.message)) throw e; return {}; }); // (a busy PC: asked again until the time for the step is over)
     if (r?.done) { if (r.error) throw new Error(r.error); return { value: r.value }; }
     await new Promise((ok) => { setTimeout(ok, 60); });
   }

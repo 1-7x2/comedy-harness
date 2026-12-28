@@ -15,14 +15,14 @@ export const INSTALL_YES = /^(yes|yeah|yep|ya|iya|sure|ok|okay|go ahead|go|do it
 export function createNotesFlow({
   api, getState, getSayLangs, effectivePerm, waitFor, scheduleUpdate, putSettings, studioStep,
   dropMessageEl, stripToneTags, userWords, harnessSay, hasCap, toast, uid, appendMessageEl,
-  complete, attachmentText,
+  complete, attachmentText, turnFor,
 }) {
   // ------------------------------------------------------------------ Obsidian notes (see notes.js and lib/obsidian.js)
   // Small local models fumble note tools: they search the web and then ask "shall I proceed?", call the wrong tool,
   // refuse, or stream the whole note as JSON text into an approval prompt. So, like Office files, the harness does the
   // file work: the model writes the text once (JSON), the server builds and saves the note, and a card shows the result.
   // Link, search and folder requests need no model at all. Cloud models with tools get the note_* tools and the guide.
-  const noteTool = (name, args, s, run) => api(`/api/tools/${name}`, { method: 'POST', body: JSON.stringify({ args, workspace: s.workspace, sessionId: s.id, confirmed: true }), signal: run?.ac.signal });
+  const noteTool = (name, args, s, run) => api(`/api/tools/${name}`, { method: 'POST', body: JSON.stringify({ args, workspace: s.workspace, sessionId: s.id, confirmed: true, turn: turnFor(s) }), signal: run?.ac.signal });
   let vaultCache = { ws: null, at: 0, info: null };
   function clearVaultCache() { vaultCache = { ws: null, at: 0, info: null }; }
   async function vaultStatus(ws, fresh) {

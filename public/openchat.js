@@ -2,6 +2,7 @@
 // goes on in this one. Moved out of public/app.js.
 import { runtimeStatus, RUNNER, runtimeAdoptable, runtimeAdopt, runtimeEnd, inboxTake } from '/ui/turnhost.js';
 import { chatOnPhone } from '/phone.js';
+import { chatNow } from '/rewindall.js';
 import { NEW_CHAT, isUnnamed } from '/chattitle.js';
 import { fromTree } from '/sessiontree.js';
 
@@ -53,7 +54,7 @@ export function createOpenChat({
       return;
     }
     if (!s.model?.name) { const m = activeModel(); if (!m) { toast('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.', true); return; } s.model = { provider: m.provider, name: m.name }; }
-    s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now(), ...extra });
+    s.messages.push({ id: uid(), role: 'user', content: text, attachments: [], ts: Date.now(), was: chatNow(s, state.prWatches?.get(s.id)?.number), ...extra });
     touch(s, true);
     if (state.current?.id === s.id) { if (!follow.up) { follow.on = false; follow.pin = `m-${s.messages.at(-1).id}`; } renderMessages(); updateComposer(); }
     runTurn(s);

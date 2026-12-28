@@ -286,7 +286,7 @@ test('live browser: mode colors, permission colors, and Ctrl+F typing without fo
 
     // 5. Ctrl+F in a chat with messages (Find in this chat): typing works and Enter/Shift+Enter step through matches.
     await evalJs(`document.querySelector('.session-item[data-id="chat-find-test"]').click()`);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 300; i++) { // (a busy PC takes a while to draw a chat)
       if (await evalJs(`document.querySelectorAll('#messages .msg').length >= 2`)) break;
       await sleep(50);
     }

@@ -8,6 +8,9 @@ import { numberLang } from './numbers.js';
 import { showCalc } from './calclang.js';
 import { t as T, tl as Tl, tr, tIn, many, localize, inBrackets } from './i18n.js';
 import { osWords, systemOf } from './os.js';
+import { onPhone } from './phone.js';
+import { phoneFileButtons } from './phoneways.js';
+import { phoneGuide } from './phonetools.js';
 import { noteCard } from './notes.js';
 import { isStopword, anyStopword, LANG_NAMES } from './plugins/lang.js';
 import { writtenIn } from './plugins/intents.js';
@@ -142,6 +145,7 @@ export function studioReply(st, lang = 'en') {
     return ok.map((x) => `${st.images.length > 1 ? `**${x.name}**\n\n` : ''}${x.text.split('\n').map((l) => `> ${l}`).join('\n')}`).join('\n\n');
   }
   // One sentence per kind of file, so every language can say it grammatically; the detail ("12 slides · Harvest") is translated piece by piece.
+  if (st.kind === 'file' && onPhone()) return say(`Your ${OFFICE_NAME[st.type] || 'file'} **{0}** is ready ({1}). Open, save or share it above. Tell me what to change and I will rebuild it.`, st.title || st.name, own(st.detail));
   if (st.kind === 'file') return say(`Your ${OFFICE_NAME[st.type] || 'file'} **{0}** is ready ({1}). It is saved in \`{2}\`; use **Open** above to look at it. Tell me what to change and I will rebuild it.`, st.title || st.name, own(st.detail), folderOf(st.path));
   if (st.kind === 'error') { const why = own(st.message); return `${say(st.title || 'That didn’t work.').replace(/[.。]$/, '')}${COLON[lang] || ': '}${why}${/[.!?…。！？]$/.test(why) ? '' : COMMA[lang] ? '。' : '.'}`; }
   return '';
@@ -212,7 +216,7 @@ export function specPrompt(kind, guides, previous, lang = 'en') {
   const base = previous
     ? `Here is the current version as JSON. Apply the user's requested change and return the COMPLETE updated JSON (keep everything they did not ask to change):\n${JSON.stringify(previous).slice(0, 14000)}`
     : 'Write real, specific, accurate content. For numbers, dates and names use only ones you are confident about or that are in the material given; otherwise keep it general rather than inventing exact figures.';
-  if (kind === 'pptx') return `You design presentations. Reply with ONE JSON object and nothing else:\n{"title": "...", "subtitle": "...", "theme": "", "slides": [ {"layout": "...", "title": "...", ...fields for that layout..., "notes": "1-2 sentences of speaker notes"} ]}\n${guides.layouts || ''}\nRules: first slide "title", last slide "closing". Unless the user asks for a number of slides, use 8 to 12. Pick a different, fitting layout for each slide; use chart, dashboard, stats, table or progress when there are numbers; never use "bullets" more than twice. Keep text short: titles under 9 words, points under 16 words.\n${base}\n${languageRule(lang, kind)}`;
+  if (kind === 'pptx') return phoneGuide('create_presentation', `You design presentations. Reply with ONE JSON object and nothing else:\n{"title": "...", "subtitle": "...", "theme": "", "slides": [ {"layout": "...", "title": "...", ...fields for that layout..., "notes": "1-2 sentences of speaker notes"} ]}\n${guides.layouts || ''}\nRules: first slide "title", last slide "closing". Unless the user asks for a number of slides, use 8 to 12. Pick a different, fitting layout for each slide; use chart, dashboard, stats, table or progress when there are numbers; never use "bullets" more than twice. Keep text short: titles under 9 words, points under 16 words.\n${base}\n${languageRule(lang, kind)}`);
   if (kind === 'xlsx') return `You build spreadsheets. Reply with ONE JSON object and nothing else:\n{"title": "...", "subtitle": "", "style": "", "currency": "$", "sheets": [ {"name": "...", "columns": [ {"name": "...", "type": "...", "formula": "", "total": ""} ], "rows": [[...], ...] } ]}\n${guides.sheet || ''}\nRules: 6 to 20 realistic rows per sheet unless the user gave the data (then use exactly their data). Use formula columns for anything that can be computed from other columns. Leave a formula column's cells as "" in rows.\n${base}\n${languageRule(lang, kind)}`;
   return `You write documents. Reply with ONE JSON object and nothing else:\n{"title": "...", "subtitle": "...", "type": "report", "author": "", "summary": ["one or two sentences"], "content": "the whole document as Markdown"}\n${guides.doc || ''}\nRules: write the complete text in full sentences and paragraphs, with ## headings for sections. Use a table or a list where it really helps. Do not repeat the title inside content.\n${base}\n${languageRule(lang, kind)}`;
 }
@@ -310,7 +314,7 @@ export function studioCard(st) {
     const [icon, app] = FILE_LOOK[st.type] || ['file', 'File'];
     return `<div class="studio made"><div class="made-row"><span class="made-ic">${ic(icon)}<i>${esc(String(st.type || '').toUpperCase())}</i></span>
       <div class="made-text"><b class="notranslate">${esc(st.title || st.name)}</b><span>${esc(app)} · ${esc(st.detail || '')}</span><span class="made-path" title="${esc(st.path)}">${esc(st.path)}</span></div>
-      <div class="made-acts"><button class="btn small primary" data-made-open="${esc(st.path)}">Open</button><button class="btn small" data-made-show="${esc(st.path)}">Show in Folder</button></div></div>
+      ${onPhone() ? phoneFileButtons(st.path, { big: true }) : `<div class="made-acts"><button class="btn small primary" data-made-open="${esc(st.path)}">Open</button><button class="btn small" data-made-show="${esc(st.path)}">Show in Folder</button></div>`}</div>
       ${st.lines?.length ? `<details class="studio-more"><summary>${st.type === 'pptx' ? 'Slides' : st.type === 'xlsx' ? 'Sheets' : 'Sections'}</summary><ol class="notranslate">${st.lines.map((l) => `<li>${esc(String(l).replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol></details>` : ''}</div>`;
   }
   if (st.kind === 'error') return `<div class="studio failed"><div class="studio-head">${ic('alert')}<span>${esc(st.title || 'That didn’t work.')}</span></div><div class="studio-body muted">${esc(st.message || '')}</div></div>`;

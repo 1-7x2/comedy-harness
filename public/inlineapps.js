@@ -2,6 +2,8 @@
 // public/app.js.
 import { t as T, inBrackets, tr as trUi } from '/i18n.js';
 import { approvalDecision, DONTASK_DENIED } from '/approval.js';
+import { onPhone } from '/phone.js';
+import { phoneFileButtons } from '/phoneways.js';
 
 export function createInlineApps({
   $, addedFolders, api, approvalContext, approveCall, autosize, baseName, confirmDialog, esc, fmtBytes, ic, keepDraft,
@@ -12,7 +14,7 @@ export function createInlineApps({
     return `<div class="pf-list">${files.map((f) => {
       const p = String(f?.path || ''); const name = f?.name || baseName(p) || p;
       const gone = f?.exists === false;
-      return `<div class="pf-card${gone ? ' gone' : ''}">${ic('file', 'pf-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(name)}</span><span class="pf-meta">${gone ? esc(T('Not Found')) : esc(fmtBytes(Number(f?.size) || 0) || T('Empty File'))}</span></div>${gone ? '' : `<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in Folder'))}</span></button>`}</div>`;
+      return `<div class="pf-card${gone ? ' gone' : ''}">${ic('file', 'pf-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(name)}</span><span class="pf-meta">${gone ? esc(T('Not Found')) : esc(fmtBytes(Number(f?.size) || 0) || T('Empty File'))}</span></div>${gone ? '' : onPhone() ? phoneFileButtons(p) : `<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in Folder'))}</span></button>`}</div>`;
     }).join('')}</div>`;
   }
   // MCP Apps: a tool's own page (its ui:// resource), shown under its card. It runs on the preview server's origin in

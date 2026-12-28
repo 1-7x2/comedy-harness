@@ -29,7 +29,7 @@ export function sourcesOf(side, root = ROOT) {
   const own = pageFiles(root); const nodeOf = (n) => `/__app/node/${n.slice(5).replace('/', '-')}.js`;
   const text = (at) => { const f = side === 'page' ? (own[at.slice(1)] ? null : real(path.join(root, 'public'), at.slice(1))) : at.startsWith('/engine/') ? real(root, at.slice(8)) : at.startsWith('/__app/') ? real(path.join(HERE, 'web'), at.slice(7)) : null; return side === 'page' && own[at.slice(1)] ? own[at.slice(1)] : f ? fs.readFileSync(f, 'utf8') : null; };
   const link = (at, to) => { const full = to.startsWith('node:') ? nodeOf(to) : /^[./]/.test(to) ? new URL(to, `http://x${at}`).pathname : ''; return /\.m?js$/.test(full) ? full : null; };
-  const starts = side === 'page' ? ['/boot.js', '/app.js'] : ['/__app/engine.js']; const sources = {}; const todo = [...starts];
+  const starts = side === 'page' ? ['/phone.js', '/boot.js', '/app.js'] : /* (phone.js first: the loading screen says the phone's words from its first one) */ ['/__app/engine.js']; const sources = {}; const todo = [...starts];
   while (todo.length) { const at = todo.pop(); if (at in sources) continue; const t = text(at); if (t === null) continue; sources[at] = t; for (const m of t.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*(['"])([^'"\n]+)\1/g)) { const to = link(at, m[2]); if (to && !(to in sources) && text(to) !== null) todo.push(to); } }
   return { starts, sources, link };
 }

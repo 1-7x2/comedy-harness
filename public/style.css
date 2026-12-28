@@ -388,6 +388,10 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 /* Your message sent while the AI worked, where it read it: like one of yours (.msg.user), in the middle of its answer. */
 .sent-mid { display: flex; flex-direction: column; align-items: flex-end; margin: 4px 0 14px; }
 .sent-mid .bubble { background: var(--user-bg); border-radius: 18px 18px 5px 18px; padding: 9px 15px; width: fit-content; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
+/* While the AI works, also under messages drawn before it began (messageInner leaves them out of the ones drawn since) */
+.chat-working .msg .meta :is([data-act=edit], [data-act=fork], [data-act=regen], [data-act=regen-with]) { display: none; }
+.sent-mid .meta { justify-content: flex-end; }
+.steer-ev:has(+ .meta) { margin-bottom: 0; } .steer-ev + .meta { margin-bottom: 12px; }
 .ev-line { font-size: 13px; margin: 4px 0 12px; }
 .think .think-body { white-space: pre-wrap; max-height: 300px; overflow-y: auto; margin-top: 4px; }
 /* Thinking and summaries written by the AI: Markdown like a reply, in the thinking's own colour */
@@ -647,6 +651,26 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 #img-viewer .iv-line { width: 16px; height: var(--w); border-radius: 99px; background: var(--text); }
 #img-viewer .iv-text { position: absolute; z-index: 1; margin: 0; padding: 0; min-width: 40px; border: var(--dp, 1px) dashed color-mix(in srgb, currentColor 70%, transparent); border-radius: 3.2px; background: rgba(0, 0, 0, .12); font-family: "Segoe UI", system-ui, sans-serif; font-weight: 600; line-height: 1.25; resize: none; outline: none; overflow: hidden; white-space: pre; }
 #img-viewer .iv-ask { position: fixed; bottom: 76.8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14.4px; border-radius: 14.4px; background: var(--raise); border: var(--dp, 1px) solid var(--line-2); box-shadow: var(--shadow); font-size: 13px; line-height: normal; white-space: nowrap; }
+/* A narrow screen (a phone, or a narrow window): the bar is as wide as the screen, with the tools in the first row and Save in
+   the second. In one row it needs 444px, so the pen and the × were beyond the edges. */
+@media (max-width: 560px) {
+  /* (on whole screen pixels, or the icons aren't in the middle: the space between two tools is rounded down, and what is left over
+     goes to both ends) */
+  #img-viewer .iv-bar { --w: calc(round(32.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); --p: round(8px, var(--dp, 1px)); --all: round(down, calc(100vw - 2 * var(--p)), var(--dp, 1px)); --free: calc(var(--all) - 2 * var(--p) - 2 * var(--dp, 1px) - 8 * var(--w)); --gap: max(0px, round(down, calc(var(--free) / 7), var(--dp, 1px)));
+    left: var(--p); width: var(--all); box-sizing: border-box; transform: none; flex-wrap: wrap; justify-content: flex-start; gap: var(--p) var(--gap); height: auto; padding: var(--p); bottom: round(16px, var(--dp, 1px)); }
+  #img-viewer .iv-bar [data-tool=pen] { margin-left: round(down, calc((var(--free) - 7 * var(--gap)) / 2), var(--dp, 1px)); }
+  #img-viewer .iv-bar .iv-sep { display: none; }
+  #img-viewer .iv-bar .iv-sep:nth-last-child(3) { display: block; flex: 1 0 100%; height: var(--dp, 1px); margin: 0; } /* the line between the rows */
+  #img-viewer .iv-bar .iv-save { flex: 1; margin: 0; }
+  #img-viewer .iv-stage { max-width: calc(100vw - 16px); }
+  #img-viewer .iv-stage.full { max-width: calc(100vw - 16px); }
+  #img-viewer .iv-ask { left: 8px; right: 8px; transform: none; flex-wrap: wrap; justify-content: flex-end; white-space: normal; }
+  #img-viewer .iv-ask > span { flex: 1 0 100%; padding: 4px 0; }
+  #img-viewer .iv-hint { left: 16px; right: 16px; transform: none; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  #img-viewer:has(.iv-hint) .iv-count { bottom: 56px; }
+  #img-viewer .iv-cap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  #img-viewer .iv-cap small { display: inline-block; margin-left: 8px; }
+}
 .attach-chip img, .attach-thumbs img, .browser-shot { cursor: zoom-in; }
 /* Extract: the page's main text in full, with Copy / Add to chat / Close */
 .br-extract { display: flex; flex-direction: column; gap: var(--gap-6); }
@@ -737,7 +761,11 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
    screen px both ways, like #modal. */
 .sure { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: round(calc(50vh - 72px), var(--dp, 1px)) 16px 16px; display: grid; justify-items: center; align-items: start; background: rgba(8, 6, 4, .5); color: var(--text); -webkit-app-region: no-drag; }
 .sure::backdrop { background: none; }
-.sure > div { --modal-w: min(440px, 100%); width: calc(100% - 2 * round(up, calc((100% - var(--modal-w)) / 2), var(--dp, 1px))); padding: 20px 24px; border: 1px solid var(--line-2); border-radius: 18px; background: var(--raise); box-shadow: var(--shadow); animation: pop .15s ease; }
+.sure > div { --modal-w: min(440px, 100%); width: calc(100% - 2 * round(up, calc((100% - var(--modal-w)) / 2), var(--dp, 1px))); padding: round(20px, var(--dp, 1px)) round(24px, var(--dp, 1px)); border: 1px solid var(--line-2); border-radius: 18px; background: var(--raise); box-shadow: var(--shadow); animation: pop .15s ease; }
+/* With what happens then: in the middle of the window, and a long list scrolls */
+.sure.long { padding: 0 16px; overflow: hidden; } .sure.long > div { --modal-w: min(520px, 100%); display: flex; flex-direction: column; max-height: calc(100vh - 32px); margin-top: round(50vh, var(--dp, 1px)); translate: 0 round(-50%, var(--dp, 1px)); } /* (the middle on a whole screen pixel, too: align-items: center lands between two) */
+.sure-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: round(8px, var(--dp, 1px)) round(14.2px, var(--dp, 1px)); margin: round(14.2px, var(--dp, 1px)) 0 0; overflow-y: auto; font-size: 13.5px; line-height: round(20px, var(--dp, 1px)); } .sure-list dt { font-weight: 600; } .sure-list dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 480px) { .sure-list { grid-template-columns: minmax(0, 1fr); gap: round(2px, var(--dp, 1px)); } .sure-list dd + dt { margin-top: round(8px, var(--dp, 1px)); } }
 .sure p { margin: 0; font-size: 16px; font-weight: 600; line-height: 24px; } .sure-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .tabs { display: flex; gap: var(--g2, 2px); margin: 10px 0 16px; background: var(--hover); border-radius: 10px; padding: 3px; width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: var(--g2, 2px); }
 .tabs button { border: 0; background: none; padding: 5px 13px; color: var(--muted); border-radius: 8px; white-space: nowrap; gap: var(--gap-6); }
@@ -929,7 +957,7 @@ button.s-tag:hover { color: var(--accent); text-decoration: underline; }
 .sb-archived { display: flex; align-items: center; gap: var(--gap-6); width: 100%; margin: 6px 0 2px; padding: 6px 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; text-align: left; border-radius: 8px; cursor: pointer; }
 .sb-archived:hover { background: var(--hover); color: var(--text); }
 .cp-list { max-height: 52vh; overflow-y: auto; padding-right: 2px; }
-.cp-row { margin: 0; padding: 4px 2px; }
+.cp-row { margin: 0; padding: 4px 2px; } .cp-row > span { min-width: 0; overflow-wrap: anywhere; }
 .cp-row[hidden] { display: none; }
 .cp-actions { flex-wrap: wrap; align-items: center; }
 .cp-actions #cp-count { line-height: normal; }
@@ -1966,7 +1994,7 @@ html.desktop .tip { -webkit-app-region: no-drag; }
 .lp-sub { font-size: 12.5px; color: var(--muted); }
 .lp-item > .ic { width: 15.2px; height: 15.2px; color: var(--accent); stroke-width: 2.2; }
 .lp-empty { grid-column: 1 / -1; color: var(--muted); padding: 16px 12px; }
-@media (max-width: 640px) { .lp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .lp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lp-native, .lp-sub { white-space: normal; overflow-wrap: anywhere; } }
 /* The Language row in Settings: the language's own name on a button that opens the picker. */
 .lang-current { gap: 8px; padding-left: 14.8px; padding-right: 13.2px; } /* one screen px right: the chevron's thin round tips draw fainter than its outline, so OPTICAL (which centres outlines) left the ink 1 px left (pixel audit) */
 .lang-current > .ic.sm { margin-left: 2px; }
@@ -2076,6 +2104,7 @@ button.bt-h:hover, .bt-do:hover, button.bt-h:hover .bt-chev { color: var(--text)
 #find-bar { position: fixed; top: 52px; right: 18px; z-index: 150; display: flex; align-items: center; gap: var(--gap-6); background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; padding: 6px 8px; box-shadow: var(--shadow); }
 #find-bar input { width: 220px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
 #find-bar .find-count { min-width: 54px; text-align: center; color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) { #find-bar { left: 8px; right: 8px; } #find-bar input { flex: 1; width: auto; min-width: 0; } } /* (it was wider than a narrow screen) */
 /* The live browser sits over this box (electron/main.js showLive). */
 #br-live { height: 58vh; min-height: 260px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); display: grid; place-items: center; color: var(--muted); font-size: 12px; }
 .mod-pane { margin-bottom: 12px; }
@@ -2873,6 +2902,7 @@ body.focus-mode #topbar { border-bottom-color: transparent; }
 .pc-item { border-bottom: 1px solid var(--line); }
 .pc-item .model-row { border-bottom: 0; }
 .pc-model { width: 220px; flex: none; }
+@media (max-width: 560px) { .pc-item .model-row { flex-wrap: wrap; } .pc-item .model-row > .grow { flex: 1 0 100%; } .pc-item .pc-model { flex: 1 1 140px; width: auto; min-width: 0; } }
 .pc-state { flex: none; min-width: 84px; text-align: right; }
 .pc-state.ok, .pc-mark.ok { color: var(--ok); }
 .pc-state.bad, .pc-mark.bad { color: var(--bad); }

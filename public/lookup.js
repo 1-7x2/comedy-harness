@@ -14,6 +14,8 @@
 //   - once per turn (per helper task), never for something this turn already searched for, never with the internet
 //     off, and the answer written after it is not checked again;
 //   - results that don't mention the term count as nothing found: the model is then told to say it doesn't know.
+import { appName } from './phone.js';
+
 import { keyTerms } from './textrules.js';
 
 export const LOOKUP_RULE = 'When you do not know something (a name, a term, an acronym, a tool, an error message, a recent event), search for it with web_search before you answer, instead of saying you do not know or asking the user to explain it. If the search finds nothing that answers it, say plainly that you could not find out; never guess.';
@@ -110,7 +112,7 @@ export function resultsMention(results, term) {
 
 // The note for the model's second try, and the line for the reply when nothing useful was found.
 export const lookupNote = (term) => `[Comedy Harness searched the web for "${term}" because your first reply said you did not know it. The results are attached above. Answer the user's message using them, and cite what you use. If they do not answer it, say plainly that you could not find out: do not guess, and do not ask the user to explain it. Do not mention this note.]`;
-export const lookupEmpty = (term) => `Comedy Harness searched the web for “${term}” and found nothing that explains it.`;
+export const lookupEmpty = (term) => `${appName()} searched the web for “${term}” and found nothing that explains it.`;
 
 // "MCP" for every AI in Comedy Harness, the way "REA" is: what it is, and what Comedy Harness does with it.
 export const MCP_WORDS = /(?<![\p{L}\p{N}])(?:MCP|model context protocol)(?![\p{L}\p{N}])/iu;

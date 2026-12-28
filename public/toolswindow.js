@@ -8,6 +8,7 @@ import { toolSources, toolTotal, toolsHtml } from '/toolsview.js';
 import { moreList } from '/morelist.js';
 import { cursorLater } from '/bykeys.js';
 import { windowTurn } from './windowturn.js';
+import { onPhone, phoneOff } from './phone.js';
 
 export function createToolsWindow({
   $, MODES, TOOL_DEFS, activeModel, closeModal, ensureMcp, esc, heldTools, makeSession, mcpServersOf, modelInfo, openModal, physicalModelFor,
@@ -20,13 +21,20 @@ export function createToolsWindow({
     const all = toolCatalog(s, m, null, false, false); const held = heldTools(s, all); const loaded = new Set(toolsFor(s, m, null, false, false).map((t) => t.function.name));
     const servers = s.mode === 'chat' ? [] : mcpServersOf(s).filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error }));
     const about = Object.fromEntries(Object.entries(TOOL_DEFS).map(([n, d]) => [n, { description: d.description, hint: TOOL_HINTS[n] || '' }]));
-    return { s, model: m, sources: toolSources({ items: toolItems(s, m, all.filter((n) => !held.has(n)), loaded), off: toolsOff(s, m, all), servers, about }) };
+    return { s, model: m, sources: toolSources({ items: toolItems(s, m, all.filter((n) => !held.has(n)), loaded), off: phoneOff(toolsOff(s, m, all)), servers, about }) };
   }
-  // How many there are, for the panel's row: once the servers' tools are read (at the chat's first turn, or when this window
-  // opens), since the number without them would be wrong. The panel is drawn often while a job runs, so it is kept for a moment.
-  let last = { key: '', at: 0, n: 0 };
-  function toolCount() {
-    const s = state.current; const m = s && (modelInfo(s.model) || activeModel()); if (!m || !toolsKnown(s)) return 0;
+  // How many there are, for the panel's row (and the sidebar's on a phone): once the servers' tools are read, since the number
+  // without them would be wrong. That is not left to the chat's first turn or to this window: the row that is seen asks for it, and
+  // show() draws it again. The panel is drawn often while a job runs, so the number is kept for a moment.
+  let last = { key: '', at: 0, n: 0 }; const asked = new Map();
+  async function readServers(s, show) {
+    const ws = s.workspace || ''; if (Date.now() - (asked.get(ws) || 0) < 20000 || $('#side-panel')?.classList.contains('hidden')) return; asked.set(ws, Date.now());
+    await ensureMcp(s).catch(() => {}); if (state.current !== s || !toolsKnown(s)) return; last.at = 0; show();
+    if (mcpServersOf(s).some((x) => x.error === 'still starting')) setTimeout(() => { if (state.current === s) readServers(s, show); }, 21000); // (a slow one: its tools count, too)
+  }
+  function toolCount(show) {
+    const s = state.current || makeSession({}); const m = modelInfo(s.model) || activeModel(); if (!m) return 0;
+    if (!toolsKnown(s)) { if (show) readServers(s, show); return 0; }
     const key = [s.id, s.mode, s.workspace, m.provider, m.name].join('|');
     if (key !== last.key || Date.now() - last.at > 4000) last = { key, at: Date.now(), n: toolTotal(toolsNow().sources) };
     return last.n;
@@ -50,7 +58,7 @@ export function createToolsWindow({
       const draw = () => { list.innerHTML = toolsHtml(sources, { esc, T, Tl, many, moreList, open: opened, query: q.value.trim() }); };
       q.oninput = draw;
       list.onclick = (e) => { const b = e.target.closest('[data-tv-open]'); if (!b || q.value.trim()) return; const id = b.dataset.tvOpen; if (opened.has(id)) opened.delete(id); else opened.add(id); draw(); };
-      draw(); cursorLater(() => q.focus(), 40);
+      draw(); if (!onPhone()) cursorLater(() => q.focus(), 40); // (there the keyboard would come up over the list)
     });
     $('#modal').dataset.page = 'tools'; last.at = 0; renderAuxPane(); // (the row says the same number)
   }

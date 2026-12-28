@@ -6260,3 +6260,69 @@
 6392	Memasukkan file dari Ekspor Semua. Yang kamu punya tetap ada, dan dari dua versi obrolan, yang lebih baru yang dipakai.
 6393	AI masih bekerja. Impor setelah selesai, karena Comedy Chat dimuat ulang sesudahnya.
 6394	File ini dibuat versi yang lebih baru. Perbarui Comedy Chat dulu.
+6395	{0} di PC kamu
+6396	Ketuk untuk menyalin
+6397	{0} gambar · ketuk warna untuk menyalin
+6398	Warna utamanya {0}. Secara keseluruhan terlihat {1}. Ketuk warna di atas untuk menyalin kodenya, atau salin seluruh palet sebagai CSS, JSON, atau palet GIMP.
+6399	Ketuk lagi untuk menyetel ulang
+6400	Apa yang harus dilakukan AI?
+6401	Sertakan pengaturan (instruksi, keahlian, memori). Kunci API dan URL penyedia tidak pernah diekspor.
+6402	JSON (untuk diimpor di sini, di ponsel lain, atau di PC kamu)
+6403	Belum ada kunci API {0}. Tambahkan di Pengaturan → Model & Kunci (tetap di ponsel ini).
+6404	Biarkan Comedy Chat terbuka sampai selesai.
+6405	Ruang di ponsel ini tidak cukup: perlu {0}, dan yang kosong {1}.
+6406	Beri tahu aku saat balasan selesai ketika aku di aplikasi lain. Balasannya tetap berjalan di sana.
+6407	Mengedit pesan: semua setelahnya akan diganti
+6408	Berhenti Mengedit
+6409	Ambil Foto
+6410	Bagikan…
+6411	Tidak ada aplikasi di ponsel ini yang bisa membuka {0}
+6412	AI masih bekerja
+6413	Jawaban Selesai
+6414	Presentasi **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+6415	Dokumen **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+6416	Spreadsheet **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+6417	Yang dibuat AI untukmu
+6418	Comedy Chat melakukannya sendiri untuk model di PC kamu, saat kamu memintanya
+6419	Putar Balik ke Sini
+6420	Kembali ke sebelum pesan ini: obrolan, file, dan semua yang dimulai AI setelahnya. Kamu ditanya dulu.
+6421	Comedy Chat tidak mau mulai. Memulainya lagi biasanya membantu, dan obrolanmu aman.
+6422	Mulai Lagi
+6423	Tunggu
+6424	Yakin ingin memutar balik ke pesan ini?
+6425	Pesan ini dan semua setelahnya keluar dari obrolan. Pesannya kembali ke kotak pesan, dan sisanya disimpan sebagai versi yang bisa kamu buka lagi.
+6426	Berhenti bekerja
+6427	Dikembalikan seperti sebelumnya: {0}
+6428	Dihentikan: {0}
+6429	Obrolan yang Dimulainya
+6430	Dihentikan dan dipindahkan ke Baru Dihapus: {0}
+6431	Dihapus: {0}
+6432	Kembali seperti sebelumnya: {0}
+6433	Kembali seperti sebelumnya: {0}
+6434	Ditutup. Yang diubah di dalamnya tetap ada di cabang {0}.
+6435	Tidak dipantau lagi
+6436	Tetap
+6437	Yang di luar jangkauan: commit Git, dan yang sudah terkirim, seperti push, pull request, atau pesan.
+6438	Worktree Git-nya tidak bisa ditutup. Masih ada di {0}.
+6439	Semuanya kembali seperti sebelum pesan ini: obrolan, file, dan yang dimulai, dijadwalkan, atau diingat AI. Pesanmu menunggu di kotak ketik.
+6440	Diubah setelahnya (ikut ditimpa): {0}.
+6441	Kembali ke sebelum pesan ini: obrolan, file yang dibuat AI, dan yang diingatnya. Kamu ditanya dulu.
+6442	Obrolan
+6443	Tidak ada internet. Obrolanmu tetap ada, dan AI menjawab lagi begitu kamu online.
+6444	Semua penyedia butuh internet. Model di PC-mu tetap berfungsi selama PC menyala dan di Wi-Fi yang sama.
+6445	Pencarian web, mencari gambar di web, dan membaca halaman.
+6446	Comedy Chat mencari versi yang lebih baru lagi saat kamu kembali online.
+6447	Model di PC-mu, lewat Wi-Fi yang sama
+6448	Obrolanmu, pencariannya, dan memori
+6449	Ekspor Semua dan Impor Semua
+6450	Gambar ini tidak bisa dibuka di ponsel. PNG, JPEG, WebP, GIF, BMP, dan AVIF bisa.
+6451	Teks dalam gambar tidak bisa dibaca di ponsel. Model yang bisa melihat gambar membacanya sendiri.
+6452	PDF ini hasil pindaian, dan halamannya tidak bisa dibuka di ponsel. Foto atau tangkapan layarnya bisa dengan model yang bisa melihat gambar.
+6453	“{0}”: bukan server model di PC-mu lagi.
+6454	Pembaruan
+6455	Tidak ada internet. Model di PC-mu tetap menjawab, tapi web tidak terjangkau.
+6456	Pengaturan Internet
+6457	Yang Masih Berfungsi
+6458	Butuh Internet
+6459	Tidak ada koneksi internet
+6460	Tidak ada di ponsel ini

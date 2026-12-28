@@ -107,6 +107,7 @@ import { parseSkill } from './lib/skills.js';
 import { createGuides } from './lib/guides.js';
 import { createPlugins, sourceKind, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureDrafts, dropDraft as dropDraftFile } from './lib/drafts.js';
+import { createRewindWorld } from './lib/rewindworld.js';
 import { configureCheckpoints, beforeChange, afterChange, createdFolder, movedAway, listCheckpoints, restore as restoreCheckpoint, recordShellChanges } from './lib/checkpoints.js';
 import { mediaTools } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
@@ -967,7 +968,7 @@ const {
 const taskStore = createTaskStore({ dir: path.join(DATA, 'tasks'), hide: (text) => hideSecrets(null, text) });
 const {
   adoptTask, ANSI, backgroundTasks, chatRows, closeTasks, commandFolder, killProcessTree, LOCAL_URL, readTasks, recordCommand,
-  runManageTask, sanitizeTask, SERVER_CMD, SERVER_UP, stopTasksOf, taskOf, taskRow, tasksFor, tasksOf, taskWent,
+  runManageTask, sanitizeTask, SERVER_CMD, SERVER_UP, stopTask, forgetTask, stopTasksOf, taskOf, taskRow, tasksFor, tasksOf, taskWent,
 } = createTasks({
   store: taskStore, chatTitle: async (id) => (await readSession(id))?.title || '', hide: (text) => hideSecrets(null, text),
   ciLineAfter: (...a) => ciLineAfter(...a), clip, getPORT: () => PORT, getSettings: () => settings, insideDir,
@@ -1423,7 +1424,7 @@ function cleanTurn(turn) {
   // one try at it (Retry is another), which the web results are counted for (public/searchlimits.js).
   // allowMain / allowUntested / asked: the branch and test gates (lib/gitflow.js, lib/testgate.js); asked is the
   // user's own words (first 300 characters), which name the new branch.
-  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, wantsUndo: turn.wantsUndo === true, allowMain: turn.allowMain === true, allowUntested: turn.allowUntested === true, asked: typeof turn.asked === 'string' ? turn.asked.slice(0, 300) : '', created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id), answer: id(turn.answer) };
+  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, wantsUndo: turn.wantsUndo === true, allowMain: turn.allowMain === true, allowUntested: turn.allowUntested === true, asked: typeof turn.asked === 'string' ? turn.asked.slice(0, 300) : '', created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id), mid: id(turn.mid), answer: id(turn.answer) };
 }
 // Every tool result passes through here (the app's route and the CLI): a sub-folder's own rules are added the first
 // time a file tool touches it, and a very long output is saved to a file the model can read in parts, instead of
@@ -1739,11 +1740,11 @@ const snapshotsOn = () => settings.workspaceSnapshots !== false && gitAvailable(
 async function foldCommandChanges(sessionId) {
   if (!snapshotsOn() || !ID_RE.test(String(sessionId || ''))) return 0;
   let added = 0;
-  for (const rec of await listSessionSnapshots(sessionId).catch(() => [])) {
+  for (const rec of await listSessionSnapshots(sessionId, { mid: true }).catch(() => [])) {
     const end = rec.endTree || rec.lastCommandTree;
     if (rec.kind === 'rewind' || !rec.startTree || !end || rec.foldedTree === end) continue;
     const changes = await turnChanges(sessionId, rec.turn).catch(() => []);
-    if (changes.length) added += await recordShellChanges({ turn: { chat: sessionId, id: rec.turn } }, changes.map((c) => ({ file: c.path, existed: c.existed, before: c.before }))).catch(() => 0);
+    if (changes.length) added += await recordShellChanges({ turn: { chat: sessionId, id: rec.turn, of: rec.of } }, changes.map((c) => ({ file: c.path, existed: c.existed, before: c.before }))).catch(() => 0);
     await saveSnapshotRecord({ ...rec, foldedTree: end }).catch(() => {});
   }
   return added;
@@ -1757,9 +1758,9 @@ async function afterTurnStart(ws, signal) {
   await copy;
   if (signal?.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' }); // (Stop was pressed meanwhile)
 }
-async function snapshotTurn(sessionId, ws, turn, phase = 'start') {
+async function snapshotTurn(sessionId, ws, turn, phase = 'start', of = '') { // (of: the turn a message sent while it worked belongs to)
   if (!snapshotsOn() || !localWs(ws) || !fs.existsSync(ws) || !ID_RE.test(String(sessionId || ''))) return { ok: true, skipped: true };
-  const copy = recordTurnSnapshot({ sessionId, ws, turn: ID_RE.test(String(turn || '')) ? turn : '', phase }).catch((e) => ({ ok: false, error: e.message }));
+  const copy = recordTurnSnapshot({ sessionId, ws, turn: ID_RE.test(String(turn || '')) ? turn : '', of: ID_RE.test(String(of || '')) ? of : '', phase }).catch((e) => ({ ok: false, error: e.message }));
   const folder = canonicalPath(ws);
   if (phase === 'start') turnStarts.set(folder, copy);
   const r = await copy;
@@ -2056,6 +2057,10 @@ const tools = {
     // Pictures (references for a design, what something looks like): an image search in the built-in browser, its
     // results page photographed for a model that can see (lib/browsersearch.js).
     if (/^(images?|pictures?|photos?)$/i.test(String(type || '').trim())) {
+      if (process.env.COMEDY_PHONE === '1') { // (no browser there: the libraries and the user's own keys, like find_images; the page draws a sheet of them)
+        const r = await findImages({ query, count: Math.min(8, Number(count) || 6) }, ctx);
+        return { text: `Pictures for "${query}", for your own reference (the user doesn't see them; to show pictures use find_images):\n${r.images.map((x, i) => `[${i + 1}] ${x.title || x.site} · ${x.page}`).join('\n')}`, meta: { webRefs: r.images } };
+      }
       const b = await browserSearchFor(query, ctx, { images: true, keep: (list) => (list.some((x) => aboutIt(query, x) >= 0.34) ? list : []) }); // (an engine's made-up results: the next engine)
       if (b.error) throw new Error(`Picture search needs the built-in browser: ${b.error}`);
       if (!b.images.length) throw new Error(`No pictures found for "${query}" (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no search engine answered'}).`);
@@ -2068,6 +2073,7 @@ const tools = {
     // Nothing from the search sources (no key, DuckDuckGo's robot check, a blocked network…): the same search on a
     // real search engine page in the built-in browser.
     const failed = Object.keys(r.errors).length ? ` Providers failed: ${Object.entries(r.errors).map(([k, v]) => `${k} (${v})`).join(', ')}` : '';
+    if (process.env.COMEDY_PHONE === '1') return `No results for "${query}".${failed}`; // (no built-in browser to try next)
     const b = await browserSearchFor(query, ctx).catch((e) => ({ error: e.message }));
     if (b.results?.length) return { text: formatWebResults(query, b), meta: { browserState: b.state } };
     const why = b.error ? ` The built-in browser could not search either: ${b.error}.` : b.tried?.length ? ` The built-in browser found nothing either (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ')}).` : '';
@@ -2102,7 +2108,7 @@ const mcpCatalogTool = (ws, exposed) => mcpLookup(settings, ws, exposed)?.tool |
 // adding an MCP server, and the lists of them in words: lib/mcpconfig.js
 const { mcpConfigFromArgs, mcpConnectedText, mcpListText, mcpOAuthConnect, mcpWouldDownload } = createMcpConfig({ getSettings: () => settings, isDownloadCommand, mcpCatalogTool, mcpOAuth, openInUserBrowser, waitOAuthCallback });
 // Studio tools (dice, coin, calculator, text in images, PowerPoint / Word / Excel files). See lib/studio.js.
-Object.assign(tools, studioTools({ resolveIn }));
+Object.assign(tools, studioTools({ resolveIn, before: beforeChange, after: afterChange }));
 // Built-in vision, colour palettes and text in images (EveryInk's tools, ported). See lib/vision/.
 Object.assign(tools, visionTools({ resolveIn }));
 // Obsidian notes (see lib/obsidian.js). The vault comes from the settings, never from the model: a project's own
@@ -2115,7 +2121,7 @@ function projectOf(ws) {
 }
 function vaultFor(ws) { const proj = projectOf(ws); return (proj?.vault) || settings.obsidianVault || ''; }
 const allVaults = () => [settings.obsidianVault, ...(settings.projects || []).map((p) => p.vault)].filter(Boolean);
-Object.assign(tools, obsidianTools({ vaultFor }));
+Object.assign(tools, obsidianTools({ vaultFor, before: beforeChange, after: afterChange }));
 // Pictures, icons, sounds and videos made with code (lib/media). Every file they write is remembered (media-files.json),
 // so the chat's cards may load it to show or play it; nothing else is served that way.
 const MEDIA_LIST = path.join(DATA, 'media-files.json');
@@ -2127,11 +2133,16 @@ function registerMedia(file) {
   while (set.size > 3000) set.delete(set.values().next().value);
   try { fs.writeFileSync(MEDIA_LIST, JSON.stringify([...set])); } catch { /* the card just cannot preview it */ }
 }
+// Rewind: what a message set in motion besides its chat and its files (lib/rewindworld.js).
+const rewindWorld = createRewindWorld({
+  backgroundTasks, tasksOf, stopTask, forgetTask, memory: async () => memoryCenter, getSettings: () => settings, phone: process.env.COMEDY_PHONE === '1',
+  saveAutomations: async (list) => { settings.automations = list; await saveSettings(); syncWakeTask().catch(() => {}); },
+});
 // Export All and Import All, loaded the first time their window opens.
 let everythingP = null;
 const everythingUse = () => (everythingP ||= loadRoutes().then(({ createEverything }) => createEverything({
   dataDir: DATA, version: APP_VERSION, filesRoot: outputRoot, shared: sharedFoldersMine, getSettings: () => settings, defaults: DEFAULT_SETTINGS, replaceSettings, saveSettings,
-  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, registerMedia, mediaKnown,
+  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, registerMedia, mediaKnown, foldersReady: setUpWorkFolders,
 })));
 // the saved screenshots: lib/shotstore.js
 const { dropShots, saveShot, withShotKept } = createShotStore({ dataDir: DATA, logLine, registerMedia, sharedFoldersMine });
@@ -2547,6 +2558,7 @@ async function handleApi(req, res, url) {
   handleEverythingRoutes ||= createEverythingRoutes({ everything: await everythingUse(), getSettings: () => settings, isFullPath, readBody, send });
   if (await handleEverythingRoutes(req, res, url) !== false) return; // Export All and Import All (lib/routes/everything.js)
   handleRunningRoutes ||= createRunningRoutes({
+    rewindWorld,
     agentsFor, APP_LAUNCH, automationsView, backgroundTasks, browserInteract, browserView, cleanTurn, cliEnv,
     commandPolicy, computerUse, dataDir: DATA, getBrowserState, getComputerP: () => computerP, getPORT: () => PORT,
     getSettings: () => settings, isDownloadCommand, lastModelRef, PERMISSION_PRESETS, readBody, resolveIn, ROOT,
@@ -3274,6 +3286,7 @@ export {
   runAutomationNow,
   setAutomationEnabled,
   deleteAutomation,
+  rewindWorld,
   findChatNotes, // (the CLI's read_chat_notes: the same notes the /api/chat-notes/find route gives the app)
 };
 

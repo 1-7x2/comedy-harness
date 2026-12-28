@@ -1030,7 +1030,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const min = Math.min(10080, Math.max(1, Math.round(Number(a.minutes) || 0)));
     if (!a.note) return { ok: false, output: 'Error: note is required: what to do then.' };
     const at = new Date(Date.now() + min * 60000).toISOString();
-    srv.settings.automations = [...(srv.settings.automations || []), { id: srv.newId(), created: Date.now(), lastRun: Date.now(), name: `Wake-up: ${rec.session.title}`.slice(0, 80), prompt: String(a.note).slice(0, 4000), every: 'once', at, time: '09:00', cron: '', workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, resumeChat: rec.id }];
+    srv.settings.automations = [...(srv.settings.automations || []), { id: srv.newId(), created: Date.now(), lastRun: Date.now(), name: `Wake-up: ${rec.session.title}`.slice(0, 80), prompt: String(a.note).slice(0, 4000), every: 'once', at, time: '09:00', cron: '', workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, chat: rec.id, resumeChat: rec.id }];
     await srv.saveSettings();
     return { ok: true, output: `This chat continues by itself at ${new Date(at).toLocaleString()} with your note as the next message. Comedy Harness (the app or node server.js) has to be running then.` };
   }
@@ -1068,7 +1068,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const when = scheduleOf(a); // (public/automationtool.js: "weekly", "weekdays", "every 2 hours"… or what is wrong with it)
     if (when.error) return { ok: false, output: `Error: ${when.error}` };
     const item = { id: srv.newId(), name: String(a.name).slice(0, 80), prompt: String(a.prompt), ...when,
-      workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, created: Date.now(), lastRun: Date.now() };
+      workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, ...(rec?.id ? { chat: rec.id } : {}), created: Date.now(), lastRun: Date.now() };
     srv.settings.automations = [...(srv.settings.automations || []), item];
     await srv.saveSettings();
     const t = nextRun(item);
@@ -1797,7 +1797,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     hasSteer: () => hasSteer(cliSteerQueue.filter((x) => x.kind !== 'message' || log.some((c) => !c.harness))),
     deliverSteer: (items) => {
       messages.push({ role: 'user', content: steerNote(items) });
-      rec?.said?.(items);
+      const mid = rec?.said?.(items); if (mid && turn.chat) { turn.mid = mid; (rec.mids ||= []).push(mid); srv.snapshotTurn(turn.chat, workspace, mid, 'start', turn.id).catch(() => null); } // (from here on, /rewind to this message puts back what is changed now)
       cliSaid.push(...askedMeanwhile(items));
       Object.assign(turn, turnFlags([typed || '', ...cliSaid].join('\n'), saidBefore)); // the user's own words too ("then commit it")
       emit({ type: 'system', subtype: 'steer_applied', content: items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n') });
@@ -2800,6 +2800,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       turnAc = null;
       if (routerSetEffort) cliEffortSet = effortBeforeTurn;
       srv.releaseComputer(rec.id); // the AI used the computer: the bar goes when the turn ends
+      for (const mid of (rec.mids || []).splice(0)) await srv.snapshotTurn(rec.id, workspace, mid, 'end', turnId).catch(() => null);
       await srv.snapshotTurn(rec.id, workspace, turnId, 'end').catch(() => null);
       if (!turnErr && !aborted) cliHookBg('Notification', { kind: 'done', message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 1000) });
       if (cliSummary) rec.session.summary = cliSummary;
@@ -2879,15 +2880,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
   // Studio slash commands (/roll /flip /calc /palette /ocr /ppt /doc /sheet) and every "/" command from
   // public/commands.js: one implementation shared by both the interactive terminal REPL and stream-json (ACP/IDE).
-  let cliStudioPending = null;
-  const studioCtx = () => ({
+  let cliStudioPending = null; let studioTurn = ''; // (the message's id before it is kept, so /rewind takes its file back)
+  const studioCtx = () => { studioTurn = cliId(); return {
     workspace,
     model,
     lang: srv.settings.language || 'en',
     images: cliPendingAttachments.filter((a) => a.kind === 'image'),
-    callTool: (n, a) => srv.tools[n](a, workspace),
+    callTool: (n, a) => srv.tools[n](a, workspace, { sessionId: rec.id, turn: { chat: rec.id, id: studioTurn } }),
     callModel: async (msgs) => (await callCliModel(model, msgs, [])).content,
-  });
+  }; };
   const PLAYBOOK_SLASH = {
     '/code-review': (a) => `Load the code-review guide with find_guide and perform a thorough correctness review of ${a || 'the current git diff'}.`,
     '/security-review': (a) => `Load the security-review guide with find_guide and perform a focused security review of ${a || 'the pending changes on this branch'}.`,
@@ -2957,7 +2958,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const turnFailed = (msg) => ({ ...sayErr(msg), turnError: msg }); // the model's answer broke off: the turn itself failed
     const recordStudio = async (userLine, reply) => {
       messages.push({ role: 'user', content: userLine }, { role: 'assistant', content: reply });
-      rec.user(userLine);
+      rec.user(userLine, [], studioTurn);
       rec.assistant({ content: reply }, null);
       await rec.save();
     };

@@ -8,6 +8,7 @@ export function createChatExport({ api, applyTheme, loadModels, refreshSessions,
   async function saveAsPdf(title, viewBody) {
     const r = await api('/api/artifact-view', { method: 'POST', body: JSON.stringify(viewBody) }).catch((e) => ({ error: e.message }));
     if (!r.url) { toast(r.error || T('Couldn’t make the page'), true); return; }
+    if (window.comedyPhone) { const p = await window.comedyPhone.print(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'); if (p?.failed) toast(T('It couldn’t be saved'), true); return; }
     if (window.comedyDesktop?.printPdf) {
       try {
         const out = await window.comedyDesktop.printPdf(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document');

@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="comedy.harness.chat">
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- An answer goes on while you are in another app, and a notification says so and when it is done (Work.java). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- The phone's own voices (Speaker.java) -->
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
   <!-- Plain http is for the PC on the same Wi-Fi, which has no certificate. The chats and keys stay out of Google's backup: Export All takes them along. -->
   <application android:label="Comedy Chat" android:icon="@mipmap/icon" android:theme="@style/Comedy" android:usesCleartextTraffic="true" android:allowBackup="false" android:hardwareAccelerated="true" android:largeHeap="true">
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection">
@@ -16,6 +23,15 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="comedychat" android:host="pair" />
       </intent-filter>
+      <!-- Share, in any other app: text, a link, pictures and files come into the message box. -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="*/*" />
+      </intent-filter>
     </activity>
+    <service android:name=".Work" android:exported="false" android:foregroundServiceType="dataSync" />
+    <provider android:name=".Files" android:authorities="comedy.harness.chat.files" android:exported="false" android:grantUriPermissions="true" />
   </application>
 </manifest>

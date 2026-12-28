@@ -114,7 +114,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
       if (id === 'keys') return T('Locked with a password. You need it again when you import them.');
       return on.vault && vault.size ? dot(vault.name, many(vault.size.count, '1 file', '{0} files'), vault.size.count ? size(vault.size.bytes) : '') : T('Pick a vault, and the notes and folders to take along');
     };
-    const rows = [...PARTS.filter((id) => id !== 'files' || (info.files.path && !onPhone())), ...(onPhone() ? [] : ['vault']), // (a phone has no vault, and no folder with files)
+    const rows = [...PARTS.filter((id) => id !== 'files' || (info.files.path && (!onPhone() || info.files.count))), ...(onPhone() ? [] : ['vault']), // (a phone has no vault, and files only once the AI made some)
       ...(info.keys.count ? ['keys'] : [])];
     // Until the vault has said which folders are private, everything in it counts as ticked: nothing is counted or exported then.
     const loading = () => on.vault && !!vault.path && !vault.inside.size;
@@ -212,7 +212,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     choose(info, drop);
   }
   function choose(info, drop) {
-    const parts = PARTS.filter((p) => info.parts[p] && !(p === 'files' && onPhone())); const rows = [...parts, ...(info.parts.vault && !onPhone() ? ['vault'] : []), // (a phone has no folder for them)
+    const parts = PARTS.filter((p) => info.parts[p]); const rows = [...parts, ...(info.parts.vault && !onPhone() ? ['vault'] : []), // (a phone gets the files its chats show, not a PC's whole folder: shownInChats in lib/everything.js)
        ...(info.keys ? ['keys'] : [])]; const on = Object.fromEntries(rows.map((id) => [id, id !== 'keys'])); let vaultTo = info.vaultTo || '';
     const dot = (...x) => x.filter(Boolean).join(' · ');
     const about = (id) => {

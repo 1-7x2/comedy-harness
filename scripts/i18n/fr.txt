@@ -6263,3 +6263,69 @@
 6392	Importe un fichier de Tout Exporter. Ce que vous avez reste, et de deux versions d’une discussion, la plus récente l’emporte.
 6393	Une IA travaille encore. Importez quand elle aura fini, car Comedy Chat se recharge ensuite.
 6394	Ce fichier vient d’une version plus récente. Mettez d’abord Comedy Chat à jour.
+6395	{0} sur votre PC
+6396	Toucher pour copier
+6397	{0} images · touchez une couleur pour la copier
+6398	Les couleurs principales sont {0}. Dans l’ensemble, l’effet est {1}. Touchez une couleur ci-dessus pour copier son code, ou copiez toute la palette en CSS, JSON ou palette GIMP.
+6399	Touchez à nouveau pour rétablir
+6400	Que doit faire l’IA ?
+6401	Inclure les paramètres (instructions, compétences, mémoire). Les clés API et URL des fournisseurs ne sont jamais exportées.
+6402	JSON (à importer ici, sur un autre téléphone ou sur votre PC)
+6403	Pas encore de clé API {0}. Ajoutez-en une dans Paramètres → Modèles et Clés (elle reste sur ce téléphone).
+6404	Laissez Comedy Chat ouvert jusqu’à la fin.
+6405	Il n’y a pas assez de place sur ce téléphone : il faut {0}, et {1} sont libres.
+6406	M’avertir quand une réponse est terminée pendant que je suis dans une autre app. Elle continue aussi là-bas.
+6407	Modification d’un message : ce qui suit sera remplacé
+6408	Arrêter la Modification
+6409	Prendre une Photo
+6410	Partager…
+6411	Aucune app de ce téléphone n’ouvre {0}
+6412	L’IA travaille encore
+6413	Réponses Terminées
+6414	Votre présentation **{0}** est prête ({1}). Ouvrez-la, enregistrez-la ou partagez-la ci-dessus. Dites-moi quoi changer et je la refais.
+6415	Votre document **{0}** est prêt ({1}). Ouvrez-le, enregistrez-le ou partagez-le ci-dessus. Dites-moi quoi changer et je le refais.
+6416	Votre feuille de calcul **{0}** est prête ({1}). Ouvrez-la, enregistrez-la ou partagez-la ci-dessus. Dites-moi quoi changer et je la refais.
+6417	Ce que l’IA a fait pour vous
+6418	Comedy Chat le fait lui-même pour les modèles de votre PC, quand vous le demandez
+6419	Remonter Jusqu’ici
+6420	Revient avant ce message : la discussion, les fichiers et tout ce que l’IA a lancé ensuite. Vous êtes d’abord consulté.
+6421	Comedy Chat ne démarre pas. Le relancer suffit en général, et vos discussions sont en sécurité.
+6422	Relancer
+6423	Attendre
+6424	Voulez-vous vraiment remonter jusqu’à ce message ?
+6425	Ce message et tout ce qui suit quittent la discussion. Le message revient dans la zone de message, et le reste est gardé comme une version à laquelle vous pouvez revenir.
+6426	S’arrête de travailler
+6427	Remis dans leur état d’avant : {0}
+6428	Arrêté : {0}
+6429	Discussions Lancées
+6430	Arrêtées et déplacées dans Supprimées Récemment : {0}
+6431	Supprimé : {0}
+6432	De nouveau comme avant : {0}
+6433	De nouveau comme avant : {0}
+6434	Fermé. Ce qui y a été modifié reste sur la branche {0}.
+6435	N’est plus suivie
+6436	Reste
+6437	Ce qui est hors de portée : les commits Git, et ce qui est déjà parti, comme un push, une pull request ou un message.
+6438	Son worktree Git n’a pas pu être fermé. Il est toujours dans {0}.
+6439	Tout redevient comme avant ce message : la discussion, les fichiers, et ce que l’IA a lancé, planifié ou mémorisé. Votre message attend dans la zone de saisie.
+6440	Modifiés ensuite (écrasés aussi) : {0}.
+6441	Revient avant ce message : la discussion, les fichiers créés par l’IA et ce qu’elle a mémorisé. Vous êtes d’abord consulté.
+6442	Discussion
+6443	Pas d’Internet. Vos discussions sont là, et l’IA répondra de nouveau dès que vous serez en ligne.
+6444	Chaque fournisseur a besoin d’Internet. Les modèles de votre PC continuent de fonctionner tant qu’il est allumé et sur le même Wi-Fi.
+6445	La recherche web, les images trouvées sur le web et la lecture de pages.
+6446	Comedy Chat cherchera de nouveau une version plus récente quand vous serez en ligne.
+6447	Les modèles de votre PC, par le même Wi-Fi
+6448	Vos discussions, leur recherche et les souvenirs
+6449	Tout Exporter et Tout Importer
+6450	Cette image ne peut pas être ouverte sur un téléphone. PNG, JPEG, WebP, GIF, BMP et AVIF fonctionnent.
+6451	Le texte des images ne peut pas être lu sur un téléphone. Un modèle qui voit les images le lit lui-même.
+6452	Ce PDF est un scan, et ses pages ne peuvent pas être ouvertes sur un téléphone. Des photos ou des captures d’écran de ces pages fonctionnent avec un modèle qui voit les images.
+6453	« {0} » : ce n’est plus un serveur de modèles sur votre PC.
+6454	Mises à Jour
+6455	Pas d’Internet. Les modèles de votre PC répondent encore, mais le web est hors de portée.
+6456	Paramètres Internet
+6457	Ce Qui Marche Encore
+6458	A Besoin d’Internet
+6459	Pas de connexion Internet
+6460	Pas sur ce téléphone

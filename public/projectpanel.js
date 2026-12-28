@@ -101,7 +101,7 @@ function draw(ctx, data, prs) {
   }
   // The tools the model has in this chat.
   if (!hide.has('tools') && ctx.openTools) {
-    const n = ctx.toolCount();
+    const n = ctx.toolCount(() => ctx.redraw());
     b1.push(row('pp-tools', `${ic('hammer')}${label(T('Tools'), false, esc)}${n ? `<span class="pp-n notranslate">${esc(ctx.num(n))}</span>` : ''}`, { tip: T('What the AI can use in this chat'), attrs: ' aria-haspopup="dialog"' }, esc));
   }
   // Open in <editor>.

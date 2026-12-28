@@ -6262,3 +6262,69 @@
 6392	Traz um arquivo de Exportar Tudo. O que você tem fica, e de duas versões de uma conversa vale a mais nova.
 6393	Uma IA ainda está trabalhando. Importe quando ela terminar, porque depois o Comedy Chat recarrega.
 6394	Uma versão mais nova fez este arquivo. Atualize o Comedy Chat primeiro.
+6395	{0} no seu PC
+6396	Toque para copiar
+6397	{0} imagens · toque numa cor para copiar
+6398	As cores principais são {0}. No geral, o visual é {1}. Toque numa cor acima para copiar o código, ou copie a paleta inteira como CSS, JSON ou paleta do GIMP.
+6399	Toque de novo para restaurar
+6400	O que a IA deve fazer?
+6401	Incluir configurações (instruções, habilidades, memória). Chaves de API e URLs de provedores nunca são exportadas.
+6402	JSON (para importar aqui, em outro celular ou no seu PC)
+6403	Ainda não há chave de API do {0}. Adicione uma em Configurações → Modelos e Chaves (ela fica neste celular).
+6404	Deixe o Comedy Chat aberto até terminar.
+6405	Não há espaço suficiente neste celular: precisa de {0}, e {1} estão livres.
+6406	Avisar quando uma resposta terminar enquanto estou em outro app. Ela continua lá também.
+6407	Editando uma mensagem: o que vem depois dela é substituído
+6408	Parar de Editar
+6409	Tirar uma Foto
+6410	Compartilhar…
+6411	Nenhum app deste celular abre {0}
+6412	A IA ainda está trabalhando
+6413	Respostas Prontas
+6414	Sua apresentação **{0}** está pronta ({1}). Abra, salve ou compartilhe acima. Diga o que mudar e eu refaço.
+6415	Seu documento **{0}** está pronto ({1}). Abra, salve ou compartilhe acima. Diga o que mudar e eu refaço.
+6416	Sua planilha **{0}** está pronta ({1}). Abra, salve ou compartilhe acima. Diga o que mudar e eu refaço.
+6417	O que a IA fez para você
+6418	o Comedy Chat faz isso pelos modelos do seu PC, quando você pede
+6419	Voltar Até Aqui
+6420	Volta para antes desta mensagem: a conversa, os arquivos e tudo o que a IA iniciou depois. Você é consultado antes.
+6421	O Comedy Chat não inicia. Iniciar de novo costuma ajudar, e suas conversas estão seguras.
+6422	Iniciar de Novo
+6423	Esperar
+6424	Tem certeza de que quer voltar até esta mensagem?
+6425	Esta mensagem e tudo o que vem depois saem da conversa. A mensagem volta para a caixa de mensagem, e o resto fica guardado como uma versão para a qual você pode voltar.
+6426	Para de trabalhar
+6427	Voltam a como estavam antes: {0}
+6428	Parado: {0}
+6429	Conversas Que Ela Iniciou
+6430	Paradas e movidas para Excluídas Recentemente: {0}
+6431	Excluído: {0}
+6432	De novo como antes: {0}
+6433	De novo como antes: {0}
+6434	Fechado. O que foi alterado nele fica no branch {0}.
+6435	Não é mais acompanhado
+6436	Fica
+6437	O que está fora de alcance: commits do Git e o que já saiu, como um push, um pull request ou uma mensagem.
+6438	Não foi possível fechar o worktree do Git. Ele ainda está em {0}.
+6439	Tudo volta a como estava antes desta mensagem: a conversa, os arquivos e o que a IA iniciou, agendou ou lembrou. Sua mensagem fica esperando na caixa.
+6440	Alterados depois (também sobrescritos): {0}.
+6441	Volta para antes desta mensagem: a conversa, os arquivos que a IA fez e o que ela lembrou. Você é consultado antes.
+6442	Conversa
+6443	Sem internet. Suas conversas estão aqui, e a IA volta a responder quando você estiver online.
+6444	Todo provedor precisa da internet. Os modelos do seu PC continuam funcionando enquanto ele estiver ligado e no mesmo Wi-Fi.
+6445	Pesquisa na web, encontrar imagens na web e ler páginas.
+6446	O Comedy Chat volta a procurar uma versão mais nova quando você estiver online.
+6447	Os modelos do seu PC, pelo mesmo Wi-Fi
+6448	Suas conversas, a pesquisa nelas e as memórias
+6449	Exportar Tudo e Importar Tudo
+6450	Esta imagem não pode ser aberta em um celular. PNG, JPEG, WebP, GIF, BMP e AVIF funcionam.
+6451	O texto em imagens não pode ser lido em um celular. Um modelo que vê imagens lê por conta própria.
+6452	Este PDF é uma digitalização, e as páginas dele não podem ser abertas em um celular. Fotos ou capturas de tela delas funcionam com um modelo que vê imagens.
+6453	“{0}”: não é mais um servidor de modelos no seu PC.
+6454	Atualizações
+6455	Sem internet. Os modelos do seu PC ainda respondem, mas a web está fora de alcance.
+6456	Configurações de Internet
+6457	O Que Ainda Funciona
+6458	Precisa da Internet
+6459	Sem conexão com a internet
+6460	Não está neste celular

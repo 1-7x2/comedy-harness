@@ -13,7 +13,8 @@ export const questionFor = (toggle, on) => (toggle ? (on ? 'Are you sure you wan
 
 let open = null; // the question that is showing: { box, answer }
 
-export function ask(text) {
+// lines: what happens then, [[what, how], …], below the question.
+export function ask(text, lines = []) {
   return new Promise((resolve) => {
     const box = document.createElement('dialog'); box.className = 'sure'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'sure-text');
     const card = document.createElement('div'); const said = document.createElement('p'); said.id = 'sure-text'; said.textContent = text;
@@ -21,7 +22,8 @@ export function ask(text) {
     const answer = (yes) => { if (open?.box !== box) return; open = null; box.close(); box.remove(); resolve(yes); };
     const button = (label, cls, yes) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = () => answer(yes); row.append(b); return b; };
     button(t('No'), 'btn', false); button(t('Yes'), 'btn primary', true).autofocus = true;
-    card.append(said, row); box.append(card);
+    const list = document.createElement('dl'); list.className = 'sure-list'; for (const [what, how] of lines) { const a = document.createElement('dt'); a.textContent = what; const b = document.createElement('dd'); b.textContent = how; list.append(a, b); }
+    card.append(said, ...(lines.length ? [list] : []), row); box.append(card); if (lines.length) { box.classList.add('long'); list.id = 'sure-list'; box.setAttribute('aria-describedby', 'sure-list'); }
     // Nothing behind it hears the press: a menu with a toggle in it would close, since it is a click outside of it.
     let pressed = null; for (const k of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) box.addEventListener(k, (e) => { e.stopPropagation(); if (k === 'pointerdown') pressed = e.target; if (k === 'click' && e.target === box && pressed === box) answer(false); });
     box.addEventListener('cancel', (e) => { e.preventDefault(); answer(false); });

@@ -6262,3 +6262,69 @@
 6392	Holt eine Datei von Alles Exportieren herein. Was du hast, bleibt, und von zwei Fassungen eines Chats gewinnt die neuere.
 6393	Eine KI arbeitet noch. Importiere, wenn sie fertig ist, denn Comedy Chat lädt danach neu.
 6394	Diese Datei kommt von einer neueren Version. Aktualisiere zuerst Comedy Chat.
+6395	{0} auf deinem PC
+6396	Zum Kopieren tippen
+6397	{0} Bilder · Farbe antippen zum Kopieren
+6398	Die Hauptfarben sind {0}. Insgesamt wirkt es {1}. Tippe oben auf eine Farbe, um ihren Code zu kopieren, oder kopiere die ganze Palette als CSS, JSON oder GIMP-Palette.
+6399	Zum Zurücksetzen erneut tippen
+6400	Was soll die KI tun?
+6401	Einstellungen einschließen (Anweisungen, Fähigkeiten, Gedächtnis). API-Schlüssel und Anbieter-URLs werden nie exportiert.
+6402	JSON (zum Importieren hier, auf einem anderen Handy oder auf deinem PC)
+6403	Noch kein API-Schlüssel für {0}. Füge einen unter Einstellungen → Modelle & Schlüssel hinzu (er bleibt auf diesem Handy).
+6404	Lass Comedy Chat offen, bis es fertig ist.
+6405	Auf diesem Handy ist nicht genug Platz: gebraucht werden {0}, frei sind {1}.
+6406	Benachrichtige mich, wenn eine Antwort fertig ist, während ich in einer anderen App bin. Sie geht auch dort weiter.
+6407	Nachricht wird bearbeitet: was danach kommt, wird ersetzt
+6408	Bearbeiten Beenden
+6409	Foto Aufnehmen
+6410	Teilen…
+6411	Keine App auf diesem Handy öffnet {0}
+6412	Die KI arbeitet noch
+6413	Fertige Antworten
+6414	Deine Präsentation **{0}** ist fertig ({1}). Du kannst sie oben öffnen, speichern oder teilen. Sag mir, was ich ändern soll, dann baue ich sie neu.
+6415	Dein Dokument **{0}** ist fertig ({1}). Du kannst es oben öffnen, speichern oder teilen. Sag mir, was ich ändern soll, dann baue ich es neu.
+6416	Deine Tabelle **{0}** ist fertig ({1}). Du kannst sie oben öffnen, speichern oder teilen. Sag mir, was ich ändern soll, dann baue ich sie neu.
+6417	Was die KI für dich gemacht hat
+6418	bei Modellen auf deinem PC macht Comedy Chat das selbst, wenn du darum bittest
+6419	Bis Hier Zurückspulen
+6420	Geht zurück vor diese Nachricht: der Chat, die Dateien und alles, was die KI danach gestartet hat. Du wirst vorher gefragt.
+6421	Comedy Chat startet nicht. Ein neuer Start hilft meistens, und deine Chats sind sicher.
+6422	Neu Starten
+6423	Warten
+6424	Möchtest du wirklich zu dieser Nachricht zurückspulen?
+6425	Diese Nachricht und alles danach verschwinden aus dem Chat. Die Nachricht kommt zurück ins Nachrichtenfeld, und der Rest bleibt als Fassung, zu der du zurückwechseln kannst.
+6426	Hört auf zu arbeiten
+6427	Zurück in den Zustand davor: {0}
+6428	Gestoppt: {0}
+6429	Von Ihr Gestartete Chats
+6430	Gestoppt und nach „Zuletzt Gelöscht“ verschoben: {0}
+6431	Gelöscht: {0}
+6432	Wieder wie vorher: {0}
+6433	Wieder wie vorher: {0}
+6434	Geschlossen. Was darin geändert wurde, bleibt auf dem Branch {0}.
+6435	Wird nicht mehr beobachtet
+6436	Bleibt
+6437	Was außer Reichweite ist: Git-Commits und was schon hinausgegangen ist, etwa ein Push, ein Pull Request oder eine Nachricht.
+6438	Der Git-Worktree konnte nicht geschlossen werden. Er ist noch in {0}.
+6439	Alles ist wieder wie vor dieser Nachricht: der Chat, die Dateien und was die KI gestartet, geplant oder sich gemerkt hat. Deine Nachricht wartet im Eingabefeld.
+6440	Danach geändert (wird auch überschrieben): {0}.
+6441	Geht zurück vor diese Nachricht: der Chat, die Dateien, die die KI gemacht hat, und was sie sich gemerkt hat. Du wirst vorher gefragt.
+6442	Chat
+6443	Kein Internet. Deine Chats sind da, und die KI antwortet wieder, sobald du online bist.
+6444	Jeder Anbieter braucht das Internet. Die Modelle deines PCs funktionieren weiter, solange er an und im selben WLAN ist.
+6445	Websuche, Bilder im Web finden und Seiten lesen.
+6446	Comedy Chat sucht wieder nach einer neueren Version, wenn du wieder online bist.
+6447	Die Modelle deines PCs, über dasselbe WLAN
+6448	Deine Chats, ihre Suche und Erinnerungen
+6449	Alles Exportieren und Alles Importieren
+6450	Dieses Bild kann auf einem Handy nicht geöffnet werden. PNG, JPEG, WebP, GIF, BMP und AVIF funktionieren.
+6451	Text in Bildern kann auf einem Handy nicht gelesen werden. Ein Modell, das Bilder sieht, liest ihn selbst.
+6452	Diese PDF ist ein Scan, und ihre Seiten können auf einem Handy nicht geöffnet werden. Fotos oder Screenshots davon funktionieren mit einem Modell, das Bilder sieht.
+6453	„{0}“: kein Modellserver auf deinem PC mehr.
+6454	Updates
+6455	Kein Internet. Die Modelle deines PCs antworten weiter, aber das Web ist nicht erreichbar.
+6456	Interneteinstellungen
+6457	Was Noch Funktioniert
+6458	Braucht das Internet
+6459	Keine Internetverbindung
+6460	Nicht auf diesem Handy

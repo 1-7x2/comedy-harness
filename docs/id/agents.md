@@ -222,8 +222,8 @@ Sebelum `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit`,
 - **Tab File**: **Kembalikan** pada sebuah file mengembalikannya seperti sebelum obrolan ini mengubahnya (file yang dibuat obrolan dihapus); **Batalkan Semua Perubahan File** melakukannya untuk setiap file.
 - **Perubahan Sejak Pesan Terakhirmu** (tab File, dengan snapshot seluruh ruang kerja aktif): setiap file yang diubah giliran terakhir di folder proyek, termasuk oleh perintah, masing-masing dengan diff-nya per bagian. **Kembalikan Bagian** mengembalikan satu bagian dan membiarkan sisanya; `/rewind` juga bisa membatalkannya.
 - **Hasil Akhir**: saat sebuah giliran mengubah file di folder proyek, kartu di bawah balasan terakhirnya mendaftarkannya (ditambah, diubah, atau dihapus, baris yang ditambah dan dihapus; file yang diserahkan AI ditandai) dengan **Tinjau**, yang membuka tab File.
-- **`/rewind`** (atau `Alt+Shift+Z`, atau **Putar Balik…** di menu judul) mendaftar pesan-pesanmu, yang terbaru lebih dulu, dengan file yang diubah AI di setiap giliran. Pilih satu dan cara kembali:
-  - **Kode dan Obrolan**: file kembali seperti sebelum pesan itu, dan obrolan kembali ke sana; pesanmu menunggu lagi di kotak.
+- **`/rewind`** (atau `Alt+Shift+Z`, atau **Putar Balik…** di menu judul) mendaftar pesan-pesanmu, yang terbaru lebih dulu, dengan file yang diubah AI di setiap giliran. Pesan yang kamu kirim saat AI bekerja juga ada di daftar. Setiap pesanmu juga punya tombol **Putar Balik** di obrolan. Pilih satu dan cara kembali:
+  - **Kode dan Obrolan**: file kembali seperti sebelum pesan itu, dan obrolan kembali ke sana; pesanmu menunggu lagi di kotak. Yang digerakkan AI setelahnya ikut kembali: tugas latar belakang dan pembantu dihentikan, obrolan yang dimulainya masuk ke Baru Dihapus, dan yang dijadwalkan atau diingatnya seperti semula. Kamu ditanya dulu, dengan semuanya dalam daftar. Yang sudah terkirim, seperti push atau pull request, tetap ada, begitu juga commit Git.
   - **Hanya Kode**: file kembali; pesan tetap.
   - **Hanya Obrolan**: obrolan kembali ke pesan itu; file tetap seperti adanya.
 

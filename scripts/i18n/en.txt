@@ -6276,3 +6276,69 @@
 6392	Brings in a file from Export All. What you have stays, and of two versions of a chat the newer one wins.
 6393	An AI is still working. Import when it is done, because Comedy Chat loads again afterwards.
 6394	A newer version made this file. Update Comedy Chat first.
+6395	{0} on your PC
+6396	Tap to copy
+6397	{0} image{1} · tap a color to copy
+6398	The main colors are {0}. Overall it reads as {1}. Tap a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.
+6399	Tap again to reset
+6400	What should the AI do?
+6401	Include settings (instructions, skills, memory). API keys and provider URLs are never exported.
+6402	JSON (to import here, on another phone or on your PC)
+6403	No {0} API key yet. Add one in Settings → Models & Keys (it stays on this phone).
+6404	Keep Comedy Chat open until it is done.
+6405	There isn’t enough space on this phone: it needs {0}, and {1} are free.
+6406	Notify me when a reply is done while I’m in another app. It goes on there, too.
+6407	Editing a message: what comes after it is replaced
+6408	Stop Editing
+6409	Take a Photo
+6410	Share…
+6411	No app on this phone opens {0}
+6412	The AI is still working
+6413	Finished Answers
+6414	Your presentation **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
+6415	Your document **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
+6416	Your spreadsheet **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
+6417	What the AI made for you
+6418	Comedy Chat does this itself for models on your PC, when you ask for it
+6419	Rewind to Here
+6420	Goes back to before this message: the chat, the files, and everything the AI started after it. You are asked first.
+6421	Comedy Chat doesn’t start. Starting it again usually helps, and your chats are safe.
+6422	Start Again
+6423	Wait
+6424	Are you sure you want to rewind to this message?
+6425	This message and everything after it leave the chat. The message goes back into the message box, and the rest is kept as a version you can switch back to.
+6426	Stops working
+6427	Put back as they were before: {0}
+6428	Stopped: {0}
+6429	Chats It Started
+6430	Stopped, and moved to Recently Deleted: {0}
+6431	Deleted: {0}
+6432	Back as they were before: {0}
+6433	Back as it was before: {0}
+6434	Closed. What was changed in it stays on the branch {0}.
+6435	Not watched anymore
+6436	Stays
+6437	What is out of reach: Git commits, and what already went out, like a push, a pull request or a message.
+6438	Its Git worktree couldn’t be closed. It is still in {0}.
+6439	Everything goes back to how it was before this message: the chat, the files, and what the AI started, scheduled or remembered. Your message waits in the box.
+6440	Changed afterwards (overwritten too): {0}.
+6441	Goes back to before this message: the chat, the files the AI made, and what it remembered. You are asked first.
+6442	Chat
+6443	No internet. Your chats are here, and the AI answers again once you’re back online.
+6444	Every provider needs the internet. The models of your PC keep working while it is on and in the same Wi-Fi.
+6445	Web search, finding pictures on the web, and reading pages.
+6446	Comedy Chat looks for a newer version again when you’re back online.
+6447	The models of your PC, over the same Wi-Fi
+6448	Your chats, their search, and memories
+6449	Export All and Import All
+6450	This picture can’t be opened on a phone. PNG, JPEG, WebP, GIF, BMP and AVIF work.
+6451	Text in pictures can’t be read on a phone. A model that sees pictures reads it itself.
+6452	This PDF is a scan, and its pages can’t be opened on a phone. Photos or screenshots of them work with a model that sees pictures.
+6453	“{0}”: not a model server on your PC anymore.
+6454	Updates
+6455	No internet. The models of your PC still answer, but the web is out of reach.
+6456	Internet Settings
+6457	What Still Works
+6458	Needs the Internet
+6459	No internet connection
+6460	Not on this phone

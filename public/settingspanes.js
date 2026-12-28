@@ -280,7 +280,7 @@ export function createSettingsPanes({
   }
   // The browser version: whether the browser lets Comedy Harness notify, and a button that asks it.
   function mountNotifyState(el) {
-    const out = $('#s-notify-state', el); if (!out || window.comedyDesktop?.notify) return;
+    const out = $('#s-notify-state', el); if (!out || window.comedyDesktop?.notify || window.comedyPhone) return; // (a phone: Android asks, MainActivity.java)
     const draw = () => {
       const p = typeof Notification === 'undefined' ? 'none' : Notification.permission;
       out.innerHTML = p === 'granted' ? '' : p === 'default' ? `<button type="button" class="btn small" id="s-notify-ask">${esc(T('Allow Notifications'))}</button>` : esc(p === 'denied' ? T('Your browser blocks them: allow notifications for this page in its site settings.') : T('This browser has no notifications.'));

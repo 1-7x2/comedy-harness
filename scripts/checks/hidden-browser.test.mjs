@@ -45,7 +45,8 @@ test('macOS: one copy for everyone who asks, a new one when the browser was upda
   fs.writeFileSync(path.join(contents, 'Info.plist'), 'version 2'); const c = await ask(); assert.notEqual(c, a, 'updated'); assert.equal(fs.readFileSync(path.join(path.dirname(c), '..', 'Info.plist'), 'utf8'), 'version 2');
   const top = path.basename(path.resolve(c, '..', '..', '..', '..')); const aged = (days) => top.replace(/\d+$/, String(Date.now() - days * 864e5));
   fs.renameSync(path.join(dir, top), path.join(dir, aged(1.5))); fs.mkdirSync(path.join(dir, `half-1-${Date.now() - 3 * 864e5}`)); fs.mkdirSync(path.join(dir, aged(3)));
-  const d = await ask(); assert.notEqual(d, c, 'a day old'); for (let i = 0; i < 50 && fs.readdirSync(dir).length > 3; i++) await sleep(50);
+  await sleep(5); const d = await ask(); assert.notEqual(d, c, 'a day old'); // (its name has the time in it: made in the same millisecond, it would be the same one)
+  for (let i = 0; i < 50 && fs.readdirSync(dir).length > 3; i++) await sleep(50);
   const left = fs.readdirSync(dir).map((n) => Date.now() - Number(/-(\d+)$/.exec(n)[1])); assert.equal(left.length, 3, 'one that may still run stays'); assert.ok(left.every((ms) => ms < 2 * 864e5));
 });
 

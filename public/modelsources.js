@@ -342,7 +342,7 @@ export function openProviderCheckModal(ctx, { only = '' } = {}) {
   const list = (ctx.providers || []).filter((p) => (keys[p.id] || oauthStatus[p.id]?.signedIn) && !p.local && (!only || p.id === only));
   const pick = (p) => pickCheckModel(p.id, p.models || []);
   const row = (p) => `<div class="pc-item" data-pc="${esc(p.id)}"><div class="model-row"><div class="grow"><div class="mr-name notranslate">${esc(p.name)}</div></div>
-    <input class="pc-model notranslate" value="" placeholder="${esc(pick(p))}" aria-label="${esc(T('Model'))}" spellcheck="false"><span class="pc-state mr-info">${esc(T('Not checked yet'))}</span><button type="button" class="btn small" data-pc-run="${esc(p.id)}">${esc(T('Check'))}</button></div><div class="pc-rows" hidden></div></div>`;
+    <input type="text" class="pc-model notranslate" value="" placeholder="${esc(pick(p))}" aria-label="${esc(T('Model'))}" spellcheck="false"><span class="pc-state mr-info">${esc(T('Not checked yet'))}</span><button type="button" class="btn small" data-pc-run="${esc(p.id)}">${esc(T('Check'))}</button></div><div class="pc-rows" hidden></div></div>`;
   openModal(`<h2>${esc(T('Check Providers'))}</h2>
     <div class="help">${esc(T('Sends one real two-step turn to each provider with a key, as a chat would: a tool call, then an answer from the tool’s result. It checks streaming, tool calls, usage, cached tokens and cost, and costs a few thousand tokens per provider.'))}</div>
     ${list.length ? list.map(row).join('') : `<div class="help">${esc(T('No cloud provider has a key yet: add one in Settings → Models & Keys.'))}</div>`}

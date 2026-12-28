@@ -1,6 +1,10 @@
-// Requests to other addresses for the server in the page (android/web/node/web.js). One is opened with its details, and the
-// page reads its answer from /__net/<number>: first four bytes with the length of the head, then the head as JSON, then the
-// body as it arrives. The web view gets that stream at once, so a slow answer holds up nothing else.
+// Requests to other addresses for the server in the page (android/web/node/web.js). One is opened with its details, and the page asks
+// for what has come in since (netRead): the head, then the body as it arrives. That never waits: with nothing new the page is told
+// as soon as there is (news in MainActivity.java).
+//
+// It used to be a stream of the web view (/__net/<number>). But the web view reads all its streams with a few threads, the app's own
+// files among them: about ten addresses that took the connection and then said nothing, like a PC that is asleep, and no page, text
+// or picture of the app itself was loaded any more, until somebody force stopped it (2026-12-28). Every request has a thread of its own here.
 package comedy.harness.chat;
 
 import android.util.Base64;
@@ -16,8 +20,6 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.UnknownHostException;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -31,12 +33,16 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 class Net {
-  private final Map<String, InputStream> open = new ConcurrentHashMap<>();
-  private final AtomicInteger last = new AtomicInteger();
+  private final Map<String, InputStream> open = new ConcurrentHashMap<>(); // what a tag on the page waits for
+  private final Map<Integer, Answer> asked = new ConcurrentHashMap<>();
+  private final AtomicInteger last = new AtomicInteger(); private final java.util.function.IntConsumer news;
+  Net(java.util.function.IntConsumer news) { this.news = news; }
 
-  int open(JSONObject q) { int id = last.incrementAndGet(); Answer a = new Answer(q); open.put(String.valueOf(id), a); a.start(); return id; }
-  void stop(String id) { InputStream a = open.remove(id); if (a != null) try { a.close(); } catch (IOException e) { /* closed */ } }
-  void stopAll() { for (String id : open.keySet()) stop(id); }
+  int open(JSONObject q) { int id = last.incrementAndGet(); Answer a = new Answer(id, q); asked.put(id, a); a.start(); return id; }
+  JSONObject read(int id) throws JSONException { Answer a = asked.get(id); return a == null ? new JSONObject().put("error", "ECONNRESET").put("message", "stopped") : a.read(); }
+  void stop(int id) { Answer a = asked.remove(id); if (a != null) a.close(); }
+  // The page is gone, or starts anew: nobody asks for any of it again.
+  void stopAll() { for (Integer id : asked.keySet()) stop(id); for (InputStream a : open.values()) ((Given) a).parts.add(BAD); open.clear(); }
   InputStream answer(String id) { InputStream a = open.get(id); return a == null ? new ByteArrayInputStream(new byte[0]) : a; }
 
   // What a tag on the page asked for (<img src>), brought by the page itself, piece by piece (give in android/web/engine.js)
@@ -47,7 +53,7 @@ class Net {
     final java.util.concurrent.LinkedBlockingQueue<byte[]> parts = new java.util.concurrent.LinkedBlockingQueue<>(); private byte[] now = {1}; private int at = 1;
     @Override public int read() throws IOException { byte[] one = new byte[1]; int n = read(one, 0, 1); return n < 0 ? -1 : one[0] & 255; }
     @Override public int read(byte[] b, int off, int len) throws IOException {
-      while (at >= now.length) { if (now == END) return -1; if (now == BAD) throw new IOException("no answer"); try { byte[] next = parts.poll(60, java.util.concurrent.TimeUnit.SECONDS); now = next == null ? BAD : next; at = 0; } catch (InterruptedException e) { throw new IOException("stopped"); } }
+      while (at >= now.length) { if (now == END) return -1; if (now == BAD) throw new IOException("no answer"); try { byte[] next = parts.poll(20, java.util.concurrent.TimeUnit.SECONDS); now = next == null ? BAD : next; at = 0; } catch (InterruptedException e) { throw new IOException("stopped"); } }
       int n = Math.min(len, now.length - at); System.arraycopy(now, at, b, off, n); at += n; return n;
     }
     @Override public int available() { return 0; }
@@ -62,18 +68,30 @@ class Net {
     return "ECONNRESET";
   }
 
-  private class Answer extends InputStream {
-    private final JSONObject q; private HttpURLConnection c; private InputStream head; private InputStream body; private boolean ready; private volatile boolean closed;
-    Answer(JSONObject q) { this.q = q; }
+  private class Answer {
+    private static final int PIECE = 1 << 19; private static final int MOST = 4 << 20; // (what one question brings at most, and what is read ahead)
+    private final int id; private final JSONObject q; private volatile HttpURLConnection c; private volatile boolean closed;
+    private JSONObject head; private boolean told; private final java.util.ArrayDeque<byte[]> parts = new java.util.ArrayDeque<>(); private int held; private boolean over; private Throwable broken; private boolean waits;
+    Answer(int id, JSONObject q) { this.id = id; this.q = q; }
     void start() { new Thread(this::run, "net").start(); }
     private void run() {
-      JSONObject said = new JSONObject(); InputStream in = null;
-      try {
-        try { in = ask(said); } catch (IOException | RuntimeException e) { said = new JSONObject().put("error", codeOf(e)).put("message", String.valueOf(e.getMessage())); }
-      } catch (JSONException e) { /* only text is put in */ }
-      byte[] h = said.toString().getBytes(StandardCharsets.UTF_8); byte[] all = ByteBuffer.allocate(4 + h.length).putInt(h.length).put(h).array();
-      synchronized (this) { head = new ByteArrayInputStream(all); body = in; ready = true; notifyAll(); }
-      if (closed) close();
+      Throwable wrong = null; JSONObject said = new JSONObject();
+      try (InputStream in = ask(said)) {
+        synchronized (this) { head = said; } tell();
+        if (in != null) { byte[] x = new byte[65536]; for (int n; !closed && (n = in.read(x)) >= 0;) if (n > 0) { synchronized (this) { parts.add(java.util.Arrays.copyOf(x, n)); held += n; } tell(); synchronized (this) { while (held > MOST && !closed) wait(); } } }
+      } catch (IOException | JSONException | RuntimeException | InterruptedException e) { wrong = e; }
+      synchronized (this) { over = true; broken = wrong; } tell(); HttpURLConnection now = c; if (now != null) now.disconnect();
+    }
+    private void tell() { boolean now; synchronized (this) { now = waits; waits = false; } if (now && !closed) news.accept(id); }
+    // { head } first, then { data }, at last { end } or { error, message }. Nothing new: null, and the page is told when there is.
+    synchronized JSONObject read() throws JSONException {
+      JSONObject r = new JSONObject(); if (head != null && !told) { told = true; return r.put("head", head); }
+      if (held > 0) {
+        int n = 0; for (byte[] p : parts) { if (n > 0 && n + p.length > PIECE) break; n += p.length; } byte[] all = new byte[n]; for (int at = 0; at < n;) { byte[] p = parts.remove(); System.arraycopy(p, 0, all, at, p.length); at += p.length; }
+        held -= n; notifyAll(); return r.put("data", Base64.encodeToString(all, Base64.NO_WRAP));
+      }
+      if (!over) { waits = true; return null; }
+      asked.remove(id); return broken == null ? r.put("end", true) : r.put("error", codeOf(broken)).put("message", String.valueOf(broken.getMessage()));
     }
     private InputStream ask(JSONObject said) throws IOException, JSONException {
       URL url = new URL(q.getString("url")); String host = url.getHost(); String ip = q.optString("ip");
@@ -92,13 +110,7 @@ class Net {
       said.put("status", status).put("text", c.getResponseMessage() == null ? "" : c.getResponseMessage()).put("headers", list).put("unpacked", !packed); // (Android asks for gzip by itself, unpacks it and drops the header)
       InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream(); return in;
     }
-    @Override public int read() throws IOException { byte[] one = new byte[1]; int n = read(one, 0, 1); return n < 0 ? -1 : one[0] & 255; }
-    @Override public int read(byte[] b, int off, int len) throws IOException {
-      synchronized (this) { while (!ready && !closed) { try { wait(); } catch (InterruptedException e) { throw new IOException("stopped"); } } }
-      if (closed) throw new IOException("stopped"); int n = head.read(b, off, len); if (n > 0) return n; return body == null ? -1 : body.read(b, off, len);
-    }
-    @Override public int available() { return 0; }
-    @Override public void close() { closed = true; synchronized (this) { notifyAll(); } open.values().remove(this); HttpURLConnection now = c; if (now != null) new Thread(now::disconnect, "net-end").start(); }
+    void close() { closed = true; synchronized (this) { notifyAll(); } HttpURLConnection now = c; if (now != null) new Thread(now::disconnect, "net-end").start(); }
   }
 
   // A secure connection to a number that asks for (and is checked against) the real name.
