@@ -8,7 +8,8 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PS_START, toPowerShell } from '../../lib/shellfix.js';
+import { PS_START, psCommand, toPowerShell } from '../../lib/shellfix.js';
+import { runHooks } from '../../lib/hooks.js';
 
 const ps = (c) => toPowerShell(c).command;
 test('what PowerShell can read already stays as it is', () => {
@@ -30,14 +31,21 @@ const LIST = [
   'node -e "process.exit(1)" && echo ok || echo failed', 'node -e "process.exit(0)" || echo fallback && echo next', 'node -e "process.exit(3)" && echo ok', 'false && true && echo x || false', 'node -e "process.exit(1)" || true',
   'rm -rf dist && echo built', 'rm -rf "my dir" sub; echo gone', 'rm -r -f sub', 'mkdir -p "new dir/deep" src/{a,b}; echo made', 'touch "new file.txt" b.txt', 'export FOO=1; node -e "console.log(process.env.FOO)"',
   '(cd sub && ls > /dev/null) && node -e "console.log(require(\'fs\').existsSync(\'sub\'))"', 'cd sub && echo in\necho always', 'cat a.txt | grep -v one', 'cat a.txt | grep -E "one|three"', 'cat a.txt | grep -ic TWO', 'cat a.txt | wc -l', 'ls | grep config | wc -l',
-  'node -e "console.error(5)" 2>/dev/null && echo next', 'node -e "console.error(5)" 2>&1 | tail -1', 'node -e "console.error(5);process.exit(2)" 2>&1 && echo next', 'node -e "console.error(5)" > o.txt 2>&1 && cat o.txt', 'nosuchprog 2>/dev/null || echo missing', 'command -v node >/dev/null 2>&1 && echo has', '[ -f a.txt ] && echo there || echo not', '[ ! -d nope ] && echo none',
+  'node -e "console.error(5)" 2>/dev/null && echo next', 'node -e "console.error(5)" 2>&1 | tail -1', 'node -e "console.error(5);process.exit(2)" 2>&1 && echo next', 'node -e "console.error(5)" > o.txt 2>&1 && cat o.txt', 'nosuchprog 2>/dev/null || echo missing', 'node -e "process.exit(5)"', 'node -e "process.exit(7)" 2>&1', 'echo a; node -e "process.exit(4)" | tail -1; echo b', 'command -v node >/dev/null 2>&1 && echo has', '[ -f a.txt ] && echo there || echo not', '[ ! -d nope ] && echo none',
 ];
+test('a hook that is a program and ends with 2 stops what the AI wanted to do', { skip: process.platform !== 'win32' && 'Windows only' }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-hook2-')); fs.mkdirSync(path.join(home, '.comedy')); fs.writeFileSync(path.join(home, 'no.js'), "console.error('not that one'); process.exit(2);");
+  fs.writeFileSync(path.join(home, '.comedy', 'hooks.json'), JSON.stringify({ hooks: { PreToolUse: [{ command: 'node no.js' }] } }));
+  const r = await runHooks('PreToolUse', { tool_name: 'run_command' }, home, { home, shellFor: (c) => ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand(ps(c))]] });
+  assert.deepEqual([r.decision, r.reason], ['block', 'not that one']); fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+});
+
 test('the same command does the same in PowerShell as in bash', { skip: (process.platform !== 'win32' && 'Windows only') || (!fs.existsSync(BASH) && 'no Git Bash here'), timeout: 180000 }, async () => {
   const make = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-bash-')); for (const [f, t] of [['my dir/in.txt', 'x'], ['sub/s.txt', 's'], ['a.txt', 'one\nTwo\n\nthree\nconfig\n'], ['config.js', 'x']]) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); } return d; };
   const tree = (d) => fs.readdirSync(d, { recursive: true }).map((f) => f.replace(/\\/g, '/')).sort().join(' ');
-  const go = (file, args, cwd) => new Promise((r) => { execFile(file, args, { cwd, windowsHide: true, timeout: 60000 }, (e, out) => r({ out: String(out).replace(/\s+/g, ' ').trim(), ok: !e })); });
+  const go = (file, args, cwd) => new Promise((r) => { execFile(file, args, { cwd, windowsHide: true, timeout: 60000 }, (e, out) => r({ out: String(out).replace(/\s+/g, ' ').trim(), code: e ? e.code : 0 })); });
   await Promise.all([0, 1, 2, 3].map(async (w) => { for (let i = w; i < LIST.length; i += 4) {
-    const c = LIST[i]; const [d1, d2] = [make(), make()]; const [b, p] = await Promise.all([go(BASH, ['-lc', c], d1), go('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `${PS_START}${ps(c)}`], d2)]);
+    const c = LIST[i]; const [d1, d2] = [make(), make()]; const [b, p] = await Promise.all([go(BASH, ['-lc', c], d1), go('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand(ps(c))], d2)]);
     assert.deepEqual({ ...p, files: tree(d2) }, { ...b, files: tree(d1) }, `${c}\n=> ${ps(c)}`); for (const d of [d1, d2]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 });
   } }));
   const d = make(); await go('powershell.exe', ['-NoProfile', '-Command', `${PS_START}echo KEY=ü > .env`], d); assert.equal(fs.readFileSync(path.join(d, '.env'), 'utf8').replace(/^\uFEFF/, '').trim(), 'KEY=ü', 'and > writes UTF-8'); fs.rmSync(d, { recursive: true, force: true });

@@ -53,7 +53,7 @@ import { decodeText } from './lib/textfile.js'; // text files in the format they
 import { notText } from './lib/filekind.js';
 import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
 import { observe, observedInfo, createdHere, markCreated, freshness, changeProblem, commandProblem, folderRules, configureGuard, dropGuard } from './lib/guard.js';
-import { PS_START, toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
+import { psCommand, toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
 import { answered } from './lib/ask.js';
 import { crashDumps, logLine as writeLog, redactKeys, watchCrashes } from './lib/crashlog.js';
 import { unifiedDiff } from './lib/diff.js';
@@ -1226,7 +1226,7 @@ const managedHooks = () => ({ managedFile: path.join(MANAGED_DIR(), 'hooks.json'
 const skillHooks = (ws, skills = []) => (skills.length ? skillsCached(ws).filter((k) => k.enabled && k.hooksFile && skills.includes(k.name)).map((k) => ({ file: k.hooksFile, source: k.source === 'workspace' ? 'project' : 'skill' })) : []);
 const hooksOf = (ws, skills = []) => listHooks(ws && fs.existsSync(ws) ? ws : '', { trusted: settings.customizations?.hooksTrusted || [], workspaceTrusted: workspaceTrusted(ws), ...managedHooks(), extra: [...pluginHookFiles(), ...skillHooks(ws, skills)] });
 const hookShell = (cmd) => (process.platform === 'win32'
-  ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `${PS_START}${toPowerShell(cmd).command}`]]
+  ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand(toPowerShell(cmd).command)]]
   : ['bash', ['-lc', cmd]]);
 // A model call the server makes itself (lib/llm.js): the last model used, unless one is named.
 const lastModelRef = () => (settings.lastModel?.name ? `${settings.lastModel.provider}:${settings.lastModel.name}` : '');
@@ -1988,7 +1988,7 @@ const tools = {
     const ps = isWin && !other ? toPowerShell(toRun) : { command: toRun, changed: false };
     const ranAs = `${rtkNote}${ps.changed ? `(Ran as PowerShell: ${ps.command})\n` : other ? `(Ran in ${other.label})\n` : ''}`;
     const [cmd, args] = other ? [other.cmd, other.args] : isWin
-      ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `${PS_START}${ps.command}`]]
+      ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand(ps.command)]]
       : ['bash', ['-lc', toRun]];
     const serverCmd = SERVER_CMD.test(String(command));
     const pol = policyFor(ws, ctx?.preset);
