@@ -51,7 +51,7 @@ import { projectDocs, folderDocsHint } from './lib/projectdocs.js';
 import { planEdit } from './lib/edit.js';
 import { decodeText } from './lib/textfile.js'; // text files in the format they are saved in
 import { notText } from './lib/filekind.js';
-import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
+import { asText, clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
 import { observe, observedInfo, createdHere, markCreated, freshness, changeProblem, commandProblem, folderRules, configureGuard, dropGuard } from './lib/guard.js';
 import { psCommand, toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
 import { answered } from './lib/ask.js';
@@ -3384,6 +3384,7 @@ async function runAutomationNow(id, { wait = false } = {}) {
   publishEvent('automation.started', { id });
   const awake = await keepAwake(); // the PC does not go to sleep in the middle of a run (desktop app)
   let out = ''; let err = '';
+  asText(child);
   child.stdout.on('data', (d) => { out = (out + d).slice(-200000); });
   child.stderr.on('data', (d) => { err = (err + d).slice(-8000); });
   let overTime = false;
