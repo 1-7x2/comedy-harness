@@ -39,16 +39,16 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public class Phone {
-  final Net net = new Net();
+  final Net net;
   private final Knock knock = new Knock();
   private final Context app; private String key = ""; private boolean given;
   final Saves saves; final Speaker speaker; private final MainActivity main;
   volatile String[] work; // { title, text, chat } while an answer is being written (Work.java)
-  Phone(MainActivity app) { this.app = app; main = app; saves = new Saves(app); speaker = new Speaker(app); newPage(); }
+  Phone(MainActivity app) { this.app = app; main = app; net = new Net(app::news); saves = new Saves(app); speaker = new Speaker(app); newPage(); }
 
   // Every frame of the page sees this object, also one with a page an AI wrote. The key is given out once for each start of
   // the page, and the server's frame is there first.
-  synchronized void newPage() { key = Base64.encodeToString(random(24), Base64.NO_WRAP); given = false; }
+  synchronized void newPage() { key = Base64.encodeToString(random(24), Base64.NO_WRAP); given = false; net.stopAll(); }
   @JavascriptInterface public synchronized String claim() { if (given) return ""; given = true; return key; }
   @JavascriptInterface public String call(String mine, String what, String json) {
     synchronized (this) { if (mine == null || !given || !MessageDigest.isEqual(mine.getBytes(StandardCharsets.UTF_8), key.getBytes(StandardCharsets.UTF_8))) return "{\"code\":\"EACCES\",\"message\":\"not allowed\"}"; }
@@ -132,7 +132,9 @@ public class Phone {
       case "said": return speaker.said(d.getString("id"));
       case "give": net.given(d.getString("id"), d.has("data") ? b(d.getString("data")) : null, d.optBoolean("end"), d.has("error")); return null;
       case "netOpen": return net.open(d);
-      case "netStop": net.stop(d.getString("id")); return null;
+      case "netRead": return net.read(d.getInt("id"));
+      case "netStop": net.stop(d.getInt("id")); return null;
+      case "up": main.up(d); return null;
       default: throw new Named("ENOSYS", what);
     }
   }

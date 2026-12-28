@@ -72,6 +72,30 @@ public class MainActivity extends Activity {
     Files.tidy(this); if (saved == null) link(getIntent()); web.loadUrl(HOME);
   }
 
+  // ---- A start that doesn't get there. Whatever the reason was, only a force stop helped: Back leaves the app as it is, and it was as
+  // stuck when it was opened again. Now it does that by itself: when the page doesn't say that it is up (public/app.js), or doesn't answer
+  // when you come back to it, the app starts anew. If that was just tried, it asks first, so it can't go round in circles.
+  private static final long START = 30000; private static final long REPLY = 20000; private static final long AGAIN = 5 * 60000;
+  private boolean up; private boolean lost; private boolean shown; private final android.os.Handler watch = new android.os.Handler(android.os.Looper.getMainLooper());
+  private android.content.SharedPreferences starts() { return getSharedPreferences("starts", MODE_PRIVATE); }
+  // From the page, once it is there: and the words for the question below in the app's language, for the time it isn't.
+  void up(org.json.JSONObject d) {
+    runOnUiThread(() -> { up = true; watch.removeCallbacksAndMessages(null); }); android.content.SharedPreferences.Editor e = starts().edit().remove("at"); for (String k : new String[] {"say", "again", "wait"}) if (!d.optString(k).isEmpty()) e.putString(k, d.optString(k)); e.apply();
+  }
+  private void look() {
+    watch.removeCallbacksAndMessages(null); if (!up) { watch.postDelayed(this::stuck, START); return; }
+    boolean[] said = {false}; web.evaluateJavascript("1", (v) -> said[0] = true); watch.postDelayed(() -> { if (!said[0]) stuck(); }, REPLY);
+  }
+  private void stuck() {
+    watch.removeCallbacksAndMessages(null); if (away || isFinishing()) return; Log.w(TAG, up ? "The page doesn’t answer any more" : "The page didn’t start");
+    if (System.currentTimeMillis() - starts().getLong("at", 0) > AGAIN) { anew(); return; } if (shown) return; shown = true;
+    android.app.AlertDialog ask = new android.app.AlertDialog.Builder(this).setMessage(starts().getString("say", "Comedy Chat doesn’t start.")).setCancelable(false).setPositiveButton(starts().getString("again", "Start Again"), (w, n) -> anew()).setNegativeButton(starts().getString("wait", "Wait"), (w, n) -> { shown = false; look(); }).show(); for (int b : new int[] {android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE}) ask.getButton(b).setAllCaps(false);
+  }
+  @android.annotation.SuppressLint("ApplySharedPref") // (it has to be written before the program ends)
+  private void anew() { starts().edit().putLong("at", System.currentTimeMillis()).commit(); startActivity(Intent.makeRestartActivityTask(getComponentName())); Runtime.getRuntime().exit(0); }
+  // Something new for the page from the internet (Net.java)
+  void news(int id) { runOnUiThread(() -> { if (!lost && !isDestroyed()) web.evaluateJavascript("window.__comedyNews && window.__comedyNews(" + id + ")", null); }); }
+
   // The page, with "Ask About This" in the bar Android shows at highlighted text, beside Copy. The page says when, and what it is
   // called in its language (public/quotes.js).
   private static class Words extends WebView {
@@ -141,7 +165,7 @@ public class MainActivity extends Activity {
     runOnUiThread(() -> {
       WebView v = new WebView(this); printed = v;
       v.setWebViewClient(new WebViewClient() {
-        private boolean once;
+        private boolean once; @Override public boolean onRenderProcessGone(WebView w, android.webkit.RenderProcessGoneDetail d) { printed = null; return true; } // (the page's own process, too: Pages does the rest)
         @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest q) { if (q.isForMainFrame()) return null; Uri u = q.getUrl(); if (!HOST.equals(u.getHost()) || u.getPath() == null) return none(); try { return answer(typeOf(u.getPath()), getAssets().open(assetOf(u.getPath()))); } catch (IOException e) { return none(); } }
         @Override public void onPageFinished(WebView w, String url) { if (once) return; once = true; getSystemService(android.print.PrintManager.class).print(title, w.createPrintDocumentAdapter(title), new android.print.PrintAttributes.Builder().build()); }
       });
@@ -157,9 +181,9 @@ public class MainActivity extends Activity {
   // Comedy Chat may show notifications; without them it works all the same, only silently.
   private boolean away; private boolean left; private final android.os.Handler later = new android.os.Handler(android.os.Looper.getMainLooper());
   boolean away() { return away; }
-  @Override protected void onPause() { super.onPause(); away = true; String[] w = phone.work; if (w != null) { left = true; Work.start(this, w[0], w[1], w[2]); } }
+  @Override protected void onPause() { super.onPause(); away = true; watch.removeCallbacksAndMessages(null); String[] w = phone.work; if (w != null) { left = true; Work.start(this, w[0], w[1], w[2]); } }
   @Override protected void onResume() {
-    super.onResume(); away = false; later.removeCallbacksAndMessages(null); Work.stop(this); getSystemService(android.app.NotificationManager.class).cancelAll();
+    super.onResume(); away = false; if (lost) { recreate(); return; } look(); later.removeCallbacksAndMessages(null); Work.stop(this); getSystemService(android.app.NotificationManager.class).cancelAll();
     android.content.SharedPreferences own = getSharedPreferences("asked", MODE_PRIVATE); if (!left || Build.VERSION.SDK_INT < 33 || own.getBoolean("notify", false) || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
     own.edit().putBoolean("notify", true).apply(); requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, ASKED);
   }
@@ -191,14 +215,16 @@ public class MainActivity extends Activity {
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); link(i); }
 
   @Override public void onBackPressed() { back(); }
-  @Override protected void onDestroy() { Work.stop(this); phone.speaker.close(); phone.net.stopAll(); web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { watch.removeCallbacksAndMessages(null); Work.stop(this); phone.speaker.close(); phone.net.stopAll(); web.destroy(); super.onDestroy(); }
 
   private class Pages extends WebViewClient {
+    // Android ended the web view's own process, as it does with what nobody looks at when memory gets short. Unanswered, it ends the whole app.
+    @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { if (v != web) return false; Log.w(TAG, "The web view’s process ended" + (d.didCrash() ? " with an error" : "")); lost = true; up = false; there = false; if (!away) recreate(); return true; }
     @Override public void onPageFinished(WebView v, String url) { there = true; for (String js : waiting) v.evaluateJavascript(js, null); waiting.clear(); }
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
       Uri u = q.getUrl(); if (!HOST.equals(u.getHost())) return none(); // the page itself never asks the internet
       String p = u.getPath(); if (p == null || p.isEmpty() || p.equals("/")) { if (q.isForMainFrame()) phone.newPage(); p = "/index.html"; }
-      if (p.startsWith("/__net/")) return answer("application/octet-stream", phone.net.answer(p.substring(7)));
+      if (p.equals("/__failed")) { runOnUiThread(() -> { if (!up) stuck(); }); return none(); } // (page.js: its server didn't start)
       if (p.startsWith("/api/") || p.startsWith("/web-image/")) { // a tag on the page asks the server: page.js brings its answer
         if (!"GET".equals(q.getMethod())) return none(); String id = phone.net.waitFor(); String js = "window.__comedyGet && window.__comedyGet(" + org.json.JSONObject.quote(id) + ", " + org.json.JSONObject.quote(p + (u.getEncodedQuery() == null ? "" : "?" + u.getEncodedQuery())) + ")";
         runOnUiThread(() -> web.evaluateJavascript(js, null)); return new WebResourceResponse(p.endsWith(".svg") ? "image/svg+xml" : "image/png", null, phone.net.answer(id)); // (the web view looks for itself what kind of picture it is)

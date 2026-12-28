@@ -6302,3 +6302,6 @@
 6418	Comedy Chat does this itself for models on your PC, when you ask for it
 6419	Rewind to Here
 6420	Takes this message and everything after it out of the chat, and puts it back in the message box. If the AI is still working, it stops first.
+6421	Comedy Chat doesn’t start. Starting it again usually helps, and your chats are safe.
+6422	Start Again
+6423	Wait

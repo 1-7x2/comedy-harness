@@ -6289,3 +6289,6 @@
 6418	Comedy Chat le fait lui-même pour les modèles de votre PC, quand vous le demandez
 6419	Remonter Jusqu’ici
 6420	Retire de la discussion ce message et tout ce qui suit, et le remet dans la zone de message. Si l’IA travaille encore, elle s’arrête d’abord.
+6421	Comedy Chat ne démarre pas. Le relancer suffit en général, et vos discussions sont en sécurité.
+6422	Relancer
+6423	Attendre

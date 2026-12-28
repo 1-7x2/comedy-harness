@@ -6286,3 +6286,6 @@
 6418	Comedy Chat melakukannya sendiri untuk model di PC kamu, saat kamu memintanya
 6419	Putar Balik ke Sini
 6420	Mengeluarkan pesan ini dan semua setelahnya dari obrolan, lalu menaruhnya kembali di kotak pesan. Jika AI masih bekerja, AI berhenti dulu.
+6421	Comedy Chat tidak mau mulai. Memulainya lagi biasanya membantu, dan obrolanmu aman.
+6422	Mulai Lagi
+6423	Tunggu

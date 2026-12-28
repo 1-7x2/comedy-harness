@@ -6288,3 +6288,6 @@
 6418	o Comedy Chat faz isso pelos modelos do seu PC, quando você pede
 6419	Voltar Até Aqui
 6420	Tira da conversa esta mensagem e tudo o que vem depois, e a coloca de volta na caixa de mensagem. Se a IA ainda estiver trabalhando, ela para primeiro.
+6421	O Comedy Chat não inicia. Iniciar de novo costuma ajudar, e suas conversas estão seguras.
+6422	Iniciar de Novo
+6423	Esperar

@@ -1,19 +1,25 @@
-// Requests to other addresses. A page may only ask its own address; Android may ask any (Net in Phone.java). The request
-// goes to Android as a number, and its answer comes back from /__net/<number> as it arrives, so a reply streams.
+// Requests to other addresses. A page may only ask its own address; Android may ask any (Net.java). The request goes to Android as a
+// number, and what has come in of its answer is asked for (netRead), so a reply streams, and one that says nothing holds up nobody.
 import { call } from './phone.js';
-import { toBase64 } from './buffer.js';
-const own = globalThis.fetch.bind(globalThis);
+import { fromBase64, toBase64 } from './buffer.js';
+const timer = globalThis.setTimeout.bind(globalThis); const noTimer = globalThis.clearTimeout.bind(globalThis);
+// Android says at once when there is something new (news in MainActivity.java, to the page this frame is in); it is looked at now and
+// then all the same. (A stand-in on a PC says nothing: android/dev.mjs.)
+const waiting = new Map(); const wake = (id) => waiting.get(Number(id))?.(); if (globalThis.parent && globalThis.parent !== globalThis) globalThis.parent.__comedyNews = wake;
+async function next(id, signal) { // -> { head } | { data } | { end } | { error, message }
+  for (let ms = 4; ; ms = Math.min(ms * 2, 250)) {
+    if (signal?.aborted) throw signal.reason; const r = call('netRead', { id }); if (r) return r;
+    await new Promise((ok) => { const t = timer(ok, ms); waiting.set(id, () => { noTimer(t); ok(); }); }); waiting.delete(id);
+  }
+}
 const failed = (code, message) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(message || code), { code }) });
 async function once(url, { method, headers, body: sent, signal, ip, connectTimeout }) {
   if (signal?.aborted) throw signal.reason;
-  const id = call('netOpen', { url, method, headers, ...(sent ? { body: toBase64(sent) } : {}), ...(ip ? { ip } : {}), ...(connectTimeout ? { connectTimeout } : {}) }); const stop = () => { try { call('netStop', { id }); } catch { /* over */ } };
+  const id = call('netOpen', { url, method, headers, ...(sent ? { body: toBase64(sent) } : {}), ...(ip ? { ip } : {}), ...(connectTimeout ? { connectTimeout } : {}) }); const stop = () => { try { call('netStop', { id }); } catch { /* over */ } wake(id); };
   signal?.addEventListener('abort', stop, { once: true });
-  let r; try { r = await own(`/__net/${id}`, { signal, cache: 'no-store' }); } catch (e) { if (signal?.aborted) throw signal.reason; throw failed('ECONNRESET', e.message); }
-  // Four bytes with the length of the head, the head as JSON, then the body: { status, text, headers: [[name, value]…] }
-  const from = r.body.getReader(); let got = new Uint8Array(0); let need = 4; let said = null;
-  while (!said) { let x; try { x = await from.read(); } catch (e) { if (signal?.aborted) throw signal.reason; throw failed('ECONNRESET', e.message); } if (x.done) throw failed('ECONNRESET', 'no answer'); const more = new Uint8Array(got.length + x.value.length); more.set(got); more.set(x.value, got.length); got = more; if (need === 4 && got.length >= 4) need = 4 + new DataView(got.buffer).getUint32(0); if (need > 4 && got.length >= need) said = JSON.parse(new TextDecoder().decode(got.subarray(4, need))); }
-  if (said.error) { signal?.removeEventListener('abort', stop); from.cancel().catch(() => {}); throw failed(said.error, said.message); }
-  const rest = got.subarray(need); const body = new ReadableStream({ start: (c) => { if (rest.length) c.enqueue(rest); }, pull: async (c) => { try { const { done, value } = await from.read(); if (done) { signal?.removeEventListener('abort', stop); c.close(); } else c.enqueue(value); } catch (e) { c.error(signal?.aborted ? signal.reason : failed('ECONNRESET', e.message)); } }, cancel: () => { stop(); return from.cancel().catch(() => {}); } });
+  // First its head: { status, text, headers: [[name, value]…] }, or why there is none. Then the body, piece by piece.
+  const first = await next(id, signal); const done = () => signal?.removeEventListener('abort', stop); if (!first.head) { done(); throw failed(first.error || 'ECONNRESET', first.message || 'no answer'); } const said = first.head;
+  const body = new ReadableStream({ pull: async (c) => { try { const r = await next(id, signal); if (r.data) { c.enqueue(fromBase64(r.data)); return; } done(); if (r.end) c.close(); else c.error(failed(r.error, r.message)); } catch (e) { done(); c.error(signal?.aborted ? signal.reason : failed('ECONNRESET', e.message)); } }, cancel: () => { done(); stop(); } });
   const h = new Headers(); for (const [k, v] of said.headers) if (!/^(content-encoding|content-length|transfer-encoding)$/i.test(k) || !said.unpacked) { try { h.append(k, v); } catch { /* not a header a page can hold */ } }
   return { status: said.status, text: said.text || '', headers: h, body };
 }

@@ -22,10 +22,17 @@ export function createModelInfo({
       try { const r = await api('/api/llm/models', { method: 'POST', body: JSON.stringify({ provider: p.id }) }); found = r.models || []; error = r.error || ''; }
       catch (e) { error = e.message; }
     }
+    const models = listOf(p, found);
+    const out = { at: Date.now(), models, error: error && found.length === 0 && p.models.length ? `Couldn’t list models (${error}). Showing the built-in list.` : error };
+    cloudCache.set(p.id, out);
+    return out;
+  }
+  // A provider's models as the app shows them: what it said it has (found), else the ones the app knows, and yours. more: names that belong in it, too.
+  function listOf(p, found, more = []) {
     const known = new Map(p.models.map((x) => [x.id, x]));
     const extra = (state.settings.extraModels?.[p.id] || []).map((id) => ({ id }));
     const seen = new Set(); const models = [];
-    for (const x of [...extra, ...(found.length ? found : p.models)]) {
+    for (const x of [...extra, ...(found.length ? found : p.models), ...more.map((id) => ({ id }))]) {
       if (!x.id || seen.has(x.id)) continue;
       seen.add(x.id);
       const k = known.get(x.id) || {};
@@ -37,13 +44,13 @@ export function createModelInfo({
         ctx: k.ctx || x.ctx || 128000, echo: !!(k.echo || (p.echo && think)), noUsage: !!k.noUsage, maxOut: k.maxOut,
       });
     }
-    const out = { at: Date.now(), models, error: error && found.length === 0 && p.models.length ? `Couldn’t list models (${error}). Showing the built-in list.` : error };
-    cloudCache.set(p.id, out);
-    return out;
+    return models;
   }
   async function loadModels(force = false, { fast = false } = {}) {
     const m = state.models;
     const provs = configuredProviders();
+    // The first time: the models the app knows already, and the ones you used, until the providers have answered. On a weak network that takes a while.
+    if (!m.cloud.length) { const used = [state.settings.lastModel, ...(state.settings.recentModels || []), ...(state.settings.pinnedModels || [])]; m.cloud = provs.flatMap((p) => cloudCache.get(p.id)?.models || listOf(p, [], used.filter((x) => x?.provider === p.id && x.name).map((x) => x.name))); }
     const [, lists] = await Promise.all([
       ollama('/api/tags', undefined, 'GET').then((tags) => {
         m.ollama = (tags.models || []).map((x) => ({

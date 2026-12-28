@@ -490,9 +490,12 @@ async function init() {
     grants: (s) => s?.allowedTools || [],
     dropGrants: (s, keys) => { if (!s) return; s.allowedTools = (s.allowedTools || []).filter((k) => !keys.includes(k)); touch(s); },
   });
+  // The models may take their time: a PC that is asleep, a provider on a weak network. The app opens without them after a moment, with
+  // the lists it knows, and takes the rest when it comes. (It waited for them, for 20 seconds and more, and looked as if it didn't start.)
+  let modelsHere = false; const models = loadModels().finally(() => { modelsHere = true; bootPart('models'); });
   const [, , cust, tasksRes] = await Promise.all([
     refreshSessions().finally(() => bootPart('chats')), // (each row of the loading screen, public/boot.js)
-    loadModels().finally(() => bootPart('models')),
+    Promise.race([models, new Promise((r) => { setTimeout(() => { if (!modelsHere) bootPart('models', 'warn', T('Taking longer than usual')); r(); }, 3000); })]),
     api('/api/customizations').catch(() => null),
     api('/api/tasks?rows=1').catch(() => ({ tasks: [] })),
     loadStudioGuides(),
@@ -514,6 +517,10 @@ async function init() {
   // Turns another window left running on the server (or this one, before a reload): picked up and driven from here.
   adoptTurns(); setInterval(adoptTurns, 8000);
   setupDesktopPage(); nowOpen();
+  if (!modelsHere) { // (a new chat nobody touched yet takes the model you used last, now that it is there)
+    const first = state.current; const got = first && modelKey(first.model); await models.catch(() => {}); if (state.current === first && first && !first.messages.length && modelKey(first.model) === got) { first.model = newChatModel() || first.model; renderMessages(); }
+    renderModelButton();
+  }
   // Ollama not up yet: the server starts it with the app (ensureOllama); its models show as soon as it answers.
   if (!state.models.ollamaOk && !(onPhone() && !state.settings.pcLink)) { // (a phone without a PC has nobody to wait for)
     for (let i = 0; i < 16 && !state.models.ollamaOk; i++) {

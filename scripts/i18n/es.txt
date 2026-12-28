@@ -6288,3 +6288,6 @@
 6418	Comedy Chat lo hace por los modelos de tu PC, cuando lo pides
 6419	Rebobinar Hasta Aquí
 6420	Quita del chat este mensaje y todo lo que sigue, y lo devuelve al cuadro de mensaje. Si la IA todavía trabaja, primero se detiene.
+6421	Comedy Chat no se inicia. Volver a iniciarlo suele ayudar, y tus chats están a salvo.
+6422	Iniciar de Nuevo
+6423	Esperar

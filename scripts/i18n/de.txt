@@ -6288,3 +6288,6 @@
 6418	bei Modellen auf deinem PC macht Comedy Chat das selbst, wenn du darum bittest
 6419	Bis Hier Zurückspulen
 6420	Nimmt diese Nachricht und alles danach aus dem Chat und legt sie zurück ins Nachrichtenfeld. Arbeitet die KI noch, stoppt sie zuerst.
+6421	Comedy Chat startet nicht. Ein neuer Start hilft meistens, und deine Chats sind sicher.
+6422	Neu Starten
+6423	Warten

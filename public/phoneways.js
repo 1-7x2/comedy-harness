@@ -35,6 +35,9 @@ export function setUpPhoneWays(o) {
   }, true);
   viewerActs.share = async (src, name) => { const type = /^data:([^;,]+)/.exec(src)?.[1] || ''; const end = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' }[type] || 'png'; const file = /\.\w{3,4}$/.test(name) ? nameOf(name) : `${nameOf(name) || 'picture'}.${end}`; said(toast, await phone.share({ url: src, name: file }), file); };
 
+  // The app is open: Android stops watching the start (MainActivity.java), and gets the words for the day it doesn't get here.
+  o.ready.then(() => phone.up?.({ say: T('Comedy Chat doesn’t start. Starting it again usually helps, and your chats are safe.'), again: T('Start Again'), wait: T('Wait') }));
+
   // The chat's name: what can be done with the chat, one tap away. (A long press has the same without the first two.)
   const title = $('#chat-title'); title.dataset.pop = ''; const menuOf = () => { const s = state.current; const items = topbarItems(); return items.length ? [{ label: T('Find in This Chat'), run: openFind }, { label: T('Share…'), run: () => shareChat(s) }, { sep: true }, ...items] : []; };
   const shareChat = async (s) => { const text = s.messages.filter((m) => ['user', 'assistant'].includes(m.role) && m.content && !m.hidden).map((m) => `${m.role === 'user' ? T('You') : 'AI'}:\n${plainReply(m)}`).join('\n\n'); said(toast, await phone.share({ text: `${shownTitle(s.title)}\n\n${text}` }), ''); };
