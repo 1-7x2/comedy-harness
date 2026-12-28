@@ -38,3 +38,14 @@ test('a file that was there before is not "new" when .gitignore stops listing it
   assert.deepEqual((await s.getNetTurnDiff({ sessionId: 'c1', turn: 't3' })).files.map((f) => f.relPath).sort(), ['.gitignore', 'made.js', 'new.js', 'old.js']);
   assert.ok(execFileSync('git', ['--version']));
 });
+
+// A file that is open in another program or read-only can't be written back. The undo said so, and threw its old content away.
+test('a file that could not be written back can be tried again', async () => {
+  const c = await import('../../lib/checkpoints.js'); c.configureCheckpoints({ dataDir: path.join(tmp, 'data2') }); const { ws, put } = folder('stuck'); const ctx = { turn: { chat: 'c9', id: 't1' } };
+  const [a, b] = ['a.txt', 'b.txt'].map((n) => { put(n, `old ${n}`); return path.join(ws, n); }); for (const f of [a, b]) { await c.beforeChange(ctx, f); fs.writeFileSync(f, 'new'); await c.afterChange(ctx, f); }
+  fs.chmodSync(a, 0o444); let r; try { fs.writeFileSync(a, 'x'); fs.writeFileSync(a, 'new'); return; } catch { /* it is really shut (root on Linux may write everywhere) */ }
+  try { r = await c.restore('c9', { turn: 't1' }); } finally { fs.chmodSync(a, 0o666); }
+  assert.deepEqual([r.restored.map((f) => path.basename(f)), r.failed.map((f) => path.basename(f.path))], [['b.txt'], ['a.txt']]); assert.equal(fs.readFileSync(b, 'utf8'), 'old b.txt');
+  assert.deepEqual((await c.listCheckpoints('c9')).filter((t) => t.kind === 'turn').map((t) => t.files.map((f) => path.basename(f.path))), [['a.txt']], 'only what is left to do is still there');
+  const again = await c.restore('c9', { turn: 't1' }); assert.equal(again.done, true); assert.equal(fs.readFileSync(a, 'utf8'), 'old a.txt'); assert.deepEqual((await c.listCheckpoints('c9')).filter((t) => t.kind === 'turn'), []);
+});
