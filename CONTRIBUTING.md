@@ -19,7 +19,7 @@ Security problems go through the private form instead: see [SECURITY.md](SECURIT
 1. Make a branch with a short kebab-case name that says what it's about (`sidebar-scroll-fix`, not `patch-1`).
 2. Keep the change to what the issue asks for. No unrelated reformatting or renaming.
 3. Run the checks below before you push.
-4. Open the pull request and fill in the template. **Build setups** builds the setups for Windows, macOS and Linux (and runs the full test suite across all three systems on merges to `main` and on big pull requests), while **Comedy Agent review** starts immediately with fast deterministic checks, a review by a model and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. A pull request from a fork waits for the maintainer first: they let its builds run, and start its review. On a branch of this repository, **auto-fix** then fixes what they found (see below).
+4. Open the pull request and fill in the template. **Build setups** builds the setups for Windows, macOS and Linux (and runs the full test suite across all three systems on merges to `main` and on big pull requests; when GitHub has no machine free for a job, the job is started again by itself), while **Comedy Agent review** starts immediately with fast deterministic checks, a review by a model and a second check of everything found. Its summary comment says what was confirmed and what was left out, and why. Both need to be green. A pull request from a fork waits for the maintainer first: they let its builds run, and start its review. On a branch of this repository, **auto-fix** then fixes what they found (see below).
 
 ### Checks
 

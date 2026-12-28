@@ -16,6 +16,8 @@
 # runs only when the pull request is big (the "big" job decides, scripts/release/big-change.mjs); small ones skip it
 # because main checks all three systems on merge and Comedy Agent review runs fast targeted checks immediately. Only a
 # list of the files travels between its jobs, because keeping every run's setups once used up the Actions storage.
+# When GitHub has no machine for a job (nearly always a Mac), it drops the job after 15 minutes: the last job here then has it
+# started again (restart-dropped.yml), so nobody has to press "Re-run failed jobs".
 name: Build setups
 
 on:
@@ -323,13 +325,16 @@ jobs:
       && needs.macos.result == 'success'
       && (github.event_name == 'pull_request' || needs.tests.result == 'success') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions: { contents: write }
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       TAG: ${{ needs.plan.outputs.tag }}
       PUBLISH: ${{ needs.plan.outputs.publish }}
     steps:
+      # When GitHub doesn't answer, git waits for minutes (197 seconds on 2026-12-28). It gives up after 20 seconds now, and checkout tries again.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: { GIT_HTTP_LOW_SPEED_LIMIT: 1000, GIT_HTTP_LOW_SPEED_TIME: 20 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: setups, merge-multiple: true }
       - name: Generate SHA256SUMS
@@ -352,16 +357,44 @@ jobs:
           # gh keeps it a draft until every file is uploaded, so nobody sees half a release. Started again after a
           # half-finished run, it replaces that draft.
           # Only a draft is deleted. When GitHub can't say (a limit, a network error), nothing is touched and the step fails.
-          if draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>view-error.txt); then
-            if [ "$draft" != true ]; then
-              echo "$TAG is already released; its files are replaced."
-              gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
+          # The upload takes about a minute. Once it stood still until somebody stopped the run (2026-12-28): after 5 minutes it is
+          # tried again, up to three times.
+          for try in 1 2 3; do
+            if draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>view-error.txt); then
+              if [ "$draft" != true ]; then
+                echo "$TAG is already released; its files are replaced."
+                gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
+                exit 0
+              fi
+              gh release delete "$TAG" --repo "$REPO" --yes
+            elif ! grep -qi 'release not found' view-error.txt; then
+              echo "::error::Could not tell whether $TAG is already released: $(head -c 300 view-error.txt)"
+              exit 1
+            fi
+            if timeout -k 10 300 gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "Comedy Harness $VERSION" --notes-file notes.md --generate-notes --latest; then
+              echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            gh release delete "$TAG" --repo "$REPO" --yes
-          elif ! grep -qi 'release not found' view-error.txt; then
-            echo "::error::Could not tell whether $TAG is already released: $(head -c 300 view-error.txt)"
-            exit 1
-          fi
-          gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "Comedy Harness $VERSION" --notes-file notes.md --generate-notes --latest
-          echo "Released $TAG: https://github.com/$REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning::GitHub didn't take the release (try $try of 3)."
+          done
+          exit 1
+
+  # A job that GitHub dropped had no machine and not one step. This run can't start it again while it is still going, so
+  # restart-dropped.yml does. A fork's pull request may not call it: there it stays a click.
+  dropped:
+    needs: [tests, windows, linux, macos, release]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - name: Have dropped jobs started again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+        run: |
+          count=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" --jq '[.jobs[] | select((.conclusion == "cancelled" or .conclusion == "failure") and (.runner_id // 0) == 0 and (.steps | length) == 0)] | length' || echo 0)
+          if [ "$count" = 0 ]; then echo "GitHub dropped no job: what failed has to be read."; exit 0; fi
+          gh api --method POST "repos/$REPO/actions/workflows/restart-dropped.yml/dispatches" -f ref=main -f "inputs[run]=$RUN" \
+            || echo "::notice::GitHub had no machine for $count job(s). Press \"Re-run failed jobs\"."
