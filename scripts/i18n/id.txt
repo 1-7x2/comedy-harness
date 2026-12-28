@@ -6328,3 +6328,4 @@
 6460	Tidak ada di ponsel ini
 6461	Terpasang, dipakai oleh {0}
 6462	Satu-satunya Linux di WSL adalah milik {0} sendiri. Untuk Linux tempat AI bisa bekerja, jalankan `wsl --install Ubuntu`.
+6463	Server pengembangan ini membutuhkan Node.js di PC ini (nodejs.org).
