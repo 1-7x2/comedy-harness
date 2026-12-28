@@ -1075,7 +1075,7 @@ const countTrash = () => api('/api/trash').then((r) => trashCtx().changed((r.cha
 const parseTags = (v) => String(v || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
 // saving, archiving, tagging and deleting chats: public/chatkeeping.js
 const {
-  archiveChat, chatsRestored, deleteSession, editTags, forkById, lookAgain, patchChatMeta, removeTags, restoreChats, saveNow,
+  archiveChat, chatsRestored, deleteSession, editTags, forkById, lookAgain, patchChatMeta, removeTags, restoreChats, saveMeanwhile, saveNow,
   setArchived, takeFresh, togglePin,
 } = createChatKeeping({
   api, confirmDialog: (...a) => confirmDialog(...a), ensureLoaded: (...a) => ensureLoaded(...a), flushDrafts, forkChat,
@@ -3374,7 +3374,7 @@ async function runTurn(s, opts = {}) {
   let beats = 0;
   const autosave = setInterval(() => {
     if (run.lost) return;
-    saveNow(s);
+    saveMeanwhile(s);
     if (run.durable && ++beats % 2 === 0) runtimeBeat({ sessionId: s.id, step: run.step || 0, messageId: run.active || '', streamId: run.streamId || '' }).then((r) => { if (r?.lost) { run.lost = true; run.ac.abort(); } else if (r?.stopping && !run.ac.signal.aborted) run.ac.abort(); });
   }, 2000);
   hooks.emit('turn:start', { chat: s, model: { provider: model.provider, name: model.name } });

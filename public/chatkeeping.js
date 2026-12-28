@@ -36,14 +36,19 @@ export function createChatKeeping({
   }
 
   const saveChain = new Map();
+  // While a reply is written, its chat is saved every 2 seconds. With a phone's photo in it that is 6 MB each time, and a slow phone needs
+  // longer than that for one save: they piled up, and the reply stood still behind them. So one at a time, and after it a pause twice as
+  // long as it took. What happens at the end of a reply is saved with saveNow, as always.
+  const saving = new Map(); // chat id -> { on: saves on their way, rest: when the next one of these may start }
+  const saveMeanwhile = (s) => { const x = saving.get(s.id); if (!x?.on && performance.now() >= (x?.rest || 0)) saveNow(s); };
   function saveNow(s) {
     clearTimeout(saveTimers.get(s.id)); saveTimers.delete(s.id); pendingSave.delete(s.id);
     if (!s.messages?.length || s.subagent || s.gone) return Promise.resolve(); // (gone: it is in Recently deleted)
     const { treeRest, ...saved } = s;
     const body = JSON.stringify({ ...saved, ...toTree(s, s.messages.map(({ streaming, checking, ...m }) => m)) });
-    const at = s.updated || 0; let base = 0;
+    const at = s.updated || 0; let base = 0; let t0 = 0; const x = saving.get(s.id) || { on: 0, rest: 0 }; x.on++; saving.set(s.id, x);
     const p = (saveChain.get(s.id) || Promise.resolve())
-      .then(() => { base = syncedAt.get(s) || 0; return api(`/api/sessions/${encodeURIComponent(s.id)}${base ? `?base=${base}` : ''}`, { method: 'PUT', body, keepalive: body.length < 60000 }); })
+      .then(() => { t0 = performance.now(); base = syncedAt.get(s) || 0; return api(`/api/sessions/${encodeURIComponent(s.id)}${base ? `?base=${base}` : ''}`, { method: 'PUT', body, keepalive: body.length < 60000 }); })
       .then((r) => { syncedAt.set(s, at); if (r?.added) keepOthers(s); // the saved folder deleted or back: "(missing)" follows it
         const sum = state.sessions.find((x) => x.id === s.id);
         if (!sum || typeof r?.workspaceExists !== 'boolean' || (r.workspace || '') !== (sum.workspace || '') || sum.workspaceExists === r.workspaceExists) return;
@@ -52,6 +57,7 @@ export function createChatKeeping({
       })
       .catch((e) => toast(`Save failed: ${e.message}`, true));
     saveChain.set(s.id, p);
+    p.then(() => { x.on--; const now = performance.now(); x.rest = now + Math.min(60000, 2 * (now - t0)); });
     return p;
   }
   // Writes every unsaved chat (including replies still streaming). Called when the window hides or closes.
@@ -145,7 +151,7 @@ export function createChatKeeping({
   }
 
   return {
-    archiveChat, chatsRestored, deleteSession, editTags, forkById, lookAgain, patchChatMeta, removeTags, restoreChats, saveNow,
+    archiveChat, chatsRestored, deleteSession, editTags, forkById, lookAgain, patchChatMeta, removeTags, restoreChats, saveMeanwhile, saveNow,
     setArchived, takeFresh, togglePin,
   };
 }
