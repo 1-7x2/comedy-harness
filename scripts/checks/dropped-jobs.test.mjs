@@ -9,7 +9,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decide, isDropped, MAX_TRIES } from '../release/dropped-jobs.mjs';
+import { decide, isDropped, MAX_TRIES, WORKFLOWS } from '../release/dropped-jobs.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const run = (more = {}) => ({ id: 500, path: '.github/workflows/build.yml', status: 'completed', conclusion: 'failure', event: 'push', head_branch: 'main', head_sha: 'a'.repeat(40), run_attempt: 1, ...more });
@@ -56,6 +56,9 @@ test('the script waits until the run has ended, starts its failed jobs once, and
     script('500', { answers: github(run()), late: 3 }), script('500', { answers: github(pr) }), script('500', { answers: github(pr, { [`commits/${pr.head_sha}/pulls`]: pull('closed') }) }),
     script('500', { answers: github(pr, { [`commits/${pr.head_sha}/pulls`]: pull('open', 'b'.repeat(40)) }) }), script('500', { answers: {} }), script('5; rm', { answers: {} }),
   ]);
+  // The install check is a workflow of its own (2026-12-28: it had to be started again by hand). It is compared with its own runs.
+  const live = run({ ...pr, path: '.github/workflows/setup-live.yml' }); const setup = await script('500', { answers: { 'actions/runs/500/jobs': { jobs: [ran('install (windows-latest, obsidian gh)'), { ...DROPPED, name: 'install (macos-latest, ollama obsidian gh)' }, ran('dropped')] }, 'actions/runs/500': live, 'actions/workflows/setup-live.yml/runs': { workflow_runs: [{ id: 500 }] }, 'actions/workflows/build.yml/runs': { workflow_runs: [{ id: 999 }] }, [`commits/${pr.head_sha}/pulls`]: pull('open') } });
+  assert.deepEqual(setup.posts, ['POST /repos/o/r/actions/runs/500/rerun-failed-jobs'], setup.out); assert.match(setup.out, /no machine for install \(macos-latest/);
   assert.deepEqual(main.posts, ['POST /repos/o/r/actions/runs/500/rerun-failed-jobs'], main.out); assert.equal(main.calls.filter((c) => c === 'GET /repos/o/r/actions/runs/500').length, 4, 'asked until it had ended'); assert.ok(main.calls.includes('GET /repos/o/r/actions/workflows/build.yml/runs?branch=main&event=push&per_page=1'));
   assert.equal(open.posts.length, 1, open.out); for (const r of [closed, moved, refused, odd]) assert.equal(r.posts.length, 0, r.out); assert.match(refused.out, /::warning::Run 500 was not started again: .*403/); assert.equal(odd.calls.length, 0);
   assert.deepEqual([main, open, closed, moved, refused, odd].map((r) => r.code), [0, 0, 0, 0, 0, 0], 'a red run on main’s newest commit would stop the app’s Update button');
@@ -71,6 +74,9 @@ test('the workflows: the build calls it by its file, and only main’s own code 
   assert.deepEqual([go('push', 'true'), go('pull_request', 'true'), go('pull_request', 'false', { tests: 'skipped' })], [false, false, false], 'it rests while all is green, and when a small pull request has no tests');
   for (const word of ['failure', 'cancelled', 'skipped', 'abandoned', '']) { assert.equal(go('push', 'true', { tests: word, release: 'skipped' }), true, `main: ${word}`); assert.equal(go('pull_request', 'true', { tests: word }), true, `a big pull request: ${word}`); assert.equal(go('pull_request', 'false', { tests: 'skipped', macos: word, release: 'skipped' }), true, `a small one, its Mac build: ${word}`); }
   assert.match(last, /permissions: \{ actions: write \}/); assert.doesNotMatch(last, /uses:|contents: write/, 'no code of a pull request runs with it'); assert.match(last, /workflows\/restart-dropped\.yml\/dispatches" -f ref=main /);
+  // Every workflow that uses a Mac has that last job, and the script knows it.
+  const dir = path.join(ROOT, '.github', 'workflows'); assert.deepEqual(fs.readdirSync(dir).filter((f) => /macos-(latest|\d)/.test(read(f).replace(/^\s*#.*$/gm, ''))).sort(), [...WORKFLOWS].sort());
+  const step = (yml) => yml.slice(yml.indexOf('      - name: Have dropped jobs started again')).replace(/ *RESULTS: .*\n/, '').trimEnd(); assert.equal(step(read('setup-live.yml')), step(build), 'the same step in both'); assert.match(read('setup-live.yml'), /\n  dropped:\n    needs: install\n    if: \$\{\{ always\(\) && needs\.install\.result != 'success' \}\}\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions: \{ actions: write \}\n/);
   assert.match(again, /\non:\n  workflow_dispatch:\n/); assert.match(again, /\npermissions: \{\}\n/); assert.match(again, /if: github\.ref == 'refs\/heads\/main'/); assert.match(again, /node scripts\/release\/dropped-jobs\.mjs "\$RUN"/); assert.doesNotMatch(again, /contents: write|run: .*\$\{\{/);
   assert.equal(again.match(/continue-on-error: true/g).length, 2, 'neither step can turn main red');
   const release = build.slice(build.indexOf('\n  release:'), build.indexOf('\n  dropped:')); assert.match(release, /GIT_HTTP_LOW_SPEED_LIMIT: 1000, GIT_HTTP_LOW_SPEED_TIME: 20/, 'git doesn’t wait for minutes when GitHub is silent'); assert.match(release, /timeout-minutes: \d+/);
