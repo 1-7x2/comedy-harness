@@ -6331,3 +6331,4 @@
 6461	Instalado, lo usa {0}
 6462	El único Linux en WSL es el que {0} reserva para sí mismo. Para tener uno en el que la IA pueda trabajar, ejecuta `wsl --install Ubuntu`.
 6463	Este servidor de desarrollo necesita Node.js en este PC (nodejs.org).
+6464	… {0} caracteres más: léelos en Comedy Harness …

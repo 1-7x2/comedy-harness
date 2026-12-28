@@ -6332,3 +6332,4 @@
 6461	설치됨, {0}에서 사용 중
 6462	WSL에 있는 Linux는 {0}에서 자체적으로 쓰는 것뿐입니다. AI가 작업할 수 있는 Linux를 추가하려면 `wsl --install Ubuntu`를 실행하세요.
 6463	이 개발 서버에는 이 PC에 Node.js가 필요합니다(nodejs.org).
+6464	… {0}자 더 있음: Comedy Harness에서 읽으세요 …

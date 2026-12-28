@@ -472,7 +472,7 @@ async function loadCliExtensions(workspace) {
   } catch { cliExtCommands = []; return 0; }
 }
 // The tools each mode may use: chat only reads the web; plan reads (and REA's look-only tools); the agent modes get all.
-const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
+const cliHasVault = (ws) => !!(srv.settings.obsidianVault || srv.projectOf(ws)?.vault);
 // --bare / --safe-mode / --restricted (set once at start).
 let CLI_PROFILE = '';
 const extraMode = () => !CLI_PROFILE && extraOn(srv.settings); // Extra Response Mode, part of Personalization (a profile leaves that out)

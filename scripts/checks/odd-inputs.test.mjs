@@ -24,3 +24,9 @@ test('a shared chat, the crash log and the support bundle show no key, whoever i
   for (const t of [`Authorization: Bearer ${key}`, `"authorization":"Basic ${key}="`, `x-api-key: ${key}`, `gsk_${key}${key}`, `glpat-${key}`, `xai-${key}`, `nvapi-${key}`, `hf_${key}`, `pplx-${key}`, `tvly-dev-${key}`, `password=${key}`, `--password ${key}`, `https://me:${key}@host/x`, `apiKey: '${key}'`, `sk_live_${key}`, `123456789:${key}${key.slice(0, 11)}`, `-----BEGIN RSA PRIVATE KEY-----\n${key}\n-----END RSA PRIVATE KEY-----`, `{"token":"${key}"}`]) { assert.ok(!sanitizeText(t).includes(key), `shared: ${t.slice(0, 24)}`); assert.ok(!redactKeys(t).includes(key), `log: ${t.slice(0, 24)}`); }
   for (const t of ['a normal sentence about tokens and passwords', 'the sha is 3b18e512dba79e4c8300dd08aeb37f8e728b8dad', 'max tokens: 4096', 'see https://a.test:8080/x@y', 'password: ask Sam', 'import hf_transfer']) assert.equal(sanitizeText(t), t);
 });
+
+test('a long command on the phone shows both its ends and how much is missing', async () => {
+  const { createPhoneBridge } = await import('../../lib/phone.js'); const phone = createPhoneBridge({}); const command = `echo ${'a'.repeat(9000)}; rm -rf /home/me`;
+  const ask = phone.addAsk({ id: 'x', tool: 'run_command', summary: command }); for (const s of [ask.summary, ask.short]) { assert.ok(s.startsWith('echo aaa') && s.endsWith('; rm -rf /home/me'), s.slice(-40)); assert.match(s, /\n… \d+ more characters: read them in Comedy Harness …\n/); } assert.ok(ask.summary.length < 4100 && ask.short.length < 760);
+  assert.equal(phone.addAsk({ id: 'y', tool: 'run_command', summary: 'npm test' }).summary, 'npm test');
+});

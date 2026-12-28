@@ -4,6 +4,8 @@
 // in src and another one anywhere.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { approvalDecision, commandListed } from '../../public/approval.js';
 import { fileDenied, matchRule } from '../../public/permrules.js';
 import { startServer } from './fixtures/app-server.mjs';
@@ -36,4 +38,12 @@ test('a patch is allowed when all of its files are', () => {
   assert.equal(got(patch('src/a.js', 'src/b.js')), 'allow'); assert.equal(got(patch('src/a.js', 'package.json')), undefined);
   assert.equal(got('*** Begin Patch\n*** Update File: src/a.js\n*** Move to: ../a.js\n@@\n-a\n+b\n*** End Patch'), undefined, 'where a file goes counts, too');
   assert.equal(matchRule(['deny apply_patch(src/**)'], 'apply_patch', { patch: patch('src/a.js', 'package.json') }, '/p').decision, 'deny', 'one is enough to forbid it');
+});
+
+test('in the terminal, too, the rules of the project app are not those of the folder app2 beside it', async () => {
+  const { createAsking } = await import('../../lib/cli/asking.js'); const app = path.resolve('/code/app'); const project = { path: app, name: 'app', permissions: { rules: ['allow run_command(npm *)'] } };
+  const srv = { settings: { projects: [project], permissions: {} }, isDownloadCommand: () => false, projectOf: (ws) => (path.resolve(ws) === app || path.resolve(ws).startsWith(app + path.sep) ? project : null) };
+  const { cliNeedsConfirm } = createAsking({ CLI_HARNESS: new Set(), CLI_MCP: new Map(), CLI_REA_RISKY: new Set(), CLI_READ_ONLY: new Set(), srv, live: {} }); const ask = (ws) => cliNeedsConfirm('workspace', 'run_command', { command: 'npm test' }, ws);
+  assert.equal(ask(app), false); assert.equal(ask(path.join(app, 'sub')), false); assert.equal(ask(`${app}2`), 'WRITE/EXEC');
+  const server = fs.readFileSync(new URL('../../server.js', import.meta.url), 'utf8'); assert.match(server, /^ {2}projectOf,\r?$/m, 'the server hands it to the terminal');
 });
