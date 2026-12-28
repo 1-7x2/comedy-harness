@@ -78,6 +78,7 @@ import { manageSettings } from './lib/cli/settings.js';
 import { tasksCommand } from './lib/cli/tasks.js';
 import { answered } from './lib/ask.js';
 import { gitAvailable } from './lib/snapshots.js';
+import { folderThere } from './lib/remote.js';
 import { unsealAhead } from './lib/secrets.js';
 import { noteCrash, watchCrashes } from './lib/crashlog.js';
 
@@ -1292,7 +1293,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
   const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
   const chatGrants = () => [...(Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []), ...turnSkill.allow];
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, grants: chatGrants(), sight: sightOf(model, supportsVision(model), model?.provider === 'ollama' || isLocalProvider(model?.provider)), ...extra });
+  // (confirm: a tool finds out while it runs that something has to be downloaded, like the image of a container)
+  const confirm = async ({ question, ...about }) => !!(await askFn?.(`${C.warn}${question} (y/N): ${C.reset}`, signal, { ...about, eachTime: true }));
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, confirm, mode, addedFolders: extraDirs, grants: chatGrants(), sight: sightOf(model, supportsVision(model), model?.provider === 'ollama' || isLocalProvider(model?.provider)), ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
@@ -2345,7 +2348,7 @@ async function main() {
     }
     if (!resumed) console.log(`${C.dim}No earlier chat to continue here: starting a new one.${C.reset}`);
     else {
-      if (!opts.dir && resumed.workspace && fs.existsSync(resumed.workspace) && resumed.workspace !== workspace) { const oldCwd = workspace; workspace = resumed.workspace; cliHooks('CwdChanged', { session_id: resumed.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {}); }
+      if (!opts.dir && resumed.workspace && folderThere(resumed.workspace) && resumed.workspace !== workspace) { const oldCwd = workspace; workspace = resumed.workspace; cliHooks('CwdChanged', { session_id: resumed.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {}); }
       if (!opts.model && resumed.model?.name && resumed.model.provider !== 'studio') model = { provider: resumed.model.provider, name: resumed.model.name };
       if (!opts.mode && (['agent', 'plan', 'goal', 'boost', 'chat'].includes(resumed.mode) || modeFor(workspace, resumed.mode))) mode = resumed.mode;
     }
@@ -3559,7 +3562,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           await rec.save();
           // Restore what startup --resume restores: the chat's folder, model, mode and permission preset, its kept
           // notes and picture shape. The recorder keeps the chat's own saved settings (from: s); the live session follows.
-          if (s.workspace && fs.existsSync(s.workspace) && s.workspace !== workspace) {
+          if (s.workspace && folderThere(s.workspace) && s.workspace !== workspace) {
             const oldCwd = workspace; workspace = s.workspace;
             cliHooks('CwdChanged', { session_id: s.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
             cust = srv.discoverCustomizations(workspace);

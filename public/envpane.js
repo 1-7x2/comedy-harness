@@ -167,7 +167,12 @@ function wireCard(ctx, el, c) {
     if (!ok) return envList(ctx);
     ctx.toast(T('Running the setup script…'));
     const cwd = e.type === 'local' || e.type === 'worktree' ? e.workspace : (ctx.ws || '');
-    const r = await ctx.api('/api/environments/run-setup', { method: 'POST', body: JSON.stringify({ id: e.id, workspace: cwd }) }).catch((err) => ({ error: err.message }));
+    const run = (download) => ctx.api('/api/environments/run-setup', { method: 'POST', body: JSON.stringify({ id: e.id, workspace: cwd, download }) }).catch((err) => ({ error: err.message }));
+    let r = await run();
+    if (r.needsImage) { // the container's image isn't here: a download, so it asks first
+      if (!(await ctx.askImageDownload(r.needsImage))) return envList(ctx);
+      ctx.toast(T('Downloading {0}…', r.needsImage)); r = await run(r.needsImage);
+    }
     if (r.error) ctx.toast(r.error, true);
     else {
       S.outputs[e.id] = `${T('Exit code {0}', r.code ?? '?')}\n${String(r.output || '').slice(-6000)}`;

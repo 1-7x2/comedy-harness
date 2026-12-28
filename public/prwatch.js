@@ -55,7 +55,7 @@ export function createPrWatch({ api, $, esc, ic, getState, normWs, toast, ensure
     const pill = $('#pr-pill'); if (!pill) return;
     const hide = () => { pill.classList.add('hidden'); pill.innerHTML = ''; pill.dataset.number = ''; };
     const ws = s && !s.noFolder ? s.workspace : '';
-    if (!ws || /^(ssh|wsl):/i.test(ws)) { hide(); return; }
+    if (!ws || /^(ssh|wsl|docker|devcontainer):/i.test(ws)) { hide(); return; }
     const key = normWs(ws);
     let c = prCache.get(key);
     if (force || !c || Date.now() - c.at > PR_TTL) {

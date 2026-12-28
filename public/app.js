@@ -834,7 +834,7 @@ const {
   renderHeader, renderSidebar, schedulePrPill: (...a) => schedulePrPill(...a), state,
   syncWatchState: (...a) => syncWatchState(...a), toast, touch, uid, updateComposer,
   live: {
-    get confirmDialog() { return confirmDialog; }, get formDialog() { return formDialog; },
+    get confirmDialog() { return confirmDialog; }, get formDialog() { return formDialog; }, get askImageDownload() { return askImageDownload; },
     get PERMS() { return PERMS; },
   },
 });
@@ -2217,6 +2217,7 @@ new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFra
 // MCP servers' questions for you (elicitation): a small form, or a page to open. They come while a reply runs (a
 // server's tool asks in the middle of its work); the server waits for the answer, Decline or Cancel. Your
 // Elicitation hooks may answer first, and ElicitationResult hooks see what was answered.
+const askImageDownload = (image) => confirmDialog(T('Download “{0}”?', image), T('A container needs this image, and it isn’t on this PC yet. It can be several gigabytes and take a while.'), T('Yes, Download It'), T('Cancel'));
 const elicitSeen = new Set();
 let elicitBusy = false;
 async function pollElicitations() {
@@ -2228,6 +2229,11 @@ async function pollElicitations() {
   elicitSeen.add(e.id); elicitBusy = true;
   if (e.kind === 'secret') { // ask_secret: a password or a key. No hook sees it, and it is not kept in the page.
     try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, ...(await askSecretCard(e, { esc, T, ic, openModal, closeModal })) }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
+    return;
+  }
+  if (e.kind === 'image') { // a container needs an image that isn't here (lib/dockerimages.js)
+    const yes = await askImageDownload(e.name);
+    try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, action: yes ? 'accept' : 'decline' }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
     return;
   }
   const s = state.current && state.running.has(state.current.id) ? state.current : null;

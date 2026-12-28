@@ -918,6 +918,7 @@ function cmdDownloads(cmd) {
   }
   if (['winget', 'choco', 'scoop', 'gem', 'conda'].includes(base) && firstSub === 'install') return true;
   if (base === 'ollama' && firstSub === 'pull') return true;
+  if (['docker', 'podman', 'docker-compose', 'podman-compose'].includes(base) && nonFlags.includes('pull') && !['run', 'exec', 'create'].some((s) => nonFlags.includes(s) && nonFlags.indexOf(s) < nonFlags.indexOf('pull'))) return true; // (docker run: lib/dockerimages.js looks whether the image is here)
   if (base === 'git' && ['clone', 'pull', 'fetch'].includes(firstSub)) return true;
   if (base === 'cargo' && ['install', 'update', 'fetch', 'add'].includes(firstSub)) return true;
   if (base === 'dotnet' && (firstSub === 'restore' || (nonFlags[0] === 'add' && nonFlags[1] === 'package') || (nonFlags[0] === 'tool' && nonFlags[1] === 'install'))) return true;

@@ -91,7 +91,7 @@ import { createStartupChecks } from './lib/startup.js';
 import { createUserBrowser, setupBridge, writeBridgePort } from './lib/userbrowser.js';
 import { allBrowsers } from './lib/extensionspage.js';
 import { revealExisting } from './lib/reveal.js';
-import { isRemote, parseRemote, remoteInside, REMOTE_TOOLS, toRemoteUrl, defaultSshPool } from './lib/remote.js';
+import { farFolder, folderThere, isRemote, parseRemote, remoteInside, REMOTE_TOOLS, toRemoteUrl, defaultSshPool } from './lib/remote.js';
 import { isWsl, parseWsl, toWslUrl, wslInside, WSL_TOOLS, listWslDistros, startedDirectly } from './lib/wsl.js';
 import { isDocker, parseDocker, toDockerUrl, dockerInside, DOCKER_TOOLS } from './lib/docker.js';
 import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmentProcessEnv, runSetupScript, findEnvironmentForWorkspace } from './lib/environments.js';
@@ -186,6 +186,7 @@ import { createBranchGates } from './lib/branchgates.js';
 import { createAccessRules } from './lib/accessrules.js';
 import { createCodeTools } from './lib/codecalls.js';
 import { createFarFolders } from './lib/farfolders.js';
+import { createImageAsk } from './lib/dockerimages.js';
 import { createPageFiles } from './lib/pagefiles.js';
 import { createNamedFiles } from './lib/namedfiles.js';
 
@@ -1522,13 +1523,16 @@ function askCard({ signal, ...card }) {
   return new Promise((resolve) => {
     const id = newId(); const cancel = () => { if (elicitations.delete(id)) end({ action: 'cancel' }); };
     const timer = setTimeout(cancel, 10 * 60000); const end = (r) => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); resolve(r); };
-    elicitations.set(id, { ...card, id, server: 'Comedy Harness', workspace: '', message: `${card.name}: ${card.why}`, mode: 'form', at: Date.now(), resolve: end, schema: { type: 'object', properties: { value: { type: 'string', title: card.name, format: 'password' } }, required: ['value'] } });
+    elicitations.set(id, { ...card, id, server: 'Comedy Harness', workspace: '', message: `${card.name}: ${card.why}`, mode: 'form', at: Date.now(), resolve: end, schema: card.schema || { type: 'object', properties: { value: { type: 'string', title: card.name, format: 'password' } }, required: ['value'] } });
     signal?.addEventListener('abort', cancel, { once: true }); if (signal?.aborted) cancel();
   });
 }
+// An image of docker or podman that isn't on this PC: asked before it is downloaded (lib/dockerimages.js)
+const asksFirst = (ws) => (projectOf(ws)?.permissions?.askBeforeDownload ?? settings.permissions?.askBeforeDownload) !== false;
+const { mayPull, imagesAllowed } = createImageAsk({ asksFirst, askCard });
 // folders on SSH, WSL and in containers: lib/farfolders.js
 const { envToolFor, sshAskpass } = createFarFolders({
-  clip, DATA, elicitations, newId, policyFor, recordCommand, ROOT,
+  clip, DATA, elicitations, mayPull, newId, policyFor, recordCommand, ROOT,
   live: { get settings() { return settings; } },
 });
 const toolFor = (name) => ((REMOTE_TOOLS.has(name) || WSL_TOOLS.has(name) || DOCKER_TOOLS.has(name)) ? (a, w, c) => { const ef = envToolFor(name, w, c); return ef ? ef(a, c) : tools[name](a, w, c); } : tools[name]);
@@ -1949,7 +1953,7 @@ const tools = {
 
   // running and looking at programs: lib/tools/running.js
   ...createRunningTools({
-    backgroundTasks, clip, codeCatalog, codeRunner, codeTool, commandPolicy, computerUse, DATA, localWs, makeFileChange,
+    backgroundTasks, clip, codeCatalog, codeRunner, codeTool, commandPolicy, computerUse, DATA, imagesAllowed, localWs, makeFileChange,
     nestedPreview, privacyOf, readTasks, resolveIn, runManageTask, saveShot: (...a) => saveShot(...a), sleeper, toolFor,
     userBrowser,
     live: { get settings() { return settings; } },
@@ -1993,6 +1997,7 @@ const tools = {
     if (refused) throw new Error(refused);
     const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
     const structured = !!ctx?.structured; // the !command shell escape: raw stdout/stderr/exit code, no model-facing text
+    if (!structured && sh !== 'wsl') await imagesAllowed(command, ws, ctx); // (docker run with an image that isn't here: a download)
     const cwd = ctx?.runIn || commandFolder(ws, folder, sandboxed); // (runIn: a download's own folder, set by the wrapper below)
     const timeout = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
     const isWin = process.platform === 'win32';
@@ -2225,6 +2230,7 @@ Object.assign(tools, builtinTools({
   ciWaiter: createCiWaiter({ hold: sleeper.hold }), // action "wait" of github_checks and forge_checks
   previewMgr,
   browserInteract,
+  mayPull,
   termsRecent: (id, opts) => terminals.recent(id, opts), // read_terminal: the Terms pane's scrollback, read-only
   getSettings: () => settings,
   saveSettings,
@@ -2562,7 +2568,7 @@ async function handleApi(req, res, url) {
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
   handleGitRoutes ||= createGitRoutes({ send, readBody, resolveIn, getSettings: () => settings, github, serverLlm, installGhCli, prWatcher, codeHost });
   if (await handleGitRoutes(req, res, url) !== false) return; // Git, GitHub and PR watcher routes (lib/routes/git.js)
-  handleEnvironmentRoutes ||= createEnvironmentRoutes({ send, readBody, getSettings: () => settings, saveSettings, previewMgr });
+  handleEnvironmentRoutes ||= createEnvironmentRoutes({ send, readBody, getSettings: () => settings, saveSettings, previewMgr, asksFirst });
   if (await handleEnvironmentRoutes(req, res, url) !== false) return; // Environments and preview dev-server routes (lib/routes/environments.js)
   handleObsidianRoutes ||= createObsidianRoutes({ dataDir: DATA, send, readBody, resolveIn, isFullPath, NO_FOLDER, projectOf, vaultFor, allVaults, withDownload, mediaKnown });
   if (await handleObsidianRoutes(req, res, url) !== false) return; // Obsidian, studio, media file and scratchpad routes (lib/routes/obsidian.js)
@@ -3377,7 +3383,7 @@ function automationArgs(a, ws) {
   const turns = String(Math.max(30, limitMinutes(a))); // (a longer run may take more steps)
   return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', turns, '-C', ws, ...(model ? ['--model', model] : []), ...think];
 }
-const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
+const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !folderThere(a.workspace);
 async function runAutomationNow(id, { wait = false } = {}) {
   const a = (settings.automations || []).find((x) => x.id === id);
   if (!a) return { ok: false, error: 'That automation isn’t there anymore.' };
@@ -3395,14 +3401,14 @@ async function runAutomationNow(id, { wait = false } = {}) {
     syncWakeTask().catch(() => {});
     return { ok: false, code: 'folder-gone', error: a.lastResult.error };
   }
-  const ws = [a.workspace, settings.defaultWorkspace, os.homedir()].find((d) => d && fs.existsSync(d));
+  const ws = [a.workspace, settings.defaultWorkspace, os.homedir()].find((d) => d && folderThere(d));
   a.lastRun = Date.now();
   a.lastResult = { at: a.lastRun, status: 'running' };
   await saveSettings().catch(() => {});
   // The desktop app's own executable runs the CLI as plain Node (ELECTRON_RUN_AS_NODE); the browser version uses node.
   // The desktop app runs it in an Electron utility process (lib/nodeproc.js); the browser version with node.
   let child;
-  try { const [script, ...rest] = automationArgs(a, ws); child = await spawnNodeScript(script, rest, { cwd: ws, env: { ...cliEnv(), COMEDY_RUN_BY: 'automation' } }); } // (on the running list as an automation: lib/runningjobs.js)
+  try { const [script, ...rest] = automationArgs(a, ws); child = await spawnNodeScript(script, rest, { cwd: farFolder(ws) ? os.homedir() : ws, env: { ...cliEnv(), COMEDY_RUN_BY: 'automation' } }); } // (on the running list as an automation: lib/runningjobs.js)
   catch (e) { a.lastResult = { at: Date.now(), status: 'failed', error: e.message }; await saveSettings().catch(() => {}); return { ok: false, error: e.message }; }
   autoRuns.set(id, child);
   publishEvent('automation.started', { id });
