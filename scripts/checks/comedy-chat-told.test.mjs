@@ -1,6 +1,6 @@
 // Everything the AI is told in Comedy Chat, and every tool it has there, tried for real. "So searching for leftovers before still doesn't
 // fully remove all?" (the user on 2026-12-28): the earlier check read the screens, and the names of the tools. It didn't read their
-// options, and didn't call them: the picture search always failed there, no picture could be opened for its colours, and a finished
+// options, and didn't call them: the picture search always failed there, no picture over about 900 × 900 pixels could be opened for its colours, and a finished
 // picture was answered with "sudo apt install imagemagick". Run: node --test scripts/checks/comedy-chat-told.test.mjs
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
