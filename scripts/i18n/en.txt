@@ -6299,3 +6299,6 @@
 6415	Your document **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
 6416	Your spreadsheet **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
 6417	What the AI made for you
+6418	Comedy Chat does this itself for models on your PC, when you ask for it
+6419	Rewind to Here
+6420	Takes this message and everything after it out of the chat, and puts it back in the message box. If the AI is still working, it stops first.

@@ -6286,3 +6286,6 @@
 6415	Votre document **{0}** est prêt ({1}). Ouvrez-le, enregistrez-le ou partagez-le ci-dessus. Dites-moi quoi changer et je le refais.
 6416	Votre feuille de calcul **{0}** est prête ({1}). Ouvrez-la, enregistrez-la ou partagez-la ci-dessus. Dites-moi quoi changer et je la refais.
 6417	Ce que l’IA a fait pour vous
+6418	Comedy Chat le fait lui-même pour les modèles de votre PC, quand vous le demandez
+6419	Remonter Jusqu’ici
+6420	Retire de la discussion ce message et tout ce qui suit, et le remet dans la zone de message. Si l’IA travaille encore, elle s’arrête d’abord.

@@ -59,7 +59,7 @@ export function createToolCalls({
     const answers = real.messages.slice(from).filter((m) => m.role === 'tool' && m.toolName === 'ask_user' && m.ok !== false).map((m) => String(m.content || '').slice(0, 500));
     const typed = lastUser ? live.userWords(lastUser) : '';
     const before = real.messages.slice(0, Math.max(0, from - 1)).filter((m) => m.role === 'user').map(live.userWords).reverse(); // ("work on main" stays true in this chat: public/mainbranch.js)
-    return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n'), before), asked: typed.slice(0, 300), created, answer: answerIds.get(real.id), ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id }) };
+    return { ...turnFlags([typed, ...answers, ...sentMeanwhile(real)].join('\n'), before), asked: typed.slice(0, 300), created, answer: answerIds.get(real.id), ...(s.noCheckpoints ? {} : { chat: real.id, id: lastUser?.id, mid: real.messages.slice(from).findLast((m) => m.role === 'event' && m.kind === 'steer')?.id }) };
   }
 
   // A GitHub step without GitHub CLI, or without being signed in to it: the user is asked, once a turn, on the card of that

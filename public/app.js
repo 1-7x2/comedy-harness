@@ -466,7 +466,7 @@ async function init() {
   bindEvents();
   // Menus, pop-ups and the chat list without a mouse (public/bykeys.js).
   initByKeys({ closePop, rename: (id) => renameSession(id) });
-  setUpPhone({ T, topLayer, newChat: () => { closeSidebarMobile(); newChat(); }, stopEditing });
+  setUpPhone({ T, topLayer, newChat: () => { closeSidebarMobile(); newChat(); }, stopEditing, openTools: () => openTools(), toolCount: () => toolCount() });
   setUpPhoneWays({ ready: opened, state, toast, updateComposer, topbarItems, openFind, popAt, stopEditing, addFiles, newChat, openChat: openSession, plainReply, shownTitle, viewerActs });
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
@@ -1747,6 +1747,9 @@ const traceOpen = new Set(); // answers whose trace is open
 const spinOn = () => ` style="animation-delay:-${Math.round(performance.now() % 800)}ms"`; // (drawn anew in the middle of a turn, it goes on from where it was)
 
 function dropMessageEl(id) { document.getElementById(`m-${id}`)?.remove(); syncLine(state.current); }
+// The buttons under a message of yours, also one sent while the AI worked
+const ownActs = (s) => `<button data-act="copy">Copy</button><button data-act="quote" title="Ask about this message in your next one">Quote</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button><button data-act="fork" title="New chat with everything up to here">Fork</button>'}`;
+const isYours = (m) => m?.role === 'user' || (m?.role === 'event' && m.kind === 'steer');
 function messageInner(s, m) {
   if (m.unseen) return ''; // (harnessNudge: only the model reads it)
   if (m.role === 'event') {
@@ -1757,8 +1760,12 @@ function messageInner(s, m) {
     if (m.kind === 'fork') return `<div class="muted ev-line fork-done" data-fork="${esc(m.forkId || '')}">${ic('git-branch', 'inl')} ${esc(T('The chat “{0}” finished', m.content))}</div>`;
     if (m.kind === 'spendcap') return `<div class="ev-line spend-line">${ic('alert', 'inl')} ${esc(T(m.content))}${m.detail ? ` <span class="muted notranslate">${esc(m.detail)}</span>` : ''}</div>`;
     // A message sent while the AI worked, where it read it: your words, so it looks like one of yours.
-    if (m.kind === 'steer' && m.steer === 'message') return `<div class="sent-mid"><div class="bubble">${userTextHtml(m.content)}</div><div class="meta"><span>${esc(T('Sent while it worked'))} · ${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span></div></div>`;
-    if (m.kind === 'steer') return `<div class="steer-ev">${ic(m.steer === 'inject' ? 'plus' : 'compass', 'inl')}<b>${esc(T(m.steer === 'inject' ? 'Added Context' : 'Steered'))}</b><span class="steer-text notranslate">${esc(m.content)}</span></div>`;
+    // Steering and added context keep their line. All of them have the buttons of your other messages, and Rewind.
+    if (m.kind === 'steer') {
+      const at = new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' }); const said = m.steer === 'message'; const row = `<div class="meta"><span>${said ? `${esc(T('Sent while it worked'))} · ` : ''}${at}</span>${ownActs(s)}<button data-act="rewind" title="${esc(T('Takes this message and everything after it out of the chat, and puts it back in the message box. If the AI is still working, it stops first.'))}">${esc(T('Rewind'))}</button>${branchNav(s, m)}</div>`;
+      if (said) return `<div class="sent-mid"><div class="bubble">${userTextHtml(m.content)}</div>${row}</div>`;
+      return `<div class="steer-ev">${ic(m.steer === 'inject' ? 'plus' : 'compass', 'inl')}<b>${esc(T(m.steer === 'inject' ? 'Added Context' : 'Steered'))}</b><span class="steer-text notranslate">${esc(m.content)}</span></div>${row}`;
+    }
     if (m.kind === 'studio') {
       if (m.pending && !state.running.has(s.id)) return ''; // the app closed mid-step
       if (m.pending) { const w = STUDIO_WORKING[m.what] || NOTE_WORKING[m.what] || ['Working', '']; return `<div class="status-line"><span class="spin"></span><b class="shimmer">${esc(w[0])}</b><span class="st-detail">${esc(m.detail || w[1])}</span></div>`; }
@@ -1781,7 +1788,7 @@ function messageInner(s, m) {
     return `${quotes}${imgs || files ? `<div class="attach-thumbs">${imgs}${files}</div>` : ''}
       ${m.content ? `<div class="bubble"${ownText(m) !== m.content ? ` title="${esc(T('The AI reads: {0}', m.content.length > 600 ? `${m.content.slice(0, 600)}…` : m.content))}"` : ''}>${userTextHtml(ownText(m))}</div>` : ''}
       <div class="meta"><span>${new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
-        <button data-act="copy">Copy</button><button data-act="quote" title="Ask about this message in your next one">Quote</button>${state.running.has(s.id) ? '' : '<button data-act="edit">Edit</button><button data-act="fork" title="New chat with everything up to here">Fork</button>'}${branchNav(s, m)}</div>`;
+        ${ownActs(s)}${branchNav(s, m)}</div>`;
   }
   // assistant
   let h = '';
@@ -3563,7 +3570,11 @@ async function runTurn(s, opts = {}) {
       if (run.steer?.length && run.durable) inboxTake(s.id);
       if (unread.length) { (state.queued ||= new Map()).set(s.id, [...unread, ...(state.queued.get(s.id) || [])]); run.steer = context; queueChanged(s.id); }
       if (context.length) (state.injected ||= new Map()).set(s.id, [...(state.injected.get(s.id) || []), ...context]);
-      if (run.snapTurn && s.workspace) { const turn = run.snapTurn; api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn, phase: 'end' }) }).then(() => noteDeliverables(s, turn)).catch(() => {}); }
+      if (run.snapTurn && s.workspace) {
+        const turn = run.snapTurn; const end = (id, of) => api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn: id, ...(of ? { of } : {}), phase: 'end' }) });
+        const ended = Promise.all((run.mids || []).map((id) => end(id, turn).catch(() => {}))).then(() => end(turn)).then(() => noteDeliverables(s, turn)).catch(() => {});
+        (state.turnEnds ||= new Map()).set(s.id, ended); // (Rewind waits for it)
+      }
     }
     state.running.delete(s.id);
     endRunning(s); // off the running list; a started chat tells its parent
@@ -4174,14 +4185,14 @@ async function maybeTitle(s, model) {
 }
 
 // ------------------------------------------------------------------ undoing the AI's file changes (public/rewind.js)
-const { revertFile, rewindChat, openRewind, noteDeliverables } = createRewind({
+const { revertFile, rewindChat, openRewind, noteDeliverables, rewindTo, cutFrom } = createRewind({
   api: (...a) => api(...a), esc, ic: (...a) => ic(...a), getState: () => state,
   baseName: (p) => baseName(p), isRunning: (...a) => isRunning(...a), toast: (...a) => toast(...a),
   confirmDialog: (...a) => confirmDialog(...a), openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a),
   touch: (...a) => touch(...a), renderAuxPane: () => renderAuxPane(), renderMessages: () => renderMessages(),
   renderAttachments: () => renderAttachments(), renderTokenMeter: () => renderTokenMeter(),
   setComposerText: (...a) => setComposerText(...a), keepBranch: (...a) => keepBranch(...a),
-  agoText: (...a) => agoText(...a), uid,
+  agoText: (...a) => agoText(...a), uid, stopRun, harnessNudge: (...a) => harnessNudge(...a), composerText: () => $('#input')?.value || '',
 });
 // The Files tab's newer parts (public/filesmore.js).
 const filesCtx = (s) => ({
@@ -4430,7 +4441,7 @@ async function send(opts = {}) {
   if (wasEditing) {
     const i = s.messages.findIndex((m) => m.id === state.editing);
     if (i >= 0) await rewindChat(s, state.editing, { offer: true }); // the files the old answers changed can go back too
-    if (i >= 0) { keepBranch(s, i); s.messages.splice(i); } // the old version stays, as a branch
+    if (i >= 0) cutFrom(s, i); // the old version stays, as a branch
     state.editing = null;
   }
   const model = activeModel();
@@ -6046,6 +6057,9 @@ function deliverSteer(s, items) {
   if (!s.subagent && state.running.get(s.id)?.durable) inboxTake(s.id); // delivered: off the server's inbox
   for (const x of items) s.messages.push({ id: uid(), role: 'event', kind: 'steer', steer: ['inject', 'message'].includes(x.kind) ? x.kind : 'steer', content: x.text, ts: Date.now() });
   if (state.current?.id === s.id) for (const m of s.messages.slice(-items.length)) appendMessageEl(s, m);
+  // The folder as it is now, like at a turn's start: Rewind on this message then also undoes what commands changed after it.
+  const run = state.running.get(s.id); const turn = run?.snapTurn; const mid = s.messages.at(-1).id;
+  if (turn && s.workspace && !s.subagent && items.length) { (run.mids ||= []).push(mid); api('/api/snapshots/turn', { method: 'POST', body: JSON.stringify({ sessionId: s.id, ws: s.workspace, turn: mid, of: turn, phase: 'start', wait: false }) }).catch(() => {}); }
   // A message typed while the job runs may be about something else: the job can move to its own chat
   // (hand_off_task, public/turnend.js), offered for the rest of this turn.
   const canHand = items.some((x) => x.kind !== 'inject') && ['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && hasCap(physicalModelFor(s) || activeModel(), 'tools');
@@ -6418,8 +6432,9 @@ document.addEventListener('contextmenu', (e) => {
       const m = state.current.messages.find((x) => `m-${x.id}` === msgEl.id);
       if (m?.content) items.push({ label: 'Copy Whole Message', run: async () => { if (await copyPlain(m.content)) toast(T('Copied')); else toast(T('Couldn’t copy'), true); } });
       // The AI's file changes since one of your messages can be undone from it (lib/checkpoints.js).
-      if (m?.role === 'user' && state.current.fileChanges?.length && !isRunning(state.current.id)) items.push({ label: 'Undo File Changes from Here…', run: () => rewindChat(state.current, m.id) });
-      if (m && m.role !== 'event') items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
+      if (isYours(m) && state.current.fileChanges?.length && !isRunning(state.current.id)) items.push({ label: 'Undo File Changes from Here…', run: () => rewindChat(state.current, m.id) });
+      if (m && (m.role !== 'event' || isYours(m))) items.push({ label: 'Fork Chat from Here', run: () => forkChat(state.current, m.id) });
+      if (m?.kind === 'steer') { const s = state.current; items.push({ label: 'Rewind to Here', run: () => rewindTo(s, m) }); }
     }
     if (items.at(-1)?.sep) items.pop();
     if (state.current?.messages.length && !onPhone() && !t.closest('#img-viewer')) items.push(...(items.length ? [{ sep: true }] : []), { label: 'New Chat', key: keyText('newChat'), run: newChat }, { label: 'Export This Chat', run: () => exportSessions([state.current.id], false) }, { label: 'Import Chats…', run: () => openTransfer('import') });
@@ -7225,7 +7240,8 @@ function bindEvents() {
     const id = e.target.closest('.msg').id.slice(2);
     const m = s.messages.find((x) => x.id === id);
     if (act === 'copy') { if (await copyPlain(m.role === 'assistant' ? plainReply(m) : ownText(m))) toast(T('Copied')); else toast(T('Couldn’t copy'), true); }
-    if (act === 'quote' && m) { const t = messageQuoteText(m); if (t) addQuote({ text: cleanQuote(t, 4000), msg: m.id, role: m.role === 'user' ? 'user' : 'assistant', whole: true }); return; }
+    if (act === 'quote' && m) { const t = messageQuoteText(m); if (t) addQuote({ text: cleanQuote(t, 4000), msg: m.id, role: isYours(m) ? 'user' : 'assistant', whole: true }); return; }
+    if (act === 'rewind' && m) { rewindTo(s, m); return; }
     if (act === 'regen-with' && m) { retryWithMenu(e.target.closest('[data-act]'), s, m); return; }
     if (act === 'fork' && m) { forkChat(s, m.id); return; }
     if (act === 'trace' && m) { if (!traceOpen.delete(m.id)) traceOpen.add(m.id); updateMessageEl(s, m); return; }

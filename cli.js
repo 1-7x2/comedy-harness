@@ -1797,7 +1797,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     hasSteer: () => hasSteer(cliSteerQueue.filter((x) => x.kind !== 'message' || log.some((c) => !c.harness))),
     deliverSteer: (items) => {
       messages.push({ role: 'user', content: steerNote(items) });
-      rec?.said?.(items);
+      const mid = rec?.said?.(items); if (mid && turn.chat) { turn.mid = mid; (rec.mids ||= []).push(mid); srv.snapshotTurn(turn.chat, workspace, mid, 'start', turn.id).catch(() => null); } // (from here on, /rewind to this message puts back what is changed now)
       cliSaid.push(...askedMeanwhile(items));
       Object.assign(turn, turnFlags([typed || '', ...cliSaid].join('\n'), saidBefore)); // the user's own words too ("then commit it")
       emit({ type: 'system', subtype: 'steer_applied', content: items.map((x) => (typeof x === 'string' ? x : x.text)).join('\n\n') });
@@ -2800,6 +2800,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       turnAc = null;
       if (routerSetEffort) cliEffortSet = effortBeforeTurn;
       srv.releaseComputer(rec.id); // the AI used the computer: the bar goes when the turn ends
+      for (const mid of (rec.mids || []).splice(0)) await srv.snapshotTurn(rec.id, workspace, mid, 'end', turnId).catch(() => null);
       await srv.snapshotTurn(rec.id, workspace, turnId, 'end').catch(() => null);
       if (!turnErr && !aborted) cliHookBg('Notification', { kind: 'done', message: String([...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content || '').slice(0, 1000) });
       if (cliSummary) rec.session.summary = cliSummary;

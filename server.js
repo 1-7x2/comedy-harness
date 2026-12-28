@@ -1423,7 +1423,7 @@ function cleanTurn(turn) {
   // one try at it (Retry is another), which the web results are counted for (public/searchlimits.js).
   // allowMain / allowUntested / asked: the branch and test gates (lib/gitflow.js, lib/testgate.js); asked is the
   // user's own words (first 300 characters), which name the new branch.
-  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, wantsUndo: turn.wantsUndo === true, allowMain: turn.allowMain === true, allowUntested: turn.allowUntested === true, asked: typeof turn.asked === 'string' ? turn.asked.slice(0, 300) : '', created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id), answer: id(turn.answer) };
+  return { allowTests: turn.allowTests === true, allowRewrite: turn.allowRewrite === true, wantsUndo: turn.wantsUndo === true, allowMain: turn.allowMain === true, allowUntested: turn.allowUntested === true, asked: typeof turn.asked === 'string' ? turn.asked.slice(0, 300) : '', created: Array.isArray(turn.created) ? turn.created.slice(0, 2000).map(String) : [], chat: id(turn.chat), id: id(turn.id), mid: id(turn.mid), answer: id(turn.answer) };
 }
 // Every tool result passes through here (the app's route and the CLI): a sub-folder's own rules are added the first
 // time a file tool touches it, and a very long output is saved to a file the model can read in parts, instead of
@@ -1739,11 +1739,11 @@ const snapshotsOn = () => settings.workspaceSnapshots !== false && gitAvailable(
 async function foldCommandChanges(sessionId) {
   if (!snapshotsOn() || !ID_RE.test(String(sessionId || ''))) return 0;
   let added = 0;
-  for (const rec of await listSessionSnapshots(sessionId).catch(() => [])) {
+  for (const rec of await listSessionSnapshots(sessionId, { mid: true }).catch(() => [])) {
     const end = rec.endTree || rec.lastCommandTree;
     if (rec.kind === 'rewind' || !rec.startTree || !end || rec.foldedTree === end) continue;
     const changes = await turnChanges(sessionId, rec.turn).catch(() => []);
-    if (changes.length) added += await recordShellChanges({ turn: { chat: sessionId, id: rec.turn } }, changes.map((c) => ({ file: c.path, existed: c.existed, before: c.before }))).catch(() => 0);
+    if (changes.length) added += await recordShellChanges({ turn: { chat: sessionId, id: rec.turn, of: rec.of } }, changes.map((c) => ({ file: c.path, existed: c.existed, before: c.before }))).catch(() => 0);
     await saveSnapshotRecord({ ...rec, foldedTree: end }).catch(() => {});
   }
   return added;
@@ -1757,9 +1757,9 @@ async function afterTurnStart(ws, signal) {
   await copy;
   if (signal?.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' }); // (Stop was pressed meanwhile)
 }
-async function snapshotTurn(sessionId, ws, turn, phase = 'start') {
+async function snapshotTurn(sessionId, ws, turn, phase = 'start', of = '') { // (of: the turn a message sent while it worked belongs to)
   if (!snapshotsOn() || !localWs(ws) || !fs.existsSync(ws) || !ID_RE.test(String(sessionId || ''))) return { ok: true, skipped: true };
-  const copy = recordTurnSnapshot({ sessionId, ws, turn: ID_RE.test(String(turn || '')) ? turn : '', phase }).catch((e) => ({ ok: false, error: e.message }));
+  const copy = recordTurnSnapshot({ sessionId, ws, turn: ID_RE.test(String(turn || '')) ? turn : '', of: ID_RE.test(String(of || '')) ? of : '', phase }).catch((e) => ({ ok: false, error: e.message }));
   const folder = canonicalPath(ws);
   if (phase === 'start') turnStarts.set(folder, copy);
   const r = await copy;

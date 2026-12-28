@@ -7,7 +7,7 @@ export const onPhone = () => !!globalThis.document?.documentElement?.classList.c
 
 // The "/" commands that work there. The others are about folders, Git, the terminal, or the agent modes.
 export const PHONE_COMMANDS = new Set(['/new', '/compact', '/handoff', '/tree', '/retry', '/edit', '/btw', '/steer', '/inject', '/recap', '/context', '/cost', '/insights', '/rename', '/tag', '/archive', '/unarchive', '/fork', '/copy',
-  '/export', '/md', '/import', '/trace', '/help', '/think', '/fast', '/model', '/style', '/palette', '/about-me', '/memory', '/skills', '/settings',
+  '/export', '/md', '/import', '/trace', '/help', '/think', '/fast', '/model', '/style', '/palette', '/about-me', '/memory', '/skills', '/tools', '/settings',
   '/doc', '/sheet', '/ppt', '/calc', '/roll', '/flip', '/chess', '/block-cascade', '/joke', '/j']);
 export const phoneCommands = (list) => (onPhone() ? list.filter((x) => PHONE_COMMANDS.has(x.c)) : list);
 // Saved prompts about a folder of code (/review, /fix, /commit … come with the app) have nothing to work on there.
@@ -24,6 +24,8 @@ const NEEDS_PC = new Set(['web_interact', 'read_clipboard', 'write_clipboard', '
 // characters, more than all its other tools there, and on a phone most people pay a provider for each of them, with every message.
 export const PHONE_LATER = new Set(['create_presentation', 'create_document', 'create_spreadsheet', 'create_image', 'create_sound']);
 export const phoneLater = (s, names) => (onPhone() ? names.filter((n) => PHONE_LATER.has(n) && !(s.activeTools || []).includes(n)) : []);
+// In its Tools window: of what the AI can't use now, only what it could have on a phone, too (web search that is off, a chat without a video).
+export const phoneOff = (off) => (onPhone() ? off.filter((t) => !NEEDS_PC.has(t.name) && /^(web search is off|only while the chat has|the app does these itself)/.test(t.why)) : off);
 export const phoneTools = (names) => (onPhone() ? names.filter((n) => !NEEDS_PC.has(n)) : names);
 
 // A chat on a phone is always in Chat Mode, also one that comes from a PC (Import All): it has no folder there.
@@ -110,6 +112,7 @@ export const PHONE_WORDS = new Map([
   ['Local Ollama Models', 'Models on Your PC'],
   ['No local models installed', 'No models on your PC yet'],
   ['Runs on this PC', 'Runs on your PC'],
+  ['Comedy Harness does this itself for models on this PC, when you ask for it', 'Comedy Chat does this itself for models on your PC, when you ask for it'],
   ['on this PC', 'on your PC'],
   ["Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.", 'Add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**, or connect your PC in Settings → Your PC.'],
   ["Ollama is running but has no models. Open **Local Models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.", 'Your PC has no models yet. Get one there, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.'],
@@ -162,16 +165,20 @@ export function fitHint(i) {
   const row = i.parentElement; if (/flex/.test(getComputedStyle(row).display) && getComputedStyle(row).flexWrap === 'nowrap') row.after(below); else i.after(below);
 }
 // Once, when the page starts: a few buttons go where a thumb finds them, and Android's Back closes what is on top.
-export function setUpPhone({ T, topLayer, newChat, stopEditing }) {
+export function setUpPhone({ T, topLayer, newChat, stopEditing, openTools, toolCount }) {
   if (!onPhone()) return;
   const foot = $('#open-settings').parentElement; foot.append($('#import-all'), $('#export-all'));
   // The + under the message box: Photos and Videos opens Android's own photo picker, Files its file window (MainActivity.java tells them
   // apart by what the field accepts). There is no folder and no picture to give a shape here.
   const files = $('#attach-menu [data-attach=files]'); const photos = files.cloneNode(true); photos.dataset.attach = 'photos'; photos.querySelector('use').setAttribute('href', '#i-image'); photos.querySelector('span').textContent = T('Photos and Videos'); files.querySelector('span').textContent = T('Files'); files.before(photos); $('#attach-btn').title = T('Add Files or Photos');
   const pick = $('#file-input').cloneNode(); pick.id = 'photo-input'; pick.accept = 'image/*,video/*'; pick.onchange = (e) => $('#file-input').onchange(e); $('#file-input').after(pick);
-  // Slash Skills, below Memory: every command there is. (On a PC it is a small button at the bottom.) The sidebar closes, as Use puts
+  // Tools, below Memory: what the AI can use in this chat, and how many. (On a PC it is a row of the side panel, which a phone doesn't have.)
+  const tools = $('#open-memory').cloneNode(true); tools.id = 'open-tools-nav'; tools.querySelector('use').setAttribute('href', '#i-hammer'); tools.lastChild.textContent = ` ${T('Tools')}`; tools.onclick = () => openTools(); $('#open-memory').after(tools);
+  const count = document.createElement('span'); count.className = 'nav-n notranslate'; tools.append(count); const counted = () => { count.textContent = toolCount() || ''; };
+  new MutationObserver(counted).observe($('#sidebar'), { attributes: true, attributeFilter: ['class'] }); new MutationObserver(counted).observe($('#model-btn'), { childList: true, subtree: true, characterData: true }); // (the sidebar opens; the models are there, or another one was picked)
+  // Slash Skills, below Tools: every command there is. (On a PC it is a small button at the bottom.) The sidebar closes, as Use puts
   // the command into the message box.
-  const skills = $('#open-memory').cloneNode(true); skills.id = 'open-skills-nav'; skills.querySelector('use').setAttribute('href', '#i-zap'); skills.lastChild.textContent = ` ${T('Slash Skills')}`; skills.onclick = () => { $('#sidebar').classList.remove('open'); $('#open-skills').click(); }; $('#open-memory').after(skills);
+  const skills = $('#open-memory').cloneNode(true); skills.id = 'open-skills-nav'; skills.querySelector('use').setAttribute('href', '#i-zap'); skills.lastChild.textContent = ` ${T('Slash Skills')}`; skills.onclick = () => { $('#sidebar').classList.remove('open'); $('#open-skills').click(); }; tools.after(skills);
   const plus = document.createElement('button'); plus.className = 'icon-btn'; plus.id = 'new-chat-top'; plus.title = T('New Chat'); plus.setAttribute('aria-label', T('New Chat')); plus.innerHTML = '<svg class="ic"><use href="#i-plus"/></svg>'; plus.onclick = () => newChat(); $('#topbar').append(plus);
   for (const tag of document.querySelectorAll('.brand-name .tag:not(.offline), .boot-name .tag')) tag.textContent = 'CHAT';
   const side = $('#sidebar'); document.addEventListener('pointerdown', (e) => { if (side.classList.contains('open') && !side.contains(e.target) && !e.target.closest('#open-sidebar, #modal-backdrop, .menu')) { side.classList.remove('open'); e.preventDefault(); } }, true);

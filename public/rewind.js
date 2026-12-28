@@ -6,14 +6,16 @@ import { turnReportFacts } from '/ui/turnlog.js';
 import { t as T, tr, inBrackets } from '/i18n.js';
 import { ownText } from '/chattitle.js';
 import { windowTurn } from './windowturn.js';
+import { steerNote } from './steering.js';
 
 export const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
 
 export function createRewind({
   api, esc, ic, getState, baseName, isRunning, toast, confirmDialog, openModal, closeModal,
   touch, renderAuxPane, renderMessages, renderAttachments, renderTokenMeter,
-  setComposerText, keepBranch, agoText, uid,
+  setComposerText, keepBranch, agoText, uid, stopRun, harnessNudge, composerText,
 }) {
+  const isSent = (m) => m?.role === 'event' && m.kind === 'steer'; // sent while the AI worked (public/steering.js)
   // ------------------------------------------------------------------ undoing the AI's file changes
   // Before an AI file tool changes a file, the server keeps a copy (lib/checkpoints.js), by chat and by the message
   // the turn answered. From here a chat's changes can be undone: one file (Files tab → Revert), everything (Files tab →
@@ -66,8 +68,8 @@ export function createRewind({
     const order = new Map(s.messages.map((m, i) => [m.id, i]));
     let start = turn ? list.find((c) => c.turn === turn) : null;
     if (!start) {
-      const turns = list.filter((c) => c.kind !== 'rewind');
-      start = fromId ? turns.find((c) => (order.get(c.turn) ?? -1) >= (order.get(fromId) ?? Infinity)) : turns[0];
+      const turns = list.filter((c) => c.kind !== 'rewind'); const at = (c) => order.get(c.turn) ?? -1;
+      start = fromId ? turns.filter((c) => at(c) >= (order.get(fromId) ?? Infinity)).sort((a, b) => at(a) - at(b))[0] : turns.find((c) => c.kind !== 'mid');
     }
     if (!start) { if (!offer) toast(nothingToUndo()); return false; }
     let plan;
@@ -105,7 +107,7 @@ export function createRewind({
     const order = new Map(s.messages.map((m, i) => [m.id, i]));
     const turnCps = cps.filter((c) => c.kind !== 'rewind');
     const undos = cps.filter((c) => c.kind === 'rewind').slice().reverse();
-    const rows = s.messages.map((m, i) => ({ m, i })).filter((x) => x.m.role === 'user').reverse().map(({ m, i }) => {
+    const rows = s.messages.map((m, i) => ({ m, i })).filter((x) => x.m.role === 'user' || isSent(x.m)).reverse().map(({ m, i }) => {
       const own = turnCps.filter((c) => c.turn === m.id).flatMap((c) => c.files || []);
       const names = [...new Set(own.map((f) => baseName(f.path)))];
       const hasCode = turnCps.some((c) => (order.get(c.turn) ?? -1) >= i);
@@ -188,24 +190,45 @@ export function createRewind({
     if (!files.length) return null;
     return { turn: s.messages[i].id, files: files.slice(0, 30), count: files.length, additions: files.reduce((a, x) => a + x.additions, 0), deletions: files.reduce((a, x) => a + x.deletions, 0), fromTools: true };
   }
+  // Everything from message i on out of the chat, kept as a branch. (Edit does the same.)
+  function cutFrom(s, i) {
+    const mid = isSent(s.messages[i]); keepBranch(s, i); s.messages.splice(i); if (!mid) return;
+    // One sent just before it was read in the same step, and the note the AI read them from is gone now: it gets that one again.
+    const left = []; for (let k = s.messages.length - 1; k >= 0 && isSent(s.messages[k]); k--) left.unshift({ kind: s.messages[k].steer, text: s.messages[k].content });
+    if (left.length) harnessNudge(s, steerNote(left), { unseen: true });
+    for (let k = s.messages.length - 1; k >= 0 && s.messages[k].role !== 'user'; k--) delete s.messages[k].deliverables; // (the card of what the whole turn changed)
+  }
   // The conversation part of a rewind: the chat goes back to just before this message (the rest kept as a branch) and
-  // the message waits in the box again, with its attachments.
+  // the message waits in the box again, with its attachments. What was typed there already stays behind it.
   function rewindConversation(s, m) {
     const state = getState();
     const i = s.messages.indexOf(m);
     if (i < 0) return;
-    keepBranch(s, i);
-    s.messages.splice(i);
+    cutFrom(s, i);
     touch(s, true);
     if (state.current?.id === s.id) {
+      const typed = state.editing ? '' : composerText().trim();
       state.editing = null;
-      state.attachments = (m.attachments || []).map((a) => ({ ...a, id: uid() }));
+      state.attachments = [...(m.attachments || []).map((a) => ({ ...a, id: uid() })), ...(typed ? state.attachments || [] : [])];
       renderAttachments();
-      setComposerText(ownText(m));
+      setComposerText([ownText(m), typed].filter(Boolean).join('\n\n'));
       renderMessages(); renderAuxPane(); renderTokenMeter();
     }
     toast(T('Rewound to your message'));
   }
 
-  return { revertFile, rewindChat, openRewind, noteDeliverables, rewindConversation };
+  // Rewind on a message you sent while the AI worked: that one and everything after it go out of the chat. While the AI still works, it
+  // is stopped first. The files it changed after the message can go back, too: that is asked, like with Edit.
+  async function rewindTo(s, m) {
+    if (isRunning(s.id)) {
+      stopRun(s.id); for (const end = Date.now() + 15000; isRunning(s.id) && Date.now() < end;) await new Promise((r) => { setTimeout(r, 50); });
+      if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
+    }
+    await getState().turnEnds?.get(s.id); // (what its commands changed is being added up)
+    if (!s.messages.includes(m)) return;
+    await rewindChat(s, m.id, { offer: true });
+    rewindConversation(s, m);
+  }
+
+  return { revertFile, rewindChat, openRewind, noteDeliverables, rewindConversation, rewindTo, cutFrom };
 }

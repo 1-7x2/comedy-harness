@@ -43,6 +43,8 @@ html.phone #model-btn { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px
 html.phone #sidebar { width: min(320px, 86vw); }
 html.phone .side-nav button, html.phone .sidebar-foot button:not(.icon-btn) { height: calc(round(44px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
 html.phone .side-nav button, html.phone .sidebar-foot button:not(.icon-btn) { font-size: 15px; }
+html.phone .nav-n { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; } /* (how many tools: gray, like in the side panel on a PC) */
+html.phone .tv-row .tv-why { grid-column: 1 / -1; } /* (why a tool isn't here: a line of its own) */
 html.phone .starter { font-size: 14px; }
 html.phone .foot-row .icon-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
 html.phone .head-actions .icon-btn { --b: 36px; --bo: 1; --i: 17px; --io: 1; }

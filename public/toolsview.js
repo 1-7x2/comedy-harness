@@ -4,6 +4,7 @@
 import { TOOL_GROUPS, groupOf } from './toollist.js';
 import { TOOL_ABOUT } from './toolabout.js';
 import { fold } from './chatsearch.js';
+import { onPhone } from './phone.js';
 
 // The groups of built-in tools as headings (toollist.js has them as the model reads them).
 export const GROUP_TITLES = { files: 'Files', code: 'Commands and Code', web: 'Web and Browser', github: 'GitHub and Other Code Hosts', media: 'Pictures, Sound, Video and Office Files', notes: 'Notes, Memory and Earlier Chats', computer: 'This PC', plan: 'Planning, Helpers and Timing', fun: 'Sums and Games', tools: 'Tools and Guides', other: 'Other' };
@@ -50,7 +51,7 @@ export function searchTools(sources, query, T = (x) => x) {
 
 const SOURCE_NAME = { 'built-in': 'Built-In', rea: 'REA' };
 export function toolsHtml(sources, { esc, T, Tl, many, moreList, open = new Set(), query = '' }) {
-  const read = (t) => (t.full ? T('What the AI reads about it: {0}', t.full.length > 600 ? `${t.full.slice(0, 599).replace(/\s+\S*$/, '')}…` : t.full) : '');
+  const read = (t) => (t.full && !onPhone() ? T('What the AI reads about it: {0}', t.full.length > 600 ? `${t.full.slice(0, 599).replace(/\s+\S*$/, '')}…` : t.full) : '');
   const row = (t, own) => `<div class="tv-row${t.why ? ' off' : ''}"><code class="notranslate">${esc(t.name)}</code><span class="cust-badge${t.ready ? ' on' : ''}">${esc(t.why ? Tl('not here') : t.ready ? Tl('ready') : Tl('loads when needed'))}</span>${t.why ? `<span class="tv-why">${esc(whyText(t.why, T))}</span>` : ''}<p${own ? '' : ' class="notranslate"'} title="${esc(read(t))}" data-keep="title">${esc(own ? T(own) : theirs(t.about))}</p></div>`;
   const found = searchTools(sources, query, T);
   if (!found.length) return `<div class="aux-empty">${esc(T('No matching tools'))}</div>`;
