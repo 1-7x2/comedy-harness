@@ -56,6 +56,13 @@ test('everything the page keeps by itself is taken along, or stands here with th
   assert.deepEqual([...found], [], 'a new one: add it to PAGE_KEYS in public/everythingwindow.js, or say here why not');
 });
 
+test('what Comedy Chat keeps in Android’s own storage is taken along, or stands here with the reason why not', () => {
+  const LEFT_OUT = { 'what this phone was asked already: whether it may show notifications': ['asked'], 'the key that locks the API keys, which never leaves the phone (they go along behind a password)': ['comedy-keys'] };
+  const known = new Set(Object.values(LEFT_OUT).flat()); const found = new Set(); const seen = new Set(); const dir = path.join(ROOT, 'android/java/comedy/harness/chat');
+  for (const f of fs.readdirSync(dir)) { const t = fs.readFileSync(path.join(dir, f), 'utf8'); for (const m of t.matchAll(/getSharedPreferences\(\s*"([^"]+)"|openOrCreateDatabase\(\s*"([^"]+)"|\bString NAME = "([^"]+)"/g)) { const k = m[1] || m[2] || m[3]; seen.add(k); if (!known.has(k)) found.add(`${k} (${f})`); } }
+  assert.ok(seen.size >= 2, [...seen].join()); assert.deepEqual([...found], [], 'a new one: hand it to the page, so that Export All takes it along, or say here why not');
+});
+
 test('what code mode keeps for a project comes along, to that project’s place on the other PC', async () => {
   const pc = (name) => {
     const dir = path.join(tmp, name); const dataDir = path.join(dir, 'data'); const home = path.join(dir, 'home'); fs.mkdirSync(dataDir, { recursive: true }); fs.mkdirSync(home, { recursive: true }); let settings = {}; const markets = [];

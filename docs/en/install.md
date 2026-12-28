@@ -92,7 +92,7 @@ Comedy Chat is Comedy Harness on a phone, for chats only (`android/`). `android/
 - **Connect your PC:** on the PC, turn on Settings → Permissions → **Comedy Chat on Your Phone** (off by default, `lib/phonemodels.js`). On the phone, open Settings → **Your PC**, tap **Find My PC** and enter the 6-digit code, or scan the QR code with the camera. The phone can then use the models on the PC and nothing else: no files, no chats, no commands, and it can’t download or delete a model.
 - **Easy on a phone** (`public/phoneways.js`): tap a chat’s name for its menu, with **Find in This Chat** and **Share…**, or **⋮** beside a chat in the sidebar. A swipe opens and closes the sidebar. The camera is beside the **+**, and **Share** in any other app puts text, links, pictures and files into the message box. What the AI makes has **Open**, **Save As…** and **Share…** on its card.
 - **While you use it:** the PC has to be on, with Comedy Harness open. The connection is plain HTTP: use it at home, not on public Wi-Fi. An answer goes on while you are in another app, and a notification says when it is done.
-- **Your data stays apart:** chats, memory and settings are only on the phone, and removing the app deletes them. **Export All** saves them into one file first. **Import All** opens that file on another phone or in Comedy Harness on a PC, and a file from the PC opens on the phone.
+- **Your data stays apart:** chats, memory and settings are only on the phone, and removing the app deletes them. **Export All** saves them into one file first. **Import All** opens that file on another phone or in Comedy Harness on a PC, and a file from the PC opens on the phone. The files your chats show come along both ways.
 
 <a id="moving-to-another-device"></a>
 

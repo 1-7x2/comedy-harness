@@ -212,7 +212,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     choose(info, drop);
   }
   function choose(info, drop) {
-    const parts = PARTS.filter((p) => info.parts[p] && !(p === 'files' && onPhone() && info.platform !== 'android')); const rows = [...parts, ...(info.parts.vault && !onPhone() ? ['vault'] : []), // (what a PC has in its folder stays there; a phone's own files come along, as the chats show them)
+    const parts = PARTS.filter((p) => info.parts[p]); const rows = [...parts, ...(info.parts.vault && !onPhone() ? ['vault'] : []), // (a phone gets the files its chats show, not a PC's whole folder: shownInChats in lib/everything.js)
        ...(info.keys ? ['keys'] : [])]; const on = Object.fromEntries(rows.map((id) => [id, id !== 'keys'])); let vaultTo = info.vaultTo || '';
     const dot = (...x) => x.filter(Boolean).join(' · ');
     const about = (id) => {

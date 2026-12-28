@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { serve } from '../../android/dev.mjs';
 import { sourcesOf } from '../../android/files.mjs';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
+import { createPathMap, walk } from '../../lib/everything.js';
 import { findBrowser } from '../../lib/shot.js';
+import { createZipWriter } from '../../lib/ziparchive.js';
 import { phoneName, phoneWord } from '../../public/phone.js';
 import { readCatalog } from '../i18n/build.mjs';
 import { askPage } from './fixtures/page-ready.mjs';
@@ -136,4 +138,19 @@ test('every import that is written out leads to a file (Save As → Word asked f
   const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (['vendor', 'node_modules', 'checks'].includes(e.name) ? [] : e.isDirectory() ? walk(`${d}/${e.name}`) : /\.m?js$/.test(e.name) ? [`${d}/${e.name}`] : [])); const bad = []; let n = 0;
   for (const f of ['server.js', 'cli.js', ...['lib', 'public', 'electron', 'scripts'].flatMap(walk)]) { const t = read(f); for (const m of t.matchAll(/(?<![\w.])import\(\s*(['"])((?:\.{1,2})?\/[^'"\n]+)\1\s*\)/g)) { n++; if (!fs.existsSync(m[2].startsWith('/') ? path.join(ROOT, 'public', m[2]) : path.resolve(ROOT, path.dirname(f), m[2]))) bad.push(`${f}: ${m[2]}`); } }
   assert.ok(n > 40, `${n}`); assert.deepEqual(bad, []);
+});
+
+test('Import All with a file from a PC: what its chats show can be opened, saved and shared on the phone', { timeout: 200000 }, async (t) => {
+  if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  // Made by the real tools, then put where a PC with Windows has it, beside files no chat shows
+  const a = await phone('made-there'); await a.js(`await fresh(); await say(${JSON.stringify(`CALL create_document ${JSON.stringify({ document: { title: 'Risotto', content: '## Rice' } })} END`)}); await fresh(); await say(${JSON.stringify(`CALL create_image ${JSON.stringify({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect width="200" height="100" fill="#ed2553"/></svg>', name: 'rice', format: 'png' })} END`)}); await pause(1500); return 1;`);
+  const files = path.join(a.home, 'files'); const from = { platform: 'win32', home: 'C:\\Users\\Ada', files: 'C:\\Users\\Ada\\Documents\\Comedy Harness', data: 'C:\\Users\\Ada\\data' }; const map = createPathMap({ platform: 'android', home: '/phone', files: '/phone/files', data: '/phone/data' }, from);
+  const zip = path.join(tmp, 'from-pc.zip'); const z = createZipWriter(fs.createWriteStream(zip)); for (const x of await walk(files)) await z.add({ name: `files/${x.rel}`, file: x.full }); await z.add({ name: 'files/shop/index.html', data: '<p>a project of the PC</p>' });
+  for (const x of await walk(path.join(a.home, 'data', 'sessions'))) await z.add({ name: `chats/sessions/${x.rel}`, data: JSON.stringify(map.deep(JSON.parse(fs.readFileSync(x.full, 'utf8')))) }); await z.add({ name: 'chats/media-files.json', data: JSON.stringify(JSON.parse(fs.readFileSync(path.join(a.home, 'data', 'media-files.json'), 'utf8')).map(map.path)) });
+  await z.add({ name: 'comedy-harness.json', data: JSON.stringify({ format: 'comedy-harness-everything', version: 1, app: 'Comedy Harness 1.0.65', exportedAt: new Date().toISOString(), from }) }); await z.end();
+  const b = await phone('taken-here'); assert.match(await b.js(`$('#import-all').click(); const i = await until(() => $('#modal input[type=file]')); const buf = Uint8Array.from(atob('${fs.readFileSync(zip).toString('base64')}'), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([buf], 'all.zip', { type: 'application/zip' })); i.files = dt.files; i.dispatchEvent(new Event('change')); await until(() => $$('.ev-part').length); return $('#modal').innerText;`), /Files\s+What the AI made for you · 2 files/);
+  await b.js("$('#modal [data-x=go]').click(); await until(() => $('#modal [data-x=again]')); return 1;"); assert.ok(!fs.existsSync(path.join(b.home, 'files', 'shop')), 'the PC’s other files stay there'); b.js("$('#modal [data-x=again]').click(); return 1;").catch(() => {}); await new Promise((r) => { setTimeout(r, 1500); });
+  await b.js("await until(() => window.__engineMs && $('#open-settings')?.onclick && !$('#boot') && $$('.session-item').length >= 2); return 1;"); b.handed();
+  const seen2 = await b.js("const out = {}; for (const el of $$('.session-item').map((x) => x.dataset.id)) { $(`.session-item[data-id=${CSS.escape(el)}]`).click(); await until(() => $$('.msg').length >= 2); await pause(800); const open = $('[data-phone-file=open]'); if (open) { open.click(); await pause(600); out.doc = $('#toasts').innerText; } const img = $('#messages img'); if (img) { await until(() => img.complete); out.picture = img.naturalWidth; } } return out;");
+  assert.ok(seen2.picture > 100, JSON.stringify(seen2)); assert.deepEqual(b.handed().filter((x) => x.how === 'open').map((x) => [x.name, x.size > 2000]), [['Risotto.docx', true]], JSON.stringify(seen2));
 });

@@ -36,6 +36,7 @@ No packages at runtime: Node's own modules only.
 - **Exact middle:** text and icons sit in the middle of their boxes, to the screen pixel at 125% scaling. Read "Exact centring on the screen-pixel grid" in `public/style.css` first, measure with `scripts/pixel-audit/`, and look at a real enlarged picture. A new page uses `public/center.js`.
 - **Look:** dark gray and the pink-red accent. No yellow, blue or glow, no colored emoji in the app's own interface.
 - **Rust where speed matters and measuring shows it wins** (`rust/README.md`): each function has a twin in JavaScript with the same answer to the last byte, and a change goes into both.
+- **Export All and Import All belong to every new feature, in Comedy Harness and in Comedy Chat.** What it keeps (a setting, a file, something the page or Android keeps by itself) goes along in the same pull request, in all four directions: PC to PC, phone to phone, and between the two, so that what a chat shows is there on the other side. What stays behind stands with its reason in `export-all-complete.test.mjs`; `export-all-both-ways.test.mjs` tries the four directions. New words in the two windows need their phone version (`PHONE_WORDS` in `public/phone.js`).
 - **A new file in the data folder** belongs in `lib/everything.js` (Export All) when it is the user's, and in `CHAT_PARTS` or `REMADE_PARTS` of `lib/setup/uninstall.js`. A new setting belongs in `lib/cli/settings.js`.
 - **Whatever starts a browser** passes `ONE_PROCESS` (`lib/shot.js`), and a robot check is never worked around.
 
