@@ -18,9 +18,9 @@ const unescape = (s) => s.replace(/\\n/g, '\n');
 // ({0:t} in the English marks a slot holding the app's own words; translations write it {0})
 const holders = (s) => [...s.matchAll(/\{(\d+)(?::t)?\}/g)].map((m) => ({ n: m[1], ending: /\p{L}$/u.test(s.slice(0, m.index)) }));
 
-export function readCatalog() {
+export function readCatalog(lang = 'en') { // number -> text; of another language the way its file has it
   const en = new Map();
-  for (const line of fs.readFileSync(path.join(DIR, 'en.txt'), 'utf8').split(/\r?\n/)) {
+  for (const line of fs.readFileSync(path.join(DIR, `${lang}.txt`), 'utf8').split(/\r?\n/)) {
     const m = /^(\d+)\t(.*)$/.exec(line);
     if (m) en.set(Number(m[1]), unescape(m[2]));
   }

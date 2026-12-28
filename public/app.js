@@ -4509,7 +4509,7 @@ var ghost = null; // { id: chat id, text, ac } (var: newChat may run before this
 function stopEditing() { state.editing = null; restoreDraft(state.current); updateComposer(); }
 function updateComposer() {
   const s = state.current; document.documentElement.classList.toggle('editing-message', !!state.editing); // (a phone shows it above the box: phoneways.js)
-  const running = s && isRunning(s.id);
+  const running = s && isRunning(s.id); document.documentElement.classList.toggle('chat-working', !!running); // (Edit, Fork and Retry are for when it is done: style.css)
   const btn = $('#send-btn');
   const stops = running && !(onPhone() && $('#input').value.trim()); // (on a phone this is the only way to send, so what you typed while it writes is sent, not lost)
   btn.innerHTML = ic(stops ? 'stop' : 'up');

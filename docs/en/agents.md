@@ -222,7 +222,7 @@ Before `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit` o
 - **Files Tab**: **Revert** on a file puts it back as it was before this chat changed it (a file the chat made is deleted); **Undo All File Changes** does every file.
 - **Changes Since Your Last Message** (Files tab, with whole-workspace snapshots on): every file the last turn changed in the project folder, commands included, each with its diff in parts. **Revert Part** puts one part back and leaves the rest; `/rewind` can undo that too.
 - **Deliverables**: when a turn changed files in the project folder, a card under its last reply lists them (added, changed or deleted, lines added and removed; the files the AI handed over are marked) with **Review**, which opens the Files tab.
-- **`/rewind`** (or `Alt+Shift+Z`, or **Rewind…** in the title menu) lists your messages, newest first, with the files the AI changed in each turn. Pick one and how to go back:
+- **`/rewind`** (or `Alt+Shift+Z`, or **Rewind…** in the title menu) lists your messages, newest first, with the files the AI changed in each turn. Messages you sent while the AI worked are in the list, too, and have a **Rewind** button of their own in the chat. Pick one and how to go back:
   - **Code and Chat**: the files go back to how they were before that message, and the chat returns to it; your message waits in the box again.
   - **Code Only**: the files go back; the messages stay.
   - **Chat Only**: the chat returns to that message; the files stay as they are.

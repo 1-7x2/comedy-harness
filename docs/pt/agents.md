@@ -222,7 +222,7 @@ Antes de o `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edi
 - **Aba Arquivos**: **Reverter** em um arquivo o devolve ao que era antes de esta conversa alterá-lo (um arquivo que a conversa criou é excluído); **Desfazer Todas as Alterações de Arquivos** faz isso com todos os arquivos.
 - **Alterações Desde Sua Última Mensagem** (aba Arquivos, com os snapshots do espaço de trabalho inteiro ligados): todos os arquivos que o último turno alterou na pasta do projeto, comandos incluídos, cada um com o seu diff em partes. **Reverter Parte** devolve uma parte e deixa o resto; o `/rewind` também pode desfazer isso.
 - **Entregáveis**: quando um turno alterou arquivos na pasta do projeto, um cartão sob a sua última resposta os lista (adicionados, alterados ou excluídos, linhas adicionadas e removidas; os arquivos que a IA entregou são marcados) com **Revisar**, que abre a aba Arquivos.
-- **`/rewind`** (ou `Alt+Shift+Z`, ou **Voltar…** no menu do título) lista as suas mensagens, da mais nova para a mais antiga, com os arquivos que a IA alterou em cada turno. Escolha uma e como voltar:
+- **`/rewind`** (ou `Alt+Shift+Z`, ou **Voltar…** no menu do título) lista as suas mensagens, da mais nova para a mais antiga, com os arquivos que a IA alterou em cada turno. As mensagens que você enviou enquanto a IA trabalhava também estão na lista, e têm um botão **Voltar** próprio na conversa. Escolha uma e como voltar:
   - **Código e Conversa**: os arquivos voltam a como eram antes dessa mensagem, e a conversa volta a ela; a sua mensagem espera na caixa de novo.
   - **Só Código**: os arquivos voltam; as mensagens ficam.
   - **Só Conversa**: a conversa volta a essa mensagem; os arquivos ficam como estão.

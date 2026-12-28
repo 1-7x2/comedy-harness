@@ -65,7 +65,8 @@ html.phone .btn.small, html.phone .starter { min-height: calc(round(36px - var(-
 html.phone .tabs button, html.phone .seg button { height: calc(round(38px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
 
 /* ---- under a message */
-html.phone .msg .meta { flex-wrap: wrap; row-gap: 0; }
+html.phone .msg .meta { flex-wrap: wrap; row-gap: 0; opacity: 1; } /* (on a PC the mouse brings them up. A finger can't, and tapped what it didn't see) */
+html.phone .code-wrap.plain .copy-code { opacity: 1; }
 html.phone .msg.assistant .meta { margin-left: -6px; } html.phone .msg.assistant .meta > span:first-child { padding-left: 6px; } /* (in the second row a button begins where the text does) */
 html.phone .msg .meta button { min-height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
 

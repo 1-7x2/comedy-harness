@@ -222,7 +222,7 @@ Antes de que `write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_e
 - **Pestaña Archivos**: **Revertir** en un archivo lo deja como estaba antes de que este chat lo cambiara (un archivo que creó el chat se elimina); **Deshacer Todos los Cambios de Archivos** lo hace con todos los archivos.
 - **Cambios Desde Tu Último Mensaje** (pestaña Archivos, con las instantáneas del espacio de trabajo completo activadas): cada archivo que cambió el último turno en la carpeta del proyecto, comandos incluidos, cada uno con su diff por partes. **Revertir Parte** devuelve una parte y deja el resto; `/rewind` también puede deshacerlo.
 - **Entregables**: cuando un turno cambió archivos en la carpeta del proyecto, una tarjeta bajo su última respuesta los enumera (agregados, cambiados o eliminados, líneas agregadas y quitadas; los archivos que la IA entregó están marcados) con **Revisar**, que abre la pestaña Archivos.
-- **`/rewind`** (o `Alt+Shift+Z`, o **Rebobinar…** en el menú del título) enumera tus mensajes, del más reciente al más antiguo, con los archivos que cambió la IA en cada turno. Elige uno y cómo volver atrás:
+- **`/rewind`** (o `Alt+Shift+Z`, o **Rebobinar…** en el menú del título) enumera tus mensajes, del más reciente al más antiguo, con los archivos que cambió la IA en cada turno. Los mensajes que enviaste mientras la IA trabajaba también están en la lista, y tienen su propio botón **Rebobinar** en el chat. Elige uno y cómo volver atrás:
   - **Código y Chat**: los archivos vuelven a como estaban antes de ese mensaje, y el chat vuelve a él; tu mensaje espera de nuevo en el cuadro.
   - **Solo Código**: los archivos vuelven; los mensajes se quedan.
   - **Solo Chat**: el chat vuelve a ese mensaje; los archivos se quedan como están.

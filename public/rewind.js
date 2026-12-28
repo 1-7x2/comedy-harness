@@ -207,9 +207,9 @@ export function createRewind({
     cutFrom(s, i);
     touch(s, true);
     if (state.current?.id === s.id) {
-      const typed = state.editing ? '' : composerText().trim();
+      const editing = !!state.editing; const typed = String((editing ? state.drafts?.get(s.id)?.text : composerText()) || '').trim(); // (in the middle of an edit: the draft that waits)
       state.editing = null;
-      state.attachments = [...(m.attachments || []).map((a) => ({ ...a, id: uid() })), ...(typed ? state.attachments || [] : [])];
+      state.attachments = [...(m.attachments || []).map((a) => ({ ...a, id: uid() })), ...(typed && !editing ? state.attachments || [] : [])];
       renderAttachments();
       setComposerText([ownText(m), typed].filter(Boolean).join('\n\n'));
       renderMessages(); renderAuxPane(); renderTokenMeter();
