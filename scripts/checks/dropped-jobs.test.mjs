@@ -63,7 +63,13 @@ test('the script waits until the run has ended, starts its failed jobs once, and
 
 test('the workflows: the build calls it by its file, and only main’s own code gets the right to start jobs', () => {
   const read = (f) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', f), 'utf8').replace(/\r\n/g, '\n'); const build = read('build.yml'); const again = read('restart-dropped.yml');
-  const last = build.slice(build.indexOf('\n  dropped:\n')); assert.match(last, /needs: \[tests, windows, linux, macos, release\]/, 'it is the last one'); assert.match(last, /if: \$\{\{ always\(\) && \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\) \}\}/, 'and rests while all is green');
+  const last = build.slice(build.indexOf('\n  dropped:\n')); assert.match(last, /needs: \[big, tests, windows, linux, macos, release\]/, 'it is the last one');
+  // When it looks: tried with every word GitHub may have for a job, also one that isn't on its list. (It waited for "failure" and "cancelled",
+  // and a dropped job was neither: it was skipped five times.)
+  const rule = /\n    if: \$\{\{ (.+) \}\}\n/.exec(last)[1].replace(/needs\.(\w+)\.(result|outputs\.big)/g, (m, job, what) => (what === 'result' ? `r.${job}` : 'big')).replace('github.event_name', 'event').replace(/ == /g, ' === ').replace(/ != /g, ' !== '); assert.match(rule, /^always\(\) && /);
+  const looks = new Function('always', 'r', 'event', 'big', `return ${rule};`); const go = (event, big, r = {}) => looks(() => true, { tests: 'success', windows: 'success', linux: 'success', macos: 'success', release: 'success', ...r }, event, big);
+  assert.deepEqual([go('push', 'true'), go('pull_request', 'true'), go('pull_request', 'false', { tests: 'skipped' })], [false, false, false], 'it rests while all is green, and when a small pull request has no tests');
+  for (const word of ['failure', 'cancelled', 'skipped', 'abandoned', '']) { assert.equal(go('push', 'true', { tests: word, release: 'skipped' }), true, `main: ${word}`); assert.equal(go('pull_request', 'true', { tests: word }), true, `a big pull request: ${word}`); assert.equal(go('pull_request', 'false', { tests: 'skipped', macos: word, release: 'skipped' }), true, `a small one, its Mac build: ${word}`); }
   assert.match(last, /permissions: \{ actions: write \}/); assert.doesNotMatch(last, /uses:|contents: write/, 'no code of a pull request runs with it'); assert.match(last, /workflows\/restart-dropped\.yml\/dispatches" -f ref=main /);
   assert.match(again, /\non:\n  workflow_dispatch:\n/); assert.match(again, /\npermissions: \{\}\n/); assert.match(again, /if: github\.ref == 'refs\/heads\/main'/); assert.match(again, /node scripts\/release\/dropped-jobs\.mjs "\$RUN"/); assert.doesNotMatch(again, /contents: write|run: .*\$\{\{/);
   assert.equal(again.match(/continue-on-error: true/g).length, 2, 'neither step can turn main red');
