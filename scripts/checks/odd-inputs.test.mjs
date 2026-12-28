@@ -18,3 +18,9 @@ test('the port of an ssh address is not the one of the website', () => {
   assert.deepEqual(at('ssh://git@git.example.org:2222/g/app.git', [{ host: 'git.example.org:8443', kind: 'gitea', baseUrl: 'https://git.example.org:8443' }]).slice(0, 3), ['gitea', 'git.example.org:8443', 'https://git.example.org:8443']);
   for (const u of ['ssh://git@ssh.github.com:443/me/app.git', 'https://www.github.com/me/app']) assert.deepEqual(at(u), ['github', 'github.com', 'https://api.github.com', 'me/app'], u);
 });
+
+test('a shared chat, the crash log and the support bundle show no key, whoever it is from', async () => {
+  const { sanitizeText } = await import('../../lib/sanitize.js'); const { redactKeys } = await import('../../lib/crashlog.js'); const key = 'Q7x9Z2m4K8p1R5t3W6y0B8n2'; // (made up)
+  for (const t of [`Authorization: Bearer ${key}`, `"authorization":"Basic ${key}="`, `x-api-key: ${key}`, `gsk_${key}${key}`, `glpat-${key}`, `xai-${key}`, `nvapi-${key}`, `hf_${key}`, `pplx-${key}`, `tvly-dev-${key}`, `password=${key}`, `--password ${key}`, `https://me:${key}@host/x`, `apiKey: '${key}'`, `sk_live_${key}`, `123456789:${key}${key.slice(0, 11)}`, `-----BEGIN RSA PRIVATE KEY-----\n${key}\n-----END RSA PRIVATE KEY-----`, `{"token":"${key}"}`]) { assert.ok(!sanitizeText(t).includes(key), `shared: ${t.slice(0, 24)}`); assert.ok(!redactKeys(t).includes(key), `log: ${t.slice(0, 24)}`); }
+  for (const t of ['a normal sentence about tokens and passwords', 'the sha is 3b18e512dba79e4c8300dd08aeb37f8e728b8dad', 'max tokens: 4096', 'see https://a.test:8080/x@y', 'password: ask Sam', 'import hf_transfer']) assert.equal(sanitizeText(t), t);
+});
