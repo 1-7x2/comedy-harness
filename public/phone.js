@@ -20,6 +20,10 @@ export const phoneSkills = (list) => (onPhone() ? list.filter((k) => k.source !=
 // (Word, Excel and PowerPoint files, sounds and pictures it makes itself: lib/media/renderphone.js.)
 const NEEDS_PC = new Set(['web_interact', 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'read_tasks',
   'create_video', 'create_3d', 'read_image_text']);
+// What makes files: told to the AI in full only for a message that asks for one, or once it calls one by name. The five are 16,000
+// characters, more than all its other tools there, and on a phone most people pay a provider for each of them, with every message.
+export const PHONE_LATER = new Set(['create_presentation', 'create_document', 'create_spreadsheet', 'create_image', 'create_sound']);
+export const phoneLater = (s, names) => (onPhone() ? names.filter((n) => PHONE_LATER.has(n) && !(s.activeTools || []).includes(n)) : []);
 export const phoneTools = (names) => (onPhone() ? names.filter((n) => !NEEDS_PC.has(n)) : names);
 
 // A chat on a phone is always in Chat Mode, also one that comes from a PC (Import All): it has no folder there.
@@ -29,7 +33,7 @@ export function chatOnPhone(s) {
 }
 
 // What the AI is told about where it is. (On a PC: envLine and abilityNote.)
-export const PHONE_NOTE = 'You are in Comedy Chat, the Android app of Comedy Harness, on the user\'s phone. You talk, look things up on the web, remember, and make files when asked: Word, Excel and PowerPoint files, pictures (svg, or html with css only) and sounds. A file you make gets a card in the chat with Open, Save As and Share: say that it is there, and never name its folder. You can\'t open or change other files on the phone or on a PC, run commands or use other apps, and videos and 3D need Comedy Harness on a PC. Keep answers easy to read on a small screen: short paragraphs, and tables with few columns.';
+export const PHONE_NOTE = 'You are in Comedy Chat, the Android app of Comedy Harness, on the user\'s phone. You talk, look things up on the web, remember, and make files when asked, by calling create_document (Word), create_spreadsheet (Excel), create_presentation (PowerPoint), create_image (svg, or html with css only) or create_sound: call it by name, and it loads. Never say that a file was made unless a tool result says so. A file you make gets a card in the chat with Open, Save As and Share: say that it is there, and never name its folder. You can\'t open or change other files on the phone or on a PC, run commands or use other apps, and videos and 3D need Comedy Harness on a PC. Keep answers easy to read on a small screen: short paragraphs, and tables with few columns.';
 // (On a PC: "Web & Interactive Browser".)
 export const PHONE_WEB = 'Web: you can search with web_search and read pages and links with web_fetch. There is no browser to click in. When you need to SEE something (what a thing looks like, a style, a reference picture), search pictures with web_search type images: you get a picture of the results when you can see. Cite sources as Markdown links.';
 // The app's rules for a model, without what a phone doesn't have, and with the app's name here. p: the pieces so far, all of them the app's.
@@ -142,7 +146,7 @@ export const phoneWord = (en) => PHONE_WORDS.get(en) ?? (KEYS.test(en) ? en.repl
 export const appName = () => (onPhone() ? 'Comedy Chat' : 'Comedy Harness');
 const MEANS_PC = /\bPC\b|^The code is wrong or has run out|pair it again in Comedy Harness|code shown in Comedy Harness/;
 export const phoneName = (en, said) => (MEANS_PC.test(en) || typeof said !== 'string' ? said : said.replace(/Comedy([ -])Harness/g, 'Comedy$1Chat'));
-if (onPhone()) useWords({ get: phoneWord, name: phoneName }); // (before the loading screen says its first word: boot.js)
+if (onPhone()) useWords({ get: phoneWord, name: phoneName }); // (before the loading screen says its first word: android/files.mjs starts with this file)
 
 const $ = (q) => document.querySelector(q);
 // An address for the browser: Android hands a link that leaves the app over to it (MainActivity.java).

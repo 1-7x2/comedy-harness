@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '../../android/dev.mjs';
+import { sourcesOf } from '../../android/files.mjs';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { findBrowser } from '../../lib/shot.js';
 import { phoneName, phoneWord } from '../../public/phone.js';
@@ -70,15 +71,17 @@ test('every window: no “Comedy Harness”, nothing off the screen, and the loa
   for (const [name, code] of [['Recent Messages', `${SET} $('#s-notices').click(); await until(() => /Recent Messages/.test($('#modal').innerText));`], ['no crash so far', `${SET} $$('#s-body button').find((x) => /Crash Log/.test(x.innerText)).click(); await until(() => /crash/.test($('#toasts').innerText));`], ['Import', "await back(); $('#open-transfer').click(); await pause(200); $$('#modal .tabs button, #modal .seg button').at(-1).click(); await pause(200);"], ['Personalization', "await back(); $('#open-personalization').click(); await until(() => $('.pz'));"],
     ['Check Providers', `${SET} $('[data-tab=models]').click(); await until(() => $$('#s-body button').some((x) => /Check Providers/.test(x.innerText))); $$('#s-body button').find((x) => /Check Providers/.test(x.innerText)).click(); await until(() => $('.pc-model'));`], ['several chats', "await back(); $$('.session-item')[1].querySelector('.s-more').click(); await until(() => $('#pop')); $$('#pop .m-item').find((x) => /Several/.test(x.innerText)).click(); await until(() => $('#cp-filter'));"],
     ['Find in This Chat', "await back(); $$('.session-item')[1].click(); await until(() => $$('.msg').length === 2); $('#chat-title').click(); await until(() => $('#pop')); $$('#pop .m-item').find((x) => /Find in/.test(x.innerText)).click(); await until(() => $('#find-bar'));"], ['an answer of its own', "await back(); await back(); type('/cost'); await pause(100); $('#send-btn').click(); await until(() => $$('.msg').length === 3); type('/joke'); await pause(100); $('#send-btn').click(); await until(() => $$('.msg').length >= 4); await pause(300);"]]) assert.equal(await p.js(`${code} await pause(150); ${look}`), '', name);
-  // The loading screen is drawn before the app has read its settings. Its words are the phone's from the start (boot.js), and so is the count of the PC's models
-  assert.match(read('public/boot.js').split('\n').find((l) => l.startsWith('import ')), /import '\/phone\.js';/); assert.match(read('public/phone.js'), /\nif \(onPhone\(\)\) useWords\(\{ get: phoneWord, name: phoneName \}\);/); assert.equal(phoneWord('Saved on this PC'), 'Saved on this phone'); assert.equal(phoneWord('{0} on this PC'), '{0} on your PC');
+  // The loading screen is drawn before the app has read its settings. Its words are the phone's from the start (android/files.mjs), and so is the count of the PC's models
+  assert.equal(sourcesOf('page').starts[0], '/phone.js'); assert.match(read('public/phone.js'), /\nif \(onPhone\(\)\) useWords\(\{ get: phoneWord, name: phoneName \}\);/); assert.equal(phoneWord('Saved on this PC'), 'Saved on this phone'); assert.equal(phoneWord('{0} on this PC'), '{0} on your PC');
 });
 
 test('the AI on a phone hears only of tools it has there, and of no place on a PC', { timeout: 90000 }, async (t) => {
   if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   const p = await phone('told', { settings: { instructions: 'I wrote Comedy Harness myself.' } }); sent.length = 0; await p.js("await fresh(); await say('What can I cook today with rice and eggs?'); return 1;"); const { messages, tools } = sent.at(-1); const [{ content }] = messages; const own = content.replace(/You are in Comedy Chat[^\n]*/, '');
   for (const gone of ['web_interact', 'read_image_text', 'MCP', 'rea_', 'REA', 'Customizations', 'You are Comedy Harness', 'run_command']) assert.ok(!own.includes(gone), gone); assert.match(content, /You are Comedy Chat, a sharp/); assert.match(content, /I wrote Comedy Harness myself\./, 'what the user wrote stays as it is');
-  const names = tools.map((x) => x.function.name); for (const n of own.matchAll(/\b((?:web|find|roll|flip|search|read|create|detect|start)_[a-z_]+)\b/g)) assert.ok(names.includes(n[1]) || ['read_chat', 'read_chat_notes'].includes(n[1]), `it is told about ${n[1]}, which it doesn’t have`);
+  // The tools that make files come along when they are asked for, or once one is called by its name: they are the longest of all
+  const names = tools.map((x) => x.function.name); assert.deepEqual(names.filter((n) => n.startsWith('create_')), []); const asks = async (q) => { sent.length = 0; await p.js(`await fresh(); await say(${JSON.stringify(q)}); return 1;`); return sent.at(-1).tools.map((x) => x.function.name).filter((n) => n.startsWith('create_')).join(); };
+  assert.equal(await asks('Make a Word document about rice'), 'create_document'); assert.equal(await asks('Draw a red balloon'), 'create_image'); assert.equal(await asks('Buatkan presentasi PowerPoint tentang nasi'), 'create_presentation'); assert.equal(await asks('CALL create_sound {"preset":"coin"} END'), 'create_sound', 'called by its name'); for (const n of own.matchAll(/\b((?:web|find|roll|flip|search|read|create|detect|start)_[a-z_]+)\b/g)) assert.ok(names.includes(n[1]) || ['read_chat', 'read_chat_notes'].includes(n[1]), `it is told about ${n[1]}, which it doesn’t have`);
 });
 
 test('files the AI makes: a card to open, save and share, none with a folder; pictures and sounds without another program', { timeout: 150000 }, async (t) => {

@@ -85,6 +85,9 @@ artifact. Those IDs are for files, keys and commands. Where a person reads it �
 show the real name (`providerDisplayName` in `public/providers.js` does this for providers, `mcpLabel` in `server.js` for
 MCP servers, and `Tl(…)` for lowercase states and types).
 
+**In Comedy Chat, the Android app, the app’s own name changes by itself.** A text that says Comedy Harness says Comedy Chat there, in every
+language (`phoneName` in `public/phone.js`). One that means the program on the PC says “PC”, too: `Comedy Harness on your PC`.
+
 **What has to be typed stays as it is typed**: `codegraph index`, `/note`, `gh`, `npm`, `winget`, `.mcp.json`, `models.dev`,
 `ntfy`, `ctx`, `@comedy-agent`. With a capital it wouldn't work.
 

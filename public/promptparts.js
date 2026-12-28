@@ -7,6 +7,9 @@ import { colorPickIntent } from '/plugins/colorpick.js';
 import { intentText } from '/plugins/intents.js';
 import { REACT_MORE } from '/react.js';
 import { DOWNLOAD_FOLDER_RULE } from '/safety.js';
+import { onPhone, PHONE_LATER } from '/phone.js';
+import { officeIntent } from '/studio.js';
+import { OFFICE_TOOL } from '/studioflow.js';
 
 export function createPromptParts({
   api, appendMessageEl, buildRequest, chatHasImages, customMode, effectivePerm, hasCap, isNoProject, mcpServersOf,
@@ -62,7 +65,11 @@ export function createPromptParts({
   }
   // Tools the user's words clearly call for (TOOL_TRIGGERS in toolrepair.js) are loaded before the model starts.
   function triggeredTools(s, model, asked, run) {
-    if (!asked || asked.length > 4000 || s.mode === 'chat') return [];
+    if (!asked || asked.length > 4000 || (s.mode === 'chat' && !onPhone())) return [];
+    if (s.mode === 'chat') { // Comedy Chat: only what makes files is kept back there (phone.js PHONE_LATER)
+      const en = intentText(asked); const kind = officeIntent(asked) || officeIntent(en); const all = toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn);
+      return [...new Set([...TOOL_TRIGGERS.filter(([n, re]) => PHONE_LATER.has(n) && (re.test(asked) || re.test(en))).map(([n]) => n), ...(kind ? [OFFICE_TOOL[kind][0]] : [])])].filter((n) => all.includes(n));
+    }
     const all = [...toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn), ...(hasCap(model, 'tools') ? [] : REACT_MORE)];
     const said = intentText(asked); // the same words in English, for a message in another language
     const want = TOOL_TRIGGERS.filter(([, re]) => re.test(asked) || re.test(said)).map(([n]) => n);
