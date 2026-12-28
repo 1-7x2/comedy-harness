@@ -46,5 +46,5 @@ test('the terminal ends when its input ends, also while a server that never answ
 // An automation, a background agent and the SDK hand their prompt to comedy run. One that began like a list was taken for an option.
 test('a prompt that begins with a dash is a prompt', { timeout: 60000 }, async () => {
   const [list, after2, wrong] = await Promise.all([terminal('dash', ['run', '- number five\n- tidy up'], ''), terminal('dashes', ['run', '--perm', 'reads', '--', '--number six'], ''), terminal('option', ['run', '--nosuch'], '')]);
-  assert.match(list.out, /reply to five/); assert.match(after2.out, /reply to|six/); assert.deepEqual([list.code, after2.code], [0, 0], `${list.out}\n${after2.out}`); assert.equal(wrong.code, 1); assert.match(wrong.out, /Unknown option: --nosuch/);
+  assert.match(list.out, /reply to five/); assert.match(after2.out, /reply to|six/); assert.deepEqual([list.code, after2.code], [0, 0], `${list.out}\n${after2.out}`); assert.equal(wrong.code, 2); assert.match(wrong.out, /Unknown option: --nosuch/);
 });
