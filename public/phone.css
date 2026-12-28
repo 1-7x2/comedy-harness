@@ -104,7 +104,7 @@ html.phone .tr-head { flex-wrap: wrap; } html.phone .tr-facts { flex: 1 1 auto; 
 
 /* ---- the picture viewer and its mark-up bar: what a thumb taps. (Eight tools side by side need 336px; where there is less they stay
    as small as on a PC. The bar's two rows: style.css, "A narrow screen".) */
-@media (min-width: 352px) { html.phone #img-viewer .iv-btn { width: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); } }
+@media (min-width: 352px) { html.phone #img-viewer .iv-bar { --w: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); } html.phone #img-viewer .iv-btn { width: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); } }
 html.phone #img-viewer :is(.iv-save, .iv-plain) { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); font-size: 15px; }
 html.phone #img-viewer .iv-mi { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); font-size: 15px; }
 

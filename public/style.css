@@ -650,10 +650,14 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 /* A narrow screen (a phone, or a narrow window): the bar is as wide as the screen, with the tools in the first row and Save in
    the second. In one row it needs 444px, so the pen and the × were beyond the edges. */
 @media (max-width: 560px) {
-  #img-viewer .iv-bar { left: 8px; right: 8px; transform: none; flex-wrap: wrap; justify-content: space-between; gap: 8px 0; height: auto; padding: 8px; }
+  /* (on whole screen pixels, or the icons aren't in the middle: the space between two tools is rounded down, and what is left over
+     goes to both ends) */
+  #img-viewer .iv-bar { --w: calc(round(32.8px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); --p: round(8px, var(--dp, 1px)); --all: round(down, calc(100vw - 2 * var(--p)), var(--dp, 1px)); --free: calc(var(--all) - 2 * var(--p) - 2 * var(--dp, 1px) - 8 * var(--w)); --gap: max(0px, round(down, calc(var(--free) / 7), var(--dp, 1px)));
+    left: var(--p); width: var(--all); box-sizing: border-box; transform: none; flex-wrap: wrap; justify-content: flex-start; gap: var(--p) var(--gap); height: auto; padding: var(--p); bottom: round(16px, var(--dp, 1px)); }
+  #img-viewer .iv-bar [data-tool=pen] { margin-left: round(down, calc((var(--free) - 7 * var(--gap)) / 2), var(--dp, 1px)); }
   #img-viewer .iv-bar .iv-sep { display: none; }
   #img-viewer .iv-bar .iv-sep:nth-last-child(3) { display: block; flex: 1 0 100%; height: var(--dp, 1px); margin: 0; } /* the line between the rows */
-  #img-viewer .iv-bar .iv-save { flex: 1; margin: 0 8px 0 0; }
+  #img-viewer .iv-bar .iv-save { flex: 1; margin: 0; }
   #img-viewer .iv-stage { max-width: calc(100vw - 16px); }
   #img-viewer .iv-stage.full { max-width: calc(100vw - 16px); }
   #img-viewer .iv-ask { left: 8px; right: 8px; transform: none; flex-wrap: wrap; justify-content: flex-end; white-space: normal; }
