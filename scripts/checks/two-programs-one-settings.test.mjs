@@ -49,3 +49,15 @@ test('a sealed key that can’t be opened at the moment is the one there was, no
   assert.deepEqual(settings, { apiKeys: { openai: 'sk-mine' }, theme: 'light' }); assert.deepEqual([...unreadable], [['apiKeys/groq', 'dpapi:BBBB']], 'a new one stays sealed until it can be opened'); assert.equal(await k.take(), 'same');
   fs.writeFileSync(file, '{ "theme": "li'); assert.equal(await k.take(), 'damaged'); assert.equal(settings.theme, 'light');
 });
+
+test('a folder restricted in the terminal stays restricted when the app trusts another one', async () => {
+  const { createTrustStore } = await import('../../lib/trust.js'); const dataDir = path.join(tmp, 'trust'); fs.mkdirSync(dataDir, { recursive: true }); const [a, b] = ['one', 'two'].map((n) => { const d = path.join(tmp, n); fs.mkdirSync(d, { recursive: true }); return d; });
+  const app = createTrustStore({ dataDir }); const terminal = createTrustStore({ dataDir }); app.setTrust(a, 'trusted'); assert.equal(terminal.isTrusted(a), true); terminal.setTrust(a, 'restricted'); assert.equal(app.isTrusted(a), false, 'the app knows it at once'); app.setTrust(b, 'trusted'); assert.deepEqual([createTrustStore({ dataDir }).isRestricted(a), terminal.isTrusted(b)], [true, true]);
+});
+
+test('a plugin whose new version can’t be copied keeps the one that is there', async () => {
+  const { createPlugins } = await import('../../lib/plugins.js'); const src = path.join(tmp, 'plugin'); const put = (v) => { fs.mkdirSync(src, { recursive: true }); fs.writeFileSync(path.join(src, 'plugin.json'), JSON.stringify({ name: 'hat', version: v })); }; put('1.0.0');
+  const reg = createPlugins(path.join(tmp, 'plugdata')); const { dir } = await reg.install(src); put('2.0.0'); const cp = fs.promises.cp; fs.promises.cp = async (from, to, o) => { await cp(from, to, o); throw Object.assign(new Error('no space left'), { code: 'ENOSPC' }); };
+  try { await assert.rejects(reg.install(src), /no space/); } finally { fs.promises.cp = cp; } assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'plugin.json'), 'utf8')).version, '1.0.0'); assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['hat']);
+  await reg.install(src); assert.equal(reg.list()[0].version, '2.0.0'); assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['hat']);
+});
