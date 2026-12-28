@@ -430,6 +430,7 @@ let nowOpen; const opened = new Promise((r) => { nowOpen = r; }); // the chats a
 let sleepBar = { label: () => '', checks: () => '', draw() {} }; // the timer row (public/sleepbar.js)
 const isAsleep = (id) => { const tc = state.running.get(id)?.tool; return tc?.name === 'sleep_timer' || isCiWait(tc); }; // (waiting for CI: public/ciresult.js)
 async function init() {
+  $('#input').value = ''; // (a browser puts back what was in it before a reload; that is the drafts' job)
   [state.info, state.settings] = await Promise.all([api('/api/info?pc=0'), api('/api/settings')]);
   if (!state.info.pc) pcKnown = bootGone.then(() => api('/api/info')).then((r) => { state.info.pc = r.pc; }, () => {});
   state.projects = state.settings.projects || [];
@@ -512,10 +513,16 @@ async function init() {
   bootPart('tools');
   loadPrWatches(); // PRs this app is watching (GitHub checks, reviews, merges): polled while any is active
   await loadDrafts();
-  newChat({ anyDraft: true }); // the app opens on the home page (with what you were typing there); earlier chats are in the sidebar
+  // The buttons work while the rest still loads (Skip on the loading screen, a slow PC). A chat begun or opened meanwhile stays, and so
+  // does what was typed before there was one. Until 2026-12-28 the home page came over it, and a message just sent seemed to be gone.
+  const quicker = !!state.current; const typed = { text: $('#input').value, attachments: state.attachments, quotes: state.quotes };
+  if (quicker) { if (!state.current.messages.length) state.current.model ||= newChatModel(); renderAll(); }
+  else if (typed.text.trim() || typed.attachments?.length) { newChat({ id: uid() }); putDraftOf(state.current, typed); restoreDraft(state.current); updateComposer(); autosize(); }
+  else newChat({ anyDraft: true }); // the app opens on the home page (with what you were typing there); earlier chats are in the sidebar
   // A window opened for one chat (desktop: Open in New Window) shows that chat.
   const startChat = new URLSearchParams(location.search).get('chat');
-  if (startChat && /^[\w-]{1,80}$/.test(startChat)) openSession(startChat).catch(() => {});
+  if (quicker) { /* they are somewhere already */ }
+  else if (startChat && /^[\w-]{1,80}$/.test(startChat)) openSession(startChat).catch(() => {});
   else { const back = reloadedChat(); if (back && state.sessions.some((x) => x.id === back)) openSession(back).catch(() => {}); } // reloaded: the chat it was on
   // Turns another window left running on the server (or this one, before a reload): picked up and driven from here.
   adoptTurns(); setInterval(adoptTurns, 8000);
