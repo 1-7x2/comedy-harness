@@ -11,7 +11,7 @@
 import { detectLang, isStopword } from './plugins/lang.js';
 import { pathTo } from './sessiontree.js';
 
-const plain = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '');
+const plain = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC'); // (NFC again: 한 and ガ would stay in pieces)
 const STOP = new Set(('the a an and or but of to in on at for with from by as is are was were be been being am i im me my mine we our us you your '
   + 'it its this that these those they them their he she his her so just also please now then very really there here what whats which who whom '
   + 'whose when where why how will would can could should do does did not no yes if than then like such some any about into over more most much '
@@ -35,12 +35,19 @@ export function keyTerms(text, extraStop) {
   }
   return out;
 }
+// Chinese, Japanese and Thai have no spaces between the words, and Korean and Russian change a word's ending: a word is looked for
+// inside the text there, and a whole sentence as its pairs of letters ("先週の会議" → 先週, 週の, の会, 会議).
+const JOINED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const RUN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]{4,}$/u;
+const inPairs = (terms) => new Set([...terms].flatMap((t) => { const c = RUN.test(t) ? [...t] : []; const pairs = c.slice(1).map((x, i) => c[i] + x).filter((p) => !/^\p{Script=Hiragana}{2}$/u.test(p)); return pairs.length ? pairs : [t]; }));
+// (the index of the chats knows whole words of Latin letters: any other word is looked for in the chats themselves)
+export const inIndex = (terms) => ![...terms].some((t) => /[^\u0000-\u024f]/.test(t));
 const needed = (n) => Math.min(3, Math.max(1, Math.ceil(n * 0.4)));
 function hits(terms, text) {
   const raw = plain(String(text).toLowerCase().replace(/[’']/g, ''));
   const have = keyTerms(raw);
   let n = 0;
-  for (const t of terms) if (have.has(t) || (t.length >= 5 && raw.includes(t))) n++;
+  for (const t of terms) if (have.has(t) || (t.length >= (JOINED.test(t) ? 2 : 5) && raw.includes(t))) n++;
   return n;
 }
 
@@ -136,7 +143,7 @@ const readable = (m) => !!m.content && (m.role === 'user' || m.role === 'assista
 const chatReadable = (m) => !!m && (m.role === 'user' || m.role === 'assistant') && (!!m.content || (m.role === 'assistant' && !!(m.toolCalls || []).length)) && (!m.hidden || !!m.compacted);
 export function chatReadList(s) { return pathTo(s).filter(chatReadable); }
 export function recallChats(sessions, query, { exclude, max = 5, workspace, from, to, project, tag, archived, withScore } = {}) {
-  const terms = keyTerms(query, RECALL_FILLER);
+  const terms = inPairs(keyTerms(query, RECALL_FILLER));
   // A period (public/recalldates.js, or from/to given): the chat's own time or one of its messages' times is in it.
   const inRange = (s) => {
     if (from == null && to == null) return true;
@@ -177,7 +184,7 @@ export function recallChats(sessions, query, { exclude, max = 5, workspace, from
     }
     if (!best) continue;
     const text = clean(best.m.content);
-    const lower = text.toLowerCase();
+    const lower = text.normalize('NFC').toLowerCase();
     let pos = -1;
     for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (pos < 0 || i < pos)) pos = i; }
     const start = Math.max(0, pos - 160);
