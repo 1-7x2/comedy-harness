@@ -145,7 +145,7 @@ import { createObsRoutes } from './lib/obsroutes.js';
 import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, useReaPath } from './lib/codetools.js';
 import { offerOwnNode } from './lib/toolhome.js';
 import { createSetup, readRecord as setupRecord } from './lib/setup/index.js';
-import { ensurePlainCopy, writeCommands } from './lib/setup/commands.js';
+import { ensurePlainCopy, plainCli, writeCommands } from './lib/setup/commands.js';
 import { mcpUpdateKind, downloadsToUpdate, globalPackageOf } from './lib/mcpupdate.js';
 import { initDownloads, watchStalls, withDownload, watchOllamaPull } from './lib/downloads.js';
 import { createSelfUpdates } from './lib/selfupdates.js';
@@ -799,9 +799,16 @@ const prWatcher = createPrWatcher(github, {
     }
   },
 });
-const previewMgr = createPreviewManager({ isWorkspaceTrusted: (ws) => workspaceTrusted(ws) });
+const previewMgr = createPreviewManager({ isWorkspaceTrusted: (ws) => workspaceTrusted(ws), nodeBin: () => systemNode() });
+// What runs one of Comedy Harness's own files (cli.js, lib/ptyhost.mjs) as a program of its own: under plain Node this one;
+// for the desktop app, whose exe can't be a Node (scripts/fuses.mjs), this PC's Node.js and the plain copy of the code.
+function ownProgram(file) {
+  if (!process.versions.electron) return { nodePath: process.execPath, script: path.join(ROOT, file) };
+  const cli = /\.asar([\\/]|$)/i.test(ROOT) ? plainCli(DATA) : path.join(ROOT, 'cli.js');
+  return { nodePath: systemNode(), script: cli ? path.join(path.dirname(cli), file) : '' };
+}
 // ---- terminals for the Terms pane (lib/terms.js): only the user types in them; the AI reads recent output.
-const terminals = createTerms(DATA, { persistentHost: settings.persistentTerminals === true });
+const terminals = createTerms(DATA, { persistentHost: settings.persistentTerminals === true, host: () => ownProgram('lib/ptyhost.mjs') });
 // ---- code mode (lib/coderun.js): one locked-down Node per chat, and the tools its code may call.
 const codeRunner = createCodeRunner({ nodeBin: () => systemNode(), hostDir: path.join(DATA, 'coderun') });
 const userBrowser = createUserBrowser();
@@ -1006,7 +1013,7 @@ async function wslShell(command, cwd) {
   return startedDirectly({ cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' });
 }
 function shellFor(sh, command, cwd) {
-  if (sh === 'cmd') { if (process.platform !== 'win32') throw new Error('cmd is only on Windows.'); return { cmd: 'cmd.exe', args: ['/d', '/s', '/c', command], label: 'cmd' }; }
+  if (sh === 'cmd') { if (process.platform !== 'win32') throw new Error('cmd is only on Windows.'); return { cmd: 'cmd.exe', args: ['/d', '/s', '/c', command], line: '/d /v:on /s /c "chcp 65001>nul & cmd.exe /d /s /c "!COMEDY_LINE!""', env: { COMEDY_LINE: command }, label: 'cmd' }; } // (line: a second cmd, started in UTF-8, gets the command as it is. Node writes a " as \", which cmd doesn't know, and every ü came out wrong)
   if (sh === 'bash') { const b = gitBash(); if (!b) throw new Error('Git Bash is not installed on this computer (it comes with Git for Windows). Use the default shell (PowerShell).'); return { cmd: b, args: ['-lc', command], label: 'Git Bash' }; }
   if (sh === 'wsl') { if (process.platform !== 'win32') throw new Error('WSL is only on Windows. The shell here is one of Linux or macOS already: leave shell out.'); return wslShell(command, cwd); }
   if (sh === 'powershell') return { cmd: 'pwsh', args: ['-NoProfile', '-Command', command], label: 'PowerShell' };
@@ -1591,7 +1598,7 @@ const webhooks = createWebhookServer({
 });
 const sdkApi = createSdkApi({
   dataDir: DATA,
-  cliPath: path.join(ROOT, 'cli.js'),
+  launch: () => ownProgram('cli.js'),
   appVersion: APP_VERSION,
   exportFormat: EXPORT_FORMAT,
   getSettings: () => settings,
@@ -2000,7 +2007,8 @@ const tools = {
     }
     procEnv = { ...procEnv, ...(sh === 'wsl' ? secretEnvWsl(chatOf(ctx), procEnv) : secretEnv(chatOf(ctx))) }; // (what the user typed for ask_secret)
     return new Promise((resolve) => {
-      const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
+      const asIs = other?.line && wrapped.cmd === other.cmd;
+      const child = startSandboxed(spawn(wrapped.cmd, asIs ? [other.line] : wrapped.args, { cwd, windowsHide: true, windowsVerbatimArguments: !!asIs, env: asIs ? { ...procEnv, ...other.env } : procEnv, detached: !isWin }), wrapped);
       ctx?.task?.begin({ cwd, child });
       // Everything it prints is kept (lib/cmdoutput.js): the end, with the errors, is what the answer is about.
       const out = createOutput(); const errOut = createOutput(); let settled = false; let killedByTimeout = false; let upSoon = false;
