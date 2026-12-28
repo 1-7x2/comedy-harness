@@ -62,3 +62,10 @@ test('WSL that only Docker Desktop uses is there, and it is said what is missing
   assert.deepEqual([(await row(both)).status, (await row(both)).detail], ['ok', '1 distribution: Ubuntu']);
   assert.deepEqual([(await row(off)).status, (await row(off)).detail], ['info', 'WSL isn’t installed on this PC.']);
 });
+
+// The list of WSL systems never showed in the Environments window: a helper in there had the name of the question "is this
+// Windows?" (hasWsl), hid it, and broke the window once a WSL environment was saved.
+test('a name of another file is not taken by something else in the function that uses both', () => {
+  const env = read('public/envpane.js'); assert.match(env, /import \{[^}]*\bhasWsl\b[^}]*\} from '\.\/os\.js'/); assert.doesNotMatch(env, /\b(?:const|let|function)\s+hasWsl\b/);
+  for (const call of env.matchAll(/\bhasWsl\(([^)]*)\)/g)) assert.equal(call[1], 'ctx.platform', call[0]);
+});
