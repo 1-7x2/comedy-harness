@@ -2137,7 +2137,7 @@ const rewindWorld = createRewindWorld({
 let everythingP = null;
 const everythingUse = () => (everythingP ||= loadRoutes().then(({ createEverything }) => createEverything({
   dataDir: DATA, version: APP_VERSION, filesRoot: outputRoot, shared: sharedFoldersMine, getSettings: () => settings, defaults: DEFAULT_SETTINGS, replaceSettings, saveSettings,
-  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, registerMedia, mediaKnown,
+  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, registerMedia, mediaKnown, foldersReady: setUpWorkFolders,
 })));
 // the saved screenshots: lib/shotstore.js
 const { dropShots, saveShot, withShotKept } = createShotStore({ dataDir: DATA, logLine, registerMedia, sharedFoldersMine });

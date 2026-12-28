@@ -29,7 +29,7 @@ html.phone #chat-title.has-menu::after { content: ""; position: absolute; right:
 html.phone #composer-wrap { padding: 4px 8px 8px; }
 html.phone #input, html.phone #input-mirror { font-size: 16px; }
 html.phone .round-btn, html.phone .send-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
-html.phone #model-btn { min-width: 0; }
+html.phone #model-btn { min-width: 0; } html.phone .model-picker { display: flex; } /* (in a line of text it hung by its first line: with three, it sat lower than the camera) */
 /* an attached file: a long name gets shorter, and its × stays beside it */
 html.phone .attach-chip { max-width: 100%; } html.phone .attach-chip .attach-row { flex-wrap: nowrap; } html.phone .attach-chip .attach-row > span { flex: 0 1 auto; min-width: 0; } html.phone .attach-chip .attach-row > :is(.icon-btn, img, svg, .img-no) { flex: none; }
 html.phone .round-btn:hover:not(:active, .on) { background: none; color: var(--muted); } /* (a finger that is gone still counts as "over" it) */

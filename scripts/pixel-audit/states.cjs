@@ -67,7 +67,9 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
       return [S('export-all', open, '#modal'), S('export-all-vault', [...open, click('[data-part=vault]', 100), until('.ev-tree .cp-row'), click('[data-open]', 500), end], '#modal'), S('export-all-keys', [...open, click('[data-part=keys]', 400), end], '#modal'),
         S('import-all', [click('#import-all', 500)], '#modal'), S('import-all-pick', [click('#import-all', 500), bring, until('.ev-part', 20000), [`document.querySelector('.ev-warn').dataset.auBox = ''`, 100]], '#modal'),
         // the question before a toggle and a checkbox (public/suretoggle.js; a script's own click isn't asked about)
-        ...['toggle', 'checkbox'].map((k) => S(`sure-${k}`, [click('#open-settings', 700), [`import('/suretoggle.js').then((m) => { m.ask(m.questionFor(${k === 'toggle'}, false)); })`, 500]], 'dialog.sure'))];
+        ...['toggle', 'checkbox'].map((k) => S(`sure-${k}`, [click('#open-settings', 700), [`import('/suretoggle.js').then((m) => { m.ask(m.questionFor(${k === 'toggle'}, false)); })`, 500]], 'dialog.sure')),
+        // The question before Rewind, with everything that can be in it (public/rewindall.js)
+        S('sure-rewind', [[`Promise.all([import('/suretoggle.js'), import('/i18n.js')]).then(([{ ask }, { t }]) => ask(t('Are you sure you want to rewind to this message?'), [[t('Chat'), t('This message and everything after it leave the chat. The message goes back into the message box, and the rest is kept as a version you can switch back to.')], ['AI', t('Stops working')], [t('Files'), t('Deleted: {0}', 'server.js')], [t('Background Tasks'), t('Stopped: {0}', 'The little server')], [t('Memory'), t('Back as it was before: {0}', 'Likes rice')]]))`, 500]], 'dialog.sure')];
     })(),
     S('memory', [click('#open-memory', 700)], '#modal'),
     S('memory-how', [click('#open-memory', 700), click('.mw-foot [data-do="options"]', 500)], '#modal'),
