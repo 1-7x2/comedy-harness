@@ -6284,3 +6284,4 @@
 6414	Deine Präsentation **{0}** ist fertig ({1}). Du kannst sie oben öffnen, speichern oder teilen. Sag mir, was ich ändern soll, dann baue ich sie neu.
 6415	Dein Dokument **{0}** ist fertig ({1}). Du kannst es oben öffnen, speichern oder teilen. Sag mir, was ich ändern soll, dann baue ich es neu.
 6416	Deine Tabelle **{0}** ist fertig ({1}). Du kannst sie oben öffnen, speichern oder teilen. Sag mir, was ich ändern soll, dann baue ich sie neu.
+6417	Was die KI für dich gemacht hat

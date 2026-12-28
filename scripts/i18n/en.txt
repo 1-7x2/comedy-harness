@@ -6298,3 +6298,4 @@
 6414	Your presentation **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
 6415	Your document **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
 6416	Your spreadsheet **{0}** is ready ({1:t}). Open, save or share it above. Tell me what to change and I will rebuild it.
+6417	What the AI made for you

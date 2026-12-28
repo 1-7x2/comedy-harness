@@ -16,7 +16,12 @@ An Android app may show a web page, and that is what this one does. A PC runs `s
 | `java/…/Knock.java` | who opens at a list of addresses, all tried at once: how the app finds the PC |
 | `java/…/Lock.java` | locks API keys with a key that Android keeps and never hands out |
 | `java/…/Saves.java` | "Save as" for Export All and other files |
+| `java/…/Files.java` | hands a file over to another app (Open, Share), and takes the camera's photo. Only two folders of the app, and only for an app that was given the address |
+| `java/…/Work.java` | keeps an answer going while you are in another app, and says in a notification when it is done |
+| `java/…/Speaker.java` | the phone's own voices, for a spoken line in a sound (`lib/media/sound/speech.js`) |
 | `public/phone.js`, `public/phone.css` | what differs on a phone: which commands, tools and settings there are, and what a text says instead of "this PC" |
+| `public/phoneways.js` | what a PC does with keys, a mouse and folders, the way a phone does it: the menu of a chat's name, ⋮, the camera, a swipe, Share in both directions, a line above the box while you edit a message |
+| `lib/media/renderphone.js` | draws the pictures the AI makes (`create_image`), in the server's own frame. A PC has a hidden browser for that (`renderhost.js`). Videos and 3D are left to the PC |
 | `public/pcpane.js`, `lib/pclink.js` | Settings → Your PC: finds the PC on the same Wi-Fi and uses its models |
 | `lib/phoneupdate.js` | is there a newer version? No store tells the app, so it looks at GitHub's newest release when it opens, when you come back to it, and every ten minutes while it is open |
 | `lib/phone.js`, `lib/phonemodels.js` | the PC's side of that. It lets a paired phone talk to the models, and nothing else. |
@@ -60,5 +65,7 @@ node --test scripts/checks/comedy-chat.test.mjs scripts/checks/comedy-chat-parts
 - **No other programs.** `child_process` answers as on a PC where the program isn't there. A feature that needs one is left out in `public/phone.js`.
 - **A new Node function in `server.js` or `lib/`** needs its stand-in here. When one is missing, the check above says so, because the server doesn't start.
 - **A new text that says "this PC"** needs a phone's version in `PHONE_WORDS` (`public/phone.js`), in all ten languages.
-- **Android pauses an app in the background.** An answer that is on its way then can stop.
+- **Android stops an app in the background** after a moment. While an answer is being written, `Work.java` holds it: the page says when one begins and ends (`working` in `web/engine.js`).
+- **Every text that says "Comedy Harness" says "Comedy Chat" here by itself** (`phoneName` in `public/phone.js`), in every language. One that means the program on the PC says "PC".
+- **What the page gets from the server's frame** is made of that frame's classes: `instanceof Blob` is false for its files.
 - **Plain HTTP goes to the own network only** (`pcAddress` in `lib/pclink.js`), and only after somebody said yes to that PC.

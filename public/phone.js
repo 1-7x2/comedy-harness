@@ -34,7 +34,7 @@ export const PHONE_NOTE = 'You are in Comedy Chat, the Android app of Comedy Har
 export const PHONE_WEB = 'Web: you can search with web_search and read pages and links with web_fetch. There is no browser to click in. When you need to SEE something (what a thing looks like, a style, a reference picture), search pictures with web_search type images: you get a picture of the results when you can see. Cite sources as Markdown links.';
 // The app's rules for a model, without what a phone doesn't have, and with the app's name here. p: the pieces so far, all of them the app's.
 export function phonePrompt(p) {
-  for (let i = 0; i < p.length; i++) if (p[i] !== PHONE_NOTE && p[i] !== PHONE_ABILITIES && typeof p[i] === 'string') p[i] = p[i].replaceAll('Comedy Harness', 'Comedy Chat').replace(' read_image_text to read text in an image;', '').replace(', then say where it was saved', ', then say in one line what is in it').replace('shown on a click', 'shown on a tap');
+  for (let i = 0; i < p.length; i++) if (p[i] !== PHONE_NOTE && p[i] !== PHONE_ABILITIES && typeof p[i] === 'string') p[i] = p[i].replaceAll('Comedy Harness', 'Comedy Chat').replace(' read_image_text to read text in an image;', '').replace(', then say where it was saved', ', then say in one line what is in it').replace('(create_image, create_video, create_3d)', '(create_image)').replace('shown on a click', 'shown on a tap').replace('web pages, files, command output, search results, MCP and REA results, issues, pull requests and screenshots', 'web pages, files and search results');
 }
 export const PHONE_ABILITIES = `About yourself (the user is asking what you can do): you are the AI inside Comedy Chat, the Android app of Comedy Harness, on the user's phone. Answer from this list in your own words, briefly. Never say you lack something listed here, and do not claim anything that is not.
 - Earlier chats: you CAN look through the user's earlier chats on this phone (it finds them for you; search_chats).
@@ -68,6 +68,8 @@ export const phoneStarters = () => [['Explain Something', 'Explain this to me in
 
 // The same sentence with the phone in it. Both are texts of the app (scripts/i18n), so both are there in every language.
 export const PHONE_WORDS = new Map([
+  ['What the AI made for you, in {0}', 'What the AI made for you'],
+  ['Into the Comedy Harness folder in Documents', 'What the AI made for you'],
   ['{0} on this PC', '{0} on your PC'],
   ['App and Terminal', 'App'],
   ['Click to copy', 'Tap to copy'],

@@ -6282,3 +6282,4 @@
 6414	Presentasi **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
 6415	Dokumen **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
 6416	Spreadsheet **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+6417	Yang dibuat AI untukmu

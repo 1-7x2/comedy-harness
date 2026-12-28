@@ -6284,3 +6284,4 @@
 6414	Sua apresentação **{0}** está pronta ({1}). Abra, salve ou compartilhe acima. Diga o que mudar e eu refaço.
 6415	Seu documento **{0}** está pronto ({1}). Abra, salve ou compartilhe acima. Diga o que mudar e eu refaço.
 6416	Sua planilha **{0}** está pronta ({1}). Abra, salve ou compartilhe acima. Diga o que mudar e eu refaço.
+6417	O que a IA fez para você

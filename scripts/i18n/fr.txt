@@ -6285,3 +6285,4 @@
 6414	Votre présentation **{0}** est prête ({1}). Ouvrez-la, enregistrez-la ou partagez-la ci-dessus. Dites-moi quoi changer et je la refais.
 6415	Votre document **{0}** est prêt ({1}). Ouvrez-le, enregistrez-le ou partagez-le ci-dessus. Dites-moi quoi changer et je le refais.
 6416	Votre feuille de calcul **{0}** est prête ({1}). Ouvrez-la, enregistrez-la ou partagez-la ci-dessus. Dites-moi quoi changer et je la refais.
+6417	Ce que l’IA a fait pour vous
