@@ -6287,7 +6287,25 @@
 6417	Lo que la IA hizo para ti
 6418	Comedy Chat lo hace por los modelos de tu PC, cuando lo pides
 6419	Rebobinar Hasta Aquí
-6420	Quita del chat este mensaje y todo lo que sigue, y lo devuelve al cuadro de mensaje. Si la IA todavía trabaja, primero se detiene.
+6420	Vuelve a antes de este mensaje: el chat, los archivos y todo lo que la IA inició después. Antes se te pregunta.
 6421	Comedy Chat no se inicia. Volver a iniciarlo suele ayudar, y tus chats están a salvo.
 6422	Iniciar de Nuevo
 6423	Esperar
+6424	¿Seguro que quieres rebobinar hasta este mensaje?
+6425	Este mensaje y todo lo que sigue salen del chat. El mensaje vuelve al cuadro de mensaje, y el resto se guarda como una versión a la que puedes volver.
+6426	Deja de trabajar
+6427	Vuelven a como estaban antes: {0}
+6428	Detenido: {0}
+6429	Chats Que Inició
+6430	Detenidos y movidos a Eliminados Recientemente: {0}
+6431	Eliminado: {0}
+6432	De nuevo como antes: {0}
+6433	De nuevo como antes: {0}
+6434	Cerrado. Lo que se cambió en él queda en la rama {0}.
+6435	Ya no se sigue
+6436	Se Queda
+6437	Lo que está fuera de alcance: los commits de Git y lo que ya salió, como un push, una pull request o un mensaje.
+6438	No se pudo cerrar su worktree de Git. Sigue en {0}.
+6439	Todo vuelve a como estaba antes de este mensaje: el chat, los archivos y lo que la IA inició, programó o recordó. Tu mensaje queda en el cuadro.
+6440	Cambiados después (también se sobrescriben): {0}.
+6441	Vuelve a antes de este mensaje: el chat, los archivos que hizo la IA y lo que recordó. Antes se te pregunta.

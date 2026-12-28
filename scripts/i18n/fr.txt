@@ -6288,7 +6288,25 @@
 6417	Ce que l’IA a fait pour vous
 6418	Comedy Chat le fait lui-même pour les modèles de votre PC, quand vous le demandez
 6419	Remonter Jusqu’ici
-6420	Retire de la discussion ce message et tout ce qui suit, et le remet dans la zone de message. Si l’IA travaille encore, elle s’arrête d’abord.
+6420	Revient avant ce message : la discussion, les fichiers et tout ce que l’IA a lancé ensuite. Vous êtes d’abord consulté.
 6421	Comedy Chat ne démarre pas. Le relancer suffit en général, et vos discussions sont en sécurité.
 6422	Relancer
 6423	Attendre
+6424	Voulez-vous vraiment remonter jusqu’à ce message ?
+6425	Ce message et tout ce qui suit quittent la discussion. Le message revient dans la zone de message, et le reste est gardé comme une version à laquelle vous pouvez revenir.
+6426	S’arrête de travailler
+6427	Remis dans leur état d’avant : {0}
+6428	Arrêté : {0}
+6429	Discussions Lancées
+6430	Arrêtées et déplacées dans Supprimées Récemment : {0}
+6431	Supprimé : {0}
+6432	De nouveau comme avant : {0}
+6433	De nouveau comme avant : {0}
+6434	Fermé. Ce qui y a été modifié reste sur la branche {0}.
+6435	N’est plus suivie
+6436	Reste
+6437	Ce qui est hors de portée : les commits Git, et ce qui est déjà parti, comme un push, une pull request ou un message.
+6438	Son worktree Git n’a pas pu être fermé. Il est toujours dans {0}.
+6439	Tout redevient comme avant ce message : la discussion, les fichiers, et ce que l’IA a lancé, planifié ou mémorisé. Votre message attend dans la zone de saisie.
+6440	Modifiés ensuite (écrasés aussi) : {0}.
+6441	Revient avant ce message : la discussion, les fichiers créés par l’IA et ce qu’elle a mémorisé. Vous êtes d’abord consulté.

@@ -85,6 +85,7 @@ html.phone .menu.slash .m-item > span:first-child { max-width: 100%; white-space
 html.phone .menu.slash .m-item > small { flex: 1 0 100%; white-space: normal; line-height: round(17px, var(--dp, 1px)); }
 /* the button under the message box: two lines, a little smaller when it needs them (setUpPhone in phone.js) */
 html.phone #model-btn.two-lines #model-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; text-align: left; font-size: 12px; line-height: round(15px, var(--dp, 1px)); }
+html.phone #model-btn.three-lines #model-label { -webkit-line-clamp: 3; font-size: 11px; line-height: round(13px, var(--dp, 1px)); }
 /* under an answer, and the fields in Settings where a model is picked */
 html.phone .msg .meta > span:first-child { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
 html.phone #modal select { white-space: normal; overflow-wrap: anywhere; text-align: left; }

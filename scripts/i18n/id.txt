@@ -6285,7 +6285,25 @@
 6417	Yang dibuat AI untukmu
 6418	Comedy Chat melakukannya sendiri untuk model di PC kamu, saat kamu memintanya
 6419	Putar Balik ke Sini
-6420	Mengeluarkan pesan ini dan semua setelahnya dari obrolan, lalu menaruhnya kembali di kotak pesan. Jika AI masih bekerja, AI berhenti dulu.
+6420	Kembali ke sebelum pesan ini: obrolan, file, dan semua yang dimulai AI setelahnya. Kamu ditanya dulu.
 6421	Comedy Chat tidak mau mulai. Memulainya lagi biasanya membantu, dan obrolanmu aman.
 6422	Mulai Lagi
 6423	Tunggu
+6424	Yakin ingin memutar balik ke pesan ini?
+6425	Pesan ini dan semua setelahnya keluar dari obrolan. Pesannya kembali ke kotak pesan, dan sisanya disimpan sebagai versi yang bisa kamu buka lagi.
+6426	Berhenti bekerja
+6427	Dikembalikan seperti sebelumnya: {0}
+6428	Dihentikan: {0}
+6429	Obrolan yang Dimulainya
+6430	Dihentikan dan dipindahkan ke Baru Dihapus: {0}
+6431	Dihapus: {0}
+6432	Kembali seperti sebelumnya: {0}
+6433	Kembali seperti sebelumnya: {0}
+6434	Ditutup. Yang diubah di dalamnya tetap ada di cabang {0}.
+6435	Tidak dipantau lagi
+6436	Tetap
+6437	Yang di luar jangkauan: commit Git, dan yang sudah terkirim, seperti push, pull request, atau pesan.
+6438	Worktree Git-nya tidak bisa ditutup. Masih ada di {0}.
+6439	Semuanya kembali seperti sebelum pesan ini: obrolan, file, dan yang dimulai, dijadwalkan, atau diingat AI. Pesanmu menunggu di kotak ketik.
+6440	Diubah setelahnya (ikut ditimpa): {0}.
+6441	Kembali ke sebelum pesan ini: obrolan, file yang dibuat AI, dan yang diingatnya. Kamu ditanya dulu.

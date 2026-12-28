@@ -82,6 +82,8 @@ export const PHONE_WORDS = new Map([
   ['{0} image{1} · click a color to copy', '{0} image{1} · tap a color to copy'],
   ['The main colors are {0}. Overall it reads as {1}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.', 'The main colors are {0}. Overall it reads as {1}. Tap a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.'],
   ['Click again to reset', 'Tap again to reset'],
+  ['Changed afterwards by you or a command (overwritten too): {0}.', 'Changed afterwards (overwritten too): {0}.'],
+  ['Goes back to before this message: the chat, the files, and everything the AI started after it. You are asked first.', 'Goes back to before this message: the chat, the files the AI made, and what it remembered. You are asked first.'],
   ['What should the agent do?', 'What should the AI do?'],
   ['Include settings (instructions, permissions, skills, memory). API keys and provider URLs are never exported.', 'Include settings (instructions, skills, memory). API keys and provider URLs are never exported.'],
   ['JSON (to import here or on another PC)', 'JSON (to import here, on another phone or on your PC)'],
@@ -188,7 +190,7 @@ export function setUpPhone({ T, topLayer, newChat, stopEditing, openTools, toolC
   const onPixels = () => { const y = (box.getBoundingClientRect().top - was) * devicePixelRatio; const next = (Math.round(y) - y) / devicePixelRatio; if (Math.abs(next - was) > 0.005) { was = next; wrap.style.top = `${next}px`; } };
   const watch = new ResizeObserver(onPixels); for (const el of [$('#main'), $('#content'), $('#messages'), wrap]) if (el) watch.observe(el);
   // A model's name that doesn't fit the button in one line gets two (phone.css). Asked in one line first, so it goes back to one.
-  const btn = $('#model-btn'); const label = $('#model-label'); const lines = () => { btn.classList.remove('two-lines'); if (label.scrollWidth > label.clientWidth + 1) btn.classList.add('two-lines'); };
+  const btn = $('#model-btn'); const label = $('#model-label'); const lines = () => { btn.classList.remove('two-lines', 'three-lines'); if (label.scrollWidth > label.clientWidth + 1) btn.classList.add('two-lines'); if (label.scrollHeight > label.clientHeight + 1) btn.classList.add('three-lines'); }; // (three: a long name beside the camera, with wide letters)
   new MutationObserver(lines).observe(label, { childList: true, characterData: true, subtree: true }); new ResizeObserver(lines).observe(box); lines();
   const title = $('#chat-title'); const twice = () => { title.classList.remove('two-lines'); if (title.scrollWidth > title.clientWidth + 1) title.classList.add('two-lines'); };
   new MutationObserver(twice).observe(title, { childList: true, characterData: true, subtree: true }); new ResizeObserver(twice).observe($('#topbar')); twice();

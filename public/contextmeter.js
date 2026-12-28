@@ -106,6 +106,7 @@ export function createContextMeter({
       throw e; // stopped by the user
     }
     keepFromFolded(s, folded, model, notes); // the user's own words, rules handed over in tool results, the notes
+    if (ev) ev.was = { summary: s.summary || '', hid: folded.filter((m) => !m.hidden).map((m) => m.id) }; // (Rewind to a message before it unfolds them again)
     folded.forEach((m) => { m.hidden = true; m.compacted = 'auto'; });
     s.summary = summary;
     draftNotes(s, notes); // (not waited for)

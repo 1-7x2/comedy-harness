@@ -73,7 +73,7 @@ export function createChatBranches({
       if (end < 0) end = s.messages.length;
     }
     const clone = (v) => JSON.parse(JSON.stringify(v));
-    const copy = clone(s.messages.slice(0, end)).map((m) => { delete m.branch; delete m.streaming; delete m.checking; return m; });
+    const copy = clone(s.messages.slice(0, end)).map((m) => { delete m.branch; delete m.streaming; delete m.checking; delete m.undo; return m; }); // (undo: what the original chat changed, for its own Rewind)
     const setup = {
       workspace: s.workspace, noFolder: !!s.noFolder, noProject: !!s.noProject,
       environmentId: s.environmentId, environmentName: s.environmentName, environmentWs: s.environmentWs,

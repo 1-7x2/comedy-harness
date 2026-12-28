@@ -6287,7 +6287,25 @@
 6417	Was die KI für dich gemacht hat
 6418	bei Modellen auf deinem PC macht Comedy Chat das selbst, wenn du darum bittest
 6419	Bis Hier Zurückspulen
-6420	Nimmt diese Nachricht und alles danach aus dem Chat und legt sie zurück ins Nachrichtenfeld. Arbeitet die KI noch, stoppt sie zuerst.
+6420	Geht zurück vor diese Nachricht: der Chat, die Dateien und alles, was die KI danach gestartet hat. Du wirst vorher gefragt.
 6421	Comedy Chat startet nicht. Ein neuer Start hilft meistens, und deine Chats sind sicher.
 6422	Neu Starten
 6423	Warten
+6424	Möchtest du wirklich zu dieser Nachricht zurückspulen?
+6425	Diese Nachricht und alles danach verschwinden aus dem Chat. Die Nachricht kommt zurück ins Nachrichtenfeld, und der Rest bleibt als Fassung, zu der du zurückwechseln kannst.
+6426	Hört auf zu arbeiten
+6427	Zurück in den Zustand davor: {0}
+6428	Gestoppt: {0}
+6429	Von Ihr Gestartete Chats
+6430	Gestoppt und nach „Zuletzt Gelöscht“ verschoben: {0}
+6431	Gelöscht: {0}
+6432	Wieder wie vorher: {0}
+6433	Wieder wie vorher: {0}
+6434	Geschlossen. Was darin geändert wurde, bleibt auf dem Branch {0}.
+6435	Wird nicht mehr beobachtet
+6436	Bleibt
+6437	Was außer Reichweite ist: Git-Commits und was schon hinausgegangen ist, etwa ein Push, ein Pull Request oder eine Nachricht.
+6438	Der Git-Worktree konnte nicht geschlossen werden. Er ist noch in {0}.
+6439	Alles ist wieder wie vor dieser Nachricht: der Chat, die Dateien und was die KI gestartet, geplant oder sich gemerkt hat. Deine Nachricht wartet im Eingabefeld.
+6440	Danach geändert (wird auch überschrieben): {0}.
+6441	Geht zurück vor diese Nachricht: der Chat, die Dateien, die die KI gemacht hat, und was sie sich gemerkt hat. Du wirst vorher gefragt.

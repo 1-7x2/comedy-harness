@@ -107,6 +107,7 @@ import { parseSkill } from './lib/skills.js';
 import { createGuides } from './lib/guides.js';
 import { createPlugins, sourceKind, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureDrafts, dropDraft as dropDraftFile } from './lib/drafts.js';
+import { createRewindWorld } from './lib/rewindworld.js';
 import { configureCheckpoints, beforeChange, afterChange, createdFolder, movedAway, listCheckpoints, restore as restoreCheckpoint, recordShellChanges } from './lib/checkpoints.js';
 import { mediaTools } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
@@ -967,7 +968,7 @@ const {
 const taskStore = createTaskStore({ dir: path.join(DATA, 'tasks'), hide: (text) => hideSecrets(null, text) });
 const {
   adoptTask, ANSI, backgroundTasks, chatRows, closeTasks, commandFolder, killProcessTree, LOCAL_URL, readTasks, recordCommand,
-  runManageTask, sanitizeTask, SERVER_CMD, SERVER_UP, stopTasksOf, taskOf, taskRow, tasksFor, tasksOf, taskWent,
+  runManageTask, sanitizeTask, SERVER_CMD, SERVER_UP, stopTask, forgetTask, stopTasksOf, taskOf, taskRow, tasksFor, tasksOf, taskWent,
 } = createTasks({
   store: taskStore, chatTitle: async (id) => (await readSession(id))?.title || '', hide: (text) => hideSecrets(null, text),
   ciLineAfter: (...a) => ciLineAfter(...a), clip, getPORT: () => PORT, getSettings: () => settings, insideDir,
@@ -2115,7 +2116,7 @@ function projectOf(ws) {
 }
 function vaultFor(ws) { const proj = projectOf(ws); return (proj?.vault) || settings.obsidianVault || ''; }
 const allVaults = () => [settings.obsidianVault, ...(settings.projects || []).map((p) => p.vault)].filter(Boolean);
-Object.assign(tools, obsidianTools({ vaultFor }));
+Object.assign(tools, obsidianTools({ vaultFor, before: beforeChange, after: afterChange }));
 // Pictures, icons, sounds and videos made with code (lib/media). Every file they write is remembered (media-files.json),
 // so the chat's cards may load it to show or play it; nothing else is served that way.
 const MEDIA_LIST = path.join(DATA, 'media-files.json');
@@ -2127,6 +2128,11 @@ function registerMedia(file) {
   while (set.size > 3000) set.delete(set.values().next().value);
   try { fs.writeFileSync(MEDIA_LIST, JSON.stringify([...set])); } catch { /* the card just cannot preview it */ }
 }
+// Rewind: what a message set in motion besides its chat and its files (lib/rewindworld.js).
+const rewindWorld = createRewindWorld({
+  backgroundTasks, tasksOf, stopTask, forgetTask, memory: async () => memoryCenter, getSettings: () => settings, phone: process.env.COMEDY_PHONE === '1',
+  saveAutomations: async (list) => { settings.automations = list; await saveSettings(); syncWakeTask().catch(() => {}); },
+});
 // Export All and Import All, loaded the first time their window opens.
 let everythingP = null;
 const everythingUse = () => (everythingP ||= loadRoutes().then(({ createEverything }) => createEverything({
@@ -2547,6 +2553,7 @@ async function handleApi(req, res, url) {
   handleEverythingRoutes ||= createEverythingRoutes({ everything: await everythingUse(), getSettings: () => settings, isFullPath, readBody, send });
   if (await handleEverythingRoutes(req, res, url) !== false) return; // Export All and Import All (lib/routes/everything.js)
   handleRunningRoutes ||= createRunningRoutes({
+    rewindWorld,
     agentsFor, APP_LAUNCH, automationsView, backgroundTasks, browserInteract, browserView, cleanTurn, cliEnv,
     commandPolicy, computerUse, dataDir: DATA, getBrowserState, getComputerP: () => computerP, getPORT: () => PORT,
     getSettings: () => settings, isDownloadCommand, lastModelRef, PERMISSION_PRESETS, readBody, resolveIn, ROOT,
@@ -3274,6 +3281,7 @@ export {
   runAutomationNow,
   setAutomationEnabled,
   deleteAutomation,
+  rewindWorld,
   findChatNotes, // (the CLI's read_chat_notes: the same notes the /api/chat-notes/find route gives the app)
 };
 

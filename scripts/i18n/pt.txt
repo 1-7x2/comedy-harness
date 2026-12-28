@@ -6287,7 +6287,25 @@
 6417	O que a IA fez para você
 6418	o Comedy Chat faz isso pelos modelos do seu PC, quando você pede
 6419	Voltar Até Aqui
-6420	Tira da conversa esta mensagem e tudo o que vem depois, e a coloca de volta na caixa de mensagem. Se a IA ainda estiver trabalhando, ela para primeiro.
+6420	Volta para antes desta mensagem: a conversa, os arquivos e tudo o que a IA iniciou depois. Você é consultado antes.
 6421	O Comedy Chat não inicia. Iniciar de novo costuma ajudar, e suas conversas estão seguras.
 6422	Iniciar de Novo
 6423	Esperar
+6424	Tem certeza de que quer voltar até esta mensagem?
+6425	Esta mensagem e tudo o que vem depois saem da conversa. A mensagem volta para a caixa de mensagem, e o resto fica guardado como uma versão para a qual você pode voltar.
+6426	Para de trabalhar
+6427	Voltam a como estavam antes: {0}
+6428	Parado: {0}
+6429	Conversas Que Ela Iniciou
+6430	Paradas e movidas para Excluídas Recentemente: {0}
+6431	Excluído: {0}
+6432	De novo como antes: {0}
+6433	De novo como antes: {0}
+6434	Fechado. O que foi alterado nele fica no branch {0}.
+6435	Não é mais acompanhado
+6436	Fica
+6437	O que está fora de alcance: commits do Git e o que já saiu, como um push, um pull request ou uma mensagem.
+6438	Não foi possível fechar o worktree do Git. Ele ainda está em {0}.
+6439	Tudo volta a como estava antes desta mensagem: a conversa, os arquivos e o que a IA iniciou, agendou ou lembrou. Sua mensagem fica esperando na caixa.
+6440	Alterados depois (também sobrescritos): {0}.
+6441	Volta para antes desta mensagem: a conversa, os arquivos que a IA fez e o que ela lembrou. Você é consultado antes.

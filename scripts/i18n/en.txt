@@ -6301,7 +6301,25 @@
 6417	What the AI made for you
 6418	Comedy Chat does this itself for models on your PC, when you ask for it
 6419	Rewind to Here
-6420	Takes this message and everything after it out of the chat, and puts it back in the message box. If the AI is still working, it stops first.
+6420	Goes back to before this message: the chat, the files, and everything the AI started after it. You are asked first.
 6421	Comedy Chat doesn’t start. Starting it again usually helps, and your chats are safe.
 6422	Start Again
 6423	Wait
+6424	Are you sure you want to rewind to this message?
+6425	This message and everything after it leave the chat. The message goes back into the message box, and the rest is kept as a version you can switch back to.
+6426	Stops working
+6427	Put back as they were before: {0}
+6428	Stopped: {0}
+6429	Chats It Started
+6430	Stopped, and moved to Recently Deleted: {0}
+6431	Deleted: {0}
+6432	Back as they were before: {0}
+6433	Back as it was before: {0}
+6434	Closed. What was changed in it stays on the branch {0}.
+6435	Not watched anymore
+6436	Stays
+6437	What is out of reach: Git commits, and what already went out, like a push, a pull request or a message.
+6438	Its Git worktree couldn’t be closed. It is still in {0}.
+6439	Everything goes back to how it was before this message: the chat, the files, and what the AI started, scheduled or remembered. Your message waits in the box.
+6440	Changed afterwards (overwritten too): {0}.
+6441	Goes back to before this message: the chat, the files the AI made, and what it remembered. You are asked first.

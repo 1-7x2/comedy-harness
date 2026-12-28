@@ -1030,7 +1030,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const min = Math.min(10080, Math.max(1, Math.round(Number(a.minutes) || 0)));
     if (!a.note) return { ok: false, output: 'Error: note is required: what to do then.' };
     const at = new Date(Date.now() + min * 60000).toISOString();
-    srv.settings.automations = [...(srv.settings.automations || []), { id: srv.newId(), created: Date.now(), lastRun: Date.now(), name: `Wake-up: ${rec.session.title}`.slice(0, 80), prompt: String(a.note).slice(0, 4000), every: 'once', at, time: '09:00', cron: '', workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, resumeChat: rec.id }];
+    srv.settings.automations = [...(srv.settings.automations || []), { id: srv.newId(), created: Date.now(), lastRun: Date.now(), name: `Wake-up: ${rec.session.title}`.slice(0, 80), prompt: String(a.note).slice(0, 4000), every: 'once', at, time: '09:00', cron: '', workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, chat: rec.id, resumeChat: rec.id }];
     await srv.saveSettings();
     return { ok: true, output: `This chat continues by itself at ${new Date(at).toLocaleString()} with your note as the next message. Comedy Harness (the app or node server.js) has to be running then.` };
   }
@@ -1068,7 +1068,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const when = scheduleOf(a); // (public/automationtool.js: "weekly", "weekdays", "every 2 hours"… or what is wrong with it)
     if (when.error) return { ok: false, output: `Error: ${when.error}` };
     const item = { id: srv.newId(), name: String(a.name).slice(0, 80), prompt: String(a.prompt), ...when,
-      workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, created: Date.now(), lastRun: Date.now() };
+      workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, ...(rec?.id ? { chat: rec.id } : {}), created: Date.now(), lastRun: Date.now() };
     srv.settings.automations = [...(srv.settings.automations || []), item];
     await srv.saveSettings();
     const t = nextRun(item);

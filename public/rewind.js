@@ -7,13 +7,15 @@ import { t as T, tr, inBrackets } from '/i18n.js';
 import { ownText } from '/chattitle.js';
 import { windowTurn } from './windowturn.js';
 import { steerNote } from './steering.js';
+import { MAX_QUOTES } from './messagebox.js';
+import { onPhone } from './phone.js';
 
 export const normFile = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
 
 export function createRewind({
   api, esc, ic, getState, baseName, isRunning, toast, confirmDialog, openModal, closeModal,
-  touch, renderAuxPane, renderMessages, renderAttachments, renderTokenMeter,
-  setComposerText, keepBranch, agoText, uid, stopRun, harnessNudge, composerText,
+  touch, renderAuxPane, renderMessages, renderAttachments, renderQuotes, renderTokenMeter,
+  setComposerText, keepBranch, agoText, uid, stopRun, harnessNudge, composerText, all,
 }) {
   const isSent = (m) => m?.role === 'event' && m.kind === 'steer'; // sent while the AI worked (public/steering.js)
   // ------------------------------------------------------------------ undoing the AI's file changes
@@ -23,7 +25,7 @@ export function createRewind({
   // commands changed is covered too when workspace snapshots are on (the server says so: commandsCovered). The state
   // before an undo is kept too, so /rewind can undo the undo.
   const restoreFiles = (body) => api('/api/checkpoints/restore', { method: 'POST', body: JSON.stringify(body) });
-  const checkpointsOf = async (s) => { try { const r = await api(`/api/checkpoints?sessionId=${encodeURIComponent(s.id)}`); getState().cmdCovered = !!r.commandsCovered; return r.checkpoints || []; } catch { return []; } };
+  const checkpointsOf = async (s) => { try { const r = await api(`/api/checkpoints?sessionId=${encodeURIComponent(s.id)}`); getState().cmdCovered = !!r.commandsCovered || onPhone(); /* (no commands there) */ return r.checkpoints || []; } catch { return []; } };
   const nothingToUndo = () => (getState().cmdCovered ? T('No file changes to undo here') : T('No file changes to undo here (changes made by commands aren’t covered)'));
   // The Files tab follows an undo: the files put back leave its list, and are kept with the undo's id (the server's
   // "before the undo" checkpoint), so undoing that undo lists them again as they were.
@@ -58,6 +60,17 @@ export function createRewind({
     if (r.failed?.length) { toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)}${inBrackets(tr(y.why))}`).join(', ')), true); return; }
     forgetChanges(s, r.restored || [], r.undoId);
     toast(T('Reverted {0}', name));
+  }
+  // For Rewind (public/rewindall.js), which asks once for all it does: what of a chat's files would go back, and doing it. messages: the
+  // chat's, and fromId the one to go back to; without them the whole chat.
+  async function filesSince(id, messages = [], fromId = '') {
+    const order = new Map(messages.map((m, i) => [m.id, i])); const at = (c) => order.get(c.turn) ?? -1; const turns = (await checkpointsOf({ id })).filter((c) => c.kind !== 'rewind');
+    const start = fromId ? turns.filter((c) => at(c) >= (order.get(fromId) ?? Infinity)).sort((a, b) => at(a) - at(b))[0] : turns.find((c) => c.kind !== 'mid'); if (!start) return null;
+    const items = ((await restoreFiles({ sessionId: id, turn: start.turn, dryRun: true })).items || []).filter((x) => x.action !== 'skip-big'); return items.length ? { turn: start.turn, names: items.map((x) => baseName(x.path)), changed: items.filter((x) => x.changedSince).map((x) => baseName(x.path)) } : null;
+  }
+  async function putBack(id, files, s = null) {
+    let r; try { r = await restoreFiles({ sessionId: id, turn: files.turn, force: true }); } catch (e) { toast(e.message, true); return; }
+    if (r.failed?.length) toast(T('Couldn’t put back: {0}', r.failed.map((y) => `${baseName(y.path)}${inBrackets(tr(y.why))}`).join(', ')), true); if (s) forgetChanges(s, r.restored || [], r.undoId);
   }
   // Everything the AI's file tools changed since a message (fromId), or in the whole chat. ask: false when the user
   // already said yes.
@@ -116,7 +129,7 @@ export function createRewind({
     if (!rows.length && !undos.length) { toast(T('Nothing to rewind in this chat yet.')); return; }
     const words = (m) => ownText(m).replace(/\s+/g, ' ').trim().slice(0, 90) || T('(attachments only)');
     const MODES = [
-      { k: 'both', icon: 'undo', label: T('Code and Chat'), desc: T('Files go back to how they were before this message, and the chat returns to it. Your message waits in the box.') },
+      { k: 'both', icon: 'undo', label: T('Code and Chat'), desc: T('Everything goes back to how it was before this message: the chat, the files, and what the AI started, scheduled or remembered. Your message waits in the box.') },
       { k: 'code', icon: 'file', label: T('Code Only'), desc: T('Files go back to how they were before this message. The messages stay.') },
       { k: 'chat', icon: 'note', label: T('Chat Only'), desc: T('The chat returns to this message. Files stay as they are now.') },
     ];
@@ -132,9 +145,9 @@ export function createRewind({
         const r = rows[pick];
         el.querySelectorAll('[data-rw-row]').forEach((b) => b.classList.toggle('on', +b.dataset.rwRow === pick));
         if (!r) return;
-        if (!mode || (!r.hasCode && mode !== 'chat')) mode = r.hasCode ? 'both' : 'chat';
+        if (!mode || (!r.hasCode && mode === 'code')) mode = 'both';
         el.querySelectorAll('[data-rw-mode]').forEach((b) => {
-          const code = b.dataset.rwMode !== 'chat';
+          const code = b.dataset.rwMode === 'code';
           b.disabled = code && !r.hasCode;
           b.classList.toggle('on', b.dataset.rwMode === mode);
           b.title = code && !r.hasCode ? T('The AI changed no files from this message on.') : '';
@@ -150,8 +163,8 @@ export function createRewind({
         closeModal();
         if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
         if (mode === 'code') { await rewindChat(s, r.m.id); return; }
-        if (mode === 'both') { if (!(await rewindChat(s, r.m.id))) return; }
-        else if (!(await confirmDialog(T('Rewind the chat?'), T('The chat returns to “{0}”. What comes after it is kept as a branch you can switch back to. Files aren’t changed.', words(r.m)), T('Rewind')))) return;
+        if (mode === 'both') { await rewindTo(s, r.m); return; }
+        if (!(await confirmDialog(T('Rewind the chat?'), T('The chat returns to “{0}”. What comes after it is kept as a branch you can switch back to. Files aren’t changed.', words(r.m)), T('Rewind')))) return;
         rewindConversation(s, r.m);
       });
       paint();
@@ -199,7 +212,7 @@ export function createRewind({
     for (let k = s.messages.length - 1; k >= 0 && s.messages[k].role !== 'user'; k--) delete s.messages[k].deliverables; // (the card of what the whole turn changed)
   }
   // The conversation part of a rewind: the chat goes back to just before this message (the rest kept as a branch) and
-  // the message waits in the box again, with its attachments. What was typed there already stays behind it.
+  // the message waits in the box again, with its attachments and what it quoted. What was typed there already stays behind it.
   function rewindConversation(s, m) {
     const state = getState();
     const i = s.messages.indexOf(m);
@@ -210,25 +223,27 @@ export function createRewind({
       const editing = !!state.editing; const typed = String((editing ? state.drafts?.get(s.id)?.text : composerText()) || '').trim(); // (in the middle of an edit: the draft that waits)
       state.editing = null;
       state.attachments = [...(m.attachments || []).map((a) => ({ ...a, id: uid() })), ...(typed && !editing ? state.attachments || [] : [])];
-      renderAttachments();
+      state.quotes = [...(m.quotes || []).map((q) => ({ ...q })), ...(typed && !editing ? state.quotes || [] : [])].slice(0, MAX_QUOTES);
+      renderAttachments(); renderQuotes();
       setComposerText([ownText(m), typed].filter(Boolean).join('\n\n'));
       renderMessages(); renderAuxPane(); renderTokenMeter();
     }
     toast(T('Rewound to your message'));
   }
 
-  // Rewind on a message you sent while the AI worked: that one and everything after it go out of the chat. While the AI still works, it
-  // is stopped first. The files it changed after the message can go back, too: that is asked, like with Edit.
+  // Rewind under a message of yours, also one sent while the AI worked: that one and everything after it go out of the chat. While the
+  // AI still works, it is stopped first. And everything it set in motion after the message goes back with it. Asked first, with all of it.
   async function rewindTo(s, m) {
+    if (!s.messages.includes(m) || !(await all().sure(await all().look(s, m)))) return;
     if (isRunning(s.id)) {
       stopRun(s.id); for (const end = Date.now() + 15000; isRunning(s.id) && Date.now() < end;) await new Promise((r) => { setTimeout(r, 50); });
       if (isRunning(s.id)) { toast(T('Wait for the current run to finish.')); return; }
     }
     await getState().turnEnds?.get(s.id); // (what its commands changed is being added up)
     if (!s.messages.includes(m)) return;
-    await rewindChat(s, m.id, { offer: true });
+    await all().undo(await all().look(s, m)); // (looked at again: it went on while you read the question)
     rewindConversation(s, m);
   }
 
-  return { revertFile, rewindChat, openRewind, noteDeliverables, rewindConversation, rewindTo, cutFrom };
+  return { revertFile, rewindChat, openRewind, noteDeliverables, rewindConversation, rewindTo, cutFrom, filesSince, putBack };
 }
