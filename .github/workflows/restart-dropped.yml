@@ -1,0 +1,42 @@
+# Starts the jobs of a "Build setups" run again that GitHub dropped, because no machine (nearly always a Mac) was free for
+# them within 15 minutes. What may be started again and what never is: scripts/release/dropped-jobs.mjs.
+#
+# build.yml's last job calls this, by its file. A run can only be started again once it has ended, so it can't do that itself.
+# Only main's own code runs here, never a pull request's. It builds and tests nothing, and it never ends red: its run belongs to
+# main's newest commit, and the app's Update button waits until every check there is green.
+name: Restart dropped jobs
+run-name: Restart dropped jobs of run ${{ inputs.run }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the Build setups run (in its address)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: restart-dropped-${{ inputs.run }}
+
+jobs:
+  restart:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write # start the jobs again
+      contents: read
+      pull-requests: read # is the pull request still open?
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with: { persist-credentials: false }
+      - name: Start the dropped jobs again
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ inputs.run }}
+        run: node scripts/release/dropped-jobs.mjs "$RUN"
