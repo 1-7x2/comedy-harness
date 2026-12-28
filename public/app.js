@@ -896,17 +896,20 @@ async function startSelfUpdate() {
   updating = true;
   try { await runUpdateButton(); } finally { updating = false; }
 }
+const nameUpdate = (st) => { $('#update-btn').title = T('Comedy Harness {0} is ready on GitHub Releases', releaseName(st)); };
 async function runUpdateButton() {
-  if (updateInfo.mode === 'phone') { // Comedy Chat (lib/phoneupdate.js): the browser gets the file, and Android installs it
-    const { url } = updateInfo;
-    if (await confirmDialog(T('Update to {0}?', releaseName(updateInfo)), T('Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.'), T('Download'), T('Not Now'))) openOutside(url);
+  // Ask again now: a newer release may be out, or the folder's changes were committed since the button last checked. (Comedy Chat didn't
+  // until 2026-12-28, so 1.0.65 got 1.0.66 though 1.0.67 was out. When GitHub doesn't answer it within 5 seconds, it offers what it knows.)
+  const known = updateInfo; const phone = known.mode === 'phone'; const asked = api('/api/self-update?force=1').catch(() => null);
+  const now = await (phone ? Promise.race([asked, new Promise((r) => { setTimeout(r, 5000, null); })]) : asked);
+  if (now && now.state !== 'available' && !(phone && now.state === 'unknown')) { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
+  const st = now?.state === 'available' ? now : known;
+  updateInfo = st; nameUpdate(st);
+  if (phone) { // Comedy Chat (lib/phoneupdate.js): the browser gets the file, and Android installs it
+    const { url } = st;
+    if (await confirmDialog(T('Update to {0}?', releaseName(st)), T('Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.'), T('Download'), T('Not Now'))) openOutside(url);
     return;
   }
-  // Ask again now: a newer release may be out, or the folder's changes were committed since the button last checked.
-  const now = await api('/api/self-update?force=1').catch(() => null);
-  if (now && now.state !== 'available') { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
-  const st = now || updateInfo;
-  updateInfo = st;
   if (st.mode === 'release' && st.plan) {
     const a = st.plan.asset || {};
     const mb = a.size ? dec(a.size / 1048576) : '?';
