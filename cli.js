@@ -4438,6 +4438,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     return [[], lineNow];
   };
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: promptString(), completer });
+  const typed = rl[Symbol.asyncIterator](); // (from now on: what is piped in while the first question is answered, and that it ended, was lost)
   // /vim: a small vim on the input line. Esc goes to normal mode; i a A I go back to typing.
   // Plus Shift+Tab cycles mode and Alt+P cycles all seven permission presets live in the status bar.
   let vim = false; let vimNormal = false; let vimPending = '';
@@ -4654,7 +4655,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   }
   promptNext();
   let multi = ''; let block = false;
-  for await (const rawLine of rl) {
+  for await (const rawLine of typed) {
     if (liveLines.length && liveLines[0] === rawLine) { liveLines.shift(); continue; } // went to the running turn
     // Several lines: end a line with \, or wrap them in """ lines.
     let text = rawLine;
@@ -4735,6 +4736,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   await rec.save();
   await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null);
   srv.stopRea(); srv.stopMcp();
+  // (what still starts in the background, like REA listing its tools on a first start, kept the terminal from ending: /exit did nothing)
+  await new Promise((done) => { process.stdout.write('', done); });
+  process.exit(process.exitCode || 0);
 }
 // /rewind in the terminal: the chat, the files or both go back to an earlier message, moved out of cli.js: lib/cli/rewind.js
 const { cliRewind } = createCliRewind({
