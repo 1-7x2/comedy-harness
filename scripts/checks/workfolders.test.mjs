@@ -194,3 +194,8 @@ test('server: the page makes and tidies the folder once; a throwaway data folder
     assert.ok(fs.existsSync(path.join(out, 'mine.txt')));
   } finally { b.child.kill(); }
 });
+
+test('a folder somebody made in Scratchpad stays, and so do the drafts of a deleted chat that are still worked on', async () => {
+  const data = path.join(tmp, 'data'); const root = w.scratchRoot(data); const old = Date.now() / 1000 - 30 * 86400; const make = (name, fresh) => { const d = path.join(root, name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'a.txt'), 'x'); if (!fresh) fs.utimesSync(path.join(d, 'a.txt'), old, old); fs.utimesSync(d, old, old); return d; };
+  const mine = make('My Drafts'); const used = make('gone-but-used', true); const gone = make('gone-1'); await w.sweepScratch(data, []); assert.deepEqual([mine, used, gone].map((d) => fs.existsSync(d)), [true, true, false]);
+});
