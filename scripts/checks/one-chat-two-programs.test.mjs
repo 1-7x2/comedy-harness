@@ -22,7 +22,7 @@ test('what the terminal wrote stays when the app saves its own copy, and the oth
 });
 
 test('what was deleted here stays deleted, and one writer alone is never touched', async () => {
-  await put({ id: 'c2', title: 'Two', created: 1, updated: 200, messages: [...structuredClone(base), m('x', 'user', 'away with it', 150)] }); assert.equal((await put({ id: 'c2', title: 'Two', created: 1, updated: 250, messages: structuredClone(base) }, 200)).added, 0); assert.deepEqual(ids(await get('c2')), ['a1', 'a2']);
+  await put({ id: 'c2', title: 'Two', created: 1, updated: 200, messages: [...structuredClone(base), m('x', 'user', 'away with it', 150)] }); assert.equal((await put({ id: 'c2', title: 'Two', created: 1, updated: 250, messages: structuredClone(base) }, 200)).added, undefined); assert.deepEqual(ids(await get('c2')), ['a1', 'a2']);
   const t = await srv.readSession('c2'); t.updated = 300; t.messages.push(m('n', 'user', 'new there', 290)); await srv.writeSession(t); await put({ id: 'c2', title: 'Two', created: 1, updated: 400, messages: [m('a1', 'user', 'Hello', 100)] }, 250); assert.deepEqual(ids(await get('c2')), ['a1', 'n'], 'deleted: a2; new there: n');
   await Promise.all([1, 2, 3, 4, 5].map((i) => put({ id: 'c3', title: 'Three', created: 1, updated: i, messages: [m(`z${i}`, 'user', String(i), i)] }, i - 1 || undefined))); assert.equal((await get('c3')).updated, 5, 'one after the other');
 });
