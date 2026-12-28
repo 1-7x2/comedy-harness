@@ -95,7 +95,7 @@ describe('wiring', () => {
   test('it runs in the working folder and asks outside it', () => {
     const ctx = { preset: 'workspace', inside: (p) => !path.isAbsolute(p) || p.startsWith(ws), inAdded: () => false, grants: [] };
     assert.equal(needsApproval({ name: 'create_3d', args: { code: 'x', path: 'models/a.glb' } }, ctx), false);
-    assert.equal(needsApproval({ name: 'create_3d', args: { code: 'x', path: 'C:\\Windows\\a.glb' } }, ctx), true);
+    assert.equal(needsApproval({ name: 'create_3d', args: { code: 'x', path: process.platform === 'win32' ? 'C:\\Windows\\a.glb' : '/etc/a.glb' } }, ctx), true);
   });
 });
 

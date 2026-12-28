@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hasSpeech, listVoices, parseEspeakVoices, parseSayVoices, pickVoice, resample, scriptLang, speakCommand, speechNote, trimVoice, withSpeech } from '../../lib/media/sound/speech.js';
+import { PATIENCE, hasSpeech, listVoices, parseEspeakVoices, parseSayVoices, pickVoice, resample, scriptLang, speakCommand, speakLines, speechNote, trimVoice, withSpeech } from '../../lib/media/sound/speech.js';
 import { renderSound } from '../../lib/media/sound/index.js';
 import { mediaTools } from '../../lib/media/index.js';
 import { EXTRA_TOOL_DEFS } from '../../public/extra-tools.js';
@@ -146,6 +146,17 @@ describe('create_sound', () => {
     const hit = (s) => TOOL_TRIGGERS.some(([n, re]) => n === 'create_sound' && re.test(s));
     for (const s of ['make a voice over for this', 'say hello out loud', 'read this aloud', 'record a spoken message', 'narrate the intro']) assert.ok(hit(s), s);
     for (const s of ['how do you say hello in French', 'build a text to speech app', 'read this file']) assert.ok(!hit(s), s);
+  });
+
+  // Seen on GitHub's Windows machine on 2026-12-27: starting PowerShell took longer than the 30 seconds it had, and the tool
+  // said only that Windows' speech did not answer. On macOS and Linux it said then that there is no voice to speak with.
+  test('a busy computer gets time to start its voice, and one that is too slow is not called one without a voice', async (t) => {
+    assert.ok(PATIENCE >= 120_000, `${PATIENCE}`);
+    const slow = /gave no answer within 1 seconds?.*very busy.*try again/;
+    const first = await import(`../../lib/media/sound/speech.js?${Date.now()}`); // (as after a start: no list of voices yet)
+    if (!(await listVoices().catch(() => [])).length) return t.skip('no voice on this computer');
+    await assert.rejects(first.listVoices({ patience: 1 }), slow);
+    await assert.rejects(speakLines([{ text: 'too slow' }], { patience: 1 - 'too slow'.length * 40 }), slow);
   });
 
   test('a real line on this computer', async (t) => {

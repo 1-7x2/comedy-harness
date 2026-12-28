@@ -129,7 +129,7 @@ test('the server: check commands by project kind, ripgrep, recall through the in
     const src = path.join(tmp, 'search'); fs.mkdirSync(path.join(src, 'lib'), { recursive: true }); fs.mkdirSync(path.join(src, 'node_modules'), { recursive: true });
     fs.writeFileSync(path.join(src, 'lib', 'inv.js'), 'const x = 1;\nfunction addItem() {}\n'); fs.writeFileSync(path.join(src, 'node_modules', 'n.js'), 'function addItem() {}\n');
     const found = await post('/api/tools/search_files', { args: { pattern: 'addItem' }, workspace: src, sessionId: 'l1', preset: 'reads' });
-    assert.match(found.output, /lib[\\/]inv\.js:2: function addItem\(\) \{\}/); assert.doesNotMatch(found.output, /node_modules/);
+    assert.match(found.output, /lib[\\/]inv\.js:2: function addItem\(\) \{\}/); assert.doesNotMatch(found.output, /node_modules[\\/]/); // (no line of a file in it; the built-in search also says that it left the folder out)
     // recall through the chat index
     const sdir = path.join(data, 'sessions');
     fs.writeFileSync(path.join(sdir, 'aaaa1111.json'), JSON.stringify({ id: 'aaaa1111', title: 'Roblox', updated: Date.now(), messages: [{ role: 'user', content: 'Make a Lua inventory script for Roblox' }, { role: 'assistant', content: 'Here is the inventory script.' }] }));

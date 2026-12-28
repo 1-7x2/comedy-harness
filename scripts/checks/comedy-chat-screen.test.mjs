@@ -3,11 +3,13 @@
 // with an arrow stood too high. Run: node --test scripts/checks.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createPhone, serve } from '../../android/dev.mjs';
 import { createCdpBrowser } from '../../lib/cdpbrowser.js';
 import { createPcLink, neighbours } from '../../lib/pclink.js';
@@ -75,4 +77,25 @@ test('the loading screen: no Tools on a phone, where there is no Git to look for
   assert.deepEqual(Object.keys(rowsFor(true)), ['app', 'data', 'chats', 'models', 'internet']); assert.equal(rowsFor(false), ROWS); assert.ok('tools' in ROWS);
   const boot = createBoot({ rows: rowsFor(true) }); for (const p of ['app', 'chats', 'models', 'tools']) boot.part(p); for (const c of ['data', 'settings', 'chats', 'models', 'internet']) boot.check({ id: c, state: 'ok', code: 'ok' }); boot.check({ id: 'tools', state: 'warn', code: 'nogit' }); assert.equal(boot.done, true); assert.equal(boot.worst, 'ok', 'a missing Git is no warning there'); assert.equal(boot.ended, 5);
   assert.match(fs.readFileSync(new URL('../../public/phone.css', import.meta.url), 'utf8'), /html\.phone \.boot-list \[data-boot=tools\] \{ display: none; \}/);
+});
+
+// The user's picture of 2026-12-27: the keyboard is open, and the box they write in is behind it. The greeting and the note
+// about models kept all their room, so what stands below them went out of the screen. In a low window on the PC, too.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+for (const [where, sizes] of [['Comedy Chat', [[384, 439, 'a phone with its keyboard open'], [411, 554, 'a taller one'], [780, 330, 'on its side'], [412, 915, 'without the keyboard']]], ['Comedy Harness', [[900, 330, 'a low window'], [1280, 800, 'a normal one']]]]) test(`${where}: the message box is always on the screen, also where there is little room`, { timeout: 150000 }, async (t) => {
+  if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const home = path.join(tmp, `low-${where.replace(' ', '-')}`); const data = path.join(home, 'data'); fs.mkdirSync(data, { recursive: true }); fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ language: 'en', localEngineScan: false, ollamaUrl: 'http://127.0.0.1:9', updateCheck: false, ghostSuggest: false, projectsSeeded: true, loadingScreen: false })); let port;
+  if (where === 'Comedy Chat') { const app = await serve({ home }); closers.push(() => app.close()); port = app.port; } else {
+    port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const p = spawn(process.execPath, ['server.js'], { cwd: ROOT, windowsHide: true, stdio: 'ignore', env: { ...process.env, USERPROFILE: home, HOME: home, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_OUTPUT_DIR: path.join(home, 'out'), COMEDY_OBSIDIAN_DATA_BASE: path.join(home, 'obs'), COMEDY_PLAIN_KEYS: '1', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_BRIDGE_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_NO_REVEAL: '1', COMEDY_SEARCH_SOURCES: 'off' } }); closers.push(() => new Promise((r) => { p.once('exit', r); p.kill(); setTimeout(r, 5000); }));
+    for (const end = Date.now() + 60000; ;) { try { if ((await fetch(`http://127.0.0.1:${port}/`)).ok) break; } catch { /* starting */ } if (Date.now() > end) throw new Error('the server didn’t start'); await new Promise((r) => { setTimeout(r, 100); }); }
+  }
+  const engine = createCdpBrowser({ profileRoot: path.join(tmp, `profile-low-${port}`), launchTimeoutMs: 40000 }); closers.push(() => engine.destroy()); await engine.op('low', 'open', { url: `http://127.0.0.1:${port}/` });
+  const js = async (code) => (await askPage(engine, 'low', `(async () => { const $ = (s) => document.querySelector(s); const until = async (f, ms = 60000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } throw new Error('waited too long for ' + f); }; ${code} })()`)).value;
+  await js("await until(() => $('#open-settings')?.onclick && !$('#boot') && $('.empty .err')); return 1;");
+  for (const [width, height, what] of sizes) {
+    await engine.op('low', 'resize', { width, height });
+    const r = JSON.parse(await js(`await until(() => innerHeight === ${height}); await new Promise((r) => setTimeout(r, 250)); const b = (s) => $(s).getBoundingClientRect(); const m = $('#messages'); m.scrollTop = 1e6; const err = b('.empty .err'); const at = err.bottom <= b('.composer').top + 1; m.scrollTop = 0; return JSON.stringify({ bottom: Math.round(innerHeight - b('.composer').bottom), send: Math.round(innerHeight - b('#send-btn').bottom), top: Math.round(b('#topbar').top), under: Math.round(b('#messages').top - b('#topbar').bottom), read: at, hero: Math.round(b('.ag-hero').top - b('#topbar').bottom), aside: Math.round((b('.ag-mark').left + b('.ag-mark').right - b('.composer').left - b('.composer').right) * 10) / 20, bar: getComputedStyle(m).scrollbarWidth });`));
+    assert.ok(r.bottom >= 0 && r.send > 0 && r.top === 0 && r.under >= 0 && r.hero >= 0, `${what}: ${JSON.stringify(r)}`); assert.ok(Math.abs(r.aside) <= 0.5 && r.bar === 'none', `${what}: the greeting is in the middle, and no scrollbar pushes it aside (a hidden browser draws none): ${r.aside}, ${r.bar}`); assert.ok(r.read, `${what}: what doesn’t fit above the box can be scrolled to`);
+  }
 });

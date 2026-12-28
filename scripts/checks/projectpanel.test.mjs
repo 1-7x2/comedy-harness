@@ -10,7 +10,7 @@ import { normalizeScripts, fileScripts, scriptIconFor, projectRoot, projectKey, 
 import { commitFiles } from '../../lib/git.js';
 import { quickAction } from '../../public/projectpanel.js';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-panel-'));
+const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-panel-'))); // (the real path, as Git gives it)
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'core.autocrlf=false', ...args], { cwd, encoding: 'utf8', windowsHide: true });
 
@@ -59,7 +59,8 @@ test('Changes vs origin/main, the scripts\' folder for a worktree, and committin
   const wt = path.join(tmp, 'wt'); git(ws, 'worktree', 'add', '-q', '-b', 'side', wt);
   assert.equal(projectKey(await projectRoot(wt)), projectKey(await projectRoot(ws)));
   assert.equal(projectKey(await projectRoot(ws)), projectKey(path.resolve(ws)));
-  // Only b.txt is committed; a.txt stays changed.
+  // Only b.txt is committed; a.txt stays changed. (By a Git that knows who it is for: GitHub's Linux machine has no name set)
+  git(ws, 'config', 'user.name', 't'); git(ws, 'config', 'user.email', 't@t');
   await commitFiles(ws, ['b.txt'], 'add b');
   assert.equal(git(ws, 'show', '--name-only', '--pretty=format:', 'HEAD').trim(), 'b.txt');
   assert.match(git(ws, 'status', '--short'), /^ M a\.txt/m);

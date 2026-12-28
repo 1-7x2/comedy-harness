@@ -34,8 +34,8 @@ export function sanitizeDisplayName(name) {
 
 export function renderSed({ stageDir, outPath, version, appName = PRODUCT_NAME }) {
   const safeName = sanitizeDisplayName(appName);
-  const absStage = path.resolve(stageDir).replace(/\//g, '\\').replace(/\\+$/, '') + '\\';
-  const absOut = path.resolve(outPath).replace(/\//g, '\\');
+  const absStage = path.win32.resolve(stageDir).replace(/\//g, '\\').replace(/\\+$/, '') + '\\';
+  const absOut = path.win32.resolve(outPath).replace(/\//g, '\\');
   return toCRLF([
     '[Version]',
     'Class=IEXPRESS',

@@ -56,7 +56,7 @@ function update(t, { kit, ease, progress, duration }) { /* set everything from t
 - **Tubes** (cables, handles, tentacles): `new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 128, radius, 16)`.
 - **Characters and machines:** a `Group` of parts, with a pivot `Group` at each joint (a head's group sits at the neck) so parts turn where they would.
 - **Many copies** (a field of cubes, trees, stars): `InstancedMesh`, not hundreds of meshes.
-- **3D text:** `await kit.text3d('Hello', { font: 'Segoe UI Black', size: 0.6, depth: 0.15, color, metalness, roughness, letter_spacing: 0.02, align: 'center' })`. Any installed TrueType font by name: "Segoe UI Black", "Arial Bold", "Impact", "Georgia Bold", "Consolas", "Microsoft YaHei Bold" (Chinese), "Yu Gothic Bold" (Japanese), "Malgun Gothic Bold" (Korean); a wrong name lists the installed ones. Flat text, any CSS font or emoji: `kit.label('Hi 👋', { px: 128, height: 0.4, background: '#ed2553' })`.
+- **3D text:** `await kit.text3d('Hello', { font: 'Segoe UI Black', size: 0.6, depth: 0.15, color, metalness, roughness, letter_spacing: 0.02, align: 'center' })`. Any installed TrueType font by name: "Segoe UI Black", "Arial Bold", "Impact", "Georgia Bold", "Consolas", "Microsoft YaHei Bold" (Chinese), "Yu Gothic Bold" (Japanese), "Malgun Gothic Bold" (Korean); a wrong name lists the installed ones. These names work on every system: where one isn’t installed (macOS, Linux), the installed font most like it is used. Flat text, any CSS font or emoji: `kit.label('Hi 👋', { px: 128, height: 0.4, background: '#ed2553' })`.
 
 ## 5. Camera and composition
 

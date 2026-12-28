@@ -144,7 +144,7 @@ test('type: focus, select-all, delete, then Input.insertText (never a .value ass
   // No Runtime.callFunctionOn writing .value (the old React-breaking bug).
   assert.equal(sent(cdp, 'Runtime.callFunctionOn').length, 0);
   const keys = sent(cdp, 'Input.dispatchKeyEvent').map((c) => c.params);
-  assert.ok(keys.some((k) => k.type === 'keyDown' && k.key === 'a' && k.modifiers === 2)); // Control+A
+  assert.ok(keys.some((k) => k.type === 'keyDown' && k.key === 'a' && k.modifiers === (process.platform === 'darwin' ? 4 : 2))); // Control+A, Cmd+A on a Mac
   assert.ok(keys.some((k) => k.type === 'keyDown' && k.key === 'Enter')); // submit
   assert.ok(methods.indexOf('Input.insertText') < methods.lastIndexOf('Input.dispatchKeyEvent')); // Enter after typing
 });

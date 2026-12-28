@@ -43,15 +43,17 @@ export function createPluginsUi({
   }
   async function addMarketplace(source) {
     const k = await api('/api/plugins/source', { method: 'POST', body: JSON.stringify({ source }) }).catch(() => ({ download: true }));
-    if (k.download && !(await confirmDialog(T('Download this marketplace?'), T('Getting {0} downloads its list of plugins (no plugin is installed yet).', source), T('Download')))) return;
+    if (k.download && !(await confirmDialog(T('Download this marketplace?'), T('Getting {0} downloads its list of plugins (no plugin is installed yet).', source), T('Download')))) return '';
     const r = await api('/api/plugins/market/add', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
     toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)} · ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
+    return r.error ? '' : r.name;
   }
   async function browseMarketplace(name, ws) {
     const still = windowTurn();
     const r = await api(`/api/plugins/market?name=${encodeURIComponent(name)}`).catch((e) => ({ error: e.message }));
     if (r.error) { toast(r.error, true); return; }
     if (!still()) return;
+    if (r.missing) { const got = await addMarketplace(r.source); if (got) await browseMarketplace(got, ws); return; } // (it came with Import All, without its list)
     openModal(`<h2 class="notranslate">${esc(r.name)}</h2>${r.description ? `<p class="sub notranslate">${esc(r.description)}</p>` : ''}
     <div class="cust-grid">${r.plugins.map((x, i) => `<div class="cust-card"><div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span>${r.installed.includes(x.name) ? `<span class="cust-badge">${esc(Tl('installed'))}</span>` : ''}</div>
       ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}

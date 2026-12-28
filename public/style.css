@@ -539,8 +539,9 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .md .diagram-err { color: var(--bad); font-size: 12.5px; margin: 8px 0 -4px; }
 
 /* ---------------- empty state: hero + centered composer */
-#main.is-empty #content { flex: 0 0 auto; margin-top: auto; }
-#main.is-empty #messages { overflow: visible; padding: 0 0 22px; }
+#main.is-empty #content { flex: 0 1 auto; margin-top: auto; } /* (with little room the greeting scrolls and the message box stays: a phone's keyboard, a low window) */
+#main.is-empty #messages { padding: 0 0 22px; scrollbar-width: none; } /* (a bar would push the greeting out of the middle) */
+#main.is-empty #messages::-webkit-scrollbar { display: none; }
 #main.is-empty #composer-wrap { margin-bottom: auto; padding-bottom: 9vh; }
 #main.is-empty::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(520px 300px at 50% 38%, var(--accent-soft), transparent 70%), radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 22px 22px; -webkit-mask-image: radial-gradient(60% 55% at 50% 42%, #000, transparent); mask-image: radial-gradient(60% 55% at 50% 42%, #000, transparent); }
 #main.is-empty > * { position: relative; }

@@ -186,13 +186,14 @@ test('Sandbox: files and commands stay in the working folder; the denylist match
   const ws = path.join(tmp, 'sbws');
   fs.mkdirSync(ws, { recursive: true });
   const lim = (name, args, preset = 'sandbox') => s.toolLimits(name, args, ws, { preset });
-  assert.match(lim('read_file', { path: 'C:\\Windows\\win.ini' })?.refuse || '', /^Sandbox:/);
+  const win = process.platform === 'win32'; const data = win ? 'C:\\Data' : '/srv/data'; // (each system's own paths and commands)
+  assert.match(lim('read_file', { path: win ? 'C:\\Windows\\win.ini' : '/etc/hosts' })?.refuse || '', /^Sandbox:/);
   assert.equal(lim('read_file', { path: 'src/a.js' }), null);
-  assert.equal(lim('read_file', { path: 'C:\\Data\\x.txt' }, 'reads'), null, 'other presets: the External files policy decides (asks)');
-  assert.equal(s.toolLimits('read_file', { path: 'C:\\Data\\x.txt' }, ws, { preset: 'sandbox', addedFolders: ['C:\\Data'] }), null, 'a folder the user added can be read');
-  assert.match(lim('write_file', { path: '..\\out.txt' })?.refuse || '', /Sandbox/);
-  for (const c of ['type C:\\Users\\someone\\secret.txt', 'cd ..', 'Remove-Item $env:USERPROFILE\\x', 'reg add HKCU\\Software\\x /f', 'Start-Process powershell -Verb RunAs']) assert.match(lim('run_command', { command: c })?.refuse || '', /^Sandbox:/, c);
-  for (const c of ['npm test', 'node src/a.js', '& "C:\\Program Files\\nodejs\\node.exe" -v', 'echo 1..5']) assert.equal(lim('run_command', { command: c }), null, c);
+  assert.equal(lim('read_file', { path: path.join(data, 'x.txt') }, 'reads'), null, 'other presets: the External files policy decides (asks)');
+  assert.equal(s.toolLimits('read_file', { path: path.join(data, 'x.txt') }, ws, { preset: 'sandbox', addedFolders: [data] }), null, 'a folder the user added can be read');
+  assert.match(lim('write_file', { path: path.join('..', 'out.txt') })?.refuse || '', /Sandbox/);
+  for (const c of [...(win ? ['type C:\\Users\\someone\\secret.txt'] : ['cat /home/someone/secret.txt', 'rm $HOME/x', 'cat ~/x', 'cp a.js /etc/x', 'sudo ls']), 'cd ..', 'Remove-Item $env:USERPROFILE\\x', 'reg add HKCU\\Software\\x /f', 'Start-Process powershell -Verb RunAs']) assert.match(lim('run_command', { command: c })?.refuse || '', /^Sandbox:/, c);
+  for (const c of ['npm test', 'node src/a.js', win ? '& "C:\\Program Files\\nodejs\\node.exe" -v' : '/usr/bin/env node -v > /dev/null', 'echo 1..5']) assert.equal(lim('run_command', { command: c }), null, c);
   assert.match(lim('run_command', { command: 'format D:' }, 'all')?.refuse || '', /denylist/);
   assert.equal(lim('run_command', { command: 'git log --format=%H' }, 'all'), null);
   assert.equal(lim('run_command', { command: 'Get-Process | Format-Table' }, 'all'), null);

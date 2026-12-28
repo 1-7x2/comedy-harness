@@ -9,8 +9,9 @@ const PARTS = ['settings', 'memory', 'chats', 'files'];
 const NAMES = { settings: 'Settings', memory: 'Memory', chats: 'Chats', files: 'Files', vault: 'Obsidian Notes', keys: 'API Keys and Sign-Ins' };
 const PIECE = 16 * 1024 * 1024; // a file to import goes to the server in pieces of this size
 const SYSTEMS = { win32: 'Windows', darwin: 'macOS', linux: 'Linux', android: 'Android' };
-// What the page itself keeps, not the server: the best Block Cascade score, which commands you use most, the sidebar.
-const BEST = 'ch-blockcascade-best'; const PAGE_KEYS = [BEST, 'ch.commands', 'ch-side', 'ch.browserPaneWidth'];
+// What the page itself keeps, not the server: the best Block Cascade score, which commands you use most, the sidebar, whether
+// the chess board makes sounds. (A new one belongs here, or on the list in scripts/checks/export-all-complete.test.mjs.)
+const BEST = 'ch-blockcascade-best'; const PAGE_KEYS = [BEST, 'ch.commands', 'ch-side', 'ch.browserPaneWidth', 'ch.chessSound'];
 const pageThings = () => { const o = {}; for (const k of PAGE_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = v; } catch { /* storage off */ } } return o; };
 function keepPageThings(o) {
   for (const k of PAGE_KEYS) {
@@ -246,7 +247,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     const j = await follow(job, (x) => drawProgress(el, x.done, x.total)).catch((e) => ({ state: 'failed', error: e.message }));
     const r = j.result || { problems: [] }; keepPageThings(r.page); const say = (...x) => x.filter(Boolean).join(' · ');
     const fresh = (n) => (n ? T('{0} new', num(n)) : ''); const same = (n) => (n ? T('{0} already here', num(n)) : ''); const beside = (n) => (n ? T('{0} put beside yours', num(n)) : ''); const newer = (n) => (n ? T('{0} updated', num(n)) : '');
-    const lines = [['settings', r.settings && say(T('Now the ones from the file'), r.plugins?.added ? many(r.plugins.added, '1 plugin', '{0} plugins') : '')], ['memory', r.memory && say(fresh(r.memory.added), newer(r.memory.updated), same(r.memory.skipped))], ['chats', r.chats && say(fresh(r.chats.added), newer(r.chats.updated), same(r.chats.skipped))],
+    const lines = [['settings', r.settings && say(T('Now the ones from the file'), r.plugins?.added && !onPhone() ? many(r.plugins.added, '1 plugin', '{0} plugins') : '')], ['memory', r.memory && say(fresh(r.memory.added), newer(r.memory.updated), same(r.memory.skipped))], ['chats', r.chats && say(fresh(r.chats.added), newer(r.chats.updated), same(r.chats.skipped))],
       ['files', r.files && say(fresh(r.files.added), same(r.files.same), beside(r.files.beside))], ['vault', r.vault && say(fresh(r.vault.added), same(r.vault.same), beside(r.vault.beside))], ['keys', r.keys && say(fresh(r.keys.added), same(r.keys.kept))]].filter(([, x]) => x);
     const again = () => { closeModal(); location.reload(); }; const left = r.problems.length + (r.moreProblems || 0);
     show('import-all', `<div class="ev"><h2>${esc(T('Import All'))}</h2>${j.state === 'done' ? `<p class="ev-done">${ic('circle-check', 'inl')} ${esc(T('Imported'))}</p>` : `<p class="ev-done">${ic('alert', 'inl')} ${esc(T('It stopped before the end: {0}', trUi(j.error || '')))}</p>`}

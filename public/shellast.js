@@ -1019,6 +1019,12 @@ const AST_WIN_ABS_RE = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 const AST_MSYS_ABS_RE = /^\/([a-zA-Z])(\/.*)$/;
 const AST_TRAVERSAL_RE = /(^|[\\/])\.\.([\\/]|$)/;
 
+// macOS and Linux: what is only the system's, where nobody but root can write. Reading it is no way out, as with Windows and
+// Program Files there. And the folders programs are in, for the program a command starts, not for what it is given.
+export const unixSystemDirs = (root = false) => (root ? [] : ['/usr/bin', '/usr/sbin', '/usr/lib', '/usr/lib64', '/usr/libexec', '/usr/include', '/usr/share', '/bin', '/sbin', '/lib', '/lib64', '/System/Library']); // (not /System: /System/Volumes/Data leads to everybody's files)
+export const UNIX_PROGRAM_DIRS = ['/usr', '/bin', '/sbin', '/opt', '/nix/store', '/run/current-system', '/snap', '/System/Library', '/System/Applications', '/Library', '/Applications', '/home/linuxbrew/.linuxbrew'];
+const UNIX_DEVICES = /^\/dev\/(?:null|zero|u?random|std(?:in|out|err)|fd\/\d+|tty)$/; // (not /dev/tcp: bash makes a connection of it)
+
 function extractAbsPathsFromValue(val, platform) {
   const s = String(val || '').trim();
   if (!s) return [];
@@ -1031,13 +1037,14 @@ function extractAbsPathsFromValue(val, platform) {
   if (platform === 'win32') {
     const mm = AST_MSYS_ABS_RE.exec(s);
     if (mm) out.push(`${mm[1].toUpperCase()}:${mm[2].replace(/\//g, '\\')}`);
-  } else if (s.startsWith('/') && !s.startsWith('//') && s.length > 1) {
-    out.push(s.replace(/\/+$/, '') || s);
+  } else {
+    // (--out=/somewhere too, as with C:\ above)
+    for (const x of [s, eq?.[1] || '']) if (x.startsWith('/') && !x.startsWith('//') && x.length > 1 && !UNIX_DEVICES.test(x)) out.push(x.replace(/\/+$/, '') || x);
   }
   return out;
 }
 
-export function astSandboxProblem(command, { root = '', systemDirs = [], insideDir, platform = 'win32' } = {}) {
+export function astSandboxProblem(command, { root = '', systemDirs = [], programDirs = [], insideDir, platform = 'win32' } = {}) {
   const parsed = typeof command === 'string' ? parseShell(command) : command;
   if (!parsed) return '';
 
@@ -1074,8 +1081,9 @@ export function astSandboxProblem(command, { root = '', systemDirs = [], insideD
       ...(cmd.redirections || []).map((r) => r.target),
       ...(cmd.env || []).map((e) => e.value),
     ];
-    for (const val of valuesToInspect) {
+    for (const [i, val] of valuesToInspect.entries()) {
       if (!val) continue;
+      const allowed = i === 0 && cmd.argv.length ? [...systemDirs, ...programDirs] : systemDirs; // (the first is the program itself)
       if (AST_HOME_REF_RE.test(val)) {
         return 'Sandbox: commands may not reach the home folder or other places outside the working folder. Use paths inside the working folder.';
       }
@@ -1084,7 +1092,7 @@ export function astSandboxProblem(command, { root = '', systemDirs = [], insideD
       }
       if (root) {
         for (const abs of extractAbsPathsFromValue(val, platform)) {
-          if (checkInside(root, abs) || systemDirs.some((d) => checkInside(d, abs))) continue;
+          if (checkInside(root, abs) || allowed.some((d) => checkInside(d, abs))) continue;
           return `Sandbox: ${abs} is outside the working folder (${root}), and commands in this chat stay inside it. Use a path inside the working folder.`;
         }
       }
