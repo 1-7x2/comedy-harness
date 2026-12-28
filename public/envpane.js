@@ -397,7 +397,7 @@ export async function openDoctorModal(ctx) {
   const NAMES = { node: ['Node.js', false], git: ['Git', false], github: ['GitHub', false], ollama: ['Ollama', false], ssh: [T('SSH Config'), true], wsl: ['WSL', false], codegraph: ['CodeGraph', false], rtk: [T('RTK Plugin'), true], rea: ['REA', false], sandbox: [T('Operating System Sandbox'), true], coredump: [T('Core Dumps'), true], extensions: [T('Workspace & Extensions'), true] };
   // ok: green; warn: the accent (never yellow); info: gray.
   const STATUS = { ok: [T('OK'), 'circle-check', 'color:var(--ok)'], warn: [T('Warning'), 'alert', 'color:var(--accent)'], info: [T('Info'), 'circle', 'color:var(--muted)'] };
-  const fixHtml = (s) => esc(s).replace(/`([^`]+)`/g, '<code class="notranslate">$1</code>');
+  const fixHtml = (s) => esc(s).replace(/`([^`]+)`/g, (_m, c) => `<code class="notranslate"${c.length < 40 ? ' style="white-space:nowrap"' : ''}>${c}</code>`); // ("wsl -" and "-install" on two lines is another command)
   const row = (c) => {
     const [label, icon, color] = STATUS[c.status] || STATUS.info;
     const [name, translatable] = NAMES[c.id] || [c.name || c.id, false];
