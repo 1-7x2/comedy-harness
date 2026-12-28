@@ -17,7 +17,7 @@ import { exactOf, extraNote, extraOn } from '/extraresponse.js';
 export function createStudioTools({
   activeModel, api, appendMessageEl, chatSounds, chessLive, chessOfferedLast, dropMessageEl, effectivePerm, esc,
   hasCap, ic, lastUserMsg, modelInfo, needsApproval, physicalModelFor, renderAuxPane, scheduleUpdate, state, uid,
-  userWords, waitFor, weakFor,
+  userWords, waitFor, weakFor, turnFor,
 }) {
   // All image attachments in a chat, in chronological order.
   function allChatImages(s) {
@@ -217,7 +217,7 @@ export function createStudioTools({
         if (!s.allowedTools?.includes(tc.name) && (asWrite ? !(await ask(asWrite)) : eff.preset === 'ask' && !(await ask({ name: tc.name, args: {} })))) return { ok: false, denied: true, output: 'The user denied saving that file. Ask what they would prefer.' };
       }
       scheduleUpdate(s, asst);
-      const res = await api(`/api/tools/${tc.name}`, { method: 'POST', body: JSON.stringify({ args: a, workspace: s.workspace, sessionId: s.id, confirmed: true }), signal: run.ac.signal });
+      const res = await api(`/api/tools/${tc.name}`, { method: 'POST', body: JSON.stringify({ args: a, workspace: s.workspace, sessionId: s.id, confirmed: true, turn: turnFor(s) }), signal: run.ac.signal });
       if (res.meta?.studio) noteFile(s, res.meta.studio);
       // A roll or a flip a small model asked for ("again"): the harness says the result itself, exactly, and the
       // model's turn ends there (small models misread them: "Heads" under a card showing Tails).
@@ -249,7 +249,8 @@ export function createStudioTools({
     scheduleUpdate(s, ev);
     return ev;
   }
-  const studioTool = (name, args, s, run) => api(`/api/tools/${name}`, { method: 'POST', body: JSON.stringify({ args, workspace: s.workspace, sessionId: s.id, confirmed: true }), signal: run.ac.signal });
+  // (turn: which message it belongs to, so Rewind takes its file back)
+  const studioTool = (name, args, s, run) => api(`/api/tools/${name}`, { method: 'POST', body: JSON.stringify({ args, workspace: s.workspace, sessionId: s.id, confirmed: true, turn: turnFor(s) }), signal: run.ac.signal });
   // A reply written by the harness itself: exact, instant, and nothing for a small model to get wrong. own: it is in the
   // chat's language already (studioReply, noteReply).
   function studioSay(s, text, { own = false, ...extra } = {}) {

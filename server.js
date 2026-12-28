@@ -2103,7 +2103,7 @@ const mcpCatalogTool = (ws, exposed) => mcpLookup(settings, ws, exposed)?.tool |
 // adding an MCP server, and the lists of them in words: lib/mcpconfig.js
 const { mcpConfigFromArgs, mcpConnectedText, mcpListText, mcpOAuthConnect, mcpWouldDownload } = createMcpConfig({ getSettings: () => settings, isDownloadCommand, mcpCatalogTool, mcpOAuth, openInUserBrowser, waitOAuthCallback });
 // Studio tools (dice, coin, calculator, text in images, PowerPoint / Word / Excel files). See lib/studio.js.
-Object.assign(tools, studioTools({ resolveIn }));
+Object.assign(tools, studioTools({ resolveIn, before: beforeChange, after: afterChange }));
 // Built-in vision, colour palettes and text in images (EveryInk's tools, ported). See lib/vision/.
 Object.assign(tools, visionTools({ resolveIn }));
 // Obsidian notes (see lib/obsidian.js). The vault comes from the settings, never from the model: a project's own

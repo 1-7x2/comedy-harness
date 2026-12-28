@@ -6310,3 +6310,4 @@
 6439	Tout redevient comme avant ce message : la discussion, les fichiers, et ce que l’IA a lancé, planifié ou mémorisé. Votre message attend dans la zone de saisie.
 6440	Modifiés ensuite (écrasés aussi) : {0}.
 6441	Revient avant ce message : la discussion, les fichiers créés par l’IA et ce qu’elle a mémorisé. Vous êtes d’abord consulté.
+6442	Discussion

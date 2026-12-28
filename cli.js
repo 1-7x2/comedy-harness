@@ -2880,15 +2880,15 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
 
   // Studio slash commands (/roll /flip /calc /palette /ocr /ppt /doc /sheet) and every "/" command from
   // public/commands.js: one implementation shared by both the interactive terminal REPL and stream-json (ACP/IDE).
-  let cliStudioPending = null;
-  const studioCtx = () => ({
+  let cliStudioPending = null; let studioTurn = ''; // (the message's id before it is kept, so /rewind takes its file back)
+  const studioCtx = () => { studioTurn = cliId(); return {
     workspace,
     model,
     lang: srv.settings.language || 'en',
     images: cliPendingAttachments.filter((a) => a.kind === 'image'),
-    callTool: (n, a) => srv.tools[n](a, workspace),
+    callTool: (n, a) => srv.tools[n](a, workspace, { sessionId: rec.id, turn: { chat: rec.id, id: studioTurn } }),
     callModel: async (msgs) => (await callCliModel(model, msgs, [])).content,
-  });
+  }; };
   const PLAYBOOK_SLASH = {
     '/code-review': (a) => `Load the code-review guide with find_guide and perform a thorough correctness review of ${a || 'the current git diff'}.`,
     '/security-review': (a) => `Load the security-review guide with find_guide and perform a focused security review of ${a || 'the pending changes on this branch'}.`,
@@ -2958,7 +2958,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const turnFailed = (msg) => ({ ...sayErr(msg), turnError: msg }); // the model's answer broke off: the turn itself failed
     const recordStudio = async (userLine, reply) => {
       messages.push({ role: 'user', content: userLine }, { role: 'assistant', content: reply });
-      rec.user(userLine);
+      rec.user(userLine, [], studioTurn);
       rec.assistant({ content: reply }, null);
       await rec.save();
     };

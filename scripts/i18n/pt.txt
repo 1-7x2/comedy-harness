@@ -6309,3 +6309,4 @@
 6439	Tudo volta a como estava antes desta mensagem: a conversa, os arquivos e o que a IA iniciou, agendou ou lembrou. Sua mensagem fica esperando na caixa.
 6440	Alterados depois (também sobrescritos): {0}.
 6441	Volta para antes desta mensagem: a conversa, os arquivos que a IA fez e o que ela lembrou. Você é consultado antes.
+6442	Conversa

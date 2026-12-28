@@ -66,7 +66,7 @@ export function createRewind({
   async function filesSince(id, messages = [], fromId = '') {
     const order = new Map(messages.map((m, i) => [m.id, i])); const at = (c) => order.get(c.turn) ?? -1; const turns = (await checkpointsOf({ id })).filter((c) => c.kind !== 'rewind');
     const start = fromId ? turns.filter((c) => at(c) >= (order.get(fromId) ?? Infinity)).sort((a, b) => at(a) - at(b))[0] : turns.find((c) => c.kind !== 'mid'); if (!start) return null;
-    const items = ((await restoreFiles({ sessionId: id, turn: start.turn, dryRun: true })).items || []).filter((x) => x.action !== 'skip-big'); return items.length ? { turn: start.turn, names: items.map((x) => baseName(x.path)), changed: items.filter((x) => x.changedSince).map((x) => baseName(x.path)) } : null;
+    const items = ((await restoreFiles({ sessionId: id, turn: start.turn, dryRun: true })).items || []).filter((x) => x.action !== 'skip-big'); return items.length ? { turn: start.turn, made: items.filter((x) => x.action === 'delete').map((x) => baseName(x.path)), names: items.filter((x) => x.action !== 'delete').map((x) => baseName(x.path)), changed: items.filter((x) => x.changedSince).map((x) => baseName(x.path)) } : null;
   }
   async function putBack(id, files, s = null) {
     let r; try { r = await restoreFiles({ sessionId: id, turn: files.turn, force: true }); } catch (e) { toast(e.message, true); return; }

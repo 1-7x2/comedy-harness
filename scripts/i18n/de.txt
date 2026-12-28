@@ -6309,3 +6309,4 @@
 6439	Alles ist wieder wie vor dieser Nachricht: der Chat, die Dateien und was die KI gestartet, geplant oder sich gemerkt hat. Deine Nachricht wartet im Eingabefeld.
 6440	Danach geändert (wird auch überschrieben): {0}.
 6441	Geht zurück vor diese Nachricht: der Chat, die Dateien, die die KI gemacht hat, und was sie sich gemerkt hat. Du wirst vorher gefragt.
+6442	Chat

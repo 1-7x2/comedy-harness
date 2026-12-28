@@ -6323,3 +6323,4 @@
 6439	Everything goes back to how it was before this message: the chat, the files, and what the AI started, scheduled or remembered. Your message waits in the box.
 6440	Changed afterwards (overwritten too): {0}.
 6441	Goes back to before this message: the chat, the files the AI made, and what it remembered. You are asked first.
+6442	Chat

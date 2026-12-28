@@ -6309,3 +6309,4 @@
 6439	Todo vuelve a como estaba antes de este mensaje: el chat, los archivos y lo que la IA inició, programó o recordó. Tu mensaje queda en el cuadro.
 6440	Cambiados después (también se sobrescriben): {0}.
 6441	Vuelve a antes de este mensaje: el chat, los archivos que hizo la IA y lo que recordó. Antes se te pregunta.
+6442	Chat

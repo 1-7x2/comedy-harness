@@ -23,10 +23,12 @@ export function createRewindAll({ api, state, isRunning, stopRun, trashChats, se
   const helpers = new Map();
   const helperStarted = (chat, id, h) => { (helpers.get(chat) || helpers.set(chat, new Map()).get(chat)).set(id, h); }; const helperEnded = (chat, id) => { helpers.get(chat)?.delete(id); };
 
+  // (A message sent while the AI worked is in the middle of a turn: what that turn brought is told apart by its time alone.)
+  const idsOf = (m, tail) => (m.role === 'user' ? tail.map((x) => x.id) : undefined);
   // Everything after message m. With the AI still working it is only what there is so far: it is looked at again after it stopped.
   async function look(s, m) {
     const tail = s.messages.slice(s.messages.indexOf(m)); const calls = tail.flatMap((x) => x.toolCalls || []).filter((c) => !c.harness); const ids = new Set(s.messages.map((x) => x.id));
-    const [world, files] = await Promise.all([quiet(post('/api/rewind', { sessionId: s.id, since: m.ts })), quiet(filesSince(s.id, s.messages, m.id))]);
+    const [world, files] = await Promise.all([quiet(post('/api/rewind', { sessionId: s.id, since: m.ts, msgs: idsOf(m, tail) })), quiet(filesSince(s.id, s.messages, m.id))]);
     // A phone has the chat, the files the AI made and memory. The rest can only come from a PC's chat (Import All), and is left alone.
     if (onPhone()) return { s, m, tail, calls, files, chats: [], helpers: [], ...NOTHING, memory: world?.memory || [], old: [], tree: null, watch: null, away: false };
     const chats = []; for (const id of new Set(calls.map((c) => c.forkId).filter(Boolean))) {
@@ -43,9 +45,9 @@ export function createRewindAll({ api, state, isRunning, stopRun, trashChats, se
   // The question's lines: [what, what happens to it]
   function lines(x) {
     const out = [[T('Chat'), T('This message and everything after it leave the chat. The message goes back into the message box, and the rest is kept as a version you can switch back to.')]]; const names = (l) => nameList(l.map((n) => (String(n).length > 60 ? `${String(n).slice(0, 59)}…` : String(n))));
-    const files = [...new Set([...(x.files?.names || []), ...x.chats.flatMap((c) => c.files?.names || [])])]; const over = [...new Set([...(x.files?.changed || []), ...x.chats.flatMap((c) => c.files?.changed || [])])];
+    const all = (k) => [...new Set([x.files, ...x.chats.map((c) => c.files)].flatMap((f) => f?.[k] || []))]; const made = all('made'); const files = all('names'); const over = all('changed');
     if (isRunning(x.s.id)) out.push(['AI', T('Stops working')]);
-    if (files.length) out.push([T('Files'), [T('Put back as they were before: {0}', names(files)), over.length ? T('Changed afterwards by you or a command (overwritten too): {0}.', names(over)) : '', x.files && !state.cmdCovered ? T('Changes made by commands aren’t undone.') : ''].filter(Boolean).join('. ').replace(/\.\. /g, '. ')]);
+    if (made.length || files.length) out.push([T('Files'), [made.length ? T('Deleted: {0}', names(made)) : '', files.length ? T('Put back as they were before: {0}', names(files)) : '', over.length ? T('Changed afterwards by you or a command (overwritten too): {0}.', names(over)) : '', x.files && !state.cmdCovered ? T('Changes made by commands aren’t undone.') : ''].filter(Boolean).join('. ').replace(/\.\. /g, '. ')]);
     const stopped = [...x.tasks.map((t) => t.title || t.command), ...x.helpers.map((h) => h.name)]; if (stopped.length) out.push([T('Background Tasks'), T('Stopped: {0}', names(stopped))]);
     const gone = x.chats.filter((c) => !c.yours); const kept = x.chats.filter((c) => c.yours && isRunning(c.id));
     if (gone.length) out.push([T('Chats It Started'), T('Stopped, and moved to Recently Deleted: {0}', names(gone.map((c) => c.title)))]); if (kept.length) out.push([T('Chats It Started'), T('Stopped: {0}', names(kept.map((c) => c.title)))]);
@@ -70,7 +72,7 @@ export function createRewindAll({ api, state, isRunning, stopRun, trashChats, se
   async function undo(x) {
     const { s } = x; for (const h of x.helpers) h.stop(); for (const c of x.chats) if (isRunning(c.id)) stopRun(c.id);
     for (const end = Date.now() + 15000; x.chats.some((c) => isRunning(c.id)) && Date.now() < end;) await new Promise((r) => { setTimeout(r, 50); });
-    const did = await quiet(post('/api/rewind', { sessionId: s.id, since: x.m.ts, automations: x.old, do: true }));
+    const did = await quiet(post('/api/rewind', { sessionId: s.id, since: x.m.ts, msgs: idsOf(x.m, x.tail), automations: x.old, do: true }));
     if (did?.automations || did?.forgot?.length) { const now = await quiet(api('/api/settings')); if (now) state.settings = now; }
     for (const c of x.chats) if (c.files) await putBack(c.id, c.files); if (x.files) await putBack(s.id, x.files, s);
     const gone = x.chats.filter((c) => !c.yours).map((c) => c.id); if (gone.length) await quiet(trashChats(gone));

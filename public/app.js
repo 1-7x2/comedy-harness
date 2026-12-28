@@ -1770,7 +1770,7 @@ function messageInner(s, m) {
     // A message sent while the AI worked, where it read it: your words, so it looks like one of yours.
     // Steering and added context keep their line. All of them have the buttons of your other messages.
     if (m.kind === 'steer') {
-      const at = new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' }); const said = m.steer === 'message'; const row = `<div class="meta"><span>${said ? `${esc(T('Sent while it worked'))} · ` : ''}${at}</span>${ownActs(s)}${branchNav(s, m)}</div>`;;
+      const at = new Date(m.ts).toLocaleTimeString(timeLocale(), { hour: '2-digit', minute: '2-digit' }); const said = m.steer === 'message'; const row = `<div class="meta"><span>${said ? `${esc(T('Sent while it worked'))} · ` : ''}${at}</span>${ownActs(s)}${branchNav(s, m)}</div>`;
       if (said) return `<div class="sent-mid"><div class="bubble">${userTextHtml(m.content)}</div>${row}</div>`;
       return `<div class="steer-ev">${ic(m.steer === 'inject' ? 'plus' : 'compass', 'inl')}<b>${esc(T(m.steer === 'inject' ? 'Added Context' : 'Steered'))}</b><span class="steer-text notranslate">${esc(m.content)}</span></div>${row}`;
     }
@@ -6542,7 +6542,7 @@ const {
 } = createStudioTools({
   activeModel, api, appendMessageEl, chatSounds, chessLive: (...a) => chessLive(...a),
   chessOfferedLast: (...a) => chessOfferedLast(...a), dropMessageEl, effectivePerm, esc, hasCap, ic, lastUserMsg,
-  modelInfo, needsApproval, physicalModelFor, renderAuxPane, scheduleUpdate, state, uid, userWords, waitFor, weakFor,
+  modelInfo, needsApproval, physicalModelFor, renderAuxPane, scheduleUpdate, state, uid, userWords, waitFor, weakFor, turnFor: (...a) => turnFor(...a),
 });
 // a long chat made shorter: older turns become a summary: public/compaction.js
 const {

@@ -6307,3 +6307,4 @@
 6439	Semuanya kembali seperti sebelum pesan ini: obrolan, file, dan yang dimulai, dijadwalkan, atau diingat AI. Pesanmu menunggu di kotak ketik.
 6440	Diubah setelahnya (ikut ditimpa): {0}.
 6441	Kembali ke sebelum pesan ini: obrolan, file yang dibuat AI, dan yang diingatnya. Kamu ditanya dulu.
+6442	Obrolan
