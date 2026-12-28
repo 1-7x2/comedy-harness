@@ -901,10 +901,10 @@ function readSchema(v) {
 async function prContext(workspace, ref) {
   const num = /(\d+)\/?$/.exec(String(ref))?.[1];
   if (!num) throw new Error('give a pull request number or its URL.');
-  let slug = /github\.com[/:]([^/]+\/[^/#?]+?)\/pull\//.exec(String(ref))?.[1] || '';
+  let slug = /github\.com(?::\d+)?[/:]([^/]+\/[^/#?]+?)\/pull\//.exec(String(ref))?.[1] || '';
   if (!slug) {
     const r = await new Promise((res) => { const ch = spawn('git', ['remote', 'get-url', 'origin'], { cwd: workspace, windowsHide: true }); let o = ''; ch.stdout.on('data', (d) => { o += d; }); ch.on('close', () => res(o.trim())); ch.on('error', () => res('')); });
-    slug = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(r)?.[1] || '';
+    slug = /github\.com(?::\d+)?[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(r)?.[1] || '';
   }
   if (!slug) throw new Error('this folder has no GitHub remote (origin); give the pull request URL instead.');
   const useCli = srv.settings.githubUseCli !== false;

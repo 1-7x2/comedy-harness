@@ -1,0 +1,20 @@
+// Small things with an unusual input (2026-12-28). Run: node --test scripts/checks.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseRecallDates } from '../../public/recalldates.js';
+import { parseRemoteUrl } from '../../lib/forge.js';
+
+test('"since Tuesday" is every day since, "before Monday" the days before it, and "hier" in a German sentence is no day', () => {
+  const now = new Date(2026, 11, 28, 15, 0).getTime(); const day = (t) => (t == null ? '' : new Date(t).toLocaleDateString('sv')); const r = (q) => { const x = parseRecallDates(q, { now }); return [day(x.from), day(x.to), x.rest]; };
+  assert.deepEqual(r('what did we do since tuesday'), ['2026-12-22', '', 'what did we do']); assert.deepEqual(r('seit Dienstag'), ['2026-12-22', '', '']); assert.deepEqual(r('火曜日から'), ['2026-12-22', '', '']); assert.deepEqual(r('화요일부터'), ['2026-12-22', '', '']);
+  assert.deepEqual(r('everything before last monday'), ['', '2026-12-20', 'everything']); assert.deepEqual(r('vor Montag'), ['', '2026-12-27', '']); assert.deepEqual(r('vor drei Tagen'), ['2026-12-25', '2026-12-25', '']);
+  assert.deepEqual(r('yesterday and today'), ['2026-12-27', '2026-12-28', '']); assert.deepEqual(r('from monday to wednesday'), ['2026-12-21', '2026-12-23', '']); assert.deepEqual(r('last week and the logo'), ['2026-12-21', '2026-12-27', 'the logo']);
+  assert.deepEqual(r('was haben wir hier über den Server gesagt'), ['', '', 'was haben wir hier über den Server gesagt']); assert.deepEqual(r('qu’avons-nous fait hier')[0], '2026-12-27');
+});
+
+test('the port of an ssh address is not the one of the website', () => {
+  const at = (u, hosts) => { const x = parseRemoteUrl(u, hosts || []); return [x.kind, x.host, x.baseUrl, x.projectPath]; };
+  assert.deepEqual(at('ssh://git@gitlab.example.org:2222/g/app.git'), ['gitlab', 'gitlab.example.org', 'https://gitlab.example.org', 'g/app']); assert.deepEqual(at('https://gitlab.example.org:8443/g/app.git').slice(1, 3), ['gitlab.example.org:8443', 'https://gitlab.example.org:8443']);
+  assert.deepEqual(at('ssh://git@git.example.org:2222/g/app.git', [{ host: 'git.example.org:8443', kind: 'gitea', baseUrl: 'https://git.example.org:8443' }]).slice(0, 3), ['gitea', 'git.example.org:8443', 'https://git.example.org:8443']);
+  for (const u of ['ssh://git@ssh.github.com:443/me/app.git', 'https://www.github.com/me/app']) assert.deepEqual(at(u), ['github', 'github.com', 'https://api.github.com', 'me/app'], u);
+});
