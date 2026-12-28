@@ -16,7 +16,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
 
 // ---------------------------------------------------------------- what Android does in the app (Phone.java)
-export function createPhone({ home, root = ROOT }) {
+// web: for the checks, a pretend internet: (address) => where it is asked for instead, or null
+export function createPhone({ home, root = ROOT, web = null }) {
   fs.mkdirSync(path.join(home, 'tmp'), { recursive: true }); const real = (p) => { const f = path.join(home, p.replace(/^\/phone/, '')); if (path.relative(home, f).startsWith('..')) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; }; const back = (f) => `/phone${f.slice(home.length).replaceAll('\\', '/')}`;
   const kind = (s) => (s.isDirectory() ? 'dir' : s.isSymbolicLink() ? 'link' : 'file'); const stats = (s) => ({ kind: kind(s), size: s.size, mtimeMs: s.mtimeMs, mode: s.isDirectory() ? 0o40700 : 0o100600 }); const b = (x) => Buffer.from(x, 'base64');
   const part = (f, from, len) => { const fd = fs.openSync(f, 'r'); try { const size = fs.fstatSync(fd).size; const n = Math.max(0, Math.min(len < 0 ? size : len, size - from)); const buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, from); return buf.toString('base64'); } finally { fs.closeSync(fd); } };
@@ -43,7 +44,7 @@ export function createPhone({ home, root = ROOT }) {
     savePick: ({ name }) => { saves.set(++last, { name }); return last; }, savePicked: ({ id }) => { const s = saves.get(id); if (/^cancel/.test(s.name)) return {}; s.file = path.join(home, 'saved', path.basename(s.name)); fs.mkdirSync(path.dirname(s.file), { recursive: true }); fs.writeFileSync(s.file, ''); return { name: s.name }; },
     saveWrite: ({ id, data }) => { fs.appendFileSync(saves.get(id).file, b(data)); }, saveEnd: ({ id, failed }) => { if (failed) fs.rmSync(saves.get(id).file, { force: true }); saves.delete(id); }, give: () => {},
     // (another app: it takes everything but a file called "….none"; what it got, and what a notification said, is in handed. The voice says a beep.)
-    hand: ({ path: p, how }) => { const f = real(p); handed.push({ how, name: path.basename(f), size: fs.statSync(f).size }); return !/\.none$/.test(f); }, shareText: ({ text }) => { handed.push({ how: 'text', text }); return true; }, print: ({ title, html }) => { handed.push({ how: 'print', title, html }); }, work: (d) => { handed.push({ how: 'work', ...d }); }, notify: (d) => { handed.push({ how: 'notify', ...d }); },
+    hand: ({ path: p, how }) => { const f = real(p); handed.push({ how, name: path.basename(f), size: fs.statSync(f).size }); return !/\.none$/.test(f); }, shareText: ({ text }) => { handed.push({ how: 'text', text }); return true; }, print: ({ title, html }) => { handed.push({ how: 'print', title, html }); }, internet: () => { handed.push({ how: 'internet' }); return true; }, work: (d) => { handed.push({ how: 'work', ...d }); }, notify: (d) => { handed.push({ how: 'notify', ...d }); },
     voices: () => [{ name: 'en-pretend', id: 'en-pretend', lang: 'en-US', gender: '', engine: 'android', isDefault: true }], speak: ({ path: p }) => { const n = 11025; const w = Buffer.alloc(44 + n * 2); w.write('RIFF', 0); w.writeUInt32LE(36 + n * 2, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(22050, 24); w.writeUInt32LE(44100, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) w.writeInt16LE(Math.round(9000 * Math.sin(i / 8)), 44 + i * 2); fs.writeFileSync(real(p), w); return 'line'; }, said: () => '',
     netOpen: (q) => { nets.set(++last, ask(q)); return last; }, netStop: ({ id }) => { nets.get(id)?.req.destroy(); nets.delete(id); },
     netRead: ({ id }) => {
@@ -52,7 +53,7 @@ export function createPhone({ home, root = ROOT }) {
     }, up: (d) => { handed.push({ how: 'up', ...d }); },
   };
   function ask({ url, method, headers, body, ip }) { // the answer of a request, kept as it arrives until the page asks for it
-    const u = new URL(url); const a = { parts: [], over: null }; const bad = (e) => { a.over ||= { error: e.code || 'ECONNRESET', message: e.message }; };
+    const to = web?.(new URL(url)); if (to) ip = undefined; const u = new URL(to || url); const a = { parts: [], over: null }; const bad = (e) => { a.over ||= { error: e.code || 'ECONNRESET', message: e.message }; };
     a.req = (u.protocol === 'https:' ? https : http).request(u, { method, headers: { 'user-agent': 'Comedy Chat', ...headers, 'accept-encoding': 'gzip', ...(body ? { 'content-length': b(body).length } : {}) }, ...(ip ? { lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4)) } : {}) }, (r) => {
       const packed = r.headers['content-encoding'] === 'gzip'; const list = []; for (let i = 0; i < r.rawHeaders.length; i += 2) list.push([r.rawHeaders[i], r.rawHeaders[i + 1]]);
       a.head = { status: r.statusCode, text: r.statusMessage, headers: list, unpacked: packed }; a.from = packed ? r.pipe(zlib.createGunzip({ flush: zlib.constants.Z_SYNC_FLUSH })) : r;
@@ -66,8 +67,8 @@ export function createPhone({ home, root = ROOT }) {
   };
 }
 
-export function serve({ home, port = 0, root = ROOT, env = {} }) {
-  const phone = createPhone({ home, root }); const files = appFiles(root);
+export function serve({ home, port = 0, root = ROOT, env = {}, web = null }) {
+  const phone = createPhone({ home, root, web }); const files = appFiles(root);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1'); const p = decodeURIComponent(url.pathname); const out = (type, body) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
     if (p.startsWith('/__phone/') && req.method === 'POST') { let s = ''; for await (const c of req.setEncoding('utf8')) s += c; return out('application/json', JSON.stringify(phone.call(p.slice(9), JSON.parse(s)))); }

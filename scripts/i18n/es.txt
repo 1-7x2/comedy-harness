@@ -6310,3 +6310,21 @@
 6440	Cambiados después (también se sobrescriben): {0}.
 6441	Vuelve a antes de este mensaje: el chat, los archivos que hizo la IA y lo que recordó. Antes se te pregunta.
 6442	Chat
+6443	Sin internet. Tus chats están aquí, y la IA vuelve a responder cuando tengas conexión.
+6444	Todos los proveedores necesitan internet. Los modelos de tu PC siguen funcionando mientras funcione y esté en la misma red Wi-Fi.
+6445	La búsqueda web, encontrar imágenes en la web y leer páginas.
+6446	Comedy Chat volverá a buscar una versión más nueva cuando tengas conexión.
+6447	Los modelos de tu PC, por la misma red Wi-Fi
+6448	Tus chats, su búsqueda y los recuerdos
+6449	Exportar Todo e Importar Todo
+6450	Esta imagen no se puede abrir en un teléfono. Funcionan PNG, JPEG, WebP, GIF, BMP y AVIF.
+6451	El texto de las imágenes no se puede leer en un teléfono. Un modelo que ve imágenes lo lee por sí mismo.
+6452	Este PDF es un escaneo, y sus páginas no se pueden abrir en un teléfono. Las fotos o capturas de pantalla de ellas funcionan con un modelo que ve imágenes.
+6453	“{0}”: ya no es un servidor de modelos en tu PC.
+6454	Actualizaciones
+6455	Sin internet. Los modelos de tu PC siguen respondiendo, pero la web está fuera de alcance.
+6456	Configuración de Internet
+6457	Lo Que Sigue Funcionando
+6458	Necesita Internet
+6459	Sin conexión a internet
+6460	No está en este teléfono

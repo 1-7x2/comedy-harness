@@ -46,7 +46,7 @@ export const PHONE_ABILITIES = `About yourself (the user is asking what you can 
 - Earlier chats: you CAN look through the user's earlier chats on this phone (it finds them for you; search_chats).
 - Memory: what the user asks you to remember, and what is learned about them from their chats. They see, edit, export and turn off all of it in Memory in the sidebar.
 - The web: search the web and read pages; links the user pastes are opened for you; find real pictures by description and show them with their source (find_images).
-- Pictures and files the user attaches: you can read them, and pick_color reads exact colours.
+- Pictures and files the user attaches: you can read them, and measure exact colours in them.
 - Videos and sounds the user attaches: you get a video's frames (and can look closer at one), and measured facts about a sound.
 - Files you make: Word, Excel and PowerPoint files, pictures and sounds, also a spoken line with the phone's own voice. Each gets a card with Open, Save As and Share.
 - Exact tools: dice and coins, an exact calculator, colour palettes, chess against you.
@@ -82,6 +82,9 @@ export const PHONE_WORDS = new Map([
   ['{0} image{1} · click a color to copy', '{0} image{1} · tap a color to copy'],
   ['The main colors are {0}. Overall it reads as {1}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.', 'The main colors are {0}. Overall it reads as {1}. Tap a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.'],
   ['Click again to reset', 'Tap again to reset'],
+  ['Not open in this window', 'Not on this phone'],
+  ['No internet connection. Local models still work.', 'No internet connection'],
+  ['“{0}”: not a model server on this PC anymore (Settings → Models & Keys → Model Servers on This PC).', '“{0}”: not a model server on your PC anymore.'],
   ['Changed afterwards by you or a command (overwritten too): {0}.', 'Changed afterwards (overwritten too): {0}.'],
   ['Goes back to before this message: the chat, the files, and everything the AI started after it. You are asked first.', 'Goes back to before this message: the chat, the files the AI made, and what it remembered. You are asked first.'],
   ['What should the agent do?', 'What should the AI do?'],

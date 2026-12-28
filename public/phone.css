@@ -8,7 +8,7 @@
 @font-face { font-family: "CH UI"; src: local("Roboto"), local("Roboto-Regular"); font-weight: 1 1000; font-style: normal; ascent-override: 108%; descent-override: 33.5%; line-gap-override: 0%; }
 
 /* ---- not on a phone: folders, terminals, modes, permissions, the side panel, the mouse and the keyboard */
-html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #offline-more, #project-tree, #conv-new-btn, #close-sidebar, #group-btn) { display: none !important; }
+html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #project-tree, #conv-new-btn, #close-sidebar, #group-btn) { display: none !important; }
 html.phone #side-panel { display: none !important; } /* (Tasks, Agents, Terms, Files, Browser: it came up by itself when a message had a link in it, over the whole chat) */
 html.phone .boot-list [data-boot=tools] { display: none; }
 html.phone .side-head:has(#add-project-btn), html.phone [data-pc-only], html.phone .mw-tabs [data-tab=project] { display: none !important; } /* (Project Memory belongs to a folder) */
@@ -29,7 +29,16 @@ html.phone #chat-title.has-menu::after { content: ""; position: absolute; right:
 html.phone #composer-wrap { padding: 4px 8px 8px; }
 html.phone #input, html.phone #input-mirror { font-size: 16px; }
 html.phone .round-btn, html.phone .send-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
-html.phone #model-btn { min-width: 0; } html.phone .model-picker { display: flex; } /* (in a line of text it hung by its first line: with three, it sat lower than the camera) */
+html.phone #model-btn { min-width: 0; } html.phone .model-picker { display: flex; }
+/* No internet (public/phoneoffline.js): a line that may take two, with its × beside it, and two buttons a finger hits */
+html.phone .offline-note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: round(10px, var(--dp, 1px)); row-gap: round(8px, var(--dp, 1px)); padding: round(8px, var(--dp, 1px)) round(8px, var(--dp, 1px)) round(12px, var(--dp, 1px)) round(14px, var(--dp, 1px)); }
+html.phone .offline-note.hidden { display: none; }
+html.phone .offline-note .off-dot { align-self: start; margin-top: round(6.5px, var(--dp, 1px)); } /* (beside the first line) */
+html.phone .offline-note .off-text { font-size: 14px; line-height: round(20px, var(--dp, 1px)); }
+html.phone .offline-note .off-x { width: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); padding: 0; justify-content: center; align-self: start; margin-top: round(2px, var(--dp, 1px)); } html.phone .offline-note .off-x .ic { width: var(--odd-17); height: var(--odd-17); display: block; }
+html.phone .off-acts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: round(8px, var(--dp, 1px)); }
+html.phone .off-works li { display: flex; align-items: baseline; gap: round(10px, var(--dp, 1px)); } html.phone .off-works .ic { flex: none; width: var(--odd-15); height: var(--odd-15); color: var(--accent-2); position: relative; top: round(2px, var(--dp, 1px)); }
+html.phone .off-works + .set-h { margin-top: round(20px, var(--dp, 1px)); } /* (in a line of text it hung by its first line: with three, it sat lower than the camera) */
 /* an attached file: a long name gets shorter, and its × stays beside it */
 html.phone .attach-chip { max-width: 100%; } html.phone .attach-chip .attach-row { flex-wrap: nowrap; } html.phone .attach-chip .attach-row > span { flex: 0 1 auto; min-width: 0; } html.phone .attach-chip .attach-row > :is(.icon-btn, img, svg, .img-no) { flex: none; }
 html.phone .round-btn:hover:not(:active, .on) { background: none; color: var(--muted); } /* (a finger that is gone still counts as "over" it) */

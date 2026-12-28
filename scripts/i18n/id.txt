@@ -6308,3 +6308,21 @@
 6440	Diubah setelahnya (ikut ditimpa): {0}.
 6441	Kembali ke sebelum pesan ini: obrolan, file yang dibuat AI, dan yang diingatnya. Kamu ditanya dulu.
 6442	Obrolan
+6443	Tidak ada internet. Obrolanmu tetap ada, dan AI menjawab lagi begitu kamu online.
+6444	Semua penyedia butuh internet. Model di PC-mu tetap berfungsi selama PC menyala dan di Wi-Fi yang sama.
+6445	Pencarian web, mencari gambar di web, dan membaca halaman.
+6446	Comedy Chat mencari versi yang lebih baru lagi saat kamu kembali online.
+6447	Model di PC-mu, lewat Wi-Fi yang sama
+6448	Obrolanmu, pencariannya, dan memori
+6449	Ekspor Semua dan Impor Semua
+6450	Gambar ini tidak bisa dibuka di ponsel. PNG, JPEG, WebP, GIF, BMP, dan AVIF bisa.
+6451	Teks dalam gambar tidak bisa dibaca di ponsel. Model yang bisa melihat gambar membacanya sendiri.
+6452	PDF ini hasil pindaian, dan halamannya tidak bisa dibuka di ponsel. Foto atau tangkapan layarnya bisa dengan model yang bisa melihat gambar.
+6453	“{0}”: bukan server model di PC-mu lagi.
+6454	Pembaruan
+6455	Tidak ada internet. Model di PC-mu tetap menjawab, tapi web tidak terjangkau.
+6456	Pengaturan Internet
+6457	Yang Masih Berfungsi
+6458	Butuh Internet
+6459	Tidak ada koneksi internet
+6460	Tidak ada di ponsel ini

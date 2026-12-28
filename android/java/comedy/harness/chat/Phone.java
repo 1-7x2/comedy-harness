@@ -124,6 +124,7 @@ public class Phone {
         i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(android.content.ClipData.newRawUri("", u)); return main.go(share ? main.offer(i) : i);
       }
       case "shareText": return main.go(main.offer(new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, d.getString("text"))));
+      case "internet": return main.go(new android.content.Intent(Build.VERSION.SDK_INT >= 29 ? android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY : android.provider.Settings.ACTION_WIRELESS_SETTINGS));
       case "print": main.print(d.getString("title"), d.getString("html")); return null;
       case "work": work = d.optBoolean("on") ? new String[] {d.optString("title"), d.optString("text"), d.optString("chat")} : null; if (work == null) main.workDone(); return null;
       case "notify": if (main.away()) Work.done(app, d.optString("name"), d.optString("title"), d.optString("text"), d.optString("chat")); return null;

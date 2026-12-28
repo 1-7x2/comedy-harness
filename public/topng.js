@@ -1,10 +1,11 @@
 // An attached picture for the built-in vision, the colour tools and text reading (server.js, lib/vision). Windows opens
 // every kind itself. On a Mac or Linux the server opens PNG and BMP, and the page, which can show them all, turns the
 // others (JPEG, WebP, GIF, AVIF) into a PNG first: every pixel, the right way up.
+import { onPhone } from './phone.js';
 const MOST = 40e6; // a PNG bigger than this (a huge photo) goes as it came: the server makes it smaller with the system's own tool
 export async function forVision(pics, platform) {
   const plain = (pics || []).map(({ name, mime, data }) => ({ name, mime, data }));
-  if (platform === 'win32') return plain;
+  if (platform === 'win32' || platform === 'android' || onPhone()) return plain; // (a phone's server runs in its browser: lib/vision/unix.js)
   return Promise.all(plain.map(async (p) => {
     if (!p.data || /^image\/(?:png|bmp|x-ms-bmp)$/i.test(p.mime || '')) return p;
     try {

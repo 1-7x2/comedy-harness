@@ -72,6 +72,7 @@ async function working(on, { title = '', text = '', chat = '' } = {}) { call('wo
 async function taken({ path, name, type }) { const bytes = await pieces(path).arrayBuffer(); call('unlink', { path }); return new Blob([bytes], { type }); }
 // The phone's own voices (lib/media/sound/speech.js)
 const answered = async (what, d, ms) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) { const v = call(what, d); if (v !== null) return v; } throw new Error('The phone’s speech gave no answer in time'); };
+async function internet() { return { done: call('internet') }; } // Android's internet settings (public/phoneoffline.js)
 async function up(words) { call('up', words); } // the page is there (public/phoneways.js)
 globalThis.__comedyVoice = { list: () => answered('voices', {}, 15000), say: async ({ text, rate, id, file: path }) => { const wrong = await answered('said', { id: call('speak', { text, rate, voice: id, path }) }, 120000); if (wrong) throw new Error(`The phone could not say "${text.slice(0, 60)}": ${wrong}`); } };
-window.parent.__comedyEngine({ ask, give, save, file, share, working, tell, taken, print, up }, Math.round(performance.now() - began));
+window.parent.__comedyEngine({ ask, give, save, file, share, working, tell, taken, print, up, internet }, Math.round(performance.now() - began));

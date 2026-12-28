@@ -4,7 +4,7 @@ const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'
 const kind = (e) => { const x = String(e || 'utf8').toLowerCase().replace('-', ''); return x === 'binary' ? 'latin1' : x === 'ucs2' || x === 'utf16' ? 'utf16le' : x; };
 const chars = (b, mask = 255) => { let s = ''; for (let i = 0; i < b.length; i += 8192) { const part = b.subarray(i, i + 8192); s += String.fromCharCode.apply(null, mask === 255 ? part : part.map((x) => x & mask)); } return s; };
 export const toBase64 = (b) => btoa(chars(b));
-export const fromBase64 = (s) => { const t = atob(String(s).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/]/g, '').replace(/^((?:.{4})*).$/, '$1')); const b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
+export const fromBase64 = (s) => { const c = String(s).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/]/g, ''); const t = atob(c.length % 4 === 1 ? c.slice(0, -1) : c); /* (one letter too many says nothing) */ const b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
 function bytesOf(s, e) {
   switch (kind(e)) {
     case 'hex': { const n = Math.floor(s.length / 2); const b = new Uint8Array(n); for (let i = 0; i < n; i++) { const v = parseInt(s.substr(i * 2, 2), 16); if (Number.isNaN(v)) return b.subarray(0, i); b[i] = v; } return b; }

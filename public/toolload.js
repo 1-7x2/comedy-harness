@@ -5,6 +5,7 @@ import { reaDefs, mcpDefs } from '/toolrepair.js';
 import { UNDO_RULE } from '/undo.js';
 import { WRAP_RULE } from '/turnend.js';
 import { phoneLater } from '/phone.js';
+import { phoneTool } from '/phonetools.js';
 
 export function createToolLoad({
   api, codeHosts, EXT_TOOL_INFO, extByWs, heldTools, loadedHere, MCP_INFO, mcpByWs, mcpServersOf, REA_RISKY_SET, state,
@@ -85,7 +86,7 @@ export function createToolLoad({
   // slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
   function toolsFor(s, model, skip, light, notes) {
     const every = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, every); const all = every.filter((n) => !held.has(n));
-    const def = (name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name] } });
+    const def = (name) => ({ type: 'function', function: { name, ...phoneTool(name, TOOL_DEFS[name]) } });
     const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
     if (!lazy) { const wait = new Set(phoneLater(s, all)); return all.filter((n) => !wait.has(n)).map(def); }
     const extra = (s.activeTools || []).filter((n) => all.includes(n));
@@ -98,7 +99,7 @@ export function createToolLoad({
   function laterTools(s, model, skip, light, notes) {
     const all = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, all);
     const lazy = s.mode !== 'chat' && !light && all.includes('find_tool'); const wait = new Set(phoneLater(s, all));
-    return all.filter((n) => held.has(n) || wait.has(n) || (lazy && !loadedHere(s, model, n))).map((name) => ({ type: 'function', function: { name, ...TOOL_DEFS[name], ...(held.has(name) ? { old: held.get(name) } : {}) } }));
+    return all.filter((n) => held.has(n) || wait.has(n) || (lazy && !loadedHere(s, model, n))).map((name) => ({ type: 'function', function: { name, ...phoneTool(name, TOOL_DEFS[name]), ...(held.has(name) ? { old: held.get(name) } : {}) } }));
   }
 
   // When each loaded extra was last used (chat -> Map name -> tick): the one used longest ago goes first when there

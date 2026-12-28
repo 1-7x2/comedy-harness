@@ -6324,3 +6324,21 @@
 6440	Changed afterwards (overwritten too): {0}.
 6441	Goes back to before this message: the chat, the files the AI made, and what it remembered. You are asked first.
 6442	Chat
+6443	No internet. Your chats are here, and the AI answers again once you’re back online.
+6444	Every provider needs the internet. The models of your PC keep working while it is on and in the same Wi-Fi.
+6445	Web search, finding pictures on the web, and reading pages.
+6446	Comedy Chat looks for a newer version again when you’re back online.
+6447	The models of your PC, over the same Wi-Fi
+6448	Your chats, their search, and memories
+6449	Export All and Import All
+6450	This picture can’t be opened on a phone. PNG, JPEG, WebP, GIF, BMP and AVIF work.
+6451	Text in pictures can’t be read on a phone. A model that sees pictures reads it itself.
+6452	This PDF is a scan, and its pages can’t be opened on a phone. Photos or screenshots of them work with a model that sees pictures.
+6453	“{0}”: not a model server on your PC anymore.
+6454	Updates
+6455	No internet. The models of your PC still answer, but the web is out of reach.
+6456	Internet Settings
+6457	What Still Works
+6458	Needs the Internet
+6459	No internet connection
+6460	Not on this phone

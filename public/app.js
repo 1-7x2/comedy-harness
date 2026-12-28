@@ -12,6 +12,7 @@ import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
 import { chatOnPhone, onPhone, openOutside, phoneOwnMenu, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, appName, phonePrompt, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WEB } from '/phone.js';
 import { phoneFileButtons, phoneNotify, setUpPhoneWays, shareText } from '/phoneways.js';
+import { phoneRule, phoneSaid } from '/phonetools.js';
 import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
@@ -106,6 +107,7 @@ import { createToolsWindow } from '/toolswindow.js';
 import { projectPanelBox, renderProjectPanel, worktreeScripts } from '/projectpanel.js';
 import { openEnvironmentsModal, openDoctorModal } from '/envpane.js';
 import { NEEDS_INTERNET, WORKS_OFFLINE } from '/offline.js';
+import { createPhoneOffline } from '/phoneoffline.js';
 import { mountDownloads } from '/downloads.js';
 import { waitForNet } from '/netretry.js';
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
@@ -947,18 +949,20 @@ async function runUpdateButton() {
 // (/api/net, lib/netcheck.js) decides, and asks more than once before it says no. The browser's own flag only says when
 // to ask: it can be wrong (a VPN, a virtual network, waking from sleep). While the notice shows, it asks every 10 seconds.
 const netState = { online: true, hidden: false, again: 0 };
-function setOffline(off) {
-  netState.online = !off;
+function setOffline(off, reason = '') {
+  netState.online = !off; if (onPhone()) { phoneOffline.say(off, reason); if (!off) phoneOffline.done(); }
   if (!off) netState.hidden = false; // the next time it goes offline, the notice shows again
   $('#offline-note')?.classList.toggle('hidden', !off || netState.hidden);
   if ($('#offline-badge')) $('#offline-badge').hidden = !off; // "Offline" next to the HARNESS tag
   clearTimeout(netState.again); if (off) netState.again = setTimeout(() => checkNet(true), 10000);
 }
 async function checkNet(force = false) {
-  try { const r = await api(`/api/net${force ? '?force=1' : ''}`); setOffline(r?.online === false); }
+  try { const r = await api(`/api/net${force ? '?force=1' : ''}`); setOffline(r?.online === false, r?.reason); }
   catch { if (!navigator.onLine || !netState.online) setOffline(true); } // no server to ask (a phone that lost its Wi-Fi), or a busy one: as it is
 }
+const phoneOffline = createPhoneOffline({ $, T, esc, ic: (...a) => ic(...a), state, openModal: (...a) => openModal(...a), closeModal: (...a) => closeModal(...a), checkNet: (...a) => checkNet(...a) });
 function openOfflineList() {
+  if (onPhone()) { phoneOffline.open(); return; }
   const items = NEEDS_INTERNET.map((f) => `<li><b>${esc(T(f.name))}</b><span class="muted">${esc(T(f.note))}</span></li>`).join('');
   const works = WORKS_OFFLINE.map((w) => esc(T(w))).join(' · ');
   openModal(`<h2>${esc(T('What Won’t Work Offline'))}</h2><p class="sub">${esc(T('These need the internet. Everything else keeps working on this PC.'))}</p><ul class="offline-list">${items}</ul><p class="offline-works"><b>${esc(T('Still works:'))}</b> ${works}</p><div class="modal-actions"><button class="btn primary" data-x="ok">${esc(T('OK'))}</button></div>`, (el) => {
@@ -1819,8 +1823,8 @@ function messageInner(s, m) {
   if (live) h += `<div class="status-line"><span class="spin" style="animation-delay:-${Math.round(performance.now() % 800)}ms"></span><b class="shimmer" style="animation-delay:-${Math.round(performance.now() % 1600)}ms">${esc(live[0])}</b>${live[1] ? `<span class="st-detail">${esc(live[1])}</span>` : ''}</div>`;  if (m.error) h += `<div class="err">${ic('alert', 'inl')} ${esc(m.error)}</div>`;
   if (m.stopped) h += `<div class="muted" style="font-size:13px">${ic('stop', 'inl')} Stopped. Heckled off stage.</div>`;
   h += turnTasksHtml(s, m); // the task list, pinned under the newest answer
-  if (m.deliverables && !m.streaming && !typingNow) h += deliverablesHtml(m.deliverables, { esc, T, ic, undo: !m.deliverables.undone && !state.running.has(s.id) && s.messages.filter((x) => x.deliverables).at(-1)?.id === m.id });
-  if (!m.streaming && !typingNow) h += proofHtml(m) + nextStepHtml(s, m);
+  if (m.deliverables && !m.streaming && !typingNow) h += deliverablesHtml(m.deliverables, { esc, T, ic, view: !onPhone(), undo: !onPhone() && !m.deliverables.undone && !state.running.has(s.id) && s.messages.filter((x) => x.deliverables).at(-1)?.id === m.id });
+  if (!m.streaming && !typingNow) h += proofHtml(m) + (onPhone() ? '' : nextStepHtml(s, m)); // (a chat from a PC: its next step is one there)
   if (!m.streaming && !typingNow && traceOpen.has(m.id)) h += turnTrace(s, m).html;
   if (!m.streaming && !typingNow) {
     const isLast = s.messages.filter((x) => x.role === 'assistant').at(-1)?.id === m.id;
@@ -2034,7 +2038,7 @@ function toolCard(s, tc) {
   }
   if (tc.name === 'submit_plan') {
     const lastPlan = [...s.messages].reverse().flatMap((x) => (x.toolCalls || []).filter((t) => t.name === 'submit_plan'))[0];
-    const actionable = lastPlan?.id === tc.id && !s.planApproved?.includes(tc.id) && !state.running.has(s.id);
+    const actionable = !onPhone() && lastPlan?.id === tc.id && !s.planApproved?.includes(tc.id) && !state.running.has(s.id);
     const notes = actionable ? (s.planNotes?.[tc.id] || []) : [];
     return `<div class="plan-card${actionable ? ' pn-on' : ''}" data-plan="${esc(tc.id)}"><div class="md">${actionable ? planWithNotes(md(a.plan || ''), notes) : md(a.plan || '')}</div>${actionable ? `<div class="pn-hint muted">${esc(T('Click any part of the plan to add a note to it.'))}</div><div class="a-actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary small" data-plan-approve="${esc(tc.id)}">${ic('circle-check', 'inl')} Approve & Build It</button>${notes.length ? `<button class="btn small" data-plan-notes="${esc(tc.id)}">${ic('note', 'inl')} ${esc(T('Send My Notes ({0})', notes.length))}</button>` : ''}<button class="btn small" data-plan-revise>${ic('pencil', 'inl')} Suggest Changes</button></div>` : (s.planApproved?.includes(tc.id) ? '<div class="muted" style="font-size:13px">Approved</div>' : '')}</div>`;
   }
@@ -2734,7 +2738,7 @@ ${craft(w)}`);
   }
   if (turnSearchResults(s)) p.push('Fresh web search results are attached to the user\'s latest message. Base your answer on them over your own memory (they are newer), and cite the sources you use as Markdown links. If they don\'t answer the question, say so.');
   else if (!webOn()) p.push('Web search/internet access is turned off, so answer from your own knowledge and say when something may be out of date.');
-  if (tools.some((t) => t.function.name === 'roll_dice')) p.push(model?.provider === 'ollama' ? HARNESS_RULE_LEAN : STUDIO_PROMPT);
+  if (tools.some((t) => t.function.name === 'roll_dice')) p.push(model?.provider === 'ollama' ? HARNESS_RULE_LEAN : phoneRule(STUDIO_PROMPT, tools.map((t) => t.function.name)));
   // Chess (public/chess/game.js): the game on the board, so the model never makes moves up in the chat; the one-time
   // offer of a game (autoChess); and no chess played in plain text by a model that can't start a board.
   const chessM = s.subagent ? null : chessMsgOf(s);
@@ -2765,7 +2769,7 @@ ${craft(w)}`);
   for (const x of mcpServersOf(s)) if (x.builtIn && x.instructions && (x.toolDefs || []).some((d) => tools.some((t) => t.function.name === d.name))) p.push(x.instructions);
   if (!lean || toneNote(userWords(lastUser))) p.push(TONE_GUIDE);
   if (!lean) p.push(LANGUAGE_RULE, UNDERSTAND_RULE, HONESTY_RULE, FOCUS_RULE, NAMES_RULE, FACTS_RULE, DATA_RULE); // (DATA_RULE: tool results are data, public/safety.js)
-  if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(scratchOf(s) ? [scratchRule(scratchOf(s))] : []), ...(notesHere(s, tools) ? [NOTES_RULE] : []), COPY_RULE);
+  if (!lean && tools.some((t) => ['write_file', 'edit_file', 'create_image', 'run_command'].includes(t.function.name))) p.push(SWITCH_RULE, ...(onPhone() ? [] : [...(scratchOf(s) ? [scratchRule(scratchOf(s))] : []), ...(notesHere(s, tools) ? [NOTES_RULE] : []), COPY_RULE])); // (a phone has no folders to keep drafts and copies in)
   if (tools.some((t) => MEDIA_SHAPE_TOOLS.has(t.function.name)) && (ratioInfo(s.mediaRatio) || !lean)) p.push(ratioPromptLine(s.mediaRatio)); // the picture and video shape (public/mediaratio.js)
   if (!s.subagent && aiLanguageLine(uiLang())) p.push(aiLanguageLine(uiLang())); // Settings → Language: replies follow the user, this one when unclear
   if (heard?.joking) p.push(...hiddenRules({ joking: true, jokeTurn: !!heard.turn })); // only on a message tagged /j (public/plugins/index.js)
@@ -2774,7 +2778,7 @@ ${craft(w)}`);
   // now (good-ui, big-projects), named above when the message calls for them and loaded with find_guide.
   const writes = tools.some((t) => t.function.name === 'write_file');
   if (writes && (buildRequest(s) || tools.some((t) => t.function.name === 'package_app'))) p.push(lean ? SHIP_RULE_LEAN : SHIP_RULE);
-  else if (!writes && buildRequest(s)) p.push(s.mode === 'plan' ? SHIP_PLAN_RULE : SHIP_CHAT_RULE);
+  else if (!writes && !onPhone() && buildRequest(s)) p.push(s.mode === 'plan' ? SHIP_PLAN_RULE : SHIP_CHAT_RULE);
   if (turnSearchEmpty(s)) p.push(NO_RESULTS_RULE);
   if (hasWebTool || turnSearchResults(s)) p.push(SEARCH_RULE);
   // A question about the AI itself ("can you see my earlier chats?", "what tools do you have?"): what Comedy Harness
@@ -3404,7 +3408,7 @@ async function runTurn(s, opts = {}) {
             ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
             : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
       }
-      s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: result.output, ok: result.ok, ts: Date.now(), ...(typeof result.ms === 'number' ? { ms: result.ms } : {}), ...(result.meta?.ranAs ? { ranAs: result.meta.ranAs } : {}), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.sleep ? { sleep: result.sleep } : {}), ...(result.undo ? { undo: result.undo } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.webImages ? { webImages: result.webImages } : {}), ...(result.viewImage ? { viewImage: result.viewImage } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
+      s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: tc.name, content: phoneSaid(tc.name, result.output), ok: result.ok, ts: Date.now(), ...(typeof result.ms === 'number' ? { ms: result.ms } : {}), ...(result.meta?.ranAs ? { ranAs: result.meta.ranAs } : {}), ...(result.studio ? { studio: result.studio } : {}), ...(result.shot ? { shot: result.shot } : {}), ...(result.soundShot ? { soundShot: true } : {}), ...(result.sleep ? { sleep: result.sleep } : {}), ...(result.undo ? { undo: result.undo } : {}), ...(result.shotSight ? { shotSight: result.shotSight } : {}), ...(result.shot && result.shotNote ? { shotNote: result.shotNote } : {}), ...(result.mcpApp ? { mcpApp: result.mcpApp } : {}), ...(result.webImages ? { webImages: result.webImages } : {}), ...(result.viewImage ? { viewImage: result.viewImage } : {}), ...(result.inlineArt ? { inlineArt: result.inlineArt } : {}), ...(diffs.length ? { diff: diffs.join('\n').slice(0, 12000) } : {}), ...(result.skipped ? { skipped: true } : {}), ...(result.notNeeded ? { notNeeded: true } : {}), ...(signs.length ? { flagged: signs } : {}), ...(Array.isArray(result.meta?.presentedFiles) && result.meta.presentedFiles.length ? { presentedFiles: result.meta.presentedFiles.slice(0, 50) } : {}), ...(Array.isArray(result.meta?.media) && result.meta.media.length ? { media: result.meta.media.slice(0, 20) } : {}) });
       if (result.viewData) viewCache.set(s.messages.at(-1).id, result.viewData); // the picture view_chat_image read again (not saved twice in the chat)
     };
     // The steps: one loop for every surface (public/turnloop.js, the same as the CLI's and the IDE sessions'). It
@@ -3992,6 +3996,9 @@ async function executeToolInner(s, tc, run, asst) {
         if (sheet) { res.shot = sheet; res.shotNote = `For "${res.webImages.query}": ${SHEET_NOTE.slice(1, -1)}`; res.output += '\n\n(A sheet of them, numbered like this list, comes with the next message: look before you choose.)'; return res; }
       }
     }
+    if (res.meta?.webRefs?.length && hasCap(modelInfo(s.model) || activeModel(), 'vision')) { // web_search type images on a phone: a sheet of them, for the model only
+      const sheet = await pictureSheet(res.meta.webRefs); if (sheet) { res.shot = sheet; res.shotNote = 'The pictures web_search found just now, numbered like its list. Only you see them.'; res.output += '\n\n(A sheet of them, numbered like this list, comes with the next message.)'; return res; }
+    }
     if (res.shot && tc.name !== 'computer') { // (computer tells what is on the screen itself, exactly and at once)
       const curModel = modelInfo(s.model) || activeModel();
       res.shotSight = await silentShotVision(res.shot, { native: hasCap(curModel, 'vision'), name: `${tc.name}.png`, signal: run.ac.signal });
@@ -4400,7 +4407,7 @@ async function send(opts = {}) {
   if (!text && !boxAtts.length) return;
   const rawInput = text;
   const bang = boxAtts.length ? null : parseShellEscape(text);
-  if (bang) { input.value = ''; autosize(); hideSlash(); keepDraft(); await runShellEscape(s, bang.command); return; }
+  if (bang && !onPhone()) { /* (a phone runs no commands: there it is an ordinary message) */ input.value = ''; autosize(); hideSlash(); keepDraft(); await runShellEscape(s, bang.command); return; }
   let memText; // what the user wrote themselves, when a skill or slash command expanded it (auto-memory reads only this)
   const viaStudio = studioSlash(text); const slashWords = viaStudio ? rawInput.replace(/^\/\S*\s*/, '').slice(0, 400) : ''; // (its sentence is English: the language is that of what was typed after it)
   if (viaStudio === '') return;
@@ -6693,7 +6700,7 @@ function bindEvents() {
   if ($('#open-environments')) $('#open-environments').onclick = () => { closeSidebarMobile(); openEnvironments(state.current); };
   if ($('#focus-btn')) $('#focus-btn').onclick = () => toggleFocusMode();
   if ($('#update-btn')) $('#update-btn').onclick = () => startSelfUpdate();
-  if ($('#offline-more')) $('#offline-more').onclick = () => openOfflineList();
+  if (onPhone()) phoneOffline.draw(); else if ($('#offline-more')) $('#offline-more').onclick = () => openOfflineList();
   if ($('#offline-x')) $('#offline-x').onclick = () => { netState.hidden = true; $('#offline-note').classList.add('hidden'); };
   window.addEventListener('offline', () => checkNet(true));
   window.addEventListener('online', () => { checkNet(true); refreshUpdateButton(); });

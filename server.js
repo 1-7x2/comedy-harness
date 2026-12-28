@@ -2057,6 +2057,10 @@ const tools = {
     // Pictures (references for a design, what something looks like): an image search in the built-in browser, its
     // results page photographed for a model that can see (lib/browsersearch.js).
     if (/^(images?|pictures?|photos?)$/i.test(String(type || '').trim())) {
+      if (process.env.COMEDY_PHONE === '1') { // (no browser there: the libraries and the user's own keys, like find_images; the page draws a sheet of them)
+        const r = await findImages({ query, count: Math.min(8, Number(count) || 6) }, ctx);
+        return { text: `Pictures for "${query}", for your own reference (the user doesn't see them; to show pictures use find_images):\n${r.images.map((x, i) => `[${i + 1}] ${x.title || x.site} · ${x.page}`).join('\n')}`, meta: { webRefs: r.images } };
+      }
       const b = await browserSearchFor(query, ctx, { images: true, keep: (list) => (list.some((x) => aboutIt(query, x) >= 0.34) ? list : []) }); // (an engine's made-up results: the next engine)
       if (b.error) throw new Error(`Picture search needs the built-in browser: ${b.error}`);
       if (!b.images.length) throw new Error(`No pictures found for "${query}" (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no search engine answered'}).`);
@@ -2069,6 +2073,7 @@ const tools = {
     // Nothing from the search sources (no key, DuckDuckGo's robot check, a blocked network…): the same search on a
     // real search engine page in the built-in browser.
     const failed = Object.keys(r.errors).length ? ` Providers failed: ${Object.entries(r.errors).map(([k, v]) => `${k} (${v})`).join(', ')}` : '';
+    if (process.env.COMEDY_PHONE === '1') return `No results for "${query}".${failed}`; // (no built-in browser to try next)
     const b = await browserSearchFor(query, ctx).catch((e) => ({ error: e.message }));
     if (b.results?.length) return { text: formatWebResults(query, b), meta: { browserState: b.state } };
     const why = b.error ? ` The built-in browser could not search either: ${b.error}.` : b.tried?.length ? ` The built-in browser found nothing either (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ')}).` : '';

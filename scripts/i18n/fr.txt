@@ -6311,3 +6311,21 @@
 6440	Modifiés ensuite (écrasés aussi) : {0}.
 6441	Revient avant ce message : la discussion, les fichiers créés par l’IA et ce qu’elle a mémorisé. Vous êtes d’abord consulté.
 6442	Discussion
+6443	Pas d’Internet. Vos discussions sont là, et l’IA répondra de nouveau dès que vous serez en ligne.
+6444	Chaque fournisseur a besoin d’Internet. Les modèles de votre PC continuent de fonctionner tant qu’il est allumé et sur le même Wi-Fi.
+6445	La recherche web, les images trouvées sur le web et la lecture de pages.
+6446	Comedy Chat cherchera de nouveau une version plus récente quand vous serez en ligne.
+6447	Les modèles de votre PC, par le même Wi-Fi
+6448	Vos discussions, leur recherche et les souvenirs
+6449	Tout Exporter et Tout Importer
+6450	Cette image ne peut pas être ouverte sur un téléphone. PNG, JPEG, WebP, GIF, BMP et AVIF fonctionnent.
+6451	Le texte des images ne peut pas être lu sur un téléphone. Un modèle qui voit les images le lit lui-même.
+6452	Ce PDF est un scan, et ses pages ne peuvent pas être ouvertes sur un téléphone. Des photos ou des captures d’écran de ces pages fonctionnent avec un modèle qui voit les images.
+6453	« {0} » : ce n’est plus un serveur de modèles sur votre PC.
+6454	Mises à Jour
+6455	Pas d’Internet. Les modèles de votre PC répondent encore, mais le web est hors de portée.
+6456	Paramètres Internet
+6457	Ce Qui Marche Encore
+6458	A Besoin d’Internet
+6459	Pas de connexion Internet
+6460	Pas sur ce téléphone

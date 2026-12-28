@@ -38,6 +38,16 @@ export const WORKS_OFFLINE = [
   'Approve from your phone on the same Wi-Fi',
 ];
 
+// Comedy Chat: what a phone has (its note and its window: public/phoneoffline.js)
+export const PHONE_NEEDS_INTERNET = [
+  { id: 'cloud-models', name: 'Cloud Models', note: 'Every provider needs the internet. The models of your PC keep working while it is on and in the same Wi-Fi.' },
+  { id: 'web', name: 'Web search and web pages', note: 'Web search, finding pictures on the web, and reading pages.' },
+  { id: 'models-catalog', name: 'Model Details from models.dev', note: 'Refreshing prices and context sizes. The last saved copy keeps working.' },
+  { id: 'updates', name: 'Updates', note: 'Comedy Chat looks for a newer version again when you’re back online.' },
+];
+export const PHONE_PC_WORKS = 'The models of your PC, over the same Wi-Fi';
+export const PHONE_WORKS_OFFLINE = ['Dice, math, chess and Block Cascade', 'Your chats, their search, and memories', 'Export All and Import All'];
+
 // For the CLI: plain lines, English.
 export function offlineLines() {
   return [OFFLINE_HEADLINE, ...NEEDS_INTERNET.map((f) => `  - ${f.name}: ${f.note}`)];

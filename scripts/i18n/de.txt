@@ -6310,3 +6310,21 @@
 6440	Danach geändert (wird auch überschrieben): {0}.
 6441	Geht zurück vor diese Nachricht: der Chat, die Dateien, die die KI gemacht hat, und was sie sich gemerkt hat. Du wirst vorher gefragt.
 6442	Chat
+6443	Kein Internet. Deine Chats sind da, und die KI antwortet wieder, sobald du online bist.
+6444	Jeder Anbieter braucht das Internet. Die Modelle deines PCs funktionieren weiter, solange er an und im selben WLAN ist.
+6445	Websuche, Bilder im Web finden und Seiten lesen.
+6446	Comedy Chat sucht wieder nach einer neueren Version, wenn du wieder online bist.
+6447	Die Modelle deines PCs, über dasselbe WLAN
+6448	Deine Chats, ihre Suche und Erinnerungen
+6449	Alles Exportieren und Alles Importieren
+6450	Dieses Bild kann auf einem Handy nicht geöffnet werden. PNG, JPEG, WebP, GIF, BMP und AVIF funktionieren.
+6451	Text in Bildern kann auf einem Handy nicht gelesen werden. Ein Modell, das Bilder sieht, liest ihn selbst.
+6452	Diese PDF ist ein Scan, und ihre Seiten können auf einem Handy nicht geöffnet werden. Fotos oder Screenshots davon funktionieren mit einem Modell, das Bilder sieht.
+6453	„{0}“: kein Modellserver auf deinem PC mehr.
+6454	Updates
+6455	Kein Internet. Die Modelle deines PCs antworten weiter, aber das Web ist nicht erreichbar.
+6456	Interneteinstellungen
+6457	Was Noch Funktioniert
+6458	Braucht das Internet
+6459	Keine Internetverbindung
+6460	Nicht auf diesem Handy
