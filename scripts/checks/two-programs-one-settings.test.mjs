@@ -1,0 +1,51 @@
+// The app, a terminal and an editor share one settings.json, and each wrote it whole: a key or an automation made in the terminal
+// was gone after the app's next save, and the other way round. Also: a save that had to seal a new key ended after the next one
+// and put the older settings back. Run: node --test scripts/checks.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ch-two-')));
+after(() => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* a moment longer */ } });
+
+test('what the app and the terminal change is all there, whoever saves last', { timeout: 180000 }, async () => {
+  const data = path.join(tmp, 'data'); fs.mkdirSync(data, { recursive: true }); const file = path.join(data, 'settings.json');
+  fs.writeFileSync(file, JSON.stringify({ projectsSeeded: true, apiKeys: { openai: 'sk-old', mistral: 'key-gone-soon' }, automations: [{ id: 'a0', name: 'First', prompt: 'x', every: 'day' }] }));
+  const env = { ...process.env, COMEDY_DATA: data, COMEDY_OUTPUT_DIR: path.join(tmp, 'out'), COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_PLAIN_KEYS: '1', COMEDY_NO_LISTEN: '1', COMEDY_NO_REVEAL: '1', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_BRIDGE_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_WAKE_TASK: '0', COMEDY_SEARCH_SOURCES: 'off' };
+  const code = `const s = await import(${JSON.stringify(new URL('../../server.js', import.meta.url).href)}); await s.ready; console.log('READY'); for await (const l of (await import('node:readline')).createInterface({ input: process.stdin })) { const r = await Promise.all(JSON.parse(l).map((b) => s.callApi('PUT', '/api/settings', b))); console.log('DONE ' + JSON.stringify(r.at(-1))); }`;
+  const program = async () => {
+    const p = spawn(process.execPath, ['--input-type=module', '-e', code], { cwd: ROOT, env, windowsHide: true }); p.stderr.resume(); const lines = readline.createInterface({ input: p.stdout })[Symbol.asyncIterator]();
+    const next = async (word) => { for (;;) { const { value, done } = await lines.next(); assert.ok(!done, 'it ended'); if (value.startsWith(word)) return value.slice(word.length); } }; await next('READY');
+    return { save: async (...bodies) => { p.stdin.write(`${JSON.stringify(bodies)}\n`); return JSON.parse(await next('DONE ')); }, end: () => p.kill() };
+  };
+  const [app, terminal] = await Promise.all([program(), program()]); const now = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  try {
+    await terminal.save({ apiKeys: { groq: 'gsk-new', mistral: '' }, spendWarnAt: 0.5, automations: [{ id: 'a0', name: 'First', prompt: 'x', every: 'day' }, { id: 't1', name: 'From the terminal', prompt: 'y', every: 'day' }] });
+    const page = await app.save({ spendCapChat: 3, automations: [{ id: 'a0', name: 'First, renamed', prompt: 'x', every: 'day' }] }); let s = now();
+    assert.deepEqual(s.apiKeys, { openai: 'sk-old', groq: 'gsk-new' }, 'the key from the terminal is there, and the one removed there is not back'); assert.deepEqual([s.spendWarnAt, s.spendCapChat], [0.5, 3]);
+    assert.deepEqual(s.automations.map((a) => a.name), ['First, renamed', 'From the terminal']); assert.equal(page.spendWarnAt, 0.5, 'and the page gets to know it');
+    await terminal.save({ spendCapDaily: 9 }); s = now(); assert.deepEqual([s.spendCapChat, s.spendCapDaily, s.apiKeys.groq, s.automations[0].name], [3, 9, 'gsk-new', 'First, renamed']);
+    await app.save({ spendWarnAt: 0.7 }); await terminal.save({ spendWarnAt: 0.9 }); assert.equal(now().spendWarnAt, 0.9, 'the same setting on both sides: the last one');
+    await app.save({ spendCapChat: 1 }, { spendCapChat: 2 }, { spendCapDaily: 5 }); assert.deepEqual([now().spendCapChat, now().spendCapDaily], [2, 5], 'several at once');
+  } finally { app.end(); terminal.end(); }
+});
+
+test('two lists and two groups come together, thing by thing', async () => {
+  const { mergeChanges } = await import('../../lib/settingskeeper.js'); const p = (id, x) => ({ id, ...x });
+  assert.deepEqual(mergeChanges([p(1), p(2), p(3)], [p(1), p(3), p(4)], [p(1, { on: true }), p(2), p(3), p(5)]), [p(1, { on: true }), p(3), p(5), p(4)], 'theirs: 2 away, 4 new. Mine: 1 changed, 5 new');
+  assert.deepEqual(mergeChanges([p(1), p(2)], [p(1), p(2, { a: 1 })], [p(1)]), [p(1)], 'what I took away stays away');
+  assert.deepEqual(mergeChanges(['a', 'b'], ['a', 'b', 'c'], ['b', 'd']), ['b', 'd', 'c']); assert.deepEqual(mergeChanges({ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 3, z: 4 }), { x: 2, y: 3, z: 4 }); assert.deepEqual(mergeChanges({ x: 1 }, {}, { x: 1, y: 2 }), { y: 2 });
+});
+
+test('a sealed key that can’t be opened at the moment is the one there was, not one that was taken away', async () => {
+  const { createSettingsKeeper } = await import('../../lib/settingskeeper.js'); const file = path.join(tmp, 'sealed.json'); const settings = { apiKeys: { openai: 'sk-mine' }, theme: 'dark' }; fs.writeFileSync(file, '{}'); const unreadable = new Map();
+  const k = createSettingsKeeper({ file, getSettings: () => settings, normalize: (x) => x, unreadable, openKeys: async () => { throw new Error('locked'); } }); await k.ready();
+  fs.writeFileSync(file, JSON.stringify({ apiKeys: { openai: 'dpapi:AAAA', groq: 'dpapi:BBBB' }, theme: 'light' })); assert.equal(await k.take(), 'taken');
+  assert.deepEqual(settings, { apiKeys: { openai: 'sk-mine' }, theme: 'light' }); assert.deepEqual([...unreadable], [['apiKeys/groq', 'dpapi:BBBB']], 'a new one stays sealed until it can be opened'); assert.equal(await k.take(), 'same');
+  fs.writeFileSync(file, '{ "theme": "li'); assert.equal(await k.take(), 'damaged'); assert.equal(settings.theme, 'light');
+});

@@ -146,6 +146,7 @@ import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, us
 import { offerOwnNode } from './lib/toolhome.js';
 import { createSetup, readRecord as setupRecord } from './lib/setup/index.js';
 import { ensurePlainCopy, plainCli, writeCommands } from './lib/setup/commands.js';
+import { createSettingsKeeper } from './lib/settingskeeper.js';
 import { mcpUpdateKind, downloadsToUpdate, globalPackageOf } from './lib/mcpupdate.js';
 import { initDownloads, watchStalls, withDownload, watchOllamaPull } from './lib/downloads.js';
 import { createSelfUpdates } from './lib/selfupdates.js';
@@ -163,7 +164,7 @@ import { createMemoryHistory, createMemoryKeeper } from './lib/memoryhistory.js'
 import { createProjectMemory } from './lib/projectmemory.js';
 import { createChatLearner } from './lib/learnmemory.js';
 import { createMemoryCenter } from './lib/memorycenter.js';
-import { memoryOn, normalizeSaved, splitMemories } from './public/memorykinds.js';
+import { MEMORY_SYSTEMS, memoryOn, normalizeSaved, splitMemories } from './public/memorykinds.js';
 import { PERSONALIZATION, normalizePersonalization } from './public/personalization.js';
 import { createOllamaCalls } from './lib/ollamacalls.js';
 import { createOpenIde } from './lib/openide.js';
@@ -561,6 +562,8 @@ function loadSettings(given = null) {
   return s;
 }
 let settings = loadSettings();
+const unreadableKeys = new Map(); // path ("apiKeys/openai") -> the sealed value (below, at unsealSettings)
+const settingsKeeper = createSettingsKeeper({ file: SETTINGS_FILE, getSettings: () => settings, normalize: (raw) => loadSettings(raw), unreadable: unreadableKeys, skip: ['memories', 'savedInfo', ...MEMORY_SYSTEMS.map((x) => x.key)] });
 setNumberLang(settings.language); // (the terminal too: it runs on this module)
 hardenProcess({ dataDir: DATA });
 // Full core-dump protection (lib/nodump.js): compile a tiny C addon with the system compiler and load it. Async and
@@ -610,7 +613,6 @@ function atomicWriteSync(file, data) {
 // Keys at rest (lib/secrets.js): settings.json holds API keys, search keys and MCP variables/headers encrypted with
 // Windows' DPAPI; in memory they are plain. A key this Windows user cannot read (a settings.json from another PC or
 // user) counts as missing and stays on disk as it was, never thrown away, until it is entered again or removed.
-const unreadableKeys = new Map(); // path ("apiKeys/openai") -> the sealed value
 async function unsealSettings() {
   const slots = secretSlots(settings);
   const sealed = slots.filter(([o, k]) => isSealed(o[k]));
@@ -619,6 +621,7 @@ async function unsealSettings() {
     try { plain = await unseal(sealed.map(([o, k]) => o[k])); } catch (e) { console.error(`Could not read the saved keys (${e.message}). They stay saved; enter them again if they do not come back.`); plain = sealed.map(() => null); }
     sealed.forEach(([o, k, p], i) => { if (plain[i] == null) { unreadableKeys.set(p, o[k]); delete o[k]; } else o[k] = plain[i]; });
   }
+  await settingsKeeper.ready();
   // Keys saved by an older version are plain text: sealed now.
   if (sealingAvailable() && slots.some(([o, k]) => o[k] && !isSealed(o[k])) && fs.existsSync(SETTINGS_FILE)) {
     const raw = fs.readFileSync(SETTINGS_FILE, 'utf8').replace(/^\uFEFF/, '');
@@ -636,11 +639,17 @@ function keepDamagedSettings() {
 }
 let savedLang = settings.language;
 // memoryBy: who changed the memories, for their history (HISTORY_BY in lib/memoryhistory.js); the user unless said.
-async function saveSettings(opts) {
+// One after the other: a save that had to seal a new key first ended after the next one, and put the older settings back.
+let saving = Promise.resolve();
+function saveSettings(opts) { const mine = saving.then(() => saveSettingsNow(opts)); saving = mine.catch(() => {}); return mine; }
+async function saveSettingsNow(opts) {
+  if (sealingAvailable()) await seal(secretSlots(settings).map(([o, k]) => o[k])).catch(() => {}); // (a new key takes a second: before the file is read, not after)
+  const theirs = await settingsKeeper.take(); if (theirs === 'damaged') settingsDamaged = true;
+  if (theirs === 'taken') { rulesCache.clear(); skillListCache.clear(); engineCache = null; clearGhCache(); }
   setNumberLang(settings.language);
   memoryKeeper.beforeSave(opts?.memoryBy || 'you');
   if (settings.language !== savedLang) { savedLang = settings.language; setTimeout(() => { try { global.electronLanguageChanged?.(); } catch { /* the tray is gone */ } }, 0); }
-  let out = settings;
+  const written = JSON.parse(JSON.stringify(settings)); let out = written;
   if (sealingAvailable()) {
     const copy = JSON.parse(JSON.stringify(settings));
     const slots = secretSlots(copy);
@@ -656,6 +665,7 @@ async function saveSettings(opts) {
   if (settingsDamaged) keepDamagedSettings();
   await atomicWrite(SETTINGS_FILE, JSON.stringify(out, null, 2));
   if (process.platform !== 'win32') { try { fs.chmodSync(SETTINGS_FILE, 0o600); } catch { /* ignore */ } }
+  settingsKeeper.written(written);
   memoryKeeper.saved();
   memoryStore.syncFromList(settings.memories || []).catch(() => {});
 }
