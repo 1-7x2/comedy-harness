@@ -8,6 +8,8 @@ import { numberLang } from './numbers.js';
 import { showCalc } from './calclang.js';
 import { t as T, tl as Tl, tr, tIn, many, localize, inBrackets } from './i18n.js';
 import { osWords, systemOf } from './os.js';
+import { onPhone } from './phone.js';
+import { phoneFileButtons } from './phoneways.js';
 import { noteCard } from './notes.js';
 import { isStopword, anyStopword, LANG_NAMES } from './plugins/lang.js';
 import { writtenIn } from './plugins/intents.js';
@@ -142,6 +144,7 @@ export function studioReply(st, lang = 'en') {
     return ok.map((x) => `${st.images.length > 1 ? `**${x.name}**\n\n` : ''}${x.text.split('\n').map((l) => `> ${l}`).join('\n')}`).join('\n\n');
   }
   // One sentence per kind of file, so every language can say it grammatically; the detail ("12 slides · Harvest") is translated piece by piece.
+  if (st.kind === 'file' && onPhone()) return say(`Your ${OFFICE_NAME[st.type] || 'file'} **{0}** is ready ({1}). Open, save or share it above. Tell me what to change and I will rebuild it.`, st.title || st.name, own(st.detail));
   if (st.kind === 'file') return say(`Your ${OFFICE_NAME[st.type] || 'file'} **{0}** is ready ({1}). It is saved in \`{2}\`; use **Open** above to look at it. Tell me what to change and I will rebuild it.`, st.title || st.name, own(st.detail), folderOf(st.path));
   if (st.kind === 'error') { const why = own(st.message); return `${say(st.title || 'That didn’t work.').replace(/[.。]$/, '')}${COLON[lang] || ': '}${why}${/[.!?…。！？]$/.test(why) ? '' : COMMA[lang] ? '。' : '.'}`; }
   return '';
@@ -310,7 +313,7 @@ export function studioCard(st) {
     const [icon, app] = FILE_LOOK[st.type] || ['file', 'File'];
     return `<div class="studio made"><div class="made-row"><span class="made-ic">${ic(icon)}<i>${esc(String(st.type || '').toUpperCase())}</i></span>
       <div class="made-text"><b class="notranslate">${esc(st.title || st.name)}</b><span>${esc(app)} · ${esc(st.detail || '')}</span><span class="made-path" title="${esc(st.path)}">${esc(st.path)}</span></div>
-      <div class="made-acts"><button class="btn small primary" data-made-open="${esc(st.path)}">Open</button><button class="btn small" data-made-show="${esc(st.path)}">Show in Folder</button></div></div>
+      ${onPhone() ? phoneFileButtons(st.path, { big: true }) : `<div class="made-acts"><button class="btn small primary" data-made-open="${esc(st.path)}">Open</button><button class="btn small" data-made-show="${esc(st.path)}">Show in Folder</button></div>`}</div>
       ${st.lines?.length ? `<details class="studio-more"><summary>${st.type === 'pptx' ? 'Slides' : st.type === 'xlsx' ? 'Sheets' : 'Sections'}</summary><ol class="notranslate">${st.lines.map((l) => `<li>${esc(String(l).replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol></details>` : ''}</div>`;
   }
   if (st.kind === 'error') return `<div class="studio failed"><div class="studio-head">${ic('alert')}<span>${esc(st.title || 'That didn’t work.')}</span></div><div class="studio-body muted">${esc(st.message || '')}</div></div>`;

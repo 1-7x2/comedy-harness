@@ -90,8 +90,9 @@ function inkOn(hex) {
 }
 
 // What the app does with the picture on show: copy(src, size), save(src, name), link(url). Their buttons are there once it says so.
-export const viewerActs = { copy: null, save: null, link: null };
+export const viewerActs = { copy: null, save: null, link: null, share: null }; // (share: on a phone, public/phoneways.js)
 let open = null;
+const NARROW = 560; // px: a phone, or a narrow window (the same number as in style.css)
 let turning = 0; // counts the turns to another picture, so a slow one never replaces a later one
 export const viewerOpen = () => !!open;
 export function closeImageViewer() { turning++; open?.close(true); }
@@ -128,7 +129,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
   const el = document.createElement('div');
   el.id = 'img-viewer'; if (turned) el.className = 'turned'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', name === 'Picture' ? name : `Picture: ${name}`);
   el.innerHTML = `<div class="iv-top"><span class="iv-cap" title="${esc(name)}">${esc(name)}<small>${W0} × ${H0}</small></span>
-      <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark Up the Picture">${ic('pencil')}</button>` : ''}${viewerActs.copy ? `<button class="iv-btn iv-pic" data-do="copypic" title="Copy Picture">${ic('copy')}</button>` : ''}${viewerActs.save ? `<button class="iv-btn iv-pic" data-do="savepic" title="Save Picture">${ic('download')}</button>` : ''}${viewerActs.link && /^https?:\/\//i.test(source?.url || '') ? `<button class="iv-btn iv-pic" data-do="link" title="Copy Link Address">${ic('link')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
+      <span class="iv-top-acts">${editable ? `<button class="iv-btn" data-do="annotate" title="Mark Up the Picture">${ic('pencil')}</button>` : ''}${viewerActs.copy ? `<button class="iv-btn iv-pic" data-do="copypic" title="Copy Picture">${ic('copy')}</button>` : ''}${viewerActs.save ? `<button class="iv-btn iv-pic" data-do="savepic" title="Save Picture">${ic('download')}</button>` : ''}${viewerActs.share ? `<button class="iv-btn iv-pic" data-do="share" title="Share…">${ic('external')}</button>` : ''}${viewerActs.link && /^https?:\/\//i.test(source?.url || '') ? `<button class="iv-btn iv-pic" data-do="link" title="Copy Link Address">${ic('link')}</button>` : ''}<button class="iv-btn" data-do="close" title="Close (Esc)">${ic('x')}</button></span></div>
     ${many ? `<button class="iv-btn iv-turn prev" data-do="prev" title="Previous Picture (←)">${ic('arrow-left')}</button><button class="iv-btn iv-turn next" data-do="next" title="Next Picture (→)">${ic('arrow-right')}</button><span class="iv-count notranslate">${place + 1} / ${list.length}</span>` : ''}
     <div class="iv-stage"><img class="iv-img" alt="${esc(name)}" draggable="false"></div>
     ${/^https?:\/\//i.test(source?.url || '') ? `<div class="iv-hint"><a class="notranslate" href="${esc(source.url)}" target="_blank" rel="noopener" title="${esc(source.url)}">${esc(source.text || source.url)}</a></div>` : editable || !hint ? '' : `<div class="iv-hint">${esc(hint)}</div>`}`;
@@ -139,8 +140,8 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
 
   // ---- sizes: fit inside the window, leaving room for the bar
   const fit = () => {
-    const room = el.querySelector('.iv-bar') ? 132 : 104;
-    const disp = Math.min(1, (innerWidth - (many && innerWidth > 700 ? 144 : 96)) / W, (innerHeight - room - 64) / H); // (beside the arrows)
+    const bar = el.querySelector('.iv-bar'); const room = bar ? Math.max(132, bar.offsetHeight + 83) : 104; // (the bar has two rows on a narrow screen)
+    const disp = Math.min(1, (innerWidth - (many && innerWidth > 700 ? 144 : !many && innerWidth <= NARROW ? 24 : 96)) / W, (innerHeight - room - 64) / H); // (beside the arrows)
     st.disp = disp;
     const target = st.editing ? st.canvas : view;
     if (!st.full || st.editing) { target.style.width = `${Math.round(W * disp)}px`; target.style.height = `${Math.round(H * disp)}px`; stage.classList.remove('full'); }
@@ -332,6 +333,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     a.className = 'iv-ask'; a.setAttribute('role', 'alertdialog');
     a.innerHTML = `<span>${esc(question)}</span><button class="iv-save" data-a="yes">${esc(yes)}</button><button class="iv-plain" data-a="no">Keep Editing</button>`;
     el.append(a);
+    const bar = el.querySelector('.iv-bar'); if (bar?.offsetHeight > 60) a.style.bottom = `${innerHeight - Math.round(bar.getBoundingClientRect().top) + 8}px`; // (above both rows)
     a.querySelector('[data-a="no"]').focus();
     a.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; a.remove(); if (b.dataset.a === 'yes') then(); });
   }
@@ -385,6 +387,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     else if (what === 'annotate') startEditing();
     else if (what === 'copypic') viewerActs.copy(src, size);
     else if (what === 'savepic') viewerActs.save(src, name);
+    else if (what === 'share') viewerActs.share(src, name);
     else if (what === 'link') viewerActs.link(source.url);
     else if (what === 'undo') undo();
     else if (what === 'redo') redo();

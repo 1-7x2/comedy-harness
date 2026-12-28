@@ -314,6 +314,6 @@ export function createProjectMenus({
   return {
     branchChanged, CHECKOUT_LABEL, launchIde, moveChatOutOfProjects, moveChatToProject, moveProjectBy,
     openCheckoutMenu, openProjectModal, openProjectSettings, openTopbarMenu, openWorkspaceMenu, projectCtx,
-    removeProject, reorderProject,
+    removeProject, reorderProject, topbarItems,
   };
 }

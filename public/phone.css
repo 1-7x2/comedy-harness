@@ -9,6 +9,7 @@
 
 /* ---- not on a phone: folders, terminals, modes, permissions, the side panel, the mouse and the keyboard */
 html.phone :is(#open-automations, #open-customizations, #open-environments, #open-guide, #open-cli, #open-skills, #open-models, #update-all, #nav-back, #nav-fwd, #focus-btn, #toggle-panel, #pr-pill, .composer-top, #perm-btn, #ratio-chip, #hint-text, #offline-more, #project-tree, #conv-new-btn, #close-sidebar, #group-btn) { display: none !important; }
+html.phone #side-panel { display: none !important; } /* (Tasks, Agents, Terms, Files, Browser: it came up by itself when a message had a link in it, over the whole chat) */
 html.phone .boot-list [data-boot=tools] { display: none; }
 html.phone .side-head:has(#add-project-btn), html.phone [data-pc-only], html.phone .mw-tabs [data-tab=project] { display: none !important; } /* (Project Memory belongs to a folder) */
 
@@ -20,10 +21,22 @@ html.phone #update-btn { height: calc(round(32px - var(--dp, 1px), var(--dp2, 2p
 html.phone #chat-title { flex: 1; max-width: none; margin: 0 8px; }
 html.phone #chat-title.two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 13px; line-height: round(17px, var(--dp, 1px)); }
 
+/* the chat's name is a button (phoneways.js): an arrow behind it says so */
+html.phone #chat-title.has-menu { flex: 0 1 auto; margin-right: auto; padding-right: 20px; position: relative; }
+html.phone #chat-title.has-menu::after { content: ""; position: absolute; right: 2px; top: calc(50% - 7px); width: 14px; height: 14px; background: var(--muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+
 /* ---- the message box. 16px is what a phone's own text boxes have. */
 html.phone #composer-wrap { padding: 4px 8px 8px; }
 html.phone #input, html.phone #input-mirror { font-size: 16px; }
 html.phone .round-btn, html.phone .send-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
+html.phone #model-btn { min-width: 0; }
+/* an attached file: a long name gets shorter, and its × stays beside it */
+html.phone .attach-chip { max-width: 100%; } html.phone .attach-chip .attach-row { flex-wrap: nowrap; } html.phone .attach-chip .attach-row > span { flex: 0 1 auto; min-width: 0; } html.phone .attach-chip .attach-row > :is(.icon-btn, img, svg, .img-no) { flex: none; }
+html.phone .round-btn:hover:not(:active, .on) { background: none; color: var(--muted); } /* (a finger that is gone still counts as "over" it) */
+html.phone .menu.slash { bottom: calc(100% + 4px); } html.phone #main.is-empty .menu.slash { top: -4px; } /* (on a PC it reaches into the space above the box, which a phone doesn't have: it lay on what you type) */
+/* editing one of your messages: a line above the box says so, with a way out */
+html.phone #editing-line { display: none; align-items: center; gap: 8px; margin: 0 4px 4px 12px; color: var(--muted); font-size: 13px; line-height: round(18px, var(--dp, 1px)); }
+html.phone.editing-message #editing-line { display: flex; } html.phone #editing-line > span { flex: 1; min-width: 0; } html.phone #editing-line .icon-btn { --b: 36px; --bo: 1; --i: 17px; --io: 1; width: 36px; height: 36px; flex: none; }
 html.phone #model-btn { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
 
 /* ---- lists and menus */
@@ -35,8 +48,9 @@ html.phone .foot-row .icon-btn { --b: 40px; --bo: 1; --i: 19px; --io: 1; }
 html.phone .head-actions .icon-btn { --b: 36px; --bo: 1; --i: 17px; --io: 1; }
 html.phone .session-item { min-height: round(44px, var(--dp2, 2px)); }
 html.phone .session-item .s-title { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; line-height: round(20px, var(--dp, 1px)); } /* (up to three lines for a long name) */
-html.phone .session-item:hover .s-actions { display: none; } /* (hold a chat for its menu) */
+html.phone .session-item:hover .s-actions { display: none; } /* (its menu: ⋮, or a long press) */
 html.phone .session-item:hover .s-time { display: inline-flex; }
+html.phone .session-item { padding-right: 0; } html.phone .session-item .s-more { width: 36px; height: 36px; flex: none; padding: 0; justify-content: center; color: var(--muted); } html.phone .session-item .s-more .ic { width: var(--odd-17); height: var(--odd-17); display: block; }
 html.phone .menu .m-item { min-height: round(44px, var(--dp2, 2px)); }
 html.phone .menu.pop { max-width: calc(100vw - 16px); }
 html.phone #attach-menu :is([data-attach=folder], [data-attach=ratio], .m-sep) { display: none; }
@@ -81,7 +95,18 @@ html.phone .model-row .mr-info { white-space: normal; overflow-wrap: anywhere; }
 /* the grey text of a field that is too long for it (fitHint in phone.js) */
 html.phone input.small-hint::placeholder { font-size: 13px; }
 html.phone .hint-below { flex: 1 0 100%; margin: round(2px, var(--dp, 1px)) 0; color: var(--muted); font-size: 12.5px; line-height: round(18px, var(--dp, 1px)); }
+/* a file the AI made: its name, and below it what can be done with it. Where it lies is nothing to know on a phone. */
+html.phone .made-path { display: none; } html.phone .made-acts { flex-wrap: wrap; }
+html.phone :is(.md-bar, .pf-card) { flex-wrap: wrap; } html.phone :is(.md-bar, .pf-card) > .pf-text { flex: 1 0 calc(100% - 40px); } html.phone .pf-reveal { height: calc(round(36px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); }
+/* a menu's long line (a model's name under Retry) */
+html.phone .menu.pop .mi-text :is(b, .mi-title) { white-space: normal; overflow-wrap: anywhere; }
 html.phone .tr-head { flex-wrap: wrap; } html.phone .tr-facts { flex: 1 1 auto; white-space: normal; }
+
+/* ---- the picture viewer and its mark-up bar: what a thumb taps. (Eight tools side by side need 336px; where there is less they stay
+   as small as on a PC. The bar's two rows: style.css, "A narrow screen".) */
+@media (min-width: 352px) { html.phone #img-viewer .iv-btn { width: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); } }
+html.phone #img-viewer :is(.iv-save, .iv-plain) { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); font-size: 15px; }
+html.phone #img-viewer .iv-mi { height: calc(round(40px - var(--dp, 1px), var(--dp2, 2px)) + var(--dp, 1px)); font-size: 15px; }
 
 /* ---- the short notes: under the bar at the top. At the bottom they would lie on the Send button. */
 html.phone #toasts { top: 64px; bottom: auto; left: 8px; right: 8px; align-items: center; pointer-events: none; }
@@ -110,6 +135,7 @@ html.phone #modal #pc-code { font-size: 22px; letter-spacing: 4px; text-indent: 
 
 /* ---- Spaces on whole pixels. style.css has them in steps of 0.8px, which are whole at 125%. A phone's scale is 2.625, 2.75, 3…:
    there every box below such a space would begin inside a pixel, and what is in it sits a row too high or too low. */
+html.phone, html.phone body { overscroll-behavior: none; } /* (a swipe is the sidebar's: phoneways.js) */
 html.phone #app { height: round(down, 100vh, var(--dp, 1px)); }
 html.phone #sidebar { bottom: auto; height: round(down, 100vh, var(--dp, 1px)); }
 html.phone .sidebar-foot { margin-top: round(4px, var(--dp, 1px)); padding-top: round(6.4px, var(--dp, 1px)); }

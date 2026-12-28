@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     web.setWebChromeClient(new WebChromeClient() {
       // Attaching files, and Import All: Android's window to pick them with
       @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> done, FileChooserParams how) {
-        if (picking != null) picking.onReceiveValue(null); picking = done; boolean many = how.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE; Intent i = photos(how, many);
+        if (picking != null) picking.onReceiveValue(null); picking = done; photo = null; boolean many = how.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE; Intent i = how.isCaptureEnabled() ? camera() : photos(how, many);
         if (i == null) { i = how.createIntent().addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many); if (i.getType() == null || i.getType().isEmpty() || !i.getType().contains("/")) i.setType("*/*"); }
         try { startActivityForResult(i, PICK); return true; } catch (ActivityNotFoundException e) { picking = null; return false; }
       }
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
     android.widget.FrameLayout box = new android.widget.FrameLayout(this); box.setBackgroundColor(Color.rgb(0x1f, 0x1f, 0x1f));
     box.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1)); setContentView(box);
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
-    link(getIntent()); web.loadUrl(HOME);
+    Files.tidy(this); if (saved == null) link(getIntent()); web.loadUrl(HOME);
   }
 
   // The page, with "Ask About This" in the bar Android shows at highlighted text, beside Copy. The page says when, and what it is
@@ -107,10 +107,63 @@ public class MainActivity extends Activity {
   private void back() { web.evaluateJavascript("!!(window.__comedyBack && window.__comedyBack())", (r) -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
   // The PC's QR code (lib/phone.js): the page asks before it connects (public/pcpane.js). It may still be starting.
   private void link(Intent i) {
-    Uri u = i == null ? null : i.getData(); if (u == null || !"comedychat".equals(u.getScheme()) || !"pair".equals(u.getHost())) return;
-    String js = "(function go(n) { if (window.__comedyPair) window.__comedyPair(" + org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("u"))) + ", " + org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("s"))) + "); else if (n) setTimeout(function () { go(n - 1); }, 500); })(60)";
-    if (web.getUrl() == null) waiting = js; else web.evaluateJavascript(js, null);
+    if (i == null) return; String chat = i.getStringExtra("chat"); if (chat != null && !chat.isEmpty()) { tell("__comedyOpenChat", org.json.JSONObject.quote(chat)); return; } // (a notification of ours: Work.java)
+    if (Intent.ACTION_SEND.equals(i.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) { shared(i); return; }
+    Uri u = i.getData(); if (u == null || !"comedychat".equals(u.getScheme()) || !"pair".equals(u.getHost())) return;
+    tell("__comedyPair", org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("u"))) + ", " + org.json.JSONObject.quote(String.valueOf(u.getQueryParameter("s"))));
   }
+  // Calls a function of the page, as soon as it is there: the page may still be starting.
+  private void tell(String what, String with) {
+    String js = "(function go(n) { if (window." + what + ") window." + what + "(" + with + "); else if (n) setTimeout(function () { go(n - 1); }, 500); })(60)";
+    runOnUiThread(() -> { if (there) web.evaluateJavascript(js, null); else waiting.add(js); });
+  }
+  // Shared from another app: its text, and its files as copies of our own, as the right to read them ends with that app's window.
+  private void shared(Intent i) {
+    CharSequence text = i.getCharSequenceExtra(Intent.EXTRA_TEXT); java.util.List<Uri> list = new java.util.ArrayList<>(); android.content.ClipData c = i.getClipData();
+    if (c != null) for (int n = 0; n < c.getItemCount() && n < 20; n++) if (c.getItemAt(n).getUri() != null) list.add(c.getItemAt(n).getUri());
+    if (list.isEmpty()) { Object one = i.getExtras() == null ? null : i.getExtras().get(Intent.EXTRA_STREAM); if (one instanceof Uri) list.add((Uri) one); }
+    new Thread(() -> {
+      org.json.JSONArray files = new org.json.JSONArray(); java.io.File dir = new java.io.File(Files.shared(this), "in-" + System.currentTimeMillis()); dir.mkdirs();
+      for (Uri u : list) {
+        if (!"content".equals(u.getScheme())) continue; String name = "file"; try (android.database.Cursor q = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (q != null && q.moveToFirst() && q.getString(0) != null) name = q.getString(0); } catch (RuntimeException e) { /* it has no name to tell */ }
+        String type = getContentResolver().getType(u); name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_"); if (name.startsWith(".")) name = "_" + name; if (!name.contains(".") && type != null) { String end = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type); if (end != null) name += "." + end; }
+        java.io.File to = new java.io.File(dir, files.length() + "-" + name); byte[] x = new byte[65536];
+        try (InputStream in = getContentResolver().openInputStream(u); java.io.FileOutputStream out = new java.io.FileOutputStream(to)) { long all = 0; for (int n; (n = in.read(x)) > 0;) { all += n; if (all > 300L << 20) throw new IOException("too big"); out.write(x, 0, n); } files.put(new org.json.JSONObject().put("path", to.getPath()).put("name", name).put("type", type == null ? "" : type)); }
+        catch (IOException | org.json.JSONException | RuntimeException e) { Log.w(TAG, "Not taken: " + e.getMessage()); to.delete(); }
+      }
+      tell("__comedyShared", org.json.JSONObject.quote(text == null ? "" : text.toString()) + ", " + files);
+    }).start();
+  }
+  // A reply as a PDF: Android's own print window, with "Save as PDF" and the printers there are. The page runs no scripts, and has the
+  // app's own files (its fonts and styles) and nothing from the internet.
+  private WebView printed; // (kept until the next one: Android still draws from it)
+  void print(String title, String html) {
+    runOnUiThread(() -> {
+      WebView v = new WebView(this); printed = v;
+      v.setWebViewClient(new WebViewClient() {
+        private boolean once;
+        @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest q) { if (q.isForMainFrame()) return null; Uri u = q.getUrl(); if (!HOST.equals(u.getHost()) || u.getPath() == null) return none(); try { return answer(typeOf(u.getPath()), getAssets().open(assetOf(u.getPath()))); } catch (IOException e) { return none(); } }
+        @Override public void onPageFinished(WebView w, String url) { if (once) return; once = true; getSystemService(android.print.PrintManager.class).print(title, w.createPrintDocumentAdapter(title), new android.print.PrintAttributes.Builder().build()); }
+      });
+      v.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", null);
+    });
+  }
+  // The list of apps to share with, without this one
+  Intent offer(Intent i) { return Intent.createChooser(i, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {getComponentName()}); }
+  // Another app's window. false: no app on this phone does that.
+  boolean go(Intent i) { try { startActivity(i); return true; } catch (ActivityNotFoundException e) { return false; } }
+
+  // Leaving while an answer is being written: Work.java keeps it going. Coming back the first time after that, Android asks whether
+  // Comedy Chat may show notifications; without them it works all the same, only silently.
+  private boolean away; private boolean left; private final android.os.Handler later = new android.os.Handler(android.os.Looper.getMainLooper());
+  boolean away() { return away; }
+  @Override protected void onPause() { super.onPause(); away = true; String[] w = phone.work; if (w != null) { left = true; Work.start(this, w[0], w[1], w[2]); } }
+  @Override protected void onResume() {
+    super.onResume(); away = false; later.removeCallbacksAndMessages(null); Work.stop(this); getSystemService(android.app.NotificationManager.class).cancelAll();
+    android.content.SharedPreferences own = getSharedPreferences("asked", MODE_PRIVATE); if (!left || Build.VERSION.SDK_INT < 33 || own.getBoolean("notify", false) || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+    own.edit().putBoolean("notify", true).apply(); requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, ASKED);
+  }
+  void workDone() { runOnUiThread(() -> { if (away) later.postDelayed(() -> Work.stop(this), 8000); }); } // (a moment to save the chat)
   // A field that takes pictures and videos only (setUpPhone in public/phone.js): Android's own photo picker, which shows them and gives the
   // app nothing but what is picked. Before Android 13 the apps that have photos are offered.
   private static Intent photos(WebChromeClient.FileChooserParams how, boolean many) {
@@ -119,22 +172,29 @@ public class MainActivity extends Activity {
     if (Build.VERSION.SDK_INT < 33) return new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kinds.length == 1 ? kinds[0] : "*/*").putExtra(Intent.EXTRA_MIME_TYPES, kinds).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many);
     Intent i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES); if (many) i.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(20, android.provider.MediaStore.getPickImagesMaxLimit())); return i;
   }
-  private String waiting;
-  private static final int PICK = 1; private android.webkit.ValueCallback<Uri[]> picking;
+  // The camera, for one photo. It writes into a file of ours, so no permission is needed.
+  private Uri photo;
+  private Intent camera() {
+    try { photo = Files.of(this, new java.io.File(Files.shared(this), "photo-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date()) + ".jpg")); } catch (IOException e) { return null; }
+    Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, photo).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(android.content.ClipData.newRawUri("", photo)); return i;
+  }
+  private boolean there; private final java.util.List<String> waiting = new java.util.ArrayList<>(); // what was asked for before the page was there
+  private static final int ASKED = 2; private static final int PICK = 1; private android.webkit.ValueCallback<Uri[]> picking;
   @Override protected void onActivityResult(int which, int result, Intent got) {
     super.onActivityResult(which, result, got);
     if (which > Saves.FIRST) { phone.saves.answer(which, result == RESULT_OK && got != null ? got.getData() : null); return; }
     if (which != PICK || picking == null) return; Uri[] list = null;
-    if (result == RESULT_OK && got != null) { if (got.getClipData() != null) { list = new Uri[got.getClipData().getItemCount()]; for (int i = 0; i < list.length; i++) list[i] = got.getClipData().getItemAt(i).getUri(); } else if (got.getData() != null) list = new Uri[] {got.getData()}; }
+    if (result == RESULT_OK && photo != null) list = new Uri[] {photo};
+    else if (result == RESULT_OK && got != null) { if (got.getClipData() != null) { list = new Uri[got.getClipData().getItemCount()]; for (int i = 0; i < list.length; i++) list[i] = got.getClipData().getItemAt(i).getUri(); } else if (got.getData() != null) list = new Uri[] {got.getData()}; }
     picking.onReceiveValue(list); picking = null;
   }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); link(i); }
 
   @Override public void onBackPressed() { back(); }
-  @Override protected void onDestroy() { phone.net.stopAll(); web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { Work.stop(this); phone.speaker.close(); phone.net.stopAll(); web.destroy(); super.onDestroy(); }
 
   private class Pages extends WebViewClient {
-    @Override public void onPageFinished(WebView v, String url) { if (waiting != null) { String js = waiting; waiting = null; v.evaluateJavascript(js, null); } }
+    @Override public void onPageFinished(WebView v, String url) { there = true; for (String js : waiting) v.evaluateJavascript(js, null); waiting.clear(); }
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
       Uri u = q.getUrl(); if (!HOST.equals(u.getHost())) return none(); // the page itself never asks the internet
       String p = u.getPath(); if (p == null || p.isEmpty() || p.equals("/")) { if (q.isForMainFrame()) phone.newPage(); p = "/index.html"; }

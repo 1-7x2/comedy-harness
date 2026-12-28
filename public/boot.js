@@ -7,7 +7,7 @@
 //
 // Not shown: after a reload, in a window opened for one chat, and when it is switched off in Settings → General
 // (html.no-boot, set by the small script in index.html before anything is drawn).
-import { t as T, num } from '/i18n.js';
+import { t as T, num } from '/i18n.js'; import '/phone.js'; // (phone.js: on a phone its words count from the first line on)
 
 // Each row: the page's parts and the server's checks that have to end before it is ticked off.
 export const ROWS = {

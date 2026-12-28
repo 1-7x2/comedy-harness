@@ -6263,3 +6263,25 @@
 6392	Importe un fichier de Tout Exporter. Ce que vous avez reste, et de deux versions d’une discussion, la plus récente l’emporte.
 6393	Une IA travaille encore. Importez quand elle aura fini, car Comedy Chat se recharge ensuite.
 6394	Ce fichier vient d’une version plus récente. Mettez d’abord Comedy Chat à jour.
+6395	{0} sur votre PC
+6396	Toucher pour copier
+6397	{0} images · touchez une couleur pour la copier
+6398	Les couleurs principales sont {0}. Dans l’ensemble, l’effet est {1}. Touchez une couleur ci-dessus pour copier son code, ou copiez toute la palette en CSS, JSON ou palette GIMP.
+6399	Touchez à nouveau pour rétablir
+6400	Que doit faire l’IA ?
+6401	Inclure les paramètres (instructions, compétences, mémoire). Les clés API et URL des fournisseurs ne sont jamais exportées.
+6402	JSON (à importer ici, sur un autre téléphone ou sur votre PC)
+6403	Pas encore de clé API {0}. Ajoutez-en une dans Paramètres → Modèles et Clés (elle reste sur ce téléphone).
+6404	Laissez Comedy Chat ouvert jusqu’à la fin.
+6405	Il n’y a pas assez de place sur ce téléphone : il faut {0}, et {1} sont libres.
+6406	M’avertir quand une réponse est terminée pendant que je suis dans une autre app. Elle continue aussi là-bas.
+6407	Modification d’un message : ce qui suit sera remplacé
+6408	Arrêter la Modification
+6409	Prendre une Photo
+6410	Partager…
+6411	Aucune app de ce téléphone n’ouvre {0}
+6412	L’IA travaille encore
+6413	Réponses Terminées
+6414	Votre présentation **{0}** est prête ({1}). Ouvrez-la, enregistrez-la ou partagez-la ci-dessus. Dites-moi quoi changer et je la refais.
+6415	Votre document **{0}** est prêt ({1}). Ouvrez-le, enregistrez-le ou partagez-le ci-dessus. Dites-moi quoi changer et je le refais.
+6416	Votre feuille de calcul **{0}** est prête ({1}). Ouvrez-la, enregistrez-la ou partagez-la ci-dessus. Dites-moi quoi changer et je la refais.

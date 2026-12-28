@@ -203,6 +203,7 @@ jobs:
   # "android-release", which only main and version tags may use: no pull request can read it. A pull request signs with a
   # key made on the spot, to see that everything builds. android/build.mjs stops when the key isn't the right one.
   android:
+    name: phone (android) # (GitHub lists the checks by name: this way it stands below linux and macos)
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 15

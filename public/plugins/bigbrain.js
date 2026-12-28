@@ -12,6 +12,7 @@
 // message is worked out exactly and put in the note, so the model neither calls a tool nor thinks it through, and the
 // sums a reply writes out ("1425 × 5 = 7135") are checked, with the right result added under a wrong one.
 import { solveAll, findExpressions, resultValue, wrongArithmetic } from '../calc.js';
+import { appName } from '../phone.js';
 import { showCalc } from '../calclang.js';
 import { allNumbers } from '../numbers.js';
 
@@ -221,7 +222,7 @@ export function brainFix(text, reply, { now } = {}) {
       if (!out.includes(fix) && !wrong.some((w) => w.startsWith(`${b.input} =`))) wrong.push(fix);
     }
     if (!wrong.length) return out;
-    return `${out}\n\n*Checked by Comedy Harness: ${wrong.join(' ')}*`;
+    return `${out}\n\n*Checked by ${appName()}: ${wrong.join(' ')}*`;
   } catch { return out; }
 }
 

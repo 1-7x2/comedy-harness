@@ -2,6 +2,7 @@
 // picture again, listening to a sound. The tools themselves are in public/studio.js.
 import { forVision } from '/topng.js';
 import { STUDIO_MAKE, studioReply } from '/studio.js';
+import { appName } from '/phone.js';
 import { lang as uiLang, t as T, tl as Tl, ensureLang, localize } from '/i18n.js';
 import { isStopword } from '/plugins/lang.js';
 import { NOTE_ERRORS } from '/notes.js';
@@ -252,7 +253,7 @@ export function createStudioTools({
   // A reply written by the harness itself: exact, instant, and nothing for a small model to get wrong. own: it is in the
   // chat's language already (studioReply, noteReply).
   function studioSay(s, text, { own = false, ...extra } = {}) {
-    const m = { id: uid(), role: 'assistant', content: own ? text : localize(text, sayLangs.get(s.id)), reasoning: '', toolCalls: [], model: { provider: 'studio', name: 'Comedy Harness' }, ts: Date.now(), streaming: false, direct: true, ...extra };
+    const m = { id: uid(), role: 'assistant', content: own ? text : localize(text, sayLangs.get(s.id)), reasoning: '', toolCalls: [], model: { provider: 'studio', name: appName() }, ts: Date.now(), streaming: false, direct: true, ...extra };
     s.messages.push(m);
     if (state.current?.id === s.id) appendMessageEl(s, m);
     return m;

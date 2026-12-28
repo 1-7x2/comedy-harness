@@ -42,8 +42,9 @@ public class Phone {
   final Net net = new Net();
   private final Knock knock = new Knock();
   private final Context app; private String key = ""; private boolean given;
-  final Saves saves;
-  Phone(MainActivity app) { this.app = app; saves = new Saves(app); newPage(); }
+  final Saves saves; final Speaker speaker; private final MainActivity main;
+  volatile String[] work; // { title, text, chat } while an answer is being written (Work.java)
+  Phone(MainActivity app) { this.app = app; main = app; saves = new Saves(app); speaker = new Speaker(app); newPage(); }
 
   // Every frame of the page sees this object, also one with a page an AI wrote. The key is given out once for each start of
   // the page, and the server's frame is there first.
@@ -117,6 +118,18 @@ public class Phone {
       case "savePicked": return saves.picked(d.getInt("id"));
       case "saveWrite": saves.write(d.getInt("id"), b(d.getString("data"))); return null;
       case "saveEnd": saves.end(d.getInt("id"), d.optBoolean("failed")); return null;
+      // A file of the app for another one: "open" shows it there, "share" offers every app that takes it. false: nobody does.
+      case "hand": {
+        android.net.Uri u = Files.of(app, new File(p)); String type = Files.typeOf(p); boolean share = d.optString("how").equals("share"); android.content.Intent i = share ? new android.content.Intent(android.content.Intent.ACTION_SEND).setType(type).putExtra(android.content.Intent.EXTRA_STREAM, u) : new android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(u, type);
+        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(android.content.ClipData.newRawUri("", u)); return main.go(share ? main.offer(i) : i);
+      }
+      case "shareText": return main.go(main.offer(new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, d.getString("text"))));
+      case "print": main.print(d.getString("title"), d.getString("html")); return null;
+      case "work": work = d.optBoolean("on") ? new String[] {d.optString("title"), d.optString("text"), d.optString("chat")} : null; if (work == null) main.workDone(); return null;
+      case "notify": if (main.away()) Work.done(app, d.optString("name"), d.optString("title"), d.optString("text"), d.optString("chat")); return null;
+      case "voices": return speaker.voices();
+      case "speak": return speaker.say(d.getString("text"), d.optString("voice"), d.optDouble("rate", 1), p);
+      case "said": return speaker.said(d.getString("id"));
       case "give": net.given(d.getString("id"), d.has("data") ? b(d.getString("data")) : null, d.optBoolean("end"), d.has("error")); return null;
       case "netOpen": return net.open(d);
       case "netStop": net.stop(d.getString("id")); return null;

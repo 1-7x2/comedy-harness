@@ -1,13 +1,14 @@
 // Comedy Chat, the Android app: this same page, with Chat Mode only (android/README.md). Everything that differs on a phone
 // is decided here: which commands and tools there are, what isn't shown, and what a text says instead of "this PC".
 // android/web/page.js marks the page (html.phone) before anything else of it runs. On a PC nothing here does anything.
+import { useWords } from './i18n.js';
 
 export const onPhone = () => !!globalThis.document?.documentElement?.classList.contains('phone');
 
 // The "/" commands that work there. The others are about folders, Git, the terminal, or the agent modes.
 export const PHONE_COMMANDS = new Set(['/new', '/compact', '/handoff', '/tree', '/retry', '/edit', '/btw', '/steer', '/inject', '/recap', '/context', '/cost', '/insights', '/rename', '/tag', '/archive', '/unarchive', '/fork', '/copy',
   '/export', '/md', '/import', '/trace', '/help', '/think', '/fast', '/model', '/style', '/palette', '/about-me', '/memory', '/skills', '/settings',
-  '/calc', '/roll', '/flip', '/chess', '/block-cascade', '/joke', '/j']);
+  '/doc', '/sheet', '/ppt', '/calc', '/roll', '/flip', '/chess', '/block-cascade', '/joke', '/j']);
 export const phoneCommands = (list) => (onPhone() ? list.filter((x) => PHONE_COMMANDS.has(x.c)) : list);
 // Saved prompts about a folder of code (/review, /fix, /commit … come with the app) have nothing to work on there.
 const NEEDS_FOLDER = /working folder|the code named below|this project|Read the project|relevant files/;
@@ -16,25 +17,34 @@ export const phonePrompts = (list) => (onPhone() ? list.filter((x) => !NEEDS_FOL
 export const phoneSkills = (list) => (onPhone() ? list.filter((k) => k.source !== 'builtin') : list);
 
 // Chat Mode's tools that need a PC: its screen, its programs, a browser that draws pictures and videos, or files made on it.
+// (Word, Excel and PowerPoint files, sounds and pictures it makes itself: lib/media/renderphone.js.)
 const NEEDS_PC = new Set(['web_interact', 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'read_tasks',
-  'create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'read_image_text', 'inspect_frame', 'scrub_clip', 'diff_frames']);
+  'create_video', 'create_3d', 'read_image_text']);
 export const phoneTools = (names) => (onPhone() ? names.filter((n) => !NEEDS_PC.has(n)) : names);
 
 // A chat on a phone is always in Chat Mode, also one that comes from a PC (Import All): it has no folder there.
 export function chatOnPhone(s) {
   if (!onPhone() || !s) return s;
-  Object.assign(s, { mode: 'chat', checkoutMode: 'local', noProject: true }); delete s.environmentId; delete s.extraFolders; return s;
+  Object.assign(s, { mode: 'chat', checkoutMode: 'local', noProject: true, permission: 'workspace' }); delete s.environmentId; delete s.extraFolders; return s;
 }
 
 // What the AI is told about where it is. (On a PC: envLine and abilityNote.)
-export const PHONE_NOTE = 'You are in Comedy Chat, the Android app of Comedy Harness, on the user\'s phone. You talk, look things up on the web and remember. You can\'t open or change files on the phone or on a PC, run commands or use other apps; for that there is Comedy Harness on a PC. Keep answers easy to read on a small screen: short paragraphs, and tables with few columns.';
+export const PHONE_NOTE = 'You are in Comedy Chat, the Android app of Comedy Harness, on the user\'s phone. You talk, look things up on the web, remember, and make files when asked: Word, Excel and PowerPoint files, pictures (svg, or html with css only) and sounds. A file you make gets a card in the chat with Open, Save As and Share: say that it is there, and never name its folder. You can\'t open or change other files on the phone or on a PC, run commands or use other apps, and videos and 3D need Comedy Harness on a PC. Keep answers easy to read on a small screen: short paragraphs, and tables with few columns.';
+// (On a PC: "Web & Interactive Browser".)
+export const PHONE_WEB = 'Web: you can search with web_search and read pages and links with web_fetch. There is no browser to click in. When you need to SEE something (what a thing looks like, a style, a reference picture), search pictures with web_search type images: you get a picture of the results when you can see. Cite sources as Markdown links.';
+// The app's rules for a model, without what a phone doesn't have, and with the app's name here. p: the pieces so far, all of them the app's.
+export function phonePrompt(p) {
+  for (let i = 0; i < p.length; i++) if (p[i] !== PHONE_NOTE && p[i] !== PHONE_ABILITIES && typeof p[i] === 'string') p[i] = p[i].replaceAll('Comedy Harness', 'Comedy Chat').replace(' read_image_text to read text in an image;', '').replace(', then say where it was saved', ', then say in one line what is in it').replace('shown on a click', 'shown on a tap');
+}
 export const PHONE_ABILITIES = `About yourself (the user is asking what you can do): you are the AI inside Comedy Chat, the Android app of Comedy Harness, on the user's phone. Answer from this list in your own words, briefly. Never say you lack something listed here, and do not claim anything that is not.
 - Earlier chats: you CAN look through the user's earlier chats on this phone (it finds them for you; search_chats).
 - Memory: what the user asks you to remember, and what is learned about them from their chats. They see, edit, export and turn off all of it in Memory in the sidebar.
 - The web: search the web and read pages; links the user pastes are opened for you; find real pictures by description and show them with their source (find_images).
 - Pictures and files the user attaches: you can read them, and pick_color reads exact colours.
+- Videos and sounds the user attaches: you get a video's frames (and can look closer at one), and measured facts about a sound.
+- Files you make: Word, Excel and PowerPoint files, pictures and sounds, also a spoken line with the phone's own voice. Each gets a card with Open, Save As and Share.
 - Exact tools: dice and coins, an exact calculator, colour palettes, chess against you.
-- Not here: files and folders, commands, other apps, Agent, Goal, Boost and Plan Mode. Comedy Harness on a PC has them.
+- Not here: the phone's other files, commands, other apps, videos and 3D made by you, Agent, Goal, Boost and Plan Mode. Comedy Harness on a PC has them.
 - Models: cloud models with an API key, or the models on the user's own PC, over the same Wi-Fi (Settings → Your PC). Chats stay on this phone.
 If the message also asks you to do something, do it.`;
 
@@ -43,7 +53,7 @@ If the message also asks you to do something, do it.`;
 export const phoneOwnMenu = (t) => onPhone() && !t.closest?.('.session-item, #model-menu .m-item[data-key], #chat-title, a[href], img');
 
 // The settings a phone has no use for: hidden, not left out, because Save reads every field of a page.
-const PC_SETTINGS = ['s-ws', 's-workfolder-open', 's-forkwake', 's-ai-branches', 's-pty', 's-ide-auto', 's-keys', 's-storage', 's-webhooks', 's-desktop', 's-vframes', 's-ghost', 's-ghost-local', 's-boot', 's-notify', 's-ollama', 's-ms-local', 's-ms-signin', 's-setup', 's-lsp', 's-ubrowser', 's-support', 's-uninstall'];
+const PC_SETTINGS = ['s-ws', 's-workfolder-open', 's-forkwake', 's-ai-branches', 's-pty', 's-ide-auto', 's-keys', 's-storage', 's-webhooks', 's-desktop', 's-ghost', 's-ghost-local', 's-boot', 's-ollama', 's-ms-local', 's-ms-signin', 's-setup', 's-lsp', 's-ubrowser', 's-support', 's-uninstall'];
 const PC_FIELDS = ['s-gh-cli', 's-ide-auto', 's-ollama', 's-ws'];
 export const PHONE_TABS = ['general', 'models', 'pc', 'about'];
 export function phoneSettings(root) {
@@ -58,6 +68,19 @@ export const phoneStarters = () => [['Explain Something', 'Explain this to me in
 
 // The same sentence with the phone in it. Both are texts of the app (scripts/i18n), so both are there in every language.
 export const PHONE_WORDS = new Map([
+  ['{0} on this PC', '{0} on your PC'],
+  ['App and Terminal', 'App'],
+  ['Click to copy', 'Tap to copy'],
+  ['{0} image{1} · click a color to copy', '{0} image{1} · tap a color to copy'],
+  ['The main colors are {0}. Overall it reads as {1}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.', 'The main colors are {0}. Overall it reads as {1}. Tap a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.'],
+  ['Click again to reset', 'Tap again to reset'],
+  ['What should the agent do?', 'What should the AI do?'],
+  ['Include settings (instructions, permissions, skills, memory). API keys and provider URLs are never exported.', 'Include settings (instructions, skills, memory). API keys and provider URLs are never exported.'],
+  ['JSON (to import here or on another PC)', 'JSON (to import here, on another phone or on your PC)'],
+  ['No {0} API key yet. Add one in Settings → Models & Keys (it stays on this PC).', 'No {0} API key yet. Add one in Settings → Models & Keys (it stays on this phone).'],
+  ['Leave this window open until it is done.', 'Keep Comedy Chat open until it is done.'],
+  ['There isn’t enough space on this PC: it needs {0}, and {1} are free.', 'There isn’t enough space on this phone: it needs {0}, and {1} are free.'],
+  ['Notify me when a reply or an automation finishes, or something needs my OK, while Comedy Harness is in the background', 'Notify me when a reply is done while I’m in another app. It goes on there, too.'],
   ['Add keys for as many providers as you like; their models show up in the model picker. Keys stay in this PC’s data folder, are only sent to that provider, and are never exported.', 'Add keys for as many providers as you like; their models show up in the model picker. Keys stay on this phone, locked by Android, and are only sent to that provider.'],
   ['Web search works without a key. With one, that service is asked first, and the search on this PC fills up what is missing. Free tiers at tavily.com and brave.com/search/api.', 'Web search works without a key. With one, that service is asked first, and the search on this phone fills up what is missing. Free tiers at tavily.com and brave.com/search/api.'],
   ['Saved on this PC', 'Saved on this phone'],
@@ -112,6 +135,12 @@ export const PHONE_WORDS = new Map([
 // A text as it reads on a phone: its own words from the list above, and no key names ("Search Chats (Ctrl+K)" is "Search Chats").
 const KEYS = / \((?:(?:Ctrl|Alt|Shift|Cmd)\+[^()]+|Enter|Esc)\)$/;
 export const phoneWord = (en) => PHONE_WORDS.get(en) ?? (KEYS.test(en) ? en.replace(KEYS, '') : undefined);
+// The app's own name. Every text that says "Comedy Harness" says "Comedy Chat" here, in every language ("Comedy-Harness-Ordner" in
+// German, too), so none can be forgotten. A text about the program on the PC says "PC", or is about its code: it keeps the name.
+export const appName = () => (onPhone() ? 'Comedy Chat' : 'Comedy Harness');
+const MEANS_PC = /\bPC\b|^The code is wrong or has run out|pair it again in Comedy Harness|code shown in Comedy Harness/;
+export const phoneName = (en, said) => (MEANS_PC.test(en) || typeof said !== 'string' ? said : said.replace(/Comedy([ -])Harness/g, 'Comedy$1Chat'));
+if (onPhone()) useWords({ get: phoneWord, name: phoneName }); // (before the loading screen says its first word: boot.js)
 
 const $ = (q) => document.querySelector(q);
 // An address for the browser: Android hands a link that leaves the app over to it (MainActivity.java).
@@ -127,7 +156,7 @@ export function fitHint(i) {
   const row = i.parentElement; if (/flex/.test(getComputedStyle(row).display) && getComputedStyle(row).flexWrap === 'nowrap') row.after(below); else i.after(below);
 }
 // Once, when the page starts: a few buttons go where a thumb finds them, and Android's Back closes what is on top.
-export function setUpPhone({ T, topLayer, newChat }) {
+export function setUpPhone({ T, topLayer, newChat, stopEditing }) {
   if (!onPhone()) return;
   const foot = $('#open-settings').parentElement; foot.append($('#import-all'), $('#export-all'));
   // The + under the message box: Photos and Videos opens Android's own photo picker, Files its file window (MainActivity.java tells them
@@ -157,6 +186,7 @@ export function setUpPhone({ T, topLayer, newChat }) {
     const menu = [...document.querySelectorAll('.menu')].some((m) => m.getClientRects().length); const find = $('#find-bar');
     if (menu || find || topLayer()) { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); return true; }
     if (side.classList.contains('open')) { side.classList.remove('open'); return true; }
+    if (document.documentElement.classList.contains('editing-message')) { stopEditing(); return true; }
     return false;
   };
 }

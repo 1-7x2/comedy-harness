@@ -10,7 +10,8 @@ import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
-import { chatOnPhone, onPhone, openOutside, phoneOwnMenu, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, phoneWord, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS } from '/phone.js';
+import { chatOnPhone, onPhone, openOutside, phoneOwnMenu, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, appName, phonePrompt, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WEB } from '/phone.js';
+import { phoneFileButtons, phoneNotify, setUpPhoneWays, shareText } from '/phoneways.js';
 import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
@@ -57,7 +58,7 @@ import '/suretoggle.js'; // asks before a toggle or a checkbox changes
 import { STUDIO_TOOLS, STUDIO_READ, STUDIO_MAKE, studioToolDefs, STUDIO_PROMPT, STUDIO_MAKE_PROMPT, STUDIO_RESULT_RULE, NO_FILES_RULE, coinIntent, diceIntent, paletteIntent, readTextIntent, officeIntent, reviseIntent, specPrompt, extractJson, VISION_TOOLS, studioCard, STUDIO_WORKING, DICE_TYPES, CANCEL, diceAnswer, officeTopic, OFFICE_NAME, OFFICE_ASK, studioToolCard, docLanguage, askedLanguage, langName as docLangName, HARNESS_ACTIONS, HARNESS_RULE_LEAN } from '/studio.js';
 import { isStaticServer, previewNote, previewRule, previewForFileUrl } from '/preview.js';
 import { asksAbout, abilityNote } from '/abilities.js';
-import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, byteUnit, inBrackets, many, spanText, dateLocale, useMacKeys, useWords, htmlLang } from '/i18n.js';
+import { langInfo, sortedLangs, setLanguage, availablePacks, aiLanguageLine, lang as uiLang, t as T, tl as Tl, tr as trUi, tIn, num, dec, byteUnit, inBrackets, many, spanText, dateLocale, useMacKeys, htmlLang } from '/i18n.js';
 import { openImageViewer, viewerActs } from '/annotate.js';
 import { copyPicture, savePicture, lightPicture } from '/picacts.js';
 import { saveFile } from '/savefile.js';
@@ -422,6 +423,7 @@ async function deleteWithUndo(key, i, name, page, draw) {
 
 // ------------------------------------------------------------------ boot
 let downloadsBar = { poke() {} }; // the download bar, once it is on the page (public/downloads.js)
+let nowOpen; const opened = new Promise((r) => { nowOpen = r; }); // the chats are read and the first one is on the page
 let sleepBar = { label: () => '', checks: () => '', draw() {} }; // the timer row (public/sleepbar.js)
 const isAsleep = (id) => { const tc = state.running.get(id)?.tool; return tc?.name === 'sleep_timer' || isCiWait(tc); }; // (waiting for CI: public/ciresult.js)
 async function init() {
@@ -430,7 +432,6 @@ async function init() {
   state.projects = state.settings.projects || [];
   keepBootChoice();
   if (MAC) useMacKeys(); // "Ctrl+N" in a text is ⌘N
-  if (onPhone()) useWords({ get: phoneWord }); // (Comedy Chat, public/phone.js)
   await setLanguage(state.settings.language || 'en'); // the app's language (Settings → General); English unless changed
   bootPart('app', 'ok', state.info.version ? T('Version {0}', state.info.version) : '');
   if (state.projects[0]) state.expandedProjects.add(state.projects[0].id);
@@ -465,7 +466,8 @@ async function init() {
   bindEvents();
   // Menus, pop-ups and the chat list without a mouse (public/bykeys.js).
   initByKeys({ closePop, rename: (id) => renameSession(id) });
-  setUpPhone({ T, topLayer, newChat: () => { closeSidebarMobile(); newChat(); } });
+  setUpPhone({ T, topLayer, newChat: () => { closeSidebarMobile(); newChat(); }, stopEditing });
+  setUpPhoneWays({ ready: opened, state, toast, updateComposer, topbarItems, openFind, popAt, stopEditing, addFiles, newChat, openChat: openSession, plainReply, shownTitle, viewerActs });
   // The Browser tab (public/browserpane.js): this chat's tabs, the live page and its controls.
   initBrowserPane({
     api, esc, ic, T, toast, popMenu, confirmDialog, openModal, closeModal,
@@ -511,9 +513,9 @@ async function init() {
   else { const back = reloadedChat(); if (back && state.sessions.some((x) => x.id === back)) openSession(back).catch(() => {}); } // reloaded: the chat it was on
   // Turns another window left running on the server (or this one, before a reload): picked up and driven from here.
   adoptTurns(); setInterval(adoptTurns, 8000);
-  setupDesktopPage();
+  setupDesktopPage(); nowOpen();
   // Ollama not up yet: the server starts it with the app (ensureOllama); its models show as soon as it answers.
-  if (!state.models.ollamaOk) {
+  if (!state.models.ollamaOk && !(onPhone() && !state.settings.pcLink)) { // (a phone without a PC has nobody to wait for)
     for (let i = 0; i < 16 && !state.models.ollamaOk; i++) {
       await new Promise((r) => setTimeout(r, 2500));
       await loadModels();
@@ -1232,7 +1234,7 @@ function sessionItem(s, snippet, at) {
       <button class="icon-btn" data-act="pin" title="${s.pinned ? 'Unpin' : 'Pin'}">${pinIcon(!!s.pinned)}</button>
       <button class="icon-btn" data-act="rename" title="Rename">${ic('pencil')}</button>
       <button class="icon-btn" data-act="export" title="Export This Chat">${ic('download')}</button>
-      <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>`;
+      <button class="icon-btn" data-act="delete" title="Delete">${ic('x')}</button></span>${onPhone() ? `<button class="icon-btn s-more" title="${esc(T('More'))}" aria-label="${esc(T('More'))}">${ic('more')}</button>` : ''}`;
   return `<div class="session-item ${active}" draggable="true" data-id="${esc(s.id)}"${at === undefined ? '' : ` data-at="${esc(at)}"`}>${running}<div class="s-title" title="${esc(shownTitle(s.title))}" data-keep="title">${esc(shownTitle(s.title))}${s.archived ? `<span class="s-arch">${esc(T('Archived'))}</span>` : ''}${draftTag(s.id)}${tagsHtml(s, 3)}${snippet ? `<span class="s-snippet">${esc(snippet)}</span>` : ''}</div>${actions}</div>`;
 }
 const MODES = {
@@ -1257,6 +1259,7 @@ function effectivePerm(s) {
   const gp = state.settings.permissions || {};
   const proj = projectForWs(s?.workspace);
   const pp = proj?.permissions || {};
+  if (onPhone()) return { preset: 'workspace', askBeforeDownload: true, externalFiles: 'ask', internetAccess: 'on', allowlistCommands: [], denylistCommands: [], allowlistDomains: [], hasProjectOverride: false, project: null }; // (what the AI makes goes into the app's own folder, and there is no menu to change this: chatOnPhone)
   let preset = (s?.permission && PERMS[s.permission]) ? s.permission
     : (pp.toolApproval && PERMS[pp.toolApproval]) ? pp.toolApproval
       : (PERMS[state.settings.permissionPreset] ? state.settings.permissionPreset : 'reads');
@@ -1289,7 +1292,7 @@ function renderHeader() {
   const s = state.current;
   const title = s?.title || NEW_CHAT;
   $('#chat-title').textContent = shownTitle(title); $('#chat-title').title = onPhone() ? shownTitle(title) : `${shownTitle(title)}\n${T('Click to rename')}`; // (the page translator leaves a chat's title alone, its tooltip too)
-  document.title = `${title && !isUnnamed(title) ? `${title} · ` : ''}Comedy Harness`;
+  document.title = `${title && !isUnnamed(title) ? `${title} · ` : ''}${appName()}`;
   const cmode = customMode(s);
   if (s?.mode && !MODES[s.mode] && !customModes.has(wsKey(s.workspace || ''))) loadCustomModes(s.noFolder ? '' : s.workspace).then(() => renderHeader());
   const mode = MODES[s?.mode] ? s.mode : 'agent';
@@ -1730,7 +1733,7 @@ function emptyState() {
       <h2>${esc(heading)}</h2>
       <div class="ag-sub">
         <span class="chip${chipNoTr ? ' notranslate' : ''}" title="${esc(chipTitle)}" data-keep="title">${esc(chipText)}</span>
-        ${state.settings.jokes ? ` · ${esc(pick(TAGLINES, `${seed}t`))}` : ''}
+        ${state.settings.jokes ? ` · ${esc(pick(onPhone() ? TAGLINES.filter((x) => !x.includes('GPU')) : TAGLINES, `${seed}t`))}` : ''}
       </div>
     </div>
     ${noModels ? `<p class="err">${esc(T('No models available yet'))}<br>${esc(T(state.models.ollamaOk ? 'Ollama is running but has no models. Open **Local Models** to get one, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.' : 'Start Ollama, or add an API key (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter and {0} more) in **Settings → Models & Keys**.', CLOUD_COUNT - 5)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
@@ -1810,7 +1813,7 @@ function messageInner(s, m) {
     const tokens = m.usage ? ` ${T('· {0} tokens{1}', num((m.usage.prompt || 0) + (m.usage.completion || 0)), speed)}` : '';
     const at = m.ts;
     const age = at ? `<span class="msg-age" data-ts="${at}" title="${esc(new Date(at).toLocaleString(timeLocale()))}">${agoText(at)}</span>` : '';
-    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save As…</button>' : ''}${hasTrace(s, m) ? `<button data-act="trace" aria-expanded="${traceOpen.has(m.id)}" title="${esc(T('What the AI thought, did and saw, step by step'))}">${esc(T('Trace'))}</button>` : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with Another Model" aria-label="Retry with Another Model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with everything up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
+    h += `<div class="meta"><span><span class="notranslate">${esc(!m.model?.provider || m.model.provider === 'studio' ? T(m.model?.name || '') : m.model?.name || '')}</span>${tokens}</span>${confBadge(m)}<button data-act="copy">Copy</button>${m.content ? '<button data-act="quote" title="Ask about this message in your next one">Quote</button>' : ''}${m.content && !state.running.has(s.id) ? '<button data-act="saveas">Save As…</button>' : ''}${onPhone() && m.content ? `<button data-act="share">${esc(T('Share…'))}</button>` : ''}${hasTrace(s, m) ? `<button data-act="trace" aria-expanded="${traceOpen.has(m.id)}" title="${esc(T('What the AI thought, did and saw, step by step'))}">${esc(T('Trace'))}</button>` : ''}${isLast && !state.running.has(s.id) ? `<button data-act="regen">Retry</button><button class="meta-chev" data-act="regen-with" data-pop title="Retry with Another Model" aria-label="Retry with Another Model">${ic('chev')}</button>` : ''}${state.running.has(s.id) ? '' : '<button data-act="fork" title="New chat with everything up to here">Fork</button>'}${branchNav(s, m)}${age}</div>`;
   }
   return h;
 }
@@ -2099,7 +2102,7 @@ function mediaCardsHtml(list) {
 function mediaCardHtml(m) {
   const p = String(m.path); const ext = (p.split('.').pop() || '').toUpperCase();
   const meta = [m.width && m.height ? `${m.width}×${m.height}` : '', m.duration ? fmtClock(mediaLen(m.duration)) : '', ext, fmtBytes(Number(m.size) || 0)].filter(Boolean).join(' · ');
-  const bar = `<div class="md-bar">${ic(MEDIA_ICON[m.kind] || 'file', 'md-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(m.name || baseName(p))}</span><span class="pf-meta notranslate">${esc(meta)}</span></div>${m.kind === 'model' ? `<button class="pf-reveal md-turn" type="button" data-md-turn="${esc(p)}">${ic('box')}<span>${esc(T('View in 3D'))}</span></button>` : ''}<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in Folder'))}</span></button></div>`;
+  const bar = `<div class="md-bar">${ic(MEDIA_ICON[m.kind] || 'file', 'md-ic')}<div class="pf-text"><span class="pf-name notranslate" title="${esc(p)}" data-keep="title data-tip">${esc(m.name || baseName(p))}</span><span class="pf-meta notranslate">${esc(meta)}</span></div>${m.kind === 'model' ? `<button class="pf-reveal md-turn" type="button" data-md-turn="${esc(p)}">${ic('box')}<span>${esc(T('View in 3D'))}</span></button>` : ''}${onPhone() ? phoneFileButtons(p) : `<button class="pf-reveal" type="button" data-pf-reveal="${esc(p)}">${ic('folder')}<span>${esc(T('Show in Folder'))}</span></button>`}</div>`;
   const src = esc(m.preview || p);
   if (m.kind === 'model') return `<div class="md-card md-image md-model"><div class="md-3d" data-md-3d="${esc(p)}"><button class="md-pic" type="button" data-md-view data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:1/1"></button></div>${bar}</div>`;
   if (m.kind === 'image') return `<div class="md-card md-image"><button class="md-pic" type="button" data-md-view${ext === 'SVG' && m.width && m.height ? ` data-md-size="${Number(m.width)}x${Number(m.height)}"` : ''} data-md-name="${esc(m.name || baseName(p))}" title="${esc(T('Open'))}"><img alt="" data-md-src="${src}" style="aspect-ratio:${Number(m.width) || 1}/${Number(m.height) || 1}"></button>${bar}</div>`;
@@ -2708,7 +2711,8 @@ ${craft(w)}`);
   if (hasWebTool && !lean) p.push(LOOKUP_RULE); // the lean prompt has its own line
   if (!lean && tools.some((t) => t.function.name === 'calculate')) p.push(model?.provider === 'ollama' ? CALC_RULE_LEAN.slice(2) : CALC_RULE);
   if (!lean && weakFor(s, model)) p.push(brainRule()); // Big Brain's thinking aid for small models and low thinking levels
-  if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. ${searchRule(state.settings.browserSearch)} Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
+  if (hasWebTool && onPhone()) p.push(PHONE_WEB);
+  else if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. ${searchRule(state.settings.browserSearch)} Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
   if (turnLinkPages(s)) {
     const canBrowse = tools.some((t) => t.function.name === 'web_interact');
     p.push(`The user's latest message contains link(s). Comedy Harness already opened them and attached what each page says, so you don't need to fetch them again. Answer from that content: explain what the site or page is, in plain words, and what it's for. If a link FAILED to open, say so plainly (for example: the site doesn't exist, the address is mistyped, or it's down) and still help with what you can tell from the address itself; never invent what a page you couldn't open says.${canBrowse ? ' If the user wants you to do something on the page (click, follow a link, fill a form, look further), use web_interact or web_fetch yourself without asking how.' : ''}`);
@@ -2741,7 +2745,7 @@ ${craft(w)}`);
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
   const heard = lastUser && !s.subagent ? hiddenRead(s, lastUser) : null;
-  p.push(mcpLine({ canManage: tools.some((t) => t.function.name === 'manage_mcp') || later.some((t) => t.function.name === 'manage_mcp'), servers: mcpSummary(s) })); // every AI knows what MCP is
+  if (!onPhone()) p.push(mcpLine({ canManage: tools.some((t) => t.function.name === 'manage_mcp') || later.some((t) => t.function.name === 'manage_mcp'), servers: mcpSummary(s) })); // every AI knows what MCP is
   // A built-in server's own short note (CodeGraph in an indexed project: explore first), when its tools are offered.
   for (const x of mcpServersOf(s)) if (x.builtIn && x.instructions && (x.toolDefs || []).some((d) => tools.some((t) => t.function.name === d.name))) p.push(x.instructions);
   if (!lean || toneNote(userWords(lastUser))) p.push(TONE_GUIDE);
@@ -2764,6 +2768,7 @@ ${craft(w)}`);
   if (turnRecallLatest(s)) p.push('The user\'s latest earlier chats are attached to their latest message, newest first: [1] is their previous conversation. You can see them, so answer from them: say what [1] was about first (its title and what they asked), then the others if useful. Do not say you cannot see or find earlier chats. Never make up what was said.');
   else if (turnRecall(s)) p.push('Parts of the user\'s earlier chats are attached to their latest message. Answer what they are asking about from those parts. If the parts do not cover it, say you could not find it in earlier chats. Never make up what was said before.');
   else if (tools.some((t) => t.function.name === 'search_chats')) p.push(RECALL_RULE);
+  if (onPhone()) phonePrompt(p); // (up to here it is the app's own text; what follows is the user's)
   p.push(...memoryPrompt(s, { lean, small: isLocalModel(model), tools })); // Memory Summary, From Chats and Project Memory, each under its own name (public/memoryturn.js)
   if (!s.subagent && vaultBriefs.get(s.id)) p.push(vaultBriefs.get(s.id)); // the project's notes in Obsidian (loadProjectBrief)
   if (agentTools && !s.noFolder && projectDocs.get(s.id)) p.push(projectDocs.get(s.id)); // the folder's Markdown files (loadProjectDocs)
@@ -4095,9 +4100,9 @@ async function runHooksFor(s, event, payload = {}) {
 function notify(kind, s, text) {
   if (s && !s.subagent) runHooksFor(s, 'Notification', { kind, message: String(text || '').slice(0, 1000) }); // your Notification hooks (not waited for)
   if (state.settings.notify === false) return;
-  if (document.hasFocus() && !document.hidden) return;
+  if (!onPhone() && document.hasFocus() && !document.hidden) return; // (a phone: Android knows whether you are looking)
   const chat = s?.subagent ? chatOf(s.id) || s : s;
-  showNotification({ title: kind === 'ok' ? T('Needs your OK in “{0}”', shownTitle(chat?.title)) : T('Done in “{0}”', shownTitle(chat?.title)), body: text, chat: chat?.id || '', tag: `${chat?.id || ''}-${kind}` });
+  (onPhone() ? phoneNotify : showNotification)({ title: kind === 'ok' ? T('Needs your OK in “{0}”', shownTitle(chat?.title)) : T('Done in “{0}”', shownTitle(chat?.title)), body: text, chat: chat?.id || '', tag: `${chat?.id || ''}-${kind}` });
 }
 
 // ---- the desktop app's extras on the page (electron/desktop.js, preload.cjs)
@@ -4490,13 +4495,15 @@ function retryAnswer(s, model = null) {
 
 var ghost = null; // { id: chat id, text, ac } (var: newChat may run before this line on start)
 
+function stopEditing() { state.editing = null; restoreDraft(state.current); updateComposer(); }
 function updateComposer() {
-  const s = state.current;
+  const s = state.current; document.documentElement.classList.toggle('editing-message', !!state.editing); // (a phone shows it above the box: phoneways.js)
   const running = s && isRunning(s.id);
   const btn = $('#send-btn');
-  btn.innerHTML = ic(running ? 'stop' : 'up');
-  btn.title = running ? 'Stop (Esc)' : 'Send (Enter)';
-  btn.classList.toggle('stop', !!running);
+  const stops = running && !(onPhone() && $('#input').value.trim()); // (on a phone this is the only way to send, so what you typed while it writes is sent, not lost)
+  btn.innerHTML = ic(stops ? 'stop' : 'up');
+  btn.title = stops ? 'Stop (Esc)' : 'Send (Enter)';
+  btn.classList.toggle('stop', !!stops);
   blockCascadeButton(!!running);
   if (state.attachments.length) renderAttachments(); // warnings depend on the chosen model
   renderQueue(); // its rows say whether they send by themselves (a reply is running) or wait
@@ -4695,7 +4702,7 @@ async function runSlash(text) {
     case '/copy': {
       const last = [...s.messages].reverse().find((m) => m.role === 'assistant' && String(m.content || '').trim());
       if (!last) { toast(T('No assistant reply to copy yet')); return true; }
-      try { await navigator.clipboard.writeText(last.content); toast(T('Copied last reply')); } catch (e) { toast(e.message, true); }
+      if (await copyPlain(last.content)) toast(T('Copied last reply')); else toast(T('Couldn’t copy'), true);
       return true;
     }
     case '/status': {
@@ -5891,7 +5898,7 @@ const { openCustomizationsModal } = createCustomizationsUi({
 const {
   branchChanged, CHECKOUT_LABEL, launchIde, moveChatOutOfProjects, moveChatToProject, moveProjectBy,
   openCheckoutMenu, openProjectModal, openProjectSettings, openTopbarMenu, openWorkspaceMenu, projectCtx,
-  removeProject, reorderProject,
+  removeProject, reorderProject, topbarItems,
 } = createProjectMenus({
   $, agoText, api, applyCheckout, applyEnvironmentToChat, backdropCloses, chatProject, CHECKOUT_MODES, chooseFolder,
   clearVaultCache, closeModal, closePop, confirmDialog, copyPlain, esc, exportMarkdown, openTransfer, forkChat, gitCtx, ic,
@@ -7085,7 +7092,7 @@ function bindEvents() {
     const it = e.target.closest('.m-item');
     if (it) pickMenuItem(it, 'click');
   };
-  $('#send-btn').onclick = () => send();
+  $('#send-btn').onclick = () => send(onPhone() && $('#input').value.trim() ? { queue: true } : {});
   // The + button opens a small menu: "Add Files or Photos" (the file picker) and "Add Folder".
   const attachMenu = $('#attach-menu');
   const closeAttachMenu = () => { attachMenu.classList.add('hidden'); $('#attach-btn').setAttribute('aria-expanded', 'false'); };
@@ -7222,6 +7229,7 @@ function bindEvents() {
     if (act === 'regen-with' && m) { retryWithMenu(e.target.closest('[data-act]'), s, m); return; }
     if (act === 'fork' && m) { forkChat(s, m.id); return; }
     if (act === 'trace' && m) { if (!traceOpen.delete(m.id)) traceOpen.add(m.id); updateMessageEl(s, m); return; }
+    if (act === 'share' && m) { shareText(plainReply(m), toast); return; }
     if (act === 'saveas') {
       openModal(`<h2>${esc(T('Save This Reply As'))}</h2><div class="aux-actions" style="margin-top:10px"><button class="btn" data-k="docx">${esc(T('Word Document'))}</button><button class="btn" data-k="pdf">PDF</button><button class="btn" data-k="md">Markdown</button></div><div class="modal-actions"><button class="btn" data-x="close">Cancel</button></div>`, (el) => {
         el.querySelector('[data-x=close]').onclick = closeModal;
@@ -7261,7 +7269,7 @@ function bindEvents() {
       if (!$('#model-menu').classList.contains('hidden')) { $('#model-menu').classList.add('hidden'); $('#model-btn').focus(); return; }
       if (!$('#attach-menu').classList.contains('hidden')) { $('#attach-menu').classList.add('hidden'); $('#attach-btn').focus(); return; }
       if (!$('#slash-menu').classList.contains('hidden')) { hideSlash(); return; }
-      if (state.editing) { state.editing = null; restoreDraft(state.current); updateComposer(); return; }
+      if (state.editing) { stopEditing(); return; }
       if (state.current && isRunning(state.current.id)) stopRun(state.current.id);
     }
   });
@@ -7271,4 +7279,4 @@ function bindEvents() {
   window.addEventListener('beforeunload', (e) => { if (state.running.size) { e.preventDefault(); e.returnValue = ''; } });
 }
 
-init().catch((e) => { document.body.innerHTML = `<pre style="padding:20px">Comedy Harness failed to start:\n${esc(e.stack || e.message)}\n\nClose it and open it again. In a browser, start it with “comedy serve” first.</pre>`; });
+init().catch((e) => { document.body.innerHTML = onPhone() ? `<pre style="padding:20px;white-space:pre-wrap">Comedy Chat failed to start:\n${esc(e.stack || e.message)}\n\nClose it and open it again.</pre>` : `<pre style="padding:20px">Comedy Harness failed to start:\n${esc(e.stack || e.message)}\n\nClose it and open it again. In a browser, start it with “comedy serve” first.</pre>`; });

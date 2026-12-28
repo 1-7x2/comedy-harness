@@ -55,4 +55,22 @@ async function save(name, open) {
   try { const r = await open(); if (!r.ok) throw new Error(`HTTP ${r.status}`); const from = r.body.getReader(); for (;;) { const { done, value } = await from.read(); if (done) break; for (let i = 0; i < value.length; i += 524288) { call('saveWrite', { id, data: toBase64(value.subarray(i, i + 524288)) }); await wait(0); } } call('saveEnd', { id }); return { saved: true, name: at.name, path: '' }; }
   catch (e) { console.error(e); try { call('saveEnd', { id, failed: true }); } catch { /* gone */ } return { saved: false, name, path: '', failed: true }; }
 }
-window.parent.__comedyEngine({ ask, give, save }, Math.round(performance.now() - began));
+// ---- what a phone does with a file or a text instead of a folder (public/phoneways.js). Android's side: Files.java, Work.java.
+const PIECE = 524288; const OURS = [`${me.home}/files/`, `${me.tmp}/share/`]; const own1 = (p) => { if (!OURS.some((d) => String(p).startsWith(d)) || String(p).includes('/../')) throw new Error('not a file of the app'); return p; };
+const pieces = (path) => { const { size } = call('stat', { path: own1(path) }); let at = 0; return new Response(new ReadableStream({ async pull(c) { if (at >= size) { c.close(); return; } const part = Buffer.from(call('read', { path, from: at, len: PIECE }), 'base64'); at += part.length; if (!part.length) { c.close(); return; } c.enqueue(new Uint8Array(part)); await wait(0); } })); };
+// how: 'open' | 'share' | 'save'. -> { done } or { done: false } (no app takes it), or what save() says
+async function file(path, name, how) { return how === 'save' ? save(name, async () => pieces(path)) : { done: call('hand', { path: own1(path), how }) }; }
+// A picture on the page, or a text
+async function share({ url = '', name = 'file', text = '' }) {
+  if (!url) return { done: call('shareText', { text }) }; const r = await own(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); const all = new Uint8Array(await r.arrayBuffer());
+  const dir = `${me.tmp}/share/out-${Date.now()}`; call('mkdir', { path: dir, recursive: true }); const path = `${dir}/${String(name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\./, '_')}`; call('write', { path, flag: 'w', data: '' }); for (let i = 0; i < all.length; i += PIECE) { call('write', { path, flag: 'a', data: toBase64(all.subarray(i, i + PIECE)) }); await wait(0); }
+  return { done: call('hand', { path, how: 'share' }) };
+}
+// A page the server made (its preview address), into Android's print window: "Save as PDF" is there.
+async function print(url, title) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); call('print', { title, html: await r.text() }); }
+async function working(on, { title = '', text = '', chat = '' } = {}) { call('work', { on, title, text, chat }); } async function tell(note) { call('notify', note); }
+async function taken({ path, name, type }) { const bytes = await pieces(path).arrayBuffer(); call('rm', { path, force: true }); return new Blob([bytes], { type }); }
+// The phone's own voices (lib/media/sound/speech.js)
+const answered = async (what, d, ms) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) { const v = call(what, d); if (v !== null) return v; } throw new Error('The phone’s speech gave no answer in time'); };
+globalThis.__comedyVoice = { list: () => answered('voices', {}, 15000), say: async ({ text, rate, id, file: path }) => { const wrong = await answered('said', { id: call('speak', { text, rate, voice: id, path }) }, 120000); if (wrong) throw new Error(`The phone could not say "${text.slice(0, 60)}": ${wrong}`); } };
+window.parent.__comedyEngine({ ask, give, save, file, share, working, tell, taken, print }, Math.round(performance.now() - began));

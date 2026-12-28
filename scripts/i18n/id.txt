@@ -6260,3 +6260,25 @@
 6392	Memasukkan file dari Ekspor Semua. Yang kamu punya tetap ada, dan dari dua versi obrolan, yang lebih baru yang dipakai.
 6393	AI masih bekerja. Impor setelah selesai, karena Comedy Chat dimuat ulang sesudahnya.
 6394	File ini dibuat versi yang lebih baru. Perbarui Comedy Chat dulu.
+6395	{0} di PC kamu
+6396	Ketuk untuk menyalin
+6397	{0} gambar · ketuk warna untuk menyalin
+6398	Warna utamanya {0}. Secara keseluruhan terlihat {1}. Ketuk warna di atas untuk menyalin kodenya, atau salin seluruh palet sebagai CSS, JSON, atau palet GIMP.
+6399	Ketuk lagi untuk menyetel ulang
+6400	Apa yang harus dilakukan AI?
+6401	Sertakan pengaturan (instruksi, keahlian, memori). Kunci API dan URL penyedia tidak pernah diekspor.
+6402	JSON (untuk diimpor di sini, di ponsel lain, atau di PC kamu)
+6403	Belum ada kunci API {0}. Tambahkan di Pengaturan → Model & Kunci (tetap di ponsel ini).
+6404	Biarkan Comedy Chat terbuka sampai selesai.
+6405	Ruang di ponsel ini tidak cukup: perlu {0}, dan yang kosong {1}.
+6406	Beri tahu aku saat balasan selesai ketika aku di aplikasi lain. Balasannya tetap berjalan di sana.
+6407	Mengedit pesan: semua setelahnya akan diganti
+6408	Berhenti Mengedit
+6409	Ambil Foto
+6410	Bagikan…
+6411	Tidak ada aplikasi di ponsel ini yang bisa membuka {0}
+6412	AI masih bekerja
+6413	Jawaban Selesai
+6414	Presentasi **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+6415	Dokumen **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.
+6416	Spreadsheet **{0}** milikmu sudah siap ({1}). Buka, simpan, atau bagikan di atas. Beri tahu aku apa yang perlu diubah dan akan kubuat ulang.

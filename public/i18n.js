@@ -197,22 +197,29 @@ function trIn(tb, text, exactOnly, page = false) {
 // On a Mac, the keys a text names are the Mac's (public/keys.js), in English too.
 let macOn = false;
 export const useMacKeys = (on = true) => { macOn = !!on; };
-// On a phone some texts say something else than on a PC (PHONE_WORDS in public/phone.js): one text of the app for another.
+// On a phone some texts say something else than on a PC (public/phone.js): one text of the app for another (get), and the
+// app's own name in it (name), in every language.
 let words = null;
 export const useWords = (map) => { words = map; };
 const other = (en) => words?.get(en) ?? en;
+const named = (en, said) => words?.name?.(en, said) ?? said;
 const busy = () => !!cur || macOn || !!words; // is there anything to change on the page?
 const shown = (text) => (macOn && text ? macKeys(text) : text);
 // Translates a UI string into the app's language, keeping the spaces around it. Unknown text comes back as it was.
-export function tr(text, exactOnly = false) { if (words && typeof text === 'string') { const x = text.trim(); const y = other(x); if (y !== x) text = text.replace(x, () => y); } const out = trIn(cur, text, exactOnly, true); return out === text ? shown(text) : say(shown(out)); }
+export function tr(text, exactOnly = false) {
+  let en = text;
+  if (words && typeof text === 'string') { const x = text.trim(); if (isSaid(x)) return text; en = other(x); if (en !== x) text = text.replace(x, () => en); }
+  const out = trIn(cur, text, exactOnly, true); const done = named(en, shown(out));
+  return out === text ? done : say(done);
+}
 // For text the code writes itself (a toast, a label): t('Moved “{0}” to {1}', a, b).
 export function t(en, ...args) {
   en = other(en);
   const p = cur && /\{\d+\}/.test(en) ? cur.pats.find((x) => x.key === en) : null; const own = cur ? cur.dict.get(en) ?? p?.out : null;
   // A {0:t} slot: "Couldn’t get the plugin: {0:t}" says the server's reason in this language too, when it is a known text.
   for (const g of p?.groups || []) { const v = args[g.n]; if (g.ui && typeof v === 'string' && v.trim() && !isSaid(v.trim())) args[g.n] = lookupWords(cur, v.trim()) ?? v; }
-  const out = fill(shown(own ?? en), args);
-  return own ? say(out) : out;
+  const out = fill(named(en, shown(own ?? en)), args);
+  return own || words ? say(out) : out; // (with words also in English: a name somebody gave a chat isn't the app's)
 }
 // A word the code keeps in small letters ("running", "built-in", "tools"), shown by itself on a badge or as a state: it is a
 // label there, so it gets a capital (public/textcase.js).
@@ -220,10 +227,11 @@ export function tl(en, ...args) { const own = t(en); const out = fill(titleCase(
 // A reply the harness writes into the chat, in language c (loaded with ensureLang first): each paragraph is looked
 // up whole ("3 notes match" matches "{0} notes match"); unknown ones stay as written. What a card answers doesn't need it:
 // its sentences are written in the chat's language from the start (tIn() below, studioReply and noteReply).
+const SAYS_NAME = /^Yes: Comedy Harness lets me /; // (the one reply with the app's name in it: turnloop.js recallYes)
 export function localize(text, c) {
   const tb = c && c !== 'en' ? tables.get(c) : null;
-  if (!tb || !text) return text;
-  return String(text).split(/(\n{2,})/).map((part, i) => (i % 2 ? part : trIn(tb, part))).join('');
+  if ((!tb && !words) || !text) return text;
+  return String(text).split(/(\n{2,})/).map((part, i) => (i % 2 ? part : SAYS_NAME.test(part) ? named(part, trIn(tb, part)) : trIn(tb, part))).join('');
 }
 
 // "5 minutes ago" and "yesterday" in the app's language (null in English: the app's own wording is used).
@@ -276,7 +284,7 @@ export function spanText(ms) {
   return v < 60000 ? unit(v < 10000 ? v / 1000 : s, 'second', v < 10000 ? 1 : 0) : `${unit(Math.floor(s / 60), 'minute')} ${unit(s % 60, 'second')}`;
 }
 // t() in the language a reply is written in, which can be another than the app's (loaded with ensureLang first).
-export const tIn = (c) => (en, ...args) => { const tb = c && c !== 'en' ? tables.get(c) : null; return fill(tb ? tb.dict.get(en) ?? tb.pats.find((p) => p.key === en)?.out ?? en : en, args); };
+export const tIn = (c) => (text, ...args) => { const en = other(text); const tb = c && c !== 'en' ? tables.get(c) : null; return fill(named(en, tb ? tb.dict.get(en) ?? tb.pats.find((p) => p.key === en)?.out ?? en : en), args); };
 // The locale the browser formats times in (null in English).
 const intlLang = () => (code === 'en' ? null : code);
 export const htmlLang = (c = code) => c;
