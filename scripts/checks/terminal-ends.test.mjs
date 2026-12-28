@@ -25,9 +25,10 @@ after(async () => { for (const k of kids) { if (process.platform === 'win32') sp
 
 function terminal(name, args, input, more = {}) {
   const data = dir(`data-${name}`); fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ projectsSeeded: true, projects: [], ollamaUrl: `http://127.0.0.1:${ollama.address().port}`, lastModel: { provider: 'ollama', name: 'm:latest' }, ideAutoConnect: false, automationWake: false, updateCheck: false, obsidianVault: '', ...more }));
+  args = args.includes('--') ? ['run', '--dir', dir('ws'), ...args.slice(1)] : [...args, '--dir', dir('ws')];
   const env = { ...process.env, COMEDY_DATA: data, COMEDY_PORT: '0', COMEDY_OUTPUT_DIR: dir('out'), COMEDY_PROJECTS_DIR: dir('projects'), COMEDY_SCRATCH_DIR: dir('scratch'), COMEDY_OBSIDIAN_DATA_BASE: dir('obs'), COMEDY_OBSIDIAN_APP: 'missing', COMEDY_POLICY_FILE: path.join(tmp, 'no.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'no'), COMEDY_PLAIN_KEYS: '1', COMEDY_NO_REVEAL: '1', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_LSP_WARM: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_IDE_AUTO: '0', COMEDY_BRIDGE_AUTO: '0', COMEDY_WAKE_TASK: '0', FORCE_COLOR: '0' };
   return new Promise((resolve) => {
-    const c = spawn(process.execPath, [path.join(ROOT, 'cli.js'), ...args, '--dir', dir('ws')], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); kids.add(c); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+    const c = spawn(process.execPath, [path.join(ROOT, 'cli.js'), ...args], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); kids.add(c); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
     const late = setTimeout(() => resolve({ code: 'still running', out }), 40000); c.on('close', (code) => { kids.delete(c); clearTimeout(late); resolve({ code, out }); }); c.stdin.on('error', () => {}); c.stdin.end(input);
   });
 }
@@ -40,4 +41,10 @@ test('the terminal ends when its input ends, also while a server that never answ
   const slow = { customizations: { rtk: { enabled: false }, mcpServers: [{ name: 'slow', command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'] }] } };
   const [a, b] = await Promise.all([terminal('slow', ['number four'], '', slow), terminal('exit', [], '/exit\n', slow)]);
   assert.equal(a.code, 0, a.out.slice(-600)); assert.match(a.out, /reply to four/); assert.equal(b.code, 0, b.out.slice(-600));
+});
+
+// An automation, a background agent and the SDK hand their prompt to comedy run. One that began like a list was taken for an option.
+test('a prompt that begins with a dash is a prompt', { timeout: 60000 }, async () => {
+  const [list, after2, wrong] = await Promise.all([terminal('dash', ['run', '- number five\n- tidy up'], ''), terminal('dashes', ['run', '--perm', 'reads', '--', '--number six'], ''), terminal('option', ['run', '--nosuch'], '')]);
+  assert.match(list.out, /reply to five/); assert.match(after2.out, /reply to|six/); assert.deepEqual([list.code, after2.code], [0, 0], `${list.out}\n${after2.out}`); assert.equal(wrong.code, 1); assert.match(wrong.out, /Unknown option: --nosuch/);
 });
