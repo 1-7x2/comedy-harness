@@ -3349,6 +3349,7 @@ async function runTurn(s, opts = {}) {
   }
   state.running.set(s.id, run);
   turnUsed.set(s, new Set());
+  updateComposer(); // flip Send -> Stop immediately before awaiting runtimeBegin so there is no pre-flight idle gap
   if (state.current?.id === s.id && s.todos?.length) renderAuxPane(); // (a plan from before: the step it goes on with turns from now on)
   // The server runtime (public/ui/turnhost.js, roadmap Step 19): this window drives the turn and the server keeps what
   // it has in flight, so a reload or a crash of the window does not end it. Another window already driving this chat

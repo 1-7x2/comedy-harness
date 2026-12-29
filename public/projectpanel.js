@@ -44,13 +44,16 @@ export async function renderProjectPanel(ctx, { force = false } = {}) {
   draw(ctx, c?.data || { host: ctx.host?.() || '', loading: true }, c?.prs || []);
   if (!editors || Date.now() - editors.at > 300000) loadEditors(ctx);
   if (!force && c && (c.loading || Date.now() - c.at < TTL)) return;
-  c = { ...(c || {}), loading: true }; cache.set(key, c);
+  const seq = (c?.seq || 0) + 1;
+  c = { ...(c || {}), loading: true, seq }; cache.set(key, c);
   const data = await ctx.api(`/api/project/panel?workspace=${enc(ws)}`).catch((e) => ({ host: ctx.host?.() || '', error: e.message }));
-  c = { ...c, at: Date.now(), data, loading: false };
+  if (cache.get(key)?.seq !== seq) return;
+  c = { ...cache.get(key), at: Date.now(), data, loading: false };
   cache.set(key, c);
   draw(ctx, data, c.prs || []);
   if (data.isRepo && data.github) {
     const prs = await loadPrs(ctx, ws, data).catch(() => c.prs || []);
+    if (cache.get(key)?.seq !== seq) return;
     c = { ...cache.get(key), prs };
     cache.set(key, c);
     draw(ctx, data, prs);
@@ -254,7 +257,8 @@ function wire(box, ctx, data, prs) {
     $('#pp-open-more').onclick = (e) => {
       const cur = pickEditor(ctx);
       ctx.popMenu(e.currentTarget, (editors?.list || []).map((ed) => ({ key: ed.id, ed, icon: ic(ed.id === 'explorer' ? 'folder' : 'code'), label: edName(ed, T), nt: !FILE_MANAGERS.has(ed.name), sel: ed.id === cur?.id })), (it) => {
-        editors.preferred = it.ed.id; ctx.putSettings({ openInEditor: it.ed.id });
+        if (editors) editors.preferred = it.ed.id;
+        Promise.resolve(ctx.putSettings({ openInEditor: it.ed.id })).catch((err) => toast(err.message, true));
         openIn(ctx, data, it.ed);
         ctx.redraw();
       }, { cls: 'pp-pop' });
@@ -310,7 +314,7 @@ function chooseMenu(ctx, at) {
   const items = [{ head: T('Choose What to Show') }, ...PANEL_ITEMS.map(([id, name]) => ({ key: id, label: T(name), sel: !hide.has(id) }))];
   const pick = (it) => {
     if (hide.has(it.key)) hide.delete(it.key); else hide.add(it.key);
-    ctx.putSettings({ projectPanelHidden: [...hide] }).then(() => ctx.redraw());
+    Promise.resolve(ctx.putSettings({ projectPanelHidden: [...hide] })).then(() => ctx.redraw()).catch((err) => ctx.toast(err.message, true));
   };
   if (at.anchor) ctx.popMenu(at.anchor, items, pick, { cls: 'pp-pop' }); else popAtPoint(ctx, at.x, at.y, items, pick);
 }
@@ -494,15 +498,27 @@ async function changesModal(ctx, data) {
     const redraw = () => { list.innerHTML = files.map(fileRow).join(''); };
     el.querySelector('[data-x=close]').onclick = () => ctx.closeModal();
     el.querySelector('[data-x=files]').onclick = () => { ctx.closeModal(); ctx.openFilesTab(); };
+    let seq = 0;
     el.querySelector('#pp-sbs').onchange = async (e) => {
+      const mine = ++seq;
       sbs = e.target.checked;
-      for (const p of [...open.keys()]) open.set(p, await diffHtml(ctx, data, files.find((f) => f.path === p), sbs));
-      redraw();
+      for (const p of [...open.keys()]) {
+        const f = files.find((x) => x.path === p);
+        if (!f) continue;
+        const html = await diffHtml(ctx, data, f, sbs);
+        if (!el.isConnected || mine !== seq) return;
+        if (open.has(p)) open.set(p, html);
+      }
+      if (el.isConnected && mine === seq) redraw();
     };
     list.onclick = async (e) => {
       const b = e.target.closest('[data-open]'); if (!b) return;
-      const f = files[+b.dataset.open];
-      if (open.has(f.path)) open.delete(f.path); else open.set(f.path, await diffHtml(ctx, data, f, sbs));
+      const f = files[+b.dataset.open]; if (!f) return;
+      if (open.has(f.path)) { open.delete(f.path); redraw(); return; }
+      const mine = seq;
+      const html = await diffHtml(ctx, data, f, sbs);
+      if (!el.isConnected || mine !== seq) return;
+      open.set(f.path, html);
       redraw();
     };
   });

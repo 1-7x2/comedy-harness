@@ -153,7 +153,8 @@ const acts = (p) => `<div class="made-acts"><button class="btn small primary" da
 export function noteCard(st) {
   if (st.kind === 'note') {
     const linked = st.action === 'linked';
-    const verb = { created: 'Created', appended: 'Added to', replaced: 'Replaced', linked: 'Linked', read: 'Read' }[st.action] || 'Saved';
+    const VERBS = { created: 'Created', appended: 'Added to', replaced: 'Replaced', linked: 'Linked', read: 'Read' };
+    const verb = Object.hasOwn(VERBS, st.action) ? VERBS[st.action] : 'Saved';
     const extra = [st.words ? many(st.words, '1 word', '{0} words') : '', st.heading ? T('under “{0}”', st.heading) : ''].filter(Boolean).join(' · ');
     const more = [st.tags?.length ? `<div class="note-tags">${st.tags.map((x) => `<span>#${esc(x)}</span>`).join('')}</div>` : '', st.links?.length ? `<div class="note-links">${st.links.map((x) => `<span>[[${esc(x)}]]</span>`).join('')}</div>` : ''].join('');
     return `<div class="studio made note"><div class="made-row"><span class="made-ic">${ic('note')}<i>MD</i></span>
@@ -169,8 +170,9 @@ export function noteCard(st) {
       ${st.hits?.length ? `<div class="note-hits">${st.hits.map((h) => `<button class="note-hit" data-note-open="${esc(h.path)}" data-tip="Open in Obsidian"><b class="notranslate">${esc(h.name)}</b><span class="nh-path">${esc(h.rel)}</span>${h.snippet ? `<span class="nh-snip">${esc(h.snippet)}</span>` : ''}</button>`).join('')}</div>` : ''}</div>`;
   }
   if (st.kind === 'note-folders') {
-    return `<div class="studio note-list"><div class="studio-head">${ic('folder')}<span class="notranslate">${esc(st.vaultName)}</span><span class="studio-sub">${esc(`${many(st.total, '1 note', '{0} notes')} · ${many(st.folders.length - 1, '1 folder', '{0} folders')}`)}</span></div>
-      <div class="note-hits">${st.folders.map((f) => `<div class="note-folder">${f.rel ? `<span class="notranslate">${esc(f.rel)}</span>` : '<span>Top Level</span>'}<span class="nh-path">${f.count}</span></div>`).join('')}</div></div>`;
+    const folders = Array.isArray(st.folders) ? st.folders : [];
+    return `<div class="studio note-list"><div class="studio-head">${ic('folder')}<span class="notranslate">${esc(st.vaultName)}</span><span class="studio-sub">${esc(`${many(st.total, '1 note', '{0} notes')} · ${many(Math.max(0, folders.length - 1), '1 folder', '{0} folders')}`)}</span></div>
+      <div class="note-hits">${folders.map((f) => `<div class="note-folder">${f.rel ? `<span class="notranslate">${esc(f.rel)}</span>` : '<span>Top Level</span>'}<span class="nh-path">${esc(f.count)}</span></div>`).join('')}</div></div>`;
   }
   if (st.kind === 'vault-needed' && st.connected) {
     return `<div class="studio vault-needed"><div class="studio-head">${ic('note')}<span>Vault connected: ${esc(st.connected)}</span><span class="studio-sub">${st.auto ? 'the only vault in your Obsidian · ' : ''}change it in Settings → Obsidian</span></div>${st.unlinked

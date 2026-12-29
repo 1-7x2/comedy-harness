@@ -110,7 +110,7 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       const name = el.querySelector('#le-name').value.trim(); const url = el.querySelector('#le-url').value.trim();
       const command = el.querySelector('#le-cmd').value.trim();
       if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(url)) { toast(T('Use an address on this PC, like http://127.0.0.1:5000.'), true); return; }
-      await ctx.putSettings({ localEngines: [...custom, { name: name || hostOf(url), url, ...(command ? { start: { command }, autoStart: true } : {}) }] });
+      try { await ctx.putSettings({ localEngines: [...custom, { name: name || hostOf(url), url, ...(command ? { start: { command }, autoStart: true } : {}) }] }); } catch (e) { toast(e.message, true); return; }
       if (command) await startNow({ url }, name || hostOf(url));
       await done(); openLocalEnginesModal(ctx, { fresh: !command });
     };
@@ -191,13 +191,13 @@ export async function openLocalEnginesModal(ctx, { fresh = true } = {}) {
       }
       const command = String(v.command || '').trim(); const next = { ...c, name: v.name.trim() || hostOf(v.url.trim()), url: v.url.trim() };
       if (!c.start?.strata) { if (command) { next.start = { command }; if (!c.start?.command) next.autoStart = true; } else { delete next.start; delete next.autoStart; } }
-      await ctx.putSettings({ localEngines: custom.map((x, k) => (k === i ? next : x)) });
+      try { await ctx.putSettings({ localEngines: custom.map((x, k) => (k === i ? next : x)) }); } catch (e) { toast(e.message, true); return; }
       await done(); openLocalEnginesModal(ctx);
     });
     el.querySelectorAll('[data-le-remove]').forEach((b) => b.onclick = async () => {
       const i = Number(b.dataset.leRemove);
       if (!(await ctx.confirmDialog(T('Remove {0}?', custom[i]?.name || custom[i]?.url || ''), T('Comedy Harness no longer looks for this server. The program and its models stay on this PC.'), T('Remove')))) { openLocalEnginesModal(ctx); return; }
-      await ctx.putSettings({ localEngines: custom.filter((_, k) => k !== i) });
+      try { await ctx.putSettings({ localEngines: custom.filter((_, k) => k !== i) }); } catch (e) { toast(e.message, true); return; }
       await done(); openLocalEnginesModal(ctx);
     });
     el.querySelectorAll('[data-le]').forEach((b) => b.onclick = async () => {
@@ -229,7 +229,7 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
   const rows = Object.entries(all).map(([id, s]) => {
     const run = s.run;
     const state = s.signedIn ? `<span style="color:var(--ok)">${esc(T('Signed In'))}</span>${s.hasRefresh ? ` · ${esc(T('renews itself'))}` : ''}`
-      : run?.status === 'waiting' ? (run.flow === 'device' ? `${esc(T('Enter the code {0} at', run.userCode))} <a href="${esc(run.url)}" target="_blank" rel="noopener" class="notranslate">${esc(hostOf(run.url))}</a>` : esc(T('Finish signing in in your browser…')))
+      : run?.status === 'waiting' ? (run.flow === 'device' ? `${esc(T('Enter the code {0} at', run.userCode))} ${/^https?:\/\//i.test(String(run.url || '')) ? `<a href="${esc(run.url)}" target="_blank" rel="noopener" class="notranslate">${esc(hostOf(run.url))}</a>` : `<span class="notranslate">${esc(hostOf(run.url))}</span>`}` : esc(T('Finish signing in in your browser…')))
         : run?.status === 'error' ? `<span style="color:var(--bad)">${esc(run.error)}</span>` : esc(T('Not Signed In'));
     return `<div class="model-row" data-si="${esc(id)}"><div class="grow"><div class="mr-name notranslate">${esc(name(id))}</div><div class="mr-info">${state}</div></div>
       ${s.signedIn ? `<button class="btn small" data-si-act="out">${esc(T('Sign Out'))}</button>` : s.configured ? `<button class="btn small primary" data-si-act="in">${esc(T('Sign In'))}</button>` : ''}
@@ -253,7 +253,7 @@ export async function openProviderSignInModal(ctx, { provider = '' } = {}) {
     const rm = el.querySelector('[data-x=remove]');
     if (rm) rm.onclick = async () => {
       if (!(await ctx.confirmDialog(T('Remove the OAuth app for {0}?', name(pick)), T('Its settings and any sign-in tokens are deleted from this PC.'), T('Remove')))) { openProviderSignInModal(ctx, { provider: pick }); return; }
-      await api('/api/provider-oauth/config', { method: 'POST', body: JSON.stringify({ provider: pick, config: null }) });
+      try { await api('/api/provider-oauth/config', { method: 'POST', body: JSON.stringify({ provider: pick, config: null }) }); } catch (e) { toast(e.message, true); return; }
       await ctx.refreshSettings();
       await ctx.reloadModels(); openProviderSignInModal(ctx);
     };
@@ -321,11 +321,11 @@ export async function openPricesModal(ctx) {
       const r = await api('/api/models-catalog/refresh', { method: 'POST', body: '{}' }).catch((err) => ({ ok: false, error: err.message }));
       if (r.ok) { toast(T('Model details updated ({0} models)', num(r.mergedModels))); await ctx.reloadModels(); }
       else toast(T('Couldn’t update: {0}', r.error || ''), true);
-      openPricesModal(ctx);
+      if (el.isConnected) openPricesModal(ctx);
     };
     el.querySelector('[data-x=save]').onclick = async () => {
       const num = (id) => Math.max(0, Number(el.querySelector(id).value) || 0);
-      await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, apiCompact400k: el.querySelector('#pr-compact').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)) });
+      try { await ctx.putSettings({ modelsCatalogSync: el.querySelector('#pr-sync').checked, apiCompact400k: el.querySelector('#pr-compact').checked, spendCapChat: num('#pr-chat'), spendCapDaily: num('#pr-day'), spendWarnAt: Math.min(1, Math.max(0.1, num('#pr-warn') / 100 || 0.8)) }); } catch (e) { toast(e.message, true); return; }
       await ctx.reloadModels();
       closeModal(); ctx.back?.(); toast(T('Saved'));
     };
@@ -351,17 +351,22 @@ export function openProviderCheckModal(ctx, { only = '' } = {}) {
     const buttons = () => el.querySelectorAll('[data-x=run], [data-pc-run]');
     const check = async (these) => {
       for (const b of buttons()) b.disabled = true;
-      for (const p of these) {
-        const box = el.querySelector(`[data-pc="${CSS.escape(p.id)}"]`);
-        if (!box) continue;
-        const st = box.querySelector('.pc-state'); const rows = box.querySelector('.pc-rows');
-        st.className = 'pc-state mr-info'; st.textContent = T('Checking…');
-        const r = await ctx.checkProvider(p.id, box.querySelector('.pc-model').value.trim() || pick(p));
-        st.className = `pc-state mr-info ${r.ok ? 'ok' : 'bad'}`; st.textContent = T(r.ok ? 'Passed' : 'Failed');
-        rows.hidden = false;
-        rows.innerHTML = r.rows.map((x) => `<div class="sub-line"><span class="pc-mark ${x.ok === null ? 'info' : x.ok ? 'ok' : 'bad'}">${x.ok === null ? '·' : x.ok ? '✓' : '✗'}</span><span class="pc-label">${esc(T(CHECK_LABELS[x.key] || x.key))}</span><span class="pc-detail${x.tpl === '{0}' ? ' notranslate' : ''}" title="${esc(T(x.tpl, ...x.args))}">${esc(T(x.tpl, ...x.args))}</span></div>`).join('');
+      try {
+        for (const p of these) {
+          if (!el.isConnected) break;
+          const box = el.querySelector(`[data-pc="${CSS.escape(p.id)}"]`);
+          if (!box) continue;
+          const st = box.querySelector('.pc-state'); const rows = box.querySelector('.pc-rows');
+          st.className = 'pc-state mr-info'; st.textContent = T('Checking…');
+          const r = await ctx.checkProvider(p.id, box.querySelector('.pc-model').value.trim() || pick(p));
+          if (!el.isConnected) break;
+          st.className = `pc-state mr-info ${r.ok ? 'ok' : 'bad'}`; st.textContent = T(r.ok ? 'Passed' : 'Failed');
+          rows.hidden = false;
+          rows.innerHTML = r.rows.map((x) => `<div class="sub-line"><span class="pc-mark ${x.ok === null ? 'info' : x.ok ? 'ok' : 'bad'}">${x.ok === null ? '·' : x.ok ? '✓' : '✗'}</span><span class="pc-label">${esc(T(CHECK_LABELS[x.key] || x.key))}</span><span class="pc-detail${x.tpl === '{0}' ? ' notranslate' : ''}" title="${esc(T(x.tpl, ...x.args))}">${esc(T(x.tpl, ...x.args))}</span></div>`).join('');
+        }
+      } finally {
+        if (el.isConnected) for (const b of buttons()) b.disabled = false;
       }
-      for (const b of buttons()) b.disabled = false;
     };
     const run = el.querySelector('[data-x=run]'); if (run) run.onclick = () => check(list);
     el.querySelectorAll('[data-pc-run]').forEach((b) => b.onclick = () => check(list.filter((p) => p.id === b.dataset.pcRun)));

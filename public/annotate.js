@@ -85,7 +85,11 @@ export function drawOp(ctx, op) {
 }
 // Black or white text on a coloured step circle, whichever reads better.
 function inkOn(hex) {
-  const n = parseInt(String(hex).slice(1), 16); const r = (n >> 16) & 255; const g = (n >> 8) & 255; const b = n & 255;
+  let s = String(hex || '').trim().replace(/^#/, '');
+  if (s.length === 3) s = s.split('').map((c) => c + c).join('');
+  const n = parseInt(s, 16);
+  if (!Number.isFinite(n)) return '#fff';
+  const r = (n >> 16) & 255; const g = (n >> 8) & 255; const b = n & 255;
   return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? '#111' : '#fff';
 }
 
@@ -114,13 +118,14 @@ export async function turnTo(list, from, step, load = loadPicture) {
 export async function openImageViewer({ src, name = 'Picture', mime = 'image/png', editable = false, onSave, size = null, hint = '', source = null, list = null, at: place = 0, focus = '' }) {
   const turned = !!focus && !!open; // from the picture next to it: that one stays until this one is there
   if (!turned) closeImageViewer();
+  const seq = turned ? turning : ++turning;
   const img = new Image();
   // The load event, not img.decode(): decode waits for the page to be drawn, and never settles in a window that is
   // hidden or minimised.
   const loaded = new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
   img.src = src;
   try { if (!(img.complete && img.naturalWidth)) await loaded; } catch { return false; }
-  if (!img.naturalWidth) return false;
+  if (!img.naturalWidth || seq !== turning) return false;
   if (turned) open?.close(true);
   const many = (list?.length || 0) > 1;
   const W0 = size?.[0] || img.naturalWidth; const H0 = size?.[1] || img.naturalHeight;
@@ -310,6 +315,7 @@ export async function openImageViewer({ src, name = 'Picture', mime = 'image/png
     const fromHex = (value, typing) => { const c = hexHsl(value); if (c) show(c.hex, c.h / 360, 1 - c.l / 100, typing); return !!c; };
     const pickAt = (e) => {
       const r = cv.getBoundingClientRect();
+      if (!r.width || !r.height) return;
       const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); const fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
       show(hslHex(fx * 360 % 360, 100, (1 - fy) * 100), fx, fy);
     };

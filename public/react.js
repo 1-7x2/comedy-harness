@@ -312,7 +312,7 @@ export function parseReact(text, toolNames = []) {
   t = t.replace(/^```[a-z]*\s*/i, '').replace(/\s*```\s*$/, '').trim();
   // Another harness's name for a tool (bash, read) is mapped like everywhere else (public/toolrepair.js). A name nobody
   // knows is a problem once; after that the call goes through as it is, and the model gets the error as its result.
-  const known = (name) => !toolNames.length || toolNames.includes(name) || toolNames.includes(TOOL_ALIASES[String(name).toLowerCase().replace(/[\s-]+/g, '_')]);
+  const known = (name) => { const k = String(name).toLowerCase().replace(/[\s-]+/g, '_'); return !toolNames.length || toolNames.includes(name) || (Object.hasOwn(TOOL_ALIASES, k) && toolNames.includes(TOOL_ALIASES[k])); };
   const thoughtOf = (s) => (/(?:^|\n)\s*Thought\s*:\s*([^\n]*)/i.exec(s)?.[1] || '').trim();
   const finalM = /(?:^|\n)\s*Final Answer\s*:\s*([\s\S]*)$/i.exec(t);
   if (finalM) return { thought: thoughtOf(t), calls: [], final: finalM[1].trim() };
@@ -346,7 +346,7 @@ export function parseReact(text, toolNames = []) {
 // answer once it appears. Partial strings are unescaped as they come.
 export function reactStreamView(textSoFar) {
   const t = String(textSoFar || '');
-  const unesc = (s) => { try { return JSON.parse(`"${s}"`); } catch { return s.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\"/g, '"').replace(/\\\\/g, '\\'); } };
+  const unesc = (s) => { try { return JSON.parse(`"${s}"`); } catch { return s.replace(/\\([nrt"\\])/g, (_, c) => ({ n: '\n', r: '\r', t: '\t', '"': '"', '\\': '\\' }[c])); } };
   const partial = (key) => { const m = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)`).exec(t); return m ? unesc(m[1]) : null; };
   const fin = partial('final');
   const thought = partial('thought') ?? partial('thinking');

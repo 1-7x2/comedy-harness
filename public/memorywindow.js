@@ -175,17 +175,25 @@ export function createMemoryWindow({
     const text = $('#mw-text', box); const count = () => { $('.mw-count', box).textContent = kind === 'saved' && text.value.length > SAVED_MAX * 0.5 ? T('{0} of {1} characters', num(text.value.trim().length), num(SAVED_MAX)) : ''; };
     text.oninput = count; count(); (kind === 'project' && isNew ? $('#mw-line', box) : text).focus({ preventScroll: true });
   }
+  let saving = false;
   async function save() {
-    const { kind, id } = view.edit; const at = (sel) => $(sel, el)?.value ?? ''; const text = at('#mw-text'); let r;
-    if (kind === 'saved') r = await call('saved', { action: id ? 'change' : 'add', id, text });
-    else if (kind === 'chats') r = await call('chats', { action: 'add', id, text, category: at('#mw-kind'), core: true });
-    else r = await call('note', { ...ref(), was: id || '', name: at('#mw-name'), description: at('#mw-line'), kind: at('#mw-kind'), text });
-    if (!r.ok) { const err = $('.mw-err', el); if (err) err.textContent = why(r); return; }
-    view.edit = null; view.q = ''; const q = $('#mw-search', el); if (q) q.value = '';
-    view.open[kind] = kind === 'project' ? r.note?.name : r.entry?.id; await refresh();
+    if (saving || !view.edit) return;
+    saving = true; const btn = $('[data-do=save]', el); if (btn) btn.disabled = true;
+    try {
+      const { kind, id } = view.edit; const at = (sel) => $(sel, el)?.value ?? ''; const text = at('#mw-text'); let r;
+      if (kind === 'saved') r = await call('saved', { action: id ? 'change' : 'add', id, text });
+      else if (kind === 'chats') r = await call('chats', { action: 'add', id, text, category: at('#mw-kind'), core: true });
+      else r = await call('note', { ...ref(), was: id || '', name: at('#mw-name'), description: at('#mw-line'), kind: at('#mw-kind'), text });
+      if (!r.ok) { const err = $('.mw-err', el); if (err) err.textContent = why(r); return; }
+      view.edit = null; view.q = ''; const q = $('#mw-search', el); if (q) q.value = '';
+      view.open[kind] = kind === 'project' ? r.note?.name : r.entry?.id; await refresh();
+    } finally {
+      saving = false; if (btn?.isConnected) btn.disabled = false;
+    }
   }
 
   async function remove(x) {
+    if (!x) return;
     const name = String(view.tab === 'project' ? x.description : x.text); const label = T('Deleted “{0}”', name.replace(/\s+/g, ' ').slice(0, 60));
     if (view.tab === 'chats') { await forgetLearned(data.memories.indexOf(x), name, refresh); return; }
     if (view.tab === 'saved') {
@@ -271,9 +279,11 @@ export function createMemoryWindow({
   }
   async function exportNow() {
     if (view.tab !== 'project') { await exportMemories(); return; }
-    const j = await api(`/api/memory/export?${new URLSearchParams({ kind: 'project', ...ref() })}`); const slug = data.project.key.replace(/-[0-9a-f]{10}$/, '');
-    const r = await download(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), `comedy-harness-notes-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
-    if (r.saved) toast(many(j.notes.length, 'Exported 1 note → {1}', 'Exported {0} notes → {1}', r.name));
+    try {
+      const j = await api(`/api/memory/export?${new URLSearchParams({ kind: 'project', ...ref() })}`); const slug = data.project.key.replace(/-[0-9a-f]{10}$/, '');
+      const r = await download(new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), `comedy-harness-notes-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
+      if (r.saved) toast(many(j.notes.length, 'Exported 1 note → {1}', 'Exported {0} notes → {1}', r.name));
+    } catch (e) { toast(T('That didn’t work: {0}', e.message || ''), true); }
   }
   async function importNow(list) {
     const files = await Promise.all([...list].map(async (f) => ({ name: f.name, text: await f.text() })));
@@ -300,7 +310,7 @@ export function createMemoryWindow({
     else if (name === 'options') await leave(() => { view.options = !view.options; draw(); });
     else if (name === 'learn') await learn(); else if (name === 'build') await build(); else if (name === 'tell') await tell();
     else if (name === 'folder') await revealPath(data.project.dir);
-    else if (name === 'back') { const x = itemNow(); const r = await call('history', { action: 'back', id: x.id }); if (!r.ok) toast(why(r), true); else toast(T('Put back: {0}', firstLine(x.before || x.text).slice(0, 80))); view.open.history = ''; await refresh(); } else if (name === 'close') await leave(closeModal);
+    else if (name === 'back') { const x = itemNow(); if (!x) return; const r = await call('history', { action: 'back', id: x.id }); if (!r.ok) toast(why(r), true); else toast(T('Put back: {0}', firstLine(x.before || x.text).slice(0, 80))); view.open.history = ''; await refresh(); } else if (name === 'close') await leave(closeModal);
   }
   // o: { tab, id }: where it opens (a card in a chat, the chat's own menu), else where you left it.
   async function openMemory(o = {}) {
@@ -314,13 +324,14 @@ export function createMemoryWindow({
       <input type="file" id="mw-file" accept=".json,.md,.txt,application/json,text/markdown,text/plain" multiple hidden>
       <div class="modal-actions"><button type="button" class="btn" id="mw-more" data-do="more" data-pop aria-haspopup="menu">${esc(T('More'))} ${ic('chev')}</button><button type="button" class="btn mw-build" data-do="build" hidden>${esc(T('Write It from My Chats'))}</button><span class="spacer"></span><button type="button" class="btn" data-do="close">${esc(T('Close'))}</button><button type="button" class="btn primary mw-add" data-do="add">${esc(T('Add…'))}</button></div></div>`, (box) => {
       el = $('.mw', box); draw();
-      $('#mw-search', el).oninput = async (e) => { view.q = e.target.value; if (view.edit) { drawList(); return; } view.options = false; drawList(); await loadNote(); drawRight(); };
+      let searchSeq = 0;
+      $('#mw-search', el).oninput = async (e) => { const seq = ++searchSeq; view.q = e.target.value; if (view.edit) { drawList(); return; } view.options = false; drawList(); await loadNote(); if (seq === searchSeq && el.isConnected) drawRight(); };
       $('#mw-tell', el).onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); tell(); } };
       $('#mw-file', el).onchange = async (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) await importNow(f); };
       el.onchange = async (e) => {
         const t = e.target;
-        if (t.id === 'mw-project') { view.key = t.value; view.open.project = ''; await leave(refresh); } else if (t.dataset.kind) { await putSettings({ [t.dataset.kind]: t.checked }); await refresh(); } else if (t.dataset.set) {
-          const x = itemNow(); const r = view.tab === 'saved' ? await call('saved', { action: 'pause', id: x.id, muted: !t.checked }) : await call('chats', { action: 'set', id: x.id, ...(t.dataset.set === 'core' ? { core: t.checked } : { muted: !t.checked }) });
+        if (t.id === 'mw-project') { view.key = t.value; view.open.project = ''; await leave(refresh); } else if (t.dataset.kind) { try { await putSettings({ [t.dataset.kind]: t.checked }); } catch (err) { toast(err.message, true); } await refresh(); } else if (t.dataset.set) {
+          const x = itemNow(); if (!x) return; const r = view.tab === 'saved' ? await call('saved', { action: 'pause', id: x.id, muted: !t.checked }) : await call('chats', { action: 'set', id: x.id, ...(t.dataset.set === 'core' ? { core: t.checked } : { muted: !t.checked }) });
           if (!r.ok) toast(why(r), true); await refresh();
         }
       };
