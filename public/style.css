@@ -2171,8 +2171,11 @@ button.bt-h:hover, .bt-do:hover, button.bt-h:hover .bt-chev { color: var(--text)
    The live page (a native view in the desktop app) is drawn over the window, so nothing here may overlap it: the
    head's tooltips open upwards ([data-tip-up]) and toasts move left of the panel while it shows (body.br-live). */
 @media (min-width: 681px) {
-  #side-panel.br-wide { width: var(--br-w, clamp(480px, 46vw, 900px)); position: relative; }
+  #side-panel.br-wide { width: min(var(--br-w, clamp(480px, 46vw, 900px)), 94vw); }
   #side-panel.br-wide #br-resize { display: block; }
+}
+@media (min-width: 861px) {
+  #side-panel.br-wide { width: var(--br-w, clamp(480px, 46vw, 900px)); position: relative; }
 }
 #br-resize { display: none; position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 5; }
 #br-resize::after { content: ''; position: absolute; left: 2px; top: 0; bottom: 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity .12s; }
