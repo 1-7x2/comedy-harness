@@ -28,7 +28,7 @@
 <a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">ダウンロード</a>
 </header>
 <div class="page" id="top">
-<aside class="toc"><b>このガイドの内容</b><nav><a href="#window">ウィンドウの見かた</a><a href="#send">メッセージを送る</a><a href="#model">モデルを選ぶ</a><a href="#menu">小さな矢印はメニューの印</a><a href="#toggle">トグル</a><a href="#checkbox">チェックボックス</a><a href="#right">右クリックでもっと見る</a><a href="#hover">マウスを合わせて確かめる</a><a href="#allow">AI に許可することを自分で決める</a><a href="#files">ファイルや画像を追加する</a><a href="#slash">コマンドとメンション</a><a href="#folder">フォルダーで作業する</a><a href="#find">チャットをもう一度見つける</a><a href="#panel">サイドペイン</a><a href="#settings">自分好みにする</a></nav></aside>
+<aside class="toc"><b>このガイドの内容</b><nav><a href="#window">ウィンドウの見かた</a><a href="#send">メッセージを送る</a><a href="#model">モデルを選ぶ</a><a href="#menu">小さな矢印はメニューの印</a><a href="#toggle">トグル</a><a href="#checkbox">チェックボックス</a><a href="#right">右クリックでもっと見る</a><a href="#hover">マウスを合わせて確かめる</a><a href="#allow">AI に許可することを自分で決める</a><a href="#rewind">元に戻す</a><a href="#files">ファイルや画像を追加する</a><a href="#slash">コマンドとメンション</a><a href="#folder">フォルダーで作業する</a><a href="#find">チャットをもう一度見つける</a><a href="#panel">サイドペイン</a><a href="#settings">自分好みにする</a></nav></aside>
 <main>
 <h1>Comedy Harness ガイド</h1>
 <p class="lead">基本を一つずつ、画像つきで紹介します。画像はすべて実際のアプリのものです。</p>
@@ -47,6 +47,7 @@
 <section id="send">
 <h2>メッセージを送る</h2>
 <p>してほしいことを入力して <span data-keys="enter"><kbd>Enter</kbd></span> を押すか、丸い矢印をクリックします。<span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> で改行します。AI の作業中は矢印が四角に変わり、クリックすると止まります。</p>
+<p>送ったメッセージは画面の上に移り、その下に回答が書かれていきます。読んでいる間、ページは動きません。右下の矢印、<b class="ui">最新のメッセージへ</b> で、いちばん下に移動します。</p>
 <figure><img src="send.webp" width="828" height="158" alt="依頼が入力されたメッセージ欄" loading="lazy"></figure>
 </section>
 <section id="model" class="side">
@@ -89,9 +90,9 @@
 <section id="hover">
 <h2>マウスを合わせて確かめる</h2>
 <p>ボタンの上にマウスをしばらく置くと、何をするボタンかが小さく表示されます。</p>
-<p>マウスを合わせたときだけ現れるボタンもあります。自分のメッセージの下の <b class="ui">コピー</b>、<b class="ui">引用</b>、<b class="ui">編集</b> や、チャットのピンです。</p>
+<p>マウスを合わせたときだけ現れるボタンもあります。自分のメッセージの下の <b class="ui">コピー</b>、<b class="ui">引用</b>、<b class="ui">編集</b>、<b class="ui">フォーク</b>、<b class="ui">巻き戻す</b> や、チャットのピンです。</p>
 <figure><img src="hover.webp" width="534" height="135" alt="マウスを合わせたボタンの下に出た小さな説明" loading="lazy"></figure>
-<figure><img src="hover-message.webp" width="326" height="95" alt="メッセージの下に現れるボタン" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="382" height="95" alt="メッセージの下に現れるボタン" loading="lazy"></figure>
 </section>
 <section id="allow">
 <h2>AI に許可することを自分で決める</h2>
@@ -99,6 +100,12 @@
 <p>確認のときは、何をしようとしているかがカードに表示されます。クリックするまで何も起こりません。</p>
 <figure><img src="allow.webp" width="510" height="493" alt="開いた権限のメニュー" loading="lazy"></figure>
 <figure><img src="allow-ask.webp" width="800" height="255" alt="ファイルを書き込む前に確認するカード" loading="lazy"></figure>
+</section>
+<section id="rewind">
+<h2>元に戻す</h2>
+<p>AI が違う方向に進んでしまったときは、自分のメッセージにマウスを合わせて <b class="ui">巻き戻す</b> をクリックします。チャットはそのメッセージまで戻り、ファイルの変更など、AI がその後にしたことも取り消されます。メッセージはまたメッセージ欄に入るので、直してもう一度送れます。</p>
+<p>先に、何が取り消されるかがウィンドウに表示されます。<b class="ui">はい</b> で実行し、<b class="ui">いいえ</b> なら何も変わりません。送信したメッセージなど、すでに外に出たものは取り消せません。</p>
+<figure><img src="rewind.webp" width="548" height="225" alt="巻き戻す前の確認。取り消されるもののリストがある" loading="lazy"></figure>
 </section>
 <section id="files" class="side">
 <div>

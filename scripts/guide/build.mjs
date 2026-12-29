@@ -13,7 +13,7 @@ import { textsOf } from './texts.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); export const GUIDE = path.join(ROOT, 'docs', 'guide'); const REPO = 'https://github.com/1-7x2/comedy-harness'; const SCALE = 1.5; // (of shots.mjs)
 // The sections in their order: the texts of each (id.p, id.p2) and its pictures.
 export const SECTIONS = [['window', ['window']], ['send', ['send']], ['model', ['model']], ['menu', ['menu']], ['toggle', ['toggle', 'toggle-ask']], ['checkbox', ['checkbox']], ['right', ['right']], ['hover', ['hover', 'hover-message']],
-  ['allow', ['allow', 'allow-ask']], ['files', ['files']], ['slash', ['slash']], ['folder', ['folder']], ['find', ['find']], ['panel', ['panel']], ['settings', ['settings']]];
+  ['allow', ['allow', 'allow-ask']], ['rewind', ['rewind']], ['files', ['files']], ['slash', ['slash']], ['folder', ['folder']], ['find', ['find']], ['panel', ['panel']], ['settings', ['settings']]];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const strings = new Map();

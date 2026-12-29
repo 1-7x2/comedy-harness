@@ -28,7 +28,7 @@
 <a class="btn primary" href="https://github.com/1-7x2/comedy-harness/releases/latest">下载</a>
 </header>
 <div class="page" id="top">
-<aside class="toc"><b>本指南内容</b><nav><a href="#window">窗口一览</a><a href="#send">发送消息</a><a href="#model">选择模型</a><a href="#menu">小箭头会打开菜单</a><a href="#toggle">开关</a><a href="#checkbox">复选框</a><a href="#right">右键点击查看更多</a><a href="#hover">把鼠标移上去了解更多</a><a href="#allow">AI 可以做什么由你决定</a><a href="#files">添加文件和图片</a><a href="#slash">命令和提及</a><a href="#folder">在文件夹中工作</a><a href="#find">重新找到聊天</a><a href="#panel">侧窗格</a><a href="#settings">按你的喜好设置</a></nav></aside>
+<aside class="toc"><b>本指南内容</b><nav><a href="#window">窗口一览</a><a href="#send">发送消息</a><a href="#model">选择模型</a><a href="#menu">小箭头会打开菜单</a><a href="#toggle">开关</a><a href="#checkbox">复选框</a><a href="#right">右键点击查看更多</a><a href="#hover">把鼠标移上去了解更多</a><a href="#allow">AI 可以做什么由你决定</a><a href="#rewind">退回去</a><a href="#files">添加文件和图片</a><a href="#slash">命令和提及</a><a href="#folder">在文件夹中工作</a><a href="#find">重新找到聊天</a><a href="#panel">侧窗格</a><a href="#settings">按你的喜好设置</a></nav></aside>
 <main>
 <h1>Comedy Harness 指南</h1>
 <p class="lead">逐一介绍基本功能，每项都配有图片。所有图片都来自真实的应用。</p>
@@ -47,6 +47,7 @@
 <section id="send">
 <h2>发送消息</h2>
 <p>输入你想要的内容，然后按 <span data-keys="enter"><kbd>Enter</kbd></span>，或点击圆形箭头。<span data-keys="shift+enter"><kbd>Shift</kbd> <kbd>Enter</kbd></span> 可以换行。AI 工作时，箭头会变成方块：点击它即可停止。</p>
+<p>你的消息会移到顶部，回答在它下方逐渐出现。阅读时，页面会停在原处。点击右下角的箭头<b class="ui">跳到最新消息</b>，就能到达末尾。</p>
 <figure><img src="send.webp" width="828" height="158" alt="写有请求的消息框" loading="lazy"></figure>
 </section>
 <section id="model" class="side">
@@ -89,9 +90,9 @@
 <section id="hover">
 <h2>把鼠标移上去了解更多</h2>
 <p>让鼠标在按钮上停留片刻，就会出现一条小提示，说明它的作用。</p>
-<p>有些按钮只有在鼠标移上去时才会出现：你的消息下方的<b class="ui">复制</b>、<b class="ui">引用</b>和<b class="ui">编辑</b>，或聊天上的图钉。</p>
+<p>有些按钮只有在鼠标移上去时才会出现：你的消息下方的<b class="ui">复制</b>、<b class="ui">引用</b>、<b class="ui">编辑</b>、<b class="ui">创建分支</b>和<b class="ui">回退</b>，或聊天上的图钉。</p>
 <figure><img src="hover.webp" width="501" height="118" alt="鼠标所在按钮下方的小提示" loading="lazy"></figure>
-<figure><img src="hover-message.webp" width="335" height="95" alt="消息下方出现的按钮" loading="lazy"></figure>
+<figure><img src="hover-message.webp" width="377" height="95" alt="消息下方出现的按钮" loading="lazy"></figure>
 </section>
 <section id="allow">
 <h2>AI 可以做什么由你决定</h2>
@@ -99,6 +100,12 @@
 <p>询问时，会有一张卡片显示它想做什么。在你点击之前，什么都不会发生。</p>
 <figure><img src="allow.webp" width="510" height="493" alt="打开的权限菜单" loading="lazy"></figure>
 <figure><img src="allow-ask.webp" width="800" height="255" alt="写入文件之前进行询问的卡片" loading="lazy"></figure>
+</section>
+<section id="rewind">
+<h2>退回去</h2>
+<p>AI 走错了方向？把鼠标移到你的消息上，点击<b class="ui">回退</b>。聊天会回到那条消息，AI 之后做的事也会撤销，例如对文件的更改。你的消息会重新出现在消息框里，可以修改后再发一次。</p>
+<p>窗口会先显示将要撤销的内容。选择<b class="ui">是</b>就会执行，选择<b class="ui">不</b>则什么都不变。已经发出去的内容，例如发送的消息，无法撤回。</p>
+<figure><img src="rewind.webp" width="548" height="225" alt="回退前的提问，带有将要撤销的内容列表" loading="lazy"></figure>
 </section>
 <section id="files" class="side">
 <div>

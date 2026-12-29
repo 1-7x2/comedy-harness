@@ -15,6 +15,7 @@ window.5	Ouvre le volet latéral avec les tâches, les fichiers et un navigateur
 window.alt	La fenêtre de Comedy Harness avec cinq endroits numérotés
 send.h	Envoyer un message
 send.p	Écrivez ce que vous voulez et appuyez sur ((enter)), ou cliquez sur la flèche ronde. ((shift+enter)) commence une nouvelle ligne. Pendant que l’IA travaille, la flèche devient un carré : cliquez dessus pour l’arrêter.
+send.p2	Votre message passe en haut, et la réponse s’écrit en dessous. Pendant que vous lisez, la page reste où vous êtes. [[Jump to the Latest Message]], la flèche en bas à droite, vous amène à la fin.
 send.alt	La zone de message avec une demande
 model.h	Choisir un modèle
 model.p	Cliquez sur le nom du modèle dans la zone de message et choisissez-en un autre dans la liste. Les modèles sur ce PC fonctionnent aussi sans Internet.
@@ -39,7 +40,7 @@ right.p2	Essayez aussi sur les projets, les messages, les images, les liens et l
 right.alt	Le menu après un clic droit sur une discussion
 hover.h	Pointez quelque chose pour en savoir plus
 hover.p	Laissez la souris un instant sur un bouton, et une petite note dit ce qu’il fait.
-hover.p2	Certains boutons n’apparaissent que lorsque vous pointez là : [[Copy]], [[Quote]] et [[Edit]] sous votre message, ou l’épingle d’une discussion.
+hover.p2	Certains boutons n’apparaissent que lorsque vous pointez là : [[Copy]], [[Quote]], [[Edit]], [[Fork]] et [[Rewind]] sous votre message, ou l’épingle d’une discussion.
 hover.alt	Une petite note sous le bouton pointé par la souris
 hover.alt2	Les boutons qui apparaissent sous un message
 allow.h	Vous décidez de ce que l’IA peut faire
@@ -47,6 +48,10 @@ allow.p	Le bouton au bouclier dit ce qui se fait sans demander. Avec [[Auto-Read
 allow.p2	Quand elle demande, une carte montre ce qu’elle veut faire. Rien ne se passe avant votre clic.
 allow.alt	Le menu des autorisations ouvert
 allow.alt2	Une carte qui demande avant d’écrire un fichier
+rewind.h	Revenir en arrière
+rewind.p	L’IA est partie dans la mauvaise direction ? Pointez votre message et cliquez sur [[Rewind]]. La discussion revient à ce message, et ce que l’IA a fait ensuite est annulé, comme les fichiers qu’elle a modifiés. Votre message est de nouveau dans la zone de message : vous pouvez le changer et l’envoyer encore une fois.
+rewind.p2	Une fenêtre montre d’abord ce qui sera annulé. [[Yes]] le fait, [[No]] ne change rien. Ce qui est déjà parti, comme un message envoyé, ne peut pas être repris.
+rewind.alt	La question avant de remonter, avec la liste de ce qui sera annulé
 files.h	Ajouter des fichiers et des images
 files.p	Cliquez sur le plus dans la zone de message, faites glisser des fichiers dans la fenêtre ou collez une image avec ((ctrl+v)).
 files.alt	Le menu du bouton plus ouvert
