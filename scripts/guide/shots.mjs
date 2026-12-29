@@ -21,13 +21,13 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-guide-')); const SIZE 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 
-// ---- a pretend Ollama with a few models; asked to write something to a file, it wants to (for the card that asks)
+// ---- a pretend Ollama with a few models; asked to write something to a file, it wants to, once (for the card that asks)
 const MODELS = [['gemma4:e4b', 6.1e9, '8B', ['completion', 'tools', 'vision', 'thinking']], ['qwen3:8b', 5.2e9, '8B', ['completion', 'tools', 'thinking']], ['llama3.2:3b', 2e9, '3.2B', ['completion', 'tools']]].map(([name, size, params, capabilities]) => ({ name, model: name, size, digest: name, modified_at: '2026-12-01T10:00:00Z', details: { family: name.split(/[\d:.]/)[0], parameter_size: params }, capabilities }));
 const pretend = http.createServer(async (req, res) => {
   const json = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); }; let raw = ''; for await (const c of req) raw += c; const body = raw ? JSON.parse(raw) : {}; const m = MODELS.find((x) => x.name === (body.model || body.name)) || MODELS[0];
   if (req.url === '/api/version') return json({ version: '0.99.0' }); if (req.url === '/api/tags') return json({ models: MODELS }); if (req.url === '/api/ps') return json({ models: [] });
   if (req.url === '/api/show') return json({ capabilities: m.capabilities, details: m.details, model_info: { 'general.architecture': 'm', 'm.context_length': 131072 } }); if (req.url !== '/api/chat' || !body.messages?.length) return json({ done: true });
-  res.writeHead(200, { 'content-type': 'application/x-ndjson' }); const asks = /Write this to the file (\S+): ([^\n"\\]+)/.exec(String(body.messages.at(-1).content || ''));
+  res.writeHead(200, { 'content-type': 'application/x-ndjson' }); const asks = !body.messages.some((x) => x.role === 'tool') && /Write this to the file (\S+): ([^\n"\\]+)/.exec(String(body.messages.at(-1).content || ''));
   res.end(`${JSON.stringify({ model: m.name, message: { role: 'assistant', content: '', ...(asks ? { tool_calls: [{ function: { name: 'write_file', arguments: { path: asks[1], content: `${asks[2].split(' | ').map((x) => `- ${x}`).join('\n')}\n` } } }] } : {}) }, done: false })}\n${JSON.stringify({ model: m.name, message: { role: 'assistant', content: asks ? '' : 'OK' }, done: true, done_reason: 'stop', prompt_eval_count: 9, eval_count: 9 })}\n`);
 });
 await new Promise((r) => pretend.listen(0, '127.0.0.1', r));
@@ -65,8 +65,9 @@ async function hide(p, dir) {
   if (left) throw new Error('something of this PC is still on the page');
 }
 
-// ---- the pictures. p: the page, t: the texts. Each gives the part of the window to photograph.
-const box = (p, sels, pad = 16) => p.js(`const all = ${JSON.stringify([].concat(sels))}.flatMap((s) => $$(s)).filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); const pad = ${JSON.stringify([].concat(pad))}; const [t, r = t, b = t, l = r] = pad; const x = Math.max(0, Math.min(...all.map((q) => q.left)) - l), y = Math.max(0, Math.min(...all.map((q) => q.top)) - t); return { x, y, width: Math.min(innerWidth, Math.max(...all.map((q) => q.right)) + r) - x, height: Math.min(innerHeight, Math.max(...all.map((q) => q.bottom)) + b) - y };`);
+// ---- the pictures. p: the page, t: the texts. Each gives the part of the window to photograph. (Not before it has stopped moving:
+// on a busy PC a window was still coming in.)
+const box = (p, sels, pad = 16) => p.js(`await until(() => !document.getAnimations().some((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))); const all = ${JSON.stringify([].concat(sels))}.flatMap((s) => $$(s)).filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); const pad = ${JSON.stringify([].concat(pad))}; const [t, r = t, b = t, l = r] = pad; const x = Math.max(0, Math.min(...all.map((q) => q.left)) - l), y = Math.max(0, Math.min(...all.map((q) => q.top)) - t); return { x, y, width: Math.min(innerWidth, Math.max(...all.map((q) => q.right)) + r) - x, height: Math.min(innerHeight, Math.max(...all.map((q) => q.bottom)) + b) - y };`);
 // The mouse as it looks on Windows, since a photo of a page has none.
 const pointer = (p, at) => p.js(`const d = document.createElement('div'); d.className = 'guide-mark'; d.style.cssText = 'position:fixed;z-index:9999;pointer-events:none;left:${at.x}px;top:${at.y}px'; d.innerHTML = '<svg width="20" height="28" viewBox="0 0 20 28" style="display:block"><path d="M1 1v20l5-4.6 3.2 7.6 3.6-1.5-3.2-7.5H17z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>'; document.body.append(d); return 1;`);
 const number = (p, n, sel, [dx, dy] = [0, 0]) => p.js(`const r = $(${JSON.stringify(sel)}).getBoundingClientRect(); const d = document.createElement('div'); d.className = 'guide-mark'; d.style.cssText = 'position:fixed;z-index:9999;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#ed2553;color:#fff;font:700 15px/1 var(--font);box-shadow:0 0 0 3px rgba(31,31,31,.9);left:' + Math.round(r.left + ${dx}) + 'px;top:' + Math.round(r.top + ${dy}) + 'px'; d.textContent = ${n}; document.body.append(d); return 1;`);
@@ -90,6 +91,11 @@ const SHOTS = {
   find: async (p, t) => { await p.js(`const s = $('#search'); s.focus(); s.value = ${JSON.stringify(t['demo.word'])}; s.dispatchEvent(new Event('input', { bubbles: true })); await pause(1200); return 1;`); return p.js("const s = $('#search').getBoundingClientRect(); const r = $('#session-list').getBoundingClientRect(); return { x: 0, y: s.top - 16, width: $('.sidebar, #sidebar').getBoundingClientRect().width, height: Math.max(150, r.bottom - s.top + 32) };"); },
   panel: async (p) => { await openChat(p, 'g1'); await p.js("$('#toggle-panel').click(); await until(() => $('#side-panel').getClientRects().length); await pause(900); return 1;"); return { x: 274, y: 0, width: 1006, height: 560 }; },
   settings: async (p) => { await p.js("$('#open-settings').click(); await until(() => $('#s-title')); document.activeElement?.blur(); await pause(500); return 1;"); return p.js("const m = $('#modal').getBoundingClientRect(); const b = $('#s-lang').getBoundingClientRect(); return { x: m.left - 12, y: m.top - 12, width: m.width + 24, height: b.bottom - m.top + 18 };"); },
+  // The AI wrote a file, and all of it is about to go back. (In the second project: the last picture writes the same file.)
+  rewind: async (p, t) => {
+    await p.js("$$('.proj-head')[1].click(); await pause(500); return 1;"); await p.js(`type(${JSON.stringify(`Write this to the file ${t['demo.file']}: ${t['demo.list']}`)}); await pause(200); $('#send-btn').click(); (await until(() => $('[data-approve=once]'))).click(); await until(() => !$('[data-approve=once]') && !$('#send-btn').classList.contains('stop')); await pause(900); return 1;`);
+    await p.hover('#messages .msg.user .bubble'); await wait(p, 300); await p.click('#messages .msg.user [data-act=rewind]'); await p.js("await until(() => $('.sure-list')); document.activeElement?.blur(); $('#messages').style.visibility = 'hidden'; await pause(400); return 1;"); return box(p, '.sure > div', 14);
+  },
   // (the last one: its chat goes on waiting for an answer)
   'allow-ask': async (p, t) => { await p.js("$('.proj-head').click(); await pause(500); return 1;"); await p.js(`type(${JSON.stringify(`Write this to the file ${t['demo.file']}: ${t['demo.list']}`)}); await pause(200); return 1;`); await p.js(" $('#send-btn').click(); await until(() => $('[data-approve=once]')); await pause(700); return 1;"); return box(p, ['.approval, .approve, .a-card', '[data-approve=once]', '[data-approve=deny]'], [16, 24, 12]); },
 };

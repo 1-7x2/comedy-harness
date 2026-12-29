@@ -18,6 +18,7 @@ window.5	Opens the side pane with tasks, files and a browser.
 window.alt	The window of Comedy Harness with five numbered places
 send.h	Send a message
 send.p	Type what you want and press ((enter)), or click the round arrow. ((shift+enter)) starts a new line. While the AI works, the arrow turns into a square: click it to stop.
+send.p2	Your message goes to the top, and the answer grows below it. The page stays where you are while you read. [[Jump to the Latest Message]], the arrow at the bottom right, takes you to the end.
 send.alt	The message box with a question in it
 model.h	Pick a model
 model.p	Click the model’s name in the message box and pick another one from the list. Models on this PC also work without the internet.
@@ -42,7 +43,7 @@ right.p2	Try it on projects, messages, pictures, links and models as well. On a 
 right.alt	The menu after a right-click on a chat
 hover.h	Point at something to learn more
 hover.p	Leave the mouse on a button for a moment, and a small note says what it does.
-hover.p2	Some buttons only show up when you point there: [[Copy]], [[Quote]] and [[Edit]] under your message, or the pin on a chat.
+hover.p2	Some buttons only show up when you point there: [[Copy]], [[Quote]], [[Edit]], [[Fork]] and [[Rewind]] under your message, or the pin on a chat.
 hover.alt	A small note under the button the mouse is on
 hover.alt2	The buttons that show up under a message
 allow.h	You decide what the AI may do
@@ -50,6 +51,10 @@ allow.p	The button with the shield says what runs without asking. With [[Auto-Re
 allow.p2	When it asks, a card shows what it wants to do. Nothing happens until you click.
 allow.alt	The open menu with the permissions
 allow.alt2	A card that asks before a command runs
+rewind.h	Take it back
+rewind.p	Did the AI go the wrong way? Point at your message and click [[Rewind]]. The chat goes back to that message, and what the AI did after it is undone, like the files it changed. Your message is in the message box again, so you can change it and send it once more.
+rewind.p2	First, a window shows what will be undone. [[Yes]] does it, [[No]] changes nothing. What already went out, like a message it sent, can’t be taken back.
+rewind.alt	The question before a rewind, with a list of what will be undone
 files.h	Add files and pictures
 files.p	Click the plus in the message box, drag files into the window, or paste a picture with ((ctrl+v)).
 files.alt	The open menu of the plus button

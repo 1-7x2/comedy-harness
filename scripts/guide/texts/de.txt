@@ -15,6 +15,7 @@ window.5	Öffnet den Seitenbereich mit Aufgaben, Dateien und einem Browser.
 window.alt	Das Fenster von Comedy Harness mit fünf nummerierten Stellen
 send.h	Eine Nachricht senden
 send.p	Schreib, was du möchtest, und drück ((enter)) oder klick auf den runden Pfeil. ((shift+enter)) beginnt eine neue Zeile. Während die KI arbeitet, wird aus dem Pfeil ein Quadrat: Ein Klick darauf hält sie an.
+send.p2	Deine Nachricht steht dann oben, und die Antwort wächst darunter. Beim Lesen bleibt die Seite, wo du bist. [[Jump to the Latest Message]], der Pfeil unten rechts, bringt dich ans Ende.
 send.alt	Das Nachrichtenfeld mit einer Frage darin
 model.h	Ein Modell wählen
 model.p	Klick im Nachrichtenfeld auf den Namen des Modells und wähl ein anderes aus der Liste. Modelle auf diesem PC funktionieren auch ohne Internet.
@@ -39,7 +40,7 @@ right.p2	Probier es auch bei Projekten, Nachrichten, Bildern, Links und Modellen
 right.alt	Das Menü nach einem Rechtsklick auf einen Chat
 hover.h	Zeig auf etwas, um mehr zu erfahren
 hover.p	Lass die Maus einen Moment auf einem Knopf stehen, und ein kleiner Hinweis sagt, was er tut.
-hover.p2	Manche Knöpfe erscheinen erst, wenn du dorthin zeigst: [[Copy]], [[Quote]] und [[Edit]] unter deiner Nachricht oder die Nadel an einem Chat.
+hover.p2	Manche Knöpfe erscheinen erst, wenn du dorthin zeigst: [[Copy]], [[Quote]], [[Edit]], [[Fork]] und [[Rewind]] unter deiner Nachricht oder die Nadel an einem Chat.
 hover.alt	Ein kleiner Hinweis unter dem Knopf, auf dem die Maus steht
 hover.alt2	Die Knöpfe, die unter einer Nachricht erscheinen
 allow.h	Du entscheidest, was die KI darf
@@ -47,6 +48,10 @@ allow.p	Der Knopf mit dem Schild sagt, was ohne Nachfrage läuft. Mit [[Auto-Rea
 allow.p2	Wenn sie fragt, zeigt eine Karte, was sie tun möchte. Nichts geschieht, bevor du klickst.
 allow.alt	Das geöffnete Menü mit den Berechtigungen
 allow.alt2	Eine Karte, die fragt, bevor eine Datei geschrieben wird
+rewind.h	Etwas zurücknehmen
+rewind.p	Hat die KI etwas Falsches gemacht? Zeig auf deine Nachricht und klick auf [[Rewind]]. Der Chat geht zu dieser Nachricht zurück, und was die KI danach getan hat, wird rückgängig gemacht, zum Beispiel Änderungen an Dateien. Deine Nachricht steht wieder im Nachrichtenfeld: Du kannst sie ändern und noch einmal senden.
+rewind.p2	Vorher zeigt ein Fenster, was rückgängig gemacht wird. [[Yes]] tut es, [[No]] ändert nichts. Was schon draußen ist, wie eine verschickte Nachricht, lässt sich nicht zurückholen.
+rewind.alt	Die Frage vor dem Zurückspulen, mit einer Liste, was rückgängig gemacht wird
 files.h	Dateien und Bilder hinzufügen
 files.p	Klick im Nachrichtenfeld auf das Plus, zieh Dateien ins Fenster oder füge ein Bild mit ((ctrl+v)) ein.
 files.alt	Das geöffnete Menü des Plus-Knopfs

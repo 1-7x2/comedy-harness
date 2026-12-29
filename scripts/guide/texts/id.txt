@@ -15,6 +15,7 @@ window.5	Membuka panel samping dengan tugas, file, dan browser.
 window.alt	Jendela Comedy Harness dengan lima tempat bernomor
 send.h	Kirim pesan
 send.p	Ketik apa yang kamu mau lalu tekan ((enter)), atau klik panah bulat. ((shift+enter)) memulai baris baru. Selama AI bekerja, panahnya berubah menjadi kotak: klik untuk menghentikannya.
+send.p2	Pesanmu naik ke atas, dan jawabannya bertambah di bawahnya. Selama kamu membaca, halaman tetap di tempatnya. [[Jump to the Latest Message]], panah di kanan bawah, membawamu ke bagian akhir.
 send.alt	Kotak pesan berisi sebuah permintaan
 model.h	Pilih model
 model.p	Klik nama model di kotak pesan dan pilih yang lain dari daftar. Model di PC ini juga berfungsi tanpa internet.
@@ -39,7 +40,7 @@ right.p2	Coba juga di proyek, pesan, gambar, tautan, dan model. Di Mac, klik den
 right.alt	Menu setelah klik kanan pada obrolan
 hover.h	Arahkan mouse untuk tahu lebih banyak
 hover.p	Diamkan mouse sebentar di atas tombol, dan catatan kecil menjelaskan kegunaannya.
-hover.p2	Beberapa tombol baru muncul saat kamu mengarahkan mouse ke sana: [[Copy]], [[Quote]], dan [[Edit]] di bawah pesanmu, atau pin di sebuah obrolan.
+hover.p2	Beberapa tombol baru muncul saat kamu mengarahkan mouse ke sana: [[Copy]], [[Quote]], [[Edit]], [[Fork]], dan [[Rewind]] di bawah pesanmu, atau pin di sebuah obrolan.
 hover.alt	Catatan kecil di bawah tombol yang ditunjuk mouse
 hover.alt2	Tombol yang muncul di bawah pesan
 allow.h	Kamu yang menentukan apa yang boleh dilakukan AI
@@ -47,6 +48,10 @@ allow.p	Tombol bergambar perisai menentukan apa yang berjalan tanpa bertanya. De
 allow.p2	Saat bertanya, sebuah kartu menunjukkan apa yang ingin dilakukannya. Tidak ada yang terjadi sebelum kamu mengeklik.
 allow.alt	Menu izin yang terbuka
 allow.alt2	Kartu yang bertanya sebelum menulis file
+rewind.h	Kembali ke sebelumnya
+rewind.p	AI salah arah? Arahkan mouse ke pesanmu dan klik [[Rewind]]. Obrolan kembali ke pesan itu, dan yang dilakukan AI setelahnya dibatalkan, misalnya perubahan pada file. Pesanmu ada lagi di kotak pesan, jadi kamu bisa mengubahnya dan mengirimnya sekali lagi.
+rewind.p2	Sebelumnya, sebuah jendela menunjukkan apa yang akan dibatalkan. [[Yes]] menjalankannya, [[No]] tidak mengubah apa pun. Yang sudah keluar, seperti pesan yang terkirim, tidak bisa ditarik kembali.
+rewind.alt	Pertanyaan sebelum memutar balik, dengan daftar apa yang akan dibatalkan
 files.h	Tambahkan file dan gambar
 files.p	Klik tanda plus di kotak pesan, seret file ke jendela, atau tempel gambar dengan ((ctrl+v)).
 files.alt	Menu tombol plus yang terbuka

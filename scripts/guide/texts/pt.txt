@@ -15,6 +15,7 @@ window.5	Abre o painel lateral com tarefas, arquivos e um navegador.
 window.alt	A janela do Comedy Harness com cinco lugares numerados
 send.h	Enviar uma mensagem
 send.p	Escreva o que você quer e pressione ((enter)), ou clique na seta redonda. ((shift+enter)) começa uma linha nova. Enquanto a IA trabalha, a seta vira um quadrado: clique nele para parar.
+send.p2	Sua mensagem vai para o topo, e a resposta cresce embaixo dela. Enquanto você lê, a página fica onde você está. [[Jump to the Latest Message]], a seta embaixo à direita, leva você até o fim.
 send.alt	A caixa de mensagem com um pedido
 model.h	Escolher um modelo
 model.p	Clique no nome do modelo na caixa de mensagem e escolha outro na lista. Os modelos neste PC também funcionam sem internet.
@@ -39,7 +40,7 @@ right.p2	Experimente também em projetos, mensagens, imagens, links e modelos. E
 right.alt	O menu depois de um clique com o botão direito em uma conversa
 hover.h	Aponte para algo e saiba mais
 hover.p	Deixe o mouse um instante sobre um botão, e uma pequena nota diz o que ele faz.
-hover.p2	Alguns botões só aparecem quando você aponta ali: [[Copy]], [[Quote]] e [[Edit]] embaixo da sua mensagem, ou o alfinete em uma conversa.
+hover.p2	Alguns botões só aparecem quando você aponta ali: [[Copy]], [[Quote]], [[Edit]], [[Fork]] e [[Rewind]] embaixo da sua mensagem, ou o alfinete em uma conversa.
 hover.alt	Uma pequena nota embaixo do botão apontado pelo mouse
 hover.alt2	Os botões que aparecem embaixo de uma mensagem
 allow.h	Você decide o que a IA pode fazer
@@ -47,6 +48,10 @@ allow.p	O botão com o escudo diz o que roda sem perguntar. Com [[Auto-Read]], a
 allow.p2	Quando ela pergunta, um cartão mostra o que ela quer fazer. Nada acontece até você clicar.
 allow.alt	O menu das permissões aberto
 allow.alt2	Um cartão que pergunta antes de gravar um arquivo
+rewind.h	Voltar atrás
+rewind.p	A IA foi pelo caminho errado? Aponte para a sua mensagem e clique em [[Rewind]]. A conversa volta até essa mensagem, e o que a IA fez depois é desfeito, como as mudanças em arquivos. Sua mensagem fica de novo na caixa de mensagem, e você pode mudá-la e enviar outra vez.
+rewind.p2	Antes, uma janela mostra o que será desfeito. [[Yes]] faz isso, [[No]] não muda nada. O que já saiu, como uma mensagem enviada, não dá para desfazer.
+rewind.alt	A pergunta antes de voltar, com a lista do que será desfeito
 files.h	Adicionar arquivos e imagens
 files.p	Clique no sinal de mais na caixa de mensagem, arraste arquivos para a janela ou cole uma imagem com ((ctrl+v)).
 files.alt	O menu do botão de mais aberto
