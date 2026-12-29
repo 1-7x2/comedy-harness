@@ -1729,12 +1729,15 @@ function renderMessages() {
   if (!visible.length) { follow.chat = s?.id || null; box.innerHTML = emptyState(); $('#starters').innerHTML = startersHtml(); updateComposer(); return; }
   $('#starters').innerHTML = '';
   const keep = box.scrollTop;
-  box.innerHTML = visible.map((m) => `<div class="msg ${esc(m.wake ? 'event' : m.role)}${m.hidden ? ' hidden-msg' : ''}" id="m-${esc(m.id)}">${messageInner(s, m)}</div>`).join('');
+  // Already-shown messages in the same chat stay still on redraw instead of replaying the rise animation (+6px jump and opacity flash).
+  const other = follow.chat !== s.id;
+  const had = other ? null : new Set($$('.msg', box).map((e) => e.id));
+  box.innerHTML = visible.map((m) => `<div class="msg ${esc(m.wake ? 'event' : m.role)}${m.hidden ? ' hidden-msg' : ''}${had?.has(`m-${m.id}`) ? ' no-rise' : ''}" id="m-${esc(m.id)}">${messageInner(s, m)}</div>`).join('');
   $$('.msg', box).forEach(placeCaret);
   paintLinks(box); paintPaths(box); paintCarousels(box);
   for (const m of visible) if (m.kind === 'chess') wakeChess(m.id);
   // Your message goes to the top; another chat opens at its latest one; a redraw of this one stays where you were reading.
-  const other = follow.chat !== s.id; follow.chat = s.id;
+  follow.chat = s.id;
   if (cameIn(visible.at(-1), isRunning(s.id), box) && !other) { /* what your command answered */ } else if (follow.pin && pinTo(follow.pin, box)) { /* it stands there now */ } else if (other) openAtEnd(box); else { toBottom(box); if (!follow.on) box.scrollTop = keep; }
   renderRail();
   updateJumpButtons();

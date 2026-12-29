@@ -317,3 +317,57 @@ test('app.js #messages click and #attach-menu keydown guard null targets and emp
   assert.match(attachKd, /if \(!items\.length\) return;/, 'attachMenu keydown must guard empty menu');
   assert.match(attachKd, /i < 0/, 'attachMenu keydown must handle unfocused (-1) ArrowUp safely');
 });
+
+test('app.js renderMessages suppresses .msg rise animation on already-rendered messages when redrawing the same chat', () => {
+  const code = extractFn(appSrc, 'function renderMessages()');
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'public', 'style.css'), 'utf8');
+  assert.match(cssSrc, /\.msg\.no-rise\s*\{[^}]*animation:\s*none/, 'style.css must disable rise animation on .msg.no-rise');
+
+  let boxHtml = '';
+  const box = {
+    scrollTop: 0,
+    get innerHTML() { return boxHtml; },
+    set innerHTML(v) { boxHtml = String(v); },
+  };
+  const starters = { innerHTML: '' };
+  const main = { classList: { toggle() {} } };
+  const $ = (sel) => (sel === '#messages' ? box : sel === '#starters' ? starters : sel === '#main' ? main : null);
+  const $$ = (sel, root) => {
+    if (sel !== '.msg' || root !== box) return [];
+    const out = [];
+    for (const m of boxHtml.matchAll(/<div class="([^"]*)" id="([^"]*)">/g)) out.push({ className: m[1], id: m[2] });
+    return out;
+  };
+  const state = { current: { id: 'c1', messages: [{ id: 'u1', role: 'user', content: 'hi' }] } };
+  const follow = { chat: null, pin: 'm-u1', on: false };
+  const renderMessages = new Function(
+    '$', '$$', 'state', 'follow', 'esc', 'learnFromChat', 'emptyState', 'startersHtml', 'updateComposer',
+    'messageInner', 'placeCaret', 'paintLinks', 'paintPaths', 'paintCarousels', 'wakeChess',
+    'cameIn', 'isRunning', 'pinTo', 'openAtEnd', 'toBottom', 'renderRail', 'updateJumpButtons', 'refreshChatFind',
+    `${code}\nreturn renderMessages;`,
+  )(
+    $, $$, state, follow, escHtml, () => {}, () => '', () => '', () => {},
+    () => '<div class="bubble">hi</div>', () => {}, () => {}, () => {}, () => {}, () => {},
+    () => false, () => false, () => true, () => {}, () => {}, () => {}, () => {}, () => {},
+  );
+
+  // First render of chat c1: u1 is brand new, so it plays its entrance animation once.
+  renderMessages();
+  assert.match(boxHtml, /<div class="msg user" id="m-u1">/, 'brand-new message should animate in once');
+
+  // Same-chat redraw (e.g., runTurn finally or sending a follow-up): u1 is already on screen and must NOT replay rise (+6px jump / opacity flash), while new a1 animates in.
+  state.current.messages.push({ id: 'a1', role: 'assistant', content: 'hello' });
+  renderMessages();
+  assert.match(boxHtml, /<div class="msg user no-rise" id="m-u1">/, 'already-visible user message must not replay rise on same-chat redraw');
+  assert.match(boxHtml, /<div class="msg assistant" id="m-a1">/, 'newly added message should animate in once');
+
+  // Second same-chat redraw (e.g., turn completion): both u1 and a1 are already visible and must stay still.
+  renderMessages();
+  assert.match(boxHtml, /<div class="msg user no-rise" id="m-u1">/, 'u1 must stay settled across repeated redraws');
+  assert.match(boxHtml, /<div class="msg assistant no-rise" id="m-a1">/, 'a1 must stay settled once already visible');
+
+  // Switching to a different chat resets settled tracking even if a message shares an id.
+  state.current = { id: 'c2', messages: [{ id: 'u1', role: 'user', content: 'other chat' }] };
+  renderMessages();
+  assert.match(boxHtml, /<div class="msg user" id="m-u1">/, 'messages in a newly opened chat should not inherit previous chat settled ids');
+});

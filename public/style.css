@@ -310,6 +310,7 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 #messages::after { content: ''; display: block; height: var(--room, 0); } /* so that the message you send can stand at the top (public/follow.js) */
 #messages [data-tc] { scroll-margin: 12px; } /* a card that waits for you comes into view with a little air around it */
 .msg { max-width: 800px; margin: 0 auto 20px; padding: 0 24px; animation: rise .2s ease; }
+.msg.no-rise { animation: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .msg.user { display: flex; flex-direction: column; align-items: flex-end; }
 /* Folded into the summary by compaction: still there to read, but no longer what the AI sees, so it is dimmed. */
