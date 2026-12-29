@@ -311,15 +311,27 @@ export function sumOnly(text) {
   return !s.split(/(?<=[.!?。])\s+/).some((part) => part.split(/\s+/).slice(1).some((w) => !AMOUNT.test(w) && !CURRENCY_CODE.test(w) && (/^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d/u.test(w))));
 }
 const MATH_TOKEN = /^[(\[]*(?:\d[\d.,]*(?:x\d[\d.,]*)+|0x[\da-f]+|0b[01]+|\d+(?:st|nd|rd|th)|\d*[a-z](?:[²³]|\^\d+)|(?=\S*[-+*/^=÷×])(?:\d*[a-z](?![a-z])|[\d.,()+*/^=÷×²³-])+)[)\].,?!=]*$/i;
+// Follow-up references ("it", "there", "the second one", "the sequel", ...) that depend on earlier chat context when
+// the message names no subject of its own (T49).
+const FOLLOW_UP_REF = /\b(?:it|its|they|them|their|theirs|he|him|his|she|her|hers|that|those|these|there|the (?:first|second|third|fourth|fifth|next|other|last|same|previous|original|newer?|older?) one|the (?:sequel|prequel|remake|follow[- ]?up|dlc|expansion)|that (?:one|game|movie|film|show|series|book|album|song|band|studio|company|app|tool|place|city|country|version)|di sana|yang (?:pertama|kedua|ketiga|lain|baru|lama)|harganya|sekuelnya|pembuatnya|penciptanya|rilisnya|el segundo|la segunda|el primero|la primera|all[ií]|ah[ií]|le deuxi[èe]me|la deuxi[èe]me|l[àa]-bas|der zweite|die zweite|das zweite|dort|o segundo|a segunda|l[áa]|il secondo|la seconda)\b/i;
+const FOLLOW_UP_LEAD = /^\s*(?:and|but|so|also|then|or|what about|how about|dan|terus|kalau|kalo|y|pero|et|mais|und|aber|e|mas)\b/i;
+export function hasNamedSubject(text) {
+  const words = String(text || '').replace(/[’']/g, '').trim().split(/\s+/);
+  return words.slice(1).filter((w) => !MATH_TOKEN.test(w)).some((w) => /^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d|\d\p{L}/u.test(w));
+}
+export function needsContextSubject(text, prior = false) {
+  const s = String(text || '').replace(/[’']/g, '').trim();
+  if (!s || hasNamedSubject(s)) return false;
+  return FOLLOW_UP_REF.test(s) || (!!prior && FOLLOW_UP_LEAD.test(s));
+}
 export function needsFacts(text) {
   const s = String(text || '').replace(/[’']/g, '').trim();
   if (!s || s.length > 400 || /```|https?:\/\//.test(s)) return false;
   if (!FACT_ASK.test(s) || sumOnly(s)) return false;
-  const words = s.split(/\s+/);
   // A name: a capitalized or mixed-case word that is not the first word, or a word with a digit glued to letters.
   // (a sum is no name: "236x231", "2x+3=11", "3x^2", "0xff", "10th", "45°")
-  const named = words.slice(1).filter((w) => !MATH_TOKEN.test(w)).some((w) => /^[^\p{L}]*\p{Lu}[\p{L}\p{N}]{2,}/u.test(w) || /\p{Ll}\p{Lu}/u.test(w) || /\p{L}\d|\d\p{L}/u.test(w));
-  if (ABOUT_ME.test(s) && !named) return false;
+  const named = hasNamedSubject(s);
+  if ((ABOUT_ME.test(s) || FOLLOW_UP_REF.test(s)) && !named) return false;
   return named || FACT_SUBJECT.test(s);
 }
 // The search words for such a question: "Name 5 Silksong character." -> "Silksong character".

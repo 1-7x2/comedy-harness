@@ -1499,7 +1499,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // A factual question about a named thing, or one about the news, is searched first.
   const searchFirst = async () => {
     if (!cliWebOn() || !typed) return;
-    const query = searchFirstQuery({ typed: typed.replace(/\s+/g, ' ').trim(), raw: typed, hasSearchTool: allowed.some((x) => x.name === 'web_search') });
+    const prior = messages.filter((m) => !m.harness && (m.role === 'user' || m.role === 'assistant')).length > 1;
+    const query = searchFirstQuery({ typed: typed.replace(/\s+/g, ' ').trim(), raw: typed, hasSearchTool: allowed.some((x) => x.name === 'web_search'), prior });
     if (!query) return;
     harnessLine('web_search', query, 'searched first by Comedy Harness');
     try {

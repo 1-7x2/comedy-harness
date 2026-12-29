@@ -162,3 +162,13 @@ test('notesflow.js guards indexOf >= 0 before splicing ev out of s.messages', ()
   const src = readPub('notesflow.js');
   assert.doesNotMatch(src, /s\.messages\.splice\(s\.messages\.indexOf\(ev\),\s*1\)/, 'must check indexOf(ev) >= 0 so -1 does not delete the last message in the chat');
 });
+
+test('app.js Settings tab switching guards stale/re-entrant clicks and null tab controls in saveSettingsFrom', () => {
+  const src = readPub('app.js');
+  const openIdx = src.indexOf('el.dataset.settingsTab = tab;');
+  assert.ok(openIdx > 0, 'openSettings must tag el.dataset.settingsTab');
+  const saveFn = src.slice(src.indexOf('async function saveSettingsFrom('), src.indexOf('function openTransfer('));
+  assert.match(saveFn, /settingsTab !== tab/, 'saveSettingsFrom must skip if modal already switched tabs');
+  assert.match(saveFn, /tab === 'general' && v\('s-midjob'\)/, 'saveSettingsFrom general tab must guard missing controls');
+  assert.match(saveFn, /tab === 'models' && v\('s-ollama'\)/, 'saveSettingsFrom models tab must guard missing controls');
+});

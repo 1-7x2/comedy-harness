@@ -27,7 +27,8 @@ export function createAutoLookup({
     // web_search). Other web-looking messages are searched here only when the model has no search tool of its own.
     const typed = stripToneTags(live.userWords(lastUser)).replace(/\s+/g, ' ').trim();
     // What to search, if anything: the same decision as the CLI's (public/turnloop.js).
-    const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search') });
+    const prior = s.messages.some((m) => m !== lastUser && (m.role === 'user' || m.role === 'assistant'));
+    const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search'), prior });
     if (!query) return;
     const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query, content: `Searched the web for “${query.slice(0, 80)}”`, summary: '', ts: Date.now() };
     s.messages.push(ev);

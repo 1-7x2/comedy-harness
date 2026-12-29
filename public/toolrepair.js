@@ -83,6 +83,7 @@ export const ARG_ALIASES = {
   taskId: 'task_id', bash_id: 'task_id', shell_id: 'task_id', id: 'task_id',
   startLine: 'start_line', line_start: 'start_line', from_line: 'start_line',
   endLine: 'end_line', line_end: 'end_line', to_line: 'end_line',
+  element: 'target',
 };
 
 // Playwright-MCP-style browser tool names models often invent -> web_interact with the right action and arguments.
@@ -155,6 +156,24 @@ export function repairToolCall(tc, defs, later = []) {
   if (wrapped) { const inner = args[Object.keys(args)[0]]; delete args[Object.keys(args)[0]]; Object.assign(args, typeof inner === 'string' ? (parseLooseJson(inner) || {}) : inner || {}); }
   if (name === 'write_file' && MAKES_EMPTY.test(tc.name) && args.content === undefined) { args.content = ''; const k = ['path', ...Object.keys(args)].find((x) => typeof args[x] === 'string' && args[x]); if (k && !/^touch$/i.test(tc.name)) args[k] = `${args[k].replace(/[\\/]+$/, '')}/`; } // (a folder is made by writing nothing to its name)
   if (browserFix) { const mapped = browserFix(args); for (const k of Object.keys(args)) delete args[k]; Object.assign(args, mapped); }
+  if (name === 'web_interact' && String(args.action || '').trim().toLowerCase() === 'press' && !args.key && (args.value || args.text)) {
+    args.key = args.value ?? args.text;
+    delete args.value;
+    delete args.text;
+  }
+  if (name === 'computer') {
+    const fixComp = (a) => {
+      if (!a || typeof a !== 'object') return;
+      const act = String(a.action || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      if (/^(?:open_?application|openapp|launch_?app(?:lication)?|start_?app)$/.test(act)) a.action = 'open_app';
+      if (a.action === 'open_app' && !a.text && !a.target) {
+        const app = a.app ?? a.app_name ?? a.application;
+        if (app) { a.text = app; delete a.app; delete a.app_name; delete a.application; }
+      }
+      if (Array.isArray(a.then)) a.then.forEach(fixComp);
+    };
+    fixComp(args);
+  }
   for (const k of Object.keys(args)) {
     if (own(props, k)) continue;
     const to = own(ARG_ALIASES, k) || own(ARG_ALIASES, snake(k)) || (own(props, snake(k)) ? snake(k) : null);
