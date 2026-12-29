@@ -7,7 +7,7 @@
 // gave that was not taken; and Tricky (2026-12-25), a move that is not the best but gives something up or threatens
 // something, so that the other side has to be careful. The engine is small (some moves deep): the review says what it can see, not what a full
 // engine would. Pure functions, no DOM.
-import { parseFen, START_FEN, legalMoves, parseMove, toSan, makeMove, status, attacked, inCheck, other } from './rules.js';
+import { parseFen, START_FEN, legalMoves, parseMove, toSan, makeMove, status, positionKey, attacked, inCheck, other } from './rules.js';
 import { MATE_SCORE } from './engine.js';
 import { analyse } from './fast.js';
 
@@ -88,29 +88,30 @@ export function reviewMove(pos, move, { legal = legalMoves(pos), book = false, p
   const after = makeMove(pos, move);
   // The position after the move: a mate or a draw by the rules is its own score. A forced move and a book move are
   // still searched, for the bar.
-  const st = status(after, []); const quick = forced || book;
+  const keys = seen.length ? [...seen.map(positionKey), positionKey(pos), positionKey(after)] : [];
+  const st = status(after, keys); const quick = forced || book;
   const r = analyse(pos, { played: move, second: !quick, depth, count: quick ? nodes / 3 : nodes, ms, seen });
   const mate = st.over && st.reason === 'checkmate';
-  const played = st.over ? (mate ? MATE_SCORE - 1 : 0) : r.played.score;
-  const same = sameMove(r.best.move, move) || mate;
-  const top = forced ? played : Math.max(r.best.score, played); // (a deeper look at the played move can find more)
+  const played = st.over ? (mate ? MATE_SCORE - 1 : 0) : (r.played ? r.played.score : 0);
+  const same = (!!r.best && sameMove(r.best.move, move)) || mate;
+  const top = forced || !r.best ? played : Math.max(r.best.score, played); // (a deeper look at the played move can find more)
   const drop = winChance(top) - winChance(played);
   const now = winChance(played); const isMate = (s) => s > MATE_SCORE - 1000; const inMoves = (s) => Math.max(1, Math.ceil((MATE_SCORE - Math.abs(s)) / 2));
   // What it would have been without this move: the next best one, or the best when this one only came close.
-  const without = same ? (r.second ? winChance(r.second.score) : now) : winChance(r.best.score);
+  const without = same ? (r.second ? winChance(r.second.score) : now) : (r.best ? winChance(r.best.score) : now);
   const brilliant = !quick && !st.over && (same || drop <= 2) && r.offer >= 150 && now >= 45 && without < 88;
   const takesBack = !!move.captured && !!prev?.move?.captured && prev.move.to === move.to;
   const great = !quick && !st.over && same && now >= 40 && now - without >= 15 && legal.length > 3 && !takesBack && r.won < 100;
   const miss = !quick && !same && drop >= 10 && now >= 40 && winChance(top) >= 65 && (isMate(top) || (prev?.ply?.d || 0) >= 10);
-  const tricky = !quick && !st.over && !same && !brilliant && !miss && drop >= 2 && drop < 10 && isTricky(pos, move, after, r, { now, best: full(legal, r.best.move), takesBack, depth, nodes, ms });
+  const tricky = !quick && !st.over && !same && !!r.best && !brilliant && !miss && drop >= 2 && drop < 10 && isTricky(pos, move, after, r, { now, best: full(legal, r.best.move), takesBack, depth, nodes, ms });
   const c = classify({ drop, best: same, forced, book, brilliant, great, miss, tricky });
   const e = st.over ? (mate ? { mate: 0, won: pos.turn } : { cp: 0, draw: true }) : whiteEval(played, pos.turn);
   const out = { c, a: quick ? 100 : Math.round(moveAccuracy(drop) * 10) / 10, d: quick ? 0 : Math.round(drop * 10) / 10, b: '', e };
-  if (!same && !quick && ['tricky', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(c)) {
+  if (!same && !quick && r.best && ['tricky', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(c)) {
     out.b = toSan(pos, full(legal, r.best.move), legal);
     if (isMate(r.best.score) && !isMate(played)) out.mm = inMoves(r.best.score);
     if (isMate(-played) && !isMate(-r.best.score)) out.ml = inMoves(played);
-    const next = legalMoves(after); const answer = !st.over && r.played.line[0] && full(next, r.played.line[0]);
+    const next = legalMoves(after); const answer = !st.over && r.played?.line?.[0] && full(next, r.played.line[0]);
     if (answer) out.r = toSan(after, answer, next);
   }
   return out;

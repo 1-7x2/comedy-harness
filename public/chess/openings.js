@@ -862,7 +862,7 @@ a3 Na6|Anderssen's Opening
 a3 Nh6|Anderssen's Opening
 `;
 export const OPENINGS = LINES.trim().split('\n').map((l) => { const [moves, name] = l.trim().split('|'); return [moves.split(' '), name]; });
-const plain = (san) => san.replace(/[+#]$/, '');
+const plain = (san) => String(san || '').replace(/[+#]$/, '');
 const BY_MOVES = new Map(OPENINGS.map(([line, name]) => [line.join(' '), name]));
 const LONGEST = Math.max(...OPENINGS.map(([line]) => line.length));
 
