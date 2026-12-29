@@ -55,7 +55,7 @@ export function createToolLoad({
       if (prev) for (const n of prev.tools) { delete TOOL_DEFS[n]; EXT_TOOL_INFO.delete(n); }
       const names = [];
       for (const t of r.tools || []) {
-        if (!t?.name || TOOL_DEFS[t.name]) continue;
+        if (!t?.name || Object.hasOwn(TOOL_DEFS, t.name)) continue;
         TOOL_DEFS[t.name] = { description: t.description || t.name, parameters: t.parameters || { type: 'object', properties: {} } };
         EXT_TOOL_INFO.set(t.name, { extension: t.extension, readOnly: !!t.readOnly });
         names.push(t.name);
@@ -163,7 +163,7 @@ export function createToolLoad({
       const common = MCP_INFO.get(list[0])?.prefix || 'mcp';
       return `${common || 'mcp'}_* (MCP server "${server}": ${list.length} tool${list.length === 1 ? '' : 's'}: ${list.slice(0, 6).map((n) => n.slice((common || '').length + 1)).join(', ')}${list.length > 6 ? ', …' : ''})`;
     });
-    return [...later.filter((t) => !t.function.name.startsWith('rea_') && !(t.function.name.startsWith('mcp_') && MCP_INFO.has(t.function.name))).map((t) => `${t.function.name}${TOOL_HINTS[t.function.name] ? ` (${TOOL_HINTS[t.function.name]})` : ''}`),
+    return [...later.filter((t) => !t.function.name.startsWith('rea_') && !(t.function.name.startsWith('mcp_') && MCP_INFO.has(t.function.name))).map((t) => `${t.function.name}${Object.hasOwn(TOOL_HINTS, t.function.name) && TOOL_HINTS[t.function.name] ? ` (${TOOL_HINTS[t.function.name]})` : ''}`),
       ...mcpLines,
       ...(rea ? [`rea_* (REA, Reverse Engineer Anything: ${rea} tools for apps, binaries, packages and web pages; find_tool finds the right ones)`] : [])].join(', ');
   };
@@ -171,7 +171,7 @@ export function createToolLoad({
   // comes from. And the built-in ones it can't use now, with why.
   function toolItems(s, model, all, loaded) {
     const servers = mcpServersOf(s);
-    return all.map((name) => { const m = MCP_INFO.get(name); const x = EXT_TOOL_INFO.get(name); return { name, description: TOOL_DEFS[name]?.description || '', hint: TOOL_HINTS[name] || '', loaded: loaded.has(name),
+    return all.map((name) => { const m = MCP_INFO.get(name); const x = EXT_TOOL_INFO.get(name); return { name, description: Object.hasOwn(TOOL_DEFS, name) ? TOOL_DEFS[name]?.description || '' : '', hint: Object.hasOwn(TOOL_HINTS, name) ? TOOL_HINTS[name] : '', loaded: loaded.has(name),
       source: name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: servers.find((v) => v.name === m.server)?.plugin || '' } : x ? { kind: 'extension', name: x.extension } : undefined }; });
   }
 

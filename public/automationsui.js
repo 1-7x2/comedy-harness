@@ -51,7 +51,8 @@ export function createAutomationsUi({
       const a = list[edit] || from || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', model: chatModel, enabled: true };
       const week = a.every === 'cron' ? weeklyOf(a.cron) : null; const everyNow = week ? 'weekly' : String(a.every);
       const weekTime = week?.time || a.time || '09:00'; const days = week?.days || [1, 2, 3, 4, 5];
-      const atLocal = a.at ? new Date(new Date(a.at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+      const atMs = a.at ? new Date(a.at).getTime() : NaN;
+      const atLocal = Number.isFinite(atMs) ? new Date(atMs - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
       openModal(`<h2>${list[edit] ? 'Edit Automation' : 'New Automation'}</h2><p class="sub">Runs a prompt on a schedule in a fresh chat. Comedy Harness’s server runs it, so it keeps going while the page is closed or reloaded.</p>
       <div class="field"><label>Name</label><input type="text" id="a-name" value="${esc(a.name)}" placeholder="Morning repo check"></div>
       <div class="field"><label>Prompt</label><textarea id="a-prompt" placeholder="What should the agent do each time?">${esc(a.prompt)}</textarea></div>
@@ -71,7 +72,9 @@ export function createAutomationsUi({
       <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save Automation</button></div>`, (el) => {
         const every = $('#a-every', el);
         const readNext = () => {
-          const item = { every: every.value, time: $('#a-time', el).value, cron: $('#a-cron', el).value.trim(), at: $('#a-at', el).value ? new Date($('#a-at', el).value).toISOString() : '', created: Date.now(), lastRun: Date.now() };
+          const atVal = $('#a-at', el).value;
+          const atParsed = atVal ? new Date(atVal).getTime() : NaN;
+          const item = { every: every.value, time: $('#a-time', el).value, cron: $('#a-cron', el).value.trim(), at: Number.isFinite(atParsed) ? new Date(atParsed).toISOString() : '', created: Date.now(), lastRun: Date.now() };
           el.querySelectorAll('[data-for]').forEach((f) => { f.hidden = !f.dataset.for.split(' ').includes(item.every); });
           const picked = $$('#a-days input:checked', el).map((x) => +x.value); const noDay = item.every === 'weekly' && !picked.length;
           if (item.every === 'weekly' && !noDay) Object.assign(item, { every: 'cron', cron: weeklyCron(picked, item.time) });
@@ -86,7 +89,8 @@ export function createAutomationsUi({
         every.addEventListener('change', readNext);
         readNext();
         el.querySelector('[data-x=back]').onclick = () => openAutomations();
-        el.querySelector('[data-x=save]').onclick = async () => {
+        const saveBtn = el.querySelector('[data-x=save]');
+        saveBtn.onclick = async () => {
           const name = $('#a-name', el).value.trim();
           const prompt = $('#a-prompt', el).value.trim();
           if (!name || !prompt) { toast('Give it a name and a prompt.', true); return; }
@@ -100,8 +104,11 @@ export function createAutomationsUi({
           if (!list[edit] || a.every !== item.every || a.cron !== item.cron || a.at !== item.at || a.time !== item.time) item.lastRun = Date.now(); // the next run counts from now
           const next = [...list];
           if (list[edit]) next[edit] = item; else next.push(item);
-          await putSettings({ automations: next });
-          openAutomations();
+          saveBtn.disabled = true;
+          try {
+            await putSettings({ automations: next });
+            if (el.isConnected) openAutomations();
+          } catch (e) { toast(e.message, true); if (el.isConnected) saveBtn.disabled = false; }
         };
       });
       backdropCloses();
@@ -121,16 +128,23 @@ export function createAutomationsUi({
     <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New Automation</button></div>`, (el) => {
       el.querySelector('[data-x=close]').onclick = closeModal;
       $('#auto-wake', el)?.addEventListener('change', async (e) => {
-        const r = await api('/api/automations/wake', { method: 'POST', body: JSON.stringify({ on: e.target.checked }) }).catch((er) => ({ ok: false, error: er.message }));
-        state.settings.automationWake = e.target.checked;
+        const want = e.target.checked;
+        e.target.disabled = true;
+        const r = await api('/api/automations/wake', { method: 'POST', body: JSON.stringify({ on: want }) }).catch((er) => ({ ok: false, error: er.message }));
+        if (el.isConnected) e.target.disabled = false;
+        if (r.ok) state.settings.automationWake = want;
+        else if (el.isConnected) e.target.checked = !want;
         toast(r.ok ? (r.at ? T('The PC wakes for the next automation: {0}', new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' })) : T('Waking the PC is off.')) : r.error, !r.ok);
       });
       el.querySelector('[data-x=new]').onclick = () => openAutomations(-1);
       el.querySelectorAll('.model-row').forEach((row) => {
         const i = +row.dataset.i;
-        row.querySelector('[data-k=on]').onchange = async (e) => { await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, enabled: e.target.checked, lastRun: Date.now() } : x)) }); openAutomations(); };
+        row.querySelector('[data-k=on]').onchange = async (e) => {
+          try { await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, enabled: e.target.checked, lastRun: Date.now() } : x)) }); if (el.isConnected) openAutomations(); }
+          catch (err) { toast(err.message, true); if (el.isConnected) e.target.checked = !e.target.checked; }
+        };
         row.querySelector('[data-k=run]').onclick = () => { closeModal(); runAutomation(list[i].id); };
-        row.querySelector('[data-k=open]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(full[i].lastResult.sessionId); });
+        row.querySelector('[data-k=open]')?.addEventListener('click', async () => { const sid = full[i]?.lastResult?.sessionId; if (!sid) return; closeModal(); await refreshSessions().catch(() => {}); openSession(sid); });
         row.querySelector('[data-k=edit]').onclick = () => openAutomations(i);
         // A copy opens in the form; it is only there once you save it (two of the same would both run).
         row.querySelector('[data-k=copy]').onclick = () => { const { id: _i, created: _c, lastRun: _l, lastResult: _r, history: _h, resumeChat: _s, ...rest } = list[i]; openAutomations(-1, { ...rest, name: T('{0} (copy)', rest.name), ...(rest.every === 'once' ? { at: '' } : {}) }); };
@@ -138,18 +152,20 @@ export function createAutomationsUi({
           const h = full[i].history || [];
           openModal(`<h2 class="notranslate">${esc(full[i].name)}</h2><p class="sub">${esc(many(h.length, 'The last run', 'The last {0} runs'))}</p>${h.map((r, k) => `<div class="model-row" data-h="${k}"><div class="grow"><div class="mr-name">${esc(new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' }))} · <span class="t-status ${r.status === 'done' ? 'ok' : 'bad'}">${esc(Tl(r.status))}</span></div><div class="mr-info notranslate">${esc((r.summary || autoWhy({ workspace: full[i].workspace, lastResult: r })).slice(0, 160))}</div></div>${r.sessionId ? '<button class="btn small" data-k="openh">Open Chat</button>' : ''}</div>`).join('')}<div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el2) => {
             el2.querySelector('[data-x=back]').onclick = () => openAutomations();
-            el2.querySelectorAll('[data-h]').forEach((r) => r.querySelector('[data-k=openh]')?.addEventListener('click', async () => { closeModal(); await refreshSessions().catch(() => {}); openSession(h[+r.dataset.h].sessionId); }));
+            el2.querySelectorAll('[data-h]').forEach((r) => r.querySelector('[data-k=openh]')?.addEventListener('click', async () => { const sid = h[+r.dataset.h]?.sessionId; if (!sid) return; closeModal(); await refreshSessions().catch(() => {}); openSession(sid); }));
           });
         });
         row.querySelector('[data-k=folder]')?.addEventListener('click', async () => {
           const picked = await pickFolderNative('', 'folder');
           if (picked === undefined) { openAutomations(i); return; } // no folder window here: the form has the path to type
           if (!picked) return;
-          await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, workspace: picked, lastResult: undefined } : x)) });
-          openAutomations();
+          try { await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, workspace: picked, lastResult: undefined } : x)) }); if (el.isConnected) openAutomations(); }
+          catch (err) { toast(err.message, true); }
         });
         row.querySelector('[data-k=del]').onclick = async () => {
-          if (await confirmDialog(T('Delete {0}?', list[i].name), T('It won’t run anymore. The chats from its earlier runs stay.'), T('Delete'))) await putSettings({ automations: list.filter((_, j) => j !== i) });
+          if (await confirmDialog(T('Delete {0}?', list[i].name), T('It won’t run anymore. The chats from its earlier runs stay.'), T('Delete'))) {
+            try { await putSettings({ automations: list.filter((_, j) => j !== i) }); } catch (err) { toast(err.message, true); return; }
+          }
           openAutomations();
         };
       });

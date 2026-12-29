@@ -90,8 +90,8 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
     if (x) { x.askedAt = Date.now(); post('/api/memory/saved', { action: 'asked', id: x.id }).catch(() => {}); }
     m.checkIn = x ? askAboutNote(x) : ''; return m.checkIn;
   }
-  const savedByAi = (s, from) => s.messages.slice(s.messages.indexOf(from) + 1).some((m) => (m.toolCalls || []).some((c) => (KEEPS.has(c.name) || (c.name === 'project_memory' && changesProjectMemory(c.args)))
-    && s.messages.some((r) => r.role === 'tool' && r.toolCallId === c.id && r.ok !== false)));
+  const savedByAi = (s, from) => { const at = s.messages.indexOf(from); return at >= 0 && s.messages.slice(at + 1).some((m) => (m.toolCalls || []).some((c) => (KEEPS.has(c.name) || (c.name === 'project_memory' && changesProjectMemory(c.args)))
+    && s.messages.some((r) => r.role === 'tool' && r.toolCallId === c.id && r.ok !== false))); };
 
   // "Call me Rafi", "my pronouns are she/her": from now on, in every chat. They stand in Personalization, and can be undone.
   async function calledNow(userText) {
@@ -149,7 +149,7 @@ export function createMemoryTurn({ api, complete, esc, ic, isNoProject, lastUser
     const tab = own ? 'saved' : name ? 'project' : 'chats'; const what = String(own || (tab === 'project' && act !== 'save' ? name : a.description || a.text || name) || '').slice(0, 160);
     const text = res.ok === false ? (act === 'read' ? '' : T('Couldn’t save a memory')) : act === 'read' ? T('Read from Project Memory: {0}', '\u0001') : act === 'delete' ? T('Deleted from Project Memory: {0}', '\u0001') : own ? T(there ? 'In Memory Summary already: {0}' : 'Added to Memory Summary: {0}', '\u0001') : tab === 'project' ? T('Saved to Project Memory: {0}', '\u0001') : T('Remembered: {0}', '\u0001');
     if (!text) return '';
-    return `<div class="tool-line mem-line"${res.ok === false ? '' : ` role="button" tabindex="0" data-memory="${tab}" data-memory-id="${esc(tab === 'project' ? name : '')}" title="${esc(T('Open Memory'))}"`}>${ic('brain', 'inl')}<span>${esc(text).replace('\u0001', `<span class="notranslate">${mdi(what)}</span>`)}</span></div>`;
+    return `<div class="tool-line mem-line"${res.ok === false ? '' : ` role="button" tabindex="0" data-memory="${tab}" data-memory-id="${esc(tab === 'project' ? name : '')}" title="${esc(T('Open Memory'))}"`}>${ic('brain', 'inl')}<span>${esc(text).replace('\u0001', () => `<span class="notranslate">${mdi(what)}</span>`)}</span></div>`;
   }
   // The user's own spellings of names, for a search or an answer (nameSources).
   const memoryWords = () => [...(on('saved') ? state.settings.savedInfo || [] : []), ...(on('chats') ? state.settings.memories || [] : [])].map((x) => x.text);

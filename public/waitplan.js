@@ -15,7 +15,8 @@ const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.le
 
 // "12m", "45s", "1m 30s", "1h 5m": what the timer chip and the CLI line show.
 export function waitLabel(ms) {
-  const s = Math.max(0, Math.round(Number(ms || 0) / 1000));
+  const n = Number(ms);
+  const s = Number.isFinite(n) ? Math.max(0, Math.round(n / 1000)) : 0;
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   if (h) return m ? `${h}h ${m}m` : `${h}h`;
   if (m) return sec ? `${m}m ${sec}s` : `${m}m`;

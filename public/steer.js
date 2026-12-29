@@ -138,8 +138,8 @@ export function stallReason(reply, { lastFailed = false, open = [], steps = 0, n
   if (echoed || (steps > 0 && ECHO_RE.test(t))) return 'echo'; // a made-up tool result written as text (qwen2.5-coder does this)
   if (ASKS_RE.test(tail)) return null; // asking the user something is a real stop
   if (lastFailed && DONE_RE.test(tail)) return 'falseDone'; // "all tests pass" right after a failing run
-  const toolNames = names.map((n) => n.replace(/[^\w]/g, '')).join('|');
-  const named = names.length && (new RegExp(`(^|\\n)\\s*\`{0,3}\\s*(${toolNames})\\s*[({:]`, 'm').test(t) || new RegExp(`^\\s*\\[\\s*(${toolNames})\\b[^\\]]*\\]\\s*$`).test(t)); // "edit_file(…)" or "[edit_file main.js, …]"
+  const toolNames = names.map((n) => String(n || '').replace(/[^\w]/g, '')).filter(Boolean).join('|');
+  const named = !!toolNames && (new RegExp(`(^|\\n)\\s*\`{0,3}\\s*(${toolNames})\\s*[({:]`, 'm').test(t) || new RegExp(`^\\s*\\[\\s*(${toolNames})\\b[^\\]]*\\]\\s*$`).test(t)); // "edit_file(…)" or "[edit_file main.js, …]"
   if (SHELL_BLOCK.test(t) && !DONE_RE.test(tail)) return 'intent'; // a command for the user to run, instead of running it
   if (named) return 'intent';
   if (lastFailed && (APOLOGY_RE.test(t) || !t)) return 'apology';

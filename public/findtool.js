@@ -97,7 +97,8 @@ const SAYS = {
   manage_automations: 'automation automations list show change edit pause resume stop delete scheduled my jobs',
 };
 export const TOOL_HINTS = { ...Object.fromEntries(Object.entries(ABOUT).map(([n, [hint]]) => [n, hint])), ...FILE_TOOL_HINTS };
-const extraWords = (n) => ABOUT[n]?.[1] ?? SAYS[n] ?? '';
+const hintOf = (n) => (Object.hasOwn(TOOL_HINTS, n) ? TOOL_HINTS[n] : '');
+const extraWords = (n) => (Object.hasOwn(ABOUT, n) ? ABOUT[n][1] : Object.hasOwn(SAYS, n) ? SAYS[n] : '');
 
 // ---- the search
 const SMALL = new Set('the and for with tool tools want need some that this a an my me to of in on it its is are be how can could do does i you from into please use using something anything user users have has would like get got make so then there what which when was will at by or as if out up let lets one help why did does'.split(' '));
@@ -119,14 +120,14 @@ export function searchTools(query, items, o = {}) {
 }
 function searchWords(query, items, { held = new Map() } = {}) {
   const names = items.map((t) => t.name); const has = new Set(names); const q = String(query || '').trim();
-  const known = (x) => { const n = x.toLowerCase(); if (has.has(x)) return x; if (has.has(n)) return n; const to = TOOL_ALIASES[n]; if (has.has(to)) return to; if (has.has(`rea_${x}`)) return `rea_${x}`; return mcpName(x, names); };
+  const known = (x) => { const n = x.toLowerCase(); if (has.has(x)) return x; if (has.has(n)) return n; const to = Object.hasOwn(TOOL_ALIASES, n) ? TOOL_ALIASES[n] : ''; if (to && has.has(to)) return to; if (has.has(`rea_${x}`)) return `rea_${x}`; return mcpName(x, names); };
   // Names: "select:a,b", "a, b", one word, or a name with _ in a sentence. A plain word in a sentence ("open a file",
   // "list my automations") is a word, not the tool other programs call "open" or "list".
   const parts = q.replace(/^select:/i, '').split(/[\s,]+/).filter(Boolean); const byName = parts.map((p) => (parts.length === 1 || /^select:/i.test(q) || /_/.test(p) || parts.every((x) => known(x)) ? known(p) : '')).filter(Boolean);
   if (byName.length) return { picks: [...new Set(byName.map((n) => (parts.includes(n) ? n : held.get(n) || n)))], near: [] };
 
   const words = [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SMALL.has(w)).map(stem))]; if (!words.length) return { picks: [], near: [] };
-  const shown = items.filter((t) => !held.has(t.name)); const sheets = shown.map((t) => ({ t, name: new Set(wordsOf(t.name)), said: new Set(wordsOf(`${t.hint || TOOL_HINTS[t.name] || ''} ${extraWords(t.name)}`)), told: new Set(wordsOf(t.description)) }));
+  const shown = items.filter((t) => !held.has(t.name)); const sheets = shown.map((t) => ({ t, name: new Set(wordsOf(t.name)), said: new Set(wordsOf(`${t.hint || hintOf(t.name)} ${extraWords(t.name)}`)), told: new Set(wordsOf(t.description)) }));
   const rare = (w) => { const n = sheets.filter((s) => s.name.has(w) || s.said.has(w)).length; return Math.log(1 + sheets.length / (n + 0.5)) / Math.log(1 + sheets.length / 0.5); }; // 1: no tool is about it, near 0: all are
   const weight = new Map(words.map((w) => [w, rare(w)])); const all = [...weight.values()].reduce((a, b) => a + b, 0); const low = q.toLowerCase(); const rea = REA_WORDS.test(q); const first = new Set(rea ? TOOL_TRIGGERS.filter(([n, re]) => n.startsWith('rea_') && re === REA_WORDS).map(([n]) => n) : []);
   const scored = sheets.map(({ t, name, said, told }) => {
@@ -146,5 +147,5 @@ function searchWords(query, items, { held = new Map() } = {}) {
 export function foundText(q, { picks, near }, { def, loaded = new Set(), elsewhere = [], mode = '' }) {
   const away = elsewhere.length ? `${elsewhere.join(', ')} ${elsewhere.length === 1 ? 'is' : 'are'} not available in ${mode} mode.` : '';
   if (picks.length) return `${picks.map((n) => `${n} (${loaded.has(n) ? 'already loaded' : 'loaded now'}): ${def(n)?.description || ''}\n  Call it with: ${n}({${paramList(def(n))}})`).join('\n\n')}${away ? `\n\n(${away})` : ''}`;
-  return `There is no tool for "${String(q).slice(0, 200)}".${away ? ` ${away}` : ''}${near.length ? ` The nearest: ${near.map((n) => `${n}${TOOL_HINTS[n] ? ` (${TOOL_HINTS[n]})` : ''}`).join(', ')}.` : ''} Say it in other words, call find_tool with no query for the whole list, or do it with a command. If none of that works, tell the user that you can't do it.`;
+  return `There is no tool for "${String(q).slice(0, 200)}".${away ? ` ${away}` : ''}${near.length ? ` The nearest: ${near.map((n) => `${n}${hintOf(n) ? ` (${hintOf(n)})` : ''}`).join(', ')}.` : ''} Say it in other words, call find_tool with no query for the whole list, or do it with a command. If none of that works, tell the user that you can't do it.`;
 }

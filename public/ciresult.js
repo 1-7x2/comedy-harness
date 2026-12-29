@@ -26,7 +26,7 @@ const REASONS = [
 const FINE = new Set(['success', 'skipped', 'neutral', 'manual']);
 // (GitLab's words beside GitHub's)
 const STOPPED = new Set(['cancelled', 'canceled', 'stale']);
-const secs = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000)) : 0);
+const secs = (a, b) => { if (!a || !b) return 0; const d = Date.parse(b) - Date.parse(a); return Number.isFinite(d) ? Math.max(0, Math.round(d / 1000)) : 0; };
 
 // job: { name, status, conclusion, runner, steps: how many ran, failedStep, notes: [the reasons written on it], created, ended }.
 // null: it passed (or was left out on purpose); else { kind, say } — kind 'error' is the only one that is about the code,
@@ -110,9 +110,11 @@ const NEXT = {
   follow: 'run it again with the link below',
   queue: 'turn on the machine (the self-hosted runner) this job asks for; it starts by itself then',
 };
+const whatOf = (k) => (Object.hasOwn(WHAT, k) ? WHAT[k] : WHAT.unknown);
+const nextOf = (k) => (Object.hasOwn(NEXT, k) ? NEXT[k] : NEXT.unknown);
 const where = (x) => [x.job.id && `job_id ${x.job.id}`, x.run?.id && `run_id ${x.run.id}`, x.job.url || x.run?.url].filter(Boolean).join(', ');
 const quoted = (s) => (s ? `: “${String(s).replace(/\s+/g, ' ').slice(0, 240)}”` : '');
-const line = (x) => `- ${x.job.name}${x.job.failedStep ? `, step “${x.job.failedStep}”` : ''} — ${x.why.kind === 'error' ? 'failed' : WHAT[x.why.kind]}${quoted(x.why.say)} (${where(x)})`;
+const line = (x) => `- ${x.job.name}${x.job.failedStep ? `, step “${x.job.failedStep}”` : ''} — ${x.why.kind === 'error' ? 'failed' : whatOf(x.why.kind)}${quoted(x.why.say)} (${where(x)})`;
 const names = (list) => [...new Set(list.map((x) => x.job.name))].slice(0, 6).join(', ');
 
 export const CI_HEAD = 'CI result: ';
@@ -132,7 +134,7 @@ export function ciText(s, { tool = 'github_checks', ask = {}, sha = '', waited =
     const tails = logs.map((l) => `\nEnd of the log of ${l.name}:\n\`\`\`\n${l.text}\n\`\`\``).join('');
     return `${CI_HEAD}FAILED${on}. ${s.errors.length} of ${s.total} checks failed, ${s.passed} passed.
 ${s.errors.map(line).join('\n')}${s.stopped.length ? `\nStopped, not failed:\n${s.stopped.map(line).join('\n')}` : ''}${tails}
-Find the cause first${s.errors[0].job.id ? ` (more of a log: ${call({ action: 'job_logs', ...repo, job_id: s.errors[0].job.id })})` : ''}.
+Find the cause first${s.errors?.[0]?.job?.id ? ` (more of a log: ${call({ action: 'job_logs', ...repo, job_id: s.errors[0].job.id })})` : ''}.
 - Your changes caused it: fix it on this branch, run that test here, commit and push. Then wait for the new result.
 - They did not (it fails without them too, or it only reports a job that was stopped): change no other code for it. Say in your answer what failed, why, and what the user can do.`;
   }
@@ -147,11 +149,12 @@ Check that cause first${slow ? `: read the log of the one whose time was up (${c
   if (s.outcome === 'queue') return `${CI_HEAD}NOT AVAILABLE${on}.\n${facts(`${names(s.stopped)} has waited ${waitLabel(s.queuedMs)} for a machine${s.labels ? ` with the labels ${s.labels}` : ''}, and none came`, `waited ${waitLabel(waited)}; it was not run again, because it is still in the queue`, NEXT.queue, url)}`;
   if (s.outcome === 'running') return `${CI_HEAD}STILL RUNNING${on}. ${s.done} of ${s.total} checks are done.\n${facts(`CI is still running (${s.names || 'some checks'}) after ${waitLabel(waited)}`, `waited ${waitLabel(waited)}`, 'look at the link below when it is done, or ask you to look again', url)}`;
   if (s.outcome === 'unreadable') return `${CI_HEAD}NOT AVAILABLE${on}.\n${facts(`the checks could not be read (${String(s.error || '').slice(0, 300)})`, `tried for ${waitLabel(waited)}`, 'look at the checks on the website, and check the sign-in in Settings (or gh auth status)', url)}`;
-  const again = s.stopped.some((y) => y.run?.attempt > 1);
-  const kinds = [...new Map(s.stopped.map((y) => [y.why.kind, y])).values()]; // one of each cause
+  const stopped = s.stopped || [];
+  const again = stopped.some((y) => y.run?.attempt > 1);
+  const kinds = [...new Map(stopped.map((y) => [y.why.kind, y])).values()]; // one of each cause
   return `${CI_HEAD}NOT AVAILABLE${on}. ${s.passed} of ${s.total} checks passed.
-${s.stopped.map(line).join('\n')}
-${facts(`${names(s.stopped)} did not run to the end, and not because of an error in the code. ${kinds.map((y) => `${names(s.stopped.filter((z) => z.why.kind === y.why.kind))}: ${WHAT[y.why.kind]} (${String(y.why.say).slice(0, 160)})`).join('; ')}`, `waited for CI and looked at the cause${again ? `; it has been run again already (attempt ${Math.max(...s.stopped.map((y) => y.run?.attempt || 1))}) and stopped again` : '; it was not run again, because that would not help'}`, kinds.map((y) => NEXT[y.why.kind]).slice(0, 2).join('; '), url)}`;
+${stopped.map(line).join('\n')}
+${facts(`${names(stopped)} did not run to the end, and not because of an error in the code. ${kinds.map((y) => `${names(stopped.filter((z) => z.why.kind === y.why.kind))}: ${whatOf(y.why.kind)} (${String(y.why.say).slice(0, 160)})`).join('; ')}`, `waited for CI and looked at the cause${again ? `; it has been run again already (attempt ${Math.max(1, ...stopped.map((y) => y.run?.attempt || 1))}) and stopped again` : '; it was not run again, because that would not help'}`, kinds.map((y) => nextOf(y.why.kind)).slice(0, 2).join('; '), url)}`;
 }
 
 // ---------------------------------------------------------------- in a turn

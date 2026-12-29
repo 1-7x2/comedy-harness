@@ -80,7 +80,9 @@ export function createToolCalls({
     if (login.status === 'waiting') {
       // Entering the code at github.com is enough: the card closes by itself once gh is signed in.
       const timer = setInterval(async () => { const now = await api('/api/github/cli/login').catch(() => null); if (now && now.status !== 'waiting') { login = now; run.pending.get(tc.id)?.('signed-in'); } }, 2000);
-      const a = await ask({ step: 'login', code: login.code, url: login.url }); clearInterval(timer);
+      let a;
+      try { a = await ask({ step: 'login', code: login.code, url: login.url }); }
+      finally { clearInterval(timer); }
       if (a !== 'signed-in') { api('/api/github/cli/login', { method: 'DELETE' }).catch(() => {}); return no('GitHub CLI is installed, but they don’t want to sign in now.'); }
     }
     if (login.status !== 'done') { toast(T('Couldn’t sign in to GitHub: {0}', login.error || ''), true); return no(`GitHub CLI is installed, but signing in didn’t work (${login.error || 'stopped'}).`); }
@@ -94,7 +96,8 @@ export function createToolCalls({
     const q = (text) => `<div class="ask-q">${ic('help', 'inl')}<span>${esc(text)}</span></div>`;
     if (g.step === 'installing') return `<div class="ask-card" data-tc="${esc(tc.id)}"><div class="status-line"><span class="spin"></span><b class="shimmer">${esc(T('Installing GitHub CLI…'))}</b></div></div>`;
     if (g.step === 'install') return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('This step needs GitHub CLI, and it isn’t installed on this PC. Install it now?'))}<p class="help">${esc(T('It is downloaded from its own GitHub page, checked, and kept in Comedy Harness’s folder. Then you sign in to GitHub and the job goes on.'))}</p><div class="opts">${btn('yes', T('Install GitHub CLI'), true)}${btn('no', T('Not Now'))}</div></div>`;
-    return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('Sign in to GitHub with this code, and the job goes on by itself:'))}<div class="gh-code"><code class="notranslate">${esc(g.code)}</code><button type="button" class="btn small" data-gh-copy="${esc(g.code)}">${esc(T('Copy'))}</button></div><div class="opts"><a class="btn small primary" href="${esc(g.url)}" target="_blank" rel="noopener">${esc(T('Open GitHub'))}</a>${btn('no', T('Not Now'))}</div></div>`;
+    const safeUrl = /^https?:\/\//i.test(String(g.url || '').trim()) ? String(g.url).trim() : 'https://github.com/login/device';
+    return `<div class="ask-card" data-tc="${esc(tc.id)}">${q(T('Sign in to GitHub with this code, and the job goes on by itself:'))}<div class="gh-code"><code class="notranslate">${esc(g.code)}</code><button type="button" class="btn small" data-gh-copy="${esc(g.code)}">${esc(T('Copy'))}</button></div><div class="opts"><a class="btn small primary" href="${esc(safeUrl)}" target="_blank" rel="noopener">${esc(T('Open GitHub'))}</a>${btn('no', T('Not Now'))}</div></div>`;
   }
 
   // A tool call to the server. With onChunk, the server streams what the tool prints while it runs (NDJSON: chunk
@@ -183,15 +186,21 @@ export function createToolCalls({
     const id = `loop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const max = Math.min(Math.max(Number(maxRuns) || 20, 1), 200);
     const entry = { id, chatId, interval: String(intervalStr || '5m'), ms, prompt: String(prompt), runs: 0, maxRuns: max, createdAt: Date.now(), timer: null };
+    let ticking = false;
     entry.timer = setInterval(async () => {
-      const known = state.loaded.get(chatId) || state.sessions?.find?.((x) => x.id === chatId);
-      if (!known) { stopSessionLoop(id); return; }
-      if (entry.runs >= entry.maxRuns) { stopSessionLoop(id); return; }
-      if (isRunning(chatId)) return; // skip this tick: a turn is already running
-      const s = await ensureLoaded(chatId);
-      if (!s) { stopSessionLoop(id); return; }
-      entry.runs++;
-      sendPromptTo(s, `[Loop ${id} · run ${entry.runs}/${entry.maxRuns}] ${entry.prompt}`);
+      if (ticking) return;
+      ticking = true;
+      try {
+        const known = state.loaded.get(chatId) || state.sessions?.find?.((x) => x.id === chatId);
+        if (!known) { stopSessionLoop(id); return; }
+        if (entry.runs >= entry.maxRuns) { stopSessionLoop(id); return; }
+        if (isRunning(chatId)) return; // skip this tick: a turn is already running
+        const s = await ensureLoaded(chatId).catch(() => null);
+        if (!s) { stopSessionLoop(id); return; }
+        if (isRunning(chatId)) return;
+        entry.runs++;
+        sendPromptTo(s, `[Loop ${id} · run ${entry.runs}/${entry.maxRuns}] ${entry.prompt}`);
+      } finally { ticking = false; }
     }, ms);
     chatLoops.set(id, entry);
     return entry;

@@ -69,7 +69,7 @@ export function createAskCards({ $, $$, esc, ic, mdi, getState, toolResult, touc
     const row = e.target.closest('[data-ask-opt]');
     if (row) {
       const o = spec.options[+row.dataset.askOpt]; if (!o || !done) return true;
-      if (!spec.multi) { done(askAnswerText(spec, [o.label], typed())); return true; }
+      if (!spec.multi) { askPicks.delete(tc.id); askFocus.delete(tc.id); done(askAnswerText(spec, [o.label], typed())); return true; }
       const picks = askPicks.get(tc.id) || new Set();
       if (picks.has(o.label)) picks.delete(o.label); else picks.add(o.label);
       askPicks.set(tc.id, picks);
@@ -79,7 +79,7 @@ export function createAskCards({ $, $$, esc, ic, mdi, getState, toolResult, touc
     if (e.target.closest('[data-ask-send]') && done) {
       const picks = [...(askPicks.get(tc.id) || [])];
       const answer = askAnswerText(spec, picks, typed());
-      if (answer) { askPicks.delete(tc.id); done(answer); }
+      if (answer) { askPicks.delete(tc.id); askFocus.delete(tc.id); done(answer); }
       return true;
     }
     return false;
@@ -169,7 +169,7 @@ export function createAskCards({ $, $$, esc, ic, mdi, getState, toolResult, touc
   function sleepCard(tc, res) {
     if (!res) return '';
     const z = res.sleep;
-    const text = res.ok === false ? T('The timer didn’t start.') : z ? T('Waited {0}: {1}', traceTime(z.sleptMs) || '0s', T(SLEEP_WHY[z.why] || SLEEP_WHY.timer)) : T('Waited');
+    const text = res.ok === false ? T('The timer didn’t start.') : z ? T('Waited {0}: {1}', traceTime(z.sleptMs) || '0s', T(Object.hasOwn(SLEEP_WHY, z.why) ? SLEEP_WHY[z.why] : SLEEP_WHY.timer)) : T('Waited');
     return `<div class="tool-line">${ic('clock', 'inl')}<span>${esc(text)}</span>${tc.args?.reason ? `<span class="tl-args-plain notranslate">· ${esc(String(tc.args.reason).slice(0, 120))}</span>` : ''}</div>`;
   }
   function planWithNotes(html, notes) {
@@ -208,13 +208,13 @@ export function createAskCards({ $, $$, esc, ic, mdi, getState, toolResult, touc
     const m = s.messages.find((x) => x.toolCalls?.some((t) => t.id === tcId));
     const redraw = () => { touch(s); if (m) updateMessageEl(s, m); };
     const del = e.target.closest('[data-pn-del]');
-    if (del) { (s.planNotes[tcId] || []).splice(Number(del.dataset.pnDel), 1); redraw(); return true; }
+    if (del) { const list = s.planNotes?.[tcId]; const i = Number(del.dataset.pnDel); if (Array.isArray(list) && i >= 0 && i < list.length) list.splice(i, 1); redraw(); return true; }
     if (e.target.closest('[data-pn-cancel]')) { e.target.closest('.pn-edit')?.remove(); return true; }
     if (e.target.closest('[data-pn-save]')) {
       const ed = e.target.closest('.pn-edit');
       const text = $('.pn-input', ed).value.trim();
       if (!text) { $('.pn-input', ed).focus(); return true; }
-      const block = $(`[data-pn="${ed.dataset.pnFor}"]`, card);
+      const block = $(`[data-pn="${CSS.escape(ed.dataset.pnFor || '')}"]`, card);
       const quote = (block?.cloneNode(true) || null);
       quote?.querySelectorAll('.pn-notes, .pn-edit').forEach((x) => x.remove());
       s.planNotes = s.planNotes || {};

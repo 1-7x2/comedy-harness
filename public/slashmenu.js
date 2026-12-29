@@ -24,7 +24,7 @@ export function createSlashMenu({
     for (const f of r.findings || []) (by.get(f.skill) || by.set(f.skill, []).get(f.skill)).push(f);
     const problems = (r.findings || []).filter((f) => f.level === 'problem').length;
     const lines = [`**${T('Skill Check-Up')}** · ${many(r.skills, '1 skill', '{0} skills')} · ${many((r.findings || []).length, '1 finding', '{0} findings')} · ${many(problems, '1 problem', '{0} problems')}`, ''];
-    for (const [name, list] of by) lines.push(`- \`${name}\``, ...list.map((f) => `  - **${LEVEL[f.level] || f.level}:** ${T(f.text, ...(f.args || []))}`));
+    for (const [name, list] of by) lines.push(`- \`${name}\``, ...list.map((f) => `  - **${Object.hasOwn(LEVEL, f.level) ? LEVEL[f.level] : f.level}:** ${T(f.text, ...(f.args || []))}`));
     if (!by.size) lines.push(T('Every skill looks fine.'));
     s.messages.push({ id: uid(), role: 'assistant', content: lines.join('\n'), toolCalls: [], model: { name: 'skill-doctor' }, ts: Date.now() });
     touch(s); renderMessages();
@@ -157,12 +157,12 @@ export function createSlashMenu({
       menu.innerHTML = items.map((x) => commandRow(x)).join('');
     } else { // everything, in groups, with the ones you use most on top
       const used = all.filter((x) => commandUse()[x.c] > 0).sort((a, b) => commandUse()[b.c] - commandUse()[a.c]).slice(0, 5);
-      const now = state.current && isRunning(state.current.id) ? MID_REPLY.map((c) => findCommand(c)) : [];
+      const now = state.current && isRunning(state.current.id) ? MID_REPLY.map((c) => findCommand(c)).filter(Boolean) : [];
       const groups = [...(now.length ? [{ title: 'While the AI Works', items: now }] : []), ...(used.length ? [{ title: 'You use these most', items: used }] : []), ...groupCommands(all, commandGroups())];
       menu.innerHTML = groups.map((g) => `<div class="m-group"><span>${esc(T(g.title))}</span><small>${g.items.length}</small></div>${g.items.map((x) => commandRow(x)).join('')}`).join('');
     }
     menu.scrollTop = 0;
-    $('.m-item', menu).classList.add('sel');
+    $('.m-item', menu)?.classList.add('sel');
     menu.classList.remove('hidden');
   }
 
@@ -172,6 +172,7 @@ export function createSlashMenu({
     const seq = ++live.mentionSeq;
     const menu = $('#slash-menu');
     const s = state.current;
+    if (!s) return;
     const { kind, needle } = mentionKind(at.q);
     if (!live.menuOpen || live.menuOpen.start !== at.start || live.menuOpen.q !== at.q) live.menuOpen = { start: at.start, q: at.q, shown: {} };
     const here = live.menuOpen;
@@ -184,7 +185,7 @@ export function createSlashMenu({
       wantTerms ? api('/api/terms').catch(() => null) : null,
       want('note') ? api(`/api/obsidian/names?workspace=${encodeURIComponent(s.workspace || '')}&q=${encodeURIComponent(needle)}&limit=${most('note')}`).catch(() => null) : null,
     ]);
-    if (seq !== live.mentionSeq) return;
+    if (seq !== live.mentionSeq || state.current?.id !== s.id) return;
     const cust = state.customizations || {};
     const listed = (k, list, nameOf) => { const hits = want(k) ? matching(list, needle, nameOf) : []; return { rows: hits.slice(0, most(k)), total: hits.length }; };
     const pics = [...numberImages(s.messages)].map(([a, no]) => ({ a, no })).sort((a, b) => b.no - a.no);
@@ -209,7 +210,7 @@ export function createSlashMenu({
       + (g.rows.length < g.total ? `<div class="m-item m-more" data-more="${g.k}"><span>${esc(T('Show {0} More', Math.min(MENTION_STEP[g.k][1], g.total - g.rows.length)))}</span></div>` : '')).join('');
     // After Show more, the first new one is marked and the list stays where it was.
     const sel = grown ? $$(`.m-item[data-mtype="${grown}"]`, menu)[before] : null;
-    (sel || $('.m-item', menu)).classList.add('sel');
+    (sel || $('.m-item', menu))?.classList.add('sel');
     menu.classList.remove('hidden');
     menu.scrollTop = wasAt;
     sel?.scrollIntoView({ block: 'nearest' });
@@ -231,7 +232,7 @@ export function createSlashMenu({
     const input = $('#input');
     if (it.dataset.more) {
       const k = it.dataset.more; const at = mentionAt(input.value, input.selectionStart);
-      if (!live.menuOpen || !at) { hideSlash(); return; }
+      if (!live.menuOpen || !at || !Object.hasOwn(MENTION_STEP, k)) { hideSlash(); return; }
       live.menuOpen.shown[k] = $$(`.m-item[data-mtype="${k}"]`).length + MENTION_STEP[k][1];
       showMentions(at, k); input.focus(); return;
     }
