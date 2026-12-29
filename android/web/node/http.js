@@ -10,7 +10,7 @@ export const servers = new Map(); // port -> the server that "listens" there
 
 export class ServerResponse extends Writable {
   constructor(req, answer) {
-    super({ highWaterMark: 1024 * 1024 }); this.req = req; this.statusCode = 200; this.headersSent = false; this.head = {}; this.answer = answer; this.quietly = true; this.socket = req.socket;
+    super({ highWaterMark: 1024 * 1024 }); this.req = req; this.statusCode = 200; this.headersSent = false; this.head = Object.create(null); this.answer = answer; this.quietly = true; this.socket = req.socket;
     this.body = new ReadableStream({ start: (c) => { this.to = c; }, pull: () => { this.room?.(); }, cancel: () => { this.gone = true; this.destroy(); } }, { highWaterMark: 1024 * 1024, size: (c) => c.length });
   }
   setHeader(k, v) { this.head[String(k).toLowerCase()] = v; return this; } getHeader(k) { return this.head[String(k).toLowerCase()]; } getHeaders() { return { ...this.head }; } hasHeader(k) { return String(k).toLowerCase() in this.head; } removeHeader(k) { delete this.head[String(k).toLowerCase()]; }
@@ -40,12 +40,13 @@ export function hand(server, { method = 'GET', url, headers = {}, body, signal }
 }
 
 class ClientRequest extends Writable {
-  constructor(url, o, done) { super({ highWaterMark: 1024 * 1024 }); this.url = url; this.o = o; this.parts = []; this.ac = new AbortController(); this.autoDestroy = false; if (done) this.once('response', done); if (o.timeout) this.setTimeout(o.timeout); o.signal?.addEventListener('abort', () => this.destroy(o.signal.reason), { once: true }); }
+  constructor(url, o, done) { super({ highWaterMark: 1024 * 1024 }); this.url = url; this.o = o; this.parts = []; this.ac = new AbortController(); this.autoDestroy = false; if (done) this.once('response', done); if (o.timeout) this.setTimeout(o.timeout); if (o.signal?.aborted) { this.ac.abort(o.signal.reason); queueMicrotask(() => this.destroy(o.signal.reason || new Error('The operation was aborted'))); } else o.signal?.addEventListener('abort', () => this.destroy(o.signal.reason), { once: true }); }
   _write(c, e, done) { this.parts.push(c); done(); }
   _final(done) { done(); this.go(); }
   setTimeout(ms, f) { if (f) this.once('timeout', f); clearTimeout(this.clock); this.clock = setTimeout(() => this.emit('timeout'), ms); return this; }
   setHeader(k, v) { (this.o.headers ||= {})[k] = v; } setNoDelay() {} setSocketKeepAlive() {} flushHeaders() {}
   async go() {
+    if (this.destroyed || this.o.signal?.aborted) return;
     try {
       let ip = ''; if (this.o.lookup) ip = await new Promise((ok, no) => { this.o.lookup(this.url.hostname, { all: false }, (e, a) => (e ? no(e) : ok(Array.isArray(a) ? a[0].address : a))); });
       const r = await outside(this.url.href, { method: this.o.method || 'GET', headers: this.o.headers || {}, body: this.parts.length ? Buffer.concat(this.parts) : undefined, signal: this.ac.signal, redirect: 'manual', ip }); clearTimeout(this.clock);
@@ -57,7 +58,7 @@ class ClientRequest extends Writable {
   abort() { this.destroy(); }
 }
 export function requestWith(scheme) {
-  return (a, b, c) => { let url; let o; let done; if (typeof a === 'string' || a instanceof URL) { url = new URL(a); [o, done] = typeof b === 'function' ? [{}, b] : [b || {}, c]; } else { o = a; done = b; url = new URL(`${o.protocol || scheme}//${o.hostname || o.host || 'localhost'}${o.port ? `:${o.port}` : ''}${o.path || '/'}`); } return new ClientRequest(url, { ...o }, done); };
+  return (a, b, c) => { let url; let o; let done; if (typeof a === 'string' || a instanceof URL) { url = new URL(a); [o, done] = typeof b === 'function' ? [{}, b] : [b || {}, c]; } else { o = a; done = b; const rawHost = String(o.hostname || o.host || 'localhost'); const hostPart = rawHost.includes(':') && !rawHost.startsWith('[') && (o.hostname || !/:\d+$/.test(rawHost)) ? `[${rawHost}]` : rawHost; const hasPort = /\]:\d+$/.test(hostPart) || (!hostPart.startsWith('[') && /:\d+$/.test(hostPart)); url = new URL(`${o.protocol || scheme}//${hostPart}${o.port && !hasPort ? `:${o.port}` : ''}${o.path || '/'}`); } return new ClientRequest(url, { ...o }, done); };
 }
 export const request = requestWith('http:'); export const get = (...a) => { const r = request(...a); r.end(); return r; };
 export class Agent { destroy() {} } export const globalAgent = new Agent(); export { ClientRequest };

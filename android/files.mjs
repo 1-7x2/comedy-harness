@@ -24,7 +24,7 @@ export function pageFiles(root = ROOT) {
 // The modules of a side ('page' or 'server'), everything it can reach: their texts, and where an import leads. One file is
 // made of them (bundle.mjs).
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const real = (base, rel) => { const f = path.join(base, rel); return !path.relative(base, f).startsWith('..') && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null; };
+const real = (base, rel) => { const f = path.join(base, rel); const r = path.relative(base, f); return r !== '..' && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r) && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null; };
 export function sourcesOf(side, root = ROOT) {
   const own = pageFiles(root); const nodeOf = (n) => `/__app/node/${n.slice(5).replace('/', '-')}.js`;
   const text = (at) => { const f = side === 'page' ? (own[at.slice(1)] ? null : real(path.join(root, 'public'), at.slice(1))) : at.startsWith('/engine/') ? real(root, at.slice(8)) : at.startsWith('/__app/') ? real(path.join(HERE, 'web'), at.slice(7)) : null; return side === 'page' && own[at.slice(1)] ? own[at.slice(1)] : f ? fs.readFileSync(f, 'utf8') : null; };

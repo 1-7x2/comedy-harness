@@ -15,18 +15,21 @@ import { ROOT, appFiles, bundled, pageFiles } from './files.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
 
+const inside = (base, target) => { const rel = path.relative(base, target); return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel); };
+
 // ---------------------------------------------------------------- what Android does in the app (Phone.java)
 // web: for the checks, a pretend internet: (address) => where it is asked for instead, or null
 export function createPhone({ home, root = ROOT, web = null }) {
-  fs.mkdirSync(path.join(home, 'tmp'), { recursive: true }); const real = (p) => { const f = path.join(home, p.replace(/^\/phone/, '')); if (path.relative(home, f).startsWith('..')) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; }; const back = (f) => `/phone${f.slice(home.length).replaceAll('\\', '/')}`;
+  fs.mkdirSync(path.join(home, 'tmp'), { recursive: true }); const real = (p) => { const f = path.join(home, p.replace(/^\/phone/, '')); if (!inside(home, f)) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; }; const back = (f) => `/phone${f.slice(home.length).replaceAll('\\', '/')}`;
   const kind = (s) => (s.isDirectory() ? 'dir' : s.isSymbolicLink() ? 'link' : 'file'); const stats = (s) => ({ kind: kind(s), size: s.size, mtimeMs: s.mtimeMs, mode: s.isDirectory() ? 0o40700 : 0o100600 }); const b = (x) => Buffer.from(x, 'base64');
   const part = (f, from, len) => { const fd = fs.openSync(f, 'r'); try { const size = fs.fstatSync(fd).size; const n = Math.max(0, Math.min(len < 0 ? size : len, size - from)); const buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, from); return buf.toString('base64'); } finally { fs.closeSync(fd); } };
-  const app = (p) => { const f = path.join(root, p); if (path.relative(root, f).startsWith('..')) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; };
+  const app = (p) => { const f = path.join(root, p); if (!inside(root, f)) throw Object.assign(new Error('outside'), { code: 'EACCES' }); return f; };
   const saves = new Map(); const secret = crypto.createHash('sha256').update(home).digest(); // (Android's key store)
   const handed = []; const nets = new Map(); let last = 0;
   const knocks = new Map();
+  const ZIPS = { zlib: [zlib.deflateSync, zlib.inflateSync], raw: [zlib.deflateRawSync, zlib.inflateRawSync], gzip: [zlib.gzipSync, zlib.gunzipSync] };
   const does = {
-    knock: ({ list, ms }) => { const id = ++last; knocks.set(id, null); Promise.all(list.map((h) => new Promise((ok) => { const [host, port] = h.split(':'); const s = net.connect(Number(port), host); const end = (v) => { s.destroy(); ok(v); }; s.setTimeout(ms, () => end(null)); s.on('connect', () => end(h)); s.on('error', () => end(null)); }))).then((r) => knocks.set(id, r.filter(Boolean))); return id; }, knocked: ({ id }) => knocks.get(id),
+    knock: ({ list, ms }) => { const id = ++last; knocks.set(id, null); Promise.all(list.map((h) => new Promise((ok) => { const i = h.lastIndexOf(':'); const host = h.slice(0, i).replace(/^\[|\]$/g, ''); const port = Number(h.slice(i + 1)); const s = net.connect(port, host); const end = (v) => { s.destroy(); ok(v); }; s.setTimeout(ms, () => end(null)); s.on('connect', () => end(h)); s.on('error', () => end(null)); }))).then((r) => knocks.set(id, r.filter(Boolean))); return id; }, knocked: ({ id }) => knocks.get(id),
     device: () => ({ home: '/phone', tmp: '/phone/tmp', model: 'Pretend Phone', release: '16', arch: 'arm64', ram: 8e9, free: 4e9, cores: 8 }),
     networks: () => [['lo-dev', '127.0.0.9']], asset: ({ path: p, from = 0, len = -1 }) => part(app(p), from, len), assetText: ({ path: p }) => fs.readFileSync(app(p), 'utf8'),
     stat: ({ path: p }) => stats(fs.statSync(real(p))), lstat: ({ path: p }) => stats(fs.lstatSync(real(p))), readdir: ({ path: p }) => fs.readdirSync(real(p), { withFileTypes: true }).map((e) => [e.name, kind(e)]),
@@ -37,7 +40,7 @@ export function createPhone({ home, root = ROOT, web = null }) {
     utimes: ({ path: p, mtimeMs }) => { fs.utimesSync(real(p), mtimeMs / 1000, mtimeMs / 1000); }, truncate: ({ path: p, size }) => { fs.truncateSync(real(p), size); }, statfs: () => ({ bsize: 4096, blocks: 1e7, bfree: 5e6, bavail: 5e6 }),
     digest: ({ alg, data }) => crypto.createHash(alg).update(b(data)).digest('base64'), hmac: ({ alg, key, data }) => crypto.createHmac(alg, b(key)).update(b(data)).digest('base64'),
     aesgcm: ({ open, key, iv, aad, data }) => { const d = b(data); const c = open ? crypto.createDecipheriv(`aes-${b(key).length * 8}-gcm`, b(key), b(iv)) : crypto.createCipheriv(`aes-${b(key).length * 8}-gcm`, b(key), b(iv)); if (aad) c.setAAD(b(aad)); if (open) { c.setAuthTag(d.subarray(-16)); return Buffer.concat([c.update(d.subarray(0, -16)), c.final()]).toString('base64'); } return Buffer.concat([c.update(d), c.final(), c.getAuthTag()]).toString('base64'); },
-    zip: ({ how, open, level, data }) => ({ zlib: [zlib.deflateSync, zlib.inflateSync], raw: [zlib.deflateRawSync, zlib.inflateRawSync], gzip: [zlib.gzipSync, zlib.gunzipSync] })[how][open ? 1 : 0](b(data), open ? {} : { level }).toString('base64'),
+    zip: ({ how, open, level, data }) => { if (!Object.hasOwn(ZIPS, how)) throw Object.assign(new Error(`unknown zip mode: ${how}`), { code: 'EINVAL' }); return ZIPS[how][open ? 1 : 0](b(data), open ? {} : { level }).toString('base64'); },
     lock: ({ text }) => { const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', secret, iv); return Buffer.concat([iv, c.update(text, 'utf8'), c.final(), c.getAuthTag()]).toString('base64'); },
     unlock: ({ data }) => { const d = b(data); const c = crypto.createDecipheriv('aes-256-gcm', secret, d.subarray(0, 12)); c.setAuthTag(d.subarray(-16)); return Buffer.concat([c.update(d.subarray(12, -16)), c.final()]).toString('utf8'); },
     // (the save window: whatever is called "cancel…" is closed without a place)
@@ -63,19 +66,20 @@ export function createPhone({ home, root = ROOT, web = null }) {
   }
   return {
     handed,
-    call(what, d) { try { return { v: does[what](d) ?? null }; } catch (e) { return { code: e.code || 'EIO', message: e.message }; } },
+    call(what, d) { if (!Object.hasOwn(does, what)) return { code: 'EINVAL', message: `unknown call: ${what}` }; try { return { v: does[what](d) ?? null }; } catch (e) { return { code: e.code || 'EIO', message: e.message }; } },
   };
 }
 
 export function serve({ home, port = 0, root = ROOT, env = {}, web = null }) {
   const phone = createPhone({ home, root, web }); const files = appFiles(root);
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1'); const p = decodeURIComponent(url.pathname); const out = (type, body) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
-    if (p.startsWith('/__phone/') && req.method === 'POST') { let s = ''; for await (const c of req.setEncoding('utf8')) s += c; return out('application/json', JSON.stringify(phone.call(p.slice(9), JSON.parse(s)))); }
+    const out = (type, body) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
+    let p; try { const url = new URL(req.url, 'http://127.0.0.1'); p = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end('bad request'); }
+    if (p.startsWith('/__phone/') && req.method === 'POST') { let s = ''; for await (const c of req.setEncoding('utf8')) s += c; let body; try { body = JSON.parse(s); } catch { res.writeHead(400); return res.end('bad json'); } return out('application/json', JSON.stringify(phone.call(p.slice(9), body))); }
     const own = pageFiles(root)[p.slice(1) || 'index.html']; if (own) return out(TYPES[path.extname(p) || '.html'], own); if (p === '/__app/files.js') return out(TYPES['.js'], `window.__appFiles = ${JSON.stringify(files)}; window.__phoneEnv = ${JSON.stringify(env)};`);
     if (p === '/__app/page-all.js') return out(TYPES['.js'], await bundled('page', root)); if (p === '/__app/server-all.js') return out(TYPES['.js'], await bundled('server', root));
     const [base, rel] = p.startsWith('/__app/') ? [path.join(HERE, 'web'), p.slice(7)] : p.startsWith('/engine/') ? [root, p.slice(8)] : [path.join(root, 'public'), p.slice(1)]; const f = path.join(base, rel);
-    if (path.relative(base, f).startsWith('..') || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end(); } return out(TYPES[path.extname(f)] || 'application/octet-stream', fs.readFileSync(f));
+    if (!inside(base, f) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end(); } return out(TYPES[path.extname(f)] || 'application/octet-stream', fs.readFileSync(f));
   });
   return new Promise((r) => { server.listen(port, '127.0.0.1', () => r({ port: server.address().port, phone, close: () => { server.closeAllConnections(); return new Promise((ok) => { server.close(ok); }); } })); });
 }
