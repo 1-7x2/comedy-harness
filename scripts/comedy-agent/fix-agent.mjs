@@ -247,8 +247,12 @@ export function formatCommitMessage({ summary = '', body = '', requesterName = '
 // A GitHub user's name and the noreply address GitHub links to them, for a Co-authored-by line.
 export function userIdentity(gh, login) {
   const l = String(login || '').trim();
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(l)) {
+    const safe = cleanName(l) || 'user';
+    return { name: safe, email: `${safe.replace(/[^A-Za-z0-9.-]/g, '') || 'user'}@users.noreply.github.com` };
+  }
   try {
-    const u = ghJson(gh, `users/${l}`);
+    const u = ghJson(gh, `users/${encodeURIComponent(l)}`);
     return { name: cleanName(u?.name) || l, email: u?.id ? `${u.id}+${l}@users.noreply.github.com` : `${l}@users.noreply.github.com` };
   } catch { return { name: l, email: `${l}@users.noreply.github.com` }; } // the address without the id still links
 }
@@ -646,7 +650,7 @@ async function failsAtHead(root, result, { env, signal } = {}) {
   } catch { return false; } // no worktree, no proof: the failure counts
   finally {
     try { git(root, ['worktree', 'remove', '--force', wt]); } catch { /* removed below */ }
-    fs.rmSync(tmp, { recursive: true, force: true });
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
     try { git(root, ['worktree', 'prune']); } catch { /* git forgets it on its own later */ }
   }
 }
@@ -779,7 +783,8 @@ export function repairToolArgs(name, rawArgs) {
   if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = {}; } }
   if (!args || typeof args !== 'object' || Array.isArray(args)) return {};
   const out = { ...args };
-  for (const map of ARG_ALIASES[name] || []) {
+  const aliases = Object.hasOwn(ARG_ALIASES, name) ? ARG_ALIASES[name] : [];
+  for (const map of aliases) {
     for (const [to, froms] of Object.entries(map)) {
       if (out[to] !== undefined && out[to] !== null) continue;
       const from = froms.find((k) => Object.hasOwn(out, k) && out[k] !== undefined && out[k] !== null);

@@ -46,7 +46,7 @@ export function harnessSettingsFiles(env = process.env, platform = process.platf
 // Comedy Harness's language, or '' when no copy of it says one.
 export function harnessLanguage({ env = process.env, platform = process.platform, home = os.homedir() } = {}) {
   for (const f of harnessSettingsFiles(env, platform, home)) {
-    try { const c = knownLanguage(JSON.parse(fs.readFileSync(f, 'utf8')).language); if (c) return c; } catch { /* not there, or not readable */ }
+    try { const c = knownLanguage(JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')).language); if (c) return c; } catch { /* not there, or not readable */ }
   }
   return '';
 }
@@ -109,5 +109,5 @@ export function translator(code = 'en') {
     packs.set(lang, strings);
   }
   const strings = (lang && packs.get(lang)) || {};
-  return (text, ...values) => String(strings[text] ?? text).replace(/\{(\d+)\}/g, (m, i) => (values.length ? String(values[i] ?? m) : m));
+  return (text, ...values) => String(Object.hasOwn(strings, text) ? strings[text] : text).replace(/\{(\d+)\}/g, (m, i) => (values.length ? String(values[i] ?? m) : m));
 }

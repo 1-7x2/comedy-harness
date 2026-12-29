@@ -401,7 +401,11 @@ export function createAppServer({
 
       if (method === 'GET' && pathname === '/api/models') {
         const config = loadConfig({ configPath, env });
-        const targetUrl = url.searchParams.get('ollamaUrl') ? normalizeOllamaUrl(url.searchParams.get('ollamaUrl')) : config.ollamaUrl;
+        let targetUrl = config.ollamaUrl;
+        if (url.searchParams.get('ollamaUrl')) {
+          try { targetUrl = normalizeOllamaUrl(url.searchParams.get('ollamaUrl')); }
+          catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+        }
         const { health, strata, models } = await allModels(config, targetUrl);
         return sendJson(res, 200, { ok: true, ollama: health, strata, models });
       }
@@ -476,8 +480,14 @@ export function createAppServer({
       if (method === 'POST' && pathname === '/api/config') {
         const body = await readJsonBody(req);
         const patch = {};
-        if (body.ollamaUrl !== undefined) patch.ollamaUrl = normalizeOllamaUrl(body.ollamaUrl);
-        if (body.strataUrl !== undefined) patch.strataUrl = String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : '';
+        if (body.ollamaUrl !== undefined) {
+          try { patch.ollamaUrl = normalizeOllamaUrl(body.ollamaUrl); }
+          catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+        }
+        if (body.strataUrl !== undefined) {
+          try { patch.strataUrl = String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : ''; }
+          catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+        }
         if (body.strataAutoStart !== undefined) patch.strataAutoStart = Boolean(body.strataAutoStart);
         if (body.strataStartOnBoot !== undefined) patch.strataStartOnBoot = Boolean(body.strataStartOnBoot);
         if (body.strataProfile !== undefined) {
@@ -610,9 +620,11 @@ export function createAppServer({
       if (method === 'POST' && pathname === '/api/strata/test') {
         const body = await readJsonBody(req);
         const config = loadConfig({ configPath, env });
-        const target = body.strataUrl !== undefined
-          ? (String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : '')
-          : config.strataUrl;
+        let target = config.strataUrl;
+        if (body.strataUrl !== undefined) {
+          try { target = String(body.strataUrl).trim() ? normalizeOllamaUrl(body.strataUrl) : ''; }
+          catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+        }
         if (!target) return sendJson(res, 400, { ok: false, error: 'Type Strata’s address first.' });
         const models = await listStrataModels(target, { fetchImpl });
         return sendJson(res, 200, {
@@ -720,7 +732,8 @@ export function createAppServer({
         if (!model) return sendJson(res, 400, { ok: false, error: 'Which model? (model is missing)' });
         let saved;
         try { saved = saveConfig({ usernames: { [model]: String(body.username ?? '') } }, { configPath, env }); } catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
-        return sendJson(res, 200, { ok: true, model, username: saved.config.usernames[model] || '', config: saved.config, configPath: saved.path });
+        const u = Object.hasOwn(saved.config.usernames, model) ? saved.config.usernames[model] : '';
+        return sendJson(res, 200, { ok: true, model, username: u, config: saved.config, configPath: saved.path });
       }
 
       if (method === 'GET' && pathname === '/api/prs') {
@@ -797,7 +810,14 @@ export function createAppServer({
           return sendJson(res, 409, { ok: false, error: 'A review is running already.' });
         }
         const body = await readJsonBody(req);
-        const pr = body.pr ? Number(body.pr) : 0;
+        const rawPr = body.pr;
+        let pr = 0;
+        if (rawPr !== undefined && rawPr !== null && rawPr !== '' && rawPr !== 0) {
+          pr = Number(rawPr);
+          if (!Number.isInteger(pr) || pr <= 0) {
+            return sendJson(res, 400, { ok: false, error: 'Invalid pull request number' });
+          }
+        }
         const localOnly = !pr || Boolean(body.localOnly);
         const dryRun = body.postToGithub === true ? false : true;
         if (!dryRun && localOnly) {
@@ -823,7 +843,9 @@ export function createAppServer({
         const emit = (evt) => {
           const entry = { ts: new Date().toISOString(), ...evt };
           job.events.push(entry);
-          for (const listener of job.listeners) listener(entry);
+          for (const listener of [...job.listeners]) {
+            try { listener(entry); } catch { job.listeners.delete(listener); }
+          }
         };
 
         (async () => {
@@ -855,7 +877,9 @@ export function createAppServer({
             job.done = true;
             emit({ phase: 'error', message: job.error });
           } finally {
-            for (const listener of job.listeners) listener(null);
+            for (const listener of [...job.listeners]) {
+              try { listener(null); } catch { /* ignore */ }
+            }
             job.listeners.clear();
           }
         })();
@@ -882,11 +906,19 @@ export function createAppServer({
           'content-security-policy': CSP,
         });
         const writeEvt = (entry) => {
-          if (!entry) {
-            res.end();
+          if (res.writableEnded || res.destroyed) {
+            activeJob?.listeners.delete(writeEvt);
             return;
           }
-          res.write(`data: ${JSON.stringify(entry)}\n\n`);
+          try {
+            if (!entry) {
+              res.end();
+              return;
+            }
+            res.write(`data: ${JSON.stringify(entry)}\n\n`);
+          } catch {
+            activeJob?.listeners.delete(writeEvt);
+          }
         };
         for (const e of activeJob.events) writeEvt(e);
         if (activeJob.done) {
@@ -934,6 +966,7 @@ export function createAppServer({
 }
 
 export function openAppWindow(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return false;
   const trySpawn = (cmd, args, { hideWindow = false } = {}) => {
     try {
       const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: hideWindow });
@@ -961,7 +994,7 @@ export function openAppWindow(url) {
     for (const p of browserPaths) {
       if (fs.existsSync(p) && trySpawn(p, appFlags, { hideWindow: false })) return true;
     }
-    return trySpawn('cmd.exe', ['/d', '/c', 'start', '', url], { hideWindow: true });
+    return trySpawn('cmd.exe', ['/d', '/c', 'start', '', String(url).replace(/&/g, '^&')], { hideWindow: true });
   }
   if (process.platform === 'darwin') {
     const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

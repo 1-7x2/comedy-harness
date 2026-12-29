@@ -15,17 +15,20 @@ function b64url(input) {
 
 export function createAppJwt(appId, privateKeyPem, nowSec = Math.floor(Date.now() / 1000)) {
   if (!appId || !privateKeyPem) throw new Error('Both appId and privateKeyPem are required to create a GitHub App JWT.');
+  if (!Number.isFinite(nowSec)) throw new Error('nowSec must be a finite Unix timestamp.');
+  let pem = String(privateKeyPem);
+  if (!pem.includes('\n') && pem.includes('\\n')) pem = pem.replace(/\\n/g, '\n');
   const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const payload = b64url(JSON.stringify({
-    iat: nowSec - 60,
-    exp: nowSec + 540,
+    iat: Math.floor(nowSec) - 60,
+    exp: Math.floor(nowSec) + 540,
     iss: String(appId).trim(),
   }));
   const signingInput = `${header}.${payload}`;
   const signer = crypto.createSign('RSA-SHA256');
   signer.update(signingInput);
   signer.end();
-  const sig = signer.sign(privateKeyPem)
+  const sig = signer.sign(pem)
     .toString('base64')
     .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
   return `${signingInput}.${sig}`;
@@ -59,17 +62,24 @@ export async function mintInstallationToken({
   apiBase = 'https://api.github.com',
   fetchImpl = fetch,
 } = {}) {
-  const [owner, repoName] = String(repo || '').split('/');
-  if (!owner || !repoName) throw new Error(`Invalid repository "${repo}" (expected owner/name).`);
+  const parts = String(repo || '').trim().split('/');
+  const [owner, repoName] = parts;
+  const SEG = /^[A-Za-z0-9_.-]+$/;
+  if (parts.length !== 2 || !SEG.test(owner) || !SEG.test(repoName) || owner === '.' || owner === '..' || repoName === '.' || repoName === '..') {
+    throw new Error(`Invalid repository "${repo}" (expected owner/name).`);
+  }
   const jwt = createAppJwt(appId, privateKey);
   const base = apiBase.replace(/\/+$/, '');
 
   const [appInfo, installation] = await Promise.all([
     ghJson(`${base}/app`, { token: jwt, fetchImpl }),
-    ghJson(`${base}/repos/${owner}/${repoName}/installation`, { token: jwt, fetchImpl }),
+    ghJson(`${base}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/installation`, { token: jwt, fetchImpl }),
   ]);
 
-  const tokenResp = await ghJson(`${base}/app/installations/${installation.id}/access_tokens`, {
+  if (!Number.isSafeInteger(Number(installation?.id)) || Number(installation.id) <= 0) {
+    throw new Error('GitHub App installation response is missing a valid installation id.');
+  }
+  const tokenResp = await ghJson(`${base}/app/installations/${Number(installation.id)}/access_tokens`, {
     method: 'POST',
     token: jwt,
     body: { repositories: [repoName] },
@@ -125,25 +135,27 @@ export async function resolveAuth({ env = process.env, fetchImpl = fetch } = {})
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const singleLine = (v) => String(v ?? '').replace(/[\r\n]+/g, '');
   resolveAuth().then((auth) => {
-    if (auth.token && auth.source !== 'github-token') {
-      console.log(`::add-mask::${auth.token}`);
+    const token = singleLine(auth.token);
+    if (token && auth.source !== 'github-token') {
+      console.log(`::add-mask::${token}`);
     }
     const outFile = process.env.GITHUB_OUTPUT;
     if (outFile) {
       const lines = [
-        `token=${auth.token}`,
-        `bot_login=${auth.botLogin}`,
-        `bot_name=${auth.botName}`,
-        `bot_email=${auth.botEmail}`,
-        `source=${auth.source}`,
+        `token=${token}`,
+        `bot_login=${singleLine(auth.botLogin)}`,
+        `bot_name=${singleLine(auth.botName)}`,
+        `bot_email=${singleLine(auth.botEmail)}`,
+        `source=${singleLine(auth.source)}`,
       ];
       fs.appendFileSync(outFile, lines.join('\n') + '\n');
     } else {
-      console.log(JSON.stringify({ ...auth, token: auth.token ? '[redacted]' : '' }, null, 2));
+      console.log(JSON.stringify({ ...auth, token: token ? '[redacted]' : '' }, null, 2));
     }
   }).catch((err) => {
-    console.error(`::error::${err.message || err}`);
+    console.error(`::error::${singleLine(err.message || err)}`);
     process.exit(1);
   });
 }

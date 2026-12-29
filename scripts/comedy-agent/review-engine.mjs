@@ -118,7 +118,7 @@ export const uncheckedFiles = (paths) => paths.filter((p) => UNCHECKED.some((re)
 // "diff --git" blocks of a unified diff -> [{ path, patch, added, removed }], and oldPath for a renamed (or copied) file
 export function splitDiff(text) {
   const out = [];
-  for (const block of String(text || '').split(/^(?=diff --git )/m)) {
+  for (const block of String(text || '').replace(/\r\n/g, '\n').split(/^(?=diff --git )/m)) {
     if (!block.startsWith('diff --git ')) continue;
     const to = /^\+\+\+ "?b\/(.+?)"?\t?$/m.exec(block)?.[1];
     const from = /^--- "?a\/(.+?)"?\t?$/m.exec(block)?.[1];
@@ -192,7 +192,7 @@ export function readReviewer(outputs, expected, patches = {}) {
   // A path as a reviewer wrote it: without "./" or "/" in front, and without a diff's "b/" unless that is a folder of the
   // pull request's own (b/x.js).
   const known = new Set(expected);
-  const cleanPath = (p) => { const s = str(p, 500).replace(/^\.?\//, ''); return known.has(s) ? s : s.replace(/^b\//, ''); };
+  const cleanPath = (p) => { const s = str(p, 500).replace(/\\/g, '/').replace(/^\.?\//, ''); return known.has(s) ? s : s.replace(/^b\//, ''); };
   const fileOf = (p) => { const m = /(?:^|\/)(patches\/\d+\.diff)$/.exec(p); return (m && Object.hasOwn(patches, m[1]) && patches[m[1]]) || p; };
   for (const raw of outputs) {
     let j = null;
@@ -2230,7 +2230,7 @@ export async function runPr({ repo, pr, sha, base, main, cwd = process.cwd(), co
     // ok: the review was done in full (whatever it found); false when a step is missing, as the summary says.
     return { ok: !error && !(posted.problems || []).length, workDir: made ? '' : dir, prepared, analysis: analysis.deterministic.stats, review: reviewed ? { mode: reviewed.mode, meta: reviewed.meta } : null, error, ...posted };
   } finally {
-    if (made) fs.rmSync(dir, { recursive: true, force: true });
+    if (made) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort cleanup */ } }
   }
 }
 
