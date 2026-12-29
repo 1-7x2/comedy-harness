@@ -48,18 +48,20 @@ export async function runUpdateWindow(statusFile) {
   const begun = Date.now();
   let step = 'close'; let since = Date.now();
   const timer = setInterval(() => {
+    if (win.isDestroyed()) { clearInterval(timer); return; }
     const now = lastStep(statusFile);
-    if (now === null || Date.now() - begun > 3600000 || (step === 'open' && Date.now() - since > 40000)) { clearInterval(timer); win.destroy(); app.quit(); return; }
+    if (now === null || Date.now() - begun > 3600000 || (step === 'open' && Date.now() - since > 40000)) { clearInterval(timer); if (!win.isDestroyed()) win.destroy(); app.quit(); return; }
     if (now === 'fail') {
       clearInterval(timer);
       win.setClosable(true);
       run(`document.body.classList.add('failed');${put('head', info.failed)}${put('line', info.failedWhy)}
         document.getElementById('close').focus();
         new Promise((r) => { document.getElementById('log').onclick = () => r('log'); document.getElementById('close').onclick = () => r('close'); addEventListener('keydown', (e) => { if (e.key === 'Escape') r('close'); }); })`)
-        .then((what) => { if (what === 'log' && info.logFile) shell.showItemInFolder(info.logFile); if (what) win.close(); });
+        .then((what) => { if (what === 'log' && info.logFile) shell.showItemInFolder(info.logFile); if (what && !win.isDestroyed()) win.close(); });
       return;
     }
-    if (now && now !== step && info.steps[now]) { step = now; since = Date.now(); run(put('line', info.steps[step][0])); }
-    run(`document.getElementById('fill').style.width = '${(barAt(info.steps[step], (Date.now() - since) / 1000) / 10).toFixed(2)}%'`);
+    if (now && now !== step && info.steps?.[now]) { step = now; since = Date.now(); run(put('line', info.steps[step][0])); }
+    if (info.steps?.[step]) run(`document.getElementById('fill').style.width = '${(barAt(info.steps[step], (Date.now() - since) / 1000) / 10).toFixed(2)}%'`);
   }, 250);
+  win.on('closed', () => clearInterval(timer));
 }

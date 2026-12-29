@@ -594,7 +594,10 @@ const KNOWN_PROVIDER_NAMES = {
 export function providerDisplayName(id, extraMap = PROVIDER_MAP) {
   const key = String(id || '').trim();
   if (!key) return '';
-  return extraMap?.[key]?.name || PROVIDER_MAP[key]?.name || KNOWN_PROVIDER_NAMES[key] || key;
+  return (extraMap && Object.hasOwn(extraMap, key) && extraMap[key]?.name)
+    || (Object.hasOwn(PROVIDER_MAP, key) && PROVIDER_MAP[key]?.name)
+    || (Object.hasOwn(KNOWN_PROVIDER_NAMES, key) && KNOWN_PROVIDER_NAMES[key])
+    || key;
 }
 
 // A cloud model not in the built-in lists (typed in by hand, or new): its name says whether it takes images. The app

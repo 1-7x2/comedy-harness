@@ -17,6 +17,7 @@ export function createCustomizationsUi({
   skillTraits, sourceLabel, state, toast, undoToast, wireRemovals,
   wsName, live,
 }) {
+  const oauthPolls = new Map();
   // CodeGraph's routes answer a problem as { error: code, detail } (lib/codegraph.js); this is what each code tells the user.
   function cgErrorText(code, detail) {
     return {
@@ -243,7 +244,10 @@ export function createCustomizationsUi({
           const v = await formDialog(T('Add Marketplace'), [{ key: 'source', label: 'Where its marketplace.json is: a folder, Git URL or GitHub owner/repo', required: true, placeholder: 'owner/repo' }], T('Add'));
           if (v) await live.addMarketplace(v.source.trim()); openCustomizationsModal('plugins');
         };
-        el.querySelectorAll('[data-plugin-toggle]').forEach((sw) => sw.onchange = async () => { await api('/api/plugins/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.pluginToggle, enabled: sw.checked }) }); await live.pluginsChanged(ws); });
+        el.querySelectorAll('[data-plugin-toggle]').forEach((sw) => sw.onchange = async () => {
+          try { await api('/api/plugins/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.pluginToggle, enabled: sw.checked }) }); await live.pluginsChanged(ws); }
+          catch (e) { sw.checked = !sw.checked; toast(e.message, true); }
+        });
         const rtkSw = $('#cu-rtk', el);
         if (rtkSw) rtkSw.onchange = async () => {
           try { await api('/api/rtk', { method: 'POST', body: JSON.stringify({ enabled: rtkSw.checked }) }); toast(T(rtkSw.checked ? 'RTK on: command output is compressed for the AI.' : 'RTK off: commands run unchanged.')); }
@@ -251,13 +255,18 @@ export function createCustomizationsUi({
         };
         el.querySelectorAll('[data-plugin-remove]').forEach((b) => b.onclick = async () => {
           if (!(await confirmDialog(T('Remove {0}?', b.dataset.pluginRemove), T('Its files and settings are deleted. You can install it again later.'), T('Remove')))) { openCustomizationsModal('plugins'); return; }
-          await api('/api/plugins/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.pluginRemove }) }); await live.pluginsChanged(ws); openCustomizationsModal('plugins');
+          try { await api('/api/plugins/remove', { method: 'POST', body: JSON.stringify({ name: b.dataset.pluginRemove }) }); await live.pluginsChanged(ws); }
+          catch (e) { toast(e.message, true); }
+          openCustomizationsModal('plugins');
         });
         el.querySelectorAll('[data-plugin-update]').forEach((b) => b.onclick = async () => { const x = plugs.plugins.find((y) => y.name === b.dataset.pluginUpdate); if (x?.source) await live.installPlugin(x.source, ws); });
         el.querySelectorAll('[data-market-browse]').forEach((b) => b.onclick = () => live.browseMarketplace(b.dataset.marketBrowse, ws));
         el.querySelectorAll('[data-market-update]').forEach((b) => b.onclick = async () => { await live.addMarketplace(b.dataset.marketUpdate); openCustomizationsModal('plugins'); });
         wireRemovals(el, ws);
-        el.querySelectorAll('[data-mod-toggle]').forEach((sw) => sw.onchange = async () => { await api('/api/mods/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.modToggle, enabled: sw.checked }) }); await mods.start(); });
+        el.querySelectorAll('[data-mod-toggle]').forEach((sw) => sw.onchange = async () => {
+          try { await api('/api/mods/toggle', { method: 'POST', body: JSON.stringify({ name: sw.dataset.modToggle, enabled: sw.checked }) }); await mods.start(); }
+          catch (e) { sw.checked = !sw.checked; toast(e.message, true); }
+        });
       }
       if (tab === 'skills') {
         $('#cu-slash-skills', el).onclick = () => { closeModal(); openSkills(); };
@@ -286,11 +295,13 @@ export function createCustomizationsUi({
           ]);
           if (!v) { openCustomizationsModal('skills'); return; }
           const override = v.reset === 'reset' ? null : { description: v.description.trim(), autoinvoke: v.auto !== 'no', model: v.model.trim(), ...(v.effort ? { effort: v.effort } : {}) };
-          state.customizations = await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'skill_override', name: k.name, override, workspace: ws }) });
+          try { state.customizations = await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'skill_override', name: k.name, override, workspace: ws }) }); }
+          catch (e) { toast(e.message, true); }
           openCustomizationsModal('skills');
         });
         el.querySelectorAll('[data-skill-toggle]').forEach((sw) => sw.onchange = async () => {
-          state.customizations = await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'toggle_skill', name: sw.dataset.skillToggle, enabled: sw.checked, workspace: ws }) });
+          try { state.customizations = await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'toggle_skill', name: sw.dataset.skillToggle, enabled: sw.checked, workspace: ws }) }); }
+          catch (e) { sw.checked = !sw.checked; toast(e.message, true); }
         });
         el.querySelectorAll('[data-skill-view]').forEach((b) => b.onclick = () => {
           const k = cust.skills.find((x) => x.name === b.dataset.skillView); if (!k) return;
@@ -304,19 +315,22 @@ export function createCustomizationsUi({
         // The file shown is the one saved (an AGENTS.md was shown but saved as a new COMEDY.md before).
         const wsFile = (cust.rules || []).some((r) => r.name === 'COMEDY.md') ? 'COMEDY.md' : (cust.rules || []).some((r) => r.name === 'AGENTS.md') ? 'AGENTS.md' : 'COMEDY.md';
         $('#cu-save-ws-rule', el).onclick = async () => {
-          await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_workspace_rule', fileName: wsFile, content: $('#cu-ws-rule', el).value, workspace: ws }) });
-          toast(T('Saved {0}', wsFile)); openCustomizationsModal('rules');
+          try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_workspace_rule', fileName: wsFile, content: $('#cu-ws-rule', el).value, workspace: ws }) }); toast(T('Saved {0}', wsFile)); }
+          catch (e) { toast(e.message, true); }
+          openCustomizationsModal('rules');
         };
         el.querySelectorAll('[data-hook-trust]').forEach((b) => b.onclick = async () => {
           const h = (cust.hooks || []).find((x) => x.key === b.dataset.hookTrust); if (!h) return;
           const cmds = (cust.hooks || []).filter((x) => x.key === h.key).map((x) => x.command || x.url).join('; ');
           if (!(await confirmDialog('Allow these hooks?', T('This project wants Comedy Harness to run these commands while the AI works: {0}. Only allow them if you trust this project. If the file changes, you are asked again.', cmds), 'Allow'))) { openCustomizationsModal('rules'); return; }
-          await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'trust_hooks', key: h.key, trust: true, workspace: ws }) });
-          hookLists.clear(); openCustomizationsModal('rules');
+          try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'trust_hooks', key: h.key, trust: true, workspace: ws }) }); hookLists.clear(); }
+          catch (e) { toast(e.message, true); }
+          openCustomizationsModal('rules');
         });
         el.querySelectorAll('[data-hook-untrust]').forEach((b) => b.onclick = async () => {
-          await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'trust_hooks', key: b.dataset.hookUntrust, trust: false, workspace: ws }) });
-          hookLists.clear(); openCustomizationsModal('rules');
+          try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'trust_hooks', key: b.dataset.hookUntrust, trust: false, workspace: ws }) }); hookLists.clear(); }
+          catch (e) { toast(e.message, true); }
+          openCustomizationsModal('rules');
         });
         $('#cu-new-rule', el).onclick = async () => {
           const v = await formDialog('New Rule', [
@@ -324,22 +338,25 @@ export function createCustomizationsUi({
             { key: 'content', label: 'Rule Text', multiline: true, required: true },
           ]);
           if (!v) { openCustomizationsModal('rules'); return; }
-          await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: v.name.trim(), content: v.content, workspace: ws }) });
+          try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: v.name.trim(), content: v.content, workspace: ws }) }); }
+          catch (e) { toast(e.message, true); }
           openCustomizationsModal('rules');
         };
         el.querySelectorAll('[data-rule-edit]').forEach((b) => b.onclick = async () => {
           const r = (cust.rules || []).find((x) => x.id === b.dataset.ruleEdit); if (!r) return;
           const v = await formDialog(T('Edit Rule'), [{ key: 'name', label: 'Rule Name', value: r.name, required: true }, { key: 'content', label: 'Rule Text', value: r.content, multiline: true, required: true }]);
-          if (v) await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', id: r.id, name: v.name.trim(), content: v.content, workspace: ws }) });
+          if (v) { try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', id: r.id, name: v.name.trim(), content: v.content, workspace: ws }) }); } catch (e) { toast(e.message, true); } }
           openCustomizationsModal('rules');
         });
         el.querySelectorAll('[data-rule-del]').forEach((b) => b.onclick = async () => {
           const r = (cust.rules || []).find((x) => x.id === b.dataset.ruleDel);
-          await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'delete_rule', id: b.dataset.ruleDel, workspace: ws }) });
-          if (r) undoToast(T('Deleted “{0}”', r.name), async () => {
-            await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: r.name, content: r.content, scope: r.scope, workspace: ws }) });
-            if (modalShows('customizations:rules')) openCustomizationsModal('rules');
-          });
+          try {
+            await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'delete_rule', id: b.dataset.ruleDel, workspace: ws }) });
+            if (r) undoToast(T('Deleted “{0}”', r.name), async () => {
+              try { await api('/api/customizations', { method: 'POST', body: JSON.stringify({ action: 'save_rule', name: r.name, content: r.content, scope: r.scope, workspace: ws }) }); if (modalShows('customizations:rules')) openCustomizationsModal('rules'); }
+              catch (e) { toast(e.message, true); }
+            });
+          } catch (e) { toast(e.message, true); }
           openCustomizationsModal('rules');
         });
       }
@@ -402,21 +419,26 @@ export function createCustomizationsUi({
         $('#cu-new-mcp', el).onclick = async () => {
           const cfg = await ask(''); if (!cfg) { openCustomizationsModal('mcp'); return; }
           const { name, ...rest } = cfg;
-          await post({ action: 'save_mcp', name, ...rest });
+          try { await post({ action: 'save_mcp', name, ...rest }); } catch (e) { toast(e.message, true); openCustomizationsModal('mcp'); return; }
           await connect(name, /^(https?|wss?):/i.test(rest.command) ? '' : rest.command);
         };
         $('#cu-mcp-sampling', el).onchange = (e) => putSettings({ mcpSampling: e.target.checked });
         // Sign in: the server's sign-in page opens in your browser; once it comes back the server connects.
         el.querySelectorAll('[data-mcp-signin]').forEach((b) => b.onclick = async () => {
           const name = b.dataset.mcpSignin;
+          const pollKey = `${ws || ''}|${name}`;
+          const pollGen = (oauthPolls.get(pollKey) || 0) + 1;
+          oauthPolls.set(pollKey, pollGen);
           const r = await api('/api/mcp/oauth/start', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ error: e.message }));
           if (!r.url) { toast(T('Couldn’t start signing in: {0}', r.error || ''), true); return; }
           window.open(r.url, '_blank', 'noopener');
           toast(T('Sign in to {0} in your browser. It connects when you are done.', name));
           for (let i = 0; i < 100; i++) {
             await new Promise((res) => setTimeout(res, 3000));
+            if (oauthPolls.get(pollKey) !== pollGen) return;
             const st = ((await api(`/api/mcp/servers?workspace=${encodeURIComponent(ws || '')}`).catch(() => ({}))).servers || []).find((x) => x.name === name);
             if (!st?.signedIn) continue;
+            if (oauthPolls.get(pollKey) !== pollGen) return;
             const c = await api('/api/mcp/connect', { method: 'POST', body: JSON.stringify({ name, workspace: ws }) }).catch((e) => ({ ok: false, error: e.message }));
             toast(c.ok ? `${name}: ${many((c.server?.tools || []).length, '1 tool ready', '{0} tools ready')}` : T('{0} didn’t start: {1}', name, c.error || ''));
             await loadMcpTools(ws, { wait: 1000 });
@@ -428,20 +450,20 @@ export function createCustomizationsUi({
           await api('/api/mcp/oauth/signout', { method: 'POST', body: JSON.stringify({ name: b.dataset.mcpSignout, workspace: ws }) }).catch(() => {});
           await loadMcpTools(ws, { wait: 1000 }); openCustomizationsModal('mcp');
         });
-        el.querySelectorAll('[data-mcp-connect]').forEach((b) => b.onclick = () => { const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpConnect); connect(m.name, m.downloads && !m.tools ? m.command : ''); });
+        el.querySelectorAll('[data-mcp-connect]').forEach((b) => b.onclick = () => { const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpConnect); if (!m) return; connect(m.name, m.downloads && !m.tools ? m.command : ''); });
         el.querySelectorAll('[data-mcp-trust]').forEach((b) => b.onclick = async () => {
-          const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpTrust);
+          const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpTrust); if (!m) return;
           if (!(await confirmDialog('Allow this server?', `This project’s settings want Comedy Harness to start “${m.name}” with: ${m.command}. Only allow it if you trust this project.`, 'Allow'))) { openCustomizationsModal('mcp'); return; }
-          await post({ action: 'trust_mcp', name: m.name, trust: true });
+          try { await post({ action: 'trust_mcp', name: m.name, trust: true }); } catch (e) { toast(e.message, true); openCustomizationsModal('mcp'); return; }
           await connect(m.name, m.downloads ? m.command : '');
         });
-        el.querySelectorAll('[data-mcp-untrust]').forEach((b) => b.onclick = async () => { await post({ action: 'trust_mcp', name: b.dataset.mcpUntrust, trust: false }); await loadMcpTools(ws, { wait: 1000 }); openCustomizationsModal('mcp'); });
-        el.querySelectorAll('[data-mcp-toggle]').forEach((b) => b.onclick = async () => { await post({ action: 'toggle_mcp', name: b.dataset.mcpToggle, enabled: !!b.dataset.on }); await loadMcpTools(ws, { wait: 1000 }); openCustomizationsModal('mcp'); });
+        el.querySelectorAll('[data-mcp-untrust]').forEach((b) => b.onclick = async () => { try { await post({ action: 'trust_mcp', name: b.dataset.mcpUntrust, trust: false }); await loadMcpTools(ws, { wait: 1000 }); } catch (e) { toast(e.message, true); } openCustomizationsModal('mcp'); });
+        el.querySelectorAll('[data-mcp-toggle]').forEach((b) => b.onclick = async () => { try { await post({ action: 'toggle_mcp', name: b.dataset.mcpToggle, enabled: !!b.dataset.on }); await loadMcpTools(ws, { wait: 1000 }); } catch (e) { toast(e.message, true); } openCustomizationsModal('mcp'); });
         el.querySelectorAll('[data-mcp-edit]').forEach((b) => b.onclick = async () => {
-          const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpEdit);
+          const m = cust.mcpServers.find((x) => x.name === b.dataset.mcpEdit); if (!m) return;
           const cfg = await ask(m.name, m.command, [...(m.envKeys || []), ...(m.headerKeys || [])]); if (!cfg) { openCustomizationsModal('mcp'); return; }
           const { name: _n, ...rest } = cfg;
-          await post({ action: 'save_mcp', name: m.name, ...rest, disabled: m.disabled });
+          try { await post({ action: 'save_mcp', name: m.name, ...rest, disabled: m.disabled }); } catch (e) { toast(e.message, true); openCustomizationsModal('mcp'); return; }
           await connect(m.name, /^(https?|wss?):/i.test(cfg.command) ? '' : cfg.command);
         });
         wireRemovals(el, ws, post);

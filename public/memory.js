@@ -160,12 +160,15 @@ export function askedToKeep(userText) {
   const paras = clean.split(/\n[ \t]*\n/);
   for (const para of paras) {
     const parts = para.split(/(?<=[.!?。！？])\s+|(?<=[。！？])|\n/).map((x) => x.replace(LEAD, '').trim()).filter(Boolean);
+    let pos = 0;
     for (let i = 0; i < parts.length; i++) {
+      const at = para.indexOf(parts[i], pos);
+      if (at >= 0) pos = at + parts[i].length;
       const s = parts[i].replace(/’/g, "'"); let text = '';
       const head = KEEP_HEAD.exec(s);
       if (head) {
         text = parts[i].slice(head[0].length).trim();
-        if (!text && /[:：]\s*$/.test(head[0])) { text = para.slice(para.indexOf(parts[i]) + parts[i].length).trim(); i = parts.length; } // "Remember this:" and a list below it
+        if (!text && /[:：]\s*$/.test(head[0])) { text = para.slice(at >= 0 ? at + parts[i].length : pos).trim(); i = parts.length; } // "Remember this:" and a list below it
         else if (/\?\s*$/.test(text)) { if (!POLITE.test(s)) continue; text = text.replace(/\s*\?+\s*$/, ''); } // ("Remember that time…?" is a question)
       } else if (KEEP_TAIL.test(s)) text = parts[i].slice(0, KEEP_TAIL.exec(s).index).trim();
       else if (KEEP_THAT.test(s) && i > 0 && !isQuestion(parts[i - 1])) text = parts[i - 1];
@@ -226,7 +229,7 @@ export function wasJoked(memoryText, userText) {
 }
 
 // ------------------------------------------------------------------ checking a memory before saving it
-const SECRET = /\b(?:api[ _-]?keys?|passwords?|passwd|passphrase|secret|tokens?|bearer|credentials?|private key|seed phrase|otp|2fa code|pin code)\b|\b(?:sk|pk|rk)-[A-Za-z0-9_-]{12,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}/i;
+const SECRET = /\b(?:api[ _-]?keys?|passwords?|passwd|passphrase|secret|tokens?|bearer|credentials?|private key|seed phrase|otp|2fa code|pin code)\b|\b(?:sk|pk|rk)-[A-Za-z0-9_-]{12,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bglpat-[A-Za-z0-9_-]{20,}|\bxox[baprs]-[A-Za-z0-9-]{10,}|\bnpm_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}/i;
 const TRANSIENT = /\b(?:looking (?:for|up|into)|search(?:es|ed|ing)? (?:for|about|the)|searching|asked (?:about|for|how|what|when|where|why|whether|if|a question)|asking (?:about|for|how|what|whether|if)|wants? to (?:know|find|learn about|look up|see)|wanted to (?:know|find)|wondering|curious (?:about|whether|if|to know)|inquir\w*|seeking (?:info|information|details|help)|trying to (?:find|figure out|look up|get info)|needs? (?:help with|info|information|to know|an answer|the latest)|(?:information|info|details|news|updates?) (?:about|on|regarding|for)|latest (?:news|info|information|chapter|episode|version|update|release|patch)e?s?|ha[sd] a question)\b/i;
 const MOMENT = /\b(?:right now|today|tonight|this (?:chat|conversation|session|message|time)|just now|at the moment|currently (?:asking|looking|searching|trying|working on this))\b/i;
 const PROBLEM = /\b(?:is broken|crash(?:es|ed|ing)?|errors?|bugs?|buggy|not working|doesnt work|isnt working|fail(?:s|ed|ing)?|stuck on)\b/i;
@@ -276,7 +279,7 @@ export function vetLearned(item, texts) {
   if (text.length < 4) return no('it is empty');
   const flat = text.replace(/[’']/g, ''); if (SECRET.test(flat)) return no('memories never hold passwords, keys, tokens or other secrets');
   const category = MEM_CATS.includes(item?.category) ? item.category : 'note'; const mine = memTokens(text);
-  const named = [...new Set((Array.isArray(item?.chats) ? item.chats : [item?.chats]).map((n) => Math.trunc(Number(n)) - 1))].filter((i) => texts[i]);
+  const named = [...new Set((Array.isArray(item?.chats) ? item.chats : [item?.chats]).map((n) => Math.trunc(Number(n)) - 1))].filter((i) => Number.isInteger(i) && i >= 0 && i < texts.length && texts[i]);
   const from = named.filter((i) => coverage(mine, memTokens(texts[i])) >= 0.3);
   if (!from.length) return no('it is not something the user wrote in those chats');
   const all = from.map((i) => texts[i]).join('\n');
@@ -290,10 +293,27 @@ export function vetLearned(item, texts) {
 // Pulls the JSON array out of a model reply (tolerates thinking tags, code fences and chatter).
 export function parseMemoryReply(out) {
   const s = String(out || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/g, '');
-  for (const m of [s.match(/\[[\s\S]*\]/), s.match(/\[[\s\S]*?\]/)]) {
-    if (!m) continue;
-    try { const v = JSON.parse(m[0]); if (Array.isArray(v) && (!v.length || v.some((x) => x && typeof x === 'object'))) return v.filter((x) => x && typeof x === 'object'); } catch { /* try the next shape */ }
+  let empty = null;
+  for (let start = s.indexOf('['); start >= 0; start = s.indexOf('[', start + 1)) {
+    let depth = 0; let inStr = false; let escNext = false;
+    for (let i = start; i < s.length; i++) {
+      const c = s[i];
+      if (inStr) { if (escNext) escNext = false; else if (c === '\\') escNext = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === '[') depth++;
+      else if (c === ']' && --depth === 0) {
+        try {
+          const v = JSON.parse(s.slice(start, i + 1));
+          if (Array.isArray(v)) {
+            if (!v.length) { if (!empty) empty = []; }
+            else if (v.some((x) => x && typeof x === 'object')) return v.filter((x) => x && typeof x === 'object');
+          }
+        } catch { /* try the next opening bracket */ }
+        break;
+      }
+    }
   }
+  if (empty) return empty;
   // Not a list, or a broken one (["Chat 1": {...}]): every object in it that can be read.
   return (s.match(/\{[^{}]*\}/g) || []).map((t) => { try { return JSON.parse(t); } catch { return null; } }).filter((x) => typeof x?.text === 'string');
 }

@@ -26,13 +26,17 @@ export const inside = (r, p, pad = 0) => p.x >= r.x - pad && p.x < r.x + r.width
 
 export function createDock({ screen, windows, hwndOf, canDock = () => true, setTimeout: later = setTimeout }) {
   const held = new Map(); // window → how it was before (bounds, maximised, full screen, on top)
+  const prune = () => { for (const x of [...held.keys()]) if (x.isDestroyed()) held.delete(x); };
   const find = (hwnd) => windows().find((w) => !w.isDestroyed() && canDock(w) && hwndOf(w) === Number(hwnd)) || null;
   const workOf = (physRect) => screen.getDisplayMatching(screen.screenToDipRect(null, physRect)).workArea;
   const size = (w) => { const [mw, mh] = w.getMinimumSize(); return { width: Math.max(320, mw || 420), height: Math.max(400, mh || 520) }; };
   const leaveFullScreen = (w) => new Promise((res) => {
-    if (!w.isFullScreen()) { res(); return; }
-    const t = later(res, 1200);
-    w.once('leave-full-screen', () => { clearTimeout(t); res(); });
+    if (w.isDestroyed() || !w.isFullScreen()) { res(); return; }
+    let settled = false;
+    const done = () => { if (settled) return; settled = true; clearTimeout(t); w.off('leave-full-screen', done); w.off('closed', done); res(); };
+    const t = later(done, 1200);
+    w.once('leave-full-screen', done);
+    w.once('closed', done);
     w.setFullScreen(false);
   });
   // Still small, the way it was docked (the user may have moved it or made it a little bigger)? A window the user
@@ -52,6 +56,7 @@ export function createDock({ screen, windows, hwndOf, canDock = () => true, setT
     // hwnd: a Comedy Harness window the helper listed; screen: the AI's screen (physical px). 'docked' when it became
     // the corner window now, 'kept' when it already is, null when this window is not one to dock (the caller minimises it).
     async away(hwnd, physScreen) {
+      prune();
       const w = find(hwnd);
       if (!w) return null;
       if (!held.has(w) && held.size) return null; // one corner window at a time; any other window is minimised
@@ -62,6 +67,7 @@ export function createDock({ screen, windows, hwndOf, canDock = () => true, setT
         held.set(w, { bounds: w.getNormalBounds(), maximized: w.isMaximized(), fullScreen: w.isFullScreen(), onTop: w.isAlwaysOnTop() });
       }
       await leaveFullScreen(w);
+      if (w.isDestroyed()) { held.delete(w); return null; }
       if (w.isMaximized()) w.unmaximize();
       place(w, work);
       w.setAlwaysOnTop(true, 'floating');
@@ -71,6 +77,7 @@ export function createDock({ screen, windows, hwndOf, canDock = () => true, setT
     // The AI is about to press, scroll or let go at these points (physical px): a corner window over any of them moves
     // to another corner of its screen first. True when it moved.
     async avoid(physPoints = []) {
+      prune();
       const pts = physPoints.filter(Boolean).map((p) => screen.screenToDipPoint({ x: p.x, y: p.y }));
       let moved = false;
       for (const w of held.keys()) {
@@ -87,13 +94,19 @@ export function createDock({ screen, windows, hwndOf, canDock = () => true, setT
     },
     // Back as it was: size, place, maximised or full screen, not on top, in screenshots again.
     async back(hwnd) {
+      prune();
       const w = [...held.keys()].find((x) => !x.isDestroyed() && hwndOf(x) === Number(hwnd));
-      if (!w) { for (const x of [...held.keys()]) if (x.isDestroyed()) held.delete(x); return false; }
+      if (!w) return false;
       const was = held.get(w);
       held.delete(w);
       w.setContentProtection(false);
       w.setAlwaysOnTop(was.onTop);
       if (w.isMinimized()) w.restore();
+      if (w.isFullScreen() && !was.fullScreen) {
+        await leaveFullScreen(w);
+        if (w.isDestroyed()) return false;
+      }
+      if (w.isMaximized() && !was.maximized) w.unmaximize();
       w.setBounds(was.bounds);
       if (was.maximized) w.maximize();
       if (was.fullScreen) w.setFullScreen(true);
@@ -102,6 +115,7 @@ export function createDock({ screen, windows, hwndOf, canDock = () => true, setT
     // Something needs the user's OK: the corner window stays where it is, in view (shown again, without taking the
     // keyboard, if the user minimised it).
     show(hwnd) {
+      prune();
       const w = [...held.keys()].find((x) => !x.isDestroyed() && hwndOf(x) === Number(hwnd));
       if (!w) return false;
       if (w.isMinimized() || !w.isVisible()) w.showInactive();
@@ -111,11 +125,12 @@ export function createDock({ screen, windows, hwndOf, canDock = () => true, setT
     // The user's own click, wheel or key went to Comedy Harness (the corner window, or the window that has the
     // keyboard): reading the chat or answering an approval there is not taking the computer back from the AI.
     owns(e = {}) {
+      prune();
       const all = windows().filter((w) => !w.isDestroyed() && w.isVisible() && !w.isMinimized());
       if (e.kind === 'key') return all.some((w) => w.isFocused());
       const p = screen.screenToDipPoint({ x: Number(e.x) || 0, y: Number(e.y) || 0 });
       return all.some((w) => (held.has(w) || w.isFocused()) && inside(w.getBounds(), p));
     },
-    docked: () => [...held.keys()].filter((w) => !w.isDestroyed()).map((w) => hwndOf(w)),
+    docked: () => { prune(); return [...held.keys()].map((w) => hwndOf(w)); },
   };
 }

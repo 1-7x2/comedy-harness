@@ -41,7 +41,8 @@ const checkSummary = (esc, T, checks) => { const c = prCheckCounts(checks); retu
 const UNMERGED = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU']);
 // A translated sentence with HTML put in where {0}, {1}… were: T('Merge {0} into {1}', MARK(0), MARK(1)).
 const MARK = (i) => `⟦${i}⟧`;
-const fill = (esc, text, ...html) => html.reduce((s, h, i) => s.split(MARK(i)).join(h), esc(text));
+const fill = (esc, text, ...html) => esc(text).replace(/⟦(\d+)⟧/g, (m, i) => (Number(i) < html.length ? html[Number(i)] : m));
+const openSafeUrl = (u) => { try { const parsed = new URL(String(u || '')); if (/^https?:$/i.test(parsed.protocol)) window.open(parsed.href, '_blank', 'noopener'); } catch { /* ignore invalid url */ } };
 const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 function ago(when) {
   const t = typeof when === 'number' ? when : Date.parse(when || '');
@@ -223,6 +224,7 @@ export async function renderGit(box, ctx) {
   await Promise.all([...staged.map((f) => [f, true]), ...changes.map((f) => [f, false])].filter(([f, s]) => u.open.has(keyOf(f, s))).map(async ([f, s]) => {
     u.diffs.set(keyOf(f, s), await api(`/api/git/diff?${q({ file: f.path, staged: s, untracked: !s && f.untracked })}`).catch((e) => ({ error: e.message })));
   }));
+  if (!box.isConnected) return st;
   const fileRow = (f, isStaged) => {
     const k = keyOf(f, isStaged); const open = u.open.has(k); const d = u.diffs.get(k);
     const view = isStaged ? 's' : 'w';
@@ -352,9 +354,9 @@ export async function renderGit(box, ctx) {
     btn.disabled = true;
     ctx.toast(T('Writing a commit message…'));
     const r = await post('message', {}).catch((e) => ({ error: e.message }));
-    if (!u.busy) btn.disabled = false;
+    if (box.isConnected && !u.busy) btn.disabled = false;
     if (r.error) { ctx.toast(r.error, true); return; }
-    u.msg = r.message; box.querySelector('#g-msg').value = r.message;
+    u.msg = r.message; if (box.isConnected) box.querySelector('#g-msg').value = r.message;
   };
   const commitNow = async () => { const r = await post('commit', { message: box.querySelector('#g-msg').value }); if (!r.error) u.msg = ''; return r; };
   box.querySelector('#g-commit').onclick = () => act(commitNow, T('Committed'));
@@ -380,6 +382,7 @@ export async function renderGit(box, ctx) {
   box.querySelector('.g-log').ontoggle = async (e) => {
     if (!e.target.open) return;
     const r = await api(`/api/git/log?${q({ n: 15 })}`).catch(() => ({ commits: [] }));
+    if (!box.isConnected) return;
     box.querySelector('#g-log-list').innerHTML = (r.commits || []).map((c) => `<div><span class="mono notranslate">${esc(c.hash)}</span> <span class="notranslate">${esc(c.subject)}</span> <span class="muted">· <span class="notranslate">${esc(c.author)}</span>, ${esc(c.at ? ago(c.at) : c.when)}</span></div>`).join('') || esc(T('No commits yet'));
   };
   return st;
@@ -424,7 +427,7 @@ export async function openBranches(ctx, st) {
     </div>
     <div class="modal-actions"><button type="button" class="btn" data-bm="close">${esc(T('Close'))}</button></div>`, (el) => {
     el.querySelector('[data-bm=close]').onclick = () => ctx.closeModal();
-    const copy = async (name) => ctx.toast((await copyText(name)) ? T('Copied {0}', name) : T('Couldn’t copy'), false);
+    const copy = async (name) => { const ok = await copyText(name); ctx.toast(ok ? T('Copied {0}', name) : T('Couldn’t copy'), !ok); };
     el.querySelector('[data-bm=copy]').onclick = () => copy(cur);
     const filter = el.querySelector('#gb-q'); const none = el.querySelector('.g-br-none');
     filter.oninput = () => { const v = filter.value.trim().toLowerCase(); el.querySelectorAll('.g-br-row').forEach((x) => { x.style.display = !v || x.dataset.name.toLowerCase().includes(v) ? '' : 'none'; }); none.hidden = [...el.querySelectorAll('.g-br-row')].some((x) => x.style.display !== 'none'); };
@@ -526,6 +529,8 @@ async function openStashes(ctx, st) {
         view.dataset.loaded = '1';
         view.innerHTML = `<div class="muted">${esc(T('Loading…'))}</div>`;
         const r2 = await gget(ctx, 'stash-show', { index, hash });
+        if (!view.isConnected) return;
+        if (r2.error) delete view.dataset.loaded;
         view.innerHTML = r2.error ? `<div class="err">${esc(r2.error)}</div>` : stashFilesHtml(r2, esc, T);
       };
       rowEl.querySelector('[data-sx=apply]').onclick = async () => {
@@ -556,7 +561,7 @@ const ghStates = new Map();
 const ghOf = (ws) => {
   const k = String(ws || '').toLowerCase();
   if (!ghStates.has(k)) ghStates.set(k, {
-    tab: 'prs', view: null, seq: 0, cache: new Map(), auth: null, branch: '', keepScroll: null,
+    tab: 'prs', view: null, seq: 0, authSeq: 0, cache: new Map(), auth: null, branch: '', keepScroll: null,
     prMode: 'open', prQ: '', issueState: 'open', issueQ: '', repoQ: '', runsMine: false, openRun: null, openJob: null,
     panel: null, panelText: '', reviewEvent: 'APPROVE', mergeMethod: 'squash', deleteBranch: true, openFiles: new Set(),
     inlineDraft: null, replyDraft: null, newPr: null, newIssue: null,
@@ -721,7 +726,8 @@ function wireGhSetupCard(el, ctx, guide, { onRecheck, onDisable }) {
     b.onclick = async () => {
       const cmd = steps[Number(b.dataset.ghcopy)]?.command || '';
       if (!cmd) return;
-      ctx.toast((await copyText(cmd)) ? T('Copied') : T('Couldn’t copy'), false);
+      const ok = await copyText(cmd);
+      ctx.toast(ok ? T('Copied') : T('Couldn’t copy'), !ok);
     };
   });
   const rc = el.querySelector('[data-ghs=recheck]');
@@ -809,7 +815,12 @@ function renderGhError(ctx, s, container, r) {
 // Who you are on GitHub, at the bottom of the window (and a setup guide or token box when nobody is signed in).
 async function ghAuth(ctx, s, force = false) {
   const { esc, T } = ctx;
-  if (!s.auth || force) s.auth = await gget(ctx, 'github-status', force ? { refresh: '1' } : {});
+  const aseq = ++s.authSeq;
+  if (!s.auth || force) {
+    const res = await gget(ctx, 'github-status', force ? { refresh: '1' } : {});
+    if (aseq !== s.authSeq) return;
+    s.auth = res;
+  }
   const box = document.querySelector('#gh-auth'); if (!box) return;
   const r = s.auth || {}; const a = r.auth || {};
   if (r.branch) s.branch = r.branch;
@@ -1033,7 +1044,7 @@ async function ghPr(ctx, s, body, force = false) {
   wireBack(ctx, s, body);
   const remount = () => ghMount(ctx, s);
   // Checks.
-  body.querySelectorAll('.gh-check').forEach((b) => b.onclick = () => { if (b.dataset.url) window.open(b.dataset.url, '_blank', 'noopener'); });
+  body.querySelectorAll('.gh-check').forEach((b) => b.onclick = () => { if (b.dataset.url) openSafeUrl(b.dataset.url); });
   body.querySelector('[data-pa=refresh]').onclick = () => ghRender(ctx, s, true);
   // Watch, auto-fix CI, auto-archive (lib/prwatch.js, one watched pull request per chat).
   body.querySelectorAll('[data-w]').forEach((x) => x.onchange = async () => {
@@ -1048,7 +1059,7 @@ async function ghPr(ctx, s, body, force = false) {
     if (res?.error) ctx.toast(res.error, true);
     else ctx.toast(want.watch ? T('Watching #{0}', p.number) : T('Stopped watching #{0}', p.number));
     if (!res?.error) ctx.onWatchChange?.(want.watch ? res?.watch || null : null);
-    ghRender(ctx, s);
+    if (live(s, my, body)) ghRender(ctx, s);
   });
   // Merge, auto-merge, draft.
   const am = body.querySelector('[data-automerge]');
@@ -1113,7 +1124,7 @@ async function ghPr(ctx, s, body, force = false) {
   body.querySelectorAll('[data-pa]').forEach((b) => { if (b.dataset.pa !== 'refresh') b.onclick = () => prAction(b.dataset.pa); });
   const prAction = async (a) => {
     if (a === 'merge' || a === 'review' || a === 'comment') return openPanel(a);
-    if (a === 'web') return window.open(p.url, '_blank', 'noopener');
+    if (a === 'web') return openSafeUrl(p.url);
     if (a === 'draft') {
       const ok = await ask(ctx, s, p.draft ? T('Mark #{0} ready for review?', p.number) : T('Convert #{0} to a draft?', p.number), p.draft ? T('Reviewers see that it is ready, and it can be merged.') : T('It can’t be merged until it is marked ready again.'), p.draft ? T('Mark Ready') : T('Convert to Draft'));
       if (ok) {
@@ -1287,7 +1298,7 @@ async function ghIssue(ctx, s, body, force = false) {
     showPanel();
     body.querySelector('#gh-panel textarea')?.focus();
   };
-  body.querySelector('[data-ia=web]').onclick = () => window.open(i.url, '_blank', 'noopener');
+  body.querySelector('[data-ia=web]').onclick = () => openSafeUrl(i.url);
   body.querySelector('[data-ia=state]').onclick = async () => {
     if (await ask(ctx, s, isOpen ? T('Close issue #{0}?', i.number) : T('Reopen issue #{0}?', i.number), T('The change shows on GitHub under your account.'), isOpen ? T('Close Issue') : T('Reopen Issue'))) {
       const res = await gpost(ctx, 'issues/update', { number: i.number, state: isOpen ? 'closed' : 'open' });
@@ -1386,7 +1397,7 @@ async function ghRuns(ctx, s, body, force = false) {
       }
       remount();
     };
-    box.querySelector('[data-rx=web]').onclick = () => window.open(run.url, '_blank', 'noopener');
+    box.querySelector('[data-rx=web]').onclick = () => openSafeUrl(run.url);
     const logOf = (j) => cached(s, `log:${j.id}`, () => gget(ctx, 'actions/job-logs', { jobId: j.id }), j.status !== 'completed');
     const showLog = async (jobEl, j) => {
       const slot = jobEl.querySelector('.gh-log-slot');
@@ -1405,6 +1416,7 @@ async function ghRuns(ctx, s, body, force = false) {
       if (fx) fx.onclick = async () => {
         fx.disabled = true;
         const lr = await logOf(j);
+        if (!fx.isConnected) return;
         fx.disabled = false;
         if (lr.error) { ctx.toast(lr.error, true); return; }
         const steps = (j.steps || []).filter((x) => x.conclusion === 'failure').map((x) => x.name);
@@ -1465,7 +1477,7 @@ async function ghRepos(ctx, s, body, force = false) {
       <div class="aux-actions" style="margin:0;flex:none"><button type="button" class="aux-mini" data-rp="web" title="${esc(T('Open on GitHub'))}" aria-label="${esc(T('Open on GitHub'))}">${ic('external')}</button><button type="button" class="aux-mini primary" data-rp="clone" style="gap:var(--gap-5)">${ic('download')}${esc(T('Clone…'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(s.repoQ ? T('No repositories match') : T('No repositories found for your account'))}</div>`;
     list.querySelectorAll('.gh-repo').forEach((card) => {
       const repo = repos[Number(card.dataset.i)];
-      card.querySelector('[data-rp=web]').onclick = () => window.open(repo.url, '_blank', 'noopener');
+      card.querySelector('[data-rp=web]').onclick = () => openSafeUrl(repo.url);
       card.querySelector('[data-rp=clone]').onclick = async () => {
         s.keepScroll = document.querySelector('#modal')?.scrollTop || 0;
         const v = await ctx.formDialog(T('Clone {0}', repo.fullName), [

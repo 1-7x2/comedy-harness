@@ -178,11 +178,13 @@ export function createSettingsPanes({
     const st = state.settings;
     const urls = { ...(st.providerUrls || {}) }; delete urls[id];
     const extras = { ...(st.extraModels || {}) }; delete extras[id];
-    state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ apiKeys: { [id]: '' }, providerUrls: urls, extraModels: extras }) });
-    cloudCache.delete(id);
-    await loadModels();
-    renderAll();
-    toast(`${providerName(id)} removed`);
+    try {
+      state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ apiKeys: { [id]: '' }, providerUrls: urls, extraModels: extras }) });
+      cloudCache.delete(id);
+      await loadModels();
+      renderAll();
+      toast(`${providerName(id)} removed`);
+    } catch (e) { toast(e.message, true); }
   }
   function obsidianTabHtml(st) {
     return `<p class="sub">Let the AI write notes straight into your Obsidian vault: real Markdown with tags, a created date, [[links]] and callouts. It never writes outside the vault and never replaces a note without asking.</p>
@@ -206,6 +208,7 @@ export function createSettingsPanes({
       if (!dir) { status.textContent = 'Not connected yet. A project can also have its own vault (Project Settings).'; return; }
       try {
         const r = await api('/api/obsidian/check', { method: 'POST', body: JSON.stringify({ path: dir }) });
+        if (!status.isConnected || inp.value.trim() !== dir) return;
         const v = r.vault;
         status.textContent = !v?.ok ? `${v?.error || 'That folder can’t be used.'}` : v.linked ? `Vault “${v.name}”, linked to your Obsidian app.`
           : `“${v.name}” isn’t in Obsidian’s vault list${v.isVault ? ' (it has a .obsidian folder, but Obsidian doesn’t have it open as a vault)' : ''}. Notes still work; to see them in Obsidian, open the folder there: “Open folder as vault”.`;
@@ -252,12 +255,17 @@ export function createSettingsPanes({
         for (const b of items) { const l = langInfo(b.dataset.lang); b.hidden = !!v && ![l.native, l.english, langName(l), l.code].some((x) => norm(x).includes(v)); }
         $('.lp-empty', el).hidden = visible().length > 0;
       });
+      let picking = false;
       const choose = async (code) => {
+        if (picking) return;
         if (code === uiLang()) return leave();
-        const got = await setLanguage(code);
-        getState().settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ language: got }) });
-        renderAll(); renderStatus();
-        leave();
+        picking = true;
+        try {
+          const got = await setLanguage(code);
+          getState().settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ language: got }) });
+          renderAll(); renderStatus();
+          leave();
+        } catch (e) { toast(e.message, true); } finally { picking = false; }
       };
       for (const b of items) b.onclick = () => choose(b.dataset.lang);
       // Keys: Enter picks the first match, arrows move through the grid (three across), Esc closes.
@@ -377,14 +385,15 @@ export function createSettingsPanes({
     const recheckBtn = $('#s-gh-recheck', el);
     const clearGh = $('#s-gh-clear', el);
     if (!statusEl) return;
-    let lastAuth = null;
+    let lastAuth = null; let seq = 0;
     const syncPatVis = () => { if (patWrap && cliBox) patWrap.style.display = cliBox.checked ? 'none' : ''; };
     if (cliBox) cliBox.onchange = syncPatVis;
-    if (clearGh) clearGh.onclick = async (e) => { e.preventDefault(); await putSettings({ searchKeys: { github: '' } }); openSettings('models'); toast(T('GitHub token removed')); };
+    if (clearGh) clearGh.onclick = async (e) => { e.preventDefault(); try { await putSettings({ searchKeys: { github: '' } }); openSettings('models'); toast(T('GitHub token removed')); } catch (err) { toast(err.message, true); } };
     const refresh = async (force = false) => {
+      const mine = ++seq;
       statusEl.textContent = T('Checking GitHub CLI…');
       const r = await api(`/api/github/status${force ? '?refresh=1' : ''}`).catch((e) => ({ error: e.message }));
-      if (!statusEl.isConnected) return;
+      if (mine !== seq || !statusEl.isConnected) return;
       if (r?.error || !r?.auth) { statusEl.textContent = r?.error || T('Couldn’t check GitHub CLI'); return; }
       const a = r.auth; lastAuth = a;
       if (a.ghAuthenticated) {
@@ -511,8 +520,13 @@ export function createSettingsPanes({
       box.innerHTML = `<span class="muted" style="font-size:12px;flex:1 1 100%">${esc(line)}</span>${setupBtn}${win && st.installed ? `<button class="btn small" data-sbx="cleanup" title="${esc(T('The sandbox user keeps access to each project folder it worked in. This takes it back from all of them; it is given again the next time a command runs there.'))}">${esc(T('Clean Up Sandbox Folder Permissions'))}</button><button class="btn small" data-sbx="uninstall">${esc(T('Remove'))}</button>` : ''}${st.ready ? `<button class="btn small" data-sbx="test">${esc(T('Test'))}</button>` : ''}`;
       box.querySelectorAll('[data-sbx]').forEach((b) => b.onclick = async () => {
         const k = b.dataset.sbx;
-        if (k === 'install' && !(await confirmDialog(T('Set up the Windows sandbox users?'), T('Windows asks once for administrator rights (its UAC prompt) to create two local users with few rights and random passwords that only this app can read (ComedySandbox, and ComedySandboxNet for Internet On), and a Windows Firewall rule that blocks ComedySandbox’s internet. Commands in the Sandbox preset then run as those users.'), T('Set Up')))) return;
-        if (k === 'uninstall' && !(await confirmDialog(T('Remove the sandbox users?'), T('Windows asks for administrator rights to delete the ComedySandbox and ComedySandboxNet users, their files and the firewall rule. The OS sandbox is turned off.'), T('Remove')))) return;
+        if (k === 'install' || k === 'uninstall') {
+          const ok = k === 'install'
+            ? await confirmDialog(T('Set up the Windows sandbox users?'), T('Windows asks once for administrator rights (its UAC prompt) to create two local users with few rights and random passwords that only this app can read (ComedySandbox, and ComedySandboxNet for Internet On), and a Windows Firewall rule that blocks ComedySandbox’s internet. Commands in the Sandbox preset then run as those users.'), T('Set Up'))
+            : await confirmDialog(T('Remove the sandbox users?'), T('Windows asks for administrator rights to delete the ComedySandbox and ComedySandboxNet users, their files and the firewall rule. The OS sandbox is turned off.'), T('Remove'));
+          openSettings('permissions');
+          if (!ok) return;
+        }
         b.disabled = true;
         if (k === 'cleanup') {
           const r = await api('/api/sandbox/cleanup', { method: 'POST', body: JSON.stringify({ all: true }) }).catch((err) => ({ ok: false, errors: [err.message] }));
@@ -532,7 +546,9 @@ export function createSettingsPanes({
           // Setting it up is the choice to use it: the server switches it on (and Remove off); the box follows.
           const on = r.ok && k === 'install';
           toast(on ? T('Set up and switched on for the Sandbox preset.') : r.ok ? T('Done') : r.log === 'cancelled' ? T('Cancelled') : T('It didn’t work: {0}', r.log || ''), !r.ok);
-          if (r.ok) { getState().settings.osSandbox = on; const c = el.querySelector('#s-os-sbx'); if (c) c.checked = on; }
+          if (r.ok) { getState().settings.osSandbox = on; const c = document.querySelector('#s-os-sbx'); if (c) c.checked = on; }
+          if (document.querySelector('#s-sbx-actions')) openSettings('permissions');
+          return;
         }
         show();
       });

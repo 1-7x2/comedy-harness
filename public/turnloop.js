@@ -532,7 +532,7 @@ export function findLinks(text) {
     while (/[.,;:!?'"\])}>*_~]$/.test(raw) && !(raw.endsWith(')') && (raw.match(/\(/g) || []).length >= (raw.match(/\)/g) || []).length)) raw = raw.slice(0, -1);
     if (!raw || /^(https?:\/\/|www\.)$/i.test(raw)) continue;
     const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    try { if (!new URL(href).hostname.includes('.') && !/localhost/i.test(href)) continue; } catch { continue; }
+    try { const host = new URL(href).hostname.toLowerCase(); if (!host.includes('.') && host !== 'localhost') continue; } catch { continue; }
     out.push({ start: mt.index, end: mt.index + raw.length, raw, href, explicit: /^(https?:\/\/|www\.)/i.test(raw) });
   }
   return out;
@@ -788,6 +788,7 @@ async function modelStep(host, t, { step, tools, later }) {
       if (!overflowRetried && (t.overflowRetries || 0) < 2 && isContextOverflowError(e) && !t.quiet) {
         if (await host.compact({ req, tools, force: true })) {
           overflowRetried = true; t.overflowRetries = (t.overflowRetries || 0) + 1;
+          netBase = null; netCut = -1;
           reply.content = ''; reply.reasoning = ''; reply.toolCalls = []; delete reply.stopReason; delete reply.usage;
           req = await host.request({ tools, later, step });
           continue;
@@ -795,6 +796,7 @@ async function modelStep(host, t, { step, tools, later }) {
       }
       if (isBrokenCall(e) && (t.brokenCalls || 0) < BROKEN_CALLS) {
         t.brokenCalls = (t.brokenCalls || 0) + 1;
+        netBase = null; netCut = -1;
         reply.content = ''; reply.reasoning = ''; reply.toolCalls = []; delete reply.stopReason; delete reply.usage;
         req = [...await host.request({ tools, later, step }), { role: 'user', content: brokenCallNote(e) }];
         continue;

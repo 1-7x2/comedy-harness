@@ -733,7 +733,7 @@ ${table}
     foreach (string a in args) {
       string u = a.ToUpperInvariant();
       if (u == "/S" || u == "/Q" || u == "/SILENT" || u == "--SILENT") silent = true;
-      else if (u.StartsWith("/D=")) dir = a.Substring(3).Trim().Trim('"').TrimEnd('\\\\');
+      else if (u.StartsWith("/D=")) dir = a.Substring(3).Trim().Trim('"').Replace("\\"", "").TrimEnd('\\\\');
       else if (u == "/DESKTOP") desktop = "1";
       else if (u == "/NODESKTOP") desktop = "0";
     }
@@ -817,7 +817,7 @@ ${table}
           Directory.CreateDirectory(Path.GetDirectoryName(dest));
           using (Stream from = e.Open()) using (FileStream o = File.Create(dest)) {
             int n;
-            while ((n = from.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, n); done += n; Splash.Progress = total > 0 ? (int)(done * 1000 / total) : 0; }
+            while ((n = from.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, n); done += n; Splash.Progress = total > 0 ? Math.Min(1000, (int)(done * 1000 / total)) : 0; }
           }
         }
       }
@@ -840,7 +840,7 @@ sealed class Slice : Stream {
   public override bool CanSeek { get { return true; } }
   public override bool CanWrite { get { return false; } }
   public override long Length { get { return length; } }
-  public override long Position { get { return pos; } set { pos = value; } }
+  public override long Position { get { return pos; } set { if (value < 0) throw new IOException("Invalid position"); pos = value; } }
   public override int Read(byte[] buf, int off, int count) {
     long left = length - pos;
     if (left <= 0) return 0;
@@ -850,7 +850,12 @@ sealed class Slice : Stream {
     pos += n;
     return n;
   }
-  public override long Seek(long o, SeekOrigin w) { pos = w == SeekOrigin.Begin ? o : w == SeekOrigin.Current ? pos + o : length + o; return pos; }
+  public override long Seek(long o, SeekOrigin w) {
+    long next = w == SeekOrigin.Begin ? o : w == SeekOrigin.Current ? pos + o : length + o;
+    if (next < 0) throw new IOException("Invalid seek position");
+    pos = next;
+    return pos;
+  }
   public override void Flush() { }
   public override void SetLength(long v) { throw new NotSupportedException(); }
   public override void Write(byte[] b, int o, int c) { throw new NotSupportedException(); }
@@ -910,15 +915,20 @@ export function compileSetupProgram({ stageDir, version, root = REPO_ROOT, texts
 export function appendPayload(program, zip, outPath) {
   const size = fs.statSync(zip).size;
   fs.copyFileSync(program, outPath);
-  const fd = fs.openSync(outPath, 'a');
+  let fd;
   try {
+    fd = fs.openSync(outPath, 'a');
     const src = fs.openSync(zip, 'r');
     try { const buf = Buffer.alloc(8 * 1024 * 1024); for (let n; (n = fs.readSync(src, buf, 0, buf.length, null)) > 0;) fs.writeSync(fd, buf, 0, n); } finally { fs.closeSync(src); }
     const tail = Buffer.alloc(16);
     tail.writeBigInt64LE(BigInt(size), 0);
     tail.write(PAYLOAD_MAGIC, 8, 'ascii');
     fs.writeSync(fd, tail);
-  } finally { fs.closeSync(fd); }
+  } catch (e) {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch {} fd = undefined; }
+    try { fs.rmSync(outPath, { force: true }); } catch {}
+    throw e;
+  } finally { if (fd !== undefined) fs.closeSync(fd); }
   return outPath;
 }
 
@@ -930,8 +940,9 @@ export function readPayload(file) {
     if (total < 16) return null;
     const tail = Buffer.alloc(16);
     fs.readSync(fd, tail, 0, 16, total - 16);
-    const size = Number(tail.readBigInt64LE(0));
-    if (tail.toString('ascii', 8, 16) !== PAYLOAD_MAGIC || size <= 0 || size > total - 16) return null;
+    const sizeBig = tail.readBigInt64LE(0);
+    if (tail.toString('ascii', 8, 16) !== PAYLOAD_MAGIC || sizeBig <= 0n || sizeBig > BigInt(total - 16)) return null;
+    const size = Number(sizeBig);
     return { start: total - 16 - size, size };
   } finally { fs.closeSync(fd); }
 }
@@ -974,8 +985,10 @@ export function buildWindowsInstaller({
       'Add-Type -AssemblyName System.IO.Compression.FileSystem',
       '[System.IO.Compression.ZipFile]::CreateFromDirectory($env:CH_ZIP_SRC, $env:CH_ZIP_OUT, [System.IO.Compression.CompressionLevel]::Fastest, $false)',
     ].join('; ');
+    const zipEnv = { ...process.env, CH_ZIP_SRC: resolvedApp, CH_ZIP_OUT: zipPath };
+    for (const k of Object.keys(zipEnv)) if (k.toUpperCase() === 'PSMODULEPATH') delete zipEnv[k];
     execFileSync(fs.existsSync(psExe) ? psExe : 'powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psZip], {
-      env: { ...process.env, CH_ZIP_SRC: resolvedApp, CH_ZIP_OUT: zipPath },
+      env: zipEnv,
       stdio: 'inherit',
     });
 

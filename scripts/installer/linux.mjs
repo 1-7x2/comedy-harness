@@ -66,11 +66,12 @@ export function tarFilename(version, arch = 'x64') {
 
 // Small POSIX sh launcher: disables core dumps (soft + hard limits) before exec'ing the Electron binary.
 export function renderLauncher(execPath = '/opt/comedy-harness/comedy-harness') {
+  const escaped = String(execPath).replace(/([\\"$`])/g, '\\$1');
   return toLF([
     '#!/bin/sh',
     'ulimit -Sc 0',
     'ulimit -Hc 0 2>/dev/null',
-    `exec "${execPath}" "$@"`,
+    `exec "${escaped}" "$@"`,
     '',
   ].join('\n'));
 }
@@ -211,6 +212,11 @@ export function renderUserInstallSh({ version } = {}) {
     '  esac',
     'done',
     '',
+    'case "$PREFIX" in',
+    '  /*|[A-Za-z]:/*) ;;',
+    '  *) PREFIX="$(pwd)/${PREFIX}" ;;',
+    'esac',
+    'PREFIX="${PREFIX%/}"',
     'INSTALL_DIR="${PREFIX}/opt/comedy-harness"',
     'BIN_DIR="${PREFIX}/bin"',
     'APP_DIR="${DATA_HOME}/applications"',
@@ -286,11 +292,12 @@ export function renderUserInstallSh({ version } = {}) {
     '  exit 1',
     'fi',
     '',
+    'SAFE_EXEC=$(printf "%s" "${INSTALL_DIR}/comedy-harness" | sed \'s/[\\\\"$`]/\\\\&/g\')',
     'cat > "${BIN_DIR}/comedy-harness" <<EOF',
     '#!/bin/sh',
     'ulimit -Sc 0',
     'ulimit -Hc 0 2>/dev/null',
-    'exec "${INSTALL_DIR}/comedy-harness" "\\$@"',
+    'exec "${SAFE_EXEC}" "\\$@"',
     'EOF',
     'chmod 0755 "${BIN_DIR}/comedy-harness"',
     '',
@@ -369,6 +376,11 @@ export function renderUserUninstallSh() {
     '  esac',
     'done',
     '',
+    'case "$PREFIX" in',
+    '  /*|[A-Za-z]:/*) ;;',
+    '  *) PREFIX="$(pwd)/${PREFIX}" ;;',
+    'esac',
+    'PREFIX="${PREFIX%/}"',
     'INSTALL_DIR="${PREFIX}/opt/comedy-harness"',
     'BIN_FILE="${PREFIX}/bin/comedy-harness"',
     'DESKTOP_FILE="${DATA_HOME}/applications/comedy-harness.desktop"',

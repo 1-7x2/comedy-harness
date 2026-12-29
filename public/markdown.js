@@ -32,7 +32,8 @@
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
   }
   function basicRender(src) {
-    const parts = String(src || '').replace(/\r\n/g, '\n').split(/\n```[^\n]*\n?/);
+    const parts = `\n${String(src || '').replace(/\r\n/g, '\n')}`.split(/\n```[^\n]*\n?/);
+    parts[0] = parts[0].replace(/^\n/, '');
     return parts.map((p, i) => (i % 2 ? `<pre><code>${esc(p)}</code></pre>` : p.split(/\n{2,}/).filter((x) => x.trim()).map((x) => `<p>${x.split('\n').map(basicInline).join('<br>')}</p>`).join(''))).join('');
   }
   if (!R) {
@@ -239,7 +240,8 @@
     const ink = colour(css.color) || (tag === 'font' && colour(at.color)); const paper = colour(css['background-color']) || colour(css.background) || colour(at.bgcolor);
     if (paper) out.push(`background:${paper}`, `color:${ink || `oklch(from ${paper} clamp(0, (.62 - l) * 1000, 1) 0 0 / 1)`}`);
     else if (ink) out.push(`color:oklch(from ${ink} max(l, .68) c h / 1)`);
-    const px = /^(\d*\.?\d+)(px|pt|r?em|%)$/i.exec(css['font-size'] || ''); const em = px ? px[1] / { px: 15, pt: 11, em: 1, rem: 1, '%': 100 }[px[2].toLowerCase()] : SIZE[(css['font-size'] || '').toLowerCase()] || (tag === 'font' && SIZE[at.size]);
+    const sizeKey = (css['font-size'] || '').toLowerCase();
+    const px = /^(\d*\.?\d+)(px|pt|r?em|%)$/i.exec(css['font-size'] || ''); const em = px ? px[1] / { px: 15, pt: 11, em: 1, rem: 1, '%': 100 }[px[2].toLowerCase()] : (Object.hasOwn(SIZE, sizeKey) ? SIZE[sizeKey] : (tag === 'font' && Object.hasOwn(SIZE, at.size) ? SIZE[at.size] : 0));
     if (em) out.push(`font-size:${Math.min(2, Math.max(0.7, em)).toFixed(2)}em`);
     for (const [k, ok] of [['font-weight', /^(?:bold|bolder|normal|lighter|[1-9]00)$/], ['font-style', /^(?:italic|oblique|normal)$/], ['text-decoration', /^(?:underline|line-through|overline|none)$/], ['font-variant', /^small-caps$/], ['text-transform', /^(?:uppercase|lowercase|capitalize)$/]]) if (ok.test((css[k] || '').toLowerCase())) out.push(`${k}:${css[k].toLowerCase()}`);
     const side = (css['text-align'] || at.align || '').toLowerCase(); if (/^(?:left|center|right|justify)$/.test(side) && !['span', 'font', 'img', 'a'].includes(tag)) out.push(`text-align:${side}`);
@@ -480,8 +482,9 @@
     return line.length > TITLE_MAX ? ['', line] : [line, ''];
   }
   function calloutHtml(type, fold, title, body) {
-    const def = CALLOUT[CALLOUT_ALIAS[type] || type] || CALLOUT.note;
-    const known = !!CALLOUT[CALLOUT_ALIAS[type] || type];
+    const alias = Object.hasOwn(CALLOUT_ALIAS, type) ? CALLOUT_ALIAS[type] : type;
+    const known = Object.hasOwn(CALLOUT, alias);
+    const def = known ? CALLOUT[alias] : CALLOUT.note;
     const name = title ? marked.parseInline(title) : known ? `<span class="i18n-ui">${def[0]}</span>` : esc(type.charAt(0).toUpperCase() + type.slice(1));
     const head = `<span class="callout-icon">${ICON(def[2])}</span><span class="callout-title-text">${name}</span>`;
     if (fold) return `<details class="callout" data-tone="${def[1]}"${fold === '+' ? ' open' : ''}><summary class="callout-title">${head}<span class="callout-fold">${ICON('<path d="m6 9 6 6 6-6"/>')}</span></summary>${body ? `<div class="callout-body">${body}</div>` : ''}</details>`;
@@ -495,7 +498,7 @@
     if (OPT.image) return OPT.image(raw, text || '');
     if (/^data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml);base64,[a-z0-9+/=\s]+$/i.test(raw)) return `<img class="md-img" src="${esc(raw)}" alt="${esc(text || '')}" loading="lazy">`;
     if (/^web:/i.test(raw)) return window.webPicture?.(raw, text || '') || esc(text || ''); // a name no search gave: its words
-    if (!raw || /^(javascript|vbscript|file):/i.test(raw)) return esc(text || '');
+    if (!raw || /^(javascript|vbscript|file|data|blob):/i.test(raw)) return esc(text || '');
     return `<span class="md-img-wait" data-img="${esc(raw)}" data-alt="${esc(text || '')}">${esc(text || raw)}</span>`;
   }
 
@@ -558,7 +561,10 @@
     let fence = '';
     return text.split('\n').map((line) => {
       const f = line.match(/^[ \t]*(`{3,}|~{3,})/);
-      if (f && (!fence || f[1][0] === fence[0])) { fence = fence ? '' : f[1]; return line; }
+      if (f) {
+        if (!fence) { fence = f[1]; return line; }
+        if (f[1][0] === fence[0] && f[1].length >= fence.length && !line.slice(f[0].length).trim()) { fence = ''; return line; }
+      }
       if (fence) return line;
       return line.replace(/^([ \t]*#{1,6})[ \t]+#{1,6}[ \t]+/, '$1 ')
         .replace(/(\*\*[^*\n]{1,60}?:\*\*|\*\*[^*\n]{1,60}?\*\*:)[ \t]+\*\*([^*\n]+?)\*\*(?=[\s.,;:!?)]|$)/g, '$1 $2');

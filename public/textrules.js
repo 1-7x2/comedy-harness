@@ -95,7 +95,7 @@ export function keepRelevant(results, query, fallback = 0) {
 export function fixNames(reply, userText) {
   const text = String(reply || '');
   const said = String(userText || '');
-  const names = [...new Set(said.match(/[\p{L}][\p{L}\p{N}]{5,}/gu) || [])].slice(-60);
+  const names = [...new Set(said.match(/[\p{L}][\p{L}\p{N}]{5,39}/gu) || [])].slice(-60);
   if (!text || !names.length) return text;
   const saidLower = said.toLowerCase();
   const fixOne = (part) => {
@@ -185,8 +185,13 @@ export function recallChats(sessions, query, { exclude, max = 5, workspace, from
     if (!best) continue;
     const text = clean(best.m.content);
     const lower = text.normalize('NFC').toLowerCase();
+    const folded = plain(lower);
     let pos = -1;
-    for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (pos < 0 || i < pos)) pos = i; }
+    for (const t of terms) {
+      const i = lower.indexOf(t);
+      const j = i >= 0 ? i : folded.indexOf(t);
+      if (j >= 0 && (pos < 0 || j < pos)) pos = j;
+    }
     const start = Math.max(0, pos - 160);
     const num = read.indexOf(best.m);
     out.push({ id: s.id, title: s.title || 'Untitled', updated: s.updated || 0, workspace: s.workspace || '', role: best.m.role, score: best.score, ...(num >= 0 ? { at: num + 1 } : {}), snippet: `${start ? '…' : ''}${text.slice(start, start + 600)}${text.length > start + 600 ? '…' : ''}` });
@@ -219,7 +224,7 @@ export function recallChatsMulti(sessions, queries, opts = {}) {
 // ------------------------------------------------------------------ reading an earlier chat (read_chat)
 // The messages around a search_chats hit, like reading a file: `at` centers on a message number, before/after say
 // how far around it; without `at`, offset/limit page through the chat. Long messages are cut with a clear note.
-const clampN = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+const clampN = (v, lo, hi, d) => { if (v == null || v === '') return d; const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 export function readChatWindow(s, { at, before = 3, after = 6, offset, limit = 20 } = {}) {
   const list = chatReadList(s);
   const total = list.length;
@@ -329,12 +334,13 @@ export const NO_RESULTS_RULE = 'Comedy Harness searched the web for the user\'s 
 // Returns the names that do not, so the harness can have the answer redone instead of showing invented ones.
 export function unsupportedNames(answer, evidence, question = '') {
   const known = ` ${String(evidence)} ${String(question)} `.toLowerCase().replace(/[’']/g, '');
+  const stripped = String(answer || '').replace(/```[\s\S]*?(?:```|$)/g, '');
   const items = [];
-  for (const line of String(answer || '').replace(/```[\s\S]*?```/g, '').split(/\n/)) {
+  for (const line of stripped.split(/\n/)) {
     const m = line.match(/^\s*(?:\d+[.)]|[-*•])\s+(.+)$/);
     if (m) items.push(m[1]);
   }
-  const lines = String(answer || '').split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = stripped.split(/\n/).map((l) => l.trim()).filter(Boolean);
   // A bare list, one short name per line, also counts.
   if (items.length < 2 && lines.length >= 3 && lines.every((l) => l.split(/\s+/).length <= 5)) items.push(...lines);
   if (items.length < 2) return [];

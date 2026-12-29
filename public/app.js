@@ -418,8 +418,9 @@ function openRecentNotices() {
 // Takes item i out of a list in the settings (a saved prompt, a memory) and offers to put it back where it was. (Memories
 // are added on the server too, so the list is read again first, and the item found by its id.)
 async function deleteWithUndo(key, i, name, page, draw) {
-  const item = state.settings[key][i]; const fresh = async () => { if (item.id) state.settings = await api('/api/settings'); };
-  await fresh(); await putSettings({ [key]: state.settings[key].filter((x, j) => (item.id ? x.id !== item.id : j !== i)) });
+  const item = state.settings[key]?.[i]; if (!item) return;
+  const fresh = async () => { if (item.id) state.settings = await api('/api/settings'); };
+  await fresh(); await putSettings({ [key]: (state.settings[key] || []).filter((x, j) => (item.id ? x.id !== item.id : j !== i)) });
   draw();
   undoToast(T('Deleted “{0}”', String(name || '').replace(/\s+/g, ' ').slice(0, 60)), async () => {
     await fresh(); const now = [...(state.settings[key] || [])];
@@ -1447,6 +1448,7 @@ async function renderAuxPaneInner() {
   $('#aux-dot')?.classList.toggle('hidden', isOpen || !auxNew(s, seenKey));
   $$('#aux-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.aux === state.auxTab));
   if (state.auxTab !== 'browser') leaveBrowserPane(); // (the Browser tab's wide panel and its live page go)
+  body.onclick = null;
   const icon = { completed: 'circle-check', in_progress: 'circle-dot', pending: 'circle' };
 
   if (state.auxTab === 'todo') {
@@ -1536,8 +1538,8 @@ async function renderAuxPaneInner() {
       const btn = e.target.closest('[data-bg-act]'); if (!btn) return;
       const id = btn.closest('[data-bg]').dataset.bg; const act = btn.dataset.bgAct;
       const b = (state.bgAgents || []).find((x) => x.id === id);
-      if (act === 'log') { const still = windowTurn(); const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`); if (!still()) return; openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
-      if (act === 'open') { await refreshSessions().catch(() => {}); openSession(b.sessionId); return; }
+      if (act === 'log') { const still = windowTurn(); const r = await api(`/api/bg/log?id=${encodeURIComponent(id)}`).catch((er) => ({ error: er.message })); if (!still()) return; if (r.error) { toast(r.error, true); return; } openModal(`<h2 class="notranslate">${esc(b?.title || id)}</h2><pre class="mono notranslate" style="max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px">${esc(r.text || T('Nothing yet'))}</pre><div class="modal-actions"><button class="btn" data-x="close">${esc(T('Close'))}</button></div>`, (el) => { el.querySelector('[data-x=close]').onclick = closeModal; }); return; }
+      if (act === 'open') { if (!b?.sessionId) return; await refreshSessions().catch(() => {}); openSession(b.sessionId); return; }
       const r = await api('/api/bg/act', { method: 'POST', body: JSON.stringify({ id, action: act }) }).catch((er) => ({ ok: false, error: er.message }));
       if (r.ok === false) toast(r.error, true);
       state.bgAt = 0; renderAuxPane();
@@ -1685,6 +1687,7 @@ async function renderAuxPaneInner() {
     const runBrowser = async (payload) => {
       try {
         const r = await api('/api/browser', { method: 'POST', body: JSON.stringify({ ...payload, sessionId: s?.id || 'default' }) });
+        if (state.current !== s || state.auxTab !== 'browser') return;
         state.browserState = r.state;
         renderAuxPane();
       } catch (e) { toast(`Browser: ${e.message}`, true); }
@@ -1726,12 +1729,15 @@ function renderMessages() {
   if (!visible.length) { follow.chat = s?.id || null; box.innerHTML = emptyState(); $('#starters').innerHTML = startersHtml(); updateComposer(); return; }
   $('#starters').innerHTML = '';
   const keep = box.scrollTop;
-  box.innerHTML = visible.map((m) => `<div class="msg ${m.wake ? 'event' : m.role}${m.hidden ? ' hidden-msg' : ''}" id="m-${m.id}">${messageInner(s, m)}</div>`).join('');
+  // Already-shown messages in the same chat stay still on redraw instead of replaying the rise animation (+6px jump and opacity flash).
+  const other = follow.chat !== s.id;
+  const had = other ? null : new Set($$('.msg', box).map((e) => e.id));
+  box.innerHTML = visible.map((m) => `<div class="msg ${esc(m.wake ? 'event' : m.role)}${m.hidden ? ' hidden-msg' : ''}${had?.has(`m-${m.id}`) ? ' no-rise' : ''}" id="m-${esc(m.id)}">${messageInner(s, m)}</div>`).join('');
   $$('.msg', box).forEach(placeCaret);
   paintLinks(box); paintPaths(box); paintCarousels(box);
   for (const m of visible) if (m.kind === 'chess') wakeChess(m.id);
   // Your message goes to the top; another chat opens at its latest one; a redraw of this one stays where you were reading.
-  const other = follow.chat !== s.id; follow.chat = s.id;
+  follow.chat = s.id;
   if (cameIn(visible.at(-1), isRunning(s.id), box) && !other) { /* what your command answered */ } else if (follow.pin && pinTo(follow.pin, box)) { /* it stands there now */ } else if (other) openAtEnd(box); else { toBottom(box); if (!follow.on) box.scrollTop = keep; }
   renderRail();
   updateJumpButtons();
@@ -1808,7 +1814,7 @@ function messageInner(s, m) {
     // Each picture with its number under it (Image 1, Image 2… in the order they were attached in this chat: the
     // hidden picture numbers plugin, public/plugins/imagetags.js); a video read frame by frame opens its frames.
     const nums = (m.attachments || []).some((a) => a.kind === 'image') ? numberImages(s.messages) : null;
-    const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${a.data}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
+    const imgs = (m.attachments || []).filter((a) => a.kind === 'image').map((a) => `<figure class="att-fig"><img src="data:${esc(a.mime)};base64,${esc(a.data || '')}" alt="${esc(a.name)}" title="${esc(a.name)}">${nums?.get(a) ? `<figcaption>${esc(T('Image {0}', nums.get(a)))}</figcaption>` : ''}</figure>`).join('');
     const files = (m.attachments || []).filter((a) => a.kind !== 'image').map((a) => `<span class="file-pill">${ic(a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file', 'inl')} <span class="notranslate">${esc(a.name)}</span>${a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}` : ''}${a.kind === 'audio' ? soundInfo(a) : ''}${a.kind === 'text' ? textInfo(a) : ''}${a.kind === 'video' && a.fps && a.frames?.length ? ` · <button type="button" class="pill-link" data-frames="${esc(m.id)}|${esc(a.id || '')}">${esc(many(numberedFrames(a).length, '1 frame', '{0} frames'))}</button>` : ''}${a.soundPic ? ` · <button type="button" class="pill-link" data-soundpic="${esc(m.id)}|${esc(a.id || '')}">${esc(T('Sound Picture'))}</button>` : ''}</span>`).join('');
     // What it quoted (Ask about this / Quote): a line above it, like a reply; a click goes back to where it came from.
     const quotes = (m.quotes || []).map((q, i) => `<button type="button" class="msg-quote" data-quote-go="${esc(m.id)}|${i}" title="${esc(T('Show Where This Is From'))}">${ic('reply')}<span class="notranslate">${esc(quoteLabel(q, 90))}</span></button>`).join('');
@@ -2388,7 +2394,7 @@ function openSetupGuide(page = '') {
   if (document.getElementById('setup-overlay')) return;
   const box = document.createElement('div');
   box.id = 'setup-overlay';
-  box.innerHTML = `<div class="guide-card"><iframe title="${esc(T('Setup Guide'))}" src="/setup.html?in=app${page ? `&page=${page}` : ''}"></iframe></div>`;
+  box.innerHTML = `<div class="guide-card"><iframe title="${esc(T('Setup Guide'))}" src="/setup.html?in=app${page ? `&page=${esc(encodeURIComponent(page))}` : ''}"></iframe></div>`;
   box.onclick = (e) => { if (e.target === box) box.querySelector('iframe').contentWindow?.postMessage({ type: 'ch-setup-esc' }, location.origin); }; // beside the card: closed, as a dialog is
   document.body.append(box);
   const onMsg = async (e) => {
@@ -3710,7 +3716,13 @@ const parallelSafe = (s, tc) => PARALLEL_SAFE.has(tc.name) && !tc.error && tc.ar
 // the network to come back (public/netretry.js), a pause that Stop ends, the next fallback model not tried yet this
 // turn (Settings' fallback list), and what the user is told while it waits.
 const netWaitFor = (run, ms) => waitForNet(ms, { signal: run.ac.signal, online: async () => (await api('/api/net?force=1').catch(() => null))?.online === true });
-const pauseFor = (run, ms) => new Promise((res, rej) => { const tm = setTimeout(res, ms); run.ac.signal.addEventListener('abort', () => { clearTimeout(tm); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
+const pauseFor = (run, ms) => new Promise((res, rej) => {
+  const stop = () => rej(Object.assign(new Error('Stopped'), { name: 'AbortError' }));
+  if (run.ac.signal.aborted) { stop(); return; }
+  const onAbort = () => { clearTimeout(tm); stop(); };
+  const tm = setTimeout(() => { run.ac.signal.removeEventListener('abort', onAbort); res(); }, ms);
+  run.ac.signal.addEventListener('abort', onAbort, { once: true });
+});
 const nextFallback = (tried) => String(state.settings.fallbackModels || '').split(',').map((x) => modelFromRef(x.trim())).find((m) => m && !isVirtualModel(m) && !tried.has(`${m.provider}:${m.name}`)) || null;
 function stepNotice(model, kind, i) {
   if (kind === 'net') toast(T(i.said ? 'The connection dropped mid-reply: going on from where it stopped in {0}s.' : 'The connection dropped: trying again in {0}s.', Math.round(i.ms / 1000)));
@@ -4896,7 +4908,13 @@ async function runSlash(text) {
       if (ratioInfo(id)) setRatio(s, id); else toast(T('Pick one of: {0}', ['default', ...RATIOS.map((r) => r.id)].join(', ')), true);
       return true;
     }
-    case '/think': if (['off', 'on', 'low', 'medium', 'high'].includes(arg)) { s.think = arg; renderModelButton(); toast(T('Thinking: {0}', T(EFFORTS.find(([k]) => k === arg)[1]))); } else toast('Use /think off|on|low|medium|high'); return true;
+    case '/think': {
+      const raw = String(arg || '').trim().toLowerCase();
+      const lvl = raw === 'auto' ? 'on' : raw;
+      if (['off', 'on', 'low', 'medium', 'high'].includes(lvl)) { s.think = lvl; touch(s, false, true); renderModelButton(); toast(T('Thinking: {0}', T(EFFORTS.find(([k]) => k === lvl)[1]))); }
+      else toast('Use /think off|on|low|medium|high');
+      return true;
+    }
     case '/rename':
       if (arg) { s.title = arg.slice(0, 120); touch(s, true, true); renderHeader(); }
       else if (s.messages.length) renameSession(s.id);
@@ -5057,10 +5075,7 @@ async function pickMention(el) {
   if (mtype === 'terminal') {
     const r = await api(`/api/terms/recent?id=${encodeURIComponent(mval)}&lines=120`).catch((e) => ({ ok: false, error: e.message }));
     if (!r.ok) { toast(r.error || T('That terminal has nothing to show yet.'), true); return; }
-    const name = `terminal:${r.name || mval}`;
-    state.attachments = state.attachments.filter((a) => a.name !== name); // the newest lines replace an older copy
-    state.attachments.push({ id: uid(), name, mime: 'text/plain', kind: 'text', ...cutText(`[The last ${r.returnedLines} of ${r.totalLines} lines of the user's terminal "${r.name || mval}"${r.cwd ? ` in ${r.cwd}` : ''}${r.truncated ? ', cut short' : ''}]\n${r.text}`) });
-    renderAttachments();
+    addText(`terminal:${r.name || mval}`, `[The last ${r.returnedLines} of ${r.totalLines} lines of the user's terminal "${r.name || mval}"${r.cwd ? ` in ${r.cwd}` : ''}${r.truncated ? ', cut short' : ''}]\n${r.text}`);
     return;
   }
   if (mtype === 'chat') {
@@ -5727,14 +5742,16 @@ function openSettings(tab = 'general', find = null) {
         setTimeout(() => { if (reset.isConnected) { delete reset.dataset.armed; reset.textContent = 'Reset to Defaults'; } }, 4000);
         return;
       }
-      const defaults = await api('/api/settings/defaults');
-      const patch = Object.fromEntries(RESETTABLE[tab].map((k) => [k, defaults[k]]));
-      state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
-      applyTheme();
-      if (tab === 'models') { cloudCache.clear(); await loadModels(true); }
-      renderAll();
-      openSettings(tab);
-      toast(`${tabs.find(([k]) => k === tab)[1]} reset to defaults`);
+      try {
+        const defaults = await api('/api/settings/defaults');
+        const patch = Object.fromEntries(RESETTABLE[tab].map((k) => [k, defaults[k]]));
+        state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
+        applyTheme();
+        if (tab === 'models') { cloudCache.clear(); await loadModels(true); }
+        renderAll();
+        openSettings(tab);
+        toast(`${tabs.find(([k]) => k === tab)[1]} reset to defaults`);
+      } catch (e) { toast(e.message, true); }
     };
     if (tab === 'models') {
       $('#s-prov', el).onchange = async (e) => { await saveSettingsFrom(el, 'models', true); settingsProvider = e.target.value; openSettings('models'); };
@@ -5893,8 +5910,11 @@ async function openWorkspacePicker(startPath) {
     $('#ws-new', el).onclick = async () => {
       const name = await promptDialog('New Folder Name', '', 'Create');
       if (!name) { openWorkspacePicker(data.path); return; }
-      const r = await api('/api/fs/mkdir', { method: 'POST', body: JSON.stringify({ path: `${data.path}${state.info.platform === 'win32' ? '\\' : '/'}${name}` }) });
-      openWorkspacePicker(r.path);
+      try {
+        const sep = state.info.platform === 'win32' ? '\\' : '/';
+        const r = await api('/api/fs/mkdir', { method: 'POST', body: JSON.stringify({ path: `${data.path.replace(/[\\/]+$/, '')}${sep}${name}` }) });
+        openWorkspacePicker(r.path);
+      } catch (e) { toast(e.message, true); openWorkspacePicker(data.path); }
     };
     $('#ws-use', el).onclick = () => {
       if (!s) return;
@@ -5925,7 +5945,9 @@ async function applyCheckout(s, key) {
   const branchName = await promptDialog(`Branch Name for ${label}`, `comedy-${Date.now().toString(36).slice(-4)}`, 'Create');
   if (!branchName) return;
   const before = s.workspace;
-  const r = await api('/api/workspace/checkout', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, mode: key, branchName }) });
+  let r;
+  try { r = await api('/api/workspace/checkout', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, mode: key, branchName }) }); }
+  catch (e) { toast(e.message, true); return; }
   s.checkoutMode = r.mode;
   if (r.workspace) { s.workspace = r.workspace; delete s.noFolder; }
   touch(s, false, true); renderHeader(); renderSidebar();
@@ -6132,8 +6154,13 @@ async function runSubagent(s, tc, run, asst) {
   // the helper's report comes back as a note on its next step (or with the next message, after the turn ended).
   if (tc.args?.background && !tc.bgStarted) {
     tc.bgStarted = true;
-    const name = String(tc.args?.agent || tc.args?.role || 'helper'); let back = false; rewindAll.helperStarted(s.id, tc.id, { name, stop: () => { back = true; run.ac.abort(); } });
-    runSubagent(s, tc, run, asst).finally(() => rewindAll.helperEnded(s.id, tc.id)).then((r) => {
+    const name = String(tc.args?.agent || tc.args?.role || 'helper'); let back = false;
+    const bgAc = new AbortController();
+    const onParentAbort = () => bgAc.abort();
+    if (run.ac.signal.aborted) bgAc.abort(); else run.ac.signal.addEventListener('abort', onParentAbort, { once: true });
+    const bgRun = { ...run, ac: bgAc };
+    rewindAll.helperStarted(s.id, tc.id, { name, stop: () => { back = true; bgAc.abort(); } });
+    runSubagent(s, tc, bgRun, asst).finally(() => { run.ac.signal.removeEventListener('abort', onParentAbort); rewindAll.helperEnded(s.id, tc.id); }).then((r) => {
       if (back) return; // (Rewind took it back: nobody asked for its report)
       (s.bgDone ||= []).push({ name, ok: r?.ok !== false, output: String(r?.output || '').slice(0, 12000) });
       s.messages.push({ id: uid(), role: 'event', kind: 'helper', content: T('Background helper {0} finished', name), summary: String(r?.output || '').slice(0, 20000), ts: Date.now() });
@@ -7172,8 +7199,9 @@ function bindEvents() {
   };
   $('#ratio-chip').onclick = () => openRatioMenu($('#ratio-chip'));
   attachMenu.onkeydown = (e) => {
-    const items = $$('.m-item', attachMenu); const i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+    const items = $$('.m-item', attachMenu); if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const cur = i < 0 ? (e.key === 'ArrowDown' ? -1 : 0) : i; items[(cur + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
     if (e.key === 'Escape') { e.stopPropagation(); closeAttachMenu(); $('#attach-btn').focus(); }
   };
   document.addEventListener('click', (e) => { if (!e.target.closest('.attach-picker')) closeAttachMenu(); });
@@ -7258,7 +7286,7 @@ function bindEvents() {
     if (ans && run) { run.pending.get(ans.closest('[data-tc]').dataset.tc)?.(ans.dataset.answer); return; }
     if (e.target.closest('[data-answer-input]') && run) { const card = e.target.closest('[data-tc]'); const v = $('.ask-input', card).value.trim(); if (v) run.pending.get(card.dataset.tc)?.(v); return; }
     const planOk = e.target.closest('[data-plan-approve]');
-    if (planOk) {
+    if (planOk && s) {
       s.planApproved = [...(s.planApproved || []), planOk.dataset.planApprove];
       s.mode = 'agent'; renderHeader();
       input.value = T('The plan is approved. Go ahead and implement it, step by step.');
@@ -7266,7 +7294,7 @@ function bindEvents() {
     }
     if (e.target.closest('[data-plan-revise]')) { input.value = `${T('Please revise the plan:')} `; input.focus(); autosize(); return; }
     const bn = e.target.closest('[data-branch]');
-    if (bn) { switchBranch(s, bn.dataset.branch, Number(bn.dataset.to)); return; }
+    if (bn && s) { switchBranch(s, bn.dataset.branch, Number(bn.dataset.to)); return; }
     const qg = e.target.closest('[data-quote-go]');
     if (qg) { const [mid, qi] = qg.dataset.quoteGo.split('|'); goToQuote(mid, +qi); return; }
     const lb = e.target.closest('[data-lookback]');
@@ -7276,7 +7304,7 @@ function bindEvents() {
       return;
     }
     const traceDo = e.target.closest('[data-trace-do]')?.dataset.traceDo; // Copy and Save on a reasoning trace
-    if (traceDo) {
+    if (traceDo && s) {
       const tm = s.messages.find((x) => `m-${x.id}` === e.target.closest('.msg')?.id); if (!tm) return;
       const { task, events } = turnTrace(s, tm);
       if (traceDo === 'copy') { if (await copyPlain(renderTrace(events, {}))) toast(T('Copied')); else toast(T('Couldn’t copy'), true); }
@@ -7285,8 +7313,9 @@ function bindEvents() {
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
-    const id = e.target.closest('.msg').id.slice(2);
-    const m = s.messages.find((x) => x.id === id);
+    const msgEl = e.target.closest('.msg');
+    const m = s && msgEl ? s.messages.find((x) => x.id === msgEl.id.slice(2)) : null;
+    if (!m) return;
     if (act === 'copy') { if (await copyPlain(m.role === 'assistant' ? plainReply(m) : ownText(m))) toast(T('Copied')); else toast(T('Couldn’t copy'), true); }
     if (act === 'quote' && m) { const t = messageQuoteText(m); if (t) addQuote({ text: cleanQuote(t, 4000), msg: m.id, role: isYours(m) ? 'user' : 'assistant', whole: true }); return; }
     if (act === 'rewind' && m) { rewindTo(s, m); return; }

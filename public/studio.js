@@ -239,6 +239,7 @@ export function extractJson(text) {
 
 // ------------------------------------------------------------------ result cards
 const FILE_LOOK = { pptx: ['slides', 'PowerPoint'], docx: ['file', 'Word'], xlsx: ['table', 'Excel'], pdf: ['file', 'PDF'] };
+const safeHex = (h) => (/^#[0-9a-f]{3,8}$/i.test(String(h || '')) ? h : 'transparent');
 export function studioCard(st) {
   if (!st || !st.kind) return '';
   if (String(st.kind).startsWith('note') || st.kind === 'vault-needed') return noteCard(st);
@@ -249,20 +250,23 @@ export function studioCard(st) {
       <div class="vault-acts"><button class="btn small" data-reveal="${esc(st.path)}">${esc(T('Open in {0}', T(osWords(systemOf(st.path)).files)))}</button></div></div></div>`;
   }
   if (st.kind === 'dice') {
-    const faces = moreList(st.rolls.map((v, i) => `<span class="die${st.dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${v}</span></span>`), 60);
+    const rolls = Array.isArray(st.rolls) ? st.rolls : [];
+    const dropped = Array.isArray(st.dropped) ? st.dropped : [];
+    const faces = moreList(rolls.map((v, i) => `<span class="die${dropped.includes(i) ? ' drop' : v === st.sides ? ' top' : v === 1 ? ' low' : ''}"><span>${esc(v)}</span></span>`), 60);
     return `<div class="studio dice"><div class="studio-head">${ic('dice')}<span>Rolled ${esc(st.expression)}</span><span class="studio-sub">true random</span></div>
-      <div class="studio-body"><div class="dice-row">${faces}${st.modifier ? `<span class="die mod"><span>${st.modifier > 0 ? '+' : '−'}${Math.abs(st.modifier)}</span></span>` : ''}</div>
-      <div class="studio-total"><b>${st.total}</b>${st.rolls.length > 1 || st.modifier ? `<span>total · range ${st.min} to ${st.max}</span>` : ''}</div></div></div>`;
+      <div class="studio-body"><div class="dice-row">${faces}${st.modifier ? `<span class="die mod"><span>${st.modifier > 0 ? '+' : '−'}${esc(Math.abs(st.modifier))}</span></span>` : ''}</div>
+      <div class="studio-total"><b>${esc(st.total)}</b>${rolls.length > 1 || st.modifier ? `<span>total · range ${esc(st.min)} to ${esc(st.max)}</span>` : ''}</div></div></div>`;
   }
   if (st.kind === 'coin') {
     // Each side is a picture with its word under it: a first letter means nothing in another language, and in Spanish
     // and Portuguese both sides start with the same one (Cara / Cruz, Cara / Coroa).
-    const one = st.flips.length === 1;
-    const face = (f) => `<span class="coin-face${f === 'Heads' ? ' heads' : ''}" title="${f}">${ic(f === 'Heads' ? 'coin-heads' : 'coin-tails')}</span>`;
-    const words = !one && st.flips.length <= 24; // (more than that: the pictures and the totals say it)
-    return `<div class="studio coin"><div class="studio-head">${ic('coin')}<span>${one ? 'Coin Flip' : `Flipped ${st.flips.length} coins`}</span><span class="studio-sub">true random</span></div>
-      <div class="studio-body"><div class="dice-row">${st.flips.map((f) => (words ? `<span class="coin-side">${face(f)}<small>${f}</small></span>` : face(f))).join('')}</div>
-      <div class="studio-total">${one ? `<b>${st.outcome}</b>` : `<b>${st.heads}</b><span>Heads</span><b class="tails">${st.tails}</b><span>Tails</span>`}</div></div></div>`;
+    const flips = Array.isArray(st.flips) ? st.flips : [];
+    const one = flips.length === 1;
+    const face = (f) => `<span class="coin-face${f === 'Heads' ? ' heads' : ''}" title="${esc(f)}">${ic(f === 'Heads' ? 'coin-heads' : 'coin-tails')}</span>`;
+    const words = !one && flips.length <= 24; // (more than that: the pictures and the totals say it)
+    return `<div class="studio coin"><div class="studio-head">${ic('coin')}<span>${one ? 'Coin Flip' : `Flipped ${flips.length} coins`}</span><span class="studio-sub">true random</span></div>
+      <div class="studio-body"><div class="dice-row">${flips.map((f) => (words ? `<span class="coin-side">${face(f)}<small>${esc(f)}</small></span>` : face(f))).join('')}</div>
+      <div class="studio-total">${one ? `<b>${esc(st.outcome)}</b>` : `<b>${esc(st.heads)}</b><span>Heads</span><b class="tails">${esc(st.tails)}</b><span>Tails</span>`}</div></div></div>`;
   }
   if (st.kind === 'calc') {
     const own = (x) => (x.error ? x : showCalc(x, numberLang(), (w) => tr(w))); // in the app's language: 7,125 is 7.125 in German, 5 miles 5 Meilen
@@ -271,40 +275,44 @@ export function studioCard(st) {
       return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
       <div class="studio-body calc-list">${[st, ...st.more].map(own).map((x) => `<div class="calc-line"><span class="calc-expr">${esc(x.input)}</span>${x.error ? `<span class="muted">${esc(x.error)}</span>` : `<b data-copy="${code(x.result)}" title="Click to copy">${esc(x.result)}</b>`}</div>`).join('')}</div></div>`;
     }
-    const c = own(st); const steps = c.steps.filter((x) => x && x !== `${c.input} = ${c.result}`);
+    const c = own(st); const steps = (c.steps || []).filter((x) => x && x !== `${c.input} = ${c.result}`);
     return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
       <div class="studio-body"><div class="calc-expr">${esc(c.input)}</div><div class="calc-res" data-copy="${code(c.result)}" title="${esc(T('Click to copy'))}">${esc(c.result)}</div>
       ${steps.length ? `<details class="studio-more"><summary>How It Was Worked Out</summary><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
   }
   if (st.kind === 'palette') {
-    return `<div class="studio palette"><div class="studio-head">${ic('palette')}<span>Color Palette</span><span class="studio-sub">${st.count} image${st.count === 1 ? '' : 's'} · click a color to copy</span></div>
-      <div class="studio-body"><div class="pal-bar">${st.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}"></i>`).join('')}</div>
-      <div class="swatches">${st.colors.map((c) => `<button class="swatch" data-copy="${esc(c.hex)}" title="Copy ${esc(c.hex)}"><i style="background:${esc(c.hex)}"></i><b>${esc(c.hex.toUpperCase())}</b><span>${esc(Tl(c.name))} · ${Math.max(1, Math.round(c.share * 100))}%</span></button>`).join('')}</div>
+    const colors = Array.isArray(st.colors) ? st.colors : [];
+    return `<div class="studio palette"><div class="studio-head">${ic('palette')}<span>Color Palette</span><span class="studio-sub">${esc(st.count)} image${st.count === 1 ? '' : 's'} · click a color to copy</span></div>
+      <div class="studio-body"><div class="pal-bar">${colors.map((c) => `<i style="background:${safeHex(c.hex)};flex:${Math.max(0.04, Number(c.share) || 0).toFixed(3)}"></i>`).join('')}</div>
+      <div class="swatches">${colors.map((c) => `<button class="swatch" data-copy="${esc(c.hex)}" title="Copy ${esc(c.hex)}"><i style="background:${safeHex(c.hex)}"></i><b>${esc(String(c.hex || '').toUpperCase())}</b><span>${esc(Tl(c.name))} · ${Math.max(1, Math.round((Number(c.share) || 0) * 100))}%</span></button>`).join('')}</div>
       ${st.tags?.length ? `<div class="pal-tags">${st.tags.map((x) => `<span>${esc(Tl(x))}</span>`).join('')}</div>` : ''}
       ${st.formats ? `<details class="studio-more"><summary>Copy the palette as CSS, JSON or a GIMP palette</summary>${[['CSS Variables', st.formats.css], ['JSON', st.formats.json], ['GIMP Palette (.gpl)', st.formats.gpl]].map(([n, t]) => `<div class="pal-fmt"><span>${esc(n)}</span><pre data-copy="${esc(t)}" title="${esc(T('Click to copy'))}">${esc(t)}</pre></div>`).join('')}</details>` : ''}
-      ${st.images?.length > 1 ? `<details class="studio-more"><summary>Each Image</summary>${st.images.map((p) => `<div class="pal-img"><span class="notranslate">${esc(p.name)}</span><div class="pal-mini">${(p.colors || []).map((h) => `<i style="background:${esc(h)}" data-copy="${esc(h)}" title="${esc(h)}"></i>`).join('')}${p.error ? esc(tr(p.error)) : ''}</div></div>`).join('')}</details>` : ''}</div></div>`;
+      ${st.images?.length > 1 ? `<details class="studio-more"><summary>Each Image</summary>${st.images.map((p) => `<div class="pal-img"><span class="notranslate">${esc(p.name)}</span><div class="pal-mini">${(p.colors || []).map((h) => `<i style="background:${safeHex(h)}" data-copy="${esc(h)}" title="${esc(h)}"></i>`).join('')}${p.error ? esc(tr(p.error)) : ''}</div></div>`).join('')}</details>` : ''}</div></div>`;
   }
   if (st.kind === 'ocr') {
-    const ok = st.images.filter((x) => x.ok && x.text);
-    return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>${esc(st.images.length === 1 ? T('Read the text in the image') : T('Read the text in {0} images', st.images.length))}</span><span class="studio-sub">${ok.length ? esc(many(ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0), '1 word', '{0} words')) : 'no text found'}</span></div>
-      ${ok.length ? `<div class="studio-body">${st.images.map((x) => `<details class="studio-more"${st.images.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : esc(inBrackets(T('couldn’t be read')))}</summary><pre data-copy="${esc(x.text)}" title="${esc(T('Click to copy'))}">${esc(x.text || tr(x.error || '') || T('(no text)'))}</pre></details>`).join('')}</div>` : ''}</div>`;
+    const imgs = Array.isArray(st.images) ? st.images : [];
+    const ok = imgs.filter((x) => x.ok && x.text);
+    return `<div class="studio ocr"><div class="studio-head">${ic('text')}<span>${esc(imgs.length === 1 ? T('Read the text in the image') : T('Read the text in {0} images', imgs.length))}</span><span class="studio-sub">${ok.length ? esc(many(ok.reduce((a, x) => a + x.text.split(/\s+/).length, 0), '1 word', '{0} words')) : 'no text found'}</span></div>
+      ${ok.length ? `<div class="studio-body">${imgs.map((x) => `<details class="studio-more"${imgs.length === 1 ? ' open' : ''}><summary>${esc(x.name)}${x.ok ? '' : esc(inBrackets(T('couldn’t be read')))}</summary><pre data-copy="${esc(x.text)}" title="${esc(T('Click to copy'))}">${esc(x.text || tr(x.error || '') || T('(no text)'))}</pre></details>`).join('')}</div>` : ''}</div>`;
   }
   if (st.kind === 'pick') {
-    const ok = st.images.filter((x) => !x.error);
-    const sw = (hex, label) => `<button class="swatch" data-copy="${esc(hex)}" title="Copy ${esc(hex)}"><i style="background:${esc(hex)}"></i><b>${esc(hex)}</b><span>${label}</span></button>`;
-    return `<div class="studio palette pick"><div class="studio-head">${ic('palette')}<span>Color Picker</span><span class="studio-sub">${st.images.length} image${st.images.length === 1 ? '' : 's'} · click a color to copy</span></div>
-      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted"><span class="notranslate">${esc(x.name)}</span>: ${esc(tr(x.error))}</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b>
-        ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
-        ${x.picks?.length ? `<div class="swatches">${x.picks.map((p) => sw(p.hex, `<span class="notranslate">(${p.x}, ${p.y})</span>`)).join('')}</div>` : ''}
+    const imgs = Array.isArray(st.images) ? st.images : [];
+    const ok = imgs.filter((x) => !x.error);
+    const sw = (hex, label) => `<button class="swatch" data-copy="${esc(hex)}" title="Copy ${esc(hex)}"><i style="background:${safeHex(hex)}"></i><b>${esc(hex)}</b><span>${label}</span></button>`;
+    return `<div class="studio palette pick"><div class="studio-head">${ic('palette')}<span>Color Picker</span><span class="studio-sub">${imgs.length} image${imgs.length === 1 ? '' : 's'} · click a color to copy</span></div>
+      <div class="studio-body">${imgs.map((x) => x.error ? `<div class="muted"><span class="notranslate">${esc(x.name)}</span>: ${esc(tr(x.error))}</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b>
+        ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${safeHex(c.hex)};flex:${Math.max(0.04, Number(c.share) || 0).toFixed(3)}" title="${esc(c.hex)}" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
+        ${x.picks?.length ? `<div class="swatches">${x.picks.map((p) => sw(p.hex, `<span class="notranslate">(${esc(p.x)}, ${esc(p.y)})</span>`)).join('')}</div>` : ''}
         ${x.roles?.length ? `<div class="swatches">${x.roles.map((r) => sw(r.hex, esc(PICK_ROLES[r.role] || r.role))).join('')}</div>` : ''}</div>`).join('')}
       ${ok.length ? '' : '<div class="muted">Nothing could be looked at.</div>'}</div></div>`;
   }
   if (st.kind === 'vision') {
-    const ok = st.images.filter((x) => !x.error);
-    return `<div class="studio vision"><div class="studio-head">${ic('eye')}<span>${esc(st.images.length === 1 ? T('Built-in vision looked at the image') : T('Built-in vision looked at {0} images', st.images.length))}</span><span class="studio-sub">not 100% accurate</span></div>
-      <div class="studio-body">${st.images.map((x) => x.error ? `<div class="muted">${esc(x.name)}: couldn’t be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(pictureLine(x))}${x.zone ? ` · zoomed on x ${x.zone.x}–${x.zone.x + x.zone.w}, y ${x.zone.y}–${x.zone.y + x.zone.h}` : ''}</span>
-        ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${esc(c.hex)};flex:${Math.max(0.04, c.share).toFixed(3)}" title="${esc(c.hex.toUpperCase())} ${esc(Tl(c.name))}" data-keep="title" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
-        ${x.points?.length ? `<div class="vis-points">${x.points.map((p) => `<span data-copy="${esc(p.hex)}" title="Click to copy"><i style="background:${esc(p.hex)}"></i>(${p.x}, ${p.y}) ${esc(p.hex.toUpperCase())}</span>`).join('')}</div>` : ''}
+    const imgs = Array.isArray(st.images) ? st.images : [];
+    const ok = imgs.filter((x) => !x.error);
+    return `<div class="studio vision"><div class="studio-head">${ic('eye')}<span>${esc(imgs.length === 1 ? T('Built-in vision looked at the image') : T('Built-in vision looked at {0} images', imgs.length))}</span><span class="studio-sub">not 100% accurate</span></div>
+      <div class="studio-body">${imgs.map((x) => x.error ? `<div class="muted">${esc(x.name)}: couldn’t be opened (${esc(x.error)})</div>` : `<div class="vis-img"><b class="notranslate">${esc(x.name)}</b><span>${esc(pictureLine(x))}${x.zone ? ` · zoomed on x ${esc(x.zone.x)}–${esc(Number(x.zone.x) + Number(x.zone.w))}, y ${esc(x.zone.y)}–${esc(Number(x.zone.y) + Number(x.zone.h))}` : ''}</span>
+        ${x.colors?.length ? `<div class="pal-bar">${x.colors.map((c) => `<i style="background:${safeHex(c.hex)};flex:${Math.max(0.04, Number(c.share) || 0).toFixed(3)}" title="${esc(String(c.hex || '').toUpperCase())} ${esc(Tl(c.name))}" data-keep="title" data-copy="${esc(c.hex)}"></i>`).join('')}</div>` : ''}
+        ${x.points?.length ? `<div class="vis-points">${x.points.map((p) => `<span data-copy="${esc(p.hex)}" title="Click to copy"><i style="background:${safeHex(p.hex)}"></i>(${esc(p.x)}, ${esc(p.y)}) ${esc(String(p.hex || '').toUpperCase())}</span>`).join('')}</div>` : ''}
         ${x.text?.length ? `<details class="studio-more"><summary>Text It Read (${x.text.length} line${x.text.length === 1 ? '' : 's'})</summary><pre data-copy="${esc(x.text.join('\n'))}" title="${esc(T('Click to copy'))}">${esc(x.text.join('\n'))}</pre></details>` : ''}
         ${x.ascii ? `<details class="studio-more"><summary>What the model gets as a picture</summary><pre class="vis-ascii notranslate">${x.letters ? letterPicture(x.ascii, x.letters) : esc(x.ascii)}</pre></details>` : ''}</div>`).join('')}
       ${st.diff ? `<details class="studio-more" open><summary>Visual Differences</summary><pre data-copy="${esc(st.diff)}" title="${esc(T('Click to copy'))}">${esc(st.diff)}</pre></details>` : ''}

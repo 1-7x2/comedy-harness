@@ -98,7 +98,9 @@ const crashLog = (part) => watchCrashes({ dir: path.join(process.env.COMEDY_DATA
 // --data <folder> is the data folder the chats, settings and keys live in (the desktop app's, when it registered).
 if (cmd === 'acp') {
   const di = rawArgs.indexOf('--data');
-  if (di > 0 && rawArgs[di + 1]) process.env.COMEDY_DATA = path.resolve(rawArgs[di + 1]);
+  const eqData = rawArgs.find((a) => a.startsWith('--data='));
+  const dataVal = eqData ? eqData.slice('--data='.length) : (di > 0 && rawArgs[di + 1] ? rawArgs[di + 1] : '');
+  if (dataVal) process.env.COMEDY_DATA = path.resolve(dataVal);
   crashLog('agent of a code editor');
   const { runAcpStdio } = await import('./lib/acp.js');
   let version = '1.0.0';
@@ -110,7 +112,9 @@ crashLog(cmd === 'serve' ? 'browser version' : process.env.COMEDY_ENGINE_SESSION
 if (cmd !== 'serve') process.env.COMEDY_NO_LISTEN = '1';
 else {
   const portIdx = rawArgs.indexOf('--port');
-  if (portIdx >= 0 && rawArgs[portIdx + 1]) process.env.COMEDY_PORT = rawArgs[portIdx + 1];
+  const eqPort = rawArgs.find((a) => a.startsWith('--port='));
+  const portVal = eqPort ? eqPort.slice('--port='.length) : (portIdx >= 0 && rawArgs[portIdx + 1] ? rawArgs[portIdx + 1] : '');
+  if (portVal) process.env.COMEDY_PORT = portVal;
 }
 
 unsealAhead(path.join(process.env.COMEDY_DATA || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'settings.json')); // (while server.js is read)
@@ -759,7 +763,12 @@ async function askCliModel(model, messages, fullDefs, { signal, onText, onThink,
 // A model call that counts toward this run's usage.
 // Model controls for this run: --fallback-model, --max-budget-usd, --include-partial-messages.
 const CLI_RUN = { fallback: [], budget: 0, spent: 0, partial: false, resumeMs: 15 * 60 * 1000, chatId: '', spendWarned: false };
-const pause = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); }, { once: true }); });
+const pause = (ms, signal) => new Promise((res, rej) => {
+  if (signal?.aborted) { rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); return; }
+  const onAbort = () => { clearTimeout(t); rej(Object.assign(new Error('Stopped'), { name: 'AbortError' })); };
+  const t = setTimeout(() => { signal?.removeEventListener('abort', onAbort); res(); }, ms);
+  signal?.addEventListener('abort', onAbort, { once: true });
+});
 // an answer shown while it comes in: lib/cli/liveanswer.js
 const { cliLive, cliModelCall, replyCost } = createLiveAnswer({
   callCliModel, CLI_RUN, cliUsage, emit, getAvailableCliModel, pause, srv,
@@ -894,7 +903,9 @@ const OUTPUT_STYLES = {
 };
 // --json-schema: a file or the JSON itself.
 function readSchema(v) {
-  const text = fs.existsSync(v) ? fs.readFileSync(v, 'utf8').replace(/^\uFEFF/, '') : v;
+  let isFile = false;
+  try { isFile = fs.statSync(v).isFile(); } catch { /* inline JSON */ }
+  const text = isFile ? fs.readFileSync(v, 'utf8').replace(/^\uFEFF/, '') : v;
   try { return JSON.parse(text); } catch { console.error('--json-schema: not JSON (give a file or the schema itself).'); process.exit(1); }
 }
 // --from-pr: a GitHub pull request's title, description and diff, from the folder's GitHub remote (gh when it is
@@ -907,7 +918,7 @@ async function prContext(workspace, ref) {
     const r = await new Promise((res) => { const ch = spawn('git', ['remote', 'get-url', 'origin'], { cwd: workspace, windowsHide: true }); let o = ''; ch.stdout.on('data', (d) => { o += d; }); ch.on('close', () => res(o.trim())); ch.on('error', () => res('')); });
     slug = /github\.com(?::\d+)?[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(r)?.[1] || '';
   }
-  if (!slug) throw new Error('this folder has no GitHub remote (origin); give the pull request URL instead.');
+  if (!slug || !/^[\w.-]+\/[\w.-]+$/.test(slug)) throw new Error('this folder has no GitHub remote (origin); give the pull request URL instead.');
   const useCli = srv.settings.githubUseCli !== false;
   let token = '';
   if (useCli) {
@@ -918,10 +929,11 @@ async function prContext(workspace, ref) {
     token = srv.settings.searchKeys?.github || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || (await probeGhCli()).token || '';
   }
   const head = { 'user-agent': 'comedy-harness', accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) };
-  const pr = await fetch(`https://api.github.com/repos/${slug}/pulls/${num}`, { headers: head });
+  const pr = await fetch(`https://api.github.com/repos/${slug}/pulls/${num}`, { headers: head, signal: AbortSignal.timeout(30000) });
   if (!pr.ok) throw new Error(`GitHub answered HTTP ${pr.status} for ${slug}#${num}${pr.status === 404 && !token ? ' (a private repository needs GITHUB_TOKEN)' : ''}.`);
   const j = await pr.json();
-  const diff = await (await fetch(`https://api.github.com/repos/${slug}/pulls/${num}`, { headers: { ...head, accept: 'application/vnd.github.diff' } })).text();
+  const diffRes = await fetch(`https://api.github.com/repos/${slug}/pulls/${num}`, { headers: { ...head, accept: 'application/vnd.github.diff' }, signal: AbortSignal.timeout(30000) });
+  const diff = diffRes.ok ? await diffRes.text() : `(diff unavailable: HTTP ${diffRes.status})`;
   return `[Pull request ${slug}#${num}: ${j.title}\nBy ${j.user?.login || '?'}, from ${j.head?.ref || '?'} into ${j.base?.ref || '?'} (${j.state}${j.merged ? ', merged' : ''}).\n\n${String(j.body || '(no description)').slice(0, 6000)}\n\nThe changes (diff${diff.length > 60000 ? ', cut short' : ''}):\n${diff.slice(0, 60000)}]`;
 }
 
@@ -974,7 +986,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
   if (tc.name === 'list_agents') {
     const helpers = cliHelpers.map((h) => `- helper "${h.name || h.id}" [${h.status || 'running'}]${h.background ? ' (background)' : ''}${h.branch ? ` (branch ${h.branch})` : ''}: ${String(h.task || '').slice(0, 100)}`);
     let bg = [];
-    try { bg = (listBg({ data: srv.DATA }) || []).map((b) => `- background ${b.id} [${b.status}]: ${String(b.prompt || '').slice(0, 100)}`); } catch { /* ignore */ }
+    try { bg = (await listBg(srv.DATA) || []).map((b) => `- background ${b.id} [${b.status}]: ${String(b.title || b.prompt || '').slice(0, 100)}`); } catch { /* ignore */ }
     const all = [...helpers, ...bg];
     return { ok: true, output: all.length ? all.join('\n') : 'No helper or background agents running right now.' };
   }
@@ -1240,7 +1252,7 @@ function watchElicitations() {
 function openInBrowser(url) {
   if (!/^https?:\/\//i.test(url)) return;
   const [cmd, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try { spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* the address is shown */ }
+  try { const ch = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }); ch.on('error', () => {}); ch.unref(); } catch { /* the address is shown */ }
 }
 async function cliAskSecret(e) {
   console.log(`\n${C.accent}The AI needs ${e.name}:${C.reset} ${C.text}${e.why}${C.reset}${e.url ? `\n${C.dim}Get one at ${e.url}${C.reset}` : ''}`);
@@ -2214,8 +2226,15 @@ async function main() {
     process.exit(r.ok ? 0 : 1);
   }
   if (cmd === 'rewind') {
-    const list = await cliChatsIn(workspace);
-    const id = opts.rest[0] ? ((await srv.readSession(opts.rest[0])) || list.find((x) => x.id.startsWith(opts.rest[0])))?.id : list[0]?.id;
+    let id = '';
+    if (opts.rest[0]) {
+      const { session, error } = await cliFindSession(opts.rest[0], workspace);
+      if (!session) { console.error(error); process.exit(1); }
+      id = session.id;
+    } else {
+      const list = await cliChatsIn(workspace);
+      id = list[0]?.id || '';
+    }
     if (!id) { console.log('No chat to rewind in this folder (comedy sessions lists them).'); return; }
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const rwArg = [opts.rest[1] || '', opts.rewindMode || '', opts.force ? '--force' : ''].filter(Boolean).join(' ');
@@ -3051,7 +3070,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const keptId = isIde ? await keepOldChat() : '';
           cliLoopsApi?.stop('all', rec.id);
           cliHooks('SessionEnd', { session_id: rec.id, reason: 'clear' }, workspace).catch(() => {});
-          messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+          messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null; cliCtx = 0;
           cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
           if (isIde) {
@@ -3211,7 +3230,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!startIt) return isIde ? sayMd(`**Handoff Draft** (not started):\n\n${draft}`) : { handled: true, reply: '' };
           if (!model) return say('No active model found', `${C.bad}No active model found${C.reset}`);
           const fromId = isIde ? await keepOldChat() : rec.id;
-          messages.splice(1); said.length = 0; cliSummary = '';
+          messages.splice(1); said.length = 0; cliSummary = ''; cliCtx = 0;
           cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
           Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
           if (isIde) await emptyChat(goal.replace(/\s+/g, ' ').slice(0, 60), { handoffFrom: fromId });
@@ -3498,7 +3517,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         }
         case '/search': {
           if (!arg) return say('Usage: /search <query> (words in any order, "phrases", #tag)');
-          const r = await cliManageSessions(['search', arg], { workspace, current: rec.id, say, sayErr });
+          const parts = [...arg.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => (m[1] !== undefined ? `"${m[1]}"` : m[2]));
+          const r = await cliManageSessions(['search', ...parts], { workspace, current: rec.id, say, sayErr });
           return r.out || { handled: true, reply: '' };
         }
         case '/delete': {
@@ -3511,7 +3531,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             workspace, current: rec.id, say, sayErr,
             onCurrentDeleted: () => {
               cliLoopsApi?.stop('all', rec.id);
-              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null; cliCtx = 0;
               cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
               Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
               rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
@@ -3546,7 +3566,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             onCurrentChanged: (id, patch) => { if (id === rec.id) Object.assign(rec.session, patch); },
             onCurrentDeleted: () => {
               cliLoopsApi?.stop('all', rec.id);
-              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null;
+              messages.splice(1); said.length = 0; cliSummary = ''; cliLastRouted = null; cliCtx = 0;
               cliPendingAttachments.length = 0; cliInjected.length = 0; cliHelpers.length = 0; cliBgDone.length = 0;
               Object.assign(cliKept, { asked: [], rules: [], notes: null, hash: '', files: [] });
               rec = cliRecorder({ workspace, model, mode, perm, noSave: opts.noSave });
@@ -3572,7 +3592,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (s.model?.name && s.model.provider !== 'studio') model = { provider: s.model.provider, name: s.model.name };
           if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(s.mode) || modeFor(workspace, s.mode)) mode = s.mode;
           if (s.permission) perm = normalizePerm(s.permission);
-          messages.splice(1, messages.length - 1, ...(await cliHistory(s, model))); said.length = 0; cliSummary = s.summary || ''; cliHelpers.length = 0; cliBgDone.length = 0;
+          messages.splice(1, messages.length - 1, ...(await cliHistory(s, model))); said.length = 0; cliSummary = s.summary || ''; cliHelpers.length = 0; cliBgDone.length = 0; cliCtx = 0;
           for (const m of s.messages || []) if ((m.role === 'user' || m.role === 'assistant') && m.content && !m.hidden) said.push({ role: m.role, content: m.content });
           cliRatio = ratioInfo(s.mediaRatio) ? s.mediaRatio : '';
           Object.assign(cliKept, { asked: s.asked || [], rules: s.keptRules || [], notes: s.compactNotes || null, hash: s.notesHash || '', files: s.notesFiles || [] });
@@ -3626,6 +3646,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             if (fm && !(model?.provider === fm.provider && model?.name === fm.name)) {
               cliNormalModel = model;
               model = fm;
+              cliCtx = 0;
               rec.session.model = { provider: model.provider, name: model.name };
               await rec.save();
               emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
@@ -3634,6 +3655,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             if (cliNormalModel) {
               model = cliNormalModel;
               cliNormalModel = null;
+              cliCtx = 0;
               rec.session.model = { provider: model.provider, name: model.name };
               await rec.save();
               emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
@@ -3658,6 +3680,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           model = next;
           cliNormalModel = null;
           cliLastRouted = null;
+          cliCtx = 0;
           rec.session.model = { provider: model.provider, name: model.name };
           await rec.save();
           emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
@@ -3675,6 +3698,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
               model = next;
               cliNormalModel = null;
               cliLastRouted = null;
+              cliCtx = 0;
               rec.session.model = { provider: model.provider, name: model.name };
               await rec.save();
               emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` });
@@ -3886,7 +3910,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(`Pick one of: default, ${RATIOS.map((r) => r.id).join(', ')}`);
         }
         case '/about-me': {
-          const parts = arg ? [...arg.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]) : ['show'];
+          const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : ['show'];
           return (await managePersonalization(srv, parts, { say, sayErr })).out || { handled: true, reply: '' };
         }
         case '/memory': {
@@ -3948,7 +3972,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
             return say(`Started background agent ${r.id} (“${r.title}”). Follow it: comedy agents attach ${r.id}`);
           } catch (e) { return sayErr(e.message); }
         }
-        case '/tasks': return await tasksCommand(arg, { srv, chat: rec.id, workspace, cliAgo, say, sayMd, sayErr });
+        case '/tasks': {
+          try { return await tasksCommand(arg, { srv, chat: rec.id, workspace, cliAgo, say, sayMd, sayErr }); }
+          catch (e) { return sayErr(e.message); }
+        }
         case '/loop': {
           if (!cliLoopsApi) return say('Recurring loops need an open interactive chat (comedy chat)');
           const [first = '', ...more] = arg.split(/\s+/).filter(Boolean);
@@ -4091,16 +4118,22 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(line);
         }
         case '/settings': {
-          const r = await manageSettings(srv, arg ? arg.split(/\s+/) : [], { say, sayErr, ask: isIde ? null : env.askConfirm });
+          const parts = arg ? [...arg.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]) : [];
+          const r = await manageSettings(srv, parts, { say, sayErr, ask: isIde ? null : env.askConfirm });
           return r.out;
         }
-        case '/chess': return cliChess(arg, env, say);
+        case '/chess': {
+          try { return await cliChess(arg, env, say); }
+          catch (e) { return sayErr(e.message); }
+        }
         case '/browser': { // an address is read as /fetch does; words are searched for
           if (!arg) return say('Usage: /browser <address, or words to search for> (then /click <number> opens a link)');
           if (!cliWebOn()) return say('Web search and web pages are turned off (comedy settings web-search on)');
-          if (/^\S+\.[a-z]{2,}(?:[/:?#]\S*)?$/i.test(arg) || /^https?:/i.test(arg)) { const page = await srv.browserInteract({ action: 'navigate', url: arg }, 'cli'); return say(page.text); }
-          const r = await srv.webSearch(arg, { mayRead: srv.searchReads(workspace, perm) });
-          return r.results.length ? say(r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n'), r.results.map((x, i) => `${C.accentSoft}[${i + 1}]${C.reset} ${C.bold}${x.title}${C.reset}\n    ${C.dim}${x.url}${C.reset}\n    ${x.snippet.replace(/\n/g, '\n    ')}`).join('\n\n')) : say(`Nothing found for “${arg}”`);
+          try {
+            if (/^\S+\.[a-z]{2,}(?:[/:?#]\S*)?$/i.test(arg) || /^https?:/i.test(arg)) { const page = await srv.browserInteract({ action: 'navigate', url: arg }, 'cli'); return say(page.text); }
+            const r = await srv.webSearch(arg, { mayRead: srv.searchReads(workspace, perm) });
+            return r.results.length ? say(r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n'), r.results.map((x, i) => `${C.accentSoft}[${i + 1}]${C.reset} ${C.bold}${x.title}${C.reset}\n    ${C.dim}${x.url}${C.reset}\n    ${x.snippet.replace(/\n/g, '\n    ')}`).join('\n\n')) : say(`Nothing found for “${arg}”`);
+          } catch (e) { return sayErr(e.message); }
         }
         case '/joke':
           if (model && extraMode()) {
@@ -4218,13 +4251,13 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         return;
       }
       if (j.type === 'control' && j.subtype === 'reload') {
-        srv.reloadAll(workspace).then(() => (CLI_PROFILE ? null : loadCliExtensions(workspace))).then(() => {
-          emit({ type: 'system', subtype: 'reloaded', generation: srv.extensions.generation });
+        reloadEverything({ ide: true }).then((r) => {
+          emit({ type: 'system', subtype: 'reloaded', generation: r.generation });
         }).catch((e) => emit({ type: 'system', subtype: 'error', error: e.message }));
         return;
       }
       // Changes for the next turn, without a restart (lib/acp.js: an IDE's model, effort and mode pickers).
-      if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) { model = m; cliNormalModel = null; cliLastRouted = null; rec.session.model = { provider: model.provider, name: model.name }; } emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
+      if (j.type === 'control' && j.subtype === 'set_model') { const m = modelFromRef(j.model); if (m) { model = m; cliNormalModel = null; cliLastRouted = null; cliCtx = 0; rec.session.model = { provider: model.provider, name: model.name }; } emit({ type: 'system', subtype: 'model', model: `${model.provider}:${model.name}` }); return; }
       if (j.type === 'control' && j.subtype === 'set_effort') { cliEffortSet = EFFORTS.includes(j.effort) ? j.effort : ''; rec.session.think = cliEffort(); emit({ type: 'system', subtype: 'effort', effort: cliEffort() }); return; }
       if (j.type === 'control' && j.subtype === 'set_mode') { if (['agent', 'plan', 'goal', 'boost', 'chat'].includes(j.mode) || modeFor(workspace, j.mode)) { mode = j.mode; rec.session.mode = mode; } emit({ type: 'system', subtype: 'mode', mode }); return; }
       if (j.type === 'control' && j.subtype === 'client_caps') {
@@ -4319,6 +4352,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
       } catch (e) { failedOne = e; console.error(`${C.bad}Error:${C.reset} ${e.message}`); }
       finally { srv.stopRea(); srv.stopMcp(); await rec.save(); }
       if (jsonOutOne === 'json') realStdout(`${JSON.stringify({ type: 'result', subtype: failedOne ? 'error' : 'success', is_error: !!failedOne, result: replyOne, session_id: rec.id, ...(failedOne ? { error: failedOne.message } : {}) })}\n`);
+      else if (jsonOutOne === 'stream-json') {
+        if (!failedOne && replyOne) emit({ type: 'assistant', text: replyOne });
+        emit({ type: 'result', subtype: failedOne ? 'error' : 'success', is_error: !!failedOne, result: replyOne, session_id: rec.id, ...(failedOne ? { error: failedOne.message } : {}) });
+      }
       else if (!failedOne) console.log(renderMarkdown(replyOne));
       process.exit(failedOne ? 1 : 0);
     }
@@ -4496,7 +4533,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     const cmd = String(srv.settings.cliStatusLine || '').trim();
     if (!cmd) return;
     try {
-      const r = process.platform === 'win32' ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { cwd: workspace, encoding: 'utf8', timeout: 3000, windowsHide: true }) : spawnSync('bash', ['-lc', cmd], { cwd: workspace, encoding: 'utf8', timeout: 3000 });
+      const cwd = localBase();
+      const env = { ...process.env };
+      if (process.platform === 'win32') delete env.PSModulePath;
+      const r = process.platform === 'win32' ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { cwd, env, encoding: 'utf8', timeout: 3000, windowsHide: true }) : spawnSync('bash', ['-lc', cmd], { cwd, encoding: 'utf8', timeout: 3000 });
       const first = String(r.stdout || '').split(/\r?\n/).find((x) => x.trim());
       if (first) console.log(`${C.dim}${first.slice(0, 200)}${C.reset}`);
     } catch { /* a status line never stops the chat */ }

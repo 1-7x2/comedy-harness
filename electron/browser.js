@@ -95,12 +95,25 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
   const placements = new Map(); // app BrowserWindow -> { chatId, tabId }
   const stateListeners = new Set();
 
+  const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  const defaultPort = (u) => u.port || (u.protocol === 'https:' ? '443' : '80');
+  const isSameApp = (url) => {
+    if (!appBase) return false;
+    try {
+      const u = new URL(url); const b = new URL(appBase);
+      if (u.protocol !== b.protocol || defaultPort(u) !== defaultPort(b)) return false;
+      const uh = u.hostname.toLowerCase(); const bh = b.hostname.toLowerCase();
+      return uh === bh || (LOOPBACK.has(uh) && LOOPBACK.has(bh));
+    } catch { return false; }
+  };
+
   const refused = (url) => {
     if (/^about:blank$/i.test(url)) return '';
     if (!/^https?:\/\//i.test(url)) return 'Only http:// or https:// URLs are allowed.';
+    try { new URL(url); } catch { return 'Only http:// or https:// URLs are allowed.'; }
     const blocked = global.electronBrowserBlocked?.(url);
     if (blocked) return blocked;
-    if (appBase && url.startsWith(appBase)) return 'That is Comedy Harness itself: its own address is never opened.';
+    if (isSameApp(url)) return 'That is Comedy Harness itself: its own address is never opened.';
     return '';
   };
 
@@ -114,7 +127,12 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     ses.setPermissionRequestHandler((_wc, perm, cb) => cb(allowed(perm)));
     ses.setPermissionCheckHandler((_wc, perm) => allowed(perm));
     const started = new Map();
-    ses.webRequest.onBeforeRequest((d, cb) => { started.set(d.id, d.timestamp); if (started.size > 4000) started.delete(started.keys().next().value); cb({}); });
+    ses.webRequest.onBeforeRequest((d, cb) => {
+      if (isSameApp(d.url) || ((d.resourceType === 'mainFrame' || d.resourceType === 'subFrame') && refused(d.url))) { cb({ cancel: true }); return; }
+      started.set(d.id, d.timestamp);
+      if (started.size > 4000) started.delete(started.keys().next().value);
+      cb({});
+    });
     ses.webRequest.onCompleted((d) => {
       const t0 = started.get(d.id); started.delete(d.id);
       const tab = byWcId.get(d.webContentsId);
@@ -160,9 +178,10 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
   }
 
   function state(chatId) {
-    const chat = chats.get(String(chatId || 'default'));
-    if (!chat) return { chatId: String(chatId || 'default'), active: '', tabs: [] };
-    return { chatId: String(chatId), active: chat.active, tabs: [...chat.tabs.values()].map(tabInfo) };
+    const cid = String(chatId || 'default');
+    const chat = chats.get(cid);
+    if (!chat) return { chatId: cid, active: '', tabs: [] };
+    return { chatId: cid, active: chat.active, tabs: [...chat.tabs.values()].map(tabInfo) };
   }
 
   function emit(chatId) {
@@ -278,15 +297,17 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     wc.on('render-process-gone', (_e, details) => { if (details.reason !== 'clean-exit') { tab.crashed = true; emit(chatId); } });
     wc.on('destroyed', () => { byWcId.delete(wc.id); });
     wc.on('page-favicon-updated', async (_e, urls) => {
-      const u = (urls || []).find((x) => /^https?:/i.test(x));
-      if (!u) return;
+      const u = (urls || []).find((x) => /^https?:/i.test(x) && !refused(x));
+      if (!u || wc.isDestroyed()) return;
       tab.favicon = u; emit(chatId);
       try {
         const res = await ses.fetch(u, { signal: AbortSignal.timeout(5000) });
-        if (!res.ok) return;
+        if (!res.ok || wc.isDestroyed() || (res.url && refused(res.url))) return;
+        const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (ct && !ct.startsWith('image/')) return;
         const buf = Buffer.from(await res.arrayBuffer());
-        if (!buf.length || buf.length > 65536) return; // a favicon is small; never pull a big file into memory
-        tab.favicon = `data:${res.headers.get('content-type') || 'image/x-icon'};base64,${buf.toString('base64')}`;
+        if (!buf.length || buf.length > 65536 || wc.isDestroyed()) return; // a favicon is small; never pull a big file into memory
+        tab.favicon = `data:${ct || 'image/x-icon'};base64,${buf.toString('base64')}`;
         emit(chatId);
       } catch { /* keep the URL as the favicon */ }
     });
@@ -339,7 +360,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       else if (main && !input.alt && ZOOM_KEYS[k]) { e.preventDefault(); sendKey(ZOOM_KEYS[k]); }
     });
 
-    const go = url && url !== 'about:blank';
+    const go = url && !/^about:blank$/i.test(url);
     // The AI's size is set on an empty page first: scroll bars only go from the next page on, and a first page laid
     // out with one was 15 pixels narrower than every page after it.
     tab.start = ai ? wc.loadURL('about:blank').catch(() => {}).then(() => applyView(tab)).then(() => {
@@ -411,13 +432,14 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
   }
 
   async function waitLoad(wc, trigger, ms = 15000) {
-    let timer; let onStop;
+    let timer; let onStop; let done = false;
     const stopped = new Promise((resolve) => {
-      timer = setTimeout(resolve, ms);
-      onStop = () => { clearTimeout(timer); resolve(); };
+      onStop = () => { if (done) return; done = true; clearTimeout(timer); resolve(); };
+      timer = setTimeout(onStop, ms);
       wc.once('did-stop-loading', onStop);
     });
     try { await trigger(); } catch (e) { wc.off('did-stop-loading', onStop); clearTimeout(timer); throw new Error(`Navigation failed: ${e.message}${ops.failureHint(e.message)}`); }
+    if (wc.isDestroyed() || !wc.isLoading()) { onStop(); wc.off('did-stop-loading', onStop); return; }
     await stopped;
     wc.off('did-stop-loading', onStop);
   }
@@ -465,11 +487,17 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       return { ok: true, text: lines.length ? `Tabs of this chat:\n${lines.join('\n')}` : 'This chat has no browser tabs yet. Use open or navigate.', tab: st.active, url: '', title: '', tabs: st.tabs };
     }
     if (name === 'open') {
-      const url = args.url ? String(args.url).trim() : 'about:blank';
+      const rawUrl = args.url ? String(args.url).trim() : 'about:blank';
+      const url = /^about:blank$/i.test(rawUrl) ? 'about:blank' : rawUrl;
       const why = refused(url);
       if (why) throw new Error(why);
       const tab = createTab(cid, url, { focus: args.focus !== false, ai: by === 'ai' });
-      if (url !== 'about:blank') { await waitLoad(tab.wc, () => Promise.race([tab.start, new Promise((r) => { setTimeout(r, 15000); })])).catch(() => {}); await ops.settle(tab.cdp, {}, signal).catch(() => {}); }
+      if (url !== 'about:blank') {
+        let t;
+        await waitLoad(tab.wc, () => Promise.race([tab.start, new Promise((r) => { t = setTimeout(r, 15000); })]).finally(() => clearTimeout(t))).catch(() => {});
+        await ops.settle(tab.cdp, {}, signal).catch(() => {});
+      }
+      if (tab.wc.isDestroyed()) throw new Error('The tab was closed. Open a new one or pick another tab.');
       const snap = await autoSnapshot(tab);
       return opResult(tab, `Opened a new tab${url !== 'about:blank' ? ` at ${url}` : ''}.`, { snapshot: snap });
     }
@@ -738,7 +766,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     if (ev.type === 'click') { wc.sendInputEvent({ type: 'mouseDown', x, y, button: ev.button || 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x, y, button: ev.button || 'left', clickCount: 1 }); }
     else if (ev.type === 'move') wc.sendInputEvent({ type: 'mouseMove', x, y });
     else if (ev.type === 'wheel') wc.sendInputEvent({ type: 'mouseWheel', x, y, deltaX: Number(ev.deltaX) || 0, deltaY: Number(ev.deltaY) || 0 });
-    else if (ev.type === 'key') { wc.sendInputEvent({ type: 'keyDown', keyCode: ev.key }); wc.sendInputEvent({ type: 'keyUp', keyCode: ev.key }); }
+    else if (ev.type === 'key') { if (typeof ev.key !== 'string' || !ev.key) throw new Error('key input requires a non-empty key string.'); wc.sendInputEvent({ type: 'keyDown', keyCode: ev.key }); wc.sendInputEvent({ type: 'keyUp', keyCode: ev.key }); }
     else if (ev.type === 'text') wc.insertText(String(ev.text ?? ''));
     else throw new Error(`Unknown input type "${ev.type}".`);
     return { ok: true };
@@ -812,8 +840,8 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
       emit(cid);
     },
     destroy() {
-      for (const chat of chats.values()) for (const tab of chat.tabs.values()) { if (tab.driveTimer) clearTimeout(tab.driveTimer); if (!tab.wc.isDestroyed()) tab.wc.destroy(); }
-      chats.clear(); placements.clear();
+      for (const chat of chats.values()) for (const tab of chat.tabs.values()) { if (tab.driveTimer) clearTimeout(tab.driveTimer); tab.dialog.dispose(); if (!tab.wc.isDestroyed()) tab.wc.destroy(); }
+      chats.clear(); placements.clear(); byWcId.clear();
       if (host && !host.isDestroyed()) host.destroy();
       host = null;
     },

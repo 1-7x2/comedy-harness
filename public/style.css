@@ -310,6 +310,7 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 #messages::after { content: ''; display: block; height: var(--room, 0); } /* so that the message you send can stand at the top (public/follow.js) */
 #messages [data-tc] { scroll-margin: 12px; } /* a card that waits for you comes into view with a little air around it */
 .msg { max-width: 800px; margin: 0 auto 20px; padding: 0 24px; animation: rise .2s ease; }
+.msg.no-rise { animation: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .msg.user { display: flex; flex-direction: column; align-items: flex-end; }
 /* Folded into the summary by compaction: still there to read, but no longer what the AI sees, so it is dimmed. */
@@ -2171,8 +2172,11 @@ button.bt-h:hover, .bt-do:hover, button.bt-h:hover .bt-chev { color: var(--text)
    The live page (a native view in the desktop app) is drawn over the window, so nothing here may overlap it: the
    head's tooltips open upwards ([data-tip-up]) and toasts move left of the panel while it shows (body.br-live). */
 @media (min-width: 681px) {
-  #side-panel.br-wide { width: var(--br-w, clamp(480px, 46vw, 900px)); position: relative; }
+  #side-panel.br-wide { width: min(var(--br-w, clamp(480px, 46vw, 900px)), 94vw); }
   #side-panel.br-wide #br-resize { display: block; }
+}
+@media (min-width: 861px) {
+  #side-panel.br-wide { width: var(--br-w, clamp(480px, 46vw, 900px)); position: relative; }
 }
 #br-resize { display: none; position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 5; }
 #br-resize::after { content: ''; position: absolute; left: 2px; top: 0; bottom: 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity .12s; }

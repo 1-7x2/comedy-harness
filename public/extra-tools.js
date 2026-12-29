@@ -758,8 +758,9 @@ export function parseLoopInterval(spec = '5m') {
   const s = String(spec || '').trim().toLowerCase();
   if (!s) return 5 * 60 * 1000;
   if (/^\d+$/.test(s)) return Math.min(Math.max(Number(s) * 1000, 15000), 24 * 3600 * 1000);
+  if (!/^(?:\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?=\s|,|\d|$)[\s,]*)+$/.test(s)) return null;
   let total = 0;
-  for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)/g)) {
+  for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?=\s|,|\d|$)/g)) {
     const n = Number(m[1]);
     const u = m[2][0];
     if (u === 'h') total += n * 3600 * 1000;

@@ -154,7 +154,7 @@ function buildIconDmg({ stageDir, outPath, icon }) {
   const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     runHdiutilWithRetry(steps.create, { outPath: rwPath });
-    run('hdiutil', steps.attach);
+    runHdiutilWithRetry(steps.attach);
     try {
       // SetFile comes with Apple's developer tools; xattr sets the same flag without them.
       try { run('SetFile', ['-a', 'C', mountDir]); } catch { run('xattr', ['-wx', 'com.apple.FinderInfo', CUSTOM_ICON_FINDERINFO, mountDir]); }
