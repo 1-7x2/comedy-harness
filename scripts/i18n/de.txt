@@ -6333,3 +6333,4 @@
 6463	Dieser Entwicklungsserver braucht Node.js auf diesem PC (nodejs.org).
 6464	… {0} weitere Zeichen: lies sie in Comedy Harness …
 6465	Ein Container braucht dieses Image, und es ist noch nicht auf diesem PC. Es kann mehrere Gigabyte groß sein und eine Weile dauern.
+6466	Die .tgz-Datei ist beschädigt.

@@ -6331,3 +6331,4 @@
 6463	Server pengembangan ini membutuhkan Node.js di PC ini (nodejs.org).
 6464	… {0} karakter lagi: baca di Comedy Harness …
 6465	Sebuah container membutuhkan image ini, dan image itu belum ada di PC ini. Ukurannya bisa beberapa gigabyte dan butuh waktu.
+6466	File .tgz-nya rusak.

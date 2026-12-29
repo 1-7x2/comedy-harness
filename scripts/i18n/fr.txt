@@ -6334,3 +6334,4 @@
 6463	Ce serveur de développement a besoin de Node.js sur ce PC (nodejs.org).
 6464	… {0} caractères de plus : lisez-les dans Comedy Harness …
 6465	Un conteneur a besoin de cette image, et elle n’est pas encore sur ce PC. Cela peut peser plusieurs gigaoctets et prendre du temps.
+6466	Le fichier .tgz est endommagé.
