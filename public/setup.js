@@ -189,14 +189,16 @@ function alertBox(text) { const n = document.createElement('div'); n.className =
 const STEP_NAME = { files: 'Comedy Harness', tools: 'Its Built-In Tools', commands: 'The comedy command and the code copy for the terminal', 'app:ollama': 'Ollama', 'app:obsidian': 'Obsidian', 'app:git': 'Git', 'app:gh': 'GitHub CLI',
   links: 'Shortcuts, Links and Connections', apps: 'The Programs You Ticked', finish: 'The app’s own folder, once this window closes' };
 const STATE = { running: 'Working…', done: 'Done', failed: 'Didn’t work' };
+const safeLink = (u) => { try { const parsed = new URL(String(u || '')); return /^https?:$/i.test(parsed.protocol) ? { href: parsed.href, host: parsed.host } : null; } catch { return null; } };
 function rowHtml(s, job) {
   const pct = s.total ? Math.min(100, Math.round((s.got / s.total) * 100)) : 0;
   const tools = s.id === 'tools' && job.tools ? `<div class="subtools notranslate">${job.tools.map((x) => `<span class="${x.state === 'ready' ? 'ok' : x.state === 'failed' ? 'bad' : x.state === 'installing' ? 'run' : ''}" title="${esc(x.error)}">${esc(x.name)}</span>`).join('')}</div>` : '';
   const dls = s.id === 'tools' && s.state === 'running' && job.downloads?.length ? job.downloads.map((d) => `<div class="meter ${d.total ? '' : 'wait'}"><i style="width:${d.total ? Math.round((d.got / d.total) * 100) : 30}%"></i></div>`).join('') : '';
+  const link = s.page ? safeLink(s.page) : null;
   return `<div class="p-row"><div class="p-head">${s.state === 'running' ? '<span class="spin"></span>' : ''}<b>${esc(STEP_NAME[s.id] || s.id)}</b>
       <span class="p-state ${s.state === 'done' ? 'ok' : s.state === 'failed' ? 'bad' : ''}">${s.state === 'running' && s.total ? esc(t('{0} of {1}', size(s.got), size(s.total))) : esc(s.state === 'waiting' ? tl('waiting') : STATE[s.state] || '')}</span></div>
     ${s.state === 'running' && s.id.startsWith('app:') ? `<div class="meter ${s.total && s.phase !== 'install' ? '' : 'wait'}"><i style="width:${s.total && s.phase !== 'install' ? pct : 30}%"></i></div>` : ''}${dls}${tools}
-    ${s.error ? `<div class="p-err"><span class="notranslate">${esc(said(s.error))}</span>${s.page ? ` <a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(t('Get It from {0}', new URL(s.page).host))}</a>` : ''}</div>` : ''}</div>`;
+    ${s.error ? `<div class="p-err"><span class="notranslate">${esc(said(s.error))}</span>${link ? ` <a href="${esc(link.href)}" target="_blank" rel="noopener">${esc(t('Get It from {0}', link.host))}</a>` : ''}</div>` : ''}</div>`;
 }
 function renderInstall(el) {
   const job = S.job || {};
@@ -269,8 +271,10 @@ function modelRow(m, info) {
 let ollamaInfo = null; let ghFound = null;
 async function renderGuides(el) {
   guideOs ||= os();
-  const g = GUIDES[guideTab];
-  if (guideTab === 'ollama') ollamaInfo = await api('/api/setup/ollama').catch(() => null);
+  const tabAt = guideTab;
+  const g = GUIDES[tabAt];
+  if (tabAt === 'ollama') ollamaInfo = await api('/api/setup/ollama').catch(() => null);
+  if (page() !== 'guides' || guideTab !== tabAt) return;
   if (guideTab === 'github' && ghFound === null) ghFound = !!S.apps.find((a) => a.id === 'gh')?.found || S.job?.steps?.some((s) => s.id === 'app:gh' && s.state === 'done');
   const status = guideTab === 'ollama' ? `<div class="status ${ollamaInfo?.running ? 'ok' : ''}"><i></i>${ollamaInfo?.running ? esc(t('Ollama is running')) : esc(t('Ollama isn’t running yet'))}</div>`
     : guideTab === 'github' && !choice.path && where === 'setup' ? `<div class="note-box">${esc(t('The commands weren’t added to the terminal, so type gh with its full path: {0}', `${S.bin}${S.platform === 'win32' ? '\\gh.cmd' : '/gh'}`))}</div>` : '';
@@ -282,7 +286,7 @@ async function renderGuides(el) {
   el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { guideTab = b.dataset.tab; render(); }; });
   el.querySelectorAll('[data-os]').forEach((b) => { b.onclick = () => { guideOs = b.dataset.os; render(); }; });
   el.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t('Copied'); setTimeout(() => { b.textContent = t('Copy'); }, 1500); } catch { /* no clipboard */ } }; });
-  el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await api('/api/setup/open', { what: b.dataset.open }); } catch (e) { alertBox(e.message); } setTimeout(() => { b.disabled = false; if (guideTab === 'ollama') render(); }, 2500); }; });
+  el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await api('/api/setup/open', { what: b.dataset.open }); } catch (e) { alertBox(e.message); } setTimeout(() => { b.disabled = false; if (page() === 'guides' && guideTab === 'ollama') render(); }, 2500); }; });
   el.querySelectorAll('[data-pull]').forEach((b) => { b.onclick = tell(async () => { b.disabled = true; try { await api('/api/setup/ollama/pull', { model: b.dataset.pull }); } catch (e) { b.disabled = false; throw e; } watchPulls(); }); });
   if (guideTab === 'ollama' && ollamaInfo && Object.values(ollamaInfo.pulls || {}).some((p) => p.running)) watchPulls();
   const tabs = Object.keys(GUIDES);
@@ -388,7 +392,7 @@ function renderWhat(el) {
     ${plan.keep.length ? `<h2>Keep</h2><div class="list">${plan.keep.map((g) => groupRow(g, { box: 'keep', checked: choice.keep.has(g.id) })).join('')}</div>
       <div class="acts"><button class="btn small" id="keep-none">Remove All of It Too</button><button class="btn small" id="keep-all">Keep All of It</button></div>` : ''}
     ${plan.apps.length ? `<h2>Programs the Setup Installed</h2><div class="list">${plan.apps.map((a) => `<label class="item"><input type="checkbox" data-gone="${a.id}" ${choice.remove.has(a.id) ? 'checked' : ''}><span class="what"><b>${esc(APPGONE[a.id]?.[0] || a.id)}</b><p>${esc(APPGONE[a.id]?.[1] || '')}</p></span><span class="side">${esc(size(a.size))}</span></label>`).join('')}</div>` : ''}
-    ${choice.confirm && losing.length ? `<div class="note-box" style="border-left-color:var(--bad)">${esc(t('This deletes for good: {0}. Press Uninstall again to go ahead.', losing.map((g) => t(GROUP[g.id][0])).join(', ')))}</div>` : ''}`;
+    ${choice.confirm && losing.length ? `<div class="note-box" style="border-left-color:var(--bad)">${esc(t('This deletes for good: {0}. Press Uninstall again to go ahead.', losing.map((g) => t(GROUP[g.id]?.[0] || g.id)).join(', ')))}</div>` : ''}`;
   el.querySelectorAll('[data-keep]').forEach((b) => { b.onchange = () => { if (b.checked) choice.keep.add(b.dataset.keep); else choice.keep.delete(b.dataset.keep); choice.confirm = false; render(); }; });
   el.querySelectorAll('[data-gone]').forEach((b) => { b.onchange = () => { if (b.checked) choice.remove.add(b.dataset.gone); else choice.remove.delete(b.dataset.gone); }; });
   if ($('#sandbox')) $('#sandbox').onchange = (e) => { choice.sandbox = e.target.checked; };
@@ -418,10 +422,10 @@ function renderRemoving(el) {
   follow();
 }
 function renderGone(el) {
-  const kept = plan.keep.filter((g) => choice.keep.has(g.id));
+  const kept = (plan?.keep || []).filter((g) => choice.keep.has(g.id));
   el.innerHTML = `<div class="done-mark">${ic('check')}</div><h1>Comedy Harness is uninstalled</h1>
     <p class="lead">${kept.length ? 'What you kept is still here, ready if you install it again:' : 'Nothing of it is left. Its own folder goes as soon as this window closes.'}</p>
-    ${kept.length ? `<div class="list">${kept.map((g) => `<div class="item"><span class="mark">${ic('check')}</span><span class="what"><b>${esc(GROUP[g.id][0])}</b><div class="paths notranslate">${g.paths.slice(0, 4).map(esc).join('<br>')}</div></span></div>`).join('')}</div>` : ''}
+    ${kept.length ? `<div class="list">${kept.map((g) => `<div class="item"><span class="mark">${ic('check')}</span><span class="what"><b>${esc(GROUP[g.id]?.[0] || g.id)}</b><div class="paths notranslate">${g.paths.slice(0, 4).map(esc).join('<br>')}</div></span></div>`).join('')}</div>` : ''}
     ${S.job?.log?.length ? `<details><summary class="help">What Was Done</summary><div class="log notranslate">${S.job.log.map((l) => esc(said(l))).join('\n')}</div></details>` : ''}`;
   bar([{ id: 'close', label: 'Close', kind: 'primary', on: () => window.close() }]);
 }

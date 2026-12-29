@@ -100,6 +100,7 @@ async function envList(ctx) {
     if (cur) cur.onclick = async () => {
       cur.disabled = true;
       const d = await discover(ctx);
+      if (!el.isConnected) return;
       const g = d?.git;
       S.draft = g
         ? newDraft({ type: 'worktree', name: g.name || baseName(ctx.ws), localPath: g.root || ctx.ws, baseBranch: g.defaultBranch || '' })
@@ -226,19 +227,19 @@ async function fillDiscover(ctx, el, force = false) {
     ${!hasWsl(ctx.platform) ? '' : `<div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:8px">${ic('laptop')}${esc(T('WSL Distributions'))}</div>`}
     ${!hasWsl(ctx.platform) ? '' : wsl.available && distros.length ? distros.map((x, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(x.name)}</span>${x.isDefault ? ` <span class="cust-badge">${esc(Tl('default'))}</span>` : ''}<div class="muted" style="font-size:11.5px"><span class="notranslate">${esc(String(x.state || ''))}</span> · ${esc(T('WSL {0}', x.version))}</div></div>`, savedWsl(x) ? added : `<button type="button" class="aux-mini" data-wsl="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add WSL Environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(wslNote).replace(/`([^`]+)`/g, '<code class="notranslate">$1</code>')}</div>`}
     <div class="aux-actions"><button type="button" class="aux-mini" data-dv="rescan" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Scan Again'))}</button></div></div>`;
-  const add = async (body, name) => {
+  const add = async (body, name, btn) => {
     const r = await ctx.api('/api/environments', { method: 'POST', body: JSON.stringify(body) }).catch((err) => ({ error: err.message }));
-    if (r.error) { ctx.toast(r.error, true); return; }
+    if (r.error) { if (btn) btn.disabled = false; ctx.toast(r.error, true); return; }
     ctx.toast(T('Added {0}', name));
     envList(ctx);
   };
   box.querySelectorAll('[data-ssh]').forEach((b) => b.onclick = () => {
     const h = hosts[Number(b.dataset.ssh)]; b.disabled = true;
-    add({ type: 'ssh', name: h.alias, ssh: { host: h.alias, user: h.user || '', port: h.port || 22, identityFile: h.identityFile || '', remotePath: '~' } }, h.alias);
+    add({ type: 'ssh', name: h.alias, ssh: { host: h.alias, user: h.user || '', port: h.port || 22, identityFile: h.identityFile || '', remotePath: '~' } }, h.alias, b);
   });
   box.querySelectorAll('[data-wsl]').forEach((b) => b.onclick = () => {
     const x = distros[Number(b.dataset.wsl)]; b.disabled = true;
-    add({ type: 'wsl', name: x.name, wsl: { distro: x.name, remotePath: '~' } }, x.name);
+    add({ type: 'wsl', name: x.name, wsl: { distro: x.name, remotePath: '~' } }, x.name, b);
   });
   box.querySelector('[data-dv=rescan]').onclick = () => { box.innerHTML = `<div class="muted" style="font-size:12px">${esc(looking(ctx))}</div>`; fillDiscover(ctx, el, true); };
 }
@@ -319,17 +320,19 @@ function envEdit(ctx) {
       if (b) b.onclick = async () => {
         collect();
         const picked = await pickFolder(ctx, d.localPath || ctx.ws || '');
-        if (!picked) return;
-        el.querySelector('#ee-path').value = picked; d.localPath = picked;
+        if (!picked || !el.isConnected) return;
+        const pathEl = el.querySelector('#ee-path');
+        if (!pathEl) return;
+        pathEl.value = picked; d.localPath = picked;
         const name = el.querySelector('#ee-name');
-        if (!name.value.trim()) { name.value = baseName(picked); d.name = name.value; }
+        if (name && !name.value.trim()) { name.value = baseName(picked); d.name = name.value; }
       };
       const redrawFields = () => { collect(); el.querySelector('#ee-type-fields').innerHTML = typeFields(); wireType(); };
       const add = el.querySelector('[data-ee=add-folder]');
       if (add) add.onclick = async () => {
         collect();
         const picked = await pickFolder(ctx, d.folders.at(-1) || d.localPath || ctx.ws || '');
-        if (!picked) return;
+        if (!picked || !el.isConnected) return;
         const same = (a, b) => String(a).replace(/[\\/]+$/, '').toLowerCase() === String(b).replace(/[\\/]+$/, '').toLowerCase();
         if (same(picked, d.localPath) || d.folders.some((f) => same(f, picked))) { ctx.toast(T('That folder is already in this environment.')); return; }
         d.folders.push(picked);
@@ -461,11 +464,12 @@ export async function openDoctorModal(ctx) {
   };
   const run = async () => {
     if (busy) return;
+    const still = windowTurn();
     busy = true; report = null; render();
     const r = await ctx.api(`/api/doctor?workspace=${enc(ctx.ws || '')}`).catch((e) => ({ error: e.message }));
     busy = false; report = r;
     // Only draw over the modal if it is still this one (not closed, not replaced by another window).
-    if (document.querySelector('#modal [data-dr=rerun]')) render();
+    if (still() && document.querySelector('#modal [data-dr=rerun]')) render();
   };
   return run();
 }

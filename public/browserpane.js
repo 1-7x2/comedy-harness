@@ -280,7 +280,7 @@ function urlHtml(url) {
     if (!/^https?:$/.test(u.protocol)) return `<span class="br-u-host">${esc(url)}</span>`;
     const scheme = u.protocol === 'http:' ? 'http://' : '';
     const host = u.host.replace(/^www\./, '');
-    const rest = url.slice(url.indexOf(u.host) + u.host.length);
+    const rest = `${u.pathname}${u.search}${u.hash}`;
     return `${scheme ? `<span class="br-u-dim">${scheme}</span>` : ''}<span class="br-u-host">${esc(host)}</span><span class="br-u-dim">${esc(rest === '/' ? '' : rest)}</span>`;
   } catch { return esc(url); }
 }
@@ -499,7 +499,7 @@ function moreMenu(anchor) {
     st?.tabs?.length && { key: 'closeAll', label: 'Close All Tabs', icon: ic('x') },
   ].filter(Boolean);
   C.popMenu(anchor, items, async (it) => {
-    if (it.key === 'external') window.open(tab.url, '_blank', 'noopener');
+    if (it.key === 'external') { if (/^https?:\/\//i.test(tab.url || '')) window.open(tab.url, '_blank', 'noopener'); }
     else if (it.key === 'copy') { try { await navigator.clipboard.writeText(tab.url); C.toast(C.T('Address copied')); } catch { C.toast(C.T('Couldn’t copy here'), true); } }
     else if (it.key === 'read') readPage(tab);
     else if (it.key === 'engine') setTimeout(() => engineMenu(anchor), 0); // (once this menu is gone)
@@ -656,7 +656,7 @@ async function devStart(name) {
     const r = await C.api('/api/preview-servers/start', { method: 'POST', body: JSON.stringify({ workspace: ws, chatId: chat.id, name: name || '' }) });
     const srv = r?.server;
     dev.busy = ''; await loadDev(true);
-    if (srv?.url) await openDevUrl(srv.url);
+    if (srv?.url && C.chat()?.id === chat.id) await openDevUrl(srv.url);
     if (srv) C.toast(C.T(r.reused ? '{0} is already running.' : '{0} is running.', `${srv.name}${srv.port ? `:${srv.port}` : ''}`));
   } catch (e) {
     C.toast(C.T('Dev server: {0}', firstLine(e.message)), true);
@@ -835,7 +835,11 @@ async function frameTick() {
     const surf = $('#br-surface'); const w = Math.round(surf?.clientWidth || 0), h = Math.round(surf?.clientHeight || 0);
     try {
       const res = await fetch(`/api/browser/frame?chat=${encodeURIComponent(chatId)}&tab=${encodeURIComponent(t.id)}&w=${w}&h=${h}`, { headers: { 'x-comedy': '1' } });
-      if (res.ok) { const url = URL.createObjectURL(await res.blob()); const old = pic.src; pic.src = url; await pic.decode().catch(() => {}); if (old.startsWith('blob:')) URL.revokeObjectURL(old); }
+      if (res.ok) {
+        const blob = await res.blob();
+        if (!alive() || !pic.isConnected) { busy = false; loop = ''; return; }
+        const url = URL.createObjectURL(blob); const old = pic.src; pic.src = url; await pic.decode().catch(() => {}); if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+      }
     } catch { /* again next time */ }
     busy = false;
   }

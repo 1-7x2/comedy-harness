@@ -115,6 +115,9 @@ test('setup/uninstall: finishScript trims trailing backslash from appDir so Test
 // ---------------------------------------------------------------------------
 test('setup/apps: downloadSize does not permanently cache 0 after a transient network error', async () => {
   const prevGh = process.env.COMEDY_SETUP_GITHUB;
+  const prevRun = process.env.COMEDY_SETUP_RUN;
+  // On Linux runners without pkexec, planApp('ollama') falls back to 'page' unless COMEDY_SETUP_RUN is set.
+  process.env.COMEDY_SETUP_RUN = '1';
   // Point to a closed port first to trigger a transient failure
   process.env.COMEDY_SETUP_GITHUB = 'http://127.0.0.1:1';
   try {
@@ -139,6 +142,7 @@ test('setup/apps: downloadSize does not permanently cache 0 after a transient ne
     }
   } finally {
     if (prevGh === undefined) delete process.env.COMEDY_SETUP_GITHUB; else process.env.COMEDY_SETUP_GITHUB = prevGh;
+    if (prevRun === undefined) delete process.env.COMEDY_SETUP_RUN; else process.env.COMEDY_SETUP_RUN = prevRun;
   }
 });
 
