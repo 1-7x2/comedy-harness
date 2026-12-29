@@ -17,7 +17,7 @@
 
 Cómo instalar e iniciar Comedy Harness (app de escritorio, versión para navegador o terminal), qué hacen la instalación y el desinstalador, y cómo llevar tus chats a otro dispositivo.
 
-**En esta página:** [Instalarlo](#install-it) · [Iniciarlo](#start-it) · [La instalación y el desinstalador](#the-setup-and-the-uninstaller) · [Compilar y usar los instaladores](#building-and-using-the-installers) · [Comedy Chat, la aplicación de Android](#comedy-chat-the-android-app) · [Pasar a otro dispositivo](#moving-to-another-device) · [Dónde se guarda cada cosa](#where-things-live)
+**Contenido:** [Instalarlo](#install-it) · [Iniciarlo](#start-it) · [La instalación y el desinstalador](#the-setup-and-the-uninstaller) · [Compilar y usar los instaladores](#building-and-using-the-installers) · [Comedy Chat, la aplicación de Android](#comedy-chat-the-android-app) · [Pasar a otro dispositivo](#moving-to-another-device) · [Dónde se guarda cada cosa](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ Descarga el instalador de la versión más reciente, lo comprueba con su SHA-256
 
 **Después de actualizar**, Comedy Harness se vuelve a abrir solo, en Windows, macOS y Linux. Una ventana pequeña muestra qué está haciendo hasta que la app se abre de nuevo. Si la actualización falla, se abre la versión que tenías. Una copia instalada descarga la nueva versión, la comprueba, la pone en su sitio y se vuelve a abrir; una copia en la que no puede escribir (un paquete del sistema, un AppImage), o cuya carpeta también contiene otros archivos, te dice dónde está el archivo.
 
-**Desde la carpeta del código:** en Windows, `update.bat` cierra Comedy Harness y compila la app con el código de la carpeta. Ejecuta antes `git pull`, o usa `update.bat pull` para hacer las dos cosas. Si Comedy Harness también está instalado en este equipo, la copia instalada recibe igualmente la nueva compilación, así que el menú Inicio abre la misma versión. La copia instalada se queda como está cuando es más nueva, cuando está abierta o cuando la carpeta está en una rama que no es `main`. En macOS y Linux, compila la app con `npm run package:mac` o `npm run package:linux` y luego ejecuta `node scripts/installer/installed.mjs` para actualizar la copia instalada.
+**Desde la carpeta del código:** en Windows, `update.bat` cierra Comedy Harness y compila la app con el código de la carpeta. Ejecuta antes `git pull`, o usa `update.bat pull` para hacer las dos cosas. Si Comedy Harness también está instalado en tu PC, la copia instalada recibe igualmente la nueva compilación, así que el menú Inicio abre la misma versión. La copia instalada se queda como está cuando es más nueva, cuando está abierta o cuando la carpeta está en una rama que no es `main`. En macOS y Linux, compila la app con `npm run package:mac` o `npm run package:linux` y luego ejecuta `node scripts/installer/installed.mjs` para actualizar la copia instalada.
 
 **Pantalla de carga:** mientras la app se abre, comprueba que tu configuración, chats, modelos, herramientas y conexión a internet estén y funcionen. **Omitir** (o Esc) la cierra al momento; desactívala en **Configuración → General**.
 
@@ -122,7 +122,7 @@ Cada carpeta de datos contiene:
 
 - `sessions/*.json`: un archivo por chat (los de la app y los de la CLI de terminal)
 - `checkpoints/<chat>/`: copias de los archivos antes de que la IA los cambiara (para Revertir y `/rewind`)
-- `settings.json`: la configuración, incluidas tus claves de API (se quedan en este PC, cifradas con tu cuenta de Windows). Las claves únicas de DeepSeek más antiguas se pasan automáticamente a la nueva lista de claves
+- `settings.json`: la configuración, incluidas tus claves de API (guardadas localmente, cifradas con tu cuenta de Windows). Las claves únicas de DeepSeek más antiguas se pasan automáticamente a la nueva lista de claves
 - `logs/crash.log`: qué hizo fallar la app, la terminal o la versión para navegador, con la hora, la versión, el sistema y el lugar en el código. Aparece con el primer fallo, se quitan las claves y no se envía nada. **Configuración → General → Mostrar el Registro de Fallos** abre su carpeta. Comedy Agent tiene el suyo en `~/.comedy-agent/logs/`
 
 La ventana de la app de escritorio sigue funcionando en otro puerto si el 7778 está ocupado. Sus herramientas de desarrollo se abren con F12, y Ctrl+R la recarga.

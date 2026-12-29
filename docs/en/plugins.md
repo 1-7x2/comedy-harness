@@ -17,7 +17,7 @@
 
 Plugins with no button or setting that work for every model: built-in vision, the color picker, video frames, looking closer at a video, hearing, and wordplay and jokes.
 
-**On this page:** [Hidden plugin: built-in vision](#hidden-plugin-built-in-vision) · [Hidden plugin: the color picker](#hidden-plugin-the-colour-picker) · [Hidden plugins: video frames and picture numbers](#hidden-plugins-video-frames-and-picture-numbers) · [Hidden plugin: looking closer at a video](#hidden-plugin-looking-closer-at-a-video) · [Hidden plugin: hearing](#hidden-plugin-hearing) · [Hidden plugins: wordplay and jokes](#hidden-plugins-wordplay-and-jokes)
+**Contents:** [Hidden plugin: built-in vision](#hidden-plugin-built-in-vision) · [Hidden plugin: the color picker](#hidden-plugin-the-colour-picker) · [Hidden plugins: video frames and picture numbers](#hidden-plugins-video-frames-and-picture-numbers) · [Hidden plugin: looking closer at a video](#hidden-plugin-looking-closer-at-a-video) · [Hidden plugin: hearing](#hidden-plugin-hearing) · [Hidden plugins: wordplay and jokes](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

@@ -17,7 +17,7 @@
 
 Comedy Harness 能做的一切一览，以及聊天、草稿、文档和 Obsidian 笔记是如何运作的。详细内容见其他页面。
 
-**本页内容：** [它能做什么](#what-it-does) · [每个聊天都是独立的](#every-conversation-is-its-own) · [创建对话分支与专注模式](#fork-a-chat-and-focus-mode) · [个性化](#personalization) · [记忆](#memory) · [阅读文档和笔记本](#reading-documents-and-notebooks) · [Obsidian 笔记](#obsidian-notes) · [快捷键](#shortcuts)
+**目录：** [它能做什么](#what-it-does) · [每个聊天都是独立的](#every-conversation-is-its-own) · [创建对话分支与专注模式](#fork-a-chat-and-focus-mode) · [个性化](#personalization) · [记忆](#memory) · [阅读文档和笔记本](#reading-documents-and-notebooks) · [Obsidian 笔记](#obsidian-notes) · [快捷键](#shortcuts)
 
 <a id="what-it-does"></a>
 

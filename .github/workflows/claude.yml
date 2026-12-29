@@ -49,7 +49,7 @@ jobs:
       actions: read # Required for Claude to read CI results on PRs
     steps:
       # The action itself refuses anyone without write access, but as a failed run. This step lets those runs end
-      # quietly instead (this repository is public, so anyone can open an issue or comment). The issue form adds the
+      # quietly instead (the repository is public, so anyone can open an issue or comment). The issue form adds the
       # label for whoever opens it, so it lands here too.
       - name: Check who asked
         id: who
@@ -129,7 +129,7 @@ jobs:
         run: |
           denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | "\(.tool_name) \(.tool_input.command // "" | .[0:300])"] | unique | join("; ")' "$LOG" | tr '\r\n' '  ' | sed 's/^ *//; s/ *$//')
           if [ -n "$denied" ]; then
-            echo "::warning::Claude was blocked from using: $denied. If it needs one of these, add it to --allowedTools in this file."
+            echo "::warning::Claude was blocked from using: $denied. If it needs one of these, add it to --allowedTools in .github/workflows/claude.yml."
             { echo "### Blocked commands"; echo; echo "$denied"; } >> "$GITHUB_STEP_SUMMARY"
           fi
 

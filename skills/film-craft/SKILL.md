@@ -58,7 +58,7 @@ With scenes, the contact sheet shows the moments that matter, labelled: the star
 
 ## What it cannot do
 
-All of this is drawn by code on this computer. There is no AI image or video generation (no "make the cat turn into a dog" diffusion morphs) and no photo-real 3D capture (Gaussian splats, NeRF). `morph` warps one picture into the other along their shapes; it does not invent new pictures. Depth and subject masks of a 2D scene are guesses unless the scene draws `depth()` / `mask()`; 3D scenes know them exactly.
+All of this is drawn by code, locally. There is no AI image or video generation (no "make the cat turn into a dog" diffusion morphs) and no photo-real 3D capture (Gaussian splats, NeRF). `morph` warps one picture into the other along their shapes; it does not invent new pictures. Depth and subject masks of a 2D scene are guesses unless the scene draws `depth()` / `mask()`; 3D scenes know them exactly.
 
 ## A worked example (2D and 3D in one video)
 

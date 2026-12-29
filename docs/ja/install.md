@@ -17,7 +17,7 @@
 
 Comedy Harness のインストールと起動方法（デスクトップアプリ、ブラウザー版、ターミナル）、セットアップとアンインストーラーがすること、チャットを別のデバイスに移す方法です。
 
-**このページの内容：** [インストールする](#install-it) · [起動する](#start-it) · [セットアップとアンインストーラー](#the-setup-and-the-uninstaller) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [Android アプリ Comedy Chat](#comedy-chat-the-android-app) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
+**目次：** [インストールする](#install-it) · [起動する](#start-it) · [セットアップとアンインストーラー](#the-setup-and-the-uninstaller) · [インストーラーのビルドと使い方](#building-and-using-the-installers) · [Android アプリ Comedy Chat](#comedy-chat-the-android-app) · [別のデバイスへ移る](#moving-to-another-device) · [データの置き場所](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 **更新のあと**、Comedy Harness は Windows、macOS、Linux で自動的にもう一度開きます。アプリがもう一度開くまで、小さなウィンドウが進み具合を知らせます。更新に失敗したときは、それまでのバージョンが開きます。インストール版は新しいリリースをダウンロードして確認し、置き換えてから開き直します。書き込めない場所にある場合（システムパッケージ、AppImage）や、フォルダーにほかのファイルも入っている場合は、ファイルの場所を知らせます。
 
-**ソースフォルダーから：** Windows では、`update.bat` が Comedy Harness を閉じ、フォルダーのコードからアプリをビルドします。先に `git pull` を実行するか、`update.bat pull` で両方を行ってください。この PC に Comedy Harness がインストールされている場合は、インストール版も新しいビルドに置き換わるので、スタートメニューからも同じバージョンが開きます。インストール版のほうが新しいとき、開いているとき、フォルダーが `main` 以外のブランチにあるときは、インストール版はそのまま残ります。macOS と Linux では、`npm run package:mac` または `npm run package:linux` でアプリをビルドし、続けて `node scripts/installer/installed.mjs` を実行するとインストール版が更新されます。
+**ソースフォルダーから：** Windows では、`update.bat` が Comedy Harness を閉じ、フォルダーのコードからアプリをビルドします。先に `git pull` を実行するか、`update.bat pull` で両方を行ってください。お使いの PC に Comedy Harness がインストールされている場合は、インストール版も新しいビルドに置き換わるので、スタートメニューからも同じバージョンが開きます。インストール版のほうが新しいとき、開いているとき、フォルダーが `main` 以外のブランチにあるときは、インストール版はそのまま残ります。macOS と Linux では、`npm run package:mac` または `npm run package:linux` でアプリをビルドし、続けて `node scripts/installer/installed.mjs` を実行するとインストール版が更新されます。
 
 **読み込み画面:** アプリを開くとき、設定、チャット、モデル、ツール、インターネット接続がそろって動いているかを確認します。**スキップ**（または Esc）ですぐに閉じます。**設定 → 一般** でオフにできます。
 
@@ -122,7 +122,7 @@ Comedy Chat は、チャット専用のスマートフォン版 Comedy Harness �
 
 - `sessions/*.json`：チャットごとに 1 ファイル（アプリのものもターミナル CLI のものも）
 - `checkpoints/<chat>/`：AI が変更する前のファイルのコピー（「元に戻す」と `/rewind` で使います）
-- `settings.json`：API キーを含む設定（キーはこの PC から出ず、Windows アカウントで暗号化されます）。以前の単一の DeepSeek キーは自動的に新しいキーの一覧に移されます
+- `settings.json`：API キーを含む設定（キーはローカルに保存され、Windows アカウントで暗号化されます）。以前の単一の DeepSeek キーは自動的に新しいキーの一覧に移されます
 - `logs/crash.log`：アプリ、ターミナル、ブラウザー版がクラッシュした原因（時刻、バージョン、システム、コードの場所つき）。最初のクラッシュのときに作られます。キーは取り除かれ、何も送信されません。**設定 → 一般 → クラッシュログを表示**でそのフォルダーが開きます。Comedy Agent のログは `~/.comedy-agent/logs/` にあります
 
 デスクトップアプリのウィンドウは、7778 番ポートが使用中なら別のポートで動き続けます。開発者ツールは F12 で開き、Ctrl+R で再読み込みします。

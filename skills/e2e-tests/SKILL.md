@@ -1,6 +1,6 @@
 ---
 name: e2e-tests
-description: Write and run end-to-end tests of a web app in plain words (.comedy/tests/<name>.test.md specs run by run_e2e in a headless browser fenced to this PC), and fix what fails.
+description: Write and run end-to-end tests of a web app in plain words (.comedy/tests/<name>.test.md specs run by run_e2e in a headless browser fenced to localhost), and fix what fails.
 autoinvoke: true
 ---
 
@@ -8,7 +8,7 @@ autoinvoke: true
 
 An end-to-end test opens the app in a real browser and does what a user does. In Comedy Harness a test is a
 Markdown file of plain steps; `run_e2e` runs it in a headless Chrome or Edge with a throwaway profile. The page may
-only reach this PC (localhost, 127.0.0.1); anything else is refused and listed as "blocked".
+only reach local addresses (localhost, 127.0.0.1); anything else is refused and listed as "blocked".
 
 ## 1. Start the app
 
@@ -41,7 +41,7 @@ base: http://localhost:5173
 ```
 
 Header lines (before the steps): `base:` where relative addresses go; `allow: fonts.googleapis.com, api.example.test`
-hosts besides this PC the page may reach; `viewport: 390x844` for a phone-sized window. `#` is the file's title;
+hosts besides localhost the page may reach; `viewport: 390x844` for a phone-sized window. `#` is the file's title;
 each `##` starts a separate test with its own fresh browser (no shared cookies).
 
 Steps (one per line, starting with `-`, `*` or `1.`):

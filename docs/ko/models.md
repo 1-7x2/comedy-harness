@@ -15,15 +15,15 @@
 
 # 모델과 제공업체
 
-로컬 Ollama 모델, 이 PC의 다른 모델 서버, 36개 클라우드 제공업체, 가격, 생각 노력 수준, 그리고 작은 로컬 모델도 도구를 쓸 수 있도록 Comedy Harness가 하는 일을 설명합니다.
+로컬 Ollama 모델, 다른 로컬 모델 서버, 36개 클라우드 제공업체, 가격, 생각 노력 수준, 그리고 작은 로컬 모델도 도구를 쓸 수 있도록 Comedy Harness가 하는 일을 설명합니다.
 
-**이 페이지의 내용:** [모델 제공업체](#model-providers) · [모델 서버와 가격](#model-servers-and-prices) · [클라우드 모델의 생각 노력 수준](#thinking-effort-for-cloud-models) · [로컬 모델의 컨텍스트 창은 이 PC에 맞춰집니다](#context-window-for-local-models-follows-this-pc) · [로컬 모델의 도구 호출](#tool-calling-with-local-models) · [작은 모델: 견고한 호출, 맡은 일에 집중하기, 정직하게 끝내기](#small-models-robust-calls-staying-on-task-finishing-honestly)
+**목차:** [모델 제공업체](#model-providers) · [모델 서버와 가격](#model-servers-and-prices) · [클라우드 모델의 생각 노력 수준](#thinking-effort-for-cloud-models) · [로컬 모델의 컨텍스트 창은 내 PC에 맞춰집니다](#context-window-for-local-models) · [로컬 모델의 도구 호출](#tool-calling-with-local-models) · [작은 모델: 견고한 호출, 맡은 일에 집중하기, 정직하게 끝내기](#small-models-robust-calls-staying-on-task-finishing-honestly)
 
 <a id="model-providers"></a>
 
 ## 모델 제공업체
 
-**설정 → 모델 및 키**에서 제공업체를 고르고 키를 붙여 넣으면, 그 모델이 모델 선택기에 나타납니다. 키는 이 PC의 `settings.json`에만 저장되고, 로컬 서버가 추가하며(페이지는 키를 전혀 보지 못합니다), 해당 제공업체에만 전송됩니다. Windows에서는 Windows 계정으로 **저장될 때 암호화**됩니다(DPAPI, `lib/secrets.js`). API 키, 웹 검색 키, MCP 서버의 환경 변수와 헤더에 들어 있는 토큰이 대상입니다. 이 PC의 내 Windows 계정만 다시 읽을 수 있으므로, 복사한 `settings.json`에는 쓸 수 있는 키가 없습니다(다른 PC나 계정에서는 키가 없는 것으로 취급되니 다시 붙여 넣으세요). 이전에 저장한 키는 다음 시작 때 암호화됩니다. 키를 저장하기 전에 제공업체에 그 키를 확인합니다(`lib/keycheck.js`). 여기에서도 `comedy keys add`에서도 거부된 키는 저장하지 않습니다. 모델을 실행하지 않으며 비용도 들지 않습니다. 인터넷이 없으면 키를 저장하고, 확인하지 못했다고 앱이 알려 줍니다. NVIDIA와 OpenCode Go는 실제 요청이 있기 전에는 키를 보지 않으므로, 잘못된 키는 첫 채팅에서야 드러납니다.
+**설정 → 모델 및 키**에서 제공업체를 고르고 키를 붙여 넣으면, 그 모델이 모델 선택기에 나타납니다. 키는 내 PC의 `settings.json`에만 저장되고, 로컬 서버가 추가하며(페이지는 키를 전혀 보지 못합니다), 해당 제공업체에만 전송됩니다. Windows에서는 Windows 계정으로 **저장될 때 암호화**됩니다(DPAPI, `lib/secrets.js`). API 키, 웹 검색 키, MCP 서버의 환경 변수와 헤더에 들어 있는 토큰이 대상입니다. 같은 PC의 내 Windows 계정만 다시 읽을 수 있으므로, 복사한 `settings.json`에는 쓸 수 있는 키가 없습니다(다른 PC나 계정에서는 키가 없는 것으로 취급되니 다시 붙여 넣으세요). 이전에 저장한 키는 다음 시작 때 암호화됩니다. 키를 저장하기 전에 제공업체에 그 키를 확인합니다(`lib/keycheck.js`). 여기에서도 `comedy keys add`에서도 거부된 키는 저장하지 않습니다. 모델을 실행하지 않으며 비용도 들지 않습니다. 인터넷이 없으면 키를 저장하고, 확인하지 못했다고 앱이 알려 줍니다. NVIDIA와 OpenCode Go는 실제 요청이 있기 전에는 키를 보지 않으므로, 잘못된 키는 첫 채팅에서야 드러납니다.
 
 | API 방식 | 제공업체 |
 |---|---|
@@ -41,7 +41,7 @@ Cloudflare와 Azure의 기본 URL에는 채워 넣어야 하는 `{PLACEHOLDER}`(
 
 모두 설정 → 모델 및 키에 있습니다. 여기 있는 어느 것도 저절로 무언가를 다운로드하지 않습니다.
 
-- **이 PC의 모델 서버**(`lib/localengines.js`, **이 PC의 모델 서버…**). Ollama 외에도 LM Studio(포트 1234), llama.cpp의 `llama-server`와 `llama serve` 라우터(8080, 9931), vLLM(8000)을 일반적인 포트에서 찾아내며, **서버 추가**로 이 PC의 다른 OpenAI 호환 서버를 주소로 추가할 수 있습니다. 이 PC 자신의 주소(127.0.0.1, localhost, ::1)만 시도하며, 네트워크에 있는 것은 스캔하지 않습니다. 이 서버들의 모델은 컨텍스트 창과 할 수 있는 일이 함께 모델 메뉴에 표시되고, 서버가 지원하면 **로드** / **내리기**도 작동합니다. `GET /api/local-engines`, `POST /api/local-engines/load`와 `/unload`. Strata도 찾으며, **이 PC의 Strata**에 추가할 수 있는 저장된 프로필이 표시됩니다. **Comedy Harness를 열 때 시작**을 켠 서버는 Ollama처럼 앱을 열 때 해당 포트에서 아무것도 응답하지 않으면 자동으로 시작되고, 앱을 닫으면 5초 안에 멈춥니다(Comedy Harness가 시작한 것만, Ollama 포함. 직접 시작한 서버는 그대로 둡니다). Strata는 `strata runtime start --profile <profile>`, LM Studio는 `lms server start`, 그 밖의 서버는 시작했던 명령(또는 추가할 때 입력한 시작 명령)으로 시작합니다(`lib/serverstart.js`). **중지**를 누르면 실행 중이거나 시작 중인 서버가 끝나고 메모리가 다시 비워집니다. Strata와 LM Studio는 자체 명령으로(LM Studio 창은 열린 채로 둡니다), 그 밖의 서버는 해당 포트의 프로그램과 그 프로그램이 시작한 모든 것을 종료해 멈춥니다. Docker나 WSL 안, SSH 너머의 서버는 건드리지 않으며, 어디에서 중지할지 앱이 알려 줍니다(`lib/serverstop.js`, `POST /api/local-engines/stop`). 각 서버는 해당 포트의 프로그램과 그것을 시작한 프로그램으로 찾은, 서버를 실행하는 앱의 이름(Strata, Jan, KoboldCpp, LM Studio 등)으로 표시되고, 안의 엔진(llama.cpp, vLLM)은 이름 아래에 표시됩니다(`lib/serverapps.js`). 터미널에서는 `comedy models servers`로 보고 저장하고, `comedy models start <name>`으로 저장한 서버를 시작해 Enter를 누를 때까지(또는 앱이 열려 있는 동안) 계속 실행하고, `comedy models stop <name>`으로 멈춥니다.
+- **로컬 모델 서버**(`lib/localengines.js`). Ollama 외에도 LM Studio(포트 1234), llama.cpp의 `llama-server`와 `llama serve` 라우터(8080, 9931), vLLM(8000)을 일반적인 포트에서 찾아내며, **서버 추가**로 내 PC의 다른 OpenAI 호환 서버를 주소로 추가할 수 있습니다. 내 PC 자신의 주소(127.0.0.1, localhost, ::1)만 시도하며, 네트워크에 있는 것은 스캔하지 않습니다. 이 서버들의 모델은 컨텍스트 창과 할 수 있는 일이 함께 모델 메뉴에 표시되고, 서버가 지원하면 **로드** / **내리기**도 작동합니다. `GET /api/local-engines`, `POST /api/local-engines/load`와 `/unload`. Strata도 찾으며, 추가할 수 있는 저장된 프로필이 목록에 표시됩니다. **Comedy Harness를 열 때 시작**을 켠 서버는 Ollama처럼 앱을 열 때 해당 포트에서 아무것도 응답하지 않으면 자동으로 시작되고, 앱을 닫으면 5초 안에 멈춥니다(Comedy Harness가 시작한 것만, Ollama 포함. 직접 시작한 서버는 그대로 둡니다). Strata는 `strata runtime start --profile <profile>`, LM Studio는 `lms server start`, 그 밖의 서버는 시작했던 명령(또는 추가할 때 입력한 시작 명령)으로 시작합니다(`lib/serverstart.js`). **중지**를 누르면 실행 중이거나 시작 중인 서버가 끝나고 메모리가 다시 비워집니다. Strata와 LM Studio는 자체 명령으로(LM Studio 창은 열린 채로 둡니다), 그 밖의 서버는 해당 포트의 프로그램과 그 프로그램이 시작한 모든 것을 종료해 멈춥니다. Docker나 WSL 안, SSH 너머의 서버는 건드리지 않으며, 어디에서 중지할지 앱이 알려 줍니다(`lib/serverstop.js`, `POST /api/local-engines/stop`). 각 서버는 해당 포트의 프로그램과 그것을 시작한 프로그램으로 찾은, 서버를 실행하는 앱의 이름(Strata, Jan, KoboldCpp, LM Studio 등)으로 표시되고, 안의 엔진(llama.cpp, vLLM)은 이름 아래에 표시됩니다(`lib/serverapps.js`). 터미널에서는 `comedy models servers`로 보고 저장하고, `comedy models start <name>`으로 저장한 서버를 시작해 Enter를 누를 때까지(또는 앱이 열려 있는 동안) 계속 실행하고, `comedy models stop <name>`으로 멈춥니다.
 - **제공업체에 로그인**(`lib/provideroauth.js`, **제공업체에 로그인…**, 터미널 채팅의 `/login`과 `/logout`). API 키 대신(또는 함께) OAuth 로그인을 제공하는 제공업체를 위한 기능입니다. Comedy Harness에는 자체 OAuth 앱이 없습니다. 제공업체에 앱을 등록하고 그 클라이언트 ID, 주소, 스코프를 입력합니다. 로그인은 브라우저(PKCE) 또는 제공업체 페이지에 입력하는 코드로 하며, 토큰은 `settings.json`에 봉인되어 저장되고 저절로 갱신됩니다.
 - **가격 및 지출…**(`lib/modelcatalog.js`). **models.dev에서 모델 정보를 최신으로 유지**(기본으로 켜져 있음. 앱이 시작할 때 요청하므로 서버만 단독으로 이 일 때문에 온라인에 접속하는 일은 없습니다)는 컨텍스트 창, 100만 토큰당 가격, 새 모델을 models.dev에서 하루에 최대 한 번 읽어 `models-catalog.json`에 보관합니다. 이 버전에 내장된 목록은 대체용이며 오프라인에서도 쓰이고, 내가 직접 정한 `modelPricing`이 우선합니다. 제공업체가 비용을 알려 주지 않을 때 `/cost`는 이 가격으로 추정합니다. 같은 창에 지출 한도도 있습니다.
 
@@ -52,9 +52,9 @@ Cloudflare와 Azure의 기본 URL에는 채워 넣어야 하는 `{PLACEHOLDER}`(
 - **노력 수준**(모델 메뉴의 끔, 자동, 낮음, 중간, 높음, 또는 `/think`)은 이제 로컬 모델뿐 아니라 생각하는 클라우드 모델에서도 작동합니다. Anthropic에는 생각 예산이 전달되고(도구를 쓰는 동안 API가 요구하므로, 생각한 내용이 답변마다 함께 돌려보내집니다), Responses API에는 `reasoning.effort`, OpenRouter에는 `reasoning` 설정, Gemini와 다른 Chat Completions 제공업체에는 `reasoning_effort`가 전달됩니다(끔은 제공업체가 허용하는 곳에서 생각을 끕니다). 설정을 거부하는 모델에는 설정 없이 다시 요청하며, 그러면 메뉴에 그 모델은 생각 제어가 없다고 표시됩니다. 제목과 요약은 제공업체의 기본값을 씁니다.
 - 통신 형식은 `public/wire.js`에 있으며, 앱과 CLI가 함께 씁니다.
 
-<a id="context-window-for-local-models-follows-this-pc"></a>
+<a id="context-window-for-local-models"></a>
 
-## 로컬 모델의 컨텍스트 창은 이 PC에 맞춰집니다
+## 로컬 모델의 컨텍스트 창은 내 PC에 맞춰집니다
 
 Ollama는 GPU 메모리에서 기본 창을 고르고(24GiB 미만이면 4k) Ollama 앱에는 이를 조절하는 슬라이더가 있습니다. Comedy Harness는 그 숫자를 베끼지 않고 Ollama에 물어봅니다. 그 숫자는 에이전트 작업에는 너무 작기 때문입니다(한 턴이 5k 가까이에서 시작합니다). `lib/ollamactx.js`는 각 모델 자체의 한도와 크기(`/api/show`, `/api/tags`), 컨텍스트 토큰 하나가 KV 캐시에서 차지하는 비용(gemma4:e4b는 16KiB로, Ollama가 기록하는 크기와 일치), 그리고 Ollama가 감지한 GPU(서버 로그, 대체로 `nvidia-smi`)를 읽습니다. GPU에 여유 있게 들어가는 모델은 거기에 들어가는 창을 받고(모델 자체의 한도까지, 최대 256k), GPU를 가득 채우는 모델은 어차피 일부가 CPU에서 실행되므로 RAM에 들어가는 만큼, 최대 32k를 받으며, 16k 미만은 없습니다. Ollama 자체 설정에서 더 큰 값을 정했다면 그 값을 따릅니다. 창은 설정 슬라이더 값에서 시작하여 채팅이 길어짐에 따라 여전히 커집니다. 설정 → 모델 및 키에서 GPU, RAM, 각 모델의 창을 볼 수 있고, 숫자는 `GET /api/ollama/limits`에 있습니다. 6GiB 노트북 GPU에서는 설치된 모든 모델이 32k가 되며(전과 같습니다), 이제 모델 자체의 한도도 지켜집니다.
 

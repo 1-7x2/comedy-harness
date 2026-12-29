@@ -17,7 +17,7 @@
 
 Comedy Harness を拡張する方法（フック、拡張機能、サイドカー、Webhook、チャンネル）と、ストレージ、タイミングのトレース、メモリーを整理しておく仕組みです。
 
-**このページの内容：** [フック](#hooks) · [拡張機能、サイドカー、Webhook、チャンネル](#extensions-sidecars-webhooks-and-channels) · [ストレージ、トレース、メモリーの整理](#storage-traces-and-memory-upkeep)
+**目次：** [フック](#hooks) · [拡張機能、サイドカー、Webhook、チャンネル](#extensions-sidecars-webhooks-and-channels) · [ストレージ、トレース、メモリーの整理](#storage-traces-and-memory-upkeep)
 
 <a id="hooks"></a>
 
@@ -44,11 +44,11 @@ AI の作業の各時点で実行される、あなた自身のコマンド（�
 
 ## 拡張機能、サイドカー、Webhook、チャンネル
 
-自分のコードで Comedy Harness に機能を追加する 4 つの方法です。どれもこの PC でコードを実行するので、あなたが承認するまで何も始まらず、承認はそのファイルそのものに対するものです：ファイルを変更すると、再び確認します。ブラウザー版とデスクトップアプリで動作します（ルートは `lib/extroutes.js` にあります）。アプリでは、カスタマイズ → **拡張機能とサイドカー**に、拡張機能（オン / オフ、プロジェクト自身のものの**信頼する**、そのパネル）、サイドカー（**承認**、**開始**、**停止**、**再起動**、**ログ**）、あなたを待っているチャンネルからの質問、そしてフォルダーの Git フォージが、**拡張機能を再読み込み**とともに一覧されます。設定 → 一般 → **Webhook…** では、リスナーとそのルールを編集し、最近の配信を確認できます。
+自分のコードで Comedy Harness に機能を追加する 4 つの方法です。どれもお使いの PC でコードを実行するので、あなたが承認するまで何も始まらず、承認はそのファイルそのものに対するものです：ファイルを変更すると、再び確認します。ブラウザー版とデスクトップアプリで動作します（ルートは `lib/extroutes.js` にあります）。アプリでは、カスタマイズ → **拡張機能とサイドカー**に、拡張機能（オン / オフ、プロジェクト自身のものの**信頼する**、そのパネル）、サイドカー（**承認**、**開始**、**停止**、**再起動**、**ログ**）、あなたを待っているチャンネルからの質問、そしてフォルダーの Git フォージが、**拡張機能を再読み込み**とともに一覧されます。設定 → 一般 → **Webhook…** では、リスナーとそのルールを編集し、最近の配信を確認できます。
 
 - **拡張機能**（`lib/extensions.js`）：`~/.comedy/extensions/`（`*.mjs` または `<name>/index.mjs`）、プロジェクトの `.comedy/extensions/`（あなたの OK と信頼済みフォルダーが必要）、または有効なプラグインの `extensions/` フォルダーにある ESM ファイルです。拡張機能は、`tools`、`commands`、`hooks`、`providers`、`virtualModels`、`panels`、`compaction`（または `defineMod({…})`）をエクスポートします。ターミナルチャットの `/reload`、または `POST /api/reload` で、再起動せずに再読み込みされます。`GET /api/extensions?workspace=…` は一覧を返し、`POST /api/extensions/trust`（`workspace`、`key`、`trust`）はひとつを承認し、`POST /api/extensions/toggle` はひとつをオンまたはオフにします。
 - **サイドカー**（`lib/sidecars.js`）：アプリの隣で動かし続けるプログラムです。`~/.comedy/sidecars/<name>/` か有効なプラグインにある `sidecar.json` には、`command`、`args`、`cwd`、`env`、`autoStart`、`restart`（クラッシュしたサイドカーは 1 秒後に再起動し、最大 60 秒まで倍々に待ち、既定では最大 10 回）があります。`GET /api/sidecars` は状態付きで一覧を返し、`POST /api/sidecars/approve`、`start`、`stop`、`restart` がそれらを動かし、`GET /api/sidecars/logs?name=…` は出力の最後の 500 行を表示します。
-- **受信 Webhook**（`lib/webhooks.js`）：独立したリスナーで、既定ではオフです。`settings.json` に `"webhooks": {"enabled": true, "host": "127.0.0.1", "port": 7789, "rules": […]}` と書きます。`host` を変えない限り、この PC の中にとどまります。ルールには、`path`、受け付ける `events`（すべてなら `*`）、`secret`、そして `action` があります：`notify`（メモ）、`automation`（あなたのオートメーションをひとつ実行します。`automationId`）、`cli`（あなたの `prompt`、その `permission` と `model` によるヘッドレス実行）。リクエストには、ルールが `allowUnsigned` と言っていない限り、有効な HMAC-SHA256 署名（GitHub の `X-Hub-Signature-256` 方式）が必要です。`GET /api/webhooks/deliveries` は、直近 100 件の配信を表示します。
+- **受信 Webhook**（`lib/webhooks.js`）：独立したリスナーで、既定ではオフです。`settings.json` に `"webhooks": {"enabled": true, "host": "127.0.0.1", "port": 7789, "rules": […]}` と書きます。`host` を変えない限り、お使いの PC の中にとどまります。ルールには、`path`、受け付ける `events`（すべてなら `*`）、`secret`、そして `action` があります：`notify`（メモ）、`automation`（あなたのオートメーションをひとつ実行します。`automationId`）、`cli`（あなたの `prompt`、その `permission` と `model` によるヘッドレス実行）。リクエストには、ルールが `allowUnsigned` と言っていない限り、有効な HMAC-SHA256 署名（GitHub の `X-Hub-Signature-256` 方式）が必要です。`GET /api/webhooks/deliveries` は、直近 100 件の配信を表示します。
 - **チャンネル**（`lib/channels.js`）：プラグイン、拡張機能、サイドカーが登録するチャットアダプター（たとえばメッセージングアプリ）は、メッセージを受信し、返信し、メッセージでツール呼び出しの承認を求めることができます。`GET /api/channels` は、それらと回答待ちのものを一覧し、`POST /api/channels/<id>/approval`（`id`、`decision`）が答えます。
 - **ほかの Git ホスト。** GitHub ツールのほかに、AI には `forge_prs`、`forge_issues`、`forge_checks`、`forge_repos` があり、**GitLab**（インストールされていれば `glab`、なければ設定のトークンか `GITLAB_TOKEN`）と **Gitea / Forgejo**（設定のトークンか `GITEA_TOKEN` / `FORGEJO_TOKEN`）でも動作します。どれを使うかは、フォルダーの `git remote` から選ばれ、セルフホストのホストは `forges` 設定に入れます（`[{"host": "git.example.com", "kind": "gitlab", "baseUrl": "…"}]`）。`GET /api/forge/status?workspace=…` は、フォルダーがどのホストにあり、サインインしているかを返します（`lib/forge.js`）。`comedy ci-init` は `.github/workflows/comedy.yml` を書き出します。これは、イシューやプルリクエストで誰かが `/comedy` と書いたときに、Comedy Harness のターミナルエージェントを実行するワークフローです（`--dry-run` は出力のみ、`--force` は上書き、`--out`、`--trigger`、`--model`、`--perm`、`--max-turns` で変更できます）。リポジトリのシークレットに、AI プロバイダーのキーを追加してください。
 
@@ -57,7 +57,7 @@ AI の作業の各時点で実行される、あなた自身のコマンド（�
 ## ストレージ、トレース、メモリーの整理
 
 - **ストレージと整理**（`lib/retention.js`）。`GET /api/storage` は、Comedy Harness が保持していて整理できるものを表示し、`POST /api/storage/clean`（`dryRun`、`categories`、`retentionDays`）はそれを削除します。`retentionDays`（`settings.json` で既定は 30。`0` は「しない」で、期間による削除はなし）より古いファイルだけが対象です：`.comedy/outputs/` の大きすぎるツール出力、孤立したチェックポイントのコピー、古いスナップショットのデータ、古い AI のスクリーンショット、古いコマンドの出力。チャットと設定には、決して触れません。サーバーが動いている間は、整理も時々自動で実行されます。アプリでは：設定 → 一般 → **ストレージとトレース…**（何が保持されているか、保持期間：7 日から 1 年、または「しない」、そして**今すぐ整理**。削除できるほど古いものがないときは、その理由が表示されます）。
-- **タイミングのトレース**（`lib/telemetry.js`）。各ターンのステップ（モデルの読み込み、最初のトークン、生成、ツール、フック、圧縮）は、キーとトークンを取り除いたスパンとして、データフォルダーの `telemetry/<chat>.json` に保存されます。`GET /api/telemetry?sessionId=…` で読めます。`otlpEndpoint`（OTLP/HTTP の JSON コレクターのアドレス）を設定しない限り、何もこの PC から出ていきません。既定では空です。ターミナルチャットも同じスパンを記録し、アプリの `/insights` は、チャットの直近のターンのタイミングのウォーターフォールで終わります。エンドポイントは、設定 → 一般 → **ストレージとトレース…**にあります。
+- **タイミングのトレース**（`lib/telemetry.js`）。各ターンのステップ（モデルの読み込み、最初のトークン、生成、ツール、フック、圧縮）は、キーとトークンを取り除いたスパンとして、データフォルダーの `telemetry/<chat>.json` に保存されます。`GET /api/telemetry?sessionId=…` で読めます。`otlpEndpoint`（OTLP/HTTP の JSON コレクターのアドレス）を設定しない限り、何もお使いの PC から出ていきません。既定では空です。ターミナルチャットも同じスパンを記録し、アプリの `/insights` は、チャットの直近のターンのタイミングのウォーターフォールで終わります。エンドポイントは、設定 → 一般 → **ストレージとトレース…**にあります。
 - **メモリーの整理（Auto-Dream）**（`lib/memorystore.js`）。`POST /api/memories/consolidate`（`dryRun`、`apply`、`useModel`、`staleDays`）は、重複したメモリーを統合し、2 つが食い違うときは新しい記述を優先し、古いものを削除します。`dryRun` では、報告するだけです。`settings.json` の `"memoryConsolidation"` は、アプリがアイドル状態のときにこれを自動で実行します（既定でオン）。アプリのメモリーのウィンドウには：**アイドル中に統合（Auto-Dream）** と、実行前に何が変わるかを表示する**今すぐ整理**があります。対象はチャットからだけで、[保存した情報とプロジェクトメモリー](features.md#memory)が書き換えられることはありません。
 - **ターミナル。** AI の `read_terminal` ツールは、ターミナルペインで開いているターミナルの末尾を読みます（読み取り専用、最大 500 行。`GET /api/terms/recent?id=…&lines=…`）。`"persistentTerminals": true` にすると、シェルとそのスクロールバックがバックグラウンドのホストで動き、サーバーを再起動しても残ります（設定 → 一般 → **アプリの再読み込み後もターミナルを動かし続ける**）。メッセージ欄の `@terminal` は、ターミナルの最近の出力を添付します。
 - **Auto Router のラベル。** `router:auto` では、ターミナルチャットがターンのために選んだモデルとその理由（`auto → <model>`）を出力し、そのラベルをステータス行に保ちます。アプリでは、モデルボタンに表示されます。

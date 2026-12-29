@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, sanitizeConfig, displayModel, viaName, hideModelNames } from './config.mjs';
+import { loadConfig, sanitizeConfig, displayModel, viaName, hideModelNames, forGitHub } from './config.mjs';
 import { chat, extractJson, detectModelTier } from './ollama.mjs';
 import { runDeterministicAnalyzers, extractContext, maskJs, extractTestBlocks, listOrderIrrelevant, isNewFilePatch } from './analyzers.mjs';
 import { createToolbox, runToolLoop, resolveRoleModel, ctxLimit, numCtxFor, promptBudget, flattenToolMessages, supportsTools, FORBIDDEN_PATHS } from './fix-agent.mjs';
@@ -346,7 +346,7 @@ export function renderSummary({ sha = '', files = [], reviewers = [], confirmed 
   }
   if (earlier) lines.push('', earlier);
   lines.push('', local
-    ? `<sub>A preview on this PC of commit ${sha.slice(0, 7)} (with this checkout's uncommitted changes, when there are any). Nothing was posted.</sub>`
+    ? `<sub>A local preview of commit ${sha.slice(0, 7)} (with this checkout's uncommitted changes, when there are any). Nothing was posted.</sub>`
     : `<sub>Commit ${sha.slice(0, 7)}. Each push reviews only what changed since the last review. Reviewed by Comedy Agent${via ? ` via ${quiet(via)}` : ''} and automated checks.</sub>`);
   return lines.join('\n');
 }
@@ -2133,7 +2133,7 @@ export function post(dir, { env = process.env, cwd = process.cwd(), dryRun = fal
   const reviews = expected.map((id) => ({ id, r: readJson(path.join(dir, 'reviewers', `${id}.json`), null) || readJson(path.join(input, 'reviewers', `${id}.json`), null) }));
   const judged = readJson(path.join(dir, 'verdicts.json'), null) || readJson(path.join(dir, 'result', 'verdicts.json'), null);
   const problems = files.length ? [
-    ...(reviewMeta?.error ? [`The review stopped: ${reviewMeta.error}`] : []),
+    ...(reviewMeta?.error ? [`The review stopped: ${forGitHub(reviewMeta.error)}`] : []),
     ...(!reviewMeta && !judged ? ['The review didn\'t run.'] : []),
     ...(det?.error ? [`The automated checks stopped: ${det.error}`] : []),
     ...reviews.filter(({ r }) => !r?.answered).map(({ id }) => `The ${id} reviewer gave no answer.`),

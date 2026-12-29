@@ -19,7 +19,7 @@ import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, sanitizeConfig, isExplicitOpenAICompatUrl, isStrataModel, isCloudModel, modelForName, displayModel, viaName, hideModelNames, DEFAULT_BOT_NAME, DEFAULT_BOT_EMAIL, DEFAULT_MENTION } from './config.mjs';
+import { loadConfig, sanitizeConfig, isExplicitOpenAICompatUrl, isStrataModel, isCloudModel, modelForName, displayModel, viaName, hideModelNames, forGitHub, DEFAULT_BOT_NAME, DEFAULT_BOT_EMAIL, DEFAULT_MENTION } from './config.mjs';
 import { chat, listModels, pickModel, showModel, stripThinking, detectModelTier, rescueTextToolCalls } from './ollama.mjs';
 import { cloudModelForRole } from './cloud.mjs';
 import { ensureStrata, neededStrataModel } from './strata.mjs';
@@ -1581,7 +1581,7 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
     progress('fix', `Fixing ${findings.length ? `${findings.length} confirmed problem(s)` : `failed builds (${broken || 'log'})`}`);
     first = await runAgentLoop({ repoDir: root, systemPrompt: system, userPrompt: withScout(root, task, conf), config: conf, role: 'fixer', allowWrite: true, maxTurns, fetchImpl, signal, onProgress, protectedFiles: preDirty, env, requireEdit: true });
   } catch (e) {
-    if (!off) { result.reason = `The fixer couldn't run: ${e.message}`; return result; }
+    if (!off) { result.reason = `The fixer couldn't run: ${forGitHub(e.message)}`; return result; }
     // (stopped in the middle of an answer: what it changed until then is undone)
     const made = dirtyFiles(root).filter((f) => !preDirty.includes(f));
     first = { reply: '', changedFiles: made, createdFiles: made.filter((f) => !gitOk(root, ['cat-file', '-e', `HEAD:${f}`])), toolLog: [], tokens: { prompt: 0, completion: 0 }, model: '', turns: 0, stopped: '' };
@@ -1864,7 +1864,7 @@ async function respondOnce({ repoDir = process.cwd(), eventName = '', action = '
     result.ok = !result.reason;
     return result;
   } catch (e) {
-    result.reason = `Comedy Agent couldn't answer: ${e.message}`;
+    result.reason = `Comedy Agent couldn't answer: ${forGitHub(e.message)}`;
     return result;
   } finally {
     if (switched && startBranch && startBranch !== 'HEAD' && !dryRun) {

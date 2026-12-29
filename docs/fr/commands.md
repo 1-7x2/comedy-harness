@@ -17,7 +17,7 @@
 
 Toutes les commandes `/` de Comedy Harness, issues d’une seule liste partagée : leurs autres noms, ce qui peut les suivre et où chacune fonctionne (l’application, la CLI du terminal ou un IDE connecté via ACP). Tapez `/` dans la zone de message ou appuyez sur Tab dans la discussion du terminal pour en chercher et en choisir une, ou lancez `/help` dans une discussion. Voir [CLI du terminal et commandes](cli.md) pour `!command`, les options du shell et les outils de discussion.
 
-**Sur cette page :** [Discussions](#chats) · [Modes et Modèles](#modes) · [Code](#code) · [Git et GitHub](#git) · [Fichiers, Images et Documents](#files) · [Notes et Mémoire](#notes) · [Travaille Tout Seul](#auto) · [Application et Terminal](#app) · [Chiffres et Détente](#fun) · [Prompts Enregistrés](#saved-prompts)
+**Sommaire :** [Discussions](#chats) · [Modes et Modèles](#modes) · [Code](#code) · [Git et GitHub](#git) · [Fichiers, Images et Documents](#files) · [Notes et Mémoire](#notes) · [Travaille Tout Seul](#auto) · [Application et Terminal](#app) · [Chiffres et Détente](#fun) · [Prompts Enregistrés](#saved-prompts)
 
 <a id="chats"></a>
 

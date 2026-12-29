@@ -17,7 +17,7 @@
 
 A CLI de terminal, todos os comandos de barra do app e do chat no terminal, e `!command`, tags, branches, handoff e exportação.
 
-**Nesta página:** [CLI de terminal](#terminal-cli) · [Comandos de barra](#slash-commands) · [`!command`, tags, branches, handoff e exportação](#command-tags-branches-handoff-and-export)
+**Conteúdo:** [CLI de terminal](#terminal-cli) · [Comandos de barra](#slash-commands) · [`!command`, tags, branches, handoff e exportação](#command-tags-branches-handoff-and-export)
 
 <a id="terminal-cli"></a>
 
@@ -36,7 +36,7 @@ O `comedy` é o mesmo agente em um terminal, e agora bem mais parecido com o app
 - A Anthropic e a API Responses agora funcionam na CLI (antes, os resultados das ferramentas de uma resposta voltavam como mensagens separadas, o que a Anthropic recusa).
 - **Também o que a janela do app faz**: `comedy settings` mostra o que a janela de Configurações ajusta e muda isso (`comedy settings style concise`, ou `/settings` em uma conversa). `comedy export-all` e `comedy import-all <file>` (com `--vault`, também as notas do seu cofre do Obsidian) levam tudo para outro PC, e `comedy storage [clean]` e `comedy crash-log` fazem o que os botões fazem. `comedy projects add <folder>`, `comedy projects set <name> command "npm test"`, `comedy prompts add <name> "<prompt>"`, `comedy env add <name> <folder>`, `comedy schedule add "daily at 9:00" "<prompt>"`, `comedy schedule change <name> when "mon at 7:30"`, `comedy skills off <name>` e `comedy mcp add <name> <address>` mudam o que a barra lateral e **Personalizações** mudam. `/browser` lê uma página ou pesquisa na web, e `/chess` joga contra o seu modelo: uma partida iniciada no terminal pode continuar no app, e vice-versa.
 - **Block Cascade enquanto espera**: pressione Ctrl+T enquanto uma resposta é escrita, ou digite `/block-cascade`. O jogo para quando a resposta está pronta ou a IA pergunta algo, e nada da resposta se perde. A janela precisa de 42 colunas e 23 linhas.
-- `comedy upgrade` atualiza o próprio Comedy Harness (só quando o `main` no GitHub é mais novo e está todo verde; a pasta do código-fonte precisa estar no `main` sem nada pendente de commit). `comedy acp` o executa como um agente ACP para uma IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` conecta as IDEs deste PC. `/offline` lista o que não funciona sem internet; o banner diz “offline” quando não há conexão.
+- `comedy upgrade` atualiza o próprio Comedy Harness (só quando o `main` no GitHub é mais novo e está todo verde; a pasta do código-fonte precisa estar no `main` sem nada pendente de commit). `comedy acp` o executa como um agente ACP para uma IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` conecta as IDEs do seu PC. `/offline` lista o que não funciona sem internet; o banner diz “offline” quando não há conexão.
 - **Rastro de Raciocínio**: `/trace` mostra o que a IA pensou, fez e viu no último turno; `/trace save [file]` e `comedy run "…" --trace run.jsonl` gravam como JSON Lines.
 
 <a id="slash-commands"></a>

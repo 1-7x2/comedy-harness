@@ -17,7 +17,7 @@
 
 Todo lo que hace Comedy Harness, de un vistazo, y cómo funcionan los chats, los borradores, los documentos y las notas de Obsidian. Las demás páginas tienen los detalles.
 
-**En esta página:** [Qué hace](#what-it-does) · [Cada chat es independiente](#every-conversation-is-its-own) · [Bifurcar un chat y el modo concentración](#fork-a-chat-and-focus-mode) · [Toque Personal](#personalization) · [Memoria](#memory) · [Leer documentos y notebooks](#reading-documents-and-notebooks) · [Notas de Obsidian](#obsidian-notes) · [Atajos](#shortcuts)
+**Contenido:** [Qué hace](#what-it-does) · [Cada chat es independiente](#every-conversation-is-its-own) · [Bifurcar un chat y el modo concentración](#fork-a-chat-and-focus-mode) · [Toque Personal](#personalization) · [Memoria](#memory) · [Leer documentos y notebooks](#reading-documents-and-notebooks) · [Notas de Obsidian](#obsidian-notes) · [Atajos](#shortcuts)
 
 <a id="what-it-does"></a>
 

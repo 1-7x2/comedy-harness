@@ -17,7 +17,7 @@
 
 Como instalar e iniciar o Comedy Harness (app desktop, versão para navegador ou terminal), o que a instalação e o desinstalador fazem e como levar suas conversas para outro dispositivo.
 
-**Nesta página:** [Instalar](#install-it) · [Iniciar](#start-it) · [A instalação e o desinstalador](#the-setup-and-the-uninstaller) · [Gerar e usar os instaladores](#building-and-using-the-installers) · [Comedy Chat, o aplicativo de Android](#comedy-chat-the-android-app) · [Mudar para outro dispositivo](#moving-to-another-device) · [Onde as coisas ficam](#where-things-live)
+**Conteúdo:** [Instalar](#install-it) · [Iniciar](#start-it) · [A instalação e o desinstalador](#the-setup-and-the-uninstaller) · [Gerar e usar os instaladores](#building-and-using-the-installers) · [Comedy Chat, o aplicativo de Android](#comedy-chat-the-android-app) · [Mudar para outro dispositivo](#moving-to-another-device) · [Onde as coisas ficam](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ O comando baixa o instalador da versão mais nova, confere com o SHA-256 dele e 
 
 **Depois de atualizar**, o Comedy Harness abre de novo sozinho, no Windows, macOS e Linux. Uma janela pequena mostra o que está acontecendo até o app abrir de novo. Se a atualização falhar, abre a versão que você tinha. Uma cópia instalada baixa a nova versão, verifica, coloca no lugar e abre de novo; uma cópia em que ele não pode gravar (um pacote do sistema, um AppImage), ou cuja pasta também contém outros arquivos, diz onde está o arquivo.
 
-**A partir da pasta do código:** no Windows, o `update.bat` fecha o Comedy Harness e compila o app com o código da pasta. Rode `git pull` antes, ou use `update.bat pull` para fazer as duas coisas. Se o Comedy Harness também estiver instalado neste PC, a cópia instalada recebe a nova compilação também, e o menu Iniciar abre a mesma versão. A cópia instalada fica como está quando é mais nova, quando está aberta ou quando a pasta está em um branch que não é o `main`. No macOS e no Linux, compile o app com `npm run package:mac` ou `npm run package:linux` e depois rode `node scripts/installer/installed.mjs` para atualizar a cópia instalada.
+**A partir da pasta do código:** no Windows, o `update.bat` fecha o Comedy Harness e compila o app com o código da pasta. Rode `git pull` antes, ou use `update.bat pull` para fazer as duas coisas. Se o Comedy Harness também estiver instalado no seu PC, a cópia instalada recebe a nova compilação também, e o menu Iniciar abre a mesma versão. A cópia instalada fica como está quando é mais nova, quando está aberta ou quando a pasta está em um branch que não é o `main`. No macOS e no Linux, compile o app com `npm run package:mac` ou `npm run package:linux` e depois rode `node scripts/installer/installed.mjs` para atualizar a cópia instalada.
 
 **Tela de carregamento:** enquanto o app abre, ele verifica se suas configurações, chats, modelos, ferramentas e conexão com a internet estão lá e funcionam. **Pular** (ou Esc) fecha na hora; desligue em **Configurações → Geral**.
 
@@ -122,7 +122,7 @@ Cada pasta de dados contém:
 
 - `sessions/*.json`: um arquivo por conversa (as do app e as da CLI de terminal)
 - `checkpoints/<chat>/`: cópias dos arquivos antes de a IA alterá-los (para o Reverter e o `/rewind`)
-- `settings.json`: configurações, incluindo suas chaves de API (elas ficam neste PC, criptografadas com a sua conta do Windows). Chaves únicas antigas do DeepSeek são movidas automaticamente para a nova lista de chaves
+- `settings.json`: configurações, incluindo suas chaves de API (salvas localmente, criptografadas com a sua conta do Windows). Chaves únicas antigas do DeepSeek são movidas automaticamente para a nova lista de chaves
 - `logs/crash.log`: o que fez o app, o terminal ou a versão para navegador travar, com a hora, a versão, o sistema e o lugar no código. Aparece com o primeiro travamento, as chaves são retiradas e nada é enviado. **Configurações → Geral → Mostrar o Registro de Travamentos** abre a pasta dele. O Comedy Agent tem o seu em `~/.comedy-agent/logs/`
 
 A janela do app desktop continua funcionando em outra porta se a 7778 estiver ocupada. As ferramentas de desenvolvedor dele abrem com F12, e Ctrl+R o recarrega.

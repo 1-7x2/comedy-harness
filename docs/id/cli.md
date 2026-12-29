@@ -17,7 +17,7 @@
 
 CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!command`, tag, cabang, serah terima, dan ekspor.
 
-**Di halaman ini:** [CLI terminal](#terminal-cli) · [Perintah slash](#slash-commands) · [`!command`, tag, cabang, serah terima, dan ekspor](#command-tags-branches-handoff-and-export)
+**Daftar isi:** [CLI terminal](#terminal-cli) · [Perintah slash](#slash-commands) · [`!command`, tag, cabang, serah terima, dan ekspor](#command-tags-branches-handoff-and-export)
 
 <a id="terminal-cli"></a>
 
@@ -36,7 +36,7 @@ CLI terminal, setiap perintah slash di aplikasi dan obrolan terminal, serta `!co
 - Anthropic dan Responses API kini berfungsi di CLI (hasil alat dari satu balasan dulu dikirim kembali sebagai pesan terpisah, yang ditolak Anthropic).
 - **Juga yang dilakukan jendela aplikasi**: `comedy settings` menampilkan apa yang diatur jendela Pengaturan dan mengubahnya (`comedy settings style concise`, atau `/settings` di obrolan). `comedy export-all` dan `comedy import-all <file>` (dengan `--vault` juga catatan vault Obsidian-mu) membawa semuanya ke PC lain, `comedy storage [clean]` dan `comedy crash-log` melakukan yang dilakukan tombolnya. `comedy projects add <folder>`, `comedy projects set <name> command "npm test"`, `comedy prompts add <name> "<prompt>"`, `comedy env add <name> <folder>`, `comedy schedule add "daily at 9:00" "<prompt>"`, `comedy schedule change <name> when "mon at 7:30"`, `comedy skills off <name>` dan `comedy mcp add <name> <address>` mengubah yang diubah bilah samping dan **Kustomisasi**. `/browser` membaca halaman atau mencari di web, dan `/chess` bermain melawan modelmu: permainan yang dimulai di terminal bisa dilanjutkan di aplikasi, dan sebaliknya.
 - **Block Cascade sambil menunggu**: tekan Ctrl+T saat balasan sedang ditulis, atau ketik `/block-cascade`. Permainan berhenti saat balasannya siap atau AI bertanya, dan tidak ada bagian balasan yang hilang. Jendelanya butuh 42 kolom dan 23 baris.
-- `comedy upgrade` memperbarui Comedy Harness sendiri (hanya jika `main` di GitHub lebih baru dan semuanya hijau; folder sumber harus berada di `main` tanpa perubahan yang belum di-commit). `comedy acp` menjalankannya sebagai agen ACP untuk sebuah IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` menghubungkan IDE di PC ini. `/offline` mendaftar apa yang tidak akan berfungsi tanpa internet; banner menampilkan "offline" saat tidak ada internet.
+- `comedy upgrade` memperbarui Comedy Harness sendiri (hanya jika `main` di GitHub lebih baru dan semuanya hijau; folder sumber harus berada di `main` tanpa perubahan yang belum di-commit). `comedy acp` menjalankannya sebagai agen ACP untuk sebuah IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` menghubungkan IDE di PC-mu. `/offline` mendaftar apa yang tidak akan berfungsi tanpa internet; banner menampilkan "offline" saat tidak ada internet.
 - **Jejak Penalaran**: `/trace` menampilkan apa yang dipikirkan, dilakukan, dan dilihat AI di giliran terakhir; `/trace save [file]` dan `comedy run "…" --trace run.jsonl` menulisnya sebagai JSON Lines.
 
 <a id="slash-commands"></a>

@@ -44,7 +44,7 @@ If one does not work, the ones after it are not done; you hear which one and why
 
 | What happened | What you get |
 |---|---|
-| Any action (a click, scrolling, typing, a key, a window) | A picture of the whole screen as it is now, and what changed; for a model on this PC also what became of the control and what is new |
+| Any action (a click, scrolling, typing, a key, a window) | A picture of the whole screen as it is now, and what changed; for a local model also what became of the control and what is new |
 | Several actions in one call (`then`) | The picture after the last one |
 | Nothing changed | The same, with a note that nothing changed |
 

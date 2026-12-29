@@ -17,7 +17,7 @@
 
 Wie du Comedy Harness installierst und startest (Desktop-App, Browserversion oder Terminal), was Setup und Deinstallation tun und wie du deine Chats auf ein anderes Gerät bringst.
 
-**Auf dieser Seite:** [Installieren](#install-it) · [Starten](#start-it) · [Setup und Deinstallation](#the-setup-and-the-uninstaller) · [Die Installationsprogramme bauen und nutzen](#building-and-using-the-installers) · [Comedy Chat, die Android-App](#comedy-chat-the-android-app) · [Umzug auf ein anderes Gerät](#moving-to-another-device) · [Wo was liegt](#where-things-live)
+**Inhalt:** [Installieren](#install-it) · [Starten](#start-it) · [Setup und Deinstallation](#the-setup-and-the-uninstaller) · [Die Installationsprogramme bauen und nutzen](#building-and-using-the-installers) · [Comedy Chat, die Android-App](#comedy-chat-the-android-app) · [Umzug auf ein anderes Gerät](#moving-to-another-device) · [Wo was liegt](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ Das lädt das Setup der neuesten Version herunter, prüft es gegen seine SHA-256
 
 **Nach einem Update** öffnet sich Comedy Harness von selbst wieder, unter Windows, macOS und Linux. Ein kleines Fenster zeigt, was gerade passiert, bis die App wieder offen ist. Schlägt das Update fehl, öffnet sich stattdessen die bisherige Version. Eine installierte Kopie lädt die neue Version, prüft sie, setzt sie ein und öffnet sich wieder; eine Kopie, in die sie nicht schreiben darf (ein Systempaket, ein AppImage) oder in deren Ordner auch andere Dateien liegen, sagt dir, wo die Datei liegt.
 
-**Aus dem Quellordner:** Unter Windows schließt `update.bat` Comedy Harness und baut die App aus dem Code im Ordner. Führe vorher `git pull` aus, oder nimm `update.bat pull` für beides. Ist Comedy Harness auf diesem PC auch installiert, bekommt die installierte Kopie den neuen Build ebenfalls, damit das Startmenü dieselbe Version öffnet. Die installierte Kopie bleibt, wie sie ist, wenn sie neuer ist, wenn sie geöffnet ist oder wenn der Ordner auf einem anderen Branch als `main` steht. Unter macOS und Linux baust du die App mit `npm run package:mac` oder `npm run package:linux` und aktualisierst die installierte Kopie danach mit `node scripts/installer/installed.mjs`.
+**Aus dem Quellordner:** Unter Windows schließt `update.bat` Comedy Harness und baut die App aus dem Code im Ordner. Führe vorher `git pull` aus, oder nimm `update.bat pull` für beides. Ist Comedy Harness auf deinem PC auch installiert, bekommt die installierte Kopie den neuen Build ebenfalls, damit das Startmenü dieselbe Version öffnet. Die installierte Kopie bleibt, wie sie ist, wenn sie neuer ist, wenn sie geöffnet ist oder wenn der Ordner auf einem anderen Branch als `main` steht. Unter macOS und Linux baust du die App mit `npm run package:mac` oder `npm run package:linux` und aktualisierst die installierte Kopie danach mit `node scripts/installer/installed.mjs`.
 
 **Ladebildschirm:** Beim Öffnen prüft die App, ob deine Einstellungen, Chats, Modelle, Werkzeuge und die Internetverbindung da sind und funktionieren. **Überspringen** (oder Esc) schließt ihn sofort; ausschalten kannst du ihn unter **Einstellungen → Allgemein**.
 
@@ -122,7 +122,7 @@ Jeder Datenordner enthält:
 
 - `sessions/*.json`: eine Datei pro Chat (die der App und die der Terminal-CLI)
 - `checkpoints/<chat>/`: Kopien von Dateien, bevor die KI sie geändert hat (für Zurücksetzen und `/rewind`)
-- `settings.json`: Einstellungen, einschließlich deiner API-Schlüssel (sie bleiben auf diesem PC, verschlüsselt mit deinem Windows-Konto). Ältere einzelne DeepSeek-Schlüssel werden automatisch in die neue Schlüsselliste übernommen
+- `settings.json`: Einstellungen, einschließlich deiner API-Schlüssel (lokal gespeichert, verschlüsselt mit deinem Windows-Konto). Ältere einzelne DeepSeek-Schlüssel werden automatisch in die neue Schlüsselliste übernommen
 - `logs/crash.log`: was App, Terminal oder Browserversion zum Absturz gebracht hat, mit Uhrzeit, Version, System und der Stelle im Code. Die Datei kommt mit dem ersten Absturz, Schlüssel werden entfernt, und nichts wird gesendet. **Einstellungen → Allgemein → Absturzprotokoll Zeigen** öffnet ihren Ordner. Comedy Agent hat ein eigenes in `~/.comedy-agent/logs/`
 
 Das Fenster der Desktop-App arbeitet auf einem anderen Port weiter, wenn 7778 belegt ist. Ihre Entwicklertools öffnen sich mit F12, und Strg+R lädt sie neu.

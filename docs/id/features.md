@@ -17,7 +17,7 @@
 
 Semua yang dilakukan Comedy Harness, sekilas, ditambah cara kerja obrolan, draf, dokumen, dan catatan Obsidian. Halaman lain berisi detailnya.
 
-**Di halaman ini:** [Apa yang dilakukannya](#what-it-does) · [Setiap obrolan berdiri sendiri](#every-conversation-is-its-own) · [Mencabangkan obrolan, dan mode fokus](#fork-a-chat-and-focus-mode) · [Personalisasi](#personalization) · [Memori](#memory) · [Membaca dokumen dan notebook](#reading-documents-and-notebooks) · [Catatan Obsidian](#obsidian-notes) · [Pintasan](#shortcuts)
+**Daftar isi:** [Apa yang dilakukannya](#what-it-does) · [Setiap obrolan berdiri sendiri](#every-conversation-is-its-own) · [Mencabangkan obrolan, dan mode fokus](#fork-a-chat-and-focus-mode) · [Personalisasi](#personalization) · [Memori](#memory) · [Membaca dokumen dan notebook](#reading-documents-and-notebooks) · [Catatan Obsidian](#obsidian-notes) · [Pintasan](#shortcuts)
 
 <a id="what-it-does"></a>
 

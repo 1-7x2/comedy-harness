@@ -17,7 +17,7 @@
 
 Tout ce que fait Comedy Harness, en un coup d’œil, ainsi que le fonctionnement des discussions, des brouillons, des documents et des notes Obsidian. Les autres pages donnent les détails.
 
-**Sur cette page :** [Ce qu’il fait](#what-it-does) · [Chaque discussion est indépendante](#every-conversation-is-its-own) · [Dupliquer une discussion, et le mode concentration](#fork-a-chat-and-focus-mode) · [Touche Personnelle](#personalization) · [Mémoire](#memory) · [Lire des documents et des notebooks](#reading-documents-and-notebooks) · [Notes Obsidian](#obsidian-notes) · [Raccourcis](#shortcuts)
+**Sommaire :** [Ce qu’il fait](#what-it-does) · [Chaque discussion est indépendante](#every-conversation-is-its-own) · [Dupliquer une discussion, et le mode concentration](#fork-a-chat-and-focus-mode) · [Touche Personnelle](#personalization) · [Mémoire](#memory) · [Lire des documents et des notebooks](#reading-documents-and-notebooks) · [Notes Obsidian](#obsidian-notes) · [Raccourcis](#shortcuts)
 
 <a id="what-it-does"></a>
 

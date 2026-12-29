@@ -17,7 +17,7 @@
 
 ターミナル CLI、アプリとターミナルチャットのすべてのスラッシュコマンド、そして `!command`、タグ、ブランチ、引き継ぎ、エクスポートです。
 
-**このページの内容：** [ターミナル CLI](#terminal-cli) · [スラッシュコマンド](#slash-commands) · [`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)
+**目次：** [ターミナル CLI](#terminal-cli) · [スラッシュコマンド](#slash-commands) · [`!command`、タグ、ブランチ、引き継ぎ、エクスポート](#command-tags-branches-handoff-and-export)
 
 <a id="terminal-cli"></a>
 
@@ -36,7 +36,7 @@
 - Anthropic と Responses API が CLI で動作するようになりました（以前は、ひとつの返信からのツール結果が別々のメッセージとして返され、Anthropic はそれを拒否していました）。
 - **アプリのウィンドウでできることも**：`comedy settings` は設定ウィンドウの項目を一覧し、変更します（`comedy settings style concise`、チャットでは `/settings`）。`comedy export-all` と `comedy import-all <file>`（`--vault` を付けると Obsidian の保管庫のノートも） はすべてを別の PC に移し、`comedy storage [clean]` と `comedy crash-log` はボタンと同じことをします。`comedy projects add <folder>`、`comedy projects set <name> command "npm test"`、`comedy prompts add <name> "<prompt>"`、`comedy env add <name> <folder>`、`comedy schedule add "daily at 9:00" "<prompt>"`、`comedy schedule change <name> when "mon at 7:30"`、`comedy skills off <name>`、`comedy mcp add <name> <address>` は、サイドバーと**カスタマイズ**で変えられるものを変えます。`/browser` はページを読むかウェブを検索し、`/chess` はモデルと対局します。ターミナルで始めた対局はアプリで続けられ、その逆もできます。
 - **待っている間に Block Cascade**：返信が書かれている間に Ctrl+T を押すか、`/block-cascade` と入力します。返信ができたときや AI が質問したときはゲームが止まり、返信の内容は失われません。ウィンドウには 42 桁と 23 行が必要です。
-- `comedy upgrade` は Comedy Harness 自体を更新します（GitHub の `main` が新しく、かつすべてのチェックが成功しているときだけ。ソースフォルダーは `main` にあり、コミットされていないものがない必要があります）。`comedy acp` は、IDE 向けの ACP エージェントとして実行します。`comedy setup-ide [--dry-run|--uninstall|--doctor]` は、この PC の IDE を接続します。`/offline` は、インターネットがないと使えないものを一覧し、ネットがないときは、バナーに「offline」と表示されます。
+- `comedy upgrade` は Comedy Harness 自体を更新します（GitHub の `main` が新しく、かつすべてのチェックが成功しているときだけ。ソースフォルダーは `main` にあり、コミットされていないものがない必要があります）。`comedy acp` は、IDE 向けの ACP エージェントとして実行します。`comedy setup-ide [--dry-run|--uninstall|--doctor]` は、お使いの PC の IDE を接続します。`/offline` は、インターネットがないと使えないものを一覧し、ネットがないときは、バナーに「offline」と表示されます。
 - **推論トレース**: `/trace` は直前のターンで AI が考え、行い、見たことを表示します。`/trace save [file]` と `comedy run "…" --trace run.jsonl` は JSON Lines として書き出します。
 
 <a id="slash-commands"></a>

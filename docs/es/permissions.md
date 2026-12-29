@@ -17,7 +17,7 @@
 
 Lo que la IA puede hacer sin preguntar, los límites estrictos del servidor, el Sandbox, tus propias reglas, confiar en una carpeta de proyecto y la seguridad propia de la app de escritorio.
 
-**En esta página:** [Permisos: límites estrictos, el Sandbox y tus propias reglas](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar en una carpeta de proyecto](#trusting-a-project-folder) · [Aprobar desde tu teléfono](#approve-from-your-phone) · [Seguridad de la app de escritorio](#desktop-app)
+**Contenido:** [Permisos: límites estrictos, el Sandbox y tus propias reglas](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar en una carpeta de proyecto](#trusting-a-project-folder) · [Aprobar desde tu teléfono](#approve-from-your-phone) · [Seguridad de la app de escritorio](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -38,7 +38,7 @@ Las tarjetas de aprobación preguntan antes de que se ejecute una herramienta; e
 
 ## Confiar en una carpeta de proyecto
 
-La configuración propia de una carpeta (servidores de `.mcp.json`, `.comedy/hooks.json`, extensiones del proyecto, las líneas `!command` de una habilidad, `.comedy/launch.json`, reglas del proyecto) puede ejecutar comandos en este PC, así que no se carga hasta que confías en la carpeta (`lib/trust.js`). Una carpeta de tu lista de Proyectos, o una cuyos elementos ya aprobaste, cuenta como de confianza.
+La configuración propia de una carpeta (servidores de `.mcp.json`, `.comedy/hooks.json`, extensiones del proyecto, las líneas `!command` de una habilidad, `.comedy/launch.json`, reglas del proyecto) puede ejecutar comandos en tu PC, así que no se carga hasta que confías en la carpeta (`lib/trust.js`). Una carpeta de tu lista de Proyectos, o una cuyos elementos ya aprobaste, cuenta como de confianza.
 
 - **Cuatro estados:** de confianza (se guarda en `trust.json` en la carpeta de datos), de sesión (hasta que se reinicie), restringida (solo lectura: sin configuración del proyecto, sin escritura de archivos ni comandos en esa carpeta) y sin confianza (aún sin decidir).
 - **CLI de terminal:** la primera vez que abres una carpeta desconocida, enumera lo que contiene y pregunta `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` dice que sí desde el principio. `comedy trust [path]` da confianza a una carpeta, y `comedy trust list`, `status`, `session`, `restrict` y `revoke` (cada uno con una ruta opcional) administran la lista.
@@ -52,12 +52,12 @@ La configuración propia de una carpeta (servidores de `.mcp.json`, `.comedy/hoo
 
 Desactivado de forma predeterminada (Configuración → Permisos → **Aprobar Desde Tu Teléfono**); al activarlo se abre un puerto en tu red doméstica (`lib/phone.js`, `lib/phonealerts.js`). Sin cuenta, y nada pasa por internet.
 
-- **Empareja una vez:** escanea el código QR, o abre la dirección en el teléfono y escribe el código de 6 dígitos. Mientras está abierta, la página muestra las peticiones de la IA con **Permitir** y **Denegar**, y el chat del que vienen. Las preguntas que te hace la IA se quedan en la app. Si emparejas el mismo teléfono otra vez, sigue habiendo una sola entrada; puedes cambiarle el nombre en Configuración, y **Olvidar Este Emparejamiento** en el teléfono también lo quita de la lista de este PC.
-- **Notificaciones (Android):** un navegador no puede mostrar notificaciones desde una red doméstica, así que lo hace la app gratuita y de código abierto [ntfy](https://ntfy.sh), sin cuenta. La página del teléfono tiene los dos pasos: instálala y pulsa **Conectar ntfy**. Desde entonces, cada petición es una notificación con **Permitir** y **Denegar**, enviada directamente de este PC al teléfono, y desaparece en cuanto se responde en cualquier sitio.
-- **Si no llega ninguna:** Configuración muestra para cada teléfono si las notificaciones están activadas, y la página del teléfono puede enviar una de prueba. Deja que ntfy funcione en segundo plano (algunos teléfonos duermen las apps) y pulsa **Conectar ntfy** otra vez si este PC tiene una dirección nueva.
+- **Empareja una vez:** escanea el código QR, o abre la dirección en el teléfono y escribe el código de 6 dígitos. Mientras está abierta, la página muestra las peticiones de la IA con **Permitir** y **Denegar**, y el chat del que vienen. Las preguntas que te hace la IA se quedan en la app. Si emparejas el mismo teléfono otra vez, sigue habiendo una sola entrada; puedes cambiarle el nombre en Configuración, y **Olvidar Este Emparejamiento** en el teléfono también lo quita de la lista de tu PC.
+- **Notificaciones (Android):** un navegador no puede mostrar notificaciones desde una red doméstica, así que lo hace la app gratuita y de código abierto [ntfy](https://ntfy.sh), sin cuenta. La página del teléfono tiene los dos pasos: instálala y pulsa **Conectar ntfy**. Desde entonces, cada petición es una notificación con **Permitir** y **Denegar**, enviada directamente de tu PC al teléfono, y desaparece en cuanto se responde en cualquier sitio.
+- **Si no llega ninguna:** Configuración muestra para cada teléfono si las notificaciones están activadas, y la página del teléfono puede enviar una de prueba. Deja que ntfy funcione en segundo plano (algunos teléfonos duermen las apps) y pulsa **Conectar ntfy** otra vez si tu PC tiene una dirección nueva.
 - **En iPhone y iPad**, ntfy no puede recibir notificaciones directamente de un PC, así que las peticiones solo se ven mientras la página está abierta.
 - **Solo en la misma Wi-Fi**, salvo que uses una app de red privada como Tailscale. La conexión es HTTP sin cifrar: úsala en casa, no en una Wi-Fi pública.
-- **Comedy Chat en Tu Teléfono** es un interruptor aparte, con sus propios códigos: deja que la [aplicación de Android](install.md#comedy-chat-the-android-app) use los modelos de este PC, y nada más. Un teléfono emparejado para una de las dos cosas no puede hacer la otra.
+- **Comedy Chat en Tu Teléfono** es un interruptor aparte, con sus propios códigos: deja que la [aplicación de Android](install.md#comedy-chat-the-android-app) use los modelos de tu PC, y nada más. Un teléfono emparejado para una de las dos cosas no puede hacer la otra.
 
 <a id="desktop-app"></a>
 

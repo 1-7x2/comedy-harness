@@ -3,7 +3,7 @@ title	Guía de Comedy Harness
 lead	Lo básico, paso a paso y con una imagen para cada cosa. Todas las imágenes muestran la aplicación real.
 download	Descargar
 docs	Toda la documentación
-contents	En esta guía
+contents	Contenido
 language	Idioma
 window.h	La ventana de un vistazo
 window.p	Esto es lo que ves al empezar.
@@ -18,7 +18,7 @@ send.p	Escribe lo que quieras y pulsa ((enter)), o haz clic en la flecha redonda
 send.p2	Tu mensaje sube arriba del todo y la respuesta crece debajo. Mientras lees, la página se queda donde estás. [[Jump to the Latest Message]], la flecha de abajo a la derecha, te lleva al final.
 send.alt	El cuadro de mensaje con una petición escrita
 model.h	Elegir un modelo
-model.p	Haz clic en el nombre del modelo, en el cuadro de mensaje, y elige otro de la lista. Los modelos de este PC también funcionan sin internet.
+model.p	Haz clic en el nombre del modelo, en el cuadro de mensaje, y elige otro de la lista. Los modelos locales también funcionan sin internet.
 model.p2	¿Todavía no tienes ninguno? El chip junto a [[Settings]] abre [[Local Ollama Models]], donde puedes descargar uno. Las claves de los modelos en la nube van en [[Settings]] → [[Models & Keys]].
 model.alt	La lista de modelos abierta
 menu.h	Una flecha pequeña abre un menú

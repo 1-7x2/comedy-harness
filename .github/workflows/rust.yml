@@ -35,7 +35,7 @@ jobs:
           cargo fmt --check
           cargo clippy --offline -- -D warnings
           cargo clippy --offline --target wasm32-unknown-unknown -- -D warnings
-      - name: Is the file in the repository the one these sources give
+      - name: Check that public/fast.wasm matches its sources
         run: |
           node scripts/rust/build.mjs --check
           node scripts/rust/build.mjs --again

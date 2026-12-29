@@ -17,7 +17,7 @@
 
 Comment installer et démarrer Comedy Harness (application de bureau, version navigateur ou terminal), ce que font la configuration et le désinstalleur, et comment transférer vos discussions sur un autre appareil.
 
-**Sur cette page :** [L’installer](#install-it) · [Le démarrer](#start-it) · [La configuration et le désinstalleur](#the-setup-and-the-uninstaller) · [Compiler et utiliser les programmes d’installation](#building-and-using-the-installers) · [Comedy Chat, l’application Android](#comedy-chat-the-android-app) · [Passer à un autre appareil](#moving-to-another-device) · [Où se trouvent les choses](#where-things-live)
+**Sommaire :** [L’installer](#install-it) · [Le démarrer](#start-it) · [La configuration et le désinstalleur](#the-setup-and-the-uninstaller) · [Compiler et utiliser les programmes d’installation](#building-and-using-the-installers) · [Comedy Chat, l’application Android](#comedy-chat-the-android-app) · [Passer à un autre appareil](#moving-to-another-device) · [Où se trouvent les choses](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ La commande télécharge le programme d’installation de la dernière version, 
 
 **Après une mise à jour**, Comedy Harness se rouvre tout seul, sous Windows, macOS et Linux. Une petite fenêtre montre ce qui se passe jusqu’à ce que l’application soit de nouveau ouverte. Si la mise à jour échoue, la version que vous aviez s’ouvre à la place. Une copie installée télécharge la nouvelle version, la vérifie, la met en place et se rouvre ; une copie où elle ne peut pas écrire (un paquet système, une AppImage), ou dont le dossier contient aussi d’autres fichiers, vous dit où est le fichier.
 
-**Depuis le dossier source :** sous Windows, `update.bat` ferme Comedy Harness et compile l’application à partir du code du dossier. Lancez d’abord `git pull`, ou utilisez `update.bat pull` pour faire les deux. Si Comedy Harness est aussi installé sur ce PC, la copie installée reçoit également la nouvelle version, et le menu Démarrer ouvre donc la même. La copie installée reste telle quelle si elle est plus récente, si elle est ouverte ou si le dossier est sur une autre branche que `main`. Sous macOS et Linux, compilez l’application avec `npm run package:mac` ou `npm run package:linux`, puis lancez `node scripts/installer/installed.mjs` pour mettre à jour la copie installée.
+**Depuis le dossier source :** sous Windows, `update.bat` ferme Comedy Harness et compile l’application à partir du code du dossier. Lancez d’abord `git pull`, ou utilisez `update.bat pull` pour faire les deux. Si Comedy Harness est aussi installé sur votre PC, la copie installée reçoit également la nouvelle version, et le menu Démarrer ouvre donc la même. La copie installée reste telle quelle si elle est plus récente, si elle est ouverte ou si le dossier est sur une autre branche que `main`. Sous macOS et Linux, compilez l’application avec `npm run package:mac` ou `npm run package:linux`, puis lancez `node scripts/installer/installed.mjs` pour mettre à jour la copie installée.
 
 **Écran de chargement :** pendant l’ouverture, l’application vérifie que vos paramètres, discussions, modèles, outils et connexion internet sont là et fonctionnent. **Passer** (ou Échap) le ferme aussitôt ; désactivez-le dans **Paramètres → Général**.
 
@@ -122,7 +122,7 @@ Chaque dossier de données contient :
 
 - `sessions/*.json` : un fichier par discussion (celles de l’application et celles de la CLI du terminal)
 - `checkpoints/<chat>/` : des copies des fichiers avant que l’IA ne les modifie (pour Rétablir et `/rewind`)
-- `settings.json` : les paramètres, y compris vos clés API (elles restent sur ce PC, chiffrées avec votre compte Windows). Les anciennes clés DeepSeek uniques sont déplacées automatiquement dans la nouvelle liste de clés
+- `settings.json` : les paramètres, y compris vos clés API (stockées localement, chiffrées avec votre compte Windows). Les anciennes clés DeepSeek uniques sont déplacées automatiquement dans la nouvelle liste de clés
 - `logs/crash.log` : ce qui a fait planter l’application, le terminal ou la version navigateur, avec l’heure, la version, le système et l’endroit du code. Le fichier arrive avec le premier plantage, les clés en sont retirées et rien n’est envoyé. **Paramètres → Général → Afficher le Journal des Plantages** ouvre son dossier. Comedy Agent a le sien dans `~/.comedy-agent/logs/`
 
 La fenêtre de l’application de bureau continue de fonctionner sur un autre port si le 7778 est occupé. Ses outils de développement s’ouvrent avec F12, et Ctrl+R la recharge.

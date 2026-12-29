@@ -17,7 +17,7 @@
 
 O que a IA pode fazer sem perguntar, os limites rígidos do servidor, o Sandbox, suas próprias regras, confiar em uma pasta de projeto e a segurança própria do app desktop.
 
-**Nesta página:** [Permissões: limites rígidos, o Sandbox e suas próprias regras](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar em uma pasta de projeto](#trusting-a-project-folder) · [Aprovar pelo seu celular](#approve-from-your-phone) · [Segurança do app desktop](#desktop-app)
+**Conteúdo:** [Permissões: limites rígidos, o Sandbox e suas próprias regras](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Confiar em uma pasta de projeto](#trusting-a-project-folder) · [Aprovar pelo seu celular](#approve-from-your-phone) · [Segurança do app desktop](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -38,7 +38,7 @@ Os cartões de aprovação perguntam antes de uma ferramenta rodar; estes limite
 
 ## Confiar em uma pasta de projeto
 
-A configuração própria de uma pasta (servidores do `.mcp.json`, `.comedy/hooks.json`, extensões do projeto, linhas `!command` de uma habilidade, `.comedy/launch.json`, regras do projeto) pode executar comandos neste PC, então ela não é carregada até você confiar na pasta (`lib/trust.js`). Uma pasta da sua lista de Projetos, ou uma cujos itens você já aprovou, conta como confiável.
+A configuração própria de uma pasta (servidores do `.mcp.json`, `.comedy/hooks.json`, extensões do projeto, linhas `!command` de uma habilidade, `.comedy/launch.json`, regras do projeto) pode executar comandos no seu PC, então ela não é carregada até você confiar na pasta (`lib/trust.js`). Uma pasta da sua lista de Projetos, ou uma cujos itens você já aprovou, conta como confiável.
 
 - **Quatro estados:** confiável (guardado no `trust.json` na pasta de dados), de sessão (até reiniciar), restrita (somente leitura: sem configuração do projeto, sem gravação de arquivos nem comandos nessa pasta) e não confiável (ainda não decidido).
 - **CLI de terminal:** na primeira vez que você abre uma pasta desconhecida, ela lista o que a pasta contém e pergunta `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` já diz sim de antemão. `comedy trust [path]` confia em uma pasta, e `comedy trust list`, `status`, `session`, `restrict` e `revoke` (cada um com um caminho opcional) administram a lista.
@@ -52,12 +52,12 @@ A configuração própria de uma pasta (servidores do `.mcp.json`, `.comedy/hook
 
 Desligado por padrão (Configurações → Permissões → **Aprovar pelo Seu Celular**); ativá-lo abre uma porta na sua rede doméstica (`lib/phone.js`, `lib/phonealerts.js`). Sem conta, e nada passa pela internet.
 
-- **Pareie uma vez:** leia o código QR, ou abra o endereço no celular e digite o código de 6 dígitos. Enquanto está aberta, a página mostra os pedidos da IA com **Permitir** e **Negar**, e o chat de onde eles vêm. As perguntas que a IA faz a você ficam no app. Parear o mesmo celular de novo mantém uma única entrada, você pode renomeá-lo nas Configurações, e **Esquecer Este Pareamento** no celular também o tira da lista deste PC.
-- **Notificações (Android):** um navegador não consegue mostrar notificações de uma rede doméstica, então o app gratuito e de código aberto [ntfy](https://ntfy.sh) faz isso, sem conta. A página do celular traz os dois passos: instale-o e toque em **Conectar o ntfy**. A partir daí, cada pedido é uma notificação com **Permitir** e **Negar**, enviada direto deste PC para o celular, e some assim que é respondida em qualquer lugar.
-- **Se nenhuma chegar:** as Configurações mostram, para cada celular, se as notificações estão ativadas, e a página do celular pode enviar uma de teste. Deixe o ntfy rodar em segundo plano (alguns celulares colocam apps para dormir) e toque em **Conectar o ntfy** de novo se este PC ganhou um endereço novo.
+- **Pareie uma vez:** leia o código QR, ou abra o endereço no celular e digite o código de 6 dígitos. Enquanto está aberta, a página mostra os pedidos da IA com **Permitir** e **Negar**, e o chat de onde eles vêm. As perguntas que a IA faz a você ficam no app. Parear o mesmo celular de novo mantém uma única entrada, você pode renomeá-lo nas Configurações, e **Esquecer Este Pareamento** no celular também o tira da lista do seu PC.
+- **Notificações (Android):** um navegador não consegue mostrar notificações de uma rede doméstica, então o app gratuito e de código aberto [ntfy](https://ntfy.sh) faz isso, sem conta. A página do celular traz os dois passos: instale-o e toque em **Conectar o ntfy**. A partir daí, cada pedido é uma notificação com **Permitir** e **Negar**, enviada direto do seu PC para o celular, e some assim que é respondida em qualquer lugar.
+- **Se nenhuma chegar:** as Configurações mostram, para cada celular, se as notificações estão ativadas, e a página do celular pode enviar uma de teste. Deixe o ntfy rodar em segundo plano (alguns celulares colocam apps para dormir) e toque em **Conectar o ntfy** de novo se o seu PC ganhou um endereço novo.
 - **No iPhone e no iPad**, o ntfy não consegue receber notificações direto de um PC, então os pedidos só aparecem enquanto a página está aberta.
 - **Só na mesma Wi-Fi**, a menos que você use um app de rede privada como o Tailscale. A conexão é HTTP simples: use em casa, não em Wi-Fi pública.
-- **Comedy Chat no Seu Celular** é um botão à parte, com códigos próprios: ele deixa o [aplicativo de Android](install.md#comedy-chat-the-android-app) usar os modelos deste PC, e mais nada. Um celular pareado para uma das duas coisas não consegue fazer a outra.
+- **Comedy Chat no Seu Celular** é um botão à parte, com códigos próprios: ele deixa o [aplicativo de Android](install.md#comedy-chat-the-android-app) usar os modelos do seu PC, e mais nada. Um celular pareado para uma das duas coisas não consegue fazer a outra.
 
 <a id="desktop-app"></a>
 

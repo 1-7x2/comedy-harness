@@ -17,7 +17,7 @@
 
 Plugins sem botão nem configuração que funcionam com todos os modelos: visão integrada, o seletor de cor, quadros de vídeo, olhar um vídeo mais de perto, audição, e trocadilhos e piadas.
 
-**Nesta página:** [Plugin oculto: visão integrada](#hidden-plugin-built-in-vision) · [Plugin oculto: o seletor de cor](#hidden-plugin-the-colour-picker) · [Plugins ocultos: quadros de vídeo e números de imagem](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin oculto: olhar um vídeo mais de perto](#hidden-plugin-looking-closer-at-a-video) · [Plugin oculto: audição](#hidden-plugin-hearing) · [Plugins ocultos: trocadilhos e piadas](#hidden-plugins-wordplay-and-jokes)
+**Conteúdo:** [Plugin oculto: visão integrada](#hidden-plugin-built-in-vision) · [Plugin oculto: o seletor de cor](#hidden-plugin-the-colour-picker) · [Plugins ocultos: quadros de vídeo e números de imagem](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin oculto: olhar um vídeo mais de perto](#hidden-plugin-looking-closer-at-a-video) · [Plugin oculto: audição](#hidden-plugin-hearing) · [Plugins ocultos: trocadilhos e piadas](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

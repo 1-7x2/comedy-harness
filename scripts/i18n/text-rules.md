@@ -136,6 +136,11 @@ Two words for one thing make people think there are two things. So there is one:
 | this PC | this computer, this machine |
 | crash (it stopped) | error, failure (something didn't work, and it goes on) |
 
+**“This PC” is a word for inside the app only.** The README, `docs/`, the guide on the web, releases, workflows and everything else on
+GitHub are read by people who may not have the app yet, on a PC that has nothing to do with it. There it is “local”, “locally” or
+“your PC”: `Keys are stored locally`. The same goes for `On this page`, `In this guide` and `New in this round`: `Contents`, and a name
+that is still right next year. In all ten languages.
+
 Before you pick a word, look how the app already says it: search `en.txt` for it. Each language has one word for "chat" too:
 `chat` (es), `Chat` (de), `obrolan` (id), `discussion` (fr), `conversa` (pt), `чат` (ru), `チャット` (ja), `채팅` (ko), `聊天` (zh-CN).
 And one for "crash", another than the one for "error": `fallo` (es), `Absturz` (de), `crash` (id), `plantage` (fr), `travamento` (pt),

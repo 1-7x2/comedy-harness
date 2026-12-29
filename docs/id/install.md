@@ -17,7 +17,7 @@
 
 Cara memasang dan memulai Comedy Harness (aplikasi desktop, versi browser, atau terminal), apa yang dilakukan penyiapan dan pencopot pemasangan, dan cara memindahkan obrolanmu ke perangkat lain.
 
-**Di halaman ini:** [Memasangnya](#install-it) · [Memulai](#start-it) · [Penyiapan dan pencopot pemasangan](#the-setup-and-the-uninstaller) · [Membangun dan memakai installer](#building-and-using-the-installers) · [Comedy Chat, aplikasi Android](#comedy-chat-the-android-app) · [Pindah ke perangkat lain](#moving-to-another-device) · [Letak semua data](#where-things-live)
+**Daftar isi:** [Memasangnya](#install-it) · [Memulai](#start-it) · [Penyiapan dan pencopot pemasangan](#the-setup-and-the-uninstaller) · [Membangun dan memakai installer](#building-and-using-the-installers) · [Comedy Chat, aplikasi Android](#comedy-chat-the-android-app) · [Pindah ke perangkat lain](#moving-to-another-device) · [Letak semua data](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ Perintah ini mengunduh setup dari rilis terbaru, memeriksanya dengan SHA-256-nya
 
 **Setelah pembaruan**, Comedy Harness terbuka lagi sendiri, di Windows, macOS, dan Linux. Sebuah jendela kecil menunjukkan apa yang sedang dikerjakan sampai aplikasi terbuka lagi. Jika pembaruan gagal, versi yang kamu punya yang dibuka. Salinan yang terpasang mengunduh rilis baru, memeriksanya, memasangnya, lalu terbuka lagi; salinan yang tidak bisa ditulisi (paket sistem, AppImage), atau yang foldernya juga berisi file lain, memberi tahu di mana filenya.
 
-**Dari folder sumber:** di Windows, `update.bat` menutup Comedy Harness dan membangun aplikasi dari kode di folder itu. Jalankan `git pull` dulu, atau pakai `update.bat pull` untuk melakukan keduanya. Jika Comedy Harness juga terpasang di PC ini, salinan yang terpasang ikut mendapat hasil build yang baru, jadi menu Start membuka versi yang sama. Salinan yang terpasang dibiarkan apa adanya jika lebih baru, jika sedang terbuka, atau jika foldernya ada di cabang selain `main`. Di macOS dan Linux, bangun aplikasinya dengan `npm run package:mac` atau `npm run package:linux`, lalu jalankan `node scripts/installer/installed.mjs` untuk memperbarui salinan yang terpasang.
+**Dari folder sumber:** di Windows, `update.bat` menutup Comedy Harness dan membangun aplikasi dari kode di folder itu. Jalankan `git pull` dulu, atau pakai `update.bat pull` untuk melakukan keduanya. Jika Comedy Harness juga terpasang di PC-mu, salinan yang terpasang ikut mendapat hasil build yang baru, jadi menu Start membuka versi yang sama. Salinan yang terpasang dibiarkan apa adanya jika lebih baru, jika sedang terbuka, atau jika foldernya ada di cabang selain `main`. Di macOS dan Linux, bangun aplikasinya dengan `npm run package:mac` atau `npm run package:linux`, lalu jalankan `node scripts/installer/installed.mjs` untuk memperbarui salinan yang terpasang.
 
 **Layar pemuatan:** saat aplikasi dibuka, aplikasi memeriksa apakah pengaturan, chat, model, alat, dan koneksi internetmu ada dan berfungsi. **Lewati** (atau Esc) langsung menutupnya; matikan di **Pengaturan → Umum**.
 
@@ -122,7 +122,7 @@ Setiap folder data berisi:
 
 - `sessions/*.json`: satu file per obrolan (milik aplikasi dan milik CLI terminal)
 - `checkpoints/<chat>/`: salinan file sebelum AI mengubahnya (untuk Kembalikan dan `/rewind`)
-- `settings.json`: pengaturan, termasuk kunci API-mu (kunci tetap di PC ini, dienkripsi dengan akun Windows-mu). Kunci DeepSeek tunggal yang lama dipindahkan ke daftar kunci baru secara otomatis
+- `settings.json`: pengaturan, termasuk kunci API-mu (disimpan secara lokal, dienkripsi dengan akun Windows-mu). Kunci DeepSeek tunggal yang lama dipindahkan ke daftar kunci baru secara otomatis
 - `logs/crash.log`: apa yang membuat aplikasi, terminal, atau versi browser crash, dengan waktu, versi, sistem, dan tempatnya di kode. File ini muncul saat crash pertama, kunci dihapus darinya, dan tidak ada yang dikirim. **Pengaturan → Umum → Tampilkan Log Crash** membuka foldernya. Comedy Agent punya log sendiri di `~/.comedy-agent/logs/`
 
 Jendela aplikasi desktop tetap berjalan di port lain jika 7778 sedang dipakai. Developer tools-nya terbuka dengan F12, dan Ctrl+R memuat ulang aplikasi.

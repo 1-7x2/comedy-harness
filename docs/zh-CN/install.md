@@ -17,7 +17,7 @@
 
 如何安装并启动 Comedy Harness（桌面应用、浏览器版或终端），安装程序和卸载程序会做什么，以及如何把聊天迁移到另一台设备。
 
-**本页内容：** [安装](#install-it) · [启动](#start-it) · [安装程序和卸载程序](#the-setup-and-the-uninstaller) · [构建和使用安装程序](#building-and-using-the-installers) · [Android 应用 Comedy Chat](#comedy-chat-the-android-app) · [迁移到另一台设备](#moving-to-another-device) · [文件存放位置](#where-things-live)
+**目录：** [安装](#install-it) · [启动](#start-it) · [安装程序和卸载程序](#the-setup-and-the-uninstaller) · [构建和使用安装程序](#building-and-using-the-installers) · [Android 应用 Comedy Chat](#comedy-chat-the-android-app) · [迁移到另一台设备](#moving-to-another-device) · [文件存放位置](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 **更新之后**，Comedy Harness 会在 Windows、macOS 和 Linux 上自动重新打开。在应用重新打开之前，会有一个小窗口显示正在做什么。如果更新失败，会打开你原来的版本。已安装的版本会下载新版本、校验、替换并重新打开；如果它无法写入自己的位置（系统软件包、AppImage），或者所在文件夹里还有其他文件，会告诉你文件在哪里。
 
-**从源代码文件夹更新：** 在 Windows 上，`update.bat` 会关闭 Comedy Harness，并用文件夹里的代码构建应用。请先运行 `git pull`，或者用 `update.bat pull` 一次完成两步。如果这台电脑上也安装了 Comedy Harness，已安装的版本也会换成新的构建，因此从开始菜单打开的是同一个版本。如果已安装的版本更新、正在运行，或者文件夹不在 `main` 分支上，已安装的版本会保持不变。在 macOS 和 Linux 上，请用 `npm run package:mac` 或 `npm run package:linux` 构建应用，然后运行 `node scripts/installer/installed.mjs` 来更新已安装的版本。
+**从源代码文件夹更新：** 在 Windows 上，`update.bat` 会关闭 Comedy Harness，并用文件夹里的代码构建应用。请先运行 `git pull`，或者用 `update.bat pull` 一次完成两步。如果你的电脑上也安装了 Comedy Harness，已安装的版本也会换成新的构建，因此从开始菜单打开的是同一个版本。如果已安装的版本更新、正在运行，或者文件夹不在 `main` 分支上，已安装的版本会保持不变。在 macOS 和 Linux 上，请用 `npm run package:mac` 或 `npm run package:linux` 构建应用，然后运行 `node scripts/installer/installed.mjs` 来更新已安装的版本。
 
 **加载画面：** 应用打开时，会检查设置、聊天、模型、工具和网络连接是否都在并能正常工作。**跳过**（或 Esc）会立即关闭它；可在 **设置 → 通用** 中关闭。
 
@@ -122,7 +122,7 @@ Comedy Chat 是手机上的 Comedy Harness，只用于聊天（`android/`）。`
 
 - `sessions/*.json`：每个聊天一个文件（包括应用和终端 CLI 的聊天）
 - `checkpoints/<chat>/`：AI 修改文件之前的副本（用于还原和 `/rewind`）
-- `settings.json`：设置，包括你的 API 密钥（它们只保存在这台电脑上，并用你的 Windows 账户加密）。旧版单独保存的 DeepSeek 密钥会自动移入新的密钥列表
+- `settings.json`：设置，包括你的 API 密钥（它们只保存在本地，并用你的 Windows 账户加密）。旧版单独保存的 DeepSeek 密钥会自动移入新的密钥列表
 - `logs/crash.log`：是什么让应用、终端或浏览器版崩溃，包括时间、版本、系统和代码中的位置。第一次崩溃时才会出现，密钥会被去掉，也不会发送任何内容。**设置 → 通用 → 显示崩溃日志**会打开它所在的文件夹。Comedy Agent 有自己的日志，在 `~/.comedy-agent/logs/`
 
 如果 7778 端口被占用，桌面应用的窗口会换到另一个端口继续工作。按 F12 打开它的开发者工具，按 Ctrl+R 重新加载。

@@ -17,7 +17,7 @@
 
 Терминальный CLI, все слэш-команды приложения и терминального чата, а также `!command`, теги, ветки, передача и экспорт.
 
-**На этой странице:** [Терминальный CLI](#terminal-cli) · [Слэш-команды](#slash-commands) · [`!command`, теги, ветки, передача и экспорт](#command-tags-branches-handoff-and-export)
+**Содержание:** [Терминальный CLI](#terminal-cli) · [Слэш-команды](#slash-commands) · [`!command`, теги, ветки, передача и экспорт](#command-tags-branches-handoff-and-export)
 
 <a id="terminal-cli"></a>
 
@@ -36,7 +36,7 @@
 - Anthropic и Responses API теперь работают в CLI (результаты инструментов из одного ответа раньше возвращались отдельными сообщениями, что Anthropic отвергает).
 - **И то, что умеет окно приложения**: `comedy settings` показывает, что настраивает окно настроек, и меняет это (`comedy settings style concise` или `/settings` в чате). `comedy export-all` и `comedy import-all <file>` (с `--vault` и заметки вашего хранилища Obsidian) переносят всё на другой ПК, `comedy storage [clean]` и `comedy crash-log` делают то же, что и кнопки. `comedy projects add <folder>`, `comedy projects set <name> command "npm test"`, `comedy prompts add <name> "<prompt>"`, `comedy env add <name> <folder>`, `comedy schedule add "daily at 9:00" "<prompt>"`, `comedy schedule change <name> when "mon at 7:30"`, `comedy skills off <name>` и `comedy mcp add <name> <address>` меняют то, что меняют боковая панель и **Настройка**. `/browser` читает страницу или ищет в интернете, а `/chess` играет против вашей модели: партию, начатую в терминале, можно продолжить в приложении, и наоборот.
 - **Block Cascade, пока вы ждёте**: нажмите Ctrl+T, пока пишется ответ, или введите `/block-cascade`. Игра останавливается, когда ответ готов или ИИ о чём-то спрашивает, и из ответа ничего не теряется. Окну нужно 42 столбца и 23 строки.
-- `comedy upgrade` обновляет сам Comedy Harness (только когда `main` на GitHub новее и всё зелёное; папка с исходниками должна быть на `main` без незафиксированных изменений). `comedy acp` запускает его как агента ACP для IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` подключает IDE на этом ПК. `/offline` перечисляет то, что не будет работать без интернета; баннер пишет «offline», когда его нет.
+- `comedy upgrade` обновляет сам Comedy Harness (только когда `main` на GitHub новее и всё зелёное; папка с исходниками должна быть на `main` без незафиксированных изменений). `comedy acp` запускает его как агента ACP для IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` подключает IDE на вашем ПК. `/offline` перечисляет то, что не будет работать без интернета; баннер пишет «offline», когда его нет.
 - **Ход Рассуждений**: `/trace` показывает, что ИИ думал, делал и видел в последнем ходе; `/trace save [file]` и `comedy run "…" --trace run.jsonl` записывают его в формате JSON Lines.
 
 <a id="slash-commands"></a>

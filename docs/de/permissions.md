@@ -17,7 +17,7 @@
 
 Was die KI ohne Nachfrage tun darf, die harten Grenzen des Servers, die Sandbox, deine eigenen Regeln, einem Projektordner vertrauen und die eigene Sicherheit der Desktop-App.
 
-**Auf dieser Seite:** [Berechtigungen: harte Grenzen, die Sandbox und deine eigenen Regeln](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Einem Projektordner vertrauen](#trusting-a-project-folder) · [Vom Handy aus freigeben](#approve-from-your-phone) · [Sicherheit der Desktop-App](#desktop-app)
+**Inhalt:** [Berechtigungen: harte Grenzen, die Sandbox und deine eigenen Regeln](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Einem Projektordner vertrauen](#trusting-a-project-folder) · [Vom Handy aus freigeben](#approve-from-your-phone) · [Sicherheit der Desktop-App](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -38,7 +38,7 @@ Die Freigabekarten fragen, bevor ein Werkzeug läuft; diese Grenzen gelten, egal
 
 ## Einem Projektordner vertrauen
 
-Die eigene Einrichtung eines Ordners (`.mcp.json`-Server, `.comedy/hooks.json`, Projekterweiterungen, die `!command`-Zeilen einer Fähigkeit, `.comedy/launch.json`, Projektregeln) kann Befehle auf diesem PC ausführen, deshalb wird sie erst geladen, wenn du dem Ordner vertraust (`lib/trust.js`). Ein Ordner in deiner Projektliste oder einer, dessen Einträge du schon freigegeben hast, gilt als vertrauenswürdig.
+Die eigene Einrichtung eines Ordners (`.mcp.json`-Server, `.comedy/hooks.json`, Projekterweiterungen, die `!command`-Zeilen einer Fähigkeit, `.comedy/launch.json`, Projektregeln) kann Befehle auf deinem PC ausführen, deshalb wird sie erst geladen, wenn du dem Ordner vertraust (`lib/trust.js`). Ein Ordner in deiner Projektliste oder einer, dessen Einträge du schon freigegeben hast, gilt als vertrauenswürdig.
 
 - **Vier Zustände:** vertraut (in `trust.json` im Datenordner gespeichert), Sitzung (bis zum Neustart), eingeschränkt (nur lesen: keine Projekteinrichtung, keine Dateischreibvorgänge oder Befehle in diesem Ordner) und nicht vertraut (noch nicht entschieden).
 - **Terminal-CLI:** Beim ersten Öffnen eines unbekannten Ordners listet sie auf, was der Ordner enthält, und fragt `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` sagt vorab ja. `comedy trust [path]` vertraut einem Ordner, und `comedy trust list`, `status`, `session`, `restrict` und `revoke` (jeweils mit optionalem Pfad) verwalten die Liste.
@@ -52,12 +52,12 @@ Die eigene Einrichtung eines Ordners (`.mcp.json`-Server, `.comedy/hooks.json`, 
 
 Standardmäßig aus (Einstellungen → Berechtigungen → **Vom Handy aus Freigeben**); beim Einschalten wird ein Port in deinem Heimnetz geöffnet (`lib/phone.js`, `lib/phonealerts.js`). Kein Konto, und nichts läuft über das Internet.
 
-- **Einmal koppeln:** Scanne den QR-Code oder öffne die Adresse auf dem Handy und gib den 6-stelligen Code ein. Solange die Seite offen ist, zeigt sie die Anfragen der KI mit **Erlauben** und **Ablehnen** und den Chat, aus dem sie kommen. Fragen der KI an dich bleiben in der App. Koppelst du dasselbe Handy noch einmal, bleibt es bei einem Eintrag. In den Einstellungen kannst du es umbenennen, und **Diese Kopplung Vergessen** auf dem Handy nimmt es auch aus der Liste dieses PCs.
-- **Benachrichtigungen (Android):** Ein Browser kann keine Benachrichtigungen aus einem Heimnetz anzeigen, deshalb übernimmt das die kostenlose Open-Source-App [ntfy](https://ntfy.sh), ohne Konto. Die Seite auf dem Handy zeigt die zwei Schritte: App installieren, dann **ntfy Verbinden** antippen. Ab dann ist jede Anfrage eine Benachrichtigung mit **Erlauben** und **Ablehnen**, direkt von diesem PC an das Handy, und sie verschwindet, sobald sie irgendwo beantwortet ist.
-- **Wenn keine kommt:** Die Einstellungen zeigen für jedes Handy, ob Benachrichtigungen an sind, und die Seite auf dem Handy kann eine Testbenachrichtigung senden. Lass ntfy im Hintergrund laufen (manche Handys legen Apps schlafen) und tippe erneut auf **ntfy Verbinden**, wenn dieser PC eine neue Adresse bekommen hat.
+- **Einmal koppeln:** Scanne den QR-Code oder öffne die Adresse auf dem Handy und gib den 6-stelligen Code ein. Solange die Seite offen ist, zeigt sie die Anfragen der KI mit **Erlauben** und **Ablehnen** und den Chat, aus dem sie kommen. Fragen der KI an dich bleiben in der App. Koppelst du dasselbe Handy noch einmal, bleibt es bei einem Eintrag. In den Einstellungen kannst du es umbenennen, und **Diese Kopplung Vergessen** auf dem Handy nimmt es auch aus der Liste deines PCs.
+- **Benachrichtigungen (Android):** Ein Browser kann keine Benachrichtigungen aus einem Heimnetz anzeigen, deshalb übernimmt das die kostenlose Open-Source-App [ntfy](https://ntfy.sh), ohne Konto. Die Seite auf dem Handy zeigt die zwei Schritte: App installieren, dann **ntfy Verbinden** antippen. Ab dann ist jede Anfrage eine Benachrichtigung mit **Erlauben** und **Ablehnen**, direkt von deinem PC an das Handy, und sie verschwindet, sobald sie irgendwo beantwortet ist.
+- **Wenn keine kommt:** Die Einstellungen zeigen für jedes Handy, ob Benachrichtigungen an sind, und die Seite auf dem Handy kann eine Testbenachrichtigung senden. Lass ntfy im Hintergrund laufen (manche Handys legen Apps schlafen) und tippe erneut auf **ntfy Verbinden**, wenn dein PC eine neue Adresse bekommen hat.
 - **Auf iPhone und iPad** kann ntfy keine Benachrichtigungen direkt von einem PC empfangen, deshalb erscheinen Anfragen nur, solange die Seite offen ist.
 - **Nur im selben WLAN**, außer du nutzt eine App für private Netze wie Tailscale. Die Verbindung ist einfaches HTTP: Nutze sie zu Hause, nicht im öffentlichen WLAN.
-- **Comedy Chat auf Deinem Handy** ist ein eigener Schalter mit eigenen Codes: Damit kann die [Android-App](install.md#comedy-chat-the-android-app) die Modelle auf diesem PC nutzen und sonst nichts. Ein Handy, das für das eine gekoppelt ist, kann das andere nicht.
+- **Comedy Chat auf Deinem Handy** ist ein eigener Schalter mit eigenen Codes: Damit kann die [Android-App](install.md#comedy-chat-the-android-app) die Modelle auf deinem PC nutzen und sonst nichts. Ein Handy, das für das eine gekoppelt ist, kann das andere nicht.
 
 <a id="desktop-app"></a>
 

@@ -51,7 +51,7 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Take off labels set by someone who can't push here
+      - name: Take off labels set by someone without write access
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

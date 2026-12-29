@@ -17,7 +17,7 @@
 
 터미널 CLI, 앱과 터미널 채팅의 모든 슬래시 명령, 그리고 `!command`, 태그, 브랜치, 인계, 내보내기를 설명합니다.
 
-**이 페이지의 내용:** [터미널 CLI](#terminal-cli) · [슬래시 명령](#slash-commands) · [`!command`, 태그, 브랜치, 인계, 내보내기](#command-tags-branches-handoff-and-export)
+**목차:** [터미널 CLI](#terminal-cli) · [슬래시 명령](#slash-commands) · [`!command`, 태그, 브랜치, 인계, 내보내기](#command-tags-branches-handoff-and-export)
 
 <a id="terminal-cli"></a>
 
@@ -36,7 +36,7 @@
 - Anthropic과 Responses API가 이제 CLI에서도 작동합니다(한 답변의 도구 결과가 예전에는 별도 메시지로 돌아갔는데, Anthropic은 이를 거부합니다).
 - **앱 창이 하는 일도**: `comedy settings`는 설정 창의 항목을 보여 주고 바꿉니다(`comedy settings style concise`, 채팅에서는 `/settings`). `comedy export-all`과 `comedy import-all <file>` (`--vault`를 붙이면 Obsidian 보관함의 노트도)은 모든 것을 다른 PC로 옮기고, `comedy storage [clean]`과 `comedy crash-log`는 버튼이 하는 일을 합니다. `comedy projects add <folder>`, `comedy projects set <name> command "npm test"`, `comedy prompts add <name> "<prompt>"`, `comedy env add <name> <folder>`, `comedy schedule add "daily at 9:00" "<prompt>"`, `comedy schedule change <name> when "mon at 7:30"`, `comedy skills off <name>`, `comedy mcp add <name> <address>`는 사이드바와 **사용자 지정**에서 바꾸는 것을 바꿉니다. `/browser`는 페이지를 읽거나 웹을 검색하고, `/chess`는 내 모델과 둡니다. 터미널에서 시작한 게임을 앱에서 이어 갈 수 있고, 그 반대도 됩니다.
 - **기다리는 동안 Block Cascade**: 답변이 작성되는 동안 Ctrl+T를 누르거나 `/block-cascade`를 입력하세요. 답변이 준비되거나 AI가 질문하면 게임이 멈추고, 답변 내용은 사라지지 않습니다. 창은 42열, 23줄이 필요합니다.
-- `comedy upgrade`는 Comedy Harness 자체를 업데이트합니다(GitHub의 `main`이 더 새롭고 모두 통과일 때만이며, 소스 폴더는 `main`에 있고 커밋하지 않은 변경이 없어야 합니다). `comedy acp`는 IDE용 ACP 에이전트로 실행하고, `comedy setup-ide [--dry-run|--uninstall|--doctor]`는 이 PC의 IDE를 연결합니다. `/offline`은 인터넷이 없으면 작동하지 않는 것을 나열하며, 인터넷이 없으면 배너에 "offline"이라고 표시됩니다.
+- `comedy upgrade`는 Comedy Harness 자체를 업데이트합니다(GitHub의 `main`이 더 새롭고 모두 통과일 때만이며, 소스 폴더는 `main`에 있고 커밋하지 않은 변경이 없어야 합니다). `comedy acp`는 IDE용 ACP 에이전트로 실행하고, `comedy setup-ide [--dry-run|--uninstall|--doctor]`는 내 PC의 IDE를 연결합니다. `/offline`은 인터넷이 없으면 작동하지 않는 것을 나열하며, 인터넷이 없으면 배너에 "offline"이라고 표시됩니다.
 - **추론 추적**: `/trace`는 마지막 차례에 AI가 생각하고, 실행하고, 확인한 내용을 보여 줍니다. `/trace save [file]`와 `comedy run "…" --trace run.jsonl`은 이를 JSON Lines로 저장합니다.
 
 <a id="slash-commands"></a>

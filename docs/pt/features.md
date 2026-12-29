@@ -17,7 +17,7 @@
 
 Tudo o que o Comedy Harness faz, num relance, e também como funcionam as conversas, os rascunhos, os documentos e as notas do Obsidian. As outras páginas trazem os detalhes.
 
-**Nesta página:** [O que ele faz](#what-it-does) · [Cada conversa é independente](#every-conversation-is-its-own) · [Ramificar uma conversa e o modo foco](#fork-a-chat-and-focus-mode) · [Toque Pessoal](#personalization) · [Memória](#memory) · [Ler documentos e notebooks](#reading-documents-and-notebooks) · [Notas do Obsidian](#obsidian-notes) · [Atalhos](#shortcuts)
+**Conteúdo:** [O que ele faz](#what-it-does) · [Cada conversa é independente](#every-conversation-is-its-own) · [Ramificar uma conversa e o modo foco](#fork-a-chat-and-focus-mode) · [Toque Pessoal](#personalization) · [Memória](#memory) · [Ler documentos e notebooks](#reading-documents-and-notebooks) · [Notas do Obsidian](#obsidian-notes) · [Atalhos](#shortcuts)
 
 <a id="what-it-does"></a>
 

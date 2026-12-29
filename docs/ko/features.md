@@ -17,7 +17,7 @@
 
 Comedy Harness가 하는 모든 일을 한눈에 보고, 채팅, 임시 저장 글, 문서, Obsidian 노트가 어떻게 작동하는지 알아봅니다. 자세한 내용은 다른 페이지에 있습니다.
 
-**이 페이지의 내용:** [기능 한눈에 보기](#what-it-does) · [채팅마다 따로](#every-conversation-is-its-own) · [채팅 포크와 집중 모드](#fork-a-chat-and-focus-mode) · [개인 맞춤](#personalization) · [메모리](#memory) · [문서와 노트북 읽기](#reading-documents-and-notebooks) · [Obsidian 노트](#obsidian-notes) · [단축키](#shortcuts)
+**목차:** [기능 한눈에 보기](#what-it-does) · [채팅마다 따로](#every-conversation-is-its-own) · [채팅 포크와 집중 모드](#fork-a-chat-and-focus-mode) · [개인 맞춤](#personalization) · [메모리](#memory) · [문서와 노트북 읽기](#reading-documents-and-notebooks) · [Obsidian 노트](#obsidian-notes) · [단축키](#shortcuts)
 
 <a id="what-it-does"></a>
 

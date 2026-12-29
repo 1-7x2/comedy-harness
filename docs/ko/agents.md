@@ -29,7 +29,7 @@ Comedy Harness에서 AI가 일하는 방식을 설명합니다: 모드, 도우�
 
 에이전트, 목표, 부스트 모드에서는 팀워크가 항상 켜져 있고 켤 것이 없습니다. AI가 작업의 일부를 도우미에게 맡기고(`delegate_task`. 함께 맡긴 도우미들은 동시에 일합니다), 내가 **나만의 도우미 에이전트**(자체 도구, 모델, 지침이 담긴 Markdown 파일)를 쓸 수 있고, 도우미가 브랜치 위의 **자기만의 Git 사본**에서 일할 수 있으며, 에이전트가 끝나기 전에 검토자 도우미가 바뀐 파일을 읽고 실행해 봅니다. 나만의 사용자 지정 모드와 지출 한도는 아래에 있습니다.
 
-**이 페이지의 내용:** [사용자 지정 모드와 지출 한도](#custom-modes-and-spend-caps) · [나만의 도우미 에이전트와 자기만의 Git 사본](#helper-agents-of-your-own-and-their-own-git-copy) · [자동화](#automations) · [필요할 때 불러오는 도구와 가이드](#tools-and-guides-on-demand) · [정밀한 편집](#surgical-edits) · [정직한 작업: 테스트를 속이지 않고, 다시 쓰지 않기](#honest-work-no-cheating-on-tests-no-rewrites) · [규칙 파일](#rules-files) · [컨텍스트, 토큰, 도구 실행](#context-tokens-and-tool-execution) · [보고, 일하다 발견한 버그, 찾아보기, 작은 모델을 위한 도움](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [좋은 UI와 큰 프로젝트](#good-ui-and-big-projects) · [AI가 새 파일을 두는 곳: Comedy Harness 폴더와 메모장](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [추론 루프와 추적](#the-reasoning-loop-and-its-trace) · [타이머로 기다리기](#waiting-with-a-timer) · [AI의 파일 변경 되돌리기](#undo-the-ais-file-changes) · [바로 쓸 수 있게 나오는 앱: update.bat과 설치 프로그램](#apps-ship-ready-to-use-updatebat-and-an-installer) · [실시간 이벤트와 채팅 인덱스](#live-events-and-the-chat-index)
+**목차:** [사용자 지정 모드와 지출 한도](#custom-modes-and-spend-caps) · [나만의 도우미 에이전트와 자기만의 Git 사본](#helper-agents-of-your-own-and-their-own-git-copy) · [자동화](#automations) · [필요할 때 불러오는 도구와 가이드](#tools-and-guides-on-demand) · [정밀한 편집](#surgical-edits) · [정직한 작업: 테스트를 속이지 않고, 다시 쓰지 않기](#honest-work-no-cheating-on-tests-no-rewrites) · [규칙 파일](#rules-files) · [컨텍스트, 토큰, 도구 실행](#context-tokens-and-tool-execution) · [보고, 일하다 발견한 버그, 찾아보기, 작은 모델을 위한 도움](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [좋은 UI와 큰 프로젝트](#good-ui-and-big-projects) · [AI가 새 파일을 두는 곳: Comedy Harness 폴더와 메모장](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [추론 루프와 추적](#the-reasoning-loop-and-its-trace) · [타이머로 기다리기](#waiting-with-a-timer) · [AI의 파일 변경 되돌리기](#undo-the-ais-file-changes) · [바로 쓸 수 있게 나오는 앱: update.bat과 설치 프로그램](#apps-ship-ready-to-use-updatebat-and-an-installer) · [실시간 이벤트와 채팅 인덱스](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -216,7 +216,7 @@ AI 자신의 장소 두 곳으로, 둘 다 내 프로젝트 밖에 있습니다(
 
 ## AI의 파일 변경 되돌리기
 
-`write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit`, `package_app`이 파일을 바꾸기 전에 채팅별, 메시지별로 사본이 보관됩니다(`lib/checkpoints.js`, 채팅 옆의 `checkpoints/`에 있으며 채팅과 함께 삭제됨). 전체 작업 공간 스냅숏(아래)이 있으면 명령이 한 변경도 포함되고, 이 PC에 Git이 없으면 포함되지 않습니다.
+`write_file`, `edit_file`, `multi_edit`, `apply_patch`, `notebook_edit`, `package_app`이 파일을 바꾸기 전에 채팅별, 메시지별로 사본이 보관됩니다(`lib/checkpoints.js`, 채팅 옆의 `checkpoints/`에 있으며 채팅과 함께 삭제됨). 전체 작업 공간 스냅숏(아래)이 있으면 명령이 한 변경도 포함되고, 내 PC에 Git이 없으면 포함되지 않습니다.
 
 - **말만 하면 됩니다**: AI에게 작업을 되돌리라고 하면("그거 되돌려줘", "원래대로 해줘") 되돌립니다(`undo_changes`). 마지막 차례, 채팅 전체 또는 파일 하나이며, 명령이 바꾼 것도 포함합니다. 되돌린 것을 다시 되돌릴 수도 있습니다. 그 뒤에 직접 바꾼 내용을 덮어쓰게 되면 먼저 묻습니다(Turbo는 묻지 않습니다).
 - **파일 탭**: 파일의 **되돌리기**는 이 채팅이 바꾸기 전의 모습으로 되돌리고(채팅이 만든 파일은 삭제), **모든 파일 변경 취소**는 모든 파일에 적용합니다.

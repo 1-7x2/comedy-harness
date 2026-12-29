@@ -6,7 +6,7 @@ title	Comedy Harness guide
 lead	The basics, one at a time, with a picture for each. Every picture shows the real app.
 download	Download
 docs	All the documentation
-contents	In this guide
+contents	Contents
 language	Language
 window.h	The window at a glance
 window.p	This is what you see when you start.
@@ -21,7 +21,7 @@ send.p	Type what you want and press ((enter)), or click the round arrow. ((shift
 send.p2	Your message goes to the top, and the answer grows below it. The page stays where you are while you read. [[Jump to the Latest Message]], the arrow at the bottom right, takes you to the end.
 send.alt	The message box with a question in it
 model.h	Pick a model
-model.p	Click the model’s name in the message box and pick another one from the list. Models on this PC also work without the internet.
+model.p	Click the model’s name in the message box and pick another one from the list. Local models also work without the internet.
 model.p2	No model yet? The chip beside [[Settings]] opens [[Local Ollama Models]], where you can download one. Keys for cloud models go into [[Settings]] → [[Models & Keys]].
 model.alt	The open list of models
 menu.h	A small arrow opens a menu

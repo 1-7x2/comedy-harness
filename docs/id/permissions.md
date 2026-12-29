@@ -17,7 +17,7 @@
 
 Apa yang boleh dilakukan AI tanpa bertanya, batas keras server, Sandbox, aturanmu sendiri, memercayai folder proyek, dan keamanan aplikasi desktop itu sendiri.
 
-**Di halaman ini:** [Izin: batas keras, Sandbox, dan aturanmu sendiri](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Memercayai folder proyek](#trusting-a-project-folder) · [Setujui dari ponselmu](#approve-from-your-phone) · [Keamanan aplikasi desktop](#desktop-app)
+**Daftar isi:** [Izin: batas keras, Sandbox, dan aturanmu sendiri](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Memercayai folder proyek](#trusting-a-project-folder) · [Setujui dari ponselmu](#approve-from-your-phone) · [Keamanan aplikasi desktop](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -38,7 +38,7 @@ Kartu persetujuan bertanya sebelum sebuah alat berjalan; batas-batas ini berlaku
 
 ## Memercayai folder proyek
 
-Penyiapan milik sebuah folder (server `.mcp.json`, `.comedy/hooks.json`, ekstensi proyek, baris `!command` milik keahlian, `.comedy/launch.json`, aturan proyek) bisa menjalankan perintah di PC ini, sehingga tidak dimuat sampai kamu memercayai folder itu (`lib/trust.js`). Folder di daftar Proyek-mu, atau folder yang itemnya sudah kamu setujui, dianggap tepercaya.
+Penyiapan milik sebuah folder (server `.mcp.json`, `.comedy/hooks.json`, ekstensi proyek, baris `!command` milik keahlian, `.comedy/launch.json`, aturan proyek) bisa menjalankan perintah di PC-mu, sehingga tidak dimuat sampai kamu memercayai folder itu (`lib/trust.js`). Folder di daftar Proyek-mu, atau folder yang itemnya sudah kamu setujui, dianggap tepercaya.
 
 - **Empat status:** tepercaya (disimpan di `trust.json` dalam folder data), sesi (sampai dimulai ulang), dibatasi (hanya-baca: tanpa penyiapan proyek, tanpa penulisan file atau perintah di folder itu), dan tidak tepercaya (belum diputuskan).
 - **CLI terminal:** saat pertama kali kamu membuka folder yang belum dikenal, CLI mendaftar isi folder itu dan bertanya `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` langsung menjawab ya. `comedy trust [path]` memercayai sebuah folder, dan `comedy trust list`, `status`, `session`, `restrict`, dan `revoke` (masing-masing dengan path opsional) mengelola daftarnya.
@@ -52,12 +52,12 @@ Penyiapan milik sebuah folder (server `.mcp.json`, `.comedy/hooks.json`, ekstens
 
 Mati secara bawaan (Pengaturan → Izin → **Setujui dari Ponselmu**); menyalakannya membuka sebuah port di jaringan rumahmu (`lib/phone.js`, `lib/phonealerts.js`). Tanpa akun, dan tidak ada yang lewat internet.
 
-- **Pasangkan sekali:** pindai kode QR, atau buka alamatnya di ponsel dan ketik kode 6 digit. Halaman itu menampilkan permintaan AI dengan **Izinkan** dan **Tolak** selama terbuka, beserta obrolan asalnya. Pertanyaan AI kepadamu tetap di aplikasi. Memasangkan ponsel yang sama lagi tetap memakai satu entri, kamu bisa mengganti namanya di Pengaturan, dan **Lupakan Pasangan Ini** di ponsel juga menghapusnya dari daftar PC ini.
-- **Notifikasi (Android):** browser tidak bisa menampilkan notifikasi dari jaringan rumah, jadi aplikasi gratis dan sumber terbuka [ntfy](https://ntfy.sh) yang melakukannya, tanpa akun. Halaman di ponsel memuat dua langkahnya: pasang aplikasinya, lalu tekan **Hubungkan ntfy**. Sejak itu setiap permintaan menjadi notifikasi dengan **Izinkan** dan **Tolak**, dikirim langsung dari PC ini ke ponsel, dan hilang begitu dijawab di mana pun.
-- **Jika tidak ada yang masuk:** Pengaturan menunjukkan untuk setiap ponsel apakah notifikasinya aktif, dan halaman di ponsel bisa mengirim uji coba. Biarkan ntfy berjalan di latar belakang (beberapa ponsel menidurkan aplikasi), dan tekan **Hubungkan ntfy** lagi jika PC ini mendapat alamat baru.
+- **Pasangkan sekali:** pindai kode QR, atau buka alamatnya di ponsel dan ketik kode 6 digit. Halaman itu menampilkan permintaan AI dengan **Izinkan** dan **Tolak** selama terbuka, beserta obrolan asalnya. Pertanyaan AI kepadamu tetap di aplikasi. Memasangkan ponsel yang sama lagi tetap memakai satu entri, kamu bisa mengganti namanya di Pengaturan, dan **Lupakan Pasangan Ini** di ponsel juga menghapusnya dari daftar PC-mu.
+- **Notifikasi (Android):** browser tidak bisa menampilkan notifikasi dari jaringan rumah, jadi aplikasi gratis dan sumber terbuka [ntfy](https://ntfy.sh) yang melakukannya, tanpa akun. Halaman di ponsel memuat dua langkahnya: pasang aplikasinya, lalu tekan **Hubungkan ntfy**. Sejak itu setiap permintaan menjadi notifikasi dengan **Izinkan** dan **Tolak**, dikirim langsung dari PC-mu ke ponsel, dan hilang begitu dijawab di mana pun.
+- **Jika tidak ada yang masuk:** Pengaturan menunjukkan untuk setiap ponsel apakah notifikasinya aktif, dan halaman di ponsel bisa mengirim uji coba. Biarkan ntfy berjalan di latar belakang (beberapa ponsel menidurkan aplikasi), dan tekan **Hubungkan ntfy** lagi jika PC-mu mendapat alamat baru.
 - **Di iPhone dan iPad** ntfy tidak bisa menerima notifikasi langsung dari PC, jadi permintaan hanya terlihat selama halaman itu terbuka.
 - **Hanya di Wi-Fi yang sama**, kecuali kamu memakai aplikasi jaringan pribadi seperti Tailscale. Koneksinya HTTP biasa: pakai di rumah, bukan di Wi-Fi umum.
-- **Comedy Chat di Ponselmu** adalah tombol tersendiri dengan kodenya sendiri: dengan ini [aplikasi Android](install.md#comedy-chat-the-android-app) bisa memakai model di PC ini, dan tidak ada yang lain. Ponsel yang dipasangkan untuk salah satunya tidak bisa melakukan yang lain.
+- **Comedy Chat di Ponselmu** adalah tombol tersendiri dengan kodenya sendiri: dengan ini [aplikasi Android](install.md#comedy-chat-the-android-app) bisa memakai model di PC-mu, dan tidak ada yang lain. Ponsel yang dipasangkan untuk salah satunya tidak bisa melakukan yang lain.
 
 <a id="desktop-app"></a>
 

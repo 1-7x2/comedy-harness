@@ -17,7 +17,7 @@
 
 Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren Namen, was dahinter stehen kann und wo er funktioniert (in der App, in der Terminal-CLI oder in einer IDE über ACP). Tippe `/` ins Nachrichtenfeld oder drücke Tab im Terminal-Chat, um einen Befehl zu suchen und auszuwählen, oder führe `/help` im Chat aus. Siehe [Terminal-CLI und Befehle](cli.md) für `!command`, Shell-Optionen und Chat-Werkzeuge.
 
-**Auf dieser Seite:** [Chats](#chats) · [Modi und Modelle](#modes) · [Code](#code) · [Git und GitHub](#git) · [Dateien, Bilder und Dokumente](#files) · [Notizen und Gedächtnis](#notes) · [Läuft von Selbst](#auto) · [App und Terminal](#app) · [Zahlen und Spaß](#fun) · [Gespeicherte Prompts](#saved-prompts)
+**Inhalt:** [Chats](#chats) · [Modi und Modelle](#modes) · [Code](#code) · [Git und GitHub](#git) · [Dateien, Bilder und Dokumente](#files) · [Notizen und Gedächtnis](#notes) · [Läuft von Selbst](#auto) · [App und Terminal](#app) · [Zahlen und Spaß](#fun) · [Gespeicherte Prompts](#saved-prompts)
 
 <a id="chats"></a>
 

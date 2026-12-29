@@ -17,7 +17,7 @@
 
 Des plugins sans bouton ni paramètre qui fonctionnent avec tous les modèles : la vision intégrée, le sélecteur de couleur, les images de vidéo, regarder une vidéo de plus près, l’ouïe, et les jeux de mots et les blagues.
 
-**Sur cette page :** [Plugin caché : la vision intégrée](#hidden-plugin-built-in-vision) · [Plugin caché : le sélecteur de couleur](#hidden-plugin-the-colour-picker) · [Plugins cachés : images de vidéo et numéros d’image](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin caché : regarder une vidéo de plus près](#hidden-plugin-looking-closer-at-a-video) · [Plugin caché : l’ouïe](#hidden-plugin-hearing) · [Plugins cachés : jeux de mots et blagues](#hidden-plugins-wordplay-and-jokes)
+**Sommaire :** [Plugin caché : la vision intégrée](#hidden-plugin-built-in-vision) · [Plugin caché : le sélecteur de couleur](#hidden-plugin-the-colour-picker) · [Plugins cachés : images de vidéo et numéros d’image](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin caché : regarder une vidéo de plus près](#hidden-plugin-looking-closer-at-a-video) · [Plugin caché : l’ouïe](#hidden-plugin-hearing) · [Plugins cachés : jeux de mots et blagues](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

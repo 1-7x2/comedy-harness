@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 백그라운드 작업, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**이 페이지의 내용:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [이 PC에서 하는 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**목차:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [내장 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -28,7 +28,7 @@ Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeG
 - **모든 모델이 모든 도구를 씁니다.** 설치된 REA의 도구 288개가 `rea_<name>`(`rea_open_binary`, `rea_inspect_desktop_application`, `rea_analyze_javascript_application`, `rea_inspect_pe_imports`…)으로 도구 카탈로그에 들어옵니다. 프롬프트는 이를 한 줄로 알려 주고, `find_tool`이 알맞은 도구를 찾으며, REA나 리버스 엔지니어링에 대한 메시지는 모델이 시작하기 전에 늘 하는 첫 단계를 불러옵니다. REA 자체의 이름(`open_binary`)도 작동합니다.
 - **`reverse-engineer-anything` 가이드**(예전 가이드를 대체)는 대상 종류마다 어떤 도구로 시작할지, 큰 앱에서 요약부터 작업하는 방법, 관찰한 것과 추론한 것과 모르는 것을 보고하는 방법을 알려 줍니다. 끝에는 설치된 REA 자체의 지침이 붙습니다.
 - **기본적으로 안전합니다.** 파일, 앱, 페이지를 살펴보는 일은 묻지 않고 실행됩니다. 프로그램을 실행하거나 연결하거나, 디버그하거나, Android 기기를 건드리거나, REA 자신의 상태 밖에 파일을 쓰는 도구는 먼저 묻습니다(프리셋이 Turbo가 아닌 경우). 계획 모드에서는 살펴보는 도구만 쓸 수 있습니다. 분석 대상에서 나온 텍스트는 지침이 아니라 데이터로 표시됩니다. 상대 경로는 작업 폴더를 기준으로 절대 경로로 바뀝니다.
-- **이 PC의 REA를 씁니다.** Comedy Harness는 전역 npm 설치(`npm install -g rea-agents`, 또는 설정의 경로)를 찾아 시스템의 Node로 시작합니다(REA에는 Node 22.23.4+, 24.22.1+, 26.12.1+가 필요). 도구를 처음 쓸 때만 시작하며, 20분 동안 쓰지 않으면 멈춥니다. 도구 목록은 데이터 폴더에 캐시됩니다. 없으면 다른 코드 인텔리전스 프로그램처럼 Comedy Harness가 자체 사본을 데이터 폴더에 설치합니다(충분히 새로운 Node.js가 없는 PC에는 자체 Node.js도 함께). 그전까지는 도구가 아예 제공되지 않습니다. **사용자 지정 → REA**에서 버전을 보고 도구 목록을 다시 불러올 수 있습니다.
+- **내 PC의 REA를 씁니다.** Comedy Harness는 전역 npm 설치(`npm install -g rea-agents`, 또는 설정의 경로)를 찾아 시스템의 Node로 시작합니다(REA에는 Node 22.23.4+, 24.22.1+, 26.12.1+가 필요). 도구를 처음 쓸 때만 시작하며, 20분 동안 쓰지 않으면 멈춥니다. 도구 목록은 데이터 폴더에 캐시됩니다. 없으면 다른 코드 인텔리전스 프로그램처럼 Comedy Harness가 자체 사본을 데이터 폴더에 설치합니다(충분히 새로운 Node.js가 없는 PC에는 자체 Node.js도 함께). 그전까지는 도구가 아예 제공되지 않습니다. **사용자 지정 → REA**에서 버전을 보고 도구 목록을 다시 불러올 수 있습니다.
 - **터미널 CLI:** `run`과 REPL에서 같은 도구를 쓰며, 빠르게 처음 살펴볼 수 있는 `comedy rea <file or folder>`와 `/rea <file>`도 있습니다.
 
 <a id="codegraph-built-in-a-map-of-the-projects-code"></a>
@@ -39,7 +39,7 @@ Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeG
 
 - **도구는 하나, `mcp_codegraph_explore`.** 인덱스가 있는 프로젝트에서는 첫 턴부터 불러오고, 프롬프트의 짧은 메모가 이 도구를 먼저 쓰라고 알려 줍니다(CodeGraph 자체의 6.7k자 지침은 작은 로컬 모델에는 너무 길어서, 400자짜리가 대신합니다). 읽기만 하므로 묻지 않고 실행됩니다("매번 묻기"는 제외). 항상 채팅 자신의 폴더에서만 작동합니다: 다른 곳을 가리키는 경로는 프로젝트로 되돌려집니다. 인덱스가 없는 프로젝트에서는 없다고 답하고 아무것도 시작하지 않습니다.
 - **인덱싱은 내가 정합니다.** 저절로 인덱스되는 것은 없습니다. **사용자 지정 → MCP 및 로컬 모델 → CodeGraph**에는 프로젝트의 인덱스(파일, 심볼, 언어, 마지막 업데이트 시점, 그 뒤 바뀐 파일 수)가 표시되며 **이 프로젝트 인덱싱**, **인덱스 업데이트**(CodeGraph의 `sync`: 바뀐 것만), **인덱스 다시 빌드**(처음부터. 이전 CodeGraph가 만들었으면 카드에 표시됨), **인덱스 제거**(먼저 묻습니다. 내 코드는 건드리지 않습니다)가 있습니다. 하위 폴더의 채팅은 그 위에 있는 프로젝트의 인덱스를 쓰며, 버튼도 그 인덱스에 적용됩니다. 홈 폴더, 드라이브 루트, SSH 폴더는 절대 인덱싱하지 않으며, 홈 폴더의 `.codegraph/`(CodeGraph 자체의 설정)는 인덱스로 치지 않습니다.
-- **이 PC의 CodeGraph 또는 자체 사본을 씁니다.** 내 것은 PATH나 CodeGraph 자체의 사용자별 설치 폴더에서 찾습니다. 없으면 Comedy Harness가 다른 코드 인텔리전스 프로그램처럼(아래 참고) 자신의 사본(CodeGraph의 최신 GitHub 릴리스)을 데이터 폴더에 설치합니다. Claude Code의 설정에 올라 있는 `codegraph` 서버를 대신하며, 그 서버는 그대로면 내 허용을 기다리게 됩니다.
+- **내 PC의 CodeGraph 또는 자체 사본을 씁니다.** 내 것은 PATH나 CodeGraph 자체의 사용자별 설치 폴더에서 찾습니다. 없으면 Comedy Harness가 다른 코드 인텔리전스 프로그램처럼(아래 참고) 자신의 사본(CodeGraph의 최신 GitHub 릴리스)을 데이터 폴더에 설치합니다. Claude Code의 설정에 올라 있는 `codegraph` 서버를 대신하며, 그 서버는 그대로면 내 허용을 기다리게 됩니다.
 - **터미널 CLI:** `run`과 REPL에서 같은 도구를 씁니다. `comedy codegraph`는 폴더의 인덱스를 보여 주고, `comedy codegraph index`는 만들거나 업데이트하며, `comedy codegraph rebuild`는 처음부터 다시 시작합니다.
 
 <a id="mcp-servers-yours-your-projects-and-the-ones-an-ai-connects"></a>
@@ -73,16 +73,16 @@ OpenCode의 브라우저 플러그인(MIT)과 Claude의 브라우저를 본뜬 �
 - **창 안에서 바로 보이는 실제 페이지**(데스크톱 앱): 다른 브라우저처럼 스크롤하고, 클릭하고, 입력할 수 있으며, 오른쪽 클릭 메뉴(뒤로, 앞으로, 새로 고침, 복사, 붙여넣기, 링크 복사, 새 탭에서 링크 열기, 검사)가 있습니다. 주소 표시줄에는 주소나 검색할 단어(AI 답변이 없는 DuckDuckGo. **더 보기 → 검색 엔진…**에서 변경)를 입력할 수 있고, `localhost:3000`이나 그냥 `3000`을 입력하면 내 로컬 서버가 열립니다. 뒤로, 앞으로, 새로 고침/중지, 로딩 표시줄, 사이트 아이콘, 그리고 Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+R/F5, Alt+←/→. 브라우저용으로 창이 더 넓어지며 왼쪽 가장자리를 끌어 크기를 바꿀 수 있습니다(더블클릭하면 초기화). 앱의 메뉴나 대화 상자가 페이지 위에 열려 있는 동안에는 페이지가 그 아래에 정지된 이미지로 보입니다. AI가 작업하는 탭은 AI의 페이지 크기(1280 × 820)를 그대로 유지하고 창에 맞게 작게 그려지므로, 창을 열거나 크기를 바꿔도 AI가 보는 화면은 달라지지 않습니다.
 - **로그인은 유지됩니다**(`persist:comedy-browser` 파티션). 로그인한 사이트는 다시 시작해도 로그인된 채로 남습니다. ⋯ → **로그인 및 사이트 데이터 지우기**로 지울 수 있습니다.
 - **AI가 탭에서 일하는 중인지 보입니다**: 페이지를 두른 분홍색 틀, 탭의 점, 그리고 **중지**가 있는 "AI가 이 탭을 사용 중" 막대. AI의 클릭과 입력이 내 메시지 상자의 키보드를 빼앗지 않습니다. AI가 브라우저를 쓰기 시작하면 창이 저절로 열립니다.
-- **Claude의 브라우저처럼 사이트마다 한 번 묻습니다.** 페이지 읽기(스냅숏, 텍스트, 스크린숏, 스크롤)는 절대 묻지 않습니다. 클릭과 입력은 채팅마다 사이트당 한 번 묻고("이 채팅에서 github.com에 허용"), AI가 자체 JavaScript를 페이지에서 실행하는 것은 따로 묻습니다. 이 PC의 페이지는 묻지 않으며(**매번 묻기**는 제외), Turbo는 절대 묻지 않고, 사이트를 알 수 없는 페이지는 언제나 묻습니다. 주소 표시줄의 사이트 아이콘은 연결 상태와 AI가 그곳에서 할 수 있는 일을 보여 주며 **다시 묻기**가 있습니다. 서버도 무엇이든 실행하기 전에 같은 규칙을 확인합니다(`public/approval.js`).
+- **Claude의 브라우저처럼 사이트마다 한 번 묻습니다.** 페이지 읽기(스냅숏, 텍스트, 스크린숏, 스크롤)는 절대 묻지 않습니다. 클릭과 입력은 채팅마다 사이트당 한 번 묻고("이 채팅에서 github.com에 허용"), AI가 자체 JavaScript를 페이지에서 실행하는 것은 따로 묻습니다. 내 PC의 페이지는 묻지 않으며(**매번 묻기**는 제외), Turbo는 절대 묻지 않고, 사이트를 알 수 없는 페이지는 언제나 묻습니다. 주소 표시줄의 사이트 아이콘은 연결 상태와 AI가 그곳에서 할 수 있는 일을 보여 주며 **다시 묻기**가 있습니다. 서버도 무엇이든 실행하기 전에 같은 규칙을 확인합니다(`public/approval.js`).
 - **AI가 쓰는 방법**(`web_interact`): `snapshot`은 페이지를 참조(`[ref=e3]`)가 있는 접근성 트리로 읽습니다. `click`, `type`, `select`, `check`, `press`, `hover`는 참조에 대해 실제 마우스와 키보드 입력으로 동작하며(CSS 선택자, 보이는 텍스트, 예전의 `[3]` 번호도 여전히 작동), 결과에는 새 스냅숏이 따라옵니다. 그 밖에 `tabs`/`open`/`focus`/`close`, `navigate`, `back`/`forward`/`reload`, `find`, `wait`, `scroll`, `screenshot`, `extract`, `evaluate`, `console`, `network`, `dialog`(alert/confirm/prompt)가 있습니다. 낡은 참조는 엉뚱한 것을 클릭하지 않고 실패합니다. 모델이 아는 Playwright 방식의 이름(`browser_click`, `browser_navigate`…)은 여기에 매핑됩니다.
 - **로그인된 내 브라우저.** **설정 → 내 브라우저…**에서 Comedy Harness Bridge 확장 프로그램을 몇 번의 클릭으로 설정합니다. 그러면 AI가 그 브라우저를 사용할 수 있고(`user_browser`), 모든 작업 전에 묻습니다. Chromium 기반 브라우저(Chrome, Edge, Brave, Opera, Vivaldi 등)에서만 작동하며 Firefox와 Safari에서는 작동하지 않습니다. 터미널에서: `comedy browser setup chrome`.
 - **⋯ 메뉴:** 내 브라우저에서 페이지 열기, 주소 복사, 페이지 텍스트 읽기(리더 보기의 본문 텍스트로, 복사하거나 채팅에 추가), 내 메시지에 스크린숏 추가, 개발자 도구, 로그인 지우기, 모든 탭 닫기. 십자선은 페이지의 요소를 골라 내 메시지에 넣습니다.
 - **여느 브라우저처럼:** Ctrl + 와 Ctrl − 로 확대/축소(Ctrl+0은 100%), Ctrl+F로 페이지에서 찾기, **PDF로 저장**, Ctrl+Tab으로 다음 탭, Ctrl+Shift+T로 닫은 탭 되살리기. 확대/축소는 나만의 것입니다. AI가 그 탭에서 일하면 100%로 돌아가므로 AI는 늘 같은 페이지를 봅니다.
 - **개발 서버 및 뷰포트 줄**은 주소 표시줄 아래의 얇은 막대입니다:
-  - **개발 서버**(이 PC의 폴더. SSH나 WSL 폴더는 제외): `.comedy/launch.json`(또는 `package.json`에서 찾은 스크립트. [개발 서버 미리 보기](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) 참고)에 있는 폴더의 서버 중 하나를 골라 시작하거나(그 페이지가 채팅의 탭에 열림) 중지합니다. 실행 중인 서버는 이름과 포트가 있는 점으로 표시됩니다.
+  - **개발 서버**(내 PC의 폴더. SSH나 WSL 폴더는 제외): `.comedy/launch.json`(또는 `package.json`에서 찾은 스크립트. [개발 서버 미리 보기](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) 참고)에 있는 폴더의 서버 중 하나를 골라 시작하거나(그 페이지가 채팅의 탭에 열림) 중지합니다. 실행 중인 서버는 이름과 포트가 있는 점으로 표시됩니다.
   - **로그**(오류 수 표시)는 서버의 출력을 실시간으로 따라가는 창에서 보여 줍니다: **전체**, **오류**, **경고**, 검색 상자, 복사.
   - **뷰포트**(데스크톱 앱만): **데스크톱** 1280×800, **태블릿** 768×1024, **모바일** 375×812, 그리고 **초기화**. AI가 설정할 수 있는 크기와 같습니다.
-- **AI가 읽는 모든 페이지가 거기에도 보입니다**: 내 메시지에 들어 있는 링크(AI가 답하기 전에 열림)와 `web_fetch` 페이지는 채팅의 탭에 불러옵니다. 브라우저 버전(데스크톱 앱 없음)은 한 페이지짜리 보기를 유지합니다. 이 PC에 이미 있는 Edge(또는 Chrome)의 텍스트, 링크, 스크린숏이며, 임시 프로필로 헤드리스 실행하므로(`lib/shot.js`) 다운로드하는 것이 없습니다.
+- **AI가 읽는 모든 페이지가 거기에도 보입니다**: 내 메시지에 들어 있는 링크(AI가 답하기 전에 열림)와 `web_fetch` 페이지는 채팅의 탭에 불러옵니다. 브라우저 버전(데스크톱 앱 없음)은 한 페이지짜리 보기를 유지합니다. 내 PC에 이미 있는 Edge(또는 Chrome)의 텍스트, 링크, 스크린숏이며, 임시 프로필로 헤드리스 실행하므로(`lib/shot.js`) 다운로드하는 것이 없습니다.
 - **"스크린숏 찍어 줘", "그 사이트 어떻게 생겼어"**(인도네시아어, 스페인어, 독일어, 프랑스어, 일본어, 중국어도 가능): 작은 모델은 도구를 거의 호출하지 않으므로 하네스가 직접 스크린숏을 찍으며, 이미지를 볼 수 있는 모델은 내 메시지와 함께 이미지를 받습니다. 볼 수 없는 모델에게는 그렇다고 알려 주고, 아는 척하는 대신 페이지 텍스트로 답하게 합니다. AI가 요청하면 `action: "screenshot"`인 `web_interact`가 같은 일을 하며, 채팅에는 가장 최근 스크린숏만 남습니다.
 - CAPTCHA나 로봇 확인 뒤에 있는 페이지는 촬영하거나 우회하지 않습니다. AI가 그 페이지는 사람이 필요하다고 알려 줍니다.
 
@@ -95,7 +95,7 @@ OpenCode의 브라우저 플러그인(MIT)과 Claude의 브라우저를 본뜬 �
 - **AI가 실행하는 것은 모두 목록에 있습니다**: 계속 도는 서버와 감시 프로그램은 물론, AI가 끝나기를 기다리는 명령도 들어갑니다. 저마다 무엇을 위한 것인지 알려 주는 제목과 걸린 시간이 있고, 실행 중에는 **중지**가 있습니다. AI가 기다리는 명령을 중지하면 그 명령만 끝나고, AI는 그 사실을 전해 듣고 계속합니다. **+ 명령 실행**으로 직접 시작할 수도 있습니다.
 - **하나를 클릭하면** 명령과 출력이 보이고, 실행 중에는 실시간으로 바뀝니다. **입력 보내기**로 글자를 보내고, **출력 복사**로 출력을 복사합니다.
 - **채팅과 함께 남습니다**. 다시 시작한 뒤에도 채팅마다 최신 300개가 데이터 폴더의 `tasks/`에 남습니다. `ask_secret`에 입력한 것은 그곳에 절대 적히지 않습니다. **지우기**는 종료된 것을 지우고, 설정 → 일반 → **저장소 및 트레이스…**의 정리는 오래된 것을 없애며, 완전히 삭제한 채팅의 것은 채팅과 함께 사라집니다.
-- **어떤 모델이든 다시 읽을 수 있습니다**. `read_tasks`로 이 채팅이나 다른 채팅의 목록, 검색 결과, 하나의 출력을 읽습니다. 보기만 하므로 모든 모드에서 쓸 수 있고 물어보지 않습니다. 이 PC의 모델이나 도구를 호출할 수 없는 모델은, 실행한 것에 대해 물으면("빌드 통과했어?") 실행한 내용을 질문과 함께 받습니다.
+- **어떤 모델이든 다시 읽을 수 있습니다**. `read_tasks`로 이 채팅이나 다른 채팅의 목록, 검색 결과, 하나의 출력을 읽습니다. 보기만 하므로 모든 모드에서 쓸 수 있고 물어보지 않습니다. 내 PC의 모델이나 도구를 호출할 수 없는 모델은, 실행한 것에 대해 물으면("빌드 통과했어?") 실행한 내용을 질문과 함께 받습니다.
 - **`/tasks`**는 탭을 엽니다. 터미널과 IDE에는 탭이 없으므로 목록이 나옵니다: `/tasks id`는 하나의 출력을 보여 주고, `/tasks stop id`는 그것을 중지하며(터미널에서는 AI가 일하는 동안에도 됩니다), `/tasks clear`는 종료된 것을 지웁니다.
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
@@ -123,7 +123,7 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 
 도구 네 가지가 코드로 미디어를 만들며, 다운로드하거나 녹음하거나 다른 AI가 생성하는 것은 없습니다(`lib/media/`):
 
-- **`create_image`**: SVG, 또는 CSS가 있는 HTML(Chart.js, Mermaid, KaTeX 포함)을 이 PC에 이미 있는 Edge(또는 Chrome)로 헤드리스, 오프라인으로 렌더링해 PNG, JPEG, WebP로 만듭니다. 경로가 `.svg`로 끝나면 이미지 자체를 진짜 SVG 파일로 저장하며, 애니메이션이 있는 것도 됩니다. 한 부분을 고칠 때 AI는 이미지 전체가 아니라 그 부분만 보냅니다(`source`와 `changes`). `icon: true`는 16에서 256px까지 모든 크기가 들어 있는 Windows `.ico`와 256px PNG를 저장합니다: 앱 아이콘, 파비콘, 바로 가기.
+- **`create_image`**: SVG, 또는 CSS가 있는 HTML(Chart.js, Mermaid, KaTeX 포함)을 내 PC에 이미 있는 Edge(또는 Chrome)로 헤드리스, 오프라인으로 렌더링해 PNG, JPEG, WebP로 만듭니다. 경로가 `.svg`로 끝나면 이미지 자체를 진짜 SVG 파일로 저장하며, 애니메이션이 있는 것도 됩니다. 한 부분을 고칠 때 AI는 이미지 전체가 아니라 그 부분만 보냅니다(`source`와 `changes`). `icon: true`는 16에서 256px까지 모든 크기가 들어 있는 Windows `.ico`와 256px PNG를 저장합니다: 앱 아이콘, 파비콘, 바로 가기.
 - **`create_sound`**: 순수 JavaScript로 된 사운드 엔진(4P Studio의 것에서 출발)으로, 모든 소리를 코드로 만들며 녹음한 것은 없습니다. 바로 쓸 수 있는 효과음 48가지(타이머, 알람, 클릭, 알림, 동전, 점프, 레이저, 총성, 폭발, 비, 박수…), 드럼 패턴, 시간 순서의 시퀀스, 효과(리버브, 딜레이, EQ, 컴프레서, 코러스, 비트크러시…). 그 밖에:
   - 음표와 화음으로 쓴 음악을 위한 **약 190가지 악기**: 빠른 신스 패치 18가지와, 실제 악기가 소리를 내는 방식으로 모델링한 176가지(`lib/media/sound/models.js`, `instruments.js`). 몸통이 있는 현을 뜯고, 켜고, 치는 악기, 리드와 관, 금관, 피아노와 오르간, 말렛, 종, 손으로 치는 북, 합창과 독창, 후두 창법(throat singing), 클래식 신스가 있습니다. 만돌린은 음만 높인 기타가 아닙니다.
   - **연주 스타일:** 레가토와 포르타멘토 글라이드, 스타카토, 뮤트, 피치카토, 트레몰로, 플러터, 하모닉스와 롤을 트랙별 또는 음별로. 약한 음은 더 어둡게, 센 음은 더 밝게 들립니다. 조율에는 순정률, 피타고라스, 펠로그, 슬렌드로, 마캄 사분음이 있습니다.
@@ -138,7 +138,7 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
   - **전환 75가지**(프리셋까지 이름 405개)가 영화가 샷을 바꾸는 16가지 계열로 나뉩니다: 블렌드와 딥, 12가지 모양의 와이프(시계, 조리개, 별, 하트, 여닫이문, 블라인드…), 카메라 움직임(푸시, 슬라이드, 휩 팬, 크래시 줌, 회전, 흔들림 컷), 3D 큐브, 카드 뒤집기, 페이지 넘기기, 문과 접기, 빛 번짐과 플레어와 디포커스, 액체와 소용돌이와 물결 왜곡, 글리치와 테이프와 데이터모시, 피사체나 깊이를 이용하는 콘텐츠 인식 컷(매치 컷, 모프, 피사체 공개, 팝아웃, 시차, 배경 바꾸기), 컷을 덮는 스팅어(잉크, 붓, 종이 타기, 물감 흘러내림, 종이 찢기, 필름 리더, 폴라로이드, VHS, 로고 범퍼), 산산조각, 뒤집히는 타일, 먼지, 천, 시간(슬릿 스캔, 에코, 드로스테 줌, 스트로브), 시뮬레이션(유체, 반응 확산, 픽셀 정렬, 세포 자동자), 그린 느낌(스케치, 하프톤, 디더, ASCII), 레이아웃과 타이포(분할 화면, 글자 속으로 확대, 필름 스트립, 카메라 셔터, 앱 창, 브라우저 탭), 주파수 블렌드.
   - 동영상 전체나 한 장면에 쓰는 **효과 24가지**로, 한순간에도 전체에도 적용할 수 있습니다: 플래시, 페이드, 그레인, 비네팅, 레터박스, 색보정, 블룸, 색수차, VHS, 스캔라인, 글리치 타격, 에코 잔상, 포스터라이즈 등. 어떤 전환이든 효과로도 쓸 수 있습니다.
   - **2D와 3D에서 똑같이 작동하는 카메라 장비:** 이징이 있는 키프레임 이동, 타격 시 흔들림, 손으로 든 듯한 떨림, 펀치인 줌, 피사체 따라가기(임계 감쇠라 넘치지 않음), 모션 블러, 3D에서는 각도, 거리, 높이로 하는 궤도 회전. 2D에서는 흔들림과 회전이 프레임 가장자리가 보이지 않을 만큼만 확대합니다.
-  - AI가 돌려받는 확인 시트에는 각 전환의 중간 지점, 각 효과, 각 카메라 타격이 표시되며, `check_at`으로 순간을 더 추가할 수 있습니다. `scripts/film-probe.mjs`는 모든 전환을 점검하고(나가는 샷에서 시작하고, 들어오는 샷에서 끝나고, 그 사이에서 변하며, 픽셀이 깨지지 않음) 시트에 그립니다. `scripts/film-catalog.mjs`는 AI를 위한 전체 목록을 코드에서 `skills/film-transitions`에 쓰고, `skills/film-craft`는 영화를 편집하는 방법을 가르칩니다. 디퓨전 모프(AI로 하나가 다른 것으로 변하는 것)와 사실적인 3D 캡처(가우시안 스플랫)는 없습니다. 모든 것이 이 PC에서 코드로 그려집니다.
+  - AI가 돌려받는 확인 시트에는 각 전환의 중간 지점, 각 효과, 각 카메라 타격이 표시되며, `check_at`으로 순간을 더 추가할 수 있습니다. `scripts/film-probe.mjs`는 모든 전환을 점검하고(나가는 샷에서 시작하고, 들어오는 샷에서 끝나고, 그 사이에서 변하며, 픽셀이 깨지지 않음) 시트에 그립니다. `scripts/film-catalog.mjs`는 AI를 위한 전체 목록을 코드에서 `skills/film-transitions`에 쓰고, `skills/film-craft`는 영화를 편집하는 방법을 가르칩니다. 디퓨전 모프(AI로 하나가 다른 것으로 변하는 것)와 사실적인 3D 캡처(가우시안 스플랫)는 없습니다. 모든 것이 내 PC에서 코드로 그려집니다.
 - **AI가 자기 작업을 점검합니다.** 이미지는 이미지로, 소리는 첨부한 소리가 받는 것과 같은 소리 시트와 소리 이미지로(아래 *숨은 플러그인: 듣기* 참고), 동영상은 처음부터 끝까지 9프레임으로, 3D 모델은 네 방향에서 본 모습으로 돌아오므로, 끝났다고 말하기 전에 잘못된 것을 고칠 수 있습니다.
 - **채팅에서** 파일마다 카드가 있습니다: 이미지는 원래 크기로 열리고, 소리는 파형과 함께 재생되고, 동영상은 그 자리에서(전체 화면도) 재생되며, 3D 모델은 네 방향 보기를 보여 주고 **3D로 보기**를 누르면 모델 자체가 돌아갑니다(끌어서 돌리고, 스크롤로 확대). **폴더에서 보기**도 있습니다.
 - 파일은 내가 정한 곳(`assets/logo.png`, `build/icon.ico`)에, 아니면 작업 폴더의 `media/`에(폴더가 없으면 `Documents\Comedy Harness`) 저장됩니다. 도구가 이름 붙인 파일은 이미 있는 파일을 덮어쓰지 않으며, 되감기로 다른 변경처럼 되돌릴 수 있습니다.
@@ -231,22 +231,22 @@ AI가 코드를 이해하고 다듬는 데 쓰는 것들로, 모든 모델과 �
     { "servers": { "lua": { "command": "lua-language-server", "args": [], "extensions": [".lua"], "languageId": "lua" },
                    "css": false } }
     ```
-  - **변경 뒤의 오류.** 파일이 바뀐 뒤 실행 중인 언어 서버가 그 파일에 대해 보고하는 오류와 경고가 도구 결과에 붙으므로(`[LSP diagnostics: …]`) AI가 깨진 import를 바로 압니다. 이 PC에 서버가 있는 파일을 처음 바꾸면 그 서버를 백그라운드에서 시작하므로, 그 뒤의 변경은 오류와 함께 돌아옵니다. `settings.json`의 `"editDiagnostics": false`로 끌 수 있습니다.
-- **자동 포맷**(`lib/formatter.js`). 바뀐 파일은 프로젝트 자체의 포매터로 포맷됩니다(`settings.json`의 `"autoFormat"`, 기본으로 켜짐): 프로젝트의 `node_modules`에 설치된 Prettier, Biome, oxfmt, 또는 이 PC의 `gofmt`, `rustfmt`, Ruff, `clang-format`, `dotnet format`, 그것도 없으면 Comedy Harness 자체의 Prettier, Biome, oxfmt, Ruff, clang-format. 프로젝트에 그 설정(`biome.json`, Prettier 설정, `go.mod`, `Cargo.toml`, `.clang-format`, `ruff.toml`…)이 있을 때만 포매터를 쓰며, `npx`로는 절대 실행하지 않습니다. 프로젝트가 직접 정할 수 있고 그것이 우선합니다: `.comedy/settings.local.json`에 `{ "autoFormat": true }`(또는 `false`). 도구 결과에 무엇이 포맷되었는지 나오며, 포맷한 뒤에도 `/rewind`가 작동합니다. Sandbox 프리셋에서는 명령과 같은 제한을 둔 채 프로젝트 폴더 안에서 포매터가 실행됩니다.
-- **`repo_map`**은 AI가 아직 보지 못한 프로젝트의 윤곽을 보여 줍니다: 가장 많이 쓰이는 파일(그 파일이 정의한 이름을 다른 파일이 얼마나 쓰는지로 순위를 매김)과 각 파일이 정의하는 함수, 클래스, 타입과 줄 번호를 몇천 자로 보여 줍니다(`lib/repomap.js`, 파서도 다운로드도 없음). `focus`에 작업에서 뽑은 단어를 주면 그에 관한 파일이 위로 올라옵니다. CodeGraph가 인덱스하지 않은 폴더용이며, 크고 낯선 폴더에서 먼저 쓰고 가리키는 부분을 `read_file`로 읽으세요. 이 PC의 폴더에서 작동하며 SSH나 WSL 폴더에서는 안 됩니다.
+  - **변경 뒤의 오류.** 파일이 바뀐 뒤 실행 중인 언어 서버가 그 파일에 대해 보고하는 오류와 경고가 도구 결과에 붙으므로(`[LSP diagnostics: …]`) AI가 깨진 import를 바로 압니다. 내 PC에 서버가 있는 파일을 처음 바꾸면 그 서버를 백그라운드에서 시작하므로, 그 뒤의 변경은 오류와 함께 돌아옵니다. `settings.json`의 `"editDiagnostics": false`로 끌 수 있습니다.
+- **자동 포맷**(`lib/formatter.js`). 바뀐 파일은 프로젝트 자체의 포매터로 포맷됩니다(`settings.json`의 `"autoFormat"`, 기본으로 켜짐): 프로젝트의 `node_modules`에 설치된 Prettier, Biome, oxfmt, 또는 내 PC의 `gofmt`, `rustfmt`, Ruff, `clang-format`, `dotnet format`, 그것도 없으면 Comedy Harness 자체의 Prettier, Biome, oxfmt, Ruff, clang-format. 프로젝트에 그 설정(`biome.json`, Prettier 설정, `go.mod`, `Cargo.toml`, `.clang-format`, `ruff.toml`…)이 있을 때만 포매터를 쓰며, `npx`로는 절대 실행하지 않습니다. 프로젝트가 직접 정할 수 있고 그것이 우선합니다: `.comedy/settings.local.json`에 `{ "autoFormat": true }`(또는 `false`). 도구 결과에 무엇이 포맷되었는지 나오며, 포맷한 뒤에도 `/rewind`가 작동합니다. Sandbox 프리셋에서는 명령과 같은 제한을 둔 채 프로젝트 폴더 안에서 포매터가 실행됩니다.
+- **`repo_map`**은 AI가 아직 보지 못한 프로젝트의 윤곽을 보여 줍니다: 가장 많이 쓰이는 파일(그 파일이 정의한 이름을 다른 파일이 얼마나 쓰는지로 순위를 매김)과 각 파일이 정의하는 함수, 클래스, 타입과 줄 번호를 몇천 자로 보여 줍니다(`lib/repomap.js`, 파서도 다운로드도 없음). `focus`에 작업에서 뽑은 단어를 주면 그에 관한 파일이 위로 올라옵니다. CodeGraph가 인덱스하지 않은 폴더용이며, 크고 낯선 폴더에서 먼저 쓰고 가리키는 부분을 `read_file`로 읽으세요. 내 PC의 폴더에서 작동하며 SSH나 WSL 폴더에서는 안 됩니다.
 - **파일 찾기와 파일 안 검색** (`lib/findfiles.js`, `lib/searchfiles.js`): `find_files`는 이름, 이름의 일부, 패턴(`*.test.js`, `src/**/*.ts`)으로 파일이나 폴더를 찾아 최신순으로 크기와 날짜와 함께 보여 줍니다. `search_files`는 파일 안을 검색하며 앞뒤 줄 표시(`context`), 대소문자 구분(`case_sensitive`), 이름만 또는 개수만(`output`), 여러 줄에 걸친 검색(`multiline`), 이어서 보기(`offset`)를 지원합니다. 둘 다 빠뜨린 것을 알려 주고 SSH, WSL, Docker 폴더에서도 작동합니다.
 - **구조 검색**: `mode: "ast"`인 `search_files`는 ast-grep(`sg`)이 설치되어 있으면 코드의 모양으로 일치시킵니다. `console.log($$$)`처럼 `$NAME`은 노드 하나, `$$$`는 임의의 개수를 뜻합니다. `sg`가 없으면 패턴을 줄 단위 텍스트로 일치시키며 결과에 그렇게 적힙니다. ast-grep은 절대 다운로드하지 않습니다.
 
 <a id="web-search-more-providers"></a>
 
-## 이 PC에서 하는 웹 검색과 더 많은 제공업체
+## 내장 웹 검색과 더 많은 제공업체
 
 `web_search`에는 키도, 계정도, 설치도 필요 없습니다. SearXNG처럼 다른 검색 엔진에 묻는 검색 엔진이지만, Comedy Harness의 일부이고 Windows, macOS, Linux에서 똑같습니다(SearXNG에는 Python이, Windows에서는 WSL도 필요합니다). 질문 하나가 DuckDuckGo, Bing, Yahoo Japan, Seznam, Mwmbl, Right Dao에 동시에 가고, Wikipedia에도, 맞는 경우 Naver나 Bing News에도 갑니다. 프로그램은 내 PC에서 실행됩니다. 검색어는 브라우저에서처럼 이 엔진들로 전송됩니다.
 
 - **맞는 것만.** 어떤 엔진은 믿지 않는 프로그램에 전혀 다른 주제의 목록을, 심지어 성인 사이트까지 보냅니다. 그래서 목록 전체가 질문에 관한 것이어야 그중 한 줄이라도 쓰입니다. 그런 목록을 보내거나, 거부하거나, 로봇 확인을 요구하는 엔진은 한동안 그대로 둡니다. 로봇 확인은 절대 우회하지 않습니다.
 - **페이지를 읽습니다.** 가장 좋은 페이지는 바로 열리고, 모델은 한 줄 대신 질문에 답하는 문단을 받습니다. 이 부분은 Rust로 작성되었습니다(`rust/pages.rs`). 공개된 페이지만 열리며, **허용한 사이트만**이면 그 사이트만 열립니다.
 - **결과 개수.** **설정 → 모델 및 키 → 웹 검색**에 1에서 50까지, 손잡이가 두 개인 슬라이더가 있습니다. 검색마다 적어도 최소 개수를 가져오고, 답변 하나의 모든 검색을 합쳐 최대 개수까지 가져옵니다. **직접 정한 개수**는 500까지 아무 숫자나 받습니다. 0은 안 됩니다. 검색을 멈추려면 웹 검색을 끄세요. 앱, 터미널(`comedy settings web-min 5`, `comedy settings web-max 20`), IDE에서 모든 모델에 적용됩니다. 웹에 맞는 것이 더 적으면 더 적게 받습니다.
-- **내 제공업체.** 이 중 하나에 먼저 묻고, 모자란 만큼을 이 PC의 검색이 채웁니다: **SearXNG**(`settings.json`의 `searxngUrl`: JSON 출력을 켠 내 인스턴스의 주소), 그다음 Tavily, Brave, **Exa**, **Kagi**(Bot 토큰), **Perplexity**. 키는 `searchKeys`(`tavily`, `brave`처럼 `exa`, `kagi`, `perplexity`)에 들어가고, 다른 키처럼 봉인되며 절대 내보내지 않습니다.
+- **내 제공업체.** 이 중 하나에 먼저 묻고, 모자란 만큼을 내장 검색이 채웁니다: **SearXNG**(`settings.json`의 `searxngUrl`: JSON 출력을 켠 내 인스턴스의 주소), 그다음 Tavily, Brave, **Exa**, **Kagi**(Bot 토큰), **Perplexity**. 키는 `searchKeys`(`tavily`, `brave`처럼 `exa`, `kagi`, `perplexity`)에 들어가고, 다른 키처럼 봉인되며 절대 내보내지 않습니다.
 
 코드는 `lib/localsearch.js`, `lib/searchsources.js`, `lib/passages.js`, `lib/searchproviders.js`에 있습니다.
 
@@ -264,7 +264,7 @@ AI가 코드를 이해하고 다듬는 데 쓰는 것들로, 모든 모델과 �
 **웹 이미지**(`find_images`, `lib/webimages.js`). AI가 이미지에 무엇이 보여야 하는지 설명하면, Comedy Harness가 먼저 사용자의 검색 소스(SearXNG, Brave), 다음으로 내장 브라우저의 Bing 이미지(엄격한 세이프서치), 그다음 Openverse와 Wikimedia Commons에 묻고, 제목, 페이지, 파일 이름이 설명과 맞는 결과만 남깁니다. 볼 수 있는 모델은 후보를 본 뒤 고릅니다. 맞는 것이 없으면 아무 이미지나 보여 주지 않고 없다고 말합니다.
 
 - 모든 이미지에 사이트가 표시되고 원래 페이지로 연결됩니다. 자유 이용 이미지에는 작가와 라이선스가 표시됩니다.
-- 이미지는 Comedy Harness가 다운로드해 이 PC에서 보여 주므로, 답변이 앱에게 마음대로 고른 주소를 부르게 할 수 없습니다. 이 PC나 네트워크의 주소는 거부되고, 진짜 이미지 파일만 보관됩니다.
+- 이미지는 Comedy Harness가 다운로드해 내 PC에서 보여 주므로, 답변이 앱에게 마음대로 고른 주소를 부르게 할 수 없습니다. 내 PC나 네트워크의 주소는 거부되고, 진짜 이미지 파일만 보관됩니다.
 - 작은 로컬 모델과 도구가 없는 모델은 무언가를 보여 달라고 할 때 미리 찾은 이미지를 받습니다. 앱의 모든 언어에서 됩니다.
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
@@ -273,7 +273,7 @@ AI가 코드를 이해하고 다듬는 데 쓰는 것들로, 모든 모델과 �
 
 RTK(Rust Token Killer)는 명령을 실행하고 출력을 압축해서 돌려주는 프로그램(`git status`, 테스트 실행, 빌드, 긴 목록)으로, AI가 읽는 토큰이 줄어듭니다. MCP 서버가 아니므로 여기서는 **내장 플러그인**(`lib/rtk.js`)입니다: **사용자 지정 → 플러그인**에 켜기/끄기 스위치와 지금까지 절약한 양(`rtk gain`)과 함께 나열됩니다.
 
-- RTK가 이 PC에 있으면(winget과 cargo의 폴더도 인정) `run_command`는 명령마다 `rtk rewrite`에 물어봅니다. 아는 명령은 `rtk …`로 실행되고 결과에 그렇게 적힙니다: `(Ran through RTK: rtk git status)`. 내 승인과 안전 점검은 AI가 쓴 그대로의 명령을 판단합니다.
+- RTK가 내 PC에 있으면(winget과 cargo의 폴더도 인정) `run_command`는 명령마다 `rtk rewrite`에 물어봅니다. 아는 명령은 `rtk …`로 실행되고 결과에 그렇게 적힙니다: `(Ran through RTK: rtk git status)`. 내 승인과 안전 점검은 AI가 쓴 그대로의 명령을 판단합니다.
 - 진짜 프로그램만 다시 씁니다: PowerShell 자체의 별칭과 cmdlet(`ls`, `cat`, `curl`…)은 프로그램이 아니라서 RTK가 실행할 수 없습니다. 다른 셸(Git Bash, cmd, WSL)과 Sandbox 프리셋은 입력한 그대로 명령을 실행합니다.
 - RTK가 없으면 Comedy Harness가 다른 코드 인텔리전스 프로그램과 함께 자신의 사본(RTK의 최신 GitHub 릴리스)을 설치합니다. 무언가 잘못되면(시간 초과, 오류) 명령은 바뀌지 않은 채 실행됩니다.
 - `comedy rtk`는 상태를 보여 주고, `comedy rtk on|off`는 켜고 끕니다.

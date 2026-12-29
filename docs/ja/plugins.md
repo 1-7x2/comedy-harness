@@ -17,7 +17,7 @@
 
 ボタンも設定もなく、すべてのモデルで動くプラグインです：内蔵ビジョン、カラーピッカー、動画フレーム、動画をもっと詳しく見る機能、聴覚、言葉遊びとジョークがあります。
 
-**このページの内容：** [隠しプラグイン：内蔵ビジョン](#hidden-plugin-built-in-vision) · [隠しプラグイン：カラーピッカー](#hidden-plugin-the-colour-picker) · [隠しプラグイン：動画フレームと画像番号](#hidden-plugins-video-frames-and-picture-numbers) · [隠しプラグイン：動画をもっと詳しく見る](#hidden-plugin-looking-closer-at-a-video) · [隠しプラグイン：聴覚](#hidden-plugin-hearing) · [隠しプラグイン：言葉遊びとジョーク](#hidden-plugins-wordplay-and-jokes)
+**目次：** [隠しプラグイン：内蔵ビジョン](#hidden-plugin-built-in-vision) · [隠しプラグイン：カラーピッカー](#hidden-plugin-the-colour-picker) · [隠しプラグイン：動画フレームと画像番号](#hidden-plugins-video-frames-and-picture-numbers) · [隠しプラグイン：動画をもっと詳しく見る](#hidden-plugin-looking-closer-at-a-video) · [隠しプラグイン：聴覚](#hidden-plugin-hearing) · [隠しプラグイン：言葉遊びとジョーク](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

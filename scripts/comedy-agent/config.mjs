@@ -203,6 +203,9 @@ export function hideModelNames(config, text) {
   for (const [m, u] of Object.entries(config?.usernames || {}).sort((a, b) => b[0].length - a[0].length)) if (m && u) t = t.split(m).join(u);
   return t;
 }
+// Why something didn't work, for a comment or a job on GitHub. Whoever reads it there isn't at the PC the bot runs on, so what the
+// app and the terminal call "this PC" is the runner. Only for the bot's own reasons: what a finding quotes from the code stays.
+export const forGitHub = (text) => String(text ?? '').replace(/\bthis PC\b/g, 'the runner').replace(/\bThis PC\b/g, 'The runner');
 
 function cleanServerUrl(raw, fallback) {
   if (raw === '' || raw === null) return '';

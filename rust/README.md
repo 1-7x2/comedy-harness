@@ -26,7 +26,7 @@ node scripts/rust/build.mjs --again   # builds it once more: it has to be the sa
 node --test scripts/checks/fast.test.mjs
 ```
 
-In this folder: `cargo fmt`, `cargo clippy -- -D warnings` and `cargo clippy --target wasm32-unknown-unknown -- -D warnings`. Commit `public/fast.wasm` and `built.json` together with the sources. On GitHub, **Rust parts** (`.github/workflows/rust.yml`) builds the file again with the version of Rust that `built.json` names, and fails when it is a different one.
+In `rust/`: `cargo fmt`, `cargo clippy -- -D warnings` and `cargo clippy --target wasm32-unknown-unknown -- -D warnings`. Commit `public/fast.wasm` and `built.json` together with the sources. On GitHub, **Rust parts** (`.github/workflows/rust.yml`) builds the file again with the version of Rust that `built.json` names, and fails when it is a different one.
 
 ## License
 

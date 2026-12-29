@@ -29,7 +29,7 @@ AI の働き方は、メッセージ欄の横にあるモードスイッチか�
 
 チームワークは、エージェント、ゴール、ブースト の各モードで常にオンで、切り替える必要はありません。AI は仕事の一部をヘルパーに任せ（`delegate_task`。まとめて渡したヘルパーは同時に動きます）、**独自のヘルパーエージェント**（専用のツール、モデル、指示を持つ Markdown ファイル）を書くことができ、ヘルパーはブランチ上の**自分専用の Git コピー**で作業でき、エージェントが終わる前に、レビュアーヘルパーが変更されたファイルを読んで実行します。独自のカスタムモードと支出の上限は、以下にあります。
 
-**このページの内容：** [カスタムモードと支出の上限](#custom-modes-and-spend-caps) · [独自のヘルパーエージェントと、専用の Git コピー](#helper-agents-of-your-own-and-their-own-git-copy) · [オートメーション](#automations) · [必要に応じて読み込むツールとガイド](#tools-and-guides-on-demand) · [外科的な編集](#surgical-edits) · [誠実な作業：テストでのごまかしなし、書き直しなし](#honest-work-no-cheating-on-tests-no-rewrites) · [ルールファイル](#rules-files) · [コンテキスト、トークン、ツールの実行](#context-tokens-and-tool-execution) · [レポート、途中で見つけたバグ、調べること、小さなモデルへの手助け](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [良い UI と大きなプロジェクト](#good-ui-and-big-projects) · [AI が新しいファイルを置く場所：Comedy Harness フォルダーとそのスクラッチパッド](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [推論ループとそのトレース](#the-reasoning-loop-and-its-trace) · [タイマーで待つ](#waiting-with-a-timer) · [AI のファイル変更を取り消す](#undo-the-ais-file-changes) · [アプリはすぐ使える状態で届く：update.bat とインストーラー](#apps-ship-ready-to-use-updatebat-and-an-installer) · [ライブイベントとチャットのインデックス](#live-events-and-the-chat-index)
+**目次：** [カスタムモードと支出の上限](#custom-modes-and-spend-caps) · [独自のヘルパーエージェントと、専用の Git コピー](#helper-agents-of-your-own-and-their-own-git-copy) · [オートメーション](#automations) · [必要に応じて読み込むツールとガイド](#tools-and-guides-on-demand) · [外科的な編集](#surgical-edits) · [誠実な作業：テストでのごまかしなし、書き直しなし](#honest-work-no-cheating-on-tests-no-rewrites) · [ルールファイル](#rules-files) · [コンテキスト、トークン、ツールの実行](#context-tokens-and-tool-execution) · [レポート、途中で見つけたバグ、調べること、小さなモデルへの手助け](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [良い UI と大きなプロジェクト](#good-ui-and-big-projects) · [AI が新しいファイルを置く場所：Comedy Harness フォルダーとそのスクラッチパッド](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [推論ループとそのトレース](#the-reasoning-loop-and-its-trace) · [タイマーで待つ](#waiting-with-a-timer) · [AI のファイル変更を取り消す](#undo-the-ais-file-changes) · [アプリはすぐ使える状態で届く：update.bat とインストーラー](#apps-ship-ready-to-use-updatebat-and-an-installer) · [ライブイベントとチャットのインデックス](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -216,7 +216,7 @@ AI 専用の 2 つの場所があり、どちらもあなたのプロジェク�
 
 ## AI のファイル変更を取り消す
 
-`write_file`、`edit_file`、`multi_edit`、`apply_patch`、`notebook_edit`、`package_app` がファイルを変更する前に、チャットごと、メッセージごとにコピーが保存されます（`lib/checkpoints.js`。チャットの隣の `checkpoints/` にあり、チャットとともに削除されます）。全ワークスペースのスナップショット（下記）があれば、コマンドによる変更も対象になります。この PC に Git がない場合は対象外です。
+`write_file`、`edit_file`、`multi_edit`、`apply_patch`、`notebook_edit`、`package_app` がファイルを変更する前に、チャットごと、メッセージごとにコピーが保存されます（`lib/checkpoints.js`。チャットの隣の `checkpoints/` にあり、チャットとともに削除されます）。全ワークスペースのスナップショット（下記）があれば、コマンドによる変更も対象になります。お使いの PC に Git がない場合は対象外です。
 
 - **頼むだけ**: AI に作業を取り消すよう伝えると（「元に戻して」「前の状態に戻して」）、取り消します（`undo_changes`）。直前のターン、チャット全体、または 1 つのファイルが対象で、コマンドによる変更も含みます。取り消しの取り消しもできます。あなたがその後に変えたものを上書きする場合は、先に確認します（Turbo は確認しません）。
 - **[ファイル] タブ**：ファイルの**元に戻す**は、このチャットが変更する前の状態にそのファイルを戻します（チャットが作ったファイルは削除されます）。**ファイルの変更をすべて元に戻す**は、すべてのファイルに対して行います。

@@ -3,7 +3,7 @@ title	Comedy Harness 指南
 lead	逐一介绍基本功能，每项都配有图片。所有图片都来自真实的应用。
 download	下载
 docs	全部文档
-contents	本指南内容
+contents	目录
 language	语言
 window.h	窗口一览
 window.p	启动后你会看到这个界面。
@@ -18,7 +18,7 @@ send.p	输入你想要的内容，然后按 ((enter))，或点击圆形箭头。
 send.p2	你的消息会移到顶部，回答在它下方逐渐出现。阅读时，页面会停在原处。点击右下角的箭头[[Jump to the Latest Message]]，就能到达末尾。
 send.alt	写有请求的消息框
 model.h	选择模型
-model.p	点击消息框里的模型名称，从列表中选择另一个。本机上的模型没有网络也能使用。
+model.p	点击消息框里的模型名称，从列表中选择另一个。本地模型没有网络也能使用。
 model.p2	还没有模型？[[Settings]] 旁边的芯片图标会打开 [[Local Ollama Models]]，你可以在那里下载。云端模型的密钥填在 [[Settings]] → [[Models & Keys]]。
 model.alt	打开的模型列表
 menu.h	小箭头会打开菜单
