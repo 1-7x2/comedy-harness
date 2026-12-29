@@ -2,8 +2,12 @@
 // Run: node --test scripts/checks/bug-sweep-r5-a.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { createTaskStore } from '../../lib/taskstore.js';
+import { createTasks } from '../../lib/tasks.js';
 import { noteCard } from '../../public/notes.js';
 import { drawOp } from '../../public/annotate.js';
 import { reactStreamView } from '../../public/react.js';
@@ -171,4 +175,39 @@ test('app.js Settings tab switching guards stale/re-entrant clicks and null tab 
   assert.match(saveFn, /settingsTab !== tab/, 'saveSettingsFrom must skip if modal already switched tabs');
   assert.match(saveFn, /tab === 'general' && \(!v\('s-midjob'\)/, 'saveSettingsFrom general tab must guard missing controls');
   assert.match(saveFn, /tab === 'models' && v\('s-ollama'\)/, 'saveSettingsFrom models tab must guard missing controls');
+});
+
+test('tasks clear right after stop deletes stale running log file instead of reviving a phantom running task', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-task-clear-race-'));
+  const store = createTaskStore({ dir });
+  try {
+    const tasks = createTasks({
+      ciLineAfter: async () => '',
+      clip: (s) => s,
+      getPORT: () => 0,
+      getSettings: () => ({}),
+      insideDir: () => true,
+      noteSuiteRun: async () => {},
+      osSandboxed: async (cmd, args) => ({ cmd, args }),
+      policyFor: () => ({}),
+      resolveIn: (ws, p) => path.resolve(ws, p || '.'),
+      sandboxEnv: () => ({}),
+      sandboxNetProxies: {},
+      shouldUseNetProxy: () => false,
+      sleeper: { recordTask() {} },
+      startSandboxed: (c) => c,
+      store,
+    });
+    const fakeChild = Object.assign(new EventEmitter(), { pid: null, exitCode: null, stdout: new EventEmitter(), stderr: new EventEmitter(), kill() {} });
+    const entry = tasks.adoptTask(fakeChild, 'node hold.mjs', dir, 'race-chat', 'holding\n', undefined, { title: 'Keep going' });
+    await store.settled(); // disk now has status: "running"
+    // Queue a running save, then immediately stop + clear (v.cleared=true cancels the queued "killed" save before disk updates).
+    store.save(entry);
+    tasks.stopTask(entry);
+    await tasks.runManageTask({ action: 'clear' }, dir, 'race-chat');
+    assert.deepEqual(await tasks.tasksOf('race-chat'), [], 'cleared stopped task must not reappear from stale running log on disk');
+  } finally {
+    store.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
