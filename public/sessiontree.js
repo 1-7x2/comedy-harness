@@ -124,7 +124,11 @@ export function ensureIds(session, { idGen = defaultIdGen } = {}) {
   }
 
   // 3. Remember active tip before appending migrated legacy branches.
-  const preLastId = session.messages.length ? session.messages[session.messages.length - 1].id : null;
+  let preLastId = null;
+  for (let i = session.messages.length - 1; i >= 0; i--) {
+    const m = session.messages[i];
+    if (m && typeof m === 'object' && m.id) { preLastId = m.id; break; }
+  }
   if (session.activeLeaf !== null && (!session.activeLeaf || !seen.has(session.activeLeaf))) {
     session.activeLeaf = preLastId;
   } else if (session.activeLeaf === undefined) {
@@ -194,7 +198,7 @@ export function pathTo(session, leafId = undefined) {
 // Appends a new message onto the active branch, updating `session.activeLeaf`.
 export function appendMessage(session, message, { idGen = defaultIdGen } = {}) {
   ensureIds(session, { idGen });
-  const seen = new Set(session.messages.map((m) => m.id));
+  const seen = new Set(session.messages.filter((m) => m && typeof m === 'object' && m.id).map((m) => m.id));
   const msg = { ...message };
   if (!msg.id || seen.has(msg.id)) msg.id = nextUniqueId(seen, idGen);
   if (msg.parentId === undefined) msg.parentId = session.activeLeaf ?? null;
@@ -231,7 +235,7 @@ export function branchFrom(session, messageId, newMessage = null, { asChild = fa
     };
   }
 
-  const seen = new Set(session.messages.map((m) => m.id));
+  const seen = new Set(session.messages.filter((m) => m && typeof m === 'object' && m.id).map((m) => m.id));
   const msg = {
     ...newMessage,
     id: (!newMessage.id || seen.has(newMessage.id)) ? nextUniqueId(seen, idGen) : newMessage.id,
@@ -418,12 +422,12 @@ export function summarizeBranch(session, fromLeafId, {
 } = {}) {
   const fromPath = pathTo(session, fromLeafId);
   const targetPath = targetLeafId ? pathTo(session, targetLeafId) : [];
-  const targetIds = new Set(targetPath.map((m) => m.id));
+  const targetIds = new Set(targetPath.filter((m) => m?.id).map((m) => m.id));
 
   let lcaId = null;
   let splitAt = 0;
   for (let i = 0; i < fromPath.length; i++) {
-    if (targetIds.has(fromPath[i].id)) {
+    if (fromPath[i]?.id && targetIds.has(fromPath[i].id)) {
       lcaId = fromPath[i].id;
       splitAt = i + 1;
     } else {

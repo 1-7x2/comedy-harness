@@ -148,7 +148,7 @@ export const COMMANDS = [
 export const describe = (x, place = 'app') => ({ text: (place !== 'app' && x.t) || x.d || '', next: (place !== 'app' && x.nextT) || x.next || '' });
 const PLACE = { app: 'a', terminal: 't', ide: 'i' };
 // The commands of one place: 'app', 'terminal' or 'ide' (all of them without one).
-export const commandsFor = (place) => COMMANDS.filter((x) => !place || x.in.includes(PLACE[place]));
+export const commandsFor = (place) => (!place ? COMMANDS : Object.hasOwn(PLACE, place) ? COMMANDS.filter((x) => x.in.includes(PLACE[place])) : []);
 // Every name a command answers to, with its "/": "/ppt", "/pptx", "/slides"…
 export const namesOf = (x) => [x.c, ...(x.also || [])];
 // The command a name belongs to ("/slides" → /ppt), or null.
@@ -190,7 +190,8 @@ export function searchCommands(list, query, { tr = (s) => s, used = {} } = {}) {
     .sort((a, b) => a.r - b.r || (used[b.x.c] || 0) - (used[a.x.c] || 0) || a.i - b.i).map((o) => o.x);
 }
 // How far two words are apart: letters changed, added, left out or swapped.
-function distance(a, b) {
+function distance(a, b, max = Infinity) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) {
@@ -206,7 +207,7 @@ export function didYouMean(name, list = COMMANDS, opts = {}) {
   const n = fold(name).replace(/^\//, '');
   if (!n) return [];
   const most = n.length <= 3 ? 1 : n.length <= 6 ? 2 : 3;
-  const near = list.map((x, i) => ({ x, i, d: Math.min(...namesOf(x).map((y) => distance(n, fold(y).slice(1)))) })).filter((o) => o.d <= most).sort((a, b) => a.d - b.d || a.i - b.i).map((o) => o.x);
+  const near = list.map((x, i) => ({ x, i, d: Math.min(...namesOf(x).map((y) => distance(n, fold(y).slice(1), most))) })).filter((o) => o.d <= most).sort((a, b) => a.d - b.d || a.i - b.i).map((o) => o.x);
   return [...new Set([...near, ...searchCommands(list, n, opts)])].slice(0, 3);
 }
 // The command at the start of a message, or null when it doesn't start with one: "/etc/hosts", "/README.md", "/ hello"

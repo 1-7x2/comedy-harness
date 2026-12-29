@@ -51,12 +51,12 @@ export function normalizePersonalization(raw) {
     seen.add(id); return { id, name, text: block(t.text, TONE_TEXT_MAX) };
   }).filter(Boolean).slice(0, TONES_MAX);
   out.style = seen.has(String(x.style || '')) ? String(x.style || '') : '';
-  for (const t of TRAITS) out[t.id] = t.says[x[t.id]] ? x[t.id] : '';
+  for (const t of TRAITS) out[t.id] = Object.hasOwn(t.says, x[t.id]) ? x[t.id] : '';
   return Object.assign(out, { nickname: line(x.nickname, NICK_MAX), pronouns: line(x.pronouns, PRONOUNS_MAX), occupation: line(x.occupation, JOB_MAX), about: block(x.about, ABOUT_MAX) });
 }
 // The choices as they count right now: turned off, there are none.
 const chosen = (settings) => { const p = normalizePersonalization(settings?.personalization); return p.on ? { ...p, instructions: block(settings?.instructions, INSTRUCTIONS_MAX) } : { ...PERSONALIZATION, on: false, instructions: '' }; };
-export const toneOf = (p) => p.tones.find((t) => t.id === p.style) || STYLE[p.style] || STYLE[''];
+export const toneOf = (p) => p.tones.find((t) => t.id === p.style) || (Object.hasOwn(STYLE, p.style) ? STYLE[p.style] : STYLE['']);
 export const nicknameOf = (settings) => chosen(settings).nickname;
 // What the app's own prompt leaves out or says differently, so that nothing in it speaks against a choice.
 export function promptStyle(settings) {
@@ -71,7 +71,7 @@ export function whoRule(settings) {
 }
 
 const toneLine = (p) => { const t = toneOf(p); if (!p.style) return ''; return t.says ? `${t.name}: sound ${t.says}.` : `“${t.name}”, a tone of the user’s own. ${t.text ? `This is how it sounds: ${t.text}` : 'Take the word at its full meaning and sound like that in every sentence.'}`; };
-const traitLines = (p) => TRAITS.filter((t) => t.says[p[t.id]]).map((t) => t.says[p[t.id]]);
+const traitLines = (p) => TRAITS.filter((t) => Object.hasOwn(t.says, p[t.id])).map((t) => t.says[p[t.id]]);
 const anyStyle = (p) => !!(p.style || traitLines(p).length || p.instructions);
 
 // Something besides the custom instructions is set (/context lists it as a part of its own then).
@@ -153,13 +153,13 @@ export function setPersonal(settings, key, value) {
   const p = normalizePersonalization(settings?.personalization); const v = String(value ?? '').trim(); const low = v.toLowerCase(); const clear = !v || ['default', 'none', 'off', 'clear'].includes(low);
   if (key === 'extra') return ['on', 'off'].includes(low) ? { patch: { personalization: { ...p, extra: low === 'on' } } } : { error: 'Extra Response Mode is on or off' };
   if (key === 'instructions') return { patch: { instructions: clear ? '' : block(v, INSTRUCTIONS_MAX) } };
-  if (key in FIELDS) return { patch: { personalization: normalizePersonalization({ ...p, [key]: clear ? '' : v }) } };
+  if (Object.hasOwn(FIELDS, key)) return { patch: { personalization: normalizePersonalization({ ...p, [key]: clear ? '' : v }) } };
   if (key === 'tone' || key === 'style') {
     const all = [...STYLES, ...p.tones]; const hit = clear ? STYLE[''] : all.find((x) => x.id === low || x.name.toLowerCase() === low);
     return hit ? { patch: { personalization: { ...p, style: hit.id } } } : { error: `there is no tone “${v}”. Choose one of: ${all.map((x) => x.name).join(', ')}` };
   }
-  if (TRAIT[key]) {
-    const to = clear ? '' : low === 'simple' ? LESS : low; if (to && !TRAIT[key].says[to]) return { error: `${TRAIT[key].name} is ${key === 'visuals' ? 'default or simple' : 'more, default or less'}` };
+  if (Object.hasOwn(TRAIT, key)) {
+    const to = clear ? '' : low === 'simple' ? LESS : low; if (to && !Object.hasOwn(TRAIT[key].says, to)) return { error: `${TRAIT[key].name} is ${key === 'visuals' ? 'default or simple' : 'more, default or less'}` };
     return { patch: { personalization: { ...p, [key]: to } } };
   }
   return { error: `there is no setting “${key}”. Choose one of: extra, tone, ${TRAITS.map((x) => x.id).join(', ')}, instructions, ${Object.keys(FIELDS).join(', ')}` };

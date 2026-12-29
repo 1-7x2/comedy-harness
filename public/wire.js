@@ -33,7 +33,8 @@ const AUDIO_MIME_BY_EXT = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg
 export function audioMime(name = '', mime = '') {
   const m = String(mime || '').toLowerCase().split(';')[0].trim();
   if (m.startsWith('audio/')) return m;
-  return AUDIO_MIME_BY_EXT[String(name || '').toLowerCase().split('.').pop()] || 'audio/mpeg';
+  const ext = String(name || '').toLowerCase().split('.').pop();
+  return Object.hasOwn(AUDIO_MIME_BY_EXT, ext) ? AUDIO_MIME_BY_EXT[ext] : 'audio/mpeg';
 }
 export const VIDEO_EXT = /\.(mp4|webm|mov|m4v|mkv|avi|mpe?g|3gp)$/i;
 const VIDEO_MIME_BY_EXT = {
@@ -52,7 +53,7 @@ export function videoMime(name = '', mime = '') {
   const m = String(mime || '').toLowerCase().split(';')[0].trim();
   if (m.startsWith('video/')) return m;
   const ext = String(name || '').toLowerCase().split('.').pop();
-  return VIDEO_MIME_BY_EXT[ext] || 'video/mp4';
+  return Object.hasOwn(VIDEO_MIME_BY_EXT, ext) ? VIDEO_MIME_BY_EXT[ext] : 'video/mp4';
 }
 
 export function videoFrameTimestamps(duration, maxFrames = 8) {
@@ -433,35 +434,45 @@ export async function* sseJson(res) {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
-      if (!line.startsWith('data:')) continue;
-      const data = line.slice(5).trim();
-      if (data === '[DONE]') return;
-      try { yield JSON.parse(data); } catch { /* a keep-alive or a broken line */ }
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') return;
+        try { yield JSON.parse(data); } catch { /* a keep-alive or a broken line */ }
+      }
     }
-  }
+    const tail = (buf + dec.decode()).replace(/\r$/, '');
+    if (tail.startsWith('data:')) {
+      const data = tail.slice(5).trim();
+      if (data && data !== '[DONE]') { try { yield JSON.parse(data); } catch { /* a keep-alive or a broken line */ } }
+    }
+  } finally { reader.releaseLock(); }
 }
 // NDJSON lines (Ollama's stream).
 export async function* ndjson(res) {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (!line) continue;
-      try { yield JSON.parse(line); } catch { /* skip */ }
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        try { yield JSON.parse(line); } catch { /* skip */ }
+      }
     }
-  }
-  if (buf.trim()) { try { yield JSON.parse(buf); } catch { /* skip */ } }
+    const tail = (buf + dec.decode()).trim();
+    if (tail) { try { yield JSON.parse(tail); } catch { /* skip */ } }
+  } finally { reader.releaseLock(); }
 }

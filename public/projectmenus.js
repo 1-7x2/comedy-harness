@@ -70,21 +70,32 @@ export function createProjectMenus({
       const input = $('#ssh-path', el); const res = $('#ssh-res', el);
       input.focus();
       el.querySelector('[data-x=no]').onclick = closeModal;
-      el.querySelector('[data-x=check]').onclick = async () => {
+      const checkBtn = el.querySelector('[data-x=check]');
+      const addBtn = el.querySelector('[data-x=add]');
+      checkBtn.onclick = async () => {
         if (!input.value.trim()) { input.focus(); return; }
+        checkBtn.disabled = true;
         res.textContent = T('Connecting…');
-        const r = await api('/api/ssh/check', { method: 'POST', body: JSON.stringify({ path: input.value.trim() }) }).catch((e) => ({ error: e.message }));
-        res.textContent = r.ok ? T('It answers: {0}', r.info) : (r.error || T('It didn’t answer.'));
+        try {
+          const r = await api('/api/ssh/check', { method: 'POST', body: JSON.stringify({ path: input.value.trim() }) }).catch((e) => ({ error: e.message }));
+          if (!el.isConnected) return;
+          res.textContent = r.ok ? T('It answers: {0}', r.info) : (r.error || T('It didn’t answer.'));
+        } finally { if (el.isConnected) checkBtn.disabled = false; }
       };
-      el.querySelector('[data-x=add]').onclick = async () => {
+      addBtn.onclick = async () => {
         if (!input.value.trim()) { input.focus(); return; }
-        const proj = await api('/api/projects', { method: 'POST', body: JSON.stringify({ path: input.value.trim(), ssh: true }) }).catch((e) => ({ error: e.message }));
-        if (proj.error) { res.textContent = proj.error; return; }
-        state.projects = await api('/api/projects').catch(() => [...(state.projects || []), proj]);
-        const from = s.workspace; s.workspace = proj.path; delete s.noFolder; delete s.noProject; folderChanged(s, from);
-        state.activeProjectId = proj.id; state.expandedProjects.add(proj.id);
-        closeModal(); touch(s, false, true); renderHeader(); renderSidebar();
-        toast(T('Added {0}', proj.name));
+        addBtn.disabled = true;
+        try {
+          const proj = await api('/api/projects', { method: 'POST', body: JSON.stringify({ path: input.value.trim(), ssh: true }) }).catch((e) => ({ error: e.message }));
+          if (!el.isConnected) return;
+          if (proj.error) { res.textContent = proj.error; return; }
+          state.projects = await api('/api/projects').catch(() => [...(state.projects || []), proj]);
+          const from = s.workspace; s.workspace = proj.path; delete s.noFolder; delete s.noProject; folderChanged(s, from);
+          state.activeProjectId = proj.id; state.expandedProjects.add(proj.id);
+          if (el.isConnected) closeModal();
+          touch(s, false, true); renderHeader(); renderSidebar();
+          toast(T('Added {0}', proj.name));
+        } finally { if (el.isConnected) addBtn.disabled = false; }
       };
     });
   }
@@ -208,17 +219,21 @@ export function createProjectMenus({
     <div class="field"><label>Project Name (optional)</label><input type="text" id="pr-name" placeholder="Defaults to folder name"></div>
     <div class="modal-actions"><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Add Project</button></div>`, (el) => {
       el.querySelector('[data-x=close]').onclick = closeModal;
-      el.querySelector('[data-x=save]').onclick = async () => {
+      const saveBtn = el.querySelector('[data-x=save]');
+      saveBtn.onclick = async () => {
         const p = $('#pr-path', el).value.trim();
         if (!p) { toast('Enter or browse to a folder first.', true); return; }
+        saveBtn.disabled = true;
         try {
           const proj = await api('/api/projects', { method: 'POST', body: JSON.stringify({ path: p, name: $('#pr-name', el).value.trim() }) });
           state.projects = await api('/api/projects');
           state.activeProjectId = proj.id;
           state.expandedProjects.add(proj.id);
-          closeModal(); renderSidebar(); renderHeader();
+          if (el.isConnected) closeModal();
+          renderSidebar(); renderHeader();
           toast(`Project “${proj.name}” added`);
         } catch (e) { toast(e.message, true); }
+        finally { if (el.isConnected) saveBtn.disabled = false; }
       };
     });
     backdropCloses();
@@ -237,8 +252,10 @@ export function createProjectMenus({
     <div class="modal-actions"><button class="btn danger" data-x="del">Remove Project</button><div class="spacer"></div><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
       el.querySelector('[data-x=close]').onclick = closeModal;
       el.querySelector('[data-x=del]').onclick = async () => { if (!(await removeProject(projId))) openProjectSettings(projId); };
-      el.querySelector('[data-x=save]').onclick = async () => {
+      const saveBtn = el.querySelector('[data-x=save]');
+      saveBtn.onclick = async () => {
         let updated;
+        saveBtn.disabled = true;
         try {
           updated = await api(`/api/projects/${encodeURIComponent(p.id)}`, {
             method: 'PUT',
@@ -246,8 +263,10 @@ export function createProjectMenus({
           });
           clearVaultCache();
         } catch (e) { toast(e.message, true); return; }
+        finally { if (el.isConnected) saveBtn.disabled = false; }
         state.projects = state.projects.map((x) => (x.id === p.id ? updated : x));
-        closeModal(); renderSidebar(); renderHeader();
+        if (el.isConnected) closeModal();
+        renderSidebar(); renderHeader();
         toast(`Saved ${updated.name}`);
       };
     });

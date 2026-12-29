@@ -247,8 +247,9 @@ export function usageFrom(wire, u) {
   const n = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
   if (wire === 'ollama') {
     const out = { prompt: n(u.prompt_eval_count), completion: n(u.eval_count), cached: 0 };
-    if (u.total_duration) out.ms = Math.round(n(u.total_duration) / 1e6);
-    if (u.eval_duration && u.eval_count) out.tps = Math.round((n(u.eval_count) / (n(u.eval_duration) / 1e9)) * 10) / 10;
+    if (u.total_duration) { const tot = n(u.total_duration); if (tot > 0) out.ms = Math.round(tot / 1e6); }
+    const dur = n(u.eval_duration); const cnt = n(u.eval_count);
+    if (dur > 0 && cnt > 0) out.tps = Math.round((cnt / (dur / 1e9)) * 10) / 10;
     return out;
   }
   if (wire === 'anthropic') {
@@ -318,7 +319,7 @@ export function addModelUsage(byModel, model, u) {
   const map = { ...(byModel || {}) };
   if (!u || !model?.name) return map;
   const key = model.provider ? `${model.provider}:${model.name}` : String(model.name);
-  map[key] = addUsage(map[key], u);
+  map[key] = addUsage(Object.hasOwn(map, key) ? map[key] : null, u);
   return map;
 }
 const k = (x) => (x >= 10000 ? `${(x / 1000).toFixed(0)}k` : x >= 1000 ? `${(x / 1000).toFixed(1)}k` : String(x || 0));

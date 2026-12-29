@@ -76,7 +76,7 @@ export function createStudioTools({
       return `<div class="look-back">${ic('image', 'inl')}<span>${esc(T(tc.args?.image ? 'Looking again at a picture' : 'Listed the pictures in this chat'))}</span>${st}</div>`;
     }
     const att = v.kind === 'attached' ? picturesOf(s).find((x) => x.kind === 'attached' && x.n === v.n) : null;
-    const thumb = att?.data ? `<img src="data:${esc(att.mime)};base64,${att.data}" alt="">` : v.path ? `<img alt="" data-md-src="${esc(v.path)}">` : ic('image');
+    const thumb = att?.data ? `<img src="data:${esc(att.mime)};base64,${esc(att.data)}" alt="">` : v.path ? `<img alt="" data-md-src="${esc(v.path)}">` : ic('image');
     return `<div class="look-back">${ic('eye', 'inl')}<span>${esc(T('Looked again at'))}</span><button type="button" class="lb-chip" data-lookback="${esc(v.msg || '')}" title="${esc(v.path || v.name)}" data-keep="title">${thumb}<span class="notranslate">${esc(v.kind === 'attached' ? `${T('Image {0}', v.n)} · ${v.name}` : v.name)}</span></button></div>`;
   }
   function noteFile(s, st) {
@@ -240,7 +240,7 @@ export function createStudioTools({
       if (r.spec) ev.spec = r.spec;
       noteFile(s, r.studio);
     } catch (e) {
-      if (run.ac.signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
+      if (run.ac.signal.aborted || e.name === 'AbortError') { const idx = s.messages.indexOf(ev); if (idx >= 0) s.messages.splice(idx, 1); dropMessageEl(ev.id); throw e; }
       ev.ok = false;
       ev.studio = { kind: 'error', title: { pptx: 'Couldn’t build the presentation', docx: 'Couldn’t build the document', xlsx: 'Couldn’t build the spreadsheet', ocr: 'Couldn’t read the image', palette: 'Couldn’t scan the colors', vision: 'Built-in vision couldn’t look at the image', ...NOTE_ERRORS }[what] || 'That didn’t work.', message: e.message };
       ev.note = `${ev.studio.title}: ${e.message}. Tell the user plainly that it failed and why; do not pretend it worked.`;

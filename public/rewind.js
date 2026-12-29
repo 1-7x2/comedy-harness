@@ -37,7 +37,7 @@ export function createRewind({
     touch(s); renderAuxPane();
   }
   function bringBackChanges(s, undoId, paths) {
-    const back = (s.undoneChanges || {})[undoId] || [];
+    const back = s.undoneChanges && Object.hasOwn(s.undoneChanges, undoId) ? s.undoneChanges[undoId] : [];
     const want = new Set(paths.map(normFile));
     const keep = back.filter((c) => want.has(normFile(c.path)));
     s.fileChanges = [...(s.fileChanges || []).filter((c) => !want.has(normFile(c.path))), ...keep];
@@ -66,7 +66,9 @@ export function createRewind({
   async function filesSince(id, messages = [], fromId = '') {
     const order = new Map(messages.map((m, i) => [m.id, i])); const at = (c) => order.get(c.turn) ?? -1; const turns = (await checkpointsOf({ id })).filter((c) => c.kind !== 'rewind');
     const start = fromId ? turns.filter((c) => at(c) >= (order.get(fromId) ?? Infinity)).sort((a, b) => at(a) - at(b))[0] : turns.find((c) => c.kind !== 'mid'); if (!start) return null;
-    const items = ((await restoreFiles({ sessionId: id, turn: start.turn, dryRun: true })).items || []).filter((x) => x.action !== 'skip-big'); return items.length ? { turn: start.turn, made: items.filter((x) => x.action === 'delete').map((x) => baseName(x.path)), names: items.filter((x) => x.action !== 'delete').map((x) => baseName(x.path)), changed: items.filter((x) => x.changedSince).map((x) => baseName(x.path)) } : null;
+    let res;
+    try { res = await restoreFiles({ sessionId: id, turn: start.turn, dryRun: true }); } catch { return null; }
+    const items = (res.items || []).filter((x) => x.action !== 'skip-big'); return items.length ? { turn: start.turn, made: items.filter((x) => x.action === 'delete').map((x) => baseName(x.path)), names: items.filter((x) => x.action !== 'delete').map((x) => baseName(x.path)), changed: items.filter((x) => x.changedSince).map((x) => baseName(x.path)) } : null;
   }
   async function putBack(id, files, s = null) {
     let r; try { r = await restoreFiles({ sessionId: id, turn: files.turn, force: true }); } catch (e) { toast(e.message, true); return; }
@@ -157,7 +159,7 @@ export function createRewind({
       el.querySelector('[data-x=close]').onclick = closeModal;
       el.querySelectorAll('[data-rw-row]').forEach((b) => b.onclick = () => { pick = +b.dataset.rwRow; paint(); });
       el.querySelectorAll('[data-rw-mode]').forEach((b) => b.onclick = () => { if (b.disabled) return; mode = b.dataset.rwMode; paint(); });
-      el.querySelectorAll('[data-rw-undo]').forEach((b) => b.onclick = async () => { const c = undos[+b.dataset.rwUndo]; closeModal(); await rewindChat(s, null, { turn: c.turn }); });
+      el.querySelectorAll('[data-rw-undo]').forEach((b) => b.onclick = async () => { const c = undos[+b.dataset.rwUndo]; if (!c) return; closeModal(); await rewindChat(s, null, { turn: c.turn }); });
       el.querySelector('[data-x=go]')?.addEventListener('click', async () => {
         const r = rows[pick]; if (!r) return;
         closeModal();

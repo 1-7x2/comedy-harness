@@ -263,7 +263,7 @@ export function createStudioFlow({
       return true;
     }
     const url = e.target.closest('[data-open-url]');
-    if (url) { window.open(url.dataset.openUrl, '_blank', 'noopener'); return true; }
+    if (url) { const u = String(url.dataset.openUrl || '').trim(); if (/^https?:\/\//i.test(u)) window.open(u, '_blank', 'noopener'); return true; }
     const waiting = (s) => s && ['note-vault', 'note-install'].includes(s.pendingStudio?.kind) && !isRunning(s.id);
     // Install Obsidian: the click is the user's yes to this one download, said in the chat so it is on record.
     if (e.target.closest('[data-obsidian-install]')) {
