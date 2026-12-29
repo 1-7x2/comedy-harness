@@ -91,7 +91,7 @@ export function findToneTags(text) {
       const masked = line.replace(/`[^`]*`/g, (x) => ' '.repeat(x.length));
       for (const mt of masked.matchAll(TONE_RE)) {
         const tag = mt[2].toLowerCase();
-        if (!TONE_TAGS[tag] || tag === 'j' || tag === 'hj') continue;
+        if (!Object.hasOwn(TONE_TAGS, tag) || tag === 'j' || tag === 'hj') continue;
         const start = offset + mt.index + mt[1].length;
         out.push({ start, end: start + 1 + mt[2].length, tag, meaning: TONE_TAGS[tag] });
       }
@@ -110,7 +110,7 @@ export function toneNote(text, find = findToneTags) {
   const prose = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ');
   const slang = new Map();
   if (prose.length < 1500) {
-    for (const mt of prose.matchAll(SLANG_RE)) { const k = mt[2].toLowerCase().replace(/'/g, '’').replace(/\s+/g, ' '); if (SLANG[k] && slang.size < 6) slang.set(k, SLANG[k]); }
+    for (const mt of prose.matchAll(SLANG_RE)) { const k = mt[2].toLowerCase().replace(/'/g, '’').replace(/\s+/g, ' '); if (Object.hasOwn(SLANG, k) && slang.size < 6) slang.set(k, SLANG[k]); }
     for (const e of SLANG_EMOJI) if (prose.includes(e) && slang.size < 6) slang.set(e, SLANG[e]);
   }
   if (!tags.length && !slang.size) return '';

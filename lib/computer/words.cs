@@ -41,17 +41,19 @@ namespace ComedyComputer
             }
 
             OcrResult found;
-            DataWriter writer = new DataWriter();
-            writer.WriteBytes(pixels);
-            using (SoftwareBitmap picture = SoftwareBitmap.CreateCopyFromBuffer(writer.DetachBuffer(), BitmapPixelFormat.Bgra8, bw, bh, BitmapAlphaMode.Ignore))
+            using (DataWriter writer = new DataWriter())
             {
-                Windows.Foundation.IAsyncOperation<OcrResult> op = _engine.RecognizeAsync(picture);
-                while (op.Status == Windows.Foundation.AsyncStatus.Started)
+                writer.WriteBytes(pixels);
+                using (SoftwareBitmap picture = SoftwareBitmap.CreateCopyFromBuffer(writer.DetachBuffer(), BitmapPixelFormat.Bgra8, bw, bh, BitmapAlphaMode.Ignore))
                 {
-                    if (sw.ElapsedMilliseconds > 15000) throw new Exception("Windows' text recognition did not answer in 15 s");
-                    Thread.Sleep(2);
+                    Windows.Foundation.IAsyncOperation<OcrResult> op = _engine.RecognizeAsync(picture);
+                    while (op.Status == Windows.Foundation.AsyncStatus.Started)
+                    {
+                        if (sw.ElapsedMilliseconds > 15000) throw new Exception("Windows' text recognition did not answer in 15 s");
+                        Thread.Sleep(2);
+                    }
+                    found = op.GetResults();
                 }
-                found = op.GetResults();
             }
 
             double kx = (double)w / (double)bw;

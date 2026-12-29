@@ -82,7 +82,9 @@ export async function openStorageModal(ctx) {
       const patch = {};
       if (d !== (cur.retentionDays ?? 30)) patch.retentionDays = d;
       if (o !== (cur.otlpEndpoint || '')) patch.otlpEndpoint = o;
-      if (Object.keys(patch).length) await ctx.putSettings(patch);
+      if (Object.keys(patch).length) {
+        try { await ctx.putSettings(patch); } catch (e) { toast(e.message, true); return false; }
+      }
       return true;
     };
     el.querySelector('[data-x=save]').onclick = async () => { if (await save()) { toast(T('Saved')); ctx.back ? ctx.back() : closeModal(); } };
@@ -150,29 +152,32 @@ export async function openWebhooksModal(ctx, draft = null) {
     <h3 class="wh-h">${esc(T('Recent Deliveries'))}</h3>
     ${deliveries || `<p class="empty-note">${esc(T('Nothing received yet'))}</p>`}
     <div class="modal-actions"><button class="btn" data-x="add">${esc(T('Add a Rule'))}</button><div class="spacer"></div><button class="btn" data-x="close">${esc(T('Close'))}</button><button class="btn primary" data-x="save">${esc(T('Save'))}</button></div>`, (el) => {
-    const read = () => ({
-      enabled: el.querySelector('#wh-on').checked,
-      host: el.querySelector('#wh-host').value.trim() || '127.0.0.1',
-      port: Number(el.querySelector('#wh-port').value),
-      rules: [...el.querySelectorAll('.wh-rule')].map((row) => {
-        const prev = cfg.rules[Number(row.dataset.i)] || {};
-        const val = (k) => row.querySelector(`[data-k=${k}]`);
-        return {
-          ...prev,
-          name: val('name').value.trim() || T('Webhook Rule'),
-          enabled: val('enabled').checked,
-          path: val('path').value.trim() || '/webhook',
-          events: val('events').value,
-          action: val('action').value,
-          automationId: val('automationId').value,
-          prompt: val('prompt').value,
-          workspace: val('workspace').value.trim(),
-          secret: val('secret').value,
-          signatureHeader: val('signatureHeader').value.trim(),
-          allowUnsigned: val('allowUnsigned').checked,
-        };
-      }),
-    });
+    const read = () => {
+      const portRaw = el.querySelector('#wh-port').value.trim();
+      return {
+        enabled: el.querySelector('#wh-on').checked,
+        host: el.querySelector('#wh-host').value.trim() || '127.0.0.1',
+        port: portRaw === '' ? NaN : Number(portRaw),
+        rules: [...el.querySelectorAll('.wh-rule')].map((row) => {
+          const prev = cfg.rules[Number(row.dataset.i)] || {};
+          const val = (k) => row.querySelector(`[data-k=${k}]`);
+          return {
+            ...prev,
+            name: val('name').value.trim() || T('Webhook Rule'),
+            enabled: val('enabled').checked,
+            path: val('path').value.trim() || '/webhook',
+            events: val('events').value,
+            action: val('action').value,
+            automationId: val('automationId').value,
+            prompt: val('prompt').value,
+            workspace: val('workspace').value.trim(),
+            secret: val('secret').value,
+            signatureHeader: val('signatureHeader').value.trim(),
+            allowUnsigned: val('allowUnsigned').checked,
+          };
+        }),
+      };
+    };
     el.querySelector('#wh-host').oninput = (e) => { el.querySelector('#wh-warn').hidden = isLoopback(e.target.value); };
     el.querySelectorAll('.wh-rule').forEach((row) => {
       row.querySelector('[data-k=action]').onchange = (e) => {
@@ -221,7 +226,9 @@ export async function openTrustModal(ctx) {
   try { r = await api('/api/trust'); } catch (e) { toast(e.message, true); return; }
   const folders = r.folders || [];
   const rows = folders.map((f, i) => {
-    const info = [T(TRUST_STATE[f.state] || f.state), TRUST_SOURCE[f.source] ? T(TRUST_SOURCE[f.source]) : '', f.updatedAt ? ctx.fmtDate(f.updatedAt) : ''].filter(Boolean).join(' · ');
+    const stText = Object.hasOwn(TRUST_STATE, f.state) ? TRUST_STATE[f.state] : f.state;
+    const srcText = Object.hasOwn(TRUST_SOURCE, f.source) ? TRUST_SOURCE[f.source] : '';
+    const info = [T(stText), srcText ? T(srcText) : '', f.updatedAt ? ctx.fmtDate(f.updatedAt) : ''].filter(Boolean).join(' · ');
     return `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name notranslate" title="${esc(f.path)}">${esc(f.path)}</div><div class="mr-info">${esc(info)}</div></div><button class="btn small" data-k="revoke">${esc(T('Revoke Trust'))}</button></div>`;
   }).join('');
   if (!still()) return;
@@ -233,6 +240,7 @@ export async function openTrustModal(ctx) {
     el.querySelectorAll('.model-row').forEach((row) => {
       row.querySelector('[data-k=revoke]').onclick = async () => {
         const f = folders[Number(row.dataset.i)];
+        if (!f) return;
         if (!(await confirmDialog(T('Revoke trust?'), T('{0} will ask again the next time a chat opens it. Its hooks, MCP servers and extensions stop until then.', f.path), T('Revoke Trust')))) return;
         const res = await api('/api/trust', { method: 'POST', body: JSON.stringify({ workspace: f.path, action: 'revoke' }) }).catch((e) => ({ error: e.message }));
         if (res.error) toast(res.error, true); else toast(T('Trust revoked'));

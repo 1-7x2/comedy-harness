@@ -1273,8 +1273,10 @@ namespace ComedyComputer
             double x0 = Args.GetDouble(r, "x", 0), y0 = Args.GetDouble(r, "y", 0);
             double unit = Args.GetDouble(r, "unit", 1.0);
             double step = Args.GetDouble(r, "step", 50);
-            if (unit <= 0) unit = 1.0;
-            if (step <= 0) step = 50;
+            if (double.IsNaN(x0) || double.IsInfinity(x0)) x0 = 0;
+            if (double.IsNaN(y0) || double.IsInfinity(y0)) y0 = 0;
+            if (double.IsNaN(unit) || double.IsInfinity(unit) || unit <= 0) unit = 1.0;
+            if (double.IsNaN(step) || double.IsInfinity(step) || step <= 0) step = 50;
             int w = src.Width, h = src.Height;
             Bitmap dst = new Bitmap(w + RulerLeft, h + RulerTop, PixelFormat.Format24bppRgb);
             using (Graphics g = Graphics.FromImage(dst))
@@ -1288,8 +1290,9 @@ namespace ComedyComputer
                 g.DrawImageUnscaled(src, RulerLeft, RulerTop);
                 g.SmoothingMode = SmoothingMode.None;
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; // grey text: no colour fringes in the picture
-                double half = step / 2.0;
-                for (double v = Math.Ceiling(x0 / half) * half; ; v += half)
+                double half = Math.Max(step / 2.0, unit * 0.5);
+                int maxIterX = w * 2 + 128;
+                for (double v = Math.Ceiling(x0 / half) * half, n = 0; n < maxIterX; v += half, n++)
                 {
                     int px = (int)Math.Round((v - x0) / unit);
                     if (px >= w) break;
@@ -1304,7 +1307,8 @@ namespace ComedyComputer
                     if (tx + sz.Width > dst.Width) tx = dst.Width - sz.Width;
                     g.DrawString(s, font, text, tx, 2, StringFormat.GenericTypographic);
                 }
-                for (double v = Math.Ceiling(y0 / half) * half; ; v += half)
+                int maxIterY = h * 2 + 128;
+                for (double v = Math.Ceiling(y0 / half) * half, n = 0; n < maxIterY; v += half, n++)
                 {
                     int py = (int)Math.Round((v - y0) / unit);
                     if (py >= h) break;

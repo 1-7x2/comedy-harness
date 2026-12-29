@@ -48,7 +48,7 @@ const quote = (v) => `"${CSS.escape(v)}"`;
 function nameOf(el) {
   if (el.id) return `#${CSS.escape(el.id)}`;
   if (!el.matches?.(ROW)) return '';
-  return el.dataset.id ? `.session-item[data-id=${quote(el.dataset.id)}]` : el.dataset.openId ? `.proj-chat[data-open-id=${quote(el.dataset.openId)}]` : `.proj-item[data-proj=${quote(el.parentElement.dataset.proj)}] > .proj-head`;
+  return el.dataset.id ? `.session-item[data-id=${quote(el.dataset.id)}]` : el.dataset.openId ? `.proj-chat[data-open-id=${quote(el.dataset.openId)}]` : el.parentElement?.dataset?.proj ? `.proj-item[data-proj=${quote(el.parentElement.dataset.proj)}] > .proj-head` : '';
 }
 const alive = (x) => (x.el.isConnected ? x.el : x.name ? $(x.name) : null);
 function goBack() {
@@ -187,12 +187,13 @@ export function initByKeys(ctx) {
     trail.push({ el, name }); if (trail.length > 12) trail.shift();
   });
 
+  const selectOpen = () => { try { return !!$('select:open'); } catch { return false; } };
   // Before anything else sees the key: Esc in a menu closes the menu and nothing more (it used to stop the reply too),
   // and Tab in a pop-up goes round inside it.
   addEventListener('keydown', (e) => {
     byKeys = true;
     const pop = $('#pop');
-    if (e.key === 'Escape' && pop && !(pop.contains(e.target) && e.target.matches(TEXT)) && !$('select:open')) { e.preventDefault(); e.stopPropagation(); ctx.closePop(); return; }
+    if (e.key === 'Escape' && pop && !(pop.contains(e.target) && e.target.matches(TEXT)) && !selectOpen()) { e.preventDefault(); e.stopPropagation(); ctx.closePop(); return; }
     if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
     const m = openMenu();
     if (m) {

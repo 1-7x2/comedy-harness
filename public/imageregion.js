@@ -35,7 +35,7 @@ export function parseRegion(region, W, H) {
   return clipBox({ x: x0 * W, y: y0 * H, w: (x1 - x0) * W, h: (y1 - y0) * H }, W, H);
 }
 export function clipBox(b, W, H) {
-  if (![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w <= 0 || b.h <= 0) return null;
+  if (![b?.x, b?.y, b?.w, b?.h, W, H].every(Number.isFinite) || W < 1 || H < 1 || b.w <= 0 || b.h <= 0) return null;
   const x = clamp(R(b.x), 0, W - 1); const y = clamp(R(b.y), 0, H - 1);
   return { x, y, w: clamp(R(b.w), 1, W - x), h: clamp(R(b.h), 1, H - y) };
 }

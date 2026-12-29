@@ -23,12 +23,16 @@ export function previewRule(url, lean = false) {
 // file:///C:/…/index.html inside the folder -> the same file at the preview address (web_fetch and web_interact
 // open http addresses only). Anything else: null.
 export function previewForFileUrl(fileUrl, folder, base) {
-  const m = String(fileUrl || '').match(/^file:\/\/\/?([A-Za-z]:[\\/].*|\/.*)$/i);
+  const m = String(fileUrl || '').match(/^file:\/\/\/?([A-Za-z]:[\\/][^?#]*|\/[^?#]*)([?#][\s\S]*)?$/i);
   if (!m || !folder || !base) return null;
   let p; try { p = decodeURIComponent(m[1]); } catch { p = m[1]; }
-  const norm = (x) => String(x).replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
-  const root = norm(folder); const full = norm(p);
+  const suffix = m[2] || '';
+  const clean = (x) => String(x).replace(/[\\/]+/g, '\\').replace(/\\+$/, '');
+  const rootRaw = clean(folder); const fullRaw = clean(p);
+  const root = rootRaw.toLowerCase(); const full = fullRaw.toLowerCase();
   if (full !== root && !full.startsWith(`${root}\\`)) return null;
-  const rel = p.replace(/\//g, '\\').slice(folder.replace(/[\\/]+$/, '').length).replace(/^\\+/, '');
-  return `${base}${rel.split('\\').map(encodeURIComponent).join('/')}`;
+  const rel = fullRaw.slice(rootRaw.length).replace(/^\\+/, '');
+  const segs = rel ? rel.split('\\') : [];
+  if (segs.includes('..')) return null;
+  return `${base}${segs.map(encodeURIComponent).join('/')}${suffix}`;
 }

@@ -5,7 +5,7 @@
 const up = (rel) => rel.slice(0, Math.max(0, rel.lastIndexOf('/')));
 
 export function pickedAt(picks, rel) {
-  for (let at = String(rel || ''); ; at = up(at)) { if (typeof picks?.[at] === 'boolean') return picks[at]; if (!at) return false; }
+  for (let at = String(rel || ''); ; at = up(at)) { if (picks && Object.hasOwn(picks, at) && typeof picks[at] === 'boolean') return picks[at]; if (!at) return false; }
 }
 const under = (dir, rel) => rel !== dir && (dir === '' || rel.startsWith(`${dir}/`));
 // 'on', 'off', or 'some' when something below is the other way.
@@ -21,4 +21,4 @@ export function setPick(picks, rel, on) {
 }
 // Only what a window can have sent: at most 5,000 paths, each inside the vault.
 export const cleanPicks = (picks) => Object.fromEntries(Object.entries(picks && typeof picks === 'object' ? picks : {}).slice(0, 5000)
-  .filter(([k, v]) => typeof v === 'boolean' && k.length < 1000 && !k.split('/').includes('..')));
+  .filter(([k, v]) => typeof v === 'boolean' && k.length < 1000 && k !== '__proto__' && k !== 'constructor' && k !== 'prototype' && !k.split(/[\\/]/).includes('..')));

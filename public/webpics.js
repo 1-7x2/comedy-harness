@@ -128,7 +128,7 @@ export function cleanPicture(x) {
 // The pictures a saved chat's messages name, for places that only have the file (exports, IDEs, the terminal).
 export function pictureLookup(messages) {
   const all = new Map((messages || []).flatMap((m) => [...(m?.webImages?.images || []), ...(Array.isArray(m?.pics) ? m.pics : [])]).map(cleanPicture).filter(Boolean).map((x) => [x.id, x]));
-  return (id) => all.get(id) || null;
+  return (id) => all.get(String(id || '').toLowerCase()) || null;
 }
 
 // The hidden note with the pictures Comedy Harness looked for before the model answered.

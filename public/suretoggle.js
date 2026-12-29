@@ -15,6 +15,7 @@ let open = null; // the question that is showing: { box, answer }
 
 // lines: what happens then, [[what, how], …], below the question.
 export function ask(text, lines = []) {
+  if (open) open.answer(false);
   return new Promise((resolve) => {
     const box = document.createElement('dialog'); box.className = 'sure'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'sure-text');
     const card = document.createElement('div'); const said = document.createElement('p'); said.id = 'sure-text'; said.textContent = text;

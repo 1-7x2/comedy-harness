@@ -22,7 +22,7 @@ import { missingExact } from './extraresponse.js';
 import { cleanEcho, ECHO_RE } from './steer.js';
 import { askedMeanwhile } from './steering.js';
 import { cleanLeaks, joinBytesIn, splitThink } from './leaks.js';
-import { needsFacts, sumOnly, unsupportedNames } from './textrules.js';
+import { needsFacts, needsContextSubject, sumOnly, unsupportedNames } from './textrules.js';
 import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
 import { knowledgeGap, lookupEmpty } from './lookup.js';
 import { createNetRetry, resumeMessages, joinResumed } from './netretry.js';
@@ -551,9 +551,11 @@ export const pagesNote = (pages) => `[Comedy Harness opened the link(s) in this 
 // searched for every model (small ones invent names instead of calling web_search).
 const WEB_HINT = /\b(search|look ?(it )?up|google|on the web|online|browse|latest|newest|recent(ly)?|news|today|tonight|yesterday|tomorrow|this (week|month|year)|current(ly)?|right now|as of|prices?|cost|stocks?|weather|forecast|scores?|released?|release date|versions?|updates?|who (is|was|won|are)|when (is|was|did|does|will)|what happened|how much|202[4-9]|203\d)\b/i;
 export const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(text) && WEB_HINT.test(text);
-// typed: the user's words (no tone tags, one line); raw: the message as sent (no tone tags). '' when nothing to search.
-export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false }) {
+// typed: the user's words (no tone tags, one line); raw: the message as sent (no tone tags); prior: whether earlier
+// turns exist in the chat. '' when nothing to search.
+export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false, prior = false }) {
   if (exactFacts(typed).length) return ''; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain)
+  if (needsContextSubject(typed, prior)) return ''; // subjectless follow-up ("and when did the second one come out?"): leave to the AI with context (T49)
   const facts = needsFacts(typed);
   if (!facts && (hasSearchTool || !needsWeb(raw) || sumOnly(typed))) return ''; // (a question that is only a sum: never the web)
   return (facts ? factQuery(typed) : String(raw || '').replace(/\s+/g, ' ').trim()).slice(0, 200);

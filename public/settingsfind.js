@@ -27,7 +27,7 @@ export function readSettings(root, tab, T = (x) => x) {
   const out = []; const seen = new Set();
   const add = (el, title, help = '') => {
     const key = el?.id || (el?.name ? `${el.name}=${el.value}` : ''); if (!key || !title || seen.has(key)) return;
-    seen.add(key); out.push({ tab, id: el.id || '', name: el.id ? '' : el.name, value: el.id ? '' : el.value, title, help, more: BEHIND[el.id] || '' });
+    seen.add(key); out.push({ tab, id: el.id || '', name: el.id ? '' : el.name, value: el.id ? '' : el.value, title, help, more: Object.hasOwn(BEHIND, el.id) ? BEHIND[el.id] : '' });
   };
   for (const l of root.querySelectorAll('label.check')) {
     const box = l.querySelector('input'); const text = l.querySelector('span') || l; const strong = text.querySelector('b');

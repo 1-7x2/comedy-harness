@@ -41,7 +41,7 @@ export function createSendingAids({
   function takeBackSent(s, item) {
     const run = state.running.get(s.id); if (!run?.steer?.includes(item)) return false;
     run.steer = run.steer.filter((x) => x !== item);
-    if (run.durable) inboxTake(s.id).then(() => { for (const x of run.steer || []) inboxAdd(s.id, x); });
+    if (run.durable) inboxTake(s.id).then(() => { for (const x of run.steer || []) inboxAdd(s.id, x); }).catch(() => {});
     return true;
   }
   function sentAction(act, i) {
@@ -88,7 +88,7 @@ export function createSendingAids({
         r = a?.id ? await post({ approval: a.id }) : { ok: false, error: T('It didn’t work.') };
       } else r = { ok: false, declined: true };
     }
-    if (r.declined) { s.messages = s.messages.filter((x) => x !== m); $('#input').value = `!${command}`; autosize(); renderMessages(); return; }
+    if (r.declined) { s.messages = s.messages.filter((x) => x !== m); if (state.current?.id === s.id) { $('#input').value = `!${command}`; autosize(); renderMessages(); } return; }
     if (r.ok) {
       m.shell = { command, code: r.code ?? null, ms: r.ms || 0, ...(r.timedOut ? { timedOut: true } : {}), stdout: String(r.stdout || '').slice(0, 20000), stderr: String(r.stderr || '').slice(0, 20000) };
       m.content = shellContextNote({ command, stdout: r.stdout, stderr: r.stderr, code: r.code, timedOut: r.timedOut });
@@ -96,7 +96,7 @@ export function createSendingAids({
       m.shell = { command, error: r.error || T('It didn’t work.') };
       m.content = `[Shell] $ ${command}\nnot run: ${m.shell.error}`;
     }
-    touch(s, true); renderMessages();
+    touch(s, true); if (state.current?.id === s.id) renderMessages();
   }
 
   // One of your messages back in the box, to change it and send it again (the old version stays, as a branch). text: what

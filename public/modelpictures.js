@@ -64,17 +64,19 @@ export function createModelPictures({
   // The video tools (runVideoTool) draw theirs with it too: a tile can bring its own tag (label) and right-hand text
   // (right), and opts can make the sheet bigger (side), set the JPEG quality, and draw over each tile (overlay).
   async function drawSheet(a, page, [cols, rows], { side = SHEET_SIDE, quality = 0.82, overlay = null } = {}) {
+    if (!page.length) return '';
     const pics = await Promise.all(page.map((f) => loadPic(`data:${f.mime || 'image/jpeg'};base64,${String(f.data).replace(/^data:[^,]*,/, '')}`)));
     const fw = pics[0].naturalWidth || 512; const fh = pics[0].naturalHeight || 288;
     const usedRows = Math.min(rows, Math.ceil(page.length / cols));
     const usedCols = page.length < cols ? page.length : cols;
     let tw = fw; let th = fh;
     const fit = Math.min(1, (side - (cols + 1) * SHEET_GAP) / (cols * fw), (side - (rows + 1) * SHEET_GAP - rows * SHEET_LABEL) / (rows * fh));
-    tw = Math.floor(fw * fit); th = Math.floor(fh * fit);
+    tw = Math.max(1, Math.floor(fw * fit)); th = Math.max(1, Math.floor(fh * fit));
     const canvas = document.createElement('canvas');
     canvas.width = usedCols * tw + (usedCols + 1) * SHEET_GAP;
     canvas.height = usedRows * (th + SHEET_LABEL) + (usedRows + 1) * SHEET_GAP;
     const g = canvas.getContext('2d');
+    if (!g) return '';
     g.fillStyle = '#3c3c3c'; g.fillRect(0, 0, canvas.width, canvas.height);
     g.font = 'bold 14px "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
     g.textBaseline = 'middle';
@@ -154,7 +156,7 @@ export function createModelPictures({
     const results = msgs.filter((m) => m.role === 'tool' && calls.has(m.toolCallId));
     const recent = new Set(results.slice(-keep).map((m) => m.toolCallId));
     const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-    const editedAfter = (path, at) => [...calls.values()].some((c) => c.order > at && (WRITES_PATH.has(c.name) && norm(c.args.path) === norm(path) || (c.name === 'apply_patch' && String(c.args.patch || '').toLowerCase().includes(norm(path)))));
+    const editedAfter = (path, at) => { const p = norm(path); if (!p) return false; return [...calls.values()].some((c) => c.order > at && ((WRITES_PATH.has(c.name) && norm(c.args.path) === p) || (c.name === 'apply_patch' && String(c.args.patch || '').toLowerCase().includes(p)))); };
     const shown = new Map();
     for (const r of results) {
       const c = calls.get(r.toolCallId);

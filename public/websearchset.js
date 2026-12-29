@@ -46,13 +46,13 @@ export function mountWebSearch(el, { toast }) {
   low.addEventListener('input', () => { if (Number(low.value) > Number(high.value)) high.value = low.value; show(); });
   high.addEventListener('input', () => { if (Number(high.value) < Number(low.value)) low.value = high.value; show(); });
   // A press on the line moves the nearer handle there, and it can be dragged on.
-  const at = (e) => { const r = track.getBoundingClientRect(); const t = low.offsetWidth ? 16 : 0; return Math.round(SLIDER.least + Math.max(0, Math.min(1, (e.clientX - r.left - t / 2) / (r.width - t))) * (SLIDER.most - SLIDER.least)); };
+  const at = (e) => { const r = track.getBoundingClientRect(); const t = low.offsetWidth ? 16 : 0; const span = r.width - t; if (!(span > 0)) return SLIDER.least; return Math.round(SLIDER.least + Math.max(0, Math.min(1, (e.clientX - r.left - t / 2) / span)) * (SLIDER.most - SLIDER.least)); };
   const put = (input, n) => { if (Number(input.value) === n) return; input.value = String(n); input.dispatchEvent(new Event('input', { bubbles: true })); };
   let held = null;
   track.addEventListener('pointerdown', (e) => {
     if (e.target !== track || custom.checked || e.button) return;
     const n = at(e); const a = Math.abs(n - Number(low.value)); const b = Math.abs(n - Number(high.value)); held = a < b || (a === b && n < Number(low.value)) ? low : high;
-    track.setPointerCapture(e.pointerId); put(held, n); held.focus({ preventScroll: true }); e.preventDefault();
+    try { track.setPointerCapture(e.pointerId); } catch {} put(held, n); held.focus({ preventScroll: true }); e.preventDefault();
   });
   track.addEventListener('pointermove', (e) => { if (held) put(held, at(e)); });
   for (const k of ['pointerup', 'pointercancel']) track.addEventListener(k, () => { held = null; });
@@ -69,7 +69,8 @@ export function mountWebSearch(el, { toast }) {
     show();
   });
   // The slider starts on a whole screen pixel, so a number stands exactly under its handle (style.css, two-slider).
-  const snap = () => { if (!root.isConnected) { removeEventListener('resize', snap); return; } slider.style.marginLeft = ''; const d = devicePixelRatio || 1; const x = Math.round(slider.getBoundingClientRect().left * d * 64) / 64; slider.style.marginLeft = `${-(x - Math.floor(x)) / d}px`; };
-  addEventListener('resize', snap); new ResizeObserver(snap).observe(root); document.querySelector('#modal')?.addEventListener('animationend', snap, { once: true }); setTimeout(snap, 250);
+  let ro = null;
+  const snap = () => { if (!root.isConnected) { removeEventListener('resize', snap); ro?.disconnect(); return; } slider.style.marginLeft = ''; const d = devicePixelRatio || 1; const x = Math.round(slider.getBoundingClientRect().left * d * 64) / 64; slider.style.marginLeft = `${-(x - Math.floor(x)) / d}px`; };
+  addEventListener('resize', snap); ro = new ResizeObserver(snap); ro.observe(root); document.querySelector('#modal')?.addEventListener('animationend', snap, { once: true }); setTimeout(snap, 250);
   show();
 }

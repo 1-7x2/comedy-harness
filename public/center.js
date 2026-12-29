@@ -24,7 +24,7 @@ export function screenPixels() {
 export function onWholeRows(boxes) {
   let rest = 0;
   const put = () => {
-    const dpr = window.devicePixelRatio || 1; const els = [...document.querySelectorAll(boxes)].filter((el) => !el.parentElement.closest(boxes)); if (!els.length) return;
+    const dpr = window.devicePixelRatio || 1; const els = [...document.querySelectorAll(boxes)].filter((el) => !el.parentElement?.closest(boxes)); if (!els.length) return;
     const at = els.map((el) => el.getBoundingClientRect().top - (parseFloat(el.style.top) || 0)); // (where it would be by itself)
     els.forEach((el, i) => { const by = (Math.round(at[i] * dpr) - at[i] * dpr) / dpr; const top = Math.abs(by) < 0.01 ? '' : `${by}px`; if (el.style.top !== top) { el.style.position = top ? 'relative' : ''; el.style.top = top; } });
   };
@@ -71,6 +71,7 @@ function textInk(node, number) {
   if (cs.textTransform === 'uppercase') t = t.toUpperCase();
   const S = 8, size = parseFloat(cs.fontSize) || 13, ls = cs.letterSpacing === 'normal' ? 0 : parseFloat(cs.letterSpacing) || 0;
   const key = `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}|${ls}|${t}${number ? '|number' : ''}`;
+  if (!inkCtx) return { start: 0, end: 0, key };
   if (!textInkCache.has(key)) {
     inkCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * S}px ${cs.fontFamily}`;
     inkCtx.letterSpacing = `${ls * S}px`;
@@ -112,7 +113,7 @@ function numbersIn(root, controls, els) {
 // Windows lights the red, the green and the blue third of a screen pixel one after the other, which shows red digits 0.35 of a pixel too
 // far right, and white and gray ones 0.15.
 function lean(color) {
-  const [r, g, b] = /^Win/.test(navigator.platform) ? color.match(/[\d.]+/g).map(Number) : [];
+  const [r, g, b] = /^Win/.test(navigator.platform) ? (String(color || '').match(/[\d.]+/g) || []).map(Number) : [];
   return r === undefined ? 0 : (r > 2 * Math.max(g, b) ? 0.35 : 0.15) / (window.devicePixelRatio || 1);
 }
 function opticalCentre(el) {

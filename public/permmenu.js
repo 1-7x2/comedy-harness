@@ -64,16 +64,18 @@ export function createPermMenu({
         allowlistDomains: eff.allowlistDomains,
       };
       const saveToProj = proj && $('#pp-proj-save', el)?.checked;
-      if (saveToProj) {
-        const updated = await api(`/api/projects/${encodeURIComponent(proj.id)}`, { method: 'PUT', body: JSON.stringify({ permissions: policyPatch }) });
-        state.projects = state.projects.map((x) => (x.id === proj.id ? updated : x));
-        delete s.permission; // follow the project's setting from now on
-      } else {
-        s.permission = preset; delete s.permissionByMode; // your own choice: a custom mode's preset no longer replaces it
-        await putSettings({ permissionPreset: preset, permissions: { ...(state.settings.permissions || {}), ...policyPatch } });
-      }
-      touch(s, false, true);
-      renderHeader();
+      try {
+        if (saveToProj) {
+          const updated = await api(`/api/projects/${encodeURIComponent(proj.id)}`, { method: 'PUT', body: JSON.stringify({ permissions: policyPatch }) });
+          state.projects = state.projects.map((x) => (x.id === proj.id ? updated : x));
+          delete s.permission; // follow the project's setting from now on
+        } else {
+          s.permission = preset; delete s.permissionByMode; // your own choice: a custom mode's preset no longer replaces it
+          await putSettings({ permissionPreset: preset, permissions: { ...(state.settings.permissions || {}), ...policyPatch } });
+        }
+        touch(s, false, true);
+        renderHeader();
+      } catch (e) { toast(e.message, true); }
     };
     el.querySelectorAll('[data-preset]').forEach((b) => b.onclick = async () => { await savePolicy(b.dataset.preset); closePop(); });
     $('#pp-dl', el).onchange = () => savePolicy();
@@ -107,20 +109,25 @@ export function createPermMenu({
     <div class="modal-actions"><button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
       const parseLines = (id) => $(`#${id}`, el).value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
       el.querySelector('[data-x=close]').onclick = closeModal;
-      el.querySelector('[data-x=save]').onclick = async () => {
+      const saveBtn = el.querySelector('[data-x=save]');
+      saveBtn.onclick = async () => {
         // Rules are one per line (a pattern can hold commas: {a,b}); lines starting with # are notes.
         const ruleText = $('#pr-rules', el).value;
         const bad = badRuleLines(ruleText);
         if (bad.length) { toast(T('Not a rule: {0} (write deny, ask or allow, then a tool, like deny read_file(**/.env)).', bad[0]), true); return; }
         const rules = ruleText.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !x.startsWith('#'));
         const next = { ...cur, allowlistCommands: parseLines('al-cmd'), denylistCommands: parseLines('dl-cmd'), allowlistDomains: parseLines('al-dom'), rules };
-        if (proj) {
-          const up = await api(`/api/projects/${encodeURIComponent(proj.id)}`, { method: 'PUT', body: JSON.stringify({ permissions: next }) });
-          state.projects = state.projects.map((x) => (x.id === proj.id ? up : x));
-        } else {
-          await putSettings({ permissions: { ...(state.settings.permissions || {}), ...next } });
-        }
-        closeModal(); renderHeader(); toast('Allowlists updated');
+        saveBtn.disabled = true;
+        try {
+          if (proj) {
+            const up = await api(`/api/projects/${encodeURIComponent(proj.id)}`, { method: 'PUT', body: JSON.stringify({ permissions: next }) });
+            state.projects = state.projects.map((x) => (x.id === proj.id ? up : x));
+          } else {
+            await putSettings({ permissions: { ...(state.settings.permissions || {}), ...next } });
+          }
+          if (el.isConnected) closeModal();
+          renderHeader(); toast('Allowlists updated');
+        } catch (e) { toast(e.message, true); if (el.isConnected) saveBtn.disabled = false; }
       };
     });
     backdropCloses();

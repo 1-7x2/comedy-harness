@@ -20,7 +20,7 @@ export const modelList = (id, value) => `<input type="hidden" id="${esc(id)}" va
 export function mountModelLists(root, ctx) {
   const { models, groupName, T, ic } = ctx;
   root.querySelectorAll('[data-model-list]').forEach((box) => {
-    const field = root.querySelector(`#${box.dataset.modelList}`); let refs = refsIn(field.value);
+    const field = root.querySelector(`#${CSS.escape(box.dataset.modelList || '')}`); if (!field) return; let refs = refsIn(field.value);
     const save = () => { field.value = refs.filter(Boolean).join(', '); };
     const draw = () => {
       box.innerHTML = refs.map((r, i) => `<div class="mp-row"><span class="mp-n">${i + 1}</span><select data-mp="${i}" class="notranslate" aria-label="${esc(T('Fallback Model {0}', i + 1))}">${modelOptions(models, r, { none: r ? '' : T('Pick a Model…'), groupName, gone: T('not available now') })}</select><button type="button" class="icon-btn" data-mp-x="${i}" title="${esc(T('Remove'))}">${ic('x')}</button></div>`).join('')

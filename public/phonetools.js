@@ -32,20 +32,20 @@ export const PHONE_SAYS = {
 };
 
 // The same words where a tool's guide is used by itself (specPrompt in public/studio.js: a small model writes only the file's contents)
-export const phoneGuide = (name, text) => (onPhone() ? (PHONE_SAYS[name]?.say || []).reduce((t, [a, b]) => t.split(a).join(b), text) : text);
+export const phoneGuide = (name, text) => (onPhone() && Object.hasOwn(PHONE_SAYS, name) ? (PHONE_SAYS[name].say || []).reduce((t, [a, b]) => t.split(a).join(b), text) : text);
 
 const made = new Map(); // def -> the phone's
 export function phoneTool(name, def) {
-  const p = PHONE_SAYS[name]; if (!p || !def || !onPhone()) return def; if (made.has(def)) return made.get(def);
+  const p = Object.hasOwn(PHONE_SAYS, name) ? PHONE_SAYS[name] : null; if (!p || !def || !onPhone()) return def; if (made.has(def)) return made.get(def);
   let text = def.description || ''; for (const [a, b] of p.say || []) text = text.split(a).join(b);
-  const params = JSON.parse(JSON.stringify(def.parameters || { type: 'object', properties: {} })); for (const k of p.not || []) delete params.properties[k]; for (const [k, v] of Object.entries(p.params || {})) if (params.properties[k]) params.properties[k].description = v;
+  const params = JSON.parse(JSON.stringify(def.parameters || { type: 'object', properties: {} })); params.properties ||= {}; for (const k of p.not || []) delete params.properties[k]; for (const [k, v] of Object.entries(p.params || {})) if (params.properties[k]) params.properties[k].description = v;
   if (p.scope && params.properties.scope?.enum) params.properties.scope.enum = params.properties.scope.enum.filter((x) => p.scope.includes(x));
   const out = { ...def, description: text, parameters: params }; made.set(def, out); return out;
 }
 
 // The rules that name tools: a part about one that isn't offered now goes (a list with ";" between its parts).
 export function phoneRule(rule, names) {
-  if (!onPhone()) return rule; const [lead, ...rest] = rule.split(': '); const known = /\b(read_image_text|detect_palette|look_at_image|pick_color)\b/;
+  if (!onPhone()) return rule; const [lead, ...rest] = rule.split(': '); if (!rest.length) return rule; const known = /\b(read_image_text|detect_palette|look_at_image|pick_color)\b/;
   return `${lead}: ${rest.join(': ').replace(/\.$/, '').split('; ').filter((x) => { const t = known.exec(x)?.[1]; return !t || names.includes(t); }).join('; ')}.`;
 }
 

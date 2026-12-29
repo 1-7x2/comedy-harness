@@ -36,12 +36,13 @@ export function createPersonalizationWindow({ $, closeModal, confirmDialog, esc,
     const p = now();
     if (id !== 'style') {
       const t = TRAITS.find((x) => x.id === id);
+      if (!t) return;
       const items = [...(t.says.more ? [{ key: 'more', label: 'More', desc: t.more }] : []), { key: '', label: 'Default' }, { key: 'less', label: t.lessName || 'Less', desc: t.less }];
-      popMenu(button, items.map((x) => ({ ...x, sel: p[id] === x.key })), async (it) => { await set(id, it.key); drawRows(); }, { cls: 'pz-menu' }); return;
+      popMenu(button, items.map((x) => ({ ...x, sel: p[id] === x.key })), async (it) => { await set(id, it.key); if (modalShows('personalization')) drawRows(); }, { cls: 'pz-menu' }); return;
     }
     const items = [...STYLES.map((x) => ({ key: x.id, label: x.name, desc: x.about, sel: p.style === x.id })), ...(p.tones.length ? [{ sep: true }, ...p.tones.map((x) => ({ key: x.id, label: x.name, desc: x.text.replace(/\s+/g, ' ').slice(0, 60), sel: p.style === x.id, nt: true }))] : []),
       ...(p.tones.length < TONES_MAX ? [{ sep: true }, { key: '+', label: 'Add Your Own Tone…' }] : [])];
-    popMenu(button, items, async (it) => { editing = it.key === '+' ? { id: '', name: '', text: '' } : null; if (!editing) await set('style', it.key); drawRows(); }, { cls: 'pz-menu' });
+    popMenu(button, items, async (it) => { editing = it.key === '+' ? { id: '', name: '', text: '' } : null; if (!editing) await set('style', it.key); if (modalShows('personalization')) drawRows(); }, { cls: 'pz-menu' });
   }
   async function saveTone() {
     const name = $('#pz-tone-name', el).value; const text = $('#pz-tone-text', el).value; const err = $('.pz-tone .mw-err', el);
@@ -53,11 +54,11 @@ export function createPersonalizationWindow({ $, closeModal, confirmDialog, esc,
       const r = addTone(state.settings, name, text); if (r.error || now().tones.some((x) => x.id === r.id)) { err.textContent = T('There is a tone with that name already.'); return; }
       await save(r.patch);
     }
-    editing = null; drawRows(); $('#pz-style', el)?.focus({ preventScroll: true });
+    editing = null; if (modalShows('personalization')) { drawRows(); $('#pz-style', el)?.focus({ preventScroll: true }); }
   }
   async function deleteTone() {
     const was = now(); const r = removeTone(state.settings, was.style); if (r.error) return;
-    await save(r.patch); drawRows();
+    await save(r.patch); if (modalShows('personalization')) drawRows();
     undoToast(T('Deleted “{0}”', r.tone.name), async () => { await save(() => ({ personalization: { ...now(), tones: [...now().tones, r.tone], style: r.tone.id } })); if (modalShows('personalization')) drawRows(); });
   }
   async function reset() {
@@ -82,7 +83,7 @@ export function createPersonalizationWindow({ $, closeModal, confirmDialog, esc,
       <div class="modal-actions"><button type="button" class="btn danger" data-do="reset">${esc(T('Reset…'))}</button><span class="pz-said" role="status"></span><span class="spacer"></span><button type="button" class="btn primary" data-do="close">${esc(T('Done'))}</button></div></div>`, (box) => {
       el = $('.pz', box); drawRows();
       $('#pz-extra', el).onchange = (e) => set('extra', e.target.checked);
-      $('#pz-on', el).onchange = async (e) => { await set('on', e.target.checked); drawRows(); greet(); };
+      $('#pz-on', el).onchange = async (e) => { await set('on', e.target.checked); if (modalShows('personalization')) drawRows(); greet(); };
       // What you type is saved a moment later, also when the window is closed right after the last key.
       const timers = {};
       el.addEventListener('input', (e) => {

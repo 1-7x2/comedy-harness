@@ -46,13 +46,16 @@ export function createModelInfo({
     }
     return models;
   }
+  let loadSeq = 0;
   async function loadModels(force = false, { fast = false } = {}) {
+    const seq = ++loadSeq;
     const m = state.models;
     const provs = configuredProviders();
     // The first time: the models the app knows already, and the ones you used, until the providers have answered. On a weak network that takes a while.
     if (!m.cloud.length) { const used = [state.settings.lastModel, ...(state.settings.recentModels || []), ...(state.settings.pinnedModels || [])]; m.cloud = provs.flatMap((p) => cloudCache.get(p.id)?.models || listOf(p, [], used.filter((x) => x?.provider === p.id && x.name).map((x) => x.name))); }
     const [, lists] = await Promise.all([
       ollama('/api/tags', undefined, 'GET').then((tags) => {
+        if (seq !== loadSeq) return;
         m.ollama = (tags.models || []).map((x) => ({
           provider: 'ollama', name: x.name, size: x.size,
           params: x.details?.parameter_size, quant: x.details?.quantization_level, family: x.details?.family,
@@ -60,10 +63,11 @@ export function createModelInfo({
         })).sort((a, b) => a.name.localeCompare(b.name));
         m.ollamaOk = true;
         m.limitsReady = ollamaLimits(m.ollama, force);
-      }).catch(() => { m.ollama = []; m.ollamaOk = false; }),
+      }).catch(() => { if (seq === loadSeq) { m.ollama = []; m.ollamaOk = false; } }),
       Promise.all(provs.map((p) => providerModels(p, force))),
       // Model servers on this PC besides Ollama: each is a provider of its own (OpenAI-style, no key), listed after Ollama.
       api(`/api/local-engines${force ? `?force=1${fast ? '&fast=1' : ''}` : ''}`).then((r) => {
+        if (seq !== loadSeq) return;
         const list = [];
         for (const e of r.engines || []) {
           PROVIDER_MAP[e.id] = { id: e.id, name: e.name, wire: 'openai', local: true, keyOptional: true, discover: false, engine: e.kind, models: [] };
@@ -75,8 +79,9 @@ export function createModelInfo({
         if ((r.configured || []).some((t) => t.starting)) {
           loadModels._engineWarmTimer = setTimeout(() => { loadModels(true, { fast: true }).catch(() => {}); }, 3500);
         }
-      }).catch(() => { m.engines = []; m.engineList = []; }),
+      }).catch(() => { if (seq === loadSeq) { m.engines = []; m.engineList = []; } }),
     ]);
+    if (seq !== loadSeq) return;
     m.cloud = lists.flatMap((l) => l.models);
     m.errors = Object.fromEntries(provs.map((p, i) => [p.id, lists[i].error]).filter(([, e]) => e));
     renderModelButton();
@@ -187,7 +192,7 @@ export function createModelInfo({
     $('#model-label').textContent = m ? (m.label || m.name) : T('No Model');
     $('#model-btn').title = m ? `${m.provider === 'ollama' ? 'Ollama' : providerName(m.provider)} · ${m.name}` : 'Model and Effort';
     const bits = [];
-    if (canThink(m)) bits.push(EFFORTS.find(([k]) => k === effortOf())[1]);
+    if (canThink(m)) { const ef = EFFORTS.find(([k]) => k === effortOf()); if (ef) bits.push(ef[1]); }
     const routed = isVirtualModel(m) && state.current?.lastRouted?.name ? state.current.lastRouted : null; // Auto: where it sent the last turn
     if (routed) { bits.unshift(`→ ${routed.name}`); $('#model-btn').title = `${formatRoutedLabel(routed)}${routed.reason ? ` · ${trUi(routed.reason)}` : ''}`; }
     $('#effort-label').textContent = bits.join(' · ');

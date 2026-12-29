@@ -29,7 +29,7 @@ export function createTypewriter({
   function typeTick(now) {
     typeFrame = 0;
     const box = $('#messages');
-    const dt = Math.min(64, now - (typeTick.last || now)) || 16;
+    const dt = Math.max(0, Math.min(64, now - (typeTick.last || now))) || 16;
     typeTick.last = now;
     for (const [m, s] of typingOwner) {
       // The thinking text is written out first, then the reply, each with the same pacing.
@@ -52,7 +52,7 @@ export function createTypewriter({
     else typeTick.last = 0;
   }
 
-  let rafPending = new Set();
+  let rafPending = new Map();
   let rafQueued = false;
   function scheduleUpdate(s, m) {
     if (m.detached) return;
@@ -61,17 +61,22 @@ export function createTypewriter({
       return;
     }
     if (state.current?.id !== s.id) return;
-    rafPending.add(m);
+    rafPending.set(m, s);
     if (rafQueued) return;
     rafQueued = true;
     requestAnimationFrame(() => {
       rafQueued = false;
       const box = $('#messages');
-      const list = rafPending; rafPending = new Set();
-      for (const msg of list) updateMessageEl(state.current, msg);
-      syncLine(state.current);
+      const list = rafPending; rafPending = new Map();
+      let hadChapter = false;
+      for (const [msg, s] of list) {
+        if (state.current?.id !== s.id) continue;
+        updateMessageEl(s, msg);
+        if ((msg.toolCalls || []).some((t) => t.name === 'mark_chapter')) hadChapter = true;
+      }
+      if (state.current) syncLine(state.current);
       toBottom(box);
-      if ([...list].some((x) => (x.toolCalls || []).some((t) => t.name === 'mark_chapter'))) renderRail(); // a new chapter's row
+      if (hadChapter) renderRail(); // a new chapter's row
       updateJumpButtons();
       refreshChatFind();
     });
@@ -93,7 +98,7 @@ export function createTypewriter({
     el.innerHTML = messageInner(s, m);
     if (parts.size) {
       const track = new Map([...parts.values()].flatMap((x) => $$('.gu-track', x)).map((t) => [t, t.scrollLeft])); // (a carousel taken out of the page forgets where it was)
-      for (const x of $$('[data-nk]', el)) { const was = parts.get(x.dataset.nk); if (was && !x.parentElement.closest('[data-nk]')) x.replaceWith(was); }
+      for (const x of $$('[data-nk]', el)) { const was = parts.get(x.dataset.nk); if (was && !x.parentElement?.closest('[data-nk]')) x.replaceWith(was); }
       for (const [t, left] of track) if (left && t.isConnected) t.scrollLeft = left;
       if (active?.isConnected && active !== document.activeElement) active.focus({ preventScroll: true });
     }
@@ -116,7 +121,7 @@ export function createTypewriter({
     // is kept from one redraw to the next.
     if (body.lastElementChild?.matches('[data-nk], .gu')) { const c = document.createElement('span'); c.className = 'tw-caret'; body.append(c); return; }
     // (not inside math's hidden copy for screen readers, a diagram, or the code block's header)
-    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim() && !n.parentElement.closest('.code-head, .katex-mathml, .diagram, svg, [data-nk], .gu') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim() && !n.parentElement?.closest('.code-head, .katex-mathml, .diagram, svg, [data-nk], .gu') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
     let last = null;
     while (walker.nextNode()) last = walker.currentNode;
     const caret = document.createElement('span');

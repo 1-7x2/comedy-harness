@@ -9,11 +9,13 @@
 const PALETTE = ['#1f1f1f', '#e05561', '#8cc265', '#d18f52', '#4aa5f0', '#c162de', '#42b3c2', '#d7dae0',
   '#5c6370', '#ff616e', '#a5e075', '#f0a45d', '#4dc4ff', '#de73ff', '#4cd1e0', '#ffffff'];
 const color256 = (n) => {
-  if (n < 16) return PALETTE[n];
-  if (n >= 232) { const v = 8 + (n - 232) * 10; return `rgb(${v},${v},${v})`; }
-  const i = n - 16; const lv = [0, 95, 135, 175, 215, 255];
+  const idx = Math.max(0, Math.min(255, Math.floor(Number(n) || 0)));
+  if (idx < 16) return PALETTE[idx];
+  if (idx >= 232) { const v = 8 + (idx - 232) * 10; return `rgb(${v},${v},${v})`; }
+  const i = idx - 16; const lv = [0, 95, 135, 175, 215, 255];
   return `rgb(${lv[Math.floor(i / 36)]},${lv[Math.floor(i / 6) % 6]},${lv[i % 6]})`;
 };
+const rgb255 = (n) => Math.max(0, Math.min(255, Math.floor(Number(n) || 0)));
 // How many columns a character takes: 2 for Chinese, Japanese, Korean and emoji, 0 for what joins the letter before it
 // (accents, joiners), 1 for the rest. Programs count this way, so the terminal has to as well, or lines and the cursor
 // end up in the wrong place.
@@ -57,7 +59,7 @@ function sgr(st, params) {
     else if (n >= 90 && n <= 97) st.fg = PALETTE[n - 82]; else if (n >= 100 && n <= 107) st.bg = PALETTE[n - 92];
     else if (n === 38 || n === 48) {
       const key = n === 38 ? 'fg' : 'bg';
-      if (p[k + 1] === 5) { st[key] = color256(p[k + 2] || 0); k += 2; } else if (p[k + 1] === 2) { st[key] = `rgb(${p[k + 2] || 0},${p[k + 3] || 0},${p[k + 4] || 0})`; k += 4; }
+      if (p[k + 1] === 5) { st[key] = color256(p[k + 2] || 0); k += 2; } else if (p[k + 1] === 2) { st[key] = `rgb(${rgb255(p[k + 2])},${rgb255(p[k + 3])},${rgb255(p[k + 4])})`; k += 4; }
     }
   }
 }
@@ -71,7 +73,7 @@ export function ansiToHtml(text) {
   for (const part of parts) {
     if (!part) continue;
     if (part === '\n' || part === '\r\n') { flush(); out += '\n'; continue; }
-    if (part === '\r') { line = ''; continue; } // progress bars rewrite their line
+    if (part === '\r') { line = open ? `<span style="${open}">` : ''; continue; } // progress bars rewrite their line
     const m = /^\x1b\[([0-9;]*)m$/.exec(part);
     if (m) { sgr(st, m[1] ? m[1].split(';').map(Number) : []); const c = css(st); if (open) line += '</span>'; open = c; if (c) line += `<span style="${c}">`; continue; }
     if (part[0] === '\x1b') continue;
@@ -94,7 +96,8 @@ export class Term {
     this.ta = document.createElement('textarea'); this.ta.className = 'term-input'; this.ta.setAttribute('aria-label', 'Terminal Input'); this.ta.spellcheck = false; this.ta.autocapitalize = 'off';
     el.appendChild(this.ta);
     this.onFocus = () => { if (document.activeElement !== this.ta) this.ta.focus({ preventScroll: true }); this.schedule(); };
-    el.addEventListener('mousedown', () => setTimeout(() => { if (!String(getSelection())) this.onFocus(); }, 0));
+    this.onMouseDown = () => setTimeout(() => { if (!String(getSelection())) this.onFocus(); }, 0);
+    el.addEventListener('mousedown', this.onMouseDown);
     el.addEventListener('focus', this.onFocus);
     this.ta.addEventListener('focus', () => { el.classList.add('focused'); this.schedule(); });
     this.ta.addEventListener('blur', () => { el.classList.remove('focused'); this.schedule(); });
@@ -105,7 +108,7 @@ export class Term {
     this.onKey = (e) => this.key(e); this.ta.addEventListener('keydown', this.onKey);
     this.onPaste = (e) => { e.preventDefault(); this.sendPaste(e.clipboardData.getData('text')); }; this.ta.addEventListener('paste', this.onPaste);
     this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(el);
-    requestAnimationFrame(() => this.fit());
+    this.fitRaf = requestAnimationFrame(() => this.fit());
   }
   blankLine() { return Array.from({ length: this.cols }, () => ({ ch: ' ', s: BLANK })); }
   reset() { this.lines = Array.from({ length: this.rows }, () => this.blankLine()); this.x = 0; this.y = 0; this.top = 0; this.bottom = this.rows - 1; this.saved = { x: 0, y: 0 }; this.alt = null; this.wrapNext = false; }
@@ -153,13 +156,13 @@ export class Term {
         if (c === '\r') { this.x = 0; this.wrapNext = false; } else if (c === '\n' || c === '\x0b' || c === '\x0c') { this.lineFeed(); this.wrapNext = false; } else if (c === '\b') { this.x = Math.max(0, this.x - 1); this.wrapNext = false; } else if (c === '\t') { this.x = Math.min(this.cols - 1, (Math.floor(this.x / 8) + 1) * 8); } else if (c === '\x07') { /* bell */ } else if (code >= 32) this.put(c);
       } else if (this.state === 1) { // after ESC
         if (c === '[') { this.state = 2; this.buf = ''; } else if (c === ']') { this.state = 3; this.buf = ''; } else if (c === '(' || c === ')') { this.state = 4; } else {
-          if (c === '7') this.saved = { x: this.x, y: this.y }; else if (c === '8') { this.x = this.saved.x; this.y = this.saved.y; } else if (c === 'M') { if (this.y === this.top) this.scrollDown(); else this.y = Math.max(0, this.y - 1); } else if (c === 'D') this.lineFeed(); else if (c === 'E') { this.x = 0; this.lineFeed(); } else if (c === 'c') { this.st = { ...BLANK }; this.reset(); }
+          if (c === '7') this.saved = { x: this.x, y: this.y }; else if (c === '8') { this.x = Math.max(0, Math.min(this.cols - 1, this.saved.x)); this.y = Math.max(0, Math.min(this.rows - 1, this.saved.y)); } else if (c === 'M') { if (this.y === this.top) this.scrollDown(); else this.y = Math.max(0, this.y - 1); } else if (c === 'D') this.lineFeed(); else if (c === 'E') { this.x = 0; this.lineFeed(); } else if (c === 'c') { this.st = { ...BLANK }; this.reset(); }
           this.state = 0;
         }
       } else if (this.state === 2) { // CSI
-        if (code >= 0x40 && code <= 0x7e) { this.csi(this.buf, c); this.state = 0; } else this.buf += c;
+        if (code >= 0x40 && code <= 0x7e) { this.csi(this.buf, c); this.state = 0; } else if (this.buf.length < 4096) this.buf += c;
       } else if (this.state === 3) { // OSC: until BEL or ESC \ (a window title: not shown)
-        if (c === '\x07') this.state = 0; else if (c === '\x1b') this.state = 5; else this.buf += c;
+        if (c === '\x07') this.state = 0; else if (c === '\x1b') this.state = 5; else if (this.buf.length < 4096) this.buf += c;
       } else if (this.state === 4) this.state = 0; // a character set: ignored
       else if (this.state === 5) this.state = 0;
     }
@@ -188,17 +191,17 @@ export class Term {
         break;
       }
       case 'K': { const m = Number.isFinite(params[0]) ? params[0] : 0; if (m === 0) this.erase(this.lines[this.y], this.x, this.cols); else if (m === 1) this.erase(this.lines[this.y], 0, this.x + 1); else this.erase(this.lines[this.y], 0, this.cols); break; }
-      case 'L': if (this.y >= this.top && this.y <= this.bottom) for (let k = 0; k < n(0); k++) { this.lines.splice(this.bottom, 1); this.lines.splice(this.y, 0, this.blankLine()); } break;
-      case 'M': if (this.y >= this.top && this.y <= this.bottom) for (let k = 0; k < n(0); k++) { this.lines.splice(this.y, 1); this.lines.splice(this.bottom, 0, this.blankLine()); } break;
-      case 'P': { const l = this.lines[this.y]; l.splice(this.x, n(0)); while (l.length < this.cols) l.push({ ch: ' ', s: BLANK }); mendRow(l); break; }
-      case '@': { const l = this.lines[this.y]; for (let k = 0; k < n(0); k++) l.splice(this.x, 0, { ch: ' ', s: BLANK }); l.length = this.cols; mendRow(l); break; }
-      case 'X': this.erase(this.lines[this.y], this.x, this.x + n(0)); break;
-      case 'S': this.scrollUp(n(0)); break;
-      case 'T': this.scrollDown(n(0)); break;
+      case 'L': if (this.y >= this.top && this.y <= this.bottom) for (let k = 0, lim = Math.min(n(0), this.rows); k < lim; k++) { this.lines.splice(this.bottom, 1); this.lines.splice(this.y, 0, this.blankLine()); } break;
+      case 'M': if (this.y >= this.top && this.y <= this.bottom) for (let k = 0, lim = Math.min(n(0), this.rows); k < lim; k++) { this.lines.splice(this.y, 1); this.lines.splice(this.bottom, 0, this.blankLine()); } break;
+      case 'P': { const l = this.lines[this.y]; l.splice(this.x, Math.min(n(0), this.cols)); while (l.length < this.cols) l.push({ ch: ' ', s: BLANK }); mendRow(l); break; }
+      case '@': { const l = this.lines[this.y]; for (let k = 0, lim = Math.min(n(0), this.cols); k < lim; k++) l.splice(this.x, 0, { ch: ' ', s: BLANK }); l.length = this.cols; mendRow(l); break; }
+      case 'X': this.erase(this.lines[this.y], this.x, this.x + Math.min(n(0), this.cols)); break;
+      case 'S': this.scrollUp(Math.min(n(0), this.rows)); break;
+      case 'T': this.scrollDown(Math.min(n(0), this.rows)); break;
       case 'm': sgr(this.st, params.map((x) => (Number.isFinite(x) ? x : 0))); break;
       case 'r': this.top = n(0) - 1; this.bottom = Math.min(this.rows - 1, n(1, this.rows) - 1); if (this.top >= this.bottom) { this.top = 0; this.bottom = this.rows - 1; } this.x = 0; this.y = this.top; break;
       case 's': this.saved = { x: this.x, y: this.y }; break;
-      case 'u': this.x = this.saved.x; this.y = this.saved.y; break;
+      case 'u': this.x = this.saved.x; this.y = this.saved.y; clampX(); clampY(); break;
       case 'n': if (params[0] === 6) this.onInput(`\x1b[${this.y + 1};${this.x + 1}R`); else if (params[0] === 5) this.onInput('\x1b[0n'); break; // where the cursor is (ConPTY asks)
       case 'c': if (!raw.startsWith('>')) this.onInput('\x1b[?1;2c'); break;
       case 'h': case 'l': if (priv) for (const p of params) {
@@ -206,7 +209,12 @@ export class Term {
         if (p === 25) this.cursorOn = on; else if (p === 1) this.appCursor = on; else if (p === 2004) this.paste = on;
         else if (p === 1049 || p === 1047 || p === 47) {
           if (on && !this.alt) { this.alt = { lines: this.lines, x: this.x, y: this.y }; this.lines = Array.from({ length: this.rows }, () => this.blankLine()); this.x = 0; this.y = 0; }
-          else if (!on && this.alt) { this.lines = this.alt.lines; this.x = this.alt.x; this.y = this.alt.y; this.alt = null; }
+          else if (!on && this.alt) {
+            this.lines = this.alt.lines.map((r) => { while (r.length < this.cols) r.push({ ch: ' ', s: BLANK }); r.length = this.cols; return mendRow(r); });
+            while (this.lines.length < this.rows) this.lines.push(this.blankLine());
+            if (this.lines.length > this.rows) this.lines.length = this.rows;
+            this.x = this.alt.x; this.y = this.alt.y; clampX(); clampY(); this.alt = null;
+          }
         }
       } break;
       default: break;
@@ -242,7 +250,7 @@ export class Term {
     const arrows = { ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
     if (e.ctrlKey && !e.altKey && (k === 'c' || k === 'C') && String(getSelection()).length) return; // copy the selection
     if (e.ctrlKey && !e.altKey && (k === 'v' || k === 'V')) { e.preventDefault(); navigator.clipboard.readText().then((t) => this.sendPaste(t)).catch(() => {}); return; }
-    if (arrows[k]) out = `\x1b${this.appCursor ? 'O' : '['}${arrows[k]}`;
+    if (Object.hasOwn(arrows, k)) out = `\x1b${this.appCursor ? 'O' : '['}${arrows[k]}`;
     else if (k === 'Enter') out = '\r'; else if (k === 'Backspace') out = e.ctrlKey ? '\x17' : '\x7f'; else if (k === 'Tab') out = e.shiftKey ? '\x1b[Z' : '\t'; else if (k === 'Escape') out = '\x1b';
     else if (k === 'Home') out = '\x1b[H'; else if (k === 'End') out = '\x1b[F'; else if (k === 'Delete') out = '\x1b[3~'; else if (k === 'Insert') out = '\x1b[2~'; else if (k === 'PageUp') out = '\x1b[5~'; else if (k === 'PageDown') out = '\x1b[6~';
     else if (/^F([1-9]|1[0-2])$/.test(k)) out = ['\x1bOP', '\x1bOQ', '\x1bOR', '\x1bOS', '\x1b[15~', '\x1b[17~', '\x1b[18~', '\x1b[19~', '\x1b[20~', '\x1b[21~', '\x1b[23~', '\x1b[24~'][Number(k.slice(1)) - 1];
@@ -252,5 +260,5 @@ export class Term {
     e.preventDefault(); this.onInput(out);
   }
   focus() { this.onFocus(); }
-  dispose() { this.ro.disconnect(); this.ta.removeEventListener('keydown', this.onKey); this.ta.removeEventListener('paste', this.onPaste); this.el.removeEventListener('focus', this.onFocus); cancelAnimationFrame(this.pending); }
+  dispose() { this.ro.disconnect(); this.ta.removeEventListener('keydown', this.onKey); this.ta.removeEventListener('paste', this.onPaste); this.el.removeEventListener('focus', this.onFocus); this.el.removeEventListener('mousedown', this.onMouseDown); cancelAnimationFrame(this.fitRaf); cancelAnimationFrame(this.pending); }
 }

@@ -12,7 +12,7 @@ export function createPluginsUi({
     toast(T('Getting {0}…', source));
     const r = await api('/api/plugins/preview', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
     if (r.error) { toast(T('Couldn’t get the plugin: {0}', r.error), true); openCustomizationsModal('plugins'); return; }
-    const pv = r.preview; const x = pv.parts;
+    const pv = r.preview; const x = pv.parts || {};
     const row = (label, items) => (items?.length ? `<li><b>${esc(label)}</b> <span class="mono notranslate">${esc(items.join(', '))}</span></li>` : '');
     const fields = Object.entries(pv.userConfig || {}).slice(0, 20);
     const runs = [...(x?.hooks || []), ...(x?.mcpServers || []), ...(pv.server ? [[pv.server.command, ...(pv.server.args || [])].join(' ')] : [])];
@@ -23,14 +23,16 @@ export function createPluginsUi({
     ${fields.map(([key, c], i) => `<div class="field" style="margin-top:12px"><label for="pc-${i}" class="notranslate">${esc(`${c.title || key}${c.required ? ' *' : ''}`)}</label><input type="${c.sensitive ? 'password' : 'text'}" id="pc-${i}" class="notranslate" value="${esc(c.default != null ? String(c.default) : '')}" spellcheck="false">${c.description ? `<div class="muted notranslate" style="font-size:12px;margin-top:3px">${esc(c.description)}</div>` : ''}</div>`).join('')}
     <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(r.installed ? T('Update') : T('Install'))}</button></div>`, (el) => {
       el.querySelector('[data-x=no]').onclick = () => openCustomizationsModal('plugins');
-      el.querySelector('[data-x=yes]').onclick = async () => {
+      const yesBtn = el.querySelector('[data-x=yes]');
+      yesBtn.onclick = async () => {
         const config = {};
         for (const [i, [key, c]] of fields.entries()) { const val = $(`#pc-${i}`, el).value; if (c.required && !val.trim()) { $(`#pc-${i}`, el).focus(); toast(T('Fill in “{0}” first.', c.title || key)); return; } config[key] = val; }
+        yesBtn.disabled = true;
         const done = await api('/api/plugins/install', { method: 'POST', body: JSON.stringify({ token: r.token, config: fields.length ? config : undefined }) }).catch((e) => ({ error: e.message }));
-        if (done.error) { toast(done.error, true); return; }
+        if (done.error) { toast(done.error, true); yesBtn.disabled = false; return; }
         toast(T('Installed {0}', done.name));
         await pluginsChanged(ws);
-        openCustomizationsModal('plugins');
+        if (el.isConnected) openCustomizationsModal('plugins');
       };
     });
   }
@@ -45,7 +47,7 @@ export function createPluginsUi({
     const k = await api('/api/plugins/source', { method: 'POST', body: JSON.stringify({ source }) }).catch(() => ({ download: true }));
     if (k.download && !(await confirmDialog(T('Download this marketplace?'), T('Getting {0} downloads its list of plugins (no plugin is installed yet).', source), T('Download')))) return '';
     const r = await api('/api/plugins/market/add', { method: 'POST', body: JSON.stringify({ source }) }).catch((e) => ({ error: e.message }));
-    toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)} · ${many(r.plugins.length, '1 plugin', '{0} plugins')}`, !!r.error);
+    toast(r.error ? T('Couldn’t add the marketplace: {0}', r.error) : `${T('Added {0}', r.name)} · ${many((r.plugins || []).length, '1 plugin', '{0} plugins')}`, !!r.error);
     return r.error ? '' : r.name;
   }
   async function browseMarketplace(name, ws) {
@@ -54,14 +56,15 @@ export function createPluginsUi({
     if (r.error) { toast(r.error, true); return; }
     if (!still()) return;
     if (r.missing) { const got = await addMarketplace(r.source); if (got) await browseMarketplace(got, ws); return; } // (it came with Import All, without its list)
+    const mkPlugins = r.plugins || []; const mkInstalled = r.installed || [];
     openModal(`<h2 class="notranslate">${esc(r.name)}</h2>${r.description ? `<p class="sub notranslate">${esc(r.description)}</p>` : ''}
-    <div class="cust-grid">${r.plugins.map((x, i) => `<div class="cust-card"><div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span>${r.installed.includes(x.name) ? `<span class="cust-badge">${esc(Tl('installed'))}</span>` : ''}</div>
+    <div class="cust-grid">${mkPlugins.map((x, i) => `<div class="cust-card"><div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span>${mkInstalled.includes(x.name) ? `<span class="cust-badge">${esc(Tl('installed'))}</span>` : ''}</div>
       ${x.description ? `<p class="notranslate">${esc(x.description)}</p>` : ''}
-      <div class="aux-actions"><button class="aux-mini" data-mk-install="${i}">${esc(r.installed.includes(x.name) ? T('Update') : T('Install'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(T('No plugins listed'))}</div>`}</div>
+      <div class="aux-actions"><button class="aux-mini" data-mk-install="${i}">${esc(mkInstalled.includes(x.name) ? T('Update') : T('Install'))}</button></div></div>`).join('') || `<div class="aux-empty">${esc(T('No plugins listed'))}</div>`}</div>
     <div class="modal-actions"><button class="btn" data-x="back">Back</button></div>`, (el) => {
       $('#modal').classList.add('wide');
       el.querySelector('[data-x=back]').onclick = () => openCustomizationsModal('plugins');
-      el.querySelectorAll('[data-mk-install]').forEach((b) => b.onclick = () => installPlugin(r.plugins[+b.dataset.mkInstall].source, ws));
+      el.querySelectorAll('[data-mk-install]').forEach((b) => b.onclick = () => installPlugin(mkPlugins[+b.dataset.mkInstall].source, ws));
     });
   }
 

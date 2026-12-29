@@ -18,10 +18,11 @@ export function createModes({
 
   function setMode(mode) {
     const s = state.current; if (!s) return;
-    const cm = MODES[mode] ? null : customModes.get(wsKey(s.workspace || ''))?.list.find((m) => m.name === mode);
-    if (!MODES[mode] && !cm) { toast(T('There is no mode called {0} here.', mode), true); return; }
+    const builtIn = Object.hasOwn(MODES, mode);
+    const cm = builtIn ? null : customModes.get(wsKey(s.workspace || ''))?.list.find((m) => m.name === mode);
+    if (!builtIn && !cm) { toast(T('There is no mode called {0} here.', mode), true); return; }
     // A custom mode's preset becomes the chat's permission, unless you chose one for this chat yourself.
-    if (cm?.preset && PERMS[cm.preset] && (!s.permission || s.permissionByMode)) { s.permission = cm.preset; s.permissionByMode = true; }
+    if (cm?.preset && Object.hasOwn(PERMS, cm.preset) && (!s.permission || s.permissionByMode)) { s.permission = cm.preset; s.permissionByMode = true; }
     else if (!cm?.preset && s.permissionByMode) { delete s.permission; delete s.permissionByMode; }
     s.mode = mode; touch(s, false, true); renderHeader();
     const m = activeModel();
@@ -32,8 +33,8 @@ export function createModes({
   function toggleFast(s) {
     const fast = state.settings.fastModel ? modelFromRef(state.settings.fastModel) : null;
     if (fast) {
-      if (s.fastFrom) { s.model = s.fastFrom; delete s.fastFrom; toast(T('Fast Mode off: {0}', s.model.name)); }
-      else { s.fastFrom = { ...s.model }; s.model = { provider: fast.provider, name: fast.name }; toast(T('Fast Mode on: {0}', fast.name)); }
+      if (s.fastFrom) { s.model = s.fastFrom.none ? null : s.fastFrom; delete s.fastFrom; toast(T('Fast Mode off: {0}', s.model?.name || activeModel()?.name || '')); }
+      else { const prev = s.model || activeModel(); s.fastFrom = prev ? { provider: prev.provider, name: prev.name } : { none: true }; s.model = { provider: fast.provider, name: fast.name }; toast(T('Fast Mode on: {0}', fast.name)); }
     } else if (s.think === 'off' && s.fastThink) { s.think = s.fastThink; delete s.fastThink; toast(T('Fast Mode off')); }
     else { s.fastThink = s.think || 'on'; s.think = 'off'; toast(T('Fast Mode on: thinking off')); }
     touch(s); renderModelButton();
@@ -92,6 +93,7 @@ export function createModes({
   async function openModeMenu(anchor) {
     const s = state.current; if (!s) return;
     const custom = s.noFolder ? await loadCustomModes('') : await loadCustomModes(s.workspace);
+    if (!anchor?.isConnected || state.current?.id !== s.id) return;
     const items = Object.entries(MODES).map(([key, v]) => ({ key, label: v.label, desc: v.desc, badge: v.badge, sel: s.mode === key }));
     if (custom.length) items.push({ sep: true }, ...custom.map((m) => ({ key: m.name, label: m.name, desc: m.description || '', badge: T('Custom'), sel: s.mode === m.name })));
     items.push({ sep: true }, { key: '', hint: true, label: T('Add Modes'), desc: T('A Markdown file in .comedy/modes (this project) or ~/.comedy/modes (every project).') });

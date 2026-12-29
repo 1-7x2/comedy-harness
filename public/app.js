@@ -3349,6 +3349,7 @@ async function runTurn(s, opts = {}) {
   }
   state.running.set(s.id, run);
   turnUsed.set(s, new Set());
+  updateComposer(); // flip Send -> Stop immediately before awaiting runtimeBegin so there is no pre-flight idle gap
   if (state.current?.id === s.id && s.todos?.length) renderAuxPane(); // (a plan from before: the step it goes on with turns from now on)
   // The server runtime (public/ui/turnhost.js, roadmap Step 19): this window drives the turn and the server keeps what
   // it has in flight, so a reload or a crash of the window does not end it. Another window already driving this chat
@@ -5720,7 +5721,16 @@ function openSettings(tab = 'general', find = null) {
     <div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="s-found" class="set-found hidden"></div><div id="s-body">${body[tab]}</div>
     <div class="modal-actions">${RESETTABLE[tab] ? '<button class="btn danger" data-x="reset" title="Put this tab back to how it was on first launch">Reset to Defaults</button><div class="spacer"></div>' : ''}<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="save">Save</button></div>`, (el) => {
-    el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = async () => { await saveSettingsFrom(el, tab, true); openSettings(b.dataset.tab); });
+    el.dataset.settingsTab = tab;
+    let switching = false;
+    el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = async () => {
+      if (switching || !b.isConnected || el.dataset.settingsTab !== tab) return;
+      switching = true;
+      try {
+        await saveSettingsFrom(el, tab, true);
+        if (el.isConnected && el.dataset.settingsTab === tab) openSettings(b.dataset.tab);
+      } finally { switching = false; }
+    });
     phoneSettings(el); mountSettingsSearch(el, tab, body, find);
     mountNotifyState(el);
     mountModelLists(el, { models: pickModels(), groupName: pickOpts().groupName, T, ic });
@@ -5790,17 +5800,19 @@ function openSettings(tab = 'general', find = null) {
 let staleBehind = false;
 const unchanged = (k, v) => { const now = state.settings[k]; return k === 'permissions' ? Object.entries(v).every(([x, y]) => now?.[x] === y) : JSON.stringify(now) === JSON.stringify(v); };
 async function saveSettingsFrom(el, tab, quiet = false) {
+  if (!el?.isConnected || (el.dataset?.settingsTab && el.dataset.settingsTab !== tab)) return true;
   const v = (id) => $(`#${id}`, el);
   const patch = {}; let provider = false; let refused = false; // (refused: a key that wasn't saved, so Settings stays open to correct it)
+  if (tab === 'general' && (!v('s-midjob') || !v('s-ws') || !v('s-web') || !v('s-title') || !v('s-ghost') || !v('s-ghost-local') || !v('s-jokes') || !v('s-conf'))) return true;
   if (tab === 'general') patch.midJobSend = v('s-midjob').checked ? 'step' : 'done';
   if (tab === 'general') Object.assign(patch, { defaultWorkspace: v('s-ws').value.trim(), webSearch: v('s-web').checked, autoTitle: v('s-title').checked, ghostSuggest: v('s-ghost').checked, ghostSuggestLocal: v('s-ghost-local').checked, jokes: v('s-jokes').checked, showConfidence: v('s-conf').checked, videoFrames: v('s-vframes')?.checked ?? true, oldPicsOnRequest: v('s-oldpics')?.checked ?? true, forkWake: v('s-forkwake')?.checked ?? true, updateCheck: v('s-update-check')?.checked ?? true, loadingScreen: v('s-boot')?.checked ?? true, aiBranches: v('s-ai-branches')?.checked ?? true, ideAutoConnect: v('s-ide-auto')?.checked ?? true, outputStyle: v('s-style')?.value || '', fastModel: (v('s-fast')?.value || '').trim(), fallbackModels: (v('s-fallback')?.value || '').trim(), ...(v('s-notify') ? { notify: v('s-notify').checked } : {}), ...(v('s-pty') && v('s-pty').checked !== !!state.settings.persistentTerminals ? { persistentTerminals: v('s-pty').checked } : {}) });
-  if (tab === 'obsidian' && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); clearVaultCache(); }
-  if (tab === 'models') {
+  if (tab === 'obsidian' && v('s-vault') && v('s-vault').value.trim() !== (state.settings.obsidianVault || '')) { patch.obsidianVault = v('s-vault').value.trim(); clearVaultCache(); }
+  if (tab === 'models' && v('s-ollama')) {
     const ollamaUrl = v('s-ollama').value.trim() || 'http://127.0.0.1:11434';
     if (ollamaUrl !== state.settings.ollamaUrl) patch.ollamaUrl = ollamaUrl;
     const ctx = v('s-ctx'); // a stop index; only a moved slider changes the saved number
     if (ctx && ctx.value !== ctx.dataset.start) { const contextLength = CTX_STOPS[Number(ctx.value)]; if (contextLength && contextLength !== state.settings.contextLength) patch.contextLength = contextLength; }
-    const sk = Object.fromEntries([['tavily', v('s-tavily').value.trim()], ['brave', v('s-brave').value.trim()], ['exa', v('s-exa')?.value.trim() || ''], ['kagi', v('s-kagi')?.value.trim() || ''], ['perplexity', v('s-pplx')?.value.trim() || ''], ['github', v('s-gh-token')?.value.trim() || '']].filter(([, k]) => k));
+    const sk = Object.fromEntries([['tavily', v('s-tavily')?.value?.trim() || ''], ['brave', v('s-brave')?.value?.trim() || ''], ['exa', v('s-exa')?.value?.trim() || ''], ['kagi', v('s-kagi')?.value?.trim() || ''], ['perplexity', v('s-pplx')?.value?.trim() || ''], ['github', v('s-gh-token')?.value?.trim() || '']].filter(([, k]) => k));
     if (Object.keys(sk).length) patch.searchKeys = sk;
     const sx = v('s-searxng'); if (sx && sx.value.trim() !== (state.settings.searxngUrl || '')) patch.searxngUrl = sx.value.trim();
     const web = webSearchPatch(el, state.settings); if (web) patch.webResults = web;

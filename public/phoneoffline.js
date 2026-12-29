@@ -10,14 +10,14 @@ export function createPhoneOffline({ $, T, esc, ic, state, openModal, closeModal
 
   // Drawn once, in the place of the PC's; its words each time it comes up
   function draw() {
-    const note = $('#offline-note'); if (note.dataset.phone) return note; note.dataset.phone = '1';
+    const note = $('#offline-note'); if (!note || note.dataset.phone) return note; note.dataset.phone = '1';
     note.innerHTML = `<span class="off-dot" aria-hidden="true"></span><span class="off-text"></span><button class="icon-btn off-x" id="offline-x" type="button" aria-label="${esc(T('Hide Until the Next Time'))}">${ic('x')}</button>
       <div class="off-acts"><button class="btn small" id="offline-more" type="button">${esc(T('What Still Works'))}</button><button class="btn small" id="offline-set" type="button">${esc(T('Internet Settings'))}</button></div>`;
     $('#offline-more').onclick = open; $('#offline-set').onclick = settings; return note;
   }
   // off: is it offline now; reason: 'no-network' or 'no-internet' (lib/netcheck.js)
   function say(off, reason = '') {
-    const note = draw(); if (!off) return; why = reason;
+    const note = draw(); if (!off || !note) return; why = reason;
     $('.off-text', note).textContent = pcAnswers() ? T('No internet. The models of your PC still answer, but the web is out of reach.') : T('No internet. Your chats are here, and the AI answers again once you’re back online.');
   }
   function open() {

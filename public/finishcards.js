@@ -61,7 +61,7 @@ export function createFinishCards({
   // The build and ship checks' extra pass, the same way the teamwork reviewer works: a look at the folder, and what is missing.
   function shipCard(s, folder, content) {
     const tc = { id: uid(), name: 'list_dir', args: { path: folder } };
-    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), ship: true };
+    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: s.model ? { ...s.model } : null, ts: Date.now(), ship: true };
     s.messages.push(asst);
     if (state.current?.id === s.id) appendMessageEl(s, asst);
     s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content, ok: true, ts: Date.now() });
@@ -82,11 +82,12 @@ export function createFinishCards({
     const info = await now;
     if (!prAskDue(c, log, info, asked) || run.ac.signal.aborted) return null;
     const pr = info.pushed ? (await api(`/api/git/prs/branch?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null))?.pr || null : null;
+    if (run.ac.signal.aborted) return null;
     const about = { ...info, pr: pr && !pr.merged && pr.state !== 'closed' ? pr : null };
     const q = prQuestion(about);
     const labels = q.options.map((o) => T(o.label));
     const tc = { id: uid(), name: 'ask_user', harness: 'pr', args: { question: about.pr ? T('Push these changes to pull request #{0}?', about.pr.number) : T(q.question), options: labels, descriptions: q.options.map((o) => T(o.description)), recommended: labels[0] } };
-    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), prAsk: true };
+    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: s.model ? { ...s.model } : null, ts: Date.now(), prAsk: true };
     s.messages.push(asst);
     if (state.current?.id === s.id) appendMessageEl(s, asst);
     const was = run.tool; run.tool = tc; run.active = asst.id;

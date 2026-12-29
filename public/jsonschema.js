@@ -8,7 +8,8 @@ export function checkJson(schema, value, at = '$', out = []) {
   if (!schema || typeof schema !== 'object' || out.length > 20) return out;
   if (schema.anyOf || schema.oneOf) {
     const opts = schema.anyOf || schema.oneOf;
-    if (!opts.some((s) => !checkJson(s, value, at).length)) out.push(`${at}: matches none of the allowed shapes`);
+    const hits = opts.filter((s) => !checkJson(s, value, at).length).length;
+    if (schema.oneOf ? hits !== 1 : hits < 1) out.push(`${at}: matches none of the allowed shapes`);
     return out;
   }
   if (schema.type) {
@@ -32,10 +33,10 @@ export function checkJson(schema, value, at = '$', out = []) {
     if (schema.items) value.forEach((v, i) => checkJson(schema.items, v, `${at}[${i}]`, out));
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
-    for (const k of schema.required || []) if (!(k in value)) out.push(`${at}.${k}: missing`);
+    for (const k of schema.required || []) if (!Object.hasOwn(value, k)) out.push(`${at}.${k}: missing`);
     const props = schema.properties || {};
     for (const [k, v] of Object.entries(value)) {
-      if (props[k]) checkJson(props[k], v, `${at}.${k}`, out);
+      if (Object.hasOwn(props, k)) checkJson(props[k], v, `${at}.${k}`, out);
       else if (schema.additionalProperties === false) out.push(`${at}.${k}: not allowed`);
       else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') checkJson(schema.additionalProperties, v, `${at}.${k}`, out);
     }

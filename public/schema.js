@@ -41,9 +41,14 @@ function resolveRefs(sc, root, seen = new Set()) {
   if (!sc || typeof sc !== 'object') return sc;
   if (typeof sc.$ref === 'string' && sc.$ref.startsWith('#/')) {
     if (seen.has(sc.$ref)) return { type: 'object' }; // recursive: one level is enough for a model
-    const target = sc.$ref.slice(2).split('/').reduce((o, k) => (o && typeof o === 'object' ? o[decodeURIComponent(k.replace(/~1/g, '/').replace(/~0/g, '~'))] : undefined), root);
+    const target = sc.$ref.slice(2).split('/').reduce((o, k) => {
+      if (!o || typeof o !== 'object') return undefined;
+      let seg = k.replace(/~1/g, '/').replace(/~0/g, '~');
+      try { seg = decodeURIComponent(seg); } catch { /* malformed percent-escape: look up raw segment */ }
+      return Object.hasOwn(o, seg) ? o[seg] : undefined;
+    }, root);
     const { $ref, ...rest } = sc;
-    return target ? resolveRefs({ ...target, ...rest }, root, new Set([...seen, $ref])) : { ...rest };
+    return target && typeof target === 'object' ? resolveRefs({ ...target, ...rest }, root, new Set([...seen, $ref])) : { ...rest };
   }
   const out = {};
   for (const [k, v] of Object.entries(sc)) out[k] = k === '$defs' || k === 'definitions' ? v : resolveRefs(v, root, seen);
@@ -88,7 +93,7 @@ function mergeNonNull(list, profile) {
   if (types.length === 1 && types[0] === 'object' && alts.every((a) => a.properties)) {
     const names = [...new Set(alts.flatMap((a) => Object.keys(a.properties)))];
     const properties = {};
-    for (const n of names) properties[n] = mergeAlternatives(alts.filter((a) => n in a.properties).map((a) => a.properties[n]), profile);
+    for (const n of names) properties[n] = mergeAlternatives(alts.filter((a) => Object.hasOwn(a.properties, n)).map((a) => a.properties[n]), profile);
     const required = names.filter((n) => alts.every((a) => (a.required || []).includes(n)));
     const desc = alts.map((a) => a.description).find(Boolean);
     return { type: 'object', ...(desc ? { description: desc } : {}), properties, ...(required.length ? { required } : {}) };
@@ -180,7 +185,7 @@ function walk(sc, profile, depth, optional = false) {
       return { type: 'object', ...(line || out.description ? { description: [clipText(out.description, 60), line].filter(Boolean).join('; ') } : {}) };
     }
   }
-  if (out.required && out.properties) { out.required = out.required.filter((n) => n in out.properties); if (!out.required.length) delete out.required; }
+  if (out.required && out.properties) { out.required = out.required.filter((n) => Object.hasOwn(out.properties, n)); if (!out.required.length) delete out.required; }
   if (out.required && !out.properties) delete out.required;
   return out;
 }

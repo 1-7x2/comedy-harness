@@ -39,6 +39,7 @@ function requestScreen() {
 // ---- screens (global coordinates from the top left of the main screen, in points, as CoreGraphics uses them)
 function screens() {
   var list = $.NSScreen.screens; var n = list.count; var out = [];
+  if (!n) return { screens: out };
   var ph = list.objectAtIndex(0).frame.size.height;
   for (var i = 0; i < n; i++) {
     var sc = list.objectAtIndex(i); var f = sc.frame; var v = sc.visibleFrame; var name = '';
@@ -54,7 +55,8 @@ function cursor() { var p = $.CGEventGetLocation($.CGEventCreate(null)); return 
 // kind: move | down | up | drag; button: left | right | middle; clicks: 1, 2, 3 (double and triple clicks); flags: modifiers
 function mouseEvent(a) {
   var b = a.button === 'right' ? 1 : a.button === 'middle' ? 2 : 0;
-  var type = { move: 5, down: [1, 3, 25][b], up: [2, 4, 26][b], drag: [6, 7, 27][b] }[a.kind];
+  var types = { move: 5, down: [1, 3, 25][b], up: [2, 4, 26][b], drag: [6, 7, 27][b] };
+  var type = Object.prototype.hasOwnProperty.call(types, a.kind) ? types[a.kind] : null;
   if (type == null) throw new Error('Unknown mouse event ' + a.kind);
   var ev = $.CGEventCreateMouseEvent(null, type, { x: num(a.x), y: num(a.y) }, b);
   if (a.clicks) $.CGEventSetIntegerValueField(ev, 1, num(a.clicks)); // kCGMouseEventClickState
@@ -89,7 +91,11 @@ function windowList(a) {
   }
   return { windows: out };
 }
-function frontmost() { var app = $.NSWorkspace.sharedWorkspace.frontmostApplication; return { pid: app.processIdentifier, name: ObjC.unwrap(app.localizedName) || '' }; }
+function frontmost() {
+  var app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+  if (!app || (app.isNil && app.isNil())) return { pid: 0, name: '' };
+  return { pid: app.processIdentifier, name: ObjC.unwrap(app.localizedName) || '' };
+}
 function procOf(pid) { var ps = se().processes.whose({ unixId: Number(pid) })(); if (!ps.length) throw new Error('That app is not running: ' + pid); return ps[0]; }
 function winOf(proc, title) {
   var ws = proc.windows();
@@ -100,11 +106,13 @@ function winOf(proc, title) {
 function windowOp(a) {
   var proc = procOf(a.pid); var w = winOf(proc, a.title || '');
   switch (a.op) {
-    case 'focus':
-      $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(a.pid)).activateWithOptions(2);
+    case 'focus': {
+      var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(a.pid));
+      if (app && !(app.isNil && app.isNil())) app.activateWithOptions(2);
       try { w.attributes.byName('AXMinimized').value = false; } catch (e) {}
       try { w.actions.byName('AXRaise').perform(); } catch (e) {}
       break;
+    }
     case 'minimize': w.attributes.byName('AXMinimized').value = true; break;
     case 'restore': w.attributes.byName('AXMinimized').value = false; break;
     case 'move': w.position = [num(a.x), num(a.y)]; break;
@@ -271,16 +279,21 @@ function handle(m) {
 }
 
 function run() {
-  var buf = '';
+  var chunks = $.NSMutableData.alloc.init;
+  var nlData = $.NSString.stringWithUTF8String('\n').dataUsingEncoding($.NSUTF8StringEncoding);
   send({ event: 'ready' });
   for (;;) {
     var data = stdinH.availableData;
     if (!data || data.length === 0) return; // the other side closed
-    buf += ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding));
-    var nl;
-    while ((nl = buf.indexOf('\n')) >= 0) {
-      var line = buf.slice(0, nl); buf = buf.slice(nl + 1);
-      if (!line.trim()) continue;
+    chunks.appendData(data);
+    for (;;) {
+      var nlRange = chunks.rangeOfDataOptionsRange(nlData, 0, { location: 0, length: chunks.length });
+      if (!nlRange || nlRange.length === 0 || nlRange.location >= chunks.length) break;
+      var lineData = chunks.subdataWithRange({ location: 0, length: nlRange.location });
+      chunks.replaceBytesInRangeWithBytesLength({ location: 0, length: nlRange.location + 1 }, null, 0);
+      var strObj = $.NSString.alloc.initWithDataEncoding(lineData, $.NSUTF8StringEncoding);
+      var line = strObj ? ObjC.unwrap(strObj) : '';
+      if (!line || !line.trim()) continue;
       var msg; try { msg = JSON.parse(line); } catch (e) { continue; }
       if (msg.cmd === 'quit') { send({ id: msg.id, ok: true }); return; }
       try { var r = handle(msg) || {}; r.id = msg.id; r.ok = true; send(r); }

@@ -11,10 +11,11 @@ export function createTeams({
   // ------------------------------------------------------------------ teams: helpers handed out together
   // Each gets a name, the others' names and tasks, send_message and task_board. The lead (the agent that handed out the
   // work) can use them too while the team exists; messages to "lead" arrive on its next step.
+  const BAD_TEAM_NAME = new Set(['', 'lead', '__proto__', 'constructor', 'prototype']);
   function formTeam(s, group) {
-    s.team ||= { mailbox: {}, board: [] };
+    s.team ||= { mailbox: Object.create(null), board: [] };
     const used = new Set();
-    const names = group.map((tc, i) => { let n = String(tc.args?.agent || tc.args?.role || `helper-${i + 1}`).toLowerCase().replace(/[^a-z0-9_-]+/g, '-'); while (used.has(n)) n = `${n}-${i + 1}`; used.add(n); return n; });
+    const names = group.map((tc, i) => { let n = String(tc.args?.agent || tc.args?.role || `helper-${i + 1}`).toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, ''); if (BAD_TEAM_NAME.has(n)) n = `helper-${i + 1}`; while (used.has(n)) n = `${n}-${i + 1}`; used.add(n); return n; });
     s.team.names = [...new Set([...(s.team.names || []), ...names])];
     group.forEach((tc, i) => { tc.team = { name: names[i], mates: group.map((o, j) => (j === i ? null : { name: names[j], task: String(o.args?.task || '').split('\n')[0].slice(0, 160) })).filter(Boolean) }; });
   }
@@ -28,7 +29,8 @@ export function createTeams({
       const to = String(a.to || '').toLowerCase().trim();
       const known = new Set(['lead', ...(team.names || [])]);
       if (!to || !known.has(to)) return { ok: false, output: `Error: "${a.to}" is not on the team. Send to: ${[...known].filter((n) => n !== me).join(', ')}.` };
-      (team.mailbox[to] ||= []).push({ from: me, text: String(a.message || '').slice(0, 4000), at: Date.now() });
+      if (!Object.hasOwn(team.mailbox, to)) team.mailbox[to] = [];
+      team.mailbox[to].push({ from: me, text: String(a.message || '').slice(0, 4000), at: Date.now() });
       return { ok: true, output: `Sent to ${to}.` };
     }
     const act = String(a.action || 'list');
@@ -40,7 +42,7 @@ export function createTeams({
   }
   // Messages waiting for someone on the team, as one note (and taken out of the mailbox).
   function teamMail(chat, name) {
-    const box = chat.team?.mailbox?.[name];
+    const box = chat.team?.mailbox && Object.hasOwn(chat.team.mailbox, name) ? chat.team.mailbox[name] : null;
     if (!box?.length) return '';
     chat.team.mailbox[name] = [];
     return box.map((m) => `[Message from ${m.from}: ${m.text}]`).join('\n');
@@ -77,7 +79,7 @@ export function createTeams({
     const ev = { id: uid(), role: 'event', kind: 'studio', what: 'project', ok: true, ts: Date.now(), studio: { kind: 'project-folder', path: r.path, name: r.name, by },
       note: `No folder was picked, so Comedy Harness made a new folder for this project: ${r.path} (named "${r.name}"${by === 'you' ? ', the name the user gave' : ''}). It is your working folder now: create every file there (relative paths are fine). Don't ask the user where to put it.` };
     s.messages.push(ev);
-    if (state.current?.id === s.id) { appendMessageEl(s, ev); renderHeader(); $('#starters').innerHTML = ''; }
+    if (state.current?.id === s.id) { appendMessageEl(s, ev); renderHeader(); const st = $('#starters'); if (st) st.innerHTML = ''; }
     touch(s, false, true); renderSidebar();
   }
 
@@ -85,7 +87,7 @@ export function createTeams({
   // unseen: nothing of it shows (what you sent shows as your own message already).
   function harnessNudge(s, text, { unseen = false } = {}) {
     const tc = { id: uid(), name: 'list_dir', args: { path: '.' }, harness: true };
-    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), nudge: true, ...(unseen ? { unseen } : {}) };
+    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: s.model ? { ...s.model } : null, ts: Date.now(), nudge: true, ...(unseen ? { unseen } : {}) };
     s.messages.push(asst);
     if (state.current?.id === s.id) appendMessageEl(s, asst);
     s.messages.push({ id: uid(), role: 'tool', toolCallId: tc.id, toolName: 'list_dir', content: text, ok: true, ts: Date.now() });
@@ -103,7 +105,7 @@ export function createTeams({
   // The teamwork reviewer (the task and its verdict: public/turnloop.js), as a helper card in the chat.
   async function teamReview(s, run, task) {
     const tc = { id: uid(), name: 'delegate_task', args: { role: 'Reviewer', task, review: true } };
-    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), team: true };
+    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: s.model ? { ...s.model } : null, ts: Date.now(), team: true };
     s.messages.push(asst);
     if (state.current?.id === s.id) appendMessageEl(s, asst);
     const r = await executeTool(s, tc, run, asst);

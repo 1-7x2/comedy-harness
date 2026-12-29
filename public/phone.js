@@ -163,7 +163,7 @@ export function openOutside(url) { const a = document.createElement('a'); a.href
 // when that isn't enough, it stands below the field, all of it.
 const ruler = globalThis.document?.createElement('canvas').getContext('2d');
 export function fitHint(i) {
-  if (!i.placeholder || !i.getClientRects().length) return; const c = getComputedStyle(i); const room = i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+  if (!ruler || !i.placeholder || !i.getClientRects().length) return; const c = getComputedStyle(i); const room = i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
   const wide = (px) => { ruler.font = `${c.fontWeight} ${px}px ${c.fontFamily}`; return ruler.measureText(i.placeholder).width > room; }; if (!wide(parseFloat(c.fontSize))) { i.classList.remove('small-hint'); return; }
   if (!wide(13)) { i.classList.add('small-hint'); return; }
   const below = document.createElement('div'); below.className = 'help hint-below'; below.textContent = i.placeholder; if (!i.getAttribute('aria-label')) i.setAttribute('aria-label', i.placeholder); i.placeholder = '';

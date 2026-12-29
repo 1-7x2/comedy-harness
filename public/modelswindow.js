@@ -35,11 +35,15 @@ export function createModelsWindow({
       el.querySelectorAll('.model-row').forEach((row) => {
         const name = row.dataset.name;
         row.querySelector('[data-m=use]').onclick = () => { selectModel(`ollama:${name}`); closeModal(); toast(`Now using ${name}`); };
-        row.querySelector('[data-m=unload]')?.addEventListener('click', async () => { await ollama('/api/generate', { model: name, keep_alive: 0 }); toast(T('{0} unloaded', name)); openModels(); });
+        row.querySelector('[data-m=unload]')?.addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget; btn.disabled = true;
+          try { await ollama('/api/generate', { model: name, keep_alive: 0 }); toast(T('{0} unloaded', name)); if (el.isConnected) openModels(); }
+          catch (e) { toast(e.message, true); btn.disabled = false; }
+        });
         row.querySelector('[data-m=delete]').onclick = async () => {
           if (!(await confirmDialog(`Delete ${name}?`, 'The model files will be removed from this PC. You can download it again later.', 'Delete'))) { openModels(); return; }
           try { await ollama('/api/delete', { model: name }, 'DELETE'); toast(T('{0} deleted', name)); } catch (e) { toast(e.message, true); }
-          await loadModels(); openModels();
+          await loadModels().catch(() => {}); openModels();
         };
       });
       $('#pull-btn', el).onclick = () => pullModel($('#pull-name', el).value.trim());
@@ -54,6 +58,7 @@ export function createModelsWindow({
     if (!(await confirmDialog(`Download “${name}”?`, `This downloads the model from the Ollama library (ollama.com) onto this PC. It can be several gigabytes and take a while.`, 'Yes, Download It'))) { openModels(); return; }
     await openModels();
     const status = $('#pull-status');
+    if (!status) return;
     status.innerHTML = `<p class="muted" id="pull-text">Starting download of ${esc(name)}…</p><div class="progress"><span id="pull-bar"></span></div><button class="btn small" id="pull-cancel" style="margin-top:8px">Cancel</button>`;
     const ac = new AbortController();
     $('#pull-cancel').onclick = () => ac.abort();
@@ -67,11 +72,11 @@ export function createModelsWindow({
         if (!txt) continue;
         const step = T(/^verif/i.test(j.status || '') ? 'Checking' : /^(writ|remov|success)/i.test(j.status || '') ? 'Installing' : 'Downloading'); // (Ollama says "pulling 2bada8a7450", "verifying sha256 digest")
         txt.textContent = j.total ? `${step} · ${T('{0} of {1}', fmtBytes(j.completed || 0) || `0 ${byteUnit('B')}`, fmtBytes(j.total))}` : step;
-        if (j.total) bar.style.width = `${((j.completed || 0) / j.total) * 100}%`;
+        if (j.total && bar) bar.style.width = `${Math.min(100, ((j.completed || 0) / j.total) * 100)}%`;
       }
       toast(`${name} is ready.`);
-      await loadModels();
-      openModels();
+      await loadModels().catch(() => {});
+      if (status.isConnected) openModels();
     } catch (e) {
       if ($('#pull-text')) $('#pull-text').textContent = ac.signal.aborted ? 'Download cancelled' : T('Failed: {0}', e.message);
     }
@@ -91,7 +96,8 @@ export function createModelsWindow({
   // The provider check (public/providercheck.js, roadmap Step 20) through this page's own stream readers: the same code
   // every chat's replies go through. Its numbers are not counted in any chat.
   async function checkProvider(provider, name) {
-    const model = { ...((PROVIDER_MAP[provider]?.models || []).find((x) => x.id === name) || {}), ...(modelFromRef(`${provider}:${name}`) || { provider, name }) };
+    const prov = Object.hasOwn(PROVIDER_MAP, provider) ? PROVIDER_MAP[provider] : null;
+    const model = { ...((prov?.models || []).find((x) => x.id === name) || {}), ...(modelFromRef(`${provider}:${name}`) || { provider, name }) };
     const s = { id: '', think: state.settings.think };
     const step = async (n, call) => {
       let text = ''; let pieces = 0;

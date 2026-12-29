@@ -15,7 +15,7 @@ const oneLine = (v, n) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(
 export function argLine(args, n = 220) {
   const e = Object.entries(args || {}).filter(([, v]) => v !== undefined && v !== '');
   if (!e.length) return '';
-  const val = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+  const val = (v) => { if (typeof v === 'string') return v; try { return JSON.stringify(v); } catch { return String(v); } };
   return oneLine(e.length === 1 ? val(e[0][1]) : e.map(([k, v]) => `${k}: ${val(v)}`).join('  ·  '), n);
 }
 
@@ -41,7 +41,7 @@ export function traceSteps(events, { T, iconOf = () => '', clean = (t) => t }) {
       const web = e.tool === 'web_search' ? { kind: 'search', query: String(a.query || '') } : e.tool === 'web_fetch' ? { kind: 'read', arg: String(a.url || ''), sites: pageRead(a.url, '') } : { kind: 'action', args: argLine(a), icon: iconOf(e.tool) };
       steps.push({ ...web, tool: e.tool, state: 'run' });
     } else if (e.event === 'search' || e.event === 'fetch') steps.push({ kind: e.event === 'search' ? 'search' : 'read', state: e.ok === false ? 'bad' : 'done', title: e.text, sites: e.sites || [], ms });
-    else steps.push({ kind: e.kind, state: e.kind === 'error' || e.ok === false ? 'bad' : 'done', title: T(KIND[e.kind] || 'Check'), body: e.kind === 'final' ? clean(e.text) : e.text, plain: e.kind !== 'final', ms });
+    else steps.push({ kind: e.kind, state: e.kind === 'error' || e.ok === false ? 'bad' : 'done', title: T(Object.hasOwn(KIND, e.kind) ? KIND[e.kind] : 'Check'), body: e.kind === 'final' ? clean(e.text) : e.text, plain: e.kind !== 'final', ms });
   }
   for (const s of steps) if (s.tool && LINE_TOOLS.has(s.tool)) delete s.tool; // (one with no answer yet)
   return joinReads(steps);

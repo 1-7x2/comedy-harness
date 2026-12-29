@@ -189,7 +189,7 @@ const MONEY_AFTER = /(?<=\d)\s*(?:€|₽|円|元|块钱?|원|(?:rupiah|idr|usd|
 // text: with its numbers already read (public/numbers.js readNumbers).
 export function mathInEnglish(text, lang) {
   const l = baseLang(lang);
-  if (!WORDS[l]) return '';
+  if (!Object.hasOwn(WORDS, l)) return '';
   let s = ` ${String(text || '')} `.toLowerCase().replace(/[¿¡]/g, ' ').replace(/[’‘]/g, "'").replace(/％/g, '%').replace(/[？?！!。]+\s*$/u, ' ').replace(/[＋]/g, '+').replace(/[－]/g, '-').replace(/[＝=]+\s*$/u, ' ').replace(/\s+/g, ' ');
   const r = rulesFor(l);
   const conv = conversion(s.trim().replace(/\.$/, ''), l);
@@ -206,7 +206,7 @@ export function mathInEnglish(text, lang) {
 // "15% dari 240" inside a longer sentence, as "15% of 240".
 export function percentOfInEnglish(text, lang) {
   const l = baseLang(lang);
-  if (l === 'en' || !WORDS[l]) return text;
+  if (l === 'en' || !Object.hasOwn(WORDS, l)) return text;
   let s = String(text || '');
   for (const [re, to] of rulesFor(l).rules) if (typeof to === 'string' && /%(?: of|$)/.test(to.trim())) s = s.replace(re, to);
   return s;
@@ -235,10 +235,11 @@ export function showCalc(r, lang, say = (x) => x) {
   return { input: num(/\p{L}{3}/u.test(input) ? say(input) : input), result: num(words(result)), steps: given.map((s) => num(words(s.replace(/% of /g, '% × ').replace(/ or (?=[a-z] = )/g, '; ')))) };
 }
 const BASES = { binary: 2, octal: 8, decimal: 10, hexadecimal: 16 };
-const baseMark = (name) => String(BASES[name.toLowerCase()] || /\d+/.exec(name)?.[0] || '').replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]);
+const baseMark = (name) => { const low = name.toLowerCase(); return String((Object.hasOwn(BASES, low) ? BASES[low] : '') || /\d+/.exec(name)?.[0] || '').replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]); };
 function unitText(x, unit, lang) {
-  const intl = INTL_UNITS[unit];
+  const intl = Object.hasOwn(INTL_UNITS, unit) ? INTL_UNITS[unit] : '';
   if (intl) { try { return new Intl.NumberFormat(lang, { style: 'unit', unit: intl, unitDisplay: 'long', maximumSignificantDigits: 12 }).format(x); } catch { /* below */ } }
-  return `${new Intl.NumberFormat(lang, { maximumSignificantDigits: 12 }).format(x)} ${SYMBOLS[unit] || unit}`.replace(' °', '°');
+  const sym = Object.hasOwn(SYMBOLS, unit) ? SYMBOLS[unit] : unit;
+  return `${new Intl.NumberFormat(lang, { maximumSignificantDigits: 12 }).format(x)} ${sym}`.replace(' °', '°');
 }
 export const CALC_LANGS = ['en', ...Object.keys(WORDS)];

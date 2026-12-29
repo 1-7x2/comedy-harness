@@ -13,7 +13,8 @@ const FIRST = 20; // finished ones shown at first; a button shows the rest
 
 // How long one took or has been going, in whole seconds so a running one doesn't jump about: 13s, 5m 30s, 2h 5m, 3d 4h.
 export function tookText(ms) {
-  const s = Math.max(1, Math.round(Number(ms || 0) / 1000)); const d = Math.floor(s / 86400); const h = Math.floor(s / 3600) % 24; const m = Math.floor(s / 60) % 60;
+  const n = Number(ms);
+  const s = Number.isFinite(n) ? Math.max(1, Math.round(n / 1000)) : 1; const d = Math.floor(s / 86400); const h = Math.floor(s / 3600) % 24; const m = Math.floor(s / 60) % 60;
   const parts = d ? [[d, 'day'], [h, 'hour']] : h ? [[h, 'hour'], [m, 'minute']] : m ? [[m, 'minute'], [s % 60, 'second']] : [[s, 'second']];
   return parts.map(([n, unit]) => shortTime(n, unit) || `${n}${unit[0]}`).join(' ');
 }
@@ -113,8 +114,9 @@ export function createTasksPane({ api, toast, copy, confirmDialog, askCommand, a
   const stateOf = (t) => `${t.status}:${(t.chars || 0) + (t.dropped || 0)}`;
   // What an open card's task printed, when that changed.
   async function read(t) {
-    const of = stateOf(t); if (texts.get(t.id)?.of === of) return false;
-    const r = await api(`/api/tasks?sessionId=${encodeURIComponent(chat.id)}&id=${encodeURIComponent(t.id)}`).catch(() => null);
+    const of = stateOf(t); const cid = chat.id; if (texts.get(t.id)?.of === of) return false;
+    const r = await api(`/api/tasks?sessionId=${encodeURIComponent(cid)}&id=${encodeURIComponent(t.id)}`).catch(() => null);
+    if (chat.id !== cid) return false;
     texts.set(t.id, { of, output: String(r?.task?.output || ''), dropped: r?.task?.dropped || 0, command: r?.task?.command || t.command }); return true;
   }
   async function refresh() {
@@ -133,7 +135,7 @@ export function createTasksPane({ api, toast, copy, confirmDialog, askCommand, a
   function beat() {
     if (!onScreen()) { clearInterval(timer); timer = 0; return; } // (showing the tab again starts it)
     if (document.hidden) return;
-    const now = rows.filter((t) => t.status === 'running'); for (const t of now) setText(at(cards.get(t.id) || root, '.bt-time'), took(t));
+    const now = rows.filter((t) => t.status === 'running'); for (const t of now) { const card = cards.get(t.id); if (card) setText(at(card, '.bt-time'), took(t)); }
     if (Date.now() - asked >= (now.length || working(chat.id) ? 1400 : 8000)) refresh();
   }
   const act = (body) => api('/api/tasks', { method: 'POST', body: JSON.stringify({ sessionId: chat.id, workspace: chat.workspace, ...body }) });

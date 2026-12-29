@@ -21,4 +21,4 @@ export function mcpPromptArgs(rest, params = []) {
 }
 
 // The required arguments that are still missing.
-export const mcpPromptMissing = (params = [], args = {}) => params.filter((a) => a.required && !args[a.name]);
+export const mcpPromptMissing = (params = [], args = {}) => params.filter((a) => a.required && !(Object.hasOwn(args, a.name) && args[a.name]));

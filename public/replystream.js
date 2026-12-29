@@ -19,14 +19,17 @@ export function createReplyStream({
     const reader = res.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) yield line; }
-    }
-    if (buf.trim()) yield buf.trim();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) yield line; }
+      }
+      const tail = (buf + dec.decode()).trim();
+      if (tail) yield tail;
+    } finally { reader.releaseLock(); }
   }
 
   async function postStream(url, body, signal, extraHeaders = {}) {
@@ -47,7 +50,7 @@ export function createReplyStream({
     // chat says so until the first words come, as for Ollama.
     const cold = !replay && isLocalModel(model) && model.loaded === false;
     if (cold) { m.loadingModel = model.label || model.name; if (!m.detached) { updateMessageEl(s, m); renderLiveHint(s); } }
-    const wire = PROVIDER_MAP[model.provider]?.wire || 'openai';
+    const wire = (Object.hasOwn(PROVIDER_MAP, model.provider) && PROVIDER_MAP[model.provider]?.wire) || 'openai';
     try {
       if (wire === 'anthropic') await streamAnthropic(s, m, model, messages, tools, signal, replay, opts);
       else if (wire === 'responses') await streamResponses(s, m, model, messages, tools, signal, replay, opts);

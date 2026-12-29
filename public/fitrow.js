@@ -7,6 +7,7 @@ export const LAST_STEP = 4;
 export const SHORTEST_NAME = { 2: 64, 3: 40 }; // CSS px of the model's name that a step has to leave
 
 export function fitRow(row, box, name) {
+  if (!row?.lastElementChild) return 0;
   const inside = () => row.lastElementChild.getBoundingClientRect().right <= row.getBoundingClientRect().right + 0.05;
   const readable = (step) => !(step in SHORTEST_NAME) || name.clientWidth >= Math.min(name.scrollWidth - 1, SHORTEST_NAME[step]);
   let step = 0; box.dataset.fit = '0'; // (in the first two steps the name is never cut, so a row without room sticks out)

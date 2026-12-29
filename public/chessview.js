@@ -506,6 +506,12 @@ function onMove(e) {
   drag.ghost.style.left = `${e.clientX - drag.size / 2}px`;
   drag.ghost.style.top = `${e.clientY - drag.size / 2}px`;
 }
+function onCancel() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  d.ghost.remove();
+  if (d.svg) d.svg.style.opacity = '';
+}
 function onUp(e) {
   if (!drag) return;
   const d = drag; drag = null;
@@ -705,7 +711,7 @@ function paintReview(whole) {
   if (p?.b && !box.querySelector('.cb-arrow.best')) { const bm = parseMove(step.pos, p.b); if (bm) box.querySelector('.crv .cb-board')?.insertAdjacentHTML('beforeend', arrowSvg(bm.from, bm.to, rv.flipped, 'best')); }
 }
 function reviewGo(i, { sound = true } = {}) {
-  if (!rv) return;
+  if (!rv || !Number.isFinite(i)) return;
   const n = rv.steps.length;
   const to = Math.max(0, Math.min(n, i));
   const from = rv.at;
@@ -740,7 +746,7 @@ function onReviewClick(e) {
   if (!b || b.disabled) return;
   const what = b.dataset.crv;
   if (what === 'close') { closeReview(); return; }
-  if (what === 'graph') { const r = b.getBoundingClientRect(); stopPlay(); reviewGo(Math.round(((e.clientX - r.left) / r.width) * rv.steps.length)); return; }
+  if (what === 'graph') { const r = b.getBoundingClientRect(); if (!r.width) return; stopPlay(); reviewGo(Math.round(((e.clientX - r.left) / r.width) * rv.steps.length)); return; }
   if (what === 'play') { reviewPlay(); return; }
   stopPlay();
   if (what === 'first') reviewGo(0);
@@ -767,6 +773,7 @@ export function setupChess(h) {
   document.addEventListener('pointerdown', onDown);
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onCancel);
   document.addEventListener('click', (e) => {
     const card = e.target.closest?.('.chess-card');
     if (!card) return;

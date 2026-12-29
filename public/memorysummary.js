@@ -26,7 +26,7 @@ export const SECTION_MAX = 8; // of its lines in one section
 const DAY = 864e5; const NOW_DAYS = 60; const AFTER_DAYS = 14; // how long "right now" stays: without a date in it, and after the last one
 
 export const isOwn = (x) => x?.by !== 'auto';
-export const sectionOf = (x) => (SECTION[x?.section] && x.section !== 'own' ? x.section : isOwn(x) ? 'own' : 'you');
+export const sectionOf = (x) => (Object.hasOwn(SECTION, x?.section) && x.section !== 'own' ? x.section : isOwn(x) ? 'own' : 'you');
 export const saidAt = (x) => Number(x?.last || x?.updated || x?.created) || 0;
 const byWeight = (a, b) => (b.seen || 1) - (a.seen || 1) || saidAt(b) - saidAt(a);
 // [{ section, lines }] with something in them. What came up most often stands first, their own words as they wrote them last.
@@ -132,9 +132,9 @@ const HABIT = /\b(?:usually|always|every (?:day|morning|evening|night|week|weeke
 export const detailCategory = (text) => (DATE.test(text) ? 'date' : TASTE.test(text) ? 'taste' : PERSON.test(text) ? 'person' : HABIT.test(text) ? 'habit' : 'fact');
 const ABOUT_ANSWERS = /\b(?:answers?|repl(?:y|ies)|respon[sd]\w*|explanations?|explain|code|comments?|tone|language|emojis?|short|brief|concise|detailed|always|never)\b|\b(?:jawab\w*|respuestas?|respostas?|r[ée]ponses?|antwort\w*)\b|ответ|答え|回答|답변/iu;
 // Where something learned goes in the summary when a model's word for it is missing, or it comes from From Chats.
-export const sectionFor = (category, text = '') => ({ project: 'work', topic: 'likes', rule: 'answers', preference: ABOUT_ANSWERS.test(text) ? 'answers' : 'likes' }[category] || 'you');
+export const sectionFor = (category, text = '') => { const map = { project: 'work', topic: 'likes', rule: 'answers', preference: ABOUT_ANSWERS.test(text) ? 'answers' : 'likes' }; return Object.hasOwn(map, category) ? map[category] : 'you'; };
 const CATEGORY_OF = { you: 'fact', work: 'project', likes: 'topic', answers: 'preference', now: 'fact' };
-export const categoryFor = (section, text = '') => (section === 'answers' && /\b(?:always|never|don['’]?t|do not)\b/i.test(text) ? 'rule' : CATEGORY_OF[section] || 'fact');
+export const categoryFor = (section, text = '') => (section === 'answers' && /\b(?:always|never|don['’]?t|do not)\b/i.test(text) ? 'rule' : Object.hasOwn(CATEGORY_OF, section) ? CATEGORY_OF[section] : 'fact');
 
 // What a model answered: "kind | note | number" on each line, or JSON, which some answer whatever they are asked.
 export function parseUpdate(out) {
@@ -157,7 +157,7 @@ export function vetUpdate(it, { userText, gate = memoryGate(userText), known = [
   let text = words(it?.text).replace(/^(?:the user|user|i(?=\s))\s+(?:is |has |am )?/i, '').replace(/^my\s+/i, '').replace(/[.!\s]+$/, '').slice(0, LINE_MAX); const kind = String(it?.kind || it?.category || '').toLowerCase(); if (!text) return no('it is empty');
   if (!told && known.some((x) => words(x.text).toLowerCase() === text.toLowerCase()) && !hears(text, gate)) return no('it only says again what is known');
   const moved = /^(?:[Jj]ust |[Rr]ecently )?[Mm]oved (?:back )?to (\p{Lu}[\p{L}' -]*?)(?=\s+(?:on|last|in|this|a|from|recently|\d)\b|$)/u.exec(text); if (moved) text = `Lives in ${moved[1]}`; // (where they live now, not an event)
-  let section = moved ? 'you' : OF_KIND[kind] || (kind === 'detail' ? '' : sectionFor(kind, text));
+  let section = moved ? 'you' : (Object.hasOwn(OF_KIND, kind) ? OF_KIND[kind] : '') || (kind === 'detail' ? '' : sectionFor(kind, text));
   // The sentence it comes from says when: what has no time in it isn't "right now", and what does has the day they meant.
   const from = [...gate.parts].sort((a, b) => overlap(text, b.text) - overlap(text, a.text))[0]?.text || userText;
   if (section === 'now' && /^(?:lives? in|is from|comes from|name is|speaks)\b/i.test(text)) section = 'you'; // (a small model calls everything new "now")
@@ -231,4 +231,4 @@ Leave out small details, questions, one-off tasks, moods, problems of the moment
 Reply with ONLY a JSON array of at most 12 items: {"text": "...", "kind": "about" | "work" | "interest" | "answers", "from": [the numbers it comes from]}.`;
 // Does a line stand on these texts? At least half of what it says is in them.
 export function standsOn(text, sources) { const mine = memTokens(text); if (!mine.size) return false; const all = memTokens((sources || []).join('\n')); let n = 0; for (const w of mine) if (all.has(w)) n++; return n / mine.size >= 0.6; }
-export const kindSection = (kind) => OF_KIND[String(kind || '').toLowerCase()] || '';
+export const kindSection = (kind) => { const k = String(kind || '').toLowerCase(); return Object.hasOwn(OF_KIND, k) ? OF_KIND[k] : ''; };

@@ -67,13 +67,13 @@ export function createCompaction({
   }
   // A summary written by the model, merged with the one from before; if that fails or comes back useless, the same
   // turns in brief without a model (digestText), so compaction never loses the thread.
-  async function summarizeTurns(model, turns, previous, signal, focus = '', notes = null) {
+  async function summarizeTurns(model, turns, previous, signal, focus = '', notes = null, session = state.current) {
     const text = transcriptText(turns, summaryBudget(contextLimit(model)));
     const kept = notes?.has && !notes.mine ? notesForSummary({ text: fitNotes(notes.text, keepLimits(model?.provider === 'ollama').notes) }) : ''; // the notes the model kept: their goal carries over
-    const ws = state.current?.workspace || '';
+    const ws = session?.workspace || '';
     if (extByWs.get(wsKey(ws))?.compactorsCount > 0) {
       try {
-        const extComp = await api('/api/extensions/compact', { method: 'POST', body: JSON.stringify({ workspace: ws, sessionId: state.current?.id || '', messages: turns, summary: previous || '', focus: focus || '' }), signal });
+        const extComp = await api('/api/extensions/compact', { method: 'POST', body: JSON.stringify({ workspace: ws, sessionId: session?.id || '', messages: turns, summary: previous || '', focus: focus || '' }), signal });
         if (extComp?.handled && typeof extComp.summary === 'string' && extComp.summary.trim()) {
           return { text: extComp.summary.trim(), by: `extension:${extComp.extension || 'custom'}` };
         }
@@ -110,7 +110,7 @@ export function createCompaction({
     precomputing.add(s.id);
     try {
       const base = s.summary || '';
-      const { text, by } = await summarizeTurns(model, foldTurns(s, earlier, model), base, undefined, '', await notesAt(s));
+      const { text, by } = await summarizeTurns(model, foldTurns(s, earlier, model), base, undefined, '', await notesAt(s), s);
       if (!isRunning(s.id) && (s.summary || '') === base) { s.precompact = { ids, text, by, base, at: Date.now() }; touch(s); }
     } catch { /* it is only a head start: the compaction writes its own */ }
     finally { precomputing.delete(s.id); }

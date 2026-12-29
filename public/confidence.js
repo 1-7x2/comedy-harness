@@ -9,6 +9,8 @@ export function createConfidence({
   const NO_KNOWLEDGE = /\b(i don'?t know|i do not know|i don'?t have (?:any |access|information|real-?time)|i cannot (?:access|browse|verify)|i can'?t (?:access|browse|verify)|no information|unable to (?:find|verify|access)|knowledge cutoff|as of my last update)\b/i;
   const confLabel = (p) => (p >= 85 ? 'High' : p >= 65 ? 'Medium' : p >= 40 ? 'Low' : 'Very Low');
   function scoreAnswer(s, text, lps) {
+    if (!Array.isArray(lps) || !lps.length) return null;
+    text = String(text || '');
     const factors = [];
     const mean = lps.reduce((a, b) => a + b, 0) / lps.length;
     const geo = Math.exp(mean);
@@ -40,7 +42,7 @@ export function createConfidence({
     if (!c || state.settings.showConfidence === false) return '';
     const tone = c.percent >= 85 ? 'ok' : c.percent >= 65 ? 'mid' : 'low';
     // (tr: an answer from before keeps its reasons as they were written, in English or in the language of then)
-    return `<span class="conf ${tone}" title="${esc(`${c.factors.map((x) => tr(x)).join('\n')}\n\n${T('This estimates how sure the model is, not whether it is right. The AI may make mistakes.')}`)}">Confidence ${c.percent}% · ${confLabel(c.percent)}</span>`;
+    return `<span class="conf ${tone}" title="${esc(`${(c.factors || []).map((x) => tr(x)).join('\n')}\n\n${T('This estimates how sure the model is, not whether it is right. The AI may make mistakes.')}`)}">Confidence ${c.percent}% · ${confLabel(c.percent)}</span>`;
   }
 
   return { confBadge, scoreAnswer };

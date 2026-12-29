@@ -23,7 +23,8 @@ export function sitesIn(text) {
 }
 // The page a read step is about.
 export function pageRead(url, text) {
-  const u = /^https?:\/\//i.test(String(url || '')) ? String(url) : url ? `https://${url}` : '';
+  const raw = String(url || '').trim();
+  const u = /^https?:\/\//i.test(raw) ? raw : raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw) ? `https://${raw}` : '';
   const host = hostOf(u);
   return host ? [{ url: u, host, title: (/^Title: (.+)$/m.exec(String(text || ''))?.[1] || '').trim() }] : [];
 }
@@ -126,7 +127,7 @@ export function stepHtml(s, id, c) {
   const { esc, T, ic } = c;
   const t = stepTitle(s.pages ? { ...s, title: '' } : s, T);
   const typing = !!s.typing;
-  const mark = s.state === 'run' ? (c.spin?.() || '<span class="spin"></span>') : ic(s.state === 'bad' ? 'x' : s.sum ? 'calc' : s.docs ? 'file' : s.icon && s.kind === 'action' ? s.icon : STEP_ICON[s.kind] || 'tick');
+  const mark = s.state === 'run' ? (c.spin?.() || '<span class="spin"></span>') : ic(s.state === 'bad' ? 'x' : s.sum ? 'calc' : s.docs ? 'file' : s.icon && s.kind === 'action' ? s.icon : Object.hasOwn(STEP_ICON, s.kind) ? STEP_ICON[s.kind] : 'tick');
   const head = s.tool
     ? `<div class="tl-title"><span class="tl-tool notranslate">${esc(s.tool)}</span> <span class="tl-args notranslate">${esc(s.args || '')}</span></div>`
     : t.text ? `<div class="tl-title${s.kind === 'thought' ? ' notranslate' : ''}${typing && !s.body ? ' typing-live' : ''}">${esc(t.text)}</div>` : '';
@@ -145,6 +146,7 @@ export const lineFacts = (steps, T) => {
 export function lineTitle(steps, { live = false, T }) {
   const last = steps.at(-1);
   if (live) return (last?.state === 'run' && last.kind !== 'thought' && stepTitle(last, T).text) || T('Thinking'); // (the shimmer ends it with …)
+  if (!last) return '';
   const thought = steps.some((s) => s.kind === 'thought'); const web = steps.some((s) => s.kind !== 'thought' && !s.sum && !s.docs);
   if (steps.length === 1 && !thought) return stepTitle(last, T).text;
   return thought && web ? T('Thinking and Search') : thought ? T('Thought Process') : web ? T('Searched the web') : stepTitle(last, T).text;

@@ -12,7 +12,7 @@ const TOOL_ICONS = {
   move_file: 'arrow-right', copy_file: 'copy', delete_file: 'trash', rename_symbol: 'pencil', edit_document: 'file', create_pdf: 'file', edit_image: 'image', edit_media: 'film', read_database: 'table', http_request: 'globe', ask_secret: 'lock', manage_automations: 'clock',
   remember: 'brain', memory_write: 'brain', memory_list: 'brain', memory_read: 'brain', memory_forget: 'brain', project_memory: 'brain',
 };
-export const toolIcon = (name) => TOOL_ICONS[name] || (name.startsWith('rea_') ? 'cpu' : name.startsWith('mcp_') || name === 'manage_mcp' ? 'layers' : 'sliders');
+export const toolIcon = (name) => { const n = String(name || ''); return (Object.hasOwn(TOOL_ICONS, n) && TOOL_ICONS[n]) || (n.startsWith('rea_') ? 'cpu' : n.startsWith('mcp_') || n === 'manage_mcp' ? 'layers' : 'sliders'); };
 
 // "The agent wants to …": the words after it. mcp: { tool, label } of an MCP server's tool. Every tool that can ask has its words
 // here or in BY_ACTION (scripts/checks/tool-texts.test.mjs): "use create_image" tells a person little about what they allow.
@@ -124,7 +124,8 @@ export function toolDoing(name, a = {}) {
   if (name === 'web_interact') return ['Browsing', hostOf(a.url) || ON_PAGE.find(([re]) => re.test(a.action))?.[1] || 'reading the page'];
   if (name === 'manage_task') {
     const what = String(a.command || a.task_id || '').split('\n')[0].slice(0, 50);
-    const words = what && { start: `starting ${what}`, status: `reading ${what}`, send_input: `typing into ${what}`, kill: `stopping ${what}` }[a.action];
+    const map = { start: `starting ${what}`, status: `reading ${what}`, send_input: `typing into ${what}`, kill: `stopping ${what}` };
+    const words = what && own(map, a.action);
     return ['Terminal', words || 'looking at the background programs'];
   }
   if (name === 'notebook_edit') return ['Working', onFile('editing', a.path)];

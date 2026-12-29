@@ -27,7 +27,8 @@ export function createAutoLookup({
     // web_search). Other web-looking messages are searched here only when the model has no search tool of its own.
     const typed = stripToneTags(live.userWords(lastUser)).replace(/\s+/g, ' ').trim();
     // What to search, if anything: the same decision as the CLI's (public/turnloop.js).
-    const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search') });
+    const prior = s.messages.some((m) => m !== lastUser && (m.role === 'user' || m.role === 'assistant'));
+    const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search'), prior });
     if (!query) return;
     const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query, content: `Searched the web for “${query.slice(0, 80)}”`, summary: '', ts: Date.now() };
     s.messages.push(ev);
@@ -60,7 +61,7 @@ export function createAutoLookup({
         ev.webImages = { count: r.count, images: r.images }; learnPictures(r.images);
         if (hasCap(model, 'vision')) ev.shot = await pictureSheet(r.images); // it looks before it chooses (for this turn only)
       }
-    } catch (e) { if (e.name === 'AbortError') throw e; ev.summary = `${e.message}`; ev.ok = false; }
+    } catch (e) { if (e.name === 'AbortError') { const idx = s.messages.indexOf(ev); if (idx >= 0) s.messages.splice(idx, 1); dropMessageEl(ev.id); throw e; } ev.summary = `${e.message}`; ev.ok = false; }
     delete ev.pending;
     scheduleUpdate(s, ev);
     return ev.ok;
@@ -114,8 +115,8 @@ export function createAutoLookup({
   async function autoRecall(s, model, run) {
     if (s.subagent || s.automation) return;
     const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
-    const text = live.userWords(lastUser);
     if (!lastUser || s.messages.at(-1) !== lastUser) return;
+    const text = live.userWords(lastUser);
     if (await autoPastTasks(s, model, run, text)) return;
     if (!recallWanted(text)) { await projectNotesHint(s, text, run); return; }
     const ev = { id: uid(), role: 'event', kind: 'recall', content: 'Looked through earlier chats', summary: '', ts: Date.now() };
@@ -190,7 +191,7 @@ export function createAutoLookup({
       if (r.query !== gap.query) ev.content = `Didn’t know “${gap.term.slice(0, 60)}”, so searched the web for it`;
       ev.summary = hits.length ? hits.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n') : `Nothing that mentions “${gap.term}”.${Object.keys(r.errors || {}).length ? ` (${Object.entries(r.errors).map(([k, v]) => `${k}: ${v}`).join(', ')})` : ''}`;
     } catch (e) {
-      if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
+      if (e.name === 'AbortError') { const idx = s.messages.indexOf(ev); if (idx >= 0) s.messages.splice(idx, 1); dropMessageEl(ev.id); throw e; }
       ev.summary = `Search failed: ${e.message}`;
     }
     ev.ok = hits.length > 0;
@@ -204,7 +205,10 @@ export function createAutoLookup({
     if (eff.internetAccess !== 'allowlist') return true;
     try {
       const host = new URL(href).hostname.toLowerCase();
-      return (eff.allowlistDomains || []).some((d) => host === d.toLowerCase() || host.endsWith(`.${d.toLowerCase()}`));
+      return (eff.allowlistDomains || []).some((d) => {
+        const pat = String(d || '').trim().toLowerCase().replace(/^\*\./, '').replace(/^\./, '');
+        return !!pat && (host === pat || host.endsWith(`.${pat}`));
+      });
     } catch { return false; }
   }
 

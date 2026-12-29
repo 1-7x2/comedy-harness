@@ -49,23 +49,27 @@ export function createDialogs({
   // (Every confirm's main button is the accent one, deletes included: the old "danger" switch drew the same either way.)
   function confirmDialog(title, body, okText = 'OK', noText = 'Cancel') {
     return new Promise((resolve) => {
+      let done = false;
+      const end = (v) => { if (done) return; done = true; resolve(v); };
       // noText null: a notice with only the one button
       openModal(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="modal-actions">${noText == null ? '' : `<button class="btn" data-x="no">${esc(noText)}</button>`}<button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
-        for (const b of $$('[data-x]', el)) b.onclick = () => { closeModal(); resolve(b.dataset.x === 'yes'); };
-      });
-      $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(false); });
+        for (const b of $$('[data-x]', el)) b.onclick = () => { closeModal(); end(b.dataset.x === 'yes'); };
+      }, { onClose: () => end(false) });
+      $('#modal-backdrop').onclick = onOutside(() => { closeModal(); end(false); });
     });
   }
   // okText: what the button does (Rename, Run, Create…).
   function promptDialog(title, value = '', okText = 'Save') {
     return new Promise((resolve) => {
+      let done = false;
+      const end = (v) => { if (done) return; done = true; resolve(v); };
       openModal(`<h2>${esc(title)}</h2><div class="field" style="margin-top:12px"><input type="text" id="prompt-val" value="${esc(value)}"></div><div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(T(okText))}</button></div>`, (el) => {
         const inp = $('#prompt-val', el);
         cursorLater(() => { inp.focus(); inp.select(); }, 40);
-        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { closeModal(); resolve(inp.value); } });
-        for (const b of $$('[data-x]', el)) b.onclick = () => { const v = inp.value; closeModal(); resolve(b.dataset.x === 'yes' ? v : null); };
-      });
-      $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(null); });
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { closeModal(); end(inp.value); } });
+        for (const b of $$('[data-x]', el)) b.onclick = () => { const v = inp.value; closeModal(); end(b.dataset.x === 'yes' ? v : null); };
+      }, { onClose: () => end(null) });
+      $('#modal-backdrop').onclick = onOutside(() => { closeModal(); end(null); });
     });
   }
 
@@ -73,6 +77,8 @@ export function createDialogs({
   // options: [[value, label]] }]. Resolves to { key: value } or null (cancelled). A required field left empty is pointed out.
   function formDialog(title, fields, okText = 'Save') {
     return new Promise((resolve) => {
+      let done = false;
+      const end = (v) => { if (done) return; done = true; resolve(v); };
       const input = (f, i) => (f.options
         ? `<select id="fd-${i}">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
         : f.multiline ? `<textarea id="fd-${i}" class="${f.mono ? 'mono notranslate' : 'notranslate'}" spellcheck="false" placeholder="${esc(f.placeholder || '')}">${esc(f.value || '')}</textarea>`
@@ -82,17 +88,17 @@ export function createDialogs({
       <div class="modal-actions"><button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="yes">${esc(okText)}</button></div>`, (el) => {
         const get = () => Object.fromEntries(fields.map((f, i) => [f.key, $(`#fd-${i}`, el).value]));
         cursorLater(() => $('#fd-0', el)?.focus(), 40);
-        el.querySelector('[data-x=no]').onclick = () => { closeModal(); resolve(null); };
+        el.querySelector('[data-x=no]').onclick = () => { closeModal(); end(null); };
         el.querySelector('[data-x=yes]').onclick = () => {
           const v = get();
           const missing = fields.findIndex((f) => f.required && !String(v[f.key] || '').trim());
           if (missing >= 0) { $(`#fd-${missing}`, el).focus(); toast(T('Fill in “{0}” first.', T(fields[missing].label))); return; }
-          closeModal(); resolve(v);
+          closeModal(); end(v);
         };
         // Enter saves from a one-line field (a multi-line one keeps Enter for new lines).
         el.querySelectorAll('input[id^=fd-]').forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.querySelector('[data-x=yes]').click(); }));
-      });
-      $('#modal-backdrop').onclick = onOutside(() => { closeModal(); resolve(null); });
+      }, { onClose: () => end(null) });
+      $('#modal-backdrop').onclick = onOutside(() => { closeModal(); end(null); });
     });
   }
 
@@ -114,7 +120,7 @@ export function createDialogs({
     el.style.left = `${px(Math.max(8, Math.min(align === 'right' ? r.right - w : r.left, innerWidth - w - 8)))}px`;
   }
   function popMenu(anchor, items, onPick, { cls = '' } = {}) {
-    const wasOpen = $('#pop')?.dataset.for === anchor.id;
+    const wasOpen = !!anchor.id && $('#pop')?.dataset.for === anchor.id;
     closePop();
     if (wasOpen) return;
     const el = document.createElement('div');
@@ -125,7 +131,7 @@ export function createDialogs({
     document.body.append(el);
     placePop(el, anchor, 'down', 'left');
     // (side: the small button on the right of an item, like a script's Edit)
-    el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it && !it.classList.contains('dis')) { const side = !!e.target.closest('[data-side]'); closePop(); onPick(items[+it.dataset.i], side ? 'side' : ''); } };
+    el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it && !it.classList.contains('dis')) { const item = items[+it.dataset.i]; if (!item) return; const side = !!e.target.closest('[data-side]'); closePop(); onPick(item, side ? 'side' : ''); } };
   }
 
   function popAt(x, y, items, onPick) {
@@ -137,7 +143,7 @@ export function createDialogs({
     el.style.left = `${Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8))}px`;
     el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`;
     el.onmousedown = (e) => e.preventDefault(); // keep focus and selection where they are
-    el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it && !it.classList.contains('dis')) { closePop(); onPick(items[+it.dataset.i]); } };
+    el.onclick = (e) => { const it = e.target.closest('[data-i]'); if (it && !it.classList.contains('dis')) { const item = items[+it.dataset.i]; if (!item) return; closePop(); onPick(item); } };
   }
 
   return {

@@ -16,7 +16,7 @@ export function createContextMeter({
     const last = [...(s?.messages || [])].reverse().find((x) => x.role === 'assistant' && x.usage);
     const used = last ? (last.usage.prompt || 0) + (last.usage.completion || 0) : 0;
     const limit = contextLimit(m);
-    const pct = Math.min(100, (used / limit) * 100);
+    const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
     $('#token-fill').style.width = `${pct}%`;
     $('#token-fill').style.background = pct > 90 ? 'var(--bad)' : pct > 70 ? 'var(--warn)' : 'var(--ok)';
     $('#token-label').textContent = used ? `${dec(used / 1000)}k` : '0';
@@ -94,15 +94,15 @@ export function createContextMeter({
         for (const m of vis.slice(0, lastUser)) if (ids.has(m.id) && !folded.includes(m)) folded.push(m);
         const extra = earlier.filter((m) => !ids.has(m.id));
         summary = pre.text; by = pre.by;
-        if (extra.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, extra, model), summary, run.ac.signal, '', notes));
-      } else if (earlier.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, earlier, model), summary, run.ac.signal, '', notes));
+        if (extra.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, extra, model), summary, run.ac.signal, '', notes, s));
+      } else if (earlier.length) ({ text: summary, by } = await summarizeTurns(model, foldTurns(s, earlier, model), summary, run.ac.signal, '', notes, s));
       delete s.precompact;
       if (steps.length) {
         const calls = foldTurns(s, steps, model).flatMap((t) => t.tools || []);
         summary = mergeSummary(summary, `Earlier steps of the task in progress (their output was folded to free the context window; they ran as listed):\n${stepCrumbs(calls).join('\n')}`);
       }
     } catch (e) {
-      if (ev) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); }
+      if (ev) { const idx = s.messages.indexOf(ev); if (idx >= 0) s.messages.splice(idx, 1); dropMessageEl(ev.id); }
       throw e; // stopped by the user
     }
     keepFromFolded(s, folded, model, notes); // the user's own words, rules handed over in tool results, the notes

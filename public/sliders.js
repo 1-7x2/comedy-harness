@@ -23,7 +23,7 @@ export function createSliders({ $ }) {
     const stops = r.closest('.ctx-slider').querySelectorAll('.ctx-stops span');
     const show = () => {
       const i = Number(r.value);
-      r.setAttribute('aria-valuetext', ctxLabel(CTX_STOPS[i]));
+      r.setAttribute('aria-valuetext', ctxLabel(CTX_STOPS[i] ?? CTX_STOPS[0]));
       stops.forEach((s, k) => s.classList.toggle('on', k === i));
       paintRange(r);
     };
@@ -36,8 +36,9 @@ export function createSliders({ $ }) {
     // fraction, under a pixel) and is trimmed so the distance between two stops is whole pixels too (at most
     // 5 px shorter than its column): then the thumb and its label are exactly where the layout puts them.
     const box = r.closest('.ctx-slider'), set = r.closest('.ctx-set');
+    let ro = null;
     const snap = () => {
-      if (!r.isConnected) { removeEventListener('resize', snap); return; }
+      if (!r.isConnected) { removeEventListener('resize', snap); ro?.disconnect(); return; }
       box.style.marginLeft = ''; box.style.width = '';
       const d = devicePixelRatio || 1, n = CTX_STOPS.length - 1;
       const full = parseFloat(getComputedStyle(box).width) * d; // the column, in screen pixels (not the rect: the dialog opens with a scale)
@@ -49,7 +50,7 @@ export function createSliders({ $ }) {
       box.style.width = `${(t + step * n) / d}px`;
     };
     addEventListener('resize', snap);
-    new ResizeObserver(snap).observe(set);
+    ro = new ResizeObserver(snap); ro.observe(set);
     $('#modal')?.addEventListener('animationend', snap, { once: true });
     setTimeout(snap, 250);
   }

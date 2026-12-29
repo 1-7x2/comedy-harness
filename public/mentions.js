@@ -72,7 +72,7 @@ const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 // compaction wrote, or what the user asked for, message by message) and as many of its newest messages as fit, whole.
 // Tool results stay out, as before: what they led to is in the answers. { text, shown, total, summary }
 export function chatText(chat, room = 24000) {
-  const said = (chat?.messages || []).filter((m) => WHO[m.role] && !m.hidden && !m.harness && flat(m.content));
+  const said = (chat?.messages || []).filter((m) => Object.hasOwn(WHO, m.role) && !m.hidden && !m.harness && flat(m.content));
   const total = said.length;
   const line = (m) => `${WHO[m.role]}: ${String(m.content).trim()}${(m.attachments || []).length ? `\n(attached: ${m.attachments.map((a) => a.name).join(', ')})` : ''}`;
   const head = `[Another chat of the user, "${flat(chat?.title) || 'Untitled'}"${chat?.workspace ? `, about ${chat.workspace}` : ''}: ${total} message${total === 1 ? '' : 's'}`;

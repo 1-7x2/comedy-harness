@@ -16,10 +16,12 @@ const frameUrls = new WeakMap(); // frame → a blob: URL, so a long video's fra
 export function frameUrl(f) {
   if (!f?.data) return '';
   if (!frameUrls.has(f)) {
-    const bin = atob(String(f.data).replace(/^data:[^,]*,/, ''));
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    frameUrls.set(f, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+    try {
+      const bin = atob(String(f.data).replace(/^data:[^,]*,/, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      frameUrls.set(f, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+    } catch { return ''; }
   }
   return frameUrls.get(f);
 }
@@ -92,6 +94,7 @@ export function createViewers({ api, $, $$, esc, ic, getState, toast, openModal,
         const img = b.querySelector('img'); if (!f || !img?.src) return;
         const list = all.map((x) => ({ src: $(`[data-vf="${x.n}"] img`, el)?.src, name: frameTag(a.name, x.n), mime: 'image/jpeg' })).filter((x) => x.src);
         const at = list.findIndex((x) => x.name === frameTag(a.name, f.n));
+        if (at < 0) return;
         openImageViewer({ ...list[at], list, at });
       };
     });

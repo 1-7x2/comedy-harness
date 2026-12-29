@@ -69,7 +69,7 @@ export function createNotesFlow({
       ev.pending = true; ev.what = 'vault-hunt'; scheduleUpdate(s, ev);
       let hunted = null;
       try { hunted = await api('/api/obsidian/hunt', { method: 'POST', body: JSON.stringify({ fresh: !!fresh }), signal }); }
-      catch (e) { if (signal.aborted || e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; } }
+      catch (e) { if (signal.aborted || e.name === 'AbortError') { const i = s.messages.indexOf(ev); if (i >= 0) s.messages.splice(i, 1); dropMessageEl(ev.id); throw e; } }
       delete ev.pending;
       found = hunted?.vaults || [];
       ev.studio = { ...ev.studio, found, hunted: true, usedRea: !!hunted?.usedRea };
@@ -151,11 +151,11 @@ export function createNotesFlow({
         if (!pend.request) return ask(`Connected your vault **${st.vault.name}**. ${NOTE_ASK.topic}`, { kind: 'note-topic', intent, request: 'Make a Note' });
       } // still none ("done" before a vault exists): looked for again below
     } else if (pend?.kind === 'note-topic') { intent = pend.intent.kind === 'search' ? { kind: 'search', query: text } : pend.intent; request = `${pend.request}\nWhat the note should be about: ${text}`; }
-    else if (pend?.kind === 'note-which') { intent = pend.intent.kind === 'link' ? { ...pend.intent, pair: pend.slot === 0 ? [text, pend.intent.pair[1]] : [pend.intent.pair[0], text] } : { ...pend.intent, note: text.replace(/^["“]|["”]$/g, '') }; request = pend.request; }
+    else if (pend?.kind === 'note-which') { const pair = pend.intent?.pair || ['', '']; intent = pend.intent.kind === 'link' ? { ...pend.intent, pair: pend.slot === 0 ? [text, pair[1]] : [pair[0], text] } : { ...pend.intent, note: text.replace(/^["“]|["”]$/g, '') }; request = pend.request; }
     else if (pend?.kind === 'note-missing' && /^(yes|yeah|yep|sure|ok|okay|create|make)\b/i.test(text)) { intent = { kind: 'create', title: pend.intent.note, folder: '', tags: [], links: [] }; request = pend.request; }
     else if (pend?.kind === 'note-confirm' && /^(yes|yeah|yep|sure|ok|okay|go|do it|save)\b/i.test(text)) { intent = { ...pend.intent, confirmed: true }; request = pend.request; }
     else if (pend?.kind === 'note-confirm') return say('OK, nothing was written to your vault.');
-    else if (pend?.kind === 'note-exists') {
+    else if (pend?.kind === 'note-exists' && pend.args) {
       const choice = existsChoice(text);
       if (choice) {
         const heading = choice === 'append' && pend.topic && !/^\s*#{2,6}\s/.test(String(pend.args.content || '')) ? pend.topic : undefined;
@@ -189,7 +189,7 @@ export function createNotesFlow({
         return { studio: r.meta?.studio, note: r.output };
       });
       if (ev.ok) return result(ev);
-      if (intent.soft && /No note called/.test(fail || '')) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); return; }
+      if (intent.soft && /No note called/.test(fail || '')) { const i = s.messages.indexOf(ev); if (i >= 0) s.messages.splice(i, 1); dropMessageEl(ev.id); return; }
       const which = String(fail || '').match(/by "([^"]+)": (.+?)\. Ask/); // more than one note could be meant
       if (which) { const slot = pair.findIndex((x) => x.toLowerCase() === which[1].toLowerCase()); return ask(`Which **${which[1]}** do you mean?`, { kind: 'note-which', intent: { kind: 'link', pair }, slot: Math.max(0, slot), request: text }, { quick: which[2].split(', ').map((x) => x.replace(/\.md$/i, '')).slice(0, 6) }); }
       return result(ev);

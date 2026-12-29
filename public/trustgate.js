@@ -12,9 +12,9 @@ export function createTrustGate({
     if (s.subagent || isNoProject(s) || !s.workspace || /^(ssh|wsl|docker|devcontainer):\/\//i.test(s.workspace)) return; // (the shared Comedy Harness folder is the app's own)
     const k = wsKey(s.workspace);
     if (trustAsked.has(k)) return;
-    const st = await api(`/api/trust?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null);
-    if (!st) return;
     trustAsked.add(k);
+    const st = await api(`/api/trust?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null);
+    if (!st) { trustAsked.delete(k); return; }
     const it = st.items || {};
     const parts = [it.mcpServers?.length && T('MCP servers: {0}', it.mcpServers.join(', ')), it.hooks && T('hooks (.comedy/hooks.json)'), it.extensions?.length && T('extensions: {0}', it.extensions.join(', ')),
       it.skillShellCommands?.length && T('skills that run commands: {0}', it.skillShellCommands.join(', ')), it.launchConfig && T('a launch configuration')].filter(Boolean);
@@ -31,7 +31,7 @@ export function createTrustGate({
     if (!choice) { trustAsked.delete(k); return false; } // closed without an answer: nothing is sent, and it asks again next time
     const body = choice === 'restricted' ? { workspace: s.workspace, state: 'restricted', persist: false } : { workspace: s.workspace, state: choice };
     const r = await api('/api/trust', { method: 'POST', body: JSON.stringify(body) }).catch((e) => ({ error: e.message }));
-    if (r.error) toast(r.error, true);
+    if (r.error) { trustAsked.delete(k); toast(r.error, true); }
     else if (choice !== 'restricted') { state.custWs = null; loadMcpTools(s.workspace, { wait: 0 }).catch(() => {}); } // its skills, rules and MCP servers load now
   }
 

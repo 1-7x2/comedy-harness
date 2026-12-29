@@ -55,7 +55,7 @@ export function createOpenLinks({
           if (ev.ok && !shotTaken && (SHOT_WORDS.test(live.userWords(lastUser)) || SHOT_WORDS.test(intentText(live.userWords(lastUser)))) && !r.meta?.browserState?.captchaBlocked) {
             shotTaken = true;
             ev.content = `Taking a screenshot of ${host}`; scheduleUpdate(s, ev);
-            const sr = await api('/api/tools/web_interact', { method: 'POST', body: JSON.stringify({ args: { action: 'screenshot' }, workspace: s.workspace, sessionId: s.id }), signal: run.ac.signal }).catch(() => null);
+            const sr = await api('/api/tools/web_interact', { method: 'POST', body: JSON.stringify({ args: { action: 'screenshot' }, workspace: s.workspace, sessionId: s.id }), signal: run.ac.signal }).catch((e) => { if (e.name === 'AbortError') throw e; return null; });
             if (sr?.meta?.browserState) recordToolMeta(s, sr.meta);
             if (sr?.meta?.browserState?.screenshot) {
               for (const x of s.messages) { delete x.shot; delete x.shotSight; }
@@ -66,11 +66,11 @@ export function createOpenLinks({
           }
           linkState.set(l.href, ev.ok || !/does not exist|DNS/i.test(ev.summary));
         } catch (e) {
-          if (e.name === 'AbortError') { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); throw e; }
+          if (e.name === 'AbortError') { const idx = s.messages.indexOf(ev); if (idx >= 0) s.messages.splice(idx, 1); dropMessageEl(ev.id); throw e; }
           ev.ok = false; ev.summary = `Error: ${e.message}`;
         }
         // A bare "word.com" that doesn't resolve was probably not meant as a link: drop it quietly.
-        if (!ev.ok && !l.explicit) { s.messages.splice(s.messages.indexOf(ev), 1); dropMessageEl(ev.id); continue; }
+        if (!ev.ok && !l.explicit) { const idx = s.messages.indexOf(ev); if (idx >= 0) s.messages.splice(idx, 1); dropMessageEl(ev.id); continue; }
         const title = ev.ok ? (ev.summary.match(/^Title: (.+)$/m)?.[1] || '').trim() : '';
         ev.content = ev.ok ? `Read ${host}${title && title !== l.href ? ` · ${title.slice(0, 70)}` : ''}${ev.shot ? ' · screenshot in the Browser tab' : ''}` : `Couldn’t open ${host}`;
         delete ev.pending;

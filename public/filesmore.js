@@ -18,7 +18,7 @@ const post = (ctx, url, body) => ctx.api(url, { method: 'POST', body: JSON.strin
 const STATUS = { added: 'Added', deleted: 'Deleted', modified: 'Changed', renamed: 'Renamed' };
 const norm = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
 const badge = (f) => `<span class="diff-badge"><span class="diff-add">+${Number(f.additions) || 0}</span><span class="diff-del">-${Number(f.deletions) || 0}</span></span>`;
-const statusHtml = (ctx, st) => `<span class="dlv-st st-${ctx.esc(STATUS[st] ? st : 'modified')}">${ctx.esc(ctx.T(STATUS[st] || 'Changed'))}</span>`;
+const statusHtml = (ctx, st) => { const ok = Object.hasOwn(STATUS, st); return `<span class="dlv-st st-${ctx.esc(ok ? st : 'modified')}">${ctx.esc(ctx.T(ok ? STATUS[st] : 'Changed'))}</span>`; };
 
 // ---- Deliverables
 // The card's data: the server's net turn diff (GET /api/snapshots/net) and the paths present_files handed over in
@@ -57,6 +57,8 @@ export function turnDiffHtml(net, ctx, focus = '') {
 
 // ---- Changes since your last message, each part revertible
 let netCache = { key: '', at: 0, data: null };
+const netSeq = new WeakMap();
+const scratchSeq = new WeakMap();
 const openFiles = new Set(); // relPaths shown open (kept when the tab redraws)
 const MAX_PART_LINES = 200;
 // A part's lines with their numbers (the Git pane's diff rows).
@@ -76,15 +78,18 @@ function partHtml(ctx, h) {
 }
 export async function mountNetChanges(box, ctx, s, { force = false } = {}) {
   if (!box || !s?.workspace) return;
+  const seq = (netSeq.get(box) || 0) + 1;
+  netSeq.set(box, seq);
   const { esc, T } = ctx;
   // Every few seconds at most, and not again while a turn runs (each look snapshots the whole folder).
   const fresh = netCache.key === s.id && (Date.now() - netCache.at < 4000 || !!ctx.busy?.());
   let d = fresh && !force ? netCache.data : null;
   if (!d) {
     d = await ctx.api(`/api/snapshots/net?sessionId=${enc(s.id)}&live=1`).catch(() => null);
+    if (seq !== netSeq.get(box)) return;
     netCache = { key: s.id, at: Date.now(), data: d };
   }
-  if (!box.isConnected) return;
+  if (!box.isConnected || seq !== netSeq.get(box)) return;
   const files = d?.files || [];
   if (!d?.enabled || !files.length) { box.innerHTML = ''; return; }
   ctx.onFound?.();
@@ -99,6 +104,7 @@ export async function mountNetChanges(box, ctx, s, { force = false } = {}) {
   }).join('')}`;
   box.querySelectorAll('[data-nc-open]').forEach((b) => b.onclick = () => {
     const f = files[+b.dataset.ncOpen];
+    if (!f) return;
     if (openFiles.has(f.relPath)) openFiles.delete(f.relPath); else openFiles.add(f.relPath);
     mountNetChanges(box, ctx, s);
   });
@@ -119,9 +125,11 @@ export async function mountNetChanges(box, ctx, s, { force = false } = {}) {
 // ---- Scratchpad
 export async function mountScratch(box, ctx, s) {
   if (!box || !s?.id) return;
+  const seq = (scratchSeq.get(box) || 0) + 1;
+  scratchSeq.set(box, seq);
   const { esc, T } = ctx;
   const r = await ctx.api(`/api/scratch?sessionId=${enc(s.id)}`).catch(() => null);
-  if (!box.isConnected) return;
+  if (!box.isConnected || seq !== scratchSeq.get(box)) return;
   const files = r?.files || [];
   if (!files.length) { box.innerHTML = ''; return; }
   ctx.onFound?.();
@@ -132,6 +140,7 @@ export async function mountScratch(box, ctx, s) {
     <div class="aux-actions"><button class="aux-mini" data-sp="open">${esc(T('Open Folder'))}</button><button class="aux-mini danger" data-sp="clear">${esc(T('Clear Scratchpad'))}</button></div>`;
   box.querySelectorAll('[data-sp-keep]').forEach((b) => b.onclick = async () => {
     const f = files[+b.dataset.spKeep];
+    if (!f) return;
     b.disabled = true;
     try {
       const k = await post(ctx, '/api/scratch/keep', { sessionId: s.id, path: f.path, workspace: s.workspace || '' });

@@ -17,7 +17,7 @@ export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast }) {
     if (!state.current || !String(q?.text || '').trim()) return;
     state.quotes = [...(state.quotes || []).filter((x) => x.text !== q.text), q].slice(-MAX_QUOTES);
     renderQuotes(); keepDraft();
-    const input = $('#input'); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+    const input = $('#input'); if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   }
   // The plain text of a whole message, for Quote under it.
   const messageQuoteText = (m) => (m.role === 'user' ? ownText(m) : String(m.content || '')).trim();
@@ -64,17 +64,20 @@ export function createQuotes({ $, esc, follow, ic, keepDraft, state, toast }) {
   };
 
   // A quote above a sent message: back to where it came from, the quoted words lit for a moment.
+  let flashTimer = 0; let flashEl = null;
   function goToQuote(msgId, i) {
     const m = state.current?.messages.find((x) => x.id === msgId); const q = m?.quotes?.[i]; if (!q) return;
     const el = q.msg && document.getElementById(`m-${q.msg}`);
     if (!el) { toast(T('That message isn’t in this chat anymore.')); return; }
     follow.on = false;
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    clearTimeout(flashTimer);
+    if (flashEl) { flashEl.classList.remove('flash'); flashEl = null; }
     const range = !q.whole && findTextRange(el.querySelector('.bubble, .md.body') || el, q.text);
-    if (range && window.CSS?.highlights) {
+    if (range && window.CSS?.highlights && typeof Highlight === 'function') {
       CSS.highlights.set('quote-flash', new Highlight(range));
-      setTimeout(() => CSS.highlights.delete('quote-flash'), 2200);
-    } else { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); }
+      flashTimer = setTimeout(() => CSS.highlights.delete('quote-flash'), 2200);
+    } else { flashEl = el; el.classList.add('flash'); flashTimer = setTimeout(() => { el.classList.remove('flash'); if (flashEl === el) flashEl = null; }, 1400); }
   }
   // The first place inside root where text (whitespace ignored) shows, as a Range, or null.
   function findTextRange(root, text) {

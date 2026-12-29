@@ -19,9 +19,9 @@ export const MEMORY_SYSTEMS = [
   { id: 'project', key: 'memProject', name: 'Project Memory' },
 ];
 const SYSTEM = Object.fromEntries(MEMORY_SYSTEMS.map((x) => [x.id, x]));
-export const memorySystem = (id) => SYSTEM[id] || null;
-export const memoryOn = (settings, id) => !!SYSTEM[id] && settings?.[SYSTEM[id].key] !== false;
-export const memoryOffText = (id) => `${SYSTEM[id]?.name || 'That kind of memory'} is turned off by the user (Memory in the sidebar), so nothing is saved there or read from it.`;
+export const memorySystem = (id) => (Object.hasOwn(SYSTEM, id) ? SYSTEM[id] : null);
+export const memoryOn = (settings, id) => Object.hasOwn(SYSTEM, id) && settings?.[SYSTEM[id].key] !== false;
+export const memoryOffText = (id) => `${(Object.hasOwn(SYSTEM, id) ? SYSTEM[id].name : '') || 'That kind of memory'} is turned off by the user (Memory in the sidebar), so nothing is saved there or read from it.`;
 
 const oneLine = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
 // The day something was saved, where the user is (at two in the morning UTC still says yesterday).
@@ -140,7 +140,7 @@ export const NOTE_COUNT = 200; // notes in one project
 export const NOTE_LINE = 200; // characters of its one-line description
 // Other tools' names for the same thing: a note written elsewhere finds its place (and a model's slip is no error).
 const KIND_ALIAS = { feedback: 'working', user: 'working', preference: 'working', rule: 'working', workflow: 'working', style: 'working', project: 'decision', fact: 'decision', decisions: 'decision', note: 'decision', reference: 'place', link: 'place', where: 'place', bug: 'lesson', gotcha: 'lesson', trap: 'lesson', fix: 'lesson', lessons: 'lesson' };
-export const noteKind = (k) => { const v = String(k || '').trim().toLowerCase(); return NOTE_KINDS.includes(v) ? v : KIND_ALIAS[v] || 'decision'; };
+export const noteKind = (k) => { const v = String(k || '').trim().toLowerCase(); return NOTE_KINDS.includes(v) ? v : (Object.hasOwn(KIND_ALIAS, v) ? KIND_ALIAS[v] : 'decision'); };
 
 // A note's name is its file name: words of any alphabet with dashes, nothing a file system trips over.
 const RESERVED = /^(?:con|prn|aux|nul|com\d|lpt\d|memory|readme|index)$/i;
@@ -168,7 +168,7 @@ export function parseNote(md, fileName = '') {
 }
 const quote = (v) => (/^[\s"'&*!|>%@`#[\]{},?:-]|: |\s#|:$|\s$/.test(v) ? JSON.stringify(v) : v);
 export function formatNote(n) {
-  const iso = (at) => new Date(Number(at) || Date.now()).toISOString();
+  const iso = (at) => { const d = new Date(Number(at) || Date.now()); return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString(); };
   return ['---', `name: ${n.name}`, `description: ${quote(oneLine(n.description))}`, `kind: ${noteKind(n.kind)}`, `created: ${iso(n.created)}`, `updated: ${iso(n.updated || n.created)}`,
     ...(n.by === 'you' ? ['by: you'] : []), ...(n.chat ? [`chat: ${n.chat}`] : []), '---', '', String(n.text || '').replace(/\r\n?/g, '\n').trim(), ''].join('\n');
 }
@@ -206,7 +206,8 @@ export const PROJECT_MEMORY_PARAMS = { type: 'object', properties: {
   kind: { type: 'string', enum: NOTE_KINDS },
   text: { type: 'string', description: 'save: the note, in Markdown: the fact first, then **Why:** and **How to apply:** where that helps' },
 }, required: ['action'] };
-export const projectAction = (a) => { const v = String(a?.action || '').trim().toLowerCase(); return ({ get: 'read', open: 'read', show: 'read', write: 'save', add: 'save', create: 'save', update: 'save', edit: 'save', remove: 'delete', forget: 'delete', ls: 'list', search: 'list' })[v] || (['list', 'read', 'save', 'delete'].includes(v) ? v : a?.text ? 'save' : a?.name ? 'read' : 'list'); };
+const PROJECT_ACTION_ALIAS = { get: 'read', open: 'read', show: 'read', write: 'save', add: 'save', create: 'save', update: 'save', edit: 'save', remove: 'delete', forget: 'delete', ls: 'list', search: 'list' };
+export const projectAction = (a) => { const v = String(a?.action || '').trim().toLowerCase(); return (Object.hasOwn(PROJECT_ACTION_ALIAS, v) ? PROJECT_ACTION_ALIAS[v] : '') || (['list', 'read', 'save', 'delete'].includes(v) ? v : a?.text ? 'save' : a?.name ? 'read' : 'list'); };
 export const changesProjectMemory = (a) => ['save', 'delete'].includes(projectAction(a));
 
 // ------------------------------------------------------------------ when the user asks about the memory itself
@@ -262,4 +263,4 @@ export function splitMemories(memories, savedInfo = []) {
   return { savedInfo: normalizeSaved(saved), memories: chats, project };
 }
 const NOTE_OF_CATEGORY = { preference: 'working', rule: 'working', project: 'decision', fact: 'decision', note: 'decision' };
-export const noteFromMemory = (m) => ({ name: nameFor(m.text), description: oneLine(m.text).slice(0, NOTE_LINE), kind: m.topic === 'debugging-lessons' ? 'lesson' : NOTE_OF_CATEGORY[m.category] || 'decision', text: oneLine(m.text), created: m.created, updated: m.updated || m.created, ...(m.source === 'you' ? { by: 'you' } : {}) });
+export const noteFromMemory = (m) => ({ name: nameFor(m.text), description: oneLine(m.text).slice(0, NOTE_LINE), kind: m.topic === 'debugging-lessons' ? 'lesson' : (Object.hasOwn(NOTE_OF_CATEGORY, m.category) ? NOTE_OF_CATEGORY[m.category] : 'decision'), text: oneLine(m.text), created: m.created, updated: m.updated || m.created, ...(m.source === 'you' ? { by: 'you' } : {}) });

@@ -83,7 +83,7 @@ function mirror(root, b, id, except) {
   for (const el of root.querySelectorAll('[data-gu-out]')) if (el.dataset.guOut === id) el.textContent = showValue(Number(v), el.dataset.guFormat, api.lang());
   for (const box of root.querySelectorAll('[data-gu-choices]')) {
     if (box.dataset.guChoices !== id) continue;
-    for (const o of box.querySelectorAll('[data-gu-pick]')) { const x = String(JSON.parse(o.dataset.guValue)); const on = Array.isArray(v) ? v.map(String).includes(x) : v !== '' && String(v) === x; o.classList.toggle('on', on); o.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    for (const o of box.querySelectorAll('[data-gu-pick]')) { let parsed; try { parsed = JSON.parse(o.dataset.guValue); } catch { continue; } const x = String(parsed); const on = Array.isArray(v) ? v.map(String).includes(x) : v !== '' && String(v) === x; o.classList.toggle('on', on); o.setAttribute('aria-checked', on ? 'true' : 'false'); }
   }
 }
 function setValue(root, b, id, v, el, done = true) {
@@ -116,14 +116,14 @@ async function click(e) {
   if ((el = at('[data-gu-nav]'))) { const track = el.parentElement.querySelector('.gu-track'); track.scrollBy({ left: +el.dataset.guNav * Math.max(160, track.clientWidth * 0.8), behavior: 'smooth' }); return; }
   if ((el = at('[data-gu-view]'))) { const box = el.closest('[data-gu-chart]'); const id = box.dataset.guChart; b.view[id] = b.view[id] !== true; keep(b); redraw(root, b); return; }
   if ((el = at('[data-gu-copy]'))) { try { await navigator.clipboard.writeText(fill(el.dataset.guCopy, b.values, api.lang())); api.toast(api.T('Copied')); } catch { api.toast(api.T('Couldn’t copy'), true); } return; }
-  if ((el = at('[data-gu-set]'))) { let set = {}; try { set = JSON.parse(el.dataset.guSet); } catch { /* nothing to set */ } for (const [id, v] of Object.entries(set)) { const known = b.r.controls.find((c) => c.id === id); const f = typeof v === 'string' && known && typeof known.value === 'number' ? evaluate(v, b.values) : v; b.values[id] = f ?? v; mirror(root, b, id, null); } refresh(root, b); keep(b); return; }
+  if ((el = at('[data-gu-set]'))) { let set = {}; try { set = JSON.parse(el.dataset.guSet); } catch { /* nothing to set */ } if (set && typeof set === 'object' && !Array.isArray(set)) for (const [id, v] of Object.entries(set)) { if (id === '__proto__' || id === 'constructor' || id === 'prototype') continue; const known = b.r.controls.find((c) => c.id === id); const f = typeof v === 'string' && known && typeof known.value === 'number' ? evaluate(v, b.values) : v; b.values[id] = f ?? v; mirror(root, b, id, null); } refresh(root, b); keep(b); return; }
   if ((el = at('[data-gu-send]'))) { answer(b, '', fill(el.dataset.guSend, b.values, api.lang())); return; }
   if ((el = at('[data-gu-guess]'))) { const q = el.closest('[data-gu-quiz]').dataset.guQuiz; const [i, j] = el.dataset.guGuess.split(':').map(Number); b.view[q] = { ...(b.view[q] || {}), [i]: j }; keep(b); redraw(root, b); return; }
   if ((el = at('[data-gu-restart]'))) { delete b.view[el.closest('[data-gu-quiz]').dataset.guQuiz]; keep(b); redraw(root, b); return; }
   if ((el = at('[data-gu-again]'))) { const box = el.closest('[data-gu-form], [data-gu-choices]'); delete b.sent[box.dataset.guForm || box.dataset.guChoices]; keep(b); redraw(root, b); return; }
   if ((el = at('[data-gu-pick]'))) {
     const box = el.closest('[data-gu-choices]'); const id = box.dataset.guChoices; const many = /many/.test(box.dataset.guMode); const asks = /asks/.test(box.dataset.guMode);
-    const v = JSON.parse(el.dataset.guValue); const now = b.values[id];
+    let v; try { v = JSON.parse(el.dataset.guValue); } catch { return; } const now = b.values[id];
     const next = many ? ((Array.isArray(now) ? now : []).map(String).includes(String(v)) ? now.filter((x) => String(x) !== String(v)) : [...(Array.isArray(now) ? now : []), v]) : v;
     setValue(root, b, id, next, null);
     if (asks && !many && answer(b, id, fill(el.dataset.guSays || labelOf(b.r.controls.find((c) => c.id === id), v), b.values, api.lang()))) redraw(root, b);
@@ -174,11 +174,11 @@ function hoverChart(e) {
   const area = e.target.closest?.('.gu-area');
   for (const other of document.querySelectorAll('.gu-tip:not(.hidden)')) if (!area?.contains(other)) { other.classList.add('hidden'); other.previousElementSibling?.classList.add('hidden'); }
   if (!area) return;
-  const box = area.parentElement; const d = (box.guData ||= JSON.parse(box.dataset.guLine)); const n = d.l.length; if (!n) return;
-  const r = area.getBoundingClientRect(); const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))); const x = n > 1 ? (i / (n - 1)) * 100 : 50;
+  const box = area.parentElement; let d = box.guData; if (!d) { try { d = box.guData = JSON.parse(box.dataset.guLine); } catch { return; } } const n = d?.l?.length || 0; if (!n) return;
+  const r = area.getBoundingClientRect(); if (!r.width) return; const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))); const x = n > 1 ? (i / (n - 1)) * 100 : 50;
   const cross = area.querySelector('.gu-cross'); const tip = area.querySelector('.gu-tip');
-  cross.style.left = `${x}%`; cross.innerHTML = d.s.map(([, v], k) => (v[i] ? `<b class="gu-dot" style="top:${v[i][0]}%;background:${SERIES_COLORS[k]}"></b>` : '')).join('');
-  tip.innerHTML = `<div class="gu-tip-x">${esc(d.l[i])}</div>${d.s.map(([name, v], k) => (v[i] ? `<div><i style="background:${SERIES_COLORS[k]}"></i>${d.s.length > 1 ? `<span>${esc(name)}</span>` : ''}<b>${esc(v[i][1])}</b></div>` : '')).join('')}`;
+  cross.style.left = `${x}%`; cross.innerHTML = d.s.map(([, v], k) => (v[i] ? `<b class="gu-dot" style="top:${v[i][0]}%;background:${SERIES_COLORS[k % SERIES_COLORS.length]}"></b>` : '')).join('');
+  tip.innerHTML = `<div class="gu-tip-x">${esc(d.l[i])}</div>${d.s.map(([name, v], k) => (v[i] ? `<div><i style="background:${SERIES_COLORS[k % SERIES_COLORS.length]}"></i>${d.s.length > 1 ? `<span>${esc(name)}</span>` : ''}<b>${esc(v[i][1])}</b></div>` : '')).join('')}`;
   tip.classList.toggle('flip', x > 60); tip.style.left = `${x}%`;
   cross.classList.remove('hidden'); tip.classList.remove('hidden');
 }
@@ -231,7 +231,7 @@ function partPicture(src, alt, kind) {
   }
   if (/^web:/i.test(src)) return ''; // a name no search gave
   // A picture of the project, or one on the web that waits for a click (public/markdown.js image).
-  if (/^(?:https?:|data:image\/)|\.(?:png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(src)) return `<span class="gu-pic ${kind}">${api.inline(`![${String(alt || '').replace(/[[\]]/g, '')}](<${src.replace(/[<>\n]/g, '')}>)`)}</span>`;
+  if (/^https?:\/\//i.test(src) || (!/^[a-z][a-z0-9+.-]*:/i.test(src) && /\.(?:png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(src))) return `<span class="gu-pic ${esc(kind)}">${api.inline(`![${String(alt || '').replace(/[[\]]/g, '')}](<${src.replace(/[<>\n]/g, '')}>)`)}</span>`;
   return kind === 'thumb' && [...src].length <= 3 ? `<span class="gu-emoji">${esc(src)}</span>` : ''; // an emoji as a logo
 }
 // A web picture as the viewer shows it (public/annotate.js): with the page it is from under it.
@@ -246,11 +246,11 @@ export async function pictureSheet(images) {
   const pics = await Promise.all(list.map(load));
   const cols = list.length <= 2 ? list.length : list.length <= 4 ? 2 : list.length <= 6 ? 3 : 4; const W = cols >= 4 ? 300 : 360; const H = Math.round(W * 0.8); const gap = 8; const rows = Math.ceil(list.length / cols);
   const c = document.createElement('canvas'); c.width = cols * (W + gap) + gap; c.height = rows * (H + gap) + gap;
-  const g = c.getContext('2d'); g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, c.width, c.height);
+  const g = c.getContext('2d'); if (!g) return ''; g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, c.width, c.height);
   pics.forEach((im, i) => {
     const x = gap + (i % cols) * (W + gap); const y = gap + Math.floor(i / cols) * (H + gap);
     g.fillStyle = '#2a2a2a'; g.fillRect(x, y, W, H);
-    if (im) { const k = Math.min(W / im.naturalWidth, H / im.naturalHeight); const w = im.naturalWidth * k; const h = im.naturalHeight * k; g.drawImage(im, x + (W - w) / 2, y + (H - h) / 2, w, h); }
+    if (im && im.naturalWidth && im.naturalHeight) { const k = Math.min(W / im.naturalWidth, H / im.naturalHeight); const w = im.naturalWidth * k; const h = im.naturalHeight * k; g.drawImage(im, x + (W - w) / 2, y + (H - h) / 2, w, h); }
     g.fillStyle = '#ed2553'; g.fillRect(x, y, 40, 34); g.fillStyle = '#fff'; g.font = '700 22px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x + 20, y + 18);
   });
   try { return c.toDataURL('image/jpeg', 0.82); } catch { return ''; }

@@ -52,7 +52,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
   const problemList = (names, text) => (names.length ? `<details class="ev-left"><summary>${ic('alert', 'inl')} ${esc(text)}</summary><div class="ev-names">${names.map((p) => `<div><span class="notranslate">${esc(p.name || p)}</span>${p.why ? ` <small>${esc(trUi(p.why))}</small>` : ''}</div>`).join('')}</div></details>` : '');
 
   // ---------------------------------------------------------------- the notes and folders of a vault
-  const vault = { path: '', name: '', picks: {}, open: new Set(), inside: new Map(), found: null, size: null, turn: 0 };
+  const vault = { path: '', name: '', picks: {}, open: new Set(), inside: new Map(), found: null, size: null, turn: 0, searchTurn: 0 };
   async function loadVault(path) {
     const turn = ++vault.turn; Object.assign(vault, { path, name: path.split(/[\\/]/).filter(Boolean).pop() || path, picks: { '': true }, open: new Set(), inside: new Map(), found: null, size: null });
     const r = await api(`/api/everything/vault?first=1&path=${encodeURIComponent(path)}`); if (turn !== vault.turn) return; vault.picks = r.picks; vault.inside.set('', r.entries);
@@ -92,10 +92,10 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     tree.onchange = (e) => { const rel = e.target.dataset.rel; if (rel === undefined) return; set(rel, e.target.checked); done(); };
     $('[data-cp=all]', box).onclick = () => { if (vault.found) for (const e of vault.found) set(e.rel, true); else set('', true); done(); }; // (as in Select Chats: the ones the filter shows)
     $('[data-cp=none]', box).onclick = () => { set('', false); done(); };
-    let turn = 0; q.oninput = async () => {
-      const mine = ++turn; const words = q.value.trim(); await wait(words ? 150 : 0); if (mine !== turn) return;
+    q.oninput = async () => {
+      const mine = ++vault.searchTurn; const words = q.value.trim(); await wait(words ? 150 : 0); if (mine !== vault.searchTurn) return;
       let found = null; if (words) { try { found = (await api(`/api/everything/vault?path=${encodeURIComponent(vault.path)}&find=${encodeURIComponent(words)}`)).entries; } catch (x) { toast(said(x), true); return; } }
-      if (mine !== turn || !tree.isConnected) return; vault.found = found; tree.scrollTop = 0; drawTree(box, changed);
+      if (mine !== vault.searchTurn || !tree.isConnected) return; vault.found = found; tree.scrollTop = 0; drawTree(box, changed);
     };
   }
 
@@ -152,7 +152,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
         if (!tree.isConnected) return; drawTree(box, () => sums(el)); sums(el);
       };
       const s = $('select', pick); if (s) s.onchange = () => use(s.value);
-      $('[data-x=folder]', pick).onclick = async () => { const p = await pickFolderNative(vault.path || '', 'folder'); if (!p) { if (p === undefined) toast(T('There is no folder window on this PC'), true); return; } await use(p); pickVault(el); };
+      $('[data-x=folder]', pick).onclick = async () => { const p = await pickFolderNative(vault.path || '', 'folder'); if (!p) { if (p === undefined) toast(T('There is no folder window on this PC'), true); return; } if (!el.isConnected) return; await use(p); if (el.isConnected) pickVault(el); };
       if (at) await use(at);
     }
     async function go(el) {
@@ -204,7 +204,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
     try {
       ({ id } = await post('receive', { name: file.name, size: file.size }));
       for (let at = 0; at < file.size; at += PIECE) {
-        const res = await fetch(`/api/everything/piece?id=${id}&at=${at}`, { method: 'POST', headers: { 'x-comedy': '1' }, body: file.slice(at, at + PIECE) }); if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status}`);
+        const res = await fetch(`/api/everything/piece?id=${encodeURIComponent(id)}&at=${at}`, { method: 'POST', headers: { 'x-comedy': '1' }, body: file.slice(at, at + PIECE) }); if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status}`);
         if (!here()) { drop(); return; } drawProgress(el, Math.min(file.size, at + PIECE), file.size);
       }
       info = await post('inspect', { id }); if (!here()) { drop(); return; }
@@ -233,7 +233,7 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
       <div class="modal-actions"><button type="button" class="btn" data-x="close">${esc(T('Cancel'))}</button><button type="button" class="btn primary" data-x="go" data-cursor>${esc(T('Import'))}</button></div></div>`, (el) => {
       $('[data-x=close]', el).onclick = () => { drop(); closeModal(); };
       for (const s of el.querySelectorAll('[data-part]')) s.onchange = () => { const id = s.dataset.part; on[id] = s.checked; $(`[data-more=${id}]`, el).hidden = !s.checked; err(el, ''); if (id === 'keys' && s.checked) $('#ev-pass', el).focus(); $('[data-x=go]', el).disabled = !Object.values(on).some(Boolean); };
-      const f = $('[data-x=folder]', el); if (f) f.onclick = async () => { const p = await pickFolderNative('', 'folder'); if (p) $('#ev-to', el).value = p; };
+      const f = $('[data-x=folder]', el); if (f) f.onclick = async () => { const p = await pickFolderNative('', 'folder'); if (p && el.isConnected) { const inp = $('#ev-to', el); if (inp) inp.value = p; } };
       $('[data-x=go]', el).onclick = async () => {
         if (state.running.size) { err(el, T('An AI is still working. Import when it is done, because Comedy Harness loads again afterwards.')); return; }
         const password = on.keys ? $('#ev-pass', el).value : ''; if (on.keys && !password) { err(el, T('Type the password, or turn the keys off.')); $('#ev-pass', el).focus(); return; }
@@ -245,13 +245,13 @@ export function createEverythingWindow({ $, api, closeModal, esc, fmtBytes, ic, 
   async function running(job) {
     show('import-all', progress(T('Import All'), T('Leave this window open until it is done.')), null); const el = $('#modal'); $('#modal-backdrop').onclick = null; // (a click beside it doesn't close it now)
     const j = await follow(job, (x) => drawProgress(el, x.done, x.total)).catch((e) => ({ state: 'failed', error: e.message }));
-    const r = j.result || { problems: [] }; keepPageThings(r.page); const say = (...x) => x.filter(Boolean).join(' · ');
+    const r = j.result || { problems: [] }; const problems = r.problems || []; keepPageThings(r.page); const say = (...x) => x.filter(Boolean).join(' · ');
     const fresh = (n) => (n ? T('{0} new', num(n)) : ''); const same = (n) => (n ? T('{0} already here', num(n)) : ''); const beside = (n) => (n ? T('{0} put beside yours', num(n)) : ''); const newer = (n) => (n ? T('{0} updated', num(n)) : '');
     const lines = [['settings', r.settings && say(T('Now the ones from the file'), r.plugins?.added && !onPhone() ? many(r.plugins.added, '1 plugin', '{0} plugins') : '')], ['memory', r.memory && say(fresh(r.memory.added), newer(r.memory.updated), same(r.memory.skipped))], ['chats', r.chats && say(fresh(r.chats.added), newer(r.chats.updated), same(r.chats.skipped))],
       ['files', r.files && say(fresh(r.files.added), same(r.files.same), beside(r.files.beside))], ['vault', r.vault && say(fresh(r.vault.added), same(r.vault.same), beside(r.vault.beside))], ['keys', r.keys && say(fresh(r.keys.added), same(r.keys.kept))]].filter(([, x]) => x);
-    const again = () => { closeModal(); location.reload(); }; const left = r.problems.length + (r.moreProblems || 0);
+    const again = () => { closeModal(); location.reload(); }; const left = problems.length + (r.moreProblems || 0);
     show('import-all', `<div class="ev"><h2>${esc(T('Import All'))}</h2>${j.state === 'done' ? `<p class="ev-done">${ic('circle-check', 'inl')} ${esc(T('Imported'))}</p>` : `<p class="ev-done">${ic('alert', 'inl')} ${esc(T('It stopped before the end: {0}', trUi(j.error || '')))}</p>`}
-      <div class="ev-sum">${lines.map(([id, x]) => `<div><b>${esc(T(NAMES[id]))}</b><span>${esc(x)}</span></div>`).join('')}</div>${problemList(r.problems, many(left, '1 thing couldn’t be imported', '{0} things couldn’t be imported'))}
+      <div class="ev-sum">${lines.map(([id, x]) => `<div><b>${esc(T(NAMES[id]))}</b><span>${esc(x)}</span></div>`).join('')}</div>${problemList(problems, many(left, '1 thing couldn’t be imported', '{0} things couldn’t be imported'))}
       <p class="sub">${esc(T('Comedy Harness loads again when you press Done, so you see all of it.'))}</p><div class="modal-actions"><button type="button" class="btn primary" data-x="again">${esc(T('Done'))}</button></div></div>`, (x) => { $('[data-x=again]', x).onclick = again; }, { onClose: again });
   }
 

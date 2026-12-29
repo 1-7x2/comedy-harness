@@ -17,7 +17,7 @@ const WHY = {
   'the app does these itself for models on this PC, when the message asks': 'Comedy Harness does this itself for models on this PC, when you ask for it', 'no screen to see from here': 'there is no screen to see here',
   'only in Plan mode': 'only in Plan Mode', 'only in a team of helpers': 'only in a team of helpers', 'only when the user asks something else during a job': 'only when you ask for something else during a job', 'not now': 'not right now',
 };
-export const whyText = (why, T = (x, ...a) => a.reduce((s, v, i) => s.replace(`{${i}}`, v), x)) => { const mode = /^not in (.+)$/.exec(why)?.[1]; return mode ? T('not in {0}', T(mode)) : T(WHY[why] || why); };
+export const whyText = (why, T = (x, ...a) => a.reduce((s, v, i) => s.replace(`{${i}}`, v), x)) => { const mode = /^not in (.+)$/.exec(why)?.[1]; return mode ? T('not in {0}', T(mode)) : T(Object.hasOwn(WHY, why) ? WHY[why] : why); };
 const firstSentence = (t) => { const s = String(t || '').replace(/^[^:]{1,60} \(MCP server\): /, '').replace(/\s+/g, ' ').trim(); const end = s.search(/[.;](?:\s|$)/); const one = end > 12 ? s.slice(0, end) : s; return one.length > 220 ? `${one.slice(0, 219).replace(/\s+\S*$/, '')}…` : one; };
 
 // items: [{ name, description, hint, loaded, source }], off: [{ name, why }], servers: MCP servers with no tools now.
@@ -32,16 +32,17 @@ export function toolSources({ items = [], off = [], servers = [], about = {} } =
     if (!s) put(at('built-in'), groupOf(t.name), tool);
     else put(at(`${s.kind}:${s.name || ''}`, { kind: s.kind, name: s.name || '', plugin: s.plugin || '' }), '', tool);
   }
-  for (const t of off) put(at('built-in'), groupOf(t.name), { name: t.name, about: about[t.name]?.hint || firstSentence(about[t.name]?.description), full: String(about[t.name]?.description || ''), ready: false, why: t.why });
+  for (const t of off) { const ab = Object.hasOwn(about, t.name) ? about[t.name] : null; put(at('built-in'), groupOf(t.name), { name: t.name, about: ab?.hint || firstSentence(ab?.description), full: String(ab?.description || ''), ready: false, why: t.why }); }
   for (const s of servers) if (!out.has(`mcp:${s.name}`)) at(`mcp:${s.name}`, { kind: 'mcp', name: s.name, plugin: s.plugin || '', down: s.error || s.state || 'not connected' });
   const order = ['built-in', 'rea', 'mcp', 'extension']; const groups = [...TOOL_GROUPS.map(([k]) => k), 'other'];
-  return [...out.values()].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name))
-    .map((s) => ({ ...s, parts: [...s.parts].sort((a, b) => groups.indexOf(a[0]) - groups.indexOf(b[0])).map(([key, tools]) => ({ key, title: key ? GROUP_TITLES[key] || GROUP_TITLES.other : '', tools: tools.sort((a, b) => !!a.why - !!b.why || a.name.localeCompare(b.name)) })) }));
+  const rank = (arr, k) => { const i = arr.indexOf(k); return i < 0 ? arr.length : i; };
+  return [...out.values()].sort((a, b) => rank(order, a.kind) - rank(order, b.kind) || a.name.localeCompare(b.name))
+    .map((s) => ({ ...s, parts: [...s.parts].sort((a, b) => rank(groups, a[0]) - rank(groups, b[0])).map(([key, tools]) => ({ key, title: key ? (Object.hasOwn(GROUP_TITLES, key) ? GROUP_TITLES[key] : GROUP_TITLES.other) : '', tools: tools.sort((a, b) => !!a.why - !!b.why || a.name.localeCompare(b.name)) })) }));
 }
 export const toolTotal = (sources) => sources.reduce((n, s) => n + s.total, 0);
 // What a row says about a tool. Ours: one sentence for the person who reads it (toolabout.js), in their language. The others
 // come in their makers' words; only a small first letter gets its capital, so the list reads as one (npm and git keep theirs).
-const ours = (s, t) => (s.kind === 'built-in' && TOOL_ABOUT[t.name]) || '';
+const ours = (s, t) => (s.kind === 'built-in' && Object.hasOwn(TOOL_ABOUT, t.name) ? TOOL_ABOUT[t.name] : '');
 const theirs = (text) => (/^[a-z]+(?:[\s,:;]|$)/.test(text) && !/^(?:npm|npx|pnpm|git|gh|pip|curl|ffmpeg)\b/.test(text) ? `${text[0].toUpperCase()}${text.slice(1)}` : text);
 // Every word in the tool's name or what it does. Nothing typed: everything. T: the page's words are looked through too.
 export function searchTools(sources, query, T = (x) => x) {
@@ -56,8 +57,9 @@ export function toolsHtml(sources, { esc, T, Tl, many, moreList, open = new Set(
   const found = searchTools(sources, query, T);
   if (!found.length) return `<div class="aux-empty">${esc(T('No matching tools'))}</div>`;
   return found.map((s) => {
-    const name = SOURCE_NAME[s.kind] ? T(SOURCE_NAME[s.kind]) : s.name; const isOpen = !!query || open.has(s.id);
+    const knownSource = Object.hasOwn(SOURCE_NAME, s.kind);
+    const name = knownSource ? T(SOURCE_NAME[s.kind]) : s.name; const isOpen = !!query || open.has(s.id);
     const what = s.kind === 'mcp' ? (s.plugin ? T('MCP server, from the plugin {0}', s.plugin) : T('MCP server')) : s.kind === 'extension' ? T('Extension') : s.kind === 'rea' ? T('Reverse Engineer Anything: apps, binaries, packages and web pages') : T('Part of Comedy Harness');
-    return `<section class="tv-src${isOpen ? ' open' : ''}" data-tv="${esc(s.id)}"><button type="button" class="tv-head" data-tv-open="${esc(s.id)}" aria-expanded="${isOpen}"><svg class="ic tv-chev"><use href="#i-chev"/></svg><b${SOURCE_NAME[s.kind] ? '' : ' class="notranslate"'}>${esc(name)}</b><small>${esc(what)}</small><span class="tv-n">${s.down ? esc(T('not connected')) : esc(many(s.total, '1 tool', '{0} tools'))}</span></button>${isOpen ? `<div class="tv-body">${s.down ? `<p class="muted">${esc(T('This server isn’t running, so its tools can’t be listed. Connect it in Customizations, in the MCP tab.'))}</p>` : ''}${s.parts.map((p) => `${p.title ? `<div class="group-label">${esc(T(p.title))}</div>` : ''}${moreList(p.tools.map((t) => row(t, ours(s, t))), p.key ? 60 : 40, `tv:${s.id}:${p.key}`)}`).join('')}</div>` : ''}</section>`;
+    return `<section class="tv-src${isOpen ? ' open' : ''}" data-tv="${esc(s.id)}"><button type="button" class="tv-head" data-tv-open="${esc(s.id)}" aria-expanded="${isOpen}"><svg class="ic tv-chev"><use href="#i-chev"/></svg><b${knownSource ? '' : ' class="notranslate"'}>${esc(name)}</b><small>${esc(what)}</small><span class="tv-n">${s.down ? esc(T('not connected')) : esc(many(s.total, '1 tool', '{0} tools'))}</span></button>${isOpen ? `<div class="tv-body">${s.down ? `<p class="muted">${esc(T('This server isn’t running, so its tools can’t be listed. Connect it in Customizations, in the MCP tab.'))}</p>` : ''}${s.parts.map((p) => `${p.title ? `<div class="group-label">${esc(T(p.title))}</div>` : ''}${moreList(p.tools.map((t) => row(t, ours(s, t))), p.key ? 60 : 40, `tv:${s.id}:${p.key}`)}`).join('')}</div>` : ''}</section>`;
   }).join('');
 }

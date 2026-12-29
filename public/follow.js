@@ -32,11 +32,11 @@ export function createFollow({ $, updateRail, live }) {
     const at = startOf(box, el); if (Math.abs(at - stood) >= 1) { stood = at; box.scrollTop = at; }
   }
   // Another chat, or this one opened anew: at its latest message.
-  function openAtEnd(box = $('#messages')) { if (!box) return; follow.on = false; follow.up = false; sent = ''; keepRoom(box); box.scrollTop = endOf(box); }
+  function openAtEnd(box = $('#messages')) { if (!box) return; follow.on = false; follow.up = false; sent = ''; card = ''; clearTimeout(late); keepRoom(box); box.scrollTop = endOf(box); }
   // Your own message: to the top. false: it isn't there (yet).
   function pinTo(id, box = $('#messages')) {
     const el = document.getElementById(id); if (!box || !el || !box.contains(el)) return false;
-    follow.on = false; follow.pin = id; follow.up = false; follow.asked = 0; sent = id; keepRoom(box); stood = startOf(box, el); box.scrollTop = stood; return true;
+    follow.on = false; follow.pin = id; follow.up = false; follow.asked = 0; sent = id; card = ''; clearTimeout(late); keepRoom(box); stood = startOf(box, el); box.scrollTop = stood; return true;
   }
   // The last message of the chat, just drawn, when no model is writing. One that is new and answers a command of yours comes
   // into view: all of it, or its start when it is taller than the view. true: it did.
@@ -65,7 +65,7 @@ export function createFollow({ $, updateRail, live }) {
     box.addEventListener('wheel', own, { passive: true });
     box.addEventListener('touchmove', own, { passive: true });
     box.addEventListener('pointerdown', (e) => { if (e.offsetX > box.clientWidth) own(); }); // grabbing the scrollbar
-    document.addEventListener('keydown', (e) => { if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(e.key) && !e.target.closest?.('textarea, input, select, [contenteditable]')) own(); });
+    document.addEventListener('keydown', (e) => { if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(e.key) && !e.target?.closest?.('textarea, input, select, [contenteditable]')) own(); });
     let lastTop = box.scrollTop;
     box.addEventListener('scroll', () => {
       if (performance.now() - mine < 400) { mine = performance.now(); if (box.scrollTop < lastTop) follow.up = true; else if (endOf(box) - box.scrollTop < 40) follow.up = false; }

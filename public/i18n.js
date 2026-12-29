@@ -29,9 +29,10 @@ export const LANGS = [
 // Choices saved by earlier builds: regional Spanish, Portuguese and Chinese are now one each; a language that is no
 // longer offered falls back to English (langInfo, setLanguage).
 const OLD = { 'es-419': 'es', 'es-ES': 'es', 'pt-BR': 'pt', 'pt-PT': 'pt', 'zh-TW': 'zh-CN' };
-export const normLang = (c) => OLD[c] || c;
+export const normLang = (c) => (Object.hasOwn(OLD, c) ? OLD[c] : c);
 export const LANG_MAP = Object.fromEntries(LANGS.map((l) => [l.code, l]));
-export const langInfo = (c) => LANG_MAP[normLang(c)] || LANG_MAP.en;
+const hasLangCode = (c) => Object.hasOwn(LANG_MAP, c);
+export const langInfo = (c) => { const n = normLang(c); return hasLangCode(n) ? LANG_MAP[n] : LANG_MAP.en; };
 // Sorted by English name, like the reference picker (English sits among the E's).
 export const sortedLangs = () => [...LANGS].sort((a, b) => a.english.localeCompare(b.english, 'en'));
 
@@ -39,7 +40,7 @@ export const sortedLangs = () => [...LANGS].sort((a, b) => a.english.localeCompa
 // only decides when a message doesn't show one (a short "ok", only code, a pasted error).
 export function aiLanguageLine(code) {
   code = normLang(code);
-  if (!code || code === 'en' || !LANG_MAP[code]) return '';
+  if (!code || code === 'en' || !hasLangCode(code)) return '';
   const name = LANG_MAP[code].ai;
   return `App language: the user set Comedy Harness to ${name}. Reply in ${name} unless they write to you in another language (then use theirs). Tool names, commands, code, file names and quoted text stay as they are; questions about your tools, plugins and features in any language are about Comedy Harness's own (the list in this prompt).`;
 }
@@ -96,13 +97,13 @@ function makeTable(strings) {
 }
 // Keeps a language's table (strings: { english: translation }).
 export function addPack(c, strings) {
-  if (!c || c === 'en' || !LANG_MAP[c] || !strings) return;
+  if (!c || c === 'en' || !hasLangCode(c) || !strings) return;
   tables.set(c, makeTable(strings));
 }
 // Makes a language the app's own (its table must have been added; English needs none).
 export function usePack(c, strings) {
   if (strings) addPack(c, strings);
-  code = c && LANG_MAP[c] && (c === 'en' || tables.has(c)) ? c : 'en';
+  code = c && hasLangCode(c) && (c === 'en' || tables.has(c)) ? c : 'en';
   cur = code === 'en' ? null : tables.get(code); said = new Set(); saidBefore = new Set();
   setNumberLang(code); // the calculator reads and writes numbers this language's way
 }
@@ -400,16 +401,18 @@ const packCache = new Map();
 export async function ensureLang(c) {
   c = normLang(c);
   if (!c || c === 'en' || tables.has(c)) return true;
-  if (!LANG_MAP[c]) return false;
+  if (!hasLangCode(c)) return false;
   try { addPack(c, (await fetchPack(c)).strings); return true; } catch { return false; }
 }
-async function fetchPack(c) {
+async function fetchPack(c, seen = new Set()) {
   if (packCache.has(c)) return packCache.get(c);
+  if (seen.has(c)) throw new Error(`Cyclic language pack base: ${c}`);
+  seen.add(c);
   const res = await fetch(`/i18n/${c}.json`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`No ${langInfo(c).english} pack (${res.status})`);
   const pack = await res.json();
   // A pack may list only what differs from a base pack ("#base" in its source).
-  const strings = pack.base ? { ...(await fetchPack(pack.base)).strings, ...pack.strings } : pack.strings;
+  const strings = pack.base ? { ...(await fetchPack(pack.base, seen)).strings, ...pack.strings } : pack.strings;
   const full = { ...pack, strings };
   packCache.set(c, full);
   return full;
@@ -419,18 +422,23 @@ export async function availablePacks() {
   try { const r = await fetch('/i18n/packs.json', { cache: 'no-store' }); return r.ok ? await r.json() : {}; } catch { return {}; }
 }
 
+let langSeq = 0;
 // Switches the page to a language. English is the app as written.
 export async function setLanguage(c) {
+  const seq = ++langSeq;
   c = normLang(c);
-  const want = LANG_MAP[c] ? c : 'en';
+  const want = hasLangCode(c) ? c : 'en';
   let strings = null;
   if (want !== 'en') {
-    try { strings = (await fetchPack(want)).strings; } catch (e) { console.warn(e.message); usePack('en'); applyRoot(); return 'en'; }
+    try { strings = (await fetchPack(want)).strings; } catch (e) { if (seq !== langSeq) return code; console.warn(e.message); usePack('en'); applyRoot(); return 'en'; }
   }
-  if (busy()) untranslate(document.documentElement);
-  usePack(want, strings);
-  applyRoot();
-  if (busy()) { patchWriters(); watch(); translateIn(document.documentElement); }
+  if (seq !== langSeq) return code;
+  if (typeof document !== 'undefined') {
+    if (busy()) untranslate(document.documentElement);
+    usePack(want, strings);
+    applyRoot();
+    if (busy()) { patchWriters(); watch(); translateIn(document.documentElement); }
+  } else usePack(want, strings);
   try { localStorage.setItem('ch-lang', code); } catch { /* private mode */ }
   return code;
 }

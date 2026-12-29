@@ -239,6 +239,7 @@ namespace ComedyComputer
                     w[k] = Cubic((from + k + 0.5 - centre) / wide);
                     sum += w[k];
                 }
+                if (Math.Abs(sum) < 1e-12) { w[0] = 1.0; for (int k = 1; k < n; k++) w[k] = 0.0; sum = 1.0; }
                 int left = 16384;
                 int big = 0;
                 for (int k = 0; k < n; k++)

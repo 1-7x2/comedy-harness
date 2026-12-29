@@ -75,4 +75,4 @@ export function moreLike(picks, tools) {
   return same.length > picks.length && key !== 'other' ? `\n\n(There are ${same.length} tools in this group: find_tool with "all ${key}" lists them.)` : '';
 }
 const STATE = { 'needs-auth': 'the user has to sign in first', 'needs-ok': 'the user has not allowed it yet', off: 'turned off by the user', 'not-connected': 'not connected yet (its first start downloads it)', 'not-started': 'not started yet', starting: 'still starting', failed: 'it did not start' };
-const offLine = (x) => `MCP server "${x.name}"${x.plugin ? ` (from the plugin "${x.plugin}")` : ''}: no tools now, ${STATE[x.state] || x.state || 'not connected'}${x.error ? ` (${String(x.error).replace(/\s+/g, ' ').slice(0, 120)})` : ''}. manage_mcp connects it, or the user does in Customizations → MCP.`;
+const offLine = (x) => `MCP server "${x.name}"${x.plugin ? ` (from the plugin "${x.plugin}")` : ''}: no tools now, ${(Object.hasOwn(STATE, x.state) ? STATE[x.state] : x.state) || 'not connected'}${x.error ? ` (${String(x.error).replace(/\s+/g, ' ').slice(0, 120)})` : ''}. manage_mcp connects it, or the user does in Customizations → MCP.`;

@@ -23,6 +23,7 @@ export function createSidebarBits({
   // How long ago a reply came, in words, beside Retry ("just now", "5 minutes ago", "yesterday"). Kept current by a
   // timer below (every 30 s, only the visible labels).
   function agoText(ts) {
+    if (!Number.isFinite(Number(ts))) return '';
     const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
     if (s < 45) return T('just now');
     const [v, unit] = s < 3570 ? [Math.max(1, Math.round(s / 60)), 'minute'] : ageOf(Math.min(ts, Date.now() - 3600000));

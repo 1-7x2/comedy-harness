@@ -67,9 +67,12 @@ export function createChatEnv({
     s.envFolders = (Array.isArray(env.folders) ? env.folders : []).filter((f) => f && normWs(f) !== normWs(ws));
     s.addedFolders = [...new Map([...s.envFolders, ...byHand].map((f) => [normWs(f), f])).values()];
     const preset = env.permissionPreset || env.defaultPermission;
-    if (preset && preset !== 'inherit' && live.PERMS[preset]) s.permission = preset;
+    if (preset && preset !== 'inherit' && Object.hasOwn(live.PERMS, preset)) s.permission = preset;
     touch(s, false, true);
-    if (state.current?.id === s.id) state.gitStatus = await api(`/api/git-status?workspace=${encodeURIComponent(ws)}`).catch(() => null);
+    if (state.current?.id === s.id) {
+      const gs = await api(`/api/git-status?workspace=${encodeURIComponent(ws)}`).catch(() => null);
+      if (state.current?.id === s.id) state.gitStatus = gs;
+    }
     renderHeader(); renderSidebar(); renderAuxPane();
     schedulePrPill(true);
   }

@@ -40,14 +40,18 @@ export function createSidePanel({ api, chatTasks, renderAuxPane, state }) {
     if (key === '|0|0||') return false; // nothing there at all
     return seen !== key;
   }
-  let skillsLoading = null;
+  let skillsLoading = null; let skillsLoadingWs = null; let skillsSeq = 0;
   async function loadSkillsFor(s, force = false) {
     const ws = s?.workspace || '';
     if (!force && (state.customizations && state.custWs === ws)) return;
-    if (skillsLoading) return;
-    skillsLoading = api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => null);
-    const cust = await skillsLoading;
-    skillsLoading = null;
+    if (!force && skillsLoading && skillsLoadingWs === ws) { await skillsLoading; return; }
+    const seq = ++skillsSeq;
+    skillsLoadingWs = ws;
+    const p = api(`/api/customizations?workspace=${encodeURIComponent(ws)}`).catch(() => null);
+    skillsLoading = p;
+    const cust = await p;
+    if (skillsLoading === p) { skillsLoading = null; skillsLoadingWs = null; }
+    if (seq !== skillsSeq) return;
     state.custWs = ws; // set even on failure, so a broken request isn't retried on every redraw
     if (cust) state.customizations = cust; else state.customizations ||= { skills: [], rules: [] };
     if (state.auxTab === 'todo' && state.current?.id === s?.id) renderAuxPane();
@@ -74,9 +78,12 @@ export function createSidePanel({ api, chatTasks, renderAuxPane, state }) {
   }
 
   // What the Files tab shows from Git: the changed files and the helpers' branches, both asked at once.
+  let filesSeq = 0;
   async function askFilesTab(s) {
+    const seq = ++filesSeq;
     const of = `?workspace=${encodeURIComponent(s?.workspace || '')}`;
     const [git, branches] = s?.noFolder ? [null, null] : await Promise.all([api(`/api/git-status${of}`).catch(() => null), api(`/api/worktrees${of}`).catch(() => null)]);
+    if (seq !== filesSeq || (s && state.current?.id !== s.id)) return;
     state.gitStatus = git; state.helperBranches = git?.isRepo ? branches : null;
   }
 
