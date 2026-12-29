@@ -9,7 +9,7 @@ export function createTrustGate({
   // The server keeps the answer: permanently, until the app closes, or Restricted (no writes, no commands).
   const trustAsked = new Set();
   async function trustGate(s) {
-    if (s.subagent || isNoProject(s) || !s.workspace || /^(ssh|wsl):\/\//i.test(s.workspace)) return; // (the shared Comedy Harness folder is the app's own)
+    if (s.subagent || isNoProject(s) || !s.workspace || /^(ssh|wsl|docker|devcontainer):\/\//i.test(s.workspace)) return; // (the shared Comedy Harness folder is the app's own)
     const k = wsKey(s.workspace);
     if (trustAsked.has(k)) return;
     const st = await api(`/api/trust?workspace=${encodeURIComponent(s.workspace)}`).catch(() => null);

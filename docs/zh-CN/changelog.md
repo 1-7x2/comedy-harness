@@ -23,6 +23,18 @@
 
 ## 2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶
 
+- **已修复：设置检查说 WSL 里没有 Linux**（`lib/wsl.js`、`lib/desktoptools.js`、`lib/remote.js`）。如果唯一的一个是 Docker Desktop 留给自己用的 Linux，现在会如实说明，并告诉你怎样安装自己的。此外，WSL 里的命令会丢掉每个 `$`，名称里有空格的文件夹在 WSL、SSH 和容器里都打不开，搜索 `*.{js,ts}` 或 `\d` 也什么都找不到。
+- **已修复：应用和终端会互相覆盖**（`lib/settingskeeper.js`、`lib/chatstore.js`）。在一边保存的密钥、自动化或设置，另一边再保存时就没了；在两边都打开的聊天里写的内容也一样。现在全都保留。有错误的 `settings.json` 会保存为 `settings-unreadable.json`；以前它会被默认设置取代，密钥、记忆和自动化就都没了。
+- **已修复：撤销和放弃更改可能会丢失文件**（`lib/snapshots.js`、`lib/git.js`、`lib/worktrees.js`）。撤销会用 Git LFS 指针覆盖真正的文件，改变 Windows 的换行符，并在 `.gitignore` 更改后删除更早的文件。放弃 `app/[id]/page.js` 时，`app/i/page.js` 也会被放弃。助手在自己的副本里自行提交的内容会丢失。
+- **更安全：只运行你允许的内容**（`public/approval.js`、`public/permrules.js`、`public/classify.js`、`lib/sanitize.js`、`lib/phone.js`）。`git status; anything` 会不经询问就运行，`deny edit_file(…)` 这样的规则挡不住其他工具，手机上只显示长命令的开头。现在，凡是会清空驱动器或主文件夹的命令，无论怎么写，Auto 都会拒绝。分享的聊天、崩溃日志和支持文件包会隐藏所有提供商的密钥。
+- **已修复：为 bash 写的命令在 Windows 上效果相同**（`lib/shellfix.js`、`lib/terms.js`、`lib/previewmcp.js`）。`grep -v` 显示的正好相反，`rm -rf dist 2>/dev/null` 什么也没删除，`2>&1` 把成功变成失败，`>` 写出的文件其他程序读不了。开发服务器可以用 `npm` 启动，在 `::1` 上也能找到，并随终端一起结束。
+- **已修复：记忆会保留，搜索适用于所有语言**（`lib/memorystore.js`、`public/textrules.js`、`lib/obsidian.js`、`public/recalldates.js`）。整理时，两条讲不同事情的记忆会被丢掉一条。在 Obsidian 仓库里，带 ü、é 或 ñ 的词和所有韩语内容都找不到；AI 也找不到以前用韩语、日语、中文、俄语或泰语进行的聊天。“从周二”现在表示从那天起的每一天。
+- **已修复：开头带有不可见标记的文件也能读取**（`lib/mcpservers.js`、`lib/mcp.js`、`lib/forge.js`、`lib/office/pptx.js`、`lib/secrets.js`、`cli.js`）。记事本和 PowerShell 会加上这个标记，于是 MCP 服务器、钩子、技能和代理会不声不响地消失。此外：重新启动的 MCP 服务器无需重启应用即可继续使用，能连接使用自己 SSH 端口的 GitLab 或 Gitea 服务器，第一张幻灯片会保留要点，较长的登录令牌在 Mac 上也会加密，终端在首次启动后也能关闭。
+- **Docker 下载镜像前会先询问**（`lib/dockerimages.js`、`lib/docker.js`、`lib/remote.js`）。以前缺少镜像时，环境的容器或 AI 的 `docker run` 会一声不响地下载。现在和其他下载一样，会先问你，在终端和代码编辑器里也一样。同时修复：通过 SSH、在 WSL 或容器里的聊天会说文件夹不存在，它的自动化从不运行，终端还会在错误的文件夹里继续聊天。
+- **已修复：应用还在启动时你开始做的事会保留下来**（`public/app.js`）。在加载画面点了**跳过**之后，或在较慢的电脑上，全部加载完时起始页会盖在上面：刚发出的消息像是不见了，打开的聊天又关上了，输入的文字也被清空。Comedy Chat 也一样。
+- **已修复：更新按钮会获取最新版本**（`public/app.js`）。找到的更新会记住半小时，而 Comedy Chat 提供的就是那一个：1.0.67 已经发布，1.0.65 却只拿到 1.0.66，所以要更新两次。现在按下按钮时会再问一次，Comedy Harness 早就这样做了，按钮的提示也会显示新的版本号。
+- **已修复：在 Windows 上，“停止”不会再结束别的程序**（`lib/tasks.js`）。Windows 会把已结束程序的编号给新的程序。当命令的 shell 已经不在时，“停止”或关闭应用可能会结束当时占用这个编号的程序。现在只按编号停止仍在运行的程序。
+- **已修复：大照片不再拖住回答**（`public/chatkeeping.js`、`public/photosonce.js`）。AI 写作时，聊天每 2 秒保存一次，连同照片一起。较慢的手机或电脑保存一次所需的时间更长，于是保存任务堆积起来：回答被挡在后面停住不动，结尾也很晚才保存。现在一次只保存一个，保存花的时间长，间隔也会更长。照片也只会向应用的服务器发送一次，而不是每次保存、每次查看、每次提问都发送：一个回答只需 6 MB，而不是 79 MB。Comedy Chat 也一样。
 - **Comedy Chat 能做的更多了，而且更像手机应用**（`public/phoneways.js`、`lib/media/renderphone.js`、`android/`）。AI 可以在那里制作 Word、Excel 和 PowerPoint 文件、图片和声音，还能用手机自带的声音说一句话，每个都有 **打开**、**另存为…** 和 **分享…**。它可以更仔细地查看视频的某一帧。你在使用其他应用时，回答会继续进行，完成后会有通知。相机在 **+** 旁边，其他应用的分享可以把内容带进来，点按聊天名称会打开菜单，滑动会打开侧边栏。AI 正在写的时候，圆形按钮会发送你输入的内容。
 - **已修复：Comedy Chat 有时无法加载，只有强行停止才有用**（`android/java/…/Net.java`、`public/app.js`）。有的地址接受连接后却一直不说话，比如正在休眠的电脑，它会拖住应用自己的文件，启动时也要等它 20 秒以上。现在应用不再等待没有回应的地址就会打开，它们的模型到了再取，在电脑上也一样。如果启动仍然卡住，或者你回来时页面没有反应，应用会自己重新启动。
 - **在 Comedy Chat 中修复，Comedy Harness 也一并修复**（`public/style.css`、`public/phone.js`、`lib/routes/files.js`）：在图片上做标记的工具栏能放进手机屏幕和窄窗口，所有工具在一行，**保存** 在下面。**检查提供商**、**在此聊天中查找** 和菜单里的长名称也都放得下。**另存为… → Word 文档** 又能用了。在手机上，消息里有链接时不再弹出电脑版的侧面板，应用在各处都自称 Comedy Chat，AI 也不再听说只有电脑才有的工具。

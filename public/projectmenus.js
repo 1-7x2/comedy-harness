@@ -159,9 +159,9 @@ export function createProjectMenus({
   async function useThisPc(s) {
     if (!s) return;
     if (isRunning(s.id)) throw new Error(T('Wait for the current run to finish.'));
-    if (!s.environmentId && !/^(ssh|wsl):/i.test(String(s.workspace || ''))) return;
+    if (!s.environmentId && !/^(ssh|wsl|docker|devcontainer):/i.test(String(s.workspace || ''))) return;
     delete s.environmentId; delete s.environmentName; delete s.environmentWs; leaveEnvironment(s);
-    const from = s.workspace; if (/^(ssh|wsl):/i.test(String(s.workspace || ''))) s.workspace = state.settings?.defaultWorkspace || state.info?.home || ''; folderChanged(s, from);
+    const from = s.workspace; if (/^(ssh|wsl|docker|devcontainer):/i.test(String(s.workspace || ''))) s.workspace = state.settings?.defaultWorkspace || state.info?.home || ''; folderChanged(s, from);
     s.checkoutMode = 'local';
     touch(s, false, true);
     renderHeader(); renderSidebar(); renderAuxPane(); schedulePrPill(true);
@@ -195,7 +195,7 @@ export function createProjectMenus({
       { label: 'Memory…', title: T('Notes the AI saves while working here'), run: () => openMemory({ tab: s && !isNoProject(s) ? 'project' : '' }) },
       { label: 'Add Project…', run: () => openProjectModal() },
       { label: 'Environments…', run: () => openEnvironments(s) },
-      ...(ws && !/^(ssh|wsl):/i.test(ws) ? [{ label: 'GitHub…', run: () => openGitHubModal(gitCtx(s), 'prs') }] : []),
+      ...(ws && !/^(ssh|wsl|docker|devcontainer):/i.test(ws) ? [{ label: 'GitHub…', run: () => openGitHubModal(gitCtx(s), 'prs') }] : []),
       { label: 'Setup Check…', run: () => openDoctor(s) },
       { sep: true }, ...(s?.messages.length ? [{ label: 'Export Chat as Markdown', run: () => exportMarkdown(s) }] : []), { label: 'Import Chats…', run: () => openTransfer('import') },
       ...(s?.messages.length ? [{ label: 'Fork Chat', run: () => forkChat(s) }, { label: 'Rewind…', run: () => openRewind(s) }] : []),

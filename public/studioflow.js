@@ -80,10 +80,10 @@ export function createStudioFlow({
     const looked = mine.some((a) => a.vision) || seeingVideos.length > 0 || (!mine.length && s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)));
     const broad = !nativeVis && looked && (VISION_ASK.test(text) || VISION_ASK.test(said));
     const directQuick = (wantPalette || wantRead) && (only || !!run.pendingWas) && !broad && !(VISION_ASK.test(text) || VISION_ASK.test(said));
-    if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', body: JSON.stringify({ images: await pics(imgs) }), signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(result(ev.studio)); }
+    if (wantPalette && imgs.length && !broad) { const ev = await studioStep(s, run, 'palette', '', async () => { const r = await api('/api/studio/palette', { method: 'POST', big: { images: await pics(imgs) }, signal: run.ac.signal }); return { studio: r.studio, note: r.text }; }); replies.push(result(ev.studio)); }
     if (seeing.length && !(wantPalette && only && !wantRead && !broad)) {
       const ev = await studioStep(s, run, 'vision', '', async () => {
-        const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(seeing), compare: seeing.length >= 2 }), signal: run.ac.signal });
+        const r = await api('/api/studio/vision', { method: 'POST', big: { images: await pics(seeing), compare: seeing.length >= 2 }, signal: run.ac.signal });
         r.results.forEach((x, i) => {
           if (x.ok) { seeing[i].sight = x.report; seeing[i].sightCompanion = x.companion; seeing[i].sightSummary = x.summary; }
           else seeing[i].sight = `Picture “${x.name}”: built-in vision couldn’t open it (${x.error}).`;
@@ -131,7 +131,7 @@ export function createStudioFlow({
       const onStop = () => ac.abort();
       run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
       try {
-        const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: await pics(mine), mode: 'companion', compare: mine.length >= 2 }), signal: ac.signal });
+        const r = await api('/api/studio/vision', { method: 'POST', big: { images: await pics(mine), mode: 'companion', compare: mine.length >= 2 }, signal: ac.signal });
         r?.results?.forEach((x, i) => {
           if (x?.ok && mine[i]) { mine[i].sightCompanion = x.companion; mine[i].sightSummary = x.summary; }
         });
@@ -149,7 +149,7 @@ export function createStudioFlow({
         const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 20000); const onStop = () => ac.abort();
         run.ac.signal?.addEventListener?.('abort', onStop, { once: true });
         try {
-          const r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: await pics(targets.slice(-4)), texts: true }), signal: ac.signal });
+          const r = await api('/api/studio/pick', { method: 'POST', big: { images: await pics(targets.slice(-4)), texts: true }, signal: ac.signal });
           if (r?.text) lastUser.colorPick = r.text.replace(/^[^\n]*\n\n/, ''); // (the head line is for tool results)
         } catch { /* the picker must never stop a reply */ }
         finally { clearTimeout(timer); run.ac.signal?.removeEventListener?.('abort', onStop); }
@@ -160,7 +160,7 @@ export function createStudioFlow({
     const unread = mine.filter((a) => !a.sight && !a.sightCompanion);
     if (unread.length && (wantRead || (state.info.textReading !== false && !nativeVis && !(wantPalette && (only || run.pendingWas))))) {
       const ev = await studioStep(s, run, 'ocr', '', async () => {
-        const r = await api('/api/studio/ocr', { method: 'POST', body: JSON.stringify({ images: await pics(unread) }), signal: run.ac.signal });
+        const r = await api('/api/studio/ocr', { method: 'POST', big: { images: await pics(unread) }, signal: run.ac.signal });
         const found = r.results.some((x) => x.ok && x.text);
         return { studio: { kind: 'ocr', images: r.results }, note: `Text read from the attached image${unread.length === 1 ? '' : 's'} by offline text recognition (it reads letters only, it cannot describe pictures; small mistakes are possible):\n${r.text}${found ? '' : '\n(No readable text was found.)'}${nativeVis ? '' : '\nYou cannot see the image itself, so answer from this text and say so if the question is about what the picture shows.'}` };
       });

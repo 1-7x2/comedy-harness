@@ -5,12 +5,14 @@
 //
 //   node scripts/release/dropped-jobs.mjs <run>     (env GH_TOKEN, REPO; restart-dropped.yml runs it, from main)
 //
-// A run can't be started again while it is still going, so build.yml's last job only calls restart-dropped.yml, and this
-// waits until that run has ended. It never fails itself: its run belongs to main's newest commit, and the app's Update
+// A run can't be started again while it is still going, so the last job of build.yml and of setup-live.yml (the two that use a
+// Mac) only calls restart-dropped.yml, and this waits until that run has ended. It never fails itself: its run belongs to main's newest commit, and the app's Update
 // button waits until every check there is green. Node built-ins only.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+export const WORKFLOWS = ['build.yml', 'setup-live.yml']; // each has the job "dropped" at its end
+const fileOf = (run) => /^\.github\/workflows\/([\w.-]+)(?:@|$)/.exec(String(run?.path || ''))?.[1] || '';
 export const MAX_TRIES = 12; // about three hours of waiting for a machine
 const FINE = new Set(['success', 'skipped', 'neutral']);
 
@@ -21,7 +23,7 @@ export const isDropped = (job) => ['cancelled', 'failure'].includes(job?.conclus
 // pull request, whether it is still open at this commit. -> { restart, why }
 export function decide({ run, jobs = [], newest, open = true }) {
   const no = (why) => ({ restart: false, why });
-  if (!String(run?.path || '').startsWith('.github/workflows/build.yml')) return no('This isn’t a run of build.yml.');
+  if (!WORKFLOWS.includes(fileOf(run))) return no(`This isn’t a run of ${WORKFLOWS.join(' or ')}.`);
   if (run.status !== 'completed') return no('The run hasn’t ended.');
   if (FINE.has(run.conclusion)) return no('Nothing failed.');
   if (run.conclusion === 'cancelled') return no('The run was stopped, by somebody or by a newer push.'); // (its waiting jobs look dropped, too)
@@ -40,8 +42,9 @@ export async function restartDropped(id, { api, repo, pause = 5000, waits = 60 }
   const at = `repos/${repo}/actions`;
   let run = await api('GET', `${at}/runs/${id}`);
   for (let i = 0; run.status !== 'completed' && i < waits; i++) { await new Promise((r) => { setTimeout(r, pause); }); run = await api('GET', `${at}/runs/${id}`); }
+  if (!WORKFLOWS.includes(fileOf(run))) return decide({ run });
   const { jobs } = await api('GET', `${at}/runs/${id}/jobs?per_page=100`);
-  const list = await api('GET', `${at}/workflows/build.yml/runs?branch=${encodeURIComponent(run.head_branch)}&event=${run.event}&per_page=1`);
+  const list = await api('GET', `${at}/workflows/${fileOf(run)}/runs?branch=${encodeURIComponent(run.head_branch)}&event=${run.event}&per_page=1`);
   const open = run.event !== 'pull_request' || (await api('GET', `repos/${repo}/commits/${run.head_sha}/pulls`)).some((p) => p.state === 'open' && p.head?.sha === run.head_sha);
   const said = decide({ run, jobs, newest: list.workflow_runs?.[0]?.id, open });
   if (said.restart) await api('POST', `${at}/runs/${id}/rerun-failed-jobs`);

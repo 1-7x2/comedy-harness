@@ -6326,3 +6326,9 @@
 6458	Butuh Internet
 6459	Tidak ada koneksi internet
 6460	Tidak ada di ponsel ini
+6461	Terpasang, dipakai oleh {0}
+6462	Satu-satunya Linux di WSL adalah milik {0} sendiri. Untuk Linux tempat AI bisa bekerja, jalankan `wsl --install Ubuntu`.
+6463	Server pengembangan ini membutuhkan Node.js di PC ini (nodejs.org).
+6464	… {0} karakter lagi: baca di Comedy Harness …
+6465	Sebuah container membutuhkan image ini, dan image itu belum ada di PC ini. Ukurannya bisa beberapa gigabyte dan butuh waktu.
+6466	File .tgz-nya rusak.

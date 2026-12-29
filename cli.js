@@ -78,6 +78,7 @@ import { manageSettings } from './lib/cli/settings.js';
 import { tasksCommand } from './lib/cli/tasks.js';
 import { answered } from './lib/ask.js';
 import { gitAvailable } from './lib/snapshots.js';
+import { folderThere } from './lib/remote.js';
 import { unsealAhead } from './lib/secrets.js';
 import { noteCrash, watchCrashes } from './lib/crashlog.js';
 
@@ -472,7 +473,7 @@ async function loadCliExtensions(workspace) {
   } catch { cliExtCommands = []; return 0; }
 }
 // The tools each mode may use: chat only reads the web; plan reads (and REA's look-only tools); the agent modes get all.
-const cliHasVault = (ws) => !!(srv.settings.obsidianVault || (srv.settings.projects || []).some((p) => p.vault && ws && path.resolve(ws).toLowerCase().startsWith(path.resolve(p.path).toLowerCase())));
+const cliHasVault = (ws) => !!(srv.settings.obsidianVault || srv.projectOf(ws)?.vault);
 // --bare / --safe-mode / --restricted (set once at start).
 let CLI_PROFILE = '';
 const extraMode = () => !CLI_PROFILE && extraOn(srv.settings); // Extra Response Mode, part of Personalization (a profile leaves that out)
@@ -893,7 +894,7 @@ const OUTPUT_STYLES = {
 };
 // --json-schema: a file or the JSON itself.
 function readSchema(v) {
-  const text = fs.existsSync(v) ? fs.readFileSync(v, 'utf8') : v;
+  const text = fs.existsSync(v) ? fs.readFileSync(v, 'utf8').replace(/^\uFEFF/, '') : v;
   try { return JSON.parse(text); } catch { console.error('--json-schema: not JSON (give a file or the schema itself).'); process.exit(1); }
 }
 // --from-pr: a GitHub pull request's title, description and diff, from the folder's GitHub remote (gh when it is
@@ -901,10 +902,10 @@ function readSchema(v) {
 async function prContext(workspace, ref) {
   const num = /(\d+)\/?$/.exec(String(ref))?.[1];
   if (!num) throw new Error('give a pull request number or its URL.');
-  let slug = /github\.com[/:]([^/]+\/[^/#?]+?)\/pull\//.exec(String(ref))?.[1] || '';
+  let slug = /github\.com(?::\d+)?[/:]([^/]+\/[^/#?]+?)\/pull\//.exec(String(ref))?.[1] || '';
   if (!slug) {
     const r = await new Promise((res) => { const ch = spawn('git', ['remote', 'get-url', 'origin'], { cwd: workspace, windowsHide: true }); let o = ''; ch.stdout.on('data', (d) => { o += d; }); ch.on('close', () => res(o.trim())); ch.on('error', () => res('')); });
-    slug = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(r)?.[1] || '';
+    slug = /github\.com(?::\d+)?[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(r)?.[1] || '';
   }
   if (!slug) throw new Error('this folder has no GitHub remote (origin); give the pull request URL instead.');
   const useCli = srv.settings.githubUseCli !== false;
@@ -1292,7 +1293,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const folderAttDirs = (rec?.session?.messages || []).filter((m) => m.role === 'user').flatMap((m) => (m.attachments || []).filter((a) => a.kind === 'folder' && a.path).map((a) => a.path));
   const extraDirs = [...new Set([scratchHere, ...(rec?.session?.addedFolders || []), ...folderAttDirs].filter(Boolean))];
   const chatGrants = () => [...(Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []), ...turnSkill.allow];
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, mode, addedFolders: extraDirs, grants: chatGrants(), sight: sightOf(model, supportsVision(model), model?.provider === 'ollama' || isLocalProvider(model?.provider)), ...extra });
+  // (confirm: a tool finds out while it runs that something has to be downloaded, like the image of a container)
+  const confirm = async ({ question, ...about }) => !!(await askFn?.(`${C.warn}${question} (y/N): ${C.reset}`, signal, { ...about, eachTime: true }));
+  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, confirm, mode, addedFolders: extraDirs, grants: chatGrants(), sight: sightOf(model, supportsVision(model), model?.provider === 'ollama' || isLocalProvider(model?.provider)), ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
@@ -2345,7 +2348,7 @@ async function main() {
     }
     if (!resumed) console.log(`${C.dim}No earlier chat to continue here: starting a new one.${C.reset}`);
     else {
-      if (!opts.dir && resumed.workspace && fs.existsSync(resumed.workspace) && resumed.workspace !== workspace) { const oldCwd = workspace; workspace = resumed.workspace; cliHooks('CwdChanged', { session_id: resumed.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {}); }
+      if (!opts.dir && resumed.workspace && folderThere(resumed.workspace) && resumed.workspace !== workspace) { const oldCwd = workspace; workspace = resumed.workspace; cliHooks('CwdChanged', { session_id: resumed.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {}); }
       if (!opts.model && resumed.model?.name && resumed.model.provider !== 'studio') model = { provider: resumed.model.provider, name: resumed.model.name };
       if (!opts.mode && (['agent', 'plan', 'goal', 'boost', 'chat'].includes(resumed.mode) || modeFor(workspace, resumed.mode))) mode = resumed.mode;
     }
@@ -3559,7 +3562,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           await rec.save();
           // Restore what startup --resume restores: the chat's folder, model, mode and permission preset, its kept
           // notes and picture shape. The recorder keeps the chat's own saved settings (from: s); the live session follows.
-          if (s.workspace && fs.existsSync(s.workspace) && s.workspace !== workspace) {
+          if (s.workspace && folderThere(s.workspace) && s.workspace !== workspace) {
             const oldCwd = workspace; workspace = s.workspace;
             cliHooks('CwdChanged', { session_id: s.id || 'cli', old_cwd: oldCwd, new_cwd: workspace }, workspace).catch(() => {});
             cust = srv.discoverCustomizations(workspace);
@@ -4438,6 +4441,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     return [[], lineNow];
   };
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: promptString(), completer });
+  const typed = rl[Symbol.asyncIterator](); // (from now on: what is piped in while the first question is answered, and that it ended, was lost)
   // /vim: a small vim on the input line. Esc goes to normal mode; i a A I go back to typing.
   // Plus Shift+Tab cycles mode and Alt+P cycles all seven permission presets live in the status bar.
   let vim = false; let vimNormal = false; let vimPending = '';
@@ -4654,7 +4658,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   }
   promptNext();
   let multi = ''; let block = false;
-  for await (const rawLine of rl) {
+  for await (const rawLine of typed) {
     if (liveLines.length && liveLines[0] === rawLine) { liveLines.shift(); continue; } // went to the running turn
     // Several lines: end a line with \, or wrap them in """ lines.
     let text = rawLine;
@@ -4735,6 +4739,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   await rec.save();
   await cliHooks('SessionEnd', { session_id: rec.id, reason: 'exit' }, workspace).catch(() => null);
   srv.stopRea(); srv.stopMcp();
+  // (what still starts in the background, like REA listing its tools on a first start, kept the terminal from ending: /exit did nothing)
+  await new Promise((done) => { process.stdout.write('', done); });
+  process.exit(process.exitCode || 0);
 }
 // /rewind in the terminal: the chat, the files or both go back to an earlier message, moved out of cli.js: lib/cli/rewind.js
 const { cliRewind } = createCliRewind({

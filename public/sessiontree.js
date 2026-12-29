@@ -549,8 +549,10 @@ export function formatTreePicker(session) {
 // ---- The page's view of a tree session (public/app.js): it works on the active path only, in s.messages, and keeps
 // the other branches in s.treeRest until the chat is saved again.
 // fromTree: a loaded session -> s.messages = the active path, s.treeRest = the rest (a plain chat is left alone).
+// The time a chat had when it was last read from its file or written there, for who saves it whole (base, public/chatkeeping.js).
+export const syncedAt = new WeakMap();
 export function fromTree(session) {
-  const s = session;
+  const s = session; if (s && typeof s === 'object') syncedAt.set(s, Number(s.updated) || 0);
   if (!s || !Array.isArray(s.messages) || !s.messages.some((m) => m && m.parentId !== undefined)) return s;
   const path = pathTo(s);
   if (!path.length) return s;

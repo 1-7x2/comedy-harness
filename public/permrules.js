@@ -52,6 +52,7 @@ function globRe(glob) {
 const toolRe = (name) => new RegExp(`^${escRe(name).replace(/\*/g, '.*')}$`, 'i');
 const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 
+const PATCHED = /^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm;
 // What a call's pattern is checked against: [values]. (More than one: apply_patch touches several files.)
 const inside = (p, ws) => { const full = norm(p); const root = norm(ws).toLowerCase(); return root && full.toLowerCase().startsWith(`${root}/`) ? full.slice(root.length + 1) : full; };
 function subjects(toolName, args = {}, ws = '') {
@@ -62,8 +63,15 @@ function subjects(toolName, args = {}, ws = '') {
   const rel = (p) => inside(p, ws);
   const files = callFiles(toolName, args); if (files) return [...new Set([...files.read, ...files.write])].map(rel).concat(addressOf(toolName, args) || []);
   if (FILE_TOOLS.has(toolName)) return [rel(args.path || args.folder || args.image || '.')];
-  if (toolName === 'apply_patch') return [...String(args.patch || '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\+\+\+ (?:b\/)?(.+)$/gm)].map((m) => rel((m[1] || m[2]).trim()));
+  if (toolName === 'apply_patch') return [...String(args.patch || '').matchAll(PATCHED)].map((m) => rel((m[1] || m[2] || m[3]).trim()));
   return [''];
+}
+// A rule that forbids changing or reading some files ("deny edit_file(src/legacy/**)") holds for every tool that does it: the
+// server asks this for each call, beside matchRule. A rule without a pattern is about that tool alone.
+const WRITES = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'apply_patch']; const READS = ['read_file', 'search_files', 'look_at_image', 'read_image_text', 'pick_color', 'detect_palette'];
+export function fileDenied(rules, toolName, args, ws) {
+  const kind = [WRITES, READS].find((k) => k.includes(toolName)); if (!kind) return null; const files = subjects(toolName, args || {}, ws);
+  return parseRules(rules).find((r) => r.decision === 'deny' && r.pattern && kind.some((t) => toolRe(r.tool).test(t)) && files.some((f) => globRe(r.pattern).test(norm(f)))) || null;
 }
 function singleCommandHits(pattern, value) {
   if (!pattern) return true;
@@ -134,7 +142,8 @@ export function matchRule(rules, toolName, args, ws) {
   let best = null;
   for (const r of parsedList) {
     const vals = subjects(toolName, args, ws);
-    if (!vals.some((v) => patternHits(toolName, r.pattern, v))) continue;
+    // (a patch of several files is allowed when all of them are)
+    if (!vals[r.decision === 'allow' ? 'every' : 'some']((v) => patternHits(toolName, r.pattern, v))) continue;
     if (!best || RANK[r.decision] > RANK[best.decision]) best = r;
   }
   return best;

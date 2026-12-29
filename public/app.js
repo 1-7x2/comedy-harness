@@ -192,6 +192,7 @@ import { createTeams } from '/teams.js';
 import { createModelsWindow } from '/modelswindow.js';
 import { createContextMeter } from '/contextmeter.js';
 import { createOpenChat } from '/openchat.js';
+import { createSender } from '/photosonce.js';
 import { createChatKeeping } from '/chatkeeping.js';
 import { createDesktopPage } from '/desktoppage.js';
 import { createChatExport } from '/chatexport.js';
@@ -382,11 +383,15 @@ const state = {
 };
 
 // ------------------------------------------------------------------ API
-async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    ...opts,
-    headers: { 'x-comedy': '1', ...(opts.body && typeof opts.body === 'string' ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}) },
+// big: what to send, with pictures in it that the server may have already (public/photosonce.js); again: the same as it is now, when it
+// has to go a second time. keepalive 'small': only for what a closing page may still send.
+const photos = createSender({ room: onPhone() ? 12e6 : 32e6 });
+async function api(path, { big, again, keepalive, ...opts } = {}) {
+  const go = (body = opts.body, more = {}) => fetch(path, {
+    ...opts, ...(body === undefined ? {} : { body }), ...(keepalive ? { keepalive: keepalive !== 'small' || String(body || '').length < 60000 } : {}),
+    headers: { 'x-comedy': '1', ...(body && typeof body === 'string' ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}), ...more },
   });
+  const res = big === undefined ? await go() : await photos.send(go, big, again);
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try { const j = await res.json(); msg = j.error?.message || j.error || msg; } catch { /* ignore */ }
@@ -430,6 +435,7 @@ let nowOpen; const opened = new Promise((r) => { nowOpen = r; }); // the chats a
 let sleepBar = { label: () => '', checks: () => '', draw() {} }; // the timer row (public/sleepbar.js)
 const isAsleep = (id) => { const tc = state.running.get(id)?.tool; return tc?.name === 'sleep_timer' || isCiWait(tc); }; // (waiting for CI: public/ciresult.js)
 async function init() {
+  $('#input').value = ''; // (a browser puts back what was in it before a reload; that is the drafts' job)
   [state.info, state.settings] = await Promise.all([api('/api/info?pc=0'), api('/api/settings')]);
   if (!state.info.pc) pcKnown = bootGone.then(() => api('/api/info')).then((r) => { state.info.pc = r.pc; }, () => {});
   state.projects = state.settings.projects || [];
@@ -512,10 +518,16 @@ async function init() {
   bootPart('tools');
   loadPrWatches(); // PRs this app is watching (GitHub checks, reviews, merges): polled while any is active
   await loadDrafts();
-  newChat({ anyDraft: true }); // the app opens on the home page (with what you were typing there); earlier chats are in the sidebar
+  // The buttons work while the rest still loads (Skip on the loading screen, a slow PC). A chat begun or opened meanwhile stays, and so
+  // does what was typed before there was one. Until 2026-12-28 the home page came over it, and a message just sent seemed to be gone.
+  const quicker = !!state.current; const typed = { text: $('#input').value, attachments: state.attachments, quotes: state.quotes };
+  if (quicker) { if (!state.current.messages.length) state.current.model ||= newChatModel(); renderAll(); }
+  else if (typed.text.trim() || typed.attachments?.length) { newChat({ id: uid() }); putDraftOf(state.current, typed); restoreDraft(state.current); updateComposer(); autosize(); }
+  else newChat({ anyDraft: true }); // the app opens on the home page (with what you were typing there); earlier chats are in the sidebar
   // A window opened for one chat (desktop: Open in New Window) shows that chat.
   const startChat = new URLSearchParams(location.search).get('chat');
-  if (startChat && /^[\w-]{1,80}$/.test(startChat)) openSession(startChat).catch(() => {});
+  if (quicker) { /* they are somewhere already */ }
+  else if (startChat && /^[\w-]{1,80}$/.test(startChat)) openSession(startChat).catch(() => {});
   else { const back = reloadedChat(); if (back && state.sessions.some((x) => x.id === back)) openSession(back).catch(() => {}); } // reloaded: the chat it was on
   // Turns another window left running on the server (or this one, before a reload): picked up and driven from here.
   adoptTurns(); setInterval(adoptTurns, 8000);
@@ -834,7 +846,7 @@ const {
   renderHeader, renderSidebar, schedulePrPill: (...a) => schedulePrPill(...a), state,
   syncWatchState: (...a) => syncWatchState(...a), toast, touch, uid, updateComposer,
   live: {
-    get confirmDialog() { return confirmDialog; }, get formDialog() { return formDialog; },
+    get confirmDialog() { return confirmDialog; }, get formDialog() { return formDialog; }, get askImageDownload() { return askImageDownload; },
     get PERMS() { return PERMS; },
   },
 });
@@ -889,17 +901,20 @@ async function startSelfUpdate() {
   updating = true;
   try { await runUpdateButton(); } finally { updating = false; }
 }
+const nameUpdate = (st) => { $('#update-btn').title = T('Comedy Harness {0} is ready on GitHub Releases', releaseName(st)); };
 async function runUpdateButton() {
-  if (updateInfo.mode === 'phone') { // Comedy Chat (lib/phoneupdate.js): the browser gets the file, and Android installs it
-    const { url } = updateInfo;
-    if (await confirmDialog(T('Update to {0}?', releaseName(updateInfo)), T('Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.'), T('Download'), T('Not Now'))) openOutside(url);
+  // Ask again now: a newer release may be out, or the folder's changes were committed since the button last checked. (Comedy Chat didn't
+  // until 2026-12-28, so 1.0.65 got 1.0.66 though 1.0.67 was out. When GitHub doesn't answer it within 5 seconds, it offers what it knows.)
+  const known = updateInfo; const phone = known.mode === 'phone'; const asked = api('/api/self-update?force=1').catch(() => null);
+  const now = await (phone ? Promise.race([asked, new Promise((r) => { setTimeout(r, 5000, null); })]) : asked);
+  if (now && now.state !== 'available' && !(phone && now.state === 'unknown')) { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
+  const st = now?.state === 'available' ? now : known;
+  updateInfo = st; nameUpdate(st);
+  if (phone) { // Comedy Chat (lib/phoneupdate.js): the browser gets the file, and Android installs it
+    const { url } = st;
+    if (await confirmDialog(T('Update to {0}?', releaseName(st)), T('Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.'), T('Download'), T('Not Now'))) openOutside(url);
     return;
   }
-  // Ask again now: a newer release may be out, or the folder's changes were committed since the button last checked.
-  const now = await api('/api/self-update?force=1').catch(() => null);
-  if (now && now.state !== 'available') { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
-  const st = now || updateInfo;
-  updateInfo = st;
   if (st.mode === 'release' && st.plan) {
     const a = st.plan.asset || {};
     const mb = a.size ? dec(a.size / 1048576) : '?';
@@ -1065,12 +1080,12 @@ const countTrash = () => api('/api/trash').then((r) => trashCtx().changed((r.cha
 const parseTags = (v) => String(v || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
 // saving, archiving, tagging and deleting chats: public/chatkeeping.js
 const {
-  archiveChat, chatsRestored, deleteSession, editTags, forkById, patchChatMeta, removeTags, restoreChats, saveNow,
-  setArchived, togglePin,
+  archiveChat, chatsRestored, deleteSession, editTags, forkById, lookAgain, patchChatMeta, removeTags, restoreChats, saveMeanwhile, saveNow,
+  setArchived, takeFresh, togglePin,
 } = createChatKeeping({
   api, confirmDialog: (...a) => confirmDialog(...a), ensureLoaded: (...a) => ensureLoaded(...a), flushDrafts, forkChat,
   formDialog: (...a) => formDialog(...a), isRunning, keepDraft, openSession: (...a) => openSession(...a), parseTags,
-  pendingSave, prepareChat, renderHeader, renderSidebar, saveTimers, shownTitle: (...a) => shownTitle(...a), state,
+  pendingSave, photos, prepareChat, renderHeader, renderSidebar, saveTimers, shownTitle: (...a) => shownTitle(...a), state,
   toast, touch, trashChats, trashCtx, undoToast,
 });
 // The tools over a list of chats to tick: a filter by title or #tag, Select all (of the ones the filter shows), Select none,
@@ -2217,6 +2232,7 @@ new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFra
 // MCP servers' questions for you (elicitation): a small form, or a page to open. They come while a reply runs (a
 // server's tool asks in the middle of its work); the server waits for the answer, Decline or Cancel. Your
 // Elicitation hooks may answer first, and ElicitationResult hooks see what was answered.
+const askImageDownload = (image) => confirmDialog(T('Download “{0}”?', image), T('A container needs this image, and it isn’t on this PC yet. It can be several gigabytes and take a while.'), T('Yes, Download It'), T('Cancel'));
 const elicitSeen = new Set();
 let elicitBusy = false;
 async function pollElicitations() {
@@ -2228,6 +2244,11 @@ async function pollElicitations() {
   elicitSeen.add(e.id); elicitBusy = true;
   if (e.kind === 'secret') { // ask_secret: a password or a key. No hook sees it, and it is not kept in the page.
     try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, ...(await askSecretCard(e, { esc, T, ic, openModal, closeModal })) }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
+    return;
+  }
+  if (e.kind === 'image') { // a container needs an image that isn't here (lib/dockerimages.js)
+    const yes = await askImageDownload(e.name);
+    try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, action: yes ? 'accept' : 'decline' }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
     return;
   }
   const s = state.current && state.running.has(state.current.id) ? state.current : null;
@@ -3132,7 +3153,7 @@ const {
   streamCloud, streamReact,
 } = createReplyStream({
   api, chatOf, effortFor, hasCap, hooks, isLocalModel, loadModels, OLLAMA_KEEP, ollamaCap, ollamaCtx, ollamaLoaded,
-  physicalModelFor, physicalModels, renderLiveHint, scheduleUpdate, state, streamOllama, streamOpenAI,
+  photos, physicalModelFor, physicalModels, renderLiveHint, scheduleUpdate, state, streamOllama, streamOpenAI,
   telemetryHeaders: (...a) => telemetryHeaders(...a), updateMessageEl, wireTools, withEffort,
 });
 
@@ -3358,7 +3379,7 @@ async function runTurn(s, opts = {}) {
   let beats = 0;
   const autosave = setInterval(() => {
     if (run.lost) return;
-    saveNow(s);
+    saveMeanwhile(s);
     if (run.durable && ++beats % 2 === 0) runtimeBeat({ sessionId: s.id, step: run.step || 0, messageId: run.active || '', streamId: run.streamId || '' }).then((r) => { if (r?.lost) { run.lost = true; run.ac.abort(); } else if (r?.stopping && !run.ac.signal.aborted) run.ac.abort(); });
   }, 2000);
   hooks.emit('turn:start', { chat: s, model: { provider: model.provider, name: model.name } });
@@ -3623,7 +3644,7 @@ const {
   adoptTurns, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
 } = createOpenChat({
   $, activeModel, api, chatProject, clearGhost: (...a) => clearGhost(...a), closeSidebarMobile, follow, isNoProjectWs,
-  isRunning, modelInfo, newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat,
+  isRunning, lookAgain, modelInfo, newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat,
   projectForWs, pushNavHistory, queueChanged: (...a) => queueChanged(...a), renderAll, renderAuxPane, renderMessages,
   renderSidebar, restoreDraft, runTurn, saveTimers, settleStale, stashDraft, state, toast, touch, uid, updateComposer,
 });
@@ -4021,7 +4042,7 @@ async function silentShotVision(dataUrl, { native = true, name = 'screenshot.png
     const onParent = () => ac.abort();
     signal?.addEventListener?.('abort', onParent, { once: true });
     try {
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: [{ name, mime: m[1], data: m[2] }], mode: native ? 'companion' : 'full' }), signal: ac.signal });
+      const r = await api('/api/studio/vision', { method: 'POST', big: { images: [{ name, mime: m[1], data: m[2] }], mode: native ? 'companion' : 'full' }, signal: ac.signal });
       return native ? (r?.companion || r?.results?.[0]?.companion || '') : (r?.results?.[0]?.report || '');
     } finally { clearTimeout(timer); signal?.removeEventListener?.('abort', onParent); }
   } catch { return ''; }
@@ -5595,10 +5616,11 @@ async function tailOutsideChat() {
   s.tailAt = Date.now();
   let fresh;
   try { fresh = await api(`/api/sessions/${encodeURIComponent(s.id)}`); } catch { return; }
-  if (!fresh || (fresh.updated || 0) <= (s.updated || 0) || state.current?.id !== s.id || isRunning(s.id)) return;
-  for (const k of ['messages', 'updated', 'title', 'todos', 'fileChanges', 'summary', 'artifacts']) if (k in fresh) s[k] = fresh[k];
+  if (!fresh || state.current?.id !== s.id || !takeFresh(s, fresh)) return;
   renderMessages(); renderSidebar();
 }
+// Back in this window: a terminal or another window may have gone on with the chat that is open here.
+async function backInWindow() { await refreshSessions().catch(() => {}); const s = state.current; if (s && await lookAgain(s) && state.current === s) { renderMessages(); renderSidebar(); } }
 setInterval(tailOutsideChat, 2000);
 
 // What the model lists of settings and forms are made of (public/modelpick.js): the models of the model menu.
@@ -7316,8 +7338,8 @@ function bindEvents() {
     }
   });
   // Coming back to the window: pick up chats made meanwhile (for example in the terminal CLI).
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderHeader(); refreshSessions().catch(() => {}); } });
-  window.addEventListener('focus', () => refreshSessions().catch(() => {}));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderHeader(); backInWindow(); } });
+  window.addEventListener('focus', () => backInWindow());
   window.addEventListener('beforeunload', (e) => { if (state.running.size) { e.preventDefault(); e.returnValue = ''; } });
 }
 

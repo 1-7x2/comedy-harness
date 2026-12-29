@@ -6328,3 +6328,9 @@
 6458	Precisa da Internet
 6459	Sem conexão com a internet
 6460	Não está neste celular
+6461	Instalado, usado pelo {0}
+6462	O único Linux no WSL é o que o {0} reserva para si. Para ter um em que a IA possa trabalhar, execute `wsl --install Ubuntu`.
+6463	Este servidor de desenvolvimento precisa do Node.js neste PC (nodejs.org).
+6464	… mais {0} caracteres: leia-os no Comedy Harness …
+6465	Um contêiner precisa desta imagem, e ela ainda não está neste PC. Pode ter vários gigabytes e demorar.
+6466	O arquivo .tgz está danificado.

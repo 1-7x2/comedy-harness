@@ -51,9 +51,9 @@ import { projectDocs, folderDocsHint } from './lib/projectdocs.js';
 import { planEdit } from './lib/edit.js';
 import { decodeText } from './lib/textfile.js'; // text files in the format they are saved in
 import { notText } from './lib/filekind.js';
-import { clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
+import { asText, clipEnds, createOutput, textDecoder } from './lib/cmdoutput.js'; // what commands print, the end of it too
 import { observe, observedInfo, createdHere, markCreated, freshness, changeProblem, commandProblem, folderRules, configureGuard, dropGuard } from './lib/guard.js';
-import { toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
+import { psCommand, toPowerShell, commandAdvice, suggestPaths, pcTools, pcToolsNow, onPath } from './lib/shellfix.js';
 import { answered } from './lib/ask.js';
 import { crashDumps, logLine as writeLog, redactKeys, watchCrashes } from './lib/crashlog.js';
 import { unifiedDiff } from './lib/diff.js';
@@ -91,8 +91,8 @@ import { createStartupChecks } from './lib/startup.js';
 import { createUserBrowser, setupBridge, writeBridgePort } from './lib/userbrowser.js';
 import { allBrowsers } from './lib/extensionspage.js';
 import { revealExisting } from './lib/reveal.js';
-import { isRemote, parseRemote, remoteInside, REMOTE_TOOLS, toRemoteUrl, defaultSshPool } from './lib/remote.js';
-import { isWsl, parseWsl, toWslUrl, wslInside, WSL_TOOLS, parseWslList, decodeWslOutput } from './lib/wsl.js';
+import { farFolder, folderThere, isRemote, parseRemote, remoteInside, REMOTE_TOOLS, toRemoteUrl, defaultSshPool } from './lib/remote.js';
+import { isWsl, parseWsl, toWslUrl, wslInside, WSL_TOOLS, listWslDistros, startedDirectly } from './lib/wsl.js';
 import { isDocker, parseDocker, toDockerUrl, dockerInside, DOCKER_TOOLS } from './lib/docker.js';
 import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmentProcessEnv, runSetupScript, findEnvironmentForWorkspace } from './lib/environments.js';
 import { createPrWatcher } from './lib/prwatch.js';
@@ -131,7 +131,7 @@ import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { discoverModes, modeToolProblem } from './lib/modes.js';
 import { createExtensionManager } from './lib/extensions.js';
 import { createSdkApi } from './lib/sdkapi.js';
-import { createNetProxyPool } from './lib/netproxy.js';
+import { createNetProxyPool, hostMatchesAllowlist } from './lib/netproxy.js';
 import { configureTrust } from './lib/trust.js';
 import { createSidecarManager } from './lib/sidecars.js';
 import { createWebhookServer } from './lib/webhooks.js';
@@ -145,7 +145,8 @@ import { createObsRoutes } from './lib/obsroutes.js';
 import { setToolsHome, codeToolsStatus, ensureCodeTools, codeToolsUpdatePlan, useReaPath } from './lib/codetools.js';
 import { offerOwnNode } from './lib/toolhome.js';
 import { createSetup, readRecord as setupRecord } from './lib/setup/index.js';
-import { ensurePlainCopy, writeCommands } from './lib/setup/commands.js';
+import { ensurePlainCopy, plainCli, writeCommands } from './lib/setup/commands.js';
+import { createSettingsKeeper } from './lib/settingskeeper.js';
 import { mcpUpdateKind, downloadsToUpdate, globalPackageOf } from './lib/mcpupdate.js';
 import { initDownloads, watchStalls, withDownload, watchOllamaPull } from './lib/downloads.js';
 import { createSelfUpdates } from './lib/selfupdates.js';
@@ -163,7 +164,7 @@ import { createMemoryHistory, createMemoryKeeper } from './lib/memoryhistory.js'
 import { createProjectMemory } from './lib/projectmemory.js';
 import { createChatLearner } from './lib/learnmemory.js';
 import { createMemoryCenter } from './lib/memorycenter.js';
-import { memoryOn, normalizeSaved, splitMemories } from './public/memorykinds.js';
+import { MEMORY_SYSTEMS, memoryOn, normalizeSaved, splitMemories } from './public/memorykinds.js';
 import { PERSONALIZATION, normalizePersonalization } from './public/personalization.js';
 import { createOllamaCalls } from './lib/ollamacalls.js';
 import { createOpenIde } from './lib/openide.js';
@@ -185,6 +186,8 @@ import { createBranchGates } from './lib/branchgates.js';
 import { createAccessRules } from './lib/accessrules.js';
 import { createCodeTools } from './lib/codecalls.js';
 import { createFarFolders } from './lib/farfolders.js';
+import { createImageAsk } from './lib/dockerimages.js';
+import { createKeeper, HEADER as PHOTOS } from './public/photosonce.js';
 import { createPageFiles } from './lib/pagefiles.js';
 import { createNamedFiles } from './lib/namedfiles.js';
 
@@ -449,9 +452,15 @@ function normalizeInternet(v) {
   return 'on'; // 'on', the old 'allow' / 'ask', or missing: all URLs
 }
 // given: settings from somewhere else (Import All), made right the same way; nothing is read or written then.
+let settingsDamaged = false; // settings.json is there but isn't JSON (a comma too many, written by hand)
 function loadSettings(given = null) {
   let saved = given;
-  if (!given) { try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { /* first run */ } }
+  if (!given) {
+    try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { // (none on the first run)
+      settingsDamaged = fs.existsSync(SETTINGS_FILE);
+      if (settingsDamaged) console.error(`${SETTINGS_FILE} can't be read (${e.message}), so the defaults are used. It is kept as settings-unreadable.json when something new is saved.`);
+    }
+  }
   // cloudAuth, cacheWarmer, geminiExplicitCache, mediaGen: removed features, dropped from old settings files.
   // userName: the greeting's name, which is the Nickname in Personalization now (below).
   const { airplane, userName: greeted, deepseekKey, deepseekBaseUrl, cloudAuth: _cloudAuth, cacheWarmer: _warmer, geminiExplicitCache: _gcache, mediaGen: _mediaGen, ...rest } = saved || {};
@@ -555,6 +564,8 @@ function loadSettings(given = null) {
   return s;
 }
 let settings = loadSettings();
+const unreadableKeys = new Map(); // path ("apiKeys/openai") -> the sealed value (below, at unsealSettings)
+const settingsKeeper = createSettingsKeeper({ file: SETTINGS_FILE, getSettings: () => settings, normalize: (raw) => loadSettings(raw), unreadable: unreadableKeys, skip: ['memories', 'savedInfo', ...MEMORY_SYSTEMS.map((x) => x.key)] });
 setNumberLang(settings.language); // (the terminal too: it runs on this module)
 hardenProcess({ dataDir: DATA });
 // Full core-dump protection (lib/nodump.js): compile a tiny C addon with the system compiler and load it. Async and
@@ -604,7 +615,6 @@ function atomicWriteSync(file, data) {
 // Keys at rest (lib/secrets.js): settings.json holds API keys, search keys and MCP variables/headers encrypted with
 // Windows' DPAPI; in memory they are plain. A key this Windows user cannot read (a settings.json from another PC or
 // user) counts as missing and stays on disk as it was, never thrown away, until it is entered again or removed.
-const unreadableKeys = new Map(); // path ("apiKeys/openai") -> the sealed value
 async function unsealSettings() {
   const slots = secretSlots(settings);
   const sealed = slots.filter(([o, k]) => isSealed(o[k]));
@@ -613,25 +623,41 @@ async function unsealSettings() {
     try { plain = await unseal(sealed.map(([o, k]) => o[k])); } catch (e) { console.error(`Could not read the saved keys (${e.message}). They stay saved; enter them again if they do not come back.`); plain = sealed.map(() => null); }
     sealed.forEach(([o, k, p], i) => { if (plain[i] == null) { unreadableKeys.set(p, o[k]); delete o[k]; } else o[k] = plain[i]; });
   }
+  await settingsKeeper.ready();
   // Keys saved by an older version are plain text: sealed now.
   if (sealingAvailable() && slots.some(([o, k]) => o[k] && !isSealed(o[k])) && fs.existsSync(SETTINGS_FILE)) {
-    const raw = fs.readFileSync(SETTINGS_FILE, 'utf8');
+    const raw = fs.readFileSync(SETTINGS_FILE, 'utf8').replace(/^\uFEFF/, '');
     if (secretSlots(JSON.parse(raw)).some(([o, k]) => !isSealed(o[k]))) await saveSettings().catch((e) => console.error(`Could not encrypt the saved keys: ${e.message}`));
   } else if (!sealingAvailable() && slots.length) {
     warnIfPlaintext();
   }
 }
+// The defaults must not write over the only copy of somebody's keys, memories and automations.
+function keepDamagedSettings() {
+  for (let n = 1; settingsDamaged; n++) {
+    try { fs.copyFileSync(SETTINGS_FILE, path.join(DATA, `settings-unreadable${n > 1 ? `-${n}` : ''}.json`), fs.constants.COPYFILE_EXCL); settingsDamaged = false; }
+    catch (e) { if (e.code === 'ENOENT') settingsDamaged = false; else if (e.code !== 'EEXIST') throw e; }
+  }
+}
 let savedLang = settings.language;
 // memoryBy: who changed the memories, for their history (HISTORY_BY in lib/memoryhistory.js); the user unless said.
-async function saveSettings(opts) {
+// One after the other: a save that had to seal a new key first ended after the next one, and put the older settings back.
+let saving = Promise.resolve();
+function saveSettings(opts) { const mine = saving.then(() => saveSettingsNow(opts)); saving = mine.catch(() => {}); return mine; }
+async function saveSettingsNow(opts) {
+  // (a new key takes a second: before the file is read, not after. A Mac's Keychain that doesn't answer takes 15: it is asked once for a save)
+  const noSeal = sealingAvailable() ? await seal(secretSlots(settings).map(([o, k]) => o[k])).then(() => null, (e) => e) : null;
+  const theirs = await settingsKeeper.take(); if (theirs === 'damaged') settingsDamaged = true;
+  if (theirs === 'taken') { rulesCache.clear(); skillListCache.clear(); engineCache = null; clearGhCache(); }
   setNumberLang(settings.language);
   memoryKeeper.beforeSave(opts?.memoryBy || 'you');
   if (settings.language !== savedLang) { savedLang = settings.language; setTimeout(() => { try { global.electronLanguageChanged?.(); } catch { /* the tray is gone */ } }, 0); }
-  let out = settings;
+  const written = JSON.parse(JSON.stringify(settings)); let out = written;
   if (sealingAvailable()) {
     const copy = JSON.parse(JSON.stringify(settings));
     const slots = secretSlots(copy);
     try {
+      if (noSeal) throw noSeal;
       const sealed = await seal(slots.map(([o, k]) => o[k]));
       slots.forEach(([o, k], i) => { o[k] = sealed[i]; });
     } catch (e) { console.error(`Keys saved without encryption this time: ${e.message}`); }
@@ -640,8 +666,10 @@ async function saveSettings(opts) {
   } else if (secretSlots(settings).length) {
     warnIfPlaintext();
   }
+  if (settingsDamaged) keepDamagedSettings();
   await atomicWrite(SETTINGS_FILE, JSON.stringify(out, null, 2));
   if (process.platform !== 'win32') { try { fs.chmodSync(SETTINGS_FILE, 0o600); } catch { /* ignore */ } }
+  settingsKeeper.written(written);
   memoryKeeper.saved();
   memoryStore.syncFromList(settings.memories || []).catch(() => {});
 }
@@ -799,9 +827,16 @@ const prWatcher = createPrWatcher(github, {
     }
   },
 });
-const previewMgr = createPreviewManager({ isWorkspaceTrusted: (ws) => workspaceTrusted(ws) });
+const previewMgr = createPreviewManager({ isWorkspaceTrusted: (ws) => workspaceTrusted(ws), nodeBin: () => systemNode() });
+// What runs one of Comedy Harness's own files (cli.js, lib/ptyhost.mjs) as a program of its own: under plain Node this one;
+// for the desktop app, whose exe can't be a Node (scripts/fuses.mjs), this PC's Node.js and the plain copy of the code.
+function ownProgram(file) {
+  if (!process.versions.electron) return { nodePath: process.execPath, script: path.join(ROOT, file) };
+  const cli = /\.asar([\\/]|$)/i.test(ROOT) ? plainCli(DATA) : path.join(ROOT, 'cli.js');
+  return { nodePath: systemNode(), script: cli ? path.join(path.dirname(cli), file) : '' };
+}
 // ---- terminals for the Terms pane (lib/terms.js): only the user types in them; the AI reads recent output.
-const terminals = createTerms(DATA, { persistentHost: settings.persistentTerminals === true });
+const terminals = createTerms(DATA, { persistentHost: settings.persistentTerminals === true, host: () => ownProgram('lib/ptyhost.mjs') });
 // ---- code mode (lib/coderun.js): one locked-down Node per chat, and the tools its code may call.
 const codeRunner = createCodeRunner({ nodeBin: () => systemNode(), hostDir: path.join(DATA, 'coderun') });
 const userBrowser = createUserBrowser();
@@ -910,7 +945,7 @@ function resolveIn(ws, p) {
   if (isDocker(ws)) throw new Error(`This is a container environment (${ws}): on it only ${[...DOCKER_TOOLS].join(', ')} work; this needs a folder on this computer.`);
   const base = ws && fs.existsSync(ws) ? ws : os.homedir();
   if (!p) return base;
-  if (p.startsWith('~')) p = path.join(os.homedir(), p.slice(1));
+  if (p === '~' || /^~[\\/]/.test(p)) p = path.join(os.homedir(), p.slice(1));
   return path.resolve(base, p);
 }
 // A text file's text and format, for the tools that change part of it.
@@ -995,21 +1030,23 @@ function gitBash() {
   gitBashPath = tries.find((f) => fs.existsSync(f)) || '';
   return gitBashPath;
 }
-let wslName; // the Linux a "wsl" command runs in: the default one, or the first when the default is Docker's own ('': none)
-function wslReady() {
-  if (wslName === undefined) {
-    try { const found = parseWslList(decodeWslOutput(execFileSync('wsl.exe', ['-l', '-v'], { windowsHide: true, timeout: 8000 }))); wslName = (found.find((d) => d.isDefault) || found[0])?.name || ''; } catch { wslName = ''; }
+// The Linux a "wsl" command runs in: the default one, or the first when the default is Docker's own. Asked again until there is
+// one: it may be installed while the app is open.
+let wslName = '';
+async function wslShell(command, cwd) {
+  if (!wslName) {
+    const { installed, distros: found } = await listWslDistros(); wslName = (found.find((d) => d.isDefault) || found[0])?.name || '';
+    if (!wslName) throw new Error(`${installed ? 'WSL (Windows Subsystem for Linux) is on this computer, but it has no Linux to run commands in' : 'WSL (Windows Subsystem for Linux) is not installed on this computer'}, so there is no Linux shell. Use the default shell, or ask the user to install one (${installed ? 'wsl --install Ubuntu' : 'wsl --install'}, a download).`);
   }
-  return !!wslName;
+  return startedDirectly({ cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' });
 }
 function shellFor(sh, command, cwd) {
-  if (sh === 'cmd') { if (process.platform !== 'win32') throw new Error('cmd is only on Windows.'); return { cmd: 'cmd.exe', args: ['/d', '/s', '/c', command], label: 'cmd' }; }
+  if (sh === 'cmd') { if (process.platform !== 'win32') throw new Error('cmd is only on Windows.'); return { cmd: 'cmd.exe', args: ['/d', '/s', '/c', command], line: '/d /v:on /s /c "chcp 65001>nul & cmd.exe /d /s /c "!COMEDY_LINE!""', env: { COMEDY_LINE: command }, label: 'cmd' }; } // (line: a second cmd, started in UTF-8, gets the command as it is. Node writes a " as \", which cmd doesn't know, and every ü came out wrong)
   if (sh === 'bash') { const b = gitBash(); if (!b) throw new Error('Git Bash is not installed on this computer (it comes with Git for Windows). Use the default shell (PowerShell).'); return { cmd: b, args: ['-lc', command], label: 'Git Bash' }; }
-  if (sh === 'wsl') { if (process.platform !== 'win32') throw new Error('WSL is only on Windows. The shell here is one of Linux or macOS already: leave shell out.'); if (!wslReady()) throw new Error('WSL (Windows Subsystem for Linux) is not installed on this computer, so there is no Linux shell. Use the default shell, or ask the user to install WSL (wsl --install, a download).'); return { cmd: 'wsl.exe', args: ['-d', wslName, '--cd', cwd, '--', 'bash', '-lc', command], label: 'WSL' }; }
+  if (sh === 'wsl') { if (process.platform !== 'win32') throw new Error('WSL is only on Windows. The shell here is one of Linux or macOS already: leave shell out.'); return wslShell(command, cwd); }
   if (sh === 'powershell') return { cmd: 'pwsh', args: ['-NoProfile', '-Command', command], label: 'PowerShell' };
   return null;
 }
-const shellsHere = () => ({ powershell: process.platform === 'win32', bash: process.platform !== 'win32' || !!gitBash(), cmd: process.platform === 'win32', wsl: process.platform === 'win32' && wslReady() });
 
 // ---------------------------------------------------------------- approvals (public/approval.js, lib/approvals.js)
 // The server decides from its own copy of the policy whether a call needs the user's OK, and runs it only with a
@@ -1217,7 +1254,7 @@ const managedHooks = () => ({ managedFile: path.join(MANAGED_DIR(), 'hooks.json'
 const skillHooks = (ws, skills = []) => (skills.length ? skillsCached(ws).filter((k) => k.enabled && k.hooksFile && skills.includes(k.name)).map((k) => ({ file: k.hooksFile, source: k.source === 'workspace' ? 'project' : 'skill' })) : []);
 const hooksOf = (ws, skills = []) => listHooks(ws && fs.existsSync(ws) ? ws : '', { trusted: settings.customizations?.hooksTrusted || [], workspaceTrusted: workspaceTrusted(ws), ...managedHooks(), extra: [...pluginHookFiles(), ...skillHooks(ws, skills)] });
 const hookShell = (cmd) => (process.platform === 'win32'
-  ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${toPowerShell(cmd).command}`]]
+  ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand(toPowerShell(cmd).command)]]
   : ['bash', ['-lc', cmd]]);
 // A model call the server makes itself (lib/llm.js): the last model used, unless one is named.
 const lastModelRef = () => (settings.lastModel?.name ? `${settings.lastModel.provider}:${settings.lastModel.name}` : '');
@@ -1489,13 +1526,16 @@ function askCard({ signal, ...card }) {
   return new Promise((resolve) => {
     const id = newId(); const cancel = () => { if (elicitations.delete(id)) end({ action: 'cancel' }); };
     const timer = setTimeout(cancel, 10 * 60000); const end = (r) => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); resolve(r); };
-    elicitations.set(id, { ...card, id, server: 'Comedy Harness', workspace: '', message: `${card.name}: ${card.why}`, mode: 'form', at: Date.now(), resolve: end, schema: { type: 'object', properties: { value: { type: 'string', title: card.name, format: 'password' } }, required: ['value'] } });
+    elicitations.set(id, { ...card, id, server: 'Comedy Harness', workspace: '', message: `${card.name}: ${card.why}`, mode: 'form', at: Date.now(), resolve: end, schema: card.schema || { type: 'object', properties: { value: { type: 'string', title: card.name, format: 'password' } }, required: ['value'] } });
     signal?.addEventListener('abort', cancel, { once: true }); if (signal?.aborted) cancel();
   });
 }
+// An image of docker or podman that isn't on this PC: asked before it is downloaded (lib/dockerimages.js)
+const asksFirst = (ws) => (projectOf(ws)?.permissions?.askBeforeDownload ?? settings.permissions?.askBeforeDownload) !== false;
+const { mayPull, imagesAllowed } = createImageAsk({ asksFirst, askCard });
 // folders on SSH, WSL and in containers: lib/farfolders.js
 const { envToolFor, sshAskpass } = createFarFolders({
-  clip, DATA, elicitations, newId, policyFor, recordCommand, ROOT,
+  clip, DATA, elicitations, mayPull, newId, policyFor, recordCommand, ROOT,
   live: { get settings() { return settings; } },
 });
 const toolFor = (name) => ((REMOTE_TOOLS.has(name) || WSL_TOOLS.has(name) || DOCKER_TOOLS.has(name)) ? (a, w, c) => { const ef = envToolFor(name, w, c); return ef ? ef(a, c) : tools[name](a, w, c); } : tools[name]);
@@ -1589,7 +1629,7 @@ const webhooks = createWebhookServer({
 });
 const sdkApi = createSdkApi({
   dataDir: DATA,
-  cliPath: path.join(ROOT, 'cli.js'),
+  launch: () => ownProgram('cli.js'),
   appVersion: APP_VERSION,
   exportFormat: EXPORT_FORMAT,
   getSettings: () => settings,
@@ -1916,7 +1956,7 @@ const tools = {
 
   // running and looking at programs: lib/tools/running.js
   ...createRunningTools({
-    backgroundTasks, clip, codeCatalog, codeRunner, codeTool, commandPolicy, computerUse, DATA, localWs, makeFileChange,
+    backgroundTasks, clip, codeCatalog, codeRunner, codeTool, commandPolicy, computerUse, DATA, imagesAllowed, localWs, makeFileChange,
     nestedPreview, privacyOf, readTasks, resolveIn, runManageTask, saveShot: (...a) => saveShot(...a), sleeper, toolFor,
     userBrowser,
     live: { get settings() { return settings; } },
@@ -1960,12 +2000,13 @@ const tools = {
     if (refused) throw new Error(refused);
     const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
     const structured = !!ctx?.structured; // the !command shell escape: raw stdout/stderr/exit code, no model-facing text
+    if (!structured && sh !== 'wsl') await imagesAllowed(command, ws, ctx); // (docker run with an image that isn't here: a download)
     const cwd = ctx?.runIn || commandFolder(ws, folder, sandboxed); // (runIn: a download's own folder, set by the wrapper below)
     const timeout = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
     const isWin = process.platform === 'win32';
     // Windows PowerShell 5.1 has no &&, ls -la, rm -rf, mkdir -p...: bash habits are rewritten (lib/shellfix.js).
     // Another shell when asked for: Git Bash, cmd, or WSL (shellFor below; a missing one is a plain error).
-    const other = sh && !(sh === 'powershell' && isWin) && !(sh === 'bash' && !isWin) ? shellFor(sh, command, cwd) : null;
+    const other = sh && !(sh === 'powershell' && isWin) && !(sh === 'bash' && !isWin) ? await shellFor(sh, command, cwd) : null;
     // RTK (lib/rtk.js) rewrites a command so its output reaches the model compressed. The permission and honesty
     // checks above judged the original command, which is what the user reads. Another shell (cmd, WSL, Git Bash) and
     // the Sandbox preset run the command as typed: only the normal PowerShell/bash path is rewritten.
@@ -1979,7 +2020,7 @@ const tools = {
     const ps = isWin && !other ? toPowerShell(toRun) : { command: toRun, changed: false };
     const ranAs = `${rtkNote}${ps.changed ? `(Ran as PowerShell: ${ps.command})\n` : other ? `(Ran in ${other.label})\n` : ''}`;
     const [cmd, args] = other ? [other.cmd, other.args] : isWin
-      ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${ps.command}`]]
+      ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand(ps.command)]]
       : ['bash', ['-lc', toRun]];
     const serverCmd = SERVER_CMD.test(String(command));
     const pol = policyFor(ws, ctx?.preset);
@@ -1998,7 +2039,8 @@ const tools = {
     }
     procEnv = { ...procEnv, ...(sh === 'wsl' ? secretEnvWsl(chatOf(ctx), procEnv) : secretEnv(chatOf(ctx))) }; // (what the user typed for ask_secret)
     return new Promise((resolve) => {
-      const child = startSandboxed(spawn(wrapped.cmd, wrapped.args, { cwd, windowsHide: true, env: procEnv, detached: !isWin }), wrapped);
+      const asIs = other?.line && wrapped.cmd === other.cmd;
+      const child = startSandboxed(spawn(wrapped.cmd, asIs ? [other.line] : wrapped.args, { cwd, windowsHide: true, windowsVerbatimArguments: !!asIs, env: asIs ? { ...procEnv, ...other.env } : procEnv, detached: !isWin }), wrapped);
       ctx?.task?.begin({ cwd, child });
       // Everything it prints is kept (lib/cmdoutput.js): the end, with the errors, is what the answer is about.
       const out = createOutput(); const errOut = createOutput(); let settled = false; let killedByTimeout = false; let upSoon = false;
@@ -2191,6 +2233,7 @@ Object.assign(tools, builtinTools({
   ciWaiter: createCiWaiter({ hold: sleeper.hold }), // action "wait" of github_checks and forge_checks
   previewMgr,
   browserInteract,
+  mayPull,
   termsRecent: (id, opts) => terminals.recent(id, opts), // read_terminal: the Terms pane's scrollback, read-only
   getSettings: () => settings,
   saveSettings,
@@ -2226,7 +2269,7 @@ const { webSearch } = createWebSearch({ getSettings: () => settings, open: openF
 // With "Allowed Sites Only", the search reads only pages of those sites; of the others there is the search engine's line.
 function searchReads(ws, preset) {
   const pol = policyFor(ws, preset); if (pol.internetAccess !== 'allowlist') return undefined;
-  return (address) => { let host = ''; try { host = new URL(address).hostname.toLowerCase(); } catch { return false; } return pol.allowlistDomains.some((d) => host === String(d).toLowerCase() || host.endsWith(`.${String(d).toLowerCase()}`)); };
+  return (address) => { let host = ''; try { host = new URL(address).hostname.toLowerCase(); } catch { return false; } return hostMatchesAllowlist(host, pol.allowlistDomains); };
 }
 
 // ---------------------------------------------------------------- native folder picker
@@ -2280,7 +2323,7 @@ const startupChecks = createStartupChecks({
   readSettings: () => {
     // What loadSettings did: a file it could not parse counts as "no settings yet" and is left on disk untouched.
     let text;
-    try { text = fs.readFileSync(SETTINGS_FILE, 'utf8'); } catch { return { exists: false }; }
+    try { text = fs.readFileSync(SETTINGS_FILE, 'utf8').replace(/^\uFEFF/, ''); } catch { return { exists: false }; }
     try { JSON.parse(text); return { exists: true, parsed: true }; } catch { return { exists: true, parsed: false }; }
   },
   ollamaModels: async () => {
@@ -2342,11 +2385,12 @@ function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'content-type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...headers });
   res.end(isObj ? JSON.stringify(body) : body);
 }
+const photosKept = createKeeper({ room: process.env.COMEDY_PHONE === '1' ? 16e6 : 48e6 });
 async function readBody(req, limit = 200 * 1024 * 1024) {
   const chunks = []; let size = 0;
   for await (const c of req) { size += c.length; if (size > limit) throw new Error('Request body too large'); chunks.push(c); }
   const raw = Buffer.concat(chunks).toString('utf8');
-  return raw ? JSON.parse(raw) : {};
+  return raw ? photosKept.restore(JSON.parse(raw), req) : {}; // (a picture the page sent before: public/photosonce.js)
 }
 
 // The export routes' shared work: the same parameters from a GET query or a POST body. diagrams (POST only) is the
@@ -2528,7 +2572,7 @@ async function handleApi(req, res, url) {
   if (await handleTurnRoutes(req, res, url) !== false) return; // what a turn's steps ask for: checks, ship state, snapshots, hooks, recall, search (lib/routes/turn.js)
   handleGitRoutes ||= createGitRoutes({ send, readBody, resolveIn, getSettings: () => settings, github, serverLlm, installGhCli, prWatcher, codeHost });
   if (await handleGitRoutes(req, res, url) !== false) return; // Git, GitHub and PR watcher routes (lib/routes/git.js)
-  handleEnvironmentRoutes ||= createEnvironmentRoutes({ send, readBody, getSettings: () => settings, saveSettings, previewMgr });
+  handleEnvironmentRoutes ||= createEnvironmentRoutes({ send, readBody, getSettings: () => settings, saveSettings, previewMgr, asksFirst });
   if (await handleEnvironmentRoutes(req, res, url) !== false) return; // Environments and preview dev-server routes (lib/routes/environments.js)
   handleObsidianRoutes ||= createObsidianRoutes({ dataDir: DATA, send, readBody, resolveIn, isFullPath, NO_FOLDER, projectOf, vaultFor, allVaults, withDownload, mediaKnown });
   if (await handleObsidianRoutes(req, res, url) !== false) return; // Obsidian, studio, media file and scratchpad routes (lib/routes/obsidian.js)
@@ -2602,7 +2646,7 @@ async function handleApi(req, res, url) {
     if (!startupRun || (startupRun.result && now - startupRun.at > 5000)) {
       const run = { at: now, done: [], listeners: new Set(), result: null, promise: null };
       run.promise = startupChecks.run({ onCheck: (c) => { run.done.push(c); for (const f of run.listeners) f(c); } })
-        .then((r) => { run.result = r; run.at = Date.now(); return r; });
+        .then((r) => { run.result = r; run.at = Date.now(); return r; }, (e) => { if (startupRun === run) startupRun = null; throw e; });
       startupRun = run;
     }
     const run = startupRun;
@@ -2752,7 +2796,8 @@ async function handleApi(req, res, url) {
   }
   const pm = p.match(/^\/api\/projects\/([^/]+)$/);
   if (pm) {
-    const pid = decodeURIComponent(pm[1]);
+    let pid;
+    try { pid = decodeURIComponent(pm[1]); } catch { return send(res, 400, { error: 'bad project id' }); }
     const idx = (settings.projects || []).findIndex((x) => x.id === pid);
     if (idx < 0) return send(res, 404, { error: 'That project isn’t there anymore.' });
     if (m === 'PUT') {
@@ -2762,10 +2807,13 @@ async function handleApi(req, res, url) {
       if (patch.path !== undefined && settings.projects.some((x, i) => i !== idx && normalizePathKey(x.path) === normalizePathKey(patch.path))) {
         return send(res, 400, { error: 'Another project already uses that folder.' });
       }
+      const nextPath = patch.path !== undefined
+        ? ((isRemote(patch.path) || isWsl(patch.path) || isDocker(patch.path)) ? String(patch.path).trim() : path.resolve(String(patch.path)))
+        : undefined;
       settings.projects[idx] = {
         ...cur,
         ...(patch.name !== undefined ? { name: String(patch.name).trim() || cur.name } : {}),
-        ...(patch.path !== undefined ? { path: path.resolve(String(patch.path)) } : {}),
+        ...(nextPath !== undefined ? { path: nextPath } : {}),
         ...(patch.startupCommand !== undefined ? { startupCommand: String(patch.startupCommand) } : {}),
         ...(patch.checkoutMode !== undefined ? { checkoutMode: patch.checkoutMode } : {}),
         ...(patch.rules !== undefined ? { rules: String(patch.rules) } : {}),
@@ -2819,8 +2867,9 @@ async function handleApi(req, res, url) {
   }
   if (p === '/api/worktree/finish' && m === 'POST') {
     const body = await readBody(req);
-    const tmpRoot = path.join(os.tmpdir(), 'comedy-worktrees').toLowerCase();
-    if (!String(body.root || '').toLowerCase().startsWith(tmpRoot)) return send(res, 400, { error: 'not a helper worktree' });
+    const tmpRoot = path.resolve(os.tmpdir(), 'comedy-worktrees');
+    const rootPath = body.root ? path.resolve(String(body.root)) : '';
+    if (!rootPath || rootPath.toLowerCase() === tmpRoot.toLowerCase() || !insideDir(tmpRoot, rootPath)) return send(res, 400, { error: 'not a helper worktree' });
     try {
       const fin = await finishHelperWorktree(body);
       runHooks('WorktreeRemove', { worktree_path: body.root, branch: fin.branch || '', changed: !!fin.changed }, body.repo || '').catch(() => {});
@@ -3023,7 +3072,8 @@ async function callApi(method, address, body) {
   return data;
 }
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || HOST}`);
+  let url;
+  try { url = new URL(req.url, `http://${req.headers.host || HOST}`); } catch { return send(res, 400, { error: 'bad request url' }); }
   try {
     if (!trusted(req)) return send(res, 403, { error: 'requests from other sites are not allowed' });
     // The page's own files. They don't wait for the saved keys (most of a second on Windows), so the page loads meanwhile;
@@ -3033,7 +3083,9 @@ const server = http.createServer(async (req, res) => {
     // A mod's worker script (public/mods.js): its code after the small API, with a policy that lets it reach nothing.
     const modm = url.pathname.match(/^\/mods\/([\w.:%-]+)\/worker\.js$/);
     if (modm && req.method === 'GET') {
-      const mod = listMods().find((x) => x.name === decodeURIComponent(modm[1]) && x.enabled);
+      let modName = '';
+      try { modName = decodeURIComponent(modm[1]); } catch { return send(res, 400, { error: 'bad mod name' }); }
+      const mod = listMods().find((x) => x.name === modName && x.enabled);
       if (!mod) { res.writeHead(404); return res.end(); }
       let code = '';
       try { code = fs.readFileSync(mod.file, 'utf8'); } catch { res.writeHead(404); return res.end(); }
@@ -3091,6 +3143,7 @@ const server = http.createServer(async (req, res) => {
       // preview page, a fetch or a redirect to 127.0.0.1) can neither read chats nor start anything.
       // Local SDK clients (without Origin) may authenticate with the per-instance DATA/sdk-token on SDK routes.
       if (req.headers['x-comedy'] !== '1' && !sdkApi.isAuthorized(req, url.pathname)) return send(res, 403, { error: 'missing app header' });
+      if (!photosKept.claim(req)) { req.resume(); return send(res, 409, { error: 'send the pictures again' }, { [PHOTOS]: 'gone' }); } // (nothing is done yet: the page sends all of it once more)
       return await handleApi(req, res, url);
     }
     return await serveStatic(req, res, url);
@@ -3343,7 +3396,7 @@ function automationArgs(a, ws) {
   const turns = String(Math.max(30, limitMinutes(a))); // (a longer run may take more steps)
   return [path.join(ROOT, 'cli.js'), 'run', String(a.prompt || ''), '--output-format', 'json', '--perm', perm === 'all' ? 'turbo' : perm, ...where, '--max-turns', turns, '-C', ws, ...(model ? ['--model', model] : []), ...think];
 }
-const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fs.existsSync(a.workspace);
+const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !folderThere(a.workspace);
 async function runAutomationNow(id, { wait = false } = {}) {
   const a = (settings.automations || []).find((x) => x.id === id);
   if (!a) return { ok: false, error: 'That automation isn’t there anymore.' };
@@ -3361,47 +3414,54 @@ async function runAutomationNow(id, { wait = false } = {}) {
     syncWakeTask().catch(() => {});
     return { ok: false, code: 'folder-gone', error: a.lastResult.error };
   }
-  const ws = [a.workspace, settings.defaultWorkspace, os.homedir()].find((d) => d && fs.existsSync(d));
+  const ws = [a.workspace, settings.defaultWorkspace, os.homedir()].find((d) => d && folderThere(d));
   a.lastRun = Date.now();
   a.lastResult = { at: a.lastRun, status: 'running' };
   await saveSettings().catch(() => {});
   // The desktop app's own executable runs the CLI as plain Node (ELECTRON_RUN_AS_NODE); the browser version uses node.
   // The desktop app runs it in an Electron utility process (lib/nodeproc.js); the browser version with node.
   let child;
-  try { const [script, ...rest] = automationArgs(a, ws); child = await spawnNodeScript(script, rest, { cwd: ws, env: { ...cliEnv(), COMEDY_RUN_BY: 'automation' } }); } // (on the running list as an automation: lib/runningjobs.js)
+  try { const [script, ...rest] = automationArgs(a, ws); child = await spawnNodeScript(script, rest, { cwd: farFolder(ws) ? os.homedir() : ws, env: { ...cliEnv(), COMEDY_RUN_BY: 'automation' } }); } // (on the running list as an automation: lib/runningjobs.js)
   catch (e) { a.lastResult = { at: Date.now(), status: 'failed', error: e.message }; await saveSettings().catch(() => {}); return { ok: false, error: e.message }; }
   autoRuns.set(id, child);
   publishEvent('automation.started', { id });
   const awake = await keepAwake(); // the PC does not go to sleep in the middle of a run (desktop app)
   let out = ''; let err = '';
+  asText(child);
   child.stdout.on('data', (d) => { out = (out + d).slice(-200000); });
   child.stderr.on('data', (d) => { err = (err + d).slice(-8000); });
   let overTime = false;
   const limit = setTimeout(() => { overTime = true; killProcessTree(child); }, autoLimitMs(a));
   const finished = new Promise((resolve) => {
-    child.on('close', async (code) => {
+    let settled = false;
+    const onDone = async (code, spawnErr = null) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(limit);
       autoRuns.delete(id);
-      publishEvent('automation.finished', { id, code });
+      publishEvent('automation.finished', { id, code: code ?? 1 });
       awake?.();
       let res = null;
-      try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
+      if (!spawnErr) { try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ } }
       // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
       memoryKeeper.fresh();
       const cur = (settings.automations || []).find((x) => x.id === id);
       if (cur) {
-        cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
-          : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
-            : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
+        cur.lastResult = spawnErr ? { at: Date.now(), status: 'failed', error: String(spawnErr.message || spawnErr).slice(0, 300) }
+          : res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
+            : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
+              : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
         if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
         cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
         await saveSettings().catch(() => {});
         syncWakeTask().catch(() => {});
         resolve({ ok: cur.lastResult.status === 'done', result: cur.lastResult, error: cur.lastResult.error || '' });
       } else {
-        resolve({ ok: code === 0, result: null, error: code === 0 ? '' : `exit code ${code}` });
+        resolve({ ok: !spawnErr && code === 0, result: null, error: spawnErr ? spawnErr.message : code === 0 ? '' : `exit code ${code}` });
       }
-    });
+    };
+    child.on('error', (e) => onDone(1, e));
+    child.on('close', (code) => onDone(code));
   });
   return wait ? finished : { ok: true };
 }

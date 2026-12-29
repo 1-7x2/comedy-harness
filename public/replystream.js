@@ -11,7 +11,7 @@ import { addUsage, addModelUsage, usageFrom } from '/context.js';
 
 export function createReplyStream({
   api, chatOf, effortFor, hasCap, hooks, isLocalModel, loadModels, OLLAMA_KEEP, ollamaCap, ollamaCtx, ollamaLoaded,
-  physicalModelFor, physicalModels, renderLiveHint, scheduleUpdate, state, streamOllama, streamOpenAI, telemetryHeaders,
+  photos, physicalModelFor, physicalModels, renderLiveHint, scheduleUpdate, state, streamOllama, streamOpenAI, telemetryHeaders,
   updateMessageEl, wireTools, withEffort,
 }) {
   // ------------------------------------------------------------------ streaming
@@ -30,7 +30,7 @@ export function createReplyStream({
   }
 
   async function postStream(url, body, signal, extraHeaders = {}) {
-    const res = await fetch(url, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json', ...extraHeaders }, body: JSON.stringify(body), signal });
+    const res = await photos.send((text, more) => fetch(url, { method: 'POST', headers: { 'x-comedy': '1', 'content-type': 'application/json', ...extraHeaders, ...more }, body: text, signal }), body);
     if (!res.ok) {
       let msg = `${res.status}`;
       try { const t = await res.text(); try { const j = JSON.parse(t); msg = j.error?.message || j.error || t; } catch { msg = t || msg; } } catch { /* ignore */ }

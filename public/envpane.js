@@ -167,7 +167,12 @@ function wireCard(ctx, el, c) {
     if (!ok) return envList(ctx);
     ctx.toast(T('Running the setup script…'));
     const cwd = e.type === 'local' || e.type === 'worktree' ? e.workspace : (ctx.ws || '');
-    const r = await ctx.api('/api/environments/run-setup', { method: 'POST', body: JSON.stringify({ id: e.id, workspace: cwd }) }).catch((err) => ({ error: err.message }));
+    const run = (download) => ctx.api('/api/environments/run-setup', { method: 'POST', body: JSON.stringify({ id: e.id, workspace: cwd, download }) }).catch((err) => ({ error: err.message }));
+    let r = await run();
+    if (r.needsImage) { // the container's image isn't here: a download, so it asks first
+      if (!(await ctx.askImageDownload(r.needsImage))) return envList(ctx);
+      ctx.toast(T('Downloading {0}…', r.needsImage)); r = await run(r.needsImage);
+    }
     if (r.error) ctx.toast(r.error, true);
     else {
       S.outputs[e.id] = `${T('Exit code {0}', r.code ?? '?')}\n${String(r.output || '').slice(-6000)}`;
@@ -211,7 +216,7 @@ async function fillDiscover(ctx, el, force = false) {
   if (d.error) { box.innerHTML = errHtml(esc, d.error); return; }
   const hosts = d.sshHosts || []; const wsl = d.wsl || {}; const distros = wsl.distros || [];
   const hasSsh = (h) => S.envs.some((e) => e.type === 'ssh' && String(e.ssh?.host || '').toLowerCase() === h.alias.toLowerCase());
-  const hasWsl = (x) => S.envs.some((e) => e.type === 'wsl' && String(e.wsl?.distro || '').toLowerCase() === x.name.toLowerCase());
+  const savedWsl = (x) => S.envs.some((e) => e.type === 'wsl' && String(e.wsl?.distro || '').toLowerCase() === x.name.toLowerCase());
   const added = `<span class="cust-badge">${esc(T('Added'))}</span>`;
   const row = (inner, action) => `<div class="aux-card env-disc" style="flex-direction:row;align-items:center;gap:8px;padding:7px 10px">${inner}${action}</div>`;
   const wslNote = wsl.error ? tr(wsl.error) : T('WSL isn’t available.');
@@ -219,7 +224,7 @@ async function fillDiscover(ctx, el, force = false) {
     <div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:2px">${ic('terminal')}${esc(T('SSH Hosts in ~/.ssh/config'))}</div>
     ${hosts.length ? hosts.map((h, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(h.alias)}</span><div class="muted mono notranslate" style="font-size:11.5px;overflow-wrap:anywhere">${esc(`${h.user ? `${h.user}@` : ''}${h.hostName || h.alias}${h.port && h.port !== 22 ? `:${h.port}` : ''}`)}</div></div>`, hasSsh(h) ? added : `<button type="button" class="aux-mini" data-ssh="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add SSH Environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(T('No host aliases found in ~/.ssh/config.'))}</div>`}
     ${!hasWsl(ctx.platform) ? '' : `<div class="muted" style="font-size:12px;display:flex;align-items:center;gap:var(--gap-6);margin-top:8px">${ic('laptop')}${esc(T('WSL Distributions'))}</div>`}
-    ${!hasWsl(ctx.platform) ? '' : wsl.available && distros.length ? distros.map((x, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(x.name)}</span>${x.isDefault ? ` <span class="cust-badge">${esc(Tl('default'))}</span>` : ''}<div class="muted" style="font-size:11.5px"><span class="notranslate">${esc(String(x.state || ''))}</span> · ${esc(T('WSL {0}', x.version))}</div></div>`, hasWsl(x) ? added : `<button type="button" class="aux-mini" data-wsl="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add WSL Environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(wslNote)}</div>`}
+    ${!hasWsl(ctx.platform) ? '' : wsl.available && distros.length ? distros.map((x, i) => row(`<div style="flex:1;min-width:0"><span class="mono notranslate" style="font-size:12.5px">${esc(x.name)}</span>${x.isDefault ? ` <span class="cust-badge">${esc(Tl('default'))}</span>` : ''}<div class="muted" style="font-size:11.5px"><span class="notranslate">${esc(String(x.state || ''))}</span> · ${esc(T('WSL {0}', x.version))}</div></div>`, savedWsl(x) ? added : `<button type="button" class="aux-mini" data-wsl="${i}" style="gap:var(--gap-5)">${ic('plus')}${esc(T('Add WSL Environment'))}</button>`)).join('') : `<div class="muted" style="font-size:12px">${esc(wslNote).replace(/`([^`]+)`/g, '<code class="notranslate">$1</code>')}</div>`}
     <div class="aux-actions"><button type="button" class="aux-mini" data-dv="rescan" style="gap:var(--gap-5)">${ic('refresh')}${esc(T('Scan Again'))}</button></div></div>`;
   const add = async (body, name) => {
     const r = await ctx.api('/api/environments', { method: 'POST', body: JSON.stringify(body) }).catch((err) => ({ error: err.message }));
@@ -397,7 +402,7 @@ export async function openDoctorModal(ctx) {
   const NAMES = { node: ['Node.js', false], git: ['Git', false], github: ['GitHub', false], ollama: ['Ollama', false], ssh: [T('SSH Config'), true], wsl: ['WSL', false], codegraph: ['CodeGraph', false], rtk: [T('RTK Plugin'), true], rea: ['REA', false], sandbox: [T('Operating System Sandbox'), true], coredump: [T('Core Dumps'), true], extensions: [T('Workspace & Extensions'), true] };
   // ok: green; warn: the accent (never yellow); info: gray.
   const STATUS = { ok: [T('OK'), 'circle-check', 'color:var(--ok)'], warn: [T('Warning'), 'alert', 'color:var(--accent)'], info: [T('Info'), 'circle', 'color:var(--muted)'] };
-  const fixHtml = (s) => esc(s).replace(/`([^`]+)`/g, '<code class="notranslate">$1</code>');
+  const fixHtml = (s) => esc(s).replace(/`([^`]+)`/g, (_m, c) => `<code class="notranslate"${c.length < 40 ? ' style="white-space:nowrap"' : ''}>${c}</code>`); // ("wsl -" and "-install" on two lines is another command)
   const row = (c) => {
     const [label, icon, color] = STATUS[c.status] || STATUS.info;
     const [name, translatable] = NAMES[c.id] || [c.name || c.id, false];

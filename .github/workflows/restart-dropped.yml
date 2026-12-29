@@ -1,7 +1,7 @@
-# Starts the jobs of a "Build setups" run again that GitHub dropped, because no machine (nearly always a Mac) was free for
-# them within 15 minutes. What may be started again and what never is: scripts/release/dropped-jobs.mjs.
+# Starts the jobs of a "Build setups" or "Setup checklist" run again that GitHub dropped, because no machine (nearly always a Mac)
+# was free for them within 15 minutes. What may be started again and what never is: scripts/release/dropped-jobs.mjs.
 #
-# build.yml's last job calls this, by its file. A run can only be started again once it has ended, so it can't do that itself.
+# The last job of build.yml and of setup-live.yml calls this, by its file. A run can only be started again once it has ended, so it can't do that itself.
 # Only main's own code runs here, never a pull request's. It builds and tests nothing, and it never ends red: its run belongs to
 # main's newest commit, and the app's Update button waits until every check there is green.
 name: Restart dropped jobs
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       run:
-        description: The number of the Build setups run (in its address)
+        description: The number of the run (in its address)
         required: true
         type: string
 

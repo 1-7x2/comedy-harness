@@ -177,7 +177,7 @@ rule(new RegExp(`\\bvor\\s+${DE_N}\\s+Wochen\\b`, 'gi'), weeksAgo('de'));
 rule(/(\d+)\s*주\s*전/g, weeksAgo('ko'));
 rule(new RegExp(`\\b${ID_N}\\s+(?:minggu|pekan)\\s+(?:yang\\s+)?lalu\\b`, 'gi'), weeksAgo('id'));
 // A weekday with "last" (the most recent one before today), then a bare weekday (the most recent one, maybe today).
-const weekday = (lang, strict) => (m, now) => { const wd = wdIndex(lang, m[1]); return wd >= 0 ? dayRange(weekdayBack(now, wd, strict)) : null; };
+const weekday = (lang, strict) => (m, now) => { const wd = wdIndex(lang, m[1]); return wd >= 0 ? { ...dayRange(weekdayBack(now, wd, strict)), wd: true } : null; };
 const wdRule = (lang, source, flags, strict) => rule(new RegExp(source, flags), weekday(lang, strict));
 wdRule('en', '\\b(?:on\\s+)?(?:last|previous|past)\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b', 'gi', true);
 wdRule('zh', '上(?:个)?(?:星期|周|礼拜)([一二三四五六日天])', 'g', true);
@@ -212,6 +212,12 @@ export function dateBound(v, end = false) {
 // Little words left dangling where a period was taken out ("what did we do on" -> "what did we do"). Articles stay:
 // "the palette we picked last Tuesday" keeps its "the".
 const EDGE = '(?:on|in|at|of|from|and|or|about|untuk|pada|di|en|am|im|в|на|за|の|に|에서|에)';
+// "since Tuesday" goes on to now, "before Tuesday" ends there, "Monday to Wednesday" and "yesterday and today" are both and what is
+// between. Only the day itself was searched.
+const SINCE = [/(?:^|[\s,(])(?:(?:ever )?since|seit(?: dem)?|depuis|desde(?: el| la)?|sejak|с|自从|自|从)\s*$/iu, /^\s*(?:以来|以降|から|以后|开始|부터|이후)/u];
+const BEFORE = [/(?:^|[\s,(])(?:before|vor(?: dem)?|avant|antes d[eo]l?|sebelum|до)\s*$/iu, /^\s*(?:以前|より前|之前|이전)/u];
+const AND_ON = /^[\s,]*(?:and|or|to|until|till|through|-|–|bis(?: zum)?|und|oder|y|o|a|al|hasta(?: el)?|e|ou|até|et|à|au|jusqu['’]à|sampai|hingga|dan|atau|и|или|по|到|至|和|から|と|부터|에서|과|와)[\s,]*$/iu;
+const GERMAN = /(?:^|\s)(?:was|wir|ich|haben|habe|hast|ist|sind|der|das|und|über|von|mit|ein|eine|einen|war|waren|nicht|wie|wo|wer|wann|im|den|dem|steht|gibt)(?=\s|$)/i; // ("hier" is "here" there, and yesterday in French)
 export function parseRecallDates(text, { now = Date.now() } = {}) {
   const src = String(text || '');
   const matches = [];
@@ -219,19 +225,23 @@ export function parseRecallDates(text, { now = Date.now() } = {}) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(src))) {
-      const r = range(m, now);
+      const r = /^hier$/i.test(m[0]) && GERMAN.test(src) ? null : range(m, now);
       if (r) matches.push({ start: m.index, end: m.index + m[0].length, text: m[0], ...r });
       if (m.index === re.lastIndex) re.lastIndex++;
     }
   }
   if (!matches.length) return { from: null, to: null, rest: src, matched: [] };
   matches.sort((a, b) => a.start - b.start || b.end - a.end);
-  let rest = ''; let pos = 0; const used = [];
+  let rest = ''; let pos = 0; const used = []; const taken = [];
   for (const m of matches) {
     if (m.start < pos) continue; // inside a longer phrase already taken out
+    const [sb, sa] = SINCE; const [bb, ba] = BEFORE; const front = src.slice(pos, m.start); const back = src.slice(m.end); let hit;
+    if (!taken.length || !AND_ON.test(front)) { // (the word goes along with its day)
+      if ((hit = sb.exec(front))) { m.start = pos + hit.index; m.to = null; } else if ((hit = sa.exec(back)) && !/^\s*(?:から|부터)/u.test(back)) { m.end += hit[0].length; m.to = null; } else if ((hit = bb.exec(front))) { m.start = pos + hit.index; m.to = m.from - 1; m.from = null; } else if ((hit = ba.exec(back))) { m.end += hit[0].length; m.to = m.from - 1; m.from = null; } else if ((hit = sa.exec(back)) && !matches.some((x) => x.start >= m.end)) { m.end += hit[0].length; m.to = null; }
+    } else if (taken.at(-1).to != null && m.from != null) { const a = taken.at(-1); if (a.wd && m.wd && a.from > m.from) { a.from = addDays(a.from, -7); a.to = m.to; } a.from = Math.min(a.from ?? m.from, m.from); a.to = Math.max(a.to, m.to); pos = m.end; used.push(m.text); continue; }
     rest += `${src.slice(pos, m.start)} `;
     pos = m.end;
-    used.push(m.text);
+    used.push(m.text); taken.push(m);
   }
   rest += src.slice(pos);
   rest = rest.replace(/\s+/g, ' ').trim()
@@ -239,5 +249,5 @@ export function parseRecallDates(text, { now = Date.now() } = {}) {
     .replace(new RegExp(`\\s+${EDGE}$`, 'i'), '')
     .replace(new RegExp(`^${EDGE}$`, 'i'), '')
     .trim();
-  return { from: matches[0].from, to: matches[0].to, rest, matched: used };
+  return { from: taken[0].from, to: taken[0].to, rest, matched: used };
 }

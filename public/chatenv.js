@@ -23,7 +23,7 @@ export function createChatEnv({
   function envCtx(s) {
     return {
       ws: s?.noFolder ? '' : (s?.workspace || ''), platform: state.info.platform,
-      api, esc, T, toast, confirmDialog: live.confirmDialog, formDialog: live.formDialog, openModal, closeModal, putSettings,
+      api, esc, T, toast, confirmDialog: live.confirmDialog, askImageDownload: live.askImageDownload, formDialog: live.formDialog, openModal, closeModal, putSettings,
       pickFolder: async (start) => {
         const p = await pickFolderNative(start || '', 'folder');
         if (p === undefined) { toast(T('The folder picker isn’t available here. Type the path instead.'), true); return null; }

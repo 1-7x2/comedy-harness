@@ -24,7 +24,7 @@ const SCRIPT_ICON = { play: 'play', test: 'flask', lint: 'list-check', build: 'h
 const SCRIPT_ICON_NAMES = { play: 'Run', test: 'Test', lint: 'Lint', build: 'Build', debug: 'Debug', configure: 'Set Up' };
 const FILE_MANAGERS = new Set(['File Explorer', 'Finder', 'Files']);
 const wsOf = (s) => (s && !s.noFolder ? String(s.workspace || '') : '');
-const remoteWs = (ws) => /^(ssh|wsl):/i.test(ws);
+const remoteWs = (ws) => /^(ssh|wsl|docker|devcontainer):/i.test(ws);
 const lastScriptKey = (root) => `ch-pp-script:${String(root || '').toLowerCase()}`;
 
 // What the panel knows about a folder is out of date (after a commit, a push, a branch switch…): the next draw asks
@@ -143,7 +143,7 @@ function draw(ctx, data, prs) {
 }
 
 const fmtCount = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : String(n || 0));
-const remoteHost = (ws) => String(ws).replace(/^(ssh|wsl):\/*/i, '').replace(/^[^@/]*@/, '').split(/[/:\\]/)[0] || ws;
+const remoteHost = (ws) => String(ws).replace(/^(ssh|wsl|docker|devcontainer):\/*/i, '').replace(/^[^@/]*@/, '').split(/[/:\\]/)[0] || ws;
 const edName = (ed, T) => (FILE_MANAGERS.has(ed.name) ? T(ed.name) : ed.name);
 function pickEditor(ctx) {
   const list = editors?.list || [];

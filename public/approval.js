@@ -14,6 +14,7 @@
 //        mode, download (is it a download), inside(path), inAdded(path), isMcp(name), reaRisky(name), reaOutside(args) }
 import { FILE_TOOL_NAMES, addressOf, callFiles, harmlessRequest, hostOf, onlyReads } from './filetools.js';
 import { projectAction } from './memorykinds.js';
+import { parseShell, subcommandStrings } from './shellast.js';
 
 export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'start_chess', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'read_database']);
 export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_tasks', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
@@ -40,6 +41,15 @@ export function webSite(args, ctx) {
 // The grant "Allow on this site in this chat" saves: web_interact@github.com, or web_interact:js@github.com.
 export const webGrant = (args, host) => `web_interact${WEB_JS.has(webAction(args)) ? ':js' : ''}@${host || '?'}`;
 export const isLocalSite = (host) => !!host && LOCAL_HOST.test(host);
+// "Auto-Allowed Command Prefixes": every command in the line has to begin with one of them, not only the first ("git status; rm x"
+// began like "git status"). What only picks lines out of an output may stand behind a pipe; a file written with > never may.
+const PICKS_LINES = /^(?:head|tail|grep|wc|findstr|select-string|sls|select-object|measure-object|out-string)(?:\.exe)?(?=\s|$)(?!.*[{(`$])/i;
+export function commandListed(command, prefixes) {
+  const list = (prefixes || []).map((p) => String(p || '').trim().toLowerCase()).filter(Boolean); if (!list.length) return false;
+  const begins = (s) => { const c = String(s || '').trim().toLowerCase(); return !!c && list.some((p) => c.startsWith(p)); };
+  if (!begins(command)) return false; const ast = parseShell(String(command)); const subs = subcommandStrings(ast); if (!ast.complete || !subs.length) return false;
+  return subs.every((s) => !(s.redirections || []).some((r) => /^([1*]?>>?|&>>?)$/.test(r.op)) && (begins(s.text) || begins(s.raw) || begins(s.canonicalText) || PICKS_LINES.test(String(s.raw || s.text).trim())));
+}
 const base = (p) => (p === 'dontask' || p === 'auto' ? 'workspace' : PRESETS.includes(p) ? p : 'reads');
 const has = (ctx, k) => (ctx.grants || []).includes(k);
 const outside = (ctx, p) => !!p && !ctx.inside(p);
@@ -176,8 +186,7 @@ export function needsApproval(call, ctx) {
   if (name === 'http_request') return harmlessRequest(args) ? preset === 'ask' && !has(ctx, requestGrant(args)) : preset !== 'all' && !has(ctx, requestGrant(args));
   if (name === 'manage_automations') return onlyReads(name, args) ? preset === 'ask' && !has(ctx, name) : preset !== 'all' && !has(ctx, name);
   if (name === 'run_command' && !ctx.download && preset !== 'ask' && !awayCommand) {
-    const cmd = String(args.command || '').trim().toLowerCase();
-    if ((ctx.allowlistCommands || []).some((p) => p && cmd.startsWith(String(p).toLowerCase()))) return false;
+    if (commandListed(args.command, ctx.allowlistCommands)) return false;
   }
   // Code mode: code that calls MCP servers' tools (servers.<server>.<tool> or tools.mcp_…/rea_…) asks once for the
   // whole run, so the user sees which tools it names; that OK lets this run call them (lib/codecalls.js codeTool).

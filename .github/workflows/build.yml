@@ -381,9 +381,11 @@ jobs:
 
   # A job that GitHub dropped had no machine and not one step. This run can't start it again while it is still going, so
   # restart-dropped.yml does. A fork's pull request may not call it: there it stays a click.
+  # For the jobs after it, a dropped job is neither "failure" nor "cancelled", though GitHub's own list says "cancelled": waiting for
+  # those two, this was skipped each time (2026-12-28). So it looks whenever the release, or tests that had to run, aren't green.
   dropped:
-    needs: [tests, windows, linux, macos, release]
-    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    needs: [big, tests, windows, linux, macos, release]
+    if: ${{ always() && (needs.release.result != 'success' || (needs.tests.result != 'success' && (github.event_name != 'pull_request' || needs.big.outputs.big == 'true'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { actions: write }
@@ -393,7 +395,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.run_id }}
+          RESULTS: tests ${{ needs.tests.result }}, windows ${{ needs.windows.result }}, linux ${{ needs.linux.result }}, macos ${{ needs.macos.result }}, release ${{ needs.release.result }}
         run: |
+          echo "$RESULTS"
           count=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" --jq '[.jobs[] | select((.conclusion == "cancelled" or .conclusion == "failure") and (.runner_id // 0) == 0 and (.steps | length) == 0)] | length' || echo 0)
           if [ "$count" = 0 ]; then echo "GitHub dropped no job: what failed has to be read."; exit 0; fi
           gh api --method POST "repos/$REPO/actions/workflows/restart-dropped.yml/dispatches" -f ref=main -f "inputs[run]=$RUN" \

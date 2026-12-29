@@ -39,7 +39,7 @@ export function createPhoneUi({
   function phoneSummary(tc) {
     const a = tc.args || {};
     const main = a.command ?? a.path ?? a.url ?? a.query ?? a.text ?? '';
-    return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 500) + (tc.mustAsk ? `\n${[tc.mustAskLabel, T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form)].filter(Boolean).join(' · ')}` : '');
+    return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 100000) + (tc.mustAsk ? `\n${[tc.mustAskLabel, T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form)].filter(Boolean).join(' · ')}` : '');
   }
   // Settings → Permissions → Approve from Your Phone: on at once (it opens the page's port), with the QR code, the code,
   // and the paired phones. Comedy Chat on Your Phone below it is the same with a code of its own, for the Android app that
