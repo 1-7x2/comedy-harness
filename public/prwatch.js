@@ -50,7 +50,9 @@ export function createPrWatch({ api, $, esc, ic, getState, normWs, toast, ensure
     const c = prCache.get(normWs(ws));
     if (c && branch && c.branch && c.branch !== branch) { prCache.delete(normWs(ws)); schedulePrPill(); }
   }
+  let pillSeq = 0;
   async function refreshPrPill(s, force = false) {
+    const seq = ++pillSeq;
     const state = getState();
     const pill = $('#pr-pill'); if (!pill) return;
     const hide = () => { pill.classList.add('hidden'); pill.innerHTML = ''; pill.dataset.number = ''; };
@@ -63,9 +65,10 @@ export function createPrWatch({ api, $, esc, ic, getState, normWs, toast, ensure
         const r = await api(`/api/git/prs/branch?workspace=${encodeURIComponent(ws)}`);
         c = { at: Date.now(), branch: r?.branch || r?.pr?.head || '', pr: r?.error ? null : r?.pr || null, repo: r?.repo || null };
       } catch { c = { at: Date.now(), branch: '', pr: null, repo: null }; }
+      if (seq !== pillSeq) return;
       prCache.set(key, c);
     }
-    if (state.current?.id !== s.id) return; // switched chats while it loaded
+    if (seq !== pillSeq || state.current?.id !== s.id) return; // switched chats while it loaded
     const watch = (state.prWatches || new Map()).get(s.id) || null;
     const pr = c.pr || (watch?.active && normWs(watch.workspace) === key ? { number: watch.number, title: watch.title, state: watch.state, checks: [] } : null);
     if (!pr?.number) { hide(); return; }
@@ -162,7 +165,7 @@ export function createPrWatch({ api, $, esc, ic, getState, normWs, toast, ensure
       if (prReported.has(`${chatId}:${n}`)) return;
       prReported.add(`${chatId}:${n}`);
       toast(ev.type === 'merged' ? T('PR #{0} merged', n) : T('PR #{0} closed', n));
-      if (ev.autoArchive ?? w?.autoArchive) await archiveChat(chatId);
+      if (ev.autoArchive ?? w?.autoArchive) await Promise.resolve(archiveChat(chatId)).catch(() => {});
     }
   }
 

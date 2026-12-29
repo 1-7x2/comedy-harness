@@ -33,18 +33,18 @@ export function setUpPhoneWays(o) {
     const b = e.target.closest?.('[data-phone-file]'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.disabled) return;
     b.disabled = true; try { const name = nameOf(b.dataset.path); said(toast, await phone.file(b.dataset.path, name, b.dataset.phoneFile), name); } finally { b.disabled = false; }
   }, true);
-  viewerActs.share = async (src, name) => { const type = /^data:([^;,]+)/.exec(src)?.[1] || ''; const end = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' }[type] || 'png'; const file = /\.\w{3,4}$/.test(name) ? nameOf(name) : `${nameOf(name) || 'picture'}.${end}`; said(toast, await phone.share({ url: src, name: file }), file); };
+  viewerActs.share = async (src, name) => { const type = /^data:([^;,]+)/.exec(src)?.[1] || ''; const ends = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' }; const end = Object.hasOwn(ends, type) ? ends[type] : 'png'; const file = /\.\w{3,4}$/.test(name) ? nameOf(name) : `${nameOf(name) || 'picture'}.${end}`; said(toast, await phone.share({ url: src, name: file }), file); };
 
   // The app is open: Android stops watching the start (MainActivity.java), and gets the words for the day it doesn't get here.
   o.ready.then(() => phone.up?.({ say: T('Comedy Chat doesn’t start. Starting it again usually helps, and your chats are safe.'), again: T('Start Again'), wait: T('Wait') }));
 
   // The chat's name: what can be done with the chat, one tap away. (A long press has the same without the first two.)
   const title = $('#chat-title'); title.dataset.pop = ''; const menuOf = () => { const s = state.current; const items = topbarItems(); return items.length ? [{ label: T('Find in This Chat'), run: openFind }, { label: T('Share…'), run: () => shareChat(s) }, { sep: true }, ...items] : []; };
-  const shareChat = async (s) => { const text = s.messages.filter((m) => ['user', 'assistant'].includes(m.role) && m.content && !m.hidden).map((m) => `${m.role === 'user' ? T('You') : 'AI'}:\n${plainReply(m)}`).join('\n\n'); said(toast, await phone.share({ text: `${shownTitle(s.title)}\n\n${text}` }), ''); };
+  const shareChat = async (s) => { if (!s) return; const text = s.messages.filter((m) => ['user', 'assistant'].includes(m.role) && m.content && !m.hidden).map((m) => `${m.role === 'user' ? T('You') : 'AI'}:\n${plainReply(m)}`).join('\n\n'); said(toast, await phone.share({ text: `${shownTitle(s.title)}\n\n${text}` }), ''); };
   title.onclick = () => { const items = menuOf(); if (!items.length) return; const r = title.getBoundingClientRect(); popAt(r.left, r.bottom + 4, items, (it) => it.run()); };
   const chev = () => title.classList.toggle('has-menu', !!state.current?.messages.length); for (const el of [title, $('#messages')]) new MutationObserver(chev).observe(el, { childList: true }); chev();
   // ⋮ beside a chat in the list
-  $('#sidebar').addEventListener('click', (e) => { const b = e.target.closest('.s-more'); if (!b) return; e.preventDefault(); e.stopPropagation(); const r = b.getBoundingClientRect(); b.closest('.session-item').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.right, clientY: r.bottom })); }, true); // (the same menu as a long press)
+  $('#sidebar').addEventListener('click', (e) => { const b = e.target.closest('.s-more'); if (!b) return; e.preventDefault(); e.stopPropagation(); const r = b.getBoundingClientRect(); b.closest('.session-item')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.right, clientY: r.bottom })); }, true); // (the same menu as a long press)
 
   // Editing a message: said above the box, and stopped with its × or with Android's Back
   const line = document.createElement('div'); line.id = 'editing-line'; line.innerHTML = `<span>${esc(T('Editing a message: what comes after it is replaced'))}</span><button class="icon-btn" type="button" title="${esc(T('Stop Editing'))}" aria-label="${esc(T('Stop Editing'))}">${ic('x')}</button>`; line.querySelector('button').onclick = stopEditing; $('#composer-wrap .composer').before(line);

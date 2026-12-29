@@ -141,11 +141,12 @@ export function createInlineApps({
     const reply = (value, error) => ev.source.postMessage({ comedyArtifactReply: 1, id: m.id, value, error }, '*');
     try {
       const p = m.params || {};
-      if (m.type === 'store.get' || m.type === 'store.all') { const r = await api(`/api/artifacts/data?workspace=${encodeURIComponent(s.workspace || '')}&slug=${encodeURIComponent(a.slug || '')}`); return reply(m.type === 'store.all' ? r.data : r.data?.[p.key]); }
+      if (m.type === 'store.get' || m.type === 'store.all') { const r = await api(`/api/artifacts/data?workspace=${encodeURIComponent(s.workspace || '')}&slug=${encodeURIComponent(a.slug || '')}`); return reply(m.type === 'store.all' ? r.data : (r.data && Object.hasOwn(r.data, p.key) ? r.data[p.key] : undefined)); }
       if (m.type === 'store.set') { await api('/api/artifacts/data', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, slug: a.slug, key: p.key, value: p.value }) }); return reply(true); }
       if (m.type === 'ask') {
-        if (!artAskOk.has(a.slug) && !(await confirmDialog(T('Let “{0}” ask the AI?', a.title), T('The page wants to send this to the AI: {0}', String(p.prompt).slice(0, 300)), T('Allow')))) return reply(null, 'The user said no.');
-        artAskOk.add(a.slug);
+        const askKey = a.slug || f.dataset.artInline || '';
+        if ((!askKey || !artAskOk.has(askKey)) && !(await confirmDialog(T('Let “{0}” ask the AI?', a.title), T('The page wants to send this to the AI: {0}', String(p.prompt).slice(0, 300)), T('Allow')))) return reply(null, 'The user said no.');
+        if (askKey) artAskOk.add(askKey);
         const r = await api('/api/artifacts/ask', { method: 'POST', body: JSON.stringify({ prompt: p.prompt, title: a.title }) });
         return r.error ? reply(null, r.error) : reply(r.text);
       }
@@ -160,6 +161,7 @@ export function createInlineApps({
       const src = el.dataset.img; const alt = el.dataset.alt || '';
       const show = async () => {
         const r = await api('/api/media/image', { method: 'POST', body: JSON.stringify({ workspace: state.current?.workspace || '', src }) }).catch((e) => ({ error: e.message }));
+        if (!el.isConnected) return;
         if (r.dataUrl) { const img = document.createElement('img'); img.className = 'md-img'; img.alt = alt; img.src = r.dataUrl; el.replaceWith(img); }
         else el.textContent = `${alt || src}${inBrackets(r.error ? trUi(r.error) : T('not shown'))}`;
       };

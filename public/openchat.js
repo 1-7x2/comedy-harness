@@ -73,7 +73,9 @@ export function createOpenChat({
       allowedTools: [], pinned: false, ...opts,
     });
   }
+  let openSeq = 0;
   function newChat(over = {}) {
+    openSeq++;
     clearGhost();
     const opts = over && !(over instanceof Event) ? over : {};
     // A new chat starts in No project (the app opening, + New Conversation, Ctrl+N, the + on Conversations), or in the
@@ -109,11 +111,12 @@ export function createOpenChat({
   }
 
   async function openSession(id) {
+    const seq = ++openSeq;
     clearGhost();
     let s = state.loaded.get(id); if (s) lookAgain(s).then((newer) => { if (newer && state.current === s) renderAll(); }); // (a terminal may have gone on with it)
     if (!s) {
       try { s = await api(`/api/sessions/${encodeURIComponent(id)}`); }
-      catch (e) { toast(`Couldn’t open chat: ${e.message}`, true); return; }
+      catch (e) { if (seq === openSeq) toast(`Couldn’t open chat: ${e.message}`, true); return; }
       if (state.loaded.has(id)) s = state.loaded.get(id); // (loaded meanwhile: a turn picked up from the server)
       else prepareChat(s);
       // Saved while a turn was running (turnState, set by runTurn): the app closed or crashed in the middle of it. The
@@ -126,6 +129,7 @@ export function createOpenChat({
         if (s.messages.at(-1)?.kind !== 'interrupted') s.messages.push({ id: uid(), role: 'event', kind: 'interrupted', content: 'This reply stopped when Comedy Harness closed. Send “continue” to let it go on.', ts: Date.now() });
       }
       state.loaded.set(id, s);
+      if (seq !== openSeq) return;
     }
     const switching = state.current?.id !== s.id;
     if (switching) stashDraft();

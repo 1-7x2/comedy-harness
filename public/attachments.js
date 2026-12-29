@@ -30,7 +30,7 @@ export function createAttachments({
     }
     if (!files.length && !folders.length) files.push(...(dt?.files || []));
     if (files.length) addFiles(files);
-    (async () => { for (const f of folders) await addDroppedFolder(f); })();
+    (async () => { for (const f of folders) await addDroppedFolder(f); })().catch(() => {});
     return files.length + folders.length > 0;
   }
   // The desktop app knows where the folder is. A browser doesn't say, so the server looks for it on this PC by its name and
@@ -95,15 +95,15 @@ export function createAttachments({
   function visionChipNote(a) {
     const on = visionOn(a, state.current);
     return on
-      ? `<div class="attach-warn seen">${esc(VISION_TEXT.cant)} ${esc(VISION_TEXT.on)} <button class="attach-act" data-vision-off="${a.id}">${esc(VISION_TEXT.off)}</button></div>`
-      : `<div class="attach-warn">${esc(VISION_TEXT.cant)} <button class="attach-act" data-vision="${a.id}">${esc(VISION_TEXT.offer)}</button> ${esc(VISION_TEXT.caution)}</div>`;
+      ? `<div class="attach-warn seen">${esc(VISION_TEXT.cant)} ${esc(VISION_TEXT.on)} <button class="attach-act" data-vision-off="${esc(a.id)}">${esc(VISION_TEXT.off)}</button></div>`
+      : `<div class="attach-warn">${esc(VISION_TEXT.cant)} <button class="attach-act" data-vision="${esc(a.id)}">${esc(VISION_TEXT.offer)}</button> ${esc(VISION_TEXT.caution)}</div>`;
   }
   function renderAttachments() {
     const model = activeModel();
     const nums = numberImages(state.current?.messages || [], state.attachments); // the number each picture will be sent with
     $('#attachments').innerHTML = state.attachments.map((a) => {
       const warn = attachmentWarning(a, model); const blind = warn && (a.kind === 'image' || a.kind === 'video');
-      return `<div class="attach-chip ${a.loading ? 'loading' : ''}${warn ? (blind && visionOn(a, state.current) ? ' warn seen' : ' warn') : ''}" data-id="${a.id}"${warn && !blind ? ` title="${esc(warn)}"` : ''}>`
+      return `<div class="attach-chip ${a.loading ? 'loading' : ''}${warn ? (blind && visionOn(a, state.current) ? ' warn seen' : ' warn') : ''}" data-id="${esc(a.id)}"${warn && !blind ? ` title="${esc(warn)}"` : ''}>`
       + (blind ? visionChipNote(a) : warn ? `<div class="attach-warn">${esc(warn)}</div>` : '') + `<div class="attach-row">` + attachChipInner(a, nums.get(a)) + '</div></div>'; }).join('');
     keepDraft(); // whatever added or removed an attachment, the chat's draft follows
   }
@@ -114,11 +114,11 @@ export function createAttachments({
   // What a text attachment says about itself: its size, or how much of it fits; and how many pages a scan has.
   const textInfo = (a) => `${a.scan ? ` · ${esc(many(a.scan.pages, '1 scanned page', '{0} scanned pages'))}${a.scan.read < a.scan.pages ? esc(inBrackets(T('the first {0} are read', num(a.scan.read)))) : ''}` : ''}${a.cut ? ` · <b class="cut-note">${esc(cutNote(a, T))}</b>` : ''}`;
   function attachChipInner(a, no = 0) {
-    const info = a.loading ? (a.progress === 'sound' ? inBrackets(T('measuring the sound…')) : a.progress ? inBrackets(T('reading frames {0} of {1}…', a.progress[0], a.progress[1])) : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? textInfo(a) || ` · ${dec(a.text.length / 1000)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
+    const info = a.loading ? (a.progress === 'sound' ? inBrackets(T('measuring the sound…')) : a.progress ? inBrackets(T('reading frames {0} of {1}…', a.progress[0], a.progress[1])) : ' (reading…)') : a.kind === 'audio' ? soundInfo(a) : a.part ? ` · ${esc(a.part)}` : a.kind === 'text' ? textInfo(a) || ` · ${dec((a.text || '').length / 1000)}k chars` : a.kind === 'folder' ? ` · ${a.files || 0} file${a.files === 1 ? '' : 's'}` : a.kind === 'video' && a.duration > 0 ? ` · ${fmtClock(mediaLen(a.duration))}${framesInfo(a)}` : '';
     return `
-    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${a.data}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
+    ${a.kind === 'image' ? `<img src="data:${esc(a.mime)};base64,${esc(a.data)}" alt="">` : ic(a.kind === 'folder' ? 'folder' : a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'music' : 'file')}
     ${a.kind === 'image' && no ? `<b class="img-no">${esc(T('Image {0}', no))}</b>` : ''}<span title="${esc(a.path || a.name)}" data-keep="title"><span class="notranslate">${esc(a.name)}</span>${info}</span>
-    <button class="icon-btn" data-remove="${a.id}" title="Remove">${ic('x')}</button>`;
+    <button class="icon-btn" data-remove="${esc(a.id)}" title="Remove">${ic('x')}</button>`;
   }
 
   return {

@@ -174,4 +174,4 @@ export const SKILL_ABOUT = {
 };
 // What a list says about a skill: one of ours in your language, any other (and one you described yourself, with Adjust) in
 // the words it came with. T: the page's translator.
-export const skillAbout = (k, T) => (k.source === 'builtin' && !k.described && SKILL_ABOUT[k.name] ? T(SKILL_ABOUT[k.name]) : k.description || '');
+export const skillAbout = (k, T) => (k.source === 'builtin' && !k.described && Object.hasOwn(SKILL_ABOUT, k.name) ? T(SKILL_ABOUT[k.name]) : k.description || '');

@@ -19,10 +19,14 @@ export function extensionsTabHtml(ctx) {
     <div id="cu-ext-body"><div class="aux-empty">${esc(T('Loading…'))}</div></div>`;
 }
 
+const mountSeq = new WeakMap();
+
 export async function mountExtensionsTab(el, ctx) {
   const { api, esc, T, toast, confirmDialog } = ctx;
   const box = el.querySelector('#cu-ext-body');
   if (!box) return;
+  const seq = (mountSeq.get(box) || 0) + 1;
+  mountSeq.set(box, seq);
   const ws = ctx.workspace || '';
   const q = `workspace=${encodeURIComponent(ws)}`;
   const [ext, sc, ch, fg] = await Promise.all([
@@ -31,12 +35,12 @@ export async function mountExtensionsTab(el, ctx) {
     api('/api/channels').catch(() => ({ channels: [], pendingApprovals: [] })),
     ws ? api(`/api/forge/status?${q}`).catch(() => null) : null,
   ]);
-  if (!box.isConnected) return;
+  if (!box.isConnected || seq !== mountSeq.get(box)) return;
   const rerender = () => mountExtensionsTab(el, ctx);
 
   const extCards = (ext.extensions || []).map((x) => {
     const needsOk = x.source === 'project' && !x.contentApproved;
-    const counts = Object.entries(x.counts || {}).filter(([, n]) => n).map(([k, n]) => (EXT_COUNTS[k] ? many(n, ...EXT_COUNTS[k]) : `${k}: ${n}`)).join(' · ');
+    const counts = Object.entries(x.counts || {}).filter(([, n]) => n).map(([k, n]) => (Object.hasOwn(EXT_COUNTS, k) ? many(n, ...EXT_COUNTS[k]) : `${k}: ${n}`)).join(' · ');
     return `<div class="cust-card${needsOk ? ' needs-ok' : ''}">
       <div class="cust-card-head"><span class="notranslate">${esc(x.name)}</span><input type="checkbox" class="switch" data-ext-toggle="${esc(x.name)}" ${x.enabled ? 'checked' : ''} title="${esc(T('Use This Extension'))}"></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="cust-badge">${esc(Tl(x.source === 'project' ? 'this project' : x.source === 'plugin' ? 'from a plugin' : 'yours, every project'))}</span>${x.loaded ? `<span class="cust-badge">${esc(Tl('loaded'))}</span>` : ''}</div>
@@ -50,7 +54,7 @@ export async function mountExtensionsTab(el, ctx) {
   const panels = (ext.panels || []).map((p) => `<button class="aux-mini" data-ext-panel="${esc(p.id)}">${esc(p.title || p.id)}${p.badge ? ` <span class="cust-badge">${esc(String(p.badge))}</span>` : ''}</button>`).join('');
 
   const scCards = (sc.sidecars || []).map((s) => {
-    const state = s.status === 'running' ? Tl('running') : T(SIDECAR_STATE[s.status] || s.status); // (the word "Running" is what the AI is doing: "Running npm test")
+    const state = s.status === 'running' ? Tl('running') : T(Object.hasOwn(SIDECAR_STATE, s.status) ? SIDECAR_STATE[s.status] : s.status); // (the word "Running" is what the AI is doing: "Running npm test")
     const crashed = s.status === 'crashed' && s.restarts ? many(s.restarts, 'Crashed after 1 restart', 'Crashed after {0} restarts') : '';
     const info = [state, s.pid ? `pid ${s.pid}` : '', s.restarts && !crashed ? many(s.restarts, '1 restart', '{0} restarts') : ''].filter(Boolean).join(' · ');
     const acts = !s.valid ? '' : !s.approved
@@ -81,7 +85,7 @@ export async function mountExtensionsTab(el, ctx) {
   const forge = !ws ? `<div class="aux-empty">${esc(T('Open a project folder to see its Git forge.'))}</div>`
     : !fg?.detected ? `<div class="aux-empty">${esc(fg?.error || T('This folder has no GitHub, GitLab, Gitea or Forgejo remote.'))}</div>`
     : `<div class="cust-grid"><div class="cust-card">
-      <div class="cust-card-head"><span class="notranslate">${esc(fg.detected.repo ? [fg.detected.repo.owner, fg.detected.repo.repo].filter(Boolean).join('/') || fg.detected.repo.projectPath : fg.detected.host)}</span><span class="cust-badge notranslate">${esc(FORGE_NAME[fg.detected.kind] || fg.detected.kind)}</span></div>
+      <div class="cust-card-head"><span class="notranslate">${esc(fg.detected.repo ? [fg.detected.repo.owner, fg.detected.repo.repo].filter(Boolean).join('/') || fg.detected.repo.projectPath : fg.detected.host)}</span><span class="cust-badge notranslate">${esc(Object.hasOwn(FORGE_NAME, fg.detected.kind) ? FORGE_NAME[fg.detected.kind] : fg.detected.kind)}</span></div>
       <p class="mono notranslate">${esc(fg.detected.host || '')}</p>
       <p>${esc(fg.auth?.error ? fg.auth.error : fg.auth?.authenticated ? (fg.auth.login ? T('Signed in as {0} ({1})', fg.auth.login, fg.auth.source || '') : T('A token is set ({0})', fg.auth.source || '')) : T('No token: public repositories only. Set one in Settings → Models & Keys, or with the forge’s own CLI.'))}</p>
     </div></div>`;
@@ -127,7 +131,9 @@ export async function mountExtensionsTab(el, ctx) {
     } else if (k === 'revoke') {
       await post('/api/sidecars/approve', { key: b.dataset.key, approve: false });
     } else if (k === 'logs') {
+      const still = windowTurn();
       const r = await api(`/api/sidecars/logs?name=${encodeURIComponent(b.dataset.name)}&limit=300`).catch((e) => ({ logs: [], error: e.message }));
+      if (!still()) return;
       const text = (r.logs || []).map((l) => (typeof l === 'string' ? l : `${l.stream === 'stderr' ? '! ' : ''}${l.text ?? ''}`)).join('\n');
       ctx.openModal(`<h2>${esc(T('Logs: {0}', b.dataset.name))}</h2><pre class="notranslate sc-logs">${esc(text || T('Nothing logged yet'))}</pre>
         <div class="modal-actions"><div class="spacer"></div><button class="btn" data-x="back">${esc(T('Back'))}</button></div>`, (m) => { m.querySelector('[data-x=back]').onclick = () => ctx.back(); });
@@ -147,9 +153,9 @@ export async function mountExtensionsTab(el, ctx) {
   if (reload) reload.onclick = async () => {
     reload.disabled = true;
     const r = await post('/api/reload', { workspace: ws });
-    reload.disabled = false;
+    if (el.isConnected) reload.disabled = false;
     if (r.ok === false || r.error) toast(r.error || T('It didn’t work.'), true);
     else { const x = r.extensions || {}; toast(T('Reloaded: {0}', [many(x.extensions?.length || 0, '1 extension', '{0} extensions'), many(x.tools?.length || 0, '1 tool', '{0} tools'), many(x.commands?.length || 0, '1 command', '{0} commands')].join(', '))); }
-    rerender();
+    if (el.isConnected) rerender();
   };
 }

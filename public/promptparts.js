@@ -68,7 +68,7 @@ export function createPromptParts({
     if (!asked || asked.length > 4000 || (s.mode === 'chat' && !onPhone())) return [];
     if (s.mode === 'chat') { // Comedy Chat: only what makes files is kept back there (phone.js PHONE_LATER)
       const en = intentText(asked); const kind = officeIntent(asked) || officeIntent(en); const all = toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn);
-      return [...new Set([...TOOL_TRIGGERS.filter(([n, re]) => PHONE_LATER.has(n) && (re.test(asked) || re.test(en))).map(([n]) => n), ...(kind ? [OFFICE_TOOL[kind][0]] : [])])].filter((n) => all.includes(n));
+      return [...new Set([...TOOL_TRIGGERS.filter(([n, re]) => PHONE_LATER.has(n) && (re.test(asked) || re.test(en))).map(([n]) => n), ...(kind && Object.hasOwn(OFFICE_TOOL, kind) ? [OFFICE_TOOL[kind][0]] : [])])].filter((n) => all.includes(n));
     }
     const all = [...toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn), ...(hasCap(model, 'tools') ? [] : REACT_MORE)];
     const said = intentText(asked); // the same words in English, for a message in another language
@@ -134,7 +134,7 @@ export function createPromptParts({
     let r = null; let out = '';
     try { r = await api('/api/tools/find_guide', { method: 'POST', body: JSON.stringify({ args: tc.args, workspace: s.workspace, sessionId: s.id, preset: permOf(s) }), signal: run.ac.signal }); } catch (e) { if (e.name === 'AbortError') throw e; out = `Error: ${e.message}`; }
     if (!named && !r?.meta?.skill) return;
-    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: { ...s.model }, ts: Date.now(), auto: true };
+    const asst = { id: uid(), role: 'assistant', content: '', reasoning: '', toolCalls: [tc], model: s.model ? { ...s.model } : null, ts: Date.now(), auto: true };
     s.messages.push(asst);
     if (state.current?.id === s.id) appendMessageEl(s, asst);
     if (r) {

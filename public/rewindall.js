@@ -27,7 +27,8 @@ export function createRewindAll({ api, state, isRunning, stopRun, trashChats, se
   const idsOf = (m, tail) => (m.role === 'user' ? tail.map((x) => x.id) : undefined);
   // Everything after message m. With the AI still working it is only what there is so far: it is looked at again after it stopped.
   async function look(s, m) {
-    const tail = s.messages.slice(s.messages.indexOf(m)); const calls = tail.flatMap((x) => x.toolCalls || []).filter((c) => !c.harness); const ids = new Set(s.messages.map((x) => x.id));
+    const at = s.messages.indexOf(m);
+    const tail = at >= 0 ? s.messages.slice(at) : []; const calls = tail.flatMap((x) => x.toolCalls || []).filter((c) => !c.harness); const ids = new Set(s.messages.map((x) => x.id));
     const [world, files] = await Promise.all([quiet(post('/api/rewind', { sessionId: s.id, since: m.ts, msgs: idsOf(m, tail) })), quiet(filesSince(s.id, s.messages, m.id))]);
     // A phone has the chat, the files the AI made and memory. The rest can only come from a PC's chat (Import All), and is left alone.
     if (onPhone()) return { s, m, tail, calls, files, chats: [], helpers: [], ...NOTHING, memory: world?.memory || [], old: [], tree: null, watch: null, away: false };
@@ -63,7 +64,7 @@ export function createRewindAll({ api, state, isRunning, stopRun, trashChats, se
   function chatBack({ s, m, tail, calls }) {
     const was = m.was; const named = (n) => calls.some((c) => n.test(c.name));
     if (was) { s.todos = was.todos || []; s.allowedTools = was.grants || []; if (was.tools) s.activeTools = was.tools; else delete s.activeTools; if (was.plans) s.planApproved = was.plans; else delete s.planApproved; const arts = new Set(was.arts || []); s.artifacts = (s.artifacts || []).filter((a) => arts.has(artOf(a))); if (named(/^(?:enter_plan_mode|exit_plan_mode|submit_plan)$/)) s.mode = was.mode; }
-    else if (named(/^todo_write$/) && !s.messages.slice(0, s.messages.indexOf(m)).some((x) => x.toolCalls?.some((c) => c.name === 'todo_write'))) s.todos = [];
+    else if (named(/^todo_write$/) && !s.messages.slice(0, Math.max(0, s.messages.indexOf(m))).some((x) => x.toolCalls?.some((c) => c.name === 'todo_write'))) s.todos = [];
     const ids = new Set(calls.map((c) => c.id)); s.subagentLogs = (s.subagentLogs || []).filter((l) => !ids.has(l.id)); if (s.forks) s.forks = s.forks.filter((id) => !calls.some((c) => c.forkId === id)); s.bgDone = []; s.forksDone = []; delete s.openJob;
     // Folded into a summary after the message: unfolded again, with the summary there was
     const fold = tail.find((x) => x.kind === 'compact' && x.was); if (fold) { const hid = new Set(fold.was.hid); for (const x of s.messages) if (hid.has(x.id)) { delete x.hidden; delete x.compacted; } s.summary = fold.was.summary; }

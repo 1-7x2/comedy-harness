@@ -38,7 +38,7 @@ export function createChatLinks({ api, $$, getState, toast, baseName, renderInpu
       const batch = [...linkWaiting]; linkWaiting.clear();
       try {
         const r = await api('/api/link-check', { method: 'POST', body: JSON.stringify({ urls: batch }) });
-        for (const h of batch) linkState.set(h, !!r.results?.[h]);
+        for (const h of batch) linkState.set(h, !!(r.results && Object.hasOwn(r.results, h) && r.results[h]));
       } catch { /* offline or server busy: leave them uncolored */ }
       paintLinks();
       renderInputMirror();
@@ -66,9 +66,10 @@ export function createChatLinks({ api, $$, getState, toast, baseName, renderInpu
     clearTimeout(pathTimer);
     pathTimer = setTimeout(async () => {
       const batch = [...pathWaiting].slice(0, 200); for (const p of batch) pathWaiting.delete(p);
-      try { const r = await api('/api/fs/paths', { method: 'POST', body: JSON.stringify({ paths: batch }) }); for (const p of batch) pathState.set(p, r.paths?.[p] || null); }
+      try { const r = await api('/api/fs/paths', { method: 'POST', body: JSON.stringify({ paths: batch }) }); for (const p of batch) pathState.set(p, (r.paths && Object.hasOwn(r.paths, p) ? r.paths[p] : null) || null); }
       catch { for (const p of batch) pathState.set(p, null); }
       paintPaths(document);
+      if (pathWaiting.size) checkPaths([]);
     }, 200);
   }
   function paintPaths(root = document) {

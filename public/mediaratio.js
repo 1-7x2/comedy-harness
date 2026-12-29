@@ -27,7 +27,7 @@ const WORDS = { square: '1:1', landscape: '16:9', horizontal: '16:9', widescreen
 export function parseRatio(v) {
   const s = String(v ?? '').trim().toLowerCase();
   if (!s || s === 'default' || s === 'auto') return null;
-  if (WORDS[s]) return WORDS[s];
+  if (Object.hasOwn(WORDS, s)) return WORDS[s];
   const m = /^(\d+(?:\.\d+)?)\s*(?::|\/|x|×|by)\s*(\d+(?:\.\d+)?)$/.exec(s);
   if (!m) return null;
   return nearestRatio(Number(m[1]), Number(m[2])) || (Number(m[1]) > 0 && Number(m[2]) > 0 ? `${Number(m[1])}:${Number(m[2])}` : null);
@@ -62,11 +62,13 @@ export function shapeArgs(args = {}, kind = 'image', ratio = parseRatio(args.rat
   const w = Math.round(Number(args.width) || 0); const h = Math.round(Number(args.height) || 0);
   if (!ratio) return { width: w || undefined, height: h || undefined, ratio: w && h ? nearestRatio(w, h) : null };
   const a = valueOf(ratio);
+  if (!a) return { width: w || undefined, height: h || undefined, ratio: w && h ? nearestRatio(w, h) : null };
   if (w && h && sameShape(w, h, ratio)) return { width: w, height: h, ratio };
   if (w && !h) return { width: even(w), height: even(w / a), ratio };
   if (h && !w) return { width: even(h * a), height: even(h), ratio };
-  const [sw, sh] = sizeFor(ratio, kind);
-  return { width: sw, height: sh, ratio };
+  const sz = sizeFor(ratio, kind);
+  if (!sz) return { width: w || undefined, height: h || undefined, ratio: null };
+  return { width: sz[0], height: sz[1], ratio };
 }
 
 // The user's own message names a size or shape ("1920x1080", "a 16:9 banner", "make it portrait"): then it wins
@@ -96,7 +98,9 @@ export function chatShape(tool, args = {}, { ratio = '', userText = '' } = {}) {
   if (tool === 'create_image' && typeof args.svg === 'string') {
     const vb = /<svg\b[^>]*\bviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(args.svg);
     if (vb && !sameShape(Number(vb[1]), Number(vb[2]), ratio)) {
-      const [sw, sh] = sizeFor(ratio, 'image');
+      const sz = sizeFor(ratio, 'image');
+      if (!sz) return { args: out, changed: false, kind };
+      const [sw, sh] = sz;
       return { args, error: `The user picked ${ratio} (${ratioInfo(ratio)?.name.toLowerCase() || 'that shape'}) for pictures in this chat, but this svg is drawn for ${Math.round(vb[1])}×${Math.round(vb[2])}. Draw it again for that shape: viewBox="0 0 ${sw} ${sh}", with the layout planned for it (not stretched or squeezed), and call create_image with ratio "${ratio}".` };
     }
   }

@@ -7,6 +7,7 @@ export function createPhoneUi({
   $, agoText, api, chatOf, esc, notify, isTyping, scheduleUpdate, showCard, shownTitle, state, timeLocale, toast, live,
 }) {
   function waitFor(s, tc, run, asst) {
+    if (run.ac.signal.aborted) return Promise.resolve(null);
     return new Promise((resolve) => {
       let phoneTimer = null; let phoneId = '';
       const done = (v) => { clearInterval(phoneTimer); if (phoneId) api(`/api/phone/asks/${encodeURIComponent(phoneId)}`, { method: 'DELETE' }).catch(() => {}); run.pending.delete(tc.id); run.ac.signal.removeEventListener('abort', onAbort); resolve(v); scheduleUpdate(s, asst); };
@@ -39,7 +40,7 @@ export function createPhoneUi({
   function phoneSummary(tc) {
     const a = tc.args || {};
     const main = a.command ?? a.path ?? a.url ?? a.query ?? a.text ?? '';
-    return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 100000) + (tc.mustAsk ? `\n${[tc.mustAskLabel, T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form)].filter(Boolean).join(' · ')}` : '');
+    return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 100000) + (tc.mustAsk ? `\n${[tc.mustAskLabel, T(Object.hasOwn(MUST_ASK_TEXT, tc.mustAsk) ? MUST_ASK_TEXT[tc.mustAsk] : MUST_ASK_TEXT.form)].filter(Boolean).join(' · ')}` : '');
   }
   // Settings → Permissions → Approve from Your Phone: on at once (it opens the page's port), with the QR code, the code,
   // and the paired phones. Comedy Chat on Your Phone below it is the same with a code of its own, for the Android app that
@@ -51,6 +52,7 @@ export function createPhoneUi({
     let timer = null; let tick = null;
     const draw = (all, ranOut = false) => {
       clearInterval(timer); clearInterval(tick);
+      if (!box.isConnected) return;
       const st = all && { ...all, on: all.on && !!state.settings[key], devices: (all.devices || []).filter((d) => (d.app === 'chat') === chat), pairing: all.pairing?.kind === kind ? all.pairing : null };
       if (!st?.on) { box.innerHTML = st?.error ? `<div class="help" style="color:var(--bad)">${esc(T(st.error))}</div>` : ''; return; }
       const addr = st.addresses?.[0];
@@ -64,9 +66,9 @@ export function createPhoneUi({
       ${!chat && addr && st.devices?.some((d) => !d.alerts) ? `<div class="help">${esc(T('To get a notification on the phone when the AI needs your OK, open {0} on it and follow the two steps there (Android, with the free ntfy app). Without it, requests only show while that page is open.', `http://${addr.ip}:${st.port}/p`))}</div>` : ''}
       <div class="help">${esc(T('Same Wi-Fi only, unless you use a private network app such as Tailscale (its own sign-in, not a Comedy Harness account). The page is plain HTTP on your network: use it at home, not on public Wi-Fi. Windows may ask once to let Comedy Harness through its firewall: allow it on private networks.'))}</div>`;
       const nb = $(`#${id}-new`, box); if (nb) nb.onclick = async () => draw(await api('/api/phone/pair', { method: 'POST', body: JSON.stringify({ kind }) }).catch((e) => ({ on: true, error: e.message })));
-      box.querySelectorAll('[data-phone-rm]').forEach((b) => b.onclick = async () => draw(await api('/api/phone/devices/remove', { method: 'POST', body: JSON.stringify({ id: b.dataset.phoneRm }) })));
+      box.querySelectorAll('[data-phone-rm]').forEach((b) => b.onclick = async () => draw(await api('/api/phone/devices/remove', { method: 'POST', body: JSON.stringify({ id: b.dataset.phoneRm }) }).catch((e) => ({ on: true, error: e.message }))));
       box.querySelectorAll('[data-phone-name]').forEach((b) => b.onclick = () => {
-        const was = st.devices.find((d) => d.id === b.dataset.phoneName); const label = b.closest('.sub-line').querySelector('.t-name');
+        const was = st.devices.find((d) => d.id === b.dataset.phoneName); if (!was) return; const label = b.closest('.sub-line').querySelector('.t-name');
         const inp = document.createElement('input');
         inp.type = 'text'; inp.className = 'phone-name filter'; inp.maxLength = 60; inp.value = was?.name || ''; inp.setAttribute('aria-label', T('A Name for This Phone'));
         label.replaceWith(inp); b.remove(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
@@ -81,7 +83,7 @@ export function createPhoneUi({
       // Counts down next to the QR code; when the time is up, the code goes away at once.
       if (pair) tick = setInterval(() => {
         const el = $('.phone-left', box);
-        if (!el) { clearInterval(tick); return; }
+        if (!box.isConnected || !el) { clearInterval(tick); return; }
         if (Date.now() >= pair.expiresAt) { draw({ ...st, pairing: null }, true); return; }
         el.textContent = left(); el.classList.toggle('soon', pair.expiresAt - Date.now() <= 60000);
       }, 500);

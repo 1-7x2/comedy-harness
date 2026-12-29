@@ -10,7 +10,7 @@ function dayList(text) {
   for (const w of (Array.isArray(text) ? text : String(text ?? '').split(/[\s,;/&+]+|\band\b/i)).map((x) => String(x).trim().toLowerCase().replace(/s$/, '')).filter(Boolean)) { const i = /^[0-7]$/.test(w) ? Number(w) % 7 : w.length >= 2 ? DAYS.findIndex((d) => d.startsWith(w)) : -1; if (i < 0) bad.push(w); else out.push(i); }
   return { days: [...new Set(out)], bad };
 }
-const clock = (t) => { const m = /^\s*(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm)?\s*$/i.exec(String(t ?? '')); if (!m) return ''; let h = Number(m[1]); if (m[3]) h = (h % 12) + (/pm/i.test(m[3]) ? 12 : 0); const min = Number(m[2] || 0); return h > 23 || min > 59 ? '' : `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`; };
+const clock = (t) => { const m = /^\s*(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm)?\s*$/i.exec(String(t ?? '')); if (!m) return ''; let h = Number(m[1]); if (m[3]) { if (h < 1 || h > 12) return ''; h = (h % 12) + (/pm/i.test(m[3]) ? 12 : 0); } const min = Number(m[2] || 0); return h > 23 || min > 59 ? '' : `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`; };
 
 // { every, time, days, date, cron, at } as a model writes them -> { every, time, cron, at } as an automation keeps them,
 // or { error }.

@@ -14,7 +14,7 @@ const keyOf = (ws) => String(ws || '').replace(/\\/g, '/').replace(/\/+$/, '').t
 export const branchOf = (ws) => cache.get(keyOf(ws))?.info || null;
 // Asks again when it is older than 15 seconds (or force); onNew runs when the branch on screen changed.
 export async function refreshBranch(ws, api, { force = false, onNew = () => {} } = {}) {
-  if (!ws || /^(ssh|wsl|docker):/i.test(ws)) return null;
+  if (!ws || /^(ssh|wsl|docker|devcontainer):/i.test(ws)) return null;
   const k = keyOf(ws);
   const had = cache.get(k);
   if (had?.busy) return had.busy;
@@ -52,7 +52,7 @@ export function matchBranches(local, origin, query = '') {
 //   or switched; prOf(): the branch's open pull request, or null; allBranches(st): the window with every branch.
 export async function openBranchMenu(anchor, info, ctx) {
   const { T, esc, ic } = ctx;
-  const wasOpen = document.getElementById('pop')?.dataset.for === anchor.id;
+  const wasOpen = !!anchor.id && document.getElementById('pop')?.dataset.for === anchor.id;
   ctx.closePop();
   if (wasOpen) return;
   const el = document.createElement('div');
@@ -94,16 +94,16 @@ export async function openBranchMenu(anchor, info, ctx) {
     const to = input.value.trim();
     go.disabled = true;
     const pr = info.pushed ? await ctx.prOf().catch(() => null) : null;
-    if (pr && !(await ctx.confirmDialog(T('Rename this branch?'), T('Pull request #{0} is open for “{1}”. GitHub closes it when its branch gets another name, so it would have to be opened again.', pr.number, info.branch), T('Rename')))) { go.disabled = false; return; }
+    if (pr && !(await ctx.confirmDialog(T('Rename this branch?'), T('Pull request #{0} is open for “{1}”. GitHub closes it when its branch gets another name, so it would have to be opened again.', pr.number, info.branch), T('Rename')))) { if (el.isConnected) go.disabled = false; return; }
     const r = await ctx.api('/api/git/rename-branch', { method: 'POST', body: JSON.stringify({ workspace: ctx.ws, from: info.branch, to, force: true }) }).catch((x) => ({ error: x.message }));
-    if (r?.error) { go.disabled = false; note.dataset.kind = 'bad'; note.textContent = r.error; return; }
-    ctx.closePop();
+    if (r?.error) { if (el.isConnected) { go.disabled = false; note.dataset.kind = 'bad'; note.textContent = r.error; } else ctx.toast(r.error, true); return; }
+    if (el.isConnected) ctx.closePop();
     ctx.toast(r.pushed ? T('Renamed to {0}. The old name is still on the remote until you push this one and delete it there.', to) : T('Renamed to {0}', to));
     ctx.changed();
   });
   el.addEventListener('click', async (e) => {
     const it = e.target.closest('[data-i]');
-    if (it) { ctx.closePop(); ctx.onItem(ctx.items[+it.dataset.i]); return; }
+    if (it) { const item = ctx.items[+it.dataset.i]; ctx.closePop(); if (item) ctx.onItem(item); return; }
     if (e.target.closest('[data-all-branches]')) { ctx.closePop(); ctx.allBranches({ branch: info.branch }); return; }
     const b = e.target.closest('[data-branch-to]');
     if (!b) return;

@@ -34,6 +34,7 @@ export function createWorkLine({
 
   function turnRange(s, m) {
     const to = s.messages.indexOf(m);
+    if (to < 0) return { from: 0, to: 0, ask: null };
     let from = to; while (from > 0 && s.messages[from].role !== 'user') from--;
     return { from: from + 1, to: to + 1, ask: s.messages[from]?.role === 'user' ? s.messages[from] : null };
   }
@@ -139,7 +140,7 @@ export function createWorkLine({
 
   document.addEventListener('click', (e) => {
     const head = e.target.closest?.('.tl > summary');
-    if (head) { const d = head.parentElement; lineOpen.set(d.dataset.tl, !d.open); return; }
+    if (head) { const d = head.parentElement; if (d?.dataset?.tl) lineOpen.set(d.dataset.tl, !d.open); return; }
     const more = e.target.closest?.('[data-tl-more]'); if (!more) return;
     e.preventDefault(); lineMore.add(more.dataset.tlMore);
     const s = state.current; const m = s?.messages.find((x) => `m-${x.id}` === more.closest('.msg')?.id);

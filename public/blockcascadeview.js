@@ -21,7 +21,8 @@ export const blockCascadeOpen = () => !!el;
 
 export function setupBlockCascade(h) {
   host = h;
-  document.getElementById('block-cascade-btn').onclick = () => (el ? closeBlockCascade() : openBlockCascade());
+  const b = document.getElementById('block-cascade-btn');
+  if (b) b.onclick = () => (el ? closeBlockCascade() : openBlockCascade());
 }
 // Called when a reply starts or ends in the chat on screen (updateComposer in app.js).
 export function blockCascadeButton(running) {
@@ -97,8 +98,10 @@ function onKey(e) {
   if (e.target.closest('button') && (k === ' ' || k === 'Enter')) return; // the button's own
   if (k === 'p') { e.preventDefault(); if (e.repeat) return; if (note) go(); else pause('paused'); return; }
   if (note) return;
-  const once = { ' ': () => drop(g), ArrowUp: () => rotate(g, 1), x: () => rotate(g, 1), z: () => rotate(g, -1), c: () => keep(g), Shift: () => keep(g) }[k];
-  const often = { ArrowLeft: () => move(g, -1), ArrowRight: () => move(g, 1), ArrowDown: () => down(g) }[k];
+  const onceMap = { ' ': () => drop(g), ArrowUp: () => rotate(g, 1), x: () => rotate(g, 1), z: () => rotate(g, -1), c: () => keep(g), Shift: () => keep(g) };
+  const oftenMap = { ArrowLeft: () => move(g, -1), ArrowRight: () => move(g, 1), ArrowDown: () => down(g) };
+  const once = Object.hasOwn(onceMap, k) ? onceMap[k] : null;
+  const often = Object.hasOwn(oftenMap, k) ? oftenMap[k] : null;
   if (!once && !often) return;
   e.preventDefault(); if (once && e.repeat && k !== 'ArrowUp') return;
   (once || often)();
@@ -116,6 +119,7 @@ function touch(well) {
     paint();
   });
   well.addEventListener('pointerup', (e) => { if (!at || note) { at = null; return; } const far = e.clientY - at.y0; if (far > 60 && e.timeStamp - at.t < 220) drop(g); else if (!at.moved) rotate(g, 1); at = null; if (g.over) { keepBest(); pause('over'); } else paint(); });
+  well.addEventListener('pointercancel', () => { at = null; });
 }
 
 // ---- drawing: every cell a whole number of screen pixels
@@ -125,7 +129,7 @@ function fit(canvas, cols, rows, cell) {
   const w = Math.round(px * cols); const h = Math.round(px * rows);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   canvas.style.width = `${w / d}px`; canvas.style.height = `${h / d}px`;
-  const c = canvas.getContext('2d'); c.clearRect(0, 0, canvas.width, canvas.height); return [c, px];
+  const c = canvas.getContext('2d'); if (!c) return [null, px]; c.clearRect(0, 0, canvas.width, canvas.height); return [c, px];
 }
 function block(c, x, y, px, kind, ghost) {
   const line = Math.max(1, Math.round(px / 25));
@@ -137,6 +141,7 @@ function block(c, x, y, px, kind, ghost) {
 // A piece in the middle of its box, for Next and Kept.
 function pieceIn(canvas, kinds) {
   const [c, px] = fit(canvas, 4.5, kinds.length * 2.5 + 0.5, CELL * 0.72);
+  if (!c) return;
   kinds.forEach((kind, i) => {
     if (!kind) return;
     const cells = cellsOf(kind); const xs = cells.map((p) => p[0]); const ys = cells.map((p) => p[1]);
@@ -149,10 +154,12 @@ function paint() {
   if (!el) return;
   const { T, num, esc } = host;
   const [c, px] = fit($('.bc-board'), COLS, ROWS, cellSize());
-  c.fillStyle = 'rgba(255, 255, 255, .045)'; const line = Math.max(1, Math.round(px / 25));
-  for (let x = 1; x < COLS; x++) c.fillRect(x * px, 0, line, ROWS * px);
-  for (let y = 1; y < ROWS; y++) c.fillRect(0, y * px, COLS * px, line);
-  picture(g).forEach((row, y) => row.forEach((x, i) => { if (x) block(c, i * px, y * px, px, x.kind, x.ghost); }));
+  if (c) {
+    c.fillStyle = 'rgba(255, 255, 255, .045)'; const line = Math.max(1, Math.round(px / 25));
+    for (let x = 1; x < COLS; x++) c.fillRect(x * px, 0, line, ROWS * px);
+    for (let y = 1; y < ROWS; y++) c.fillRect(0, y * px, COLS * px, line);
+    picture(g).forEach((row, y) => row.forEach((x, i) => { if (x) block(c, i * px, y * px, px, x.kind, x.ghost); }));
+  }
   pieceIn($('.bc-next'), g.next.slice(0, 3)); pieceIn($('.bc-kept'), [g.kept]);
   $('.bc-kept').style.opacity = g.canKeep ? '' : '.45';
   for (const [k, v] of Object.entries({ score: g.score, best: Math.max(best(), g.score), level: g.level, lines: g.lines })) { const n = $(`[data-n="${k}"]`); const t = num(v); if (n.textContent !== t) n.textContent = t; }
@@ -160,7 +167,8 @@ function paint() {
   if (p.title !== label) { p.title = label; p.setAttribute('aria-label', label); p.innerHTML = ic(note ? 'play' : 'pause'); }
   const box = $('.bc-note'); if (box.dataset.why === (note || '')) return;
   box.dataset.why = note || ''; box.classList.toggle('hidden', !note);
-  const say = { paused: T('Paused'), over: T('Game Over'), ready: T('The reply is ready'), ask: T('The AI is waiting for you') }[note] || '';
+  const sayMap = { paused: T('Paused'), over: T('Game Over'), ready: T('The reply is ready'), ask: T('The AI is waiting for you') };
+  const say = Object.hasOwn(sayMap, note) ? sayMap[note] : '';
   box.innerHTML = note ? `<b>${esc(say)}</b><button class="btn small primary" type="button" data-bc="pause">${esc(note === 'over' ? T('Play Again') : T('Keep Playing'))}</button>${note === 'ready' || note === 'ask' ? `<button class="btn small" type="button" data-bc="close">${esc(T('Back to the Chat'))}</button>` : ''}` : '';
 }
 // It stays below the top bar: in the desktop app that is the window's title bar, with its own buttons at the right.

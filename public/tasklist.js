@@ -12,7 +12,7 @@ const STATUS_ALIASES = {
 
 function statusOf(raw) {
   const key = String(raw ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  return STATUS_ALIASES[key] || 'pending';
+  return Object.hasOwn(STATUS_ALIASES, key) ? STATUS_ALIASES[key] : 'pending';
 }
 
 // The content of a raw entry: the entry itself when it is a string, or the first non-empty of
