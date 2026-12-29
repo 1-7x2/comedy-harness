@@ -24,10 +24,13 @@ export function makeIcns(pngFor) {
 }
 
 // The entries of an .icns file: [{ type, size (of the PNG, from its header) }], or null when it isn't one.
-export function readIcns(buf) {
+export function readIcns(raw) {
+  if (!raw) return null;
+  const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
   if (buf.length < 8 || buf.toString('ascii', 0, 4) !== 'icns' || buf.readUInt32BE(4) !== buf.length) return null;
   const out = [];
-  for (let at = 8; at + 8 <= buf.length;) {
+  let at = 8;
+  for (; at + 8 <= buf.length;) {
     const len = buf.readUInt32BE(at + 4);
     if (len < 8 || at + len > buf.length) return null;
     const data = buf.subarray(at + 8, at + len);
@@ -35,5 +38,5 @@ export function readIcns(buf) {
     out.push({ type: buf.toString('ascii', at, at + 4), size: png ? data.readUInt32BE(16) : 0 });
     at += len;
   }
-  return out;
+  return at === buf.length ? out : null;
 }

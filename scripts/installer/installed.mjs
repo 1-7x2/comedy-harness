@@ -26,10 +26,17 @@ export function builtStamp(appDir) {
   let fd;
   try {
     fd = fs.openSync(path.join(resources, 'app.asar'), 'r');
-    const read = (size, at) => { const b = Buffer.alloc(size); fs.readSync(fd, b, 0, size, at); return b; };
+    const total = fs.fstatSync(fd).size;
+    if (total < 16) return null;
+    const read = (size, at) => {
+      if (!Number.isFinite(size) || !Number.isFinite(at) || size <= 0 || at < 0 || size > 64 * 1024 * 1024 || at + size > total) throw new Error('bounds');
+      const b = Buffer.alloc(size);
+      if (fs.readSync(fd, b, 0, size, at) !== size) throw new Error('short');
+      return b;
+    };
     const sizes = read(16, 0);
     const file = JSON.parse(read(sizes.readUInt32LE(12), 16).toString('utf8')).files.build.files['version.json'];
-    return JSON.parse(read(file.size, 8 + sizes.readUInt32LE(4) + Number(file.offset)).toString('utf8'));
+    return JSON.parse(read(Number(file.size), 8 + sizes.readUInt32LE(4) + Number(file.offset)).toString('utf8'));
   } catch { return null; } finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 
@@ -48,7 +55,8 @@ export async function installedDir({ platform = process.platform, run = spawnQui
 // -> { done, dir, version, why }. why: 'none' (no installed copy), 'not-built', 'not-main', 'newer', 'same', 'shared', 'open'.
 export async function updateInstalled({ from, dir, platform = process.platform, run = spawnQuiet, key = UNINSTALL_KEY } = {}) {
   const no = (why, more = {}) => ({ done: false, dir, why, ...more });
-  if (!dir || path.resolve(dir) === path.resolve(from)) return no('none');
+  const norm = (p) => { const r = path.resolve(p).replace(/[\\/]+$/, ''); return platform === 'win32' ? r.toLowerCase() : r; };
+  if (!dir || norm(dir) === norm(from)) return no('none');
   const built = builtStamp(from);
   if (!built?.version || !built.commit) return no('not-built');
   const have = builtStamp(dir);
