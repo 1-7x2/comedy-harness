@@ -64,7 +64,7 @@ export function createStudioTools({
     // A model that can't see: built-in vision's report (measured when it was attached, or now).
     let sight = p.a?.sight || '';
     if (!sight) {
-      try { const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: [{ name: p.name, mime: pic.mime, data: pic.data }] }), signal: run?.ac?.signal }); sight = r.text || r.report || ''; } catch { /* no report */ }
+      try { const r = await api('/api/studio/vision', { method: 'POST', big: { images: [{ name: p.name, mime: pic.mime, data: pic.data }] }, signal: run?.ac?.signal }); sight = r.text || r.report || ''; } catch { /* no report */ }
     }
     return { ok: true, output: `${head} This model can't see pictures, so here is Comedy Harness's built-in vision report of it (not 100% accurate). For a closer look, call look_at_image with image "${p.path || p.name}".\n\n${sight || '(built-in vision could not read it)'}`, viewImage: view };
   }
@@ -139,7 +139,7 @@ export function createStudioTools({
           if (named.length === 1) { want = named[0]; tc.args = { ...a, image: want }; }
         }
         let imgs = chatImages(s, want);
-        const post = (url, body) => api(url, { method: 'POST', body: JSON.stringify(body), signal: run.ac.signal });
+        const post = (url, big) => api(url, { method: 'POST', big, signal: run.ac.signal });
         const seeArgs = { region: a.region, points: a.points, show: a.show, findText: a.find_text || a.findText || '' };
         if (tc.name === 'look_at_image' && (a.compare || a.show === 'diff')) {
           // Comparing two images: each side can be a chat attachment or a file path on disk (or latest two chat images).
@@ -207,7 +207,7 @@ export function createStudioTools({
           r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ path: String(want), workspace: s.workspace, ...args }), signal: run.ac.signal });
         } else {
           if (!imgs.length) return { ok: false, output: 'There is no image in this chat to pick colours from. Ask the user to attach one, or give a file path.' };
-          r = await api('/api/studio/pick', { method: 'POST', body: JSON.stringify({ images: await forVision(imgs.slice(want ? 0 : -1).slice(-4), state.info.platform), ...args }), signal: run.ac.signal });
+          r = await api('/api/studio/pick', { method: 'POST', big: { images: await forVision(imgs.slice(want ? 0 : -1).slice(-4), state.info.platform), ...args }, signal: run.ac.signal });
         }
         return { ok: true, output: r.text, studio: { kind: 'pick', images: r.results.map((x) => (x.ok ? x.card : { name: x.name, error: x.error })) } };
       }

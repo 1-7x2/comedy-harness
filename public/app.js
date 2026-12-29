@@ -192,6 +192,7 @@ import { createTeams } from '/teams.js';
 import { createModelsWindow } from '/modelswindow.js';
 import { createContextMeter } from '/contextmeter.js';
 import { createOpenChat } from '/openchat.js';
+import { createSender } from '/photosonce.js';
 import { createChatKeeping } from '/chatkeeping.js';
 import { createDesktopPage } from '/desktoppage.js';
 import { createChatExport } from '/chatexport.js';
@@ -382,11 +383,15 @@ const state = {
 };
 
 // ------------------------------------------------------------------ API
-async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    ...opts,
-    headers: { 'x-comedy': '1', ...(opts.body && typeof opts.body === 'string' ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}) },
+// big: what to send, with pictures in it that the server may have already (public/photosonce.js); again: the same as it is now, when it
+// has to go a second time. keepalive 'small': only for what a closing page may still send.
+const photos = createSender({ room: onPhone() ? 12e6 : 32e6 });
+async function api(path, { big, again, keepalive, ...opts } = {}) {
+  const go = (body = opts.body, more = {}) => fetch(path, {
+    ...opts, ...(body === undefined ? {} : { body }), ...(keepalive ? { keepalive: keepalive !== 'small' || String(body || '').length < 60000 } : {}),
+    headers: { 'x-comedy': '1', ...(body && typeof body === 'string' ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}), ...more },
   });
+  const res = big === undefined ? await go() : await photos.send(go, big, again);
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try { const j = await res.json(); msg = j.error?.message || j.error || msg; } catch { /* ignore */ }
@@ -1080,7 +1085,7 @@ const {
 } = createChatKeeping({
   api, confirmDialog: (...a) => confirmDialog(...a), ensureLoaded: (...a) => ensureLoaded(...a), flushDrafts, forkChat,
   formDialog: (...a) => formDialog(...a), isRunning, keepDraft, openSession: (...a) => openSession(...a), parseTags,
-  pendingSave, prepareChat, renderHeader, renderSidebar, saveTimers, shownTitle: (...a) => shownTitle(...a), state,
+  pendingSave, photos, prepareChat, renderHeader, renderSidebar, saveTimers, shownTitle: (...a) => shownTitle(...a), state,
   toast, touch, trashChats, trashCtx, undoToast,
 });
 // The tools over a list of chats to tick: a filter by title or #tag, Select all (of the ones the filter shows), Select none,
@@ -3148,7 +3153,7 @@ const {
   streamCloud, streamReact,
 } = createReplyStream({
   api, chatOf, effortFor, hasCap, hooks, isLocalModel, loadModels, OLLAMA_KEEP, ollamaCap, ollamaCtx, ollamaLoaded,
-  physicalModelFor, physicalModels, renderLiveHint, scheduleUpdate, state, streamOllama, streamOpenAI,
+  photos, physicalModelFor, physicalModels, renderLiveHint, scheduleUpdate, state, streamOllama, streamOpenAI,
   telemetryHeaders: (...a) => telemetryHeaders(...a), updateMessageEl, wireTools, withEffort,
 });
 
@@ -4037,7 +4042,7 @@ async function silentShotVision(dataUrl, { native = true, name = 'screenshot.png
     const onParent = () => ac.abort();
     signal?.addEventListener?.('abort', onParent, { once: true });
     try {
-      const r = await api('/api/studio/vision', { method: 'POST', body: JSON.stringify({ images: [{ name, mime: m[1], data: m[2] }], mode: native ? 'companion' : 'full' }), signal: ac.signal });
+      const r = await api('/api/studio/vision', { method: 'POST', big: { images: [{ name, mime: m[1], data: m[2] }], mode: native ? 'companion' : 'full' }, signal: ac.signal });
       return native ? (r?.companion || r?.results?.[0]?.companion || '') : (r?.results?.[0]?.report || '');
     } finally { clearTimeout(timer); signal?.removeEventListener?.('abort', onParent); }
   } catch { return ''; }

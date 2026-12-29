@@ -61,8 +61,7 @@ export function createDraftBox({
       const sig = attSig(d.attachments);
       const body = { text: d.text || '', quotes: d.quotes || [], queued: d.queued || [], at: d.at || Date.now(), chat: d.chat || null };
       if (sig !== draftSent.get(id)) body.attachments = (d.attachments || []).filter((a) => !a.loading).map(({ loading, progress, ...a }) => a);
-      const json = JSON.stringify(body);
-      return api(url, { method: 'PUT', body: json, keepalive: keepalive && json.length < 60000 })
+      return api(url, { method: 'PUT', big: body, keepalive: keepalive && 'small' })
         .then((r) => { if (body.attachments) draftSent.set(id, sig); if (r?.dropped) toast(T('Your attachments are too big to keep if the app closes; the text is kept.'), true); })
         .catch(() => { draftDirty.add(id); }); // tried again with the next save
     }));

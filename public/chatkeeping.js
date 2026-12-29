@@ -6,7 +6,7 @@ import { t as T } from '/i18n.js';
 
 export function createChatKeeping({
   api, confirmDialog, ensureLoaded, flushDrafts, forkChat, formDialog, isRunning, keepDraft, openSession, parseTags,
-  pendingSave, prepareChat, renderHeader, renderSidebar, saveTimers, shownTitle, state, toast, touch, trashChats,
+  pendingSave, photos, prepareChat, renderHeader, renderSidebar, saveTimers, shownTitle, state, toast, touch, trashChats,
   trashCtx, undoToast,
 }) {
   // An archived chat is unpinned and marked archived (kept in its file); the chat list hides it until Show archived.
@@ -35,7 +35,7 @@ export function createChatKeeping({
     const more = there.messages.filter((m) => !have.has(m.id)); if (!more.length) return; toTree({ treeRest: [1] }, s.messages); s.treeRest = [...(s.treeRest || []), ...more];
   }
 
-  const saveChain = new Map();
+  const saveChain = new Map(); const waiting = new Map(); // chat id -> its save that waits for the one on its way
   // While a reply is written, its chat is saved every 2 seconds. With a phone's photo in it that is 6 MB each time, and a slow phone needs
   // longer than that for one save: they piled up, and the reply stood still behind them. So one at a time, and after it a pause twice as
   // long as it took. What happens at the end of a reply is saved with saveNow, as always.
@@ -44,11 +44,12 @@ export function createChatKeeping({
   function saveNow(s) {
     clearTimeout(saveTimers.get(s.id)); saveTimers.delete(s.id); pendingSave.delete(s.id);
     if (!s.messages?.length || s.subagent || s.gone) return Promise.resolve(); // (gone: it is in Recently deleted)
-    const { treeRest, ...saved } = s;
-    const body = JSON.stringify({ ...saved, ...toTree(s, s.messages.map(({ streaming, checking, ...m }) => m)) });
-    const at = s.updated || 0; let base = 0; let t0 = 0; const x = saving.get(s.id) || { on: 0, rest: 0 }; x.on++; saving.set(s.id, x);
+    // One is on its way and one waits for it: the one that waits takes along what is new, instead of writing the whole chat once more.
+    if (waiting.has(s.id)) return waiting.get(s.id);
+    const all = () => { const { treeRest, ...saved } = s; return { ...saved, ...toTree(s, s.messages.map(({ streaming, checking, ...m }) => m)) }; }; // (a photo in it goes to the server once: public/photosonce.js)
+    let at = 0; let base = 0; let t0 = 0; const x = saving.get(s.id) || { on: 0, rest: 0 }; x.on++; saving.set(s.id, x);
     const p = (saveChain.get(s.id) || Promise.resolve())
-      .then(() => { t0 = performance.now(); base = syncedAt.get(s) || 0; return api(`/api/sessions/${encodeURIComponent(s.id)}${base ? `?base=${base}` : ''}`, { method: 'PUT', body, keepalive: body.length < 60000 }); })
+      .then(() => { waiting.delete(s.id); at = s.updated || 0; t0 = performance.now(); base = syncedAt.get(s) || 0; return api(`/api/sessions/${encodeURIComponent(s.id)}${base ? `?base=${base}` : ''}`, { method: 'PUT', big: all(), again: all, keepalive: 'small' }); })
       .then((r) => { syncedAt.set(s, at); if (r?.added) keepOthers(s); // the saved folder deleted or back: "(missing)" follows it
         const sum = state.sessions.find((x) => x.id === s.id);
         if (!sum || typeof r?.workspaceExists !== 'boolean' || (r.workspace || '') !== (sum.workspace || '') || sum.workspaceExists === r.workspaceExists) return;
@@ -56,7 +57,7 @@ export function createChatKeeping({
         if (state.current?.id === s.id) renderHeader();
       })
       .catch((e) => toast(`Save failed: ${e.message}`, true));
-    saveChain.set(s.id, p);
+    saveChain.set(s.id, p); waiting.set(s.id, p);
     p.then(() => { x.on--; const now = performance.now(); x.rest = now + Math.min(60000, 2 * (now - t0)); });
     return p;
   }

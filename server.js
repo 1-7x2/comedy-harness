@@ -187,6 +187,7 @@ import { createAccessRules } from './lib/accessrules.js';
 import { createCodeTools } from './lib/codecalls.js';
 import { createFarFolders } from './lib/farfolders.js';
 import { createImageAsk } from './lib/dockerimages.js';
+import { createKeeper, HEADER as PHOTOS } from './public/photosonce.js';
 import { createPageFiles } from './lib/pagefiles.js';
 import { createNamedFiles } from './lib/namedfiles.js';
 
@@ -2384,11 +2385,12 @@ function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'content-type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...headers });
   res.end(isObj ? JSON.stringify(body) : body);
 }
+const photosKept = createKeeper({ room: process.env.COMEDY_PHONE === '1' ? 16e6 : 48e6 });
 async function readBody(req, limit = 200 * 1024 * 1024) {
   const chunks = []; let size = 0;
   for await (const c of req) { size += c.length; if (size > limit) throw new Error('Request body too large'); chunks.push(c); }
   const raw = Buffer.concat(chunks).toString('utf8');
-  return raw ? JSON.parse(raw) : {};
+  return raw ? photosKept.restore(JSON.parse(raw), req) : {}; // (a picture the page sent before: public/photosonce.js)
 }
 
 // The export routes' shared work: the same parameters from a GET query or a POST body. diagrams (POST only) is the
@@ -3133,6 +3135,7 @@ const server = http.createServer(async (req, res) => {
       // preview page, a fetch or a redirect to 127.0.0.1) can neither read chats nor start anything.
       // Local SDK clients (without Origin) may authenticate with the per-instance DATA/sdk-token on SDK routes.
       if (req.headers['x-comedy'] !== '1' && !sdkApi.isAuthorized(req, url.pathname)) return send(res, 403, { error: 'missing app header' });
+      if (!photosKept.claim(req)) { req.resume(); return send(res, 409, { error: 'send the pictures again' }, { [PHOTOS]: 'gone' }); } // (nothing is done yet: the page sends all of it once more)
       return await handleApi(req, res, url);
     }
     return await serveStatic(req, res, url);
