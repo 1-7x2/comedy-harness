@@ -106,7 +106,7 @@ test('8. the browser’s graphics part stops while a video is made: it is made a
 test('8a. the encoder breaks off as it starts: that is the graphics part, too, and the video is tried again', { timeout: 60000 }, async (t) => {
   const { mediaBrowser, renderBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   await renderVideo(moving(1)); const first = renderBrowser();
-  const breaks = "const Own = VideoEncoder; globalThis.VideoEncoder = class extends Own { constructor(o) { super(o); setTimeout(() => o.error(new DOMException('Encoder initialization error.', 'OperationError')), 30); } };\n"; const o = stoppable(2);
+  const breaks = "const Own = VideoEncoder; globalThis.VideoEncoder = class extends Own { constructor(o) { super(o); this.off = () => o.error(new DOMException('Encoder initialization error.', 'OperationError')); } encode(...a) { super.encode(...a); if (this.off) { setTimeout(this.off); this.off = null; } } flush() { return new Promise((r) => { setTimeout(r, 20); }).then(() => super.flush()); } };\n"; const o = stoppable(2);
   await assert.rejects(renderVideo({ ...o, code: breaks + o.code }), /stopped twice.*Encoder initialization error/); assert.notEqual(renderBrowser(), first, 'in a new browser');
   assert.ok((await renderVideo(moving(1))).bytes.length > 1500, 'the next one is fine');
 });
