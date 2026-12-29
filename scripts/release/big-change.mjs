@@ -36,7 +36,7 @@ export function isAppCode(file) {
 // numstat writes the new name for a rename: "old => new" or "dir/{old => new}/file.js". Count it under its new name.
 function newPath(raw) {
   const brace = /^(.*)\{(.*) => (.*)\}(.*)$/.exec(raw);
-  if (brace) return `${brace[1]}${brace[3]}${brace[4]}`.replace(/\/{2,}/g, '/');
+  if (brace) return `${brace[1]}${brace[3]}${brace[4]}`.replace(/\/{2,}/g, '/').replace(/^\/+/, '');
   const arrow = raw.split(' => ');
   return arrow.length === 2 ? arrow[1] : raw;
 }

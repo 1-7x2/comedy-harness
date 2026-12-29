@@ -176,14 +176,14 @@ function languageBar(page) {
 
 // Renders docs/<code>/commands.md as LF text and reports how many command texts were translated vs missing.
 export function renderCommandsPage(code, dict = {}) {
-  const copy = COPY[code];
+  const copy = Object.hasOwn(COPY, code) ? COPY[code] : null;
   if (!copy) throw new Error(`No fixed docs copy for language "${code}"`);
   const translated = new Set();
   const missing = new Set();
   const tr = (text) => {
     if (!text) return '';
     if (code === 'en') { translated.add(text); return text; }
-    const hit = dict[text];
+    const hit = Object.hasOwn(dict, text) ? dict[text] : '';
     if (hit) { translated.add(text); return hit; }
     missing.add(text);
     return text;

@@ -27,17 +27,20 @@ export function defaultDataDir() {
 
 export function readSdkToken({ token = '', tokenFile = '', dataDir = '' } = {}) {
   if (token) return String(token).trim();
-  const candidates = [];
-  if (tokenFile) candidates.push(path.resolve(tokenFile));
-  if (dataDir) candidates.push(path.join(path.resolve(dataDir), 'sdk-token'));
-  if (process.env.COMEDY_SDK_TOKEN) return String(process.env.COMEDY_SDK_TOKEN).trim();
-  candidates.push(path.join(defaultDataDir(), 'sdk-token'));
-  for (const file of candidates) {
+  const explicit = [];
+  if (tokenFile) explicit.push(path.resolve(tokenFile));
+  if (dataDir) explicit.push(path.join(path.resolve(dataDir), 'sdk-token'));
+  for (const file of explicit) {
     try {
       const raw = fs.readFileSync(file, 'utf8').trim();
       if (raw) return raw;
     } catch { /* try next */ }
   }
+  if (process.env.COMEDY_SDK_TOKEN) return String(process.env.COMEDY_SDK_TOKEN).trim();
+  try {
+    const raw = fs.readFileSync(path.join(defaultDataDir(), 'sdk-token'), 'utf8').trim();
+    if (raw) return raw;
+  } catch { /* not found */ }
   return '';
 }
 
@@ -64,14 +67,26 @@ async function* parseSseStream(res) {
     dataLines = [];
     try {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         if (!parsed.type && evType) parsed.type = evType;
         if (parsed.seq === undefined && id && /^\d+$/.test(id)) parsed.seq = Number(id);
+        return parsed;
       }
-      return parsed;
+      return { type: evType || 'message', data: parsed };
     } catch {
       return { type: evType || 'message', data: raw };
     }
+  };
+
+  const feedLine = (line) => {
+    if (line.startsWith(':')) return;
+    const colon = line.indexOf(':');
+    const field = colon >= 0 ? line.slice(0, colon) : line;
+    let val = colon >= 0 ? line.slice(colon + 1) : '';
+    if (val.startsWith(' ')) val = val.slice(1);
+    if (field === 'event') eventName = val;
+    else if (field === 'id') eventId = val;
+    else if (field === 'data') dataLines.push(val);
   };
 
   try {
@@ -89,20 +104,18 @@ async function* parseSseStream(res) {
           if (ev !== null) yield ev;
           continue;
         }
-        if (line.startsWith(':')) continue;
-        const colon = line.indexOf(':');
-        const field = colon >= 0 ? line.slice(0, colon) : line;
-        let val = colon >= 0 ? line.slice(colon + 1) : '';
-        if (val.startsWith(' ')) val = val.slice(1);
-        if (field === 'event') eventName = val;
-        else if (field === 'id') eventId = val;
-        else if (field === 'data') dataLines.push(val);
+        feedLine(line);
       }
     }
     buffer += decoder.decode();
     if (buffer) {
       for (const rawLine of buffer.split(/\r?\n/)) {
-        if (rawLine.startsWith('data:')) dataLines.push(rawLine.slice(5).replace(/^ /, ''));
+        if (rawLine === '') {
+          const ev = flush();
+          if (ev !== null) yield ev;
+        } else {
+          feedLine(rawLine);
+        }
       }
     }
     const tail = flush();
@@ -156,7 +169,10 @@ export class ComedyClient {
     }
     if (expectText) return res.text();
     const ct = res.headers.get('content-type') || '';
-    if (ct.includes('application/json')) return res.json();
+    if (ct.includes('application/json')) {
+      const raw = await res.text();
+      return raw ? JSON.parse(raw) : {};
+    }
     return res.text();
   }
 
@@ -316,9 +332,10 @@ export class ComedyClient {
   }
 
   exportSession(sessionId, { format = 'json', sanitize = false, signal } = {}) {
+    const fmt = String(format || 'json').toLowerCase();
     const qs = new URLSearchParams({ format: String(format || 'json') });
     if (sanitize) qs.set('sanitize', '1');
-    const isMd = format === 'md' || format === 'markdown';
+    const isMd = fmt === 'md' || fmt === 'markdown';
     return this._request(`/api/sdk/sessions/${encodeURIComponent(sessionId)}/export?${qs.toString()}`, {
       expectText: isMd,
       accept: isMd ? 'text/markdown' : 'application/json',

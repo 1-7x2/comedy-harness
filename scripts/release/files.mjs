@@ -34,11 +34,17 @@ export const androidFiles = (version) => [apkFilename(version)];
 // android: with the Android app, as in a release.
 export function checkFiles(version, files, { minBytes = MIN_BYTES, android = false } = {}) {
   const apk = android ? androidFiles(version) : []; const want = [...Object.values(releaseFiles(version)).flat(), ...apk];
-  const have = new Map(files.map((f) => [f.name, f]));
+  const have = new Map();
+  const duplicates = [];
+  for (const f of files) {
+    if (have.has(f.name)) duplicates.push(`${f.name} is duplicated`);
+    else have.set(f.name, f);
+  }
   return [
     ...want.filter((n) => !have.has(n)).map((n) => `${n} is missing`),
+    ...duplicates,
     ...files.filter((f) => !want.includes(f.name)).map((f) => `${f.name} isn't one of the release's files`),
-    ...files.filter((f) => want.includes(f.name) && f.size < (apk.includes(f.name) ? MIN_APK_BYTES : minBytes)).map((f) => `${f.name} is only ${formatBytes(f.size)}, too small to hold the app`),
+    ...files.filter((f) => want.includes(f.name) && !(Number.isFinite(f.size) && f.size >= (apk.includes(f.name) ? MIN_APK_BYTES : minBytes))).map((f) => `${f.name} is only ${Number.isFinite(f.size) ? formatBytes(f.size) : 'invalid size'}, too small to hold the app`),
     ...files.filter((f) => !/^[0-9a-f]{64}$/.test(f.sha256 || '')).map((f) => `${f.name} has no checksum`),
   ];
 }
@@ -71,7 +77,8 @@ export function releaseNotes(version) {
 function main([cmd, ...rest]) {
   if (cmd === 'list') {
     const [os, version, out] = rest;
-    const names = os === 'android' ? androidFiles(version) : releaseFiles(version)[os];
+    const byOs = releaseFiles(version);
+    const names = os === 'android' ? androidFiles(version) : (Object.hasOwn(byOs, os) ? byOs[os] : null);
     if (!names) throw new Error(`Unknown platform "${os}".`);
     const missing = names.filter((n) => !fs.existsSync(path.join(ROOT, 'dist', n)));
     if (missing.length) throw new Error(`The build didn't make ${missing.join(', ')}.`);
