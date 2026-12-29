@@ -75,7 +75,9 @@ export async function runSetupMode(mode) {
       if (launch && record?.installDir) {
         // Linux: the launcher install.sh wrote, in <prefix>/bin beside <prefix>/opt/comedy-harness.
         const exe = process.platform === 'win32' ? path.join(record.installDir, 'Comedy Harness.exe') : process.platform === 'darwin' ? record.installDir : path.join(record.installDir, '..', '..', 'bin', 'comedy-harness');
-        const c = process.platform === 'darwin' ? spawn('open', ['-n', exe], { detached: true, stdio: 'ignore' }) : spawn(exe, [], { detached: true, stdio: 'ignore', cwd: path.dirname(exe) });
+        const cleanEnv = { ...process.env };
+        for (const k of ['CH_SETUP_EXE', 'CH_SETUP_FILE', 'CH_SETUP_SH', 'CH_SETUP_PREFIX']) delete cleanEnv[k];
+        const c = process.platform === 'darwin' ? spawn('open', ['-n', exe], { detached: true, stdio: 'ignore', env: cleanEnv }) : spawn(exe, [], { detached: true, stdio: 'ignore', cwd: path.dirname(exe), env: cleanEnv });
         c.on('error', () => {}); c.unref();
       }
       setTimeout(quit, 300);
@@ -90,8 +92,9 @@ export async function runSetupMode(mode) {
     return;
   }
   server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
     try {
+      let url;
+      try { url = new URL(req.url, 'http://127.0.0.1'); } catch { res.writeHead(400); res.end(); return; }
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-setup'] !== token) { res.writeHead(403); res.end(); return; }
         if (await handle(req, res, url) === false) { res.writeHead(404); res.end(); }
@@ -111,7 +114,11 @@ export async function runSetupMode(mode) {
   });
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(base)) { e.preventDefault(); if (/^https:\/\//i.test(url)) shell.openExternal(url); } });
+  win.webContents.on('will-navigate', (e, url) => {
+    let same = false;
+    try { same = new URL(url).origin === base; } catch { /* bad url */ }
+    if (!same) { e.preventDefault(); if (/^https:\/\//i.test(url)) shell.openExternal(url); }
+  });
   win.on('closed', () => { win = null; quit(); });
   await win.loadURL(`${base}/setup.html?in=${mode === 'uninstall' ? 'uninstall' : 'setup'}#${token}`);
   // The profile folder, and what is left of a download the window was closed in the middle of: deleted now, or, while
