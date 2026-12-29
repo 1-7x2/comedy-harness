@@ -131,7 +131,7 @@ import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { discoverModes, modeToolProblem } from './lib/modes.js';
 import { createExtensionManager } from './lib/extensions.js';
 import { createSdkApi } from './lib/sdkapi.js';
-import { createNetProxyPool } from './lib/netproxy.js';
+import { createNetProxyPool, hostMatchesAllowlist } from './lib/netproxy.js';
 import { configureTrust } from './lib/trust.js';
 import { createSidecarManager } from './lib/sidecars.js';
 import { createWebhookServer } from './lib/webhooks.js';
@@ -945,7 +945,7 @@ function resolveIn(ws, p) {
   if (isDocker(ws)) throw new Error(`This is a container environment (${ws}): on it only ${[...DOCKER_TOOLS].join(', ')} work; this needs a folder on this computer.`);
   const base = ws && fs.existsSync(ws) ? ws : os.homedir();
   if (!p) return base;
-  if (p.startsWith('~')) p = path.join(os.homedir(), p.slice(1));
+  if (p === '~' || /^~[\\/]/.test(p)) p = path.join(os.homedir(), p.slice(1));
   return path.resolve(base, p);
 }
 // A text file's text and format, for the tools that change part of it.
@@ -2269,7 +2269,7 @@ const { webSearch } = createWebSearch({ getSettings: () => settings, open: openF
 // With "Allowed Sites Only", the search reads only pages of those sites; of the others there is the search engine's line.
 function searchReads(ws, preset) {
   const pol = policyFor(ws, preset); if (pol.internetAccess !== 'allowlist') return undefined;
-  return (address) => { let host = ''; try { host = new URL(address).hostname.toLowerCase(); } catch { return false; } return pol.allowlistDomains.some((d) => host === String(d).toLowerCase() || host.endsWith(`.${String(d).toLowerCase()}`)); };
+  return (address) => { let host = ''; try { host = new URL(address).hostname.toLowerCase(); } catch { return false; } return hostMatchesAllowlist(host, pol.allowlistDomains); };
 }
 
 // ---------------------------------------------------------------- native folder picker
@@ -2646,7 +2646,7 @@ async function handleApi(req, res, url) {
     if (!startupRun || (startupRun.result && now - startupRun.at > 5000)) {
       const run = { at: now, done: [], listeners: new Set(), result: null, promise: null };
       run.promise = startupChecks.run({ onCheck: (c) => { run.done.push(c); for (const f of run.listeners) f(c); } })
-        .then((r) => { run.result = r; run.at = Date.now(); return r; });
+        .then((r) => { run.result = r; run.at = Date.now(); return r; }, (e) => { if (startupRun === run) startupRun = null; throw e; });
       startupRun = run;
     }
     const run = startupRun;
@@ -2796,7 +2796,8 @@ async function handleApi(req, res, url) {
   }
   const pm = p.match(/^\/api\/projects\/([^/]+)$/);
   if (pm) {
-    const pid = decodeURIComponent(pm[1]);
+    let pid;
+    try { pid = decodeURIComponent(pm[1]); } catch { return send(res, 400, { error: 'bad project id' }); }
     const idx = (settings.projects || []).findIndex((x) => x.id === pid);
     if (idx < 0) return send(res, 404, { error: 'That project isn’t there anymore.' });
     if (m === 'PUT') {
@@ -2806,10 +2807,13 @@ async function handleApi(req, res, url) {
       if (patch.path !== undefined && settings.projects.some((x, i) => i !== idx && normalizePathKey(x.path) === normalizePathKey(patch.path))) {
         return send(res, 400, { error: 'Another project already uses that folder.' });
       }
+      const nextPath = patch.path !== undefined
+        ? ((isRemote(patch.path) || isWsl(patch.path) || isDocker(patch.path)) ? String(patch.path).trim() : path.resolve(String(patch.path)))
+        : undefined;
       settings.projects[idx] = {
         ...cur,
         ...(patch.name !== undefined ? { name: String(patch.name).trim() || cur.name } : {}),
-        ...(patch.path !== undefined ? { path: path.resolve(String(patch.path)) } : {}),
+        ...(nextPath !== undefined ? { path: nextPath } : {}),
         ...(patch.startupCommand !== undefined ? { startupCommand: String(patch.startupCommand) } : {}),
         ...(patch.checkoutMode !== undefined ? { checkoutMode: patch.checkoutMode } : {}),
         ...(patch.rules !== undefined ? { rules: String(patch.rules) } : {}),
@@ -2863,8 +2867,9 @@ async function handleApi(req, res, url) {
   }
   if (p === '/api/worktree/finish' && m === 'POST') {
     const body = await readBody(req);
-    const tmpRoot = path.join(os.tmpdir(), 'comedy-worktrees').toLowerCase();
-    if (!String(body.root || '').toLowerCase().startsWith(tmpRoot)) return send(res, 400, { error: 'not a helper worktree' });
+    const tmpRoot = path.resolve(os.tmpdir(), 'comedy-worktrees');
+    const rootPath = body.root ? path.resolve(String(body.root)) : '';
+    if (!rootPath || rootPath.toLowerCase() === tmpRoot.toLowerCase() || !insideDir(tmpRoot, rootPath)) return send(res, 400, { error: 'not a helper worktree' });
     try {
       const fin = await finishHelperWorktree(body);
       runHooks('WorktreeRemove', { worktree_path: body.root, branch: fin.branch || '', changed: !!fin.changed }, body.repo || '').catch(() => {});
@@ -3067,7 +3072,8 @@ async function callApi(method, address, body) {
   return data;
 }
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || HOST}`);
+  let url;
+  try { url = new URL(req.url, `http://${req.headers.host || HOST}`); } catch { return send(res, 400, { error: 'bad request url' }); }
   try {
     if (!trusted(req)) return send(res, 403, { error: 'requests from other sites are not allowed' });
     // The page's own files. They don't wait for the saved keys (most of a second on Windows), so the page loads meanwhile;
@@ -3077,7 +3083,9 @@ const server = http.createServer(async (req, res) => {
     // A mod's worker script (public/mods.js): its code after the small API, with a policy that lets it reach nothing.
     const modm = url.pathname.match(/^\/mods\/([\w.:%-]+)\/worker\.js$/);
     if (modm && req.method === 'GET') {
-      const mod = listMods().find((x) => x.name === decodeURIComponent(modm[1]) && x.enabled);
+      let modName = '';
+      try { modName = decodeURIComponent(modm[1]); } catch { return send(res, 400, { error: 'bad mod name' }); }
+      const mod = listMods().find((x) => x.name === modName && x.enabled);
       if (!mod) { res.writeHead(404); return res.end(); }
       let code = '';
       try { code = fs.readFileSync(mod.file, 'utf8'); } catch { res.writeHead(404); return res.end(); }
@@ -3425,29 +3433,35 @@ async function runAutomationNow(id, { wait = false } = {}) {
   let overTime = false;
   const limit = setTimeout(() => { overTime = true; killProcessTree(child); }, autoLimitMs(a));
   const finished = new Promise((resolve) => {
-    child.on('close', async (code) => {
+    let settled = false;
+    const onDone = async (code, spawnErr = null) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(limit);
       autoRuns.delete(id);
-      publishEvent('automation.finished', { id, code });
+      publishEvent('automation.finished', { id, code: code ?? 1 });
       awake?.();
       let res = null;
-      try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ }
+      if (!spawnErr) { try { res = JSON.parse(out.trim().split(/\r?\n/).filter((l) => l.startsWith('{')).pop() || 'null'); } catch { /* no result line */ } }
       // What the run itself saved (a memory it was told to keep) is read back before the result is saved over it.
       memoryKeeper.fresh();
       const cur = (settings.automations || []).find((x) => x.id === id);
       if (cur) {
-        cur.lastResult = res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
-          : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
-            : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
+        cur.lastResult = spawnErr ? { at: Date.now(), status: 'failed', error: String(spawnErr.message || spawnErr).slice(0, 300) }
+          : res ? { at: Date.now(), status: res.is_error ? 'failed' : 'done', sessionId: res.session_id || '', summary: String(res.result || res.error || '').slice(0, 300), error: res.error || '' }
+            : overTime ? { at: Date.now(), status: 'failed', code: 'time-limit', minutes: limitMinutes(cur), error: `Stopped after ${limitMinutes(cur)} minutes, its time limit.` }
+              : { at: Date.now(), status: 'failed', error: (err.trim().split('\n').pop() || `exit code ${code}`).slice(0, 300) };
         if (cur.every === 'once' && cur.lastResult.status !== 'running') cur.enabled = false; // a one-time run is done
         cur.history = [cur.lastResult, ...(cur.history || [])].slice(0, 20); // the last 20 runs
         await saveSettings().catch(() => {});
         syncWakeTask().catch(() => {});
         resolve({ ok: cur.lastResult.status === 'done', result: cur.lastResult, error: cur.lastResult.error || '' });
       } else {
-        resolve({ ok: code === 0, result: null, error: code === 0 ? '' : `exit code ${code}` });
+        resolve({ ok: !spawnErr && code === 0, result: null, error: spawnErr ? spawnErr.message : code === 0 ? '' : `exit code ${code}` });
       }
-    });
+    };
+    child.on('error', (e) => onDone(1, e));
+    child.on('close', (code) => onDone(code));
   });
   return wait ? finished : { ok: true };
 }
