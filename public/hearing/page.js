@@ -129,6 +129,6 @@ export async function hearFile(file, { video = false, seconds = NaN } = {}) {
     const [heard, soundId] = await Promise.all([hearPcm(pcm), keepSound(bytes, file.name)]);
     return { hearing: heard.hearing, soundPic: heard.picture, ...(soundId ? { soundId } : {}) };
   } catch (e) {
-    return { hearingError: video && /no sound|could not be decoded/.test(String(e.message)) ? 'the video has no sound track that could be read' : String(e.message || e) };
+    return { hearingError: video && /no sound|could(?:n['’]t| not) be decoded/.test(String(e.message)) ? 'the video has no sound track that could be read' : String(e.message || e) };
   }
 }

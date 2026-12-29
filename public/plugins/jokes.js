@@ -317,8 +317,8 @@ function chatLang(raw, history) {
   }
   return own;
 }
-const langLine = (lang) => (lang && lang !== 'en' && LANG_NAMES[lang] ? ` Reply in ${LANG_NAMES[lang]}.` : '');
-const foreignLine = (lang) => (lang && lang !== 'en' && LANG_NAMES[lang] ? ` This classic is English wordplay: in ${LANG_NAMES[lang]}, keep the English pun word and say what it means in a few words, or tell a joke whose wordplay works in ${LANG_NAMES[lang]}.` : '');
+const langLine = (lang) => (lang && lang !== 'en' && Object.hasOwn(LANG_NAMES, lang) ? ` Reply in ${LANG_NAMES[lang]}.` : '');
+const foreignLine = (lang) => (lang && lang !== 'en' && Object.hasOwn(LANG_NAMES, lang) ? ` This classic is English wordplay: in ${LANG_NAMES[lang]}, keep the English pun word and say what it means in a few words, or tell a joke whose wordplay works in ${LANG_NAMES[lang]}.` : '');
 // The joke "I don't get it" is about: the latest one in the chat, whoever told it.
 function recentJoke(history) {
   for (let i = history.length - 1; i >= 0 && i >= history.length - 6; i--) {
@@ -363,9 +363,9 @@ export function jokeTurn(text, { history = [], seed = '' } = {}) {
     const j = knockByName(name);
     return { kind: 'told', joke: j, quiet: true, note: wrap(`The user told you a whole knock-knock joke.${j ? ` The pun: ${j.why}` : ' The punchline turns the name into a sound-alike phrase.'} ${react(seed, lang)} Don't explain it unless asked.`, lang) };
   }
-  const knockAlone = KNOCK.test(raw) && raw.replace(KNOCK, '').replace(/[\s\W]/gu, '').length === 0;
+  const knockAlone = KNOCK.test(raw) && raw.replace(KNOCK, '').replace(/[^\p{L}\p{N}]/gu, '').length === 0;
   if (knockAlone) {
-    const say = WHO_THERE_SAY[lang] || WHO_THERE_SAY.en;
+    const say = Object.hasOwn(WHO_THERE_SAY, lang) ? WHO_THERE_SAY[lang] : WHO_THERE_SAY.en;
     return { kind: 'knock-start', quiet: true, note: wrap(`The user is starting a knock-knock joke. Reply with exactly: "${say}" and nothing else.`, ''), check: { must: [], re: WHO_THERE, fix: say, mode: 'replace' } };
   }
   // Who is telling the knock-knock joke in progress: whoever said "knock knock" last, in the last few messages.

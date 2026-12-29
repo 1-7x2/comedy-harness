@@ -20,9 +20,10 @@ export const decodeRate = (seconds, own = 0) => (Number(seconds) > 6 * 60 ? 2400
 const r1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
 const signed = (x, d = 1) => `${x > 0 ? '+' : ''}${Number(x).toFixed(d)}`;
 export function clock(t, dec = 1) {
-  const s = Math.max(0, Number(t) || 0);
+  const scale = 10 ** dec;
+  const s = Math.round(Math.max(0, Number(t) || 0) * scale) / scale;
   if (s < 60) return `${s.toFixed(dec)} s`;
-  const m = Math.floor(s / 60); const rest = s - m * 60;
+  const m = Math.floor(s / 60); const rest = Math.max(0, s - m * 60);
   return `${m}:${rest.toFixed(dec).padStart(dec ? 3 + dec : 2, '0')}`;
 }
 const span = ([a, b]) => `${clock(a)}–${clock(b)}`.replace(/ s–/, '–');

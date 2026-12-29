@@ -61,10 +61,11 @@ function parseDate(text, today) {
   else if ((m = new RegExp(`^(\\d{1,2}) (${MON_RE})\\.?(?: (\\d{4}))?$`).exec(t))) [d, mo, y] = [m[1], MONTHS.findIndex((x) => x.startsWith(m[2].slice(0, 3))), m[3]];
   else return null;
   const year = y ? Number(y) : new Date(today).getUTCFullYear();
-  const ms = Date.UTC(year, Number(mo), Number(d));
-  const back = new Date(ms);
-  if (back.getUTCMonth() !== Number(mo) || back.getUTCDate() !== Number(d)) return null; // 31 February
-  return ms;
+  if (!Number.isInteger(year) || year < 1 || year > 9999) return null;
+  const back = new Date(Date.UTC(year, Number(mo), Number(d)));
+  if (year < 100) back.setUTCFullYear(year);
+  if (back.getUTCFullYear() !== year || back.getUTCMonth() !== Number(mo) || back.getUTCDate() !== Number(d)) return null; // 31 February
+  return back.getTime();
 }
 const dayName = (ms) => DAYS[new Date(ms).getUTCDay()];
 const fmtDate = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -140,7 +141,16 @@ export function exactFacts(text, { now = new Date() } = {}) {
     if (x !== null && y !== null) { const n = Math.round(Math.abs(y - x) / 864e5); out.push({ text: `From ${fmtDate(Math.min(x, y))} to ${fmtDate(Math.max(x, y))} is ${n} days.`, check: (r) => has(r, n) }); }
   } else if (du) {
     let y = parseDate(clean(du[1]), today);
-    if (y !== null && y < today && !/\d{4}/.test(du[1])) y = Date.UTC(new Date(y).getUTCFullYear() + 1, new Date(y).getUTCMonth(), new Date(y).getUTCDate()); // the next one
+    if (y !== null && y < today && !/\d{4}/.test(du[1])) {
+      const orig = new Date(y);
+      const origMo = orig.getUTCMonth(); const origD = orig.getUTCDate();
+      let found = null;
+      for (let add = 1; add <= 8; add++) {
+        const cand = new Date(Date.UTC(orig.getUTCFullYear() + add, origMo, origD));
+        if (cand.getUTCMonth() === origMo && cand.getUTCDate() === origD) { found = cand.getTime(); break; }
+      }
+      y = found;
+    }
     if (y !== null && y >= today) { const n = Math.round((y - today) / 864e5); out.push({ text: `From today (${fmtDate(today)}) to ${fmtDate(y)} is ${n} days.`, check: (r) => has(r, n) }); }
   }
   // Math, by the calculator: a whole question it can read ("what is 1425 times 5", "2x + 3 = 11") is checked against
