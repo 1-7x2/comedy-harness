@@ -63,32 +63,41 @@ export function createDesktopPage({
     const send = (data) => api('/api/terms/input', { method: 'POST', body: JSON.stringify({ id: r.id, data }) }).catch(() => {});
     let resizeTimer = 0;
     const term = new Term(el, { onInput: send, onResize: (cols, rows) => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => api('/api/terms/resize', { method: 'POST', body: JSON.stringify({ id: r.id, cols, rows }) }).catch(() => {}), 150); } });
-    const tm = { el, term, title: title ? `${title} · ${r.cwd.split(/[\\/]/).pop() || r.cwd}` : `${r.shell} · ${r.cwd.split(/[\\/]/).pop() || r.cwd}`, kind: r.kind, exited: false, ac: new AbortController() };
+    const cwdStr = String(r.cwd || '');
+    const tm = { el, term, title: title ? `${title} · ${cwdStr.split(/[\\/]/).pop() || cwdStr}` : `${r.shell} · ${cwdStr.split(/[\\/]/).pop() || cwdStr}`, kind: r.kind, exited: false, ac: new AbortController() };
+    tm.ac.signal.addEventListener('abort', () => clearTimeout(resizeTimer), { once: true });
     terminalsOpen.set(r.id, tm);
     $('#main').classList.add('has-term');
     // The output, as long as the terminal lives.
     (async () => {
+      let reader = null;
       try {
         const res = await fetch(`/api/terms/stream?id=${encodeURIComponent(r.id)}`, { headers: { 'x-comedy': '1' }, signal: tm.ac.signal });
-        const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+        if (!res.ok || !res.body) return;
+        reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+        const handleLine = (line) => {
+          let m; try { m = JSON.parse(line); } catch { return; }
+          if (m.type === 'data') term.write(m.data);
+          else if (m.type === 'exit') { tm.exited = true; term.write(`\r\n\x1b[90m[${T('The shell ended.')}]\x1b[0m\r\n`); if (state.auxTab === 'tasks') renderAuxPane(); }
+        };
         for (;;) {
           const { value, done } = await reader.read(); if (done) break;
           buf += dec.decode(value, { stream: true });
           let i;
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1);
-            let m; try { m = JSON.parse(line); } catch { continue; }
-            if (m.type === 'data') term.write(m.data);
-            else if (m.type === 'exit') { tm.exited = true; term.write(`\r\n\x1b[90m[${T('The shell ended.')}]\x1b[0m\r\n`); if (state.auxTab === 'tasks') renderAuxPane(); }
+            handleLine(line);
           }
         }
-      } catch { /* closed */ }
+        buf += dec.decode();
+        if (buf.trim()) handleLine(buf);
+      } catch { /* closed */ } finally { try { reader?.releaseLock(); } catch {} }
     })();
     state.auxTab = 'tasks'; state.termsView = 'terminals';
     $('#side-panel')?.classList.remove('hidden');
     await renderAuxPane();
     setTimeout(() => term.focus(), 80); // after the message box is done with the command
-    if (command) setTimeout(() => send(`${command.replace(/\r?\n/g, '\r')}\r`), 600); // once the shell is ready for it
+    if (command) setTimeout(() => { if (!tm.ac.signal.aborted && !tm.exited) send(`${command.replace(/\r?\n/g, '\r')}\r`); }, 600); // once the shell is ready for it
   }
 
   return { askNotifications, openTerminal, setupDesktopPage, showNotification };

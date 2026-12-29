@@ -81,10 +81,11 @@ export function createTreeUi({
           let text = '';
           try { text = String(await complete(modelInfo(s.model) || activeModel(), r.messages) || '').trim(); } catch (e) { toast(e.message, true); }
           const note = formatBranchSummaryNote(text, { branchLabel: b?.label || '' });
-          if (!note) { openTree(s); return; }
+          if (!note) { if (el.isConnected) openTree(s); return; }
           // It goes with your next message, like /inject (the AI reads it as context).
           (state.injected ||= new Map()).set(s.id, [...(state.injected.get(s.id) || []), { kind: 'inject', text: note }]);
-          closeModal(); toast(T('The summary goes with your next message.'));
+          if (el.isConnected) closeModal();
+          toast(T('The summary goes with your next message.'));
         };
       });
     });

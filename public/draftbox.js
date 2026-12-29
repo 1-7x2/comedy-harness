@@ -25,7 +25,7 @@ export function createDraftBox({
     }
     try {
       const local = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}');
-      for (const [id, v] of Object.entries(local)) {
+      if (local && typeof local === 'object' && !Array.isArray(local)) for (const [id, v] of Object.entries(local)) {
         const text = typeof v === 'string' ? v : v?.text; const at = typeof v === 'string' ? 0 : Number(v?.at) || 0;
         if (typeof text !== 'string') continue;
         const d = state.drafts.get(id);
@@ -62,7 +62,7 @@ export function createDraftBox({
       const body = { text: d.text || '', quotes: d.quotes || [], queued: d.queued || [], at: d.at || Date.now(), chat: d.chat || null };
       if (sig !== draftSent.get(id)) body.attachments = (d.attachments || []).filter((a) => !a.loading).map(({ loading, progress, ...a }) => a);
       return api(url, { method: 'PUT', big: body, keepalive: keepalive && 'small' })
-        .then((r) => { if (body.attachments) draftSent.set(id, sig); if (r?.dropped) toast(T('Your attachments are too big to keep if the app closes; the text is kept.'), true); })
+        .then((r) => { if (body.attachments && state.drafts.get(id) === d) draftSent.set(id, sig); if (r?.dropped) toast(T('Your attachments are too big to keep if the app closes; the text is kept.'), true); })
         .catch(() => { draftDirty.add(id); }); // tried again with the next save
     }));
   }
@@ -86,8 +86,8 @@ export function createDraftBox({
   const stashDraft = keepDraft; // before leaving a chat
   function restoreDraft(s) {
     const d = state.drafts.get(s.id);
-    state.attachments = d?.attachments || [];
-    state.quotes = d?.quotes || [];
+    state.attachments = [...(d?.attachments || [])];
+    state.quotes = [...(d?.quotes || [])];
     $('#input').value = d?.text || '';
     renderAttachments(); renderQuotes(); renderQueue();
   }

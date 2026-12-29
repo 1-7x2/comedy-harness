@@ -28,8 +28,10 @@ export function keyCaps(k, mac = MAC, lang = globalThis.document?.documentElemen
   const plus = s === '+' || s.endsWith('++');
   const parts = (plus ? s.slice(0, -1) : s).split('+').filter(Boolean);
   if (plus) parts.push('+');
-  const own = OWN_CAPS[String(lang || '').slice(0, 2)] || {};
-  return parts.map((p) => (mac && MAC_CAPS[p]) || own[p] || CAPS[p] || p.charAt(0).toUpperCase() + p.slice(1));
+  const code = String(lang || '').slice(0, 2);
+  const own = Object.hasOwn(OWN_CAPS, code) ? OWN_CAPS[code] : {};
+  const has = (o, key) => (Object.hasOwn(o, key) ? o[key] : '');
+  return parts.map((p) => (mac && has(MAC_CAPS, p)) || has(own, p) || has(CAPS, p) || p.charAt(0).toUpperCase() + p.slice(1));
 }
 
 // A text of the app that names keys, for a Mac: "Reload (Ctrl+R)" → "Reload (⌘R)", "Strg+Pos1" → "⌘↑". Redo is ⇧⌘Z there.

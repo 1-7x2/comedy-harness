@@ -55,7 +55,10 @@ export function createPlayerBar({
     card.classList.add('turning');
     try {
       await mediaUrl(p);
-      const bytes = await mediaBlobs.get(p).blob.arrayBuffer(); // (the page may not fetch blob: URLs)
+      const blob = mediaBlobs.get(p)?.blob;
+      if (!blob) throw new Error('The 3D file couldn’t be loaded.');
+      const bytes = await blob.arrayBuffer(); // (the page may not fetch blob: URLs)
+      if (!card.isConnected) return;
       await openModelView(slot, { path: p, bytes, ext: p.split('.').pop(), hint: T('Drag to turn it, scroll to zoom') });
     } catch (e) { card.classList.remove('turning'); card.title = String(e.message || e); }
   }
@@ -63,18 +66,18 @@ export function createPlayerBar({
     const vb = e.target.closest?.('[data-md-vol]');
     if (vb && e.button === 0) {
       const el = vb.closest('.md-card')?.querySelector('video, audio'); if (!el) return;
-      const set = (ev) => { const r = vb.getBoundingClientRect(); el.volume = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); el.muted = el.volume === 0; syncPlayer(el); };
-      set(e); vb.setPointerCapture(e.pointerId);
-      const up = () => { vb.removeEventListener('pointermove', set); vb.removeEventListener('pointerup', up); };
-      vb.addEventListener('pointermove', set); vb.addEventListener('pointerup', up);
+      const set = (ev) => { const r = vb.getBoundingClientRect(); if (!(r.width > 0)) return; el.volume = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); el.muted = el.volume === 0; syncPlayer(el); };
+      set(e); try { vb.setPointerCapture(e.pointerId); } catch {}
+      const up = () => { vb.removeEventListener('pointermove', set); vb.removeEventListener('pointerup', up); vb.removeEventListener('pointercancel', up); };
+      vb.addEventListener('pointermove', set); vb.addEventListener('pointerup', up); vb.addEventListener('pointercancel', up);
       return;
     }
     const tr = e.target.closest?.('[data-md-seek]'); if (!tr || e.button !== 0) return;
     const el = tr.closest('.md-card')?.querySelector('audio, video'); if (!el || !Number.isFinite(el.duration)) return;
-    const seek = (ev) => { const r = tr.getBoundingClientRect(); el.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * el.duration; syncPlayer(el); };
-    seek(e); tr.setPointerCapture(e.pointerId);
-    const up = () => { tr.removeEventListener('pointermove', seek); tr.removeEventListener('pointerup', up); };
-    tr.addEventListener('pointermove', seek); tr.addEventListener('pointerup', up);
+    const seek = (ev) => { const r = tr.getBoundingClientRect(); if (!(r.width > 0)) return; el.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * el.duration; syncPlayer(el); };
+    seek(e); try { tr.setPointerCapture(e.pointerId); } catch {}
+    const up = () => { tr.removeEventListener('pointermove', seek); tr.removeEventListener('pointerup', up); tr.removeEventListener('pointercancel', up); };
+    tr.addEventListener('pointermove', seek); tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
   });
   // The full-screen player (a video card's screen in full screen): the app's own controls over the picture. They hide
   // after a few seconds of playing with the mouse still (and the pointer with them), and come back when it moves.
@@ -113,7 +116,7 @@ export function createPlayerBar({
     const seek = (d) => { if (Number.isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + d)); };
     const vol = (d) => { el.volume = Math.max(0, Math.min(1, Math.round((el.volume + d) * 20) / 20)); el.muted = el.volume === 0; };
     const acts = { ' ': () => (el.paused ? el.play().catch(() => {}) : el.pause()), k: () => (el.paused ? el.play().catch(() => {}) : el.pause()), arrowleft: () => seek(-5), arrowright: () => seek(5), j: () => seek(-10), l: () => seek(10), arrowup: () => vol(0.1), arrowdown: () => vol(-0.1), m: () => { el.muted = !el.muted; }, f: () => mdfToggle(sc), home: () => seek(-1e9), end: () => seek(1e9) };
-    if (!acts[k]) return;
+    if (!Object.hasOwn(acts, k)) return;
     e.preventDefault(); e.stopPropagation();
     acts[k](); syncPlayer(el); mdfWake(sc);
   }, true);

@@ -7,6 +7,7 @@ export function monthsBetween(from, to) {
   return Math.max(0, part(b) < part(a) ? n - 1 : n);
 }
 export function ageOf(ts, now = Date.now()) {
+  if (!Number.isFinite(Number(ts))) return [0, 'minute'];
   const m = Math.max(0, Math.floor((now - ts) / 60000));
   if (m < 60) return [m, 'minute'];
   if (m < 1440) return [Math.floor(m / 60), 'hour'];

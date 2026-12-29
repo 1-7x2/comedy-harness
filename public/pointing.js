@@ -54,20 +54,25 @@ const OTHER_WORDS = {
 // them, and whether it runs on this PC. The app and the terminal send it along with a call.
 export const sightOf = (model, sees, local) => ({ sees: !!sees, points: pointsOf(model), local: !!local });
 
-const made = new Map(); // one definition object for each kind: schema.js remembers its short form by the object
+const made = new WeakMap(); // def -> Map(kind -> definition object): schema.js remembers its short form by the object
 // The computer tool for one kind of model (def: the one in extra-tools.js, which is written for pixels).
 export function computerDef(def, kind) {
-  if (!OTHER_WORDS[kind]) return def;
-  let d = made.get(kind);
+  if (!def || !Object.hasOwn(OTHER_WORDS, kind)) return def;
+  let byKind = made.get(def);
+  if (!byKind) { byKind = new Map(); made.set(def, byKind); }
+  let d = byKind.get(kind);
   if (d) return d;
+  const wordsMap = OTHER_WORDS[kind];
   const properties = {};
-  for (const [name, p] of Object.entries(def.parameters.properties)) {
-    const words = OTHER_WORDS[kind][name];
+  for (const [name, p] of Object.entries(def.parameters?.properties || {})) {
+    const words = Object.hasOwn(wordsMap, name) ? wordsMap[name] : undefined;
     if (words === null) continue;
     properties[name] = words ? { ...p, description: words } : p;
   }
-  d = { ...def, description: def.description.replace(POINT_WORDS.px, POINT_WORDS[kind]).replace(LOOK_WORDS.px, LOOK_WORDS[kind] || LOOK_WORDS.px), parameters: { ...def.parameters, properties } };
-  made.set(kind, d);
+  const pointText = Object.hasOwn(POINT_WORDS, kind) ? POINT_WORDS[kind] : POINT_WORDS.px;
+  const lookText = Object.hasOwn(LOOK_WORDS, kind) ? LOOK_WORDS[kind] : LOOK_WORDS.px;
+  d = { ...def, description: String(def.description || '').replace(POINT_WORDS.px, pointText).replace(LOOK_WORDS.px, lookText), parameters: { ...def.parameters, properties } };
+  byKind.set(kind, d);
   return d;
 }
 // The tools of a request ({ type, function } or bare), with the computer tool in the words for this model.

@@ -10,7 +10,7 @@ export function folderChanged(s, from) {
   const was = key(from); const is = key(s.workspace); if (was === is) return;
   const kept = { ...(s.extraOf || {}) };
   if (s.addedFolders?.length) kept[was] = { added: s.addedFolders, env: s.envFolders || [] }; else delete kept[was];
-  const back = kept[is]; delete kept[is];
+  const back = Object.hasOwn(kept, is) ? kept[is] : null; delete kept[is];
   s.addedFolders = back?.added || []; s.envFolders = back?.env || [];
   if (Object.keys(kept).length) s.extraOf = kept; else delete s.extraOf;
 }

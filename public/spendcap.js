@@ -13,15 +13,16 @@ export const SPEND_WARN_DEFAULT = 0.8;
 // What one usage record cost in USD: { prompt, completion, cached?, cost? } (a single reply or a running total).
 export function usageCostUsd(model, usage, pricing = {}) {
   if (!usage) return 0;
-  if (typeof usage.cost === 'number') return usage.cost;
-  const p = (model && (pricing[`${model.provider}:${model.name}`] || pricing[model.name])) || null;
+  if (typeof usage.cost === 'number') return Number.isFinite(usage.cost) ? Math.max(0, usage.cost) : 0;
+  const fullKey = model ? `${model.provider}:${model.name}` : '';
+  const p = (model && ((Object.hasOwn(pricing, fullKey) && pricing[fullKey]) || (Object.hasOwn(pricing, model.name) && pricing[model.name]))) || null;
   if (!p) return 0;
   const prompt = Math.max(0, Number(usage.prompt) || 0);
   const cached = Math.min(prompt, Math.max(0, Number(usage.cached) || 0));
   const inRate = Number(p.input) || 0;
   const outRate = Number(p.output) || 0;
-  const cacheReadRate = p.cacheRead != null ? Number(p.cacheRead)
-    : (p.cache_read != null ? Number(p.cache_read) : inRate);
+  const numOr = (v, fb) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : fb);
+  const cacheReadRate = p.cacheRead != null ? numOr(p.cacheRead, inRate) : numOr(p.cache_read, inRate);
   const uncached = Math.max(0, prompt - cached);
   return (uncached * inRate + cached * cacheReadRate + (Number(usage.completion) || 0) * outRate) / 1e6;
 }

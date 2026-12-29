@@ -20,10 +20,12 @@ export function createProjectInfo({
   const projectDocs = new Map(); // chat id -> the text for the prompt
   async function loadProjectDocs(s, model) {
     if (s.noFolder || !s.workspace || (!projectDocs.has(s.id) && isTalk(stripToneTags(userWords(lastUserMsg(s) || {}))))) return;
+    const ws = s.workspace; const at = normWs(ws);
     try {
-      const r = await api('/api/fs/project-docs', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, chars: docsBudget(isLocalModel(model) ? Math.min(contextLimit(model), 32000) : contextLimit(model), { helper: !!s.subagent }) }) });
+      const r = await api('/api/fs/project-docs', { method: 'POST', body: JSON.stringify({ workspace: ws, chars: docsBudget(isLocalModel(model) ? Math.min(contextLimit(model), 32000) : contextLimit(model), { helper: !!s.subagent }) }) });
+      if (normWs(s.workspace) !== at) return;
       projectDocs.set(s.id, r.text || '');
-      const at = normWs(s.workspace); const before = s.docsRead?.ws === at ? s.docsRead.files : [];
+      const before = s.docsRead?.ws === at ? s.docsRead.files : [];
       const fresh = (r.read || []).filter((f) => !before.includes(f));
       if (!fresh.length) return;
       s.docsRead = { ws: at, files: [...before, ...fresh] };
@@ -63,7 +65,7 @@ export function createProjectInfo({
     try {
       const r = await api('/api/obsidian/project/log', { method: 'POST', body: JSON.stringify({ workspace: s.workspace, hint: projectHint(s), names: projectNames(s), known: knownProject(s), firstAsk: first ? stripToneTags(userWords(first)).slice(0, 600) : '', entry, rules, model: model?.name || '' }) });
       if (r.project) { s.vaultProject = { rel: r.project.rel, ws: normWs(s.workspace) }; touch(s); }
-      if (r.created) toast(T('Started notes for {0} in Obsidian.', r.project.name));
+      if (r.created && r.project?.name) toast(T('Started notes for {0} in Obsidian.', r.project.name));
     } catch { /* best-effort: the job itself is done */ }
   }
   // ---- previews (public/preview.js, server.js startPreviewServer): the address where Comedy Harness serves a chat's
@@ -71,7 +73,8 @@ export function createProjectInfo({
   const previewBases = new Map(); // folder -> its preview address (for this run of the server; asked each turn)
   async function loadPreview(s) {
     if (s.noFolder || !s.workspace) return '';
-    try { const r = await api('/api/preview', { method: 'POST', body: JSON.stringify({ workspace: s.workspace }) }); previewBases.set(normWs(s.workspace), r.url); return r.url; } catch { return ''; }
+    const ws = s.workspace;
+    try { const r = await api('/api/preview', { method: 'POST', body: JSON.stringify({ workspace: ws }) }); if (r?.url) previewBases.set(normWs(ws), r.url); return r?.url || ''; } catch { return ''; }
   }
   const previewOf = (s) => (s?.workspace && !s.noFolder ? previewBases.get(normWs(s.workspace)) || '' : '');
   // The first job that writes files in that folder ends with its full path (red and clickable: paintPaths).

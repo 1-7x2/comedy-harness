@@ -61,7 +61,7 @@ export function createForkCards({
   }
 
   function forkCardInner(id, fallbackTitle = '') {
-    const c = state.loaded.get(id) || state.sessions.find((x) => x.id === id); // open in this window, or its saved summary
+    const c = state.loaded.get(id) || (state.sessions || []).find((x) => x.id === id); // open in this window, or its saved summary
     const [st, text] = forkState(id);
     const model = c ? (modelInfo(c.model)?.label || c.model?.name || '') : '';
     return `<span class="fk-main"><b class="notranslate">${esc(c ? shownTitle(c.title) : fallbackTitle || T('Untitled'))}</b><span class="fk-status${st === 'done' ? ' notranslate' : ''}">${esc(text)}</span></span><span class="fk-model notranslate">${esc(model)}</span><span class="fk-dot ${st}"></span>${ic('chev', 'fk-chev')}`;

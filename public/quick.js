@@ -10,7 +10,7 @@ async function language() {
   try {
     const s = await (await fetch('/api/settings', { headers: { 'x-comedy': '1' } })).json();
     const want = s.language || 'en';
-    if (want !== shown) { shown = want; await setLanguage(want); box.placeholder = t('Ask anything…'); }
+    if (want !== shown) { await setLanguage(want); shown = want; box.placeholder = t('Ask anything…'); }
   } catch { /* as it is */ }
 }
 language();

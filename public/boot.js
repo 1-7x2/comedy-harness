@@ -59,10 +59,11 @@ export function createBoot({ rows = ROWS } = {}) {
     const mine = def.parts.map((k) => parts.get(k));
     const waiting = mine.some((x) => !x) || (!serverDone && got.some((x) => !x));
     const all = [...mine, ...got].filter(Boolean);
-    const worst = all.reduce((a, b) => (RANK[b.state] > RANK[a?.state] || !a ? b : a), null);
-    if (worst && RANK[worst.state] === 2) return { id, state: 'fail', from: worst };
+    const rankOf = (s) => (Object.hasOwn(RANK, s) ? RANK[s] : 0);
+    const worst = all.reduce((a, b) => (rankOf(b.state) > rankOf(a?.state) || !a ? b : a), null);
+    if (worst && rankOf(worst.state) === 2) return { id, state: 'fail', from: worst };
     if (waiting) return late ? { id, state: 'warn', from: { state: 'warn', code: 'slow' } } : { id, state: 'wait', from: null };
-    if (worst && RANK[worst.state]) return { id, state: worst.state, from: worst };
+    if (worst && rankOf(worst.state)) return { id, state: worst.state, from: worst };
     return { id, state: 'ok', from: got.find((x) => x?.id === id) || got.find(Boolean) || mine[0] || null };
   };
   const list = () => Object.keys(rows).map(row);
@@ -99,7 +100,8 @@ function draw() {
     const text = r.from?.text || checkText(r.from);
     if (li.dataset.state !== r.state) {
       li.dataset.state = r.state;
-      li.querySelector('.boot-mark').innerHTML = mark[r.state] ? `<svg class="ic" aria-hidden="true"><use href="#i-${mark[r.state]}"/></svg>` : '';
+      const mk = Object.hasOwn(mark, r.state) ? mark[r.state] : '';
+      li.querySelector('.boot-mark').innerHTML = mk ? `<svg class="ic" aria-hidden="true"><use href="#i-${mk}"/></svg>` : '';
     }
     const info = li.querySelector('.boot-info');
     if (info.textContent !== text) info.textContent = text;
@@ -140,6 +142,8 @@ async function readChecks() {
       for (const line of lines) { try { const m = JSON.parse(line); if (m.type === 'check') { boot.check(m); draw(); } } catch { /* half a line */ } }
       if (!open) { ac.abort(); return; }
     }
+    buf += dec.decode();
+    if (buf.trim()) { try { const m = JSON.parse(buf); if (m.type === 'check') { boot.check(m); draw(); } } catch { /* trailing partial */ } }
   } catch { /* said by the rows that stay without an answer */ } finally { clearTimeout(timer); boot.serverDone(); draw(); }
 }
 if (el && !open) el.remove();

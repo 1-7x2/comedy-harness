@@ -13,20 +13,22 @@ export function createChatBranches({
     if (state.navHistory.length > 50) state.navHistory.shift();
     state.navIndex = state.navHistory.length - 1;
   }
+  let navDepth = 0;
   async function navStep(delta) {
     const nextIdx = state.navIndex + delta;
     if (nextIdx < 0 || nextIdx >= state.navHistory.length) return;
     state.navIndex = nextIdx;
+    navDepth++;
     state.navJumping = true;
     try { await openSession(state.navHistory[nextIdx]); }
-    finally { state.navJumping = false; renderHeader(); }
+    finally { navDepth--; state.navJumping = navDepth > 0; renderHeader(); }
   }
 
   // A branch lives on the message right before the split (s.rootBranch when the chat split at its start):
   // { tails: [[messages], …], cur }; the live one is in s.messages and its place in tails is null. It never lives on an event (a
   // line like "Compacted", a message sent while the AI worked): branchNav looks past those, so the switch would be nowhere.
   function keepBranch(s, i) {
-    if (i >= s.messages.length) return;
+    if (i < 0 || i >= s.messages.length) return;
     let k = i; while (k > 0 && s.messages[k - 1].role === 'event') k--;
     const tail = s.messages.slice(k); const owner = k > 0 ? s.messages[k - 1] : null;
     const b = (owner ? owner.branch : s.rootBranch) || { tails: [null], cur: 0 };

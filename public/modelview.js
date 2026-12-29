@@ -8,7 +8,7 @@ const loadThree = () => (three ||= new Promise((ok, no) => {
   if (window.THREE) { ok(window.THREE); return; }
   const s = document.createElement('script');
   s.src = '/vendor/three.min.js';
-  s.onload = () => (window.THREE ? ok(window.THREE) : no(new Error('Three.js didn’t start.')));
+  s.onload = () => { if (window.THREE) ok(window.THREE); else { three = null; s.remove(); no(new Error('Three.js didn’t start.')); } };
   s.onerror = () => { three = null; s.remove(); no(new Error('Three.js couldn’t be loaded.')); };
   document.head.append(s);
 }));
@@ -33,6 +33,8 @@ async function parse(THREE, bytes, ext) {
 export async function openModelView(host, { path, bytes, ext, hint = '' }) {
   const THREE = await loadThree();
   const { object, animations } = await parse(THREE, bytes, String(ext || '').toLowerCase());
+  host._stop3d?.();
+  if (live.get(path) && live.get(path) !== host) live.get(path)._stop3d?.();
   const canvas = document.createElement('canvas');
   canvas.className = 'md-3dcanvas';
   canvas.title = hint;
@@ -73,10 +75,13 @@ export async function openModelView(host, { path, bytes, ext, hint = '' }) {
     }
   };
   const stop = () => {
+    if (stopped) return;
     stopped = true;
     renderer.dispose(); renderer.forceContextLoss?.();
-    if (live.get(path) === host) live.delete(path);
+    if (host._stop3d === stop) delete host._stop3d;
+    if (live.get(path) === host && !host._stop3d) live.delete(path);
   };
+  host._stop3d = stop;
   const frame = (now) => {
     if (stopped) return;
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -97,7 +102,7 @@ export async function openModelView(host, { path, bytes, ext, hint = '' }) {
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     touched = true;
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
     let x = e.clientX; let y = e.clientY;
     const move = (ev) => {
       view.yaw -= (ev.clientX - x) * 0.01;

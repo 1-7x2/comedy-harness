@@ -41,17 +41,18 @@ export function mountSleepBar(el, ctx) {
     for (const t of list) {
       const row = el.querySelector(`[data-sleep="${CSS.escape(t.id)}"]`); if (!row) continue;
       const left = t.until - Date.now();
-      const text = t.kind === 'ci' ? `${checksText(T, t)} · ${waitLabel(Date.now() - t.startedAt)}` : left > 0 ? T('{0} left', leftText(left)) : T('waking up…');
+      const text = t.kind === 'ci' ? `${checksText(T, t)} · ${waitLabel(Math.max(0, Date.now() - (t.startedAt || Date.now())))}` : left > 0 ? T('{0} left', leftText(left)) : T('waking up…');
       const l = row.querySelector('.sl-left'); if (l.textContent !== text) l.textContent = text;
       const pct = t.progress?.pct; const d = row.querySelector('.sl-done');
       const done = Number.isFinite(pct) ? T('{0}% done', Math.round(pct)) : '';
       if (d.textContent !== done) d.textContent = done;
     }
   }
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-wake]'); if (!b) return;
     b.disabled = true;
-    wake(ctx.api, ctx.chat(), 'user', b.dataset.wake);
+    const res = await wake(ctx.api, ctx.chat(), 'user', b.dataset.wake);
+    if (!res && b.isConnected) b.disabled = false;
   });
   const timer = setInterval(draw, 500);
   return {

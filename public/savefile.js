@@ -9,7 +9,11 @@ const waiting = new WeakMap(); // the desktop app's bridge -> Map(the file's blo
 function answersOf(desktop) {
   if (!waiting.has(desktop)) {
     const map = new Map(); waiting.set(desktop, map);
-    desktop.onSaved((info) => { const done = map.get(info?.url); map.delete(info?.url); done?.(info); });
+    desktop.onSaved((info) => {
+      const q = map.get(info?.url); if (!q?.length) return;
+      const done = q.shift(); if (!q.length) map.delete(info?.url);
+      done?.(info);
+    });
   }
   return waiting.get(desktop);
 }
@@ -31,14 +35,19 @@ export const saveFrom = (address, name, { desktop = globalThis.window?.comedyDes
 
 // free: gives back what the address holds, once it is saved (a browser doesn't say when: after a minute).
 async function save(url, name, desktop, doc, free = null) {
-  const phone = globalThis.window?.comedyPhone; if (phone) { const r = await phone.save(url, name); free?.(); return r; }
-  const ended = typeof desktop?.onSaved === 'function' ? new Promise((resolve) => { answersOf(desktop).set(url, resolve); }) : null;
+  const phone = globalThis.window?.comedyPhone; if (phone) { try { return await phone.save(url, name); } finally { free?.(); } }
+  const ended = typeof desktop?.onSaved === 'function' ? new Promise((resolve) => {
+    const map = answersOf(desktop);
+    const q = map.get(url) || [];
+    q.push(resolve);
+    map.set(url, q);
+  }) : null;
   const a = doc.createElement('a');
   a.href = url; a.download = name;
   doc.body.append(a); a.click(); a.remove();
   if (!ended) { if (free) setTimeout(free, 60000); return { saved: null, name, path: '' }; }
   const info = await ended; // as long as the save window is open
   free?.();
-  if (info.state === 'completed') return { saved: true, name: info.name || name, path: info.path || '' };
-  return { saved: false, name, path: '', ...(info.state === 'cancelled' ? {} : { failed: true }) };
+  if (info?.state === 'completed') return { saved: true, name: info.name || name, path: info.path || '' };
+  return { saved: false, name, path: '', ...(info?.state === 'cancelled' ? {} : { failed: true }) };
 }

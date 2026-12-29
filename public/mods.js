@@ -24,18 +24,29 @@ export const callView = (tc) => (tc ? { id: tc.id, name: tc.name, args: clip(tc.
 
 export function createMods({ api, onToast, onStatus, onPane, onNote, onCommand, chatInfo, onError }) {
   const workers = new Map(); // mod name -> { w, seq, pending }
-  const stop = () => { for (const x of workers.values()) x.w.terminate(); workers.clear(); };
+  let startSeq = 0;
+  const stop = () => {
+    startSeq++;
+    for (const x of workers.values()) {
+      for (const p of x.pending.values()) { clearTimeout(p.t); p.resolve([]); }
+      x.pending.clear();
+      x.w.terminate();
+    }
+    workers.clear();
+  };
   async function start() {
     stop();
+    const seq = startSeq;
     let list = [];
     try { list = (await api('/api/mods')).mods || []; } catch { return []; }
+    if (seq !== startSeq) return list;
     for (const m of list.filter((x) => x.enabled)) {
       let w;
       try { w = new Worker(`/mods/${encodeURIComponent(m.name)}/worker.js`); } catch (e) { onError?.(m.name, e.message); continue; }
       const x = { w, seq: 0, pending: new Map() };
       w.onmessage = (e) => {
         const d = e.data || {};
-        if (d.type === 'done') { const r = x.pending.get(d.id); x.pending.delete(d.id); r?.(Array.isArray(d.results) ? d.results : []); }
+        if (d.type === 'done') { const p = x.pending.get(d.id); x.pending.delete(d.id); if (p) { clearTimeout(p.t); p.resolve(Array.isArray(d.results) ? d.results : []); } }
         else if (d.type === 'toast') onToast?.(m.name, String(d.text || ''));
         else if (d.type === 'status') onStatus?.(m.name, String(d.text || ''));
         else if (d.type === 'pane') onPane?.(m.name, String(d.title || m.name), String(d.html || ''));
@@ -57,7 +68,10 @@ export function createMods({ api, onToast, onStatus, onPane, onNote, onCommand, 
       if (only && name !== only) continue;
       const id = ++x.seq;
       try { x.w.postMessage({ type: 'event', event, data: clip(data, 20000), id }); } catch { continue; }
-      if (wait) answers.push(new Promise((resolve) => { x.pending.set(id, (r) => resolve(r.map((v) => ({ mod: name, value: v })))); setTimeout(() => { if (x.pending.delete(id)) resolve([]); }, wait); }));
+      if (wait) answers.push(new Promise((resolve) => {
+        const t = setTimeout(() => { if (x.pending.delete(id)) resolve([]); }, wait);
+        x.pending.set(id, { t, resolve: (r) => resolve(r.map((v) => ({ mod: name, value: v }))) });
+      }));
     }
     return wait ? Promise.all(answers).then((a) => a.flat()) : Promise.resolve([]);
   }

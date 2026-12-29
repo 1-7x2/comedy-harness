@@ -8,19 +8,23 @@ export function createChatExport({ api, applyTheme, loadModels, refreshSessions,
   async function saveAsPdf(title, viewBody) {
     const r = await api('/api/artifact-view', { method: 'POST', body: JSON.stringify(viewBody) }).catch((e) => ({ error: e.message }));
     if (!r.url) { toast(r.error || T('Couldn’t make the page'), true); return; }
-    if (window.comedyPhone) { const p = await window.comedyPhone.print(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'); if (p?.failed) toast(T('It couldn’t be saved'), true); return; }
+    if (window.comedyPhone) {
+      try { const p = await window.comedyPhone.print(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document'); if (p?.failed) toast(T('It couldn’t be saved'), true); }
+      catch { toast(T('It couldn’t be saved'), true); }
+      return;
+    }
     if (window.comedyDesktop?.printPdf) {
       try {
         const out = await window.comedyDesktop.printPdf(r.url, String(title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'document');
         if (out) toast(T('Saved {0}', out));
       } catch { toast(T('It couldn’t be saved'), true); }
     }
-    else { window.open(r.url, '_blank', 'noopener'); toast(T('Print it from the new tab (Ctrl+P) and choose “Save as PDF”.')); }
+    else if (/^(?:\/|https?:)/i.test(r.url)) { window.open(r.url, '_blank', 'noopener'); toast(T('Print it from the new tab (Ctrl+P) and choose “Save as PDF”.')); }
   }
 
   const fileToBase64 = (file) => new Promise((resolve, reject) => {
     const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1]);
+    r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
     r.onerror = () => reject(r.error);
     r.readAsDataURL(file);
   });
@@ -51,7 +55,7 @@ export function createChatExport({ api, applyTheme, loadModels, refreshSessions,
     if (!sources.length) return null;
     let svgs = {};
     try { svgs = window.diagramSvgs?.(sources) || {}; } catch { svgs = {}; }
-    const missing = sources.filter((src) => !svgs[src]);
+    const missing = sources.filter((src) => !Object.hasOwn(svgs, src));
     if (missing.length) {
       try { Object.assign(svgs, (await window.drawDiagramSources?.(missing, 8000)) || {}); } catch { /* best effort */ }
     }

@@ -21,7 +21,7 @@ export const START_SESSION_PARAMS = {
 };
 export const MAX_FORKS = 3; // chats one chat may have running at the same time
 
-const mins = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 1 ? 'under a minute' : m === 1 ? '1 minute' : m < 60 ? `${m} minutes` : `${Math.round(m / 6) / 10} hours`; };
+const mins = (ms) => { const m = Math.max(0, Math.round((Number.isFinite(ms) ? ms : 0) / 60000)); return m < 1 ? 'under a minute' : m === 1 ? '1 minute' : m < 60 ? `${m} minutes` : `${Math.round(m / 6) / 10} hours`; };
 // The note a model gets while others run in its project ('' when it runs alone). others: lib/runningjobs.js entries.
 export function othersNote(others, { now = Date.now() } = {}) {
   const list = (others || []).filter(Boolean);

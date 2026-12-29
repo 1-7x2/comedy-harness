@@ -53,7 +53,7 @@ export function testCounts(output) {
     return out(Math.max(0, num(m[1]) - failed - pending), failed, pending, 'phpunit');
   }
   // RSpec: "12 examples, 1 failure, 2 pending"
-  if ((m = last(t, /^(\d+) examples?, (\d+) failures?(?:, (\d+) pending)?/gm))) return out(num(m[1]) - num(m[2]) - num(m[3] || 0), num(m[2]), num(m[3] || 0), 'rspec');
+  if ((m = last(t, /^(\d+) examples?, (\d+) failures?(?:, (\d+) pending)?/gm))) return out(Math.max(0, num(m[1]) - num(m[2]) - num(m[3] || 0)), num(m[2]), num(m[3] || 0), 'rspec');
   // Deno: "ok | 12 passed | 1 failed | 2 ignored" / "FAILED | 12 passed | 1 failed"
   if ((m = last(t, /^(?:ok|FAILED) \| (\d+) passed(?: \(\d+ steps?\))? \| (\d+) failed(?: \| (\d+) ignored)?/gm))) return out(num(m[1]), num(m[2]), num(m[3] || 0), 'deno');
   // Bun: " 12 pass", " 1 fail", " 2 skip"
@@ -70,7 +70,8 @@ const PASS = new Set(['success', 'completed', 'neutral', 'skipped']);
 export function prCheckCounts(checks) {
   let passed = 0; let failed = 0; let pending = 0;
   for (const c of checks || []) {
-    const st = String(c?.state || c?.conclusion || c?.status || '').toLowerCase();
+    const rawState = String(c?.state || '').toLowerCase();
+    const st = String((rawState && rawState !== 'completed' ? rawState : '') || c?.conclusion || rawState || c?.status || '').toLowerCase();
     if (FAIL.has(st)) failed++; else if (PASS.has(st)) passed++; else pending++;
   }
   return { passed, failed, pending, total: passed + failed + pending };

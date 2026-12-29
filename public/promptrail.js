@@ -44,7 +44,7 @@ export function createPromptRail({ $, $$, esc, follow, state }) {
     if (pickEl && rows.some((r) => r.dataset.pr === rail.pick)) return rail.pick;
     const tops = rows.map((r) => { const el = document.getElementById(r.dataset.pr); return el ? topIn(box, el) : null; });
     const i = railSpot(tops, { scrollTop: box.scrollTop, view: box.clientHeight, max: box.scrollHeight - box.clientHeight });
-    return rows[Math.max(0, i)].dataset.pr;
+    return rows[Math.min(rows.length - 1, Math.max(0, i))].dataset.pr;
   }
   function updateRail() {
     const nav = $('#prompt-rail'); const box = $('#messages');
@@ -57,13 +57,13 @@ export function createPromptRail({ $, $$, esc, follow, state }) {
     }
     // A long list scrolls inside the rail: keep the lit dash in sight, unless you're browsing the open list.
     const list = $('#pr-list'); const on = rows.find((r) => r.dataset.pr === active);
-    if (on && list.scrollHeight > list.clientHeight && !list.matches(':hover, :focus-within')) {
+    if (on && list && list.scrollHeight > list.clientHeight && !list.matches(':hover, :focus-within')) {
       if (on.offsetTop < list.scrollTop) list.scrollTop = on.offsetTop;
       else if (on.offsetTop + on.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = on.offsetTop + on.offsetHeight - list.clientHeight;
     }
     // Narrow chats: the dashes would sit on top of your messages, so they step aside.
     const msg = $('.msg', box);
-    if (msg) {
+    if (msg && list) {
       const right = msg.getBoundingClientRect().right - parseFloat(getComputedStyle(msg).paddingRight || '0');
       const dash = $('.pr-dash', list);
       if (dash) nav.classList.toggle('cramped', right > dash.getBoundingClientRect().left - 10);
@@ -82,7 +82,7 @@ export function createPromptRail({ $, $$, esc, follow, state }) {
   }
   // Long chats: jump straight to near the target, then glide the last bit, so it's quick but you can see where you landed.
   function jumpTo(where) {
-    const box = $('#messages');
+    const box = $('#messages'); if (!box) return;
     rail.pick = '';
     const target = where === 'first' ? 0 : follow.end(box);
     const glide = Math.min(600, box.clientHeight);

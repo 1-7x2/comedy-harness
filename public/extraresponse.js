@@ -25,7 +25,7 @@ export const extraRedoNote = (missing) => `[Comedy Harness checked your first dr
 // say: the same reply in the chat's language ("**Kopf.**").
 export function exactOf(st, say = '') {
   if (st?.kind === 'dice') return [[String(st.total)]];
-  if (st?.kind === 'coin') return st.flips.length === 1 ? [[...new Set([st.outcome, say.replace(/[*.。]/g, '').trim()])].filter(Boolean)] : [[String(st.heads)], [String(st.tails)]];
+  if (st?.kind === 'coin') return Array.isArray(st.flips) && st.flips.length === 1 ? [[...new Set([st.outcome, say.replace(/[*.。]/g, '').trim()])].filter(Boolean)] : [[String(st.heads ?? 0)], [String(st.tails ?? 0)]];
   if (st?.kind === 'calc') return [st, ...(st.more || [])].filter((x) => !x.error && NUMBERS.test(String(x.result))).map((x) => [String(x.result)]);
   return [];
 }

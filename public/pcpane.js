@@ -29,16 +29,21 @@ export function createPcPane({ $, api, confirmDialog, esc, ic, loadModels, openS
   function mount(el) {
     const off = $('#pc-off', el);
     if (off) {
-      post('check').then((r) => { const s = $('#pc-state', el); if (!s?.isConnected) return; const n = state.models.ollama.length + state.models.engines.length; s.textContent = r.ok ? T('Connected · {0}', many(n, '1 model', '{0} models')) : T(WHY[r.why] || WHY.gone); s.style.color = r.ok ? '' : 'var(--bad)'; if (r.ok && !n) loadModels(true); }).catch(() => {});
-      off.onclick = async () => { if (!(await confirmDialog(T('Disconnect from {0}?', state.settings.pcLink?.name || ''), T('Its models are gone from this phone until you connect again. Your chats stay.'), T('Disconnect')))) { openSettings('pc'); return; } await post('remove'); await refresh(); };
+      post('check').then((r) => { const s = $('#pc-state', el); if (!s?.isConnected) return; const n = state.models.ollama.length + state.models.engines.length; s.textContent = r.ok ? T('Connected · {0}', many(n, '1 model', '{0} models')) : T(Object.hasOwn(WHY, r.why) ? WHY[r.why] : WHY.gone); s.style.color = r.ok ? '' : 'var(--bad)'; if (r.ok && !n) loadModels(true); }).catch(() => {});
+      off.onclick = async () => {
+        if (!(await confirmDialog(T('Disconnect from {0}?', state.settings.pcLink?.name || ''), T('Its models are gone from this phone until you connect again. Your chats stay.'), T('Disconnect')))) { openSettings('pc'); return; }
+        off.disabled = true;
+        try { await post('remove'); await refresh(); } catch (e) { toast(trUi(e.message), true); off.disabled = false; }
+      };
       return;
     }
     const find = $('#pc-find', el); if (!find) return; const url = $('#pc-url', el); const code = $('#pc-code', el); const found = $('#pc-found', el);
     const pick = (u) => { url.value = u.replace(/^http:\/\//, ''); found.querySelectorAll('[data-pc]').forEach((b) => b.classList.toggle('on', b.dataset.pc === u)); code.focus(); };
     find.onclick = async () => {
       find.disabled = true; found.innerHTML = `<p class="muted">${esc(T('Looking on this Wi-Fi…'))}</p>`; const r = await post('find').catch(() => ({ found: [] })); if (!found.isConnected) return; find.disabled = false;
-      found.innerHTML = r.found.length ? r.found.map((x) => `<button type="button" class="btn pc-hit" data-pc="${esc(x.url)}">${ic('laptop')} <span class="notranslate">${esc(x.name)}</span></button>`).join('') : `<p class="muted">${esc(T('No PC was found. Is the switch on, and is the phone on the same Wi-Fi? A firewall can hide it, too: then enter the address.'))}</p>`;
-      for (const b of found.querySelectorAll('[data-pc]')) b.onclick = () => pick(b.dataset.pc); if (r.found.length === 1) pick(r.found[0].url);
+      const list = Array.isArray(r?.found) ? r.found : [];
+      found.innerHTML = list.length ? list.map((x) => `<button type="button" class="btn pc-hit" data-pc="${esc(x.url)}">${ic('laptop')} <span class="notranslate">${esc(x.name)}</span></button>`).join('') : `<p class="muted">${esc(T('No PC was found. Is the switch on, and is the phone on the same Wi-Fi? A firewall can hide it, too: then enter the address.'))}</p>`;
+      for (const b of found.querySelectorAll('[data-pc]')) b.onclick = () => pick(b.dataset.pc); if (list.length === 1) pick(list[0].url);
     };
     const go = $('#pc-go', el); go.onclick = async () => { if (!url.value.trim()) { toast(T('Find your PC first, or enter its address.'), true); return; } if (code.value.replace(/\D/g, '').length !== 6) { toast(T('The code has 6 digits.'), true); code.focus(); return; } go.disabled = true; if (!(await connect({ url: url.value, code: code.value }))) go.disabled = false; };
     code.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } };

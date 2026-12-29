@@ -24,12 +24,14 @@ export function size(n) {
 
 // What one row says: [what it is and where it's at, how much has come].
 export function describe(e) {
-  const kind = KIND[e.kind] && KIND[e.kind] !== e.name ? T(KIND[e.kind]) : '';
-  const where = e.state === 'running' ? T(STEP[e.step] || 'Downloading')
+  const kindLabel = Object.hasOwn(KIND, e.kind) ? KIND[e.kind] : '';
+  const kind = kindLabel && kindLabel !== e.name ? T(kindLabel) : '';
+  const stepLabel = (k) => (Object.hasOwn(STEP, k) ? STEP[k] : 'Downloading');
+  const where = e.state === 'running' ? T(stepLabel(e.step))
     : e.state === 'done' ? T('Done')
       : e.state === 'stopped' ? T('Stopped')
         : e.state === 'failed' ? T('Failed')
-          : `${T('Didn’t finish last time')} · ${T(STEP[e.wasStep] || 'Downloading')}`;
+          : `${T('Didn’t finish last time')} · ${T(stepLabel(e.wasStep))}`;
   const what = kind ? `${kind} · ${where}` : where;
   let amount = '';
   if (e.state === 'running' && e.received > 0) {
@@ -109,7 +111,7 @@ export function mountDownloads(el, { api, onError = () => {} } = {}) {
     }
     for (const n of have.values()) n.remove();
     // A finished one goes by itself: draw again when the first of them is due.
-    const due = list.filter((e) => e.state === 'done' || e.state === 'stopped').map((e) => SHOW_DONE_MS - (at - e.finishedAt));
+    const due = list.filter((e) => e.state === 'done' || e.state === 'stopped').map((e) => SHOW_DONE_MS - (at - (e.finishedAt || 0)));
     if (due.length) fadeTimer = setTimeout(render, Math.max(50, Math.min(...due) + 20));
   }
 
@@ -138,7 +140,7 @@ export function mountDownloads(el, { api, onError = () => {} } = {}) {
         const changed = !st || r.version !== st.version;
         st = r;
         if (changed) render();
-        wait = st.active.length ? 0 : document.hidden ? IDLE_MS * 4 : IDLE_MS;
+        wait = st?.active?.length ? 0 : document.hidden ? IDLE_MS * 4 : IDLE_MS;
       } catch { wait = IDLE_MS * 2; } // the server is busy or starting again
       if (wait) await sleep(wait);
     }

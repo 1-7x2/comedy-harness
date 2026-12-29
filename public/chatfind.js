@@ -24,7 +24,8 @@ export function createChatFind({ $, esc, follow, ic, PAGE_FIND_SKIP, state }) {
   }
   function scrollFindMatch(r, scope, root) {
     if (scope === 'chat') {
-      const box = $('#messages'); const rect = r.getBoundingClientRect(); const b = box.getBoundingClientRect();
+      const box = $('#messages'); if (!box) return;
+      const rect = r.getBoundingClientRect(); const b = box.getBoundingClientRect();
       follow.on = false;
       box.scrollTo({ top: box.scrollTop + rect.top - b.top - box.clientHeight / 2, behavior: 'smooth' });
       return;

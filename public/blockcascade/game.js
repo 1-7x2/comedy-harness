@@ -95,7 +95,8 @@ function lock(g) {
 // The time goes on by ms: true when something changed. At most a quarter of a second at once (a window that slept).
 export function tick(g, ms) {
   if (g.over) return false;
-  let changed = false; ms = Math.min(ms, 250);
+  let changed = false; ms = Math.max(0, Math.min(Number(ms) || 0, 250));
+  if (!ms) return false;
   if (onGround(g)) { g.ground += ms; g.fall = 0; if (g.ground >= LOCK_MS) { lock(g); return true; } return false; }
   g.fall += ms; const each = rowMs(g.level);
   while (g.fall >= each && !g.over && !onGround(g)) { g.fall -= each; g.piece = { ...g.piece, y: g.piece.y + 1 }; g.ground = 0; changed = true; }

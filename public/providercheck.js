@@ -73,7 +73,7 @@ export function checkReportText(results) {
   const out = [];
   for (const r of results) {
     out.push(`${r.ok ? 'PASS' : 'FAIL'}  ${r.provider}:${r.model}`);
-    for (const row of r.rows) out.push(`  ${row.ok === null ? '·' : row.ok ? '✓' : '✗'} ${CHECK_LABELS[row.key] || row.key}: ${row.detail}`);
+    for (const row of r.rows) out.push(`  ${row.ok === null ? '·' : row.ok ? '✓' : '✗'} ${Object.hasOwn(CHECK_LABELS, row.key) ? CHECK_LABELS[row.key] : row.key}: ${row.detail}`);
   }
   const bad = results.filter((r) => !r.ok).length;
   out.push(results.length ? `${results.length - bad} of ${results.length} providers passed.` : 'No cloud provider has a key yet: add one in Settings → Models & Keys.');

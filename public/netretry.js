@@ -29,7 +29,8 @@ export const NET_BUDGET_MS = 10 * 60 * 1000;
 // The wait before try n (from 0): 2 s doubling up to a minute, with "equal jitter" (half fixed, half random), so many
 // clients coming back at once do not all knock at the same moment.
 export function netDelay(attempt, { base = 2000, cap = 60000, rand = Math.random } = {}) {
-  const exp = Math.min(cap, base * 2 ** Math.min(Math.max(0, attempt), 10));
+  const n = Number.isFinite(attempt) ? Math.min(Math.max(0, attempt), 10) : 0;
+  const exp = Math.min(cap, base * 2 ** n);
   return Math.round(exp / 2 + rand() * (exp / 2));
 }
 // One budget per turn: next(e) is how long to wait before trying again, or null when it is not a network error or
@@ -58,7 +59,12 @@ export function waitForNet(ms, { signal, online = null, pollMs = 3000 } = {}) {
     const t = setTimeout(() => finish(), ms);
     signal?.addEventListener?.('abort', onAbort, { once: true });
     if (online && ms > pollMs) {
-      poll = setInterval(async () => { try { if (await online()) finish(); } catch { /* still offline */ } }, pollMs);
+      let checking = false;
+      poll = setInterval(async () => {
+        if (checking || done) return;
+        checking = true;
+        try { if (await online()) finish(); } catch { /* still offline */ } finally { checking = false; }
+      }, pollMs);
     }
   });
 }

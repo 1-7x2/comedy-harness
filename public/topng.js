@@ -10,7 +10,8 @@ export async function forVision(pics, platform) {
     if (!p.data || /^image\/(?:png|bmp|x-ms-bmp)$/i.test(p.mime || '')) return p;
     try {
       const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(String(p.data).replace(/^data:[^,]*,/, '')), (c) => c.charCodeAt(0))], { type: p.mime || 'image/jpeg' }));
-      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); bmp.close?.();
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      try { const ctx = c.getContext('2d'); if (!ctx) return p; ctx.drawImage(bmp, 0, 0); } finally { bmp.close?.(); }
       const data = c.toDataURL('image/png').split(',')[1] || ''; c.width = 0;
       return data && data.length < MOST ? { ...p, mime: 'image/png', data } : p;
     } catch { return p; } // not a picture the page knows: the server says so
