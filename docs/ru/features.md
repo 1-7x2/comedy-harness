@@ -17,7 +17,7 @@
 
 Всё, что умеет Comedy Harness, с первого взгляда, а также как устроены чаты, черновики, документы и заметки Obsidian. Подробности — на остальных страницах.
 
-**На этой странице:** [Что он умеет](#what-it-does) · [Каждый чат сам по себе](#every-conversation-is-its-own) · [Ответвление чата и режим фокуса](#fork-a-chat-and-focus-mode) · [Персонализация](#personalization) · [Память](#memory) · [Чтение документов и блокнотов](#reading-documents-and-notebooks) · [Заметки Obsidian](#obsidian-notes) · [Сочетания клавиш](#shortcuts)
+**Содержание:** [Что он умеет](#what-it-does) · [Каждый чат сам по себе](#every-conversation-is-its-own) · [Ответвление чата и режим фокуса](#fork-a-chat-and-focus-mode) · [Персонализация](#personalization) · [Память](#memory) · [Чтение документов и блокнотов](#reading-documents-and-notebooks) · [Заметки Obsidian](#obsidian-notes) · [Сочетания клавиш](#shortcuts)
 
 <a id="what-it-does"></a>
 

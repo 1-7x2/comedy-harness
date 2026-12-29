@@ -3,7 +3,7 @@ title	Comedy Harness 가이드
 lead	기본 기능을 하나씩, 이미지와 함께 소개합니다. 모든 이미지는 실제 앱의 모습입니다.
 download	다운로드
 docs	전체 문서
-contents	이 가이드의 내용
+contents	목차
 language	언어
 window.h	창 한눈에 보기
 window.p	시작하면 이 화면이 보입니다.
@@ -18,7 +18,7 @@ send.p	원하는 것을 입력하고 ((enter)) 키를 누르거나 둥근 화살
 send.p2	보낸 메시지는 화면 위로 올라가고, 답변은 그 아래에 이어집니다. 읽는 동안 페이지는 그 자리에 있습니다. 오른쪽 아래 화살표인 [[Jump to the Latest Message]] 버튼을 누르면 맨 끝으로 갑니다.
 send.alt	요청이 입력된 메시지 입력란
 model.h	모델 고르기
-model.p	메시지 입력란에서 모델 이름을 클릭하고 목록에서 다른 모델을 고르세요. 이 PC의 모델은 인터넷이 없어도 작동합니다.
+model.p	메시지 입력란에서 모델 이름을 클릭하고 목록에서 다른 모델을 고르세요. 로컬 모델은 인터넷이 없어도 작동합니다.
 model.p2	아직 모델이 없나요? [[Settings]] 옆의 칩 아이콘을 누르면 [[Local Ollama Models]] 창이 열리고, 거기서 다운로드할 수 있습니다. 클라우드 모델의 키는 [[Settings]] → [[Models & Keys]]에 넣습니다.
 model.alt	열린 모델 목록
 menu.h	작은 화살표는 메뉴를 엽니다

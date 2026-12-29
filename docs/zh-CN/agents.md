@@ -29,7 +29,7 @@ AI 在 Comedy Harness 中如何工作：它的模式、助手代理、自动化�
 
 在代理、目标和强化模式中，团队协作始终开启，无需打开任何开关：AI 会把工作的一部分交给助手（`delegate_task`；一起分派出去的助手会同时工作），你可以编写 **自己的助手代理**（带有自己的工具、模型和说明的 Markdown 文件），助手可以在分支上的 **自己的 Git 副本** 中工作，审查助手会在代理完成之前阅读并运行已更改的文件。你自己的自定义模式和支出上限见下文。
 
-**本页内容：** [自定义模式与支出上限](#custom-modes-and-spend-caps) · [你自己的助手代理，以及它们自己的 Git 副本](#helper-agents-of-your-own-and-their-own-git-copy) · [自动化](#automations) · [按需加载的工具和指南](#tools-and-guides-on-demand) · [精准编辑](#surgical-edits) · [诚实工作：不在测试上作弊，不整体重写](#honest-work-no-cheating-on-tests-no-rewrites) · [规则文件](#rules-files) · [上下文、令牌与工具执行](#context-tokens-and-tool-execution) · [报告、顺手修复的错误、查资料，以及对小型模型的帮助](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [好的界面与大型项目](#good-ui-and-big-projects) · [AI 把新文件放在哪里：Comedy Harness 文件夹及其草稿区](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [推理循环及其轨迹](#the-reasoning-loop-and-its-trace) · [用计时器等待](#waiting-with-a-timer) · [撤销 AI 对文件的更改](#undo-the-ais-file-changes) · [应用开箱即用：update.bat 和安装程序](#apps-ship-ready-to-use-updatebat-and-an-installer) · [实时事件与对话索引](#live-events-and-the-chat-index)
+**目录：** [自定义模式与支出上限](#custom-modes-and-spend-caps) · [你自己的助手代理，以及它们自己的 Git 副本](#helper-agents-of-your-own-and-their-own-git-copy) · [自动化](#automations) · [按需加载的工具和指南](#tools-and-guides-on-demand) · [精准编辑](#surgical-edits) · [诚实工作：不在测试上作弊，不整体重写](#honest-work-no-cheating-on-tests-no-rewrites) · [规则文件](#rules-files) · [上下文、令牌与工具执行](#context-tokens-and-tool-execution) · [报告、顺手修复的错误、查资料，以及对小型模型的帮助](#reports-bugs-along-the-way-looking-things-up-and-help-for-small-models) · [好的界面与大型项目](#good-ui-and-big-projects) · [AI 把新文件放在哪里：Comedy Harness 文件夹及其草稿区](#where-the-ai-puts-new-files-the-comedy-harness-folder-and-its-scratchpad) · [推理循环及其轨迹](#the-reasoning-loop-and-its-trace) · [用计时器等待](#waiting-with-a-timer) · [撤销 AI 对文件的更改](#undo-the-ais-file-changes) · [应用开箱即用：update.bat 和安装程序](#apps-ship-ready-to-use-updatebat-and-an-installer) · [实时事件与对话索引](#live-events-and-the-chat-index)
 
 <a id="custom-modes-and-spend-caps"></a>
 
@@ -216,7 +216,7 @@ AI 自己的两个地方，都在你的项目之外（`lib/workfolders.js`、`pu
 
 ## 撤销 AI 对文件的更改
 
-在 `write_file`、`edit_file`、`multi_edit`、`apply_patch`、`notebook_edit` 或 `package_app` 更改文件之前，会按聊天和按消息保留一份副本（`lib/checkpoints.js`，位于聊天旁边的 `checkpoints/` 中；随聊天一起删除）。有了整个工作区的快照（见下文），命令所做的更改也在涵盖范围内；这台电脑上没有 Git 时则不在。
+在 `write_file`、`edit_file`、`multi_edit`、`apply_patch`、`notebook_edit` 或 `package_app` 更改文件之前，会按聊天和按消息保留一份副本（`lib/checkpoints.js`，位于聊天旁边的 `checkpoints/` 中；随聊天一起删除）。有了整个工作区的快照（见下文），命令所做的更改也在涵盖范围内；你的电脑上没有 Git 时则不在。
 
 - **直接说就行**：让 AI 撤销它的工作（“撤销刚才的更改”“恢复原样”），它就会照做（`undo_changes`）：上一轮、整个聊天或单个文件，包括命令所做的更改。撤销本身也可以再撤销。如果会覆盖你之后的改动，它会先询问（Turbo 从不询问）。
 - **“文件”标签页**：对一个文件点 **还原**，会把它恢复成这次聊天更改它之前的样子（聊天创建的文件会被删除）；**撤销所有文件更改** 会处理每一个文件。

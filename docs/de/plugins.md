@@ -17,7 +17,7 @@
 
 Plugins ohne Schaltfläche oder Einstellung, die für jedes Modell arbeiten: eingebaute Bilderkennung, der Farbwähler, Videoframes, genaueres Hinsehen bei einem Video, Hören sowie Wortspiele und Witze.
 
-**Auf dieser Seite:** [Verstecktes Plugin: eingebaute Bilderkennung](#hidden-plugin-built-in-vision) · [Verstecktes Plugin: der Farbwähler](#hidden-plugin-the-colour-picker) · [Versteckte Plugins: Videoframes und Bildnummern](#hidden-plugins-video-frames-and-picture-numbers) · [Verstecktes Plugin: genauer hinsehen bei einem Video](#hidden-plugin-looking-closer-at-a-video) · [Verstecktes Plugin: Hören](#hidden-plugin-hearing) · [Versteckte Plugins: Wortspiele und Witze](#hidden-plugins-wordplay-and-jokes)
+**Inhalt:** [Verstecktes Plugin: eingebaute Bilderkennung](#hidden-plugin-built-in-vision) · [Verstecktes Plugin: der Farbwähler](#hidden-plugin-the-colour-picker) · [Versteckte Plugins: Videoframes und Bildnummern](#hidden-plugins-video-frames-and-picture-numbers) · [Verstecktes Plugin: genauer hinsehen bei einem Video](#hidden-plugin-looking-closer-at-a-video) · [Verstecktes Plugin: Hören](#hidden-plugin-hearing) · [Versteckte Plugins: Wortspiele und Witze](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

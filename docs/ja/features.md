@@ -17,7 +17,7 @@
 
 Comedy Harness でできることの概要と、チャット、下書き、ドキュメント、Obsidian ノートの仕組みです。詳細は各ページにあります。
 
-**このページの内容：** [できること](#what-it-does) · [チャットはそれぞれ独立](#every-conversation-is-its-own) · [チャットのフォークと集中モード](#fork-a-chat-and-focus-mode) · [パーソナライズ](#personalization) · [メモリー](#memory) · [ドキュメントとノートブックを読む](#reading-documents-and-notebooks) · [Obsidian ノート](#obsidian-notes) · [ショートカット](#shortcuts)
+**目次：** [できること](#what-it-does) · [チャットはそれぞれ独立](#every-conversation-is-its-own) · [チャットのフォークと集中モード](#fork-a-chat-and-focus-mode) · [パーソナライズ](#personalization) · [メモリー](#memory) · [ドキュメントとノートブックを読む](#reading-documents-and-notebooks) · [Obsidian ノート](#obsidian-notes) · [ショートカット](#shortcuts)
 
 <a id="what-it-does"></a>
 

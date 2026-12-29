@@ -15,9 +15,9 @@
 
 # 环境、Git 和 GitHub
 
-聊天在哪里工作（这台电脑、Git worktree、SSH 或 WSL），以及 Git 和 GitHub 工具：分支、拉取请求、议题、操作和 PR 监视。
+聊天在哪里工作（本地文件夹、Git worktree、SSH 或 WSL），以及 Git 和 GitHub 工具：分支、拉取请求、议题、操作和 PR 监视。
 
-**本页内容：** [环境：本地、Git Worktree、SSH 和 WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git 和 GitHub：分支、拉取请求、议题、操作和 PR 监视](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 自己的分支、测试和拉取请求](#the-ais-own-branch-tests-and-pull-requests)
+**目录：** [环境：本地、Git Worktree、SSH 和 WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git 和 GitHub：分支、拉取请求、议题、操作和 PR 监视](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 自己的分支、测试和拉取请求](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -25,13 +25,13 @@
 
 AI 工作的命名场所，每个都有自己的变量和初始化脚本（`lib/environments.js`、`lib/wsl.js`）。它们保存在 `settings.json` 中。
 
-- **四种类型。** **本地**（这台电脑上的一个文件夹）、**Git Worktree**（一个 Git 仓库，带基础分支和分支前缀，默认是 `comedy/`）、**SSH**（主机、用户、端口、密钥文件和远程文件夹，与 SSH 文件夹相同：`ssh://user@host/path`）和 **WSL**（一个发行版和一个 Linux 文件夹：`wsl://<distro>/path`）。在 WSL 文件夹中，`list_dir`、`read_file`、`write_file`、`edit_file`、`multi_edit`、`search_files` 和 `run_command` 通过 `wsl.exe` 在发行版内部运行；其他工具需要 Windows 上的文件夹。
+- **四种类型。** **本地**（你的电脑上的一个文件夹）、**Git Worktree**（一个 Git 仓库，带基础分支和分支前缀，默认是 `comedy/`）、**SSH**（主机、用户、端口、密钥文件和远程文件夹，与 SSH 文件夹相同：`ssh://user@host/path`）和 **WSL**（一个发行版和一个 Linux 文件夹：`wsl://<distro>/path`）。在 WSL 文件夹中，`list_dir`、`read_file`、`write_file`、`edit_file`、`multi_edit`、`search_files` 和 `run_command` 通过 `wsl.exe` 在发行版内部运行；其他工具需要 Windows 上的文件夹。
 - **自动为你找到。** `discover` 会列出 `~/.ssh/config`（以及它 `Include` 的文件；只读取，绝不修改）中的主机别名、已安装的 WSL 发行版（`wsl --list --verbose`，不含 Docker Desktop 和 Rancher Desktop 自用的），以及文件夹的 Git 分支、默认分支和远程仓库。
-- **变量。** 当聊天的文件夹就是某个环境的文件夹时，该环境的 `KEY=value` 键值对会随之而去：用于这台电脑上的 `run_command`、WSL 中和通过 SSH（在那里是每个命令前面的 `export` 行）、预览服务器，以及它的初始化脚本。名称只能由字母、数字和 `_` 组成。沙箱中的命令永远拿不到它们。
+- **变量。** 当聊天的文件夹就是某个环境的文件夹时，该环境的 `KEY=value` 键值对会随之而去：用于你的电脑上的 `run_command`、WSL 中和通过 SSH（在那里是每个命令前面的 `export` 行）、预览服务器，以及它的初始化脚本。名称只能由字母、数字和 `_` 组成。沙箱中的命令永远拿不到它们。
 - **初始化脚本。** 每个环境可以有一个；它在环境中运行（Windows 上是 PowerShell，SSH 和 WSL 中是 shell），5 分钟后停止。没有的话，会使用文件夹中的 `.comedy/setup.ps1`、`.comedy/setup.cmd` 或 `.comedy/setup.sh`。
 - **测试** 会检查它是否就绪：文件夹存在（对 worktree 来说，是至少有一次提交的仓库），或者 `uname` 和 `pwd` 在 SSH 或 WSL 中有应答。
 - 每个环境还会保存一项互联网设置和一个默认权限（除非更改，两者都是“与设置相同”）。它们随环境一起保存；当你用 **在此使用**（见下文）选择环境时，默认权限会成为聊天的权限，否则由聊天自己的权限和设置决定 AI 可以做什么。
-- **默认安全。** 列出、发现和测试不会询问（“每次都询问”除外）；创建、更改或删除环境、运行它的初始化脚本，或者添加文件夹，会先询问，Turbo 除外。在 Sandbox 预设下，命令不会在 SSH 或 WSL 文件夹中运行，因为在那里无法把它们限制在文件夹内。如果容器的镜像还不在这台电脑上，下载前会先询问，在 Turbo 下也一样。
+- **默认安全。** 列出、发现和测试不会询问（“每次都询问”除外）；创建、更改或删除环境、运行它的初始化脚本，或者添加文件夹，会先询问，Turbo 除外。在 Sandbox 预设下，命令不会在 SSH 或 WSL 文件夹中运行，因为在那里无法把它们限制在文件夹内。如果容器的镜像还不在你的电脑上，下载前会先询问，在 Turbo 下也一样。
 - **额外文件夹。** 带 `add_dir` 的 `manage_environment` 会给聊天添加一个文件夹，就像 **+ → 添加文件夹**：AI 可以读取它而不必每次询问（在那里写入仍然会询问）。
 - **一个环境中的更多文件夹。** 本地或 Git Worktree 环境除了主文件夹之外，还可以保留最多 20 个文件夹（编辑时用 **更多文件夹 → 添加文件夹**，或者 `manage_environment` 中的 `folders`）。**在此使用** 会把它们全部添加到聊天，与 **+ → 添加文件夹** 相同。
 - **置顶。** 环境卡片上的 **置顶** 会把它固定在“环境”列表（以及 `manage_environment list`）的最顶部，并带有图钉标记。编辑它时置顶会保留；**取消置顶** 会取消。
@@ -44,7 +44,7 @@ AI 工作的命名场所，每个都有自己的变量和初始化脚本（`lib/
 
 文件面板中的 Git 区域和 GitHub 窗口（`public/gitpane.js`、`lib/git.js`、`lib/github.js`、`lib/prwatch.js`）。任何会更改 GitHub、推送或丢弃工作的操作，都会先询问。
 
-- **默认使用 GitHub CLI（`gh`），可在设置中改为可选。** 默认情况下（**设置 → 模型和密钥** 中的 **默认使用 GitHub CLI（gh）**），Comedy Harness 通过 GitHub CLI 对 GitHub 工具（`gh auth token`，保存在内存中，绝不会暴露给页面）和 GitHub HTTPS 的 `git push` / `git pull` / `git clone`（通过 `gh auth git-credential`，包括 AI 在 `run_command` 中运行的命令）进行身份验证。它会在 shell 重启之前就检测到位于标准 Windows 安装文件夹中的 `gh`。如果 `gh` 尚未安装或登录，Comedy Harness 会显示一份可复制的、针对当前操作系统的设置教程（在 Windows 上：`winget install --id GitHub.cli`、`& "C:\Program Files\GitHub CLI\gh.exe" auth login`、`auth setup-git` 和 `auth status`）。GitHub CLI 是可选的：在 **设置 → 模型和密钥** 或 GitHub 窗口中把它关掉，就可以改用个人访问令牌（在这台电脑上加密保存）、`GITHUB_TOKEN` / `GH_TOKEN`，或者 Git 自己的凭据。
+- **默认使用 GitHub CLI（`gh`），可在设置中改为可选。** 默认情况下（**设置 → 模型和密钥** 中的 **默认使用 GitHub CLI（gh）**），Comedy Harness 通过 GitHub CLI 对 GitHub 工具（`gh auth token`，保存在内存中，绝不会暴露给页面）和 GitHub HTTPS 的 `git push` / `git pull` / `git clone`（通过 `gh auth git-credential`，包括 AI 在 `run_command` 中运行的命令）进行身份验证。它会在 shell 重启之前就检测到位于标准 Windows 安装文件夹中的 `gh`。如果 `gh` 尚未安装或登录，Comedy Harness 会显示一份可复制的、针对当前操作系统的设置教程（在 Windows 上：`winget install --id GitHub.cli`、`& "C:\Program Files\GitHub CLI\gh.exe" auth login`、`auth setup-git` 和 `auth status`）。GitHub CLI 是可选的：在 **设置 → 模型和密钥** 或 GitHub 窗口中把它关掉，就可以改用个人访问令牌（在你的电脑上加密保存）、`GITHUB_TOKEN` / `GH_TOKEN`，或者 Git 自己的凭据。
 - **分支。** 分支切换器可以切换（只存在于 `origin` 上的分支会被检出并跟踪它）、创建、删除（强制删除未合并的工作会再次询问），以及把 `origin` 上最新的默认分支合并到当前分支。
 - 两个列表旁边有 **全部暂存** 和 **全部取消暂存**（有合并冲突的文件不会包括在内），在提交信息里按 Ctrl+Enter 即可提交。Git 工作时按钮会等待，所以再点一次也不会提交两次。
 - **储藏**：保存（包括未跟踪的文件）、逐个文件查看内容、**应用**（恢复更改并保留储藏）、弹出和丢弃。消息框处的分支菜单可以搜索，还有 **所有分支…**。

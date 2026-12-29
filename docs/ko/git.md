@@ -15,9 +15,9 @@
 
 # 환경, Git, GitHub
 
-채팅이 작업하는 곳(이 PC, Git 워크트리, SSH, WSL)과 Git·GitHub 도구(브랜치, 풀 리퀘스트, 이슈, 액션, PR 지켜보기)를 설명합니다.
+채팅이 작업하는 곳(로컬 폴더, Git 워크트리, SSH, WSL)과 Git·GitHub 도구(브랜치, 풀 리퀘스트, 이슈, 액션, PR 지켜보기)를 설명합니다.
 
-**이 페이지의 내용:** [환경: 로컬, Git Worktree, SSH, WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git과 GitHub: 브랜치, 풀 리퀘스트, 이슈, 액션, PR 지켜보기](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 전용 브랜치, 테스트, 풀 리퀘스트](#the-ais-own-branch-tests-and-pull-requests)
+**목차:** [환경: 로컬, Git Worktree, SSH, WSL](#environments-local-git-worktree-ssh-and-wsl) · [Git과 GitHub: 브랜치, 풀 리퀘스트, 이슈, 액션, PR 지켜보기](#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) · [AI 전용 브랜치, 테스트, 풀 리퀘스트](#the-ais-own-branch-tests-and-pull-requests)
 
 <a id="environments-local-git-worktree-ssh-and-wsl"></a>
 
@@ -25,13 +25,13 @@
 
 AI가 일하는 이름 붙은 장소로, 각각 자체 변수와 설정 스크립트가 있습니다(`lib/environments.js`, `lib/wsl.js`). `settings.json`에 저장됩니다.
 
-- **네 가지 종류.** **로컬**(이 PC의 폴더), **Git Worktree**(Git 저장소. 기준 브랜치와 브랜치 접두사가 있으며, 접두사 기본값은 `comedy/`), **SSH**(호스트, 사용자, 포트, 키 파일, 원격 폴더. SSH 폴더와 같습니다: `ssh://user@host/path`), **WSL**(배포판과 Linux 폴더: `wsl://<distro>/path`). WSL 폴더에서는 `list_dir`, `read_file`, `write_file`, `edit_file`, `multi_edit`, `search_files`, `run_command`가 `wsl.exe`를 통해 배포판 안에서 실행되며, 다른 도구는 Windows에 있는 폴더가 필요합니다.
+- **네 가지 종류.** **로컬**(내 PC의 폴더), **Git Worktree**(Git 저장소. 기준 브랜치와 브랜치 접두사가 있으며, 접두사 기본값은 `comedy/`), **SSH**(호스트, 사용자, 포트, 키 파일, 원격 폴더. SSH 폴더와 같습니다: `ssh://user@host/path`), **WSL**(배포판과 Linux 폴더: `wsl://<distro>/path`). WSL 폴더에서는 `list_dir`, `read_file`, `write_file`, `edit_file`, `multi_edit`, `search_files`, `run_command`가 `wsl.exe`를 통해 배포판 안에서 실행되며, 다른 도구는 Windows에 있는 폴더가 필요합니다.
 - **알아서 찾아 줍니다.** `discover`는 `~/.ssh/config`의 호스트 별칭(그 파일이 `Include`하는 파일도 포함하며, 읽기만 하고 절대 바꾸지 않습니다), 설치된 WSL 배포판(`wsl --list --verbose`, Docker Desktop과 Rancher Desktop 전용은 제외), 그리고 폴더의 Git 브랜치, 기본 브랜치, 리모트를 나열합니다.
-- **변수.** 환경의 `KEY=value` 쌍은 채팅의 폴더가 그 환경의 폴더일 때 함께 전달됩니다. 이 PC의 `run_command`, WSL, SSH(이 경우 각 명령 앞에 `export` 줄로 붙음), 미리 보기 서버, 그리고 그 환경의 설정 스크립트에 전달됩니다. 이름은 영문자, 숫자, `_`만 쓸 수 있습니다. Sandbox 안에서 실행되는 명령은 이 변수를 받지 못합니다.
+- **변수.** 환경의 `KEY=value` 쌍은 채팅의 폴더가 그 환경의 폴더일 때 함께 전달됩니다. 내 PC의 `run_command`, WSL, SSH(이 경우 각 명령 앞에 `export` 줄로 붙음), 미리 보기 서버, 그리고 그 환경의 설정 스크립트에 전달됩니다. 이름은 영문자, 숫자, `_`만 쓸 수 있습니다. Sandbox 안에서 실행되는 명령은 이 변수를 받지 못합니다.
 - **설정 스크립트.** 환경마다 하나씩 둘 수 있으며, 그 환경 안에서(Windows에서는 PowerShell, SSH와 WSL에서는 셸) 실행되고 5분 뒤에 멈춥니다. 없으면 폴더의 `.comedy/setup.ps1`, `.comedy/setup.cmd`, `.comedy/setup.sh`를 씁니다.
 - **테스트**는 준비가 되었는지 확인합니다. 폴더가 있는지(워크트리라면 커밋이 하나 이상 있는 저장소인지), 또는 SSH나 WSL에서 `uname`과 `pwd`가 응답하는지 봅니다.
 - 환경마다 인터넷 설정과 기본 권한도 저장됩니다(바꾸지 않으면 둘 다 "설정과 동일"). 기본 권한은 아래의 **여기서 사용**으로 환경을 고를 때 채팅의 권한이 되며, 그렇지 않으면 채팅 자체의 권한과 설정이 AI가 할 수 있는 일을 정합니다.
-- **기본적으로 안전합니다.** 나열, 찾기, 테스트는 묻지 않습니다(매번 묻기일 때는 제외). 환경을 만들거나 바꾸거나 삭제하는 것, 설정 스크립트를 실행하는 것, 폴더를 추가하는 것은 Turbo가 아니면 먼저 묻습니다. Sandbox 프리셋에서는 SSH나 WSL 폴더에서 명령이 실행되지 않습니다. 그곳에서는 명령을 폴더 안에 가둘 수 없기 때문입니다. 컨테이너의 이미지가 아직 이 PC에 없으면 터보에서도 내려받기 전에 먼저 물어봅니다.
+- **기본적으로 안전합니다.** 나열, 찾기, 테스트는 묻지 않습니다(매번 묻기일 때는 제외). 환경을 만들거나 바꾸거나 삭제하는 것, 설정 스크립트를 실행하는 것, 폴더를 추가하는 것은 Turbo가 아니면 먼저 묻습니다. Sandbox 프리셋에서는 SSH나 WSL 폴더에서 명령이 실행되지 않습니다. 그곳에서는 명령을 폴더 안에 가둘 수 없기 때문입니다. 컨테이너의 이미지가 아직 내 PC에 없으면 터보에서도 내려받기 전에 먼저 물어봅니다.
 - **추가 폴더.** `manage_environment`의 `add_dir`은 **+ → 폴더 추가**처럼 채팅에 폴더를 추가합니다. AI는 그 폴더를 매번 묻지 않고 읽을 수 있습니다(쓰기는 여전히 묻습니다).
 - **한 환경에 더 많은 폴더.** 로컬이나 Git Worktree 환경은 주 폴더 외에 최대 20개의 폴더를 더 가질 수 있습니다(환경을 편집할 때 **추가 폴더 → 폴더 추가**, 또는 `folders`를 `manage_environment`에서). **여기서 사용**은 그 폴더를 모두 채팅에 추가하며, **+ → 폴더 추가**와 같습니다.
 - **고정.** 환경 카드의 **고정**은 그 환경을 환경 목록(과 `manage_environment list`)의 맨 위에 고정 표시와 함께 둡니다. 편집해도 고정은 유지되고, **고정 해제**로 뺄 수 있습니다.
@@ -44,7 +44,7 @@ AI가 일하는 이름 붙은 장소로, 각각 자체 변수와 설정 스크�
 
 파일 창의 Git 상자와 GitHub 창입니다(`public/gitpane.js`, `lib/git.js`, `lib/github.js`, `lib/prwatch.js`). GitHub를 바꾸거나, 푸시하거나, 작업을 버리는 일은 먼저 묻습니다.
 
-- **기본적으로 GitHub CLI(`gh`)를 사용하며, 설정에서 끌 수 있습니다.** 기본적으로(**설정 → 모델 및 키**의 **기본으로 GitHub CLI(gh) 사용**) Comedy Harness는 GitHub 도구의 인증(`gh auth token`은 메모리에만 두고 페이지에는 절대 노출하지 않습니다)과 GitHub HTTPS `git push` / `git pull` / `git clone`(`gh auth git-credential`을 통해, AI가 `run_command`로 실행하는 명령도 포함)을 GitHub CLI로 처리합니다. 셸을 다시 시작하기 전이라도 표준 Windows 설치 폴더에 있는 `gh`를 알아봅니다. `gh`가 아직 설치되지 않았거나 로그인되지 않았으면, Comedy Harness가 복사할 수 있는 OS별 설정 안내를 보여 줍니다(Windows에서는 `winget install --id GitHub.cli`, `& "C:\Program Files\GitHub CLI\gh.exe" auth login`, `auth setup-git`, `auth status`). GitHub CLI는 선택 사항입니다. **설정 → 모델 및 키**나 GitHub 창에서 끄면 Personal Access Token(이 PC에 봉인되어 저장), `GITHUB_TOKEN` / `GH_TOKEN`, 또는 Git 자체의 자격 증명을 대신 쓸 수 있습니다.
+- **기본적으로 GitHub CLI(`gh`)를 사용하며, 설정에서 끌 수 있습니다.** 기본적으로(**설정 → 모델 및 키**의 **기본으로 GitHub CLI(gh) 사용**) Comedy Harness는 GitHub 도구의 인증(`gh auth token`은 메모리에만 두고 페이지에는 절대 노출하지 않습니다)과 GitHub HTTPS `git push` / `git pull` / `git clone`(`gh auth git-credential`을 통해, AI가 `run_command`로 실행하는 명령도 포함)을 GitHub CLI로 처리합니다. 셸을 다시 시작하기 전이라도 표준 Windows 설치 폴더에 있는 `gh`를 알아봅니다. `gh`가 아직 설치되지 않았거나 로그인되지 않았으면, Comedy Harness가 복사할 수 있는 OS별 설정 안내를 보여 줍니다(Windows에서는 `winget install --id GitHub.cli`, `& "C:\Program Files\GitHub CLI\gh.exe" auth login`, `auth setup-git`, `auth status`). GitHub CLI는 선택 사항입니다. **설정 → 모델 및 키**나 GitHub 창에서 끄면 Personal Access Token(내 PC에 봉인되어 저장), `GITHUB_TOKEN` / `GH_TOKEN`, 또는 Git 자체의 자격 증명을 대신 쓸 수 있습니다.
 - **브랜치.** 브랜치 전환기로 전환하고(`origin`에만 있는 브랜치는 따라가도록 체크아웃됩니다), 만들고, 삭제하고(병합되지 않은 작업을 강제로 삭제할 때는 다시 묻습니다), `origin`의 최신 기본 브랜치를 현재 브랜치로 병합해 올 수 있습니다.
 - 두 목록 옆의 **모두 스테이지**와 **모두 스테이지 해제**(병합 충돌 중인 파일은 제외), 그리고 메시지 칸에서 Ctrl+Enter로 커밋. Git이 일하는 동안 버튼이 기다리므로 한 번 더 눌러도 두 번 커밋되지 않습니다.
 - **스태시**: 저장(추적하지 않는 파일 포함), 파일별로 내용 보기, **적용**(변경 사항을 되살리고 스태시는 유지), 꺼내기(pop), 버리기(drop). 메시지 상자의 브랜치 메뉴에는 검색과 **모든 브랜치…**가 있습니다.

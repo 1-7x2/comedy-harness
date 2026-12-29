@@ -15,15 +15,15 @@
 
 # 模型与提供商
 
-本地 Ollama 模型、这台电脑上的其他模型服务器、36 个云端提供商、价格、思考强度，以及 Comedy Harness 为了让小型本地模型也能使用工具所做的工作。
+本地 Ollama 模型、其他本地模型服务器、36 个云端提供商、价格、思考强度，以及 Comedy Harness 为了让小型本地模型也能使用工具所做的工作。
 
-**本页内容：** [模型提供商](#model-providers) · [模型服务器与价格](#model-servers-and-prices) · [云端模型的思考强度](#thinking-effort-for-cloud-models) · [本地模型的上下文窗口会跟随这台电脑](#context-window-for-local-models-follows-this-pc) · [本地模型的工具调用](#tool-calling-with-local-models) · [小型模型：稳健的调用、不跑题、诚实地收尾](#small-models-robust-calls-staying-on-task-finishing-honestly)
+**目录：** [模型提供商](#model-providers) · [模型服务器与价格](#model-servers-and-prices) · [云端模型的思考强度](#thinking-effort-for-cloud-models) · [本地模型的上下文窗口会跟随你的电脑](#context-window-for-local-models) · [本地模型的工具调用](#tool-calling-with-local-models) · [小型模型：稳健的调用、不跑题、诚实地收尾](#small-models-robust-calls-staying-on-task-finishing-honestly)
 
 <a id="model-providers"></a>
 
 ## 模型提供商
 
-在 **设置 → 模型和密钥** 中选择一个提供商，粘贴它的密钥，它的模型就会出现在模型选择器里。密钥只保存在这台电脑的 `settings.json` 中，由本地服务器添加（页面永远看不到它们），并且只会发送给那个提供商。在 Windows 上，它们会用你的 Windows 账户 **加密保存**（DPAPI，`lib/secrets.js`）：API 密钥、网页搜索密钥，以及 MCP 服务器的环境变量和标头中的令牌。只有这台电脑上你的 Windows 账户才能把它们读回来，所以复制出去的 `settings.json` 里没有任何可用的密钥（在另一台电脑或另一个账户上，它们会被视为缺失：请重新粘贴）。之前保存的密钥会在下次启动时被加密。保存密钥之前会先向提供商确认（`lib/keycheck.js`），在这里和使用 `comedy keys add` 时都一样：被拒绝的密钥不会保存。这不会运行任何模型，也不会产生费用。没有网络时密钥会保存下来，应用会说明无法检查。NVIDIA 和 OpenCode Go 要到真正发出请求时才会查看密钥，所以在那里，错误的密钥要到第一次聊天时才会发现。
+在 **设置 → 模型和密钥** 中选择一个提供商，粘贴它的密钥，它的模型就会出现在模型选择器里。密钥只保存在你的电脑的 `settings.json` 中，由本地服务器添加（页面永远看不到它们），并且只会发送给那个提供商。在 Windows 上，它们会用你的 Windows 账户 **加密保存**（DPAPI，`lib/secrets.js`）：API 密钥、网页搜索密钥，以及 MCP 服务器的环境变量和标头中的令牌。只有同一台电脑上你的 Windows 账户才能把它们读回来，所以复制出去的 `settings.json` 里没有任何可用的密钥（在另一台电脑或另一个账户上，它们会被视为缺失：请重新粘贴）。之前保存的密钥会在下次启动时被加密。保存密钥之前会先向提供商确认（`lib/keycheck.js`），在这里和使用 `comedy keys add` 时都一样：被拒绝的密钥不会保存。这不会运行任何模型，也不会产生费用。没有网络时密钥会保存下来，应用会说明无法检查。NVIDIA 和 OpenCode Go 要到真正发出请求时才会查看密钥，所以在那里，错误的密钥要到第一次聊天时才会发现。
 
 | API 类型 | 提供商 |
 |---|---|
@@ -41,7 +41,7 @@ Cloudflare 和 Azure 的基础 URL 中有一个需要填写的 `{PLACEHOLDER}`�
 
 全都在 设置 → 模型和密钥 中。这里没有任何东西会自行下载。
 
-- **这台电脑上的模型服务器**（`lib/localengines.js`，**这台电脑上的模型服务器…**）。除了 Ollama，LM Studio（端口 1234）、llama.cpp 的 `llama-server` 和 `llama serve` 路由器（8080、9931）以及 vLLM（8000）都能在它们常用的端口上被找到，**添加服务器** 则可以按地址添加这台电脑上任何其他兼容 OpenAI 的服务器。只会尝试这台电脑自己的地址（127.0.0.1、localhost、::1）；不会扫描网络上的任何东西。它们的模型会连同上下文窗口和能力显示在模型菜单中，服务器支持时，**加载** / **卸载** 可用。`GET /api/local-engines`、`POST /api/local-engines/load` 和 `/unload`。也会找到 Strata，**这台电脑上的 Strata** 会列出可添加的已保存配置。勾选了 **打开 Comedy Harness 时启动** 的服务器，会像 Ollama 一样在应用打开且其端口无人应答时自动启动，并在应用关闭后 5 秒内停止（只停止 Comedy Harness 启动的，包括 Ollama；你自己启动的服务器保持不变）：Strata 通过 `strata runtime start --profile <profile>`，LM Studio 通过 `lms server start`，其他服务器则用启动它的命令（或添加时输入的启动命令）（`lib/serverstart.js`）。**停止** 会结束正在运行或仍在启动的服务器，并释放它占用的内存：Strata 和 LM Studio 使用它们自己的命令（LM Studio 的窗口保持打开），其他服务器则结束其端口上的程序以及它启动的一切。位于 Docker、WSL 中或 SSH 另一端的服务器不会被动，应用会告诉你在哪里停止它（`lib/serverstop.js`、`POST /api/local-engines/stop`）。每个服务器以运行它的应用命名（Strata、Jan、KoboldCpp、LM Studio 等），根据其端口上的程序以及启动该程序的程序识别，内部的引擎（llama.cpp、vLLM）显示在名称下方（`lib/serverapps.js`）。在终端中，`comedy models servers` 可列出和保存它们，`comedy models start <name>` 启动已保存的服务器并让它一直运行，直到你按下 Enter（或只要应用开着），`comedy models stop <name>` 则停止它。
+- **本地模型服务器**（`lib/localengines.js`）。除了 Ollama，LM Studio（端口 1234）、llama.cpp 的 `llama-server` 和 `llama serve` 路由器（8080、9931）以及 vLLM（8000）都能在它们常用的端口上被找到，**添加服务器** 则可以按地址添加你的电脑上任何其他兼容 OpenAI 的服务器。只会尝试你的电脑自己的地址（127.0.0.1、localhost、::1）；不会扫描网络上的任何东西。它们的模型会连同上下文窗口和能力显示在模型菜单中，服务器支持时，**加载** / **卸载** 可用。`GET /api/local-engines`、`POST /api/local-engines/load` 和 `/unload`。也会找到 Strata，可添加的已保存配置会显示在列表中。勾选了 **打开 Comedy Harness 时启动** 的服务器，会像 Ollama 一样在应用打开且其端口无人应答时自动启动，并在应用关闭后 5 秒内停止（只停止 Comedy Harness 启动的，包括 Ollama；你自己启动的服务器保持不变）：Strata 通过 `strata runtime start --profile <profile>`，LM Studio 通过 `lms server start`，其他服务器则用启动它的命令（或添加时输入的启动命令）（`lib/serverstart.js`）。**停止** 会结束正在运行或仍在启动的服务器，并释放它占用的内存：Strata 和 LM Studio 使用它们自己的命令（LM Studio 的窗口保持打开），其他服务器则结束其端口上的程序以及它启动的一切。位于 Docker、WSL 中或 SSH 另一端的服务器不会被动，应用会告诉你在哪里停止它（`lib/serverstop.js`、`POST /api/local-engines/stop`）。每个服务器以运行它的应用命名（Strata、Jan、KoboldCpp、LM Studio 等），根据其端口上的程序以及启动该程序的程序识别，内部的引擎（llama.cpp、vLLM）显示在名称下方（`lib/serverapps.js`）。在终端中，`comedy models servers` 可列出和保存它们，`comedy models start <name>` 启动已保存的服务器并让它一直运行，直到你按下 Enter（或只要应用开着），`comedy models stop <name>` 则停止它。
 - **登录提供商**（`lib/provideroauth.js`，**登录提供商…**；终端聊天中是 `/login` 和 `/logout`）。适用于提供 OAuth 登录（代替 API 密钥，或与之并存）的提供商。Comedy Harness 没有自己的 OAuth 应用：你需要在提供商那里注册一个，并填入它的客户端 ID、地址和作用域。登录在你的浏览器中完成（PKCE），或者用一个你在提供商页面上输入的代码完成；令牌会加密保存在 `settings.json` 中，并自动续期。
 - **价格与支出…**（`lib/modelcatalog.js`）。**从 models.dev 保持模型信息最新**（默认开启；应用在启动时会请求它，所以单独的服务器绝不会为此联网）最多每天一次，从 models.dev 读取上下文窗口、每百万令牌的价格和新模型，并保存在 `models-catalog.json` 中；这个版本内置的列表是后备，离线时也一样，而你自己的 `modelPricing` 优先。当提供商不报告费用时，`/cost` 会用这些价格做估算。支出上限也在同一个窗口里。
 
@@ -52,9 +52,9 @@ Cloudflare 和 Azure 的基础 URL 中有一个需要填写的 `{PLACEHOLDER}`�
 - **思考强度**（模型菜单中的关、自动、低、中、高，或 `/think`）现在对会思考的云端模型也有效，而不只是本地模型：Anthropic 得到一个思考预算（它的思考内容会随每条回复送回去，这是 API 在使用工具期间所要求的），Responses API 用 `reasoning.effort`，OpenRouter 用它的 `reasoning` 设置，Gemini 和其他 Chat Completions 提供商用 `reasoning_effort`（关闭会在提供商允许的地方把思考关掉）。拒绝这个设置的模型会在不带它的情况下被重新询问，然后菜单会说明它没有思考控制。标题和摘要使用提供商的默认值。
 - 传输格式在 `public/wire.js` 中，应用和 CLI 共用。
 
-<a id="context-window-for-local-models-follows-this-pc"></a>
+<a id="context-window-for-local-models"></a>
 
-## 本地模型的上下文窗口会跟随这台电脑
+## 本地模型的上下文窗口会跟随你的电脑
 
 Ollama 会根据 GPU 的内存选一个默认窗口（低于 24 GiB 时为 4k），Ollama 应用里有一个滑块可以调整它。Comedy Harness 是去问 Ollama，而不是照抄这个数字，因为它对代理工作来说太小了（一轮开始时就接近 5k）：`lib/ollamactx.js` 会读取每个模型自己的上限和大小（`/api/show`、`/api/tags`）、上下文中每个令牌在它的 KV 缓存里占多少（gemma4:e4b 是 16 KiB，与 Ollama 记录的大小一致），以及 Ollama 检测到的 GPU（它的服务器日志；`nvidia-smi` 作为后备）。能放进 GPU 并且还有富余的模型，会得到能放得下的窗口（最高到它自己的上限，最大 256k）；占满 GPU 的模型本来就会部分跑在 CPU 上，会得到内存能放下的大小，最大 32k；永远不会低于 16k。在 Ollama 自己的设置中设置了更大的数字时，会遵循它。窗口仍然会随着聊天增长，起点是设置中的滑块。设置 → 模型和密钥 会显示 GPU、内存和每个模型的窗口；`GET /api/ollama/limits` 有这些数字。在 6 GiB 的笔记本 GPU 上，这会给每个已安装的模型 32k（和以前一样），并且现在会遵守各个模型自己的上限。
 

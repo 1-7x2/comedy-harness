@@ -17,7 +17,7 @@
 
 Plugins sin botón ni ajuste que funcionan con todos los modelos: visión integrada, el selector de color, fotogramas de vídeo, mirar un vídeo más de cerca, oído, y juegos de palabras y chistes.
 
-**En esta página:** [Plugin oculto: visión integrada](#hidden-plugin-built-in-vision) · [Plugin oculto: el selector de color](#hidden-plugin-the-colour-picker) · [Plugins ocultos: fotogramas de vídeo y números de imagen](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin oculto: mirar un vídeo más de cerca](#hidden-plugin-looking-closer-at-a-video) · [Plugin oculto: oído](#hidden-plugin-hearing) · [Plugins ocultos: juegos de palabras y chistes](#hidden-plugins-wordplay-and-jokes)
+**Contenido:** [Plugin oculto: visión integrada](#hidden-plugin-built-in-vision) · [Plugin oculto: el selector de color](#hidden-plugin-the-colour-picker) · [Plugins ocultos: fotogramas de vídeo y números de imagen](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin oculto: mirar un vídeo más de cerca](#hidden-plugin-looking-closer-at-a-video) · [Plugin oculto: oído](#hidden-plugin-hearing) · [Plugins ocultos: juegos de palabras y chistes](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

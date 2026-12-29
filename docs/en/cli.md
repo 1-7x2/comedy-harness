@@ -17,7 +17,7 @@
 
 The terminal CLI, every slash command in the app and the terminal chat, and `!command`, tags, branches, handoff and export.
 
-**On this page:** [Terminal CLI](#terminal-cli) · [Slash commands](#slash-commands) · [`!command`, tags, branches, handoff and export](#command-tags-branches-handoff-and-export)
+**Contents:** [Terminal CLI](#terminal-cli) · [Slash commands](#slash-commands) · [`!command`, tags, branches, handoff and export](#command-tags-branches-handoff-and-export)
 
 <a id="terminal-cli"></a>
 
@@ -36,7 +36,7 @@ The terminal CLI, every slash command in the app and the terminal chat, and `!co
 - Anthropic and the Responses API now work in the CLI (tool results from one reply used to go back as separate messages, which Anthropic refuses).
 - **What the app's window does, too**: `comedy settings` lists what the Settings window sets and changes it (`comedy settings style concise`, or `/settings` in a chat). `comedy export-all` and `comedy import-all <file>` (with `--vault` the notes of your Obsidian vault too) take everything to another PC, `comedy storage [clean]` and `comedy crash-log` do what the buttons do. `comedy projects add <folder>`, `comedy projects set <name> command "npm test"`, `comedy prompts add <name> "<prompt>"`, `comedy env add <name> <folder>`, `comedy schedule add "daily at 9:00" "<prompt>"`, `comedy schedule change <name> when "mon at 7:30"`, `comedy skills off <name>` and `comedy mcp add <name> <address>` change what the sidebar and **Customizations** change. `/browser` reads a page or searches the web, and `/chess` plays against your model: a game started in the terminal can go on in the app, and the other way round.
 - **Block Cascade while you wait**: press Ctrl+T while a reply is being written, or type `/block-cascade`. The game stops when the reply is ready or the AI asks something, and nothing of the reply is lost. The window needs 42 columns and 23 lines.
-- `comedy upgrade` updates Comedy Harness itself (only when `main` on GitHub is newer and all green; the source folder must be on `main` with nothing uncommitted). `comedy acp` runs it as an ACP agent for an IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` connects the IDEs on this PC. `/offline` lists what won't work without the internet; the banner says "offline" when there is none.
+- `comedy upgrade` updates Comedy Harness itself (only when `main` on GitHub is newer and all green; the source folder must be on `main` with nothing uncommitted). `comedy acp` runs it as an ACP agent for an IDE; `comedy setup-ide [--dry-run|--uninstall|--doctor]` connects the IDEs on your PC. `/offline` lists what won't work without the internet; the banner says "offline" when there is none.
 - **Reasoning Trace**: `/trace` shows what the AI thought, did and saw in the last turn; `/trace save [file]` and `comedy run "…" --trace run.jsonl` write it as JSON Lines.
 
 <a id="slash-commands"></a>

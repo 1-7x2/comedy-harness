@@ -17,7 +17,7 @@
 
 Плагины без кнопок и настроек, которые работают для любой модели: встроенное зрение, пипетка цвета, кадры видео, подробный разбор видео, слух, игра слов и шутки.
 
-**На этой странице:** [Скрытый плагин: встроенное зрение](#hidden-plugin-built-in-vision) · [Скрытый плагин: пипетка цвета](#hidden-plugin-the-colour-picker) · [Скрытые плагины: кадры видео и номера картинок](#hidden-plugins-video-frames-and-picture-numbers) · [Скрытый плагин: подробный разбор видео](#hidden-plugin-looking-closer-at-a-video) · [Скрытый плагин: слух](#hidden-plugin-hearing) · [Скрытые плагины: игра слов и шутки](#hidden-plugins-wordplay-and-jokes)
+**Содержание:** [Скрытый плагин: встроенное зрение](#hidden-plugin-built-in-vision) · [Скрытый плагин: пипетка цвета](#hidden-plugin-the-colour-picker) · [Скрытые плагины: кадры видео и номера картинок](#hidden-plugins-video-frames-and-picture-numbers) · [Скрытый плагин: подробный разбор видео](#hidden-plugin-looking-closer-at-a-video) · [Скрытый плагин: слух](#hidden-plugin-hearing) · [Скрытые плагины: игра слов и шутки](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

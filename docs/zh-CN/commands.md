@@ -17,7 +17,7 @@
 
 这是 Comedy Harness 中所有 `/` 命令的完整列表，来自同一份共享清单：包括它们的其他名称、后面可以接什么，以及各自在哪里可用（应用、终端 CLI 或通过 ACP 连接的 IDE）。在消息框中输入 `/` 或在终端聊天中按 Tab 即可搜索并选择命令，也可以在聊天里运行 `/help`。关于 `!command`、shell 参数和聊天工具，请见[终端 CLI 与命令](cli.md)。
 
-**本页内容：** [聊天](#chats) · [模式和模型](#modes) · [代码](#code) · [Git 和 GitHub](#git) · [文件、图片和文档](#files) · [笔记和记忆](#notes) · [自动运行](#auto) · [应用和终端](#app) · [数字和娱乐](#fun) · [已保存的提示](#saved-prompts)
+**目录：** [聊天](#chats) · [模式和模型](#modes) · [代码](#code) · [Git 和 GitHub](#git) · [文件、图片和文档](#files) · [笔记和记忆](#notes) · [自动运行](#auto) · [应用和终端](#app) · [数字和娱乐](#fun) · [已保存的提示](#saved-prompts)
 
 <a id="chats"></a>
 

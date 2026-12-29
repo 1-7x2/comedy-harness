@@ -15,15 +15,15 @@
 
 # モデルとプロバイダー
 
-ローカルの Ollama モデル、この PC 上のほかのモデルサーバー、36 のクラウドプロバイダー、料金、思考の量、そして小さなローカルモデルでもツールを使えるように Comedy Harness がしていることです。
+ローカルの Ollama モデル、ほかのローカルモデルサーバー、36 のクラウドプロバイダー、料金、思考の量、そして小さなローカルモデルでもツールを使えるように Comedy Harness がしていることです。
 
-**このページの内容：** [モデルプロバイダー](#model-providers) · [モデルサーバーと料金](#model-servers-and-prices) · [クラウドモデルの思考の量](#thinking-effort-for-cloud-models) · [ローカルモデルのコンテキストウィンドウはこの PC に合わせる](#context-window-for-local-models-follows-this-pc) · [ローカルモデルでのツール呼び出し](#tool-calling-with-local-models) · [小さなモデル：頑健な呼び出し、タスクから外れない、正直な完了](#small-models-robust-calls-staying-on-task-finishing-honestly)
+**目次：** [モデルプロバイダー](#model-providers) · [モデルサーバーと料金](#model-servers-and-prices) · [クラウドモデルの思考の量](#thinking-effort-for-cloud-models) · [ローカルモデルのコンテキストウィンドウはお使いの PC に合わせる](#context-window-for-local-models) · [ローカルモデルでのツール呼び出し](#tool-calling-with-local-models) · [小さなモデル：頑健な呼び出し、タスクから外れない、正直な完了](#small-models-robust-calls-staying-on-task-finishing-honestly)
 
 <a id="model-providers"></a>
 
 ## モデルプロバイダー
 
-**設定 → モデルとキー**でプロバイダーを選び、そのキーを貼り付けると、モデルがモデルピッカーに表示されます。キーは、この PC の `settings.json` にだけ保存され、ローカルサーバーが追加するので（ページがキーを見ることはありません）、そのプロバイダーにだけ送られます。Windows では、API キー、ウェブ検索のキー、MCP サーバーの環境変数とヘッダーにあるトークンが、Windows アカウントで**保存時に暗号化**されます（DPAPI、`lib/secrets.js`）。読み戻せるのはこの PC のあなたの Windows アカウントだけなので、コピーされた `settings.json` に使えるキーは入っていません（別の PC やアカウントでは、キーがないものとして扱われます。もう一度貼り付けてください）。以前に保存されたキーは、次の起動時に暗号化されます。キーを保存する前に、そのキーが使えるかをプロバイダーに確認します（`lib/keycheck.js`）。ここでも `comedy keys add` でも同じで、拒否されたキーは保存しません。モデルは動かず、費用もかかりません。インターネットがないときはキーを保存し、確認できなかったことをアプリが知らせます。NVIDIA と OpenCode Go は実際のリクエストまでキーを確かめないため、間違ったキーは最初のチャットで初めてわかります。
+**設定 → モデルとキー**でプロバイダーを選び、そのキーを貼り付けると、モデルがモデルピッカーに表示されます。キーは、お使いの PC の `settings.json` にだけ保存され、ローカルサーバーが追加するので（ページがキーを見ることはありません）、そのプロバイダーにだけ送られます。Windows では、API キー、ウェブ検索のキー、MCP サーバーの環境変数とヘッダーにあるトークンが、Windows アカウントで**保存時に暗号化**されます（DPAPI、`lib/secrets.js`）。読み戻せるのは同じ PC のあなたの Windows アカウントだけなので、コピーされた `settings.json` に使えるキーは入っていません（別の PC やアカウントでは、キーがないものとして扱われます。もう一度貼り付けてください）。以前に保存されたキーは、次の起動時に暗号化されます。キーを保存する前に、そのキーが使えるかをプロバイダーに確認します（`lib/keycheck.js`）。ここでも `comedy keys add` でも同じで、拒否されたキーは保存しません。モデルは動かず、費用もかかりません。インターネットがないときはキーを保存し、確認できなかったことをアプリが知らせます。NVIDIA と OpenCode Go は実際のリクエストまでキーを確かめないため、間違ったキーは最初のチャットで初めてわかります。
 
 | API の形式 | プロバイダー |
 |---|---|
@@ -41,7 +41,7 @@ Cloudflare と Azure のベース URL には、入力が必要な `{PLACEHOLDER}
 
 すべて、設定 → モデルとキーにあります。ここにあるものは、それ自体では何もダウンロードしません。
 
-- **この PC のモデルサーバー**（`lib/localengines.js`、**この PC のモデルサーバー…**）。Ollama のほか、LM Studio（ポート 1234）、llama.cpp の `llama-server` と `llama serve` ルーター（8080、9931）、vLLM（8000）が、通常のポートで見つかり、**サーバーを追加**では、この PC 上のほかの OpenAI 互換サーバーをアドレスで指定できます。試されるのは、この PC 自身のアドレス（127.0.0.1、localhost、::1）だけで、ネットワーク上のものがスキャンされることはありません。それらのモデルは、コンテキストウィンドウとできることとともにモデルメニューに表示され、サーバーが対応していれば、**読み込む** / **アンロード**が使えます。`GET /api/local-engines`、`POST /api/local-engines/load` と `/unload`。Strata も見つかり、**この PC の Strata** に追加できる保存済みプロファイルが表示されます。**Comedy Harness を開いたときに起動する** にチェックしたサーバーは、Ollama と同じように、アプリを開いたときにそのポートで何も応答していなければ自動で起動し、アプリを閉じると 5 秒以内に止まります（Comedy Harness が起動したものだけで、Ollama も含みます。自分で起動したサーバーはそのままです）。Strata は `strata runtime start --profile <profile>`、LM Studio は `lms server start`、それ以外のサーバーは起動したときのコマンド（または追加時に入力した起動コマンド）で起動します（`lib/serverstart.js`）。**停止**を押すと、実行中または起動中のサーバーが終わり、メモリが空きます。Strata と LM Studio はそれぞれのコマンドで（LM Studio のウィンドウは開いたままです）、それ以外のサーバーは、そのポートのプログラムと、それが起動したものをすべて終了して止めます。Docker や WSL の中、SSH の先にあるサーバーには触れず、どこで止めるかをアプリが伝えます（`lib/serverstop.js`、`POST /api/local-engines/stop`）。各サーバーは、そのポートのプログラムと、それを起動したプログラムから見つけた実行元アプリの名前（Strata、Jan、KoboldCpp、LM Studio など）で表示され、中のエンジン（llama.cpp、vLLM）は名前の下に表示されます（`lib/serverapps.js`）。ターミナルでは、`comedy models servers` で一覧と保存ができ、`comedy models start <name>` は保存したものを起動して Enter を押すまで（またはアプリが開いている間）動かし続け、`comedy models stop <name>` で停止します。
+- **ローカルモデルサーバー**（`lib/localengines.js`）。Ollama のほか、LM Studio（ポート 1234）、llama.cpp の `llama-server` と `llama serve` ルーター（8080、9931）、vLLM（8000）が、通常のポートで見つかり、**サーバーを追加**では、お使いの PC 上のほかの OpenAI 互換サーバーをアドレスで指定できます。試されるのは、お使いの PC 自身のアドレス（127.0.0.1、localhost、::1）だけで、ネットワーク上のものがスキャンされることはありません。それらのモデルは、コンテキストウィンドウとできることとともにモデルメニューに表示され、サーバーが対応していれば、**読み込む** / **アンロード**が使えます。`GET /api/local-engines`、`POST /api/local-engines/load` と `/unload`。Strata も見つかり、追加できる保存済みプロファイルが一覧に表示されます。**Comedy Harness を開いたときに起動する** にチェックしたサーバーは、Ollama と同じように、アプリを開いたときにそのポートで何も応答していなければ自動で起動し、アプリを閉じると 5 秒以内に止まります（Comedy Harness が起動したものだけで、Ollama も含みます。自分で起動したサーバーはそのままです）。Strata は `strata runtime start --profile <profile>`、LM Studio は `lms server start`、それ以外のサーバーは起動したときのコマンド（または追加時に入力した起動コマンド）で起動します（`lib/serverstart.js`）。**停止**を押すと、実行中または起動中のサーバーが終わり、メモリが空きます。Strata と LM Studio はそれぞれのコマンドで（LM Studio のウィンドウは開いたままです）、それ以外のサーバーは、そのポートのプログラムと、それが起動したものをすべて終了して止めます。Docker や WSL の中、SSH の先にあるサーバーには触れず、どこで止めるかをアプリが伝えます（`lib/serverstop.js`、`POST /api/local-engines/stop`）。各サーバーは、そのポートのプログラムと、それを起動したプログラムから見つけた実行元アプリの名前（Strata、Jan、KoboldCpp、LM Studio など）で表示され、中のエンジン（llama.cpp、vLLM）は名前の下に表示されます（`lib/serverapps.js`）。ターミナルでは、`comedy models servers` で一覧と保存ができ、`comedy models start <name>` は保存したものを起動して Enter を押すまで（またはアプリが開いている間）動かし続け、`comedy models stop <name>` で停止します。
 - **プロバイダーにサインイン**（`lib/provideroauth.js`、**プロバイダーにサインイン…**。ターミナルチャットでは `/login` と `/logout`）。API キーの代わりに（またはそれに加えて）OAuth サインインを提供しているプロバイダー向けです。Comedy Harness に独自の OAuth アプリはありません。プロバイダーに自分でアプリを登録し、そのクライアント ID、アドレス、スコープを入力します。サインインは、ブラウザー（PKCE）か、プロバイダーのページで入力するコードで行われ、トークンは `settings.json` に封印されて、自動で更新されます。
 - **料金と支出…**（`lib/modelcatalog.js`）。**models.dev からモデルの詳細を最新に保つ**（既定でオン。アプリが起動時に要求するので、サーバーが単独でオンラインになることはありません）は、コンテキストウィンドウ、100 万トークンあたりの価格、新しいモデルを、最大でも 1 日に一度 models.dev から読み取り、`models-catalog.json` に保存します。このバージョンに組み込まれたリストはフォールバックで、オフラインでも使え、あなた自身の `modelPricing` が優先されます。`/cost` は、プロバイダーがコストを報告しない場合に、これらの価格で見積もりを出します。同じウィンドウに、支出の上限があります。
 
@@ -52,9 +52,9 @@ Cloudflare と Azure のベース URL には、入力が必要な `{PLACEHOLDER}
 - **推論量**（モデルメニューのオフ、自動、低、中、高、または `/think`）は、ローカルモデルだけでなく、思考するクラウドモデルでも使えるようになりました：Anthropic には思考の予算が渡され（ツール使用中に API が必要とするため、思考は各返信とともに送り返されます）、Responses API には `reasoning.effort`、OpenRouter にはその `reasoning` 設定、Gemini とそのほかの Chat Completions プロバイダーには `reasoning_effort` が渡されます（プロバイダーが許す場合、オフにするとオフになります）。この設定を拒否したモデルには、設定なしで再度問い合わせ、メニューにはそのモデルに思考の制御がないと表示されます。タイトルと要約には、プロバイダーの既定が使われます。
 - ワイヤー形式は `public/wire.js` にあり、アプリと CLI で共有されます。
 
-<a id="context-window-for-local-models-follows-this-pc"></a>
+<a id="context-window-for-local-models"></a>
 
-## ローカルモデルのコンテキストウィンドウはこの PC に合わせる
+## ローカルモデルのコンテキストウィンドウはお使いの PC に合わせる
 
 Ollama は、GPU のメモリから既定のウィンドウを選び（24 GiB 未満では 4k）、Ollama アプリにはそのためのスライダーがあります。Comedy Harness は、その数字をそのまま使わず、Ollama に尋ねます。その数字は、エージェントの作業には小さすぎるからです（ターンは 5k 付近から始まります）：`lib/ollamactx.js` が、各モデル自身の上限とサイズ（`/api/show`、`/api/tags`）、コンテキスト 1 トークンあたりの KV キャッシュのコスト（gemma4:e4b では 16 KiB。Ollama がログに出すサイズと一致します）、そして Ollama が検出した GPU（そのサーバーログ。フォールバックとして `nvidia-smi`）を読み取ります。GPU に余裕を持って収まるモデルには、そこに収まるウィンドウが渡されます（そのモデル自身の上限まで、最大でも 256k）。GPU をいっぱいに使うモデルは、いずれにせよ一部が CPU で動くので、RAM に収まる分が渡されます（最大 32k）。16k を下回ることはありません。Ollama 自身の設定でより大きな数字にしてある場合は、それに従います。ウィンドウは、設定のスライダーを出発点に、チャットとともに引き続き大きくなります。設定 → モデルとキーには、GPU、RAM、各モデルのウィンドウが表示されます。数字は `GET /api/ollama/limits` で取得できます。6 GiB のノート PC の GPU では、インストールされているすべてのモデルが 32k になり（以前と同じ）、モデル自身の上限が尊重されるようになりました。
 

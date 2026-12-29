@@ -17,7 +17,7 @@
 
 Comedy Harness를 설치하고 시작하는 방법(데스크톱 앱, 브라우저 버전, 터미널), 설치 프로그램과 제거 프로그램이 하는 일, 다른 기기로 채팅을 옮기는 방법을 설명합니다.
 
-**이 페이지의 내용:** [설치하기](#install-it) · [시작하기](#start-it) · [설치 프로그램과 제거 프로그램](#the-setup-and-the-uninstaller) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [Android 앱 Comedy Chat](#comedy-chat-the-android-app) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
+**목차:** [설치하기](#install-it) · [시작하기](#start-it) · [설치 프로그램과 제거 프로그램](#the-setup-and-the-uninstaller) · [설치 프로그램 빌드와 사용](#building-and-using-the-installers) · [Android 앱 Comedy Chat](#comedy-chat-the-android-app) · [다른 기기로 옮기기](#moving-to-another-device) · [파일이 저장되는 곳](#where-things-live)
 
 <a id="install-it"></a>
 
@@ -53,7 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 **업데이트 후** Comedy Harness는 Windows, macOS, Linux에서 스스로 다시 열립니다. 앱이 다시 열릴 때까지 작은 창이 무엇을 하고 있는지 보여 줍니다. 업데이트가 실패하면 쓰던 버전이 대신 열립니다. 설치된 사본은 새 릴리스를 다운로드해 확인하고 교체한 뒤 다시 열립니다. 쓸 수 없는 위치에 있는 사본(시스템 패키지, AppImage)이나 폴더에 다른 파일도 들어 있는 사본은 파일이 어디 있는지 알려 줍니다.
 
-**소스 폴더에서:** Windows에서는 `update.bat`이 Comedy Harness를 닫고 폴더에 있는 코드로 앱을 빌드합니다. 먼저 `git pull`을 실행하거나, 둘 다 하려면 `update.bat pull`을 쓰세요. 이 PC에 Comedy Harness가 설치되어 있으면 설치된 사본도 새 빌드로 바뀌므로, 시작 메뉴에서도 같은 버전이 열립니다. 설치된 사본이 더 새것이거나, 열려 있거나, 폴더가 `main`이 아닌 브랜치에 있으면 설치된 사본은 그대로 둡니다. macOS와 Linux에서는 `npm run package:mac` 또는 `npm run package:linux`로 앱을 빌드한 다음 `node scripts/installer/installed.mjs`를 실행하면 설치된 사본이 업데이트됩니다.
+**소스 폴더에서:** Windows에서는 `update.bat`이 Comedy Harness를 닫고 폴더에 있는 코드로 앱을 빌드합니다. 먼저 `git pull`을 실행하거나, 둘 다 하려면 `update.bat pull`을 쓰세요. 내 PC에 Comedy Harness가 설치되어 있으면 설치된 사본도 새 빌드로 바뀌므로, 시작 메뉴에서도 같은 버전이 열립니다. 설치된 사본이 더 새것이거나, 열려 있거나, 폴더가 `main`이 아닌 브랜치에 있으면 설치된 사본은 그대로 둡니다. macOS와 Linux에서는 `npm run package:mac` 또는 `npm run package:linux`로 앱을 빌드한 다음 `node scripts/installer/installed.mjs`를 실행하면 설치된 사본이 업데이트됩니다.
 
 **로딩 화면:** 앱이 열리는 동안 설정, 채팅, 모델, 도구, 인터넷 연결이 모두 있고 작동하는지 확인합니다. **건너뛰기**(또는 Esc)를 누르면 바로 닫힙니다. **설정 → 일반**에서 끌 수 있습니다.
 
@@ -122,7 +122,7 @@ Comedy Chat은 휴대폰에서 쓰는 채팅 전용 Comedy Harness입니다(`and
 
 - `sessions/*.json`: 채팅마다 파일 하나(앱과 터미널 CLI의 채팅)
 - `checkpoints/<chat>/`: AI가 바꾸기 전 파일의 사본(되돌리기와 `/rewind`용)
-- `settings.json`: API 키를 포함한 설정(키는 이 PC에만 있으며 내 Windows 계정으로 암호화됩니다). 예전의 단일 DeepSeek 키는 새 키 목록으로 자동으로 옮겨집니다
+- `settings.json`: API 키를 포함한 설정(키는 로컬에만 저장되며 내 Windows 계정으로 암호화됩니다). 예전의 단일 DeepSeek 키는 새 키 목록으로 자동으로 옮겨집니다
 - `logs/crash.log`: 앱, 터미널, 브라우저 버전이 비정상 종료된 이유와 시각, 버전, 시스템, 코드 위치. 처음 비정상 종료될 때 생기며, 키는 지워지고 아무것도 전송되지 않습니다. **설정 → 일반 → 비정상 종료 로그 보기**로 폴더를 엽니다. Comedy Agent의 로그는 `~/.comedy-agent/logs/`에 따로 있습니다
 
 데스크톱 앱 창은 7778 포트가 사용 중이면 다른 포트에서 계속 작동합니다. 개발자 도구는 F12로 열고, Ctrl+R로 새로 고칩니다.

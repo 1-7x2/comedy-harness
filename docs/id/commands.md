@@ -17,7 +17,7 @@
 
 Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, apa yang bisa mengikutinya, dan di mana masing-masing berfungsi (aplikasi, CLI terminal, atau IDE lewat ACP). Ketik `/` di kotak pesan atau tekan Tab di obrolan terminal untuk mencari dan memilihnya, atau jalankan `/help` di dalam obrolan. Lihat [CLI terminal dan perintah](cli.md) untuk `!command`, opsi shell, dan alat obrolan.
 
-**Di halaman ini:** [Obrolan](#chats) · [Mode dan Model](#modes) · [Kode](#code) · [Git dan GitHub](#git) · [File, Gambar, dan Dokumen](#files) · [Catatan dan Memori](#notes) · [Jalan Sendiri](#auto) · [Aplikasi dan Terminal](#app) · [Angka dan Hiburan](#fun) · [Prompt Tersimpan](#saved-prompts)
+**Daftar isi:** [Obrolan](#chats) · [Mode dan Model](#modes) · [Kode](#code) · [Git dan GitHub](#git) · [File, Gambar, dan Dokumen](#files) · [Catatan dan Memori](#notes) · [Jalan Sendiri](#auto) · [Aplikasi dan Terminal](#app) · [Angka dan Hiburan](#fun) · [Prompt Tersimpan](#saved-prompts)
 
 <a id="chats"></a>
 

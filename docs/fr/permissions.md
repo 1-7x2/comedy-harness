@@ -17,7 +17,7 @@
 
 Ce que l’IA peut faire sans demander, les limites strictes du serveur, le Sandbox, vos propres règles, la confiance accordée à un dossier de projet et la sécurité propre à l’application de bureau.
 
-**Sur cette page :** [Autorisations : limites strictes, Sandbox et vos propres règles](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Faire confiance à un dossier de projet](#trusting-a-project-folder) · [Approuver depuis votre téléphone](#approve-from-your-phone) · [Sécurité de l’application de bureau](#desktop-app)
+**Sommaire :** [Autorisations : limites strictes, Sandbox et vos propres règles](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Faire confiance à un dossier de projet](#trusting-a-project-folder) · [Approuver depuis votre téléphone](#approve-from-your-phone) · [Sécurité de l’application de bureau](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -38,7 +38,7 @@ Les cartes d’approbation demandent avant l’exécution d’un outil ; ces lim
 
 ## Faire confiance à un dossier de projet
 
-La configuration propre à un dossier (serveurs `.mcp.json`, `.comedy/hooks.json`, extensions de projet, lignes `!command` d’une compétence, `.comedy/launch.json`, règles du projet) peut exécuter des commandes sur ce PC ; elle ne se charge donc que lorsque vous faites confiance au dossier (`lib/trust.js`). Un dossier de votre liste de projets, ou dont vous avez déjà approuvé des éléments, compte comme de confiance.
+La configuration propre à un dossier (serveurs `.mcp.json`, `.comedy/hooks.json`, extensions de projet, lignes `!command` d’une compétence, `.comedy/launch.json`, règles du projet) peut exécuter des commandes sur votre PC ; elle ne se charge donc que lorsque vous faites confiance au dossier (`lib/trust.js`). Un dossier de votre liste de projets, ou dont vous avez déjà approuvé des éléments, compte comme de confiance.
 
 - **Quatre états :** de confiance (conservé dans `trust.json` du dossier de données), session (jusqu’au redémarrage), restreint (lecture seule : pas de configuration du projet, pas d’écriture de fichiers ni de commandes dans ce dossier) et sans confiance (pas encore décidé).
 - **CLI du terminal :** la première fois que vous ouvrez un dossier inconnu, elle liste ce qu’il contient et demande `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` répond oui d’avance. `comedy trust [path]` fait confiance à un dossier, et `comedy trust list`, `status`, `session`, `restrict` et `revoke` (chacun avec un chemin facultatif) gèrent la liste.
@@ -52,12 +52,12 @@ La configuration propre à un dossier (serveurs `.mcp.json`, `.comedy/hooks.json
 
 Désactivé par défaut (Paramètres → Autorisations → **Approuver Depuis Votre Téléphone**) ; l’activer ouvre un port sur votre réseau domestique (`lib/phone.js`, `lib/phonealerts.js`). Pas de compte, et rien ne passe par Internet.
 
-- **Associez une fois :** scannez le QR code, ou ouvrez l’adresse sur le téléphone et saisissez le code à 6 chiffres. Tant qu’elle est ouverte, la page montre les demandes de l’IA avec **Autoriser** et **Refuser**, et la discussion d’où elles viennent. Les questions que l’IA vous pose restent dans l’application. Associer de nouveau le même téléphone garde une seule entrée ; vous pouvez le renommer dans les Paramètres, et **Oublier Cette Association** sur le téléphone le retire aussi de la liste de ce PC.
-- **Notifications (Android) :** un navigateur ne peut pas afficher de notifications depuis un réseau domestique ; l’application gratuite et open source [ntfy](https://ntfy.sh) s’en charge, sans compte. La page du téléphone indique les deux étapes : installez-la, puis appuyez sur **Connecter ntfy**. Dès lors, chaque demande est une notification avec **Autoriser** et **Refuser**, envoyée directement de ce PC au téléphone, et elle disparaît dès qu’on y a répondu, où que ce soit.
-- **Si aucune n’arrive :** les Paramètres indiquent pour chaque téléphone si les notifications sont activées, et la page du téléphone peut en envoyer une de test. Laissez ntfy fonctionner en arrière-plan (certains téléphones mettent les applications en veille), et appuyez de nouveau sur **Connecter ntfy** si ce PC a changé d’adresse.
+- **Associez une fois :** scannez le QR code, ou ouvrez l’adresse sur le téléphone et saisissez le code à 6 chiffres. Tant qu’elle est ouverte, la page montre les demandes de l’IA avec **Autoriser** et **Refuser**, et la discussion d’où elles viennent. Les questions que l’IA vous pose restent dans l’application. Associer de nouveau le même téléphone garde une seule entrée ; vous pouvez le renommer dans les Paramètres, et **Oublier Cette Association** sur le téléphone le retire aussi de la liste de votre PC.
+- **Notifications (Android) :** un navigateur ne peut pas afficher de notifications depuis un réseau domestique ; l’application gratuite et open source [ntfy](https://ntfy.sh) s’en charge, sans compte. La page du téléphone indique les deux étapes : installez-la, puis appuyez sur **Connecter ntfy**. Dès lors, chaque demande est une notification avec **Autoriser** et **Refuser**, envoyée directement de votre PC au téléphone, et elle disparaît dès qu’on y a répondu, où que ce soit.
+- **Si aucune n’arrive :** les Paramètres indiquent pour chaque téléphone si les notifications sont activées, et la page du téléphone peut en envoyer une de test. Laissez ntfy fonctionner en arrière-plan (certains téléphones mettent les applications en veille), et appuyez de nouveau sur **Connecter ntfy** si votre PC a changé d’adresse.
 - **Sur iPhone et iPad**, ntfy ne peut pas recevoir de notifications directement d’un PC : les demandes ne s’affichent que tant que la page est ouverte.
 - **Même Wi-Fi uniquement**, sauf avec une application de réseau privé comme Tailscale. La connexion est en simple HTTP : utilisez-la chez vous, pas sur un Wi-Fi public.
-- **Comedy Chat sur Votre Téléphone** est un interrupteur à part, avec ses propres codes : il laisse l’[application Android](install.md#comedy-chat-the-android-app) utiliser les modèles de ce PC, et rien d’autre. Un téléphone associé pour l’un des deux ne peut pas faire l’autre.
+- **Comedy Chat sur Votre Téléphone** est un interrupteur à part, avec ses propres codes : il laisse l’[application Android](install.md#comedy-chat-the-android-app) utiliser les modèles de votre PC, et rien d’autre. Un téléphone associé pour l’un des deux ne peut pas faire l’autre.
 
 <a id="desktop-app"></a>
 

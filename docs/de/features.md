@@ -17,7 +17,7 @@
 
 Alles, was Comedy Harness kann, auf einen Blick, dazu wie Chats, Entwürfe, Dokumente und Obsidian-Notizen funktionieren. Die Details stehen auf den anderen Seiten.
 
-**Auf dieser Seite:** [Was es kann](#what-it-does) · [Jeder Chat steht für sich](#every-conversation-is-its-own) · [Einen Chat abzweigen und der Fokusmodus](#fork-a-chat-and-focus-mode) · [Personalisierung](#personalization) · [Gedächtnis](#memory) · [Dokumente und Notebooks lesen](#reading-documents-and-notebooks) · [Obsidian-Notizen](#obsidian-notes) · [Tastenkürzel](#shortcuts)
+**Inhalt:** [Was es kann](#what-it-does) · [Jeder Chat steht für sich](#every-conversation-is-its-own) · [Einen Chat abzweigen und der Fokusmodus](#fork-a-chat-and-focus-mode) · [Personalisierung](#personalization) · [Gedächtnis](#memory) · [Dokumente und Notebooks lesen](#reading-documents-and-notebooks) · [Obsidian-Notizen](#obsidian-notes) · [Tastenkürzel](#shortcuts)
 
 <a id="what-it-does"></a>
 

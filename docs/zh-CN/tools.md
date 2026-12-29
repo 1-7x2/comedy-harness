@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**本页内容：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [在这台 PC 上的网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**目录：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [内置网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -28,7 +28,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **它的全部工具，对每个模型都可用。** 已安装的 REA 的 288 个工具以 `rea_<name>` 的形式加入工具目录（`rea_open_binary`、`rea_inspect_desktop_application`、`rea_analyze_javascript_application`、`rea_inspect_pe_imports`……）。提示用一行点出它们的名字；`find_tool` 能找到合适的，而关于 REA 或逆向工程的消息会在模型开始之前就加载常用的前几步。REA 自己的名称（`open_binary`）也可以用。
 - **`reverse-engineer-anything` 指南**（取代旧的那份）说明了针对每一类目标应该从哪个工具开始，对大型应用如何先看摘要再深入，以及如何报告哪些是观察到的、哪些是推断的、哪些是未知的。它以已安装的 REA 自己的说明结尾。
 - **默认安全。** 查看文件、应用和页面无需询问。运行或附加到程序、调试、操作 Android 设备，或在 REA 自己的状态之外写文件的工具，会先询问（预设为 Turbo 时除外）。计划模式只会得到查看类的工具。来自被分析目标的文本会被标记为数据，绝不当作指令。相对路径会以工作文件夹为基准变成绝对路径。
-- **使用这台电脑上的 REA。** Comedy Harness 会找到全局的 npm 安装（`npm install -g rea-agents`，或设置中的路径），只在第一次用到某个工具时，用系统的 Node 启动它（REA 需要 Node 22.23.4+、24.22.1+ 或 26.12.1+）；安静 20 分钟后它会停止。它的工具列表缓存在数据文件夹中。没有的话，Comedy Harness 会像其他代码智能程序一样，把自己的一份装进数据文件夹（电脑上没有足够新的 Node.js 时也带上自己的 Node.js）；在那之前这些工具就是不提供。**自定义 → REA** 会显示版本并重新加载工具列表。
+- **使用你的电脑上的 REA。** Comedy Harness 会找到全局的 npm 安装（`npm install -g rea-agents`，或设置中的路径），只在第一次用到某个工具时，用系统的 Node 启动它（REA 需要 Node 22.23.4+、24.22.1+ 或 26.12.1+）；安静 20 分钟后它会停止。它的工具列表缓存在数据文件夹中。没有的话，Comedy Harness 会像其他代码智能程序一样，把自己的一份装进数据文件夹（电脑上没有足够新的 Node.js 时也带上自己的 Node.js）；在那之前这些工具就是不提供。**自定义 → REA** 会显示版本并重新加载工具列表。
 - **终端 CLI：** `run` 和 REPL 中有同样的工具，另外还有 `comedy rea <file or folder>` 和 `/rea <file>`，用来快速先看一眼。
 
 <a id="codegraph-built-in-a-map-of-the-projects-code"></a>
@@ -39,7 +39,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 
 - **一个工具，`mcp_codegraph_explore`。** 在有索引的项目中，它从第一回合就会加载，提示中有一段简短的说明，要求先用它（CodeGraph 自己的 6.7k 字符说明对小型本地模型来说太长，所以用一段 400 个字符的说明代替）。它只读取，所以无需询问就能运行（“每次都询问”除外）。它始终在聊天自己的文件夹上工作：指向别处的路径会被改回项目。在没有索引的项目中，它会回答说没有索引，不会启动任何东西。
 - **建立索引由你决定。** 不会自动给任何东西建立索引。**自定义 → MCP 和本地模型 → CodeGraph** 显示项目的索引（文件、符号、语言、最后一次更新的时间、之后有多少文件发生了变化），带有 **为此项目建立索引**、**更新索引**（CodeGraph 的 `sync`：只处理有变化的部分）、**重建索引**（从头开始；如果是较旧的 CodeGraph 建立的，卡片上会说明）和 **移除索引**（会先询问；你的代码不会被触碰）。子文件夹中的聊天使用它上面项目的索引，按钮也作用于那一个。它绝不会给你的主文件夹、驱动器根目录或 SSH 文件夹建立索引，主文件夹里的 `.codegraph/`（CodeGraph 自己的设置）不算作索引。
-- **使用这台电脑上的 CodeGraph，或者自带的。** 你自己的会在 PATH 中，或在 CodeGraph 自己的每用户安装文件夹中被找到。没有的话，Comedy Harness 会像其他代码智能程序一样（见下文），把自己的一份（CodeGraph 在 GitHub 上最新的版本）安装到它的数据文件夹里。它会取代 Claude Code 设置中列出的 `codegraph` 服务器，否则那个服务器会一直等你点允许。
+- **使用你的电脑上的 CodeGraph，或者自带的。** 你自己的会在 PATH 中，或在 CodeGraph 自己的每用户安装文件夹中被找到。没有的话，Comedy Harness 会像其他代码智能程序一样（见下文），把自己的一份（CodeGraph 在 GitHub 上最新的版本）安装到它的数据文件夹里。它会取代 Claude Code 设置中列出的 `codegraph` 服务器，否则那个服务器会一直等你点允许。
 - **终端 CLI：** `run` 和 REPL 中有同样的工具；`comedy codegraph` 显示文件夹的索引，`comedy codegraph index` 建立或更新它，`comedy codegraph rebuild` 把它重新来过。
 
 <a id="mcp-servers-yours-your-projects-and-the-ones-an-ai-connects"></a>
@@ -73,16 +73,16 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **实时页面，就在面板里**（桌面应用）：你可以像在任何浏览器里一样在其中滚动、点击和输入，右键菜单有后退、前进、重新加载、复制、粘贴、复制链接、在新标签页中打开链接、检查。地址栏可以输入地址，或者输入要搜索的词（不带 AI 回答的 DuckDuckGo；可在 **更多 → 搜索引擎…** 中更改）；`localhost:3000` 或者只输入 `3000` 就会打开你的本地服务器。后退、前进、重新加载/停止、加载进度条、网站图标，以及 Ctrl+L、Ctrl+T、Ctrl+W、Ctrl+R/F5、Alt+←/→。浏览器所在的面板更宽，可以拖动它的左边缘调整大小（双击重置）。当应用的菜单或对话框在页面上方打开时，页面会以静止的图片显示在它下面。AI 正在使用的标签页始终保持 AI 自己的页面尺寸（1280 × 820），并缩小显示以适应面板，所以你打开面板或调整它的大小时，AI 看到的内容不会改变。
 - **登录信息会保留**（`persist:comedy-browser` 分区），所以你登录过的网站在重启之后仍然是已登录状态。⋯ → **清除登录信息和网站数据…** 会把它们清掉。
 - **你能看到 AI 何时在某个标签页中工作**：页面周围有一圈粉色边框，标签页上有一个圆点，还有一个写着“AI 正在使用此标签页”的栏，带有 **停止**。AI 的点击和输入不会从你的消息框里抢走键盘。当 AI 开始使用浏览器时，面板会自动打开。
-- **每个网站只询问一次，就像 Claude 的浏览器。** 读取页面（快照、文本、截图、滚动）从不询问。点击和输入在每个聊天中对每个网站询问一次（“在此聊天中允许 github.com”），运行 AI 自己的 JavaScript 的页面则单独询问。这台电脑上的页面不会询问（**每次都询问** 除外）；Turbo 从不询问；无法确定网站的页面总是询问。地址栏中的网站图标显示连接情况和 AI 在那里可以做什么，带有 **重新询问**。服务器在运行任何东西之前会检查同样的规则（`public/approval.js`）。
+- **每个网站只询问一次，就像 Claude 的浏览器。** 读取页面（快照、文本、截图、滚动）从不询问。点击和输入在每个聊天中对每个网站询问一次（“在此聊天中允许 github.com”），运行 AI 自己的 JavaScript 的页面则单独询问。你的电脑上的页面不会询问（**每次都询问** 除外）；Turbo 从不询问；无法确定网站的页面总是询问。地址栏中的网站图标显示连接情况和 AI 在那里可以做什么，带有 **重新询问**。服务器在运行任何东西之前会检查同样的规则（`public/approval.js`）。
 - **AI 怎么用它**（`web_interact`）：`snapshot` 把页面读成带引用的无障碍树（`[ref=e3]`）；`click`、`type`、`select`、`check`、`press`、`hover` 作用于一个引用（CSS 选择器、可见文本或旧的 `[3]` 编号仍然可用），使用真实的鼠标和键盘输入，结果会带回一份新的快照。还有 `tabs`/`open`/`focus`/`close`、`navigate`、`back`/`forward`/`reload`、`find`、`wait`、`scroll`、`screenshot`、`extract`、`evaluate`、`console`、`network` 和 `dialog`（alert/confirm/prompt）。过期的引用会失败，而不是点错东西。模型熟悉的 Playwright 风格的名称（`browser_click`、`browser_navigate`……）会被映射到它。
 - **你自己已登录的浏览器。** **设置 → 你的浏览器…** 只需点击几下即可设置 Comedy Harness Bridge 扩展。之后 AI 就能使用该浏览器（`user_browser`），并在每次操作前询问你。它只能在基于 Chromium 的浏览器中使用：Chrome、Edge、Brave、Opera、Vivaldi 等，不支持 Firefox 和 Safari。在终端中：`comedy browser setup chrome`。
 - **⋯ 菜单：** 在你自己的浏览器中打开页面、复制地址、读取页面的文本（在阅读视图中显示主要文字，可以复制或添加到聊天）、把截图加入你的消息、开发者工具、清除登录信息、关闭所有标签页。十字准星可以在页面上选取一个元素，并把它放进你的消息。
 - **和其他浏览器一样：** 用 Ctrl + 和 Ctrl − 缩放（Ctrl+0 回到 100%），用 Ctrl+F 在页面中查找，**另存为 PDF**，用 Ctrl+Tab 切换到下一个标签页，用 Ctrl+Shift+T 找回已关闭的标签页。缩放只属于你：AI 在标签页中工作时会回到 100%，所以 AI 看到的页面始终一样。
 - **开发服务器和视口条**，地址栏下方的一条细长的栏：
-  - **开发服务器**（这台电脑上的文件夹；不含 SSH 或 WSL 文件夹）：从 `.comedy/launch.json` 中选取文件夹的一个服务器（或者在 `package.json` 里找到的脚本，见 [开发服务器预览](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)），启动它（它的页面会在聊天的标签页中打开）或停止它。正在运行的服务器会显示一个圆点，带着它的名称和端口。
+  - **开发服务器**（你的电脑上的文件夹；不含 SSH 或 WSL 文件夹）：从 `.comedy/launch.json` 中选取文件夹的一个服务器（或者在 `package.json` 里找到的脚本，见 [开发服务器预览](#dev-server-preview-desktop-helpers-session-loops-and-new-guides)），启动它（它的页面会在聊天的标签页中打开）或停止它。正在运行的服务器会显示一个圆点，带着它的名称和端口。
   - **日志**（带错误数量）会在一个实时跟随的窗口中打开服务器的输出：**全部**、**错误** 或 **警告**，一个搜索框，以及复制。
   - **视口**（仅桌面应用）：**桌面** 1280×800、**平板** 768×1024、**手机** 375×812 和 **重置**，与 AI 能设置的尺寸相同。
-- **AI 读取的每个页面也会显示在那里**：你消息中的链接（在 AI 回答之前打开）和 `web_fetch` 的页面都会在聊天的标签页中加载。浏览器版（没有桌面应用）保持单页视图：文本、链接和来自这台电脑上已有的 Edge（或 Chrome）的截图，无头模式，使用一次性的配置文件（`lib/shot.js`），所以不会下载任何东西。
+- **AI 读取的每个页面也会显示在那里**：你消息中的链接（在 AI 回答之前打开）和 `web_fetch` 的页面都会在聊天的标签页中加载。浏览器版（没有桌面应用）保持单页视图：文本、链接和来自你的电脑上已有的 Edge（或 Chrome）的截图，无头模式，使用一次性的配置文件（`lib/shot.js`），所以不会下载任何东西。
 - **“Take a screenshot”“what does the site look like”**（印尼语、西班牙语、德语、法语、日语和中文也一样）：框架会自己截图，因为小型模型很少会调用这个工具，能看图的模型会随你的消息得到这张图片。看不了图的模型会被告知这一点，并根据页面文本回答，而不是假装能看。当 AI 要求截图时，`action: "screenshot"` 的 `web_interact` 也是这样做的；一个聊天中只保留最新的一张截图。
 - 有验证码或机器人检查的页面不会被拍照，也不会被绕过：AI 会告诉你这个页面需要真人来处理。
 
@@ -95,7 +95,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **AI 运行的一切都在列表中**：持续运行的服务器和监视程序，以及它等待结束的每条命令。每一项都有说明用途的标题和所用时间，运行期间还有 **停止**。停止 AI 正在等待的命令，只会结束这条命令：AI 会得到通知并继续工作。用 **+ 运行命令** 可以自己启动一个。
 - **点击某一项** 查看它的命令和输出，运行期间实时更新。**发送输入** 把文字传给它，**复制输出** 复制它的输出。
 - **它们随聊天保存**，重新启动后也在：每个聊天最新的 300 项，存放在数据文件夹的 `tasks/` 中。你为 `ask_secret` 输入的内容绝不会写在那里。**清除** 删除已结束的任务，设置 → 通用 → **存储与追踪…** 中的清理会移除旧的，而永久删除的聊天会连同它的任务一起消失。
-- **每个模型都能再次读取它们**，用 `read_tasks`：列表、搜索，或其中一项的输出，可以是这个聊天，也可以是其他聊天。它在每种模式下都可用，而且从不询问，因为它只是查看。这台电脑上的模型，或无法调用工具的模型，会在你问起时（“构建通过了吗？”）随你的问题一起收到运行过的内容。
+- **每个模型都能再次读取它们**，用 `read_tasks`：列表、搜索，或其中一项的输出，可以是这个聊天，也可以是其他聊天。它在每种模式下都可用，而且从不询问，因为它只是查看。你的电脑上的模型，或无法调用工具的模型，会在你问起时（“构建通过了吗？”）随你的问题一起收到运行过的内容。
 - **`/tasks`** 打开这个标签页。终端和 IDE 没有标签页，所以在那里会显示列表：`/tasks id` 显示其中一项的输出，`/tasks stop id` 停止它（在终端中，AI 工作时也可以），`/tasks clear` 清除已结束的任务。
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
@@ -123,7 +123,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 
 四个工具用代码制作媒体，不下载任何东西，也不录制，更不由另一个 AI 生成（`lib/media/`）：
 
-- **`create_image`**：一个 SVG，或者带 CSS 的 HTML（包含 Chart.js、Mermaid 和 KaTeX），由这台电脑上已有的 Edge（或 Chrome）以无头方式离线渲染成 PNG、JPEG 或 WebP。路径以 `.svg` 结尾时，会把图画本身保存为真正的 SVG 文件，带动画的也可以。要修改某一部分时，AI 只发送那一部分（`source` 和 `changes`），不用重新发送整幅图。`icon: true` 会保存一个包含从 16 到 256 px 所有尺寸的 Windows `.ico`，外加它的 256 px PNG：应用图标、网站图标、快捷方式。
+- **`create_image`**：一个 SVG，或者带 CSS 的 HTML（包含 Chart.js、Mermaid 和 KaTeX），由你的电脑上已有的 Edge（或 Chrome）以无头方式离线渲染成 PNG、JPEG 或 WebP。路径以 `.svg` 结尾时，会把图画本身保存为真正的 SVG 文件，带动画的也可以。要修改某一部分时，AI 只发送那一部分（`source` 和 `changes`），不用重新发送整幅图。`icon: true` 会保存一个包含从 16 到 256 px 所有尺寸的 Windows `.ico`，外加它的 256 px PNG：应用图标、网站图标、快捷方式。
 - **`create_sound`**：一个用纯 JavaScript 写成的声音引擎（起点是 4P Studio 的），每个声音都由代码构建，没有任何录音。48 种现成的音效（计时器、闹钟、点击、通知、金币、跳跃、激光、枪声、爆炸、雨、掌声……）、鼓点节奏型、按时间排列的序列，以及效果（混响、延迟、均衡器、压缩器、合唱、位压缩……）。此外：
   - **约 190 种乐器**，用于以音符和和弦写成的音乐：18 种快速的合成器音色，以及 176 种按真实乐器的发声方式建模的（`lib/media/sound/models.js`、`instruments.js`）。有带琴身的拨弦、拉弦和击弦乐器，簧片和管腔，铜管，钢琴和管风琴，槌击乐器，钟，手鼓，合唱和独唱人声，喉音歌唱，以及经典合成器。曼陀林不是升了调的吉他。
   - **演奏法：** 连奏和滑音、断奏、弱音、拨奏、颤音、抖舌、泛音和滚奏，可按音轨或按音符设置。轻的音符听起来更暗，重的更亮。音律包括纯律、毕达哥拉斯律、佩罗格、斯连德罗和马卡姆四分音。
@@ -138,7 +138,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
   - **75 种转场**（带预设共 405 个名称），分属影片切换镜头的 16 个类别：混合与淡入淡出；12 种形状的擦除（时钟、光圈、星形、心形、barn doors、百叶窗……）；摄像机运动（推、滑动、甩镜、急推变焦、旋转、抖动切换）；3D 立方体、卡片翻转、卷页、门和折叠；漏光、光斑和失焦；液体、旋涡和波纹扭曲；故障、磁带和 datamosh；利用主体或深度的内容感知切换（匹配剪辑、变形、主体显现、弹出、视差、背景替换）；遮住切换的转场片段（墨水、笔刷、纸张燃烧、颜料滴落、撕纸、胶片片头、Polaroid、VHS、徽标片花）；碎裂、翻转的瓷砖、尘埃和布料；时间（缝隙扫描、回声、Droste 变焦、频闪）；模拟（流体、反应扩散、像素排序、元胞自动机）；绘制出来的风格（素描、半色调、抖动、ASCII）；版式和文字（分屏、穿过一个字母的变焦、胶片条、相机快门、应用窗口、浏览器标签页）；以及频率混合。
   - **24 种特效**，可用于整个视频或某一个场景，可以只作用于一个瞬间，也可以贯穿始终：闪光、淡入淡出、颗粒、暗角、宽银幕黑边、调色、泛光、色差、VHS、扫描线、故障冲击、回声拖影、色调分离等等。任何转场也可以当作特效使用。
   - **一套在 2D 和 3D 中表现相同的摄像机装置：** 沿关键帧运动并带缓动、受击时的震动、手持漂移、推近变焦、跟随主体（临界阻尼，所以绝不会过冲）、运动模糊，在 3D 中还有按角度、距离和高度的环绕。在 2D 中，震动和翻滚会放大到刚好让画面边缘不会露出来。
-  - AI 拿回来的检查表会标出每个转场的中点、每个特效和每次摄像机冲击，`check_at` 可以添加时刻。`scripts/film-probe.mjs` 检查每一个转场（它从离场镜头开始，在入场镜头结束，中间有变化，而且绝不会破坏任何一个像素），并把它们绘制在一张表上。`scripts/film-catalog.mjs` 根据代码，把给 AI 看的完整列表写进 `skills/film-transitions`，`skills/film-craft` 教授如何剪辑一部影片。扩散变形（由 AI 把一个东西变成另一个）和照片级的 3D 捕捉（高斯泼溅）不在其中：一切都是在这台电脑上用代码绘制的。
+  - AI 拿回来的检查表会标出每个转场的中点、每个特效和每次摄像机冲击，`check_at` 可以添加时刻。`scripts/film-probe.mjs` 检查每一个转场（它从离场镜头开始，在入场镜头结束，中间有变化，而且绝不会破坏任何一个像素），并把它们绘制在一张表上。`scripts/film-catalog.mjs` 根据代码，把给 AI 看的完整列表写进 `skills/film-transitions`，`skills/film-craft` 教授如何剪辑一部影片。扩散变形（由 AI 把一个东西变成另一个）和照片级的 3D 捕捉（高斯泼溅）不在其中：一切都是在你的电脑上用代码绘制的。
 - **AI 会检查自己的作品。** 图片会以图片的形式回到它手上，声音以同样的声音数据表和声音图片回来，就像附加的声音得到的那样（见下文，*隐藏插件：听觉*），视频以从头到尾的 9 帧回来，3D 模型从四个侧面回来，所以它能在宣布完成之前修正不对的地方。
 - **在聊天中**，每个文件都有一张卡片：图片可以全尺寸打开，声音带着波形播放，视频原地播放（也可以全屏），3D 模型显示它的四个视图，**以 3D 查看** 会让模型本身转动（拖动旋转，滚动缩放），还有 **在文件夹中显示**。
 - 文件放在你指定的位置（`assets/logo.png`、`build/icon.ico`），或者放在工作文件夹的 `media/` 中（没有的话就是 `Documents\Comedy Harness`）。工具给出名称的文件绝不会替换已有的文件；回退会像撤销其他更改一样撤销它们。
@@ -223,7 +223,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 
 AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适用。
 
-- **内置**（`lib/codetools.js`，设置 → 通用 → **代码智能…**）。那里列出的每个语言服务器、格式化工具、CodeGraph 和 RTK，只要这台电脑上缺少，就会在应用窗口打开几秒钟之后安装（`"codeToolsAuto"`，默认开启），或者用 **安装缺少的**（终端中是 `comedy lsp install`）。这个请求是窗口发出的，所以像测试套件那样自己启动的服务器，永远不会下载任何东西。你自己安装的程序会原样使用。Comedy Harness 自己的副本放在数据文件夹中：npm 的那些（TypeScript、pyright、HTML/CSS/JSON 服务器、Prettier、Biome、oxfmt）放在 `data/lsp`，而 rust-analyzer、clangd、Ruff、CodeGraph 和 RTK（它们在 GitHub 上最新的版本，GitHub 列出 SHA-256 时会据此校验）、clang-format（它的 PyPI wheel）和 jdtls（Eclipse 的构建）放在 `data/tools/<name>`。gopls 用 `go install` 构建，csharp-ls 用 `dotnet tool install` 构建。**它们运行所需：** 当某个语言服务器需要 Go、.NET SDK 或 Java 21+，而电脑上没有时，这些也会装上，放在 `data/tools/go`、`data/tools/dotnet` 和 `data/tools/java`：来自 go.dev 的 Go 最新稳定版、csharp-ls 最新版本所对应的 .NET SDK（来自微软的构建，用 SHA-512 校验），以及来自 Eclipse Temurin 的最新长期支持版 Java 运行时。它们体积不小（Go 约需下载 80 MB，.NET SDK 约 340 MB，Java 约 60 MB），而且只供 Comedy Harness 使用：不会往你的 PATH 里添加任何东西。关闭的语言服务器什么都不需要，所以它的工具链也不会下载。gopls 会在你 PATH 里的 Go 之后找到我们的 Go，csharp-ls 会得到 `DOTNET_ROOT`，jdtls 在你的 Java 是 21 或更新时用你的 Java 运行。使用我们的 Go 时，gopls 构建过程填充的模块和构建缓存会留在数据文件夹里，之后会被删除。它们运行期间保存的东西也留在 `data/tools` 中：在你没有 Go 的情况下，模块、构建和 gopls 缓存会放到 `data/tools/go-cache`。我们的 .NET SDK 首次运行产生的文件放到 `data/tools/dotnet-home`，并且告诉它第一次运行时不要把 `~/.dotnet/tools` 加入你的 PATH，也不要创建 HTTPS 开发证书（`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`）。在你没有 SDK 的情况下，NuGet 的缓存放到 `data/tools/dotnet-cache`。仍然会落到你用户文件夹里的，是每个 Go 和 .NET 安装都会写到那里的东西：Go 的使用计数器（在本地模式下留在这台电脑上，绝不会发送）、gopls 的小型导入索引，以及 NuGet 默认的 `NuGet.Config`。gofmt 和 `dotnet format` 随那套 Go 和 .NET SDK 一起提供；rustfmt 随 Rust 提供。安装失败的会在 6 小时后重试。顶栏中的 **更新** 按钮（圆形箭头）会把它们全部更新，连同你的 MCP 服务器和插件：Comedy Harness 自己副本的新版本（先是 Go、.NET SDK 和 Java；只有当 Go 模块代理或 NuGet 有更新的版本时，才会重新构建 gopls 和 csharp-ls），你的 CodeGraph 用 `codegraph upgrade`，winget 安装的 RTK 用 `winget upgrade`。`comedy lsp` 列出它们，`comedy lsp install` 安装缺少的。
+- **内置**（`lib/codetools.js`，设置 → 通用 → **代码智能…**）。那里列出的每个语言服务器、格式化工具、CodeGraph 和 RTK，只要你的电脑上缺少，就会在应用窗口打开几秒钟之后安装（`"codeToolsAuto"`，默认开启），或者用 **安装缺少的**（终端中是 `comedy lsp install`）。这个请求是窗口发出的，所以像测试套件那样自己启动的服务器，永远不会下载任何东西。你自己安装的程序会原样使用。Comedy Harness 自己的副本放在数据文件夹中：npm 的那些（TypeScript、pyright、HTML/CSS/JSON 服务器、Prettier、Biome、oxfmt）放在 `data/lsp`，而 rust-analyzer、clangd、Ruff、CodeGraph 和 RTK（它们在 GitHub 上最新的版本，GitHub 列出 SHA-256 时会据此校验）、clang-format（它的 PyPI wheel）和 jdtls（Eclipse 的构建）放在 `data/tools/<name>`。gopls 用 `go install` 构建，csharp-ls 用 `dotnet tool install` 构建。**它们运行所需：** 当某个语言服务器需要 Go、.NET SDK 或 Java 21+，而电脑上没有时，这些也会装上，放在 `data/tools/go`、`data/tools/dotnet` 和 `data/tools/java`：来自 go.dev 的 Go 最新稳定版、csharp-ls 最新版本所对应的 .NET SDK（来自微软的构建，用 SHA-512 校验），以及来自 Eclipse Temurin 的最新长期支持版 Java 运行时。它们体积不小（Go 约需下载 80 MB，.NET SDK 约 340 MB，Java 约 60 MB），而且只供 Comedy Harness 使用：不会往你的 PATH 里添加任何东西。关闭的语言服务器什么都不需要，所以它的工具链也不会下载。gopls 会在你 PATH 里的 Go 之后找到我们的 Go，csharp-ls 会得到 `DOTNET_ROOT`，jdtls 在你的 Java 是 21 或更新时用你的 Java 运行。使用我们的 Go 时，gopls 构建过程填充的模块和构建缓存会留在数据文件夹里，之后会被删除。它们运行期间保存的东西也留在 `data/tools` 中：在你没有 Go 的情况下，模块、构建和 gopls 缓存会放到 `data/tools/go-cache`。我们的 .NET SDK 首次运行产生的文件放到 `data/tools/dotnet-home`，并且告诉它第一次运行时不要把 `~/.dotnet/tools` 加入你的 PATH，也不要创建 HTTPS 开发证书（`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`）。在你没有 SDK 的情况下，NuGet 的缓存放到 `data/tools/dotnet-cache`。仍然会落到你用户文件夹里的，是每个 Go 和 .NET 安装都会写到那里的东西：Go 的使用计数器（在本地模式下留在你的电脑上，绝不会发送）、gopls 的小型导入索引，以及 NuGet 默认的 `NuGet.Config`。gofmt 和 `dotnet format` 随那套 Go 和 .NET SDK 一起提供；rustfmt 随 Rust 提供。安装失败的会在 6 小时后重试。顶栏中的 **更新** 按钮（圆形箭头）会把它们全部更新，连同你的 MCP 服务器和插件：Comedy Harness 自己副本的新版本（先是 Go、.NET SDK 和 Java；只有当 Go 模块代理或 NuGet 有更新的版本时，才会重新构建 gopls 和 csharp-ls），你的 CodeGraph 用 `codegraph upgrade`，winget 安装的 RTK 用 `winget upgrade`。`comedy lsp` 列出它们，`comedy lsp install` 安装缺少的。
 
 - **语言服务器**（`lib/lsp.js`，`lsp` 工具）。内置的注册表涵盖 TypeScript/JavaScript、Python、Rust、Go、C/C++、C#、Java、HTML、CSS 和 JSON。PATH 中已有的服务器（`typescript-language-server`、`pyright`、`rust-analyzer`、`gopls`、`clangd`、`csharp-ls`、`jdtls`、`vscode-*-language-server` 系列……）会被找到并使用；否则使用 Comedy Harness 自己的副本。rustup 提供的 `rust-analyzer` 替身（即使 Rust 的那一部分没有安装，也在 `~/.cargo/bin` 中）只有在真的能运行时才算数。
   - **更多服务器：** `lspServers` 设置，或者项目的 `.comedy/lsp.json`，可以添加你自己的，或者修改内置的（项目中的条目优先）。每个条目有 `command`、它的 `args` 和它负责的文件 `extensions`；`false`（或 `"disabled": true`）会关闭一个服务器：
@@ -231,22 +231,22 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
     { "servers": { "lua": { "command": "lua-language-server", "args": [], "extensions": [".lua"], "languageId": "lua" },
                    "css": false } }
     ```
-  - **更改之后的错误。** 文件被更改之后，正在运行的语言服务器为它报告的错误和警告会被添加到工具结果中（`[LSP diagnostics: …]`），所以 AI 能立刻看到一个坏掉的导入。对服务器就在这台电脑上的文件的第一次更改，会在后台启动那个服务器，所以之后的更改回来时就带着它的错误。`settings.json` 中的 `"editDiagnostics": false` 会关闭这一功能。
-- **自动格式化**（`lib/formatter.js`）。更改过的文件由项目自己的格式化工具格式化（`settings.json` 中的 `"autoFormat"`，默认开启）：安装在项目 `node_modules` 中的 Prettier、Biome 或 oxfmt，或者这台电脑上的 `gofmt`、`rustfmt`、Ruff、`clang-format` 或 `dotnet format`，否则就用 Comedy Harness 自己的 Prettier、Biome、oxfmt、Ruff 或 clang-format。只有项目有它的配置时才会用某个格式化工具（`biome.json`、Prettier 配置、`go.mod`、`Cargo.toml`、`.clang-format`、`ruff.toml`……），而且绝不会通过 `npx` 运行。项目可以自己说了算，并且优先：`.comedy/settings.local.json` 中写 `{ "autoFormat": true }`（或 `false`）。工具结果会说明格式化了什么，格式化之后 `/rewind` 仍然有效。在 Sandbox 预设下，格式化工具在项目文件夹内运行，限制与命令相同。
-- **`repo_map`** 为 AI 没见过的项目勾勒出轮廓：用得最多的文件（按有多少其他文件用到它们所定义的名称来排名），连同每个文件定义的函数、类和类型及其行号，只用几千个字符（`lib/repomap.js`，不用解析器，不用下载）。`focus` 接受任务中的词，把与它们有关的文件提到前面。它用于 CodeGraph 没有建立索引的文件夹；在一个陌生的大文件夹里先用它，然后用 `read_file` 读它指出的部分。它适用于这台电脑上的文件夹，不适用于 SSH 或 WSL 文件夹。
+  - **更改之后的错误。** 文件被更改之后，正在运行的语言服务器为它报告的错误和警告会被添加到工具结果中（`[LSP diagnostics: …]`），所以 AI 能立刻看到一个坏掉的导入。对服务器就在你的电脑上的文件的第一次更改，会在后台启动那个服务器，所以之后的更改回来时就带着它的错误。`settings.json` 中的 `"editDiagnostics": false` 会关闭这一功能。
+- **自动格式化**（`lib/formatter.js`）。更改过的文件由项目自己的格式化工具格式化（`settings.json` 中的 `"autoFormat"`，默认开启）：安装在项目 `node_modules` 中的 Prettier、Biome 或 oxfmt，或者你的电脑上的 `gofmt`、`rustfmt`、Ruff、`clang-format` 或 `dotnet format`，否则就用 Comedy Harness 自己的 Prettier、Biome、oxfmt、Ruff 或 clang-format。只有项目有它的配置时才会用某个格式化工具（`biome.json`、Prettier 配置、`go.mod`、`Cargo.toml`、`.clang-format`、`ruff.toml`……），而且绝不会通过 `npx` 运行。项目可以自己说了算，并且优先：`.comedy/settings.local.json` 中写 `{ "autoFormat": true }`（或 `false`）。工具结果会说明格式化了什么，格式化之后 `/rewind` 仍然有效。在 Sandbox 预设下，格式化工具在项目文件夹内运行，限制与命令相同。
+- **`repo_map`** 为 AI 没见过的项目勾勒出轮廓：用得最多的文件（按有多少其他文件用到它们所定义的名称来排名），连同每个文件定义的函数、类和类型及其行号，只用几千个字符（`lib/repomap.js`，不用解析器，不用下载）。`focus` 接受任务中的词，把与它们有关的文件提到前面。它用于 CodeGraph 没有建立索引的文件夹；在一个陌生的大文件夹里先用它，然后用 `read_file` 读它指出的部分。它适用于你的电脑上的文件夹，不适用于 SSH 或 WSL 文件夹。
 - **查找文件和在文件中搜索**（`lib/findfiles.js`、`lib/searchfiles.js`）：`find_files` 按名称、名称的一部分或模式（`*.test.js`、`src/**/*.ts`）查找文件或文件夹，最新的在前，并显示大小和日期。`search_files` 在文件内容中搜索，可以显示匹配处前后的行（`context`）、区分大小写（`case_sensitive`）、只给出文件名或数量（`output`）、跨多行匹配（`multiline`），并从后面的匹配继续（`offset`）。两者都会说明省略了什么，也适用于 SSH、WSL 和 Docker 文件夹。
 - **结构化搜索**：带 `mode: "ast"` 的 `search_files` 在安装了 ast-grep（`sg`）时，用它来匹配代码的形状：`$NAME` 代表一个节点，`$$$` 代表任意数量，就像 `console.log($$$)` 中那样。没有 `sg` 时，模式会按文本逐行匹配，结果里会这样说明。ast-grep 绝不会被下载。
 
 <a id="web-search-more-providers"></a>
 
-## 在这台 PC 上的网页搜索，以及更多提供商
+## 内置网页搜索，以及更多提供商
 
 `web_search` 不需要密钥、账号，也不需要安装任何东西。它是一个会询问其他搜索引擎的搜索引擎，和 SearXNG 类似，但它是 Comedy Harness 的一部分，在 Windows、macOS 和 Linux 上都一样（SearXNG 需要 Python，在 Windows 上还需要 WSL）。一个问题会同时发给 DuckDuckGo、Bing、Yahoo Japan、Seznam、Mwmbl 和 Right Dao，也会发给 Wikipedia，合适时还会发给 Naver 或 Bing News。程序在你的 PC 上运行；你的搜索词会像在浏览器中一样发送给这些引擎。
 
 - **只要相关的。** 有些引擎会给它不信任的程序返回一份完全无关的列表，甚至是成人网站。所以一份列表必须整体上与问题相关，其中的内容才会被采用；返回这种列表、拒绝请求或要求机器人验证的引擎，会先放一段时间不去打扰。机器人验证绝不会被绕过。
 - **它会读网页。** 最好的网页会立即打开，模型得到的是回答问题的段落，而不是一行摘要。这部分用 Rust 编写（`rust/pages.rs`）。只会打开公开网页；选择**仅允许的网站**时，只打开这些网站。
 - **多少条结果。** **设置 → 模型和密钥 → 网页搜索** 有一个带两个手柄的滑块，从 1 到 50：每次搜索至少带来最少的数量，一个回答的所有搜索加起来最多不超过最多的数量。**自定义数量** 可填 500 以内的任意数字。不能为 0；若不想再搜索，请关闭网页搜索。它适用于所有模型，在应用、终端（`comedy settings web-min 5`、`comedy settings web-max 20`）和你的 IDE 中都有效。如果网上相关的内容更少，得到的结果也会更少。
-- **你自己的提供商。** 会先询问其中一个，不足的部分由这台 PC 上的搜索补上：**SearXNG**（`settings.json` 中的 `searxngUrl`：你自己实例的地址，需要开启 JSON 输出），然后是 Tavily、Brave、**Exa**、**Kagi**（一个 Bot 令牌）和 **Perplexity**。它们的密钥放在 `searchKeys` 中（`exa`、`kagi`、`perplexity`，与 `tavily` 和 `brave` 相同），和其他密钥一样会被密封，并且绝不会导出。
+- **你自己的提供商。** 会先询问其中一个，不足的部分由内置搜索补上：**SearXNG**（`settings.json` 中的 `searxngUrl`：你自己实例的地址，需要开启 JSON 输出），然后是 Tavily、Brave、**Exa**、**Kagi**（一个 Bot 令牌）和 **Perplexity**。它们的密钥放在 `searchKeys` 中（`exa`、`kagi`、`perplexity`，与 `tavily` 和 `brave` 相同），和其他密钥一样会被密封，并且绝不会导出。
 
 代码在 `lib/localsearch.js`、`lib/searchsources.js`、`lib/passages.js` 和 `lib/searchproviders.js` 中。
 
@@ -264,7 +264,7 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
 **网络图片**（`find_images`、`lib/webimages.js`）。AI 描述图片应该展示什么；Comedy Harness 先询问你自己的搜索来源（SearXNG、Brave），再用内置浏览器的必应图片搜索（严格的安全搜索），然后是 Openverse 和 Wikimedia Commons，只保留标题、页面或文件名与描述相符的结果。能看图的模型会先看过候选图片再选择。如果没有合适的，它会直接说明，而不是随便放一张图。
 
 - 每张图片都显示所属网站，并链接到来源页面；自由许可的图片会注明作者和许可证。
-- 图片由 Comedy Harness 下载并从这台电脑显示，因此回复无法让应用访问它自己选定的地址。这台电脑或你网络中的地址会被拒绝，只保留真正的图片文件。
+- 图片由 Comedy Harness 下载并从你的电脑显示，因此回复无法让应用访问它自己选定的地址。你的电脑或你网络中的地址会被拒绝，只保留真正的图片文件。
 - 当你想看某样东西时，小型本地模型和没有工具的模型会直接拿到已经找好的图片，应用的所有语言都适用。
 
 <a id="rtk-shorter-command-output-for-the-ai"></a>
@@ -273,7 +273,7 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
 
 RTK（Rust Token Killer）是一个运行命令并把输出压缩后交回的程序（`git status`、测试运行、构建、长的列表），这样 AI 读取的令牌就更少。它不是 MCP 服务器，所以在这里它是一个 **内置插件**（`lib/rtk.js`）：**自定义 → 插件** 会列出它，带有开关和它迄今为止节省了多少（`rtk gain`）。
 
-- 当这台电脑上有 RTK 时（winget 和 cargo 的文件夹也算），`run_command` 会针对每个命令询问 `rtk rewrite`。它认识的命令会以 `rtk …` 的形式运行，结果里会这样说明：`(Ran through RTK: rtk git status)`。你的批准和安全检查评判的是 AI 所写的命令本身。
+- 当你的电脑上有 RTK 时（winget 和 cargo 的文件夹也算），`run_command` 会针对每个命令询问 `rtk rewrite`。它认识的命令会以 `rtk …` 的形式运行，结果里会这样说明：`(Ran through RTK: rtk git status)`。你的批准和安全检查评判的是 AI 所写的命令本身。
 - 只有真正的程序才会被改写：PowerShell 自己的别名和 cmdlet（`ls`、`cat`、`curl`……）不是程序，RTK 运行不了它们。其他 shell（Git Bash、cmd、WSL）和 Sandbox 预设按输入的原样运行命令。
 - 没有 RTK 时，Comedy Harness 会连同其他代码智能程序一起安装它自己的一份（RTK 在 GitHub 上最新的版本）。出现任何问题（超时、错误）时，命令会原样运行。
 - `comedy rtk` 显示它的状态，`comedy rtk on|off` 把它打开或关闭。

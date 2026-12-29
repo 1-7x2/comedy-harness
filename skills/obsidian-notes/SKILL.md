@@ -8,7 +8,7 @@ autoinvoke: false
 
 The user's Obsidian vault is a folder of Markdown files. Comedy Harness knows which folder it is (Settings → Obsidian, or the project's own vault), so you never pass a vault path. Every path is checked to stay inside the vault, names are made safe for Windows and for links, and an existing note is never replaced unless the user chose that.
 
-When no vault is connected, Comedy Harness looks up the vaults the Obsidian app has on this PC by itself: Obsidian's own vault list, whatever the folders are called and on any drive. A folder that merely has a `.obsidian` folder in it is not a vault Obsidian knows, so it is never offered. If the list is empty, it asks REA to read the installed Obsidian app to learn where it keeps that list now, and looks again. A note tool's error then says what was found:
+When no vault is connected, Comedy Harness looks up the vaults the Obsidian app has on the user's PC by itself: Obsidian's own vault list, whatever the folders are called and on any drive. A folder that merely has a `.obsidian` folder in it is not a vault Obsidian knows, so it is never offered. If the list is empty, it asks REA to read the installed Obsidian app to learn where it keeps that list now, and looks again. A note tool's error then says what was found:
 - vaults found: ask the user which one to use (only those);
 - Obsidian not installed: ask the user to install it first (obsidian.md). You may offer to install it with `winget install --id Obsidian.Obsidian -e` (about 340 MB), only after they say yes; the Download Guard asks them too;
 - Obsidian installed but no vault: ask the user to create one first (in Obsidian, "Create new vault"), then try again.

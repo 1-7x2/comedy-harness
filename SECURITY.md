@@ -21,7 +21,7 @@ Comedy Harness runs AI agents on your own computer, so these matter most:
 - an AI action that runs without the approval its permission preset asks for (commands, file writes outside the allowed folders, downloads, browser actions, computer use)
 - a way around the server's hard limits, the Sandbox, the Download Guard or a project folder's trust check
 - text from a web page, file, tool result or MCP server that makes the AI act on it as an instruction without asking you
-- API keys, tokens or sign-ins leaving this PC, ending up in an export, or readable by a page or another user
+- API keys, tokens or sign-ins leaving the PC they were saved on, ending up in an export, or readable by a page or another user
 - the local server or the desktop app's bridge reachable by other sites, other machines on the network or other users on the PC
 - a problem in the setups, the self-updater or `update.bat` that could install something that isn't Comedy Harness
 

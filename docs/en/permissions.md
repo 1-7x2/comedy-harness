@@ -17,7 +17,7 @@
 
 What the AI may do without asking, the server's hard limits, the Sandbox, your own rules, trusting a project folder, and the desktop app's own safety.
 
-**On this page:** [Permissions: hard limits, the Sandbox and your own rules](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Trusting a project folder](#trusting-a-project-folder) · [Approve from your phone](#approve-from-your-phone) · [Desktop app safety](#desktop-app)
+**Contents:** [Permissions: hard limits, the Sandbox and your own rules](#permissions-hard-limits-the-sandbox-and-your-own-rules) · [Trusting a project folder](#trusting-a-project-folder) · [Approve from your phone](#approve-from-your-phone) · [Desktop app safety](#desktop-app)
 
 <a id="permissions-hard-limits-the-sandbox-and-your-own-rules"></a>
 
@@ -38,7 +38,7 @@ The approval cards ask before a tool runs; these limits hold whatever was asked 
 
 ## Trusting a project folder
 
-A folder's own setup (`.mcp.json` servers, `.comedy/hooks.json`, project extensions, a skill's `!command` lines, `.comedy/launch.json`, project rules) can run commands on this PC, so it doesn't load until you trust the folder (`lib/trust.js`). A folder in your Projects list, or one whose items you already approved, counts as trusted.
+A folder's own setup (`.mcp.json` servers, `.comedy/hooks.json`, project extensions, a skill's `!command` lines, `.comedy/launch.json`, project rules) can run commands on your PC, so it doesn't load until you trust the folder (`lib/trust.js`). A folder in your Projects list, or one whose items you already approved, counts as trusted.
 
 - **Four states:** trusted (kept in `trust.json` in the data folder), session (until restart), restricted (read-only: no project setup, no file writes or commands in that folder) and untrusted (not decided yet).
 - **Terminal CLI:** the first time you open an unknown folder it lists what the folder contains and asks `[y]es permanently / [s]ession only / [r]estricted read-only`. `--trust` says yes up front. `comedy trust [path]` trusts a folder, and `comedy trust list`, `status`, `session`, `restrict` and `revoke` (each with an optional path) manage the list.
@@ -52,12 +52,12 @@ A folder's own setup (`.mcp.json` servers, `.comedy/hooks.json`, project extensi
 
 Off by default (Settings → Permissions → **Approve from Your Phone**); turning it on opens a port on your home network (`lib/phone.js`, `lib/phonealerts.js`). No account, and nothing goes through the internet.
 
-- **Pair once:** scan the QR code, or open the address on the phone and type the 6-digit code. The page shows the AI’s requests with **Allow** and **Deny** while it is open, and the chat they come from. Questions the AI asks you stay in the app. Pairing the same phone again keeps its one entry, you can rename it in Settings, and **Forget This Pairing** on the phone takes it off this PC’s list too.
-- **Notifications (Android):** a browser can’t show notifications from a home network, so the free, open-source [ntfy](https://ntfy.sh) app does it, without an account. The phone’s page has the two steps: install it, then press **Connect ntfy**. From then on each request is a notification with **Allow** and **Deny** on it, sent straight from this PC to the phone, and it goes away once it is answered anywhere.
-- **If none comes:** Settings shows for each phone whether notifications are on, and the phone’s page can send a test. Let ntfy run in the background (some phones put apps to sleep), and press **Connect ntfy** again when this PC got a new address.
+- **Pair once:** scan the QR code, or open the address on the phone and type the 6-digit code. The page shows the AI’s requests with **Allow** and **Deny** while it is open, and the chat they come from. Questions the AI asks you stay in the app. Pairing the same phone again keeps its one entry, you can rename it in Settings, and **Forget This Pairing** on the phone takes it off your PC’s list too.
+- **Notifications (Android):** a browser can’t show notifications from a home network, so the free, open-source [ntfy](https://ntfy.sh) app does it, without an account. The phone’s page has the two steps: install it, then press **Connect ntfy**. From then on each request is a notification with **Allow** and **Deny** on it, sent straight from your PC to the phone, and it goes away once it is answered anywhere.
+- **If none comes:** Settings shows for each phone whether notifications are on, and the phone’s page can send a test. Let ntfy run in the background (some phones put apps to sleep), and press **Connect ntfy** again when your PC got a new address.
 - **On iPhone and iPad** ntfy can’t get notifications straight from a PC, so requests show only while the page is open.
 - **Same Wi-Fi only**, unless you use a private network app such as Tailscale. The connection is plain HTTP: use it at home, not on public Wi-Fi.
-- **Comedy Chat on Your Phone** is a switch of its own, with codes of its own: it lets the [Android app](install.md#comedy-chat-the-android-app) use the models on this PC, and nothing else. A phone paired for one of the two can’t do the other.
+- **Comedy Chat on Your Phone** is a switch of its own, with codes of its own: it lets the [Android app](install.md#comedy-chat-the-android-app) use the models on your PC, and nothing else. A phone paired for one of the two can’t do the other.
 
 <a id="desktop-app"></a>
 

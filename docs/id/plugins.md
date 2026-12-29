@@ -17,7 +17,7 @@
 
 Plugin tanpa tombol atau pengaturan yang bekerja untuk setiap model: penglihatan bawaan, pemilih warna, frame video, melihat video lebih dekat, pendengaran, serta permainan kata dan lelucon.
 
-**Di halaman ini:** [Plugin tersembunyi: penglihatan bawaan](#hidden-plugin-built-in-vision) · [Plugin tersembunyi: pemilih warna](#hidden-plugin-the-colour-picker) · [Plugin tersembunyi: frame video dan nomor gambar](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin tersembunyi: melihat video lebih dekat](#hidden-plugin-looking-closer-at-a-video) · [Plugin tersembunyi: pendengaran](#hidden-plugin-hearing) · [Plugin tersembunyi: permainan kata dan lelucon](#hidden-plugins-wordplay-and-jokes)
+**Daftar isi:** [Plugin tersembunyi: penglihatan bawaan](#hidden-plugin-built-in-vision) · [Plugin tersembunyi: pemilih warna](#hidden-plugin-the-colour-picker) · [Plugin tersembunyi: frame video dan nomor gambar](#hidden-plugins-video-frames-and-picture-numbers) · [Plugin tersembunyi: melihat video lebih dekat](#hidden-plugin-looking-closer-at-a-video) · [Plugin tersembunyi: pendengaran](#hidden-plugin-hearing) · [Plugin tersembunyi: permainan kata dan lelucon](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

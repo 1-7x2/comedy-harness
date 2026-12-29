@@ -17,7 +17,7 @@
 
 没有按钮或设置、却对每个模型都有效的插件：内置视觉、取色器、视频帧、细看视频、听觉，以及文字游戏和笑话。
 
-**本页内容：** [隐藏插件：内置视觉](#hidden-plugin-built-in-vision) · [隐藏插件：取色器](#hidden-plugin-the-colour-picker) · [隐藏插件：视频帧和图片编号](#hidden-plugins-video-frames-and-picture-numbers) · [隐藏插件：细看视频](#hidden-plugin-looking-closer-at-a-video) · [隐藏插件：听觉](#hidden-plugin-hearing) · [隐藏插件：文字游戏和笑话](#hidden-plugins-wordplay-and-jokes)
+**目录：** [隐藏插件：内置视觉](#hidden-plugin-built-in-vision) · [隐藏插件：取色器](#hidden-plugin-the-colour-picker) · [隐藏插件：视频帧和图片编号](#hidden-plugins-video-frames-and-picture-numbers) · [隐藏插件：细看视频](#hidden-plugin-looking-closer-at-a-video) · [隐藏插件：听觉](#hidden-plugin-hearing) · [隐藏插件：文字游戏和笑话](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 

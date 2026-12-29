@@ -53,7 +53,7 @@ its result. Say that plainly and use what does work (strings, imports, resources
 - `rea_search_guidance` {query: "words for your question"}, then `rea_read_guidance_section` {locator}: REA's own
   documentation for the version installed.
 - `rea_guided_workflows` {action: "list"}: REA's step-by-step workflows.
-- REA's full skill and its references are on this computer (the path is at the end of this guide).
+- REA's full skill and its references are installed locally (the path is at the end of this guide).
 
 ## 5. What asks first
 

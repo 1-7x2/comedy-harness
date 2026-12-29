@@ -17,7 +17,7 @@
 
 버튼도 설정도 없이 모든 모델에서 작동하는 플러그인입니다: 내장 비전, 색 선택기, 동영상 프레임, 동영상 자세히 보기, 듣기, 말장난과 농담.
 
-**이 페이지의 내용:** [숨은 플러그인: 내장 비전](#hidden-plugin-built-in-vision) · [숨은 플러그인: 색 선택기](#hidden-plugin-the-colour-picker) · [숨은 플러그인: 동영상 프레임과 이미지 번호](#hidden-plugins-video-frames-and-picture-numbers) · [숨은 플러그인: 동영상 자세히 보기](#hidden-plugin-looking-closer-at-a-video) · [숨은 플러그인: 듣기](#hidden-plugin-hearing) · [숨은 플러그인: 말장난과 농담](#hidden-plugins-wordplay-and-jokes)
+**목차:** [숨은 플러그인: 내장 비전](#hidden-plugin-built-in-vision) · [숨은 플러그인: 색 선택기](#hidden-plugin-the-colour-picker) · [숨은 플러그인: 동영상 프레임과 이미지 번호](#hidden-plugins-video-frames-and-picture-numbers) · [숨은 플러그인: 동영상 자세히 보기](#hidden-plugin-looking-closer-at-a-video) · [숨은 플러그인: 듣기](#hidden-plugin-hearing) · [숨은 플러그인: 말장난과 농담](#hidden-plugins-wordplay-and-jokes)
 
 <a id="hidden-plugin-built-in-vision"></a>
 
