@@ -169,6 +169,6 @@ test('app.js Settings tab switching guards stale/re-entrant clicks and null tab 
   assert.ok(openIdx > 0, 'openSettings must tag el.dataset.settingsTab');
   const saveFn = src.slice(src.indexOf('async function saveSettingsFrom('), src.indexOf('function openTransfer('));
   assert.match(saveFn, /settingsTab !== tab/, 'saveSettingsFrom must skip if modal already switched tabs');
-  assert.match(saveFn, /tab === 'general' && v\('s-midjob'\)/, 'saveSettingsFrom general tab must guard missing controls');
+  assert.match(saveFn, /tab === 'general' && \(!v\('s-midjob'\)/, 'saveSettingsFrom general tab must guard missing controls');
   assert.match(saveFn, /tab === 'models' && v\('s-ollama'\)/, 'saveSettingsFrom models tab must guard missing controls');
 });
