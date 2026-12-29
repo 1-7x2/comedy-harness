@@ -10,7 +10,20 @@ import { mathLang, mathInEnglish, percentOfInEnglish } from './calclang.js';
 const gcdB = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
 const Q = (n, d = 1n) => { if (d === 0n) throw new Error('Division by zero'); if (d < 0n) { n = -n; d = -d; } const g = gcdB(n, d) || 1n; return { n: n / g, d: d / g }; };
 const isQ = (v) => typeof v === 'object';
-const toF = (v) => (isQ(v) ? (() => { const s = v.n < 0n ? -1 : 1; const n = v.n < 0n ? -v.n : v.n; const w = n / v.d; const r = n % v.d; return s * (Number(w) + Number(r) / Number(v.d)); })() : v);
+const toF = (v) => (isQ(v) ? (() => {
+  const s = v.n < 0n ? -1 : 1; const n = v.n < 0n ? -v.n : v.n; const w = n / v.d; const r = n % v.d;
+  let frac = 0;
+  if (r !== 0n) {
+    const dBits = v.d.toString(2).length;
+    if (dBits > 900) {
+      const rBits = r.toString(2).length;
+      const dShift = BigInt(dBits - 900);
+      const rShift = rBits > 900 ? BigInt(rBits - 900) : 0n;
+      frac = (Number(r >> rShift) / Number(v.d >> dShift)) * (2 ** Number(rShift - dShift));
+    } else frac = Number(r) / Number(v.d);
+  }
+  return s * (Number(w) + frac);
+})() : v);
 const tooBig = (v) => isQ(v) && (v.n.toString().length > 3000 || v.d.toString().length > 3000);
 const shrink = (v) => (tooBig(v) ? toF(v) : v);
 function parseNumber(s) {
@@ -126,20 +139,44 @@ const FUNCS = {
   sinh: (c, x) => fromF(Math.sinh(toF(x))), cosh: (c, x) => fromF(Math.cosh(toF(x))), tanh: (c, x) => Math.tanh(toF(x)),
   asinh: (c, x) => clean(Math.asinh(toF(x))), acosh: (c, x) => clean(inside(Math.acosh(toF(x)), 'acosh', 'of 1 or more')), atanh: (c, x) => clean(inside(Math.atanh(toF(x)), 'atanh', 'between −1 and 1')),
   ln: (c, x) => { if (cmp(x, ZERO) <= 0) throw new Error('ln needs a positive number'); return clean(Math.log(toF(x))); },
-  log: (c, x, b) => { if (cmp(x, ZERO) <= 0) throw new Error('log needs a positive number'); return clean(b ? Math.log(toF(x)) / Math.log(toF(b)) : Math.log10(toF(x))); },
+  log: (c, x, b) => {
+    if (cmp(x, ZERO) <= 0) throw new Error('log needs a positive number');
+    if (b !== undefined) {
+      if (cmp(b, ZERO) <= 0 || cmp(b, ONE) === 0) throw new Error('log base needs a positive number other than 1');
+      return clean(fromF(Math.log(toF(x)) / Math.log(toF(b))));
+    }
+    return clean(fromF(Math.log10(toF(x))));
+  },
   log10: (c, x) => FUNCS.log(c, x), log2: (c, x) => FUNCS.log(c, x, Q(2n)),
   exp: (c, x) => fromF(Math.exp(toF(x))),
   sign: (c, x) => Q(BigInt(cmp(x, ZERO))), trunc: (c, x) => (cmp(x, ZERO) < 0 ? FUNCS.ceil(c, x) : FUNCS.floor(c, x)),
   hypot: (c, ...xs) => pow(xs.reduce((s, x) => add(s, mul(x, x)), ZERO), Q(1n, 2n)),
   floor: (c, x) => (isQ(x) ? Q(x.n / x.d - (x.n < 0n && x.n % x.d !== 0n ? 1n : 0n)) : Math.floor(x)),
   ceil: (c, x) => neg(FUNCS.floor(c, neg(x))),
-  round: (c, x, places) => { const p = places ? Number(toF(places)) : 0; const k = pow(Q(10n), Q(BigInt(p))); const y = add(mul(x, k), Q(1n, 2n)); return div(FUNCS.floor(c, y), k); },
+  round: (c, x, places) => {
+    const p = places === undefined ? 0n : intArg(places, 'round');
+    if (p < -100n || p > 100n) throw new Error('round places must be between −100 and 100');
+    const k = pow(Q(10n), Q(p)); const y = add(mul(x, k), Q(1n, 2n)); return div(FUNCS.floor(c, y), k);
+  },
   min: (c, ...xs) => xs.reduce((a, b) => (cmp(a, b) <= 0 ? a : b)), max: (c, ...xs) => xs.reduce((a, b) => (cmp(a, b) >= 0 ? a : b)),
   gcd: (c, ...xs) => Q(xs.map((x) => intArg(x, 'gcd')).reduce(gcdB)),
   lcm: (c, ...xs) => Q(xs.map((x) => intArg(x, 'lcm')).reduce((a, b) => (a === 0n || b === 0n ? 0n : (a < 0n ? -a : a) * (b < 0n ? -b : b) / gcdB(a, b)))),
   mod: (c, a, b) => modulo(a, b),
-  ncr: (c, n, k) => { const N = intArg(n, 'Combinations'); const K = intArg(k, 'Combinations'); if (K < 0n || K > N) return ZERO; let r = 1n; for (let i = 1n; i <= K; i++) r = (r * (N - K + i)) / i; return Q(r); },
-  npr: (c, n, k) => { const N = intArg(n, 'Permutations'); const K = intArg(k, 'Permutations'); if (K < 0n || K > N) return ZERO; let r = 1n; for (let i = 0n; i < K; i++) r *= N - i; return Q(r); },
+  ncr: (c, n, k) => {
+    const N = intArg(n, 'Combinations'); const K = intArg(k, 'Combinations');
+    if (N < 0n || K < 0n || K > N) return ZERO;
+    const m = K < N - K ? K : N - K;
+    if (m > 10000n) throw new Error('That combination is too large to work out');
+    let r = 1n; for (let i = 1n; i <= m; i++) r = (r * (N - m + i)) / i;
+    return Q(r);
+  },
+  npr: (c, n, k) => {
+    const N = intArg(n, 'Permutations'); const K = intArg(k, 'Permutations');
+    if (N < 0n || K < 0n || K > N) return ZERO;
+    if (K > 3000n) throw new Error('That permutation is too large to work out');
+    let r = 1n; for (let i = 0n; i < K; i++) r *= N - i;
+    return Q(r);
+  },
   factorial: (c, x) => factorial(x),
   mean: (c, ...xs) => div(xs.reduce(add), Q(BigInt(xs.length))), avg: (c, ...xs) => FUNCS.mean(c, ...xs), average: (c, ...xs) => FUNCS.mean(c, ...xs), sum: (c, ...xs) => xs.reduce(add),
   product: (c, ...xs) => xs.reduce(mul),
@@ -217,7 +254,7 @@ function parse(src, ctx) {
     if (t.t === 'num') return P(parseNumber(t.v));
     if (t.t === 'op' && t.v === '(') { const v = expr(); eat(')'); return v; }
     if (t.t === 'id') {
-      if (ctx.values && t.v in ctx.values) return P(ctx.values[t.v]);
+      if (ctx.values && Object.hasOwn(ctx.values, t.v)) return P(ctx.values[t.v]);
       if (Object.hasOwn(FUNCS, t.v)) {
         let args; let name = t.v; let power = null;
         if (isOp('^')) { // "sin^2(30)" is the square of it, "sin^-1(0.5)" the way back
@@ -233,7 +270,7 @@ function parse(src, ctx) {
         const value = FUNCS[name](ctx, ...args.map((a) => konst(a, t.v)));
         return P(power ? pow(value, power) : value);
       }
-      if (t.v in CONSTS && !(t.v === 'e' && ctx.variable === 'e')) return P(CONSTS[t.v]);
+      if (Object.hasOwn(CONSTS, t.v) && !(t.v === 'e' && ctx.variable === 'e')) return P(CONSTS[t.v]);
       if (/^[a-z]$/.test(t.v) && ctx.allowVar) { if (ctx.variable && ctx.variable !== t.v) throw new Error('I can only solve for one unknown at a time'); ctx.variable = t.v; return [ZERO, ONE]; }
       throw new Error(`I don’t know what “${t.v}” means here`);
     }

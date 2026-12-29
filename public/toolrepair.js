@@ -110,6 +110,7 @@ export const BROWSER_TOOL_ACTIONS = {
 };
 
 const MAKES_EMPTY = /^(?:mkdir|touch|(?:create|make)_?(?:folder|directory))$/i;
+const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined);
 const snake = (s) => String(s).replace(/^(functions|tools?)[.:]/i, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s.-]+/g, '_').replace(/_tool$/, '');
 
 // tc: { id, name, args }. defs: the tools on offer, each { name, parameters } (a JSON schema). later: tools this
@@ -125,14 +126,16 @@ export function repairToolCall(tc, defs, later = []) {
   let name = String(tc?.name || '').trim();
   if (!known(name)) {
     const n = snake(name);
-    const pick = [n, TOOL_ALIASES[n], TOOL_ALIASES[n.replace(/_/g, '')], TOOL_ALIASES[TOOL_ALIASES[n]]].find((x) => x && known(x));
+    const a1 = own(TOOL_ALIASES, n);
+    const pick = [n, a1, own(TOOL_ALIASES, n.replace(/_/g, '')), a1 && own(TOOL_ALIASES, a1)].find((x) => x && known(x));
     if (pick) name = pick;
   }
   if (!known(name) && known(`rea_${snake(name)}`)) name = `rea_${snake(name)}`; // REA's own names (open_binary) are rea_open_binary here
   if (!known(name)) name = mcpName(name, [...byName.keys(), ...lazy.keys()]) || name; // an MCP tool by its own name, or written mcp__server__tool
   // A Playwright-MCP browser name (browser_click, browser_type, …) becomes web_interact with the matching action.
   let browserFix = null;
-  if (!known(name) && known('web_interact') && BROWSER_TOOL_ACTIONS[snake(name)]) { browserFix = BROWSER_TOOL_ACTIONS[snake(name)]; name = 'web_interact'; }
+  const bAction = own(BROWSER_TOOL_ACTIONS, snake(name));
+  if (!known(name) && known('web_interact') && bAction) { browserFix = bAction; name = 'web_interact'; }
   const activate = !byName.has(name) && lazy.has(name) && !lazy.get(name).old ? name : undefined; // (an older name of a pair runs, but isn't loaded)
   const def = byName.get(name) || lazy.get(name);
   // Errors are one line with the exact call to make: small models act on a signature, not on an essay.
@@ -148,14 +151,14 @@ export function repairToolCall(tc, defs, later = []) {
   const args = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
   const props = def.parameters?.properties || {};
   // A model that wraps everything in one object ({"arguments": {...}} or {"input": {...}}) gets it unwrapped.
-  const wrapped = Object.keys(args).length === 1 && ['arguments', 'args', 'input', 'parameters', 'params'].includes(Object.keys(args)[0]) && !props[Object.keys(args)[0]];
+  const wrapped = Object.keys(args).length === 1 && ['arguments', 'args', 'input', 'parameters', 'params'].includes(Object.keys(args)[0]) && !own(props, Object.keys(args)[0]);
   if (wrapped) { const inner = args[Object.keys(args)[0]]; delete args[Object.keys(args)[0]]; Object.assign(args, typeof inner === 'string' ? (parseLooseJson(inner) || {}) : inner || {}); }
   if (name === 'write_file' && MAKES_EMPTY.test(tc.name) && args.content === undefined) { args.content = ''; const k = ['path', ...Object.keys(args)].find((x) => typeof args[x] === 'string' && args[x]); if (k && !/^touch$/i.test(tc.name)) args[k] = `${args[k].replace(/[\\/]+$/, '')}/`; } // (a folder is made by writing nothing to its name)
   if (browserFix) { const mapped = browserFix(args); for (const k of Object.keys(args)) delete args[k]; Object.assign(args, mapped); }
   for (const k of Object.keys(args)) {
-    if (props[k]) continue;
-    const to = ARG_ALIASES[k] || ARG_ALIASES[snake(k)] || (props[snake(k)] ? snake(k) : null);
-    if (to && props[to] && args[to] === undefined) { args[to] = to === 'timeout_seconds' && Number(args[k]) >= 1000 ? Math.round(Number(args[k]) / 1000) : args[k]; delete args[k]; } // (elsewhere a timeout is in milliseconds)
+    if (own(props, k)) continue;
+    const to = own(ARG_ALIASES, k) || own(ARG_ALIASES, snake(k)) || (own(props, snake(k)) ? snake(k) : null);
+    if (to && own(props, to) && args[to] === undefined) { args[to] = to === 'timeout_seconds' && Number(args[k]) >= 1000 ? Math.round(Number(args[k]) / 1000) : args[k]; delete args[k]; } // (elsewhere a timeout is in milliseconds)
   }
   // Lines given as start and end where the tool takes a first line and how many (read_file).
   if (props.offset && props.limit && !props.start_line && !props.end_line) {
@@ -167,9 +170,9 @@ export function repairToolCall(tc, defs, later = []) {
   // One required argument missing, and exactly one argument the tool does not know, holding text: that is it
   // (gemma4:e4b called open_application with {"app_name": "Discord"} and was told it "needs target").
   const req = def.parameters?.required || [];
-  const unknown = Object.keys(args).filter((k) => !props[k]);
+  const unknown = Object.keys(args).filter((k) => !own(props, k));
   const lacking = req.filter((k) => args[k] === undefined || args[k] === null || args[k] === '');
-  if (lacking.length === 1 && unknown.length === 1 && props[lacking[0]]?.type === 'string' && ['string', 'number'].includes(typeof args[unknown[0]])) {
+  if (lacking.length === 1 && unknown.length === 1 && own(props, lacking[0])?.type === 'string' && ['string', 'number'].includes(typeof args[unknown[0]])) {
     args[lacking[0]] = args[unknown[0]]; delete args[unknown[0]];
   }
   for (const [k, spec] of Object.entries(props)) {
@@ -179,7 +182,7 @@ export function repairToolCall(tc, defs, later = []) {
   }
   const missing = (def.parameters?.required || []).filter((k) => args[k] === undefined || args[k] === null || (args[k] === '' && k !== 'new_string' && k !== 'content'));
   if (missing.length) return { ...tc, name, args, error: `Invalid call: ${name} needs ${missing.map((k) => `"${k}"`).join(' and ')}. Expected: ${signature(def)}` };
-  const ignored = MCP_LIKE.test(name) || def.server || def.parameters?.additionalProperties === true ? [] : Object.keys(args).filter((k) => !props[k] && !SAID_ASIDE.test(k) && !TAKES_TOO[name]?.includes(k) && said(args[k]));
+  const ignored = MCP_LIKE.test(name) || def.server || def.parameters?.additionalProperties === true ? [] : Object.keys(args).filter((k) => !own(props, k) && !SAID_ASIDE.test(k) && !own(TAKES_TOO, name)?.includes(k) && said(args[k]));
   const real = realCall(name, args, known); // one name of a pair that means the other one's work (public/toolchoice.js)
   if (real?.error) return { ...tc, name, args, error: `Invalid call: ${real.error}` };
   return { ...tc, name, args, ...real, ...(ignored.length ? { ignored: ignoredNote(name, ignored, props) } : {}) };
@@ -309,7 +312,7 @@ export function repairJsonText(src) {
       const word = src.slice(i, k);
       let j = k; while (j < src.length && /\s/.test(src[j])) j++;
       if (src[j] === ':' && stack.at(-1) === '}') out += JSON.stringify(word);
-      else out += { True: 'true', False: 'false', None: 'null', undefined: 'null', NaN: 'null' }[word] ?? word;
+      else out += own({ True: 'true', False: 'false', None: 'null', undefined: 'null', NaN: 'null' }, word) ?? word;
       i = k - 1; continue;
     }
     out += c;

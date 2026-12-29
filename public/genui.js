@@ -62,7 +62,7 @@ export function looseJson(src, { partial = false } = {}) {
         if (i >= s.length) return partial ? o : fail('a name without a value');
         if (s[i] === ':' || s[i] === '=') i++; else { i = at; fail('a name without a value'); }
         const v = value(depth + 1);
-        if (v !== undefined && v !== CUT) o[k] = v;
+        if (v !== undefined && v !== CUT && k !== '__proto__') Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true });
       }
     }
     if (c === '[') {
@@ -110,7 +110,7 @@ export function looseJson(src, { partial = false } = {}) {
 const num = (v) => { if (typeof v === 'number') return v; if (v === true) return 1; if (v === false || v == null || v === '') return 0; const n = Number(String(v).replace(/[\s,_$€£%]/g, '')); return Number.isFinite(n) ? n : NaN; };
 const FN = {
   min: (...a) => Math.min(...a.map(num)), max: (...a) => Math.max(...a.map(num)), abs: (x) => Math.abs(num(x)), sqrt: (x) => Math.sqrt(num(x)),
-  round: (x, d = 0) => { const k = 10 ** Math.min(12, Math.max(0, num(d))); return Math.round((num(x) + Number.EPSILON) * k) / k; }, floor: (x) => Math.floor(num(x)), ceil: (x) => Math.ceil(num(x)),
+  round: (x, d = 0) => { const p = num(d); const k = 10 ** Math.min(12, Math.max(0, Number.isFinite(p) ? p : 0)); return Math.round((num(x) + Number.EPSILON) * k) / k; }, floor: (x) => Math.floor(num(x)), ceil: (x) => Math.ceil(num(x)),
   pow: (a, b) => num(a) ** num(b), exp: (x) => Math.exp(num(x)), ln: (x) => Math.log(num(x)), log: (x, b) => (b === undefined ? Math.log10(num(x)) : Math.log(num(x)) / Math.log(num(b))), log10: (x) => Math.log10(num(x)),
   sin: (x) => Math.sin(num(x)), cos: (x) => Math.cos(num(x)), tan: (x) => Math.tan(num(x)), sum: (...a) => a.flat().reduce((n, x) => n + num(x), 0), avg: (...a) => { const l = a.flat(); return l.length ? FN.sum(l) / l.length : 0; },
   if: (c, a, b) => (truthy(c) ? a : b), len: (x) => (Array.isArray(x) ? x.length : String(x ?? '').length), count: (x) => (Array.isArray(x) ? x.length : x ? 1 : 0), has: (l, x) => (Array.isArray(l) ? l.map(String).includes(String(x)) : String(l ?? '') === String(x)),
@@ -400,7 +400,8 @@ export function normalize(input) {
   const parts = many(Array.isArray(input) ? input : [input], 0);
   return { parts, controls: [...ids.values()] };
 }
-const numberIn = (t) => { const m = /^\s*[~≈<>]?\s*([-+−]?)\s*(?:[$€£¥₹₩₽]|Rp\.?|US\$)?\s*([-−]?\d[\d,]*(?:\.\d+)?|\.\d+)\s*(%|\p{L}{1,12}(?:\/\p{L}+)?|\/\s*\p{L}+|°\w?|★|×)?\s*$/u.exec(String(t)); if (!m) return null; const k = { k: 1e3, K: 1e3, M: 1e6, B: 1e9, bn: 1e9 }[m[3]] || 1; return Number(m[2].replace(/,/g, '').replace('−', '-')) * k * (m[1] && m[1] !== '+' ? -1 : 1); };
+const NUM_MULT = { k: 1e3, K: 1e3, M: 1e6, B: 1e9, bn: 1e9 };
+const numberIn = (t) => { const m = /^\s*[~≈<>]?\s*([-+−]?)\s*(?:[$€£¥₹₩₽]|Rp\.?|US\$)?\s*([-−]?\d[\d,]*(?:\.\d+)?|\.\d+)\s*(%|\p{L}{1,12}(?:\/\p{L}+)?|\/\s*\p{L}+|°\w?|★|×)?\s*$/u.exec(String(t)); if (!m) return null; const k = m[3] && Object.hasOwn(NUM_MULT, m[3]) ? NUM_MULT[m[3]] : 1; return Number(m[2].replace(/,/g, '').replace('−', '-')) * k * (m[1] && m[1] !== '+' ? -1 : 1); };
 export const sortKey = numberIn;
 const tone = (v) => { const t = String(v ?? '').toLowerCase(); if (!t) return ''; if (/\b(?:ok|good|green|success|up|positive|best)\b|^\+/.test(t)) return 'ok'; if (/\b(?:bad|red|danger|error|fail(?:ure|ed)?|down|negative|warn(?:ing)?|caution|worst|critical)\b|^[-−]\d/.test(t)) return 'bad'; if (/\b(?:accent|primary|pink|important|tip)\b/.test(t)) return 'accent'; return ''; };
 
@@ -419,7 +420,7 @@ export const SERIES_COLORS = ['#ed2553', '#1fa08e', '#e0709a', '#5f9e36'];
 export function chartData(n, vars) {
   const point = (v, extra = {}) => (typeof v === 'number' ? v : num(evaluate(v, { ...vars, ...extra })));
   if (n.axis) {
-    const from = n.axis.from; const to = Math.max(from + 1e-9, typeof n.axis.to === 'number' ? n.axis.to : num(evaluate(n.axis.to, vars)) || from + 10);
+    const from = n.axis.from; const rawTo = typeof n.axis.to === 'number' ? n.axis.to : num(evaluate(n.axis.to, vars)); const to = Math.max(from + 1e-9, Number.isFinite(rawTo) ? rawTo : from + 10);
     const step = n.axis.step || (Number.isInteger(from) && to - from <= 60 && to - from >= 2 ? 1 : (to - from) / 40); const xs = [];
     for (let x = from; x <= to + step / 1e6 && xs.length < 201; x += step) xs.push(Math.round(x * 1e9) / 1e9);
     return { labels: xs.map((x) => showValue(x)), series: n.series.map((s) => ({ name: s.name, values: s.formula ? xs.map((x) => point(s.formula, { [n.axis.name]: x, x })) : xs.map((_, i) => point(s.values[i] ?? NaN)) })) };
@@ -429,10 +430,15 @@ export function chartData(n, vars) {
 }
 // Round numbers for an axis: 0 / 500 / 1,000.
 export function niceTicks(lo, hi, n = 4) {
-  if (!(hi > lo)) hi = lo + 1;
-  const raw = (hi - lo) / n; const p = 10 ** Math.floor(Math.log10(raw)); const step = [1, 2, 2.5, 5, 10].find((k) => k * p >= raw - 1e-12) * p;
-  const out = []; for (let v = Math.floor(lo / step + 1e-9) * step; v < hi + step * 0.999 && out.length < 12; v += step) out.push(Math.round(v * 1e9) / 1e9);
-  return out;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
+  if (!(hi > lo)) hi = lo + Math.max(1, Math.abs(lo) * 1e-6);
+  const raw = (hi - lo) / Math.max(1, n);
+  if (!Number.isFinite(raw) || raw <= 0) return [lo, hi];
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find((k) => k * p >= raw - 1e-12) || 10) * p;
+  if (!Number.isFinite(step) || step <= 0) return [lo, hi];
+  const out = []; for (let v = Math.floor(lo / step + 1e-9) * step; v < hi + step * 0.999 && out.length < 12; v += step) out.push(Math.abs(v) < 1e12 ? Math.round(v * 1e9) / 1e9 : v);
+  return out.length >= 2 ? out : [lo, hi];
 }
 // An axis's numbers: short ones, with the money or percent sign of the values they stand for.
 const short = (v, how, locale) => {
@@ -503,7 +509,7 @@ export function uiHtml(parts, { values = {}, sent = {}, view = {}, md, inline, p
       case 'callout': return `<div class="gu-call${x.tone ? ` ${x.tone}` : ''}">${line('div', 'gu-call-title', x.title)}${all(x.items, o)}</div>`;
       case 'chart': return chartHtml(x);
       case 'value': return alive('div', `gu-value${x.big ? ' big' : ''}`, (v) => `${x.label ? `<span class="gu-value-label">${txt(x.label, v)}</span>` : ''}<output>${esc(showValue(evaluate(x.formula, v), x.format, locale))}</output>${x.note ? `<div class="gu-note">${txt(x.note, v)}</div>` : ''}`, true);
-      case 'slider': { const v = num(val(x)); const p = x.max > x.min ? (v - x.min) / (x.max - x.min) : 0; return `<div class="gu-field">${label(x, `<output class="gu-out" data-gu-out="${esc(x.id)}" data-gu-format="${esc(x.format)}">${esc(showValue(v, x.format, locale))}</output>`)}<input type="range"${fieldId(x)} min="${x.min}" max="${x.max}" step="${x.step}" value="${v}" style="--p:${p}" aria-label="${esc(x.label)}"></div>`; }
+      case 'slider': { const rawV = num(val(x)); const v = Number.isFinite(rawV) ? Math.min(x.max, Math.max(x.min, rawV)) : x.value; const p = x.max > x.min ? (v - x.min) / (x.max - x.min) : 0; return `<div class="gu-field">${label(x, `<output class="gu-out" data-gu-out="${esc(x.id)}" data-gu-format="${esc(x.format)}">${esc(showValue(v, x.format, locale))}</output>`)}<input type="range"${fieldId(x)} min="${x.min}" max="${x.max}" step="${x.step}" value="${v}" style="--p:${p}" aria-label="${esc(x.label)}"></div>`; }
       case 'number': return `<div class="gu-field">${label(x)}<input type="number" class="gu-input num"${fieldId(x)} ${Number.isFinite(x.min) ? `min="${x.min}" ` : ''}${Number.isFinite(x.max) ? `max="${x.max}" ` : ''}step="${x.step === 1 ? 'any' : x.step}" value="${esc(val(x))}" aria-label="${esc(x.label)}">${x.format ? `<span class="gu-unit">${esc(x.format)}</span>` : ''}</div>`;
       case 'input': return `<div class="gu-field">${label(x)}${x.kind === 'area' ? `<textarea class="gu-input" rows="3"${fieldId(x)} placeholder="${esc(x.placeholder)}" aria-label="${esc(x.label)}">${esc(val(x))}</textarea>` : `<input type="${x.kind === 'date' ? 'date' : 'text'}" class="gu-input"${fieldId(x)} value="${esc(val(x))}" placeholder="${esc(x.placeholder)}" aria-label="${esc(x.label)}" autocomplete="off">`}</div>`;
       case 'toggle': return `<label class="gu-toggle"><input type="checkbox" class="switch"${fieldId(x)}${val(x) ? ' checked' : ''}><span>${txt(x.label)}${x.text ? `<span class="gu-note">${txt(x.text)}</span>` : ''}</span></label>`;
@@ -546,12 +552,12 @@ export function uiHtml(parts, { values = {}, sent = {}, view = {}, md, inline, p
   }
   function lineSvg(d, x) {
     const W = 640; const H = 220; const all2 = d.series.flatMap((s) => s.values).filter(Number.isFinite); if (!all2.length) return '<div class="gu-note">–</div>';
-    const top = Math.max(...all2); const low = Math.min(...all2); const ticks = niceTicks(low >= 0 && low < top * 0.6 ? 0 : low, top); const lo = ticks[0]; const hi = ticks.at(-1);
-    const px = (i) => (d.labels.length > 1 ? (i / (d.labels.length - 1)) * W : W / 2); const py = (v) => H - ((v - lo) / (hi - lo)) * H;
+    const top = Math.max(...all2); const low = Math.min(...all2); const ticks = niceTicks(low >= 0 && low < top * 0.6 ? 0 : low, top); const lo = ticks[0]; const hi = ticks.at(-1); const span = hi - lo || 1;
+    const px = (i) => (d.labels.length > 1 ? (i / (d.labels.length - 1)) * W : W / 2); const py = (v) => H - ((v - lo) / span) * H;
     const path = (vs) => { let out = ''; let pen = false; vs.forEach((v, i) => { if (!Number.isFinite(v)) { pen = false; return; } out += `${pen ? 'L' : 'M'}${px(i).toFixed(1)} ${py(v).toFixed(1)}`; pen = true; }); return out; };
     const every = Math.max(1, Math.ceil(d.labels.length / 7)); const marks = d.labels.map((l, i) => [l, i]).filter(([, i]) => i % every === 0 && (i === d.labels.length - 1 || d.labels.length - 1 - i >= every * 0.6 || d.labels.length < 8)); if (marks.at(-1)?.[1] !== d.labels.length - 1) marks.push([d.labels.at(-1), d.labels.length - 1]);
-    const data = JSON.stringify({ l: d.labels, s: d.series.map((s) => [s.name, s.values.map((v) => (Number.isFinite(v) ? [+(100 - ((v - lo) / (hi - lo)) * 100).toFixed(2), showValue(v, x.format, locale)] : null))]) });
-    return `<div class="gu-line-chart" data-gu-line="${esc(data)}"><div class="gu-yaxis">${ticks.map((t) => `<span style="top:${(100 - ((t - lo) / (hi - lo)) * 100).toFixed(2)}%">${esc(short(t, x.format, locale))}</span>`).join('')}</div><div class="gu-area"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${ticks.map((t) => `<line class="gu-gridline" x1="0" x2="${W}" y1="${py(t).toFixed(1)}" y2="${py(t).toFixed(1)}"/>`).join('')}${d.series.length === 1 && lo >= 0 ? `<path class="gu-wash" d="${path(d.series[0].values)}L${W} ${H}L0 ${H}Z" style="fill:${SERIES_COLORS[0]}"/>` : ''}${d.series.map((s, k) => `<path class="gu-stroke" d="${path(s.values)}" style="stroke:${SERIES_COLORS[k]}"/>`).join('')}</svg>${d.series.map((s, k) => { const i = s.values.findLastIndex(Number.isFinite); return i < 0 ? '' : `<b class="gu-dot" style="left:${((px(i) / W) * 100).toFixed(2)}%;top:${((py(s.values[i]) / H) * 100).toFixed(2)}%;background:${SERIES_COLORS[k]}"></b>`; }).join('')}<div class="gu-cross hidden"></div><div class="gu-tip hidden"></div></div><div class="gu-xaxis">${marks.map(([l, i]) => `<span style="left:${((px(i) / W) * 100).toFixed(2)}%">${esc(l)}</span>`).join('')}</div>${x.axis?.label ? `<div class="gu-xname">${esc(x.axis.label)}</div>` : ''}</div>`;
+    const data = JSON.stringify({ l: d.labels, s: d.series.map((s) => [s.name, s.values.map((v) => (Number.isFinite(v) ? [+(100 - ((v - lo) / span) * 100).toFixed(2), showValue(v, x.format, locale)] : null))]) });
+    return `<div class="gu-line-chart" data-gu-line="${esc(data)}"><div class="gu-yaxis">${ticks.map((t) => `<span style="top:${(100 - ((t - lo) / span) * 100).toFixed(2)}%">${esc(short(t, x.format, locale))}</span>`).join('')}</div><div class="gu-area"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${ticks.map((t) => `<line class="gu-gridline" x1="0" x2="${W}" y1="${py(t).toFixed(1)}" y2="${py(t).toFixed(1)}"/>`).join('')}${d.series.length === 1 && lo >= 0 ? `<path class="gu-wash" d="${path(d.series[0].values)}L${W} ${H}L0 ${H}Z" style="fill:${SERIES_COLORS[0]}"/>` : ''}${d.series.map((s, k) => `<path class="gu-stroke" d="${path(s.values)}" style="stroke:${SERIES_COLORS[k]}"/>`).join('')}</svg>${d.series.map((s, k) => { const i = s.values.findLastIndex(Number.isFinite); return i < 0 ? '' : `<b class="gu-dot" style="left:${((px(i) / W) * 100).toFixed(2)}%;top:${((py(s.values[i]) / H) * 100).toFixed(2)}%;background:${SERIES_COLORS[k]}"></b>`; }).join('')}<div class="gu-cross hidden"></div><div class="gu-tip hidden"></div></div><div class="gu-xaxis">${marks.map(([l, i]) => `<span style="left:${((px(i) / W) * 100).toFixed(2)}%">${esc(l)}</span>`).join('')}</div>${x.axis?.label ? `<div class="gu-xname">${esc(x.axis.label)}</div>` : ''}</div>`;
   }
   const html = parts.map((x) => one(x)).join('');
   return { html, live, when };
@@ -564,7 +570,7 @@ export function formMessage(fields, template, vars, locale) {
   const byId = Object.fromEntries(fields.map((f) => [f.id, f]));
   const lines = () => fields.map((f) => [f.label || f.id, shown(f)]).filter(([, v]) => v !== '').map(([k, v]) => `- ${k.replace(/\s*[:?：？]\s*$/, '')}: ${v}`).join('\n');
   if (template) {
-    const t = template.replace(/\{\{\s*([\p{L}\p{N}_]+)\s*\}\}|\{\s*([\p{L}\p{N}_]+)\s*\}/gu, (all, a, b) => (byId[a || b] ? shown(byId[a || b]) : all));
+    const t = template.replace(/\{\{\s*([\p{L}\p{N}_]+)\s*\}\}|\{\s*([\p{L}\p{N}_]+)\s*\}/gu, (all, a, b) => { const key = a || b; return Object.hasOwn(byId, key) ? shown(byId[key]) : all; });
     if (t !== template || !fields.length) return fill(t, vars, locale).trim();
     return `${template.trim()}\n${lines()}`;
   }

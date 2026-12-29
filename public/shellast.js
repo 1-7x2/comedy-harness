@@ -83,7 +83,7 @@ export function baseCommandName(raw) {
 
 export function resolveAlias(raw) {
   const base = baseCommandName(raw);
-  return COMMAND_ALIASES[base] || base;
+  return Object.hasOwn(COMMAND_ALIASES, base) ? COMMAND_ALIASES[base] : base;
 }
 
 // Decode PowerShell -EncodedCommand (UTF-16LE base64, with UTF-8 fallback if ASCII-encoded).
@@ -577,9 +577,23 @@ function extractNestedInvocations(cmd) {
       if (rest && rest.trim()) out.push({ kind: 'powershell-c', raw: rest.trim(), shell: 'powershell' });
       return out;
     }
-    // Positional command without -Command (only if arg doesn't look like a .ps1 file or flag)
+    // Positional command without -Command (skip known switches/value flags; bail on -File or a .ps1 path)
+    let idx = 1;
+    while (idx < argv.length) {
+      const a = argv[idx];
+      if (/^-(?:f|file)$/i.test(a)) return out;
+      if (/^-(?:ep|executionpolicy|w|windowstyle|if|inputformat|of|outputformat|v|version|configurationname|wd|workingdirectory|settingsfile|custompipename)$/i.test(a)) { idx += 2; continue; }
+      if (/^-[a-z]/i.test(a)) { idx++; continue; }
+      break;
+    }
+    if (idx < argv.length && !/\.ps1$/i.test(argv[idx])) {
+      const rest = argv.slice(idx).join(' ').trim();
+      if (rest) out.push({ kind: 'powershell-c', raw: rest, shell: 'powershell' });
+    }
     return out;
   }
+
+  const quoteInner = (toks) => toks.map((x) => (/[\s"'`$|&;<>()]/.test(x) ? `"${x.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : x)).join(' ');
 
   // iex / Invoke-Expression "..." or eval "..."
   if (canon === 'invoke-expression' || base === 'eval') {
@@ -601,7 +615,7 @@ function extractNestedInvocations(cmd) {
       break;
     }
     if (idx < argv.length) {
-      const inner = argv.slice(idx).map((x) => (/[\s"'`]/.test(x) ? `"${x.replace(/"/g, '\\"')}"` : x)).join(' ');
+      const inner = quoteInner(argv.slice(idx));
       if (inner) out.push({ kind: 'wrap-xargs', raw: inner, shell: 'auto' });
     }
     return out;
@@ -614,13 +628,18 @@ function extractNestedInvocations(cmd) {
       const a = argv[idx];
       if (a === '--') { idx++; break; }
       if (base === 'env' && ENV_ASSIGN_RE.test(a)) { idx++; continue; }
+      if (base === 'env' && (/^-(?:u|C)$/.test(a) || /^--(?:unset|chdir)$/.test(a))) { idx += 2; continue; }
+      if (base === 'env' && (a === '-S' || a === '--split-string') && argv[idx + 1]) {
+        out.push({ kind: 'wrap-env', raw: argv[idx + 1], shell: 'auto' });
+        return out;
+      }
       if (base === 'nice' && a === '-n') { idx += 2; continue; }
-      if (base === 'sudo' && /^-[uUgCp]$/.test(a)) { idx += 2; continue; }
+      if (base === 'sudo' && /^-[uUgCphtrDTR]$/.test(a)) { idx += 2; continue; }
       if (a.startsWith('-')) { idx++; continue; }
       break;
     }
     if (idx < argv.length) {
-      const inner = argv.slice(idx).map((x) => (/[\s"'`]/.test(x) ? `"${x.replace(/"/g, '\\"')}"` : x)).join(' ');
+      const inner = quoteInner(argv.slice(idx));
       if (inner) out.push({ kind: `wrap-${base}`, raw: inner, shell: 'auto' });
     }
   } else if (base === 'timeout' && argv.length > 2) {
@@ -628,7 +647,7 @@ function extractNestedInvocations(cmd) {
     while (idx < argv.length && argv[idx].startsWith('-')) idx += /^-[ks]$/.test(argv[idx]) ? 2 : 1;
     idx++; // duration
     if (idx < argv.length) {
-      const inner = argv.slice(idx).map((x) => (/[\s"'`]/.test(x) ? `"${x.replace(/"/g, '\\"')}"` : x)).join(' ');
+      const inner = quoteInner(argv.slice(idx));
       if (inner) out.push({ kind: 'wrap-timeout', raw: inner, shell: 'auto' });
     }
   } else if (base === 'wsl' && argv.length > 1) {
@@ -640,7 +659,7 @@ function extractNestedInvocations(cmd) {
       break;
     }
     if (idx < argv.length) {
-      const inner = argv.slice(idx).map((x) => (/[\s"'`]/.test(x) ? `"${x.replace(/"/g, '\\"')}"` : x)).join(' ');
+      const inner = quoteInner(argv.slice(idx));
       if (inner) out.push({ kind: 'wsl', raw: inner, shell: 'posix' });
     }
   }
@@ -919,7 +938,17 @@ function cmdDownloads(cmd) {
   if (['winget', 'choco', 'scoop', 'gem', 'conda'].includes(base) && firstSub === 'install') return true;
   if (base === 'ollama' && firstSub === 'pull') return true;
   if (['docker', 'podman', 'docker-compose', 'podman-compose'].includes(base) && nonFlags.includes('pull') && !['run', 'exec', 'create'].some((s) => nonFlags.includes(s) && nonFlags.indexOf(s) < nonFlags.indexOf('pull'))) return true; // (docker run: lib/dockerimages.js looks whether the image is here)
-  if (base === 'git' && ['clone', 'pull', 'fetch'].includes(firstSub)) return true;
+  if (base === 'git') {
+    let gi = 0;
+    while (gi < lowArgs.length) {
+      const a = lowArgs[gi];
+      if (['-c', '--git-dir', '--work-tree', '--namespace', '--config-env'].includes(a) || a === '-c') { gi += 2; continue; }
+      if (a.startsWith('-')) { gi++; continue; }
+      break;
+    }
+    const gitSub = lowArgs[gi] || '';
+    if (['clone', 'pull', 'fetch'].includes(gitSub)) return true;
+  }
   if (base === 'cargo' && ['install', 'update', 'fetch', 'add'].includes(firstSub)) return true;
   if (base === 'dotnet' && (firstSub === 'restore' || (nonFlags[0] === 'add' && nonFlags[1] === 'package') || (nonFlags[0] === 'tool' && nonFlags[1] === 'install'))) return true;
   if (base === 'go' && (['get', 'install'].includes(firstSub) || (nonFlags[0] === 'mod' && nonFlags[1] === 'download'))) return true;
@@ -1036,11 +1065,17 @@ function extractAbsPathsFromValue(val, platform) {
   if (eq && AST_WIN_ABS_RE.test(eq[1])) out.push(eq[1].replace(/[\\/]+$/, '') || eq[1]);
   // MSYS/Git-Bash drive path /c/Users/... on Windows
   if (platform === 'win32') {
-    const mm = AST_MSYS_ABS_RE.exec(s);
-    if (mm) out.push(`${mm[1].toUpperCase()}:${mm[2].replace(/\//g, '\\')}`);
+    for (const x of [s, eq?.[1] || '']) {
+      const mm = AST_MSYS_ABS_RE.exec(x);
+      if (mm) out.push(`${mm[1].toUpperCase()}:${mm[2].replace(/\//g, '\\')}`);
+    }
   } else {
-    // (--out=/somewhere too, as with C:\ above)
-    for (const x of [s, eq?.[1] || '']) if (x.startsWith('/') && !x.startsWith('//') && x.length > 1 && !UNIX_DEVICES.test(x)) out.push(x.replace(/\/+$/, '') || x);
+    // (--out=/somewhere too, as with C:\ above; collapse leading //etc/passwd to /etc/passwd while skipping "// comment")
+    for (const x of [s, eq?.[1] || '']) {
+      if (!x.startsWith('/') || x.length <= 1 || /^\/\/+(?:\s|$)/.test(x)) continue;
+      const norm = x.replace(/^\/+/, '/');
+      if (!UNIX_DEVICES.test(norm)) out.push(norm.replace(/\/+$/, '') || norm);
+    }
   }
   return out;
 }
@@ -1101,8 +1136,18 @@ export function astSandboxProblem(command, { root = '', systemDirs = [], program
   }
 
   for (const e of parsed.envAssignments || []) {
+    if (!e.value) continue;
     if (AST_HOME_REF_RE.test(e.value)) {
       return 'Sandbox: commands may not reach the home folder or other places outside the working folder. Use paths inside the working folder.';
+    }
+    if (AST_TRAVERSAL_RE.test(e.value) || /^[^=]+=(?:.*[\\/])?\.\.(?:[\\/]|$)/.test(e.value)) {
+      return 'Sandbox: commands may not use ".." to leave the working folder. Use paths inside it.';
+    }
+    if (root) {
+      for (const abs of extractAbsPathsFromValue(e.value, platform)) {
+        if (checkInside(root, abs) || systemDirs.some((d) => checkInside(d, abs))) continue;
+        return `Sandbox: ${abs} is outside the working folder (${root}), and commands in this chat stay inside it. Use a path inside the working folder.`;
+      }
     }
   }
 
