@@ -113,7 +113,7 @@ import { mediaTools } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
 import { rtkStatus, rtkRewrite } from './lib/rtk.js';
 import { findCodegraph, codegraphIndexRoot, codegraphStatus } from './lib/codegraph.js';
-import { seal, unseal, isSealed, secretSlots, slotFor, sealingAvailable, keyringStatus, warnIfPlaintext, hardenProcess } from './lib/secrets.js';
+import { seal, sealCached, unseal, isSealed, secretSlots, slotFor, sealingAvailable, keyringStatus, warnIfPlaintext, hardenProcess } from './lib/secrets.js';
 import { applyNoDump, noDumpStatus } from './lib/nodump.js';
 import { discoverAgents } from './lib/agents.js';
 import { createHelperWorktree, finishHelperWorktree, removeWorktree } from './lib/worktrees.js';
@@ -653,14 +653,19 @@ async function saveSettingsNow(opts) {
   memoryKeeper.beforeSave(opts?.memoryBy || 'you');
   if (settings.language !== savedLang) { savedLang = settings.language; setTimeout(() => { try { global.electronLanguageChanged?.(); } catch { /* the tray is gone */ } }, 0); }
   const written = JSON.parse(JSON.stringify(settings)); let out = written;
-  if (sealingAvailable()) {
+  if (sealingAvailable() || noSeal || keyringStatus().unresponsive) {
     const copy = JSON.parse(JSON.stringify(settings));
     const slots = secretSlots(copy);
     try {
       if (noSeal) throw noSeal;
       const sealed = await seal(slots.map(([o, k]) => o[k]));
       slots.forEach(([o, k], i) => { o[k] = sealed[i]; });
-    } catch (e) { console.error(`Keys saved without encryption this time: ${e.message}`); }
+    } catch (e) {
+      // Keep every previously sealed key sealed instead of downgrading all keys to plaintext when a new one fails.
+      const kept = sealCached(slots.map(([o, k]) => o[k]));
+      slots.forEach(([o, k], i) => { o[k] = kept[i]; });
+      console.error(`Keys saved without encryption this time: ${e.message}`);
+    }
     for (const [p, v] of unreadableKeys) { const [o, k] = slotFor(copy, p); if (o && !o[k]) o[k] = v; }
     out = copy;
   } else if (secretSlots(settings).length) {

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import net from 'node:net';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
@@ -369,11 +370,16 @@ test('cdpbrowser: the server wires the engine into /api/browser/state, /cmd, /fr
   cleanup.push(() => new Promise((r) => page.close(r)));
   const pageUrl = `http://127.0.0.1:${page.address().port}/`;
 
-  const port = 7940 + Math.floor(Math.random() * 60);
+  const port = await new Promise((resolve) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
+  });
   const data = path.join(tmp, `srv-${port}`);
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     env: {
       ...process.env, COMEDY_PORT: String(port), COMEDY_DATA: data, COMEDY_NO_REVEAL: '1', COMEDY_LSP_AUTO: '0',
+      COMEDY_CODETOOLS_AUTO: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_IDE_AUTO: '0', COMEDY_BRIDGE_AUTO: '0',
+      COMEDY_WAKE_TASK: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_SEARCH_SOURCES: 'off',
       COMEDY_NO_OLLAMA_START: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'),
       COMEDY_POLICY_FILE: path.join(tmp, 'nopolicy.json'), COMEDY_MANAGED_DIR: path.join(tmp, 'nomanaged'),
     },
@@ -400,8 +406,9 @@ test('cdpbrowser: the server wires the engine into /api/browser/state, /cmd, /fr
     return { status: res.status, body, buf, type: res.headers.get('content-type') || '' };
   };
   await waitFor(async () => {
+    if (child.exitCode !== null) throw new Error(`server exited early (${child.exitCode})`);
     try { return (await fetch(`${base}/api/info`, { headers: { 'x-comedy': '1' } })).status === 200; } catch { return false; }
-  }, 25000);
+  }, 40000);
 
   // The pane's state reports the engine available without the desktop app.
   const st = await api(`/api/browser/state?chat=smoke`);
