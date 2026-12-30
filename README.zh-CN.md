@@ -1,7 +1,13 @@
 <p align="center">
   <img src="build/icon.png" width="112" alt="Comedy Harness logo">
 </p>
-<h1 align="center">Comedy Harness</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/wordmark-light.svg">
+    <img src="docs/wordmark-dark.svg" width="252" height="40" alt="Comedy Harness">
+  </picture>
+</p>
 <p align="center">一个本地优先的 AI 代理框架，支持 Ollama 和 36 个云端模型提供商。<br>无需登录，无需账号，没有云同步：你的聊天就是普通文件，可以导出和导入。</p>
 <p align="center">
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>

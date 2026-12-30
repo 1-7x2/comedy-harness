@@ -1,7 +1,13 @@
 <p align="center">
   <img src="build/icon.png" width="112" alt="Comedy Harness logo">
 </p>
-<h1 align="center">Comedy Harness</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/wordmark-light.svg">
+    <img src="docs/wordmark-dark.svg" width="252" height="40" alt="Comedy Harness">
+  </picture>
+</p>
 <p align="center">Harness agen AI yang mengutamakan lokal untuk Ollama dan 36 penyedia model cloud.<br>Tanpa login, tanpa akun, tanpa sinkronisasi cloud: obrolanmu adalah file biasa yang bisa kamu ekspor dan impor.</p>
 <p align="center">
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>

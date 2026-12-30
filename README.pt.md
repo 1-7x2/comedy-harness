@@ -1,7 +1,13 @@
 <p align="center">
   <img src="build/icon.png" width="112" alt="Logo do Comedy Harness">
 </p>
-<h1 align="center">Comedy Harness</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/wordmark-light.svg">
+    <img src="docs/wordmark-dark.svg" width="252" height="40" alt="Comedy Harness">
+  </picture>
+</p>
 <p align="center">Um harness de agentes de IA local em primeiro lugar, para o Ollama e 36 provedores de modelos na nuvem.<br>Sem login, sem conta, sem sincronização na nuvem: suas conversas são arquivos simples que você pode exportar e importar.</p>
 <p align="center">
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Versão mais recente" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>

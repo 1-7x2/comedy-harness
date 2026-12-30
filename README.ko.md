@@ -1,7 +1,13 @@
 <p align="center">
   <img src="build/icon.png" width="112" alt="Comedy Harness 로고">
 </p>
-<h1 align="center">Comedy Harness</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/wordmark-light.svg">
+    <img src="docs/wordmark-dark.svg" width="252" height="40" alt="Comedy Harness">
+  </picture>
+</p>
 <p align="center">Ollama와 36개 클라우드 모델 제공업체를 위한 로컬 우선 AI 에이전트 하네스입니다.<br>로그인도, 계정도, 클라우드 동기화도 없습니다. 채팅은 내보내고 가져올 수 있는 일반 파일입니다.</p>
 <p align="center">
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>

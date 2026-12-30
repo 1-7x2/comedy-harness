@@ -25,7 +25,7 @@ const fences = (text) => [...text.matchAll(/^```[^\n]*\n[\s\S]*?^```$/gm)].map((
 const spans = (text) => [...text.replace(/^```[^\n]*\n[\s\S]*?^```$/gm, '').matchAll(/(`+)([^`][\s\S]*?)\1(?!`)/g)].map((m) => m[2]).sort();
 const links = (text) => [
   ...[...text.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]),
-  ...[...text.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]),
+  ...[...text.matchAll(/(?:href|src|srcset)="([^"]+)"/g)].map((m) => m[1]),
 ].filter((l) => !/^(https?:|mailto:)/.test(l));
 
 test('the docs come in exactly the app\'s ten languages', () => {
@@ -73,6 +73,24 @@ test('the badge at the top of every README has the real number of built-in tools
     const found = [...read(readme(c)).matchAll(BADGE)]; assert.equal(found.length, 1, `${readme(c)} has the badge once`);
     assert.deepEqual([found[0][2], found[0][4]], Array(2).fill(String(tools.length)), `${readme(c)}: run node scripts/docs/tools.mjs`);
     assert.ok(read(readme(c)).includes(`<a href="docs/${c}/tools.md"><img alt="`), `${readme(c)}: the badge opens its own language's page`);
+  }
+});
+
+test('every README shows the docs/guide-style wordmark below the icon in dark and light themes', () => {
+  for (const rel of ['docs/wordmark-dark.svg', 'docs/wordmark-light.svg']) {
+    const svg = read(rel);
+    assert.match(svg, /^<svg\b[^>]*width="252" height="40" viewBox="0 0 252 40"/, rel);
+    assert.ok(svg.includes('fill="#ed2553"'), `${rel} uses the app accent`);
+    assert.ok(svg.includes('fill="#ffffff"'), `${rel} uses white HARNESS lettering`);
+  }
+  for (const c of ORDER) {
+    const text = read(readme(c));
+    assert.ok(!text.includes('<h1 align="center">Comedy Harness</h1>'), `${readme(c)} no longer uses plain h1 text`);
+    assert.match(
+      text,
+      /<p align="center">\n  <img src="build\/icon\.png" width="112" alt="[^"]+">\n<\/p>\n<p align="center">\n  <picture>\n    <source media="\(prefers-color-scheme: dark\)" srcset="docs\/wordmark-dark\.svg">\n    <source media="\(prefers-color-scheme: light\)" srcset="docs\/wordmark-light\.svg">\n    <img src="docs\/wordmark-dark\.svg" width="252" height="40" alt="Comedy Harness">\n  <\/picture>\n<\/p>/,
+      `${readme(c)} uses the theme-aware wordmark right below the icon`,
+    );
   }
 });
 
