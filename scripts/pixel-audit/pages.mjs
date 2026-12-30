@@ -33,8 +33,10 @@ function setupServer() {
     uninstall: (m) => { if (m === 'GET') return { ...uninstall, others: closed ? 0 : 2 }; job = { kind: 'uninstall', running: false, done: true, steps: [{ id: 'app', state: 'done' }, { id: 'tools', state: 'done' }], log: ['deleted C:\\x'] }; return { ok: true }; },
   };
   return listen((q, r) => {
-    const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.startsWith('/api/')) return json(r, API[p.slice(11)]?.(q.method) || { ok: true });
-    const f = path.join(PUB, p); if (!f.startsWith(PUB) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
+    let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400); return r.end(); }
+    if (p.startsWith('/api/')) { const k = p.slice(11); return json(r, Object.hasOwn(API, k) ? API[k](q.method) : { ok: true }); }
+    const f = path.join(PUB, p); const rel = path.relative(PUB, f);
+    if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(fs.readFileSync(f));
   });
 }

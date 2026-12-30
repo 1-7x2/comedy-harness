@@ -26,10 +26,11 @@ const LETTER_TABLE = {
 };
 const LETTERS = {};
 export function letterSounds(lang) {
-  if (LETTERS[lang]) return LETTERS[lang];
-  const t = LETTER_TABLE[lang];
-  LETTERS[lang] = t ? Object.fromEntries(t.split(' ').map((p) => p.split(':'))) : LETTER_SOUNDS;
-  return LETTERS[lang];
+  if (Object.hasOwn(LETTERS, lang)) return LETTERS[lang];
+  const t = Object.hasOwn(LETTER_TABLE, lang) ? LETTER_TABLE[lang] : '';
+  const map = t ? Object.fromEntries(t.split(' ').map((p) => p.split(':'))) : LETTER_SOUNDS;
+  if (t) LETTERS[lang] = map;
+  return map;
 }
 // Number words, for "salu2" (saludos), "n8" (Nacht), "gr8" (great).
 export const NUMBER_WORDS = {
@@ -38,7 +39,7 @@ export const NUMBER_WORDS = {
   fr: 'zéro un deux trois quatre cinq six sept huit neuf', de: 'null eins zwei drei vier fünf sechs sieben acht neun',
   it: 'zero uno due tre quattro cinque sei sette otto nove', nl: 'nul een twee drie vier vijf zes zeven acht negen',
 };
-export const numberWord = (digit, lang) => (NUMBER_WORDS[lang] || NUMBER_WORDS.en).split(' ')[Number(digit)] || '';
+export const numberWord = (digit, lang) => (Object.hasOwn(NUMBER_WORDS, lang) ? NUMBER_WORDS[lang] : NUMBER_WORDS.en).split(' ')[Number(digit)] || '';
 
 // ------------------------------------------------------------------ Latin-script languages
 // [letters, sound, when]. when: front (before e/i/y), end, endLong (end of a word of 4+ letters), start,
@@ -73,10 +74,10 @@ const RULES = {
 for (const k of Object.keys(RULES)) RULES[k].sort((a, b) => b[0].length - a[0].length);
 const BASE = { a: 'a', e: 'e', i: 'I', o: 'o', u: 'u', y: 'I', c: 'k', q: 'k', x: 'ks', j: 'y', ñ: 'ny', ç: 's', ß: 's', œ: 'e', æ: 'e', ø: 'e', å: 'o' };
 function baseSound(ch) {
-  if (BASE[ch] !== undefined) return BASE[ch];
+  if (Object.hasOwn(BASE, ch)) return BASE[ch];
   if (/[a-z]/.test(ch)) return ch;
   const plain = ch.normalize('NFD')[0];
-  if (plain !== ch && /[a-z]/.test(plain)) return BASE[plain] ?? plain;
+  if (plain !== ch && /[a-z]/.test(plain)) return Object.hasOwn(BASE, plain) ? BASE[plain] : plain;
   return '';
 }
 function when(cond, w, i, len) {
@@ -99,7 +100,7 @@ const collapse = (s) => s.replace(/([^aeiIoOuAWYER])\1+/g, '$1');
 // One word in a Latin-script language -> its sound string.
 export function readLatin(word, lang) {
   const w = String(word || '').toLowerCase().replace(/[’']/g, '').normalize('NFC');
-  const rules = RULES[lang];
+  const rules = Object.hasOwn(RULES, lang) ? RULES[lang] : null;
   if (!rules) return collapse([...w].map(baseSound).join(''));
   let out = '';
   for (let i = 0; i < w.length;) {
@@ -213,7 +214,7 @@ function pinyinSounds(py, bare) {
   for (const [p, s] of PY_INI) if (py.startsWith(p)) { ini = s; rest = py.slice(p.length); break; }
   if (ini === 'y' && /^i/.test(rest)) ini = '';
   if (ini === 'w' && rest === 'u') ini = '';
-  let fin = PY_FIN[rest] ?? rest;
+  let fin = Object.hasOwn(PY_FIN, rest) ? PY_FIN[rest] : rest;
   if (bare && ['a', 'I', 'u'].includes(fin)) fin = '~';
   return ini + fin;
 }
@@ -242,15 +243,15 @@ export function soundsIn(token, lang = 'en', { shouting = false } = {}) {
   if (script === 'cyrillic') return cyrillicSounds(t, lang);
   if (script === 'greek') return greekSounds(t);
   const letters = letterSounds(lang);
-  const read = (w) => (lang === 'en' || !RULES[lang] ? wordSounds(w) : [readLatin(w, lang)]);
+  const read = (w) => (lang === 'en' || !Object.hasOwn(RULES, lang) ? wordSounds(w) : [readLatin(w, lang)]);
   // Pieces: capitals said as letters ("GPT"), digits said as numbers ("gr8", "salu2"), the rest read as words.
   const parts = t.match(/\p{Lu}{2,}(?=\p{Lu}\p{Ll}|[^\p{L}]|s(?!\p{L})|$)|\d|\p{Lu}?\p{Ll}+|\p{Lu}/gu) || [];
   let combos = [''];
   for (const p of parts) {
     let opts;
     if (/^\d$/.test(p)) opts = read(numberWord(p, lang));
-    else if (/^[A-Z]{2,6}$/.test(p) && !shouting && parts.length >= 1 && !/^(OK|NO|YES|LOL|OMG|WOW|HAHA|SI|JA|NEIN|OUI|NON)$/.test(p)) opts = [[...p.toLowerCase()].map((c) => letters[c] || '').join('')];
-    else if (!/[aeiouyàáâãäåèéêëìíîïòóôõöùúûüý]/i.test(p) && parts.length > 1) opts = [[...p.toLowerCase()].map((c) => CONSONANT_ONLY[c] ?? c).join('')];
+    else if (/^[A-Z]{2,6}$/.test(p) && !shouting && parts.length >= 1 && !/^(OK|NO|YES|LOL|OMG|WOW|HAHA|SI|JA|NEIN|OUI|NON)$/.test(p)) opts = [[...p.toLowerCase()].map((c) => (Object.hasOwn(letters, c) ? letters[c] : '')).join('')];
+    else if (!/[aeiouyàáâãäåèéêëìíîïòóôõöùúûüý]/i.test(p) && parts.length > 1) opts = [[...p.toLowerCase()].map((c) => (Object.hasOwn(CONSONANT_ONLY, c) ? CONSONANT_ONLY[c] : c)).join('')];
     else opts = read(p);
     const next = [];
     for (const a of combos) for (const b of opts) next.push(a + b);

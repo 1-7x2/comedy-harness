@@ -151,9 +151,10 @@ export function renderResultHtml({ ok, title, message, result = null, lang = 'en
       <strong>${pageText(t, 'Notes')}:</strong>
       <ul>${notes.map((w) => `<li>${w}</li>`).join('')}</ul>
     </div>` : '';
-  const installBtn = result?.installUrl ? `
+  const safeInstallUrl = result?.installUrl && /^https?:\/\//i.test(String(result.installUrl).trim()) ? String(result.installUrl).trim() : '';
+  const installBtn = safeInstallUrl ? `
     <div class="actions">
-      <a class="btn" href="${escHtml(result.installUrl)}">${pageText(t, 'Step 2: Install {0} on {1}', escHtml(result.appName || result.slug), result.repo ? escHtml(result.repo) : pageText(t, 'your repository'))}</a>
+      <a class="btn" href="${escHtml(safeInstallUrl)}">${pageText(t, 'Step 2: Install {0} on {1}', escHtml(result.appName || result.slug), result.repo ? escHtml(result.repo) : pageText(t, 'your repository'))}</a>
     </div>
     <p class="hint">${pageText(t, 'On GitHub’s install page, choose {0}, pick {1} and click {2}. After that, Comedy Agent’s comments, reviews, commits and pull requests come from {3}.', gh('Only select repositories'), result.repo ? code(result.repo) : pageText(t, 'your repository'), gh('Install'), code(result.botLogin))}</p>` : '';
 
@@ -426,7 +427,8 @@ export function openInDefaultBrowser(url) {
       return false;
     }
   };
-  if (process.platform === 'win32') return trySpawn('cmd.exe', ['/c', 'start', '', url]);
+  if (!/^https?:\/\//i.test(String(url || ''))) return false;
+  if (process.platform === 'win32') return trySpawn('cmd.exe', ['/d', '/c', 'start', '', String(url).replace(/&/g, '^&')]);
   if (process.platform === 'darwin') return trySpawn('open', [url]);
   return trySpawn('xdg-open', [url]);
 }
@@ -472,13 +474,18 @@ export async function runCreateAppServer({
         const state = store.issue({ repo: targetRepo, appName, org });
         const redirectUrl = `http://127.0.0.1:${actualPort}/callback`;
         const manifest = buildManifest({ name: appName, repo: targetRepo, redirectUrl });
-        const targetUrl = manifestTargetUrl({ org, state, githubBase });
+        let formOrigin = 'https://github.com';
+        try {
+          const u = new URL(githubBase);
+          if (u.protocol === 'https:' || u.protocol === 'http:') formOrigin = u.origin;
+        } catch { /* fall back to https://github.com */ }
+        const targetUrl = manifestTargetUrl({ org, state, githubBase: formOrigin });
         const nonce = crypto.randomBytes(16).toString('base64');
         const html = renderManifestFormHtml({ manifest, targetUrl, repo: targetRepo, nonce, lang: pageLang });
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
-          'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action ${githubBase}; frame-ancestors 'none'`,
+          'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action ${formOrigin}; frame-ancestors 'none'`,
         });
         res.end(html);
         return;
@@ -489,7 +496,11 @@ export async function runCreateAppServer({
         const code = url.searchParams.get('code') || '';
         const entry = store.consume(state);
         if (!entry) {
-          res.writeHead(400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          res.writeHead(400, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+          });
           res.end(renderResultHtml({
             ok: false,
             title: t('This setup isn’t open anymore'),
@@ -528,7 +539,11 @@ export async function runCreateAppServer({
             finishResolve(result);
           }
         } catch (err) {
-          res.writeHead(500, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          res.writeHead(500, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+          });
           res.end(renderResultHtml({
             ok: false,
             title: t('Couldn’t finish making the GitHub App'),

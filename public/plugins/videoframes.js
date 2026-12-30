@@ -36,11 +36,13 @@ export const videoFramesOn = (settings) => settings?.videoFrames !== false;
 // When to take each frame: every 1/fps seconds from 0 while the video lasts, the last one a little before the end
 // (the very end often has no picture to decode). More than `max` frames: `max` of them spread over the whole video.
 export function frameTimes(duration, { fps = FRAME_FPS, max = MAX_FRAMES } = {}) {
+  const effFps = Number.isFinite(Number(fps)) && Number(fps) > 0 ? Number(fps) : FRAME_FPS;
+  const effMax = Number.isFinite(Number(max)) && Number(max) >= 1 ? Math.floor(Number(max)) : MAX_FRAMES;
   const d = Number(duration);
-  if (!Number.isFinite(d) || d <= 0) return { times: [0], fps };
-  let count = Math.max(1, Math.ceil(d * fps - 1e-6));
-  let step = 1 / fps;
-  if (count > max) { count = max; step = d / max; }
+  if (!Number.isFinite(d) || d <= 0) return { times: [0], fps: effFps };
+  let count = Math.max(1, Math.ceil(d * effFps - 1e-6));
+  let step = 1 / effFps;
+  if (count > effMax) { count = effMax; step = d / effMax; }
   const last = Math.max(0, d - 0.05);
   const times = [];
   for (let i = 0; i < count; i++) times.push(Math.min(last, Number((i * step).toFixed(3))));
@@ -85,6 +87,7 @@ export function numberedFrames(a) {
 // the last, one per 5 seconds so a still part doesn't vanish, then the frames that changed most (d: how much a frame
 // differs from the last kept one, measured when the video was read). Frames without d count as small changes.
 export function keyFrames(kept, want) {
+  if (!kept.length || want <= 0) return [];
   if (want >= kept.length) return kept.slice();
   if (want <= 1) return [kept[0]];
   const pick = new Set([kept[0], kept.at(-1)]);
@@ -151,22 +154,23 @@ export function sheetBudget(contextTokens, { recent = true } = {}) {
 // The plan for one video: the grid, then the frames on each sheet (key frames when they don't all fit).
 //   { grid: [cols, rows], pages: [[{ n, t, data, until }]], total, unique, thinned }
 export function sheetPlan(a, sheets = MAX_SHEETS) {
+  const lim = Math.max(1, Math.floor(Number(sheets) || 1));
   const all = numberedFrames(a);
   const kept = all.filter((f) => f.data);
   // The small grid when one sheet of it holds them all; else the middle one (3x3 keeps every tile at full size, and
   // fewer pictures cost less where a model pays per picture); the dense one only when the middle one doesn't fit.
   const [small, mid, dense] = GRIDS[gridShape(a?.width, a?.height)];
   const cellsOf = ([c, r]) => c * r;
-  const grid = kept.length <= cellsOf(small) ? small : Math.ceil(kept.length / cellsOf(mid)) <= sheets ? mid : dense;
+  const grid = kept.length <= cellsOf(small) ? small : Math.ceil(kept.length / cellsOf(mid)) <= lim ? mid : dense;
   const cells = grid[0] * grid[1];
-  const picked = framesForModel(a, kept.length > cells * sheets ? cells * sheets : 0);
+  const picked = framesForModel(a, kept.length > cells * lim ? cells * lim : 0);
   const pages = [];
   for (let i = 0; i < picked.frames.length; i += cells) pages.push(picked.frames.slice(i, i + cells));
   return { grid, pages, total: picked.total, unique: picked.unique, thinned: picked.thinned };
 }
 
 // The tag written under a tile, and the time on its right: "clip.mp4 #4 frame = #5–#9", "0:00.6".
-export const tileTime = (t) => { const s = Math.max(0, Number(t) || 0); return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
+export const tileTime = (t) => { const s = Math.round(Math.max(0, Number(t) || 0) * 10) / 10; const m = Math.floor(s / 60); return `${m}:${Math.max(0, s - m * 60).toFixed(1).padStart(4, '0')}`; };
 export function tileLabel(name, f) {
   const more = f.until > f.n ? ` = ${f.until === f.n + 1 ? `#${f.until}` : `#${f.n + 1}–#${f.until}`}` : '';
   return `${frameTag(name, f.n)}${more}`;
@@ -190,7 +194,7 @@ export function frameLabel(name, f) {
 //   the note then says what comes, in order).
 export function videoFramesNote(a, plan, { perPicture = true } = {}) {
   const name = a?.name || 'video.mp4';
-  const fps = Number(a?.fps) || FRAME_FPS;
+  const fps = Number.isFinite(Number(a?.fps)) && Number(a?.fps) > 0 ? Number(a.fps) : FRAME_FPS;
   const dur = Number(a?.duration);
   const durAttr = Number.isFinite(dur) && dur > 0 ? ` duration="${dur.toFixed(1)}s"` : '';
   const step = Math.round((1 / fps) * 1000) / 1000;

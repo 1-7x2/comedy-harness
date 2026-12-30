@@ -106,9 +106,14 @@ import { tl, tr } from '/i18n.js';
     return `${num} ctx`;
   }
 
+  const usernameOf = (modelName) => {
+    const map = state.data?.config?.usernames;
+    return modelName && map && Object.hasOwn(map, modelName) ? String(map[modelName] || '') : '';
+  };
+
   function formatModelLabel(modelName) {
     if (!modelName) return '';
-    const u = state.data?.config?.usernames?.[modelName];
+    const u = usernameOf(modelName);
     return u ? `@${u} (${modelName})` : modelName;
   }
 
@@ -133,17 +138,27 @@ import { tl, tr } from '/i18n.js';
     btn.setAttribute('aria-pressed', String(Boolean(on)));
   }
 
+  let activeConfirmDone = null;
   function showConfirm(title, message) {
+    if (activeConfirmDone) activeConfirmDone(false);
     return new Promise((resolve) => {
       $('modal-title').textContent = title;
       $('modal-body').textContent = message;
       $('modal-backdrop').classList.remove('hidden');
+      let settled = false;
+      const onKey = (e) => { if (e.key === 'Escape') done(false); };
       const done = (val) => {
+        if (settled) return;
+        settled = true;
+        activeConfirmDone = null;
+        document.removeEventListener('keydown', onKey);
         $('modal-backdrop').classList.add('hidden');
         $('modal-confirm').onclick = null;
         $('modal-cancel').onclick = null;
         resolve(val);
       };
+      activeConfirmDone = done;
+      document.addEventListener('keydown', onKey);
       $('modal-confirm').onclick = () => done(true);
       $('modal-cancel').onclick = () => done(false);
     });
@@ -206,7 +221,7 @@ import { tl, tr } from '/i18n.js';
     $('where-tag').textContent = !inCloud ? 'PC' : inCloud === roles.length ? 'Cloud' : 'PC + Cloud';
 
     const effRev = effectiveModelForRole('reviewer');
-    const uname = effRev ? (d.config.usernames?.[effRev] || '') : '';
+    const uname = usernameOf(effRev);
     $('sidebar-active-model').textContent = uname ? `@${uname}` : (effRev || 'None yet');
     $('sidebar-active-model').title = effRev || 'No model picked';
   }
@@ -284,7 +299,7 @@ import { tl, tr } from '/i18n.js';
       return m.name.toLowerCase().includes(q)
         || (m.provider || '').toLowerCase().includes(q)
         || (m.label || '').toLowerCase().includes(q)
-        || String(d.config.usernames?.[m.name] || '').toLowerCase().includes(q)
+        || usernameOf(m.name).toLowerCase().includes(q)
         || (m.family || '').toLowerCase().includes(q)
         || (m.profileId || '').toLowerCase().includes(q)
         || (m.capabilities || []).some((c) => c.toLowerCase().includes(q));
@@ -372,7 +387,7 @@ import { tl, tr } from '/i18n.js';
         : [m.label, m.parameterSize, m.quantization, fmtBytes(m.size), fmtCtx(m.contextLength), m.family, m.server === 'cloud' && hasKey(m) ? 'Billed to your key' : ''];
       meta.textContent = parts.filter(Boolean).join(' · ');
 
-      const uname = d.config.usernames?.[m.name] || '';
+      const uname = usernameOf(m.name);
       if (uname) {
         const b = document.createElement('span');
         b.className = 'badge user';
@@ -1213,7 +1228,8 @@ import { tl, tr } from '/i18n.js';
       const es = new EventSource('/api/review/stream');
       state.eventSource = es;
       es.onmessage = (evt) => {
-        const msg = JSON.parse(evt.data);
+        let msg;
+        try { msg = JSON.parse(evt.data); } catch { return; }
         const line = `[${msg.phase || 'info'}] ${msg.message || ''}\n`;
         $('review-log').textContent += line;
         $('review-log').scrollTop = $('review-log').scrollHeight;

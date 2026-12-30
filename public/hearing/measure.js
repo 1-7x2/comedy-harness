@@ -100,12 +100,13 @@ export function framePower(get, n, out, re = new Float64Array(n), im = new Float
 // The two K-weighting stages at any sample rate, from the filters' analogue parameters (the way libebur128 and FFmpeg
 // compute them; at 48 kHz they give the coefficients printed in BS.1770-4).
 export function kWeightCoeffs(sr) {
-  let K = Math.tan((Math.PI * 1681.974450955533) / sr);
+  const fShelf = Math.min(1681.974450955533, sr * 0.45);
+  let K = Math.tan((Math.PI * fShelf) / sr);
   let Q = 0.7071752369554196;
   const Vh = 10 ** (3.999843853973347 / 20); const Vb = Vh ** 0.4996667741545416;
   let a0 = 1 + K / Q + K * K;
   const shelf = { b: [(Vh + (Vb * K) / Q + K * K) / a0, (2 * (K * K - Vh)) / a0, (Vh - (Vb * K) / Q + K * K) / a0], a: [1, (2 * (K * K - 1)) / a0, (1 - K / Q + K * K) / a0] };
-  K = Math.tan((Math.PI * 38.13547087602444) / sr);
+  K = Math.tan((Math.PI * Math.min(38.13547087602444, sr * 0.45)) / sr);
   Q = 0.5003270373238773;
   a0 = 1 + K / Q + K * K;
   const highpass = { b: [1, -2, 1], a: [1, (2 * (K * K - 1)) / a0, (1 - K / Q + K * K) / a0] };
@@ -628,6 +629,7 @@ export function pitchTrack(x, ar, feat, thrEnergy) {
     }
     let bestTau = found;
     if (found < 0) { let m = Infinity; for (let tau = tauMin; tau <= tauMax; tau++) if (d[tau] < m) { m = d[tau]; bestTau = tau; } }
+    if (bestTau < 1) continue;
     // The period between lags from the plain difference function, which is smoother there than the normalised one.
     const y0 = raw[bestTau - 1]; const y1 = raw[bestTau]; const y2 = raw[bestTau + 1];
     const den = y0 - 2 * y1 + y2; const delta = Math.abs(den) > 1e-12 ? clamp((0.5 * (y0 - y2)) / den, -0.5, 0.5) : 0;

@@ -370,7 +370,7 @@ function codesPass(text, lang, clean) {
     // Indonesian: a 2 after a word repeats it ("hati2" = "hati-hati")
     if (lang === 'id' && /^\p{L}{2,}2$/u.test(t.text)) { const w = t.text.slice(0, -1); add(t.start, t.end, t.text, `"${w}-${w}" (in Indonesian chat a 2 repeats the word)`, 'double'); continue; }
     // other languages: a digit at the end of a word is read as its number word ("salu2" = salu + dos)
-    if (lang !== 'en' && NUMBER_WORDS[lang] && /^\p{L}{3,}\d$/u.test(t.text) && !/^(?:mp|covid|win|ps|xbox|gpt|iphone|galaxy|web|h|b|p)\p{L}*\d$/iu.test(t.text)) {
+    if (lang !== 'en' && Object.hasOwn(NUMBER_WORDS, lang) && /^\p{L}{3,}\d$/u.test(t.text) && !/^(?:mp|covid|win|ps|xbox|gpt|iphone|galaxy|web|h|b|p)\p{L}*\d$/iu.test(t.text)) {
       const digit = t.text.slice(-1);
       add(t.start, t.end, t.text, `"${t.text.slice(0, -1)}${numberWord(digit, lang)}" (${digit} = "${numberWord(digit, lang)}")`, 'digits');
     }
@@ -430,7 +430,7 @@ export function wordplayNote(text, opts = {}) {
   const lang = opts.lang || detectLang(text);
   const list = findSoundAlikes(text, { ...opts, lang });
   if (!list.length) return '';
-  const langName = LANG_NAMES[lang] || '';
+  const langName = Object.hasOwn(LANG_NAMES, lang) ? LANG_NAMES[lang] : '';
   const parts = list.map((x) => {
     const said = `"${x.said}"`;
     const means = x.kind === 'name' ? x.means : `"${x.means}"`;

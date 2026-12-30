@@ -44,22 +44,27 @@ def read_sdk_token(
 ) -> str:
     if token:
         return token.strip()
-    candidates: List[Path] = []
+    explicit: List[Path] = []
     if token_file:
-        candidates.append(Path(token_file).expanduser().resolve())
+        explicit.append(Path(token_file).expanduser().resolve())
     if data_dir:
-        candidates.append(Path(data_dir).expanduser().resolve() / "sdk-token")
-    env_tok = os.environ.get("COMEDY_SDK_TOKEN", "").strip()
-    if env_tok:
-        return env_tok
-    candidates.append(default_data_dir() / "sdk-token")
-    for path in candidates:
+        explicit.append(Path(data_dir).expanduser().resolve() / "sdk-token")
+    for path in explicit:
         try:
             raw = path.read_text(encoding="utf-8").strip()
             if raw:
                 return raw
         except OSError:
             continue
+    env_tok = os.environ.get("COMEDY_SDK_TOKEN", "").strip()
+    if env_tok:
+        return env_tok
+    try:
+        raw = (default_data_dir() / "sdk-token").read_text(encoding="utf-8").strip()
+        if raw:
+            return raw
+    except OSError:
+        pass
     return ""
 
 
@@ -85,7 +90,7 @@ def _iter_sse(resp: Any) -> Iterator[Dict[str, Any]]:
             if isinstance(parsed, dict):
                 if "type" not in parsed and ev_type:
                     parsed["type"] = ev_type
-                if "seq" not in parsed and ev_id.isdigit():
+                if "seq" not in parsed and ev_id.isascii() and ev_id.isdigit():
                     parsed["seq"] = int(ev_id)
                 return parsed
             return {"type": ev_type or "message", "data": parsed}
@@ -183,10 +188,10 @@ class ComedyClient:
             except json.JSONDecodeError:
                 parsed = None
             msg = (
-                parsed.get("error") or parsed.get("message")
+                (parsed.get("error") or parsed.get("message"))
                 if isinstance(parsed, dict)
-                else raw or f"HTTP {exc.code}"
-            )
+                else None
+            ) or raw or f"HTTP {exc.code}"
             raise ComedyError(str(msg), status=exc.code, body=parsed if parsed is not None else raw) from None
         except urllib_error.URLError as exc:
             raise ComedyError(f"Could not reach Comedy Harness at {url}: {exc.reason}") from None

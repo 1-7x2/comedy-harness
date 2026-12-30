@@ -26,7 +26,11 @@ export const STOPWORDS = {
 const SETS = {};
 // (each word also without its accents, so "más" and "mas" both count)
 const unaccent = (w) => w.normalize('NFD').replace(/[̀-ͯ]/g, '');
-const setOf = (lang) => SETS[lang] || (SETS[lang] = new Set((STOPWORDS[lang] || '').split(/\s+/).filter(Boolean).flatMap((w) => [w, unaccent(w)])));
+const setOf = (lang) => {
+  if (!Object.hasOwn(STOPWORDS, lang)) return new Set();
+  if (!Object.hasOwn(SETS, lang)) SETS[lang] = new Set(STOPWORDS[lang].split(/\s+/).filter(Boolean).flatMap((w) => [w, unaccent(w)]));
+  return SETS[lang];
+};
 export const isStopword = (word, lang) => setOf(lang).has(String(word || '').toLowerCase());
 let ALL_STOP = null;
 // Little words in any of the languages above (for telling content words apart).

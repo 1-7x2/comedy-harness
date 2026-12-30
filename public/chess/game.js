@@ -68,7 +68,7 @@ export function clocks(g, now = Date.now()) {
   if (!g.clock) return null;
   const side = running(g) ? turnOf(g) : '';
   const left = { w: g.clock.w, b: g.clock.b };
-  if (side) left[side] = Math.max(0, left[side] - (now - g.clock.at));
+  if (side) left[side] = Math.max(0, left[side] - Math.max(0, now - g.clock.at));
   return { ...left, side };
 }
 // Someone's time ran out: the game ends (a draw when the other side has nothing left to mate with).
@@ -108,7 +108,7 @@ export function play(g, move, who, now = Date.now()) {
   if ((who === 'user') !== (side === g.user)) throw new Error('It isn’t that side’s turn.');
   const san = toSan(r.pos, mv, legal);
   if (g.clock) {
-    if (running(g)) { g.clock[side] = Math.max(0, g.clock[side] - (now - g.clock.at)) + g.clock.inc; }
+    if (running(g)) { g.clock[side] = Math.max(0, g.clock[side] - Math.max(0, now - g.clock.at)) + g.clock.inc; }
     g.clock.at = g.sans.length + 1 >= 2 ? now : 0; // the clocks start once both sides have moved
   }
   g.sans.push(san); g.by.push(who);
@@ -139,12 +139,14 @@ export function takeback(g, now = Date.now()) {
 }
 
 // ---------------------------------------------------------------- the result in words (translated by the page)
+const HOW_WON = { checkmate: 'by checkmate', resign: 'by resignation', timeout: 'on time' };
+const HOW_DRAW = { stalemate: 'Draw by stalemate', repetition: 'Draw by threefold repetition', fifty: 'Draw by the 50-move rule', material: 'Draw: not enough pieces left to checkmate', 'timeout-material': 'Draw: time ran out, but nothing is left that could checkmate' };
 export function resultLine(g, modelName) {
   const r = g.result; if (!r) return '';
   const youWon = r.winner && r.winner === g.user;
-  const how = { checkmate: 'by checkmate', resign: 'by resignation', timeout: 'on time' }[r.reason] || '';
-  if (r.winner) return youWon ? `You won ${how}` : `${modelName} won ${how}`;
-  return { stalemate: 'Draw by stalemate', repetition: 'Draw by threefold repetition', fifty: 'Draw by the 50-move rule', material: 'Draw: not enough pieces left to checkmate', 'timeout-material': 'Draw: time ran out, but nothing is left that could checkmate' }[r.reason] || 'Draw';
+  const how = Object.hasOwn(HOW_WON, r.reason) ? HOW_WON[r.reason] : '';
+  if (r.winner) return (youWon ? `You won ${how}` : `${modelName} won ${how}`).trim();
+  return Object.hasOwn(HOW_DRAW, r.reason) ? HOW_DRAW[r.reason] : 'Draw';
 }
 export const resultScore = (g) => (!g.result ? '*' : !g.result.winner ? '1/2-1/2' : g.result.winner === 'w' ? '1-0' : '0-1');
 export function pgn(g, modelName = 'Comedy Harness') {
@@ -158,7 +160,10 @@ export function pgnTags(text) {
   const tags = {};
   for (const line of String(text || '').replace(/^\uFEFF/, '').trimStart().split(/\r?\n/)) {
     const m = /^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/.exec(line);
-    if (m) tags[m[1]] = m[2].replace(/\\(.)/g, '$1').trim(); else if (line.trim()) break;
+    if (m) {
+      if (m[1] === '__proto__' || m[1] === 'constructor' || m[1] === 'prototype') continue;
+      tags[m[1]] = m[2].replace(/\\(.)/g, '$1').trim();
+    } else if (line.trim()) break;
   }
   return tags;
 }

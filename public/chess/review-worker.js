@@ -11,16 +11,29 @@ const ready = loadFast(); // the search in Rust; without it the one in JavaScrip
 let current = 0;
 self.onmessage = async (ev) => {
   const { id, hint, fen0, sans, book = 0, from = 0, plies = [] } = ev.data || {};
-  if (hint) { await ready; self.postMessage({ move: analyse(replay(fen0, sans).pos, { ms: 1200 }).best?.move || null }); return; }
+  if (hint) {
+    await ready;
+    try {
+      self.postMessage({ move: analyse(replay(fen0, sans).pos, { ms: 1200 }).best?.move || null });
+    } catch {
+      self.postMessage({ move: null });
+    }
+    return;
+  }
   current = id;
   await ready;
-  const { steps } = gamePositions(fen0, sans || []);
-  const e0 = startEval(fen0);
-  for (let i = from; i < steps.length; i++) {
-    if (current !== id) return; // a newer review asked for: this one stops
-    const ply = plies[i] = reviewStep(steps, i, plies, { book });
-    self.postMessage({ id, i, ply });
-    await new Promise((r) => setTimeout(r, 0)); // (lets a newer request in)
+  if (current !== id) return;
+  try {
+    const { steps } = gamePositions(fen0, sans || []);
+    const e0 = startEval(fen0);
+    for (let i = from; i < steps.length; i++) {
+      if (current !== id) return; // a newer review asked for: this one stops
+      const ply = plies[i] = reviewStep(steps, i, plies, { book });
+      self.postMessage({ id, i, ply });
+      await new Promise((r) => setTimeout(r, 0)); // (lets a newer request in)
+    }
+    if (current === id) self.postMessage({ id, done: true, e0 });
+  } catch (err) {
+    if (current === id) self.postMessage({ id, done: true, error: String(err?.message || err) });
   }
-  if (current === id) self.postMessage({ id, done: true, e0 });
 };

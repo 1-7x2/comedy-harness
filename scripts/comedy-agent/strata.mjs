@@ -490,9 +490,10 @@ export async function ensureStrata(conf, {
     return { needed: true, ready: false, started: false, error: `Strata couldn’t be started (${String(e?.stderr || e?.message || e).trim().slice(0, 300)}).` };
   }
   log(`Strata isn't running at ${where}: starting it (${how}) and waiting for ${model.slice('strata/'.length)} to load`);
+  const effectivePollMs = Math.max(50, Number.isFinite(Number(pollMs)) && Number(pollMs) > 0 ? Number(pollMs) : 2000);
   const t0 = Date.now();
   while (Date.now() - t0 < effectiveWaitMs) {
-    await new Promise((r) => setTimeout(r, pollMs));
+    await new Promise((r) => setTimeout(r, effectivePollMs));
     if (await strataReady(where, { fetchImpl })) {
       const waitedMs = Date.now() - t0;
       log(`Strata is ready after ${Math.round(waitedMs / 1000)}s`);
@@ -567,6 +568,7 @@ export async function prepareStrataStart(conf, {
   if (!cli) return { ok: false, error: 'Strata’s command line (strata) was not found on this PC, so reviews can’t start Strata. Start it yourself before a review.' };
   const profile = conf?.strataProfile || await profileFor({ ...conf, strataProfile: '' }, cli, platform) || '';
   if (!profile) return { ok: false, error: `No saved Strata profile serves ${conf.strataUrl}. Save one in Strata, then pick the model again.` };
+  if (!PROFILE_ID.test(profile)) return { ok: false, error: `Invalid Strata profile name "${profile}".` };
   if (platform !== 'win32') return { ok: true, profile }; // the runner runs as you there: it starts Strata itself
   const atLogon = conf?.strataStartOnBoot !== false;
   try {
@@ -594,6 +596,9 @@ export function installStrataBackgroundServiceSync(conf = {}, {
   const profile = profileForSync(conf, cli, { exec, fallbackFirst: true });
   if (!profile) {
     return { ok: false, skipped: true, cliFound: true, profile: '', error: `No saved Strata profile for ${conf?.strataUrl || 'Strata'}` };
+  }
+  if (!PROFILE_ID.test(profile)) {
+    return { ok: false, cliFound: true, profile: '', error: `Invalid Strata profile name "${profile}".` };
   }
   const atLogon = conf?.strataStartOnBoot !== false;
 

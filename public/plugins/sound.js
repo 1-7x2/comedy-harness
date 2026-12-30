@@ -77,7 +77,7 @@ export function wordSounds(word) {
   if (!w) return [''];
   if (memo.has(w)) return memo.get(w);
   const out = [];
-  if (EXC[w]) out.push(EXC[w]);
+  if (Object.hasOwn(EXC, w)) out.push(EXC[w]);
   const r = rules(w);
   if (!out.includes(r)) out.push(r);
   if (memo.size > 20000) memo.clear();

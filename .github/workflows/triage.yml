@@ -63,7 +63,7 @@ jobs:
           case "$SENDER" in 'github-actions[bot]'|'dependabot[bot]') exit 0 ;; esac
           level=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission 2>/dev/null || echo none)
           case "$level" in admin|maintain|write) exit 0 ;; esac
-          grep -qxF -- "$ADDED" <<< "$GUARDED" || exit 0
+          grep -qixF -- "$ADDED" <<< "$GUARDED" || exit 0
           gh api --method DELETE "repos/$REPO/issues/$NUMBER/labels/$(jq -rn --arg l "$ADDED" '$l|@uri')" > /dev/null
           echo "Took off $ADDED (set by $SENDER, $level)." | tee -a "$GITHUB_STEP_SUMMARY"
           gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Only a maintainer can set the label $ADDED, because it makes the automation act (start Comedy Agent, change a release, turn checks off, or close). A maintainer will look at this and add it if it fits." > /dev/null

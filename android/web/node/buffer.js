@@ -7,7 +7,7 @@ export const toBase64 = (b) => btoa(chars(b));
 export const fromBase64 = (s) => { const c = String(s).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/]/g, ''); const t = atob(c.length % 4 === 1 ? c.slice(0, -1) : c); /* (one letter too many says nothing) */ const b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
 function bytesOf(s, e) {
   switch (kind(e)) {
-    case 'hex': { const n = Math.floor(s.length / 2); const b = new Uint8Array(n); for (let i = 0; i < n; i++) { const v = parseInt(s.substr(i * 2, 2), 16); if (Number.isNaN(v)) return b.subarray(0, i); b[i] = v; } return b; }
+    case 'hex': { const n = Math.floor(s.length / 2); const b = new Uint8Array(n); for (let i = 0; i < n; i++) { const pair = s.slice(i * 2, i * 2 + 2); if (!/^[0-9a-fA-F]{2}$/.test(pair)) return b.subarray(0, i); b[i] = parseInt(pair, 16); } return b; }
     case 'base64': case 'base64url': return fromBase64(s);
     case 'latin1': case 'ascii': { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
     case 'utf16le': { const b = new Uint8Array(s.length * 2); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); b[i * 2] = c & 255; b[i * 2 + 1] = c >> 8; } return b; }
@@ -50,8 +50,8 @@ export class Buffer extends Uint8Array {
   equals(o) { return Buffer.compare(this, o) === 0; }
   compare(o) { return Buffer.compare(this, o); }
   slice(a, b) { return this.subarray(a, b); }
-  copy(to, at = 0, from = 0, end = this.length) { const part = this.subarray(from, Math.min(end, from + to.length - at)); to.set(part, at); return part.length; }
-  write(s, at = 0, len, e) { if (typeof at === 'string') { e = at; at = 0; len = undefined; } else if (typeof len === 'string') { e = len; len = undefined; } const b = bytesOf(s, e).subarray(0, Math.min(len ?? Infinity, this.length - at)); this.set(b, at); return b.length; }
+  copy(to, at = 0, from = 0, end = this.length) { if (at < 0) at = 0; if (from < 0) from = 0; if (at >= to.length || from >= this.length || from >= end) return 0; const part = this.subarray(from, Math.min(end, this.length, from + to.length - at)); to.set(part, at); return part.length; }
+  write(s, at = 0, len, e) { if (typeof at === 'string') { e = at; at = 0; len = undefined; } else if (typeof len === 'string') { e = len; len = undefined; } if (at < 0) at = 0; const avail = this.length - at; if (avail <= 0 || (len !== undefined && len <= 0)) return 0; const b = bytesOf(s, e).subarray(0, Math.min(len ?? Infinity, avail)); this.set(b, at); return b.length; }
   fill(v, a, b, e) {
     if (typeof v !== 'string') return super.fill(v, a, b);
     if (typeof a === 'string') { e = a; a = undefined; } const s = bytesOf(v, e); if (!s.length) return super.fill(0, a, b);
@@ -63,8 +63,13 @@ export class Buffer extends Uint8Array {
     for (;;) { i = super.indexOf(n[0], i); if (i < 0 || i + n.length > this.length) return -1; let k = 1; while (k < n.length && this[i + k] === n[k]) k++; if (k === n.length) return i; i++; }
   }
   lastIndexOf(v, at = this.length, e) {
-    if (typeof v === 'number') return super.lastIndexOf(v & 255, at);
+    if (typeof at === 'string') { e = at; at = this.length; }
+    if (at === undefined) at = this.length;
+    if (typeof v === 'number') { if (at < 0) at = this.length + at; return at < 0 ? -1 : super.lastIndexOf(v & 255, at); }
     const n = typeof v === 'string' ? bytesOf(v, e) : v;
+    if (at < 0) at = this.length + at;
+    if (at < 0) return -1;
+    if (!n.length) return Math.min(at, this.length);
     for (let i = Math.min(at, this.length - n.length); i >= 0; i--) { let k = 0; while (k < n.length && this[i + k] === n[k]) k++; if (k === n.length) return i; } return -1;
   }
   includes(v, at, e) { return this.indexOf(v, at, e) >= 0; }

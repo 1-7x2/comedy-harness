@@ -27,7 +27,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
 const round4 = (v) => Math.round(v * 10000) / 10000;
 export const secs = (t) => `${round2(Number(t) || 0).toFixed(2)} s`;
 // "0:02.15": a scrub tile's time (the sheets' tileTime has one decimal, too few at 15 frames a second).
-export const scrubTime = (t) => { const s = Math.max(0, Number(t) || 0); return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`; };
+export const scrubTime = (t) => { const s = Math.round(Math.max(0, Number(t) || 0) * 100) / 100; const m = Math.floor(s / 60); return `${m}:${Math.max(0, s - m * 60).toFixed(2).padStart(5, '0')}`; };
 
 // ---- which video, which moment
 // The chat's videos, oldest first: [{ a, msg }] (msg: the user message it came with).

@@ -73,7 +73,7 @@ async function unseal(stored) {
 
 function readStore(file) {
   try {
-    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const j = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     return j?.providers && typeof j.providers === 'object' && !Array.isArray(j.providers) ? j.providers : {};
   } catch { return {}; }
 }
@@ -130,7 +130,8 @@ export const getConnection = (file, id) => listConnections(file).find((c) => c.i
 // A provider's key. Decrypting takes Windows about a second, so it is done once for each saved value.
 const opened = new Map();
 export async function readKey(file, id) {
-  const stored = String(readStore(file)[id]?.key || '');
+  const store = readStore(file);
+  const stored = Object.hasOwn(store, id) ? String(store[id]?.key || '') : '';
   if (!opened.has(stored)) opened.set(stored, await unseal(stored));
   return opened.get(stored);
 }

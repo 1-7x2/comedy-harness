@@ -20,7 +20,7 @@ const strings = new Map();
 // What stands on a button of the app, in a language. A name the app doesn't have is a mistake here, or was changed there.
 export function nameIn(code, name) {
   const dict = (c) => { if (!strings.has(c)) strings.set(c, JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'i18n', `${c}.json`), 'utf8')).strings); return strings.get(c); };
-  if (!(name in dict('de'))) throw new Error(`The app has no “${name}” (any more)`); return code === 'en' ? name : dict(code)[name];
+  if (!Object.hasOwn(dict('de'), name)) throw new Error(`The app has no “${name}” (any more)`); return code === 'en' ? name : dict(code)[name];
 }
 const rich = (code, text) => esc(text).replace(/\[\[(.+?)\]\]/g, (_, n) => `<b class="ui">${esc(nameIn(code, n.replace(/&amp;/g, '&')))}</b>`)
   .replace(/\(\((.+?)\)\)/g, (_, k) => `<span data-keys="${k}">${keyCaps(k, false, code).map((x) => `<kbd>${esc(x)}</kbd>`).join(' ')}</span>`).replace(/`([^`]+)`/g, '<code>$1</code>');

@@ -4,6 +4,7 @@ import { call } from './node/phone.js';
 import { Buffer, toBase64 } from './node/buffer.js';
 import { EventEmitter } from './node/events.js';
 import { hand, servers } from './node/http.js';
+import nodePath from './node/path.js';
 import { outside } from './node/web.js';
 
 const PORT = 7777; const me = call('device'); const data = `${me.home}/data`; const began = performance.now();
@@ -56,14 +57,15 @@ async function save(name, open) {
   catch (e) { console.error(e); try { call('saveEnd', { id, failed: true }); } catch { /* gone */ } return { saved: false, name, path: '', failed: true }; }
 }
 // ---- what a phone does with a file or a text instead of a folder (public/phoneways.js). Android's side: Files.java, Work.java.
-const PIECE = 524288; const OURS = [`${me.home}/files/`, `${me.tmp}/share/`]; const own1 = (p) => { if (!OURS.some((d) => String(p).startsWith(d)) || String(p).includes('/../')) throw new Error('not a file of the app'); return p; };
-const pieces = (path) => { const { size } = call('stat', { path: own1(path) }); let at = 0; return new Response(new ReadableStream({ async pull(c) { if (at >= size) { c.close(); return; } const part = Buffer.from(call('read', { path, from: at, len: PIECE }), 'base64'); at += part.length; if (!part.length) { c.close(); return; } c.enqueue(new Uint8Array(part)); await wait(0); } })); };
+const PIECE = 524288; const OURS = [`${me.home}/files/`, `${me.tmp}/share/`]; const own1 = (p) => { const r = nodePath.resolve(String(p || '')); if (!OURS.some((d) => r.startsWith(d))) throw new Error('not a file of the app'); return r; };
+const pieces = (filePath) => { const safe = own1(filePath); const { size } = call('stat', { path: safe }); let at = 0; return new Response(new ReadableStream({ async pull(c) { if (at >= size) { c.close(); return; } const part = Buffer.from(call('read', { path: safe, from: at, len: PIECE }), 'base64'); at += part.length; if (!part.length) { c.close(); return; } c.enqueue(new Uint8Array(part)); await wait(0); } })); };
 // how: 'open' | 'share' | 'save'. -> { done } or { done: false } (no app takes it), or what save() says
 async function file(path, name, how) { return how === 'save' ? save(name, async () => pieces(path)) : { done: call('hand', { path: own1(path), how }) }; }
 // A picture on the page, or a text
+let shareSeq = 0;
 async function share({ url = '', name = 'file', text = '' }) {
   if (!url) return { done: call('shareText', { text }) }; const r = await own(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); const all = new Uint8Array(await r.arrayBuffer());
-  const dir = `${me.tmp}/share/out-${Date.now()}`; call('mkdir', { path: dir, recursive: true }); const path = `${dir}/${String(name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\./, '_')}`; call('write', { path, flag: 'w', data: '' }); for (let i = 0; i < all.length; i += PIECE) { call('write', { path, flag: 'a', data: toBase64(all.subarray(i, i + PIECE)) }); await wait(0); }
+  const dir = `${me.tmp}/share/out-${Date.now()}-${++shareSeq}`; call('mkdir', { path: dir, recursive: true }); const safeName = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_').trim() || 'file'; const path = `${dir}/${safeName}`; call('write', { path, flag: 'w', data: '' }); for (let i = 0; i < all.length; i += PIECE) { call('write', { path, flag: 'a', data: toBase64(all.subarray(i, i + PIECE)) }); await wait(0); }
   return { done: call('hand', { path, how: 'share' }) };
 }
 // A page the server made (its preview address), into Android's print window: "Save as PDF" is there.

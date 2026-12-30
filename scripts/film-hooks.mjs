@@ -10,7 +10,7 @@ const LIBS = { 'gif.js': 'gif.js', 'mp4-muxer.mjs': 'vendor/mp4-muxer.mjs', 'web
 
 export function resolve(specifier, context, next) {
   if (specifier.startsWith('/page/')) return { url: pathToFileURL(path.join(MEDIA, 'page', specifier.slice(6))).href, shortCircuit: true };
-  if (specifier.startsWith('/lib/') && LIBS[specifier.slice(5)]) return { url: pathToFileURL(path.join(MEDIA, LIBS[specifier.slice(5)])).href, shortCircuit: true };
+  if (specifier.startsWith('/lib/') && Object.hasOwn(LIBS, specifier.slice(5))) return { url: pathToFileURL(path.join(MEDIA, LIBS[specifier.slice(5)])).href, shortCircuit: true };
   return next(specifier, context);
 }
 

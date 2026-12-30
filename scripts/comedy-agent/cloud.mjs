@@ -39,7 +39,11 @@ function authHeaders(conn, key) {
 export function cleanProviderText(text, key = '') {
   let t = String(text ?? '');
   if (key) t = t.split(key).join('[key]');
-  return t.replace(/\b(?:sk|pk|rk|gsk|xai|key|hf|nvapi|AIza)[-_][\w*.-]{6,}/g, '[key]').replace(/\borg-[A-Za-z0-9]{6,}/g, '[organization]').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return t
+    .replace(/\bAIza[A-Za-z0-9_-]{20,}/g, '[key]')
+    .replace(/\b(?:sk|pk|rk|gsk|xai|key|hf|nvapi|AIza)[-_][\w*.-]{6,}/g, '[key]')
+    .replace(/\borg-[A-Za-z0-9]{6,}/g, '[organization]')
+    .replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 const detailOf = (err) => err?.json?.error?.message || err?.json?.message || (typeof err?.json?.error === 'string' ? err.json.error : '') || (err?.json?.error?.metadata?.raw ?? '') || (err?.status ? String(err.body || '').replace(/<[^>]*>/g, ' ') : err?.message) || '';
 // What went wrong, in words that say what to do about it.
@@ -78,8 +82,15 @@ const pause = (ms, signal) => new Promise((resolve, reject) => {
 const RETRY_WAITS = [2000, 8000, 20000, 45000];
 // How long to wait before the next try: what the provider asked for (at most 90 seconds), else a little longer each time.
 export function retryWait(err, attempt) {
-  const asked = Number(err?.retryAfter);
-  return Number.isFinite(asked) && asked > 0 ? Math.min(90000, Math.ceil(asked * 1000)) : RETRY_WAITS[attempt];
+  const raw = err?.retryAfter;
+  const asked = Number(raw);
+  if (Number.isFinite(asked) && asked > 0) return Math.min(90000, Math.ceil(asked * 1000));
+  if (typeof raw === 'string' && raw.trim()) {
+    const ms = Date.parse(raw) - Date.now();
+    if (Number.isFinite(ms) && ms > 0) return Math.min(90000, Math.ceil(ms));
+  }
+  const idx = Math.max(0, Math.min(RETRY_WAITS.length - 1, Number.isFinite(Number(attempt)) ? Math.floor(Number(attempt)) : 0));
+  return RETRY_WAITS[idx];
 }
 
 // ------------------------------------------------------------------------------------------------ the models of a provider
@@ -300,10 +311,10 @@ async function fetchClaudeStream(url, { body, headers, label, timeoutMs, signal,
       else if (e?.type === 'content_block_delta') {
         const b = out.blocks[e.index]; const d = e.delta || {};
         if (!b) return;
-        if (d.type === 'text_delta') b.text = (b.text || '') + d.text;
-        else if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
-        else if (d.type === 'signature_delta') b.signature = (b.signature || '') + d.signature;
-        else if (d.type === 'input_json_delta') partial.set(e.index, partial.get(e.index) + d.partial_json);
+        if (d.type === 'text_delta' && typeof d.text === 'string') b.text = (b.text || '') + d.text;
+        else if (d.type === 'thinking_delta' && typeof d.thinking === 'string') b.thinking = (b.thinking || '') + d.thinking;
+        else if (d.type === 'signature_delta' && typeof d.signature === 'string') b.signature = (b.signature || '') + d.signature;
+        else if (d.type === 'input_json_delta' && typeof d.partial_json === 'string') partial.set(e.index, (partial.get(e.index) || '') + d.partial_json);
       } else if (e?.type === 'message_delta') {
         Object.assign(out.usage, e.usage);
         if (e.delta?.stop_reason) out.stop = e.delta.stop_reason;
@@ -318,15 +329,19 @@ async function fetchClaudeStream(url, { body, headers, label, timeoutMs, signal,
       if (whole) take(whole); else text.split(/\r?\n/).forEach(line);
     } else {
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        bump();
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) !== -1) { line(buf.slice(0, nl).trim()); buf = buf.slice(nl + 1); }
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          bump();
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) !== -1) { line(buf.slice(0, nl).trim()); buf = buf.slice(nl + 1); }
+        }
+        line((buf + dec.decode()).trim());
+      } finally {
+        try { reader.releaseLock(); } catch { /* ignore */ }
       }
-      line((buf + dec.decode()).trim());
     }
     out.blocks = out.blocks.map((b, i) => {
       if (b?.type !== 'tool_use' || !partial.get(i)) return b;

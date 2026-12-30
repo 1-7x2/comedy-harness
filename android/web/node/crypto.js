@@ -16,13 +16,13 @@ export const getHashes = () => ['md5', 'sha1', 'sha256', 'sha384', 'sha512'];
 export const randomBytes = (n, done) => { const r = Buffer.alloc(n); for (let i = 0; i < n; i += 65536) globalThis.crypto.getRandomValues(r.subarray(i, i + 65536)); if (done) { queueMicrotask(() => done(null, r)); return undefined; } return r; };
 export const randomFillSync = (x) => { globalThis.crypto.getRandomValues(x); return x; };
 export const randomUUID = () => globalThis.crypto.randomUUID();
-export const randomInt = (from, to) => { if (to === undefined) { to = from; from = 0; } const n = to - from; const top = Math.floor(2 ** 48 / n) * n; for (;;) { const x = randomBytes(6).readUIntBE(0, 6); if (x < top) return from + (x % n); } };
+export const randomInt = (from, to) => { if (to === undefined) { to = from; from = 0; } if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || to <= from || to - from > 2 ** 48) throw new RangeError('The value of "max" is out of range.'); const n = to - from; const top = Math.floor(2 ** 48 / n) * n; for (;;) { const x = randomBytes(6).readUIntBE(0, 6); if (x < top) return from + (x % n); } };
 export const timingSafeEqual = (x, y) => { if (x.length !== y.length) throw Object.assign(new RangeError('Input buffers must have the same byte length'), { code: 'ERR_CRYPTO_TIMING_SAFE_EQUAL_LENGTH' }); let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0; };
 class Cipher { // AES-GCM, all of it at the end
   constructor(open, alg, key, iv) { if (!/^aes-(128|256)-gcm$/i.test(alg)) throw new Error(`Unknown cipher ${alg}`); Object.assign(this, { open, key: b(key), iv: b(iv), parts: [], aad: null, tag: null }); }
   setAAD(a) { this.aad = b(a); return this; } setAuthTag(t) { this.tag = b(t); return this; } getAuthTag() { return this.tag; }
   update(d, e, to) { this.parts.push(b(d, e)); return to ? '' : Buffer.alloc(0); }
-  final(to) { const data = Buffer.concat(this.parts); const r = out(call('aesgcm', { open: this.open, key: toBase64(this.key), iv: toBase64(this.iv), ...(this.aad ? { aad: toBase64(this.aad) } : {}), data: toBase64(this.open ? Buffer.concat([data, this.tag]) : data) })); if (this.open) return to ? r.toString(to) : r; this.tag = r.subarray(r.length - 16); const x = r.subarray(0, r.length - 16); return to ? x.toString(to) : x; }
+  final(to) { if (this.open && !this.tag) throw new Error('Unsupported state or unable to authenticate data'); const data = Buffer.concat(this.parts); const r = out(call('aesgcm', { open: this.open, key: toBase64(this.key), iv: toBase64(this.iv), ...(this.aad ? { aad: toBase64(this.aad) } : {}), data: toBase64(this.open ? Buffer.concat([data, this.tag]) : data) })); if (this.open) return to ? r.toString(to) : r; this.tag = r.subarray(r.length - 16); const x = r.subarray(0, r.length - 16); return to ? x.toString(to) : x; }
 }
 export const createCipheriv = (alg, key, iv) => new Cipher(false, alg, key, iv);
 export const createDecipheriv = (alg, key, iv) => new Cipher(true, alg, key, iv);

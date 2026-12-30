@@ -142,13 +142,14 @@ export function cleanUsername(v) {
   const s = String(v ?? '').trim().replace(/^@/, '');
   return USERNAME_RE.test(s) ? s : '';
 }
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 // The usernames kept: valid ones only, and the first model to have a name keeps it (case doesn't matter).
 export function cleanUsernames(raw) {
   const out = {};
   const taken = new Set();
   for (const [model, name] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 200)) {
     const m = cleanModelName(model); const u = cleanUsername(name);
-    if (!m || !u || taken.has(u.toLowerCase())) continue;
+    if (!m || BAD_KEYS.has(m) || !u || taken.has(u.toLowerCase())) continue;
     taken.add(u.toLowerCase()); out[m] = u;
   }
   return out;
@@ -162,7 +163,8 @@ export function usernameOwner(usernames, model, name) {
 // What GitHub shows for a model: its username, else its full name.
 export function displayModel(config, model) {
   const m = String(model || '');
-  return (m && config?.usernames?.[m]) || m;
+  const map = config?.usernames;
+  return (m && map && Object.hasOwn(map, m) && map[m]) || m;
 }
 // The model a username (or a model name) stands for: lets COMEDY_AGENT_MODEL=comedy-4b pick qwen3.5:4b.
 export function modelForName(config, name) {
@@ -179,7 +181,10 @@ export function cloudParts(model) {
   return m ? { provider: m[1], model: m[2] } : null;
 }
 export function modelServer(model, config = null) {
-  if (isCloudModel(model)) return config?.cloudModels?.[model]?.provider || cloudParts(model)?.provider || 'the cloud';
+  if (isCloudModel(model)) {
+    const cm = config?.cloudModels;
+    return (cm && Object.hasOwn(cm, model) && cm[model]?.provider) || cloudParts(model)?.provider || 'the cloud';
+  }
   return isStrataModel(model) ? 'Strata' : 'Ollama';
 }
 // The same for "via ..." on GitHub: Strata or the provider, and '' for the main model server, which is the usual case.
@@ -270,7 +275,7 @@ export function sanitizeConfig(raw = {}) {
 export function readFileConfig({ configPath, env = process.env } = {}) {
   const file = configPath ? path.resolve(configPath) : defaultConfigPath(env);
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     return sanitizeConfig(parsed);
   } catch {
     return sanitizeConfig(DEFAULT_CONFIG);
@@ -344,7 +349,7 @@ export function saveConfig(patch = {}, { configPath, env = process.env } = {}) {
   if (patch.usernames && typeof patch.usernames === 'object') {
     for (const [model, raw] of Object.entries(patch.usernames)) {
       const m = cleanModelName(model);
-      if (!m) continue;
+      if (!m || BAD_KEYS.has(m)) continue;
       const wanted = String(raw ?? '').trim().replace(/^@/, '');
       if (!wanted) { delete usernames[m]; continue; }
       const name = cleanUsername(wanted);

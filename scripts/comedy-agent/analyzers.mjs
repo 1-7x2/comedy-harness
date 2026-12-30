@@ -355,7 +355,7 @@ function makeContext({ files, allFiles, guides, repoDir, inputDir }) {
         const diskMatches = now && blocks.every((b) => b.added.every((x) => (now[x.line - 1] ?? '').trimEnd() === x.text.trimEnd()));
         if (diskMatches) {
           const before = [...now];
-          for (const b of [...blocks].reverse()) before.splice(b.at - 1, b.added.length, ...b.removed.map((x) => x.text));
+          for (const b of [...blocks].reverse()) before.splice(Math.max(0, b.at - 1), b.added.length, ...b.removed.map((x) => x.text));
           val = before.join('\n');
         } else {
           const patchBase = baseLinesFromPatch(f.patch);
@@ -913,7 +913,7 @@ function htmlLines(ctx, f) {
     if (!now) {
       now = Array.from(ctx.newLinesOf(f)); look = functionsIn(ctx.newSideOf(f)); blocks = changeBlocks(f.patch);
       before = [...now]; // the old file: the new one with each change taken back, from the end
-      for (const b of [...blocks].reverse()) before.splice(b.at - 1, b.added.length, ...b.removed.map((x) => x.text));
+      for (const b of [...blocks].reverse()) before.splice(Math.max(0, b.at - 1), b.added.length, ...b.removed.map((x) => x.text));
     }
     // (the file on disk isn't the one the diff is about: the line alone has to do)
     const same = (now[l.line - 1] ?? '').trimEnd() === l.text.trimEnd();

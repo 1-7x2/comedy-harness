@@ -66,7 +66,7 @@ const BLACK = Object.fromEntries(Object.entries(SHAPES).map(([k, v]) => [k, swap
 // One piece as SVG: piece is a letter (PNBRQK White, pnbrqk Black).
 export function pieceSvg(piece, cls = '') {
   const t = String(piece || '').toLowerCase();
-  if (!SHAPES[t]) return '';
+  if (!Object.hasOwn(SHAPES, t)) return '';
   const side = piece === t ? 'b' : 'w';
   return `<svg class="cp cp-${side} ${cls}" viewBox="0 0 100 100" aria-hidden="true">${side === 'b' ? BLACK[t] : SHAPES[t]}</svg>`;
 }

@@ -8,18 +8,19 @@ import { DEFAULT_OLLAMA_URL, DEFAULT_STRATA_URL, STRATA_PREFIX, normalizeOllamaU
 const DEFAULT_AUTO_CTX_CAP = 16384;
 
 export function makeTimeoutSignal(timeoutMs, externalSignal, label = 'Ollama') {
+  const effectiveMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Number(timeoutMs) : 300000;
   const ac = new AbortController();
   let timedOut = false;
   let timer = setTimeout(() => {
     timedOut = true;
-    ac.abort(new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`));
-  }, timeoutMs);
+    ac.abort(new Error(`${label} request timed out after ${Math.round(effectiveMs / 1000)}s`));
+  }, effectiveMs);
   const bump = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       timedOut = true;
-      ac.abort(new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`));
-    }, timeoutMs);
+      ac.abort(new Error(`${label} request timed out after ${Math.round(effectiveMs / 1000)}s`));
+    }, effectiveMs);
   };
   const onAbort = () => ac.abort(externalSignal.reason || new Error('Aborted'));
   if (externalSignal) {
@@ -74,19 +75,23 @@ async function fetchOllamaChat(url, { body, timeoutMs = 300000, signal, fetchImp
         if (typeof msg.thinking === 'string') thinking += msg.thinking;
         if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) toolCalls.push(...msg.tool_calls);
       };
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        bump();
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) !== -1) {
-          consume(buf.slice(0, nl));
-          buf = buf.slice(nl + 1);
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          bump();
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) !== -1) {
+            consume(buf.slice(0, nl));
+            buf = buf.slice(nl + 1);
+          }
         }
+        buf += dec.decode();
+        if (buf.trim()) consume(buf);
+      } finally {
+        try { reader.releaseLock(); } catch { /* ignore */ }
       }
-      buf += dec.decode();
-      if (buf.trim()) consume(buf);
       return {
         ...(lastChunk || {}),
         message: { role: 'assistant', content, thinking, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) },
@@ -616,7 +621,7 @@ export async function fetchOpenAIStream(url, { body, headers = {}, label = 'Stra
       const think = d.reasoning_content ?? d.reasoning;
       if (typeof think === 'string') out.thinking += think;
       for (const tc of Array.isArray(d.tool_calls) ? d.tool_calls : []) {
-        const i = Number.isInteger(tc.index) ? tc.index : out.toolCalls.length;
+        const i = Number.isInteger(tc?.index) && tc.index >= 0 && tc.index < 256 ? tc.index : out.toolCalls.length;
         const cur = out.toolCalls[i] || (out.toolCalls[i] = { id: '', function: { name: '', arguments: '' } });
         if (tc.id) cur.id = tc.id;
         if (tc.extra_content) cur.extra_content = tc.extra_content; // (Gemini's thought signature: goes back with the call)
@@ -629,22 +634,27 @@ export async function fetchOpenAIStream(url, { body, headers = {}, label = 'Stra
     if (!/event-stream/i.test(res.headers?.get?.('content-type') || '') || !res.body?.getReader) {
       const text = await res.text();
       try { take(JSON.parse(text)); } catch { for (const l of text.split(/\r?\n/)) if (l.startsWith('data:') && l.slice(5).trim() !== '[DONE]') { try { take(JSON.parse(l.slice(5))); } catch { /* not JSON */ } } }
+      out.toolCalls = out.toolCalls.filter(Boolean);
       return out;
     }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
     const line = (l) => { const t = l.trim(); if (!t.startsWith('data:')) return; const d = t.slice(5).trim(); if (!d || d === '[DONE]') return; let obj; try { obj = JSON.parse(d); } catch { return; } take(obj); };
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      bump();
-      buf += dec.decode(value, { stream: true });
-      let nl;
-      while ((nl = buf.indexOf('\n')) !== -1) { line(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        bump();
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) !== -1) { line(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+      }
+      buf += dec.decode();
+      if (buf.trim()) line(buf);
+    } finally {
+      try { reader.releaseLock(); } catch { /* ignore */ }
     }
-    buf += dec.decode();
-    if (buf.trim()) line(buf);
     out.toolCalls = out.toolCalls.filter(Boolean);
     return out;
   } finally {
@@ -780,23 +790,23 @@ export async function chat({
 
   const t0 = Date.now();
   let res;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     const payload = buildPayload({ includeThink, includeTools, includeFormat });
     try {
       res = await fetchOllamaChat(`${clean}/api/chat`, { body: payload, timeoutMs, signal, fetchImpl });
       break;
     } catch (err) {
       const msg = String(err?.message || '').toLowerCase();
-      if (err?.status === 400 && includeTools && /does not support tools|tool/.test(msg)) {
+      if (attempt < 3 && err?.status === 400 && includeTools && /does not support tools|tool/.test(msg)) {
         includeTools = false;
         toolsUnsupported = true;
         continue;
       }
-      if (err?.status === 400 && includeThink && /think/.test(msg)) {
+      if (attempt < 3 && err?.status === 400 && includeThink && /think/.test(msg)) {
         includeThink = false;
         continue;
       }
-      if (err?.status === 400 && includeFormat && /format|schema/.test(msg)) {
+      if (attempt < 3 && err?.status === 400 && includeFormat && /format|schema/.test(msg)) {
         includeFormat = false;
         continue;
       }

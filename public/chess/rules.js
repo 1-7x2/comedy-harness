@@ -44,7 +44,8 @@ export function parseFen(fen) {
   if (!/^[wb]$/.test(parts[1])) throw new Error('Bad FEN side to move.');
   const castling = parts[2] === '-' ? '' : parts[2].replace(/[^KQkq]/g, '');
   const ep = parts[3] === '-' ? -1 : sqIndex(parts[3]);
-  const pos = { board, turn: parts[1], castling, ep, half: Number(parts[4]) || 0, full: Math.max(1, Number(parts[5]) || 1) };
+  if (parts[3] !== '-' && ep < 0) throw new Error('Bad FEN en passant square.');
+  const pos = { board, turn: parts[1], castling, ep, half: Math.max(0, Math.floor(Number(parts[4]) || 0)), full: Math.max(1, Math.floor(Number(parts[5]) || 1)) };
   if (board.filter((p) => p === 'K').length !== 1 || board.filter((p) => p === 'k').length !== 1) throw new Error('Each side needs exactly one king.');
   return pos;
 }
@@ -337,8 +338,9 @@ export function toPgn({ white = 'White', black = 'Black', result = '*', date = n
   const tags = [['Event', 'Comedy Harness game'], ['Site', 'Comedy Harness'], ['Date', d], ['White', white], ['Black', black], ['Result', result]];
   if (fen0 && fen0 !== START_FEN) tags.push(['SetUp', '1'], ['FEN', fen0]);
   if (onTime) tags.push(['Termination', 'time forfeit']);
-  const blackFirst = fen0 && fen0.split(' ')[1] === 'b';
-  const startNo = fen0 ? Number(fen0.split(' ')[5]) || 1 : 1;
+  const fenParts = fen0 ? fen0.trim().split(/\s+/) : [];
+  const blackFirst = fenParts[1] === 'b';
+  const startNo = Number(fenParts[5]) || 1;
   let body = '';
   sans.forEach((san, i) => {
     const ply = i + (blackFirst ? 1 : 0);
@@ -346,7 +348,7 @@ export function toPgn({ white = 'White', black = 'Black', result = '*', date = n
     if (ply % 2 === 0) body += `${no}. ${san} `;
     else body += `${i === 0 ? `${no}... ` : ''}${san} `;
   });
-  return `${tags.map(([k, v]) => `[${k} "${String(v).replace(/"/g, "'")}"]`).join('\n')}\n\n${(body + result).trim()}\n`;
+  return `${tags.map(([k, v]) => `[${k} "${String(v).replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, "'")}"]`).join('\n')}\n\n${(body + result).trim()}\n`;
 }
 
 // What a person or a model can read: the board as text, White at the bottom.

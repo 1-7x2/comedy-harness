@@ -77,8 +77,10 @@ export function timeLabel(t, step) {
   const neg = t < 0; t = Math.abs(t);
   // as many decimals as the step needs: 0.25 s steps read 0.25, 0.50, 0.75 (not 0.3, 0.5, 0.8)
   const dec = step >= 1 ? 0 : Math.abs(step * 10 - Math.round(step * 10)) < 1e-9 ? 1 : 2;
-  if (t >= 60 || step >= 60) { const m = Math.floor(t / 60); const s = t - m * 60; return `${neg ? '-' : ''}${m}:${s.toFixed(dec).padStart(dec ? 3 + dec : 2, '0')}`; }
-  return `${neg ? '-' : ''}${t.toFixed(dec)}s`;
+  const scale = 10 ** dec;
+  const r = Math.round(t * scale) / scale;
+  if (r >= 60 || step >= 60) { const m = Math.floor(r / 60); const s = Math.max(0, r - m * 60); return `${neg ? '-' : ''}${m}:${s.toFixed(dec).padStart(dec ? 3 + dec : 2, '0')}`; }
+  return `${neg ? '-' : ''}${r.toFixed(dec)}s`;
 }
 const hzLabel = (f) => (f >= 1000 ? `${Math.round((f / 1000) * 10) / 10}k` : `${Math.round(f)}`);
 const HZ_MARKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
@@ -134,7 +136,7 @@ export function drawSoundPicture(pcm, m, opts = {}) {
   const [fLo, fHi] = freqRange(sr, opts.band);
   if (n > 32) {
     const span = dur / pw;
-    const N = Math.min(nextPow2(n), span > 0.04 ? 4096 * Math.max(1, Math.round(sr / 48000)) : 2048 * Math.max(1, Math.round(sr / 48000)));
+    const N = Math.min(nextPow2(n), nextPow2((span > 0.04 ? 4096 : 2048) * Math.max(1, Math.round(sr / 48000))));
     const half = N >> 1;
     const re = new Float64Array(N); const im = new Float64Array(N); const P = new Float64Array(half + 1); const acc = new Float64Array(half + 1);
     // each pixel row: the bins between its lower and upper frequency (or the nearest bin when it is narrower)
@@ -248,6 +250,7 @@ export function drawSoundPicture(pcm, m, opts = {}) {
 
 // Two or more pictures one above the other, each with its name on a strip above it (to compare sounds).
 export function stackPictures(pics, names = []) {
+  if (!Array.isArray(pics) || !pics.length) return { width: 0, height: 0, data: new Uint8ClampedArray(0) };
   const strip = CH + 10;
   const W = Math.max(...pics.map((p) => p.width));
   const H = pics.reduce((a, p) => a + p.height + strip, 0);
