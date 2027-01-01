@@ -96,6 +96,7 @@ Comedy Harness의 모든 `/` 명령을 하나의 공통 목록에서 정리했�
 | `/doctor` | 도구, Git, GitHub, 환경 점검 |  | ✓ | ✓ |  |
 | `/env`, `/environments` | 환경: 폴더, 워크트리, 원격 컴퓨터 | 터미널: discover | ✓ | ✓ |  |
 | `/skill-doctor` | 모든 스킬 점검: 문제점이나 알아둘 점 |  | ✓ | ✓ |  |
+| `/benchmark`, `/bench` | 얼마나 빠를까요? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://… | 명령, 주소 또는 model | ✓ | ✓ | ✓ |
 
 <a id="git"></a>
 

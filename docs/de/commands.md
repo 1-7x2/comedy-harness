@@ -96,6 +96,7 @@ Jeder `/`-Befehl in Comedy Harness aus einer gemeinsamen Liste: seine weiteren N
 | `/doctor` | Werkzeuge, Git, GitHub und Umgebungen prüfen |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Umgebungen: Ordner, Worktrees und entfernte Rechner | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Alle Fähigkeiten prüfen: was falsch ist oder gut zu wissen |  | ✓ | ✓ |  |
+| `/benchmark`, `/bench` | Wie schnell ist es? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://… | ein Befehl, eine Adresse oder model | ✓ | ✓ | ✓ |
 
 <a id="git"></a>
 

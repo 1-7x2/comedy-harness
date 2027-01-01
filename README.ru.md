@@ -8,12 +8,12 @@
     <img src="docs/wordmark-dark.svg" width="252" height="40" alt="Comedy Harness">
   </picture>
 </p>
-<p align="center">Среда для ИИ-агентов, которая в первую очередь работает локально, — для Ollama и 36 облачных провайдеров моделей.<br>Без входа, без аккаунта, без облачной синхронизации: ваши чаты — обычные файлы, которые можно экспортировать и импортировать.</p>
+<p align="center">Среда для ИИ-агентов, которая в первую очередь работает локально: для Ollama и 36 облачных провайдеров моделей.<br>Без входа, без аккаунта, без облачной синхронизации: ваши чаты хранятся как обычные файлы, которые можно экспортировать и импортировать.</p>
 <p align="center">
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Статус сборки" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 117" src="https://img.shields.io/badge/built--in_tools-117-ED2553?style=flat-square"></a>
+  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 126" src="https://img.shields.io/badge/built--in_tools-126-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -59,7 +59,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 Мастер установки также предлагает Ollama, Obsidian, Git и GitHub CLI, ставит CodeGraph и RTK и показывает, как ими пользоваться. Подробнее: [Установка и удаление](docs/ru/install.md#the-setup-and-the-uninstaller).
 
-Терминальный CLI идёт в комплекте: введите `comedy` в терминале. Подробнее — в разделе [Установка и запуск](docs/ru/install.md).
+Терминальный CLI идёт в комплекте: введите `comedy` в терминале. Подробнее в разделе [Установка и запуск](docs/ru/install.md).
 
 Вы здесь впервые? [Руководство](https://1-7x2.github.io/comedy-harness/docs/guide/ru/) показывает основы, и к каждой есть картинка.
 
@@ -71,17 +71,18 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 
 В Comedy Harness пять режимов, которые переключаются рядом с полем сообщения:
 
-- **Агент** — режим по умолчанию: читает, пишет и правит файлы, запускает команды, пользуется браузером и передаёт работу агентам-помощникам
-- **План** — только чтение: изучает обстановку и в конце предлагает план на ваше одобрение
-- **Цель** — `/goal`: продолжает работать и проверять, пока цель не достигнута
-- **Буст** — `/boost`: глубокая архитектурная строгость для больших или сложных изменений
-- **Чат** — только общение и веб-инструменты
+- **Агент**: режим по умолчанию: читает, пишет и правит файлы, запускает команды, пользуется браузером и передаёт работу агентам-помощникам
+- **План**: только чтение: изучает обстановку и в конце предлагает план на ваше одобрение
+- **Цель** (`/goal`): продолжает работать и проверять, пока цель не достигнута
+- **Буст** (`/boost`): глубокая архитектурная строгость для больших или сложных изменений
+- **Чат**: только общение и веб-инструменты
 
 Командная работа включена всегда: помощники работают одновременно, вы можете писать собственных агентов-помощников в Markdown, помощник может работать в своей копии Git, а агент-рецензент проверяет изменённые файлы, прежде чем агент закончит. Подробнее об [агентах](docs/ru/agents.md).
 
 ### Что он умеет
 
 - **Встроенные Инструменты**: [REA](docs/ru/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/ru/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP-серверы](docs/ru/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [вкладка «Браузер»](docs/ru/tools.md#the-browser-tab-shared-with-the-ai), общая с ИИ, [фоновые задачи](docs/ru/tools.md#background-tasks-what-runs-and-ran-in-a-chat), которые может перечитать любая модель, [управление компьютером](docs/ru/tools.md#computer-use-the-ai-works-on-your-windows-desktop) и [медиастудия](docs/ru/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) для картинок, звуков, видео и 3D
+- **[Инструменты, которые он делает сам](docs/ru/tools.md#tools-an-ai-makes)**: если ни один не умеет того, что вам нужно, ИИ сделает новый. Он спрашивает вас при каждом использовании, и любая модель может им пользоваться и чинить его
 - **Встроенный веб-поиск**: [сразу несколько поисковых систем](docs/ru/tools.md#web-search-more-providers), без ключа и без установки, и вы сами решаете, сколько результатов приносит один ответ
 - **Скрытые плагины** для любой модели: [встроенное зрение](docs/ru/plugins.md#hidden-plugin-built-in-vision), [пипетка цвета](docs/ru/plugins.md#hidden-plugin-the-colour-picker), [кадры видео](docs/ru/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [слух](docs/ru/plugins.md#hidden-plugin-hearing) и [игра слов и шутки](docs/ru/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Персонализация](docs/ru/features.md#personalization)**: тон, пользовательские инструкции, ваше прозвище и местоимения, которых каждая модель держится в каждом чате

@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/zh-CN/tools.md"><img alt="内置工具：117" src="https://img.shields.io/badge/built--in_tools-117-ED2553?style=flat-square"></a>
+  <a href="docs/zh-CN/tools.md"><img alt="内置工具：126" src="https://img.shields.io/badge/built--in_tools-126-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -82,6 +82,7 @@ Comedy Harness 有五种模式，可以在消息框旁边切换：
 ### 它能做什么
 
 - **内置工具**：[REA](docs/zh-CN/tools.md#rea-reverse-engineer-anything-built-in)（Reverse Engineer Anything）、[CodeGraph](docs/zh-CN/tools.md#codegraph-built-in-a-map-of-the-projects-code)、[MCP 服务器](docs/zh-CN/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects)、与 AI 共享的 [浏览器标签页](docs/zh-CN/tools.md#the-browser-tab-shared-with-the-ai)、每个模型都能再次读取的 [后台任务](docs/zh-CN/tools.md#background-tasks-what-runs-and-ran-in-a-chat)、[电脑操作](docs/zh-CN/tools.md#computer-use-the-ai-works-on-your-windows-desktop)，以及用于图片、声音、视频和 3D 的 [媒体工作室](docs/zh-CN/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code)
+- **[它自己制作的工具](docs/zh-CN/tools.md#tools-an-ai-makes)**：当没有工具能做你需要的事时，AI 会自己做一个。每次使用都会先问你，每个模型都能使用并修理它
 - **内置网页搜索**：[同时询问多个搜索引擎](docs/zh-CN/tools.md#web-search-more-providers)，无需密钥，也无需安装，每个回答带来多少条结果由你决定
 - **隐藏插件**，对每个模型都有效：[内置视觉](docs/zh-CN/plugins.md#hidden-plugin-built-in-vision)、[取色器](docs/zh-CN/plugins.md#hidden-plugin-the-colour-picker)、[视频帧](docs/zh-CN/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[听觉](docs/zh-CN/plugins.md#hidden-plugin-hearing)，以及 [文字游戏和笑话](docs/zh-CN/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[个性化](docs/zh-CN/features.md#personalization)**：语气、自定义指令、你的昵称和人称代词，每个模型在每个聊天中都会遵守

@@ -96,6 +96,7 @@ Every `/` command in Comedy Harness, from one shared list: its other names, what
 | `/doctor` | Check your tools, Git, GitHub and environments |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Environments: folders, worktrees and remote machines | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Check every skill: what is wrong or worth knowing |  | ✓ | ✓ |  |
+| `/benchmark`, `/bench` | How fast is it? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://… | a command, an address or model | ✓ | ✓ | ✓ |
 
 <a id="git"></a>
 

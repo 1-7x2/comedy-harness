@@ -96,6 +96,7 @@ Setiap perintah `/` di Comedy Harness, dari satu daftar bersama: nama lainnya, a
 | `/doctor` | Periksa alat, Git, GitHub, dan lingkunganmu |  | ✓ | ✓ |  |
 | `/env`, `/environments` | Lingkungan: folder, worktree, dan komputer jarak jauh | Terminal: discover | ✓ | ✓ |  |
 | `/skill-doctor` | Periksa setiap keahlian: yang salah atau perlu diketahui |  | ✓ | ✓ |  |
+| `/benchmark`, `/bench` | Secepat apa? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://… | perintah, alamat, atau model | ✓ | ✓ | ✓ |
 
 <a id="git"></a>
 

@@ -17,7 +17,21 @@
 
 最新几轮的功能、Comedy Harness 是如何构建的，以及从 Local AI Studio 继承过来的内容。
 
-**目录：** [2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [更早的新功能](#earlier-additions) · [它是如何构建的](#how-it-was-built) · [来自 Local AI Studio](#from-local-ai-studio)
+**目录：** [2027 年 1 月新增：AI 制作的工具、终端里的消息框、基准测试、长文件](#new-in-january-2027) · [2026 年 12 月的新功能：代码模式、通过 ACP 连接 IDE、离线提示、更新按钮、环境置顶](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [更早的新功能](#earlier-additions) · [它是如何构建的](#how-it-was-built) · [来自 Local AI Studio](#from-local-ai-studio)
+
+<a id="new-in-january-2027"></a>
+
+## 2027 年 1 月新增：AI 制作的工具、终端里的消息框、基准测试、长文件
+
+- **AI 会制作自己的工具**（`public/owntools.js`、`lib/ownstore.js`）：当没有工具能做你需要的事时，它会做一个，每个模型都能使用并修理它。每次使用都会先问你。请看 [AI 制作的工具](tools.md#tools-an-ai-makes)。
+- **终端有了消息框**（`lib/cli/messagebox.js`）：Shift+Enter 换行，`/` 和 `@` 有菜单，会给出建议，AI 工作时也可以输入。`comedy` 会从干净的屏幕开始。请看 [终端 CLI](cli.md#terminal-cli)。
+- **基准测试**（`lib/benchmark.js`、`/benchmark`）：哪条命令更快、改动前后的差别、页面打开需要多久，以及模型每秒写多少个 token。请看 [基准测试](tools.md#benchmark-is-it-faster-now)。
+- **网页搜索会找你真正想问的**（`public/searchwords.js`、`lib/exactplaces.js`、`lib/exactnow.js`）：AI 会用自己的话从多个角度搜索，而不是照抄你的句子，接着问的问题也知道指的是什么。版本、天气和汇率来自准确知道它们的地方。
+- **长文件和大表格**（`public/attachedtext.js`、`lib/readlines.js`）：很长的附件会被搜索，而不是以错误告终；在大文件里计数的代码能看到整个文件。
+- **GitHub、GitLab、Gitea 和 Forgejo**：AI 无需克隆就能读取仓库、撰写 Release，并查看有什么在等你处理（`lib/hostcode.js`）。请看 [Git 和 GitHub](git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)。
+- **更少的询问**（`public/approval.js`）：只在 Comedy Harness 内部进行的事，例如内置浏览器、记忆和助手，不再询问。在网站上购买、发送或删除东西仍会询问。
+- **Comedy Chat 只用一种语言，也只更新一次**（`lib/phoneupdate.js`、`MainActivity.java`）：Android 在应用里显示的文字会跟随你选择的语言；新版本在应用内下载，所以浏览器标签页不会再次询问。
+- **已修复：模型在回答里留下的东西**（`public/leaks.js`、`public/steer.js`）：孤零零的 `>`、只给模型看的备注、空的报告。聊天模式开始时只用三分之一的 token，所以小模型能记住更多。像“截个图”或“5 分钟后提醒我”这样的简短要求，在每种语言里都能得到所需的工具。不支持工具的模型在终端的聊天模式里也能回答。耗时太久的网站可以再问一次。
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 
@@ -135,7 +149,7 @@
 - **随应用启动的模型服务器，以及 Strata**（`lib/serverstart.js`）。在本地模型服务器列表中勾选 **打开 Comedy Harness 时启动**，已保存的服务器就会像 Ollama 一样在应用打开时自动启动：Strata 通过 `strata runtime start --profile <profile>`，其他服务器用启动它们的命令。Strata 会被识别为 Strata，其已保存的配置可以添加。在 Comedy Agent 中，Strata 的模型以 `strata/<model>` 显示在其他模型旁边，模型还可以有一个用户名（如 `comedy-4b`），GitHub 会显示该用户名而不是完整名称。每个服务器以运行它的应用命名（Strata、Jan、KoboldCpp 等），其引擎（llama.cpp）显示在名称下方。当审查需要 Strata 模型而 Strata 未运行时，Comedy Agent 会启动它并等待模型加载（`scripts/comedy-agent/strata.mjs`）。
 - **你的电脑上每个模型服务器的写入速度**（`public/context.js` 中的 `speedMeter`）。回复下方的 tok/s 现在在你的电脑上的每个服务器上都是同一个数：模型每秒写出的 token 数，不计读取提示的时间，和 Ollama 的回复显示的一样。Strata 和 llama.cpp 自己给出这个数（`predicted_per_second`，绝不用 `prompt_per_second`）；LM Studio、vLLM 和其他服务器从第一个词到最后一个词计时。以前只有 Ollama 的回复会显示速度。
 - **在每种模式下、随处看屏幕**（`lib/computer/look.js`）。AI 需要看东西时，随时可以用 `screen_capture` 截一张普通的截图，而不启动计算机操作：聊天模式和计划模式也可以，而且除了桌面应用，浏览器版、终端和 IDE 会话中也能用。每次截图前都会先询问（Turbo 下每个聊天问一次），IDE 也不会为它提供“始终允许”。没有桌面应用时，macOS 只需要屏幕录制权限，Linux 使用 X11 或 Wayland 的截图门户。
-- **Comedy Agent：重启后 Strata 在后台自动启动、方便的模型用户名，以及应用中的每一项设置**（`scripts/comedy-agent/strata.mjs`、`install-service.mjs`、`app.mjs`、`ui/`）。安装或同步 Comedy Agent 运行器服务时，现在还会把 Strata 注册为重启后在后台静默启动——Windows 上是计划任务（`Comedy Agent Strata`，登录时触发，并可由 Windows 服务按需唤醒），macOS 上是 LaunchAgent，Linux 上是 `systemd --user` 单元（带 XDG 自启动作为回退）。Comedy Agent 应用即使在 Strata 停止时也会显示已保存的 Strata 配置，在 **设置** 中新增了专门的 **模型用户名** 区域，并在每张卡片上提供了醒目的 **@ 用户名** 控件，还把 Comedy Agent 的每一项设置（Strata 配置、开机自启、启动超时、审查模式、审查者的仓库工具、自动修复、思考、上下文窗口、温度、请求超时、机器人身份、应用端口和运行器目录）都放进了 **设置**。 自 2026-12-18 起，只有当某个角色使用 Strata 模型或自行选择模型时才会这样：如果没有角色使用 Strata 模型，应用打开时不会唤醒 Strata，下一次安装会移除该任务。
+- **Comedy Agent：重启后 Strata 在后台自动启动、方便的模型用户名，以及应用中的每一项设置**（`scripts/comedy-agent/strata.mjs`、`install-service.mjs`、`app.mjs`、`ui/`）。安装或同步 Comedy Agent 运行器服务时，现在还会把 Strata 注册为重启后在后台静默启动：Windows 上是计划任务（`Comedy Agent Strata`，登录时触发，并可由 Windows 服务按需唤醒），macOS 上是 LaunchAgent，Linux 上是 `systemd --user` 单元（带 XDG 自启动作为回退）。Comedy Agent 应用即使在 Strata 停止时也会显示已保存的 Strata 配置，在 **设置** 中新增了专门的 **模型用户名** 区域，并在每张卡片上提供了醒目的 **@ 用户名** 控件，还把 Comedy Agent 的每一项设置（Strata 配置、开机自启、启动超时、审查模式、审查者的仓库工具、自动修复、思考、上下文窗口、温度、请求超时、机器人身份、应用端口和运行器目录）都放进了 **设置**。 自 2026-12-18 起，只有当某个角色使用 Strata 模型或自行选择模型时才会这样：如果没有角色使用 Strata 模型，应用打开时不会唤醒 Strata，下一次安装会移除该任务。
 - **Comedy Agent：云端模型的 API 密钥**（`scripts/comedy-agent/keys.mjs`、`cloud.mjs`）。和 Comedy Harness 一样，Comedy Agent 应用现在可以使用 API 密钥：在 **Settings** 的 **API Keys** 中，从 36 家提供商（OpenAI、Anthropic、Google、OpenRouter、DeepSeek，或你自己的服务器）中选一家，粘贴密钥，保存前会先检查。该提供商的模型随后以 `cloud/<provider>/<model>` 的形式出现在 **Models** 中，与你电脑上的模型并列，可用于审查、二次检查和自动修复。云端模型只在你选择时运行，绝不会自行启用；应用会先说明，审查读取的代码会发送给该提供商。密钥保存在你电脑上的 `keys.json` 中（在 Windows 上加密，在 macOS 和 Linux 上是只有你能读取的文件）；页面、日志和 GitHub 都不会得到密钥。没有密钥时，由你电脑上的模型完成审查，摘要中会说明这一点。在终端中：`node scripts/comedy-agent/cli.mjs keys add <provider>`。
 - **“/” 和 “@” 菜单能找到一切**（`public/commands.js`、`public/mentions.js`）。“/” 把所有命令分组显示，最常用的排在最前；可以按用途查找（“picture” 会找到 `/ocr`），也可以用别名（`/slides` 就是 `/ppt`）；用灰字提示后面该写什么（`/calc`）；打错时会问“你是不是想输入…？”，而不是把错字发给 AI。**技能**页面列出同样的命令，并且可以搜索。“@” 会显示每一类的总数和**显示更多**，支持带空格的名称，像 + 按钮一样附加图片、PDF 和 Office 文件，还能引用你的 Obsidian 笔记、产物和这个聊天中的图片。`@chat:` 会带上整个聊天，放不下时带上放得下的部分和其余内容的摘要，标签会说明带了多少。已保存的提示可以用 `$ARGUMENTS` 把你的话放到任何位置。
 - **应用、终端和 IDE 使用相同的命令**（`public/commands.js`、`cli.js`、`lib/acp.js`）。三者读取同一份清单。终端新增了 `/rename`、`/fork`、`/export`、`/status`、`/note`、`/bg`、`/plan`、`/goal` 等命令；应用新增了 `/perm`、`/style`、`/tag`、`/archive`、`/retry`、`/edit`、`/trace` 和 `/model`。在 IDE 中，命令现在会真正执行，而不是当作文字发给 AI。所有命令都在[斜杠命令](commands.md)中。
