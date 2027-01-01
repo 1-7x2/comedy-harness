@@ -314,7 +314,7 @@ anti@it | Perché il pollo ha attraversato la strada? | Per andare dall'altra pa
 dad@it | Qual è il colmo per un elettricista? | Non essere al corrente. | colmo elettricista | "Essere al corrente" means "to be informed", and "corrente" is also electric current.
 riddle@it | Cosa ha i denti ma non morde? | Il pettine. | denti non morde | A comb has teeth but doesn't bite.
 dark@ru | Штирлиц выстрелил в упор. | Упор упал. | штирлиц упор | "В упор" means "point-blank", but the joke reads "Упор" as the name of someone who then fell.
-dad@ru | Штирлиц долго смотрел в одну точку. Потом в другую. | «Двоеточие!» — догадался Штирлиц. | штирлиц точку другую | "Точка" is a point to stare at and also a dot: one dot, then another, makes a colon ("двоеточие").
+dad@ru | Штирлиц долго смотрел в одну точку. Потом в другую. | И тут Штирлиц догадался: «Двоеточие!» | штирлиц точку другую | "Точка" is a point to stare at and also a dot: one dot, then another, makes a colon ("двоеточие").
 riddle@ru | Сто одёжек и все без застёжек. | Капуста. | одежек застежек | A cabbage has a hundred "coats" (leaves) and none of them has buttons.
 riddle@ru | Зимой и летом одним цветом. | Ёлка. | зимой летом цветом | A fir tree stays the same color in winter and summer.
 dad@ja | 布団が | 吹っ飛んだ | 布団 | A dajare (Japanese dad joke): "futon ga futtonda", the futon blew away; futon and futtonda sound alike.

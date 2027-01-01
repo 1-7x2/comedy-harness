@@ -103,7 +103,7 @@ export function createDialogs({
   }
 
   // Puts a fixed popover next to its button on the side with more room (preferring `prefer`) and caps its height
-  // to that room, so it scrolls instead of being cut off — e.g. on the home screen, where the composer sits mid-window.
+  // to that room, so it scrolls instead of being cut off, e.g. on the home screen, where the composer sits mid-window.
   function placePop(el, anchor, prefer = 'down', align = 'left') {
     const r = anchor.getBoundingClientRect(); const b = menuBounds();
     el.style.maxHeight = ''; el.style.overflowY = 'auto';

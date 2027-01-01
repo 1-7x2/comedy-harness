@@ -20,7 +20,7 @@ function words(el, T, skip = '') {
   const out = [];
   const walk = (n) => { for (const c of n.childNodes) { if (c.nodeType === 3) { const t = clean(c.data); if (t) out.push(T(t)); } else if (c.nodeType === 1 && !/^(?:svg|select|textarea|script|style)$/i.test(c.tagName) && !(skip && c.matches(skip))) walk(c); } };
   walk(el);
-  return clean(out.join(' ')).replace(/^[:.,·–—-]+\s*/, ''); // ("Download Guard": "Always ask…", without its colon)
+  return clean(out.join(' ')).replace(/^[:.,·–\u2014-]+\s*/, ''); // ("Download Guard": "Always ask…", without its colon)
 }
 // One page's settings: [{ tab, id, name, title, help }]. root: the page's HTML in an element (it need not be shown).
 export function readSettings(root, tab, T = (x) => x) {

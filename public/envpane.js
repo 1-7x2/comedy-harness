@@ -1,5 +1,5 @@
-// Environments (lib/environments.js on the server): named places the AI works in — a folder on this PC, an isolated
-// Git worktree, another machine over SSH, or a WSL distribution — each with its own variables, setup script and
+// Environments (lib/environments.js on the server): named places the AI works in: a folder on this PC, an isolated
+// Git worktree, another machine over SSH, or a WSL distribution. Each with its own variables, setup script and
 // internet / permission overrides. Plus the setup check (/doctor: lib/desktoptools.js runDoctor).
 // Running a setup script and deleting an environment ask first (ctx.confirmDialog).
 // ctx: { ws, api, esc, T, toast, confirmDialog, openModal, closeModal, applyEnvironment?, pickFolder? }
@@ -131,7 +131,7 @@ function cardHtml(ctx, e) {
   ].filter(Boolean);
   return `<div class="cust-card env-card${isDefault ? ' env-default' : ''}${e.pinned ? ' env-pinned' : ''}" data-id="${esc(e.id)}">
     <div class="cust-card-head"><span class="notranslate" style="min-width:0;overflow-wrap:anywhere">${esc(e.name)}</span><span style="display:inline-flex;gap:4px;flex:none;align-items:center">${e.pinned ? `<span class="env-pin-mark" title="${esc(T('Pinned'))}" aria-label="${esc(T('Pinned'))}">${ic('pin-fill', 13)}</span>` : ''}${isDefault ? `<span class="cust-badge env-default-badge" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, var(--line-2))">${esc(T('Default'))}</span>` : ''}<span class="cust-badge env-type">${esc(typeLabel(T, e.type))}</span></span></div>
-    <p class="mono notranslate">${esc(where || '—')}</p>
+    <p class="mono notranslate">${esc(where || '–')}</p>
     ${more ? `<p class="mono notranslate env-more-folders">${(e.folders || []).map((f) => `+ ${esc(f)}`).join('<br>')}</p>` : ''}
     <p>${facts.map(esc).join(' · ')}</p>
     ${test ? `<p class="env-test" style="display:flex;gap:var(--gap-5);align-items:flex-start;color:${test.ok ? 'var(--ok)' : 'var(--bad)'}">${ic(test.ok ? 'circle-check' : 'alert', 13)}<span class="notranslate" style="overflow-wrap:anywhere">${esc(foundText(test.message, T))}</span></p>` : ''}

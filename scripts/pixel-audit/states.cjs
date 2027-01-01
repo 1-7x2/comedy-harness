@@ -81,6 +81,7 @@ module.exports = async ({ load, exec, sleep, auditAll, fmt, shot }) => {
         S('memory-project', at(tab('project')), '#modal'), S('memory-project-form', at(tab('project'), add), '#modal'), S('memory-history', at(tab('history')), '#modal'), S('memory-more', at([`[...document.querySelectorAll('#modal button')].find((b) => b.offsetParent && /^More/.test(b.textContent.trim()))?.click()`, 500]), '#pop')];
     })(),
     S('tools', [plan, click('#toggle-panel', 700), click('#pp-tools', 100), until('#tv-list > *', 15000, 900)], '#modal'),
+    S('tools-made', [plan, click('#toggle-panel', 700), click('#pp-tools', 100), until('.tv-own', 15000, 900), click('.tv-own .tv-acts .icon-btn', 500)], '#modal'), // one an AI made, opened
     S('transfer-import', [click('#open-transfer', 700), click('#modal [data-tab="import"]', 500)], '#modal'),
     S('automations', [click('#open-automations', 700)], '#modal'),
     S('models', [click('#open-models', 900)], '#modal'),

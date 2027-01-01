@@ -52,7 +52,7 @@ build one, drop it or mark it as a question. When it is cheap, prove it: run the
 Most severe first. For each finding:
 
 ```
-[high] src/cart.js:42 — total is computed before the discount is applied
+[high] src/cart.js:42: total is computed before the discount is applied
 Scenario: a cart with a 10% coupon charges full price.
 Fix: move applyDiscount(items) above the sum on line 40.
 ```

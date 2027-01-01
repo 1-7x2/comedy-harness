@@ -1,6 +1,6 @@
 ---
 name: goal-mode
-description: /goal mode methodology — break down big objectives into verifiable tasks and keep iterating and verifying until everything passes.
+description: /goal mode methodology. Break down big objectives into verifiable tasks and keep iterating and verifying until everything passes.
 autoinvoke: false
 ---
 

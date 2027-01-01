@@ -20,7 +20,7 @@ the GitHub CLI `gh` when they are not available.
 | `github_repos` | find and list repositories you can access |
 | `manage_environment` | list, pick or create a named environment: the local folder, an isolated git worktree, SSH or WSL |
 
-Each tool's own description lists its exact actions. By default, Comedy Harness uses **GitHub CLI (`gh`)** for both the `github_*` tools and `git push` / `git pull` / `git clone` against GitHub (it automatically injects `gh auth git-credential`). If `gh` is not installed or not signed in, stop and give the user the setup tutorial for their OS — never ask for or type a token:
+Each tool's own description lists its exact actions. By default, Comedy Harness uses **GitHub CLI (`gh`)** for both the `github_*` tools and `git push` / `git pull` / `git clone` against GitHub (it automatically injects `gh auth git-credential`). If `gh` is not installed or not signed in, stop and give the user the setup tutorial for their OS; never ask for or type a token:
 
 - **Windows (PowerShell):**
   1. `winget install --id GitHub.cli`

@@ -1,4 +1,4 @@
-// Inline shell escape (!command): the composer's and the CLI REPL's shared helpers. Pure functions only — the
+// Inline shell escape (!command): the composer's and the CLI REPL's shared helpers. Pure functions only: the
 // command itself runs through the server's /api/shell-escape route (the same guards as run_command), never here.
 
 // A line that starts with ! is a shell command, not a message for the model. "!" alone is not one.

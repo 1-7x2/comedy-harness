@@ -305,7 +305,7 @@ test('MCP update: what starts a server says how it is updated', () => {
   assert.equal(mu.downloadsToUpdate('local'), false);
 });
 
-test('MCP update: npx — an older copy in npx\'s cache makes way for the newest; the same version or a pinned one stays', async () => {
+test('MCP update: npx, an older copy in npx\'s cache makes way for the newest; the same version or a pinned one stays', async () => {
   const cache = path.join(tmp, 'npm-cache'); process.env.COMEDY_NPM_CACHE = cache;
   const copy = (hash, spec, name, version) => {
     const dir = path.join(cache, '_npx', hash);

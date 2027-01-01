@@ -7,6 +7,9 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- A newer version is handed to Android, which asks you before it installs it (public/app.js, lib/phoneupdate.js). In a browser the download's address stayed
+       in a tab, and the browser asked to download it again each time that tab was opened. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <!-- The phone's own voices (Speaker.java) -->
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
   <!-- Plain http is for the PC on the same Wi-Fi, which has no certificate. The chats and keys stay out of Google's backup: Export All takes them along. -->

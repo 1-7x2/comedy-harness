@@ -15,9 +15,11 @@
 import { FILE_TOOL_NAMES, addressOf, callFiles, harmlessRequest, hostOf, onlyReads } from './filetools.js';
 import { projectAction } from './memorykinds.js';
 import { parseShell, subcommandStrings } from './shellast.js';
+import { MAKE_TOOL, isOwn, ownAsks } from './owntools.js';
+import { benchCalls } from './benchtool.js';
 
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'start_chess', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'read_database']);
-export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_tasks', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'start_chess', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'read_attachment', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'read_database']);
+export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'read_attachment', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_tasks', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
 const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
 const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map'];
@@ -26,10 +28,10 @@ const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 
 // saves screenshots in .comedy/tests/results.)
 const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'remember', 'project_memory', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d', 'undo_changes'];
 const WEB = ['web_fetch', 'web_interact'];
-// The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch. Acting on
-// a page (clicking, typing, keys, choices, answering its dialogs, uploading) asks once per site in each chat, and
-// running the AI's own JavaScript on a page asks once per site too. Pages on this computer (the user's dev server)
-// never ask. Turbo never asks. ctx.siteOf(args) is the host the call acts on (its tab's page).
+// The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch, and so does acting on
+// one (clicking, typing, keys, choices, answering its dialogs). Uploading a file and running the AI's own JavaScript on a page ask
+// once per site in each chat. In "Ask Every Time" all of them do. Pages on this computer (the user's dev server) never ask.
+// Turbo never asks. ctx.siteOf(args) is the host the call acts on (its tab's page).
 export const WEB_ACTS = new Set(['click', 'double_click', 'dblclick', 'right_click', 'type', 'fill', 'press', 'key', 'select', 'check', 'uncheck', 'dialog', 'drag', 'upload', 'evaluate', 'eval', 'js']);
 const WEB_JS = new Set(['evaluate', 'eval', 'js']);
 const LOCAL_HOST = /^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?|0\.0\.0\.0)$|\.localhost$/i;
@@ -78,14 +80,38 @@ export function approvalKey(call, ctx) {
   return name;
 }
 
+// The tools for GitHub and other code hosts: does this call only look? null: it is none of them.
+const HOST_READS = { prs: ['list', 'status', 'get', 'for_branch'], issues: ['list', 'get', 'labels'], checks: ['pr_checks', 'wait', 'workflows', 'runs', 'jobs', 'job_logs'], repos: ['list', 'search'], code: [], releases: ['list', 'latest', 'get', 'notes'], inbox: ['list'] }; // (without an action it is the first)
+export function hostOnlyReads(name, args = {}) { const kind = /^(?:github|forge)_(prs|issues|checks|repos|code|releases|inbox)$/.exec(name)?.[1]; if (!kind) return null; return kind === 'code' || HOST_READS[kind].includes(String(args?.action || HOST_READS[kind][0]).toLowerCase()); }
+// Plan Mode only looks. Of the tools that can do both, what changes something waits until the plan is approved, whatever the
+// permissions are: with Turbo it could merge a pull request while it was planning (2027-01-01).
+export function planProblem(name, args = {}) { const changes = hostOnlyReads(name, args) === false || (name === 'manage_environment' && !['list', 'get', 'discover', 'test'].includes(String(args?.action || 'list').toLowerCase())); return changes ? `Plan Mode only looks: ${name} with action ${args?.action} waits until the plan is approved. Put it into the plan.` : ''; }
+
+// What stays inside Comedy Harness and changes nothing on the PC asks nobody, but in "Ask Every Time" ("make sure everything that only run
+// inside Comedy Harness and won't affect user PC like built-in browser require no need to ask user for permission", the user, 2027-01-01):
+//   its browser (below), its memory, its automations, helpers, code in the closed box and tests in a browser of their own (each tool they call
+//   is asked about itself), a program it started itself and now stops, and a new picture, sound or document in its own folder.
+// Still asked: a tool an AI made (above), what can't be undone (deleting an automation), and whatever tells it how to work from now on (skills, MCP servers).
+const STAYS_INSIDE = new Set(['remember', 'memory_write', 'memory_forget', 'read_chat_notes', 'delegate_task', 'hand_off_task', 'inspect_frame', 'scrub_clip', 'diff_frames', 'run_code', 'run_e2e']);
+const MAKES_NEW = new Set(['create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'create_artifact']);
+export function staysInside(name, args = {}, ctx = {}) {
+  if (STAYS_INSIDE.has(name)) return !(name === 'run_e2e' && args.headed);
+  const act = String(args.action || '').toLowerCase(); if (name === 'manage_automations') return !['delete', 'remove'].includes(act); if (name === 'manage_task') return ['stop', 'clear'].includes(act);
+  return MAKES_NEW.has(name) && !!ctx.ownFolder && !args.changes && (!args.path || /^scratchpad[\\/]/i.test(String(args.path)));
+}
 export function needsApproval(call, ctx) {
   const { name, args = {} } = call;
+  // A tool that an AI made, and making or changing one (public/owntools.js): the user is asked every time, in every preset, Turbo too,
+  // whatever it touches. No rule, no hook and no "always allow" stands above this.
+  if (ownAsks(name, args)) return true;
   if (NO_ASK_TOOLS.has(name) && !(name === 'remember' && args.id)) return false; // looking things up or keeping notes changes nothing outside the chat
   // A browser action that always needs a yes (public/safety.js browserActRisk: sending, deleting for good, accepting
   // terms, buying, a new account, a form): it asks in every preset, Turbo too, and no "allow on this site" covers it.
   if (ctx.webRisk === 'ask') return true;
   if (name === 'monitor' && args.command) return needsApproval({ name: 'run_command', args: { command: args.command } }, ctx); // watching a command runs it
   const preset = base(ctx.preset);
+  // A benchmark is what it measures: these commands, this website, this program. A model on this PC costs nothing, one of a provider does.
+  if (name === 'benchmark') return benchCalls(args).some((c) => (c.name === 'paid' ? preset !== 'all' : needsApproval(c, ctx))) || (preset === 'ask' && !has(ctx, name));
   const external = ctx.externalFiles || 'ask';
   if (ctx.askBeforeDownload !== false && ctx.download) return true;
   if (ctx.hook === 'ask') return true; // a hook said to ask
@@ -123,29 +149,10 @@ export function needsApproval(call, ctx) {
   // (ctx.renamePushed, set by the server's approvalCtx from the origin remote).
   if (name === 'rename_branch') return !!ctx.renamePushed && preset !== 'all' && !has(ctx, name);
   // Built-in GitHub, Multi-Forge & Environment tools: read actions follow READ_TOOLS; writes ask unless granted or Turbo.
-  if (name === 'github_prs' || name === 'forge_prs') {
-    const a = String(args.action || 'list').toLowerCase();
-    if (['status', 'list', 'get', 'for_branch'].includes(a)) return preset === 'ask' && !has(ctx, name);
-    return preset !== 'all' && !has(ctx, name);
-  }
-  if (name === 'github_issues' || name === 'forge_issues') {
-    const a = String(args.action || 'list').toLowerCase();
-    if (['list', 'get'].includes(a)) return preset === 'ask' && !has(ctx, name);
-    return preset !== 'all' && !has(ctx, name);
-  }
-  if (name === 'github_checks' || name === 'forge_checks') {
-    const a = String(args.action || 'pr_checks').toLowerCase();
-    if (['wait', 'pr_checks', 'workflows', 'runs', 'jobs', 'job_logs'].includes(a)) return preset === 'ask' && !has(ctx, name);
-    return preset !== 'all' && !has(ctx, name);
-  }
+  const reads = hostOnlyReads(name, args); if (reads !== null) return (reads ? preset === 'ask' : preset !== 'all') && !has(ctx, name);
   if (name === 'github_watch_pr') {
     const a = String(args.action || 'status').toLowerCase();
     if (['status', 'check_now', 'unwatch'].includes(a) || (a === 'watch' && !args.auto_fix)) return preset === 'ask' && !has(ctx, name);
-    return preset !== 'all' && !has(ctx, name);
-  }
-  if (name === 'github_repos' || name === 'forge_repos') {
-    const a = String(args.action || 'list').toLowerCase();
-    if (['list', 'search'].includes(a)) return preset === 'ask' && !has(ctx, name);
     return preset !== 'all' && !has(ctx, name);
   }
   if (name === 'manage_environment') {
@@ -176,6 +183,9 @@ export function needsApproval(call, ctx) {
   }
   if (isWebAct(name, args)) {
     if (preset === 'all') return false;
+    // The built-in browser is a part of the app. What reaches past it still asks: buying, sending, deleting, accepting, signing up (webRisk,
+    // above), a file of the user's that goes up to a website, and JavaScript of the AI's own, which could do any of that unseen.
+    if (preset !== 'ask' && !WEB_JS.has(webAction(args)) && webAction(args) !== 'upload') return false;
     const host = webSite(args, ctx);
     if (!host) return true; // a page we can't name: every action asks, and no "allow on this site" is offered
     if (isLocalSite(host) && preset !== 'ask') return false;
@@ -184,13 +194,14 @@ export function needsApproval(call, ctx) {
   // A request to a server on this PC that only looks runs like reading; every other one can change something on the
   // other side, so it asks, once per site in each chat.
   if (name === 'http_request') return harmlessRequest(args) ? preset === 'ask' && !has(ctx, requestGrant(args)) : preset !== 'all' && !has(ctx, requestGrant(args));
-  if (name === 'manage_automations') return onlyReads(name, args) ? preset === 'ask' && !has(ctx, name) : preset !== 'all' && !has(ctx, name);
+  if (name === 'manage_automations') return onlyReads(name, args) || staysInside(name, args, ctx) ? preset === 'ask' && !has(ctx, name) : preset !== 'all' && !has(ctx, name);
   if (name === 'run_command' && !ctx.download && preset !== 'ask' && !awayCommand) {
     if (commandListed(args.command, ctx.allowlistCommands)) return false;
   }
   // Code mode: code that calls MCP servers' tools (servers.<server>.<tool> or tools.mcp_…/rea_…) asks once for the
   // whole run, so the user sees which tools it names; that OK lets this run call them (lib/codecalls.js codeTool).
   if (name === 'run_code' && preset !== 'all' && /\bservers\s*[.[]|\btools\s*(?:\.\s*|\[\s*['"`])(?:mcp_(?!codegraph_explore\b)|rea_)/.test(String(args.code || ''))) return !has(ctx, name);
+  if (preset !== 'ask' && staysInside(name, args, ctx)) return false;
   // undo_changes follows edit_file's rules (it writes the files back), except that the user's own latest message
   // asking for the undo is already a yes: it runs without asking. Listing the turns changes nothing, so it is a read.
   if (name === 'undo_changes') {
@@ -215,6 +226,7 @@ export function needsApproval(call, ctx) {
 // 'run' | 'ask' | 'deny' | 'check'
 export function approvalDecision(call, ctx) {
   if (!needsApproval(call, ctx)) return 'run';
+  if (ownAsks(call.name, call.args)) return ctx.preset === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
   if (ctx.webRisk === 'ask') return ctx.preset === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
   if (ctx.preset === 'dontask') return 'deny';
   // The screen and the user's own browser are the user's to show: the safety check does not decide those.
@@ -223,7 +235,7 @@ export function approvalDecision(call, ctx) {
 }
 // A yes that covers only this one call: the screen and the user's own browser ask every time outside Turbo, so "Always
 // allow" is not offered for them there, in the app or in an IDE (lib/acp.js).
-export const asksEachTime = (name, preset) => ['screen_capture', 'user_browser'].includes(name) && base(preset) !== 'all';
+export const asksEachTime = (name, preset) => (['screen_capture', 'user_browser', 'benchmark'].includes(name) && base(preset) !== 'all') || isOwn(name) || name === MAKE_TOOL; // (benchmark: a yes for these commands says nothing about the next)
 // Throwing a worktree away: a yes for one says nothing about the next.
 export const oneCallOnly = (name, args) => name === 'exit_worktree' && !!args?.discard;
 export const DONTASK_DENIED = 'Not run: this chat uses the "Don’t Ask" permission preset, so anything that would need the user\'s OK is refused instead of asked. Do it another way that needs no approval, or tell the user what needs their OK.';

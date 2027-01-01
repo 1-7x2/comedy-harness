@@ -1,4 +1,4 @@
-// Regression tests for Bug Sweep Round 2 — Group 3 (browserops, cdpbrowser, browserengine, previewsites, userbrowser, e2e).
+// Regression tests for Bug Sweep Round 2: Group 3 (browserops, cdpbrowser, browserengine, previewsites, userbrowser, e2e).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

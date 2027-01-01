@@ -157,3 +157,9 @@ test('Import All with a file from a PC: what its chats show can be opened, saved
   const seen2 = await b.js("const out = {}; for (const el of $$('.session-item').map((x) => x.dataset.id)) { $(`.session-item[data-id=${CSS.escape(el)}]`).click(); await until(() => $$('.msg').length >= 2); await pause(800); const open = $('[data-phone-file=open]'); if (open) { open.click(); await pause(600); out.doc = $('#toasts').innerText; } const img = $('#messages img'); if (img) { await until(() => img.naturalWidth); out.picture = img.naturalWidth; } } return out;");
   assert.ok(seen2.picture > 100, JSON.stringify(seen2)); assert.deepEqual(b.handed().filter((x) => x.how === 'open').map((x) => [x.name, x.size > 2000]), [['Risotto.docx', true]], JSON.stringify(seen2));
 });
+
+// Android's Back with a word highlighted left the app; the highlight and Android's bar at it were still there when it came back (2027-01-01).
+test('Back with text highlighted takes the highlight away, and only the next one leaves', { timeout: 90000 }, async (t) => {
+  if (!findBrowser()) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  const p = await phone('marked', { chats: ['Rice'] }); assert.equal(await p.js("$('.session-item').click(); await until(() => $$('.msg').length === 2); await back(); getSelection().selectAllChildren($('.msg.assistant .md')); const marked = String(getSelection()).trim(); const first = window.__comedyBack(); return [marked, first, String(getSelection()), window.__comedyBack()].join('|');"), 'Slowly. Stir it.|true||false');
+});

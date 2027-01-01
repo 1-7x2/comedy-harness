@@ -1,7 +1,7 @@
 // Spend caps (roadmap Step 12.2): per-chat and daily USD limits, shared by the page (app.js) and the terminal
 // (cli.js). Pure: no DOM, no server. The numbers come from the usage every reply already keeps (public/context.js
 // usageFrom/addUsage): the provider's own cost when it reports one (OpenRouter), else Settings' modelPricing
-// { "provider:model": { input: $ per 1M tokens, output: $ per 1M } } — the same figure the CLI's --max-budget-usd
+// { "provider:model": { input: $ per 1M tokens, output: $ per 1M } }, the same figure the CLI's --max-budget-usd
 // counts with. Local (Ollama) models cost nothing unless a price is configured for them.
 //
 // Settings keys: spendCapChat, spendCapDaily (USD, 0/missing = off), spendWarnAt (fraction of a cap, default 0.8).

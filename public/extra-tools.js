@@ -36,6 +36,9 @@ export const EXTRA_TOOL_DEFS = [
         head: { type: 'string', description: 'Head branch (default: current branch).' },
         base: { type: 'string', description: 'Base branch (default: repo default branch).' },
         draft: { type: 'boolean', description: 'Create as draft, or convert draft/ready on update.' },
+        labels: { type: 'string', description: 'create/update: comma-separated labels (update: these replace the ones it has).' },
+        reviewers: { type: 'string', description: 'create/update: comma-separated people whose review is asked for.' },
+        assignees: { type: 'string', description: 'create/update: comma-separated people it is given to.' },
         method: { type: 'string', enum: ['squash', 'merge', 'rebase'], description: 'Merge method (default: squash).' },
         delete_branch: { type: 'boolean', description: 'Delete head branch after merging.' },
         enabled: { type: 'boolean', description: 'Enable or disable auto-merge.' },
@@ -51,16 +54,17 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'github_issues',
-    description: 'List, read, create, update, or comment on GitHub issues in this repository.',
+    description: 'List, read, create, update, or comment on GitHub issues in this repository, or see which labels it has.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'get', 'create', 'update', 'comment'], description: 'Issue action.' },
+        action: { type: 'string', enum: ['list', 'get', 'create', 'update', 'comment', 'labels'], description: 'Issue action.' },
         number: { type: 'integer', description: 'Issue number.' },
         repository: { type: 'string', description: 'Optional "owner/repo" override.' },
         state: { type: 'string', enum: ['open', 'closed', 'all'] },
         labels: { type: 'string', description: 'Comma-separated labels. update: these replace the ones it has ("none" takes all off).' },
         q: { type: 'string', description: 'Search query for list.' },
+        assignees: { type: 'string', description: 'Comma-separated people it is given to ("none": nobody).' },
         title: { type: 'string', description: 'Issue title.' },
         body: { type: 'string', description: 'Markdown body or comment.' },
       },
@@ -69,15 +73,15 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'github_checks',
-    description: 'GitHub CI: wait for the result, look at PR checks and Actions runs, read failed job logs, rerun failed jobs, or trigger a workflow. After a push, a new pull request, a merge or a rerun, use action wait: it ends when every check is done and says why one did not pass (an error, or stopped because no machine came, a person stopped it, its time was up). Never poll with pr_checks or sleep_timer instead.',
+    description: 'GitHub CI: wait for the result, look at PR checks and Actions runs, read failed job logs, rerun failed jobs, cancel a run, or trigger a workflow. After a push, a new pull request, a merge or a rerun, use action wait: it ends when every check is done and says why one did not pass (an error, or stopped because no machine came, a person stopped it, its time was up). Never poll with pr_checks or sleep_timer instead.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['wait', 'pr_checks', 'workflows', 'runs', 'jobs', 'job_logs', 'rerun_failed', 'trigger'], description: 'CI action.' },
+        action: { type: 'string', enum: ['wait', 'pr_checks', 'workflows', 'runs', 'jobs', 'job_logs', 'rerun_failed', 'cancel', 'trigger'], description: 'CI action.' },
         number: { type: 'integer', description: 'PR number for wait and pr_checks (defaults to the current branch).' },
         repository: { type: 'string', description: 'Optional "owner/repo" override.' },
         branch: { type: 'string', description: 'Branch filter for runs.' },
-        run_id: { type: 'integer', description: 'Workflow run ID for jobs/rerun_failed, or the run to wait for.' },
+        run_id: { type: 'integer', description: 'Workflow run ID for jobs/rerun_failed/cancel, or the run to wait for.' },
         job_id: { type: 'integer', description: 'Job ID for job_logs.' },
         workflow_id: { type: 'string', description: 'Workflow ID or filename for trigger.' },
         ref: { type: 'string', description: 'Branch/tag ref for trigger; a commit or branch for wait.' },
@@ -102,16 +106,72 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'github_repos',
-    description: 'List or search your GitHub repositories, or clone a repository locally.',
+    description: 'List or search your GitHub repositories, clone one, create a new one, or fork somebody else\'s.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'search', 'clone'], description: 'Repository action.' },
+        action: { type: 'string', enum: ['list', 'search', 'clone', 'create', 'fork'], description: 'Repository action.' },
         q: { type: 'string', description: 'Search query.' },
-        repository: { type: 'string', description: '"owner/repo" to clone.' },
+        repository: { type: 'string', description: '"owner/repo" to clone or fork.' },
+        name: { type: 'string', description: 'create: what the new one is called.' },
+        description: { type: 'string', description: 'create: one sentence about it.' },
+        private: { type: 'boolean', description: 'create: only the user sees it (default: true).' },
         url: { type: 'string', description: 'Git clone URL.' },
         dest: { type: 'string', description: 'Destination folder path for clone.' },
         branch: { type: 'string', description: 'Optional branch to check out.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'github_code',
+    description: 'Read a repository on GitHub without cloning it, any public one or the user\'s own: about (what it is, with its README), files (what is in a folder), read (one file), search (which files have some words in them), commits (the newest, of a branch or of one file), commit (what one changed), compare (what changed from base to head: two versions, branches or commits), branches, tags. An address of a page there works as repository, too. Leave repository out for this project\'s own.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['about', 'files', 'read', 'search', 'commits', 'commit', 'compare', 'branches', 'tags'] },
+        repository: { type: 'string', description: '"owner/repo" (default: this project\'s own).' },
+        path: { type: 'string', description: 'A file or folder in the repository.' },
+        ref: { type: 'string', description: 'A branch, tag or commit (default: the main branch).' },
+        q: { type: 'string', description: 'search: the words.' },
+        base: { type: 'string', description: 'compare: from this version, branch or commit…' },
+        head: { type: 'string', description: 'compare: …to this one (default: the main branch).' },
+        all: { type: 'boolean', description: 'files: also everything in the folders below.' },
+        offset: { type: 'integer', description: 'read: first line.' },
+        limit: { type: 'integer', description: 'How many lines, commits or results.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'github_releases',
+    description: 'Releases on GitHub: list, latest, get (its text and files), notes (writes down what changed since the last release, publishes nothing), create (publishes one; without body it says what changed), update, upload (adds a file to one), delete.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'latest', 'get', 'notes', 'create', 'update', 'upload', 'delete'] },
+        repository: { type: 'string', description: '"owner/repo" (default: this project\'s own).' },
+        tag: { type: 'string', description: 'The version, like v1.2.0.' },
+        title: { type: 'string' },
+        body: { type: 'string', description: 'The text in Markdown.' },
+        target: { type: 'string', description: 'create: the branch or commit it is made from (default: the main branch).' },
+        draft: { type: 'boolean', description: 'Only the user sees it until it is published.' },
+        prerelease: { type: 'boolean' },
+        path: { type: 'string', description: 'upload: the file on this PC.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'github_inbox',
+    description: 'What is waiting for the user on GitHub: unread notifications (a review is asked for, an answer, failed checks), what needs them first. read marks one (id) or all of them as read.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'read'] },
+        repository: { type: 'string', description: 'Only from this one. "owner/repo"' },
+        id: { type: 'string', description: 'read: which one (from list).' },
+        all: { type: 'boolean', description: 'list: the ones already read, too. read: all of them.' },
       },
       required: ['action'],
     },
@@ -156,11 +216,11 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'forge_issues',
-    description: 'List, read, create, update, or comment on issues on GitHub, GitLab, or Gitea/Forgejo (auto-detected from git remote).',
+    description: 'List, read, create, update, or comment on issues on GitHub, GitLab, or Gitea/Forgejo (auto-detected from git remote), or see which labels there are.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'get', 'create', 'update', 'comment'] },
+        action: { type: 'string', enum: ['list', 'get', 'create', 'update', 'comment', 'labels'] },
         number: { type: 'integer' },
         repository: { type: 'string' },
         forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },
@@ -180,7 +240,7 @@ export const EXTRA_TOOL_DEFS = [
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['wait', 'pr_checks', 'runs', 'job_logs', 'rerun_failed'] },
+        action: { type: 'string', enum: ['wait', 'pr_checks', 'runs', 'job_logs', 'rerun_failed', 'cancel'] },
         ref: { type: 'string', description: 'A commit to wait for.' },
         run_id: { type: 'integer', description: 'Run or pipeline ID for rerun_failed.' },
         job_id: { type: 'integer', description: 'Job ID for job_logs.' },
@@ -195,17 +255,74 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'forge_repos',
-    description: 'List, search, or clone repositories on GitHub, GitLab, or Gitea/Forgejo.',
+    description: 'List, search, clone, create, or fork repositories on GitHub, GitLab, or Gitea/Forgejo.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'search', 'clone'] },
+        action: { type: 'string', enum: ['list', 'search', 'clone', 'create', 'fork'] },
+        repository: { type: 'string', description: 'clone or fork: "owner/repo" or its address.' },
+        name: { type: 'string', description: 'create: what the new one is called.' },
+        private: { type: 'boolean', description: 'create: only the user sees it (default: true).' },
         forge: { type: 'string', enum: ['github', 'gitlab', 'gitea'] },
         remote_url: { type: 'string' },
         q: { type: 'string' },
         url: { type: 'string' },
         dest: { type: 'string' },
         branch: { type: 'string' },
+      },
+      required: ['action'],
+    },
+  },
+
+  {
+    name: 'forge_code',
+    description: 'Read a repository on GitLab, Gitea or Forgejo (Codeberg too) without cloning it, any public one or the user\'s own: about (what it is, with its README), files (what is in a folder), read (one file), search (which files have some words in them), commits (the newest, of a branch or of one file), commit (what one changed), compare (what changed from base to head: two versions, branches or commits), branches, tags. An address of a page there works as repository, too. Leave repository out for this project\'s own.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['about', 'files', 'read', 'search', 'commits', 'commit', 'compare', 'branches', 'tags'] },
+        repository: { type: 'string', description: '"owner/repo", "group/sub/repo" or the address (default: this project\'s own).' },
+        path: { type: 'string', description: 'A file or folder in the repository.' },
+        ref: { type: 'string', description: 'A branch, tag or commit (default: the main branch).' },
+        q: { type: 'string', description: 'search: the words.' },
+        base: { type: 'string', description: 'compare: from this version, branch or commit…' },
+        head: { type: 'string', description: 'compare: …to this one (default: the main branch).' },
+        all: { type: 'boolean', description: 'files: also everything in the folders below.' },
+        offset: { type: 'integer', description: 'read: first line.' },
+        limit: { type: 'integer', description: 'How many lines, commits or results.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'forge_releases',
+    description: 'Releases on GitLab, Gitea or Forgejo: list, latest, get (its text and files), notes (writes down what changed since the last release, publishes nothing), create (publishes one; without body it says what changed), update, upload (adds a file to one), delete.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'latest', 'get', 'notes', 'create', 'update', 'upload', 'delete'] },
+        repository: { type: 'string', description: '"owner/repo", "group/sub/repo" or the address (default: this project\'s own).' },
+        tag: { type: 'string', description: 'The version, like v1.2.0.' },
+        title: { type: 'string' },
+        body: { type: 'string', description: 'The text in Markdown.' },
+        target: { type: 'string', description: 'create: the branch or commit it is made from (default: the main branch).' },
+        draft: { type: 'boolean', description: 'Only the user sees it until it is published.' },
+        prerelease: { type: 'boolean' },
+        path: { type: 'string', description: 'upload: the file on this PC.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'forge_inbox',
+    description: 'What is waiting for the user on GitLab, Gitea or Forgejo: unread notifications (a review is asked for, an answer, failed checks), what needs them first. read marks one (id) or all of them as read.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'read'] },
+        repository: { type: 'string', description: 'Only from this one. "owner/repo"' },
+        id: { type: 'string', description: 'read: which one (from list).' },
+        all: { type: 'boolean', description: 'list: the ones already read, too. read: all of them.' },
       },
       required: ['action'],
     },
@@ -235,6 +352,22 @@ export const EXTRA_TOOL_DEFS = [
         dir: { type: 'string', description: 'Extra directory path to attach to this chat (for action="add_dir").' },
       },
       required: ['action'],
+    },
+  },
+
+  // ---- How fast is it, before and after (lib/benchmark.js)
+  {
+    name: 'benchmark',
+    description: 'Measure how fast something is, and whether a change made it faster or slower. It runs several times, in turns, and the answer says what is sure and what is only chance: never judge speed from one run. commands: one command, or some to compare, like ["node old.js", "node new.js"]. The same command measured again is compared with its last time by itself, so: measure, change the code, measure again. against: "last commit", a branch or a tag: the same command in that code, too (nothing is undone). models: how many tokens per second models write, like ["gemma4:e4b"]; "this" is you. open: how long an address, a program or a file takes to open.',
+    parameters: {
+      type: 'object',
+      properties: {
+        commands: { type: 'array', items: { type: 'string' }, description: 'Each has to end by itself' },
+        against: { type: 'string', description: 'With commands: "last commit", a branch, a tag or a commit' },
+        models: { type: 'array', items: { type: 'string' } },
+        open: { type: 'string', description: 'https://…, the name of a program, or a file' },
+        runs: { type: 'integer', description: 'How often (it finds out by itself; more shows smaller differences)' },
+      },
     },
   },
 
@@ -747,7 +880,7 @@ export const EXTRA_TOOL_DEFS = [
 
 // Tools safe to expose in read-only Plan mode (in addition to core read tools).
 export const EXTRA_PLAN_TOOLS = new Set([
-  'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'manage_environment',
+  'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'github_code', 'github_releases', 'github_inbox', 'forge_code', 'forge_releases', 'forge_inbox', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
   'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'computer', 'screen_capture',
   'list_agents', 'cron_list', 'exit_plan_mode', 'read_database',

@@ -4,11 +4,13 @@ import { TOOL_HINTS } from '/findtool.js';
 import { reaDefs, mcpDefs } from '/toolrepair.js';
 import { UNDO_RULE } from '/undo.js';
 import { WRAP_RULE } from '/turnend.js';
-import { phoneLater } from '/phone.js';
+import { ownDef } from '/owntools.js';
+import { onPhone, phoneLater } from '/phone.js';
+import { chatWaits } from '/toolparity.js';
 import { phoneTool } from '/phonetools.js';
 
 export function createToolLoad({
-  api, codeHosts, EXT_TOOL_INFO, extByWs, heldTools, loadedHere, MCP_INFO, mcpByWs, mcpServersOf, REA_RISKY_SET, state,
+  api, codeHosts, EXT_TOOL_INFO, OWN_TOOLS, extByWs, heldTools, loadedHere, MCP_INFO, mcpByWs, mcpServersOf, REA_RISKY_SET, state,
   TOOL_DEFS, toolCatalog, turnUsed, wsKey, live,
 }) {
   async function loadReaTools(refresh = false) {
@@ -65,6 +67,16 @@ export function createToolLoad({
     } catch { return null; }
   }
 
+  // The tools AIs made (public/owntools.js): the same for every chat. Another window or the terminal can make one, too, so the list is
+  // asked for again with each turn.
+  let ownAt = 0;
+  async function loadOwn(now = false) {
+    if (!now && Date.now() - ownAt < 3000) return; ownAt = Date.now();
+    const r = await api('/api/own-tools').catch(() => null); if (!Array.isArray(r?.tools)) return;
+    for (const n of OWN_TOOLS.keys()) delete TOOL_DEFS[n]; OWN_TOOLS.clear();
+    for (const t of r.tools) { const d = ownDef(t); OWN_TOOLS.set(d.name, t); TOOL_DEFS[d.name] = { description: d.description, parameters: d.parameters }; }
+  }
+
   async function ensureMcp(s) {
     await ensureCodeHost(s.workspace);
     const have = mcpByWs.get(wsKey(s.workspace));
@@ -84,11 +96,13 @@ export function createToolLoad({
   // The order stays put from one request to the next: the everyday tools in catalog order, then the loaded extras in
   // the order they were loaded (a new one goes at the end). The tool list is the start of every prompt, so a tool
   // slotted into its middle made the model (and a provider's prompt cache) read everything after it again.
+  // What a chat without find_tool keeps back: a phone what makes files, Chat Mode on a PC all but the everyday ones (toolparity.js).
+  const waits = (s, all) => new Set(onPhone() ? phoneLater(s, all) : s.mode === 'chat' ? chatWaits(all, s.activeTools || []) : []);
   function toolsFor(s, model, skip, light, notes) {
     const every = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, every); const all = every.filter((n) => !held.has(n));
     const def = (name) => ({ type: 'function', function: { name, ...phoneTool(name, TOOL_DEFS[name]) } });
     const lazy = s.mode !== 'chat' && !light && all.includes('find_tool');
-    if (!lazy) { const wait = new Set(phoneLater(s, all)); return all.filter((n) => !wait.has(n)).map(def); }
+    if (!lazy) { const wait = waits(s, all); return all.filter((n) => !wait.has(n)).map(def); }
     const extra = (s.activeTools || []).filter((n) => all.includes(n));
     const late = new Set(extra);
     return [...all.filter((n) => !late.has(n) && loadedHere(s, model, n)), ...extra].map(def);
@@ -98,7 +112,7 @@ export function createToolLoad({
   // it is neither listed nor loaded.
   function laterTools(s, model, skip, light, notes) {
     const all = toolCatalog(s, model, skip, light, notes); const held = heldTools(s, all);
-    const lazy = s.mode !== 'chat' && !light && all.includes('find_tool'); const wait = new Set(phoneLater(s, all));
+    const lazy = s.mode !== 'chat' && !light && all.includes('find_tool'); const wait = waits(s, all);
     return all.filter((n) => held.has(n) || wait.has(n) || (lazy && !loadedHere(s, model, n))).map((name) => ({ type: 'function', function: { name, ...phoneTool(name, TOOL_DEFS[name]), ...(held.has(name) ? { old: held.get(name) } : {}) } }));
   }
 
@@ -172,11 +186,11 @@ export function createToolLoad({
   function toolItems(s, model, all, loaded) {
     const servers = mcpServersOf(s);
     return all.map((name) => { const m = MCP_INFO.get(name); const x = EXT_TOOL_INFO.get(name); return { name, description: Object.hasOwn(TOOL_DEFS, name) ? TOOL_DEFS[name]?.description || '' : '', hint: Object.hasOwn(TOOL_HINTS, name) ? TOOL_HINTS[name] : '', loaded: loaded.has(name),
-      source: name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: servers.find((v) => v.name === m.server)?.plugin || '' } : x ? { kind: 'extension', name: x.extension } : undefined }; });
+      source: name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: servers.find((v) => v.name === m.server)?.plugin || '' } : x ? { kind: 'extension', name: x.extension } : OWN_TOOLS.has(name) ? { kind: 'own' } : undefined }; });
   }
 
   return {
-    activateTools, catalogLine, ensureMcp, laterTools, loadExtensions, loadMcpTools, loadReaTools, TOOL_GUIDE, toolItems,
+    activateTools, catalogLine, ensureMcp, laterTools, loadExtensions, loadMcpTools, loadOwn, loadReaTools, TOOL_GUIDE, toolItems,
     toolsFor, waitForRea,
   };
 }

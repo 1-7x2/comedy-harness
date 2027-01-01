@@ -1,4 +1,4 @@
-// Round 6 bug-sweep regression tests for lib/computer/ (pure & mocked — never moves the real mouse).
+// Round 6 bug-sweep regression tests for lib/computer/ (pure & mocked, never moves the real mouse).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

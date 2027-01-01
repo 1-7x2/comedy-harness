@@ -5,6 +5,7 @@ import { onPhone, phoneStarters } from '/phone.js';
 import { traceOf, traceSummary } from '/react.js';
 import { traceHtml, traceTime } from '/traceview.js';
 import { cleanLeaks, splitThink } from '/leaks.js';
+import { plainReplies } from '/emptyreport.js';
 import { LINE_TOOLS, LINE_EVENTS, messageSteps, joinReads, lineHtml } from '/thoughtline.js';
 import { t as T, tl as Tl, lang as uiLang } from '/i18n.js';
 
@@ -64,7 +65,7 @@ export function createWorkLine({
   function answerParts(m) {
     const typing = isTyping(m) || !!m.streaming; // (also without the typewriter: a system set to "no animations" gets the words as they come)
     const { think, text } = splitThink(shownText(m));
-    return { think, text: cleanLeaks(text, leakNames(), { hold: typing }) };
+    return { think, text: cleanLeaks(text, leakNames(), { hold: typing, plain: plainReplies.has(m) }) };
   }
 
   const spinNow = () => `<span class="spin"${spinOn()}></span>`;

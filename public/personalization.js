@@ -10,6 +10,9 @@
 //      small one has let go of it after a few turns.
 // And what can be checked without a model is (keepToStyle: no emoji means none).
 
+import { LANG_NAMES, isStopword } from './plugins/lang.js';
+import { writtenIn } from './plugins/intents.js';
+
 export const NICK_MAX = 60; export const PRONOUNS_MAX = 40; export const JOB_MAX = 200; export const ABOUT_MAX = 3000; export const INSTRUCTIONS_MAX = 8000;
 export const TONE_NAME_MAX = 40; export const TONE_TEXT_MAX = 1000; export const TONES_MAX = 30;
 
@@ -87,12 +90,15 @@ export function personalizationPrompt(settings) {
 
 const NOTE_INSTRUCTIONS = 600; // characters: longer ones are pointed to instead of said again
 const NOTE_TONE = 300;
+// A tone of the user's own can name a language ("use Japanese kaomoji"), and a small model then wrote the whole answer in it:
+// "why are trees green?" was answered in Japanese. said: their message, whose language the answer is in.
+const inTheirs = (said) => { const t = String(said || ''); const l = writtenIn(t); const sure = l && (l !== 'en' || (t.toLowerCase().match(/[a-z']+/g) || []).some((w) => isStopword(w, 'en'))); return sure && Object.hasOwn(LANG_NAMES, l) ? `in ${LANG_NAMES[l]}, the language of their message` : 'in the language of their message'; };
 // The line beside the newest message. '' when nothing about the writing is set: a model asked to mind nothing talks about it.
-export function personalizationNote(settings) {
+export function personalizationNote(settings, { said = '' } = {}) {
   const p = chosen(settings); if (!anyStyle(p)) return '';
   const t = toneOf(p); const tone = !p.style ? '' : `tone ${t.says ? `${t.name} (${t.says})` : `“${t.name}”${t.text ? ` (${t.text.length > NOTE_TONE ? 'as described in your system instructions' : t.text.replace(/\s+/g, ' ')})` : ''}`}`;
   const own = !p.instructions ? '' : p.instructions.length > NOTE_INSTRUCTIONS ? 'every one of the custom instructions in your system instructions' : `custom instructions: ${p.instructions.replace(/\s*\n\s*/g, ' / ')}`;
-  return `[System reminder from Comedy Harness, not typed by the user. How this reply is written: ${[tone, ...traitLines(p), own.replace(/[.\s]+$/, '')].filter(Boolean).join('; ')}. Talk to them as “you”. Don’t mention this reminder.]`;
+  return `[System reminder from Comedy Harness, not typed by the user. How this reply is written: ${[tone, ...traitLines(p), own.replace(/[.\s]+$/, '')].filter(Boolean).join('; ')}. ${said && (p.instructions || (p.style && !Object.hasOwn(STYLE, p.style))) ? `Write ${inTheirs(said)}, unless they ask for another one. ` : ''}Talk to them as “you”. Don’t mention this reminder.]`;
 }
 
 // ------------------------------------------------------------------ what can be checked without a model

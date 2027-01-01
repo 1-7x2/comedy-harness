@@ -1,6 +1,7 @@
 // The reasoning trace of one answer, drawn (2026-12-15): what the AI thought, did and saw, step by step, the same way
 // for every model. The events come from public/react.js (traceOf), which reads them from the chat itself, so an old
 // chat has its traces too. "Trace" under an answer opens it; Copy gives the text form, Save the JSON Lines file.
+import { searchList } from './searchwords.js';
 import { wholeThought } from './react.js';
 import { spanText } from './i18n.js';
 import { LINE_TOOLS, thoughtParts, joinReads, pageRead, stepHtml } from './thoughtline.js';
@@ -38,7 +39,7 @@ export function traceSteps(events, { T, iconOf = () => '', clean = (t) => t }) {
     if (e.kind === 'thought') { const parts = thoughtParts(clean(wholeThought.get(e) || e.text)); parts.forEach((p, i) => steps.push({ kind: 'thought', state: 'done', title: p.title, body: p.body, ms: i === parts.length - 1 ? ms : undefined })); }
     else if (e.kind === 'action') {
       const a = e.args || {};
-      const web = e.tool === 'web_search' ? { kind: 'search', query: String(a.query || '') } : e.tool === 'web_fetch' ? { kind: 'read', arg: String(a.url || ''), sites: pageRead(a.url, '') } : { kind: 'action', args: argLine(a), icon: iconOf(e.tool) };
+      const web = e.tool === 'web_search' ? { kind: 'search', query: searchList(a).join('”, “') } : e.tool === 'web_fetch' ? { kind: 'read', arg: String(a.url || ''), sites: pageRead(a.url, '') } : { kind: 'action', args: argLine(a), icon: iconOf(e.tool) };
       steps.push({ ...web, tool: e.tool, state: 'run' });
     } else if (e.event === 'search' || e.event === 'fetch') steps.push({ kind: e.event === 'search' ? 'search' : 'read', state: e.ok === false ? 'bad' : 'done', title: e.text, sites: e.sites || [], ms });
     else steps.push({ kind: e.kind, state: e.kind === 'error' || e.ok === false ? 'bad' : 'done', title: T(Object.hasOwn(KIND, e.kind) ? KIND[e.kind] : 'Check'), body: e.kind === 'final' ? clean(e.text) : e.text, plain: e.kind !== 'final', ms });

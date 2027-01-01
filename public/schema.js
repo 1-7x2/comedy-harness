@@ -14,7 +14,9 @@
 //   tiny  local models: also patterns, formats, size limits, deep nesting folded into one line, short descriptions;
 //         every property gets one plain type (small-model templates and Ollama's tool parser expect exactly that)
 
-const META = new Set(['$schema', '$id', '$comment', 'title', 'examples', '$anchor', '$dynamicAnchor']);
+// x-whole: a description that is worth its length, also for a small model (with the example in web_search's list, gemma4:e4b stopped
+// copying the question; without it, it went on).
+const META = new Set(['$schema', '$id', '$comment', 'title', 'examples', '$anchor', '$dynamicAnchor', 'x-whole']);
 const VALIDATOR = new Set(['additionalProperties', 'unevaluatedProperties', 'unevaluatedItems', 'propertyNames', 'readOnly', 'writeOnly', 'deprecated',
   'contentMediaType', 'contentEncoding', 'contentSchema', 'dependentRequired', 'dependentSchemas', 'dependencies', 'if', 'then', 'else', 'not', 'patternProperties', 'multipleOf', 'uniqueItems']);
 const SIZE = new Set(['minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum']);
@@ -162,7 +164,7 @@ function walk(sc, profile, depth, optional = false) {
       if (k === 'const') { out.enum = [v]; continue; } // a single fixed value; enum is what every provider understands
     }
     if (k === 'description') {
-      const d = clipText(v, depth === 0 ? lim.top : optional ? lim.optional : lim.nested);
+      const d = node['x-whole'] ? clipText(v, Infinity) : clipText(v, depth === 0 ? lim.top : optional ? lim.optional : lim.nested);
       if (d && !(profile === 'tiny' && depth >= 3)) out.description = d;
       continue;
     }

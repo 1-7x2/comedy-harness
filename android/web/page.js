@@ -10,7 +10,7 @@
   // file: one the AI made, opened, shared or saved; share: a picture or a text; working, tell: an answer in the background; taken: a file
   // another app shared.
   const does = (what) => async (...a) => { try { return await (await engine)[what](...a); } catch (e) { console.error(e); return { failed: true, why: String(e.message) }; } };
-  window.comedyPhone = { save: async (url, name) => { try { return await (await engine).save(name, async () => window.fetch(url)); } catch (e) { console.error(e); return { saved: false, name, path: '', failed: true }; } }, file: does('file'), share: does('share'), working: does('working'), tell: does('tell'), taken: does('taken'), print: does('print'), up: does('up'), internet: does('internet') };
+  window.comedyPhone = { save: async (url, name) => { try { return await (await engine).save(name, async () => window.fetch(url)); } catch (e) { console.error(e); return { saved: false, name, path: '', failed: true }; } }, file: does('file'), share: does('share'), working: does('working'), tell: does('tell'), taken: does('taken'), print: does('print'), up: does('up'), language: does('language'), internet: does('internet') };
   document.documentElement.classList.add('phone');
   document.addEventListener('DOMContentLoaded', () => { const t = document.querySelector('.boot-name .tag'); if (t) t.textContent = 'CHAT'; }, { once: true }); // (the loading screen, before anything of the page runs)
   window.fetch = async (input, init) => {

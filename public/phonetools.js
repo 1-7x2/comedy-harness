@@ -4,7 +4,7 @@
 import { onPhone } from './phone.js';
 
 const CUT = ''; // (taken out)
-// name -> { say: [[the PC's words, the phone's]], not: [parameters a phone doesn't have], params: { name: its description } }
+// name -> { say: [[the PC's words, the phone's]], not: [parameters a phone doesn't have], params: { name: its description }, picks: { name: [what can be chosen] } }
 export const PHONE_SAYS = {
   web_search: { say: [[' Follow up with web_fetch or web_interact when you need full page interaction.', ' Read a page in full with web_fetch.']] },
   web_fetch: { say: [[' To send data to an API use http_request.', CUT]] },
@@ -16,6 +16,11 @@ export const PHONE_SAYS = {
   },
   remember: { say: [[' (scope saved); what is only about this project goes into its notes (project_memory).', ' (scope saved).']], not: ['id'], scope: ['saved', 'global'] },
   start_chess: { say: [['Comedy Harness keeps the board', 'Comedy Chat keeps the board']] },
+  make_tool: {
+    say: [['or a bridge to a program or a service Comedy Harness doesn\'t know', 'or a bridge to a service Comedy Chat doesn\'t know'], ['it has no files, programs or network of its own, but may call the other tools: await tools.read_file({ path })', 'it has no network of its own, but may call the other tools: await tools.web_fetch({ url })'],
+      [' kind program: one program on this PC in command, like ffprobe -v error "{file}" ({file} is the input with that name; no pipes, no shell).', CUT], ['({city} is an input, {{API_KEY}} a secret from ask_secret)', '({city} is an input)']],
+    not: ['command', 'stdin'], picks: { kind: ['code', 'request'] },
+  },
   detect_palette: { say: [['or on an image file path', 'or on a picture you made (its path)']], params: { image: 'Attachment name, or the path of a picture you made. Leave out to scan every attached image.' } },
   create_presentation: { say: [['image (a picture file in the workspace, shown full-slide)', 'image (the path of a picture you made with create_image, shown full-slide)']], not: ['path'] },
   create_document: { not: ['path'] },
@@ -39,6 +44,7 @@ export function phoneTool(name, def) {
   const p = Object.hasOwn(PHONE_SAYS, name) ? PHONE_SAYS[name] : null; if (!p || !def || !onPhone()) return def; if (made.has(def)) return made.get(def);
   let text = def.description || ''; for (const [a, b] of p.say || []) text = text.split(a).join(b);
   const params = JSON.parse(JSON.stringify(def.parameters || { type: 'object', properties: {} })); params.properties ||= {}; for (const k of p.not || []) delete params.properties[k]; for (const [k, v] of Object.entries(p.params || {})) if (params.properties[k]) params.properties[k].description = v;
+  for (const [k, list] of Object.entries(p.picks || {})) if (params.properties[k]?.enum) params.properties[k].enum = params.properties[k].enum.filter((x) => list.includes(x));
   if (p.scope && params.properties.scope?.enum) params.properties.scope.enum = params.properties.scope.enum.filter((x) => p.scope.includes(x));
   const out = { ...def, description: text, parameters: params }; made.set(def, out); return out;
 }
@@ -50,7 +56,7 @@ export function phoneRule(rule, names) {
 }
 
 // What our own tools answer (never what a page, a search or an earlier chat says: that is somebody else's text).
-const OURS = /^(?:create_|detect_palette$|pick_color$|look_at_image$|view_chat_image$|start_chess$|remember$|listen_to_sound$|\w*video\w*$)/;
+const OURS = /^(?:create_|detect_palette$|pick_color$|look_at_image$|view_chat_image$|read_attachment$|start_chess$|remember$|listen_to_sound$|\w*video\w*$)/;
 export function phoneSaid(name, text) {
   if (!onPhone() || typeof text !== 'string' || !OURS.test(name)) return text;
   return text.replaceAll('Comedy Harness', 'Comedy Chat').replace(/\bthis computer's own voice/g, 'the phone\'s own voice').replace(/\bon this (?:computer|PC)\b/g, 'on this phone').replaceAll('(Tell the user it is ready and where it is.', '(Tell the user it is ready.');

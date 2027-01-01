@@ -82,7 +82,7 @@ const isEnglish = (flat) => EN_SURE.test(flat) || (EN.test(flat) && !NOT_EN.test
 
 function sentencesOf(text) {
   return text
-    .split(/(?<=[.!?;])\s+|\n+|\s*[,–—]\s+(?=(?:i|im|ive|my|we|our|btw|also|please|(?:can|could|would|will) (?:you|u))\b)|\s+(?=(?:because|since|cause|cuz|coz|and|but|so)\s+(?:i|im|ive|my|we|our)\b)/i)
+    .split(/(?<=[.!?;])\s+|\n+|\s*[,–\u2014]\s+(?=(?:i|im|ive|my|we|our|btw|also|please|(?:can|could|would|will) (?:you|u))\b)|\s+(?=(?:because|since|cause|cuz|coz|and|but|so)\s+(?:i|im|ive|my|we|our)\b)/i)
     .map((s) => s.replace(FILLER, '').trim())
     .filter((s) => /[\p{L}\p{N}]/u.test(s));
 }

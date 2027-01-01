@@ -2,22 +2,29 @@
 // the project's notes. Moved out of public/app.js.
 import { turnLog } from '/ui/turnlog.js';
 import { pastTasksWanted } from '/pasttasks.js';
-import { t as T } from '/i18n.js';
+import { t as T, dateLocale } from '/i18n.js';
 import { learnPictures, pictureSheet, pictureInfo } from '/genuiview.js';
 import { pictureQuery, pictureNames, finishPictures } from '/webpics.js';
 import { notesHaveContent } from '/chatnotes.js';
 import { resultsMention } from '/lookup.js';
 import {
-  searchFirstQuery, resultsText, WRITE_TOOLS, recallWanted, formatRecall, recallAnswer, recallIsAnswer, recallYes,
+  searchFirstQuery, followUpSearch, isWorking, resultsText, WRITE_TOOLS, recallWanted, formatRecall, recallAnswer, recallIsAnswer, recallYes,
 } from '/turnloop.js';
 import { extraOn } from '/extraresponse.js';
+import { asksAttached } from '/attachedtext.js';
+import { worthRewriting, writeSearches } from '/searchwords.js';
 
 export function createAutoLookup({
-  api, appendMessageEl, dropMessageEl, hasCap, isLocalModel, lookupRedo, memoryWords, ranHere, scheduleUpdate,
+  api, appendMessageEl, complete, contextLimit, dropMessageEl, hasCap, isLocalModel, lookupRedo, memoryWords, ranHere, scheduleUpdate,
   searchWeb, state, stripToneTags, studioSay, toolsFor, touch, uid, webOn, live,
 }) {
   // Models that can't call web_search still get fresh facts: when a message looks like it needs the web,
   // the harness searches first and hands the results to the model.
+  // The searches for the newest message, written by the chat's own model (public/searchwords.js).
+  function chatSearches(s, model, run, fallback = '') {
+    const turns = s.messages.filter((m) => (m.role === 'user' || (m.role === 'assistant' && m.content)) && !m.error); const at = turns.findLastIndex((m) => m.role === 'user');
+    return writeSearches((messages, o) => complete(model, messages, { ...o, max: 120 }), { turns: turns.slice(Math.max(0, at - 4), at + 1).map((m) => ({ role: m.role, text: m.role === 'user' ? stripToneTags(live.userWords(m)) : m.content })), fallback, signal: run.ac.signal, ms: isLocalModel(model) ? 60_000 : 6_000 });
+  }
   async function autoSearch(s, model, run) {
     if (!webOn() || s.subagent || s.automation) return;
     const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
@@ -28,17 +35,25 @@ export function createAutoLookup({
     const typed = stripToneTags(live.userWords(lastUser)).replace(/\s+/g, ' ').trim();
     // What to search, if anything: the same decision as the CLI's (public/turnloop.js).
     const prior = s.messages.some((m) => m !== lastUser && (m.role === 'user' || m.role === 'assistant'));
-    const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search'), prior });
-    if (!query) return;
-    const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query, content: `Searched the web for “${query.slice(0, 80)}”`, summary: '', ts: Date.now() };
+    const query = searchFirstQuery({ typed, raw: stripToneTags(lastUser.content), hasSearchTool: toolsFor(s, model).some((t) => t.function.name === 'web_search'), prior, local: isLocalModel(model), attached: asksAttached(s.messages, lastUser, typed, contextLimit(model)) });
+    const follow = !query && followUpSearch({ typed, prior, working: isWorking(s.messages.slice(-9).flatMap((m) => (m.toolCalls || []).map((c) => c.name))) });
+    if (!query && !follow) return;
+    // What to search for is written by the chat's own model first, with the chat in front of it (public/searchwords.js): a copy of the
+    // question found the green tree frog for "why are trees green?". Your words alone only when they are short, or it can't.
+    const write = follow || worthRewriting(typed);
+    const ev = { id: uid(), role: 'event', kind: 'search', pending: true, query: write ? '' : query, content: '', summary: '', ts: Date.now() };
     s.messages.push(ev);
     if (state.current?.id === s.id) appendMessageEl(s, ev);
+    const undo = () => { const idx = s.messages.indexOf(ev); if (idx >= 0) s.messages.splice(idx, 1); dropMessageEl(ev.id); };
     try {
-      const r = await searchWeb(s, query, run.ac.signal);
+      const searches = write ? await chatSearches(s, model, run, query) : [query];
+      if (!searches.length) { undo(); return; } // (nothing to go by: the AI asks, or searches itself)
+      ev.query = searches[0]; if (searches.length > 1) ev.queries = searches; ev.content = `Searched the web for “${ev.query.slice(0, 80)}”`; scheduleUpdate(s, ev);
+      const r = await searchWeb(s, searches.length > 1 ? searches : searches[0], run.ac.signal);
       const failed = Object.entries(r.errors || {}).map(([k, v]) => `${k}: ${v}`).join(', ');
       ev.summary = r.results.length ? resultsText(r.results) : `No results.${failed ? ` (${failed})` : ''}`;
       ev.ok = r.results.length > 0;
-    } catch (e) { ev.summary = `Search failed: ${e.message}`; ev.ok = false; }
+    } catch (e) { if (e?.name === 'AbortError' && !ev.query) { undo(); throw e; } ev.query ||= query || typed; ev.content ||= `Searched the web for “${ev.query.slice(0, 80)}”`; ev.summary = `Search failed: ${e.message}`; ev.ok = false; }
     delete ev.pending;
     scheduleUpdate(s, ev);
   }
@@ -124,7 +139,7 @@ export function createAutoLookup({
       const r = await api('/api/recall', { method: 'POST', body: JSON.stringify({ query: text, exclude: s.id, workspace: s.noFolder ? '' : s.workspace }), signal: run.ac.signal });
       if (!r.results.length) return;
       ev.summary = formatRecall(r.results); ev.ok = true;
-      if (r.results[0].latest) { ev.latest = true; ev.answer = recallAnswer(r.results); }
+      if (r.results[0].latest) { ev.latest = true; ev.answer = recallAnswer(r.results, dateLocale()); }
     } catch { return; }
     s.messages.push(ev);
     if (state.current?.id === s.id) appendMessageEl(s, ev);
@@ -213,6 +228,6 @@ export function createAutoLookup({
   }
 
   return {
-    autoRecall, autoSearch, domainAllowed, finishTurnPictures, lookupGap, lookupSearch, nameSources, readChatNotesTool,
+    autoRecall, autoSearch, chatSearches, domainAllowed, finishTurnPictures, lookupGap, lookupSearch, nameSources, readChatNotesTool,
   };
 }

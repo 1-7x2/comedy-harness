@@ -1,4 +1,4 @@
-// Regression checks for Bug Sweep Round 2 — Group 7 (netproxy, ollamacalls, ollamactx, llm, router, downloadcheck, selfupdate, providercalls).
+// Regression checks for Bug Sweep Round 2: Group 7 (netproxy, ollamacalls, ollamactx, llm, router, downloadcheck, selfupdate, providercalls).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,4 +1,4 @@
-// Regression checks for Bug Sweep Round 2 — Group 5 (builtintools, codemode, coderun, artifactkit, artifactlook, aroundtools, testgate).
+// Regression checks for Bug Sweep Round 2: Group 5 (builtintools, codemode, coderun, artifactkit, artifactlook, aroundtools, testgate).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

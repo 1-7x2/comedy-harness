@@ -267,8 +267,13 @@ export const semicolon = () => ({ fr: ' ; ', ja: ' / ', 'zh-CN': '；' }[code] |
 // The unit of a size: French counts octets (Ko, Mo, Go), Russian writes its own letters. The texts say it the same way.
 const BYTE_UNITS = { fr: { B: 'o', KB: 'Ko', MB: 'Mo', GB: 'Go', TB: 'To', GiB: 'Gio' }, ru: { B: 'Б', KB: 'КБ', MB: 'МБ', GB: 'ГБ', TB: 'ТБ', GiB: 'ГиБ' } };
 export const byteUnit = (unit) => BYTE_UNITS[code]?.[unit] || unit;
-// What dates and times are written in (English: the PC's own style, 24 hours or AM and PM).
-export const dateLocale = () => (code === 'en' ? [] : code);
+// What dates and times are written in. English: in the style of the system's country (24 hours or AM and PM, the day or the month first),
+// and in English words also where the system itself speaks another language: "Kam, 31 Des" stood between English words (2027-01-01).
+let here = null; const systemStyle = () => { here ||= new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions(); return here; };
+export const dateLocale = (system = systemStyle()) => {
+  if (code !== 'en') return code; if (/^en\b/i.test(system.locale)) return [];
+  try { const { region } = new Intl.Locale(system.locale).maximize(); return new Intl.Locale('en', { region, hourCycle: system.hourCycle }).toString(); } catch { return 'en-US'; }
+};
 // The right words for one and for more: many(1, '1 file', '{0} files') is "1 file", not "1 files".
 export const many = (n, one, other, ...rest) => (Number(n) === 1 ? t(one, num(n), ...rest) : t(other, num(n), ...rest));
 // How long something took: 840ms, 1.2s, 3m 5s, or the language's own ("3mnt 5dtk", "3分 5秒").

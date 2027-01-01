@@ -17,6 +17,7 @@ import { detectLang, isStopword } from './lang.js';
 
 const LEX = {
   id: {
+    'draw a picture': 'gambar(kan|in)|lukis(kan|in)?|melukis|menggambar|^(tolong |coba )?gambar(?= (?!ini |itu |yang |apa |di |dari |tadi |pertama |ke |nomor |nya|\\d))', 'remind me': 'ingat(kan|in) (aku|saya|gue|gw|kami|kita)|ingetin|pengingat|kabari (aku|saya)|beri\\s*tahu (aku|saya) (kalau|saat|jam)', 'my pc': '(pc|komputer|laptop|baterai|hardisk)\\s*(ku|saya|aku|gue|gw|gua)|(pc|komputer|laptop)ku',
     'what can you do': '(kamu|anda|lu|lo|km) bisa (apa|ngapain)( aja| saja)?|apa (aja|saja) yang (bisa|dapat) (kamu|anda|lu|lo) (lakukan|kerjakan)|(fitur|alat|kemampuan|plugin|tools?)(nya|mu)? ((kamu|anda|lu|lo|km) )?(apa|apaan)( aja| saja)?',
     'who are you': '(kamu|anda|lu|lo) (itu )?siapa|siapa (kamu|anda|lu|lo)',
     'heads or tails': 'angka atau gambar|gambar atau angka',
@@ -38,6 +39,7 @@ const LEX = {
     memory: 'memori', access: 'akses~',
   },
   es: {
+    'draw a picture': 'dib[uú]ja(me|nos|lo|la)?|dibujar|dibuje|p[ií]nta(me|nos)?', 'remind me': 'recu[eé]rda(me|nos)|recordatorio|av[ií]same', 'my pc': 'mi (pc|ordenador|computadora|compu|port[aá]til|laptop|disco duro|disco|bater[ií]a)',
     'what can you do': 'qu[eé] (puedes|sabes|pod[eé]s|puede usted) hacer|en qu[eé] (me )?(puedes|pod[eé]s) ayudar',
     'who are you': 'qui[eé]n eres|qui[eé]n sos',
     'heads or tails': 'cara o cruz|cara o sello|cara o ceca',
@@ -60,6 +62,7 @@ const LEX = {
     memory: 'memoria', access: 'acceso',
   },
   pt: {
+    'draw a picture': 'desenh(a|e|ar)(-me)?|me desenh(a|e)|pint(e|a)', 'remind me': 'me lembr(e|a)|lembre-me|lembrete|me avis(e|a)|avise-me', 'my pc': 'meu (pc|computador|notebook|laptop|disco)|minha bateria',
     'what can you do': 'o que (voc[eê]|vc|tu) (pode|podes|consegue|sabe) fazer|em que (voc[eê] |vc )?pode ajudar',
     'who are you': 'quem [eé] (voc[eê]|vc)|quem [eé]s tu',
     'heads or tails': 'cara ou coroa',
@@ -82,6 +85,7 @@ const LEX = {
     memory: 'mem[oó]ria', access: 'acesso',
   },
   fr: {
+    'draw a picture': 'dessin(e|ez|er)(-moi|-nous)?|peins(-moi)?', 'remind me': 'rappel(le|ez)[- ]moi|un rappel|pr[eé]v(iens|enez)[- ]moi|avertis[- ]moi', 'my pc': 'mon (pc|ordinateur|ordi|portable|disque( dur)?)|ma batterie',
     'what can you do': "qu['’]est-ce que (tu peux|vous pouvez) faire|que (peux-tu|pouvez-vous|sais-tu) faire|tu (peux|sais) faire quoi",
     'who are you': "qui es-tu|qui [eê]tes-vous|t['’]es qui|tu es qui",
     'heads or tails': 'pile ou face',
@@ -104,6 +108,7 @@ const LEX = {
     memory: 'm[eé]moire', access: 'acc[eè]s',
   },
   de: {
+    'draw a picture': 'zeichn(e|en|et)( mir| uns)?|male? (mir|uns|bitte|ein|eine|einen)|skizzier(e|en)', 'remind me': 'erinner(e|t)? (mich|uns)|erinnerung (an|in|um|f[uü]r)|benachrichtig(e|t) (mich|uns)|(sag|gib) mir bescheid', 'my pc': 'mein(e|em|en)? (pc|rechner|computer|laptop|notebook|festplatte|akku|grafikkarte)',
     'what can you do': 'was kannst du( alles)?( machen| tun)?|was k[oö]nnen sie|wobei kannst du (mir )?helfen',
     'who are you': 'wer bist du|wer sind sie',
     'heads or tails': 'kopf oder zahl',
@@ -128,6 +133,7 @@ const LEX = {
     memory: 'ged[aä]chtnis|speicher', access: 'zugriff',
   },
   ru: {
+    'draw a picture': 'нарису(й|йте)|нарисовать|рисуй|изобрази(те)?', 'remind me': 'напомни(те)?|напоминани~|сообщи(те)? мне когда|уведоми(те)?', 'my pc': 'мо(й|ем|ём|его|ему) (пк|комп~|ноутбук~|диск~)|моя батарея',
     'what can you do': 'что (ты|вы) (умеешь|можешь|умеете|можете)( делать)?|чем (ты |вы )?(можешь|можете) помочь', 'who are you': 'кто (ты|вы)( такой)?',
     'heads or tails': 'ор[её]л или решка', 'read the text': 'прочитай текст|текст (на|с) (картинк~|изображени~|фото~)', 'remember that': 'запомни,? что',
     'last time': 'в прошлый раз|прошлом разговоре|предыдущ~ (чат~|разговор~)', 'reverse engineer': 'реверс-?инжиниринг~|обратн~ разработк~',
@@ -141,6 +147,7 @@ const LEX = {
     spreadsheet: 'таблиц~', document: 'документ~', note: 'заметк~', memory: 'памят~', access: 'доступ~',
   },
   ja: {
+    'draw a picture': '(絵を|絵|イラストを)?描(いて|け|いてください|いてくれ)', 'remind me': 'リマインド|思い出させて|後に(知らせて|教えて)|通知して', 'my pc': '(私の|僕の|俺の|この|自分の)(パソコン|PC|ノートパソコン)|パソコン(が|の)',
     'what can you do': '何ができ|なにができ|何が出来|どんなことができ', 'who are you': 'あなたは(誰|だれ)|君は(誰|だれ)', 'heads or tails': '表か裏|表裏',
     'read the text': '文字を読|テキストを読|画像の文字|文字起こし', 'remember that': '覚えておいて|覚えといて', 'last time': '前回|この前の(会話|チャット)|以前の(会話|チャット)',
     'reverse engineer': 'リバースエンジニアリング|リバエン|逆解析', 'can you': 'できますか|できる[?？]', 'do you have': 'ありますか', your: 'あなたの|君の',
@@ -153,6 +160,7 @@ const LEX = {
     document: 'ドキュメント|文書', note: 'ノート|メモ', memory: 'メモリ|記憶',
   },
   zh: {
+    'draw a picture': '(帮我|幫我|请|請|给我|給我)?(?<![动動漫油版壁绘繪国國])(画|畫)(一|个|個|张|張|幅|只|隻|条|條|出)|(帮我|幫我|请|請|给我|給我)(画|畫)', 'remind me': '提醒我|通知我', 'my pc': '我的?(电脑|電腦|笔记本|筆電|硬盘|硬碟|电池|電池)',
     'what can you do': '你(能|可以|会|會)(做|干|幹)(什么|什麼|啥)', 'who are you': '你是(谁|誰)', 'heads or tails': '正面(还是|還是)反面|正反面',
     'read the text': '(识别|識別|读取|讀取|提取)文字|图片里的字|圖片裡的字', 'remember that': '(记住|記住)', 'last time': '上次|之前的(对话|對話|聊天)',
     'reverse engineer': '逆向工程|逆向', 'can you': '你(能|可以|会|會)|能不能|可不可以', 'do you have': '你有', your: '你的', what: '什么|什麼|哪些',
@@ -166,6 +174,7 @@ const LEX = {
     note: '笔记|筆記', memory: '记忆|記憶',
   },
   ko: {
+    'draw a picture': '그려\\s*(줘|주세요|줄래|봐|라)|그림\\s*(을\\s*)?그려', 'remind me': '리마인드|상기시켜|(분|시간|시|초)\\s*(뒤|후)에\\s*알려|알림\\s*(설정|맞춰|보내)', 'my pc': '(내|제|이)\\s*(컴퓨터|피시|노트북|PC)',
     'what can you do': '(뭘|무엇을|뭐) (할|해 줄|해줄) 수 있', 'who are you': '(너는|넌|당신은) 누구', 'heads or tails': '앞면(이나| 아니면)? ?뒷면',
     'read the text': '(글자|텍스트|글씨)(를)? 읽', 'remember that': '기억해 ?(둬|줘)', 'last time': '지난번|저번에|이전 대화', 'reverse engineer': '리버스 엔지니어링|역공학',
     'can you': '할 수 있(어|나요|니)|해 ?줄 수 있', your: '너의|당신의', what: '어떤|무슨', tools: '도구|툴', features: '기능', plugins: '플러그인|확장 프로그램',
@@ -179,7 +188,7 @@ const LEX = {
 // Written without spaces between words (or with particles stuck to them): matched anywhere in the text.
 const ANYWHERE = new Set(['ja', 'zh', 'ko']);
 // The order the English is tried in: phrases before the single words inside them.
-const FIRST = ['what can you do', 'who are you', 'heads or tails', 'read the text', 'remember that', 'last time', 'reverse engineer', 'throw dice', 'can you', 'do you have'];
+const FIRST = ['draw a picture', 'remind me', 'my pc', 'what can you do', 'who are you', 'heads or tails', 'read the text', 'remember that', 'last time', 'reverse engineer', 'throw dice', 'can you', 'do you have'];
 
 // Each rule in two forms. exact: with whole words, written in every alphabet's letters; building one takes about a
 // millisecond, and there are over 500. rough: only the words themselves, quick to build; where it finds nothing, exact

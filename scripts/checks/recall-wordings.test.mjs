@@ -1,6 +1,6 @@
 // Checks for the same thing said in other words (roadmap 97): search_chats takes several wordings (queries), the
 // results are merged and ranked with duplicates removed (public/textrules.js recallChatsMulti), and an Ollama
-// embedding model ALREADY on the PC re-ranks them by meaning (lib/recallembed.js) — here a stand-in Ollama on a free
+// embedding model ALREADY on the PC re-ranks them by meaning (lib/recallembed.js): here a stand-in Ollama on a free
 // local port, never the real one. Without an embedding model, or with Ollama not running, the plain search stands.
 import test from 'node:test';
 import assert from 'node:assert/strict';

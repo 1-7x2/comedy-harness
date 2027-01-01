@@ -26,7 +26,7 @@ export const extraRedoNote = (missing) => `[Comedy Harness checked your first dr
 export function exactOf(st, say = '') {
   if (st?.kind === 'dice') return [[String(st.total)]];
   if (st?.kind === 'coin') return Array.isArray(st.flips) && st.flips.length === 1 ? [[...new Set([st.outcome, say.replace(/[*.。]/g, '').trim()])].filter(Boolean)] : [[String(st.heads ?? 0)], [String(st.tails ?? 0)]];
-  if (st?.kind === 'calc') return [st, ...(st.more || [])].filter((x) => !x.error && NUMBERS.test(String(x.result))).map((x) => [String(x.result)]);
+  if (st?.kind === 'calc') return [st, ...(st.more || [])].filter((x) => !x.error).map((x) => (x.check ? (x.check.yes ? '' : x.check.left) : x.result)).filter((x) => NUMBERS.test(String(x))).map((x) => [String(x)]);
   return [];
 }
 

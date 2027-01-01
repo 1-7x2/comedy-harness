@@ -169,6 +169,7 @@ export class Term {
     this.schedule();
   }
   csi(raw, f) {
+    if (/^[<=>]/.test(raw)) return; // (what only newer terminals can do, like telling Shift+Enter apart: ESC[>1u moved the cursor here, and ESC[>4;1m underlined)
     const priv = raw.startsWith('?'); const params = (priv ? raw.slice(1) : raw).split(';').map((x) => (x === '' ? NaN : Number(x)));
     const n = (i, d = 1) => (Number.isFinite(params[i]) && params[i] > 0 ? params[i] : d);
     const clampY = () => { this.y = Math.max(0, Math.min(this.rows - 1, this.y)); }; const clampX = () => { this.x = Math.max(0, Math.min(this.cols - 1, this.x)); };

@@ -1,4 +1,4 @@
-// Regression checks for Bug Sweep Round 2 — Group 8A (extract, pdftext, exporthtml, accessrules, trust, sdkapi, chatimport, webimages).
+// Regression checks for Bug Sweep Round 2: Group 8A (extract, pdftext, exporthtml, accessrules, trust, sdkapi, chatimport, webimages).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

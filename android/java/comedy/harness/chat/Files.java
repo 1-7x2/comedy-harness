@@ -22,7 +22,7 @@ public class Files extends ContentProvider {
   static File shared(Context c) { File f = new File(c.getCacheDir(), "share"); f.mkdirs(); return f; }
   static void tidy(Context c) { File[] old = shared(c).listFiles(); if (old != null) for (File f : old) if (f.lastModified() < System.currentTimeMillis() - 86400000L) remove(f); }
   private static void remove(File f) { File[] in = f.listFiles(); if (in != null) for (File x : in) remove(x); f.delete(); }
-  static String typeOf(String name) { String t = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT)); return t == null ? "application/octet-stream" : t; }
+  static String typeOf(String name) { if (name.endsWith(".apk")) return "application/vnd.android.package-archive"; String t = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT)); return t == null ? "application/octet-stream" : t; }
 
   static Uri of(Context c, File f) throws IOException {
     String p = f.getCanonicalPath();

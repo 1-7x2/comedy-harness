@@ -1,6 +1,6 @@
 // Checks for the headless browser engine (Step 30.1): the launch command, the CDP WebSocket client against a
 // mock DevTools endpoint (a real WebSocket server speaking the protocol: targets, sessions, navigation, captures,
-// input), the pane's frame/input contract, URL refusal, and — when this PC has Edge/Chrome — one real headless
+// input), the pane's frame/input contract, URL refusal, and (when this PC has Edge/Chrome) one real headless
 // smoke on a throwaway profile. Run: node --test scripts/checks/cdpbrowser.test.mjs
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';

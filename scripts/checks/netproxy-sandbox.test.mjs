@@ -147,7 +147,7 @@ test('loopback proxy enforces HTTP forward and HTTPS CONNECT for Off, Allowlist,
   }
 });
 
-test('sandbox ACL grant tracking & cleanup (mocked icacls — never touches real folders)', () => {
+test('sandbox ACL grant tracking & cleanup (mocked icacls, never touches real folders)', () => {
   const dataDir = path.join(tmp, 'sbdata');
   const projA = path.join(tmp, 'proj-a');
   const projB = path.join(tmp, 'proj-b');

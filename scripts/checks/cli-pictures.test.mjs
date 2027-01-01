@@ -1,5 +1,5 @@
-// Pictures in the terminal (survey gap 1, bugs 2 and 14): a model that can see gets the real pictures — an attached
-// one, a scanned PDF's pages, a tool's screenshot — and a model that cannot see gets built-in vision's full report
+// Pictures in the terminal (survey gap 1, bugs 2 and 14): a model that can see gets the real pictures (an attached
+// one, a scanned PDF's pages, a tool's screenshot), and a model that cannot see gets built-in vision's full report
 // and the blind rule, as in the app. Drives cli.js against a stand-in Ollama that reports vision for one model and
 // none for the other, and asserts what the stand-in RECEIVED. Tiny PNGs are built here; no downloads, no real model.
 import test, { after } from 'node:test';

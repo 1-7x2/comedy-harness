@@ -53,7 +53,7 @@ export function createPhone({ home, root = ROOT, web = null }) {
     netRead: ({ id }) => {
       const a = nets.get(id); if (!a) return { error: 'ECONNRESET', message: 'stopped' }; if (a.head) { const head = a.head; a.head = null; return { head }; } if (a.parts.length) { const all = Buffer.concat(a.parts.splice(0)); a.from.resume(); return { data: all.toString('base64') }; }
       if (!a.over) return null; nets.delete(id); return a.over;
-    }, up: (d) => { handed.push({ how: 'up', ...d }); },
+    }, up: (d) => { handed.push({ how: 'up', ...d }); }, language: (d) => { handed.push({ how: 'language', ...d }); },
   };
   function ask({ url, method, headers, body, ip }) { // the answer of a request, kept as it arrives until the page asks for it
     const to = web?.(new URL(url)); if (to) ip = undefined; const u = new URL(to || url); const a = { parts: [], over: null }; const bad = (e) => { a.over ||= { error: e.code || 'ECONNRESET', message: e.message }; };

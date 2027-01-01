@@ -1130,7 +1130,7 @@ const stable = (v) => JSON.stringify(v, Object.keys(v && typeof v === 'object' ?
 
 // A reply that says plainly why nothing changes (as opposed to a plan of what to change): it gets no nudge.
 const NO_CHANGE = /\b(?:no (?:code )?changes? (?:is |are |was |were )?(?:needed|required|necessary|made)|nothing (?:needs|needed|has|had) to (?:be )?(?:chang|fix|edit)|nothing to (?:change|fix)|(?:changed|edited|touched) nothing|left (?:it|them|the code|everything) (?:unchanged|alone|as it is)|already (?:correct|fixed|implemented|done|in place|handled)|not a (?:real )?(?:bug|problem|issue)|(?:false|wrong) (?:positive|alarm)|(?:note|finding|review) (?:is|was) (?:wrong|incorrect|mistaken)|outside (?:of )?this (?:pull request|change|pr)|(?:can(?:no|')t|cannot|won't|will not|unable to) (?:make|apply|change|edit|do|implement)|out of scope)/i;
-export const EDIT_NUDGE = 'You have not edited any files yet. Do not just describe what to change — call edit_file or write_file right now to apply the change, then run run_check to verify it. If after reading the code you are sure nothing needs to change, reply with "No change needed:" and the reason.';
+export const EDIT_NUDGE = 'You have not edited any files yet. Do not just describe what to change: call edit_file or write_file right now to apply the change, then run run_check to verify it. If after reading the code you are sure nothing needs to change, reply with "No change needed:" and the reason.';
 
 // The loop itself: the model calls tools until it answers without one (or maxTurns). The same failing call three times
 // ends it. Old tool results are shortened when the conversation outgrows the model's context. requireEdit: a reply that
@@ -1571,7 +1571,7 @@ export async function runAutoFix({ repoDir = process.cwd(), workDir, repo, pr, s
   const log = buildsLog.length > 30000 ? `[... the start is cut; ${buildsLog.length} characters in all]\n${buildsLog.slice(-30000)}` : buildsLog;
   const task = [
     `Fix what the checks found on pull request #${pr} of ${repo}. You are on its branch, ${branch}, at the commit that was checked; ${main} is what it will be merged into.`,
-    '', '## Pull request description (context only, written by its author — not a file in the repository)', about.slice(0, 4000) || '(no description)',
+    '', '## Pull request description (context only, written by its author, not a file in the repository)', about.slice(0, 4000) || '(no description)',
     ...(buildsLog.trim() ? ['', `## Failed builds (${broken || 'see the log'}): the output of the failed steps`, log] : []),
     ...(findings.length ? ['', '## Problems the review found and confirmed', ...findings.map((f, i) => `${i + 1}. ${f.path}${f.line ? `:${f.line}` : ''} [${f.severity || 'medium'}] ${str(f.title, 200)}\n   ${str(f.body || f.why, 1500).replace(/\n/g, '\n   ')}`)] : []),
     '', 'Steps:',

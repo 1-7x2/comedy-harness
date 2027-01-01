@@ -11,18 +11,23 @@
 // (app.js builds it from the chat's messages, cli.js keeps it as the tools run). "c", the turn's context:
 //   { mode, helper, automation, folder, canTools, tools: [names], weak, light, quiet, final, asked }
 import { failed as stepFailed, stallReason, NUDGE, unfinishedNote, renamesIn, UI_FILE, LOOK_TOOLS, asksUser } from './steer.js';
-import { callKey, failKey, repeatNote, repeatSeen, sameAttemptNote, failStreakNote } from './toolrepair.js';
-import { hasReport, reportText, missingFromReport, missingCopies } from './report.js';
+import { callKey, failKey, repeatNote, repeatSeen, sameAttemptNote, failStreakNote, wordsNeedTool } from './toolrepair.js';
+import { HEAVY_TURN, smallTalk } from './datenote.js';
+import { dropFalseCopies, hasFacts, hasReport, reportFacts, reportText, missingFromReport, missingCopies } from './report.js';
+import { plainReplies } from './emptyreport.js';
+import { fillLinks } from './linkslots.js';
 import { testCounts } from './checks.js';
 import { asksForUi, hasUi } from './genui.js';
 import { BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE } from './textrules.js';
 import { buildRequest as asksToBuild } from './projects.js';
+import { asksOwnTool } from './owntools.js';
 import { intentText } from './plugins/intents.js';
 import { missingExact } from './extraresponse.js';
 import { cleanEcho, ECHO_RE } from './steer.js';
+import { isCopy, resultsText, searchList, worthRewriting } from './searchwords.js';
 import { askedMeanwhile } from './steering.js';
 import { cleanLeaks, joinBytesIn, splitThink } from './leaks.js';
-import { needsFacts, needsContextSubject, sumOnly, unsupportedNames } from './textrules.js';
+import { asksFact, needsFacts, needsContextSubject, sumOnly, unsupportedNames } from './textrules.js';
 import { checkReply, fixReply, tidyReply, bugSweepNote } from './plugins/index.js';
 import { knowledgeGap, lookupEmpty } from './lookup.js';
 import { createNetRetry, resumeMessages, joinResumed } from './netretry.js';
@@ -58,7 +63,7 @@ export function buildsInOtherWords(text) {
   return BUILD_APP_RE.test(said) || asksToBuild(said) || /\b(?:app|website|project)\b[^.?!\n]{0,40}\bmake\b/i.test(said);
 }
 // The user asked for an app to be built (and, for shipRequest, didn't say to leave out the installer).
-export const appRequest = (text) => !!text && text.length < 4000 && !asksForUi(text) && (BUILD_APP_RE.test(text) || buildsInOtherWords(text)); // ("a calculator right here in the chat" is a ui block, not an app)
+export const appRequest = (text) => !!text && text.length < 4000 && !asksForUi(text) && !asksOwnTool(text) && (BUILD_APP_RE.test(text) || buildsInOtherWords(text)); // ("a calculator right here in the chat" is a ui block, not an app)
 export const shipRequest = (text) => appRequest(text) && !NO_SHIP_RE.test(text);
 
 // A test the user asked for (roadmap item 83, small models finish the job): "add a test for X", "with tests",
@@ -264,12 +269,25 @@ export const addedDue = (c, log, t) => !!t.also?.listed && isJob(c.mode) && c.ca
 // st: the turn's counters (kept by the loop). Returns the nudge, or null.
 export const steerDue = (c, st) => isJob(c.mode) && !c.automation && c.canTools && c.tools.includes('run_command')
   && !c.light && !c.quiet && !c.final && (st.nudges || 0) < 6;
+// "hello", answered with "I should just wait for you": that is talk, no step a model forgot to take. It got the note "You described the
+// next step but did not take it" and answered that one in the chat, too (2027-01-01). An answer that says it will look something up is
+// still sent back, also to a plain question.
+const LOOKS_UP = /\b(?:look(?:ing)?|search(?:ing)?|check(?:ing)?|find(?:ing)?|google|browse)\b/i;
+export function justTalk(asked, said = '') {
+  const t = String(asked || ''); if (smallTalk(t)) return true;
+  return t.length <= 240 && !LOOKS_UP.test(String(said).slice(-500)) && ![t, intentText(t)].some((x) => HEAVY_TURN.test(x)) && !wordsNeedTool(t, intentText(t));
+}
 export async function steerCheck(c, log, reply, st, { workCheck, pageAddress = () => '', open = [] } = {}) {
   const calls = turnCalls(log);
+  if (!calls.length && !open.length && !reply.echoed && justTalk(c.asked, reply.content)) return null;
   const last = calls.at(-1);
-  const lastFailed = !!last && stepFailed(last.content, last.ok);
+  // The user said no: that is no mistake to try again. What the model says to it is the answer. (It was told up to three times to "call the
+  // next tool", and answered that in the chat, 2027-01-01.)
+  if (deniedEnd(log) && !calls.some((x) => EDIT_TOOLS.includes(x.name) && !stepFailed(x.content, x.ok))) return null;
+  const lastFailed = !!last && stepFailed(last.content, last.ok) && !deniedEnd(log);
   st.nudges ||= 0; st.stalls ||= 0;
-  if (st.stalls < 3) {
+  // (a model that hasn't called one tool in this turn hears it once: after the second time it only argued with the note, in the chat)
+  if (st.stalls < (calls.length ? 3 : 1)) {
     const why = stallReason(reply.content, { lastFailed, open, steps: calls.length, names: c.tools, echoed: !!reply.echoed });
     if (why) { st.stalls++; st.nudges++; return why === 'todo' ? NUDGE.todo(open) : NUDGE[why]; }
   }
@@ -373,7 +391,7 @@ export async function unfinishedCheck(c, log, st, workCheck) {
 // The turn ended on a denied approval: the last call the user said no to (or one skipped because of it).
 const deniedEnd = (log) => { const last = turnCalls(log).at(-1); return !!last && (last.denied || DENIED_RE.test(String(last.content || ''))); };
 // Roadmap item 83, small models finish the job: a reply that would end the turn with something the user asked for
-// missing — a test never written or run, or the gaps unfinishedCheck names — gets one send-back with that part as
+// missing (a test never written or run, or the gaps unfinishedCheck names) gets one send-back with that part as
 // its next instruction; the second time the turn ends with the note, as before. null when nothing is missing.
 export async function finishGap(c, log, workCheck) {
   if (!isJob(c.mode) || c.automation || !c.canTools) return null;
@@ -389,7 +407,7 @@ export async function finishGap(c, log, workCheck) {
   return unfinishedGaps(c, log, workCheck);
 }
 // An empty answer (some local models stop like this, often right after a tool call failed) says so.
-export const emptyAnswerNote = (log) => `*No answer: the model stopped without replying${log.length && log.at(-1).ok === false ? ', right after a tool call failed (see above)' : ''}. Send "continue" to let it go on, or try another model.*`;
+export const emptyAnswerNote = (log) => `*No answer: the model stopped without replying${log.length && log.at(-1).ok === false ? ', right after a tool call failed (see above)' : ''}. Send “continue” to let it go on, or try another model.*`;
 // The report (public/report.js): a job that changed files or ran commands ends with what was changed, added and run.
 // The reply's text with what it lacks: the old copies it left out, then the report from the tool log when it wrote
 // none, or the changed files its own report forgot.
@@ -397,13 +415,14 @@ export function withReport(text, facts) {
   let out = String(text || '');
   const copies = missingCopies(out, facts); // "A copy of the old file is at …" (lib/oldcopies.js), always
   if (copies.length) out = `${out.trimEnd()}\n\n${copies.join('\n')}`;
-  if (!hasReport(out)) {
+  if (!hasReport(out, facts)) {
     const rep = reportText(facts);
     return rep ? `${out ? `${out}\n\n` : ''}${rep}` : out;
   }
   const missing = missingFromReport(out, facts);
   return missing.length ? `${out}\n\n*Also changed this turn (from the tool log): ${missing.map((p) => `\`${p}\``).join(', ')}*` : out;
 }
+const ASKS_REPORT = /report|summar|recap|changelog|what (?:did|have) you|laporan|ringkas|bericht|zusammenfass|informe|resum|rapport|relat[óo]rio|отч[её]т|レポート|報告|보고|요약|报告|总结/i; // (then it is the answer)
 export const stopHookNote = (reason) => `SYSTEM: The user's Stop hook says the work is not finished: ${reason}\nKeep working on it, then give your final summary.`;
 export const hooksNote = (context) => `[Note from the user's hooks:\n${context.join('\n\n')}]`;
 
@@ -418,7 +437,15 @@ export const hooksNote = (context) => `[Note from the user's hooks:\n${context.j
 // holder: any object that lives for the turn (it keeps failed, attempts, failStreak). exec() runs the call and
 // returns { ok, output, ... }.
 // (a new branch name, the user's answer and an undo unlock what was refused before: a push, a commit without tests)
+// (and a page that was opened, clicked or waited for: what failed on it before may work now. gemma4:e4b opened its website, and the look at it was
+// refused four times as "the identical command" that had failed while no page was open: 2027-01-02)
+const VIEWS = new Set(['web_interact', 'user_browser', 'computer']); const ONLY_LOOKS = /^(?:snapshot|find|screenshot|zoom|extract|links|inspect|console|network|tabs|text|read|cursor_position|list_windows|windows)$/;
 export const GUARD_CLEARS = new Set([...WRITE_TOOLS, 'run_command', 'manage_task', 'delegate_task', 'rename_branch', 'ask_user', 'undo_changes']);
+// Only the connection was bad: a page that timed out, a server that was busy. The same call may work a moment later, so it isn't the mistake the
+// rule below is for ("You called the identical command … It was not run again", after one slow website: 2026-12-30). Twice at most. A command that
+// ran into its own time limit is none of these: it would take as long again.
+const HICCUP = /\b(?:ETIMEDOUT|ECONNRESET|EAI_AGAIN|ENETUNREACH|EPIPE|socket hang up|fetch failed|network (?:error|timeout)|the connection was cut|temporarily unavailable|no internet)\b|\bHTTP (?:408|425|429|500|502|503|504|52\d)\b/i; const TOO_LATE = /\btimed? ?out\b|\btook (?:longer|too long)\b/i;
+export const wasHiccup = (tc, output) => HICCUP.test(String(output || '')) || (tc.name !== 'run_command' && TOO_LATE.test(String(output || '')));
 export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
   if (tc.error) return noteFailure(holder, tc, { ok: false, output: tc.error });
   // sleep_timer is called again and again with the same arguments while a task runs: that is its normal wait loop,
@@ -435,7 +462,10 @@ export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
   if (again?.skip) return { ok: true, output: again.note };
   const r = await exec();
   const bad = r.ok === false || (tc.name === 'run_command' && stepFailed(r.output));
-  if (bad) {
+  const shaky = holder.shaky ||= new Map(); if (bad && holder.lastOk?.key === key) holder.lastOk = null; // ("the last one worked" is only true of one that did)
+  if (bad && !r.denied && (shaky.get(key) || 0) < 2 && wasHiccup(tc, r.output)) {
+    shaky.set(key, (shaky.get(key) || 0) + 1); r.output = `${r.output || ''}\n(Only the connection was bad or slow: the same call may run again${shaky.get(key) > 1 ? ', one last time' : ''}.)`;
+  } else if (bad) {
     if (!r.denied) holder.failed.set(key, String(r.output || ''));
     else holder.failed.set(key, 'Denied by user.'); // the same call again is not asked again
     if (fk && !r.denied) holder.attempts.set(fk, { count: (tries?.count || 0) + 1, output: String(r.output || '') });
@@ -443,7 +473,10 @@ export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
     // Something changed (a file, the installed packages...): earlier failures may work now, so running the tests
     // again after a fix is never blocked.
     holder.failed.clear(); holder.attempts.clear();
-  } else if (fk) holder.attempts.delete(fk);
+  } else {
+    if (fk) holder.attempts.delete(fk);
+    if (VIEWS.has(tc.name) && !ONLY_LOOKS.test(String(tc.args?.action || ''))) for (const list of [holder.failed, holder.attempts]) for (const k of [...list.keys()]) if (k.startsWith(`${tc.name}:`)) list.delete(k);
+  }
   if (again?.note && r.ok !== false) r.output = `${again.note}\n\n${r.output}`;
   return noteFailure(holder, tc, r, false, bad);
 }
@@ -511,6 +544,7 @@ export async function prepareTurn(host, t) {
   if (!t.final && !t.quiet && t.mode !== 'chat' && host.canTools()) await host.mcp(); // MCP servers' tools for this folder
   t.light = !t.final && !t.noteTurn && !wake && (!!t.extra?.only || !!host.lightTurn()); // words that don't look like work: the chat prompt, web tools only
   if (t.extra && t.light) t.extra.only = true; // (nothing but the answer is left: no tools)
+  if (!t.final && !t.quiet && host.canTools()) await host.ownTools?.(); // what the AIs made themselves (public/owntools.js)
   if (!t.final && !t.quiet) host.triggerTools(); // tools the user's words clearly call for (TOOL_TRIGGERS)
   // Skills the message is about: a named one is loaded now, a matching one is pointed to; a picture or a video: how
   // to make it look good.
@@ -553,14 +587,23 @@ const WEB_HINT = /\b(search|look ?(it )?up|google|on the web|online|browse|lates
 export const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(text) && WEB_HINT.test(text);
 // typed: the user's words (no tone tags, one line); raw: the message as sent (no tone tags); prior: whether earlier
 // turns exist in the chat. '' when nothing to search.
-export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false, prior = false }) {
+// local: a model on this PC. It is small, and answers "who made minecraft?" from what it half remembers ("founded by Notch and other
+// Microsoft employees", qwen3.5:4b), also when it has a search of its own: who, when, where and how many are looked up for it.
+export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false, prior = false, local = false, attached = false }) {
+  if (attached) return ''; // (about a file that is attached: asksAttached in public/attachedtext.js)
   if (exactFacts(typed).length) return ''; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain)
-  if (needsContextSubject(typed, prior)) return ''; // subjectless follow-up ("and when did the second one come out?"): leave to the AI with context (T49)
-  const facts = needsFacts(typed);
+  if (prior && needsContextSubject(typed, prior)) return ''; // ("and when did the second one come out?" says nothing without the chat: followUpSearch)
+  const facts = needsFacts(typed, { alone: !prior }) || (local && asksFact(typed) && !sumOnly(typed));
   if (!facts && (hasSearchTool || !needsWeb(raw) || sumOnly(typed))) return ''; // (a question that is only a sum: never the web)
   return (facts ? factQuery(typed) : String(raw || '').replace(/\s+/g, ' ').trim()).slice(0, 200);
 }
-export const resultsText = (results) => results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n');
+export { resultsText };
+// A question about facts that only makes sense with what was said before ("and who owns it now?"): the words for its search are written
+// with the chat in front of the model (public/searchwords.js). working: the chat is in the middle of a job on files, where "how many are
+// there?" is about those.
+export const followUpSearch = ({ typed, prior = false, working = false }) => prior && !working && !exactFacts(typed).length && !sumOnly(typed) && needsContextSubject(typed, true) && asksFact(typed);
+const WEB_ONLY = new Set(['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'read_chat', 'remember', 'calculate']);
+export const isWorking = (calls) => calls.some((name) => name && !WEB_ONLY.has(name));
 export const searchNote = (found) => `[Web search results fetched just now by Comedy Harness for this message (newer than your training data):\n${found}\n]`;
 // Earlier chats: a message that refers to a previous conversation gets them looked up by the harness (small models
 // rarely call search_chats and make up an answer instead).
@@ -580,9 +623,9 @@ const recallNotes = (r) => (r.notes ? `\nIts notes (read_chat_notes chat: "${r.i
 export const formatRecall = (list) => list.map((r, i) => (r.latest
   ? `[${i + 1}]${i === 0 ? ' (the previous conversation)' : ''} Chat “${r.title}” (id ${r.id}, ${new Date(r.updated).toDateString()}${r.count > 1 ? `, ${r.count} messages from the user` : ''}). The user asked: ${r.snippet}${r.answer ? `\nThe answer began: ${r.answer}${r.answer.length >= 220 ? '…' : ''}` : ''}${recallNotes(r)}`
   : `[${i + 1}] Chat “${r.title}” (id ${r.id}, ${new Date(r.updated).toDateString()}${r.sameProject ? ', this project' : ''}), ${r.role === 'user' ? 'the user wrote' : r.role === 'summary' ? 'from the summary of its compacted part' : 'the assistant wrote'}${r.at ? ` (message ${r.at})` : ''}:\n${r.snippet}${recallNotes(r)}`)).join('\n\n');
-export const recallAnswer = (list) => {
+export const recallAnswer = (list, dates = 'en-US') => { // (dates: what the day is written in)
   const [first, ...rest] = list;
-  const when = (r) => new Date(r.updated).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const when = (r) => new Date(r.updated).toLocaleDateString(dates, { weekday: 'short', month: 'short', day: 'numeric' });
   // (each paragraph is a text of its own in scripts/i18n, so the app can say it in the chat's language)
   return `Your previous chat was **${first.title}** (${when(first)}): you asked “${first.snippet.slice(0, 160)}”.${rest.length ? `\n\nBefore that:\n${rest.map((r) => `- **${r.title}** (${when(r)}): “${r.snippet.slice(0, 100)}”`).join('\n')}` : ''}\n\nThey’re in the sidebar if you want to open one.`;
 };
@@ -633,7 +676,9 @@ export async function runTurnLoop(host, t) {
     const loadNow = reply.toolCalls.map((tc) => tc.activate).filter(Boolean);
     if (loadNow.length) host.activate(loadNow);
     reply.echoed = !reply.toolCalls.length && (TOOL_WRAP_RE.test(reply.content || '') || ECHO_RE.test(reply.content || '')); // a made-up tool result (public/steer.js)
-    tidyAnswer(reply, tools); // small models echo the wrapper around a tool result, and the harness's own notes
+    if (/\bcopy of (?:the old|this|the|my|your) /i.test(reply.content || '')) reply.content = dropFalseCopies(reply.content, host.log(), host.ctx([])?.asked); // (said though no tool kept one)
+    tidyAnswer(reply, tools, plainReplies.has(reply)); // small models echo the wrapper around a tool result, and the harness's own notes
+    if (reply.content && !reply.toolCalls.length && /\[[^\]\n]*(?:link|url|tautan|enlace|lien|ссылка|链接|リンク|링크)/i.test(reply.content)) reply.content = fillLinks(reply.content, host.evidence()); // "[Link to recipe]" gets its address
     if (reply.content) reply.content = host.fixNames(reply.content); // "Delta Rune" -> "Deltarune", as the user or the sources spell it
     // Extra Response Mode: the exact result has to be in the model's own answer (public/extraresponse.js). It gets one more try.
     const lost = t.extra && !t.extraRedone && reply.content && !reply.toolCalls.length ? missingExact(t.extra.exact, reply.content) : [];
@@ -645,7 +690,8 @@ export async function runTurnLoop(host, t) {
       const evidence = needsFacts(asked) ? host.evidence() : '';
       const madeUp = evidence ? unsupportedNames(reply.content, evidence, asked) : [];
       if (madeUp.length && !t.factRedone) { t.factRedone = true; host.redo('facts', madeUp); host.dropReply(reply, { why: `checking names against the sources: ${madeUp.join(', ')}` }); continue; }
-      if (madeUp.length) reply.content += `\n\n*Not verified: ${madeUp.join(', ')} ${madeUp.length === 1 ? 'is' : 'are'} not in the sources I found, so ${madeUp.length === 1 ? 'it' : 'they'} may be wrong.*`;
+      const say = host.say || ((text, x) => text.replace('{0}', x));
+      if (madeUp.length) reply.content += `\n\n*${say(madeUp.length === 1 ? 'Not verified: {0} isn’t in the sources I found, so it may be wrong.' : 'Not verified: {0} aren’t in the sources I found, so they may be wrong.', madeUp.join(', '))}*`;
       // Extra Response Mode, and the exact result is still not in the answer: the harness's own line goes below.
       if (t.extra && missingExact(t.extra.exact, reply.content).length) reply.content += `\n\n${t.extra.text}`;
       // Joke turns: a known joke's punchline, or the next knock-knock line, has to be in the reply. One redo with a
@@ -673,6 +719,7 @@ export async function runTurnLoop(host, t) {
         }
       }
     }
+    for (const tc of reply.toolCalls) await betterWords(host, t, tc, reply); // (before the reply is kept: the chat shows what was really searched)
     await host.commitReply(reply);
     // A steer sent while this reply (the last one, with no tool calls) was written: the turn goes on with it at the
     // next step instead of ending. Context alone (/inject) waits for the step after, or the next message.
@@ -719,14 +766,14 @@ export async function runTurnLoop(host, t) {
 // What a model wrote that is not meant for the user is taken out of its answer (public/leaks.js, public/steer.js):
 // made-up tags, marks of its chat format, the harness's notes copied back. Thinking sent inside the answer goes where
 // thinking goes.
-export function tidyAnswer(reply, tools = []) {
+export function tidyAnswer(reply, tools = [], plain = false) { // (plain: an answer to a question, plainReplies)
   if (reply.reasoning) reply.reasoning = cleanLeaks(reply.reasoning);
   for (const tc of reply.toolCalls || []) if (tc.args && typeof tc.args === 'object') tc.args = joinBytesIn(tc.args);
   if (!reply.content) return;
   const { think, text } = splitThink(reply.content);
   if (think) reply.reasoning = [reply.reasoning, cleanLeaks(think)].filter((x) => String(x || '').trim()).join('\n\n');
   reply.content = text; // (also after an empty thought, which Gemma 4 writes when it has none)
-  reply.content = cleanEcho(cleanLeaks(reply.content, tools.map((d) => d.function?.name || d.name || '')));
+  reply.content = cleanEcho(cleanLeaks(reply.content, tools.map((d) => d.function?.name || d.name || ''), { plain }));
 }
 
 // The forced final answer: one model call with no tools offered, from the request as it stands plus the budget note.
@@ -741,7 +788,7 @@ async function forcedFinalStep(host, t, stuck = false) {
     await host.stream(reply, req, { tools: [], replay: '' });
     host.replyEnded(reply);
     if (!stuck) reply.forcedFinal = true;
-    tidyAnswer(reply);
+    tidyAnswer(reply, [], plainReplies.has(reply));
     if (reply.toolCalls?.length) { reply.content = reply.content || reply.reasoning || ''; reply.toolCalls = []; }
     if (!String(reply.content || '').trim()) { host.leave(reply); return null; }
     return reply;
@@ -759,6 +806,7 @@ async function modelStep(host, t, { step, tools, later }) {
   // Rolling compaction: a request that would pass 80% of the window folds the oldest part first (public/context.js).
   if (!t.quiet && await host.compact({ req, tools })) req = await host.request({ tools, later, step });
   const reply = host.newReply(step);
+  if (!ASKS_REPORT.test(t.asked || '') && !hasFacts(reportFacts(turnCalls(host.log())))) plainReplies.add(reply); // (an answer to a question, as far as it is known now)
   let overflowRetried = false;
   let netBase = null; let netCut = -1; // a reply the network cut off goes on from where it stopped (public/netretry.js)
   let replay = host.replayId(reply); // the kept reply, read again after a reload (the first try only)
@@ -923,6 +971,12 @@ async function finishChecks(host, t, reply, tools) {
     if (ci?.note) host.appendNote(reply, `*${(host.say || ((text, x) => text.replace('{0}', x)))(...ci.note)}*`);
   }
   if (gap) host.appendNote(reply, `*${gap.note}*`);
+  // Nothing said at all, after tools ran: small models stop like that in the middle of a job (qwen3.5:4b, after two searches). They are
+  // asked once for the answer before the user has to write "continue".
+  if (!String(reply.content || '').trim() && !reply.error && live() && !t.emptyAsked && turnCalls(host.log()).length) {
+    t.emptyAsked = true; host.dropReply(reply, { quiet: true });
+    host.nudge(`SYSTEM: You stopped without a word. ${host.log().at(-1)?.ok === false ? 'The last step failed (see above): try another way, or tell the user what is missing.' : 'Answer the user’s message now from the results above, in their language, or take the next step.'}`, { quiet: true, what: 'it stopped without an answer, asking once more' }); return 'again';
+  }
   // An empty answer (some local models stop like this, often right after a tool call failed) says so.
   if (!String(reply.content || '').trim() && !reply.error && live()) host.appendNote(reply, emptyAnswerNote(host.log()));
   // The end of a job: the report (withReport), the next-step box, the project's notes.
@@ -940,6 +994,13 @@ async function ownCall(host, t, { name, args }) {
 }
 
 // One reply's calls (callGroup, SKIP, guardedRun). Returns true when a call ended the turn.
+// A model that puts the question into web_search as it stands gets better words for it, once a turn: the chat's own model writes
+// them with the chat in front of it (public/searchwords.js). The call keeps them, so the next one is written the same way.
+async function betterWords(host, t, tc, reply) {
+  if (tc.name !== 'web_search' || !host.writeSearches || t.wordsWritten || /^(?:images?|pictures?|photos?)$/i.test(String(tc.args?.type || ''))) return;
+  const list = searchList(tc.args); const asked = t.askedPlain ?? t.asked ?? ''; if (list.length !== 1 || !isCopy(list[0], asked) || !worthRewriting(asked)) return;
+  t.wordsWritten = true; const better = await host.writeSearches(reply); if (better?.length) { tc.args = { ...tc.args, queries: better }; delete tc.args.query; }
+}
 async function runCalls(host, t, reply) {
   const calls = reply.toolCalls;
   let skipAll = ''; let stopLoop = false;

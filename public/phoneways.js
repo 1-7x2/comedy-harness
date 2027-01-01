@@ -9,6 +9,7 @@
 //   Share, in any app    puts a text, a link, pictures or files into the message box
 //   swipe                to the right opens the sidebar, to the left closes it
 //   another app          an answer goes on there, and a notification says when it is done
+//   Update               the app gets its new version itself, and Android asks whether to install it
 import { onPhone } from './phone.js';
 import { t as T } from './i18n.js';
 
@@ -37,6 +38,8 @@ export function setUpPhoneWays(o) {
 
   // The app is open: Android stops watching the start (MainActivity.java), and gets the words for the day it doesn't get here.
   o.ready.then(() => phone.up?.({ say: T('Comedy Chat doesn’t start. Starting it again usually helps, and your chats are safe.'), again: T('Start Again'), wait: T('Wait') }));
+  // Which language the app is in, now and when that changes: what Android writes in here is in it, too (speak in MainActivity.java).
+  let told = ''; const tongue = () => { const now = document.documentElement.lang || 'en'; if (now !== told) { told = now; phone.language?.(now); } }; o.ready.then(() => { tongue(); new MutationObserver(tongue).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); });
 
   // The chat's name: what can be done with the chat, one tap away. (A long press has the same without the first two.)
   const title = $('#chat-title'); title.dataset.pop = ''; const menuOf = () => { const s = state.current; const items = topbarItems(); return items.length ? [{ label: T('Find in This Chat'), run: openFind }, { label: T('Share…'), run: () => shareChat(s) }, { sep: true }, ...items] : []; };
@@ -72,6 +75,21 @@ export function setUpPhoneWays(o) {
   // The menus of "/" and "@": as high as there is room above the box, also with the keyboard open
   const menu = $('#slash-menu'); new MutationObserver(() => { if (!menu.classList.contains('hidden')) menu.style.maxHeight = `${Math.max(96, Math.min(320, Math.floor($('#composer-wrap').getBoundingClientRect().top - $('#topbar').getBoundingClientRect().bottom - 8)))}px`; }).observe(menu, { attributes: true, attributeFilter: ['class'] });
   swipes($('#main'), $('#sidebar'));
+}
+// ---------------------------------------------------------------- a newer version (lib/phoneupdate.js)
+// The app downloads it (the bar above the message box shows how far it is) and hands it to Android, which asks and installs it. One that is
+// here already is not downloaded again. Only when that doesn't work, the browser gets it, as it always did until 2027-01-01: its tab kept the
+// address, and asked to download the file again whenever it was opened.
+const inFront = () => (document.visibilityState === 'visible' ? null : new Promise((ok) => { const look = () => { if (document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', look); ok(); }; document.addEventListener('visibilitychange', look); }));
+export async function getNewVersion(st, version, { ask, api, toast, openOutside, button, poke, busy }) {
+  const phone = window.comedyPhone; const text = st.ready ? T('The new version is downloaded already. After asking you, Android installs it over this one. Your chats stay.') : T('Comedy Chat gets the new version from GitHub. After asking you, Android installs it over this one. The first time, it also asks whether Comedy Chat may install apps. Your chats stay.');
+  if (!await ask(T('Update to {0}?', version), text, st.ready ? T('Install') : T('Download'), T('Not Now'))) return; const was = button.title; button.disabled = true; button.title = T('Downloading {0}…', version);
+  try {
+    if (!busy()) phone.working(true, { title: `Comedy Chat ${version}`, text: T('Downloading') }); // (it goes on while you are in another app)
+    const going = api('/api/self-update/confirm', { method: 'POST', body: JSON.stringify({ confirm: true }) }); setTimeout(poke, 200); const r = await going; if (!r?.file) throw new Error(r?.error || 'no file');
+    await inFront(); // (Android shows its question only over the app you are in)
+    const given = await phone.file(r.file, r.name, 'open'); if (!given?.done) throw new Error(given?.why || 'nobody installs it');
+  } catch (e) { console.error(`The new version: ${e.message}`); toast(T('Comedy Chat couldn’t download it. Your browser tries it now.')); openOutside(st.url); } finally { button.disabled = false; button.title = was; if (!busy()) phone.working(false, {}); }
 }
 export const shareText = async (text, toast) => said(toast, await window.comedyPhone.share({ text }), '');
 export const phoneNotify = ({ title, body, chat }) => window.comedyPhone.tell({ name: T('Finished Answers'), title, text: String(body || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 300), chat: chat || '' });

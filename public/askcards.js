@@ -13,6 +13,7 @@ export const MUST_ASK_TEXT = {
   account: 'This click creates an account, so it always waits for your yes.',
   money: 'This click moves money, so it always waits for your yes.',
   form: 'This submits a form, so it always waits for your yes.',
+  own: 'An AI made this tool, so it always waits for your yes, whatever it does.',
 };
 
 // A timer that is over, in one line: how long the AI slept and what woke it. (While it runs: the row above the box.)

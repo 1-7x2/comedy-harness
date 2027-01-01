@@ -212,7 +212,7 @@ export function createReplyStream({
     if (!model) throw new Error('No model available yet. Add an API key in Settings → Models & Keys, or start Ollama.');
     if (model.provider === 'ollama') {
       // The window this model already runs with in the current chat, so a title or a summary never reloads it.
-      const payload = { model: model.name, messages, stream: false, keep_alive: OLLAMA_KEEP, options: { num_ctx: opts.numCtx || Math.min(ollamaCap(model), Math.max(ollamaCtx(null, model, messages, []), state.current?.ollamaCtx || 0)) } };
+      const payload = { model: model.name, messages, stream: false, keep_alive: OLLAMA_KEEP, options: { num_ctx: opts.numCtx || Math.min(ollamaCap(model), Math.max(ollamaCtx(null, model, messages, []), state.current?.ollamaCtx || 0)), ...(opts.max ? { num_predict: opts.max, temperature: 0.2 } : {}) } };
       ollamaLoaded.set(model.name, payload.options.num_ctx);
       if (hasCap(model, 'thinking')) payload.think = false;
       if (opts.json) payload.format = 'json';

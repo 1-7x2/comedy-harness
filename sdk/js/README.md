@@ -5,7 +5,7 @@ Zero-dependency ESM client for driving a local Comedy Harness server programmati
 ## Authentication
 
 When `server.js` starts, it writes a per-instance bearer token file to `<DATA>/sdk-token` (`0600` permissions).
-Browser requests keep their existing `x-comedy: 1` CSRF defense — bearer tokens are rejected whenever an `Origin` header is present, and are limited to the documented SDK route subset.
+Browser requests keep their existing `x-comedy: 1` CSRF defense: bearer tokens are rejected whenever an `Origin` header is present, and are limited to the documented SDK route subset.
 
 `ComedyClient` resolves the token automatically from:
 1. `token` constructor option
@@ -45,17 +45,17 @@ for await (const ev of client.prompt(session.id, 'Summarize README.md and run th
 
 ## API
 
-- `client.info()` — server version, allowed SDK routes, active session count
-- `client.createSession({ title, workspace, model, mode, effort, permission })` — create a session
-- `client.listSessions()` — list sessions with active/running status
-- `client.getSession(id)` — read a session and any pending approvals
-- `client.deleteSession(id)` — stop runner and delete session
-- `client.prompt(id, text, opts)` — async iterator of SSE events (`stream_event`, `assistant`, `tool_use`, `tool_result`, `permission_request`, `result`)
-- `client.promptSync(id, text, opts)` — wait for the full turn and return `{ result, events, usage }`
-- `client.steer(id, message, { mode: 'steer' | 'queue' | 'interrupt' })` — inject guidance mid-turn or queue a follow-up
-- `client.streamEvents(id, { since, signal })` — subscribe to the session's live SSE event stream
-- `client.approve(id, requestId, { allow, always })` — approve or deny a `permission_request`
-- `client.cancel(id)` — interrupt the active turn
-- `client.listCheckpoints(id)` — list file checkpoints for a session
-- `client.rewind(id, { turn, file, dryRun, force })` — restore file checkpoints
-- `client.exportSession(id, { format: 'json' | 'md', sanitize })` — export conversation JSON or Markdown
+- `client.info()`: server version, allowed SDK routes, active session count
+- `client.createSession({ title, workspace, model, mode, effort, permission })`: create a session
+- `client.listSessions()`: list sessions with active/running status
+- `client.getSession(id)`: read a session and any pending approvals
+- `client.deleteSession(id)`: stop runner and delete session
+- `client.prompt(id, text, opts)`: async iterator of SSE events (`stream_event`, `assistant`, `tool_use`, `tool_result`, `permission_request`, `result`)
+- `client.promptSync(id, text, opts)`: wait for the full turn and return `{ result, events, usage }`
+- `client.steer(id, message, { mode: 'steer' | 'queue' | 'interrupt' })`: inject guidance mid-turn or queue a follow-up
+- `client.streamEvents(id, { since, signal })`: subscribe to the session's live SSE event stream
+- `client.approve(id, requestId, { allow, always })`: approve or deny a `permission_request`
+- `client.cancel(id)`: interrupt the active turn
+- `client.listCheckpoints(id)`: list file checkpoints for a session
+- `client.rewind(id, { turn, file, dryRun, force })`: restore file checkpoints
+- `client.exportSession(id, { format: 'json' | 'md', sanitize })`: export conversation JSON or Markdown

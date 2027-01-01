@@ -1,4 +1,4 @@
-// Checks for Step 35: Multi-Forge Code Host Abstraction (lib/forge.js — GitHub, GitLab, Gitea/Forgejo),
+// Checks for Step 35: Multi-Forge Code Host Abstraction (lib/forge.js: GitHub, GitLab, Gitea/Forgejo),
 // remote URL matching, PR/MR listing against local mock HTTP servers, github_* aliases, and `comedy ci-init`.
 // Run: node --test scripts/checks/forge.test.mjs
 import test, { after } from 'node:test';

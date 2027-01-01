@@ -1,4 +1,4 @@
-// Regression tests for Round 3 bug sweep — Setup, Uninstall, and Installers (lib/setup/, scripts/installer/).
+// Regression tests for Round 3 bug sweep: Setup, Uninstall, and Installers (lib/setup/, scripts/installer/).
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

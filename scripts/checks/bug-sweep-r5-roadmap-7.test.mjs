@@ -134,7 +134,7 @@ test('T57: web_fetch honors offset/limit on long HTML and plain text', async () 
   const prevBrowser = global.electronBrowser;
   global.electronBrowser = undefined;
   try {
-    // T57: Long HTML page — first chunk gives an exact offset hint, continuing reaches the tail.
+    // T57: Long HTML page: first chunk gives an exact offset hint, continuing reaches the tail.
     const h1 = (await tools.web_fetch({ url: `${base}/long.html` }, tmp, {})).text;
     assert.match(h1, /HTML_LINE_0001/);
     assert.doesNotMatch(h1, /HTML_TAIL_END_900/);
@@ -158,7 +158,7 @@ test('T57: web_fetch honors offset/limit on long HTML and plain text', async () 
     assert.doesNotMatch(hLim, /HTML_LINE_0001/);
     assert.doesNotMatch(hLim, /HTML_LINE_0020/);
 
-    // T57: Long plain text — offset/limit works and reaches the tail.
+    // T57: Long plain text: offset/limit works and reaches the tail.
     const t1 = (await tools.web_fetch({ url: `${base}/long.txt` }, tmp, {})).text;
     assert.match(t1, /PLAIN_LINE_0001/);
     assert.doesNotMatch(t1, /PLAIN_TAIL_END_900/);

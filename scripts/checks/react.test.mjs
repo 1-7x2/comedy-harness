@@ -187,7 +187,7 @@ test('traceJsonl: the task and meta first, then one event per line', () => {
 // ---------------------------------------------------------------- the protocol helpers
 test('reactSystem and toolSignature: one-line signatures from the schemas, the decision format and rules', () => {
   const tools = [{ name: 'read_file', description: 'Read a text file with line numbers', parameters: { type: 'object', properties: { path: { type: 'string' }, limit: { type: 'integer' } }, required: ['path'] } }];
-  assert.equal(toolSignature(tools[0]), 'read_file(path: string, limit?: integer) — Read a text file with line numbers');
+  assert.equal(toolSignature(tools[0]), 'read_file(path: string, limit?: integer): Read a text file with line numbers');
   const sys = reactSystem(tools);
   assert.match(sys, /read_file\(path: string, limit\?: integer\)/);
   assert.match(sys, /"action": \{"tool": "name"/); assert.match(sys, /one action per reply/i);

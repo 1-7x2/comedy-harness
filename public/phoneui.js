@@ -1,4 +1,5 @@
 // Waiting for an OK, here or on the phone, and the phone’s part of Settings, moved out of public/app.js.
+import { searchList, searchesText } from '/searchwords.js';
 import { t as T } from '/i18n.js';
 import { MUST_ASK_TEXT } from '/askcards.js';
 import { askSpecs } from '/turnend.js';
@@ -39,7 +40,7 @@ export function createPhoneUi({
   const PHONE_SKIP = new Set(['ask_user', 'start_session', 'hand_off_task']);
   function phoneSummary(tc) {
     const a = tc.args || {};
-    const main = a.command ?? a.path ?? a.url ?? a.query ?? a.text ?? '';
+    const main = a.command ?? a.path ?? a.url ?? a.query ?? (tc.name === 'web_search' ? searchesText(searchList(a)) : a.text) ?? '';
     return `${typeof main === 'string' && main ? main : JSON.stringify(a)}`.slice(0, 100000) + (tc.mustAsk ? `\n${[tc.mustAskLabel, T(Object.hasOwn(MUST_ASK_TEXT, tc.mustAsk) ? MUST_ASK_TEXT[tc.mustAsk] : MUST_ASK_TEXT.form)].filter(Boolean).join(' · ')}` : '');
   }
   // Settings → Permissions → Approve from Your Phone: on at once (it opens the page's port), with the QR code, the code,

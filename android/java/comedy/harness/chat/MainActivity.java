@@ -3,13 +3,17 @@
 package comedy.harness.chat;
 
 import android.app.Activity;
+import android.app.LocaleManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.LocaleList;
 import android.util.Log;
 import android.view.ActionMode;
 import android.view.Menu;
@@ -27,6 +31,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
@@ -44,8 +49,8 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
-    phone = new Phone(this);
-    web = new Words(this);
+    speak(); phone = new Phone(this);
+    web = new Words(this); speak(); // (again: a phone before Android 13 forgets it when its first web view is made)
     web.setBackgroundColor(Color.rgb(0x1f, 0x1f, 0x1f));
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setMediaPlaybackRequiresUserGesture(false);
@@ -72,6 +77,26 @@ public class MainActivity extends Activity {
     Files.tidy(this); if (saved == null) link(getIntent()); web.loadUrl(HOME);
   }
 
+  // ---- The language. What Android itself writes in here (its bar at highlighted text, the window of a list or a date) was in the phone's
+  // language: "Ask About This | Salin | Pilih semua" (2027-01-01). Now it is in the one chosen in Comedy Chat, which the page tells
+  // (public/phoneways.js) and which is kept for the next start. The windows of Android and of other apps (where to save, what to share with) stay the phone's own.
+  private void speak() {
+    String lang = starts().getString("lang", ""); if (lang.isEmpty()) return; LocaleManager own = Build.VERSION.SDK_INT >= 33 ? getSystemService(LocaleManager.class) : null;
+    LocaleList list = languageOf(lang, own != null ? own.getSystemLocales() : Resources.getSystem().getConfiguration().getLocales());
+    if (web != null && Build.VERSION.SDK_INT >= 27) web.setTextClassifier(list.isEmpty() ? null : android.view.textclassifier.TextClassifier.NO_OP); // (Google's own suggestion in that bar, "Terjemahkan", is always in the phone's language)
+    if (own != null) { if (!own.getApplicationLocales().equals(list)) own.setApplicationLocales(list); return; } // (Android keeps it for the whole app)
+    LocaleList now = list.isEmpty() ? Resources.getSystem().getConfiguration().getLocales() : list; LocaleList.setDefault(now);
+    for (Resources r : new Resources[] {getResources(), getApplicationContext().getResources()}) { Configuration c = new Configuration(r.getConfiguration()); c.setLocales(now); r.updateConfiguration(c, r.getDisplayMetrics()); }
+  }
+  void language(String lang) { starts().edit().putString("lang", lang).apply(); runOnUiThread(this::speak); }
+  // The chosen language, in the way of the phone's country (18.05 or 6:05 PM). Empty: the phone speaks it already, so its own way stays.
+  static LocaleList languageOf(String lang, LocaleList phone) {
+    Locale chosen = Locale.forLanguageTag(lang); Locale own = phone.isEmpty() ? Locale.US : phone.get(0); if (!chosen.getCountry().isEmpty()) return new LocaleList(chosen); // (Chinese: simplified, whatever the phone writes)
+    if (chosen.getLanguage().equals(own.getLanguage())) return LocaleList.getEmptyLocaleList();
+    try { return new LocaleList(new Locale.Builder().setLanguage(chosen.getLanguage()).setRegion(own.getCountry()).build()); } catch (java.util.IllformedLocaleException e) { return new LocaleList(chosen); }
+  }
+  @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if (Build.VERSION.SDK_INT < 33) speak(); } // (the phone was turned, or its own language changed)
+
   // ---- A start that doesn't get there. Whatever the reason was, only a force stop helped: Back leaves the app as it is, and it was as
   // stuck when it was opened again. Now it does that by itself: when the page doesn't say that it is up (public/app.js), or doesn't answer
   // when you come back to it, the app starts anew. If that was just tried, it asks first, so it can't go round in circles.
@@ -80,7 +105,8 @@ public class MainActivity extends Activity {
   private android.content.SharedPreferences starts() { return getSharedPreferences("starts", MODE_PRIVATE); }
   // From the page, once it is there: and the words for the question below in the app's language, for the time it isn't.
   void up(org.json.JSONObject d) {
-    runOnUiThread(() -> { up = true; watch.removeCallbacksAndMessages(null); }); android.content.SharedPreferences.Editor e = starts().edit().remove("at"); for (String k : new String[] {"say", "again", "wait"}) if (!d.optString(k).isEmpty()) e.putString(k, d.optString(k)); e.apply();
+    android.content.SharedPreferences.Editor e = starts().edit().remove("at"); for (String k : new String[] {"say", "again", "wait"}) if (!d.optString(k).isEmpty()) e.putString(k, d.optString(k)); e.apply();
+    runOnUiThread(() -> { up = true; watch.removeCallbacksAndMessages(null); });
   }
   private void look() {
     watch.removeCallbacksAndMessages(null); if (!up) { watch.postDelayed(this::stuck, START); return; }

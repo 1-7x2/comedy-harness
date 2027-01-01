@@ -434,6 +434,7 @@ input[type=checkbox]:not(.switch):focus-visible, input[type=radio]:focus-visible
 .approval { border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); border-radius: 12px; padding: 12px 14px; margin: 8px 0; background: color-mix(in srgb, var(--warn) 7%, var(--panel)); }
 .approval .a-title { font-weight: 650; margin-bottom: 8px; }
 .approval pre { max-height: 240px; }
+.approval.whole pre, .approval.whole pre code { white-space: pre-wrap; overflow-wrap: anywhere; } /* (a tool an AI made: all of it is read before the yes) */
 .approval .a-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .plan-card { border: 1px solid color-mix(in srgb, var(--violet) 55%, transparent); border-radius: 12px; padding: 6px 16px 12px; margin: 8px 0; background: color-mix(in srgb, var(--violet) 6%, var(--panel)); }
 .ask-card { border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 12px; padding: 12px 14px; margin: 8px 0; background: var(--panel); }
@@ -880,6 +881,10 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .tv-row code { font-size: 12.5px; overflow-wrap: anywhere; } .tv-row p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12.5px; }
 .tv-row .tv-why { color: var(--muted); font-size: 12px; } .tv-row .cust-badge.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .tv-row.off code, .tv-row.off p { opacity: .55; }
+/* A tool an AI made: its tick, name and state, and on the right what can be done with it. */
+.tv-row.tv-own { grid-template-columns: 16px auto auto 1fr; align-items: center; column-gap: var(--gap-9); } .tv-own > p { grid-column: 2 / -1; } .tv-own > pre { grid-column: 1 / -1; margin: 6px 0 2px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tv-own > .tv-acts { justify-self: end; display: flex; gap: var(--gap-5); } .tv-own .ic.up { transform: rotate(180deg); } .tv-own .tv-facts { font-size: 12px; } .tv-own .tv-bad { color: var(--bad); }
+.tv-foot { display: flex; flex-wrap: wrap; gap: var(--gap-9); padding: 10px 0 4px; }
 /* The automation form: the days of the week, and the schedule in words under them. */
 #a-next { margin: 2px 0 14px; }
 .day-row { display: flex; flex-wrap: wrap; gap: 6px; } .day-row label { cursor: pointer; } .day-row input { position: absolute; opacity: 0; pointer-events: none; }
@@ -1723,14 +1728,15 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 
 /* Icon-only buttons: --b box size, --i icon size, --bo / --io = 1 for an odd number of screen pixels. */
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .bc-ib, .br-site, .m-pin) {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .tv-acts .icon-btn, .br-ib, .br-tab-x, .bc-ib, .br-site, .m-pin) {
   --bs: calc(round(var(--b, 22px) - var(--bo, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--bo, 0) * var(--dp, 1px));
   width: var(--bs); height: var(--bs); padding: 0; justify-content: center; align-items: center; flex: none; }
 :is(#topbar .icon-btn, .foot-row .icon-btn, .head-actions .icon-btn, .proj-actions .icon-btn, .session-item .s-actions .icon-btn,
-    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .br-ib, .br-tab-x, .bc-ib, .br-site, .m-pin) > .ic {
+    .attach-chip .icon-btn, .proj-chat .pc-del, .aux-section-btn, #close-panel, .round-btn, .send-btn, .jump-btn, #close-sidebar, #update-all, .lp-head .icon-btn, .tv-acts .icon-btn, .br-ib, .br-tab-x, .bc-ib, .br-site, .m-pin) > .ic {
   --is: calc(round(var(--i, 16px) - var(--io, 0) * var(--dp, 1px), var(--dp2, 2px)) + var(--io, 0) * var(--dp, 1px));
   width: var(--is); height: var(--is); display: block; vertical-align: 0; }
-#topbar .icon-btn, #close-sidebar { --b: 28.8px; }                                  /* 36 px, icon 20: top bar is 60 px */
+.tv-acts [data-own-undo] { --i: 17.6px; }
+#topbar .icon-btn, #close-sidebar, .tv-acts .icon-btn { --b: 28.8px; }                                  /* 36 px, icon 20: top bar is 60 px */
 #topbar #toggle-panel { --b: 32px; }                                              /* 40 px */
 .foot-row .icon-btn, #close-panel { --b: 28px; --bo: 1; --i: 15.2px; --io: 1; }   /* 35 px, icon 19 */
 .head-actions .icon-btn, .proj-actions .icon-btn { --b: 22px; --bo: 1; --i: 15.2px; --io: 1; } /* 27 px, icon 19 */

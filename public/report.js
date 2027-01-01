@@ -9,14 +9,14 @@ import { exitCodeOf, failed } from './steer.js';
 import { testCounts, checksLine } from './checks.js';
 import { changedByCall, onlyReads } from './filetools.js';
 
-export const REPORT_RULE = `Your report: when you finish a job in which you used tools (changed files, ran commands, checked something), end your reply with a short report. Use only the headings that have something under them:
+export const REPORT_RULE = `Your report: when you finish a job in which you changed files or ran commands, end your reply with a short report (a question you answered, also one you looked up, needs none). Use only the headings that have something under them, never "None":
 **Changed**: the files you edited, and what changed in each.
 **Added**: new files, features or tests.
 **Fixed along the way**: bugs you found and fixed that were not part of the task.
 **Verified**: what you ran or checked (commands, tests, pages) and what it showed.
 **Not done or not verified**: what is left, what failed, what you could not check, and bugs you saw but left alone.
 List only what your tool results show. Never claim a check you did not run.`;
-export const REPORT_RULE_LEAN = '- Finish with a short report: Changed, Added, Fixed along the way, Verified (what you ran and what it showed), Not done or not verified. Only what your tool results show.';
+export const REPORT_RULE_LEAN = '- After a job that changed files or ran commands, finish with a short report: Changed, Added, Fixed along the way, Verified (what you ran and what it showed), Not done or not verified. Only what your tool results show, and only the headings that have something under them. A question gets its answer, without a report.';
 
 export const BUGFIX_RULE = 'Bugs you come across: if you notice a real bug while you work, even outside your task (in a file you read, in output you see, in code the user shows you), fix it when the fix is small and clearly right (a crash, a typo in code, wrong logic, a broken import or path), check the fix, and list it under "Fixed along the way". If the fix would be big or risky, or would change behavior the user may rely on, leave it: describe it under "Not done or not verified" so the user can decide. Never weaken, skip or delete a test to get rid of a failure.';
 export const BUGFIX_RULE_LEAN = '- Bugs you notice, even outside your task: fix small, clearly right ones (a crash, a typo, wrong logic, a broken import) and check the fix; describe big or unclear ones in your report instead of changing them. Never weaken a test.';
@@ -38,14 +38,15 @@ const HEADS = [
   ['report', /report|summary|what i did|ringkasan|laporan|zusammenfassung|r(?:é|e)sum(?:é|e)|resumen|resumo/],
 ];
 const HEAD_LINE = /^[ \t]*(?:[-*+][ \t]+)?(?:#{1,4}[ \t]*)?(?:\*\*|__)?[ \t]*([^\n:*_]{2,40}?)[ \t]*(?:\*\*|__)?[ \t]*(?::|$)/gm;
-export function hasReport(text) {
+// facts: what the tools did. When nothing was changed, "Verified: …" alone says all there is ("Ran: …" stood below it once more: gemma4:e4b, 2027-01-02).
+export function hasReport(text, facts = null) {
   const found = new Set();
   for (const m of String(text || '').matchAll(HEAD_LINE)) {
     const head = m[1].toLowerCase().trim();
     if (head.split(/\s+/).length > 5) continue;
     for (const [key, re] of HEADS) if (re.test(head)) found.add(key);
   }
-  return found.size >= 2 || (found.has('report') && /\n[ \t]*(?:[-*+]|\d+\.)\s/.test(String(text || '')));
+  return found.size >= 2 || (found.has('verified') && !!facts && !facts.changed.size && !facts.added.size && !facts.removed.size) || (found.has('report') && /\n[ \t]*(?:[-*+]|\d+\.)\s/.test(String(text || '')));
 }
 
 const base = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop();
@@ -60,6 +61,16 @@ const diffStat = (d) => {
 // Copies of old files a tool kept (lib/oldcopies.js): its result says "A copy of the old file is at <path> in case you
 // want anything back." (the same words as COPY_NOTE there).
 const COPY_LINE = /A copy of the old file is at (.+?) in case you want anything back\./g;
+// The same sentence in an answer although no tool said it: a small model wrote it from the rule below, with a folder it knew (gemma4:e4b, 2027-01-02).
+// calls: this turn's, [{ output | content }]; asked: the user's words (about a copy from before, it may be right).
+const COPY_SAID = /(?:^|\n)[ \t]*(?:[*_>-]+[ \t]*)?A copy of the old files? (?:is|are|was) (?:kept |saved )?(?:at|in) [^\n]+/gi;
+// "A copy of this answer is saved to your notes if needed!" (qwen3.5:4b, 2027-01-02), and no tool had run at all.
+const ANSWER_SAID = /(?:^|\n)[ \t]*(?:[*_>-]+[ \t]*)?(?:A copy of (?:this|my) (?:answer|reply|response|conversation|chat) (?:is|was|has been|will be) (?:also |now |automatically )?(?:saved|stored|kept|added|written)|I(?:['’]ve| have)? (?:also |now )?(?:saved|kept|stored) a copy of (?:this|the|my|your) (?:answer|reply|response|conversation|chat))\b[^\n]*/gi;
+export function dropFalseCopies(text, calls, asked = '') {
+  let t = String(text || ''); if (!(calls || []).length && !/\b(?:save|store|keep|note|copy|simpan|salin)/i.test(asked)) { const s = t.replace(ANSWER_SAID, ''); if (s !== t) t = s.trim(); }
+  if (!/A copy of the old file/i.test(t) || /\b(?:cop(?:y|ies)|backups?|old (?:file|version)s?|restore|salinan|cadangan|kopien?|sicherung|copias?|c[oó]pias?|copies|sauvegarde|копи\p{L}*)\b|コピー|バックアップ|사본|백업|副本|备份/iu.test(asked)) return t;
+  const real = (calls || []).some((c) => /A copy of the old file is at /.test(String(c.output ?? c.content ?? ''))); return real ? t : t.replace(COPY_SAID, '').replace(/\n{3,}/g, '\n\n').trim();
+}
 export const copySentence = (p) => `A copy of the old file is at ${p} in case you want anything back.`;
 // For the models (English, like every prompt line).
 export const COPY_RULE = 'Copies of old files: before a tool changes or deletes a file with the user\'s own information (notes, documents, data, settings) or a file outside Git, Comedy Harness keeps the old version and the tool result says "A copy of the old file is at <path> in case you want anything back." Put that sentence, with its full path, word for word in your reply to the user.';

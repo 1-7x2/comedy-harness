@@ -1,4 +1,4 @@
-// Regression tests for Bug Sweep Round 2 — Groups 1 & 2 (ACP, IDE detection, reopen, forge, GitHub, gitflow, ghlogin, prwatch, ship).
+// Regression tests for Bug Sweep Round 2: Groups 1 & 2 (ACP, IDE detection, reopen, forge, GitHub, gitflow, ghlogin, prwatch, ship).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

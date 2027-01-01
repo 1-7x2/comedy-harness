@@ -67,14 +67,14 @@ test('the verdict of a commit: passed, failed, stopped (run it again once), not 
   // A workflow file with a mistake: a run with no job at all.
   const broken = out([run([], { conclusion: 'startup_failure' })]);
   assert.equal(broken.outcome, 'failed');
-  assert.match(ciText(broken), /Build — failed: “the run could not start: look at its workflow file”/);
+  assert.match(ciText(broken), /Build, failed: “the run could not start: look at its workflow file”/);
 });
 
 test('what the model reads: the cause, the exact call for one rerun, and what to tell the user when there is no result', () => {
   const ask = { repository: 'o/r', number: 5 };
   const stopped = ciText(judgeCi({ runs: [run([job(), NO_MAC])] }), { ask, sha: 'abcdef1234', waited: 15 * 60000 });
   assert.match(stopped, /^CI result: STOPPED on commit abcdef1 \(waited 15m\), with no error in a check\. 1 of 2 checks passed\./);
-  assert.match(stopped, /macOS app — no machine came to run it: “The job was not acquired by Runner/);
+  assert.match(stopped, /macOS app: no machine came to run it: “The job was not acquired by Runner/);
   assert.match(stopped, /run it again, once: github_checks \{"action":"rerun_failed","repository":"o\/r","run_id":7\}\. Then wait/);
   const twice = ciText(judgeCi({ runs: [run([job(), NO_MAC], { attempt: 2 })] }), { ask });
   assert.match(twice, /^CI result: NOT AVAILABLE/);
@@ -89,7 +89,7 @@ test('what the model reads: the cause, the exact call for one rerun, and what to
   const both = ciText(judgeCi({ runs: [run([NO_MAC, { ...BY_PERSON, name: 'review' }], { attempt: 2 })] }), { ask });
   assert.match(both, /macOS app: no machine came to run it \(.*\); review: a person stopped it \(The run was canceled by @1-7x2\.\)/);
   const failed = ciText(judgeCi({ runs: [run([job(), BROKEN, NO_MAC])] }), { ask, logs: [{ name: BROKEN.name, text: 'not ok 3 - adds' }] });
-  assert.match(failed, /^CI result: FAILED\. 1 of 3 checks failed, 1 passed\.\n- Checks \(linux\), step “Run the checks” — failed: “Process completed with exit code 1\.” \(job_id 8, run_id 7/);
+  assert.match(failed, /^CI result: FAILED\. 1 of 3 checks failed, 1 passed\.\n- Checks \(linux\), step “Run the checks”, failed: “Process completed with exit code 1\.” \(job_id 8, run_id 7/);
   assert.match(failed, /Stopped, not failed:\n- macOS app/);
   assert.match(failed, /End of the log of Checks \(linux\):\n```\nnot ok 3 - adds/);
   assert.match(failed, /job_logs","repository":"o\/r","job_id":8/);

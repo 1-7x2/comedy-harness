@@ -217,7 +217,7 @@ export function percentOfInEnglish(text, lang) {
 // (public/i18n.js localize), for what is words ("True", "No solution", the steps).
 export function showCalc(r, lang, say = (x) => x) {
   const l = baseLang(lang); const given = (r.steps || []).filter((x) => x !== `${r.input} = ${r.result}`); // (that one is the answer itself)
-  if (l === 'en') return { input: r.input, result: r.result, steps: given };
+  if (l === 'en') return { input: r.input, result: r.result, ...(r.check ? { check: r.check } : {}), steps: given };
   const num = (x) => writeNumbers(x, l); const words = (x) => (/\p{L}{2}/u.test(x) ? say(x) : x);
   if (r.unit) {
     const { x, from, y, to, each } = r.unit; const input = unitText(x, from, l); const result = unitText(y, to, l);
@@ -232,7 +232,7 @@ export function showCalc(r, lang, say = (x) => x) {
     .replace(/\bsqrt ?\(?(\d+(?:\.\d+)?)\)?/g, '√$1').replace(/\bcbrt ?\(?(\d+(?:\.\d+)?)\)?/g, '∛$1').replace(/ \^ ?/g, '^');
   input = input.replace(/(?<![\d.,])\d{4,}(?![\d,])/g, (d) => d.replace(/\B(?=(\d{3})+$)/g, ',')); // long numbers get their thousands marks back
   const result = String(r.result).replace(/^(.+) \(about (.+)\)$/, '$1 ≈ $2').replace(/ or (?=[a-z] = )/g, '; ');
-  return { input: num(/\p{L}{3}/u.test(input) ? say(input) : input), result: num(words(result)), steps: given.map((s) => num(words(s.replace(/% of /g, '% × ').replace(/ or (?=[a-z] = )/g, '; ')))) };
+  return { input: num(/\p{L}{3}/u.test(input) ? say(input) : input), result: num(words(result)), ...(r.check ? { check: { ...r.check, left: num(r.check.left), right: num(r.check.right) } } : {}), steps: given.map((s) => num(words(s.replace(/% of /g, '% × ').replace(/ or (?=[a-z] = )/g, '; ')))) };
 }
 const BASES = { binary: 2, octal: 8, decimal: 10, hexadecimal: 16 };
 const baseMark = (name) => { const low = name.toLowerCase(); return String((Object.hasOwn(BASES, low) ? BASES[low] : '') || /\d+/.exec(name)?.[0] || '').replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]); };

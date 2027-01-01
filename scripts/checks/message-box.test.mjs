@@ -1,224 +1,74 @@
-// The message box and around it: how old a chat is (months, then years), today's date only when an answer may need it, /j
-// anywhere in a message, one pin for everything, models taken off "Recently used",
-// and roadmap 46 to 52 (dropped folders, ↑, copying pictures, cut text, scanned PDFs, corner messages, button words).
-import test, { after } from 'node:test';
+// The message box of the terminal (2027-01-01): "it's kinda hard to use CLI version, especially the message since shift + enter create new
+// message or leave empty message … just create message box inside the CLI like Claude Code terminal … and make it behave more similar to
+// message box inside Comedy Harness app, and it'll gave suggestion too" (the user). Here on a pretend screen (fixtures/screen.mjs);
+// terminal-chat.test.mjs does it in a real terminal. lib/cli/keys.js, lib/cli/messagebox.js, lib/cli/chatbox.js.
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
-import zlib from 'node:zlib';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { ageOf, monthsBetween, SHORT_UNIT } from '../../public/age.js';
-import { findJokeTags } from '../../public/tonetag.js';
-import { needsDate, smallTalk, dateNote } from '../../public/datenote.js';
-import { cutText, cutNote, MAX_TEXT } from '../../public/cuttext.js';
-import { createNotices, recentHtml, KEPT } from '../../public/notices.js';
-import { pictureName } from '../../public/picacts.js';
-import { buildAttachmentParts } from '../../public/wire.js';
-import { jokeTag, readMessage } from '../../public/plugins/index.js';
-import { findFolder } from '../../lib/findfolder.js';
-import { drawPages, scannedPdf, readDocument, countPages, NO_PAGES } from '../../lib/pdfpages.js';
+import { EventEmitter } from 'node:events';
+import { screen, VT, WIN, win } from './fixtures/screen.mjs';
+import { createKeyReader } from '../../lib/cli/keys.js';
+import { createEditor, createMessageBox, rowsOf } from '../../lib/cli/messagebox.js';
+import { ideas, mentionMenu, slashMenu } from '../../lib/cli/chatbox.js';
+import { createMarkdownStream, renderStatusBar, setColorEnabled, stripAnsi, wrapLine } from '../../lib/cli-ui.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-msgbox-')); const closers = [];
-after(async () => { for (const c of closers.reverse()) { try { await c(); } catch { /* gone */ } } fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
-const WIN = process.platform === 'win32'; const DAY = 86400000;
-const T = (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]);
+setColorEnabled(true); const pause = (ms = 5) => new Promise((r) => { setTimeout(r, ms); });
+const keysOf = async (platform, ...data) => { const out = []; const r = createKeyReader((k) => out.push([k.ctrl && 'ctrl', k.alt && 'alt', k.shift && 'shift', k.name === 'text' || k.name === 'paste' ? `${k.name}:${k.text}` : k.name].filter(Boolean).join('+')), { platform, wait: 1 }); for (const d of data) r.feed(d); await pause(12); return out; };
+function box(o = {}) { const s = screen(o.cols || 60, o.rows || 16); const stdin = new EventEmitter(); const sent = []; const did = []; const K = o.platform === 'linux' ? VT : WIN; if (o.above) s.out.write(o.above); const b = createMessageBox({ stdin, stdout: s.out, stderr: null, platform: o.platform || 'win32', hint: () => 'Try "fix lint errors"', status: () => 'the bar', on: { send: (t, shown) => sent.push([t, shown]), stop: () => did.push('stop'), interrupt: () => did.push('interrupt'), end: () => did.push('end') }, ...o.box }); b.show(); return { s, b, sent, did, K, press: (...k) => { for (const x of k) stdin.emit('data', x); }, lines: () => s.lines().map((l) => l.trimEnd()).join('\n').replace(/\n+$/, '').split('\n') }; }
+const LINE = '─'.repeat(59);
 
-// ------------------------------------------------------------------ the messages
-test('a chat is weeks old for less than a month, then months, then years', () => {
-  const now = new Date(2026, 11, 17, 12).getTime(); const ago = (days) => ageOf(now - days * DAY, now).join(' ');
-  assert.deepEqual([0, 0.5, 2, 9, 29].map(ago), ['0 minute', '12 hour', '2 day', '1 week', '4 week']);
-  assert.deepEqual([30, 32, 63, 340, 364].map(ago), ['1 month', '1 month', '2 month', '11 month', '11 month']);
-  assert.deepEqual([365, 366, 729, 800].map(ago), ['1 year', '1 year', '1 year', '2 year']);
-  assert.equal(monthsBetween(new Date(2026, 10, 17, 13), new Date(2026, 11, 17, 12)), 0, 'an hour short of a month');
-  assert.equal(monthsBetween(new Date(2026, 0, 31), new Date(2026, 2, 1)), 1); assert.equal(SHORT_UNIT.month, 'mo');
-  assert.deepEqual(ageOf(now + 5000, now), [0, 'minute'], 'a clock that is a little off');
+test('Shift+Enter, Enter and the rest are told apart, as each kind of terminal sends them', async () => {
+  assert.deepEqual(await keysOf('win32', WIN.enter, WIN.shiftEnter, WIN.ctrlC, WIN.shiftTab, WIN.altP, WIN.up, win(69, 0x20AC, 9), win(190, 46)), ['enter', 'shift+enter', 'ctrl+c', 'shift+tab', 'alt+p', 'up', 'text:€', 'text:.']);
+  assert.deepEqual(await keysOf('linux', '\r', '\x1b[13;2u', '\x1b[27;2;13~', '\x1b\r', '\n', '\x1b[1;5D', '\x1bb', '\x1b[99;5u', '\x1b[Z'), ['enter', 'shift+enter', 'shift+enter', 'alt+enter', 'ctrl+enter', 'ctrl+left', 'alt+b', 'ctrl+c', 'shift+tab']);
+  assert.deepEqual(await keysOf('linux', '\x1b'), ['escape']); assert.deepEqual(await keysOf('linux', '\x1b[', '1;5', 'C', '\x1b[20', '0~a\r\nb\x1b[2', '01~c'), ['ctrl+right', 'paste:a\nb', 'text:c'], 'in pieces'); assert.deepEqual(await keysOf('win32', 'one\rtwo\rthree'), ['paste:one\ntwo\nthree'], 'pasted in a terminal that doesn’t say so: never three messages');
+  const chars = (s) => [...s].map((c) => `\x1b[0;0;${c.charCodeAt(0)};1;0;1_`).join(''); assert.deepEqual(await keysOf('win32', `${chars('\x1b[200~')}${win(88, 120)}${win(13, 10, 8)}${win(89, 121)}${chars('\x1b[201~')}`), ['paste:x\ny'], 'the console of Windows sends a paste key by key'); const [hi, lo] = '👍'.split(''); assert.deepEqual(await keysOf('win32', win(0xE8, hi.charCodeAt(0)), win(0xE8, lo.charCodeAt(0))), ['text:👍']);
 });
-
-test('today’s date is left out of greetings and small talk, and says it is not from the user', () => {
-  for (const t of ['hi', 'Hi!', 'hey Claude', 'how are you today?', 'thanks', 'ok', 'lol', 'hola, ¿qué tal?', 'oi, tudo bem?', 'Bonjour, ça va ?', 'привет, как дела?', 'Hallo, wie geht’s?', 'halo, apa kabar?', '你好', 'おはようございます', '안녕하세요', '👋']) {
-    assert.equal(smallTalk(t), true, t); assert.equal(needsDate(t), false, t); assert.equal(needsDate(t, { chat: true }), false, t);
-  }
-  for (const t of ['tell me a joke', 'write a poem about cats', 'buatkan puisi tentang kucing']) { assert.equal(needsDate(t, { chat: true }), false, t); assert.equal(needsDate(t), true, 'work on files may need it'); }
-  for (const t of ['what day is it?', 'who is the president of France?', 'how old is Tom Hanks', 'what is the latest Node version', '今天星期几？', 'hari ini hari apa', 'quel jour sommes-nous ?', 'wann ist Ostern?', '오늘 무슨 요일이야?', 'cats in 2026']) assert.equal(needsDate(t, { chat: true }), true, t);
-  assert.match(dateNote(new Date(2026, 11, 17)), /^\[From Comedy Harness, not typed by the user: today is Thu Dec 17 2026\..*don't mention it/);
-  const app = read('public/app.js'); assert.ok(!app.includes('[Today: ${'), 'not as if the user had typed it');
-  assert.match(app, /s\.subagent \|\| s\.automation \|\| needsDate\(said, \{ chat: talk \}\)/);
+test('the text by itself: rows, moving, deleting, undo', () => {
+  assert.deepEqual(rowsOf('one two three four', 9).map((r) => 'one two three four'.slice(r.start, r.end)), ['one two ', 'three ', 'four']); assert.deepEqual(rowsOf('a\n\nb', 10).length, 3); assert.equal(rowsOf('他是一个很长的句子', 6).length, 3, 'two columns each');
+  const e = createEditor(); e.insert('hello world'); e.wordLeft(); e.insert('big '); assert.equal(e.text, 'hello big world'); e.killWord(); assert.equal(e.text, 'hello world'); e.home(); e.killRight(); assert.equal(e.text, ''); e.yank(); assert.equal(e.text, 'hello world'); e.undo(); e.undo(); assert.equal(e.text, 'hello world'); e.set('👨‍👩‍👧x'); e.left(); e.backspace(); assert.equal(e.text, 'x', 'a family is one letter');
+  const m = createEditor(); m.set('first line\nab\nthird line', 8); assert.ok(m.row(1, 40)); assert.equal(m.at, 13); assert.ok(m.row(1, 40)); assert.equal(m.at, 22, 'back to the column it came from'); assert.ok(!m.row(1, 40)); assert.ok(m.row(-1, 40)); m.killLine(); assert.equal(m.text, 'first line\nthird line');
 });
-
-test('/j counts anywhere in a message, also straight after a word, and never in a path, code or a command', () => {
-  const yes = ['/j knock knock', 'why did the chicken cross the road /j', 'why did the chicken /j cross the road', 'tell me one (/hj)', 'lol /J.', 'my cat is a lawyer/j', 'my cat is a lawyer!/j', 'my cat is a lawyer 😂/j', '❤️/j', '猫は弁護士です/j', '/j猫は弁護士', 'мой кот юрист/j', 'ok /srs/j', 'he said “hi”/j', 'a\n/j\nb', 'where is my cat /j', 'type me a joke /j', 'find me a funny cat /j', 'open the door - it is the cat /j', 'cat walks into a bar/j', 'brew me a coffee /j'];
-  const no = ['open C:/j/x.txt', 'the flag is `/j`', 'see /jobs', 'a/j b', '```\n/j\n```', 'src/j is a folder', 'i/j', 'x = lawyer/j', 'https://x.com/lawyer/j', 'robocopy a b /j', 'copy a.txt b.txt /j', 'dir /s /j', 'cd /j', 'ls -la /j', '$ sudo mkdir /j', 'find /j -name x', 'mount /dev/sda1 /j', 'cat -n /j', 'C:/j', 'arr[i]/j', '10/j', 'open /j.txt', '../j', 'users/ann/j'];
-  for (const t of yes) assert.equal(jokeTag(t), true, t);
-  for (const t of no) assert.equal(jokeTag(t), false, t);
-  assert.deepEqual(findJokeTags('a lawyer/j and /hj'), [{ start: 8, end: 10, tag: 'j' }, { start: 15, end: 18, tag: 'hj' }]);
-  assert.equal(readMessage('why did the chicken cross the road/j').turn?.kind, 'setup', 'read without its tag');
-  assert.match(read('public/app.js'), /for \(const x of findJokeTags\(text\)\) out\.push\(\{ \.\.\.x, meaning: TONE_TAGS\[x\.tag\] \}\)/, 'the AI is told what the tag means wherever it stands');
+for (const platform of ['win32', 'linux']) test(`two lines around the text, Shift+Enter makes a new one, Enter sends (${platform})`, () => {
+  const t = box({ platform, above: 'Comedy Harness\n' }); assert.deepEqual(t.lines(), ['Comedy Harness', LINE, '❯ Try "fix lint errors"', LINE, 'the bar']); assert.deepEqual(t.s.cursor, { x: 2, y: 2 }); t.press(t.K.type('hello'), t.K.shiftEnter, t.K.type('you')); assert.deepEqual(t.lines(), ['Comedy Harness', LINE, '❯ hello', '  you', LINE, 'the bar']); assert.deepEqual(t.s.cursor, { x: 5, y: 3 });
+  t.press(t.K.enter); assert.deepEqual(t.sent, [['hello\nyou', 'hello\nyou']]); assert.equal(t.lines()[2], '❯ Try "fix lint errors"'); t.press(t.K.enter, t.K.type('  '), t.K.enter); assert.equal(t.sent.length, 1, 'an empty message is never sent'); t.press(t.K.type('a\\'), t.K.enter, t.K.type('b'), t.K.enter); assert.equal(t.sent[1][0], 'a\nb', '“\\” and Enter, for a terminal that can’t tell');
+  t.b.hide(); assert.deepEqual(t.lines(), ['Comedy Harness']); assert.match(t.s.out.raw, platform === 'win32' ? /\x1b\[\?9001l/ : /\x1b\[<u/, 'the keys are given back');
 });
-
-// ------------------------------------------------------------------ the lists
-test('one pin for everything that can be pinned', () => {
-  const app = read('public/app.js'); const html = read('public/index.html'); const css = read('public/style.css');
-  assert.ok(html.includes('id="i-pin"') && html.includes('id="i-pin-fill"'));
-  assert.ok(!/id="i-star/.test(html) && !/ic\([^)]*star/.test(app) && !/★/.test(html));
-  assert.equal((app.match(/pinIcon\(/g) || []).length, 4, 'two lists of chats, the button and the model menu');
-  assert.match(read('public/envpane.js'), /env-pin-mark[^`]*/); assert.ok(read('public/envpane.js').includes("ic('pin-fill', 13)"));
-  assert.match(css, /^\.ic\.pin \{ color: var\(--accent\); \}/m); assert.ok(!/\.ic\.pin \{[^}]*accent-2/.test(css), 'one colour');
+test('what is printed meanwhile goes above it, also half a line, and nothing is lost or left behind', () => {
+  const t = box({ above: 'top\n' }); t.press(t.K.type('my next question')); const printed = []; const say = (x) => { printed.push(x); t.s.out.write(x); }; say('The answer '); assert.deepEqual(t.lines(), ['top', 'The answer', LINE, '❯ my next question', LINE, 'the bar']); say('goes on.\nAnd '); say('\x1b[1mon\x1b[0m'); say('.\n'); assert.deepEqual(t.lines().slice(0, 4), ['top', 'The answer goes on.', 'And on.', LINE]);
+  for (let i = 0; i < 60; i++) say(`line ${i}${i % 3 ? '\n' : ' half'}`); say('\n'); const all = t.s.all(); assert.equal(all.filter((l) => l.startsWith('─')).length, 2, 'one box'); assert.equal(all.filter((l) => l.includes('my next question')).length, 1); assert.equal(all.slice(0, all.findIndex((l) => l.startsWith('─'))).join('\n').trimEnd(), `top\n${stripAnsi(printed.join('')).trimEnd()}`); assert.equal(t.lines().at(-1), 'the bar'); assert.equal(t.lines().length, 16, 'at the bottom');
+  say('\r\x1b[2K⠙ Thinking…'); say('\r\x1b[2K⠹ Thinking… 2s'); say('\r\x1b[2K'); say('Done\n'); assert.ok(!t.s.all().some((l) => /Thinking/.test(l))); assert.equal(t.s.all().filter((l) => l.startsWith('─')).length, 2);
 });
-
-test('a model can be taken off Recently used, or all of them', () => {
-  const src = /function forgetRecent\(key\) \{[\s\S]*?\n\}/.exec(read('public/app.js'))[0]; const saved = []; let drawn = 0;
-  const state = { settings: { recentModels: [{ provider: 'ollama', name: 'a' }, { provider: 'ollama', name: 'b' }] } };
-  const forget = new Function('state', 'modelKey', 'api', 'toast', 'renderModelMenu', `${src}\nreturn forgetRecent;`)(state, (m) => `${m.provider}:${m.name}`, (p, o) => { saved.push(JSON.parse(o.body)); return Promise.resolve(); }, () => {}, () => { drawn++; });
-  forget('ollama:a'); assert.deepEqual(saved.at(-1), { recentModels: [{ provider: 'ollama', name: 'b' }] });
-  forget(''); assert.deepEqual(saved.at(-1), { recentModels: [] }); assert.equal(drawn, 2);
+test('earlier messages with ↑ and ↓, and what was being written comes back', () => {
+  const t = box(); t.press(t.K.type('one'), t.K.enter, t.K.type('two'), t.K.enter, t.K.type('draft')); t.press(t.K.up); assert.equal(t.b.text, 'two'); t.press(t.K.up); assert.equal(t.b.text, 'one'); t.press(t.K.up); assert.equal(t.b.text, 'one'); t.press(t.K.down, t.K.down); assert.equal(t.b.text, 'draft'); t.b.setText('a\nb'); t.press(t.K.up); assert.equal(t.b.text, 'a\nb', 'first between the lines'); t.press(t.K.up); assert.equal(t.b.text, 'two');
 });
-
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
-const until = async (f, ms = 30000) => { const t0 = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t0 > ms) return null; await new Promise((r) => setTimeout(r, 150)); } };
-
-test('46: the server finds a dropped folder by its name and what is in it', { timeout: 60000 }, async () => {
-  const port = await freePort(); const data = path.join(tmp, 'data'); const home = path.join(tmp, 'home'); for (const d of [data, home]) fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ projectsSeeded: true, localEngineScan: false, ollamaUrl: `http://127.0.0.1:${await freePort()}` }));
-  const env = { ...process.env, COMEDY_DATA: data, COMEDY_PORT: String(port), COMEDY_LSP_AUTO: '0', COMEDY_CODETOOLS_AUTO: '0', COMEDY_PLAIN_KEYS: '1', COMEDY_IDE_AUTO: '0', COMEDY_NO_REVEAL: '1',
-    COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), USERPROFILE: home, HOME: home };
-  const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, windowsHide: true, stdio: 'ignore', env }); closers.push(() => child.kill());
-  const api = async (p, body) => {
-    const r = await fetch(`http://127.0.0.1:${port}${p}`, { headers: { 'x-comedy': '1', 'content-type': 'application/json' }, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
-    return { status: r.status, ...(await r.json()) };
-  };
-  assert.ok(await until(async () => { try { return (await api('/api/info')).status === 200; } catch { return false; } }), 'the server came up');
-  const ws = path.join(tmp, 'ws'); fs.mkdirSync(path.join(ws, 'Trip photos'), { recursive: true }); fs.writeFileSync(path.join(ws, 'Trip photos', 'sea.txt'), 'x');
-  assert.deepEqual((await api('/api/fs/find-folder', { name: 'Trip photos', names: ['sea.txt'], workspace: ws })).paths, [path.resolve(ws, 'Trip photos')]);
+test('a big paste is one line in the box and whole in the message', () => {
+  const t = box(); const text = Array.from({ length: 40 }, (_, i) => `row ${i}`).join('\n'); t.press(t.K.type('look: ')); t.b.key({ name: 'paste', text }); assert.equal(t.lines()[1], '❯ look: [Pasted #1: 40 lines]'); t.press(t.K.enter); assert.deepEqual(t.sent[0], [`look: ${text}`, 'look: [Pasted #1: 40 lines]']); t.b.key({ name: 'paste', text }); t.press(t.K.backspace); assert.equal(t.b.text, '', 'deleted in one go'); t.b.key({ name: 'paste', text: 'a\nb' }); assert.equal(t.b.text, 'a\nb');
 });
-
-// ------------------------------------------------------------------ attachments
-test('46: a folder is found by its name and what is in it, only when there is one', async () => {
-  const home = path.join(tmp, 'fh'); const mk = (p, files) => { fs.mkdirSync(path.join(home, p), { recursive: true }); for (const f of files) fs.writeFileSync(path.join(home, p, f), 'x'); };
-  mk('Desktop/work/Photos', ['a.png', 'b.png']); mk('Documents/Photos', ['c.png']); mk('Downloads/Twins', ['t.txt']); mk('Documents/Twins', ['t.txt']); mk('Desktop/node_modules/Hidden', ['h.txt']);
-  assert.deepEqual(await findFolder({ name: 'Photos', names: ['a.png'] }, { home }), [path.join(home, 'Desktop', 'work', 'Photos')]);
-  assert.equal((await findFolder({ name: 'Twins', names: ['t.txt'] }, { home })).length, 2, 'two the same: you pick');
-  for (const q of [{ name: 'Hidden', names: ['h.txt'] }, { name: '..', names: [] }, { name: 'a/b', names: [] }, { name: '', names: [] }]) assert.deepEqual(await findFolder(q, { home }), []);
-  assert.match(read('public/app.js'), /main\.addEventListener\('drop', .*takeFiles\(e\.dataTransfer\)/);
-  assert.match(read('electron/preload.cjs'), /pathOf: \(file\) => \{ try \{ return webUtils\.getPathForFile\(file\)/);
-  assert.match(read('public/style.css'), /^#main > #drop-overlay \{ position: absolute;/m, 'over the whole chat, on the home page too');
+test('the "/" menu: to choose with the arrows, Tab takes it, Enter runs it, Esc closes it', () => {
+  const t = box({ rows: 20, box: { menu: (text, at) => slashMenu(text, at, [{ name: 'my-prompt', about: 'saved' }]) } }); t.press(t.K.type('/mod')); assert.match(t.lines()[3], /^❯ \/mode /); assert.match(t.lines()[4], /^ {2}\/model /); t.press(t.K.down, t.K.tab); assert.equal(t.b.text, '/model '); assert.equal(t.lines()[3], 'the bar'); t.b.setText(''); t.press(t.K.type('/hel'), t.K.enter); assert.equal(t.sent[0][0].trim(), '/help'); t.press(t.K.type('/btw'), t.K.enter); assert.equal(t.sent.length, 2, 'typed in full it is sent as it is'); t.press(t.K.type('/stee'), t.K.enter); assert.equal(t.b.text, '/steer ', 'it needs more words first'); t.b.setText('/'); assert.match(t.lines().at(-1), /1 of \d+ · ↑ ↓/); t.press(t.K.esc); assert.equal(t.lines()[3], 'the bar'); t.press(t.K.type('x')); assert.equal(t.b.text, '/x');
+  const names = (q) => slashMenu(`/${q}`, q.length + 1, [{ name: 'my-prompt', about: 'saved' }]).items.map((x) => x.put.trim()); assert.equal(names('my-')[0], '/my-prompt'); assert.equal(names('slides')[0], '/slides'); assert.ok(names('vault').includes('/note')); assert.equal(slashMenu('not /here', 9), null); assert.equal(slashMenu('/model x', 8), null);
 });
-
-test('47: ↑ in an empty box walks through what you sent, ↓ goes back', () => {
-  const src = /let sentWalk = null;[\s\S]*?\nfunction walkSent\(input, step\) \{[\s\S]*?\n\}/.exec(read('public/app.js'))[0]; const nop = () => {};
-  const u = (content, more) => ({ role: 'user', content, ...more });
-  const messages = [u('first', { hidden: true, compacted: true }), { role: 'assistant', content: 'x' }, u('second'), u('second'), u('', { shell: { command: 'npm test' } }), u('secret', { hidden: true }), u('third')];
-  const walk = new Function('state', 'clearGhost', 'autosize', 'updateComposer', 'keepDraft', `${src}\nreturn walkSent;`)({ current: { id: 'c', messages } }, nop, nop, nop, nop);
-  const input = { value: '', selectionStart: 0, selectionEnd: 0 }; const seen = [];
-  for (const s of [1, 1, 1, 1, 1, -1]) { assert.equal(walk(input, s), true); seen.push(input.value); }
-  assert.deepEqual(seen, ['third', '!npm test', 'second', 'first', 'first', 'second']);
-  input.value = 'second, changed'; assert.equal(walk(input, 1), false, 'a text you changed keeps the arrows');
-  input.value = ''; assert.equal(walk(input, -1), false); walk(input, 1); walk(input, -1); assert.equal(input.value, '');
+test('the "@" menu: files of the project, skills and rules', async () => {
+  const files = async (q) => ({ files: ['src/app.js', 'my notes.txt'].filter((f) => f.includes(q)), folders: ['src'].filter((f) => f.includes(q)) }); const t = box({ rows: 20, box: { menu: (text, at) => mentionMenu(text, at, { files, skills: [{ name: 'good-ui', description: 'looks' }], rules: [] }) } }); t.press(t.K.type('read @app')); await pause(); t.b.redraw(); assert.match(t.lines()[3], /^❯ src\/app\.js/); t.press(t.K.tab); assert.equal(t.b.text, 'read @src/app.js '); t.b.setText('@my'); await pause(); t.press(t.K.tab); assert.equal(t.b.text, '@"my notes.txt" '); t.b.setText('@skill:goo'); await pause(); t.press(t.K.tab); assert.equal(t.b.text, '@skill:good-ui '); assert.equal(await mentionMenu('me@example.com', 14, { files }), null);
 });
-
-test('↑ brings back what you typed, a command too, the way ownText() has it', async () => {
-  const { ownText } = await import('../../public/chattitle.js'); const nop = () => {};
-  const src = /let sentWalk = null;[\s\S]*?\nfunction walkSent\(input, step\) \{[\s\S]*?\n\}/.exec(read('public/app.js'))[0];
-  const messages = [{ role: 'user', content: 'Flip a coin', typed: '/flip' }, { role: 'user', content: 'the whole text', typed: 'y'.repeat(200) }, { role: 'user', content: 'plain' }]; // (200 letters: cut off in an old chat)
-  const walk = new Function('state', 'clearGhost', 'autosize', 'updateComposer', 'keepDraft', `${src}\nreturn walkSent;`)({ current: { id: 'c', messages } }, nop, nop, nop, nop);
-  const input = { value: '', selectionStart: 0, selectionEnd: 0 }; const seen = []; for (let i = 0; i < 3; i++) { walk(input, 1); seen.push(input.value); }
-  assert.deepEqual(seen, ['plain', 'the whole text', '/flip']); assert.deepEqual(seen, messages.map(ownText).reverse());
+test('suggestions are grey: Tab or → takes one, and typing hides it', () => {
+  const t = box(); t.b.suggest('write a test for it'); assert.equal(t.lines()[1], '❯ write a test for it'); t.press(t.K.right); assert.equal(t.b.text, 'write a test for it'); t.press(t.K.enter); assert.equal(t.sent[0][0], 'write a test for it'); assert.equal(t.lines()[1], '❯ Try "fix lint errors"'); t.press(t.K.tab); assert.equal(t.b.text, 'fix lint errors'); const i = ideas({ project: true, file: 'src/app.js', git: true }); const all = new Set(); for (let k = 0; k < 20; k++) { all.add(i.now()); i.next(); } assert.ok(all.size >= 6 && [...all].some((x) => x.includes('app.js')));
 });
-
-test('48: pictures get a fitting name, and the viewer and the right-click menu can copy and save them', () => {
-  const names = [['rose.png', 'image/png'], ['rose.jpeg', 'image/png'], ['a/b:c', 'image/jpeg'], ['', 'image/webp'], ['v1.2 plan', 'image/svg+xml']].map((x) => pictureName(...x));
-  assert.deepEqual(names, ['rose.png', 'rose.png', 'a b c.jpg', 'picture.webp', 'v1.2 plan.svg']);
-  const v = read('public/annotate.js'); for (const w of ['copypic', 'savepic', 'link']) assert.ok(v.includes(`data-do="${w}"`) && v.includes(`what === '${w}'`), w);
-  for (const w of ['Copy Picture', 'Save Picture', 'Copy Link Address']) assert.ok(read('public/app.js').includes(`label: '${w}'`), w);
+test('Esc stops the AI, twice it empties the box; Ctrl+C empties it first', async () => {
+  let busy = true; const t = box({ box: { busy: () => busy } }); t.press(t.K.type('x'), t.K.esc); assert.deepEqual(t.did, ['stop']); assert.equal(t.b.text, 'x'); busy = false; t.press(t.K.esc); assert.match(t.lines().at(-1), /Esc again empties the box/); t.press(t.K.esc); assert.equal(t.b.text, ''); t.press(t.K.up); assert.equal(t.b.text, 'x', 'and ↑ brings it back'); t.press(t.K.ctrlC); assert.equal(t.b.text, ''); t.press(t.K.ctrlC, t.K.ctrlD); assert.deepEqual(t.did, ['stop', 'interrupt', 'end']);
 });
-
-test('49: a text that was cut says how much of it goes along', () => {
-  const a = cutText('x'.repeat(300000)); assert.equal(a.cut, 300000); assert.ok(a.text.startsWith('x'.repeat(MAX_TEXT)) && a.text.endsWith('…[truncated]'));
-  assert.equal(cutNote(a, T), 'cut: first 120k of 300k letters'); assert.deepEqual(cutText('short'), { text: 'short' }); assert.equal(cutNote({ text: 'short' }, T), '');
-  assert.ok(!/slice\(0, MAX_TEXT\)/.test(read('public/app.js')), 'nothing is cut without a word');
+test('a question has the screen and the keys for itself, and the box comes back with what was in it', () => {
+  const calls = []; const rl = { _ttyWrite: (s) => calls.push(s), _refreshLine() {}, question(q, o, cb) { calls.push(q); this.answer = cb; } }; const t = box({ above: 'a\n', box: { rl } }); t.press(t.K.type('half a mess')); rl._ttyWrite('k'); assert.deepEqual(calls, [], 'readline hears nothing'); let got = ''; rl.question('Allow? ', (a) => { got = a; }); assert.deepEqual(t.lines(), ['a']); t.press(t.K.type('zz')); rl._ttyWrite('y'); assert.deepEqual(calls, ['Allow? ', 'y']); rl.answer('y'); assert.equal(got, 'y'); assert.equal(t.lines()[2], '❯ half a mess'); const ac = new AbortController(); rl.question('Again? ', { signal: ac.signal }, () => {}); assert.equal(t.lines().length, 1); ac.abort(); assert.equal(t.lines()[2], '❯ half a mess', 'nobody has to answer any more');
 });
-
-// A PDF whose pages are only pictures: grey pages with a dark box.
-function scanPdf(n) {
-  const objs = [null, null]; const add = (b) => { objs.push(Buffer.isBuffer(b) ? b : Buffer.from(b)); return objs.length; }; const W = 300; const H = 400; const kids = [];
-  for (let k = 0; k < n; k++) {
-    const px = Buffer.alloc(W * H, 250); for (let y = 60; y < 200; y++) for (let x = 40; x < 60 + k * 10; x++) px[y * W + x] = 20;
-    const z = zlib.deflateSync(px);
-    const im = add(Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${z.length} >>\nstream\n`), z, Buffer.from('\nendstream')]));
-    const body = 'q 300 0 0 400 0 0 cm /Im0 Do Q'; const c = add(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
-    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${c} 0 R >>`));
-  }
-  objs[0] = Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'); objs[1] = Buffer.from(`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${n} >>`);
-  const parts = [Buffer.from('%PDF-1.4\n')]; const at = []; let off = parts[0].length;
-  objs.forEach((o, i) => { const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), o, Buffer.from('\nendobj\n')]); at.push(off); off += b.length; parts.push(b); });
-  return Buffer.concat([...parts, Buffer.from(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${off}\n%%EOF`)]);
-}
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-
-test('50: a scanned PDF is read page by page, with the first pages as pictures', async () => {
-  assert.equal(countPages(scanPdf(3)), 3); const dirOf = (a) => path.dirname(a.at(-1)); const calls = [];
-  const gone = { missing: true, code: 1, out: '', err: '' }; const fine = { missing: false, code: 0, out: '', err: '' };
-  const linux = async (cmd, a) => { if (cmd !== 'pdftoppm') return gone; for (const n of ['01', '02', '10']) fs.writeFileSync(path.join(dirOf(a), `p-${n}.png`), PNG); return fine; };
-  const readPages = async (list) => list.map((p) => ({ text: p.name === 'page 2' ? '' : `words of ${p.name}` }));
-  const r = await scannedPdf(scanPdf(12), { platform: 'linux', exec: linux, maxPages: 3, pictures: 2, readPages });
-  assert.deepEqual(r.scan, { pages: 12, read: 3 }); assert.deepEqual(r.pictures.map((p) => p.page), [1, 2]);
-  assert.match(r.text, /scan of 12 pages; the first 3 were read/); assert.match(r.text, /\[Page 1\]\nwords of page 1\n\n\[Page 10\]\nwords of page 10/);
-  const mute = await scannedPdf(scanPdf(1), { platform: 'linux', exec: linux, readPages: async () => { throw new Error('needs Tesseract'); } });
-  assert.ok(!mute.found && mute.pictures.length && /could not be read here \(needs Tesseract\)/.test(mute.text), 'no text reader: the pictures still go');
-  await assert.rejects(scannedPdf(scanPdf(1), { platform: 'linux', exec: async () => gone }), { message: NO_PAGES });
-  const gs = async (cmd, a) => { calls.push(cmd); if (cmd !== 'gs') return gone; fs.writeFileSync(path.join(path.dirname(a.find((x) => x.startsWith('-sOutputFile=')).slice(13)), 'p1.png'), PNG); return fine; };
-  assert.equal((await drawPages(scanPdf(1), fs.mkdtempSync(path.join(tmp, 'gs-')), { platform: 'linux', exec: gs })).files.length, 1); assert.deepEqual(calls, ['pdftoppm', 'mutool', 'gs'], 'whichever is there');
-  for (const [platform, said] of [['win32', 'The file is damaged'], ['darwin', 'it needs a password']]) await assert.rejects(scannedPdf(scanPdf(1), { platform, exec: async () => ({ code: 0, out: JSON.stringify({ error: said }), err: '' }) }), new RegExp(`couldn’t be opened: ${said}`));
-  const plain = Buffer.from('%PDF-1.4\n1 0 obj<</Length 40>>stream\nBT /F1 12 Tf (Plain words here) Tj ET\nendstream endobj');
-  assert.deepEqual(await readDocument('a.pdf', plain), { text: 'Plain words here' }); await assert.rejects(readDocument('a.docx', Buffer.from('nope')));
+test('made narrower and wider, there is one box', () => {
+  const t = box({ above: 'one\ntwo\n' }); t.press(t.K.type('some words in the box')); for (const c of [40, 72, 30, 60]) { const was = t.s.term.cols; t.s.term.cols = c; t.s.term.lines = t.s.term.lines.map((l) => { while (l.length < c) l.push({ ch: ' ', s: {} }); l.length = c; return l; }); t.s.out.columns = c; t.s.out.emit('resize'); assert.ok(was); } assert.ok(t.s.lines().filter((l) => l.includes('some words in the box')).length >= 1); assert.equal(t.lines().at(-1), 'the bar'); assert.equal(t.b.text, 'some words in the box');
 });
-
-test('50: this system draws the pages of a PDF by itself', { timeout: 120000 }, async () => {
-  const dir = fs.mkdtempSync(path.join(tmp, 'draw-')); let r;
-  try { r = await drawPages(scanPdf(3), dir, { max: 2 }); } catch (e) {
-    assert.equal(process.platform, 'linux', `Windows and macOS draw pages without another program: ${e.message}`); assert.equal(e.message, NO_PAGES, 'a Linux without poppler, MuPDF or Ghostscript says what to install'); return;
-  }
-  assert.equal(r.count, 3); assert.deepEqual(r.files.map((f) => f.page), [1, 2]);
-  const b = fs.readFileSync(r.files[0].path); const w = b.readUInt32BE(16); const h = b.readUInt32BE(20);
-  assert.equal(b.subarray(1, 4).toString(), 'PNG'); assert.ok(h > w && h >= 800, `a tall page, big enough to read (${w} × ${h})`);
+test('/vim: a small vim on the box', () => {
+  const t = box({ box: { vim: () => true } }); t.press(t.K.type('one two three'), t.K.esc, t.K.type('0'), t.K.type('w'), t.K.type('d'), t.K.type('w'), t.K.type('x')); assert.equal(t.b.text, 'one hree'); t.press(t.K.type('A'), t.K.type('!'), t.K.esc, t.K.type('d'), t.K.type('d')); assert.equal(t.b.text, ''); t.press(t.K.type('i'), t.K.type('hi'), t.K.enter); assert.equal(t.sent[0][0], 'hi');
 });
-
-test('50: a model that sees gets the pages, others only the text', () => {
-  const a = { kind: 'text', name: 'bill.pdf', text: '…', pages: [{ page: 1, mime: 'image/jpeg', data: 'AAAA' }, { page: 2, mime: 'image/jpeg', data: 'BBBB' }] }; const sees = { provider: 'x', name: 'm', caps: ['vision'], vision: 1 };
-  const { parts } = buildAttachmentParts([a], sees);
-  assert.deepEqual(parts.filter((p) => p.type === 'text').map((p) => p.text), ['[Page 1 of bill.pdf]', '[Page 2 of bill.pdf]']); assert.equal(parts.filter((p) => p.type === 'image_url').length, 2);
-  for (const [m, o] of [[{ provider: 'x', name: 'm', caps: [] }], [sees, { recent: false }], [sees, { oldPics: true }]]) assert.equal(buildAttachmentParts([a], m, o).parts.length, 0);
+test('an answer is broken at spaces, and its paragraph shows while it is written', () => {
+  assert.deepEqual(wrapLine('one two three four five', 20).map(stripAnsi), ['one two three four', 'five']); assert.deepEqual(wrapLine('  \u2022 a point that goes on and on', 20), ['  \u2022 a point that', '    goes on and on']); assert.deepEqual(wrapLine('short', 20), ['short']); assert.equal(wrapLine('\x1b[1mbold words here that go on\x1b[0m', 20).map(stripAnsi).join(' '), 'bold words here that go on');
+  const t = box({ above: 'x\n' }); const seen = []; const md = createMarkdownStream((s) => { seen.push(s); t.s.out.write(s); }, { color: true, cols: 40, wrap: true, onPending: (l) => t.b.preview(l) }); md.push('The lighthouse stood **alone** against '); assert.match(t.lines()[1], /^The lighthouse stood alone against/); assert.deepEqual(seen, [], 'not printed yet'); md.push('the sea.\n'); assert.deepEqual(t.lines().slice(0, 4), ['x', 'The lighthouse stood alone against the', 'sea.', LINE]); md.push('```js\nconst a = 1;'); md.flush(); assert.equal(t.s.all().filter((l) => l.includes('The lighthouse')).length, 1);
 });
-
-// ------------------------------------------------------------------ corner messages and dialogs
-test('51: a corner message waits for the mouse, can be closed, an error can be copied, and the last 20 are kept', async () => {
-  const made = []; const was = globalThis.document;
-  const element = () => {
-    const b = { copy: {}, close: {}, undo: {} };
-    const t = { b, attrs: {}, gone: false, innerHTML: '', firstChild: { textContent: '' }, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.gone = true; },
-      querySelector(s) { if (/copy/.test(s)) return /data-t="copy"/.test(this.innerHTML) ? b.copy : null; return /close/.test(s) ? b.close : b.undo; } };
-    made.push(t); return t;
-  };
-  globalThis.document = { createElement: element };
-  try {
-    const copied = []; const esc = (s) => String(s);
-    const n = createNotices({ box: () => ({ append() {} }), esc, T, ic: () => '', copy: async (t) => { copied.push(t); return true; } });
-    const t = n.toast('went wrong', true); assert.equal(t.attrs.role, 'alert'); await t.b.copy.onclick(); assert.deepEqual(copied, ['went wrong']); t.b.close.onclick(); assert.equal(t.gone, true);
-    assert.ok(!/data-t="copy"/.test(n.toast('fine').innerHTML), 'Copy is for errors'); assert.ok(t.onpointerenter && t.onpointerleave && t.onfocusin);
-    let undone = 0; n.undoToast('Deleted “a”', async () => { undone++; }); await made.at(-1).b.undo.onclick(); assert.equal(undone, 1); assert.equal(made.at(-1).gone, true);
-    for (let i = 0; i < 30; i++) n.toast(`m${i}`);
-    assert.equal(n.recent().length, KEPT); assert.equal(n.recent()[0].text, 'm29');
-    assert.match(recentHtml([{ text: 'x', bad: true, at: 1 }], { esc, T, time: () => '10:00' }), /notice-row bad.*10:00.*x/); assert.match(recentHtml([], { esc, T }), /No messages yet/);
-    for (const x of made) x.onpointerenter?.(); // (no timers left behind)
-  } finally { globalThis.document = was; }
-});
-
-test('52: the main button says what it does, and an empty search says so', () => {
-  const app = read('public/app.js'); const words = [...app.matchAll(/await promptDialog\((.*)\);$/gm)].map((m) => /, '(\w+)'$/.exec(m[1])?.[1]);
-  assert.deepEqual(words, ['Rename', 'Run', 'Send', 'Create', 'Create', 'Filter']);
-  assert.ok(app.includes("T('No matching models')") && read('public/gitpane.js').includes("T('No matching branches')"));
+test('the bar below fits the model’s name, however long it is', () => {
+  const bar = (name, cols, more = {}) => stripAnsi(renderStatusBar({ model: { name }, cols, ...more })); assert.match(bar('hf.co/somebody/Huihui-gemma-4-26B-A4B-it-abliterated-GGUF:gemma-4-26B-A4B-it-Q4_K_M', 100), /Huihui-gemma-4-26B-A4B-it-ablit.*· \/help$/); assert.match(bar('gemma4:e4b', 100, { busy: true }), /Esc stops it$/); for (const c of [30, 50, 80, 120]) assert.ok(bar('hf.co/a/Huihui-gemma-4-26B-A4B-it-abliterated-GGUF:x', c).length <= c, String(c));
 });

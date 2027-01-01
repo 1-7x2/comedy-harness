@@ -1,4 +1,4 @@
-// Regression tests for Bug Sweep Round 2 — Group 4 (lsp, patch, guard, repomap, findfiles, scan, codetools, rea).
+// Regression tests for Bug Sweep Round 2: Group 4 (lsp, patch, guard, repomap, findfiles, scan, codetools, rea).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -13,13 +13,13 @@ Comedy Harness gives you two complementary tools to work with websites, document
    - Best for quickly reading an article, documentation page, API JSON, or raw URL as clean Markdown + extracted numbered links.
 2. **`web_interact`**:
    - Stateful interactive browser session supporting:
-     - `action: "navigate", url: "..."` — Open a URL (keeps cookies & history; uses headless Electron BrowserWindow when running in the desktop app, or stateful HTTP/DOM parser in Node/CLI mode).
-     - `action: "links"` — List numbered links `[1]`, buttons, and form inputs on the current page.
-     - `action: "click", target: "1"` (link/button index, visible text, or CSS selector) — Click a link or button and navigate.
-     - `action: "fill", target: "selector_or_name", value: "..."` — Type into an input/search/form field (optionally pass `submit: true`).
-     - `action: "extract"` — Re-extract the current page content (or a specific CSS `selector`).
-     - `action: "back"` — Navigate back in browser history.
-     - `action: "screenshot"` — Capture a visual screenshot preview (available in Desktop Electron mode) and display it in the Browser auxiliary pane.
+     - `action: "navigate", url: "..."`: Open a URL (keeps cookies & history; uses headless Electron BrowserWindow when running in the desktop app, or stateful HTTP/DOM parser in Node/CLI mode).
+     - `action: "links"`: List numbered links `[1]`, buttons, and form inputs on the current page.
+     - `action: "click", target: "1"` (link/button index, visible text, or CSS selector): Click a link or button and navigate.
+     - `action: "fill", target: "selector_or_name", value: "..."`: Type into an input/search/form field (optionally pass `submit: true`).
+     - `action: "extract"`: Re-extract the current page content (or a specific CSS `selector`).
+     - `action: "back"`: Navigate back in browser history.
+     - `action: "screenshot"`: Capture a visual screenshot preview (available in Desktop Electron mode) and display it in the Browser auxiliary pane.
 
 ## Best Practices
 - When the user pastes a link, open it with `web_fetch` or `web_interact` rather than guessing what's on the page.

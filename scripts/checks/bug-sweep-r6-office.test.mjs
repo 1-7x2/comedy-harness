@@ -1,4 +1,4 @@
-// Round 6 bug sweep — lib/office/ (lang.js, xlsx.js, docx.js, pptx.js, edit.js).
+// Round 6 bug sweep: lib/office/ (lang.js, xlsx.js, docx.js, pptx.js, edit.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

@@ -12,7 +12,7 @@ export function parseRegion(region, W, H) {
   if (typeof region === 'object') { const { x = 0, y = 0, w, h, width, height } = region; return clipBox({ x: +x, y: +y, w: +(w ?? width), h: +(h ?? height) }, W, H); }
   const s = String(region).toLowerCase().trim();
   // Report-style "x 300-400, y 200-228" / "x 300–400, y 200–228"
-  const xyRange = s.match(/x\s*(\d+(?:\.\d+)?)\s*[-–—..]+\s*(\d+(?:\.\d+)?)\s*[,;\s]+y\s*(\d+(?:\.\d+)?)\s*[-–—..]+\s*(\d+(?:\.\d+)?)/);
+  const xyRange = s.match(/x\s*(\d+(?:\.\d+)?)\s*[-–\u2014..]+\s*(\d+(?:\.\d+)?)\s*[,;\s]+y\s*(\d+(?:\.\d+)?)\s*[-–\u2014..]+\s*(\d+(?:\.\d+)?)/);
   if (xyRange) return clipBox({ x: +xyRange[1], y: +xyRange[3], w: +xyRange[2] - +xyRange[1], h: +xyRange[4] - +xyRange[3] }, W, H);
   // Range "x1,y1..x2,y2"
   const dots = s.match(/(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\.\.\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/);

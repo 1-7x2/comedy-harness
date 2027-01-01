@@ -1,7 +1,7 @@
 // Three-mode /rewind in the terminal CLI matching the app (Code and Chat, Code Only, Chat Only):
 //   - /rewind <n> --code   : restores files only; chat messages stay on the active path
 //   - /rewind <n> --chat   : rewinds chat to before that message (kept as a branch in /tree); files stay untouched
-//   - /rewind <n> (--both) : default when files changed — restores files AND rewinds chat (kept in /tree)
+//   - /rewind <n> (--both) : default when files changed, restores files AND rewinds chat (kept in /tree)
 //   - /rewind <n> on a turn with no file changes defaults to Chat Only; --code explains there are no file changes
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';

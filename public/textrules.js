@@ -199,7 +199,7 @@ export function recallChats(sessions, query, { exclude, max = 5, workspace, from
   const best = out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, max);
   return withScore ? best : best.map(({ score, ...r }) => r);
 }
-// Several wordings of the same thing at once (roadmap 97): "car", "automobile", "mobil" — each is searched, the
+// Several wordings of the same thing at once (roadmap 97): "car", "automobile", "mobil": each is searched, the
 // results are merged (a chat found by more than one wording ranks a little higher), duplicates removed, best first.
 export function recallChatsMulti(sessions, queries, opts = {}) {
   const seen = new Set(); const wordings = [];
@@ -263,7 +263,7 @@ export function formatChatWindow(s, opts = {}) {
 
 // ------------------------------------------------------------------ prompts
 export const NAMES_RULE = 'Names: spell every name (games, shows, people, products, places, usernames) exactly as the user or your sources spell it. Never split, merge, translate or re-capitalize a name: "Deltarune", not "Delta Rune"; "YouTube", not "You Tube". If you are unsure of a spelling, copy it from the user\'s message.';
-export const SEARCH_RULE = 'Staying on the question: search only for what the user asked, and put their key words (names exactly as they wrote them) in the query. Use only the results that answer the question. If a result is about something else that merely shares a word with it (a TV show, product or person nobody asked about), ignore it completely: do not mention it and do not ask about it. Do not add side topics the user did not ask for.';
+export const SEARCH_RULE = 'Searching: look for what is behind the question, with 2 to 4 different searches in one call (the cause, the how, the numbers), in the key words a good page about it would have, never with the user\'s sentence. Names exactly as they wrote them. Use only the results that answer the question. If a result is about something else that merely shares a word with it (a TV show, product or person nobody asked about), ignore it completely: do not mention it and do not ask about it. Do not add side topics the user did not ask for.';
 export const RECALL_RULE = 'Earlier conversations: you can look through the user\'s earlier chats with search_chats and read around a hit with read_chat. Use it only when the user refers to something from before ("last time", "the script we made", "what did I tell you about…") and it is not already in this conversation. Earlier chats can be out of date: what the user says now wins. If the user asks you to remember something you found there, save it with remember.';
 export const SEARCH_CHATS_DESCRIPTION = 'Search the user\'s earlier chats in Comedy Harness and get the matching parts back, each with its chat id and message number (read around a hit with read_chat). Pass 2-4 wordings in queries, also in the user\'s other languages ("car", "automobile", "mobil"). Words like "yesterday" or "last Tuesday" become a date filter; project, tag, archived, from and to narrow it further. Use it only when the user refers to something from a previous chat that is not in this one, not for ordinary questions or web lookups.';
 export const READ_CHAT_DESCRIPTION = 'Read the messages of an earlier chat, like reading a file: what was said around a search_chats hit. chat: the chat id from search_chats. at: the hit\'s message number, with before/after messages around it (default 3 before, 6 after). Without at: offset (first message number, default 1) and limit (default 20) page through it. Long messages are cut with a note; the result says how many more there are.';
@@ -324,14 +324,20 @@ export function needsContextSubject(text, prior = false) {
   if (!s || hasNamedSubject(s)) return false;
   return FOLLOW_UP_REF.test(s) || (!!prior && FOLLOW_UP_LEAD.test(s));
 }
-export function needsFacts(text) {
+// "who owns it now", "when did the second one come out", "how many people live there": asks for a fact, whatever it is about.
+const ABOUT_US = /\b(?:my|our|i|we|you|your|u|(?:the|this|these|that) (?:files?|folders?|code|project|scripts?|errors?|functions?|repo)|files?|folders?|saya|aku|gue|gw|kita|kami|kamu|lo|mi|mis|yo|tu|tus|meu|minha|eu|voc[êe]|mon|mes|je|ton|tes|mein|meine|ich|wir|du|dein|deine)\b/i;
+const FACT_START = /^[¿¡\s]*(?:(?:and|but|so|ok|okay|then|dan|terus|lalu|y|e|et|und|а|и)[\s,]+)*(?:who|whos|whose|when|whens|where|wheres|how (?:many|much|old|long|tall|big|far|heavy|fast)|siapa|kapan|di ?mana|berapa|qui[ée]n(?:es)?|cu[áa]ndo|d[óo]nde|cu[áa]nt[oa]s?|quem|quando|onde|quant[oa]s?|qui|quand|o[ùu]|combien|wer|wann|wo|wie (?:viele|viel|alt|lang|gro[ßs]s?|hoch)|кто|когда|где|сколько)(?![\p{L}])/iu;
+const ABOUT_IT = /\bwho(?:s| is| are)? (?:answering|talking|speaking|replying|writing|there|this|that)\b/i; // ("who is answering?": the AI itself)
+export function asksFact(text) { const s = String(text || '').replace(/[’']/g, '').trim(); return !ABOUT_IT.test(s) && s.length <= 200 && s.split(/\s+/).length >= 3 && !/```|https?:\/\//.test(s) && !ABOUT_US.test(s) && (FACT_START.test(s) || (FACT_ASK.test(s.replace(/^(?:and|but|so|then|dan|terus|y|et|und)[\s,]+/i, '')) && FACT_SUBJECT.test(s))); }
+// alone: nothing was said before it, so "there" and "it" are words of the sentence ("how many episodes are there in Breaking Bad").
+export function needsFacts(text, { alone = false } = {}) {
   const s = String(text || '').replace(/[’']/g, '').trim();
   if (!s || s.length > 400 || /```|https?:\/\//.test(s)) return false;
   if (!FACT_ASK.test(s) || sumOnly(s)) return false;
   // A name: a capitalized or mixed-case word that is not the first word, or a word with a digit glued to letters.
   // (a sum is no name: "236x231", "2x+3=11", "3x^2", "0xff", "10th", "45°")
   const named = hasNamedSubject(s);
-  if ((ABOUT_ME.test(s) || FOLLOW_UP_REF.test(s)) && !named) return false;
+  if ((ABOUT_ME.test(s) || (!alone && FOLLOW_UP_REF.test(s))) && !named) return false;
   return named || FACT_SUBJECT.test(s);
 }
 // The search words for such a question: "Name 5 Silksong character." -> "Silksong character".
@@ -358,7 +364,7 @@ export function unsupportedNames(answer, evidence, question = '') {
   if (items.length < 2) return [];
   const bad = [];
   for (const item of items) {
-    const name = item.replace(/\*\*|__|`/g, '').split(/\s+[-–—:]\s+|:\s|\s\(|,\s/)[0].trim().replace(/[.:;,]+$/, '');
+    const name = item.replace(/\*\*|__|`/g, '').split(/\s+[-–\u2014:]\s+|:\s|\s\(|,\s/)[0].trim().replace(/[.:;,]+$/, '');
     const words = name.split(/\s+/);
     if (!name || words.length > 5 || !/^\p{Lu}/u.test(name)) continue; // a sentence, not a name
     const parts = words.map((w) => w.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]/gu, '')).filter((w) => w.length >= 3 && !['the', 'and', 'von', 'van', 'del'].includes(w));
@@ -368,7 +374,7 @@ export function unsupportedNames(answer, evidence, question = '') {
 }
 
 // ------------------------------------------------------------------ rules every model gets
-export const LANGUAGE_RULE = 'Language: reply in the language the user writes in, and if they mix languages (Indonesian with English, for example), mix the same way; switch only when they ask. Understand every language and writing system, including romanized text, chat shorthand and slang in that language (Indonesian "gak", "wkwk", Spanish "xq", French "mdr", Korean "ㅋㅋ", Chinese "666"). Keep names, code and quoted text as they are, and translate only when asked or when it helps them.';
+export const LANGUAGE_RULE = 'Language: reply in the language the user writes in, and if they mix languages (Indonesian with English, for example), mix the same way; switch only when they ask. Understand every language and writing system, including romanized text, chat shorthand and slang in that language (Indonesian "gak", "wkwk", Spanish "xq", French "mdr", Korean "ㅋㅋ", Chinese "666"). Keep names, code and quoted text as they are, and translate only when asked or when it helps them. Write without em dashes, in files, too.';
 export const UNDERSTAND_RULE = 'Understanding the user: people type fast, in any language. Read for what they mean, not how they wrote it: look past typos, missing words, bad grammar, odd phrasing, slang, shorthand and mixed languages, and use the conversation so far and what you remember about them to fill in missing context. A short or vague message usually continues what was just being discussed. When two readings are possible, go with the most likely one and say in a few words what you assumed; ask one short question only when a wrong guess would waste real effort. Never correct or comment on their spelling or grammar unless they ask.';
 export const HONESTY_RULE = 'Honesty: never lie and never make things up. State something as fact only if you actually know it or your sources say it. If you do not know, say "I don\'t know" or "I\'m not sure" plainly, then say what you do know or how it could be found out; a short honest answer beats a long invented one. Do not invent names, numbers, dates, quotes, links, features, file contents or results. Never claim you searched, read, ran or tested something that you did not. Keep what you know apart from what you are guessing, and label a guess as a guess. If you got something wrong earlier, say so and correct it. Jokes, fiction and role-play are fine when the user asked for them or they are obviously a joke, but never pass one off as a fact.';
 // One way keeps failing or comes out wrong: a different way, not the same one again. A model did this by itself and it
