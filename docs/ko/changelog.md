@@ -32,6 +32,7 @@
 - **질문이 줄었습니다** (`public/approval.js`): 내장 브라우저, 메모리, 도우미처럼 Comedy Harness 안에서 끝나는 일은 더 이상 묻지 않습니다. 웹사이트에서 무언가를 사거나 보내거나 삭제할 때는 여전히 묻습니다.
 - **Comedy Chat은 한 언어로 말하고 한 번만 업데이트합니다** (`lib/phoneupdate.js`, `MainActivity.java`): 앱 안에서 Android가 쓰는 글도 고른 언어를 따르고, 새 버전은 앱에서 다운로드되므로 브라우저 탭이 다시 묻지 않습니다.
 - **수정: 모델이 답변에 남기던 것** (`public/leaks.js`, `public/steer.js`): 홀로 남은 `>`, 모델만 볼 메모, 빈 보고서. 채팅 모드는 토큰의 3분의 1로 시작하므로 작은 모델이 더 많이 기억합니다. “스크린샷을 찍어 줘”나 “5분 뒤에 알려 줘” 같은 짧은 부탁도 모든 언어에서 필요한 도구를 받습니다. 도구를 못 쓰는 모델도 터미널의 채팅 모드에서 답합니다. 너무 오래 걸린 웹사이트에는 다시 물어볼 수 있습니다.
+- **일부 Mac에서 수정됨**(`lib/hiddenbrowser.js`): 그런 Mac에서도 링크가 보이는 곳에 열립니다. macOS는 디스크 종류에 스스로 번호를 매기는데, Comedy Harness는 흔한 번호만 알고 있었습니다. 번호가 다르면 링크가 여전히 숨은 브라우저에서 열릴 수 있었고, 화면에는 아무것도 나타나지 않았습니다.
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 

@@ -50,6 +50,13 @@ test('macOS: one copy for everyone who asks, a new one when the browser was upda
   const left = fs.readdirSync(dir).map((n) => Date.now() - Number(/-(\d+)$/.exec(n)[1])); assert.equal(left.length, 3, 'one that may still run stays'); assert.ok(left.every((ms) => ms < 2 * 864e5));
 });
 
+test('macOS: the copy is made whatever number its kind of disk has on this Mac, and never on another kind of disk', async () => {
+  const { exe } = fakeApp('Any Mac'); const cp = async (app, to) => fs.cpSync(app, path.join(to, path.basename(app)), { recursive: true });
+  const ask = (dir, system, here) => hiddenExe(exe, { platform: 'darwin', dir: path.join(tmp, dir), cp, statfs: async (p) => ({ type: p === '/' ? system : here }) });
+  for (const n of [24, 26, 27]) { const got = await ask(`number ${n}`, n, n); assert.notEqual(got, exe, `${n}: a copy`); assert.equal(fs.readFileSync(got, 'utf8'), 'MacOS/Any Mac'); }
+  for (const [system, here] of [[27, 26], [26, 17]]) { assert.equal(await ask(`other ${here}`, system, here), exe, `${here} where the system has ${system}`); assert.deepEqual(fs.readdirSync(path.join(tmp, `other ${here}`)), []); }
+});
+
 test('everything that starts a hidden browser starts it that way', () => {
   const files = fs.readdirSync(path.join(ROOT, 'lib'), { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => [f, fs.readFileSync(path.join(ROOT, 'lib', f), 'utf8')]).filter(([, s]) => /'--headless=new'/.test(s));
   assert.ok(files.length >= 4, files.map(([f]) => f).join());
@@ -61,7 +68,7 @@ const real = process.env.GITHUB_ACTIONS === 'true' && process.platform === 'darw
 test('macOS: with our hidden browser running first, the extensions page and a link open in the person’s own window', { skip: !real && 'opens real browser windows: on GitHub’s Mac only', timeout: 180000 }, async (t) => {
   const seen = []; const web = http.createServer((q, s) => { if (/^\/link/.test(q.url)) seen.push(/Headless/.test(q.headers['user-agent']) ? 'hidden' : 'window'); s.setHeader('content-type', 'text/html'); s.end('<title>link</title>here'); });
   await new Promise((r) => web.listen(0, '127.0.0.1', r)); closers.push(() => { web.closeAllConnections(); web.close(); }); const base = `http://127.0.0.1:${web.address().port}`;
-  const browsers = allBrowsers();
+  const browsers = allBrowsers(); t.diagnostic(`the disks: ${['/', '/Applications', os.tmpdir()].map((p) => `${p} is number ${fs.statfsSync(p).type} on ${fs.statSync(p).dev}`).join(', ')}`); // (the number differs between Macs)
   for (const b of browsers.filter((x) => ['Chrome', 'Edge'].includes(x.name))) {
     const began = Date.now(); assert.notEqual(await hiddenExe(b.exe), b.exe, `${b.name}: a copy`); t.diagnostic(`${b.name}: the copy was there after ${Date.now() - began} ms`);
     const engine = createCdpBrowser({ findExe: () => b.exe, profileRoot: path.join(tmp, `hidden-${b.name}`), launchTimeoutMs: 60000 }); closers.push(() => engine.destroy());
