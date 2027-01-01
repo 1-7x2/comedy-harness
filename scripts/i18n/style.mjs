@@ -127,7 +127,7 @@ const re = (s) => new RegExp(s, 'gu');
 // "この PCで": Japanese and Chinese keep a space between their own letters and Latin ones ("この PC で"). Gives the two letters.
 export const gluedLatin = (text, lang) => (/^(?:ja|zh)/.test(lang) ? (text.replace(/`[^`]*`|\\n/g, ' ').match(new RegExp(`[A-Za-z][${OWN}]|[${OWN}][A-Za-z]`, 'u')) || [''])[0] : '');
 const WIDE = [ // [half-width, how it is written] in Chinese and Japanese
-  [re(`(?: |(?<![A-Za-z0-9_.*/\\]]))\\((?=[^()]*[\\p{L}\\p{N}{%@←→\uE000])([^()]*(?:\\([^()]*\\)[^()]*)*)\\) ?(?=(\\S?))`), (all, inside, next) => `（${inside}）${/ $/.test(all) && /[·—–→|/+&]/.test(next) ? ' ' : ''}`],
+  [re(`(?: |(?<![A-Za-z0-9_.*/\\]]))\\((?=[^()]*[\\p{L}\\p{N}{%@←→\uE000])([^()]*(?:\\([^()]*\\)[^()]*)*)\\) ?(?=(\\S?))`), (all, inside, next) => `（${inside}）${/ $/.test(all) && /[·\u2014–→|/+&]/.test(next) ? ' ' : ''}`],
   [re(`(?<=[${END}]) ?: (?=\\S)|(?<=[${END}]) ?:$|(?<=[A-Za-z0-9]): (?=[${OWN}「“（{])|(?<=[${OWN}]):(?=\\\\n|\\*\\*|[{「“])`), '：'],
   [re(`(?<=[${END}])\\?(?: (?=[${OWN}]))?`), '？'], [re(`(?<=[${END}])!`), '！'],
 ];
@@ -148,7 +148,7 @@ export function ownSigns(text, lang, en = '') {
 // Without what somebody else wrote: code, bold, quotes, {0}, a path or an address.
 const ownWords = (s) => s.replace(/`[^`]*`|\*\*[^*]*\*\*|“[^”]*”|„[^“]*“|«[^»]*»/g, ' _ ').replace(/\{\d+(?::t)?\}|\S*[_=/\\]\S*/g, ' _ ');
 // The words of a sentence, without the first one of each part (that one has a capital anyway).
-const wordsInside = (s) => s.split(/(?<=[.!?:…])\s+|\s[·—–→]\s|\\n|[()]/).flatMap((p) => (p.match(/[\p{L}\p{N}_@#][\p{L}\p{N}’'_-]*/gu) || []).slice(1)).map((w) => w.replace(/[’'-]+$/, '')).filter((w) => /^\p{L}/u.test(w));
+const wordsInside = (s) => s.split(/(?<=[.!?:…])\s+|\s[·\u2014–→]\s|\\n|[()]/).flatMap((p) => (p.match(/[\p{L}\p{N}_@#][\p{L}\p{N}’'_-]*/gu) || []).slice(1)).map((w) => w.replace(/[’'-]+$/, '')).filter((w) => /^\p{L}/u.test(w));
 const buttonName = (s) => s.replace(/…$/, '').replace(/ ?[(（][^)）]*[)）]:?$|:$/g, '').replace(/^\+ /, '');
 // The names of buttons of two words or more in a text, however their letters are written: { at, said, want }.
 function buttonsIn(text, names, most) {
@@ -226,6 +226,7 @@ export function problems(codes) {
       const name = m[1].trim(); if (![...labels].some((l) => name === l || name.startsWith(`${l} `) || name.startsWith(`${l}”`))) add('en', n, s, `“${name}” is not written as on its button`);
     }
   }
+  for (const code of ['en', ...codes]) for (const [n, s] of code === 'en' ? en : readTexts(code)) if (s.includes('\u2014')) add(code, n, s, 'no em dash: a colon, a comma, brackets or a full stop');
   const kindsOf = (n) => (en.has(n) ? kindOf(n, en.get(n), kinds) : '');
   for (const code of ['en', ...codes]) for (const p of capitals(code === 'en' ? en : readTexts(code), code, kindsOf)) if (!out.some((x) => x.lang === code && x.n === p.n && x.why === p.why)) out.push({ lang: code, ...p });
   for (const code of codes) for (const p of tabNames(en, readTexts(code))) out.push({ lang: code, ...p });

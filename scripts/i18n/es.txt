@@ -608,7 +608,7 @@
 631	: Pedir siempre una confirmación explícita antes de descargar algo o instalar paquetes.
 632	Política de Archivos Externos
 633	Política de Internet / Navegador
-634	— un espacio de trabajo para modelos de IA locales y en la nube, con proyectos, personalizaciones, permisos junto al chat, un navegador interactivo, Reverse Engineer Anything (REA) y una versión de terminal.
+634	Un espacio de trabajo para modelos de IA locales y en la nube, con proyectos, personalizaciones, permisos junto al chat, un navegador interactivo, Reverse Engineer Anything (REA) y una versión de terminal.
 635	Sin cuentas. Tus chats y configuración viven en archivos JSON simples en este PC:
 636	La CLI de terminal viene incluida: haz clic en
 637	abajo en la barra lateral, escribe
@@ -1213,7 +1213,6 @@
 1256	Políticas Globales de Comandos y Dominios
 1257	Encabezados Que Necesita, Opcional (Authorization: Bearer …; separa con
 1258	Variables Que Necesita, Opcional (KEY=value; separa con
-1259	Casi llena el contexto de este modelo; las respuestas pueden omitir partes
 1260	Tirar dados: /roll d20, /roll 2d6+3 (sin tipo = pregunta qué dado)
 1261	Fija un chat para tenerlo siempre aquí
 1262	{0} palabras
@@ -4188,7 +4187,7 @@
 4313	No se pudieron abrir las páginas de este PDF.
 4314	No se pudieron abrir las páginas de este PDF: {0}
 4315	Este PDF es un escaneo. Para leer sus páginas en Linux hace falta poppler. Instálalo (Debian y Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) y vuelve a intentarlo.
-4316	Demasiado largo para este modelo (unos {0}k de {1}k tokens); el final se recortará
+4316	Demasiado largo para leerlo de una vez (unos {0}k de {1}k tokens): la IA recibe el comienzo y lo que encaja con tu pregunta, y consulta el resto
 4318	Haz clic derecho para fijarlo arriba
 4319	Preparando la instalación…
 4320	Este archivo de instalación está dañado. Descárgalo de nuevo.
@@ -6230,7 +6229,7 @@
 6360	Esa no es una dirección de tu propia red.
 6361	Comedy Chat {0} está listo en GitHub Releases
 6362	Buscar en GitHub una versión más nueva de Comedy Chat. Cuando hay una, el botón Actualizar aparece arriba.
-6363	Tu navegador descarga la versión nueva de GitHub. Abre el archivo y Android la instala sobre esta. Tus chats se quedan.
+6363	Comedy Chat descarga la versión nueva de GitHub. Android te pregunta y luego la instala sobre esta. La primera vez también pregunta si Comedy Chat puede instalar apps. Tus chats se quedan.
 6364	Toca para elegir los archivos
 6365	Tocar: girar · Arrastrar: mover · Deslizar rápido abajo: soltar · Tocar Guardada: guardar
 6366	Mientras la IA trabaja: lo lee en su siguiente paso, sin detenerla
@@ -6334,3 +6333,80 @@
 6464	… {0} caracteres más: léelos en Comedy Harness …
 6465	Un contenedor necesita esta imagen, y aún no está en este PC. Puede pesar varios gigabytes y tardar un rato.
 6466	El archivo .tgz está dañado.
+6467	Sí, **{0}** es correcto.
+6468	No. **{0} = {1}**, no {2}.
+6469	No, **{0}** no es correcto. El lado izquierdo es {1} y el derecho es {2}.
+6470	Sin respuesta: el modelo se detuvo sin contestar. Envía “continúa” para que siga, o prueba otro modelo.
+6471	Sin respuesta: el modelo se detuvo sin contestar, justo después de que fallara una herramienta (ver arriba). Envía “continúa” para que siga, o prueba otro modelo.
+6472	Sin verificar: {0} no está en las fuentes que encontré, así que puede ser incorrecto.
+6473	Sin verificar: {0} no están en las fuentes que encontré, así que pueden ser incorrectos.
+6474	Eligiendo qué buscar…
+6475	Hechas por IA
+6476	Herramientas hechas por tus modelos, se te pregunta en cada uso
+6477	Aún no hay herramientas hechas. Pide algo que ninguna herramienta pueda hacer y la IA creará una. Antes se te pregunta.
+6478	Hecha por {0}, {1}
+6479	Cambiada por {0}, {1}
+6480	una IA
+6481	usada una vez
+6482	usada {0} veces
+6483	aún sin usar
+6484	su última llamada falló: {0}
+6485	Usar la herramienta “{0}”
+6486	Mostrar Qué Hace
+6487	Ocultar Qué Hace
+6488	Deshacer el Último Cambio
+6489	Eliminar la Que Está Desactivada
+6490	Eliminar las {0} Que Están Desactivadas
+6491	Recuperar {0}
+6492	¿Eliminar la herramienta “{0}”?
+6493	¿Eliminar {0} herramientas?
+6494	{0} herramientas eliminadas
+6495	{0} ha vuelto
+6496	{0} volvió a la versión anterior
+6497	Esta herramienta la hizo una IA, así que siempre espera tu sí, haga lo que haga.
+6498	Hacer una herramienta propia o reparar una
+6499	hacer o cambiar una herramienta propia
+6500	hacer la herramienta “{0}”
+6501	cambiar la herramienta “{0}”
+6502	eliminar la herramienta “{0}”
+6503	devolver la herramienta “{0}” a una versión anterior
+6504	probar la herramienta “{0}”
+6505	activar la herramienta “{0}”
+6506	desactivar la herramienta “{0}”
+6507	usar la herramienta “{0}”, hecha por una IA
+6508	la herramienta “{0}”
+6509	una herramienta
+6512	1 herramienta hecha por IA
+6513	{0} herramientas hechas por IA
+6514	La cambiaste tú, {0}
+6515	Listar, buscar, clonar, crear o bifurcar repositorios en GitHub
+6516	Leer un repositorio de GitHub sin clonarlo: archivos, código y commits
+6517	Ver, escribir y publicar versiones en GitHub
+6518	Ver lo que te espera en GitHub
+6519	Listar, buscar, clonar, crear o bifurcar repositorios en GitLab, Gitea, Forgejo o GitHub
+6520	Leer un repositorio de GitLab, Gitea o Forgejo sin clonarlo: archivos, código y commits
+6521	Ver, escribir y publicar versiones en GitLab, Gitea o Forgejo
+6522	Ver lo que te espera en GitLab, Gitea o Forgejo
+6523	Medir lo rápido que es algo, antes y después de un cambio
+6524	detener comprobaciones en curso
+6525	crear un repositorio nuevo
+6526	bifurcar un repositorio
+6527	publicar una versión
+6528	cambiar una versión
+6529	agregar un archivo a una versión
+6530	eliminar una versión
+6531	ver las versiones
+6532	marcar tus notificaciones como leídas
+6533	ver tus notificaciones
+6534	leer un repositorio
+6535	medir lo rápido que es algo
+6536	en las versiones
+6537	tus notificaciones
+6538	un repositorio
+6539	midiendo lo rápido que es
+6540	¿Qué tan rápido es? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://…
+6541	¿Qué hay que medir? Un comando que termina solo (`node a.js`), dos para comparar (`node a.js vs node b.js`), el mismo antes de tus cambios (`node a.js against last commit`), una dirección (`https://…`), un programa (`open notepad`) o modelos (`model`, `model gemma4:e4b`). `x20` al final: 20 ejecuciones.
+6542	La versión nueva ya está descargada. Android te pregunta y luego la instala sobre esta. Tus chats se quedan.
+6543	Comedy Chat no pudo descargarla. Tu navegador lo intenta ahora.
+6544	Seguir leyendo un archivo largo que adjuntaste o buscar palabras en él
+6545	un comando, una dirección o model

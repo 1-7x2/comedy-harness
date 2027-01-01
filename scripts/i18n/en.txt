@@ -618,7 +618,7 @@
 631	: Always ask for explicit confirmation before downloading anything or installing packages.
 632	External Files Policy
 633	Internet / Browser Policy
-634	— a workspace for local and cloud AI models, with projects, customizations, permissions next to the chat, an interactive browser, Reverse Engineer Anything (REA) and a terminal version.
+634	A workspace for local and cloud AI models, with projects, customizations, permissions next to the chat, an interactive browser, Reverse Engineer Anything (REA) and a terminal version.
 635	No accounts. Your chats & settings live in plain JSON files on this PC:
 636	The terminal CLI is built in: click
 637	at the bottom of the sidebar, type
@@ -1227,7 +1227,6 @@
 1256	Global Command & Domain Policies
 1257	Headers It Needs, Optional (Authorization: Bearer …; separate with
 1258	Variables It Needs, Optional (KEY=value; separate with
-1259	Nearly fills this model’s context; answers may miss parts of it
 1260	Roll dice: /roll d20, /roll 2d6+3 (no type = asks which die)
 1261	Pin a chat to keep it here
 1262	{0} words
@@ -4202,7 +4201,7 @@
 4313	The pages of this PDF couldn’t be opened.
 4314	The pages of this PDF couldn’t be opened: {0:t}
 4315	This PDF is a scan. Reading its pages needs poppler on Linux. Install it (Debian and Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), then try again.
-4316	Too long for this model (about {0}k of {1}k tokens); the end will be cut off
+4316	Too long to read at once (about {0}k of {1}k tokens): the AI gets the beginning and what fits your question, and looks up the rest
 4318	Right-click to pin it to the top
 4319	Getting the setup ready…
 4320	This setup file is damaged. Download it again.
@@ -6244,7 +6243,7 @@
 6360	That isn’t an address on your own network.
 6361	Comedy Chat {0} is ready on GitHub Releases
 6362	Check GitHub for a newer version of Comedy Chat. The Update button shows at the top when there is one.
-6363	Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.
+6363	Comedy Chat gets the new version from GitHub. After asking you, Android installs it over this one. The first time, it also asks whether Comedy Chat may install apps. Your chats stay.
 6364	Tap to choose the files
 6365	Tap: turn · Drag: move · Flick down: drop · Tap Kept: keep
 6366	While the AI works: it reads this at its next step, no Stop
@@ -6348,3 +6347,80 @@
 6464	… {0} more characters: read them in Comedy Harness …
 6465	A container needs this image, and it isn’t on this PC yet. It can be several gigabytes and take a while.
 6466	The .tgz file is damaged.
+6467	Yes, **{0}** is right.
+6468	No. **{0} = {1}**, not {2}.
+6469	No, **{0}** isn’t right. The left side is {1} and the right side is {2}.
+6470	No answer: the model stopped without replying. Send “continue” to let it go on, or try another model.
+6471	No answer: the model stopped without replying, right after a tool call failed (see above). Send “continue” to let it go on, or try another model.
+6472	Not verified: {0} isn’t in the sources I found, so it may be wrong.
+6473	Not verified: {0} aren’t in the sources I found, so they may be wrong.
+6474	Choosing what to search for…
+6475	Made by AI
+6476	Tools your models made, you are asked at every use
+6477	No tools made yet. Ask for something no tool can do, and the AI makes one. You are asked first.
+6478	Made by {0}, {1}
+6479	Changed by {0}, {1}
+6480	an AI
+6481	used once
+6482	used {0} times
+6483	not used yet
+6484	its last call failed: {0}
+6485	Use the tool “{0}”
+6486	Show What It Does
+6487	Hide What It Does
+6488	Undo the Last Change
+6489	Delete the One That Is Off
+6490	Delete the {0} That Are Off
+6491	Bring Back {0}
+6492	Delete the tool “{0}”?
+6493	Delete {0} tools?
+6494	{0} tools deleted
+6495	{0} is back
+6496	{0} is back to the version before
+6497	An AI made this tool, so it always waits for your yes, whatever it does.
+6498	Make a tool of its own, or repair one
+6499	make or change a tool of its own
+6500	make the tool “{0}”
+6501	change the tool “{0}”
+6502	delete the tool “{0}”
+6503	put the tool “{0}” back to an older version
+6504	try the tool “{0}”
+6505	turn on the tool “{0}”
+6506	turn off the tool “{0}”
+6507	use the tool “{0}”, which an AI made
+6508	the tool “{0}”
+6509	a tool
+6512	1 tool made by AI
+6513	{0} tools made by AI
+6514	Changed by you, {0}
+6515	List, search, clone, create or fork repositories on GitHub
+6516	Read a repository on GitHub without cloning it: files, code and commits
+6517	See, write and publish releases on GitHub
+6518	See what is waiting for you on GitHub
+6519	List, search, clone, create or fork repositories on GitLab, Gitea, Forgejo or GitHub
+6520	Read a repository on GitLab, Gitea or Forgejo without cloning it: files, code and commits
+6521	See, write and publish releases on GitLab, Gitea or Forgejo
+6522	See what is waiting for you on GitLab, Gitea or Forgejo
+6523	Measure how fast something is, before and after a change
+6524	stop checks that are running
+6525	make a new repository
+6526	fork a repository
+6527	publish a release
+6528	change a release
+6529	add a file to a release
+6530	delete a release
+6531	look at releases
+6532	mark your notifications as read
+6533	look at your notifications
+6534	read a repository
+6535	measure how fast something is
+6536	on releases
+6537	at your notifications
+6538	a repository
+6539	measuring how fast it is
+6540	How fast is it? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://…
+6541	What should be measured? A command that ends by itself (`node a.js`), two to compare (`node a.js vs node b.js`), the same before your changes (`node a.js against last commit`), an address (`https://…`), a program (`open notepad`) or models (`model`, `model gemma4:e4b`). `x20` at the end: 20 runs.
+6542	The new version is downloaded already. After asking you, Android installs it over this one. Your chats stay.
+6543	Comedy Chat couldn’t download it. Your browser tries it now.
+6544	Read on in a long file you attached, or find words in it
+6545	a command, an address or model

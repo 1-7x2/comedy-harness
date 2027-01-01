@@ -608,7 +608,7 @@
 631	: Vor jedem Download oder jeder Paketinstallation immer ausdrücklich um Bestätigung bitten.
 632	Richtlinie für Externe Dateien
 633	Internet-/Browser-Richtlinie
-634	– ein Arbeitsbereich für lokale und Cloud-KI-Modelle, mit Projekten, Anpassungen, Berechtigungen neben dem Chat, einem interaktiven Browser, Reverse Engineer Anything (REA) und einer Terminal-Version.
+634	Ein Arbeitsbereich für lokale und Cloud-KI-Modelle, mit Projekten, Anpassungen, Berechtigungen neben dem Chat, einem interaktiven Browser, Reverse Engineer Anything (REA) und einer Terminal-Version.
 635	Keine Konten. Deine Chats & Einstellungen liegen als einfache JSON-Dateien auf diesem PC:
 636	Die Terminal-CLI ist eingebaut: Klicke auf
 637	unten in der Seitenleiste, tippe
@@ -1213,7 +1213,6 @@
 1256	Globale Befehls- & Domainrichtlinien
 1257	Benötigte Header, Optional (Authorization: Bearer …; getrennt durch
 1258	Benötigte Variablen, Optional (KEY=value; getrennt durch
-1259	Füllt den Kontext dieses Modells fast aus; Antworten können Teile davon übersehen
 1260	Würfeln: /roll d20, /roll 2d6+3 (ohne Typ = fragt, welcher Würfel)
 1261	Hefte einen Chat an, um ihn hier zu behalten
 1262	{0} Wörter
@@ -4188,7 +4187,7 @@
 4313	Die Seiten dieser PDF konnten nicht geöffnet werden.
 4314	Die Seiten dieser PDF konnten nicht geöffnet werden: {0}
 4315	Diese PDF ist ein Scan. Um ihre Seiten unter Linux zu lesen, wird poppler gebraucht. Installiere es (Debian und Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) und versuche es erneut.
-4316	Zu lang für dieses Modell (etwa {0}k von {1}k Tokens); das Ende wird abgeschnitten
+4316	Zu lang, um es auf einmal zu lesen (etwa {0}k von {1}k Tokens): Die KI bekommt den Anfang und was zu deiner Frage passt, den Rest schlägt sie nach
 4318	Rechtsklick, um es oben anzuheften
 4319	Das Setup wird vorbereitet…
 4320	Diese Setup-Datei ist beschädigt. Lade sie noch einmal herunter.
@@ -6230,7 +6229,7 @@
 6360	Das ist keine Adresse in deinem eigenen Netzwerk.
 6361	Comedy Chat {0} ist auf GitHub Releases bereit
 6362	Auf GitHub nach einer neueren Version von Comedy Chat suchen. Gibt es eine, erscheint oben die Schaltfläche „Aktualisieren“.
-6363	Dein Browser lädt die neue Version von GitHub herunter. Öffne die Datei, und Android installiert sie über diese hier. Deine Chats bleiben.
+6363	Comedy Chat lädt die neue Version von GitHub herunter. Android fragt dich und installiert sie dann über diese hier. Beim ersten Mal fragt es auch, ob Comedy Chat Apps installieren darf. Deine Chats bleiben.
 6364	Tippe, um die Dateien auszuwählen
 6365	Tippen: drehen · Ziehen: bewegen · Schnell nach unten: fallen lassen · Behalten antippen: behalten
 6366	Während die KI arbeitet: Sie liest das bei ihrem nächsten Schritt, ohne Stopp
@@ -6334,3 +6333,80 @@
 6464	… {0} weitere Zeichen: lies sie in Comedy Harness …
 6465	Ein Container braucht dieses Image, und es ist noch nicht auf diesem PC. Es kann mehrere Gigabyte groß sein und eine Weile dauern.
 6466	Die .tgz-Datei ist beschädigt.
+6467	Ja, **{0}** stimmt.
+6468	Nein. **{0} = {1}**, nicht {2}.
+6469	Nein, **{0}** stimmt nicht. Links ergibt {1}, rechts ergibt {2}.
+6470	Keine Antwort: Das Modell hat aufgehört, ohne zu antworten. Schreibe „weiter“, damit es weitermacht, oder probiere ein anderes Modell.
+6471	Keine Antwort: Das Modell hat aufgehört, ohne zu antworten, direkt nachdem ein Werkzeugaufruf fehlgeschlagen ist (siehe oben). Schreibe „weiter“, damit es weitermacht, oder probiere ein anderes Modell.
+6472	Nicht geprüft: {0} steht nicht in den Quellen, die ich gefunden habe, und kann falsch sein.
+6473	Nicht geprüft: {0} stehen nicht in den Quellen, die ich gefunden habe, und können falsch sein.
+6474	Überlegt, wonach gesucht wird…
+6475	Von KI Gemacht
+6476	Werkzeuge deiner Modelle, du wirst bei jeder Nutzung gefragt
+6477	Noch keine Werkzeuge gemacht. Bitte um etwas, das kein Werkzeug kann, und die KI macht eins. Du wirst vorher gefragt.
+6478	Gemacht von {0}, {1}
+6479	Geändert von {0}, {1}
+6480	einer KI
+6481	1× benutzt
+6482	{0}× benutzt
+6483	noch nicht benutzt
+6484	der letzte Aufruf ist fehlgeschlagen: {0}
+6485	Werkzeug „{0}“ benutzen
+6486	Zeigen, Was Es Macht
+6487	Ausblenden, Was Es Macht
+6488	Letzte Änderung Rückgängig Machen
+6489	Das Ausgeschaltete Löschen
+6490	Die {0} Ausgeschalteten Löschen
+6491	{0} Zurückholen
+6492	Das Werkzeug „{0}“ löschen?
+6493	{0} Werkzeuge löschen?
+6494	{0} Werkzeuge gelöscht
+6495	{0} ist wieder da
+6496	{0} ist wieder auf dem Stand davor
+6497	Dieses Werkzeug hat eine KI gemacht, darum wartet es immer auf dein Ja, egal was es tut.
+6498	Ein eigenes Werkzeug machen oder eins reparieren
+6499	ein eigenes Werkzeug machen oder ändern
+6500	das Werkzeug „{0}“ machen
+6501	das Werkzeug „{0}“ ändern
+6502	das Werkzeug „{0}“ löschen
+6503	das Werkzeug „{0}“ auf einen älteren Stand zurücksetzen
+6504	das Werkzeug „{0}“ ausprobieren
+6505	das Werkzeug „{0}“ einschalten
+6506	das Werkzeug „{0}“ ausschalten
+6507	das Werkzeug „{0}“ benutzen, das eine KI gemacht hat
+6508	das Werkzeug „{0}“
+6509	ein Werkzeug
+6512	1 von KI gemachtes Werkzeug
+6513	{0} von KI gemachte Werkzeuge
+6514	Von dir geändert, {0}
+6515	Repositorys auf GitHub auflisten, suchen, klonen, anlegen oder forken
+6516	Ein Repository auf GitHub lesen, ohne es zu klonen: Dateien, Code und Commits
+6517	Releases auf GitHub ansehen, schreiben und veröffentlichen
+6518	Sehen, was auf GitHub auf dich wartet
+6519	Repositorys auf GitLab, Gitea, Forgejo oder GitHub auflisten, suchen, klonen, anlegen oder forken
+6520	Ein Repository auf GitLab, Gitea oder Forgejo lesen, ohne es zu klonen: Dateien, Code und Commits
+6521	Releases auf GitLab, Gitea oder Forgejo ansehen, schreiben und veröffentlichen
+6522	Sehen, was auf GitLab, Gitea oder Forgejo auf dich wartet
+6523	Messen, wie schnell etwas ist, vor und nach einer Änderung
+6524	laufende Prüfungen anhalten
+6525	ein neues Repository anlegen
+6526	ein Repository forken
+6527	ein Release veröffentlichen
+6528	ein Release ändern
+6529	einem Release eine Datei hinzufügen
+6530	ein Release löschen
+6531	Releases ansehen
+6532	deine Mitteilungen als gelesen markieren
+6533	deine Mitteilungen ansehen
+6534	ein Repository lesen
+6535	messen, wie schnell etwas ist
+6536	an Releases
+6537	deine Mitteilungen
+6538	ein Repository
+6539	misst, wie schnell es ist
+6540	Wie schnell ist es? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://…
+6541	Was soll gemessen werden? Ein Befehl, der von selbst endet (`node a.js`), zwei zum Vergleichen (`node a.js vs node b.js`), derselbe vor deinen Änderungen (`node a.js against last commit`), eine Adresse (`https://…`), ein Programm (`open notepad`) oder Modelle (`model`, `model gemma4:e4b`). `x20` am Ende: 20 Durchläufe.
+6542	Die neue Version ist schon heruntergeladen. Android fragt dich und installiert sie dann über diese hier. Deine Chats bleiben.
+6543	Comedy Chat konnte sie nicht herunterladen. Dein Browser versucht es jetzt.
+6544	In einer langen angehängten Datei weiterlesen oder Wörter darin finden
+6545	ein Befehl, eine Adresse oder model

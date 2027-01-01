@@ -81,7 +81,7 @@ look, and a wrong letter makes the app look careless.
 
 Wrong ones come in because programs and providers also have a small ID for the computer: `codegraph` in `.mcp.json`, `rea`
 in a list of servers, `openrouter` and `opencode-go` in `public/providers.js`, `github` in `lib/forge.js`, or `html` on an
-artifact. Those IDs are for files, keys and commands. Where a person reads it — on a chip, a badge, a dropdown or a banner —
+artifact. Those IDs are for files, keys and commands. Where a person reads it (on a chip, a badge, a dropdown or a banner),
 show the real name (`providerDisplayName` in `public/providers.js` does this for providers, `mcpLabel` in `server.js` for
 MCP servers, and `Tl(…)` for lowercase states and types).
 
@@ -120,6 +120,23 @@ A full stop says "this sentence is over".
 - **A label has none.** A name isn't a sentence.
 - **A short note has none.** It is over anyway: `No chats yet`, `Thread resolved`, `Couldn’t sign in`.
 - **A full sentence has one**, above all when another one follows: `It didn’t answer.`, `Saved. Type to replace.`
+
+### No em dashes
+
+**The long dash (em dash, U+2014) is nowhere in Comedy Harness:** not on the screen, not in the guide, not in the terminal, not in
+what an AI reads, and not in a comment. A text full of them looks as if a machine wrote it, and nobody has the key for it on the
+keyboard. There is always something simpler:
+
+| Instead of it | For example |
+|---|---|
+| a colon, when the explanation follows | `Minimum: 1` |
+| a comma or brackets, when something stands in between | `On a badge (or a chip), write the real name.` |
+| a full stop, when a new thought begins | `It is ready. Open it in the sidebar.` |
+| a real verb, where a language leaves it out | Russian: `Эта папка не является репозиторием Git.` |
+
+The short dash (–) is for ranges: `0–1000`. Code that has to recognize the long one writes its number, `\u2014`.
+`scripts/checks/no-em-dashes.test.mjs` reads every file. What an AI writes into the chat gets a short dash instead (`plainDashes` in
+`public/leaks.js`).
 
 ## 6. One word for one thing
 
@@ -284,7 +301,7 @@ as on the button, in every language: the German guide says what the German butto
 A label without its capitals, a sentence with a capital on most of its words, a full stop too many, a straight apostrophe, "could
 not", "grey", "conversation", a space in a short time or none in a size, a name with wrong letters, a page or a button that is
 called something else where you click it, a text that speaks to the reader another way than the rest, another language's signs,
-a second word for one thing, a word in capitals that shouts, a word in brackets that is English everywhere, a `{0}` that is
+a second word for one thing, an em dash, a word in capitals that shouts, a word in brackets that is English everywhere, a `{0}` that is
 glued to the word beside it, and in Japanese and Chinese a Latin word without its space.
 
 ## What the check can't see

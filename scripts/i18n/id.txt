@@ -607,7 +607,7 @@
 631	: Selalu minta konfirmasi eksplisit sebelum mengunduh apa pun atau memasang paket.
 632	Kebijakan File Eksternal
 633	Kebijakan Internet / Browser
-634	— ruang kerja untuk model AI lokal dan cloud, dengan proyek, kustomisasi, izin di samping obrolan, browser interaktif, Reverse Engineer Anything (REA), dan versi terminal.
+634	Ruang kerja untuk model AI lokal dan cloud, dengan proyek, kustomisasi, izin di samping obrolan, browser interaktif, Reverse Engineer Anything (REA), dan versi terminal.
 635	Tanpa akun. Obrolan & pengaturanmu disimpan sebagai file JSON biasa di PC ini:
 636	CLI terminal sudah tersedia: klik
 637	di bagian bawah bilah samping, ketik
@@ -1211,7 +1211,6 @@
 1256	Kebijakan Perintah & Domain Global
 1257	Header yang Dibutuhkan, Opsional (Authorization: Bearer …; pisahkan dengan
 1258	Variabel yang Dibutuhkan, Opsional (KEY=value; pisahkan dengan
-1259	Hampir memenuhi konteks model ini; jawaban mungkin melewatkan sebagian isinya
 1260	Lempar dadu: /roll d20, /roll 2d6+3 (tanpa jenis = ditanya dadu mana)
 1261	Sematkan obrolan agar tetap ada di sini
 1262	{0} kata
@@ -4186,7 +4185,7 @@
 4313	Halaman PDF ini tidak bisa dibuka.
 4314	Halaman PDF ini tidak bisa dibuka: {0}
 4315	PDF ini hasil pindaian. Membaca halamannya di Linux memerlukan poppler. Pasang dulu (Debian dan Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler), lalu coba lagi.
-4316	Terlalu panjang untuk model ini (sekitar {0}k dari {1}k token); bagian akhirnya akan terpotong
+4316	Terlalu panjang untuk dibaca sekaligus (sekitar {0}k dari {1}k token): AI mendapat bagian awal dan yang cocok dengan pertanyaanmu, sisanya dicari sendiri
 4318	Klik kanan untuk menyematkannya di atas
 4319	Menyiapkan penyiapan…
 4320	File penyiapan ini rusak. Unduh lagi.
@@ -6228,7 +6227,7 @@
 6360	Itu bukan alamat di jaringanmu sendiri.
 6361	Comedy Chat {0} sudah tersedia di GitHub Releases
 6362	Cek GitHub untuk versi Comedy Chat yang lebih baru. Kalau ada, tombol Perbarui muncul di atas.
-6363	Browsermu mengunduh versi baru dari GitHub. Buka filenya, lalu Android memasangnya menimpa versi ini. Obrolanmu tetap ada.
+6363	Comedy Chat mengunduh versi baru dari GitHub. Android bertanya dulu, lalu memasangnya menimpa versi ini. Pertama kali, Android juga bertanya apakah Comedy Chat boleh memasang aplikasi. Obrolanmu tetap ada.
 6364	Ketuk untuk memilih file-filenya
 6365	Ketuk: putar · Geser: geser · Sentak ke bawah: jatuhkan · Ketuk Disimpan: simpan
 6366	Saat AI bekerja: ia membacanya di langkah berikutnya, tanpa Berhenti
@@ -6332,3 +6331,80 @@
 6464	… {0} karakter lagi: baca di Comedy Harness …
 6465	Sebuah container membutuhkan image ini, dan image itu belum ada di PC ini. Ukurannya bisa beberapa gigabyte dan butuh waktu.
 6466	File .tgz-nya rusak.
+6467	Ya, **{0}** benar.
+6468	Tidak. **{0} = {1}**, bukan {2}.
+6469	Tidak, **{0}** salah. Sisi kiri {1} dan sisi kanan {2}.
+6470	Tidak ada jawaban: model berhenti tanpa menjawab. Kirim “lanjutkan” agar ia meneruskan, atau coba model lain.
+6471	Tidak ada jawaban: model berhenti tanpa menjawab, tepat setelah sebuah alat gagal (lihat di atas). Kirim “lanjutkan” agar ia meneruskan, atau coba model lain.
+6472	Belum diverifikasi: {0} tidak ada di sumber yang saya temukan, jadi mungkin salah.
+6473	Belum diverifikasi: {0} tidak ada di sumber yang saya temukan, jadi semuanya mungkin salah.
+6474	Memilih apa yang dicari…
+6475	Dibuat oleh AI
+6476	Alat buatan modelmu, kamu ditanya setiap kali dipakai
+6477	Belum ada alat yang dibuat. Minta sesuatu yang tidak bisa dilakukan alat mana pun, dan AI akan membuatnya. Kamu ditanya dulu.
+6478	Dibuat oleh {0}, {1}
+6479	Diubah oleh {0}, {1}
+6480	sebuah AI
+6481	dipakai sekali
+6482	dipakai {0} kali
+6483	belum dipakai
+6484	panggilan terakhirnya gagal: {0}
+6485	Gunakan alat “{0}”
+6486	Tampilkan Fungsinya
+6487	Sembunyikan Fungsinya
+6488	Urungkan Perubahan Terakhir
+6489	Hapus yang Mati
+6490	Hapus {0} yang Mati
+6491	Kembalikan {0}
+6492	Hapus alat “{0}”?
+6493	Hapus {0} alat?
+6494	{0} alat dihapus
+6495	{0} sudah kembali
+6496	{0} kembali ke versi sebelumnya
+6497	Alat ini dibuat AI, jadi selalu menunggu persetujuanmu, apa pun yang dilakukannya.
+6498	Membuat alatnya sendiri, atau memperbaikinya
+6499	membuat atau mengubah alatnya sendiri
+6500	membuat alat “{0}”
+6501	mengubah alat “{0}”
+6502	menghapus alat “{0}”
+6503	mengembalikan alat “{0}” ke versi lama
+6504	mencoba alat “{0}”
+6505	mengaktifkan alat “{0}”
+6506	mematikan alat “{0}”
+6507	memakai alat “{0}” buatan AI
+6508	alat “{0}”
+6509	sebuah alat
+6512	1 alat buatan AI
+6513	{0} alat buatan AI
+6514	Diubah olehmu, {0}
+6515	Menampilkan, mencari, meng-clone, membuat, atau mem-fork repositori di GitHub
+6516	Membaca repositori di GitHub tanpa meng-clone: file, kode, dan commit
+6517	Melihat, menulis, dan menerbitkan rilis di GitHub
+6518	Melihat apa yang menunggumu di GitHub
+6519	Menampilkan, mencari, meng-clone, membuat, atau mem-fork repositori di GitLab, Gitea, Forgejo, atau GitHub
+6520	Membaca repositori di GitLab, Gitea, atau Forgejo tanpa meng-clone: file, kode, dan commit
+6521	Melihat, menulis, dan menerbitkan rilis di GitLab, Gitea, atau Forgejo
+6522	Melihat apa yang menunggumu di GitLab, Gitea, atau Forgejo
+6523	Mengukur secepat apa sesuatu, sebelum dan sesudah perubahan
+6524	menghentikan pemeriksaan yang sedang berjalan
+6525	membuat repositori baru
+6526	mem-fork repositori
+6527	menerbitkan rilis
+6528	mengubah rilis
+6529	menambahkan file ke rilis
+6530	menghapus rilis
+6531	melihat rilis
+6532	menandai notifikasimu sebagai sudah dibaca
+6533	melihat notifikasimu
+6534	membaca repositori
+6535	mengukur secepat apa sesuatu
+6536	pada rilis
+6537	notifikasimu
+6538	repositori
+6539	mengukur kecepatannya
+6540	Secepat apa? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://…
+6541	Apa yang mau diukur? Perintah yang selesai sendiri (`node a.js`), dua untuk dibandingkan (`node a.js vs node b.js`), yang sama sebelum perubahanmu (`node a.js against last commit`), sebuah alamat (`https://…`), sebuah program (`open notepad`), atau model (`model`, `model gemma4:e4b`). `x20` di akhir: 20 kali.
+6542	Versi baru sudah diunduh. Android bertanya dulu, lalu memasangnya menimpa versi ini. Obrolanmu tetap ada.
+6543	Comedy Chat tidak bisa mengunduhnya. Browsermu mencobanya sekarang.
+6544	Lanjut membaca file panjang yang kamu lampirkan, atau mencari kata di dalamnya
+6545	perintah, alamat, atau model
