@@ -32,6 +32,7 @@ Les dernières vagues de fonctionnalités, comment Comedy Harness a été constr
 - **Moins de questions** (`public/approval.js`) : ce qui reste dans Comedy Harness, comme le navigateur intégré, la mémoire et les assistants, n’est plus demandé. Acheter, envoyer ou supprimer quelque chose sur un site l’est toujours.
 - **Comedy Chat parle une seule langue et se met à jour une fois** (`lib/phoneupdate.js`, `MainActivity.java`) : ce qu’Android écrit dans l’application suit la langue choisie, et une nouvelle version est téléchargée dans l’application, si bien qu’aucun onglet du navigateur ne la redemande.
 - **Corrigé : ce que les modèles laissaient dans leurs réponses** (`public/leaks.js`, `public/steer.js`) : un `>` isolé, des notes pour eux seuls, des rapports vides. Le mode Discussion commence avec un tiers des tokens, un petit modèle retient donc plus. Un souhait court comme « fais une capture d’écran » ou « rappelle-moi dans 5 minutes » reçoit ses outils, dans toutes les langues. Un modèle sans outils répond aussi dans le mode Discussion du terminal. Un site trop lent peut être interrogé à nouveau.
+- **Corrigé sur certains Mac** (`lib/hiddenbrowser.js`) : là aussi, les liens s’ouvrent là où vous les voyez. macOS numérote lui-même les types de disques, et Comedy Harness ne connaissait que le numéro habituel. Avec un autre, un lien pouvait encore s’ouvrir dans le navigateur caché, et rien ne s’affichait.
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 

@@ -32,6 +32,7 @@ Putaran fitur terbaru, bagaimana Comedy Harness dibangun, dan apa yang berasal d
 - **Lebih sedikit pertanyaan** (`public/approval.js`): yang tetap berada di dalam Comedy Harness, seperti browser bawaan, memori, dan pembantu, tidak ditanyakan lagi. Membeli, mengirim, atau menghapus sesuatu di situs web tetap ditanyakan.
 - **Comedy Chat memakai satu bahasa dan memperbarui sekali** (`lib/phoneupdate.js`, `MainActivity.java`): yang ditulis Android di dalam aplikasi mengikuti bahasa pilihanmu, dan versi baru diunduh di dalam aplikasi, jadi tidak ada tab browser yang memintanya lagi.
 - **Diperbaiki: yang ditinggalkan model di jawabannya** (`public/leaks.js`, `public/steer.js`): sebuah `>` sendirian, catatan yang hanya untuk mereka, laporan kosong. Mode Obrolan mulai dengan sepertiga token, jadi model kecil mengingat lebih banyak. Permintaan pendek seperti “ambil tangkapan layar” atau “ingatkan aku 5 menit lagi” mendapat alatnya, dalam setiap bahasa. Model tanpa alat juga menjawab di Mode Obrolan terminal. Situs web yang terlalu lama boleh ditanya lagi.
+- **Diperbaiki di beberapa Mac** (`lib/hiddenbrowser.js`): di sana pun tautan terbuka di tempat yang kamu lihat. macOS memberi nomor sendiri pada jenis-jenis disk, dan Comedy Harness hanya mengenal nomor yang biasa. Dengan nomor lain, tautan masih bisa terbuka di browser tersembunyi, dan tidak ada yang muncul.
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 

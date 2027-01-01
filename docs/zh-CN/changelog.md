@@ -32,6 +32,7 @@
 - **更少的询问**（`public/approval.js`）：只在 Comedy Harness 内部进行的事，例如内置浏览器、记忆和助手，不再询问。在网站上购买、发送或删除东西仍会询问。
 - **Comedy Chat 只用一种语言，也只更新一次**（`lib/phoneupdate.js`、`MainActivity.java`）：Android 在应用里显示的文字会跟随你选择的语言；新版本在应用内下载，所以浏览器标签页不会再次询问。
 - **已修复：模型在回答里留下的东西**（`public/leaks.js`、`public/steer.js`）：孤零零的 `>`、只给模型看的备注、空的报告。聊天模式开始时只用三分之一的 token，所以小模型能记住更多。像“截个图”或“5 分钟后提醒我”这样的简短要求，在每种语言里都能得到所需的工具。不支持工具的模型在终端的聊天模式里也能回答。耗时太久的网站可以再问一次。
+- **在部分 Mac 上已修复**（`lib/hiddenbrowser.js`）：在那里，链接也会在你看得见的地方打开。macOS 会自行给磁盘类型编号，而 Comedy Harness 只认识常见的那个编号。编号不同时，链接仍可能在隐藏的浏览器里打开，屏幕上什么也不会出现。
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 

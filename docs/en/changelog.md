@@ -32,6 +32,7 @@ The newest rounds of features, how Comedy Harness was built, and what came over 
 - **Fewer questions** (`public/approval.js`): what stays inside Comedy Harness, like the built-in browser, memory and helpers, is no longer asked about. Buying, sending or deleting something on a website still is.
 - **Comedy Chat speaks one language, and updates once** (`lib/phoneupdate.js`, `MainActivity.java`): what Android writes in the app follows the language you chose, and a new version is downloaded in the app, so no browser tab asks for it again.
 - **Fixed: what models left in their answers** (`public/leaks.js`, `public/steer.js`): a lone `>`, notes meant only for them, empty reports. Chat Mode starts with a third of the tokens, so a small model remembers more. A short wish like “take a screenshot” or “remind me in 5 minutes” gets its tools, in every language. A model without tools answers in the terminal’s Chat Mode, too. A website that took too long may be asked again.
+- **Fixed on some Macs** (`lib/hiddenbrowser.js`): links open where you can see them there, too. macOS numbers the kinds of disks by itself, and Comedy Harness only knew the usual number. With another one, a link could still open in the hidden browser, and nothing showed up.
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 

@@ -32,6 +32,7 @@ As rodadas mais recentes de recursos, como o Comedy Harness foi construído e o 
 - **Menos perguntas** (`public/approval.js`): o que fica dentro do Comedy Harness, como o navegador integrado, a memória e os ajudantes, não é mais perguntado. Comprar, enviar ou excluir algo em um site, sim.
 - **O Comedy Chat fala um só idioma e se atualiza uma vez** (`lib/phoneupdate.js`, `MainActivity.java`): o que o Android escreve no aplicativo segue o idioma que você escolheu, e uma versão nova é baixada no aplicativo, então nenhuma aba do navegador pede de novo.
 - **Corrigido: o que os modelos deixavam nas respostas** (`public/leaks.js`, `public/steer.js`): um `>` sozinho, notas só para eles, relatórios vazios. O modo Conversa começa com um terço dos tokens, então um modelo pequeno lembra mais. Um pedido curto como “tire uma captura de tela” ou “me lembre em 5 minutos” recebe suas ferramentas, em todos os idiomas. Um modelo sem ferramentas responde também no modo Conversa do terminal. Um site que demorou demais pode ser consultado de novo.
+- **Corrigido em alguns Macs** (`lib/hiddenbrowser.js`): neles os links também abrem onde você os vê. O macOS numera por conta própria os tipos de disco, e o Comedy Harness só conhecia o número de sempre. Com outro, um link ainda podia abrir no navegador oculto, e nada aparecia.
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 
