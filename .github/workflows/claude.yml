@@ -88,7 +88,7 @@ jobs:
       - name: Run Claude Code
         id: claude
         if: steps.who.outputs.ok == 'true'
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         # Claude Code would run helper agents in the background and end its turn, and the action stops at the end of
         # that first turn. These keep every agent in the foreground (the same as in the review workflow).
         env:
