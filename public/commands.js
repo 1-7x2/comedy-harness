@@ -205,6 +205,7 @@ function distance(a, b, max = Infinity) {
 }
 // "Did you mean…?": up to three commands whose name is a slip away from an unknown one, else what the word finds.
 export function didYouMean(name, list = COMMANDS, opts = {}) {
+  if (String(name || '').length > 120) return []; // (no command is that long, so it is no slip of one: a pasted text after a "/" was still looked for in every description)
   const n = fold(name).replace(/^\//, '');
   if (!n) return [];
   const most = n.length <= 3 ? 1 : n.length <= 6 ? 2 : 3;
