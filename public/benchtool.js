@@ -43,17 +43,24 @@ export function chance(a, b) {
 // -> { ratio: how much less time b takes (1.4 = 1.4 times as fast), sure: 'yes' | 'maybe' | 'no' }. Less than 2% is no difference anybody has.
 // (Three runs can't tell chance from a difference by counting. When the gap between the two is several times as wide as either of them is
 // spread, like 54 against 20 tokens per second, nobody has to count.)
-export function versus(a, b) {
-  const ratio = median(a) / median(b); const p = chance(a, b); const apart = Math.abs(1 - ratio) >= 0.02; const overlap = Math.max(...a) >= Math.min(...b) && Math.max(...b) >= Math.min(...a);
-  const few = Math.min(a.length, b.length); const gap = Math.max(Math.min(...a) - Math.max(...b), Math.min(...b) - Math.max(...a)); const wide = Math.max(Math.max(...a) - Math.min(...a), Math.max(...b) - Math.min(...b), 0.005 * median(a)); const far = gap >= 3 * wide;
-  return { ratio, p, overlap, sure: !apart ? 'no' : p < 0.01 || (!overlap && few >= 5) || (far && few >= 3) ? 'yes' : p < 0.05 || (!overlap && few >= 3) || (far && few === 2) ? 'maybe' : 'no' };
+// A run that took much longer than all the others: something else was busy on the PC just then. With 232 ms and one of 1.53 s against 1.30 s the
+// answer was "No difference that can be told from chance: 82% less time" (2027-01-02). One in five at most is left aside, and the answer says so.
+function calm(x, more) {
+  const m = median(x); const s = 1.4826 * median(x.map((v) => Math.abs(v - m))); const wild = x.length < 5 ? [] : x.filter((v) => (more ? m - v > Math.max(6 * s, m / 3) : v - m > Math.max(6 * s, m / 2)));
+  return wild.length && wild.length <= x.length / 5 ? { kept: x.filter((v) => !wild.includes(v)), wild } : { kept: x, wild: [] };
+}
+export function versus(a, b, { more = false } = {}) {
+  const A = calm(a, more); const B = calm(b, more); const wild = [...A.wild, ...B.wild]; const [x, y] = [A.kept, B.kept];
+  const ratio = median(a) / median(b); const p = chance(a, b); const apart = Math.abs(1 - ratio) >= 0.02; const overlap = Math.max(...x) >= Math.min(...y) && Math.max(...y) >= Math.min(...x);
+  const few = Math.min(a.length, b.length); const gap = Math.max(Math.min(...x) - Math.max(...y), Math.min(...y) - Math.max(...x)); const wide = Math.max(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y), 0.005 * median(a)); const far = gap >= 3 * wide;
+  return { ratio, p, overlap, wild, sure: !apart ? 'no' : p < 0.01 || (!overlap && few >= 5 && (!wild.length || gap >= wide)) || (far && few >= 3) ? 'yes' : p < 0.05 || (!overlap && few >= 3) || (far && few === 2) ? 'maybe' : 'no' };
 }
 export const inTime = (ms) => (!Number.isFinite(ms) ? '?' : ms < 1 ? `${(ms * 1000).toFixed(0)} µs` : ms < 10 ? `${ms.toFixed(2)} ms` : ms < 1000 ? `${ms.toFixed(ms < 100 ? 1 : 0)} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
 export const range = (x) => (x.length > 1 ? `${inTime(median(x))} (${inTime(Math.min(...x))} to ${inTime(Math.max(...x))})` : inTime(x[0]));
 // "1.41 times as fast (29% less time). Sure: …" b against a, both lists of milliseconds. more: bigger numbers are better (tokens per second).
 export function verdict(a, b, { now = 'It', more = false } = {}) {
-  const v = more ? versus(b, a) : versus(a, b); const pct = more ? Math.round(Math.abs(v.ratio - 1) * 100) : Math.round(Math.abs(1 - 1 / v.ratio) * 100); const quick = v.ratio >= 1; const noise = Math.round(Math.max(spread(a), spread(b)) * 100);
+  const v = more ? versus(b, a, { more }) : versus(a, b); const pct = more ? Math.round(Math.abs(v.ratio - 1) * 100) : Math.round(Math.abs(1 - 1 / v.ratio) * 100); const quick = v.ratio >= 1; const noise = Math.round(Math.max(spread(a), spread(b)) * 100);
   if (v.sure === 'no') return `No difference that can be told from chance: ${pct < 1 ? 'the same' : `${pct}% ${more ? (quick ? 'more' : 'fewer') : quick ? 'less time' : 'more time'}`}, and the runs differ by about ${Math.max(1, noise)}% among themselves.${Math.min(a.length, b.length) < 10 ? ' More runs (runs: 20) could show a smaller one.' : ''}`;
   const times = quick ? v.ratio : 1 / v.ratio; const how = `${now} ${now === 'It' || now === 'It is now' ? '' : 'is '}`.replace('It is now ', 'It is now ').replace(/^It $/, 'It is '); const size = times >= 1.1 ? `${times.toFixed(2)} times as ${quick ? 'fast' : 'slow'}` : `a little ${quick ? 'faster' : 'slower'}`;
-  return `${how}${size} (${pct}% ${more ? (quick ? 'more' : 'fewer') : quick ? 'less time' : 'more time'}). ${v.sure === 'yes' ? `That is sure: ${v.overlap ? 'chance alone does this less than once in a hundred times' : 'even the closest runs don’t overlap'}.` : 'That is likely, not sure: too few runs, or they differ too much. Measure again with more (runs: 20).'}`;
+  return `${how}${size} (${pct}% ${more ? (quick ? 'more' : 'fewer') : quick ? 'less time' : 'more time'}). ${v.sure === 'yes' ? `That is sure: ${v.overlap ? 'chance alone does this less than once in a hundred times' : 'even the closest runs don’t overlap'}.` : 'That is likely, not sure: too few runs, or they differ too much. Measure again with more (runs: 20).'}${v.wild.length ? ` (${v.wild.length === 1 ? 'One run was' : `${v.wild.length} runs were`} much slower than the rest, ${v.wild.map((w) => (more ? w.toFixed(1) : inTime(w))).join(' and ')}: something else was busy just then, so ${v.wild.length === 1 ? 'it is' : 'they are'} left aside.)` : ''}`;
 }

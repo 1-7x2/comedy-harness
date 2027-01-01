@@ -528,6 +528,7 @@ async function init() {
   await loadDrafts();
   // The buttons work while the rest still loads (Skip on the loading screen, a slow PC). A chat begun or opened meanwhile stays, and so
   // does what was typed before there was one. Until 2026-12-28 the home page came over it, and a message just sent seemed to be gone.
+  for (let c, end = Date.now() + 15000; !state.current && Date.now() < end && (c = chatComing());) await Promise.race([c.catch(() => {}), new Promise((r) => { setTimeout(r, 15000); })]); // (one that was clicked and is still on its way)
   const quicker = !!state.current; const typed = { text: $('#input').value, attachments: state.attachments, quotes: state.quotes };
   if (quicker) { if (!state.current.messages.length) state.current.model ||= newChatModel(); renderAll(); }
   else if (typed.text.trim() || typed.attachments?.length) { newChat({ id: uid() }); putDraftOf(state.current, typed); restoreDraft(state.current); updateComposer(); autosize(); }
@@ -3668,7 +3669,7 @@ async function runTurn(s, opts = {}) {
 // ---- turns picked up from the server runtime (roadmap Step 19, public/ui/turnhost.js)
 // making, loading and opening a chat, and turns another window left running: public/openchat.js
 const {
-  adoptTurns, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
+  adoptTurns, chatComing, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
 } = createOpenChat({
   $, activeModel, api, chatProject, clearGhost: (...a) => clearGhost(...a), closeSidebarMobile, follow, isNoProjectWs,
   isRunning, lookAgain, modelInfo, newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat,

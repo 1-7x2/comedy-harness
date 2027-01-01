@@ -36,9 +36,9 @@ test('what you begin while the app is still loading stays: a message, a chat you
   const port = await new Promise((resolve, reject) => { let out = ''; const late = setTimeout(() => reject(new Error(`no server: ${out}`)), 60000); child.stdout.on('data', (d) => { out += d; const m = /127\.0\.0\.1:(\d+)/.exec(out); if (m) { clearTimeout(late); resolve(Number(m[1])); } }); });
 
   // Between the page and the app: the list of what is installed takes its time, as on a slow PC, until this check lets it go.
-  let wait = Promise.resolve(); let drafts = 0; // (the drafts are the last thing the start asks for)
+  let wait = Promise.resolve(); let drafts = 0; let held = null; // (the drafts are the last thing the start asks for; held: the old chat itself is on its way for that long)
   const slow = await serve(async (q, r) => {
-    if (q.url.startsWith('/api/customizations')) await wait; if (q.method === 'GET' && q.url === '/api/drafts') drafts++;
+    if (q.url.startsWith('/api/customizations')) await wait; if (held && q.url.startsWith('/api/sessions/oldchat123')) await held; if (q.method === 'GET' && q.url === '/api/drafts') drafts++;
     const headers = { ...q.headers, host: `127.0.0.1:${port}`, ...(q.headers.origin ? { origin: `http://127.0.0.1:${port}` } : {}) };
     const on = http.request({ host: '127.0.0.1', port, path: q.url, method: q.method, headers }, (a) => { r.writeHead(a.statusCode, a.headers); a.pipe(r); }); on.on('error', () => r.destroy()); q.pipe(on);
   });
@@ -47,11 +47,12 @@ test('what you begin while the app is still loading stays: a message, a chat you
     const until = async (f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await pause(40); } throw new Error('waited too long for ' + f + ' ' + $('#messages').innerText.slice(-300)); };
     const type = (v) => { const i = $('#input'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };`;
   // Opens the app, does something before it is ready, lets it get ready, and says what is there then.
-  const start = async (early, then = '') => {
+  const start = async (early, then = '', later = null) => {
     let go; wait = new Promise((r) => { go = r; }); drafts = 0; await engine.op('t', 'open', { url: `http://127.0.0.1:${slow}/?${Date.now()}` }); await pageReady(engine, 't');
     const js = async (code) => (await askPage(engine, 't', `(async () => { ${inPage} ${code} })()`)).value;
     try { await js(`$('#boot-skip')?.click(); ${early} return 1;`); } finally { go(); }
     for (const end = Date.now() + 60000; !drafts && Date.now() < end;) await new Promise((r) => { setTimeout(r, 50); }); assert.ok(drafts, 'the start went on');
+    if (later) { await new Promise((r) => { setTimeout(r, 700); }); later(); }
     await js(`await pause(1200); ${then} return 1;`);
     return js("return { said: $('#messages').innerText, box: $('#input').value, mine: $$('.msg.user').length };");
   };
@@ -61,6 +62,9 @@ test('what you begin while the app is still loading stays: a message, a chat you
   assert.equal(sent.mine, 1, `the message is still there: ${sent.said}`); assert.match(sent.said, /Hi there[\s\S]*Hello\./); assert.equal(sent.box, '');
   const opened = await start("(await until(() => $$('.session-item').find((x) => /An old chat/.test(x.innerText)))).click(); await until(() => /Long ago/.test($('#messages').innerText));");
   assert.match(opened.said, /Long ago[\s\S]*Indeed\./, 'the chat you opened is still open');
+  // A chat that was clicked and is still on its way: the start was quicker, put its own page there, and the click was lost (GitHub's Mac, 2027-01-02).
+  let here; held = new Promise((r) => { here = r; }); const clicked = await start("(await until(() => $$('.session-item').find((x) => /An old chat/.test(x.innerText)))).click(); await pause(150);", "for (let i = 0; i < 60 && !/Long ago/.test($('#messages').innerText); i++) await pause(100);", here); held = null;
+  assert.match(clicked.said, /Long ago[\s\S]*Indeed\./, 'the chat you clicked is open, and not the start page');
   const calm = await start('');
   assert.equal(calm.mine, 0); assert.equal(calm.box, 'What I typed while it loaded', 'and with nothing begun it opens as always, with the draft from before');
 });

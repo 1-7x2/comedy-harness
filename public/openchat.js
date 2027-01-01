@@ -110,6 +110,9 @@ export function createOpenChat({
     preloadModel();
   }
 
+  // The chat that is on its way. The start of the page waits for it (init in public/app.js): it was quicker than a chat somebody had clicked,
+  // put its own page there, and the click was lost (GitHub's Mac, 2027-01-02).
+  let coming = null; const onItsWay = (job) => { const j = job.finally(() => { if (coming === j) coming = null; }); coming = j; return j; };
   async function openSession(id) {
     const seq = ++openSeq;
     clearGhost();
@@ -201,6 +204,6 @@ export function createOpenChat({
   }
 
   return {
-    adoptTurns, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
+    adoptTurns, chatComing: () => coming, ensureLoaded, letGo, makeSession, newChat, openSession: (id) => onItsWay(openSession(id)), sendPromptTo,
   };
 }
