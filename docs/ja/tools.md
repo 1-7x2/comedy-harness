@@ -17,7 +17,7 @@
 
 Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、バックグラウンドタスク、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
 
-**目次：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [組み込みのウェブ検索と、さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
+**目次：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI が作るツール](#tools-an-ai-makes) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [ベンチマーク：速くなった？](#benchmark-is-it-faster-now) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [組み込みのウェブ検索と、さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -63,6 +63,17 @@ Comedy Harness のすべての AI が使える大きめのツール：REA、Code
 - **必要に応じて起動します。** サーバーは、ツールリストを一度読み取るために起動され（データフォルダーの `mcp-catalog.json` にキャッシュ）、そのあとは、そのツールのいずれかが呼び出されたときだけ起動します。20 分間使われないとき、およびアプリが閉じたときに停止します。最初の起動でダウンロードが必要になるサーバーは、**接続**を待ちます。カスタマイズ → MCP とローカルモデル には、各サーバーの状態（接続済み、準備完了、まだ未接続、理由つきの失敗、あなたの OK を待機中）が表示され、接続 / ツールを再読み込み、編集、オフにする、削除があります。
 - **ターミナル CLI：**`run` と REPL で同じツールと確認が使えます。`comedy mcp` はサーバーを一覧し、`comedy mcp connect <name>` はひとつを起動します（またはプロジェクトのものを許可します）。
 
+<a id="tools-an-ai-makes"></a>
+
+## AI が作るツール
+
+必要なことができるツールがないとき、AI が自分でツールを作ります（`make_tool`）。それ以降は、アプリでもターミナルでも Comedy Chat でも、すべてのチャットのすべてのモデルが使えます（`public/owntools.js`、`lib/ownstore.js`）。閉じた箱の中で動く JavaScript、PC のプログラム、または Web やネットワーク上のアドレスにできます。Comedy Harness がまだ知らないものへの橋渡しになります。
+
+- **必ず確認します：** ツールを作る前にも、使うたびにも、何をするツールでも確認します。
+- **決めるのはあなたです：** **ツール** の **AI が作成** に一覧があり、**内蔵** の上に表示されます。チェックボックスでオフにでき、ボタンで削除できます。削除したものは元に戻せます。ターミナルでは `comedy tools` で同じことができます。
+- **捨てずに直します：** どのモデルも、別のモデルが作ったツールを読み、直して使い続けられます。変更は有効になる前に試され、前のバージョンに戻すこともできます。
+- **すべてエクスポート** と **すべてインポート** で **一緒に移せます**。
+
 <a id="the-browser-tab-shared-with-the-ai"></a>
 
 ## AI と共有するブラウザータブ
@@ -73,7 +84,7 @@ OpenCode のブラウザープラグイン（MIT）と Claude のブラウザー
 - **ライブのページがそのままペインに**（デスクトップアプリ）：ふつうのブラウザーと同じようにスクロール、クリック、入力ができ、右クリックメニュー（戻る、進む、再読み込み、コピー、貼り付け、リンクのコピー、リンクを新しいタブで開く、検証）もあります。アドレスバーには、アドレスか検索したい言葉を入力します（AI の回答が出ない DuckDuckGo。**その他 → 検索エンジン…** で変更できます）。`localhost:3000` や、ただの `3000` で、ローカルのサーバーが開きます。戻る、進む、再読み込み / 停止、読み込みバー、サイトのアイコン、そして Ctrl+L、Ctrl+T、Ctrl+W、Ctrl+R/F5、Alt+←/→ が使えます。ペインはブラウザー用に広くなり、左端でサイズを変えられます（ダブルクリックでリセット）。ページの上にアプリのメニューやダイアログが開いている間は、ページはその下で静止画として表示されます。AI が作業しているタブは AI 用のページサイズ（1280 × 820）のまま、ペインに収まるように縮小して表示されます。そのため、ペインを開いたりサイズを変えたりしても、AI に見えるものは変わりません。
 - **サインインは保持されます**（`persist:comedy-browser` パーティション）。サインインしたサイトは、再起動後もサインインしたままです。⋯ → **サインイン情報とサイトデータを消去**で、すべて消えます。
 - **AI がタブで作業しているのがわかります**：ページを囲むピンクの枠、タブ上のドット、そして**停止**付きの「AI がこのタブを使用中です」というバー。AI のクリックや入力が、あなたのメッセージ欄からキーボードを奪うことはありません。AI がブラウザーを使い始めると、ペインは自動で開きます。
-- **Claude のブラウザーと同じく、サイトごとに一度だけ確認します。** ページを読む操作（スナップショット、テキスト、スクリーンショット、スクロール）は、確認しません。クリックと入力は、各チャットでサイトごとに一度確認し（「このチャットで github.com を許可」）、AI 自身の JavaScript をページで実行する操作は、別に確認します。お使いの PC 上のページは確認しません（**毎回確認**の場合を除く）。Turbo は確認しません。サイトを判別できないページは、常に確認します。アドレスバーのサイトアイコンには、接続と、AI がそこでできることが表示され、**再び確認する**があります。サーバーは、何かを実行する前に同じルールを確認します（`public/approval.js`）。
+- **クリックのたびに確認しません。** ブラウザータブはアプリの一部なので、ページを開く、読む、クリックする、入力する操作は、そのまま行われます。確認するのは次の 3 つです。ページの外に影響すること（購入、送信、完全な削除、規約への同意、登録、あなたのデータを入れるフォーム）、あなたのファイルのアップロード、AI 自身の JavaScript の実行。あとの 2 つは、各チャットでサイトごとに一度確認します（「このチャットで github.com を許可」）。**毎回確認**では、すべてを確認します。アドレスバーのサイトアイコンには、接続と、AI がそこでできることが表示され、**再び確認する**があります。サーバーは、何かを実行する前に同じルールを確認します（`public/approval.js`）。
 - **AI の使い方**（`web_interact`）：`snapshot` は、ページを参照付き（`[ref=e3]`）のアクセシビリティツリーとして読みます。`click`、`type`、`select`、`check`、`press`、`hover` は参照に対して作用し（CSS セレクター、見えているテキスト、古い `[3]` 形式の番号も使えます）、本物のマウスとキーボードの入力を使い、結果には新しいスナップショットが付きます。そのほか `tabs`/`open`/`focus`/`close`、`navigate`、`back`/`forward`/`reload`、`find`、`wait`、`scroll`、`screenshot`、`extract`、`evaluate`、`console`、`network`、`dialog`（alert/confirm/prompt）があります。古くなった参照は、間違ったものをクリックせずに失敗します。モデルが知っている Playwright 風の名前（`browser_click`、`browser_navigate`…）は、これに対応付けられます。
 - **サインイン済みの自分のブラウザー。** **設定 → あなたのブラウザー…** で、Comedy Harness Bridge 拡張機能を数クリックでセットアップできます。その後、AI はそのブラウザーを使えるようになり（`user_browser`）、操作の前に毎回確認します。使えるのは Chromium ベースのブラウザー（Chrome、Edge、Brave、Opera、Vivaldi など）だけで、Firefox と Safari では使えません。ターミナルでは：`comedy browser setup chrome`。
 - **⋯ メニュー：**ページを自分のブラウザーで開く、アドレスをコピー、ページのテキストを読む（リーダービューで本文を表示し、コピーしたりチャットに追加したりできます）、スクリーンショットをメッセージに追加、開発者ツール、サインイン情報の消去、すべてのタブを閉じる。十字線は、ページ上の要素を選んで、メッセージに入れます。
@@ -97,6 +108,15 @@ OpenCode のブラウザープラグイン（MIT）と Claude のブラウザー
 - **チャットと一緒に残ります**。再起動のあとも、各チャットの新しいものから 300 件が、データフォルダーの `tasks/` に残ります。`ask_secret` に入力したものがそこに書かれることはありません。**消去**は終了したものを削除し、設定 → 一般 → **ストレージとトレース…** の整理は古いものを取り除きます。完全に削除したチャットのものは、チャットと一緒に消えます。
 - **どのモデルも読み返せます**。`read_tasks` で、このチャットや別のチャットの一覧、検索結果、1 つの出力を読めます。見るだけなので、どのモードでも使え、確認を求めることもありません。お使いの PC のモデルや、ツールを呼び出せないモデルには、実行したものについて尋ねると（「ビルドは通った？」）、実行したものが質問と一緒に渡されます。
 - **`/tasks`** でタブが開きます。ターミナルと IDE にはタブがないので、一覧が表示されます。`/tasks id` で 1 つの出力を表示し、`/tasks stop id` で停止し（ターミナルでは AI の作業中でもできます）、`/tasks clear` で終了したものを消去します。
+
+<a id="benchmark-is-it-faster-now"></a>
+
+## ベンチマーク：速くなった？
+
+`benchmark` は推測せずに測ります（`lib/benchmark.js`）。どちらが速いかを尋ねると AI が自分で使います。`/benchmark`、ターミナルでは `comedy benchmark` で自分でも使えます。
+
+- **測れるもの：** コマンド 1 つ、2 つの比較（`/benchmark node a.js vs node b.js`）、変更前の同じコマンドとの比較（`/benchmark node a.js against last commit`）、ページやプログラムが開くまでの時間、そしてモデルの最初の言葉までの時間と 1 秒あたりのトークン数（`/benchmark model`）。
+- **公平です：** 両方を交互に何度も測り、差がただの偶然ならそう伝えます。お金のかかるモデルは、あなたの OK のあとでだけ測ります。
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 
@@ -216,6 +236,7 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 - **API を試す**（`http_request`）：あらゆるメソッド、ヘッダー、JSON と、応答の全体。Turbo のときと、自分の PC のサーバーから読むとき以外は、サイトごとに 1 回確認します。
 - **パスワードやキーをたずねる**（`ask_secret`）：隠された欄に入力するので、AI には決して見えません。アプリを閉じるまで、チャットのコマンドが変数として受け取ります。同意すれば、プロジェクトの `.env` ファイルにも書き込まれます。
 - **オートメーションの管理**（`manage_automations`）：チャットで頼むだけで、確認、変更、一時停止、実行、削除ができます。
+- **長い添付ファイル**（`read_attachment`、`public/attachedtext.js`）：モデルが一度に読める長さを超えるファイルでもエラーになりません。モデルは冒頭と、質問に関係する部分（たとえば 200 ページ）を受け取り、残りは自分で探したり読んだりします。
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 
@@ -245,6 +266,8 @@ AI がコードを理解し、整えるために使うもので、すべての�
 
 - **合うものだけ。** 信用していないプログラムに、まったく別の話題のリストを、成人向けサイトさえ送ってくるエンジンがあります。そのため、リスト全体が質問に合っていなければ 1 行も使いません。そのようなリストを送る、拒否する、またはロボットチェックを求めるエンジンは、しばらくそっとしておきます。ロボットチェックを回避することは決してありません。
 - **ページを読みます。** 良いページはすぐに開かれ、モデルは 1 行の説明ではなく、質問に答える段落を受け取ります。この部分は Rust で書かれています（`rust/pages.rs`）。開くのは公開ページだけで、**許可したサイトのみ**ならそのサイトだけです。
+- **正確な答えは、それを知っている場所から**（`lib/exactplaces.js`、`lib/exactnow.js`）：プログラムの最新バージョンは endoflife.date か npm、天気は Open-Meteo、為替レートは欧州中央銀行（Frankfurter 経由）から取ります。そのような質問のときだけキーなしで問い合わせ、送るのはプログラム名、場所、通貨の名前だけです。
+- **ロボットかどうかを確認するだけのページ：** AI はそのページを答えだと思い込まず、何も読めなかったことを知らされます。Stack Overflow の質問と npm のパッケージは、どちらもプログラム向けに開放している方法で読みます（`lib/robotcheck.js`）。
 - **結果の数。** **設定 → モデルとキー → ウェブ検索**に、1 から 50 までのつまみが 2 つあるスライダーがあります。どの検索も少なくとも最小の数を持ってきて、1 つの回答の検索すべてを合わせても最大の数までです。**数を自分で決める**なら 500 までの好きな数にできます。0 にはできません。検索をやめるにはウェブ検索をオフにしてください。すべてのモデルに、アプリでも、ターミナル（`comedy settings web-min 5`、`comedy settings web-max 20`）でも、IDE でも適用されます。合うものがウェブに少ないときは、結果も少なくなります。
 - **自分のプロバイダー。** 次のどれかに先に聞き、足りない分を組み込みの検索が補います：**SearXNG**（`settings.json` の `searxngUrl`：JSON 出力をオンにした自分のインスタンスのアドレス）、次に Tavily、Brave、**Exa**、**Kagi**（Bot トークン）、**Perplexity**。キーは `searchKeys`（`tavily` や `brave` と同じく `exa`、`kagi`、`perplexity`）に入り、他のキーと同じように封印され、エクスポートされることはありません。
 

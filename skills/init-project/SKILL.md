@@ -48,8 +48,8 @@ Use this shape. Drop any section with nothing project-specific to say.
 - Lint / types: `npm run lint`
 
 ## Layout
-- `server.js` — HTTP API and tool handlers
-- `lib/` — one module per feature; `public/` — browser UI (no build step)
+- `server.js`: HTTP API and tool handlers
+- `lib/`: one module per feature; `public/`: browser UI (no build step)
 
 ## Conventions
 - ES modules, 2-space indent, semicolons, single quotes

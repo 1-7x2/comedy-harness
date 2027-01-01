@@ -66,7 +66,7 @@ Record it as a **gap** instead of filling it with a guess.
 - <What could not be verified and how one could check.>
 
 ## Sources
-1. <Title> — <site>, <date>. <URL>
+1. <Title>, <site>, <date>. <URL>
 ```
 
 Keep it concise: findings over narrative. Mark your own inferences as such ("likely", "my reading"). Never

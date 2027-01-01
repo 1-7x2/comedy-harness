@@ -4,6 +4,7 @@
 // one turn loop's (public/turnloop.js); the CLI keeps the same log as its tools run.
 import { turnCalls as logCalls, pagesText, WRITE_TOOLS } from '../turnloop.js';
 import { reportFacts } from '../report.js';
+import { searchList } from '../searchwords.js';
 
 const sinceUser = (s) => s.messages.slice(s.messages.map((m) => m.role).lastIndexOf('user') + 1);
 
@@ -56,8 +57,8 @@ export const turnEvidence = (s) => sinceUser(s).filter((m) => (m.role === 'tool'
 // Did this turn already search for the term (a web_search call, or a search the harness made)?
 export function searchedThisTurn(s, term) {
   const t = String(term).toLowerCase();
-  return sinceUser(s).some((m) => (m.role === 'event' && m.kind === 'search' && String(m.query || '').toLowerCase().includes(t))
-    || (m.toolCalls || []).some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(t)));
+  return sinceUser(s).some((m) => (m.role === 'event' && m.kind === 'search' && [m.query, ...(m.queries || [])].some((q) => String(q || '').toLowerCase().includes(t)))
+    || (m.toolCalls || []).some((c) => c.name === 'web_search' && searchList(c.args).some((q) => q.toLowerCase().includes(t))));
 }
 // The harness's own search this turn: came back empty (the model is told not to guess), and what it found.
 export function turnSearchEmpty(s) {

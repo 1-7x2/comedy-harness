@@ -2,6 +2,7 @@
 // what the model can't use of it. Reading the files themselves is addFiles in public/app.js.
 import { t as T, tr as trUi, num, dec, many, inBrackets } from '/i18n.js';
 import { cutNote } from '/cuttext.js';
+import { attachedRoom } from '/attachedtext.js';
 import { VISION_TEXT, visionOn } from '/plugins/vision.js';
 import { numberedFrames } from '/plugins/videoframes.js';
 import { numberImages } from '/plugins/imagetags.js';
@@ -86,8 +87,7 @@ export function createAttachments({
       const tokens = Math.ceil((a.text || '').length / 3.5); // rough: a token is 3 to 4 characters
       const limit = contextLimit(model);
       if (a.scan && !a.scan.found && !hasCap(model, 'vision')) return T('No text was found in this scan, and this model can’t see pictures');
-      if (tokens > limit) return T('Too long for this model (about {0}k of {1}k tokens); the end will be cut off', num(Math.round(tokens / 1000)), num(Math.round(limit / 1000)));
-      if (tokens > limit * 0.7) return 'Nearly fills this model’s context; answers may miss parts of it';
+      if ((a.text || '').length > attachedRoom(limit)) return T('Too long to read at once (about {0}k of {1}k tokens): the AI gets the beginning and what fits your question, and looks up the rest', num(Math.round(tokens / 1000)), num(Math.round(limit / 1000)));
     }
     return '';
   }

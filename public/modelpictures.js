@@ -9,6 +9,7 @@ import { imagesListNote } from '/plugins/imagetags.js';
 import { soundSheet } from '/plugins/hearing.js';
 import { buildAttachmentParts } from '/wire.js';
 import { openSteps } from '/tasklist.js';
+import { attachedTexts } from '/attachedtext.js';
 
 export function createModelPictures({
   contextLimit, hasCap, HIDDEN_NOTES_FOR, sentMeanwhile, state, userWords,
@@ -107,8 +108,9 @@ export function createModelPictures({
     let text = m.content || '';
     const nativeVision = hasCap(model, 'vision');
     const skipParts = new Set();
+    const texts = new Map(attachedTexts(m, contextLimit(model), { canRead: hasCap(model, 'tools'), ask: userWords(m) || m.content })); // (a long one: what fits, public/attachedtext.js)
     for (const a of m.attachments || []) {
-      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${a.text}\n</attachment>`;
+      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${texts.get(a) ?? a.text}\n</attachment>`;
       if (a.kind === 'image') {
         if (!nativeVision) text += a.sight ? visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: false }) : noVisionText(a);
         else if (a.sightCompanion || a.sight) text += visionAttachmentText(a, { full: recent, canLook: hasCap(model, 'tools'), native: true });
@@ -123,7 +125,7 @@ export function createModelPictures({
         text += `\n\n<attachment name="${a.name}" kind="video"${durAttr}>\n${body}\n</attachment>`;
         if (a.hearing) text += `\n\n${soundSheet(a.name, a.hearing, { kind: 'video', full: recent, canListen: hasCap(model, 'tools') })}`;
       }
-      if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${a.text || ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
+      if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${texts.get(a) ?? ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
     }
     if (media?.numbers && !media.oldPics) { const list = imagesListNote(m.attachments, media.numbers); if (list) text += `\n\n${list}`; }
     const { textNotes } = buildAttachmentParts((m.attachments || []).filter((a) => !skipParts.has(a)), model, { ...(media || {}), recent, canListen: hasCap(model, 'tools') });

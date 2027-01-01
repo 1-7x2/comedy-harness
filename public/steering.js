@@ -1,11 +1,11 @@
 // Messages sent while the AI is working (roadmap step 5), for the page (public/app.js) and the CLI:
-//   steer  — read at the next safe point inside the running turn (after the tool calls of the current step, or before
+//   steer  : read at the next safe point inside the running turn (after the tool calls of the current step, or before
 //            the turn would end), so the next step already follows it; no Stop needed.
-//   message — plain Enter while a job runs (joinsJob): read at the same safe point. It may ask for something new, so the
+//   message: plain Enter while a job runs (joinsJob): read at the same safe point. It may ask for something new, so the
 //            note says to put it on the task list, and the turn loop asks once when the list was left as it was.
-//   queue  — waits until the turn is over, then is sent as the next message (a reply without steps, a "/" command, or
+//   queue  : waits until the turn is over, then is sent as the next message (a reply without steps, a "/" command, or
 //            the setting that says so: settings.midJobSend 'done').
-//   inject — context only: joins the running turn at its next step, or, when nothing runs, the next message the user
+//   inject : context only: joins the running turn at its next step, or, when nothing runs, the next message the user
 //            sends, without starting a turn of its own.
 export const DELIVERY_MODES = ['steer', 'queue', 'inject'];
 

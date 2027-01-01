@@ -235,7 +235,7 @@ export const toUci = (mv) => `${sqName(mv.from)}${sqName(mv.to)}${mv.promo ? mv.
 export function parseMove(pos, text, legal = legalMoves(pos)) {
   let raw = String(text || '').trim().replace(/[!?]+$/, '').replace(/[+#]+$/, '').replace(/\s+/g, '').replace(/^\d+\.+/, '');
   if (!raw) return null;
-  raw = raw.replace(/[‐‑–—−]/g, '-').replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
+  raw = raw.replace(/[‐‑–\u2014−]/g, '-').replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
   const castle = raw.replace(/0/g, 'O').replace(/o/g, 'O');
   if (/^O-?O-?O$/.test(castle)) return legal.find((m) => m.flags === 'q') || null;
   if (/^O-?O$/.test(castle)) return legal.find((m) => m.flags === 'k') || null;

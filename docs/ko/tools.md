@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 백그라운드 작업, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**목차:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [내장 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**목차:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI가 만드는 도구](#tools-an-ai-makes) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [벤치마크: 이제 더 빠른가?](#benchmark-is-it-faster-now) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [내장 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -63,6 +63,17 @@ Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeG
 - **필요할 때 시작합니다.** 서버는 도구 목록을 한 번 읽기 위해 시작되고(데이터 폴더의 `mcp-catalog.json`에 캐시), 그다음에는 도구가 호출될 때만 시작됩니다. 20분 동안 쓰지 않거나 앱이 닫히면 멈춥니다. 처음 시작이 서버를 다운로드하는 것이라면 **연결**을 기다립니다. 사용자 지정 → MCP 및 로컬 모델에는 각 서버의 상태(연결됨, 준비됨, 아직 연결 안 됨, 이유와 함께 실패, 내 확인 대기 중)와 연결 / 도구 다시 불러오기, 편집, 끄기, 제거가 표시됩니다.
 - **터미널 CLI:** `run`과 REPL에서 같은 도구와 확인을 씁니다. `comedy mcp`는 서버를 나열하고 `comedy mcp connect <name>`은 하나를 시작합니다(또는 프로젝트의 것을 허용합니다).
 
+<a id="tools-an-ai-makes"></a>
+
+## AI가 만드는 도구
+
+필요한 일을 할 수 있는 도구가 없으면 AI가 직접 만듭니다(`make_tool`). 그때부터 앱, 터미널, Comedy Chat의 모든 채팅에서 모든 모델이 그 도구를 쓸 수 있습니다(`public/owntools.js`, `lib/ownstore.js`). 닫힌 상자 안에서 도는 JavaScript, PC의 프로그램, 또는 웹이나 네트워크의 주소가 될 수 있습니다. Comedy Harness가 아직 모르는 것으로 이어 주는 다리입니다.
+
+- **항상 먼저 묻습니다:** 도구를 만들기 전에도, 쓸 때마다도, 무슨 일을 하든 묻습니다.
+- **결정은 당신이 합니다:** **도구**의 **AI가 만듦**에 목록이 있고, **기본 제공** 위에 나옵니다. 확인란으로 끄고 버튼으로 삭제할 수 있습니다. 삭제한 도구는 되살릴 수 있습니다. 터미널에서는 `comedy tools`로 똑같이 할 수 있습니다.
+- **버리지 않고 고칩니다:** 어떤 모델이든 다른 모델이 만든 도구를 읽고 고쳐서 계속 쓸 수 있습니다. 변경은 적용되기 전에 시험해 보고, 이전 버전으로 되돌릴 수도 있습니다.
+- **모두 내보내기**와 **모두 가져오기**로 **함께 옮겨집니다**.
+
 <a id="the-browser-tab-shared-with-the-ai"></a>
 
 ## AI와 함께 쓰는 브라우저 탭
@@ -73,7 +84,7 @@ OpenCode의 브라우저 플러그인(MIT)과 Claude의 브라우저를 본뜬 �
 - **창 안에서 바로 보이는 실제 페이지**(데스크톱 앱): 다른 브라우저처럼 스크롤하고, 클릭하고, 입력할 수 있으며, 오른쪽 클릭 메뉴(뒤로, 앞으로, 새로 고침, 복사, 붙여넣기, 링크 복사, 새 탭에서 링크 열기, 검사)가 있습니다. 주소 표시줄에는 주소나 검색할 단어(AI 답변이 없는 DuckDuckGo. **더 보기 → 검색 엔진…**에서 변경)를 입력할 수 있고, `localhost:3000`이나 그냥 `3000`을 입력하면 내 로컬 서버가 열립니다. 뒤로, 앞으로, 새로 고침/중지, 로딩 표시줄, 사이트 아이콘, 그리고 Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+R/F5, Alt+←/→. 브라우저용으로 창이 더 넓어지며 왼쪽 가장자리를 끌어 크기를 바꿀 수 있습니다(더블클릭하면 초기화). 앱의 메뉴나 대화 상자가 페이지 위에 열려 있는 동안에는 페이지가 그 아래에 정지된 이미지로 보입니다. AI가 작업하는 탭은 AI의 페이지 크기(1280 × 820)를 그대로 유지하고 창에 맞게 작게 그려지므로, 창을 열거나 크기를 바꿔도 AI가 보는 화면은 달라지지 않습니다.
 - **로그인은 유지됩니다**(`persist:comedy-browser` 파티션). 로그인한 사이트는 다시 시작해도 로그인된 채로 남습니다. ⋯ → **로그인 및 사이트 데이터 지우기**로 지울 수 있습니다.
 - **AI가 탭에서 일하는 중인지 보입니다**: 페이지를 두른 분홍색 틀, 탭의 점, 그리고 **중지**가 있는 "AI가 이 탭을 사용 중" 막대. AI의 클릭과 입력이 내 메시지 상자의 키보드를 빼앗지 않습니다. AI가 브라우저를 쓰기 시작하면 창이 저절로 열립니다.
-- **Claude의 브라우저처럼 사이트마다 한 번 묻습니다.** 페이지 읽기(스냅숏, 텍스트, 스크린숏, 스크롤)는 절대 묻지 않습니다. 클릭과 입력은 채팅마다 사이트당 한 번 묻고("이 채팅에서 github.com에 허용"), AI가 자체 JavaScript를 페이지에서 실행하는 것은 따로 묻습니다. 내 PC의 페이지는 묻지 않으며(**매번 묻기**는 제외), Turbo는 절대 묻지 않고, 사이트를 알 수 없는 페이지는 언제나 묻습니다. 주소 표시줄의 사이트 아이콘은 연결 상태와 AI가 그곳에서 할 수 있는 일을 보여 주며 **다시 묻기**가 있습니다. 서버도 무엇이든 실행하기 전에 같은 규칙을 확인합니다(`public/approval.js`).
+- **클릭 하나하나를 묻지 않습니다.** 브라우저 탭은 앱의 일부이므로 페이지 열기, 읽기, 클릭, 입력은 바로 진행됩니다. 세 가지는 계속 묻습니다. 페이지 밖으로 영향을 주는 일(구매, 보내기, 영구 삭제, 약관 동의, 가입, 내 정보가 들어가는 양식), 내 파일 업로드, AI가 만든 JavaScript 실행입니다. 뒤의 두 가지는 채팅마다 사이트당 한 번 묻습니다("이 채팅에서 github.com에 허용"). **매번 묻기**는 모든 것을 묻습니다. 주소 표시줄의 사이트 아이콘은 연결 상태와 AI가 그곳에서 할 수 있는 일을 보여 주며 **다시 묻기**가 있습니다. 서버도 무엇이든 실행하기 전에 같은 규칙을 확인합니다(`public/approval.js`).
 - **AI가 쓰는 방법**(`web_interact`): `snapshot`은 페이지를 참조(`[ref=e3]`)가 있는 접근성 트리로 읽습니다. `click`, `type`, `select`, `check`, `press`, `hover`는 참조에 대해 실제 마우스와 키보드 입력으로 동작하며(CSS 선택자, 보이는 텍스트, 예전의 `[3]` 번호도 여전히 작동), 결과에는 새 스냅숏이 따라옵니다. 그 밖에 `tabs`/`open`/`focus`/`close`, `navigate`, `back`/`forward`/`reload`, `find`, `wait`, `scroll`, `screenshot`, `extract`, `evaluate`, `console`, `network`, `dialog`(alert/confirm/prompt)가 있습니다. 낡은 참조는 엉뚱한 것을 클릭하지 않고 실패합니다. 모델이 아는 Playwright 방식의 이름(`browser_click`, `browser_navigate`…)은 여기에 매핑됩니다.
 - **로그인된 내 브라우저.** **설정 → 내 브라우저…**에서 Comedy Harness Bridge 확장 프로그램을 몇 번의 클릭으로 설정합니다. 그러면 AI가 그 브라우저를 사용할 수 있고(`user_browser`), 모든 작업 전에 묻습니다. Chromium 기반 브라우저(Chrome, Edge, Brave, Opera, Vivaldi 등)에서만 작동하며 Firefox와 Safari에서는 작동하지 않습니다. 터미널에서: `comedy browser setup chrome`.
 - **⋯ 메뉴:** 내 브라우저에서 페이지 열기, 주소 복사, 페이지 텍스트 읽기(리더 보기의 본문 텍스트로, 복사하거나 채팅에 추가), 내 메시지에 스크린숏 추가, 개발자 도구, 로그인 지우기, 모든 탭 닫기. 십자선은 페이지의 요소를 골라 내 메시지에 넣습니다.
@@ -97,6 +108,15 @@ OpenCode의 브라우저 플러그인(MIT)과 Claude의 브라우저를 본뜬 �
 - **채팅과 함께 남습니다**. 다시 시작한 뒤에도 채팅마다 최신 300개가 데이터 폴더의 `tasks/`에 남습니다. `ask_secret`에 입력한 것은 그곳에 절대 적히지 않습니다. **지우기**는 종료된 것을 지우고, 설정 → 일반 → **저장소 및 트레이스…**의 정리는 오래된 것을 없애며, 완전히 삭제한 채팅의 것은 채팅과 함께 사라집니다.
 - **어떤 모델이든 다시 읽을 수 있습니다**. `read_tasks`로 이 채팅이나 다른 채팅의 목록, 검색 결과, 하나의 출력을 읽습니다. 보기만 하므로 모든 모드에서 쓸 수 있고 물어보지 않습니다. 내 PC의 모델이나 도구를 호출할 수 없는 모델은, 실행한 것에 대해 물으면("빌드 통과했어?") 실행한 내용을 질문과 함께 받습니다.
 - **`/tasks`**는 탭을 엽니다. 터미널과 IDE에는 탭이 없으므로 목록이 나옵니다: `/tasks id`는 하나의 출력을 보여 주고, `/tasks stop id`는 그것을 중지하며(터미널에서는 AI가 일하는 동안에도 됩니다), `/tasks clear`는 종료된 것을 지웁니다.
+
+<a id="benchmark-is-it-faster-now"></a>
+
+## 벤치마크: 이제 더 빠른가?
+
+`benchmark`는 짐작하지 않고 잽니다(`lib/benchmark.js`). 무엇이 더 빠른지 물으면 AI가 스스로 사용하고, `/benchmark`나 터미널의 `comedy benchmark`로 직접 쓸 수도 있습니다.
+
+- **재는 것:** 명령 하나, 두 명령의 비교(`/benchmark node a.js vs node b.js`), 변경 전의 같은 명령과의 비교(`/benchmark node a.js against last commit`), 페이지나 프로그램이 열리는 데 걸리는 시간, 그리고 모델의 첫 단어까지의 시간과 초당 토큰 수(`/benchmark model`).
+- **공정합니다:** 양쪽을 번갈아 여러 번 재고, 차이가 우연일 뿐이면 그렇다고 말합니다. 돈이 드는 모델은 당신이 허락한 뒤에만 잽니다.
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 
@@ -216,6 +236,7 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 - **API 시험하기**(`http_request`): 모든 메서드, 헤더, JSON과 응답 전체. Turbo이거나 내 PC의 서버에서 읽을 때를 빼고는 웹사이트마다 한 번 물어봅니다.
 - **비밀번호나 키 요청**(`ask_secret`): 가려진 칸에 입력하므로 AI는 절대 볼 수 없습니다. 앱을 닫을 때까지 채팅의 명령이 변수로 받으며, 동의하면 프로젝트의 `.env` 파일에도 저장됩니다.
 - **자동화 관리**(`manage_automations`): 채팅에서 부탁해 보고, 바꾸고, 멈추고, 실행하고, 삭제합니다.
+- **긴 첨부 파일** (`read_attachment`, `public/attachedtext.js`): 모델이 한 번에 읽을 수 있는 길이보다 긴 파일도 오류로 끝나지 않습니다. 모델은 시작 부분과 질문에 해당하는 부분(예: 200쪽)을 받고, 나머지는 스스로 찾거나 읽습니다.
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 
@@ -245,6 +266,8 @@ AI가 코드를 이해하고 다듬는 데 쓰는 것들로, 모든 모델과 �
 
 - **맞는 것만.** 어떤 엔진은 믿지 않는 프로그램에 전혀 다른 주제의 목록을, 심지어 성인 사이트까지 보냅니다. 그래서 목록 전체가 질문에 관한 것이어야 그중 한 줄이라도 쓰입니다. 그런 목록을 보내거나, 거부하거나, 로봇 확인을 요구하는 엔진은 한동안 그대로 둡니다. 로봇 확인은 절대 우회하지 않습니다.
 - **페이지를 읽습니다.** 가장 좋은 페이지는 바로 열리고, 모델은 한 줄 대신 질문에 답하는 문단을 받습니다. 이 부분은 Rust로 작성되었습니다(`rust/pages.rs`). 공개된 페이지만 열리며, **허용한 사이트만**이면 그 사이트만 열립니다.
+- **정확한 답은 그것을 아는 곳에서** (`lib/exactplaces.js`, `lib/exactnow.js`): 프로그램의 최신 버전은 endoflife.date나 npm에서, 날씨는 Open-Meteo에서, 환율은 유럽중앙은행(Frankfurter를 통해)에서 가져옵니다. 그런 질문일 때만 키 없이 물어보며, 프로그램, 장소, 통화의 이름만 보냅니다.
+- **로봇인지만 묻는 페이지:** AI는 그 페이지를 답으로 여기지 않고, 아무것도 읽지 못했다는 것을 알게 됩니다. Stack Overflow의 질문과 npm의 패키지는 두 곳이 프로그램을 위해 열어 둔 방법으로 읽습니다(`lib/robotcheck.js`).
 - **결과 개수.** **설정 → 모델 및 키 → 웹 검색**에 1에서 50까지, 손잡이가 두 개인 슬라이더가 있습니다. 검색마다 적어도 최소 개수를 가져오고, 답변 하나의 모든 검색을 합쳐 최대 개수까지 가져옵니다. **직접 정한 개수**는 500까지 아무 숫자나 받습니다. 0은 안 됩니다. 검색을 멈추려면 웹 검색을 끄세요. 앱, 터미널(`comedy settings web-min 5`, `comedy settings web-max 20`), IDE에서 모든 모델에 적용됩니다. 웹에 맞는 것이 더 적으면 더 적게 받습니다.
 - **내 제공업체.** 이 중 하나에 먼저 묻고, 모자란 만큼을 내장 검색이 채웁니다: **SearXNG**(`settings.json`의 `searxngUrl`: JSON 출력을 켠 내 인스턴스의 주소), 그다음 Tavily, Brave, **Exa**, **Kagi**(Bot 토큰), **Perplexity**. 키는 `searchKeys`(`tavily`, `brave`처럼 `exa`, `kagi`, `perplexity`)에 들어가고, 다른 키처럼 봉인되며 절대 내보내지 않습니다.
 

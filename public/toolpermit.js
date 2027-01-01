@@ -6,10 +6,11 @@ import { needsApproval as sharedNeeds, isWebAct, approvalDecision, DONTASK_DENIE
 import { browserSite, browserEngineOn, loadBrowserState } from '/browserpane.js';
 import { classifyCall } from '/classify.js';
 import { isBrowserAct, BROWSER_TOOLS, browserActRisk, refLabel, NEVER_TEXT } from '/safety.js';
+import { callsOf, noText, timesNo } from '/saidno.js';
 
 export function createToolPermit({
   activeModel, api, approveCall, askAboutCall, chatOf, CLIENT_TOOLS, complete, effectivePerm, grantsOf, inAddedFolder,
-  isDownloadToolCall, MCP_INFO, modelInfo, permOf, projectForWs, REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords,
+  isDownloadToolCall, MCP_INFO, modelInfo, permOf, projectForWs, REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords, isNoProject = () => false,
   wsKey,
 }) {
   function insideWorkspace(s, p) {
@@ -36,6 +37,7 @@ export function createToolPermit({
       download: isDownloadToolCall(tc), inside: (p) => insideWorkspace(s, p), inAdded: (p) => inAddedFolder(s, p), isMcp: (n) => MCP_INFO.has(n), reaRisky: (n) => REA_RISKY_SET.has(n), reaOutside: (a) => reaOutside(s, a),
       siteOf: (a) => browserSite((s.subagent ? chatOf(s.id) || s : s).id, a),
       webRisk: tc.mustAsk ? 'ask' : '', // a click that always needs a yes (public/safety.js browserActRisk)
+      ownFolder: isNoProject(s), // (no project: what is made lands in Comedy Harness's own folder)
       // The user's own latest message asking for an undo is already a yes for undo_changes (public/approval.js).
       wantsUndo: turnFor(s).wantsUndo,
     };
@@ -116,8 +118,9 @@ export function createToolPermit({
         else decision = 'ask';
       }
       if (decision === 'ask') {
+        const noes = timesNo(callsOf(s.messages), tc); if (noes >= 2) return no(noText({ times: noes })); // (they said it twice: public/saidno.js)
         const yes = await askAboutCall(s, tc, run, asst);
-        if (!yes) return no('The user denied this action. Ask what they would prefer, or try a different approach.');
+        if (!yes) return no(noText({ download: isDownloadToolCall(tc) }));
         approval = yes.approval;
       }
     }

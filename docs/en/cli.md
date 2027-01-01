@@ -25,7 +25,9 @@ The terminal CLI, every slash command in the app and the terminal chat, and `!co
 
 `comedy` is the same agent in a terminal, and now much closer to the app:
 
-- **Streams** the reply as it is written ("Thinking… 1.2k tokens" first), and **Ctrl+C stops** the answer and a running command; with nothing running, Ctrl+C twice quits.
+- **Streams** the reply as it is written ("Thinking… 1.2k tokens" first). **Esc or Ctrl+C stops** the answer and a running command; with nothing running, Ctrl+C twice quits.
+- **A message box like the app’s** (`lib/cli/messagebox.js`), at the bottom of a clean screen. **Enter** sends, **Shift+Enter** (or Ctrl+J, or `\` and Enter) makes a new line, and the arrow keys go through your text and your earlier messages. `/` and `@` open their menus, and **Tab** takes the gray suggestion. A long paste becomes one short mark. **Ctrl+G** opens the text in your editor, **Shift+Tab** changes the mode, **Alt+P** the permissions.
+- **Write while the AI works:** your message is read after its current step, and the answer goes on above the box.
 - **Chats are saved with the app's** (`sessions/`), so they show in the app's sidebar and either one can carry on: `comedy -c` continues the newest chat in the folder, `comedy --resume [id]` picks one, `comedy sessions` lists them, `/resume <id>` switches.
 - The **same rules, memories, custom instructions, permission rules, hooks, Sandbox and checkpoints** as the app, and the app's tools: `manage_task`, `read_tasks`, `notebook_edit`, `create_artifact`, `create_skill`, `todo_write`, `ask_user`, `remember`, `search_chats`, `delegate_task` (helpers run one at a time), dice, coin, the calculator, Office files and Obsidian notes.
 - `comedy "why do the tests fail?"` asks and stays in the chat; `-p "<prompt>"` (or `run`) answers and exits; `echo "…" | comedy run -` reads the prompt from a pipe; `--output-format json` (one result object) or `stream-json` (one event per line) for scripts; `--max-turns`, `--effort`, `--yes` (like Turbo; downloads still ask), `--perm sandbox`, `--no-save`. Unknown options are an error instead of being ignored.

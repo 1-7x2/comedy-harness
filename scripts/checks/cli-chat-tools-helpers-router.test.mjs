@@ -1,4 +1,4 @@
-// Roadmap item 99 part B — terminal parity with the app:
+// Roadmap item 99 part B: terminal parity with the app:
 // (a) Chat mode offers the same tools as the app's Chat mode list (shared in public/toolparity.js), minus APP_ONLY.
 // (b) delegate_task with background: true, list_agents, one-shot wait before exit, and enter_plan_mode / exit_plan_mode.
 // (c) Local model servers (lib/localengines.js) picked by router:auto and default fallback when Ollama has no models.
@@ -132,6 +132,8 @@ function runCli(ctx, args, { stdinText = null, onStdout = null, timeoutMs = 1200
 }
 
 // ------------------------------------------------------------------ (a) Chat mode tools
+// A chat starts with the everyday ones (T87, 2027-01-02); the others are named in one line of its prompt and load when they are called.
+const inReach = (req, all) => { const more = /More tools load when you call them by name: ([^\n]*)/.exec(String(req.messages[0].content))?.[1] || ''; return [...new Set([...(req.tools || []).map((t) => t.function.name), ...all.filter((n) => new RegExp(`\\b${n}\\b`).test(more))])].sort(); };
 test('(a) Chat mode offers the same tool names as the shared app Chat mode list (minus APP_ONLY)', { timeout: 180000 }, async () => {
   const { url, seen } = await standInOllama();
   const hasScreen = !!screenCaptureWhere().how;
@@ -141,8 +143,8 @@ test('(a) Chat mode offers the same tool names as the shared app Chat mode list 
   const r1 = await runCli(ctx1, ['run', 'tell me about cats', '--mode', 'chat', '--model', 'ollama:sees:1b', '--perm', 'all', '--no-save']);
   assert.equal(r1.code, 0, `${r1.stdout}\n${r1.stderr}`.slice(-1500));
   assert.ok(seen.length >= 1, 'model received the Chat mode request');
-  const offered = (seen[0].tools || []).map((t) => t.function.name).sort();
   const expected = chatModeTools({ web: true, hasImages: false, screen: hasScreen, terminal: true }).sort();
+  const offered = inReach(seen[0], expected);
   assert.deepEqual(offered, expected, 'terminal Chat mode matches shared chatModeTools({ terminal: true })');
   assert.ok(!offered.includes('start_chess') && typeof APP_ONLY.start_chess === 'string', 'start_chess stays app-only with a reason in public/toolparity.js');
   for (const name of ['detect_palette', 'read_image_text', 'create_presentation', 'create_document', 'create_spreadsheet', 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'create_image', 'create_sound', 'create_video', 'create_3d']) {
@@ -156,8 +158,8 @@ test('(a) Chat mode offers the same tool names as the shared app Chat mode list 
   const r2 = await runCli(ctx2, ['run', 'what color is this?', '--mode', 'chat', '--model', 'ollama:sees:1b', '--perm', 'all', '--no-save', '--attach', 'red.png']);
   assert.equal(r2.code, 0, `${r2.stdout}\n${r2.stderr}`.slice(-1500));
   assert.ok(seen.length > start2);
-  const offeredWithPic = (seen[start2].tools || []).map((t) => t.function.name).sort();
   const expectedWithPic = chatModeTools({ web: true, hasImages: true, hasPictures: true, screen: hasScreen, terminal: true }).sort();
+  const offeredWithPic = inReach(seen[start2], expectedWithPic);
   assert.deepEqual(offeredWithPic, expectedWithPic, 'Chat mode with a picture adds look_at_image, pick_color and view_chat_image');
 });
 

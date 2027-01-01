@@ -259,7 +259,7 @@ test('terms: the detached PTY host starts on loopback with a token, serves termi
   assert.equal(fs.existsSync(path.join(data, 'pty-host.json')), false);
 });
 
-test('terms: server routes — /api/terms, /api/terms/recent, read_terminal approvals, and the persistentTerminals setting', async () => {
+test('terms: server routes: /api/terms, /api/terms/recent, read_terminal approvals, and the persistentTerminals setting', async () => {
   const port = 7940 + Math.floor(Math.random() * 60);
   const data = path.join(tmp, 'srv-data');
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {

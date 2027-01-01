@@ -1,4 +1,4 @@
-// Comedy Harness — browser app.
+// Comedy Harness: the page.
 import { PROVIDERS, PROVIDER_MAP, providerDisplayName } from '/providers.js';
 import { turnLog, turnReportFacts, turnNotesHint, turnRecallLatest, turnRecall, turnPastTasks, turnEvidence, searchedThisTurn, turnSearchEmpty, turnSearchResults, turnLinkPages } from '/ui/turnlog.js'; // what this turn did, read from the chat
 import { runtimeBegin, runtimeBeat, runtimeEnd, runtimeStop, inboxAdd, inboxTake, runIdFor, replayStream, reloadedChat } from '/ui/turnhost.js';
@@ -6,17 +6,22 @@ import { openLocalEnginesModal, openProviderSignInModal, openPricesModal, openPr
 import { openStorageModal, openWebhooksModal, openTrustModal } from '/settingsmore.js';
 import { parseShellEscape } from '/shellescape.js';
 import { EMOJI } from '/emoji.js';
+import { readBench } from '/benchtool.js';
+import { plainReplies } from '/emptyreport.js';
+import { MAKE_TOOL, OWN, OWN_RULE, OWN_RULE_LEAN, OWN_RULE_PHONE, changesTools, isOwn, ownDetail, ownFor, ownName } from '/owntools.js';
+import { searchList, searchesText } from '/searchwords.js';
+import { hideFaces, showFaces } from '/faces.js';
 import { fileTitle } from '/filename.js';
 import { osWords, joinIn, envLine as formatEnvLine } from '/os.js';
 import { MAC, mainKey, heldKeys, keyName, keyCaps } from '/keys.js';
 import { topLayer, initByKeys, sayAloud, cursorLater } from '/bykeys.js';
 import { chatOnPhone, onPhone, openOutside, phoneOwnMenu, phonePrompts, phoneSettings, phoneTools, phoneAbout, phoneStarters, setUpPhone, appName, phonePrompt, PHONE_ABILITIES, PHONE_NOTE, PHONE_TABS, PHONE_WEB } from '/phone.js';
-import { phoneFileButtons, phoneNotify, setUpPhoneWays, shareText } from '/phoneways.js';
+import { getNewVersion, phoneFileButtons, phoneNotify, setUpPhoneWays, shareText } from '/phoneways.js';
 import { phoneRule, phoneSaid } from '/phonetools.js';
 import { createPcPane } from '/pcpane.js';
 import { ctxText } from '/ctxtext.js';
 import { findJokeTags, TONE_GUIDE, toneNote as sharedToneNote, stripToneTags as sharedStripToneTags } from '/tonetag.js';
-import { HEAVY_TURN, needsDate, dateNote } from '/datenote.js';
+import { HEAVY_TURN, needsDate, dateNote, momentFor } from '/datenote.js';
 import { CHAT_MODE_BASE, CHAT_MODE_DESKTOP, CHAT_MODE_MEDIA } from '/toolparity.js';
 import { FILE_TOOL_NAMES } from '/filetools.js';
 import { CORE, REMEMBER_PARAMS } from '/coretools.js';
@@ -96,7 +101,7 @@ import { fitTools, sightOf } from '/pointing.js';
 import { parseArgs, effortParams, stabilizePayload, AUDIO_EXT, audioMime, VIDEO_EXT, videoMime, videoFrameTimestamps, fitFrameSize, buildAttachmentParts } from '/wire.js';
 import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter } from '/lib/router.js';
 import { astIsDownload } from '/shellast.js';
-import { approvalKey, DONTASK_DENIED, asksEachTime, oneCallOnly } from '/approval.js';
+import { approvalKey, DONTASK_DENIED, asksEachTime, oneCallOnly, planProblem } from '/approval.js';
 import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, leaveBrowserPane, toAddress } from '/browserpane.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
@@ -132,6 +137,7 @@ import { createRewind } from '/rewind.js';
 import { chatNow, createRewindAll } from '/rewindall.js';
 import { cleanQuote, quoteLabel, quotesNote } from '/messagebox.js';
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, viewedNote } from '/lookback.js';
+import { READ_ATTACHMENT, READ_ATTACHMENT_DESCRIPTION, READ_ATTACHMENT_PARAMS, attachedHint, laterPlaces, longTexts, readAttachment } from '/attachedtext.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from '/mcpprompts.js'; // MCP prompts as "/" commands, read as the terminal reads them
 import { screenPixels, centerInk } from '/center.js'; // text and icons in the middle of their boxes
 import { onWholeRows } from '/center.js';
@@ -172,7 +178,7 @@ import { createChatBranches } from '/chatbranches.js';
 import { createChatEnv } from '/chatenv.js';
 import { createSidebarBits } from '/sidebarbits.js';
 import { createFollow } from '/follow.js';
-import { cleanAnswer, joinBytes } from '/leaks.js';
+import { cleanAnswer, cleanLeaks, joinBytes } from '/leaks.js';
 import { createSidePanel } from '/sidepanel.js';
 import { createWorkLine } from '/workline.js';
 import { createForkCards } from '/forkcards.js';
@@ -228,6 +234,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = window.escapeHtml;
 window.EMOJI_NAMES = EMOJI; // (:warning: and the like, public/markdown.js)
+window.FACES = { hideFaces, showFaces }; // (kaomoji stay as they are, public/markdown.js)
 const md = window.renderMarkdown;
 // Text the AI wrote reads the same everywhere it shows (thinking, helpers' answers, plan steps, questions, its
 // summaries): Markdown like a reply. mdi is for one-line places.
@@ -521,6 +528,7 @@ async function init() {
   await loadDrafts();
   // The buttons work while the rest still loads (Skip on the loading screen, a slow PC). A chat begun or opened meanwhile stays, and so
   // does what was typed before there was one. Until 2026-12-28 the home page came over it, and a message just sent seemed to be gone.
+  for (let c, end = Date.now() + 15000; !state.current && Date.now() < end && (c = chatComing());) await Promise.race([c.catch(() => {}), new Promise((r) => { setTimeout(r, 15000); })]); // (one that was clicked and is still on its way)
   const quicker = !!state.current; const typed = { text: $('#input').value, attachments: state.attachments, quotes: state.quotes };
   if (quicker) { if (!state.current.messages.length) state.current.model ||= newChatModel(); renderAll(); }
   else if (typed.text.trim() || typed.attachments?.length) { newChat({ id: uid() }); putDraftOf(state.current, typed); restoreDraft(state.current); updateComposer(); autosize(); }
@@ -911,11 +919,7 @@ async function runUpdateButton() {
   if (now && now.state !== 'available' && !(phone && now.state === 'unknown')) { refreshUpdateButton(); toast(now.state === 'current' ? T('Already up to date') : T('No update is ready: a newer release on GitHub needs every check green first.')); return; }
   const st = now?.state === 'available' ? now : known;
   updateInfo = st; nameUpdate(st);
-  if (phone) { // Comedy Chat (lib/phoneupdate.js): the browser gets the file, and Android installs it
-    const { url } = st;
-    if (await confirmDialog(T('Update to {0}?', releaseName(st)), T('Your browser downloads the new version from GitHub. Open the file, and Android installs it over this one. Your chats stay.'), T('Download'), T('Not Now'))) openOutside(url);
-    return;
-  }
+  if (phone) { await getNewVersion(st, releaseName(st), { ask: confirmDialog, api, toast, openOutside, button: $('#update-btn'), poke: () => downloadsBar.poke(), busy: () => state.running.size > 0 }); return; }
   if (st.mode === 'release' && st.plan) {
     const a = st.plan.asset || {};
     const mb = a.size ? dec(a.size / 1048576) : '?';
@@ -1162,8 +1166,8 @@ async function renameSession(id) {
 const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
 // The one pin, wherever something can be pinned (chats, models, environments): filled and in the accent colour when it is.
 const pinIcon = (on = true) => ic(on ? 'pin-fill' : 'pin', on ? 'pin' : '');
-// Clock times in the app's language (the system's format in English).
-const timeLocale = () => (uiLang() === 'en' ? [] : htmlLang());
+// Clock times in the app's language (English: in the style of the system's country).
+const timeLocale = () => dateLocale();
 // 678, 2.1k, 12k: tokens in short, in the app's language.
 const shortK = (n) => (n >= 9950 ? `${num(Math.round(n / 1000))}k` : n >= 1000 ? `${dec(n / 1000)}k` : num(Math.max(0, Math.round(n))));
 // small parts of the sidebar: public/sidebarbits.js
@@ -1858,9 +1862,9 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'read_database', 'read_tasks', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'read_database', 'read_tasks', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, READ_ATTACHMENT, ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', ...MEMORY_TOOLS, 'send_message', 'task_board', 'schedule_wakeup', 'manage_automations', VIEW_IMAGE_TOOL, ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', ...MEMORY_TOOLS, 'send_message', 'task_board', 'schedule_wakeup', 'manage_automations', VIEW_IMAGE_TOOL, READ_ATTACHMENT, ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -1893,7 +1897,7 @@ function argPreview(tc) {
   const a = tc.args || {};
   if (VIDEO_TOOL_SET.has(tc.name)) return videoArgPreview(tc);
   if (tc.name === 'computer') return computerPreview(a);
-  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
+  return a.command || a.command_args || a.dice || a.expression || a.deck?.title || a.document?.title || a.workbook?.title || a.image || a.path || a.title || a.name || a.pattern || a.query || (tc.name === 'web_search' && searchesText(searchList(a))) || a.url || a.action || a.question || a.text || (a._raw ? String(a._raw).slice(0, 80) : '') || '';
 }
 
 // The tool calls a run_code script made (lib/tools/running.js run_code, meta.nestedCalls): one line each, under its card.
@@ -2083,7 +2087,7 @@ function toolCard(s, tc) {
   else if (tc.name === 'run_command') detail = `<pre>${esc(shownCommand(a))}</pre>`;
   else if (tc.name === 'manage_mcp' && a.action === 'add') detail = `<pre>${esc(`${a.url ? `URL ${a.url}` : `> ${[a.command, ...(Array.isArray(a.args) ? a.args : [])].filter(Boolean).join(' ')}`}${a.env && typeof a.env === 'object' ? `\n${T('Variables: {0}', Object.keys(a.env).join(', '))}` : ''}`)}</pre>`;
   else if (tc.name === 'manage_mcp' && a.action === 'connect') { const sv = mcpServersOf(s).find((x) => x.name === a.name); detail = `<pre>${esc(sv ? `${sv.kind === 'stdio' ? '> ' : 'URL '}${sv.command}${sv.source === 'workspace' ? `\n${T('From {0}', sv.file)}` : ''}` : JSON.stringify(a, null, 2))}</pre>`; }
-  else detail = `<pre>${esc(callDetail(tc.name, a) || keptThing(s, tc) || JSON.stringify(a, null, 2))}</pre>`;
+  else detail = `<pre>${esc(ownDetail(tc.name, a, ownNow) || callDetail(tc.name, a) || keptThing(s, tc) || JSON.stringify(a, null, 2))}</pre>`;
 
   if (pending) {
     const dlWarn = isDownloadToolCall(tc);
@@ -2097,11 +2101,11 @@ function toolCard(s, tc) {
     const wants = grant.startsWith('http_request@') ? what : site ? (grant.startsWith('web_interact:js@') ? `run its own JavaScript on ${siteName}` : `click and type on ${siteName}`)
       : grant === 'rea:external' ? `look outside the working folder with REA’s ${tc.name.slice(4)}` : outside ? `${what} outside the working folder` : what;
     const always = site ? T('Allow on {0} in This Chat', siteName) : grant === 'rea:external' ? T('Always Allow REA Outside the Folder in This Chat') : T(outside ? 'Always Allow {0} Outside the Folder in This Chat' : 'Always Allow {0} in This Chat', tc.name);
-    return `<div class="approval" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} ${esc(T('The agent wants to {0}', wants))}`}</div>
+    return `<div class="approval${tc.name === MAKE_TOOL || isOwn(tc.name) ? ' whole' : ''}" data-tc="${esc(tc.id)}"><div class="a-title">${dlWarn ? `${ic('alert', 'inl')} Download / Install Confirmation Required` : `${iconHtml} ${esc(T('The agent wants to {0}', wants))}`}</div>
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
       ${dlWarn && tc.needs ? `<div class="a-why">${ic('download', 'inl')}<span>${esc(T('This needs FFmpeg, a free program for sound and video. It is downloaded once (about {0} MB) and kept in Comedy Harness’s folder.', tc.needs.megabytes))}</span></div>` : ''}
       ${dlWarn && isFileFetch(a.command) ? `<div class="a-why">${ic('folder', 'inl')}<span>${esc(T('What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.'))}</span></div>` : ''}
-      ${tc.mustAsk ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk] || MUST_ASK_TEXT.form))}</span></div>` : ''}
+      ${tc.mustAsk || isOwn(tc.name) ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk || 'own'] || MUST_ASK_TEXT.form))}</span></div>` : ''}
       ${detail}
       <div class="a-actions"><button class="btn primary small" data-approve="once">Allow Once</button>
       ${dlWarn || site === '?' || tc.mustAsk || oneCallOnly(tc.name, a) || asksEachTime(tc.name, permOf(s)) ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
@@ -2299,7 +2303,7 @@ const { restoreSelection, saveSelection } = createCaret();
 const { inFence, placeCaret, scheduleUpdate, updateMessageEl } = createTypewriter({
   $, $$, messageInner, paintLinks, paintPaths, refreshChatFind: (...a) => refreshChatFind(...a), renderLiveHint,
   renderMessages, renderRail, restoreSelection, saveSelection, state, syncLine, toBottom, typed, typedThink,
-  updateJumpButtons,
+  updateJumpButtons, waitsForUser: (s, m) => { const run = state.running.get(s.id); return run?.active === m.id && run.pending.size > 0; },
 });
 
 // ------------------------------------------------------------------ tools & prompts
@@ -2340,10 +2344,12 @@ const TOOL_DEFS = {
   create_artifact: { description: "Save an artifact and show it in the Artifacts pane. type: markdown (a report), html (an interactive page; it can keep data with window.comedy.store.get/set and ask the AI with window.comedy.ask), mermaid (a diagram), chart (content is a Chart.js config in JSON: { \"type\": \"bar\", \"data\": { \"labels\": [...], \"datasets\": [{ \"label\": \"...\", \"data\": [...] }] } }), table (CSV with a header line, or JSON rows; sortable and searchable), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version. placement: inline shows a small widget right in the chat (html, chart, table or mermaid; at most 450 px tall, so design it compact: a slider, a calculator, a small chart); pane (default) opens the Artifacts pane.", parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'] } }, required: ['title', 'content'] } },
   use_skill: { description: 'Older name of find_guide: load a guide by name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
   create_skill: { ...CORE.create_skill },
+  make_tool: { ...CORE.make_tool },
   web_fetch: { ...CORE.web_fetch },
   web_interact: { ...CORE.web_interact },
   todo_write: { ...TODO_TOOL },
   ask_user: { description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS }, // public/turnend.js: details, previews, a recommendation, several picks, several questions
+  [READ_ATTACHMENT]: { description: READ_ATTACHMENT_DESCRIPTION, parameters: READ_ATTACHMENT_PARAMS }, // public/attachedtext.js: more of a long attached file
   [VIEW_IMAGE_TOOL]: { description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS }, // public/lookback.js: a picture from earlier in the chat again
   [FIND_IMAGES_TOOL]: { description: FIND_IMAGES_DESCRIPTION, parameters: FIND_IMAGES_PARAMS },
   web_search: { ...CORE.web_search },
@@ -2424,6 +2430,9 @@ const wsKey = (ws) => String(ws || '').replace(/\\/g, '/').replace(/\/+$/, '').t
 const EXT_TOOL_INFO = new Map(); // tool name -> { extension, readOnly }
 const extByWs = new Map(); // folder -> { at, tools, commands, panels, virtualModels }
 const extToolNames = (s) => extByWs.get(wsKey(s?.workspace))?.tools || [];
+const OWN_TOOLS = new Map(); // own_<name> -> the tool an AI made (public/owntools.js)
+const ownNames = () => [...OWN_TOOLS].filter(([, t]) => t.on !== false).map(([n]) => n);
+const ownNow = (name) => OWN_TOOLS.get(`${OWN}${name}`) || null;
 // Where a project's repository is hosted ('github', 'gitlab', 'gitea', or '' when there is none or it is another one): the
 // chat gets the tools for that one (public/toolchoice.js).
 const codeHosts = new Map();
@@ -2465,7 +2474,8 @@ function toolCatalog(s, model, skip, light, notes) {
     // ReAct (public/react.js): a model that cannot call tools natively still works in the agent modes, with the small
     // everyday set driven by one JSON decision per reply (the request builders send no tools array; streamReact parses).
     if (!['agent', 'goal', 'boost'].includes(s.mode) || light) return []; // (a "hello" is answered in plain words)
-    let names = [...reactTools(s.mode), ...REACT_MORE.filter((n) => (s.activeTools || []).includes(n) || (n === 'read_tasks' && ranHere(s))), ...(hasNotes(s) ? ['project_memory'] : [])].filter((n) => TOOL_DEFS[n]);
+    let names = [...reactTools(s.mode), ...REACT_MORE.filter((n) => (s.activeTools || []).includes(n) || (n === 'read_tasks' && ranHere(s)) || (n === READ_ATTACHMENT && longTexts(s.messages, contextLimit(model)).length > 0)), ...(hasNotes(s) ? ['project_memory'] : [])].filter((n) => TOOL_DEFS[n]);
+    names.push(...ownNames().filter((n) => ownHere(s).has(n)));
     if (!webOn()) names = names.filter((n) => !WEB_TOOLS.includes(n));
     if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n));
     const cmode = customMode(s);
@@ -2485,6 +2495,7 @@ function toolCatalog(s, model, skip, light, notes) {
   // tools then say the original is gone). A sheet of frames is no use to a model that can't see.
   if (chatVideos(s.messages).length) names.push('inspect_frame', 'diff_frames', ...(hasCap(model, 'vision') ? ['scrub_clip'] : []));
   if (chatSounds(s).length) names.push('listen_to_sound'); // the hidden hearing plugin: a sound in this chat to look closer at
+  if (longTexts(s.messages, contextLimit(model)).length) names.push(READ_ATTACHMENT); // a long attached file: more of it than the model was shown
   if (picturesOf(s).length) names.push(VIEW_IMAGE_TOOL); // a picture from earlier in the chat, again (public/lookback.js)
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent) names.push('delegate_task'); // teamwork is always on
   if (['agent', 'goal', 'boost'].includes(s.mode) && !s.subagent && !s.startedBy && !lastUserMsg(s)?.wake) names.push('start_session'); // a separate chat at the same time (public/forks.js); none from a started chat, none in a wake-up turn
@@ -2496,6 +2507,7 @@ function toolCatalog(s, model, skip, light, notes) {
   // Other MCP servers' tools (Plan Mode: the ones their server marks read-only), and manage_mcp to add and connect servers.
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? mcpNames(s).filter((n) => MCP_INFO.get(n)?.readOnly) : mcpNames(s)));
   if (s.mode !== 'chat') names.push(...(s.mode === 'plan' ? extToolNames(s).filter((n) => EXT_TOOL_INFO.get(n)?.readOnly) : extToolNames(s)));
+  if (s.mode !== 'plan') names.push(MAKE_TOOL, ...ownNames()); // what the AIs made themselves, and making one: in every mode that does something
   if (!['chat', 'plan'].includes(s.mode)) names.push('manage_mcp');
   // Local models get Office files built by the harness (autoStudioOffice), so the long file-building tool descriptions stay out of their small context.
   // (The same goes for dice, coins, palettes and text in images: autoStudioQuick does them, exactly.) Dice, the coin and
@@ -2504,7 +2516,7 @@ function toolCatalog(s, model, skip, light, notes) {
   if (model.provider === 'ollama') names = names.filter((n) => (!STUDIO_TOOLS.has(n) && n !== 'start_chess') || n === 'calculate' || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (chessLive(s)?.chess.phase === 'play') names = names.filter((n) => n !== 'start_chess'); // one game at a time
   if (!canSaveAny()) names = names.filter((n) => n !== 'remember'); // (Memory Summary and From Chats both turned off)
-  const kept = light ? memoryNames(s, { light }) : []; if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || kept.includes(n) || n === VIEW_IMAGE_TOOL || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
+  const kept = light ? memoryNames(s, { light }) : []; if (light) names = names.filter((n) => (WEB_TOOLS.includes(n) && (n !== FIND_IMAGES_TOOL || wantsPictures(userWords(lastUserMsg(s))))) || n === 'search_chats' || n === 'read_chat' || kept.includes(n) || n === VIEW_IMAGE_TOOL || n === READ_ATTACHMENT || (n === 'calculate' && /\d/.test(userWords(lastUserMsg(s) || {}))) || (HARNESS_ACTIONS.includes(n) && harnessWanted(s, n)));
   if (s.noFolder) names = names.filter((n) => !NEEDS_FOLDER.has(n)); // No project: nothing that needs a working folder
   names = phoneTools(names);
   if (!screenVisible()) names = names.filter((n) => n !== 'screen_capture'); // (no screen to see from here: Linux with no display, another OS)
@@ -2520,8 +2532,10 @@ function toolCatalog(s, model, skip, light, notes) {
 const CORE_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'todo_write', 'ask_user', 'find_tool', 'find_guide', 'web_search', 'web_fetch', 'calculate', 'submit_plan', 'delegate_task']);
 // Something ran in this chat before the message that is answered now (the user can start a command on the Terms tab too).
 const ranHere = (s) => ranBefore(s.messages) || chatTasks(s).some((t) => t.createdAt < (lastUserMsg(s)?.ts || 0));
+// The made ones a chat has in front of it: all, as long as there are a few; then those its message is about.
+const ownHere = (s) => new Set(ownFor([...OWN_TOOLS.values()], userWords(lastUserMsg(s) || {})).map((t) => `${OWN}${t.name}`));
 function loadedHere(s, model, n) {
-  if (n === 'listen_to_sound' || n === VIEW_IMAGE_TOOL) return true; // only in the catalog when the chat has a sound / pictures
+  if (n === 'listen_to_sound' || n === VIEW_IMAGE_TOOL || n === READ_ATTACHMENT) return true; // only in the catalog when the chat has a sound / pictures
   if (VIDEO_TOOL_SET.has(n)) return true; // only in the catalog while the chat has a video
   if (n === 'hand_off_task') return true; // only in the catalog once the user asked something while it worked
   if (n === 'sleep_timer' && (state.tasks || []).some((t) => t.sessionId === s.id && t.status === 'running')) return true; // a background task runs here: waiting is everyday
@@ -2530,19 +2544,20 @@ function loadedHere(s, model, n) {
   if (n === 'wrap_up' || n === 'mark_chapter') return !isLocalModel(model) || (s.activeTools || []).includes(n); // small local models: found by name (the harness writes their recap)
   if (n === 'project_memory' && (!isLocalModel(model) || hasNotes(s))) return true; // (a small model gets it once the project has notes, or when the words ask for it)
   if (CORE_TOOLS.has(n) || NOTE_TOOLS.has(n) || (s.activeTools || []).includes(n) || mcpByWs.get(wsKey(s.workspace))?.always?.has(n) || EXT_TOOL_INFO.has(n)) return true;
+  if (OWN_TOOLS.has(n)) return ownHere(s).has(n);
   if (HARNESS_ACTIONS.includes(n)) return true; // (a local model has them only when the chat is about them: toolCatalog)
   return model.provider !== 'ollama' && STUDIO_TOOLS.has(n); // cloud models keep the studio tools they were tuned with
 }
 // The tools of this chat that are kept back for one that does the same (public/toolchoice.js), each with that one.
-const heldTools = (s, all) => heldBack(all, { host: codeHosts.get(wsKey(s.workspace))?.host || '' });
+const heldTools = (s, all) => heldBack(all, { host: codeHosts.get(wsKey(s.workspace))?.host || '', app: true });
 // The tools a chat's turn has called so far (runToolCall): never dropped from the loaded extras in that turn.
 const turnUsed = new WeakMap();
 // loading tools from REA, MCP servers and extensions: public/toolload.js
 const {
-  activateTools, catalogLine, ensureMcp, laterTools, loadExtensions, loadMcpTools, loadReaTools, TOOL_GUIDE, toolItems,
+  activateTools, catalogLine, ensureMcp, laterTools, loadExtensions, loadMcpTools, loadOwn, loadReaTools, TOOL_GUIDE, toolItems,
   toolsFor, waitForRea,
 } = createToolLoad({
-  api, codeHosts, EXT_TOOL_INFO, extByWs, heldTools, loadedHere, MCP_INFO, mcpByWs, mcpServersOf, REA_RISKY_SET, state,
+  api, codeHosts, OWN_TOOLS, EXT_TOOL_INFO, extByWs, heldTools, loadedHere, MCP_INFO, mcpByWs, mcpServersOf, REA_RISKY_SET, state,
   TOOL_DEFS, toolCatalog, turnUsed, wsKey,
   live: { get REA_NAMES() { return REA_NAMES; }, set REA_NAMES(v) { REA_NAMES = v; } },
 });
@@ -2551,7 +2566,7 @@ function toolsOff(s, model, all) {
   const here = new Set(all); const mode = customMode(s)?.name || MODES[s.mode]?.label || s.mode; const local = model.provider === 'ollama';
   const why = (n) => (WEB_TOOLS.includes(n) && !webOn() ? 'web search is off in Settings' : n === 'user_browser' ? 'your browser is not set up in Settings' : s.noFolder && NEEDS_FOLDER.has(n) ? 'it needs a project folder' : VIDEO_TOOL_SET.has(n) ? 'only while the chat has a video' : n === 'listen_to_sound' ? 'only while the chat has a sound' : n === VIEW_IMAGE_TOOL ? 'only while the chat has pictures'
     : n === 'read_tasks' ? 'once something ran in this chat, or when the message asks about it' : NOTE_TOOLS.has(n) ? (local ? 'the app writes notes itself for models on this PC' : 'only for a message about notes') : (STUDIO_TOOLS.has(n) || n === 'start_chess') && local ? 'the app does these itself for models on this PC, when the message asks' : n === 'screen_capture' ? 'no screen to see from here' : n === 'submit_plan' ? 'only in Plan mode' : ['send_message', 'task_board'].includes(n) ? 'only in a team of helpers' : n === 'hand_off_task' ? 'only when the user asks something else during a job' : ['chat', 'plan'].includes(s.mode) || customMode(s) ? `not in ${mode}` : 'not now');
-  return Object.keys(TOOL_DEFS).filter((n) => !here.has(n) && !OLD_TOOLS.includes(n) && !n.startsWith('rea_') && !MCP_INFO.has(n) && !EXT_TOOL_INFO.has(n)).map((name) => ({ name, why: why(name) }));
+  return Object.keys(TOOL_DEFS).filter((n) => !here.has(n) && !OLD_TOOLS.includes(n) && !n.startsWith('rea_') && !MCP_INFO.has(n) && !EXT_TOOL_INFO.has(n) && !OWN_TOOLS.has(n)).map((name) => ({ name, why: why(name) }));
 }
 // find_tool with no words, or "all …": the list. Otherwise by names, or by what the model wants to do (public/findtool.js).
 function findTool(s, query, run) {
@@ -2579,13 +2594,13 @@ const plainReply = (m) => plainPictures(withoutUi(m?.content || '', (i) => m.ui?
 const factRedo = new Map(); // session id -> names the first draft made up, while that answer is being redone
 const answerIds = new Map(); // session id -> the answer being written (its web results are counted: public/searchlimits.js)
 // A search of the harness's own, counted for that answer like the model's.
-const searchWeb = (s, query, signal) => api('/api/search', { method: 'POST', body: JSON.stringify({ query, answer: answerIds.get(s.id), workspace: s.workspace || '', preset: effectivePerm(s).preset }), signal });
+const searchWeb = (s, query, signal) => api('/api/search', { method: 'POST', body: JSON.stringify({ ...(Array.isArray(query) ? { queries: query } : { query }), answer: answerIds.get(s.id), workspace: s.workspace || '', preset: effectivePerm(s).preset }), signal });
 const lookupRedo = new Map(); // session id -> the term a reply did not know, while it is answered again from a search
 // looking things up before a model answers: public/autolookup.js
 const {
-  autoRecall, autoSearch, domainAllowed, finishTurnPictures, lookupGap, lookupSearch, nameSources, readChatNotesTool,
+  autoRecall, autoSearch, chatSearches, domainAllowed, finishTurnPictures, lookupGap, lookupSearch, nameSources, readChatNotesTool,
 } = createAutoLookup({
-  api, appendMessageEl, dropMessageEl, hasCap, isLocalModel, lookupRedo, memoryWords: (...a) => memoryWords(...a),
+  contextLimit, api, appendMessageEl, complete: (...a) => complete(...a), dropMessageEl, hasCap, isLocalModel, lookupRedo, memoryWords: (...a) => memoryWords(...a),
   ranHere, scheduleUpdate, searchWeb, state, stripToneTags, studioSay: (...a) => studioSay(...a), toolsFor, touch, uid,
   webOn,
   live: { get userWords() { return userWords; } },
@@ -2676,6 +2691,7 @@ function leanAgentPrompt(s, model, tools, win, proj, more) {
   if (has('find_tool') && more.later.length) lines.push(`- More tools load when you need them (call one by name, or search with find_tool; find_tool with no query lists every tool you have): ${catalogLine(more.later)}.`);
   if (has('find_guide') && more.guides.length) lines.push(guideLine(more));
   if (has('web_search')) lines.push('- web_search and web_fetch look things up online.', LOOKUP_RULE_LEAN);
+  if (has('find_tool') && !has('submit_plan')) lines.push(OWN_RULE_LEAN);
   if (has('calculate')) lines.push(CALC_RULE_LEAN);
   if (has(FIND_IMAGES_TOOL)) lines.push(PICTURES_RULE_LEAN);
   if (has('ask_user')) lines.push('- Ask with ask_user only for a decision only the user can make; otherwise keep going until the job is done.');
@@ -2728,6 +2744,7 @@ function systemPrompt(s, model, tools, instr, later = []) {
   if (s.mode === 'chat' || !agentTools) {
     p.push(`${w.ownVoice ? 'You are Comedy Harness, a sharp, friendly and witty assistant. Accuracy and clarity come first; a light touch of humor is welcome when it fits, never at the cost of being right.' : 'You are Comedy Harness, a sharp assistant. Accuracy and clarity come first. How you sound is under PERSONALIZATION below.'}\n\n${craft(w)}`);
     if (s.mode !== 'chat' && !hasCap(model, 'tools')) p.push('(Tools are unavailable with this model, so answer from your own knowledge.)');
+    if (s.mode === 'chat' && !onPhone() && tools.length && later.length) p.push(`More tools load when you call them by name: ${catalogLine(later)}.`);
   } else if (lean) {
     p.push(leanAgentPrompt(s, model, tools, win, proj, more), ...modeNotes(s));
   } else {
@@ -2755,10 +2772,11 @@ ${craft(w)}`);
   if (!lean) p.push(...uiRule(s, isLocalModel(model))); // (a local model gets the short version, whatever the mode)
   if (!lean && !w.plain && tools.some((t) => t.function.name === FIND_IMAGES_TOOL)) p.push(PICTURES_RULE);
   if (hasWebTool && !lean) p.push(LOOKUP_RULE); // the lean prompt has its own line
+  if (!lean && !['plan'].includes(s.mode) && tools.some((t) => t.function.name === 'find_tool' || t.function.name === MAKE_TOOL)) p.push(onPhone() ? OWN_RULE_PHONE : OWN_RULE);
   if (!lean && tools.some((t) => t.function.name === 'calculate')) p.push(model?.provider === 'ollama' ? CALC_RULE_LEAN.slice(2) : CALC_RULE);
   if (!lean && weakFor(s, model)) p.push(brainRule()); // Big Brain's thinking aid for small models and low thinking levels
   if (hasWebTool && onPhone()) p.push(PHONE_WEB);
-  else if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. ${searchRule(state.settings.browserSearch)} Never bypass CAPTCHAs or anti-bot checks — report to the user if a URL is gated. Cite sources as Markdown links.`);
+  else if (hasWebTool) p.push(`Web & Interactive Browser: you can search with web_search, fetch links/text with web_fetch, and interactively browse websites (navigate, click links/buttons, fill forms, go back, capture screenshots) using web_interact${tools.some((t) => t.function.name === 'web_interact') ? '' : ' (call it by name and it loads)'}. When you need to SEE something rather than read about it (what a thing looks like, a design or UI style the user means, a reference picture), search pictures with web_search type images (you get a picture of the results when you can see), and look at a real site with web_interact screenshot, zoom on details, and resize to mobile or tablet for responsive designs. ${searchRule(state.settings.browserSearch)} Never bypass CAPTCHAs or anti-bot checks; report to the user if a URL is gated. Cite sources as Markdown links.`);
   if (turnLinkPages(s)) {
     const canBrowse = tools.some((t) => t.function.name === 'web_interact');
     p.push(`The user's latest message contains link(s). Comedy Harness already opened them and attached what each page says, so you don't need to fetch them again. Answer from that content: explain what the site or page is, in plain words, and what it's for. If a link FAILED to open, say so plainly (for example: the site doesn't exist, the address is mistyped, or it's down) and still help with what you can tell from the address itself; never invent what a page you couldn't open says.${canBrowse ? ' If the user wants you to do something on the page (click, follow a link, fill a form, look further), use web_interact or web_fetch yourself without asking how.' : ''}`);
@@ -3032,11 +3050,12 @@ function buildMessages(s, model, sys) {
       // Only when the answer may need it, and said to be from the app: a model answered "hi" with the date (public/datenote.js).
       const said = idx === lastUser ? stripToneTags(userWords(m)) : '';
       const talk = s.mode === 'chat' || (said.length <= 240 && !(m.attachments || []).length && !HEAVY_TURN.test(said) && !HEAVY_TURN.test(intentText(said)));
-      if (idx === lastUser && (s.subagent || s.automation || needsDate(said, { chat: talk }))) text += `\n\n${dateNote()}`;
+      if (idx === lastUser && (s.subagent || s.automation || needsDate(said, { chat: talk }) || turnSearchResults(s))) text += `\n\n${dateNote(new Date(), said)}`; // (what was found on the web is newer than what the model knows)
       if (idx === lastUser && checkIn(s)) text += `\n\n${checkIn(s)}`; // (a friend asks how it went: public/memorysummary.js)
       if (idx === lastUser && lookupRedo.has(s.id)) text += `\n\n${lookupNote(lookupRedo.get(s.id))}`;
       if (idx === lastUser && jokeRedo.has(s.id)) text += `\n\n${redoNote(jokeRedo.get(s.id))}`;
       if (pages && idx === lastUser) text += `\n\n${pagesNote(pages)}`;
+      if (idx === lastUser && !(m.attachments || []).some((a) => a.kind === 'text')) { const more = laterPlaces(s.messages, contextLimit(model), said); if (more) text += `\n\n${more}`; } // (a question about a long file from before)
       if (idx === lastUser && !s.subagent && asksForUi(userWords(m))) text += `\n\n${UI_NOTE}`; // "a calculator right here in the chat"
       if (idx === lastUser && webOn() && hasCap(model, 'tools') && picturesForEach(userWords(m))) text += `\n\n${WITH_PICTURES_NOTE}`; // "… with a photo of each"
       if (found && idx === lastUser) text += `\n\n${searchNote(found)}`;
@@ -3134,7 +3153,7 @@ function buildMessages(s, model, sys) {
   // the same for the provider's cache.
   const others = !s.subagent && !isNoProject(s) ? othersNote(othersRunning.get(s.id)) : '';
   if (others) out[out.length - 1] = withNote(out.at(-1), others);
-  const personal = s.subagent ? '' : personalizationNote(state.settings); // (a helper writes to its lead)
+  const personal = s.subagent ? '' : personalizationNote(state.settings, { said: userWords(lastUserMsg(s)) }); // (a helper writes to its lead)
   if (personal) out[out.length - 1] = withNote(out.at(-1), personal);
   return out;
 }
@@ -3412,6 +3431,7 @@ async function runTurn(s, opts = {}) {
       preview: () => loadPreview(s),
       canTools: () => hasCap(model, 'tools') || (['agent', 'goal', 'boost'].includes(s.mode) && !isVirtualModel(model)), // (a model without native tools works in the agent modes through JSON decisions)
       mcp: () => ensureMcp(s), // (from the cache on disk)
+      ownTools: () => loadOwn(),
       lightTurn: () => lightTurn(s, model),
       triggerTools: () => { const lu = lastUserMsg(s); const want = triggeredTools(s, model, lu ? userWords(lu) : '', run); if (want.length) activateTools(s, want); },
       guides: () => autoGuides(s, run),
@@ -3459,7 +3479,7 @@ async function runTurn(s, opts = {}) {
       tools: () => {
         const none = quiet || run.extra?.only; // (Extra Response Mode: only the answer is left)
         const tools = none ? [] : toolsFor(s, model, run.skipTools, run.light, run.noteTurn);
-        const later = none ? [] : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them
+        const later = none ? [] : run.light ? [...toolsFor(s, model, run.skipTools, false, run.noteTurn), ...laterTools(s, model, run.skipTools, false, run.noteTurn)].filter((d) => !tools.some((x) => x.function.name === d.function.name)) : laterTools(s, model, run.skipTools, run.light, run.noteTurn); // found with find_tool, or loaded by calling them (light: nobody speaks of them, but one it calls is there)
         tools.later = later;
         return { tools, later };
       },
@@ -3545,6 +3565,7 @@ async function runTurn(s, opts = {}) {
       webOn: () => webOn(),
       localNote: () => String(lastUserMsg(s)?.localNote || ''), // a file in the folder: read, not searched
       searched: (term) => searchedThisTurn(s, term),
+      writeSearches: async (reply) => { const list = await chatSearches(s, model, run); scheduleUpdate(s, reply); return list; }, // (public/searchwords.js)
       lookup: (gap, reply) => lookupGap(s, run, gap, reply),
       commitReply: (reply) => { scheduleUpdate(s, reply); renderTokenMeter(); touch(s); },
       statusOnly: (reply) => { reply.heartbeat = true; scheduleUpdate(s, reply); },
@@ -3586,7 +3607,7 @@ async function runTurn(s, opts = {}) {
   } finally {
     clearInterval(autosave);
     if (run.lost) return letGo(s); // another window adopted this turn: it drives (and saves) it from here
-    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; tidyAnswer(current); }
+    if (current && run.ac.signal.aborted) { current.streaming = false; current.stopped = true; tidyAnswer(current); if (plainReplies.has(current)) current.content = cleanLeaks(current.content, [], { plain: true }); }
     if (!s.subagent) finishTurnPictures(s, run.ac.signal.aborted);
     if (!s.subagent && run.durable) runtimeEnd(s.id, run.ac.signal.aborted ? 'stopped' : current?.error ? 'error' : 'done');
     // The turn's own span: the model and tool spans the server recorded for it (x-comedy-turn) hang under it in /insights.
@@ -3648,7 +3669,7 @@ async function runTurn(s, opts = {}) {
 // ---- turns picked up from the server runtime (roadmap Step 19, public/ui/turnhost.js)
 // making, loading and opening a chat, and turns another window left running: public/openchat.js
 const {
-  adoptTurns, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
+  adoptTurns, chatComing, ensureLoaded, letGo, makeSession, newChat, openSession, sendPromptTo,
 } = createOpenChat({
   $, activeModel, api, chatProject, clearGhost: (...a) => clearGhost(...a), closeSidebarMobile, follow, isNoProjectWs,
   isRunning, lookAgain, modelInfo, newChatModel, noProjectDir, normWs, orphanDraft, pendingSave, permOf, preloadModel, prepareChat,
@@ -3733,7 +3754,7 @@ let computerTouched = false; // a model used the computer: turns end by giving t
 async function executeTool(s, tc, run, asst) {
   // Asked for pictures to look at, small models call the picture mode of web_search (for the AI's own reference): what
   // it wants is find_images, whose pictures it can show.
-  if (tc.name === 'web_search' && /^(?:images?|pictures?|photos?)$/i.test(String(tc.args?.type || '')) && tc.args?.query && TOOL_TRIGGERS.some(([n, re]) => n === FIND_IMAGES_TOOL && re.test(lastAsk(s)))) Object.assign(tc, { name: FIND_IMAGES_TOOL, args: { query: tc.args.query } });
+  if (tc.name === 'web_search' && /^(?:images?|pictures?|photos?)$/i.test(String(tc.args?.type || '')) && searchList(tc.args).length && TOOL_TRIGGERS.some(([n, re]) => n === FIND_IMAGES_TOOL && re.test(lastAsk(s)))) Object.assign(tc, { name: FIND_IMAGES_TOOL, args: { query: searchList(tc.args)[0] } });
   if (tc.name === 'computer' || tc.name === 'screen_capture') computerTouched = true;
   // (calls can run side by side: the one shown is the last that is still going, not the one before it in line)
   (run.tools ||= []).push(tc);
@@ -3751,6 +3772,8 @@ async function executeTool(s, tc, run, asst) {
     if (pre?.decision === 'block') { r = { ok: false, denied: true, output: `Error: The user's hook stopped this call: ${pre.reason}` }; return r; }
     if (pre?.decision === 'allow') tc.hookAllow = true; else if (pre?.decision === 'ask') tc.hookAsk = true;
     if (pre?.updatedInput && typeof pre.updatedInput === 'object') tc.args = pre.updatedInput; // the hook changed the arguments
+    // A tool that can't be made like this (something is missing, a mistake in its code): the model hears it, and nobody is asked for a yes.
+    if (tc.name === MAKE_TOOL && changesTools(tc.args)) { const bad = (await api('/api/own-tools', { method: 'POST', body: JSON.stringify({ action: 'check', args: tc.args }), signal: run.ac.signal }).catch(() => null))?.problem; if (bad) { r = { ok: false, output: `Error: ${bad}` }; return r; } }
     r = await executeToolInner(s, tc, run, asst);
     if (r?.code === 'GH_CLI_SETUP_REQUIRED' && !s.subagent && !s.automation && !run.ghAsked) r = await askGitHubCli(s, tc, run, asst, r);
     const post = await runHooksFor(s, 'PostToolUse', { tool_name: tc.name, tool_input: tc.args || {}, tool_output: String(r?.output ?? '').slice(0, 20000), ok: r?.ok !== false });
@@ -3804,7 +3827,7 @@ const RUNS_HERE = new Set(['remember', 'memory_write', 'memory_forget', 'project
 const { approvalContext, extraPermsFor, gateCall, needsApproval, permRule } = createToolPermit({
   activeModel, api, approveCall, askAboutCall, chatOf, CLIENT_TOOLS, complete, effectivePerm, grantsOf,
   inAddedFolder: (...a) => inAddedFolder(...a), isDownloadToolCall, MCP_INFO, modelInfo, permOf, projectForWs,
-  REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords: (...a) => userWords(...a), wsKey,
+  REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords: (...a) => userWords(...a), wsKey, isNoProject,
 });
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
@@ -3841,7 +3864,7 @@ async function executeToolInner(s, tc, run, asst) {
   }
   if (tc.name === 'cron_list') {
     const list = listSessionLoops(s.id);
-    return { ok: true, output: list.length ? list.map((l) => `- ${l.id}: every ${l.interval} (${l.runs}/${l.maxRuns} runs) — "${l.prompt.slice(0, 120)}"`).join('\n') : 'No active recurring loops in this chat.' };
+    return { ok: true, output: list.length ? list.map((l) => `- ${l.id}: every ${l.interval} (${l.runs}/${l.maxRuns} runs): "${l.prompt.slice(0, 120)}"`).join('\n') : 'No active recurring loops in this chat.' };
   }
   if (tc.name === 'cron_delete') {
     const n = stopSessionLoop(String(a.id || ''), s.id);
@@ -3915,7 +3938,7 @@ async function executeToolInner(s, tc, run, asst) {
     const m = modelInfo(chat.model) || activeModel();
     const item = { id: uid(), created: Date.now(), lastRun: Date.now(), name: T('Wake-Up: {0}', shownTitle(chat.title)).slice(0, 80), prompt: String(a.note).slice(0, 4000), every: 'once', at, time: '09:00', cron: '', workspace: chat.workspace, permission: permOf(chat), model: m ? { provider: m.provider, name: m.name } : null, enabled: true, chat: chat.id, resumeChat: chat.id };
     await putSettings({ automations: [...(state.settings.automations || []), item] });
-    return { ok: true, output: `This chat continues by itself at ${new Date(at).toLocaleString()} with your note as the next message (Automations lists it). Comedy Harness has to be running then.` };
+    return { ok: true, output: `This chat continues by itself at ${momentFor(at)} with your note as the next message (Automations lists it). Comedy Harness has to be running then.` };
   }
   if (tc.name === 'enter_worktree') {
     if (s.worktree) return { ok: false, output: `Error: this chat is in a worktree already (${s.worktree.path}, branch ${s.worktree.branch}). Leave it with exit_worktree first.` };
@@ -3954,12 +3977,14 @@ async function executeToolInner(s, tc, run, asst) {
   if (VIDEO_TOOL_SET.has(tc.name)) return runVideoTool(s, tc, run); // read in this page, in every mode
   if (tc.name === 'listen_to_sound') return listenToSound(s, tc);
   if (tc.name === VIEW_IMAGE_TOOL) return viewChatImage(s, tc, run);
+  if (tc.name === READ_ATTACHMENT) return readAttachment((chatOf(s.id) || s).messages, tc.args, contextLimit(modelInfo(s.model) || activeModel()));
   // (look_at_image and pick_color read the chat's own pictures here; before 2026-12-09 look_at_image went to the
   // server's file-path tool and could not see an attached picture)
   if (tc.name === 'start_chess') return startChessTool(s, tc);
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
-  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && ![...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', 'read_tasks', ...CHAT_MODE_MEDIA].includes(tc.name))
+  if (s.mode === 'plan') { const why = planProblem(tc.name, a); if (why) return { ok: false, output: `Error: ${why}` }; }
+  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && tc.name !== MAKE_TOOL && !isOwn(tc.name) && ![...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', 'read_tasks', ...CHAT_MODE_MEDIA].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
   // A web server started only to look at a plain page (npx http-server, python -m http.server…) is not needed: the
   // folder is served already. The command is not run (so nothing downloads and no one is asked); the model gets the
@@ -4004,7 +4029,7 @@ async function executeToolInner(s, tc, run, asst) {
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (lib/accessrules.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
-    const base = { args: a, workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), sight: sightOf(physicalModelFor(s), hasCap(physicalModelFor(s), 'vision'), isLocalModel(physicalModelFor(s))), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
+    const base = { args: a, by: [physicalModelFor(s)?.provider, physicalModelFor(s)?.name].filter(Boolean).join(' '), workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), sight: sightOf(physicalModelFor(s), hasCap(physicalModelFor(s), 'vision'), isLocalModel(physicalModelFor(s))), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needs) tc.needs = res.needs; // (a program the tool works with, to download first)
     if (res.needsConfirmation && (!approval || res.needs)) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
@@ -4015,6 +4040,8 @@ async function executeToolInner(s, tc, run, asst) {
       res = await toolPost(tc.name, { ...base, needs: tc.needs?.name || '', approval }, run.ac.signal, live, nestedLive);
     }
     if (Array.isArray(res.meta?.nestedCalls)) tc.nested = res.meta.nestedCalls; // the run's own final list
+    if (tc.name === 'read_file' && res.ok === false) res.output = `${res.output || ''}${attachedHint((chatOf(s.id) || s).messages, a.path)}`;
+    if (tc.name === MAKE_TOOL) { await loadOwn(true); const made = `${OWN}${ownName(a.name)}`; if (OWN_TOOLS.has(made)) activateTools(s, [made]); } // (from the next step on it can be called; also one whose first try failed)
     if (res.meta) recordToolMeta(s, res.meta);
     if (res.meta?.studio) { noteFile(s, res.meta.studio); res.studio = res.meta.studio; } // (edit_document and create_pdf: the file's card)
     const ma = res.meta?.artifact;
@@ -4718,7 +4745,7 @@ async function runSlash(text) {
       if (!sub || sub === 'list') {
         const loops = listSessionLoops(s.id);
         if (!loops.length) { toast(T('No loops in this chat. Start one: /loop 5m prompt')); return true; }
-        s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Loops in This Chat')}**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns} — ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\n${T('Stop one with /loop stop id, or all with /loop stop all.')}`, toolCalls: [], model: { name: 'loop' }, ts: Date.now(), direct: true });
+        s.messages.push({ id: uid(), role: 'assistant', content: `**${T('Loops in This Chat')}**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns}: ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\n${T('Stop one with /loop stop id, or all with /loop stop all.')}`, toolCalls: [], model: { name: 'loop' }, ts: Date.now(), direct: true });
         touch(s); renderMessages(); return true;
       }
       if (sub === 'stop') {
@@ -4941,17 +4968,21 @@ async function runSlash(text) {
     case '/e2e': return arg
       ? `Write an end-to-end test spec in .comedy/tests (a <name>.test.md; read the e2e-tests guide first) for: ${arg}. Then make sure the app is running and run it with run_e2e, and tell me what passed and what failed.`
       : 'Run the end-to-end tests with run_e2e (start the app first if it is not running) and tell me what passed and what failed, with the reasons.';
+    case '/benchmark': case '/bench': { // how fast is it (lib/benchmark.js): the AI measures, and says what the numbers mean
+      const args = readBench(arg); if (!args) { s.messages.push({ id: uid(), role: 'assistant', content: T('What should be measured? A command that ends by itself (`node a.js`), two to compare (`node a.js vs node b.js`), the same before your changes (`node a.js against last commit`), an address (`https://…`), a program (`open notepad`) or models (`model`, `model gemma4:e4b`). `x20` at the end: 20 runs.'), toolCalls: [], model: { name: 'benchmark' }, ts: Date.now() }); touch(s); renderMessages(); return true; }
+      return `Use the benchmark tool with ${JSON.stringify(args)} and tell me in a few words what it says.`;
+    }
     case '/workflow': { // a saved code-mode workflow (.comedy/workflows/<name>.js): the AI runs it with run_code
       const [wname, ...rest] = arg.split(/\s+/);
       const wl = (await api(`/api/workflows?workspace=${encodeURIComponent(s.workspace || '')}`).catch(() => ({ workflows: [] }))).workflows || [];
       if (!wname || !wl.some((w) => w.name === wname)) {
-        s.messages.push({ id: uid(), role: 'assistant', content: wl.length ? `**${T('Workflows')}**\n\n${wl.map((w) => `- \`/workflow ${w.name}\`${w.description ? ` — ${w.description}` : ''}`).join('\n')}` : T('No workflows yet. Save one as .comedy/workflows/name.js in the project (JavaScript that calls tools, like run_code).'), toolCalls: [], model: { name: 'workflow' }, ts: Date.now() });
+        s.messages.push({ id: uid(), role: 'assistant', content: wl.length ? `**${T('Workflows')}**\n\n${wl.map((w) => `- \`/workflow ${w.name}\`${w.description ? `: ${w.description}` : ''}`).join('\n')}` : T('No workflows yet. Save one as .comedy/workflows/name.js in the project (JavaScript that calls tools, like run_code).'), toolCalls: [], model: { name: 'workflow' }, ts: Date.now() });
         touch(s); renderMessages(); return true;
       }
       return `Run the workflow "${wname}" with run_code (workflow: "${wname}"${rest.length ? `, input: { "text": ${JSON.stringify(rest.join(' '))} }` : ''}) and tell me what it did.`;
     }
     case '/help': { // written in the app's language (a reply's text is never translated afterwards)
-      const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? inBrackets(x.also.map((a) => `\`${a}\``).join(', ')) : ''} — ${x.own ? x.d : T(x.d)}`).join('\n')}`);
+      const groups = groupCommands(allCommands(), commandGroups()).map((g) => `**${T(g.title)}**\n\n${g.items.map((x) => `- \`${x.c}\`${x.also?.length ? inBrackets(x.also.map((a) => `\`${a}\``).join(', ')) : ''}: ${x.own ? x.d : T(x.d)}`).join('\n')}`);
       s.messages.push({ id: uid(), role: 'assistant', content: onPhone() ? groups.join('\n\n') : `${groups.join('\n\n')}\n\n**${T('Mentions:')}** \`@file\`, \`@folder/\`, \`@image\`, \`@artifact:name\`, \`@note:name\`, \`@skill:name\`, \`@rule:name\`, \`@terminal\`, \`@chat:name\`\n\n**${T('Shortcuts:')}** ${[...Object.keys(KEY_ACTIONS).filter((a) => keyText(a)).map((a) => `\`${keyText(a)}\` ${T(KEY_ACTIONS[a].label)}`), `\`Esc\` ${T('Stop the Reply')}`].join(' · ')}\n\n${T('Every shortcut can be changed in Settings → General → Keyboard Shortcuts.')}`, toolCalls: [], model: { name: 'help' }, ts: Date.now() });
       touch(s); renderMessages(); return true;
     }
@@ -5712,7 +5743,7 @@ function openSettings(tab = 'general', find = null) {
         <div id="s-phone-models-box"></div></div>`,
     pc: onPhone() ? pcPane.html() : '',
     about: onPhone() ? phoneAbout({ T, esc, version: state.info.version }) : `
-      <p><b>Comedy Harness ${esc(state.info.version)}</b> — a workspace for local and cloud AI models, with projects, customizations, permissions next to the chat, an interactive browser, Reverse Engineer Anything (REA) and a terminal version.</p>
+      <p><b>Comedy Harness ${esc(state.info.version)}</b><br>A workspace for local and cloud AI models, with projects, customizations, permissions next to the chat, an interactive browser, Reverse Engineer Anything (REA) and a terminal version.</p>
       <p class="muted">No accounts. Your chats &amp; settings live in plain JSON files on this PC:<br><code>${esc(state.info.dataDir)}</code></p>
       <p class="muted">The terminal CLI is built in: click ${ic('terminal')} at the bottom of the sidebar, type <code>/cli</code>, or run <code>comedy</code>. It shares these chats and settings.</p>
       <p><button class="btn small" id="about-cli">${ic('terminal')} Open Terminal CLI</button></p>`,
@@ -5974,7 +6005,7 @@ async function applyCheckout(s, key) {
 
 // The Tools window, from the project panel and /tools: public/toolswindow.js
 const { openTools, toolCount } = createToolsWindow({
-  $, MODES, TOOL_DEFS, activeModel, closeModal, ensureMcp, esc, heldTools, makeSession, mcpServersOf, modelInfo, openModal, physicalModelFor,
+  $, MODES, OWN_TOOLS, TOOL_DEFS, activeModel, api, closeModal, dateLocale, loadOwn: (...a) => loadOwn(...a), toast, ensureMcp, esc, heldTools, makeSession, mcpServersOf, modelInfo, openModal, physicalModelFor,
   physicalModels, renderAuxPane: () => renderAuxPane(), state, toolCatalog, toolItems, toolsFor, toolsKnown: (s) => s.mode === 'chat' || mcpByWs.has(wsKey(s.workspace)), toolsOff,
 });
 // The Customizations window: guides, rules, plugins, MCP servers and hooks, moved out of public/app.js: public/customizationsui.js
@@ -6405,7 +6436,6 @@ function liveStatus(s, m) {
       case 'use_skill': return ['Loading', named('the skill “{0}”', a.name, 'a skill')];
       case 'find_guide': return ['Loading', named('the guide “{0}”', a.query || a.name, 'a guide')];
       case 'find_tool': return ['Loading', listAsked(a.query ?? a.name) === null ? `tools for ${a.query || a.name}` : 'the list of tools'];
-      case 'web_search': return ['Searching', `the web for “${String(a.query || '').slice(0, 50)}”`];
       case FIND_IMAGES_TOOL: return ['Searching', `for pictures of “${String(a.query || '').slice(0, 50)}”`];
       case 'remember': return ['Remembering', ''];
       case 'project_memory': return changesProjectMemory(a) ? ['Writing', 'a note about this project'] : ['Reading', 'its notes about this project'];
@@ -6434,6 +6464,7 @@ function liveStatus(s, m) {
       case 'detect_palette': return ['Scanning', 'the colors of the image'];
       case 'read_image_text': return ['Reading', 'text in the image'];
       case 'look_at_image': return ['Looking', a.region ? `closer at ${String(a.region).slice(0, 40)}` : 'at the image'];
+      case 'read_attachment': return a.query ? ['Analyzing', `searching for “${String(a.query).slice(0, 40)}”`] : ['Reading', String(a.name || '').slice(0, 60)];
       case 'view_chat_image': return ['Looking', a.image ? 'again at an earlier picture' : 'at the pictures in this chat'];
       case 'pick_color': return ['Picking', 'colors from the image'];
       case 'inspect_frame': case 'scrub_clip': case 'diff_frames': return ['Looking', `closer at ${videoArgPreview(t).slice(0, 60)}`];

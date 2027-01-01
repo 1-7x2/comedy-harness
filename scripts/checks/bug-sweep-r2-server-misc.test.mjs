@@ -1,4 +1,4 @@
-// Regression checks for Bug Sweep Round 2 — Group 8B (obsidian, websearch, hearing, phonealerts, oldcopies, modes, pagefiles, insights, chatsecrets, drafts, server).
+// Regression checks for Bug Sweep Round 2: Group 8B (obsidian, websearch, hearing, phonealerts, oldcopies, modes, pagefiles, insights, chatsecrets, drafts, server).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

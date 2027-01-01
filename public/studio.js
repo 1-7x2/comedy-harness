@@ -120,6 +120,13 @@ export const OFFICE_ASK = {
 const folderOf = (p) => String(p || '').replace(/[\\/][^\\/]*$/, '');
 // The signs some languages write before a reason and between the parts of a list.
 const COLON = { fr: ' : ', ja: '：', 'zh-CN': '：' }; const COMMA = { ja: '、', 'zh-CN': '、' };
+// "is 66 + 44 = 100?" gets a sentence with the right sum in it (it was "66 + 44 = 100 = **False**").
+function checkedSum(x, say) {
+  const { yes, rel, left, right } = x.check; if (yes) return say('Yes, **{0}** is right.', x.input);
+  const [a, b] = x.input.split(/\s*(?:[<>!]=|[=<>≤≥≠])\s*/); const plain = (s) => /^[-−]?[\d.,'’\s]+$/.test(s || '');
+  if (rel === '=' && plain(a) !== plain(b)) return plain(b) ? say('No. **{0} = {1}**, not {2}.', a, left, b) : say('No. **{0} = {1}**, not {2}.', b, right, a);
+  return say('No, **{0}** isn’t right. The left side is {1} and the right side is {2}.', x.input, left, right);
+}
 // A short, exact reply for a finished tool result, so no model has to (mis)report it. lang: the language it is written in
 // (studiotools.js sayLangFor), in whole sentences, so none comes out half translated.
 export function studioReply(st, lang = 'en') {
@@ -134,7 +141,7 @@ export function studioReply(st, lang = 'en') {
     const note = st.total === st.sides ? say('The highest it goes.') : st.total === 1 ? say('The lowest it goes.') : '';
     return say('You rolled **{0}** on {1}.{2}', st.total, st.expression, note && !COMMA[lang] ? ` ${note}` : note);
   }
-  if (st.kind === 'calc') return [...[st, ...(st.more || [])].map((x) => (x.error ? `${x.input}: ${x.error}` : `${x.input} = **${x.result}**`)), ...(st.read ? [st.read] : [])].join('\n\n'); // (read: how a number was read that could have meant two things)
+  if (st.kind === 'calc') return [...[st, ...(st.more || [])].map((x) => (x.error ? `${x.input}: ${x.error}` : x.check ? checkedSum(x, say) : `${x.input} = **${x.result}**`)), ...(st.read ? [st.read] : [])].join('\n\n'); // (read: how a number was read that could have meant two things)
   if (st.kind === 'palette') {
     return say('The main colors are {0}. Overall it reads as {1}. Click a color above to copy its code, or copy the whole palette as CSS, JSON or a GIMP palette.',
       list(st.colors.slice(0, 5).map((c) => say('**{0}** ({1}, {2}%)', c.hex.toUpperCase(), say(c.name.toLowerCase()), Math.max(1, Math.round(c.share * 100))))), list(st.tags.map((x) => say(x)).map((x) => x.charAt(0).toLowerCase() + x.slice(1)))); // (only the first letter: German writes its nouns with a capital)

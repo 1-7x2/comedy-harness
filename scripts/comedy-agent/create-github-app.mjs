@@ -4,7 +4,7 @@
 //   2. User clicks "Create GitHub App" once in their browser
 //   3. GitHub redirects back to 127.0.0.1 with a one-time ?code=...&state=...
 //   4. Exchanges the code via POST /app-manifests/{code}/conversions
-//   5. Saves COMEDY_AGENT_APP_ID + COMEDY_AGENT_PRIVATE_KEY to GitHub Secrets (stdin only — never written to disk),
+//   5. Saves COMEDY_AGENT_APP_ID + COMEDY_AGENT_PRIVATE_KEY to GitHub Secrets (stdin only, never written to disk),
 //      saves COMEDY_AGENT_BOT_LOGIN to GitHub Variables, updates ~/.comedy-agent/config.json, and shows the Install button.
 import crypto from 'node:crypto';
 import http from 'node:http';
@@ -640,7 +640,7 @@ async function runCli(argv = process.argv.slice(2)) {
   if (result.warnings.length) {
     for (const w of result.warnings) console.warn(`Warning: ${w}`);
   }
-  console.log(`Final step — install the app on ${result.repo || 'your repository'}:`);
+  console.log(`Final step: install the app on ${result.repo || 'your repository'}:`);
   console.log(`  ${result.installUrl}`);
 }
 

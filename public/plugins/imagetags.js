@@ -32,14 +32,14 @@ const IMG = String.raw`(?:images?|imgs?|pictures?|pics?|photos?|screen ?shots?|s
 const FRAME = String.raw`(?:frames?|fotogramas?|quadros?|photogrammes?|einzelbild(?:er)?|bingkai|кадр\p{L}*|フレーム|コマ|帧|幀|프레임)`;
 const NO = String.raw`(?:\s*(?:no\.?|nr\.?|num(?:ber|\.)?|nomor|número|numero|№|n°|номер)\s*)?`;
 const N = String.raw`#?\s?(\d{1,4})(?!\d|[.,:]\d|\s*(?:x|×|px|%|kb|mb|gb|s\b|sec|min|fps|k\b))`;
-const TO = String.raw`\s*(?:-|–|—|~|〜|～|to|through|thru|until|till|sampai|hingga|s\/d|bis|al|à|au|até|a|до|по|から|到|至|부터)\s*`;
+const TO = String.raw`\s*(?:-|–|\u2014|~|〜|～|to|through|thru|until|till|sampai|hingga|s\/d|bis|al|à|au|até|a|до|по|から|到|至|부터)\s*`;
 const AND = String.raw`\s*(?:,|、|and|&|dan|y|e|et|und|и|と|和|及|및)\s*`;
 const LIST = String.raw`${N}((?:${TO}#?\s?\d{1,4}(?:\s*(?:까지|まで))?)|(?:${AND}#?\s?\d{1,4})*)`;
 const WORD_FIRST = (w) => new RegExp(String.raw`(?<![\p{L}\d])(${w})${NO}\s*${LIST}`, 'giu');
 // Number first only where a marker makes it a name, not a count ("4 images" is a count): 第2张图片, 2번 이미지,
 // 2枚目の画像, 2番目の画像, 12번째 프레임, 第12帧.
 const CJK_FIRST = (w) => new RegExp(String.raw`(?:第\s*(\d{1,4})\s*(?:张|張|个|個|幅)?\s*(?:的\s*)?(${w}))|(?:(\d{1,4})\s*(?:번째?|番目の?|枚目の?)\s*(${w}))`, 'giu');
-const TAG_FORM = /(?:([^\s"“”'`<>]+\.[A-Za-z0-9]{2,5})\s+)?#(\d{1,4})(?:\s*(?:-|–|—|~|to)\s*#?(\d{1,4}))?\s*(?:frames?|fotogramas?|quadros?|photogrammes?|einzelbild(?:er)?|кадр\p{L}*|フレーム|帧|프레임)/giu;
+const TAG_FORM = /(?:([^\s"“”'`<>]+\.[A-Za-z0-9]{2,5})\s+)?#(\d{1,4})(?:\s*(?:-|–|\u2014|~|to)\s*#?(\d{1,4}))?\s*(?:frames?|fotogramas?|quadros?|photogrammes?|einzelbild(?:er)?|кадр\p{L}*|フレーム|帧|프레임)/giu;
 const FIRST = new RegExp(String.raw`(?<![\p{L}])(?:(?:the\s+)?(first|1st|last|latest|newest|final)\s+${IMG}|${IMG}\s+(pertama|terakhir)|(primer[ao]?|últim[ao]|premi[eè]re?|dernière?|erste[nsr]?|letzte[nsr]?)\s+${IMG}|(перв\p{L}*|последн\p{L}*)\s+${IMG}|(最初|最後|最后|第一)の?\s*${IMG}|(첫\s*번째|마지막)\s*${IMG})`, 'giu');
 const LAST_WORDS = /^(last|latest|newest|final|terakhir|últim[ao]|dernière?|letzte[nsr]?|последн\p{L}*|最後|最后|마지막)$/iu;
 

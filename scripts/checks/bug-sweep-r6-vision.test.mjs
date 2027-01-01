@@ -1,4 +1,4 @@
-// Round 6 bug sweep — lib/vision/ (index.js, image.js, unix.js, colors.js, ocr.js, pick.js, see.js).
+// Round 6 bug sweep: lib/vision/ (index.js, image.js, unix.js, colors.js, ocr.js, pick.js, see.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

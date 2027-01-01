@@ -20,7 +20,7 @@ const NOW = new Date(2026, 11, 16, 12, 0, 0).getTime(); // a Wednesday
 const day = (m, d) => new Date(2026, m - 1, d).getTime();
 const endOf = (m, d) => new Date(2026, m - 1, d + 1).getTime() - 1;
 
-// [language, the words, from (month, day), to (month, day)] — the whole day, local time.
+// [language, the words, from (month, day), to (month, day)]: the whole day, local time.
 const CASES = [
   ['en', 'today', 12, 16, 12, 16],
   ['en', 'yesterday', 12, 15, 12, 15],

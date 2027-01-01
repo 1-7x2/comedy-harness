@@ -608,7 +608,7 @@
 631	: Sempre pedir confirmação explícita antes de baixar qualquer coisa ou instalar pacotes.
 632	Política de Arquivos Externos
 633	Política de Internet / Navegador
-634	— um espaço de trabalho para modelos de IA locais e na nuvem, com projetos, personalizações, permissões ao lado da conversa, um navegador interativo, Reverse Engineer Anything (REA) e uma versão de terminal.
+634	Um espaço de trabalho para modelos de IA locais e na nuvem, com projetos, personalizações, permissões ao lado da conversa, um navegador interativo, Reverse Engineer Anything (REA) e uma versão de terminal.
 635	Sem contas. Suas conversas e configurações ficam em arquivos JSON simples neste PC:
 636	A CLI do terminal já vem incluída: clique em
 637	na parte de baixo da barra lateral, digite
@@ -1213,7 +1213,6 @@
 1256	Políticas Globais de Comandos e Domínios
 1257	Cabeçalhos Necessários, Opcional (Authorization: Bearer …; separe com
 1258	Variáveis Necessárias, Opcional (KEY=value; separe com
-1259	Quase enche o contexto deste modelo; as respostas podem deixar partes de fora
 1260	Rolar dados: /roll d20, /roll 2d6+3 (sem tipo = pergunta qual dado)
 1261	Fixe uma conversa para mantê-la aqui
 1262	{0} palavras
@@ -4188,7 +4187,7 @@
 4313	Não foi possível abrir as páginas deste PDF.
 4314	Não foi possível abrir as páginas deste PDF: {0}
 4315	Este PDF é uma digitalização. Para ler as páginas no Linux é preciso o poppler. Instale-o (Debian e Ubuntu: sudo apt install poppler-utils, Fedora: sudo dnf install poppler-utils, Arch: sudo pacman -S poppler) e tente de novo.
-4316	Longo demais para este modelo (cerca de {0}k de {1}k tokens); o final será cortado
+4316	Longo demais para ler de uma vez (cerca de {0}k de {1}k tokens): a IA recebe o começo e o que combina com sua pergunta, e consulta o resto
 4318	Clique com o botão direito para fixá-lo no topo
 4319	Preparando a instalação…
 4320	Este arquivo de instalação está danificado. Baixe-o de novo.
@@ -6230,7 +6229,7 @@
 6360	Esse não é um endereço da sua própria rede.
 6361	O Comedy Chat {0} está pronto no GitHub Releases
 6362	Verificar no GitHub se há uma versão mais nova do Comedy Chat. Quando houver, o botão Atualizar aparece no alto.
-6363	Seu navegador baixa a versão nova do GitHub. Abra o arquivo, e o Android a instala por cima desta. Suas conversas ficam.
+6363	O Comedy Chat baixa a versão nova do GitHub. O Android pergunta e depois a instala por cima desta. Na primeira vez, ele também pergunta se o Comedy Chat pode instalar apps. Suas conversas ficam.
 6364	Toque para escolher os arquivos
 6365	Tocar: girar · Arrastar: mover · Deslizar rápido para baixo: soltar · Tocar em Guardada: guardar
 6366	Enquanto a IA trabalha: ela lê isto no próximo passo, sem Parar
@@ -6334,3 +6333,80 @@
 6464	… mais {0} caracteres: leia-os no Comedy Harness …
 6465	Um contêiner precisa desta imagem, e ela ainda não está neste PC. Pode ter vários gigabytes e demorar.
 6466	O arquivo .tgz está danificado.
+6467	Sim, **{0}** está certo.
+6468	Não. **{0} = {1}**, e não {2}.
+6469	Não, **{0}** não está certo. O lado esquerdo é {1} e o direito é {2}.
+6470	Sem resposta: o modelo parou sem responder. Envie “continue” para ele seguir, ou tente outro modelo.
+6471	Sem resposta: o modelo parou sem responder, logo depois que uma ferramenta falhou (veja acima). Envie “continue” para ele seguir, ou tente outro modelo.
+6472	Não verificado: {0} não está nas fontes que encontrei, então pode estar errado.
+6473	Não verificado: {0} não estão nas fontes que encontrei, então podem estar errados.
+6474	Escolhendo o que pesquisar…
+6475	Feitas por IA
+6476	Ferramentas feitas pelos seus modelos, você confirma cada uso
+6477	Nenhuma ferramenta feita ainda. Peça algo que nenhuma ferramenta faz, e a IA cria uma. Você confirma antes.
+6478	Feita por {0}, {1}
+6479	Alterada por {0}, {1}
+6480	uma IA
+6481	usada uma vez
+6482	usada {0} vezes
+6483	ainda não usada
+6484	a última chamada falhou: {0}
+6485	Usar a ferramenta “{0}”
+6486	Mostrar o Que Faz
+6487	Ocultar o Que Faz
+6488	Desfazer a Última Alteração
+6489	Excluir a Que Está Desligada
+6490	Excluir as {0} Que Estão Desligadas
+6491	Trazer {0} de Volta
+6492	Excluir a ferramenta “{0}”?
+6493	Excluir {0} ferramentas?
+6494	{0} ferramentas excluídas
+6495	{0} voltou
+6496	{0} voltou à versão anterior
+6497	Uma IA fez esta ferramenta, então ela sempre espera o seu sim, faça o que fizer.
+6498	Fazer uma ferramenta própria ou consertar uma
+6499	fazer ou alterar uma ferramenta própria
+6500	fazer a ferramenta “{0}”
+6501	alterar a ferramenta “{0}”
+6502	excluir a ferramenta “{0}”
+6503	voltar a ferramenta “{0}” a uma versão anterior
+6504	testar a ferramenta “{0}”
+6505	ligar a ferramenta “{0}”
+6506	desligar a ferramenta “{0}”
+6507	usar a ferramenta “{0}”, feita por uma IA
+6508	a ferramenta “{0}”
+6509	uma ferramenta
+6512	1 ferramenta feita por IA
+6513	{0} ferramentas feitas por IA
+6514	Alterada por você, {0}
+6515	Listar, pesquisar, clonar, criar ou fazer fork de repositórios no GitHub
+6516	Ler um repositório no GitHub sem cloná-lo: arquivos, código e commits
+6517	Ver, escrever e publicar releases no GitHub
+6518	Ver o que espera por você no GitHub
+6519	Listar, pesquisar, clonar, criar ou fazer fork de repositórios no GitLab, Gitea, Forgejo ou GitHub
+6520	Ler um repositório no GitLab, Gitea ou Forgejo sem cloná-lo: arquivos, código e commits
+6521	Ver, escrever e publicar releases no GitLab, Gitea ou Forgejo
+6522	Ver o que espera por você no GitLab, Gitea ou Forgejo
+6523	Medir a velocidade de algo, antes e depois de uma mudança
+6524	parar verificações em andamento
+6525	criar um novo repositório
+6526	fazer fork de um repositório
+6527	publicar uma release
+6528	alterar uma release
+6529	adicionar um arquivo a uma release
+6530	excluir uma release
+6531	ver as releases
+6532	marcar suas notificações como lidas
+6533	ver suas notificações
+6534	ler um repositório
+6535	medir a velocidade de algo
+6536	nas releases
+6537	suas notificações
+6538	um repositório
+6539	medindo a velocidade
+6540	Qual é a velocidade? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://…
+6541	O que deve ser medido? Um comando que termina sozinho (`node a.js`), dois para comparar (`node a.js vs node b.js`), o mesmo antes das suas mudanças (`node a.js against last commit`), um endereço (`https://…`), um programa (`open notepad`) ou modelos (`model`, `model gemma4:e4b`). `x20` no fim: 20 execuções.
+6542	A versão nova já foi baixada. O Android pergunta e depois a instala por cima desta. Suas conversas ficam.
+6543	O Comedy Chat não conseguiu baixá-la. Seu navegador tenta agora.
+6544	Continuar lendo um arquivo longo que você anexou, ou achar palavras nele
+6545	um comando, um endereço ou model

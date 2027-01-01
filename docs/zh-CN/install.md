@@ -77,7 +77,7 @@ Windows 安装程序、从磁盘映像打开的 macOS 应用，以及 Linux 压�
 
 - **Windows：** `npm run installer` 构建 `dist/comedy-harness-<version>-windows-x64.exe`：一个带有应用图标和版本的小安装程序，用 Windows 自带的 C# 编译器（.NET Framework 4）编译，后面接着打包好的应用（一个 zip）。打开后，它会在一个带应用图标的小窗口后面把应用解压到临时文件夹，再从那里打开安装窗口。安装窗口自己把应用放进 `%LOCALAPPDATA%\Programs\Comedy Harness`（`lib/setup/place.js`，不运行脚本，也不弹出管理员提示），并创建开始菜单快捷方式（桌面快捷方式可选）和 **已安装的应用** 中的条目。在已有安装上运行更新的安装程序会原地更新，应用每次启动都会让“已安装的应用”里的版本保持最新，**立即更新** 之后也是如此。静默或脚本运行：`"comedy-harness-<version>-windows-x64.exe" /S`（装到之前安装的位置，否则装到默认文件夹），可加 `/D=<dir>` 以及 `/DESKTOP` 或 `/NODESKTOP`；`/Q` 也可以。静默卸载是 `"<dir>\Comedy Harness.exe" --uninstall --silent`。
 - **macOS：** `npm run installer:mac`（在 macOS 上运行）使用 `hdiutil` 构建 `dist/comedy-harness-<version>-macos-x64.dmg` 和 `dist/comedy-harness-<version>-macos-arm64.dmg`，其中包含 `Comedy Harness.app` 和一个指向 `/Applications` 的链接。打开 `.dmg`，把应用拖进“应用程序”文件夹即可。应用和磁盘映像都显示应用的图标（`build/icon.icns`，由 `npm run icon` 生成）；以前 Mac 应用用的是 Electron 自己的图标。
-- **Linux：** `npm run installer:linux`（在 Linux 上运行）会构建一个 Debian/Ubuntu 的 `.deb`（`dpkg-deb`：安装到 `/opt/comedy-harness/`，`/usr/bin/comedy-harness` 启动器通过 `ulimit` 禁用核心转储，包含 `.desktop` 条目、hicolor 图标，以及一个把 `chrome-sandbox` 设为 `root:4755` 的 `postinst` 脚本），以及一个按用户安装的 `.tar.gz`，附带 `install.sh` / `uninstall.sh`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、图标——无需 root；在 Ubuntu 24.04+ 上请查看 `install.sh` 打印的 `chrome-sandbox` 说明）。在 `.tar.gz` 里双击 **Comedy Harness Setup** 即可打开安装窗口，无需终端。`.deb` 带有 AppStream 数据（`/usr/share/metainfo`），所以打开它的软件安装器会显示应用的名称和图标。不构建 AppImage，因为它需要下载 `appimagetool`。
+- **Linux：** `npm run installer:linux`（在 Linux 上运行）会构建一个 Debian/Ubuntu 的 `.deb`（`dpkg-deb`：安装到 `/opt/comedy-harness/`，`/usr/bin/comedy-harness` 启动器通过 `ulimit` 禁用核心转储，包含 `.desktop` 条目、hicolor 图标，以及一个把 `chrome-sandbox` 设为 `root:4755` 的 `postinst` 脚本），以及一个按用户安装的 `.tar.gz`，附带 `install.sh` / `uninstall.sh`（`~/.local/opt/comedy-harness`、`~/.local/bin`、`~/.local/share/applications`、图标，无需 root；在 Ubuntu 24.04+ 上请查看 `install.sh` 打印的 `chrome-sandbox` 说明）。在 `.tar.gz` 里双击 **Comedy Harness Setup** 即可打开安装窗口，无需终端。`.deb` 带有 AppStream 数据（`/usr/share/metainfo`），所以打开它的软件安装器会显示应用的名称和图标。不构建 AppImage，因为它需要下载 `appimagetool`。
 - **更新：** GitHub Releases 会同时发布便携的 `.zip` 压缩包（内置的自动更新程序优先使用它们）和上面这些安装程序，并附带 `SHA256SUMS`。
 
 <a id="comedy-chat-the-android-app"></a>
@@ -86,7 +86,7 @@ Windows 安装程序、从磁盘映像打开的 macOS 应用，以及 Linux 压�
 
 Comedy Chat 是手机上的 Comedy Harness，只用于聊天（`android/`）。`android/README.md` 说明了如何构建以及它的工作原理。
 
-- **如何获取：** 在手机上打开 [Releases](https://github.com/1-7x2/comedy-harness/releases/latest)，下载 `comedy-chat-<version>-android.apk`，然后打开该文件。它不是来自 Play 商店，所以 Android 会询问一次是否允许你的浏览器安装应用。需要 Android 8 或更高版本。有新版本时，应用顶部会显示 **更新**（`lib/phoneupdate.js`）：它会下载文件，你打开该文件，新版本就会覆盖旧版本。你的聊天会保留。
+- **如何获取：** 在手机上打开 [Releases](https://github.com/1-7x2/comedy-harness/releases/latest)，下载 `comedy-chat-<version>-android.apk`，然后打开该文件。它不是来自 Play 商店，所以 Android 会询问一次是否允许你的浏览器安装应用。需要 Android 8 或更高版本。有新版本时，应用顶部会显示 **更新**（`lib/phoneupdate.js`）：应用会下载并检查它，Android 询问你之后，新版本就会覆盖旧版本。第一次时，Android 还会询问是否允许 Comedy Chat 安装应用。你的聊天会保留。
 - **包含什么：** 聊天模式，带在手机本身运行的网页搜索、网络图片、你附加的照片、视频（逐帧）和文件、AI 制作的 Word、Excel 和 PowerPoint 文件以及图片和声音、个性化、记忆、国际象棋以及其他聊天命令，支持同样的十种语言。需要电脑的功能不包含在内：文件夹、命令、电脑操控、浏览器、其他模式，以及制作视频和 3D。
 - **模型：** 云端模型使用 API 密钥。Android 会把密钥锁在手机上，密钥只发送给对应的提供商。你电脑上的模型通过同一个 Wi-Fi 使用，无需密钥。
 - **连接你的电脑：** 在电脑上开启 设置 → 权限 → **手机上的 Comedy Chat**（默认关闭，`lib/phonemodels.js`）。在手机上打开 设置 → **你的电脑**，点按 **查找我的电脑** 并输入 6 位代码，或用相机扫描二维码。之后手机只能使用电脑上的模型：没有文件，没有聊天，没有命令，也不能下载或删除模型。

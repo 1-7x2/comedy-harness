@@ -17,6 +17,8 @@ const SMALL = [
 const SMALL_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${SMALL.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
 // (No spaces between words: these are taken out wherever they stand.)
 const SMALL_CJK = /早上好|晚上好|下午好|中午好|你好吗|最近怎么样|最近怎麼樣|你好|您好|哈[喽嘍啰]|早安|午安|晚安|谢谢[你您]?|謝謝[你您]?|多[谢謝]|好的|可以|再[见見]|拜拜|[继繼][续續]|在[吗嗎]|[哈呵嘿嗨嗯好对對行是]+|こんにち[はわ]|こんばん[はわ]|おはよう(?:ございます)?|お?元気(?:です)?か?|ありがとう(?:ございます|ございました)?|おやすみ(?:なさい)?|さようなら|了解(?:です)?|よろしく(?:お願いします)?|続けて(?:ください)?|お願いします|はい|いいえ|うん|やあ|笑|[wｗ]{2,}|안녕(?:하세요|히 가세요|히 계세요)?|좋은 아침(?:이에요|입니다)?|(?:잘|어떻게) 지내(?:세요|요|니)?|고마워요?|감사(?:합니다|해요)|알겠(?:어요?|습니다)|잘 자요?|좋아요?|네|응|아니요?|[ㅋㅎ]+|계속(?:해 ?줘|하세요)?/gu;
+// A moment for what models read: "Thu Dec 31 2026, 18:05". The system's own way ("1/2/2027, 18.05.00") leaves open which is the month.
+export const momentFor = (at) => { const d = new Date(at); return `${d.toDateString()}, ${d.toTimeString().slice(0, 5)}`; };
 export function smallTalk(text) {
   const rest = String(text || '').replace(/\p{Extended_Pictographic}|[\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu, ' ').replace(SMALL_CJK, ' ').replace(SMALL_RE, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   if (!rest) return true;
@@ -46,6 +48,17 @@ export function needsDate(text, { chat = false } = {}) {
 }
 // Words that mark a message as work on files, code, the web or the PC (not plain talk): shared by the app
 // (public/app.js lightTurn / buildMessages) and the terminal (cli.js) when deciding whether today's date may matter.
+// Small talk, or a plain question: what it is about is in the message itself. ("turn 2", "the other one" and "go" are not: they may be about a
+// job.) For the terminal's light turn (cli.js).
+const PLAIN_ASK = /[?？؟]\s*$|^[\s¿¡]*(?:(?:hey|hi|hello|so|and|but|ok|okay|well|pls|please|dan|terus|y|e|et|und|а|и)[\s,]+)*(?:what|whats|why|how|hows|who|whos|when|where|which|is|are|was|were|does|did|can|could|would|should|tell me|explain|define|describe|compare|translate|give me|apa|kenapa|mengapa|bagaimana|gimana|siapa|kapan|di ?mana|berapa|jelaskan|ceritakan|terjemahkan|qu[ée]|por ?qu[ée]|c[óo]mo|qui[ée]n|cu[áa]ndo|d[óo]nde|cu[áa]l|cu[áa]nt[oa]s?|expl[íi]ca\p{L}*|cu[ée]nta\p{L}*|traduce|pourquoi|comment|qui|quand|o[ùu]|quel(?:le)?s?|combien|raconte|traduis|warum|wieso|wie|wer|wann|wo|welche\p{L}*|erkl[äa]r\p{L}*|erz[äa]hl\p{L}*|übersetz\p{L}*|por que|como|quem|quando|onde|qual|quant[oa]s?|explique|conte|traduza|почему|как|кто|когда|где|что|какой|какая|какие|сколько|объясни|расскажи|переведи)(?![\p{L}])|何|なぜ|どう|誰|いつ|どこ|教えて|訳して|什么|为什么|怎么|谁|哪|多少|吗|呢|왜|어떻게|누구|언제|어디|무엇|뭐|알려/iu;
+export const plainAsk = (text) => { const s = String(text || '').replace(/[’']/g, '').trim(); return smallTalk(s) || PLAIN_ASK.test(s); };
 export const HEAVY_TURN = /```|[\\/][\w.-]+[\\/]|\b[\w-]+\.[a-z]{1,5}\b|@\w|\b(files?|folders?|directory|projects?|repo|code|scripts?|functions?|bugs?|errors?|fix|edit|refactor|implement|build|compile|run|install|commands?|terminal|tests?|commit|git|github|gh|pull requests?|branch(?:es)?|npm|deploy|read|open|write|create|make|generate|save|delete|rename|move|copy|search|find|look|check|scan|analy[sz]e|review|browse|website|url|link|download|tasks?|todo|plan|schedule|remember|skills?|agents?|continue|proceed|go ahead|do it|yes|yeah|yep|ok|okay|sure|again|retry)\b/i;
 
-export const dateNote = (now = new Date()) => `[From Comedy Harness, not typed by the user: today is ${now.toDateString()}. It is only here for when the answer depends on the date. Otherwise don't mention it, and don't say you were told it.]`;
+// "Yesterday" as a date: on January 1, 2027 a small model searched for the weather of January 1, 2026 (qwen3.5:4b).
+const NEAR = [
+  [-1, /(?<!\p{L})(?:yesterday|last night|ayer|anoche|ontem|hier|gestern|kemarin|вчера)(?!\p{L})|昨日|昨天|어제/iu, 'yesterday was'],
+  [1, /(?<!\p{L})(?:tomorrow|mañana|amanhã|demain|besok|завтра)(?!\p{L})|(?<!\p{L})morgen(?!s?\s*$|\p{L})|明日|明天|내일/iu, 'tomorrow is'],
+  [-7, /(?<!\p{L})(?:last week|la semana pasada|semana passada|la semaine derni[èe]re|letzte woche|minggu lalu|(?:на )?прошлой неделе)(?!\p{L})|先週|上周|上週|지난주/iu, 'a week ago was'],
+];
+const nearDays = (said, now) => NEAR.filter(([, re]) => re.test(String(said || ''))).map(([n, , words]) => `, ${words} ${new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).toDateString()}`).join('');
+export const dateNote = (now = new Date(), said = '') => `[From Comedy Harness, not typed by the user: today is ${now.toDateString()}${nearDays(said, now)}. It is only here for when the answer depends on the date. Otherwise don't mention it, and don't say you were told it.]`;

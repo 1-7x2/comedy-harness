@@ -136,6 +136,7 @@ public class Phone {
       case "netRead": return net.read(d.getInt("id"));
       case "netStop": net.stop(d.getInt("id")); return null;
       case "up": main.up(d); return null;
+      case "language": main.language(d.getString("lang")); return null;
       default: throw new Named("ENOSYS", what);
     }
   }

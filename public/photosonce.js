@@ -29,10 +29,10 @@ export function createSender({ room = 32e6, newId = () => Math.random().toString
   // value as JSON, each big picture in it as its number, or with its number when the server doesn't have it yet
   function pack(value) {
     const brings = []; const leaves = new Set(); let odd = false;
-    const body = JSON.stringify(value, (key, v) => {
+    const body = JSON.stringify(value, function one(key, v) {
       if (typeof v !== 'string') return v; if (v.startsWith(MARK)) { odd = true; return `${MARK}!${v}`; } if (v.length < BIG) return v;
       const at = v.startsWith('data:') ? v.slice(0, 200).indexOf(';base64,') + 8 : 0; if (at === 7) return v; // ("data:image/png;base64," stays with it)
-      const head = v.slice(0, at); const text = at ? v.slice(at) : v; if (!/^[A-Za-z0-9+/]{200}/.test(text)) return v; // (a long text changes while it is written)
+      const head = v.slice(0, at); const text = at ? v.slice(at) : v; if (!/^[A-Za-z0-9+/]{200}/.test(text) && !(key === 'text' && this?.kind === 'text' && this.name)) return v; // (a long text changes while it is written; not that of an attached file: public/attachedtext.js)
       let photo = known.get(text); if (!photo) known.set(text, photo = { id: newId(), there: false });
       if (photo.there) { leaves.add(photo.id); return `${MARK}${photo.id}:${head}`; }
       brings.push(photo); return `${MARK}${photo.id}=${head.length}|${v}`;

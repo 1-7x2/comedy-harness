@@ -5,6 +5,8 @@
 // under an answer (public/traceview.js) is the same line for the whole turn, with the other tools in it too.
 // Pure (text in, HTML text out): no browser or Node APIs, so the page, public/react.js and the checks share it.
 
+import { partsOf, searchList } from './searchwords.js';
+
 // The tools whose calls are steps of the line; any other tool keeps its card in the chat.
 export const LINE_TOOLS = new Set(['web_search', 'web_fetch']);
 // What the app looks up by itself (events in the chat) that belongs in the line.
@@ -67,6 +69,8 @@ export function thoughtParts(text) {
 }
 
 // ---------------------------------------------------------------- steps
+// Several searches of one call, each a step of its own with what it found.
+const searchSteps = (searches, text, state, ms) => partsOf(text, searches).map(({ query, text: found }, i) => ({ kind: 'search', state, query, sites: sitesIn(found), detail: found, ...(ms && !i ? { ms } : {}) }));
 // { kind: 'thought' | 'search' | 'read' | 'look' | 'action' | 'result' | 'note' | 'user' | 'final' | 'error',
 //   state: 'done' | 'run' | 'bad', title, body, query?, sites?, detail?, tool?, args?, ms? }
 // The steps of one message of the chat. result(tc): the answer to a tool call. running: its turn is going on.
@@ -74,6 +78,7 @@ export function messageSteps(m, { result = () => null, running = false, thought 
   if (m.role === 'event') {
     if (!LINE_EVENTS.has(m.kind)) return [];
     const state = m.pending ? (running ? 'run' : 'bad') : m.ok === false ? 'bad' : 'done';
+    if (m.kind === 'search' && m.queries?.length > 1) return searchSteps(m.queries, m.summary, state);
     if (m.kind === 'search') return [{ kind: 'search', state, title: m.lookup && !m.pending ? m.content : '', query: m.query || '', sites: sitesIn(m.summary), detail: m.summary }];
     if (m.kind === 'fetch') return [{ kind: 'read', state, title: m.pending ? '' : m.content, arg: m.url, sites: pageRead(m.url, m.summary), detail: m.summary }];
     return [{ kind: 'look', state, title: m.content, icon: m.kind, detail: m.summary, ...(m.kind === 'docs' ? { docs: true } : {}) }];
@@ -86,7 +91,9 @@ export function messageSteps(m, { result = () => null, running = false, thought 
     const r = result(tc); const a = tc.args || {};
     const state = !r ? (running ? 'run' : 'bad') : r.ok === false || r.skipped ? 'bad' : 'done';
     const out = String(r?.content || '');
-    if (tc.name === 'web_search') steps.push({ kind: 'search', state, query: String(a.query || ''), sites: sitesIn(out), detail: out, ms: r?.ms, ...(out.startsWith('Not searched: this is a sum') ? { sum: true } : {}) }); // (public/calc.js sumInSearchText)
+    const searches = tc.name === 'web_search' ? searchList(a) : [];
+    if (searches.length > 1) steps.push(...searchSteps(searches, out, state, r?.ms));
+    else if (tc.name === 'web_search') steps.push({ kind: 'search', state, query: searches[0] || '', sites: sitesIn(out), detail: out, ms: r?.ms, ...(out.startsWith('Not searched: this is a sum') ? { sum: true } : {}) }); // (public/calc.js sumInSearchText)
     else steps.push({ kind: 'read', state, sites: pageRead(a.url, out), detail: out, ms: r?.ms, arg: String(a.url || '') });
   }
   return steps;
@@ -117,6 +124,7 @@ export function sitesHtml(sites, id, c) {
 const STEP_ICON = { thought: 'tick', search: 'search', read: 'globe', look: 'search', action: 'sliders', note: 'shield', user: 'reply', final: 'tick', error: 'alert' };
 export function stepTitle(s, T) {
   if (s.title) return { text: s.title, own: s.kind !== 'thought' };
+  if (s.kind === 'search' && s.state === 'run' && !s.query) return { text: T('Choosing what to search for…'), own: true };
   if (s.kind === 'search' && s.state === 'run') return { text: T('Searching the web for “{0}”', (s.query || '').slice(0, 120)), own: true };
   if (s.sum) return { text: T('Worked out “{0}” with the calculator', (s.query || '').slice(0, 120)), own: true };
   if (s.kind === 'search') return { text: s.query ? T('Searched the web for “{0}”', s.query.slice(0, 120)) : T('Searched the web'), own: true };

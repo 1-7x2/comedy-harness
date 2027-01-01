@@ -21,7 +21,7 @@ import { onlyReads } from './filetools.js';
 export const REACT_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'write_file', 'edit_file', 'run_command', 'manage_task', 'sleep_timer', 'web_search', 'web_fetch', 'ask_user', 'calculate'];
 export const reactTools = (mode) => (mode === 'goal' ? [...REACT_TOOLS, 'todo_write'] : REACT_TOOLS); // (Goal mode asks for a task list; elsewhere small models only rewrite it again and again)
 // ...and what joins it once the user's words or the harness call for it (undo, the branch's name, a pull request).
-export const REACT_MORE = ['undo_changes', 'rename_branch', 'github_prs', 'github_checks', 'multi_edit', 'package_app', 'web_interact', 'find_images', 'read_tasks'];
+export const REACT_MORE = ['make_tool', 'undo_changes', 'rename_branch', 'github_prs', 'github_checks', 'multi_edit', 'package_app', 'web_interact', 'find_images', 'read_tasks', 'read_attachment'];
 
 // Thinking out loud for a model that calls tools but has no thinking mode turned on: one short sentence before a
 // call, never the same one twice, no filler. (A model with a thinking capability on already thinks; it gets nothing.)
@@ -250,14 +250,14 @@ export function traceJsonl(task, events, meta = {}) {
 // ---------------------------------------------------------------- the JSON decision protocol (no native tools)
 const defOf = (t) => (t.function ? { name: t.function.name, description: t.function.description, parameters: t.function.parameters } : { name: t.name, description: t.description, parameters: t.parameters });
 
-// One-line signature from a tool's JSON schema: name(required: type, optional?: type) — a short description.
+// One-line signature from a tool's JSON schema: name(required: type, optional?: type): a short description.
 export function toolSignature(tool) {
   const d = defOf(tool);
   const props = d.parameters?.properties || {};
   const req = new Set(d.parameters?.required || []);
   const args = Object.entries(props).map(([k, v]) => `${k}${req.has(k) ? '' : '?'}: ${v.enum ? v.enum.join('|') : v.type || 'any'}`).join(', ');
   const desc = oneLine(d.description);
-  return `${d.name}(${args})${desc ? ` — ${clip(desc, 90)}` : ''}`;
+  return `${d.name}(${args})${desc ? `: ${clip(desc, 90)}` : ''}`;
 }
 
 // The compact prompt section for a model that cannot call tools natively: the tool list, the JSON decision format,

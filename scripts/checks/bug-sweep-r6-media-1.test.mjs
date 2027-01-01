@@ -1,4 +1,4 @@
-// Round 6 bug-sweep regression tests for lib/media/ Batch 1 (pure & fast — no real browser needed).
+// Round 6 bug-sweep regression tests for lib/media/ Batch 1 (pure & fast, no real browser needed).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

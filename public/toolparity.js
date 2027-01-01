@@ -2,7 +2,8 @@
 // (with the tools assigned and spread in after it); the terminal's is CLI_TOOL_DEFS in cli.js. The parity check
 // (scripts/checks/tool-parity.test.mjs) fails when a tool is in one place only and is not listed here with a reason.
 // A tool that needs the app's window is fine here; a tool both surfaces can do belongs in both, not here.
-import { STUDIO_READ, STUDIO_MAKE } from './studio.js'; // (relative: the terminal imports this file too)
+import { STUDIO_READ, STUDIO_MAKE, officeIntent } from './studio.js'; // (relative: the terminal imports this file too)
+import { TOOL_TRIGGERS } from './toolrepair.js';
 
 // In the app, not in the terminal.
 export const APP_ONLY = {
@@ -43,6 +44,7 @@ export const CHAT_MODE_WEB = ['web_search', 'web_fetch', 'web_interact', 'find_i
 export const CHAT_MODE_BASE = [
   'search_chats', 'read_chat', 'read_chat_notes', 'remember',
   ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, // the studio's tools (public/studio.js), the same lists the app spreads
+  'make_tool', // and the tools made with it, own_… (public/owntools.js)
 ];
 export const CHAT_MODE_VISION = ['look_at_image', 'pick_color'];
 // Only when the message is about what is remembered (asksAboutMemory), and the notes only where a project has some: they
@@ -52,7 +54,21 @@ export const CHAT_MODE_MEMORY = ['memory_list', 'memory_read', 'memory_forget'];
 export const CHAT_MODE_DESKTOP = ['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification'];
 export const CHAT_MODE_MEDIA = ['create_image', 'create_sound', 'create_video', 'create_3d'];
 
-export function chatModeTools({ web = true, hasImages = false, hasSounds = false, hasPictures = false, screen = true, terminal = false, memory = false, notes = false, tasks = false } = {}) {
+// Chat Mode starts with the everyday ones. These wait: the text of one comes when a message is about it, or when the model calls it by its name,
+// which it reads in one line of its prompt. All of them together were 9,400 tokens in front of every "hello" (2027-01-01), more than a third of
+// what a model on a PC starts with. Comedy Chat has a shorter list of its own (PHONE_LATER in public/phone.js).
+export const CHAT_MODE_WAITS = new Set(['web_interact', 'read_chat_notes', ...STUDIO_READ.filter((n) => n !== 'calculate'), ...STUDIO_MAKE, 'make_tool', ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]);
+const WITH_PICTURES = new Set(['detect_palette', 'read_image_text']); // (there from the start once the chat has a picture)
+export const chatWaits = (names, loaded = []) => names.filter((n) => CHAT_MODE_WAITS.has(n) && !loaded.includes(n) && !(WITH_PICTURES.has(n) && names.includes('look_at_image')));
+// Those of them a message calls for. said: the same words in English (intentText); held: what waits (the phone's own list there).
+const OFFICE = { pptx: 'create_presentation', docx: 'create_document', xlsx: 'create_spreadsheet' };
+// office: the tool for an Office file, when it is known already (public/promptparts.js).
+export function chatWants(text, said, names, held = CHAT_MODE_WAITS, office = undefined) {
+  if (!text || text.length > 4000) return []; const kind = office === undefined ? officeIntent(text) || officeIntent(said) : ''; const file = office ?? (kind && Object.hasOwn(OFFICE, kind) ? OFFICE[kind] : '');
+  return [...new Set([...TOOL_TRIGGERS.filter(([n, re]) => held.has(n) && (re.test(text) || re.test(said))).map(([n]) => n), ...(file ? [file] : [])])].filter((n) => names.includes(n));
+}
+
+export function chatModeTools({ web = true, hasImages = false, hasSounds = false, hasPictures = false, screen = true, terminal = false, memory = false, notes = false, tasks = false, texts = false } = {}) {
   const list = [
     ...(web ? CHAT_MODE_WEB : []),
     ...CHAT_MODE_BASE,
@@ -66,6 +82,7 @@ export function chatModeTools({ web = true, hasImages = false, hasSounds = false
     ...CHAT_MODE_MEDIA,
     ...(hasSounds ? ['listen_to_sound'] : []),
     ...(hasPictures ? ['view_chat_image'] : []),
+    ...(texts ? ['read_attachment'] : []), // (a long attached file)
   ];
   return terminal ? list.filter((n) => !APP_ONLY[n]) : list;
 }

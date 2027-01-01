@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Comedy Harness CLI: the same agent as the app, in a terminal (zero dependencies).
 import readline from 'node:readline';
-import { DONTASK_DENIED, asksEachTime, oneCallOnly } from './public/approval.js';
+import { DONTASK_DENIED, asksEachTime, oneCallOnly, planProblem } from './public/approval.js';
+import { noText, timesNo } from './public/saidno.js';
 import { classifyCall } from './public/classify.js';
 import { nextRun } from './public/schedule.js';
 import { AUTOMATION_READS, howOften, manageAutomations, scheduleOf } from './public/automationtool.js';
@@ -16,16 +17,23 @@ import { startBg, listBg } from './lib/bgagents.js';
 import { bridgeInfo } from './lib/userbrowser.js';
 import { rtkStatus } from './lib/rtk.js';
 import { EXTRA_TOOL_DEFS, EXTRA_PLAN_TOOLS, parseLoopInterval } from './public/extra-tools.js';
-import { chatModeTools } from './public/toolparity.js';
+import { chatModeTools, chatWaits, chatWants } from './public/toolparity.js';
 import { MEMORY_TOOLS } from './lib/memorycenter.js';
 import { createCliMemory } from './lib/cli/memory.js';
 import { managePersonalization } from './lib/cli/personalization.js';
 import { hasPersonal, keepToStyle, personalizationNote, personalizationPrompt, whoRule } from './public/personalization.js';
 import { folderChanged } from './public/extrafolders.js';
 import { exactOf, extraNote, extraOn, extraRedoNote } from './public/extraresponse.js';
+import { searchList, worthRewriting, writeSearches } from './public/searchwords.js';
+import { ownToolsCommand } from './lib/cli/owntools.js';
+import { BENCH_HELP, readBench } from './public/benchtool.js';
+import { canStayBelow, createMessageBox } from './lib/cli/messagebox.js';
+import { editOutside, ideas, mentionMenu, saidText, slashMenu } from './lib/cli/chatbox.js';
+import { cleanGhost, ghostMessages, ghostWanted } from './public/ghost.js';
+import { MAKE_TOOL, OWN, OWN_RULE, OWN_RULE_LEAN, changesTools, isOwn, ownDef, ownDetail, ownFor, ownName } from './public/owntools.js';
 import { envLine } from './public/os.js';
 import { TONE_GUIDE, toneNote, stripToneTags } from './public/tonetag.js';
-import { HEAVY_TURN, needsDate, dateNote } from './public/datenote.js';
+import { HEAVY_TURN, needsDate, dateNote, momentFor, plainAsk } from './public/datenote.js';
 import { docsBudget, isTalk } from './public/projectdocs.js';
 import { writeClipboard } from './lib/desktoptools.js';
 import { studioSlashParse, studioSentence, runStudioSlash, studioPendingAnswer, OFFICE_KINDS } from './lib/clistudio.js';
@@ -41,6 +49,7 @@ import { serverTimingsFromTail } from './lib/servertimings.js';
 import { buildHandoffDraft } from './public/handoff.js';
 import { mcpPromptCmd, mcpPromptLine, mcpPromptArgs, mcpPromptMissing } from './public/mcpprompts.js'; // MCP prompts as "/" commands, read as the app reads them
 import { VIEW_IMAGE_TOOL, VIEW_IMAGE_DESCRIPTION, VIEW_IMAGE_PARAMS, chatPictures, viewedNote } from './public/lookback.js';
+import { READ_ATTACHMENT, READ_ATTACHMENT_DESCRIPTION, READ_ATTACHMENT_PARAMS, asksAttached, attachedHint, attachedTexts, laterPlaces, longTexts, readAttachment } from './public/attachedtext.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { sanitizeSession } from './lib/sanitize.js';
 import { listWorkflows } from './lib/coderun.js';
@@ -83,7 +92,7 @@ import { unsealAhead } from './lib/secrets.js';
 import { noteCrash, watchCrashes } from './lib/crashlog.js';
 
 const rawArgs = process.argv.slice(2);
-const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'personalization', 'schedule', 'automations', 'settings', 'prompts', 'export-all', 'import-all', 'storage', 'crash-log', 'help', 'version']);
+const COMMANDS = new Set(['chat', 'run', 'serve', 'projects', 'skills', 'tools', 'benchmark', 'bench', 'fetch', 'rea', 'mcp', 'sessions', 'rewind', 'agents', 'plugin', 'plugins', 'support-bundle', 'lsp', 'browser', 'test', 'sandbox', 'rtk', 'codegraph', 'env', 'doctor', 'pr', 'ci-init', 'update', 'upgrade', 'acp', 'setup-ide', 'models', 'trust', 'providers', 'keys', 'memory', 'personalization', 'schedule', 'automations', 'settings', 'prompts', 'export-all', 'import-all', 'storage', 'crash-log', 'help', 'version']);
 const first = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs[0].toLowerCase() : null;
 // Anything else is the start of a prompt: comedy "why do the tests fail?" (asks it, then stays in the chat; with -p it
 // answers and exits).
@@ -145,7 +154,7 @@ const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await impo
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState, detectApp } = await import('./lib/ship.js');
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
-const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
+const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, followUpSearch, isWorking, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
 const { searchRule } = await import('./public/searchengines.js');
 const { fixNames, needsFacts } = await import('./public/textrules.js');
 const { coinIntent, diceIntent, langName, studioReply } = await import('./public/studio.js');
@@ -159,7 +168,7 @@ async function cliShipInfo(workspace, folder) {
   const { pkg, ...app } = await detectApp(dir).catch(() => ({}));
   return { dir, platform: process.platform, ...(await shipState(dir)), app: { ...app, name: pkg?.productName || pkg?.name || '' } };
 }
-const { repairToolCall, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted } = await import('./public/toolrepair.js');
+const { repairToolCall, wordsNeedTool, callKey, repeatNote, repeatSeen, rescueTextCalls, TOOL_TRIGGERS, parseLooseJson, failKey, sameAttemptNote, failStreakNote, reaDefs, REA_WORDS, mcpDefs, mcpWanted } = await import('./public/toolrepair.js');
 const { pastTasksNote, pastTasksWanted, ranBefore, wantsPastTasks } = await import('./public/pasttasks.js'); // what ran before (read_tasks)
 const { turnFlags, EDIT_RULE, TEST_RULE, EDIT_RULE_LEAN, TEST_RULE_LEAN, gitRule } = await import('./public/integrity.js');
 const { prAskDue, prQuestion } = await import('./public/prflow.js'); // the pull-request question at the end of a job
@@ -183,7 +192,7 @@ const { parseArgs, toAnthropic, toResponses, effortParams, isEffortError, fitThi
 // The hidden hearing plugin: sound files (and a video's sound track) measured into a Sound Sheet and a picture.
 const { HEARING_RULE, LISTEN_TOOL_DEF } = await import('./public/plugins/hearing.js');
 const { isVirtualModel, createTurnRouter, formatRoutedLabel } = await import('./lib/router.js');
-const { cutText, cutNote } = await import('./public/cuttext.js');
+const { cutNote } = await import('./public/cuttext.js');
 const { REMEMBER_TOOL_DESCRIPTION } = await import('./public/memory.js');
 const { ensureIds, pathTo, appendMessage, branchFrom, listBranches, switchTo, summarizeBranch, formatBranchSummaryNote, formatTreePicker } = await import('./public/sessiontree.js');
 const { traceFetch, formatTelemetryWaterfall, flushTraceRecorders } = await import('./lib/telemetry.js');
@@ -330,6 +339,7 @@ const CLI_TOOL_DEFS = [
   { name: 'notebook_edit', ...CORE.notebook_edit },
   { name: 'create_artifact', description: 'Save an artifact in .comedy/artifacts (the app shows it in its Artifacts pane). type: markdown (a report), html (an interactive page), mermaid (a diagram), chart (content is a Chart.js config in JSON: { "type": "bar", "data": { "labels": [...], "datasets": [{ "label": "...", "data": [...] }] } }), table (CSV with a header line, or JSON rows), slides (Markdown, one slide per part between lines with only ---). The same title again saves a new version.', parameters: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string', enum: ['markdown', 'html', 'mermaid', 'chart', 'table', 'slides'] }, content: { type: 'string' }, summary: { type: 'string' }, placement: { type: 'string', enum: ['pane', 'inline'], description: 'inline: a small widget shown in the app\'s chat (html, chart, table, mermaid; at most 450 px tall)' } }, required: ['title', 'content'] } },
   { name: 'create_skill', ...CORE.create_skill },
+  { name: 'make_tool', ...CORE.make_tool },
   { name: 'todo_write', ...TODO_TOOL },
   { name: 'ask_user', description: ASK_USER_DESCRIPTION, parameters: ASK_USER_PARAMS },
   { name: 'wrap_up', description: WRAP_UP_DESCRIPTION, parameters: WRAP_UP_PARAMS },
@@ -356,14 +366,15 @@ const CLI_TOOL_DEFS = [
   { name: 'listen_to_sound', description: LISTEN_TOOL_DEF.function.description, parameters: LISTEN_TOOL_DEF.function.parameters },
   // A picture from earlier in the chat again (public/lookback.js): here as built-in vision's report of it.
   { name: VIEW_IMAGE_TOOL, description: VIEW_IMAGE_DESCRIPTION, parameters: VIEW_IMAGE_PARAMS },
+  { name: READ_ATTACHMENT, description: READ_ATTACHMENT_DESCRIPTION, parameters: READ_ATTACHMENT_PARAMS }, // more of a long attached file (public/attachedtext.js)
   // Built-in GitHub, Environment, Preview Dev-Server, Desktop Utility & MCP Resource tools (public/extra-tools.js).
   ...EXTRA_TOOL_DEFS,
 ];
 
-const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, 'search_chats', 'read_chat', 'todo_write', 'ask_user', 'sleep_timer', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS, 'read_chat_notes']);
+const CLI_READ_ONLY = new Set(['lsp', 'repo_map', 'list_dir', 'read_file', 'search_files', 'find_files', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'use_skill', 'find_guide', 'find_tool', 'look_at_image', 'pick_color', 'read_image_text', 'detect_palette', 'listen_to_sound', VIEW_IMAGE_TOOL, READ_ATTACHMENT, 'search_chats', 'read_chat', 'todo_write', 'ask_user', 'sleep_timer', ...STUDIO_READ, ...NOTE_READ, ...EXTRA_PLAN_TOOLS, 'read_chat_notes']);
 // What only touches Comedy Harness itself (the task list, a question, a memory): never asked about.
 // (The video tools are not offered here; a call by name, from a chat begun in the app, is answered that they need the app.)
-const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, 'todo_write', 'ask_user', 'search_chats', 'read_chat', 'delegate_task', 'memory_list', 'memory_read', 'cron_create', 'cron_list', 'cron_delete', 'read_chat_notes', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', ...VIDEO_TOOLS]);
+const CLI_HARNESS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'listen_to_sound', VIEW_IMAGE_TOOL, READ_ATTACHMENT, 'todo_write', 'ask_user', 'search_chats', 'read_chat', 'delegate_task', 'memory_list', 'memory_read', 'cron_create', 'cron_list', 'cron_delete', 'read_chat_notes', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', ...VIDEO_TOOLS]);
 // These run here too, but change something that stays (memories, automations): the rules decide whether they ask.
 const CLI_KEEPS = new Set(['remember', 'memory_write', 'memory_forget', 'project_memory', 'schedule_task', 'schedule_wakeup', 'manage_automations']);
 const CLI_PARALLEL = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'batch_tools', 'web_search', 'find_images', 'web_fetch', 'find_guide', 'read_tasks']); // may start together (they only read)
@@ -476,6 +487,14 @@ async function loadCliExtensions(workspace) {
     return extTools.length;
   } catch { cliExtCommands = []; return 0; }
 }
+// The tools AIs made (public/owntools.js): read again with every turn, since the app or another terminal can make one, too.
+const CLI_OWN = new Map(); // own_<name> -> the tool
+const ownNow = (name) => CLI_OWN.get(`${OWN}${name}`) || null;
+async function loadCliOwn() {
+  const list = await srv.ownTools.list().catch(() => null); if (!list) return;
+  for (let i = CLI_TOOL_DEFS.length - 1; i >= 0; i--) if (isOwn(CLI_TOOL_DEFS[i].name)) CLI_TOOL_DEFS.splice(i, 1); CLI_OWN.clear();
+  for (const t of list) { const d = ownDef(t); CLI_TOOL_DEFS.push(d); CLI_OWN.set(d.name, t); }
+}
 // The tools each mode may use: chat only reads the web; plan reads (and REA's look-only tools); the agent modes get all.
 const cliHasVault = (ws) => !!(srv.settings.obsidianVault || srv.projectOf(ws)?.vault);
 // --bare / --safe-mode / --restricted (set once at start).
@@ -502,9 +521,12 @@ const cliHooks = async (...a) => {
 // a notification): the same events, with the same fields, as the app fires (public/app.js runHooksFor).
 let cliHookCtx = { sessionId: 'cli', workspace: '', skills: [] };
 const cliHookBg = (event, input = {}) => cliHooks(event, { session_id: cliHookCtx.sessionId, ...input }, cliHookCtx.workspace).catch(() => null);
+let cliReads = 32768; // how many tokens this turn's model can read (set in doTurn)
+let cliNoTools = false; // this turn's model takes no tools, and its mode has no other way (set in doTurn): "say hello" was answered with an error
 const cliModeTools = (mode, ws, { helper = false, rec = null } = {}) => {
+  if (cliNoTools && !helper) return [];
   const custom = modeFor(ws, mode); // a custom mode's tools allow-list (lib/modes.js); built-in modes: null
-  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (!t.name.startsWith('note_') || cliHasVault(ws)) && cliMem.offers(t.name, mode, ws) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && (t.name !== 'user_browser' || srv.settings.userBrowser || bridgeInfo({ data: srv.DATA }).setup) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
+  const usable = profileTools(CLI_TOOL_DEFS).filter((t) => (t.name !== READ_ATTACHMENT || longTexts(rec?.session?.messages, cliReads).length > 0) && (!isOwn(t.name) || CLI_OWN.get(t.name)?.on !== false) && (!t.name.startsWith('note_') || cliHasVault(ws)) && cliMem.offers(t.name, mode, ws) && (t.name !== 'screen_capture' || srv.screenCaptureOk()) && (t.name !== 'user_browser' || srv.settings.userBrowser || bridgeInfo({ data: srv.DATA }).setup) && !(helper && t.name === 'delegate_task') && (cliWebOn() || !['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name)) && (!custom || modeAllowsTool(custom, t.name)));
   if (mode === 'chat') {
     const msgs = rec?.session?.messages || [];
     const hasImages = msgs.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.kind === 'image'));
@@ -513,8 +535,8 @@ const cliModeTools = (mode, ws, { helper = false, rec = null } = {}) => {
     const asked = [...msgs].reverse().find((m) => m.role === 'user');
     // Shared with the app (public/toolparity.js chatModeTools), minus APP_ONLY tools the terminal truly can't run
     // (start_chess needs the app's chess board; inspect_frame / scrub_clip / diff_frames need the app's video player).
-    const chatSet = new Set(chatModeTools({ web: cliWebOn(), hasImages, hasSounds, hasPictures, screen: srv.screenCaptureOk(), terminal: true, memory: true, notes: true, tasks: wantsPastTasks(msgs, String(asked?.memText ?? asked?.content ?? '')) })); // (memory and notes: when cliMem offers them, above)
-    return usable.filter((t) => chatSet.has(t.name));
+    const chatSet = new Set(chatModeTools({ web: cliWebOn(), hasImages, hasSounds, hasPictures, screen: srv.screenCaptureOk(), terminal: true, memory: true, notes: true, texts: true, tasks: wantsPastTasks(msgs, String(asked?.memText ?? asked?.content ?? '')) })); // (memory and notes: when cliMem offers them, above)
+    return usable.filter((t) => chatSet.has(t.name) || isOwn(t.name));
   }
   return mode === 'plan' ? usable.filter((t) => CLI_READ_ONLY.has(t.name) || MEMORY_TOOLS.includes(t.name) || t.name === 'web_interact' || (t.name.startsWith('rea_') && !CLI_REA_RISKY.has(t.name)) || CLI_MCP.get(t.name)?.readOnly || CLI_EXT_TOOLS.get(t.name)?.readOnly)
     : usable;
@@ -525,10 +547,10 @@ function cliFindTool(query, allowed, lean = false, mode = '', person = false) { 
   const has = (n) => allowed.some((t) => t.name === n); const held = cliHeld(allowed); const isLoaded = (n) => CLI_CORE.has(n) || cliActive.has(n);
   // With no words, or "all …": the whole list (public/toollist.js), or one group of it.
   const plugin = (name) => cliMcpServers.find((x) => x.name === name)?.plugin || '';
-  const items = allowed.map((t) => { const m = CLI_MCP.get(t.name); const x = CLI_EXT_TOOLS.get(t.name); return { name: t.name, description: t.description, hint: (person && TOOL_ABOUT[t.name]) || TOOL_HINTS[t.name] || '', loaded: isLoaded(t.name), source: t.name.startsWith('rea_') ? { kind: 'rea' } : m ? { kind: 'mcp', name: m.server, plugin: plugin(m.server) } : x ? { kind: 'extension', name: x.extension } : undefined }; });
+  const items = allowed.map((t) => { const m = CLI_MCP.get(t.name); const x = CLI_EXT_TOOLS.get(t.name); return { name: t.name, description: t.description, hint: (person && TOOL_ABOUT[t.name]) || TOOL_HINTS[t.name] || '', loaded: isLoaded(t.name), source: t.name.startsWith('rea_') ? { kind: 'rea' } : isOwn(t.name) ? { kind: 'own' } : m ? { kind: 'mcp', name: m.server, plugin: plugin(m.server) } : x ? { kind: 'extension', name: x.extension } : undefined }; });
   const listed = items.filter((t) => !held.has(t.name)); const ask = listAsked(q);
   if (ask !== null) {
-    const off = ask ? [] : CLI_TOOL_DEFS.filter((t) => !has(t.name) && !OLD_TOOLS.includes(t.name) && !t.name.startsWith('rea_') && !CLI_MCP.has(t.name) && !CLI_EXT_TOOLS.has(t.name)).map((t) => ({ name: t.name, why: t.name.startsWith('note_') && !cliHasVault(cliHookCtx.workspace) ? 'no Obsidian vault is connected' : ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name) && !cliWebOn() ? 'web search is off in Settings' : t.name === 'user_browser' && !srv.settings.userBrowser && !bridgeInfo({ data: srv.DATA }).setup ? 'your browser is not set up (comedy browser setup)' : 'not in this mode' }));
+    const off = ask ? [] : CLI_TOOL_DEFS.filter((t) => !has(t.name) && !OLD_TOOLS.includes(t.name) && !t.name.startsWith('rea_') && !CLI_MCP.has(t.name) && !CLI_EXT_TOOLS.has(t.name) && !isOwn(t.name)).map((t) => ({ name: t.name, why: t.name.startsWith('note_') && !cliHasVault(cliHookCtx.workspace) ? 'no Obsidian vault is connected' : ['web_search', 'web_fetch', 'web_interact', 'find_images'].includes(t.name) && !cliWebOn() ? 'web search is off in Settings' : t.name === 'user_browser' && !srv.settings.userBrowser && !bridgeInfo({ data: srv.DATA }).setup ? 'your browser is not set up (comedy browser setup)' : 'not in this mode' }));
     const list = toolListing({ tools: listed, off, servers: cliMcpServers.filter((x) => !(x.toolDefs || []).length).map((x) => ({ name: x.name, plugin: x.plugin, state: x.state, error: x.error })), lean, ask });
     if (list) return list;
   }
@@ -770,9 +792,10 @@ const pause = (ms, signal) => new Promise((res, rej) => {
   signal?.addEventListener('abort', onAbort, { once: true });
 });
 // an answer shown while it comes in: lib/cli/liveanswer.js
+let cliPreview = null; // (lines) => the paragraph that is being written, shown above the message box
 const { cliLive, cliModelCall, replyCost } = createLiveAnswer({
   callCliModel, CLI_RUN, cliUsage, emit, getAvailableCliModel, pause, srv,
-  live: { get cliInteractive() { return cliInteractive; }, get JSON_MODE() { return JSON_MODE; } },
+  live: { get cliInteractive() { return cliInteractive; }, get JSON_MODE() { return JSON_MODE; }, get preview() { return cliPreview; } },
 });
 
 // ---- rolling compaction for long terminal chats (public/context.js; the app does the same in autoCompact). The
@@ -947,7 +970,7 @@ const isBuildRequest = shipRequest;
 const cliId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 // The chat a terminal run leaves behind for the app, and the earlier chats it can go on with, moved out of cli.js: lib/cli/recorder.js
 const { cliRecorder, cliHistory } = createCliRecorder({
-  CLI_RUN, appendMessage, branchFrom, buildAttachmentParts, cliId, cliOllamaCaps, cutText, ensureIds, numberImages,
+  CLI_RUN, appendMessage, branchFrom, buildAttachmentParts, cliId, cliLimit, cliOllamaCaps, ensureIds, numberImages,
   pathTo, srv, supportsVision, switchTo, live: { get toolMeta() { return toolMeta; } },
 });
 const cliAgo = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 129600 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)} days ago`; };
@@ -1006,6 +1029,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
   }
   if (tc.name === 'listen_to_sound') return cliListen(a, rec);
   if (tc.name === VIEW_IMAGE_TOOL) return cliViewImage(a, rec, model);
+  if (tc.name === READ_ATTACHMENT) return readAttachment(rec?.session?.messages, a, cliReads);
   if (tc.name === 'todo_write') {
     const now = rec?.session?.todos || [];
     const before = new Map(now.map((t) => [t.content, t.status]));
@@ -1045,7 +1069,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     const at = new Date(Date.now() + min * 60000).toISOString();
     srv.settings.automations = [...(srv.settings.automations || []), { id: srv.newId(), created: Date.now(), lastRun: Date.now(), name: `Wake-up: ${rec.session.title}`.slice(0, 80), prompt: String(a.note).slice(0, 4000), every: 'once', at, time: '09:00', cron: '', workspace, permission: perm === 'all' ? 'workspace' : perm, model: model ? { provider: model.provider, name: model.name } : null, enabled: true, chat: rec.id, resumeChat: rec.id }];
     await srv.saveSettings();
-    return { ok: true, output: `This chat continues by itself at ${new Date(at).toLocaleString()} with your note as the next message. Comedy Harness (the app or node server.js) has to be running then.` };
+    return { ok: true, output: `This chat continues by itself at ${momentFor(at)} with your note as the next message. Comedy Harness (the app or node server.js) has to be running then.` };
   }
   if (MEMORY_TOOLS.includes(tc.name)) return cliMem.run(tc, { ws: workspace, chat: rec?.id || '', mode, user: !helper });
   if (tc.name === 'search_chats') {
@@ -1085,7 +1109,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
     srv.settings.automations = [...(srv.settings.automations || []), item];
     await srv.saveSettings();
     const t = nextRun(item);
-    return { ok: true, output: `Scheduled "${item.name}" (${howOften(item)}). Next run: ${t ? new Date(t).toLocaleString() : 'none'}. Comedy Harness runs it while it is running (the app or node server.js).` };
+    return { ok: true, output: `Scheduled "${item.name}" (${howOften(item)}). Next run: ${t ? momentFor(t) : 'none'}. Comedy Harness runs it while it is running (the app or node server.js).` };
   }
   if (tc.name === 'manage_automations') {
     if (['plan', 'chat'].includes(mode) && !AUTOMATION_READS(a)) return { ok: false, output: `Error: automations can't be changed in ${mode} mode. action list shows them.` };
@@ -1102,7 +1126,7 @@ async function cliHarnessTool(tc, { model, workspace, mode, perm, askFn, signal,
   if (tc.name === 'cron_list') {
     if (!cliLoopsApi) return { ok: true, output: 'No active recurring loops: loops need an open interactive chat (comedy chat), not a one-shot comedy run.' };
     const list = cliLoopsApi.list(rec?.id || CLI_RUN.chatId || 'cli');
-    return { ok: true, output: list.length ? list.map((l) => `- ${l.id}: every ${l.interval} (${l.runs}/${l.maxRuns} runs) — "${l.prompt.slice(0, 120)}"`).join('\n') : 'No active recurring loops in this chat.' };
+    return { ok: true, output: list.length ? list.map((l) => `- ${l.id}: every ${l.interval} (${l.runs}/${l.maxRuns} runs): "${l.prompt.slice(0, 120)}"`).join('\n') : 'No active recurring loops in this chat.' };
   }
   if (tc.name === 'cron_delete') {
     if (!cliLoopsApi) return { ok: true, output: 'No active recurring loops: loops need an open interactive chat (comedy chat), not a one-shot comedy run.' };
@@ -1272,7 +1296,7 @@ let cliLocalNote = ''; // the note about files the latest message names (userTur
 // loop for every surface (public/turnloop.js runTurnLoop). This function says how each thing is done here: the
 // wire-format history in `messages`, the saved chat (rec), the terminal and stream-json, and the tools in this process.
 let cliAnswer = ''; // the answer being written: its web results are counted, its helpers' too (public/searchlimits.js)
-async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, hasAttachments = false, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt, skillAllow = null, skillSkip = null, skillNames = null, setMode = null, silent = false, effort = '' }) {
+async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke, typed, lightTools = null, hasAttachments = false, signal, rec, turnId, maxTurns = 25, helper = false, only = null, ckChat, summaryRef = null, sessionId = '', routedFrom = '', react: reactOpt, skillAllow = null, skillSkip = null, skillNames = null, setMode = null, silent = false, effort = '' }) {
   model = await cliWithVision(model); // tool screenshots and view_chat_image need to know whether this model sees (also on /retry and helpers)
   const onlyThese = (list) => (only ? list.filter((t) => only.includes(t.name) || (t.name === 'find_tool' && only.length > 3)) : list); // a custom helper agent's own tool list
   // Per-turn SKILL.md settings (public/toolcalls.js useSkill / run.skillAllow / run.skipTools / run.skillModel /
@@ -1295,6 +1319,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // with the small everyday set (no find_tool: the protocol is one action per reply, a long catalog only confuses it).
   let react = reactOpt ?? (isJob(mode) && !(await cliCanTools(model)));
   const ranHere = !helper && ranBefore(rec?.session?.messages); // something ran in this chat before this message: read_tasks is at hand
+  if (!CLI_PROFILE) await loadCliOwn();
   let allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }))).filter((t) => !turnSkill.skip.has(t.name));
   if (react) allowed = allowed.filter((t) => reactTools(mode).includes(t.name) || (t.name === 'project_memory' && cliMem.hasNotes(workspace)) || (REACT_MORE.includes(t.name) && (cliActive.has(t.name) || (t.name === 'read_tasks' && ranHere) || TOOL_TRIGGERS.some(([n, re]) => n === t.name && re.test(typed || '')))));
   let lazy = mode !== 'chat' && allowed.some((t) => t.name === 'find_tool');
@@ -1307,7 +1332,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const chatGrants = () => [...(Array.isArray(rec?.session?.allowedTools) ? rec.session.allowedTools : []), ...turnSkill.allow];
   // (confirm: a tool finds out while it runs that something has to be downloaded, like the image of a container)
   const confirm = async ({ question, ...about }) => !!(await askFn?.(`${C.warn}${question} (y/N): ${C.reset}`, signal, { ...about, eachTime: true }));
-  const toolCtx = (extra = {}) => ({ sessionId: rec?.id || 'cli', turn, preset: perm, signal, confirm, mode, addedFolders: extraDirs, grants: chatGrants(), sight: sightOf(model, supportsVision(model), model?.provider === 'ollama' || isLocalProvider(model?.provider)), ...extra });
+  const toolCtx = (extra = {}) => ({ by: [model?.provider, model?.name].filter(Boolean).join(' '), sessionId: rec?.id || 'cli', turn, preset: perm, signal, confirm, mode, addedFolders: extraDirs, grants: chatGrants(), sight: sightOf(model, supportsVision(model), model?.provider === 'ollama' || isLocalProvider(model?.provider)), ...extra });
   const log = []; // this turn's tool calls, the turn log of public/turnloop.js: { id, name, args, content, ok, denied? }
   if (!helper) cliTurnLogs.push(log);
   const turnUsage = { total: null }; // this turn's tokens (public/context.js)
@@ -1343,11 +1368,12 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // Tools the words call for (TOOL_TRIGGERS), package_app for a build, an MCP server's tools when the message names it.
   const triggerTools = () => {
     if (typed && typed.length < 4000) for (const [n, re] of TOOL_TRIGGERS) if ((re.test(typed) || re.test(said)) && allowed.some((t) => t.name === n)) cliActivate(n);
+    if (mode === 'chat') for (const n of chatWants(typed || '', said, allowed.map((t) => t.name))) cliActivate(n);
     if (shipRequest(typed) && allowed.some((t) => t.name === 'package_app')) cliActivate('package_app');
     if (typed) for (const n of mcpWanted(typed, cliMcpServers)) if (allowed.some((t) => t.name === n)) cliActivate(n);
   };
   // A loaded SKILL.md guide (find_guide's meta.skill, lib/skills.js): allowed-tools grants auto-approval for this
-  // turn (user guides only — server.js strips workspace allowedTools), disallowed-tools removes tools for the rest
+  // turn (user guides only: server.js strips workspace allowedTools), disallowed-tools removes tools for the rest
   // of the turn (always keeping find_guide, find_tool, use_skill), hooks.json joins while this turn runs, explicit
   // model and effort apply for this turn only, and context: fork runs the guide in a helper (matching useSkill in public/toolcalls.js).
   const applySkill = async (res, explicit) => {
@@ -1496,17 +1522,27 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   };
   // A search of the harness's own, counted for this answer like the model's (public/searchlimits.js).
   const searchWeb = (query) => srv.webSearch(query, { turn: turn.answer, signal, mayRead: srv.searchReads(workspace, perm) });
+  // What to search for, written by the chat's own model with the chat in front of it (public/searchwords.js), as in the app.
+  const chatSearches = async (fallback = '') => {
+    const turns = messages.filter((m) => !m.harness && (m.role === 'user' || (m.role === 'assistant' && cliMsgText(m.content).trim()))).slice(-5).map((m) => ({ role: m.role, text: cliMsgText(m.content).split(/\n\n\[/)[0] })); const last = turns.findLastIndex((m) => m.role === 'user');
+    if (last < 0) return fallback ? [fallback] : []; if (typed) turns[last].text = typed;
+    if (model.provider === 'ollama') await cliOllamaCtx(model, messages, allowed); // (the window the answer needs, so the model isn't loaded twice)
+    const wait = createSpinner('Choosing what to search for\u2026', { tty: !!process.stdout.isTTY && !JSON_MODE && !helper });
+    try { return await writeSearches(async (list, o) => (await callCliModel(model, list, [], { signal: o.signal, effort: 'off' })).content, { turns: turns.slice(0, last + 1), fallback, signal, ms: model.provider === 'ollama' || isLocalProvider(model.provider) ? 60_000 : 6_000 }); } finally { wait.stop(); }
+  };
   // A factual question about a named thing, or one about the news, is searched first.
   const searchFirst = async () => {
     if (!cliWebOn() || !typed) return;
     const prior = messages.filter((m) => !m.harness && (m.role === 'user' || m.role === 'assistant')).length > 1;
-    const query = searchFirstQuery({ typed: typed.replace(/\s+/g, ' ').trim(), raw: typed, hasSearchTool: allowed.some((x) => x.name === 'web_search'), prior });
-    if (!query) return;
-    harnessLine('web_search', query, 'searched first by Comedy Harness');
+    const query = searchFirstQuery({ typed: typed.replace(/\s+/g, ' ').trim(), raw: typed, hasSearchTool: allowed.some((x) => x.name === 'web_search'), prior, local: model.provider === 'ollama' || isLocalProvider(model.provider), attached: asksAttached(rec?.session?.messages, rec?.session?.messages?.findLast((m) => m.role === 'user'), typed, cliReads) });
+    const follow = !query && followUpSearch({ typed, prior, working: isWorking(messages.slice(-9).flatMap((m) => (m.tool_calls || m.toolCalls || []).map((c) => c.name || c.function?.name))) });
+    if (!query && !follow) return;
+    const searches = follow || worthRewriting(typed) ? await chatSearches(query) : [query]; if (!searches.length) return;
+    harnessLine('web_search', searches.map((q) => `"${q}"`).join(', '), 'searched first by Comedy Harness');
     try {
-      const r = await searchWeb(query);
+      const r = await searchWeb(searches.length > 1 ? searches : searches[0]);
       if (!r.results?.length) return;
-      t.found = resultsText(r.results); t.searchedFirst = query;
+      t.found = resultsText(r.results); t.searchedFirst = searches.join('\n');
       noteOnUser(searchNote(t.found));
     } catch { /* the model can search itself */ }
   };
@@ -1565,6 +1601,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     || (CLI_KEEPS.has(tc.name) ? async (a) => { const r = await cliHarnessTool({ ...tc, args: a }, { model, workspace, mode, perm, askFn, signal, rec, helper, turnId }); if (r.ok === false) throw new Error(String(r.output).replace(/^Error: /, '')); return r.output; } : null)
     || srv.toolFor(tc.name) || (tc.name.startsWith('rea_') ? (a, ws) => srv.reaCall(tc.name.slice(4), a, ws, srv.settings)
     : CLI_MCP.has(tc.name) ? (a, ws) => srv.mcpCall(srv.settings, ws, tc.name, a)
+      : isOwn(tc.name) ? (a, ws, c) => srv.ownTools.run(tc.name, a, ws, c)
       : CLI_EXT_TOOLS.has(tc.name) ? (a, ws, c) => srv.extensions.runTool(tc.name, a, ws, c) : null);
   // Whether a call waits for an OK: the same rules as the app and the server (public/approval.js); studio and note
   // tools keep the CLI's own rules. 'run' | 'ask' | 'deny' | 'check'.
@@ -1583,6 +1620,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     allowed = joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }));
     lazy = mode !== 'chat' && allowed.some((x) => x.name === 'find_tool');
   };
+  // One was made, changed or deleted: from the next step on the model has it, also when its first try failed.
+  const ownMade = async (tc) => { await loadCliOwn(); allowed = onlyThese(cliModeTools(mode, workspace, { helper, rec })).filter((x) => !turnSkill.skip.has(x.name)); const made = `${OWN}${ownName(tc.args?.name)}`; if (CLI_OWN.has(made)) cliActivate(made); };
   const runOne = async (tc, grouped) => {
     if (grouped) tc.announceLater = true; else announce(tc); // reads that run together print in order, as each result comes
     if (turnSkill.skip.has(tc.name)) return { ok: false, output: `Error: ${tc.name} is disallowed by the active skill for this turn.` };
@@ -1629,6 +1668,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     const hookHint = ['allow', 'ask'].includes(pre.decision) ? pre.decision : '';
     const appInfo = approvalMeta(tc, hookHint);
     const hasGrant = chatGrants().includes(appInfo.key);
+    if (mode === 'plan') { const why = planProblem(tc.name, tc.args); if (why) return { ok: false, output: `Error: ${why}` }; }
+    if (tc.name === MAKE_TOOL && changesTools(tc.args)) { const bad = await srv.ownTools.check(tc.args); if (bad) return { ok: false, output: `Error: ${bad}` }; } // (it can't be made like this: nobody is asked for a yes)
     let decision = decide(tc, hookHint);
     if (lim?.ask && decision === 'run' && !(hasGrant && /^The permission rule /.test(lim.ask))) decision = 'ask';
     if (tc.mustAsk) decision = perm === 'dontask' ? 'deny' : 'ask'; // the user's yes, never the safety check's
@@ -1648,6 +1689,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     if (reason && permHook?.decision !== 'allow') {
       const grantSite = /^(web_interact(:js)?|http_request)@/.test(appInfo.key) ? appInfo.key.replace(/^[^@]*@/, '') : '';
       const isDl = appInfo.download || /DOWNLOAD/i.test(reason);
+      const noes = timesNo(log, tc); if (noes >= 2) return { ok: false, denied: true, output: noText({ times: noes }) }; // (they said it twice: public/saidno.js)
       const isForceUndo = tc.name === 'undo_changes' && (tc.args?.force === true || tc.args?.force === 'true');
       const isAllowlistAsk = !!lim?.ask && !/^The permission rule /.test(lim.ask);
       const eachTime = asksEachTime(tc.name, perm) || oneCallOnly(tc.name, tc.args) || isDl || grantSite === '?' || !!tc.mustAsk || pre.decision === 'ask' || isForceUndo || isAllowlistAsk;
@@ -1659,13 +1701,13 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           : appInfo.key.endsWith(':external')
             ? `a = always allow ${tc.name} outside the folder in this chat`
             : `a = always allow ${tc.name} in this chat`;
-      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || (tc.name === 'edit_media' && isDl ? `Downloads FFmpeg first, a free program for sound and video (about ${ffmpegMegabytes()} MB, once).` : ''), allowAlways: canAlways, alwaysLabel });
+      const box = formatApprovalBox({ reason, tool: tc.name, args: tc.args || {}, note: lim?.ask || tc.mustAsk || (tc.name === 'edit_media' && isDl ? `Downloads FFmpeg first, a free program for sound and video (about ${ffmpegMegabytes()} MB, once).` : ''), allowAlways: canAlways, alwaysLabel, body: ownDetail(tc.name, tc.args || {}, ownNow) });
       if (box.banner && !PERM_TOOL) console.log(box.banner);
       if (!helper && permHook?.decision !== 'block') cliHookBg('Notification', { kind: 'ok', message: `Waiting for your OK: ${tc.name}` });
       const ok = permHook?.decision === 'block' ? false : await askFn(box.ask, signal, { tool: tc.name, input: tc.args || {}, reason, eachTime, allowAlways: canAlways });
       if (!ok) {
         cliHooks('PermissionDenied', { session_id: rec?.id || 'cli', tool_name: tc.name, tool_input: tc.args || {} }, workspace).catch(() => {});
-        return { ok: false, denied: true, output: 'Denied by user. Do not ask for this again; tell the user what is missing or try another way that needs no download.' };
+        return { ok: false, denied: true, output: noText({ download: isDl, nobody: permHook?.decision !== 'block' && !!askFn.nobody?.() }) };
       }
       const always = ok === 'always' && canAlways;
       if (always) {
@@ -1712,8 +1754,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         if (res?.meta?.skill) res = await applySkill(res, false);
         resMeta = callCtx.ranAs ? { ...res?.meta, ranAs: callCtx.ranAs } : res?.meta || null; // (its place on the list of what ran: recordCommand in lib/tasks.js)
         out = srv.finishToolOutput(tc.name, tc.args, typeof res === 'string' ? res : res?.text, workspace, rec?.id || 'cli'); // folder rules, long output saved to a file
+        if (tc.name === MAKE_TOOL) await ownMade(tc);
         // Tool screenshots in the CLI (computer, screen_capture, web_interact, preview_screenshot, create_image…,
-        // run_e2e, an MCP tool's picture): as the app does it (silentShotVision + pushResult) — a seeing model gets
+        // run_e2e, an MCP tool's picture): as the app does it (silentShotVision + pushResult): a seeing model gets
         // the picture itself with the next request and the short companion beside it; a blind one gets the full
         // built-in vision report in the result.
         shot = (tc.name === 'web_interact' && ['screenshot', 'zoom'].includes(tc.args?.action) && resMeta?.browserState?.screenshot) || (resMeta?.image && /^data:image\//.test(resMeta.image) ? resMeta.image : '');
@@ -1740,7 +1783,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         }
       }
     } catch (e) {
-      out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}`; if (e?.meta) resMeta = e.meta;
+      if (tc.name === MAKE_TOOL) await ownMade(tc);
+      out = `Error: ${srv.toolError(tc.name, tc.args, e, workspace)}${tc.name === 'read_file' ? attachedHint(rec?.session?.messages, tc.args?.path) : ''}`; if (e?.meta) resMeta = e.meta;
       if (e?.code === 'GH_CLI_SETUP_REQUIRED' && !helper && !t.ghAsked) {
         t.ghAsked = true;
         const said = await cliAskGitHub(e.ghSetup, askFn, signal);
@@ -1821,9 +1865,12 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // the everyday tools in their order, then the loaded extras in the order they were loaded (see cliActivate)
     tools: () => {
       if (t.extra?.only) return { tools: [], later: [] }; // (Extra Response Mode: only the answer is left)
+      if (t.light && lightTools) { const own = new Set(ownFor([...CLI_OWN.values()], typed || '').map((x) => `${OWN}${x.name}`)); return { tools: allowed.filter((x) => lightTools.has(x.name) || (own.has(x.name) && own.size < 3)), later: allowed.filter((x) => !lightTools.has(x.name) && !(own.has(x.name) && own.size < 3)) }; } // (later: not spoken of, but there when it calls one)
       const taskRunning = cliTasks.some((t) => t.sessionId === (turn.chat || rec?.id || 'cli') && t.status === 'running'); // waiting is everyday while a background task runs here
       const held = cliHeld(allowed); // (one of each pair that does the same is shown; the other name still runs)
-      const tools = !lazy ? allowed.filter((x) => !held.has(x.name)) : [...allowed.filter((x) => !held.has(x.name) && (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name) || (x.name === 'sleep_timer' && taskRunning) || (x.name === 'read_tasks' && ranHere) || (x.name === 'exit_plan_mode' && mode === 'plan')) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
+      const ownHere = new Set(ownFor([...CLI_OWN.values()], typed || '').map((x) => `${OWN}${x.name}`)); // (all of them, as long as there are a few)
+      const wait = new Set(mode === 'chat' ? chatWaits(allowed.map((x) => x.name), [...cliActive]) : []); // (Chat Mode starts with the everyday ones: toolparity.js)
+      const tools = !lazy ? allowed.filter((x) => !held.has(x.name) && !wait.has(x.name)) : [...allowed.filter((x) => !held.has(x.name) && (CLI_CORE.has(x.name) || CLI_EXT_TOOLS.has(x.name) || ownHere.has(x.name) || (x.name === 'sleep_timer' && taskRunning) || (x.name === 'read_tasks' && ranHere) || (x.name === 'exit_plan_mode' && mode === 'plan')) && !cliActive.has(x.name)), ...[...cliActive].map((n) => allowed.find((x) => x.name === n)).filter(Boolean)];
       return { tools, later: allowed.filter((x) => !tools.includes(x)).map((x) => (held.has(x.name) ? { ...x, old: held.get(x.name) } : x)) };
     },
     stepNotes: async () => {
@@ -1837,9 +1884,9 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     request: ({ tools } = {}) => {
       const view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
       // Today's date goes with the newest user message (public/datenote.js), not the system prompt, so the prompt prefix stays stable.
-      const notes = [wantsDate && dateNote(), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts), redo.extra && extraRedoNote(redo.extra)].filter(Boolean);
+      const notes = [(wantsDate || t.found) && dateNote(new Date(), dateSaid), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts), redo.extra && extraRedoNote(redo.extra)].filter(Boolean);
       if (notes.length) addToLastUser(view, notes.join('\n\n'));
-      const personal = helper || CLI_PROFILE ? '' : personalizationNote(srv.settings); const end = view.at(-1); // (beside the newest message, as in the app)
+      const personal = helper || CLI_PROFILE ? '' : personalizationNote(srv.settings, { said: typed }); const end = view.at(-1); // (beside the newest message, as in the app)
       if (personal && end) view[view.length - 1] = { ...end, content: Array.isArray(end.content) ? [...end.content, { type: 'text', text: personal }] : `${end.content || ''}\n\n${personal}` };
       // A picture a tool took or looked at again this turn goes to a model that sees as a real picture, right after
       // its result (as the app sends it, buildMessages in public/app.js); a blind model got the vision report instead.
@@ -1873,10 +1920,10 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
       return sent;
     },
     compact: ({ req, tools, force }) => cliCompact(model, messages, req, tools, turnUsage, { force: !!force, helper, summaryRef, signal }),
-    newReply: () => { live = silent ? quietLive : cliLive(); return { content: '', reasoning: '', toolCalls: [] }; },
+    newReply: () => { const reply = { content: '', reasoning: '', toolCalls: [] }; live = silent ? quietLive : cliLive(reply); return reply; },
     replayId: () => '',
     stream: async (reply, view, { tools }) => {
-      live ||= silent ? quietLive : cliLive(); // a try after a drop: a new line
+      live ||= silent ? quietLive : cliLive(reply); // a try after a drop: a new line
       const before = reply.content || '';
       const t0 = Date.now();
       try {
@@ -1981,7 +2028,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     recallLatest: () => t.recallLatest || null,
     webOn: () => cliWebOn(),
     localNote: () => cliLocalNote, // a file in the folder: read, not searched
-    searched: (term) => String(t.searchedFirst || '').toLowerCase().includes(term.toLowerCase()) || log.some((c) => c.name === 'web_search' && String(c.args?.query || '').toLowerCase().includes(term.toLowerCase())),
+    searched: (term) => String(t.searchedFirst || '').toLowerCase().includes(term.toLowerCase()) || log.some((c) => c.name === 'web_search' && searchList(c.args).some((q) => q.toLowerCase().includes(term.toLowerCase()))),
+    writeSearches: () => chatSearches(),
     // The term with words from the user's sentence first; when nothing that comes back mentions the term, the term
     // alone once more (public/lookup.js). The results go with the user's message for the second try.
     lookup: async (gap) => {
@@ -2047,8 +2095,8 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     preview: async () => srv.previewUrlFor(workspace).catch(() => ''),
     runHooks: (event, payload) => cliHooks(event, { session_id: rec?.id || 'cli', ...payload }, workspace).catch(() => null),
     // The pull-request question at the end of a job (public/prflow.js): only when a person is at the terminal to
-    // answer (not --print/json/automation/ACP). Null when not due or unanswered, else { choice, info } — the picked
-    // option's index and the branchInfo — which public/turnloop.js turns into the prFollowUp nudge.
+    // answer (not --print/json/automation/ACP). Null when not due or unanswered, else { choice, info }: the picked
+    // option's index and the branchInfo, which public/turnloop.js turns into the prFollowUp nudge.
     askPr: async ({ log }) => {
       if (helper || rec?.session?.automation || !cliInteractive || signal?.aborted) return null;
       const info = await branchInfo(workspace).catch(() => null);
@@ -2099,7 +2147,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     // none, light turns and its language for the harness's own words are the window's: here the model calls the note
     // and Office tools itself, every chat has a folder, and the terminal speaks English.)
     if (helper) { triggerTools(); await namedGuide(); }
-    else await prepareTurn({ isWake: () => false, jokeTurn: () => joke || null, openLinks, sayLang: async () => {}, quickAnswer, searchFirst, recall, notes: findVault, office: async () => {}, projectFolder: async () => {}, preview: async () => {}, mcp: async () => {}, canTools: () => allowed.length > 0, lightTurn: () => false, triggerTools, guides: namedGuide, craftGuide }, t);
+    else await prepareTurn({ isWake: () => false, jokeTurn: () => joke || null, openLinks, sayLang: async () => {}, quickAnswer, searchFirst, recall, notes: findVault, office: async () => {}, projectFolder: async () => {}, preview: async () => {}, mcp: async () => {}, canTools: () => allowed.length > 0, lightTurn: () => !!lightTools, triggerTools, guides: namedGuide, craftGuide }, t);
     await runTurnLoop(host, t);
   } catch (e) {
     live?.stop(); live?.end();
@@ -2331,11 +2379,14 @@ async function main() {
 
   // Redirect human-readable startup logs to stderr immediately so stream-json stdout stays strictly JSON lines.
   if ((cmd === 'run' || opts.print) && !opts.bg && opts.inputFormat === 'stream-json') useJsonOutput('stream-json');
+  // A chat begins on an empty screen, without the shell's own lines above it. (Nothing is lost: they are still there when you scroll up.)
+  if ((!cmd || cmd === 'chat') && !opts.print && !opts.bg && process.stdout.isTTY && process.stdin.isTTY && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H');
   const askedMode = String(opts.mode || '').toLowerCase();
   let mode = ['agent', 'plan', 'goal', 'boost', 'chat'].includes(askedMode) || modeFor(workspace, askedMode) ? askedMode : 'agent';
   if (opts.mode && mode !== askedMode) console.log(`${C.warn}Unknown mode “${opts.mode}”: using agent (agent, plan, goal, boost, chat, or a custom mode from .comedy/modes/*.md).${C.reset}`);
   if (opts.effort) cliEffortSet = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let perm = opts.yes ? 'all' : normalizePerm(opts.perm); // --yes: like Turbo (downloads still ask)
+  if (opts.perm && !opts.yes && !parsePerm(opts.perm)) console.error(`${C.warn}Unknown permission “${opts.perm}”: using ${permLabel(perm)} (${PERM_NAMES.join(', ')}).${C.reset}`);
   CLI_PROFILE = opts.profile || '';
   PERM_TOOL = opts.permTool || '';
   cliStyle = OUTPUT_STYLES[srv.settings.outputStyle] ? srv.settings.outputStyle : ''; // Settings → General → Output Style
@@ -2481,6 +2532,14 @@ async function main() {
   // Rebuilt every turn: /mode can change the mode, and the app-shipping rule depends on it (and on what was asked).
   // heard: the hidden plugins found a pun or a joke in this message. Local models get the joke guides only then,
   // and the short shipping rule: a short prompt is what makes them use their tools (see leanAgentPrompt in app.js).
+  // Plain talk with a local model ("hello", "what does lowkey mean") needs no rules for work and no thirty tools in front of it: that is
+  // thousands of tokens the PC reads before the first word comes. Like the window's (lightTurn in public/app.js), but only for small talk and
+  // plain questions: "turn 2" or "the other one" may be about a job. Every other tool still runs when the model calls it by name, and what is the
+  // user's own (the project's rules, helper agents and skills) is always in it.
+  let lightPrompt = false;
+  const LIGHT_TOOLS = new Set(['web_search', 'web_fetch', 'search_chats', 'read_chat', 'remember', 'calculate']);
+  const talkOnly = (text, m, attachments = []) => m?.provider === 'ollama' && mode === 'agent' && !CLI_PROFILE && !attachments.length && text.length <= 240 && plainAsk(text) && ![text, intentText(text)].some((x) => HEAVY_TURN.test(x)) && !wordsNeedTool(text, intentText(text)) && !MCP_WORDS.test(text) && !asksAbout(text) && !messages.slice(-8).some((x) => x.role === 'assistant' && (x.toolCalls || []).length);
+  const promptOf = (text, heard, forModel, light) => { if (!light) return sysPromptFor(text, heard, forModel); const was = mode; mode = 'chat'; lightPrompt = true; try { return sysPromptFor(text, heard, forModel); } finally { mode = was; lightPrompt = false; } };
   const sysPromptFor = (text, heard = false, forModel = model) => {
     const local = forModel?.provider === 'ollama';
     const lean = local && mode !== 'chat';
@@ -2500,13 +2559,14 @@ async function main() {
 ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${WRAP_RULE}\n${DATA_RULE}`}${previewBase ? `\n${previewRule(previewBase, local)}` : ''}\n${local ? EDIT_RULE_LEAN : EDIT_RULE}\n${UNDO_RULE}\n${local ? TEST_RULE_LEAN : TEST_RULE}\n${gitRule({ lean: local, main: mainHere })}\n${local ? OPTIMIZE_RULE_LEAN : OPTIMIZE_RULE}\n${local ? BUGFIX_RULE_LEAN : BUGFIX_RULE}\n${local ? REPORT_RULE_LEAN : REPORT_RULE}\n`
       : mode === 'plan' ? `\n${BUGFIX_RULE_PLAN}\n` : `\n${BUGFIX_RULE_CHAT}\n`;
     // Look things up instead of giving up (public/lookup.js), and Big Brain's thinking aid for shallow thinkers.
-    const lookup = `${cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : ''}${cliModeTools(mode, workspace, { rec }).some((t) => t.name === 'calculate') ? `${local ? CALC_RULE_LEAN : CALC_RULE}\n` : ''}`;
+    const lookup = `${mode !== 'plan' ? `${local ? OWN_RULE_LEAN : OWN_RULE}\n` : ''}${cliWebOn() ? `${local ? LOOKUP_RULE_LEAN : LOOKUP_RULE}\n` : ''}${cliModeTools(mode, workspace, { rec }).some((t) => t.name === 'calculate') ? `${local ? CALC_RULE_LEAN : CALC_RULE}\n` : ''}`;
     const brain = cliWeak(forModel) ? `${brainRule({ lean: local && agent })}\n` : '';
     const ui = !!text && text.length < 4000 && (UI_REQUEST_RE.test(text) || BUILD_APP_RE.test(text));
     const names = CLI_PROFILE === 'safe' ? [] : cust.skills.filter((s) => s.enabled && s.autoinvoke !== false).map((s) => s.name);
     const hints = [ui && 'good-ui', building && 'update-and-installer', /\b(tests?|pytest|jest|vitest|failing)\b/i.test(text) && 'honest-testing', /\b(whole|entire|this)\s+(project|codebase|repo)\b/i.test(text) && 'big-projects', REA_WORDS.test(text) && 'reverse-engineer-anything'].filter((n) => n && names.includes(n));
-    const later = mode === 'chat' ? [] : cliLater(cliModeTools(mode, workspace, { rec }));
-    const find = mode === 'chat' || cliReact ? '' : `${later.length ? `More tools load when you call them by name (or search with find_tool; with no query it lists every tool you have): ${cliCatalog(later)}.\n` : ''}Step-by-step guides load with find_guide when a job needs one: ${names.join(', ')}.${hints.length ? ` This task calls for ${hints.map((h) => `"${h}"`).join(' and ')}: load ${hints.length > 1 ? 'them' : 'it'} with find_guide before you start.` : ''}\n`; // (a ReAct model has only its everyday set: the JSON protocol lists them, no catalog to load from)
+    const here = cliModeTools(mode, workspace, { rec }); const waiting = mode === 'chat' && !lightPrompt ? new Set(chatWaits(here.map((t) => t.name), [...cliActive])) : null; const later = waiting ? here.filter((t) => waiting.has(t.name)) : mode === 'chat' ? [] : cliLater(here);
+    const mine = lightPrompt ? cust.skills.filter((s) => s.enabled && s.autoinvoke !== false && s.source !== 'builtin').map((s) => s.name) : [];
+    const find = mine.length ? `Your user's own step-by-step guides load with find_guide when one fits: ${mine.slice(0, 40).join(', ')}.\n` : mode === 'chat' ? (later.length ? `More tools load when you call them by name: ${cliCatalog(later)}.\n` : '') : cliReact || !here.length ? '' : `${later.length ? `More tools load when you call them by name (or search with find_tool; with no query it lists every tool you have): ${cliCatalog(later)}.\n` : ''}Step-by-step guides load with find_guide when a job needs one: ${names.join(', ')}.${hints.length ? ` This task calls for ${hints.map((h) => `"${h}"`).join(' and ')}: load ${hints.length > 1 ? 'them' : 'it'} with find_guide before you start.` : ''}\n`; // (a ReAct model has only its everyday set: the JSON protocol lists them, no catalog to load from)
     // What the app's agents get too: the mode's own line, teamwork, the memories and the project's rules files.
     const cm = modeFor(workspace, mode); // a custom mode (lib/modes.js): its own line and extra system prompt
     const modeLine = mode === 'goal' ? 'GOAL MODE ACTIVE: Work autonomously end-to-end. Create a todo_write checklist, execute step by step, verify your work with commands/tests, and do not stop until every checklist item and user goal is verified complete (or genuinely blocked). A step that is no longer needed can be taken off or skipped with todo_write.'
@@ -2515,10 +2575,10 @@ ${local ? `${LIVE_CHECK_RULE_LEAN}\n${DATA_RULE_LEAN}` : `${LIVE_CHECK_RULE}\n${
     const team = agent && !local && (!cm || modeAllowsTool(cm, 'delegate_task')) ? 'Teamwork: for a large job with independent parts, give a part to a helper with delegate_task (complete instructions in the task text).' : '';
     // The project's own helper agents (.comedy/agents/*.md), by name and what they are for, so the model knows they
     // exist (the app lists them in modeNotes, public/promptparts.js).
-    const helpers = !CLI_PROFILE && agent && (!cm || modeAllowsTool(cm, 'delegate_task')) ? srv.agentsFor(workspace) : [];
+    const helpers = !CLI_PROFILE && (agent || lightPrompt) && (!cm || modeAllowsTool(cm, 'delegate_task')) ? srv.agentsFor(workspace) : [];
     const helpersLine = helpers.length ? `Helper agents set up for this project (delegate_task with agent: their name): ${helpers.slice(0, 12).map((a) => `${a.name}${a.description ? ` (${a.description.slice(0, 120)})` : ''}`).join('; ')}.` : '';
     const memText = cliMem.prompt(text, { ws: workspace, mode, lean, small: local, tools: cliModeTools(mode, workspace, { rec }).map((t) => t.name).filter((n) => !cliReact || (n === 'project_memory' && cliMem.hasNotes(workspace))) }).join('\n\n');
-    const instr = mode === 'chat' || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
+    const instr = (mode === 'chat' && !lightPrompt) || CLI_PROFILE === 'bare' || CLI_PROFILE === 'safe' ? { content: '' } : srv.instructionsFor(workspace);
     const rulesText = instr.content ? `Project & Customizations instructions (${instr.name}):\n${instr.content}` : '';
     const personal = personalizationPrompt(CLI_PROFILE ? {} : srv.settings); // (last, nearest to the chat, as in the app; built again for every turn)
     const extraFoldersLine = rec?.session?.addedFolders?.length ? `Extra folders added to this chat (you may read files inside them with full paths): ${rec.session.addedFolders.join(', ')}.` : '';
@@ -2572,7 +2632,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (resumed.summary) cliSummary = resumed.summary;
     if (ratioInfo(resumed.mediaRatio)) cliRatio = resumed.mediaRatio;
     Object.assign(cliKept, { asked: resumed.asked || [], rules: resumed.keptRules || [], notes: resumed.compactNotes || null, hash: resumed.notesHash || '', files: resumed.notesFiles || [] });
-    console.log(`${C.dim}Continuing “${resumed.title || 'Chat'}” (${(resumed.messages || []).filter((m) => m.role === 'user').length} messages, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
+    console.log(`${C.dim}Continuing “${resumed.title || 'Chat'}” (${((n) => `${n} message${n === 1 ? '' : 's'}`)((resumed.messages || []).filter((m) => m.role === 'user').length)}, ${cliAgo(resumed.updated || 0)}).${C.reset}`);
   }
   // The last turn's reasoning trace (public/react.js), built from the wire history with the durations and results the
   // CLI keeps off it (/trace, comedy run --trace). Nothing is stored twice: the chat's own messages are the source.
@@ -2606,10 +2666,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // each picture goes followed by its tag "[Image 3]", as in the app.
   const buildCliUserMessage = (baseText, attachments, activeModel, numbers = null) => {
     const list = Array.isArray(attachments) ? attachments : [];
-    let text = String(baseText || '');
+    let text = String(baseText || ''); const texts = new Map(attachedTexts({ content: baseText, attachments: list }, cliLimit(activeModel), { canRead: !cliNoTools })); // (a long one: what fits, public/attachedtext.js)
     for (const a of list) {
-      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${cutText(a.text || '').text}\n</attachment>`;
-      if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${cutText(a.text || '').text}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
+      if (a.kind === 'text') text += `\n\n<attachment name="${a.name}">\n${texts.get(a) ?? ''}\n</attachment>`;
+      if (a.kind === 'folder') text += `\n\n<folder path="${a.path}">\n${texts.get(a) ?? ''}\n</folder>\n[The user added this folder to the chat. Read the files in it with read_file, list_dir, find_files and search_files, using full paths.]`;
     }
     const providerInfo = srv.PROVIDER_MAP[activeModel?.provider];
     const modelMeta = providerInfo?.models?.find((x) => x.id === activeModel?.name);
@@ -2766,9 +2826,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     await loadNotes(typed);
     await loadDocs(typed);
     cliTurnLogs = [];
-    cliReact = isJob(mode) && !(await cliCanTools(turnModel)); // this turn's model: native tools, or the ReAct JSON protocol
+    const canTools = await cliCanTools(turnModel); cliReact = isJob(mode) && !canTools; cliNoTools = ['chat', 'plan'].includes(mode) && !canTools; cliReads = cliLimit(turnModel); // this turn's model: native tools, the ReAct JSON protocol, or (Chat and Plan Mode) none, as in the window
     if (mode !== 'chat') await answered(srv.pcTools); // (known already, unless the chat began in Chat mode)
-    const sysPrompt = sysPromptFor(typed, turn.heard, turnModel);
+    const light = talkOnly(typed, turnModel, attachments); const sysPrompt = promptOf(typed, turn.heard, turnModel, light);
     messages[0].content = turn.joke ? `${sysPrompt}\n\n${jokeGuide}` : sysPrompt;
     const ask = await cliMem.checkIn(!(rec.session.messages || []).some((m) => m.role === 'user')); if (ask) turn.content += `\n\n${ask}`;
     if (cliInjected.length) turn.content = injectedPrefix(cliInjected.splice(0, cliInjected.length)) + turn.content; // /inject while idle
@@ -2790,8 +2850,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     // so a vision model gets attached pictures, scanned PDF pages and the sound picture with the Sound Sheet.
     const needsVisualCaps = attachments.some((a) => a.kind === 'image' || a.soundPic || a.pages?.length || a.frames?.length);
     const seeModel = turnModel?.provider === 'ollama' && turnModel.vision === undefined && !turnModel.caps && needsVisualCaps ? { ...turnModel, caps: await cliOllamaCaps(turnModel) } : turnModel;
+    const places = attachments.some((a) => a.kind === 'text') ? '' : laterPlaces(rec.session.messages, cliReads, typed); if (places) turn.content += `\n\n${places}`; // (a question about a long file from before)
     messages.push(buildCliUserMessage(turn.content, attachments, seeModel, picNos));
-    const turnId = rec.user(typed, attachments);
+    const turnId = rec.user(typed, attachments); if (longTexts(rec.session.messages, cliReads).length) cliActivate(READ_ATTACHMENT);
     const vRule = cliVisionRuleLine(turnModel); // this message's pictures now have their reports (saved just above)
     if (vRule && !messages[0].content.includes(vRule)) messages[0].content += `\n\n${vRule}`;
     cliHookCtx = { sessionId: rec.id, workspace, skills: [] };
@@ -2800,7 +2861,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     let turnErr = null;
     turnAc = new AbortController();
     const turnArgs = () => ({
-      model: turnModel, messages, workspace, mode, perm, askFn, joke: turn.joke, typed, hasAttachments: attachments.length > 0, signal: turnAc.signal, rec, turnId, maxTurns: opts.maxTurns || 25, sessionId: rec.id, routedFrom, react: cliReact,
+      model: turnModel, messages, workspace, mode, perm, askFn, joke: turn.joke, typed, lightTools: light ? LIGHT_TOOLS : null, hasAttachments: attachments.length > 0, signal: turnAc.signal, rec, turnId, maxTurns: opts.maxTurns || 25, sessionId: rec.id, routedFrom, react: cliReact,
       setMode: async (next) => {
         await setCliMode(next);
         const nextSys = sysPromptFor(typed, turn.heard, turnModel);
@@ -2820,7 +2881,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     } finally {
       turnSpan?.end({ status: turnErr ? 'error' : 'ok', attributes: turnErr ? { error: String(turnErr.message || turnErr).slice(0, 200) } : {} });
       const aborted = !!turnAc?.signal?.aborted;
-      turnAc = null;
+      turnAc = null; cliNoTools = false;
       if (routerSetEffort) cliEffortSet = effortBeforeTurn;
       srv.releaseComputer(rec.id); // the AI used the computer: the bar goes when the turn ends
       for (const mid of (rec.mids || []).splice(0)) await srv.snapshotTurn(rec.id, workspace, mid, 'end', turnId).catch(() => null);
@@ -3454,8 +3515,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         case '/insights': {
           const days = Number(arg) || 30;
           const r = await srv.chatInsights(days);
-          const headPlain = `Your Chats in the Last ${r.days} Days: ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString()} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`;
-          const headStyled = `${C.bold}${C.accent}Your Chats in the Last ${r.days} Days:${C.reset} ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString()} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`;
+          const headPlain = `Your Chats in the Last ${r.days} Days: ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString('en-US')} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`;
+          const headStyled = `${C.bold}${C.accent}Your Chats in the Last ${r.days} Days:${C.reset} ${r.chats} chats, ${r.userMessages} messages from you, ${r.replies} replies, about ${r.tokens.toLocaleString('en-US')} tokens, ${r.filesChanged} files changed${r.cost ? `, $${r.cost.toFixed(2)} reported cost` : ''}.`;
           const groups = [['Tools', r.tools], ['Failed most', r.failedTools], ['Models', r.models], ['Projects', r.projects], ['Where', r.sources]];
           const plainLines = [headPlain];
           const styledLines = [headStyled];
@@ -3984,7 +4045,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           if (!sub || sub === 'list') {
             const loops = cliLoopsApi.list(rec.id);
             if (!loops.length) return say('No loops in this chat. Start one: /loop 5m prompt');
-            const body = `**Loops in This Chat**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns} — ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\nStop one with /loop stop id, or all with /loop stop all.`;
+            const body = `**Loops in This Chat**\n\n${loops.map((l) => `- \`${l.id}\` · ${l.interval} · ${l.runs}/${l.maxRuns}: ${l.prompt.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')}\n\nStop one with /loop stop id, or all with /loop stop all.`;
             return sayMd(body);
           }
           if (sub === 'stop') {
@@ -4012,12 +4073,16 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           const r = await cliManageAutomations(parts, { yes: false, askConfirm: env.askConfirm, say, sayErr });
           return r.out || { handled: true, reply: '' };
         }
+        case '/benchmark': case '/bench': { // (measured here at once, without the AI: lib/benchmark.js)
+          const args = readBench(arg); if (!args) return say(BENCH_HELP); const ref = model ? `${model.provider}:${model.name}` : ''; if (!isIde) console.log(`${C.dim}Measuring…${C.reset}`);
+          try { const text = await srv.tools.benchmark(args, workspace, { sessionId: rec?.id || 'cli', preset: perm, by: ref.replace(':', ' ') }); return say(text, text); } catch (e) { return say(e.message, `${C.bad}${e.message}${C.reset}`); }
+        }
         case '/workflow': {
           const wl = listWorkflows(workspace ? srv.resolveIn(workspace, '.') : '');
           const [wname = '', ...wrest] = arg.split(/\s+/).filter(Boolean);
           if (!wname || !wl.some((w) => w.name === wname)) {
             const body = wl.length
-              ? `${wname ? `No workflow named "${wname}".\n\n` : ''}**Workflows**\n\n${wl.map((w) => `- \`/workflow ${w.name}\`${w.description ? ` — ${w.description}` : ''}`).join('\n')}`
+              ? `${wname ? `No workflow named "${wname}".\n\n` : ''}**Workflows**\n\n${wl.map((w) => `- \`/workflow ${w.name}\`${w.description ? `: ${w.description}` : ''}`).join('\n')}`
               : 'No workflows yet. Save one as .comedy/workflows/name.js in the project (JavaScript that calls tools, like run_code).';
             return sayMd(body);
           }
@@ -4033,6 +4098,9 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           return say(list.map((p) => `  - ${p.name}: ${p.path}`).join('\n'));
         }
         case '/tools': { // the list the AI gets from find_tool (public/toollist.js): everything, or the ones with these words
+          const own = /^(?:made|own|ai|show|on|off|delete|remove|undo)\b/i.test(arg || '') ? arg.trim().split(/\s+/) : null; // (/tools made, /tools off own_x: the ones AIs made, lib/cli/owntools.js)
+          if (own) { let lines; try { lines = await ownToolsCommand(srv.ownTools, /^(?:made|own|ai)$/i.test(own[0]) ? own.slice(1) : own); } catch (e) { lines = [e.message]; } await loadCliOwn(); const t = lines.join('\n'); return say(t, t); }
+          await loadCliOwn();
           const list = cliFindTool(arg ? `all ${arg}` : '', cliModeTools(mode, workspace, { rec }), false, '', true);
           const text = String(list || '').replace(/(?:,| \()?\(all of them: find_tool with "all ([^"]+)"[^)]*\)/g, (_, g) => `(all of them: /tools ${g})`).replace(/ Call any of them by name: one that is not marked \(ready\) loads by itself\./, ' The ones marked (ready) go with every message; the others load when the AI needs them.').replace(/^You have /, 'The AI has ');
           return say(text, text);
@@ -4208,7 +4276,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     useJsonOutput('stream-json');
     cliElicitMode = 'stream';
     emit({ type: 'system', subtype: 'init', session_id: rec.id, model: `${model.provider}:${model.name}`, workspace, mode, permission: perm === 'all' ? 'turbo' : perm, input: 'stream-json' });
-    const askFn = permAsk || (async () => false);
+    const askFn = permAsk || Object.assign(async () => false, { nobody: () => true });
     const pendingQuestions = new Map();
     if (opts.questionTool === 'stdio') {
       // Each question with its choices; answered by {"type":"question_response","id",…,"answers":["…"]}, one per question
@@ -4485,6 +4553,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   let vim = false; let vimNormal = false; let vimPending = '';
   let atPrompt = false;
   let framed = false;
+  let box = null; // the message box (lib/cli/messagebox.js), where there is a terminal with colors
   const MODES = ['agent', 'plan', 'goal', 'boost', 'chat'];
   const PERMS = PERM_CYCLE.filter(permAllowed);
   const statusState = () => ({
@@ -4495,11 +4564,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     effort: cliEffort(),
     countdown: model ? cliCountdown(model, messages) : '',
     vim,
-    vimNormal,
+    vimNormal: box ? box.normal : vimNormal,
     fast: !!cliNormalModel || cliEffortSet === 'off',
   });
   const turnRuns = () => !!turnAc && !turnAc.signal.aborted;
+  const nextMode = () => { mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; rec.session.mode = mode; }; const nextPerm = () => { perm = PERMS[(PERMS.indexOf(perm) + 1) % PERMS.length]; rec.session.permission = perm; };
+  const smallGame = async () => { box?.pause(); try { const line = await cliBlockCascade(turnRuns); if (line && !line.startsWith('Block Cascade:')) console.log(`\n${C.dim}${line}${C.reset}`); } finally { box?.resume(); } };
   process.stdin.on('keypress', (ch, key) => {
+    if (box?.shown) return; // (the box reads the keys itself)
     if (replTty && !atPrompt && !cliAsking && key?.ctrl && key.name === 't' && turnRuns()) { cliBlockCascade(turnRuns).then((line) => { if (line && !line.startsWith('Block Cascade:')) console.log(`\n${C.dim}${line}${C.reset}`); }); return; }
     if (atPrompt && replTty && key?.name === 'tab' && key?.shift) {
       mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
@@ -4548,23 +4620,47 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // Piped input can end while a reply is still being written: the lines already read are still answered, and the
   // prompt is not shown again on a closed readline (that threw ERR_USE_AFTER_CLOSE and lost the rest).
   let inputClosed = false;
-  rl.on('close', () => { inputClosed = true; atPrompt = false; });
+  rl.on('close', () => { inputClosed = true; atPrompt = false; box?.hide(); });
   // While a turn runs, /steer and /inject reach it at once (public/steering.js), and so does a message typed at a
   // terminal while a job runs (joinsJob): the AI finishes its step, then reads it. Commands, a message over several
   // lines (""" or a \ at the end) and piped lines wait for the turn to end and are sent then (the queue).
   const liveLines = []; // lines already handled mid-turn: the loop below skips them
   const typedLive = process.stdin.isTTY || process.env.COMEDY_STDIN_LIVE === '1'; // (the switch is for checks: they have no terminal)
   let longText = false; let goesOn = false;
+  // ---- the message box
+  let shownText = ''; const stays = canStayBelow({ release: os.release() }); let idea = null; let ghostFor = 0; const you = `${C.bold}${C.accent}\u276f${C.reset} `;
+  const newIdea = async () => { const r = workspace ? await srv.callApi('POST', '/api/fs/files', { workspace, q: '', files: 200 }).catch(() => null) : null; const code = (r?.files || []).filter((f) => /\.(?:[cm]?[jt]sx?|py|go|rs|java|cs|rb|php|html|css|md)$/i.test(f) && !/(?:^|[\\/])(?:node_modules|dist|vendor|\.)/.test(f)); idea = ideas({ project: !!workspace && code.length > 0, file: code[Math.floor(Math.random() * Math.min(20, code.length))] || '', git: !!currentGitBranch() }); box?.redraw(); };
+  // What you will probably write next, in grey, as in the app (Settings → Suggest My Next Message): one small extra call, and Tab takes it.
+  const suggestNext = async () => { const mine = ++ghostFor; if (!box || !ghostWanted(srv.settings, model)) return; const ask = ghostMessages(messages); if (!ask) return; const r = await callCliModel(model, ask, [], { silent: true, effort: 'off' }).catch(() => null); const t = cleanGhost(r?.content || '', [...messages].reverse().find((m) => m.role === 'user')?.content); if (t && mine === ghostFor && atPrompt && !box.text) box.suggest(t); };
+  if (replTty && isColorEnabled() && process.env.COMEDY_PLAIN_PROMPT !== '1') {
+    const more = () => [...(srv.settings.skills || []).map((k) => ({ name: k.name, about: k.description || 'a prompt you saved' })), ...srv.pluginCommands().map((k) => ({ name: k.name, about: k.description || 'from a plugin' })), ...cliExtCommands.map((k) => ({ name: k.name, about: k.description || 'from an extension' })), ...cliMcpPrompts.map((k) => ({ name: k.c, about: k.d || 'from an MCP server', next: 'its values' }))].filter((x) => x.name);
+    const files = (q) => (workspace ? srv.callApi('POST', '/api/fs/files', { workspace, q }) : Promise.resolve({}));
+    box = createMessageBox({
+      rl, busy: turnRuns, vim: () => vim, status: (cols) => renderStatusBar({ ...statusState(), busy: turnRuns(), cols }), hint: () => (turnRuns() ? 'Write to the AI while it works. Esc stops it' : idea?.now() || 'Write a message, / for commands, @ for files'),
+      menu: (text, at) => slashMenu(text, at, more()) || (mentionAt(text, at) ? mentionMenu(text, at, { files, skills: cust.skills || [], rules: cust.rules || [] }) : null),
+      on: {
+        send: (text, shown) => { shownText = shown; idea?.next(); ghostFor++; rl.emit('line', text); }, stop: () => rl.emit('SIGINT'), interrupt: () => rl.emit('SIGINT'), end: () => rl.close(),
+        key: (k) => {
+          if (k.name === 'tab' && k.shift) { nextMode(); return true; } if (k.alt && k.name === 'p') { nextPerm(); return true; } if (k.ctrl && k.name === 't' && turnRuns()) { smallGame(); return true; }
+          if (k.ctrl && k.name === 'g') { const was = box.text; box.pause(); editOutside(was).then((t) => { box.resume(); if (t === null) box.flash('No editor could be opened. Set EDITOR to the one you use.'); else box.setText(t); }); return true; } return false;
+        },
+      },
+    });
+    cliPreview = (lines) => box?.preview(lines);
+    for (const m of messages) if (m.role === 'user' && typeof m.content === 'string' && m.content.length < 4000 && !/^(?:SYSTEM:|\[|<)/.test(m.content)) box.history.push(m.content); // (↑ brings them back)
+    newIdea();
+  }
   rl.on('line', (l) => {
     if (!turnAc || turnAc.signal.aborted) { longText = false; goesOn = false; return; }
-    const part = longText || goesOn;
-    if (l.trim() === '"""') { longText = !longText; return; }
-    if (!part && replTty && l.trim() === '/block-cascade') { liveLines.push(l); cliBlockCascade(turnRuns); return; }
+    const part = !box && (longText || goesOn); // (in the box a message over several lines is one)
+    if (!box && l.trim() === '"""') { longText = !longText; return; }
+    if (!part && replTty && l.trim() === '/block-cascade') { liveLines.push(l); smallGame(); return; }
     if (!part && typedLive && /^\/tasks(?:\s|$)/i.test(l.trim())) { liveLines.push(l); process.stdout.write('\n'); handleSlashLine(l.trim(), { surface: 'terminal' }).catch(() => {}); return; } // (the AI may be waiting for the very command)
-    goesOn = !longText && /\\$/.test(l);
+    goesOn = !box && !longText && /\\$/.test(l);
     if (part || goesOn) return;
+    if (box) console.log(`\n${saidText(shownText, { sign: you })}`);
     const d = parseDelivery(l) || (typedLive && joinsJob({ text: l, mode, when: srv.settings.midJobSend }) ? { kind: 'message', text: l.trim() } : null);
-    if (!d?.text) return;
+    if (!d?.text) { if (box) console.log(`${C.dim}(This waits until the AI is done.)${C.reset}`); return; }
     liveLines.push(l);
     cliSteerQueue.push({ kind: d.kind, text: d.text });
     if (d.kind !== 'inject') srv.sleeper?.wake(rec?.id || 'cli', '', 'message'); // the user wrote: a sleeping model wakes (it may already be done)
@@ -4581,12 +4677,14 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   const promptNext = () => {
     if (inputClosed || replClosed) return;
     statusLine();
+    if (box) { atPrompt = true; box.show(); suggestNext(); return; }
     framed = replTty ? openPromptFrame(statusState()) : false;
     atPrompt = true;
     rl.prompt();
   };
   const finishPromptFrame = () => {
     atPrompt = false;
+    if (box && !stays) box.hide(); // (an older Windows: only while it is your turn)
     if (framed) { closePromptFrame(); framed = false; }
   };
   // Session-scoped recurring loops (/loop and cron_create/cron_list/cron_delete): active while this interactive
@@ -4624,7 +4722,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
         try {
           await doTurn(`[Loop ${entry.id} · run ${entry.runs}/${entry.maxRuns}] ${entry.prompt}`, askConfirm, { interactive: true });
           const left = cliCountdown(model, messages);
-          if (left) console.log(`${C.dim}(${left})${C.reset}`);
+          if (left && !box) console.log(`${C.dim}(${left})${C.reset}`); // (the bar below the box says it)
         } catch (e) {
           console.error(`${C.bad}Error:${C.reset} ${e.message}`);
         }
@@ -4679,9 +4777,10 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   // Ctrl+C within 2 seconds quits.
   let lastInt = 0;
   rl.on('SIGINT', () => {
-    if (turnAc && !turnAc.signal.aborted) { turnAc.abort(); process.stdout.write(`\n${C.warn}Stopping…${C.reset}\n`); return; }
+    if (turnAc && !turnAc.signal.aborted) { turnAc.abort(); if (box?.shown) box.flash('Stopping…'); else process.stdout.write(`\n${C.warn}Stopping…${C.reset}\n`); return; }
     if (Date.now() - lastInt < 2000) { finishPromptFrame(); rl.close(); return; }
     lastInt = Date.now();
+    if (box?.shown) { box.flash('Press Ctrl+C again to quit, or type /exit', 2000); return; }
     finishPromptFrame();
     process.stdout.write(`\n${C.dim}(Press Ctrl+C again to quit, or type /exit.)${C.reset}\n`);
     promptNext();
@@ -4703,7 +4802,8 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
     if (liveLines.length && liveLines[0] === rawLine) { liveLines.shift(); continue; } // went to the running turn
     // Several lines: end a line with \, or wrap them in """ lines.
     let text = rawLine;
-    if (rawLine.trim() === '"""') {
+    if (box) { const was = liveLines.length || !shownText ? '' : shownText; shownText = ''; if (was) console.log(saidText(was, { sign: you })); } // (what you wrote stays above, like in the app)
+    else if (rawLine.trim() === '"""') {
       if (!block) { block = true; multi = ''; finishPromptFrame(); rl.setPrompt(continuationPrompt()); rl.prompt(); continue; }
       block = false; text = multi; multi = '';
     } else if (block) { multi += `${rawLine}\n`; rl.prompt(); continue; }
@@ -4746,7 +4846,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           askText: cliAskText,
           canAskConfirm: true,
           interactive: true,
-          vimRef: { get: () => vim, set: (v) => { vim = v; vimNormal = false; } },
+          vimRef: { get: () => vim, set: (v) => { vim = v; vimNormal = false; if (box) box.normal = false; } },
           onClearScreen: () => { if (replTty && isColorEnabled()) process.stdout.write('\x1b[2J\x1b[H'); showBanner(); },
           onWorkspaceChanged: () => { if (replTty) setTerminalTitle(`Comedy Harness \u00b7 ${path.basename(workspace) || workspace}`); },
         });
@@ -4758,7 +4858,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
           try {
             await doTurn(line, askConfirm, { interactive: true });
             const left = cliCountdown(model, messages);
-            if (left) console.log(`${C.dim}(${left})${C.reset}`);
+            if (left && !box) console.log(`${C.dim}(${left})${C.reset}`);
           } catch (e) {
             console.error(`${C.bad}Error:${C.reset} ${e.message}`);
           }

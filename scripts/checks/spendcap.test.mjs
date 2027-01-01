@@ -108,7 +108,7 @@ test('the CLI pauses before the next model call when the chat cap is crossed (mo
   for (const d of [home, data, ws]) fs.mkdirSync(d, { recursive: true });
   let chatCalls = 0;
   // A mock Ollama: its first reply asks for list_dir and reports 1k tokens in and out. With modelPricing at
-  // $1000/1M that reply costs $2 — past the $0.0001 chat cap — so the second model call must never happen.
+  // $1000/1M that reply costs $2, past the $0.0001 chat cap, so the second model call must never happen.
   const mock = http.createServer((req, res) => {
     if (req.url === '/api/tags') { res.end(JSON.stringify({ models: [{ name: 'mock-model' }] })); return; }
     if (req.url === '/api/show') { res.end(JSON.stringify({ capabilities: [] })); return; }

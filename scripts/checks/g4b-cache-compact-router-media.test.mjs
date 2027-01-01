@@ -104,7 +104,7 @@ function runCli(args, env = {}) {
 }
 
 // =========================================================================
-// STEP 20 — Multi-provider prompt caching & economics-aware cache warmer
+// STEP 20: Multi-provider prompt caching & economics-aware cache warmer
 // =========================================================================
 
 test('Step 20 (what is left): the start of the prompt stays the same across days, with no provider-only cache marks', () => {
@@ -163,7 +163,7 @@ test('Step 20: usageFrom parses cached tokens for all provider families and addM
 });
 
 // =========================================================================
-// STEP 21 — /compact <focus>, overflow detection, truncation & compaction
+// STEP 21: /compact <focus>, overflow detection, truncation & compaction
 // =========================================================================
 
 test('Step 21: summaryPrompt(focus), overflow/truncation detection and overflow compaction planning', () => {
@@ -220,7 +220,7 @@ test('Step 21: summaryPrompt(focus), overflow/truncation detection and overflow 
 });
 
 // =========================================================================
-// STEP 22 — Virtual models & smart per-turn auto-router (lib/router.js)
+// STEP 22: Virtual models & smart per-turn auto-router (lib/router.js)
 // =========================================================================
 
 test('Step 22: router:auto catalog, signal classification, user rules, offline Ollama fallback & stickiness', () => {
@@ -316,7 +316,7 @@ test('Step 22: router:auto catalog, signal classification, user rules, offline O
 });
 
 // =========================================================================
-// STEP 23 — Attachments as text (native PDF, audio and video were removed)
+// STEP 23: Attachments as text (native PDF, audio and video were removed)
 // =========================================================================
 
 test('Step 23 (what is left): PDFs go as their text, an unmeasured sound file is a note, no native file parts', () => {

@@ -3,6 +3,8 @@
 // with the name the user gave ("…and name it Calcy", "called Snake Rush", "namanya Kalku") or, when they gave none,
 // the name the model thinks fits. Pure functions: the app (autoProjectFolder in public/teams.js) and the checks use them.
 
+import { asksOwnTool } from './owntools.js';
+
 const VERB = String.raw`(?:create|make|build|write|code|develop|generate|program|scaffold|set\s?up|start|prototype|design|buat(?:kan|in)?|bikin(?:in|kan)?|kembangkan|crea|haz|erstelle)`;
 const THING = String.raw`(?:apps?|applications?|games?|websites?|web\s?sites?|web\s?apps?|webpages?|web\s?pages?|landing\s?pages?|homepage|portfolio|site|pages?|halaman|programs?|tools?|scripts?|bots?|chat\s?bots?|extensions?|plugins?|add-?ons?|cli|api|server|backend|frontend|dashboard|calculator|clock|timer|stopwatch|to-?do(?:\s?list)?|tracker|editor|player|clone|project|prototype|widget|utility|converter|generator|simulator|quiz|aplikasi|permainan|situs|alat|skrip|proyek|kalkulator)`;
 const BUILD = new RegExp(String.raw`\b${VERB}\b[^.?!\n]{0,60}?\b${THING}\b`, 'i');
@@ -17,7 +19,7 @@ export function buildRequest(text) {
   if (!t || t.length > 4000 || /```/.test(t)) return false;
   if (/[A-Za-z]:[\\/]|\\\\[\w.-]+\\/.test(t)) return false;
   if (QUESTION.test(t) && !/^(?:can|could|would|will)\s+you\b/i.test(t)) return false;
-  if (NOT_CODE.test(t) || CHANGE.test(t)) return false;
+  if (NOT_CODE.test(t) || CHANGE.test(t) || asksOwnTool(t)) return false; // (a tool for the AI itself: make_tool)
   return BUILD.test(t);
 }
 

@@ -31,6 +31,7 @@ const ABOUT = {
   undo_changes: ['undo or redo what this chat changed (put files back)', 'revert restore rollback rewind back before'],
   package_app: ['update.bat and an installer for an app', 'installer setup exe ship package release distribute windows'],
   create_artifact: ['HTML page, diagram, chart, table or report in the app', 'mermaid flowchart graph chart dashboard slides report visualize widget'],
+  make_tool: ['make a new tool', 'create build custom tool own bridge connect program service api integration missing no tool repair fix change tool'],
   create_skill: ['save a guide', 'skill playbook reusable instructions'],
   schedule_task: ['run a prompt later or again and again, or go on in this chat later', 'automation automations schedule recurring every day daily weekly monthly reminder remind wake up wakeup later tomorrow tonight hour cron morning continue resume'],
   web_interact: ['the built-in browser: open, click, fill in and look at pages', 'browser click button form fill type login log in sign in website screenshot scroll navigate inspect element css computed styles responsive mobile tablet phone size console network page javascript'],
@@ -47,6 +48,7 @@ const ABOUT = {
   calculate: ['exact math', 'sum percent percentage convert calculator equation add multiply'],
   detect_palette: ['the main colors of a picture', 'palette colour scheme'], read_image_text: ['text in a picture', 'ocr read scan extract words screenshot'],
   look_at_image: ['see or measure a picture: built-in vision, zoom, compare', 'describe analyze picture photo image look png jpg screenshot what is in'],
+  read_attachment: ['more of a long file attached to this chat: words in it, or from a line on', 'attached document pdf book search read rest page'],
   view_chat_image: ['see a picture from earlier in this chat again (Image 3, Shot 2)', 'previous'],
   pick_color: ['exact colors in a picture (HEX, RGB, cleaned of compression)', 'colour eyedropper pixel'],
   listen_to_sound: ['look closer at an attached sound: a part, a band, or two compared', 'audio hear analyze loudness frequency'],
@@ -65,6 +67,7 @@ const ABOUT = {
   lsp: ['errors, definitions, uses and types in code', 'diagnostics warnings compiler compile typecheck lint go to definition references where is used hover type symbols outline language server'],
   repo_map: ['outline of an unfamiliar project: main files and what each defines', 'overview structure codebase map architecture understand'],
   run_code: ['many steps in one go (JavaScript), workflows', 'code mode loop script workflow process many'],
+  benchmark: ['measure how fast a command, a model (tokens per second), a website or a program is; before and after a change', 'speed time performance faster slower compare duration latency startup load how long profile'],
   test_copy: ['a throwaway copy of the project for risky tests', 'sandbox safe experiment try break temporary'],
   enter_worktree: ['work you want to keep, in a separate Git copy of the project', 'worktree branch isolated separate'],
   exit_worktree: ['leave the Git copy: its changes go on a branch', 'worktree back'],
@@ -73,7 +76,9 @@ const ABOUT = {
   github_issues: ['GitHub issues (list, get, create, update, comment)', 'bug report ticket label'],
   github_checks: ['GitHub CI checks: wait for the result, Actions runs, failed job logs, rerun', 'workflow build failing failed ci pipeline wait'],
   github_watch_pr: ['watch PR checks and reviews with auto-fix CI and auto-archive', 'monitor'],
-  github_repos: ['list, search, or clone GitHub repos', 'repository'],
+  github_repos: ['list, search, clone, create or fork GitHub repos', 'repository new'],
+  github_code: ['read a GitHub repository without cloning it: files, one file, code search, commits, compare versions', 'readme source remote online what changed between diff tags branches'], github_releases: ['GitHub releases: list, latest, write the notes, publish, add a file', 'release notes changelog version publish download latest'], github_inbox: ['what is waiting on GitHub: notifications, reviews asked for', 'inbox unread mentions'],
+  forge_code: ['read a repository on GitLab, Gitea, Forgejo or Codeberg without cloning it', 'readme source commits compare files'], forge_releases: ['releases on GitLab, Gitea or Forgejo', 'release notes changelog version publish'], forge_inbox: ['what is waiting on GitLab, Gitea or Forgejo: to-dos, notifications', 'inbox unread mentions'],
   forge_prs: ['pull or merge requests on GitLab, Gitea, Forgejo or GitHub', 'mr merge request pr codeberg'], forge_issues: ['issues on GitLab, Gitea, Forgejo or GitHub', 'ticket bug codeberg'], forge_checks: ['pipelines and checks on GitLab, Gitea, Forgejo or GitHub', 'ci pipeline build job codeberg'], forge_repos: ['repositories on GitLab, Gitea, Forgejo or GitHub', 'clone codeberg'],
   manage_environment: ['Local, Worktree, SSH, WSL and Docker environments, variables, setup scripts, add_dir', 'environment variable env remote container server folder'],
   start_session: ['start a separate chat for an independent task, running at the same time as you', 'new conversation'],
@@ -147,5 +152,5 @@ function searchWords(query, items, { held = new Map() } = {}) {
 export function foundText(q, { picks, near }, { def, loaded = new Set(), elsewhere = [], mode = '' }) {
   const away = elsewhere.length ? `${elsewhere.join(', ')} ${elsewhere.length === 1 ? 'is' : 'are'} not available in ${mode} mode.` : '';
   if (picks.length) return `${picks.map((n) => `${n} (${loaded.has(n) ? 'already loaded' : 'loaded now'}): ${def(n)?.description || ''}\n  Call it with: ${n}({${paramList(def(n))}})`).join('\n\n')}${away ? `\n\n(${away})` : ''}`;
-  return `There is no tool for "${String(q).slice(0, 200)}".${away ? ` ${away}` : ''}${near.length ? ` The nearest: ${near.map((n) => `${n}${hintOf(n) ? ` (${hintOf(n)})` : ''}`).join(', ')}.` : ''} Say it in other words, call find_tool with no query for the whole list, or do it with a command. If none of that works, tell the user that you can't do it.`;
+  return `There is no tool for "${String(q).slice(0, 200)}".${away ? ` ${away}` : ''}${near.length ? ` The nearest: ${near.map((n) => `${n}${hintOf(n) ? ` (${hintOf(n)})` : ''}`).join(', ')}.` : ''} Say it in other words, call find_tool with no query for the whole list, do it with a command, or make the tool yourself: make_tool (code, a program on this PC, or a service's address; the user is asked). If none of that works, tell the user that you can't do it.`;
 }

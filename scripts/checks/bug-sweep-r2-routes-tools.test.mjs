@@ -1,4 +1,4 @@
-// Regression checks for Bug Sweep Round 2 — Routes, Tools & Runtime (addons, running, runtime, phone, models, asksecret).
+// Regression checks for Bug Sweep Round 2: Routes, Tools & Runtime (addons, running, runtime, phone, models, asksecret).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

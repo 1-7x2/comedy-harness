@@ -1,4 +1,4 @@
-// Regression checks for Bug Sweep Round 2 — Group 6 (plugins, extensions, extroutes, sidecars, channels, mcpoauth, mcpservers, mcpupdate).
+// Regression checks for Bug Sweep Round 2: Group 6 (plugins, extensions, extroutes, sidecars, channels, mcpoauth, mcpservers, mcpupdate).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

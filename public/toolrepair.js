@@ -7,6 +7,8 @@
 // models trained on other harnesses call tools by those names (bash, read, write, edit, grep, ls) and with their
 // argument names (filePath, oldString, cmd), and small models send numbers or booleans as text.
 
+import { searchList } from './searchwords.js';
+import { MAKE_TOOL, OWN_ASK, makeAction, nameOf } from './owntools.js';
 import { wantsPictures } from './webpics.js';
 import { undoAsked } from './undo.js';
 import { realCall } from './toolchoice.js';
@@ -47,8 +49,11 @@ export const TOOL_ALIASES = {
   push_notification: 'push_notification', pushnotification: 'push_notification',
   kill_shell: 'manage_task', kill_bash: 'manage_task', task_stop: 'manage_task',
   task_output: 'read_tasks', bash_output: 'read_tasks', shell_output: 'read_tasks', command_output: 'read_tasks', get_task_output: 'read_tasks', read_task: 'read_tasks', list_tasks: 'read_tasks', background_tasks: 'read_tasks', task_history: 'read_tasks', command_history: 'read_tasks',
+  bench: 'benchmark', measure: 'benchmark', measure_time: 'benchmark', measure_speed: 'benchmark', measure_performance: 'benchmark', time_command: 'benchmark', hyperfine: 'benchmark', performance_test: 'benchmark', speed_test: 'benchmark', profile: 'benchmark', token_speed: 'benchmark', tokens_per_second: 'benchmark',
   github_pr: 'github_prs', pull_request: 'github_prs', pull_requests: 'github_prs',
   github_issue: 'github_issues', github_ci: 'github_checks', github_actions: 'github_checks',
+  get_file_contents: 'github_code', search_code: 'github_code', list_commits: 'github_code', get_commit: 'github_code', get_repository: 'github_code', read_repo: 'github_code', read_repository: 'github_code', github_read: 'github_code', github_file: 'github_code', github_search: 'github_code', gitlab_code: 'forge_code',
+  github_release: 'github_releases', create_release: 'github_releases', list_releases: 'github_releases', get_latest_release: 'github_releases', get_release_by_tag: 'github_releases', gitlab_releases: 'forge_releases', github_notifications: 'github_inbox', list_notifications: 'github_inbox', create_repository: 'github_repos', fork_repository: 'github_repos', search_repositories: 'github_repos',
   watch_pr: 'github_watch_pr', watch_pull_request: 'github_watch_pr',
   environment: 'manage_environment', environments: 'manage_environment',
   mv: 'move_file', move: 'move_file', rename: 'move_file', rename_file: 'move_file', move_folder: 'move_file', rename_folder: 'move_file', movefile: 'move_file', file_move: 'move_file',
@@ -156,6 +161,7 @@ export function repairToolCall(tc, defs, later = []) {
   if (wrapped) { const inner = args[Object.keys(args)[0]]; delete args[Object.keys(args)[0]]; Object.assign(args, typeof inner === 'string' ? (parseLooseJson(inner) || {}) : inner || {}); }
   if (name === 'write_file' && MAKES_EMPTY.test(tc.name) && args.content === undefined) { args.content = ''; const k = ['path', ...Object.keys(args)].find((x) => typeof args[x] === 'string' && args[x]); if (k && !/^touch$/i.test(tc.name)) args[k] = `${args[k].replace(/[\\/]+$/, '')}/`; } // (a folder is made by writing nothing to its name)
   if (browserFix) { const mapped = browserFix(args); for (const k of Object.keys(args)) delete args[k]; Object.assign(args, mapped); }
+  if (name === 'web_interact' && !args.action && args.url) args.action = 'navigate'; // (an address alone: open it)
   if (name === 'web_interact' && String(args.action || '').trim().toLowerCase() === 'press' && !args.key && (args.value || args.text)) {
     args.key = args.value ?? args.text;
     delete args.value;
@@ -173,6 +179,12 @@ export function repairToolCall(tc, defs, later = []) {
       if (Array.isArray(a.then)) a.then.forEach(fixComp);
     };
     fixComp(args);
+  }
+  if (name === MAKE_TOOL) { if (!args.action) args.action = makeAction(args); if (!args.name) { const n = nameOf(args); if (n) args.name = n; } } // (the card names the tool, so it has a name from here on)
+  // One search or several, under whatever name a model knows from elsewhere: always the list (public/searchwords.js).
+  if (name === 'web_search' && own(props, 'queries')) {
+    const list = searchList({ queries: args.queries, query: args.query ?? args.q ?? args.search_query ?? args.search_queries ?? args.search ?? args.searches ?? args.search_term ?? args.keywords ?? args.question });
+    if (list.length) { args.queries = list; for (const k of ['query', 'q', 'search_query', 'search_queries', 'search', 'searches', 'search_term', 'keywords', 'question']) delete args[k]; }
   }
   for (const k of Object.keys(args)) {
     if (own(props, k)) continue;
@@ -210,8 +222,8 @@ export function repairToolCall(tc, defs, later = []) {
 // that its command ran in the folder it named (public/turnloop.js). What models only say beside a call is left alone.
 // Settings a tool takes although its description leaves them out (scripts/checks/toolcalls.test.mjs compares this with the tools).
 export const TAKES_TOO = {
-  roll_dice: ['expression'], calculate: ['expressions', 'question'], look_at_image: ['findText'], pick_color: ['findText'], create_presentation: ['filename'], create_document: ['filename'], create_spreadsheet: ['filename'],
-  github_prs: ['branch', 'commit_title', 'commit_message', 'comments', 'side'], github_issues: ['limit', 'assignees'], github_checks: ['status', 'limit', 'inputs'], github_repos: ['limit'], forge_prs: ['branch', 'commit_title', 'commit_message'], forge_issues: ['limit'], forge_checks: ['status', 'limit'], forge_repos: ['limit'],
+  web_search: ['query'], roll_dice: ['expression'], calculate: ['expressions', 'question'], look_at_image: ['findText'], pick_color: ['findText'], create_presentation: ['filename'], create_document: ['filename'], create_spreadsheet: ['filename'],
+  github_prs: ['branch', 'commit_title', 'commit_message', 'comments', 'side'], github_issues: ['limit', 'assignees'], github_checks: ['status', 'limit', 'inputs'], github_repos: ['limit', 'org', 'readme'], github_code: ['branch', 'query', 'sha', 'author', 'since'], github_releases: ['version', 'limit'], github_inbox: ['limit'], forge_code: ['forge', 'remote_url', 'branch', 'query', 'sha', 'author', 'since'], forge_releases: ['forge', 'remote_url', 'version', 'limit'], forge_inbox: ['forge', 'remote_url', 'limit'], forge_prs: ['branch', 'commit_title', 'commit_message'], forge_issues: ['limit'], forge_checks: ['status', 'limit'], forge_repos: ['limit', 'org', 'readme', 'description'],
   manage_environment: ['internet_policy', 'default_permission', 'new_name', 'archived', 'path'], preview_stop: ['serverId'], preview_logs: ['serverId'], preview_resize: ['mobile', 'reset'], preview_fill: ['target', 'text'], preview_eval: ['code', 'expression'],
   read_terminal: ['id'], read_tasks: ['query'], open_application: ['path', 'app', 'name', 'application'], present_files: ['path'], push_notification: ['message'], find_guide: ['name'],
   // The editing tools of public/filetools.js know other spellings of theirs (callFiles).
@@ -365,6 +377,8 @@ export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\
 // "draw me a dragon", "paint a sunset": a picture asked for without naming one (not "draw a diagram", "draw attention").
 export const DRAW_WORDS = /\b(draw|paint|sketch|illustrate)\s+(me\s+|us\s+)?(an?\s+|the\s+|some\s+|my\s+)?(?!(diagram|chart|graph|flowchart|table|line|border|box|attention|conclusion|blood|card|lot|straw|breath|near|back|up|out|on|from|upon)s?\b)[a-z]{3,}/i;
 export const TOOL_TRIGGERS = [
+  // "make yourself a tool that …", "connect Home Assistant to Comedy Harness", "fix the tool own_x" (public/owntools.js)
+  ['make_tool', new RegExp(`${OWN_ASK.source}|${/\b(?:make|create|build|write|add|give|invent|need|fix|repair|change|improve)\b[^.!?\n]{0,40}\b(?:own|new|custom|missing|ai|made|better) tools?\b(?![ -]?(?:bars?|kits?|tips?|box|sheds?|belts?|chains?))|\b(?:make|create|build|give)\b (?:me |us |you |it |yourself )?(?:an? |your own )?tools? (?:that|to|for|which|called|named)\b/.source}`, 'i')],
   ['manage_task', /\b(background (task|process|job)s?|in the background|long[- ]running|keep (it|them) running|watch mode|daemon)\b/i],
   ['read_tasks', { test: asksAboutTasks }], // "what did the build print?", "the earlier commands" (public/pasttasks.js, in every app language)
   ['sleep_timer', /\b(wait|timer|sleep)\b/i], // "wait for the build", "set a timer", "go to sleep while it runs"
@@ -385,11 +399,16 @@ export const TOOL_TRIGGERS = [
   ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
   ['web_interact', SHOT_WORDS], // take a screenshot of a page
   ['find_images', { test: wantsPictures }], // "show me a frog wearing a hat" (public/webpics.js, in every app language)
-  ['github_prs', /\b(pull request|pr\s*#?\d+|open a pr|create a pr|merge (the )?pr|auto[- ]?merge|review comment|github pr)\b/i],
+  ['benchmark', /\bbenchmark|\btokens? ?(?:per|a|\/) ?s(?:ec(?:ond)?)?\b|\btok\/s\b|\bhow (?:fast|slow|quick|long)\b(?:[^.?!\n]|\.(?=\w)){0,60}\b(?:scripts?|apps?|pages?|(?:web)?sites?|programs?|models?|functions?|code|builds?|tests?|commands?|servers?|games?|quer(?:y|ies)|algorithms?|node|python3?|npm|npx|pnpm|yarn|deno|bun|cargo|dotnet|\w+\.(?:js|mjs|cjs|py|ts|exe|sh|ps1|bat|rb|go|rs|com|org|net|io|dev))\b|\b(?:speed|performance) (?:of|test|comparison)\b|\b(?:faster|slower|quicker)\b(?:[^.?!\n]|\.(?=\w)){0,40}\b(?:than|before|now|or|version|after)\b|\b(?:measure|time|compare)\b(?:[^.?!\n]|\.(?=\w)){0,40}\b(?:speed|time|performance|fast(?:er)?|slow(?:er)?|before|after)\b|\b(?:seberapa cepat|berapa lama)\b(?:[^.?!\n]|\.(?=\w)){0,60}\b(?:scripts?|apps?|pages?|(?:web)?sites?|programs?|models?|functions?|code|builds?|tests?|commands?|servers?|games?|quer(?:y|ies)|algorithms?|node|python3?|npm|npx|pnpm|yarn|deno|bun|cargo|dotnet|\w+\.(?:js|mjs|cjs|py|ts|exe|sh|ps1|bat|rb|go|rs|com|org|net|io|dev)|skrip|aplikasi|situs|kode)\b|\blebih (?:cepat|lambat)\b/i],
+  ['github_prs', /github\.com\/\S+\/pull\/\d+|\b(pull request|pr\s*#?\d+|open a pr|create a pr|merge (the )?pr|auto[- ]?merge|review comment|github pr)\b/i],
   ['github_checks', /\b(ci checks?|github actions?|workflow runs?|failing checks?|check runs?|job logs?|auto[- ]?fix)\b/i],
-  ['github_issues', /\b(github issues?|issue\s*#?\d+|file an issue|create an issue|open issues?)\b/i],
+  ['github_issues', /github\.com\/\S+\/issues\/\d+|\b(github issues?|issue\s*#?\d+|file an issue|create an issue|open issues?)\b/i],
   ['github_watch_pr', /\b(watch (this |the )?pr|autofix[- ]?pr|auto[- ]?fix ci|auto[- ]?archive)\b/i],
-  ['github_repos', /\b(clone (a |the )?(github )?repo|list (my )?(github )?repos)\b/i],
+  ['github_repos', /\b(clone (a |the )?(github )?repo|list (my )?(github )?repos|(?:fork|create|make|new) (?:a |an |the )?(?:new |private |public )*(?:github )?repo(?:sitory)?)\b/i],
+  ['github_code', /github\.com\/[\w.-]+\/[\w.-]+|\b(?:readme|source(?: code)?|code|files|commits?|repo(?:sitory)?|branches|tags) (?:of|on|from|in) (?:github|the (?:\S+ )?repo(?:sitory)?)\b|\b(?:what(?:'s| is| has)? (?:changed|new)|differences?)\b[^.?!\n]{0,40}\b(?:between|since|from) (?:the )?(?:(?:last |old |new )?(?:version|release|tag|commit)|v?\d+\.\d)|\bcompare\b[^.?!\n]{0,40}\b(?:versions|releases|tags|branches|commits)\b|\bon github\b/i],
+  ['github_releases', /\b(?:release notes?|changelog|(?:make|create|publish|draft|write|cut|do|prepare) (?:a |an |the )?(?:new |next |first )?release|(?:latest|newest|last) release|releases? (?:of|on) |github releases?)\b/i],
+  ['github_inbox', /\bgithub (?:notifications?|inbox)\b|\b(?:notifications?|inbox|waiting (?:for me )?)\b[^.?!\n]{0,20}\bon github\b|\b(?:review requests?|reviews? (?:is|are) (?:asked|requested))\b/i],
+  ['forge_code', /(?:gitlab|codeberg|gitea|forgejo)[\w.-]*\/[\w.-]+\/[\w.-]+|\bon (?:gitlab|codeberg|gitea|forgejo)\b/i], ['forge_releases', /\breleases?\b[^.?!\n]{0,40}\b(?:gitlab|codeberg|gitea|forgejo)\b/i], ['forge_inbox', /\b(?:gitlab|codeberg|gitea|forgejo)\b[^.?!\n]{0,20}\b(?:notifications?|inbox|to-?dos?)\b/i],
   ['manage_environment', /\b(environment(s| vars?| variables?)?|setup script|wsl distro|ssh (host|config|environment)|add[- ]?dir)\b/i],
   ['preview_server', /\b(launch\.json|dev server|preview server|preview_start|start (the )?preview|responsive (view|layout))\b/i],
   ['web_interact', /\b(inspect element|computed styles?|bounding box|preview_inspect|preview_resize)\b/i],
@@ -397,6 +416,8 @@ export const TOOL_TRIGGERS = [
   ['write_clipboard', /\b(copy (this |that |it )?to (my )?clipboard|put on clipboard)\b/i],
   ['list_windows', /\b(open windows|running windows|list windows)\b/i],
   ['open_application', OPEN_APP],
+  ['screen_capture', /\b(?:take|make|grab|get|show me) (?:a |an |another |me a )?screen ?(?:shot|capture)s?\b(?![^.!?\n]{0,40}\b(?:pages?|(?:web)?sites?|url|localhost|component)\b|[^.!?\n]{0,40}https?:)|\bon (?:my|the) screen\b|\b(?:look|see|check|watch|read)\b[^.!?\n]{0,12}\b(?:my|the|this) (?:screen|desktop|monitor)\b(?!\s+(?:app|application|version|program|shortcut|icon|file|folder|build|client|size|reader)s?\b)/i], // (of a page: web_interact, below)
+  ['push_notification', /\b(?:notify me|(?:send|show) (?:me )?a (?:desktop )?notification)\b/i],
   ['computer', APP_WORK],
   // Computer use and the media tools (lib/computer, lib/media): small models rarely think of them on their own.
   ['computer', /\b(computer use|use my (computer|pc|laptop|mouse|keyboard)|control my (computer|pc|laptop|mouse)|on my (screen|desktop|pc|computer|laptop)|(look at|check|see) my screen|what'?s on my screen|click (on )?(the )?(start menu|taskbar|desktop))\b/i],
@@ -419,7 +440,10 @@ export const TOOL_TRIGGERS = [
 // clearly call for another tool keep the full set: "draw a red balloon" got no create_image, and the model pasted the
 // svg into the chat instead. said is the text in English (intentText).
 const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'remember', 'memory_list', 'memory_forget']);
-export const wordsNeedTool = (text, said = '') => TOOL_TRIGGERS.some(([n, re]) => !LIGHT_HAS.has(n) && (re.test(text) || (!!said && re.test(said))));
+// "Take a screenshot", "remind me in 5 minutes", "is my PC slow?" are short, too, but words alone don't do them: with only the web tools the
+// model said that it can't (2027-01-01, in the window and the terminal).
+const PC_WORDS = /\bscreen ?(?:shots?|captures?)\b|\bon (?:my|the) screen\b|\bremind(?:er)?s?\b|\bnotif(?:y|ications?)\b|\b(?:my|this) (?:pc|computer|laptop|machine|disk|drive|battery|cpu|gpu|ram|wi-?fi)\b|\bport \d{2,5}\b|\b(?:close|minimi[sz]e|maximi[sz]e|move|switch to) (?:the |this |that |my )?(?:window|app)\b|\b(?:volume|brightness) (?:up|down)\b|\bturn (?:up|down) the (?:volume|brightness)\b|\bturn the (?:volume|brightness)\b/i;
+export const wordsNeedTool = (text, said = '') => PC_WORDS.test(text) || (!!said && PC_WORDS.test(said)) || TOOL_TRIGGERS.some(([n, re]) => !LIGHT_HAS.has(n) && (re.test(text) || (!!said && re.test(said))));
 
 // A picture, a video or 3D asked for: the guides that teach how to make it look good (skills/picture-craft,
 // skills/video-craft, skills/3d-craft). 3D has its own light, camera and motion, so "a 3D logo" reads only 3d-craft.

@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: /grill-me interactive interview playbook — systematically resolve ambiguous requirements with ask_user before building.
+description: /grill-me interactive interview playbook. Systematically resolve ambiguous requirements with ask_user before building.
 autoinvoke: false
 ---
 

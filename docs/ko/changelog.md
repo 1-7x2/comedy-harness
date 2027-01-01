@@ -17,7 +17,21 @@
 
 최신 기능 라운드, Comedy Harness가 만들어진 과정, 그리고 Local AI Studio에서 가져온 것들을 정리했습니다.
 
-**목차:** [2026년 12월의 새 기능: 코드 모드, ACP로 연결하는 IDE, 오프라인 안내, 업데이트 버튼, 환경 고정](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [이전의 새 기능](#earlier-additions) · [만들어진 과정](#how-it-was-built) · [Local AI Studio에서](#from-local-ai-studio)
+**목차:** [2027년 1월의 새 기능: AI가 만드는 도구, 터미널의 메시지 상자, 벤치마크, 긴 파일](#new-in-january-2027) · [2026년 12월의 새 기능: 코드 모드, ACP로 연결하는 IDE, 오프라인 안내, 업데이트 버튼, 환경 고정](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [이전의 새 기능](#earlier-additions) · [만들어진 과정](#how-it-was-built) · [Local AI Studio에서](#from-local-ai-studio)
+
+<a id="new-in-january-2027"></a>
+
+## 2027년 1월의 새 기능: AI가 만드는 도구, 터미널의 메시지 상자, 벤치마크, 긴 파일
+
+- **AI가 자기 도구를 만듭니다** (`public/owntools.js`, `lib/ownstore.js`): 필요한 일을 할 도구가 없으면 만들고, 모든 모델이 쓰고 고칠 수 있습니다. 쓸 때마다 먼저 묻습니다. [AI가 만드는 도구](tools.md#tools-an-ai-makes)를 보세요.
+- **터미널에 메시지 상자가 생겼습니다** (`lib/cli/messagebox.js`): Shift+Enter로 줄 바꿈, `/`와 `@` 메뉴, 제안, AI가 일하는 동안의 입력이 됩니다. `comedy`는 깨끗한 화면에서 시작합니다. [터미널 CLI](cli.md#terminal-cli)를 보세요.
+- **벤치마크** (`lib/benchmark.js`, `/benchmark`): 어느 명령이 더 빠른지, 변경 전과 후, 페이지가 열리는 시간, 모델이 초당 쓰는 토큰 수를 잽니다. [벤치마크](tools.md#benchmark-is-it-faster-now)를 보세요.
+- **웹 검색이 뜻하는 바를 찾습니다** (`public/searchwords.js`, `lib/exactplaces.js`, `lib/exactnow.js`): AI는 문장을 그대로 베끼지 않고 자기 말로 여러 방향에서 검색하며, 이어지는 질문이 무엇에 관한 것인지도 압니다. 버전, 날씨, 환율은 정확히 아는 곳에서 가져옵니다.
+- **긴 파일과 큰 표** (`public/attachedtext.js`, `lib/readlines.js`): 긴 첨부 파일은 오류로 끝나지 않고 안을 찾아보며, 큰 파일에서 무언가를 세는 코드는 파일 전체를 봅니다.
+- **GitHub, GitLab, Gitea, Forgejo**: AI가 복제하지 않고 저장소를 읽고, 릴리스를 쓰고, 당신을 기다리는 것을 확인합니다(`lib/hostcode.js`). [Git과 GitHub](git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch)를 보세요.
+- **질문이 줄었습니다** (`public/approval.js`): 내장 브라우저, 메모리, 도우미처럼 Comedy Harness 안에서 끝나는 일은 더 이상 묻지 않습니다. 웹사이트에서 무언가를 사거나 보내거나 삭제할 때는 여전히 묻습니다.
+- **Comedy Chat은 한 언어로 말하고 한 번만 업데이트합니다** (`lib/phoneupdate.js`, `MainActivity.java`): 앱 안에서 Android가 쓰는 글도 고른 언어를 따르고, 새 버전은 앱에서 다운로드되므로 브라우저 탭이 다시 묻지 않습니다.
+- **수정: 모델이 답변에 남기던 것** (`public/leaks.js`, `public/steer.js`): 홀로 남은 `>`, 모델만 볼 메모, 빈 보고서. 채팅 모드는 토큰의 3분의 1로 시작하므로 작은 모델이 더 많이 기억합니다. “스크린샷을 찍어 줘”나 “5분 뒤에 알려 줘” 같은 짧은 부탁도 모든 언어에서 필요한 도구를 받습니다. 도구를 못 쓰는 모델도 터미널의 채팅 모드에서 답합니다. 너무 오래 걸린 웹사이트에는 다시 물어볼 수 있습니다.
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 

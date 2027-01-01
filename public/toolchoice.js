@@ -23,8 +23,10 @@ function hostTwin(name, host) {
 }
 // The names out of `names` that are kept back, each with the one that is offered instead (a Map). Only when that one is
 // really there: a mode that allows just the older tool still shows it.
-export function heldBack(names, { host = '' } = {}) {
-  const has = new Set(names); const out = new Map();
+// app: the window, which has submit_plan, but only offers it in Plan Mode. Outside of it exit_plan_mode, its older name, stood in the
+// Tools window beside it: 118 built-in tools there, 117 on the GitHub page (the user counted them, 2027-01-01).
+export function heldBack(names, { host = '', app = false } = {}) {
+  const has = new Set(names); const out = new Map(); if (app && has.has('exit_plan_mode') && has.has('enter_plan_mode')) out.set('exit_plan_mode', 'submit_plan');
   for (const n of has) { const twin = (Object.hasOwn(TWINS, n) ? TWINS[n] : '') || hostTwin(n, host); if (twin && has.has(twin)) out.set(n, twin); }
   return out;
 }

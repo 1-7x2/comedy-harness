@@ -1,4 +1,4 @@
-// Regression tests for Round 3 bug sweep — Electron desktop shell (electron/).
+// Regression tests for Round 3 bug sweep: Electron desktop shell (electron/).
 // Uses a lightweight in-process 'electron' loader hook so every Electron module runs
 // directly under node --test without spawning a Chromium window or touching real data.
 import test from 'node:test';
@@ -417,7 +417,7 @@ test('updatewindow: closing window externally clears timer and does not throw on
     const win = mockState.windows.at(-1);
     win.destroy(); // closed externally
     fs.unlinkSync(status); // now lastStep returns null on next tick
-    // Wait past one 250ms tick — if timer wasn't cleared or didn't guard isDestroyed(), an uncaught exception fires!
+    // Wait past one 250ms tick: if timer wasn't cleared or didn't guard isDestroyed(), an uncaught exception fires!
     await new Promise((r) => setTimeout(r, 350));
     assert.equal(win.isDestroyed(), true);
   } finally {

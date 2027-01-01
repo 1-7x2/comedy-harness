@@ -12,6 +12,7 @@
 // question on the side (cleanAnswer), an answer still being written (hold), and words handed on as they come (leakStream).
 // Pure: no browser or Node APIs, so the page and the terminal share it.
 import { TOOL_ALIASES } from './toolrepair.js';
+import { dropEmptyReport, maybeReport } from './emptyreport.js';
 
 const PROTOCOL = ['tool_calls?', 'tool_responses?', 'tool_results?', 'tool_outputs?', 'tool_use', 'tool_code', 'tool_name', 'tool_input', 'function_calls?', 'function_results?', 'function_response', 'observation', 'screenshots?', 'image_(?:url|path|file|placeholder)', 'attachments?', 'system[-_]reminder'];
 // The marks between turns: ChatML, Llama, Gemma (3, and 4 with its halves <|turn> and <turn|>), gpt-oss, Cohere, Mistral, MiniMax,
@@ -31,12 +32,12 @@ const SOURCES = /[ \t]*【\d+(?::\d+)?†[^】\n]{0,120}】|[ \t]*:contentRefere
 const PRIVATE = /[ \t]*\uE200([^\uE200\uE201]*)\uE201/g; // (the same between letters nobody else uses: "cite", "url" with its name, "entity" with its word)
 const privateWord = (all, inner) => { const [kind, a = ''] = inner.split('\uE202'); const lead = /^[ \t]*/.exec(all)[0]; if (kind === 'url') return lead + a; if (kind === 'entity') { try { return lead + (JSON.parse(a)[1] || ''); } catch { return lead + a; } } return ''; };
 // Is there anything here that could be one of all these? (Most answers: no, and that is all it takes.)
-const LEAKY = /[<◁【▁ĠĊ\uE200-\uE206âðï]|\[\/?[A-Z]|\[(?:cite|oai|e~)|\][<~]|:contentR|citeturn|^analysis[A-Z]|^[ \t]*[[(]/m;
+const LEAKY = /[<◁【▁ĠĊ\uE200-\uE206âðï]|[\s~♡♥♪]>[ \t]*$|\[\/?[A-Z]|\[(?:cite|oai|e~)|\][<~]|:contentR|citeturn|^analysis[A-Z]|^[ \t]*[[(]/m;
 // Notes the harness wrote for the model, never for the user (public/plugins/vision.js, app.js buildMessages).
 const NOTES = /^[ \t]*\[(?:Silent (?:pixel measurements|summary)|Built-in vision measured|The screenshot \w+ took just now)[^\]]*\][ \t]*$|^[ \t]*\((?:The screenshot itself comes with the next message|The picture of it comes with the next message)\.\)[ \t]*$/gm;
 const CODE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|``[^\n]*?``|`[^`\n]*`)/;
 // Half of a mark at the end of what is written so far: it waits until it is whole.
-const HALF = /(?:<\|im_start\|>|<start_of_turn>|<\|turn>|<\|start\|>|<\|start_header_id\|>|<\|start_of_role\|>|<\|channel\|?>|<\|constrain\|>)\s*[\w.= ]{0,40}(?:<[^<>\n]{0,40}>?[ \t]*\w{0,20}){0,3}$|<[/|｜]?[A-Za-z_｜|][\w|｜:▁-]*$|<[/|｜]?$|<[|｜][^<>\n]{0,40}$|<<\/?S?Y?S?>?$|\[\/?[A-Z_]{0,20}$|\[c(?:i(?:t(?:e[^\]\n]{0,40})?)?)?$|\[oai[^\]\n]{0,20}$|◁[^▷\n]{0,12}$|[ \t]*【(?:\d[^】\n]{0,120})?$|[ \t]*\uE200[^\uE201]{0,400}$|[ \t]*:(?:c[a-zA-Z]{0,15}(?:\[[^\]\n]{0,20}\]?)?(?:\{[^}\n]{0,12})?)?$|[▁ĠĊ]+$|[ \t]*\bcite(?:t|tu|tur|turn[\da-z]*)?$|[âðï][\u0122-\u0143\u00a1-\u00bf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]{0,2}$/;
+const HALF = /(?<=[\s~♡♥♪])>[ \t]*$|(?:<\|im_start\|>|<start_of_turn>|<\|turn>|<\|start\|>|<\|start_header_id\|>|<\|start_of_role\|>|<\|channel\|?>|<\|constrain\|>)\s*[\w.= ]{0,40}(?:<[^<>\n]{0,40}>?[ \t]*\w{0,20}){0,3}$|<[/|｜]?[A-Za-z_｜|][\w|｜:▁-]*$|<[/|｜]?$|<[|｜][^<>\n]{0,40}$|<<\/?S?Y?S?>?$|\[\/?[A-Z_]{0,20}$|\[c(?:i(?:t(?:e[^\]\n]{0,40})?)?)?$|\[oai[^\]\n]{0,20}$|◁[^▷\n]{0,12}$|[ \t]*【(?:\d[^】\n]{0,120})?$|[ \t]*\uE200[^\uE201]{0,400}$|[ \t]*:(?:c[a-zA-Z]{0,15}(?:\[[^\]\n]{0,20}\]?)?(?:\{[^}\n]{0,12})?)?$|[▁ĠĊ]+$|[ \t]*\bcite(?:t|tu|tur|turn[\da-z]*)?$|[âðï][\u0122-\u0143\u00a1-\u00bf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–\u2014˜™š›œžŸ]{0,2}$/;
 // A block that holds no words for the user: nothing, a file name, an address or path, a number, or JSON.
 const bare = (t, hold) => { const s = t.trim(); return !s || (hold && /^\S{1,120}$/.test(s)) || /^[\w .()@+-]{1,120}\.\w{2,5}$/.test(s) || /^(?:https?:|data:|file:|[A-Za-z]:[\\/]|\.{0,2}\/)\S*$/.test(s) || /^[\d\s.,x×-]+$/.test(s) || /^[[{][\s\S]*[\]}]$/.test(s); };
 
@@ -73,7 +74,7 @@ export function joinBytesIn(v) {
 // The letters GPT's vocabulary (and Llama's, Qwen's, DeepSeek's…) writes bytes with: "Ġ" is a space, "Ċ" a new line, "âĢĻ" is ’ and
 // "ðŁĺĬ" is 😊. The same bytes read as Windows letters are "â€™" and "ðŸ˜Š". What a real language could mean stays: Turkish "Çı",
 // Maltese "Ġgantija". So a space or a line is one only in the middle of words ("RiceĠis"), and then all of the text is read this way.
-const WIN = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+const WIN = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–\u2014˜™š›œ\u009džŸ';
 const byteOf = (c) => { const n = c.codePointAt(0); if (n >= 0x122 && n <= 0x142) return n - 0xa2; if (n === 0x143) return 0xad; const w = WIN.indexOf(c); return w >= 0 ? 0x80 + w : n; };
 const NEXT = `[\\u0122-\\u0143\\u00a0-\\u00bf${WIN}]`; const THREE = new RegExp(`ð${NEXT}{3}|[âï]${NEXT}{2}`, 'g'); const ANY = new RegExp(`[ð-ô]${NEXT}{3}|[à-ï]${NEXT}{2}|[Â-ß]${NEXT}`, 'g');
 const fromLetters = (run) => { const b = [...run].map(byteOf); const n = b.length; if (b.slice(1).some((x) => x >> 6 !== 2)) return run; const cp = b.slice(1).reduce((c, x) => (c << 6) | (x & 63), b[0] & (255 >> (n + 1))); return cp >= [0, 0, 128, 2048, 65536][n] && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : run; };
@@ -99,7 +100,32 @@ function tagNames(names) {
   return cache.get(key);
 }
 // names: the tools the model has (their names start most of these tags).
-export function cleanLeaks(text, names = [], { hold = false } = {}) {
+// "Hello! How can I help you today? /genq": the tone tags people write are explained to the model, and a small one ends its own answers with
+// them (gemma4:e4b, 2027-01-01). Those nobody needs from it go; /s and /j behind a joke stay. Being written: the tag waits until it is over.
+const TAG_END = /(?<=[.!?…)\]"”’'*~。！？]|\p{Extended_Pictographic}|\uFE0F)[ \t]+\/(?:genq?|n?srs|pos|neg|neu|nm|nbh|lh|hyp|li|ot|nf)\s*$/u; const TAG_COMING = /(?<=[.!?…)\]"”’'*~。！？]|\p{Extended_Pictographic}|\uFE0F)[ \t]+\/[a-z]{0,4}$/u;
+const noTag = (t, hold) => (/\/[a-z]{0,4}\s*$/.test(t) ? t.replace(hold ? TAG_COMING : TAG_END, '') : t);
+// No em dash anywhere in Comedy Harness (scripts/i18n/text-rules.md, 5), and models write them all the time. A short dash between its spaces is
+// right in every language. Code stays as it is, and so does the sign itself when the talk is about it ("an em dash is “…”").
+const LONG = '\u2014'; const TALK = /\bem[\s-]?dash|U\+2014|geviertstrich|tiret cadratin|длинн\p{L}* тире|破折号/iu;
+export function plainDashes(text, hold = false) {
+  if (!text.includes(LONG)) return text; let before = '';
+  if (hold) { const open = /`[^`\n]*$/.exec(text.replace(new RegExp(CODE.source, 'g'), (m) => '\u0000'.repeat(m.length))); const at = open ? text.indexOf(LONG, open.index) : -1; text = at >= 0 ? text.slice(0, at).replace(/[ \t]+$/, '') : text.replace(/[ \t]*\u2014+[ \t]*$/, ''); } // (what follows decides how it is written)
+  return text.split(CODE).map((part, i) => {
+    const so = before; before += part; if (i % 2 || !part.includes(LONG)) return part;
+    return part.replace(/([ \t]*)(\u2014+)([ \t]*)/g, (m, a, d, b, at) => {
+      const all = so + part.slice(0, at); const p = all.slice(-1); const n = part[at + m.length] || ''; if (TALK.test(all) || (!a && !b && /[“"'«‘„([]/.test(p) && /[”"'»’“)\]]/.test(n))) return m;
+      if (!a && !b && /\d/.test(p) && /\d/.test(n)) return '–'; const first = !p || p === '\n'; const last = (!n && i === 0 && at + m.length === part.length) || n === '\n' || n === '\r'; if (first && last) return a + '–'.repeat(d.length) + b; return `${first ? a : ' '}–${last ? '' : ' '}`;
+    });
+  }).join('');
+}
+// "the \`<div\`> tag": gemma4:e4b closes the code before the tag's own ">", which then stood alone in the text (2027-01-02). It goes back in.
+const TICKED = /`(<\/?[A-Za-z][\w:-]*(?:\s[^`<>\n]{0,120})?\/?)`>/g; const FENCED = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/; const TICK_NEAR = /`(?:<(?:\/?(?:[A-Za-z][^`<>\n]{0,140}(?:`>?)?)?)?)?$/; // (being written: from the opening mark on it waits until it is clear)
+function tickedTags(t, hold) {
+  if (!t.includes('`')) return t; const s = /`<\/?[A-Za-z]/.test(t) ? t.split(FENCED).map((p, k) => (k % 2 ? p : p.replace(TICKED, '`$1>`'))).join('') : t; if (!hold) return s;
+  const line = s.slice(s.lastIndexOf('\n') + 1); const m = TICK_NEAR.exec(line); return m && line.slice(0, m.index).split('`').length % 2 && !s.slice(0, -line.length || undefined).split(FENCED).at(-1)?.startsWith('```') ? s.slice(0, s.length - line.length + m.index) : s;
+}
+export const cleanLeaks = (text, names = [], { hold = false, plain = false } = {}) => plainDashes(noTag(dropEmptyReport(takeOut(tickedTags(String(text ?? ''), hold), names, hold), { hold, plain }), hold), hold); // (and a report that only says "None")
+function takeOut(text, names, hold) {
   const src = joinLetters(joinBytes(text, { hold }));
   if (!LEAKY.test(src) && !(hold && HALF.test(src.slice(-200)))) return src;
   const { pair, one } = tagNames(names);
@@ -133,7 +159,7 @@ function ends(t, first, last, drop) {
     let open = 0; t = t.replace(/<(\/?)s>/g, (all, end) => { if (!end) { open++; return all; } if (open) { open--; return all; } return drop(''); });
     if (first && open) t = t.replace(/^\s*<s>/, () => drop(''));
   }
-  return last ? t.replace(/(?<=[^\s\]])(?:\[(?:PAD|SEP|EOS|UNK|MASK|CLS)\])+\s*$/, () => drop('')) : t;
+  return last ? t.replace(/(?<=[^\s\]])(?:\[(?:PAD|SEP|EOS|UNK|MASK|CLS)\])+\s*$/, () => drop('')).replace(/(?<=\S[ \t]*[~♡♥♪] ?|\S[ \t]+)(?<![-=<>][ \t]*)>[ \t]*$/, () => drop('')) : t; // ("Hee hee. ~>": half a mark, or half a face)
 }
 
 // "<think>…</think>The answer": a server that does not take the thinking apart sends it inside the answer. Every family has marks of
@@ -185,7 +211,7 @@ export function leakStream(write, names = []) {
   };
   return {
     push(t) {
-      if (!t) return; all += t; if (held || LEAKY.test(t) || HALF.test(all.slice(-200)) || 'analysis'.startsWith(all.trim())) { show(true); return; }
+      if (!t) return; all += t; if (held || TICK_NEAR.test(all.slice(-160)) || all.includes(LONG) || LEAKY.test(t) || HALF.test(all.slice(-200)) || TAG_COMING.test(all.slice(-40)) || 'analysis'.startsWith(all.trim()) || maybeReport(all)) { show(true); return; }
       const more = all.slice(sent.length).replace(/[ \t]+$/, ''); if (more) { write(more); sent += more; }
     },
     end() { if (all) show(false); all = ''; sent = ''; held = false; },

@@ -1,4 +1,4 @@
-// Checks for Step 30.3: the extra web_search providers (lib/searchproviders.js) — SearXNG, Exa, Kagi, Perplexity —
+// Checks for Step 30.3: the extra web_search providers (lib/searchproviders.js): SearXNG, Exa, Kagi, Perplexity,
 // against local mock servers only (no real network), the sealed-key slots, and server.js webSearch using a
 // configured SearXNG instance first. Run: node --test scripts/checks/search-providers.test.mjs.
 import test from 'node:test';

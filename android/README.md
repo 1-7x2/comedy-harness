@@ -23,7 +23,7 @@ An Android app may show a web page, and that is what this one does. A PC runs `s
 | `public/phoneways.js` | what a PC does with keys, a mouse and folders, the way a phone does it: the menu of a chat's name, ⋮, the camera, a swipe, Share in both directions, a line above the box while you edit a message |
 | `lib/media/renderphone.js` | draws the pictures the AI makes (`create_image`), in the server's own frame. A PC has a hidden browser for that (`renderhost.js`). Videos and 3D are left to the PC |
 | `public/pcpane.js`, `lib/pclink.js` | Settings → Your PC: finds the PC on the same Wi-Fi and uses its models |
-| `lib/phoneupdate.js` | is there a newer version? No store tells the app, so it looks at GitHub's newest release when it opens, when you come back to it, and every ten minutes while it is open |
+| `lib/phoneupdate.js` | is there a newer version? No store tells the app, so it looks at GitHub's newest release when it opens, when you come back to it, and every ten minutes while it is open. The Update button gets the file inside the app and checks it against `SHA256SUMS`, and Android asks you before it installs it |
 | `lib/phone.js`, `lib/phonemodels.js` | the PC's side of that. It lets a paired phone talk to the models, and nothing else. |
 
 Pages and pictures an AI made run in frames of their own and see the object `ComedyPhone`, too. So `call` wants a key that only the first script of the page gets, once (`claim`).

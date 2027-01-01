@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Neueste Version" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build-Status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT-Lizenz" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/de/tools.md"><img alt="Eingebaute Werkzeuge: 117" src="https://img.shields.io/badge/built--in_tools-117-ED2553?style=flat-square"></a>
+  <a href="docs/de/tools.md"><img alt="Eingebaute Werkzeuge: 126" src="https://img.shields.io/badge/built--in_tools-126-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -82,6 +82,7 @@ Teamarbeit ist immer an: Helfer arbeiten gleichzeitig, du kannst eigene Helfer-A
 ### Was es kann
 
 - **Eingebaute Werkzeuge**: [REA](docs/de/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/de/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP-Server](docs/de/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), ein [Browser-Tab](docs/de/tools.md#the-browser-tab-shared-with-the-ai), den du mit der KI teilst, [Hintergrundaufgaben](docs/de/tools.md#background-tasks-what-runs-and-ran-in-a-chat), die jedes Modell wieder lesen kann, [Computersteuerung](docs/de/tools.md#computer-use-the-ai-works-on-your-windows-desktop) und ein [Medienstudio](docs/de/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) für Bilder, Klänge, Videos und 3D
+- **[Werkzeuge, die es selbst macht](docs/de/tools.md#tools-an-ai-makes)**: Kann keines, was du brauchst, macht die KI eines. Es fragt dich bei jeder Benutzung, und jedes Modell kann es benutzen und reparieren
 - **Eingebaute Websuche**: [mehrere Suchmaschinen auf einmal](docs/de/tools.md#web-search-more-providers), ohne Schlüssel und ohne Installation, und du bestimmst, wie viele Ergebnisse eine Antwort holt
 - **Versteckte Plugins** für jedes Modell: [eingebaute Bilderkennung](docs/de/plugins.md#hidden-plugin-built-in-vision), [der Farbwähler](docs/de/plugins.md#hidden-plugin-the-colour-picker), [Videoframes](docs/de/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [Hören](docs/de/plugins.md#hidden-plugin-hearing) sowie [Wortspiele und Witze](docs/de/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Personalisierung](docs/de/features.md#personalization)**: Ton, eigene Anweisungen, dein Spitzname und deine Pronomen, an die sich jedes Modell in jedem Chat hält

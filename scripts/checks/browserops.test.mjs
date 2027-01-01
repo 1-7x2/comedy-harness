@@ -75,8 +75,8 @@ test('snapshot: the contract format, with refs only on interactive nodes', async
 
 test('snapshot: a header is prepended when given, and maxChars cuts with the contract footer', async () => {
   const cdp = fakeCdp();
-  const { text } = await ops.snapshot(cdp, { header: 'Page: Example Domain — https://example.com/   (tab t1)', maxChars: 60 });
-  assert.ok(text.startsWith('Page: Example Domain — https://example.com/   (tab t1)\n'));
+  const { text } = await ops.snapshot(cdp, { header: 'Page: Example Domain · https://example.com/   (tab t1)', maxChars: 60 });
+  assert.ok(text.startsWith('Page: Example Domain · https://example.com/   (tab t1)\n'));
   assert.ok(text.endsWith('… (snapshot cut at 60 characters; use find to look for something)'));
 });
 

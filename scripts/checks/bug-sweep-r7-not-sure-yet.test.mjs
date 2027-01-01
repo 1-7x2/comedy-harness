@@ -248,7 +248,7 @@ test('Not sure yet #4 (macOS Keychain hang & plaintext downgrade): unresponsive 
 
   const env = { PATH: binDir };
 
-  // Step 1: While Keychain works, seal an existing key — cached in memory.
+  // Step 1: While Keychain works, seal an existing key, cached in memory.
   const [existingSealed] = await seal(['sk-existing-good'], { platform: 'darwin', env, timeout: 500 });
   assert.ok(existingSealed.startsWith(KEYCHAIN_PREFIX) && isSealed(existingSealed));
 

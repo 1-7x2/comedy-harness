@@ -34,11 +34,11 @@ test('every setting arrives, or stands here with the reason why not', async () =
 });
 
 test('every file and folder in the data folder is taken along, or stands here with the reason why not', () => {
-  const TAKEN = ['settings.json', 'plugins.json', 'plugins', 'codemode', 'memory', 'project-memory', 'sessions', 'deleted-chats', 'drafts', 'tasks', 'screenshots', 'sounds', 'media-files.json'];
+  const TAKEN = ['settings.json', 'plugins.json', 'plugins', 'codemode', 'own-tools', 'memory', 'project-memory', 'sessions', 'deleted-chats', 'drafts', 'tasks', 'screenshots', 'sounds', 'media-files.json'];
   const LEFT_OUT = {
     'downloaded or made again by itself': ['tools', 'lsp', 'bin', 'coderun', 'support', 'browser-extension', 'browser-bridge', 'browser-bridge.json', 'rea-catalog.json', 'mcp-catalog.json', 'models-catalog.json', 'acp-models.json', 'web-images', 'recall-vectors.json', 'chat-index.sqlite', 'chat-index.json', 'engines.json', 'version.json', 'marketplaces', 'workfolders.json'],
     'about a run on this PC, or about the files on it': ['running', 'runtime', 'guard', 'pty', 'pty-host.json', 'sdk-token', 'ssh', 'waits.json', 'gitflow.json', 'testgate.json', 'checkpoints', 'snapshots', 'scratch', 'updates', 'self-update.json', 'sandbox', 'export', 'import', 'setup.json', 'computer-portal.json', 'bg'],
-    'a log': ['logs', 'telemetry', 'approvals.jsonl'], 'what this PC decided about itself': ['trust.json', 'phones.json'], 'a copy from before a change': ['settings-before-import.json'],
+    'how fast this PC was': ['benchmarks.json'], 'a log': ['logs', 'telemetry', 'approvals.jsonl'], 'what this PC decided about itself': ['trust.json', 'phones.json'], 'a copy from before a change': ['settings-before-import.json'],
   };
   const known = new Set([...TAKEN, ...Object.values(LEFT_OUT).flat()]); const found = new Map();
   for (const f of ['server.js', 'cli.js', ...filesOf('lib')]) for (const m of read(f).matchAll(/path\.join\((?:DATA|dataDir), '([^']+)'/g)) if (!known.has(m[1])) found.set(m[1], f);

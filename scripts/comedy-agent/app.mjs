@@ -990,7 +990,7 @@ export function openAppWindow(url) {
       path.join(pf86, 'Google\\Chrome\\Application\\chrome.exe'),
       ...(localAppData ? [path.join(localAppData, 'Google\\Chrome\\Application\\chrome.exe')] : []),
     ];
-    // Never set windowsHide: true on GUI browsers — Windows passes SW_HIDE on cold start and hides the first window.
+    // Never set windowsHide: true on GUI browsers: Windows passes SW_HIDE on cold start and hides the first window.
     for (const p of browserPaths) {
       if (fs.existsSync(p) && trySpawn(p, appFlags, { hideWindow: false })) return true;
     }

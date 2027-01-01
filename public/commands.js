@@ -115,6 +115,7 @@ export const COMMANDS = [
   { c: '/tasks', g: 'auto', in: 'ati', d: 'What runs and ran in this chat, and what it printed (Terms tab)', t: 'What runs and ran in this chat, and what it printed', nextT: 'an id, stop <id> or clear', find: 'background commands processes output log running bash jobs stop' },
   { c: '/loop', g: 'auto', in: 'at', d: 'Repeat a prompt: /loop 5m prompt, /loop list, /loop stop [id|all]', next: '5m and what to do', find: 'every again timer' },
   { c: '/schedule', g: 'auto', in: 'at', d: 'Schedule a recurring automation', t: 'Manage automations: /schedule [on|off|run|delete <id>]', find: 'cron daily every timer' },
+  { c: '/benchmark', also: ['/bench'], g: 'code', in: 'ati', d: 'How fast is it? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://…', next: 'a command, an address or model', find: 'speed time performance tokens per second faster slower measure', skill: true },
   { c: '/workflow', g: 'auto', in: 'ati', d: 'Run a saved workflow: /workflow name (no name: list them)', next: 'a workflow’s name', find: 'script steps' },
 
   // App and terminal
@@ -204,6 +205,7 @@ function distance(a, b, max = Infinity) {
 }
 // "Did you mean…?": up to three commands whose name is a slip away from an unknown one, else what the word finds.
 export function didYouMean(name, list = COMMANDS, opts = {}) {
+  if (String(name || '').length > 120) return []; // (no command is that long, so it is no slip of one: a pasted text after a "/" was still looked for in every description)
   const n = fold(name).replace(/^\//, '');
   if (!n) return [];
   const most = n.length <= 3 ? 1 : n.length <= 6 ? 2 : 3;

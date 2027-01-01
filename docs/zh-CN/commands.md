@@ -96,6 +96,7 @@
 | `/doctor` | 检查你的工具、Git、GitHub 和环境 |  | ✓ | ✓ |  |
 | `/env`, `/environments` | 环境：文件夹、worktree 和远程机器 | 终端: discover | ✓ | ✓ |  |
 | `/skill-doctor` | 检查每个技能：哪里有问题或值得注意 |  | ✓ | ✓ |  |
+| `/benchmark`, `/bench` | 有多快？/benchmark node a.js vs node b.js、/benchmark model、/benchmark https://… | 命令、地址或 model | ✓ | ✓ | ✓ |
 
 <a id="git"></a>
 

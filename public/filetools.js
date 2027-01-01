@@ -55,6 +55,7 @@ export function callFiles(name, a) {
     case 'edit_image': { const from = list(args.source ?? args.image).filter(local); return { read: from, write: path.length ? path : from }; } // (without path: next to the source)
     case 'edit_media': { const from = list(args.sources ?? args.source ?? args.files); return { read: from, write: String(args.action || '').toLowerCase() === 'info' ? [] : path.length ? path : from.slice(0, 1) }; }
     case 'ask_secret': return { read: [], write: list(args.save_to) };
+    case 'github_releases': case 'forge_releases': return String(args.action || '').toLowerCase() === 'upload' ? { read: path, write: [] } : null; // (the file that is published)
     default: return null;
   }
 }

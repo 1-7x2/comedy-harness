@@ -29,7 +29,7 @@ const STOPPED = new Set(['cancelled', 'canceled', 'stale']);
 const secs = (a, b) => { if (!a || !b) return 0; const d = Date.parse(b) - Date.parse(a); return Number.isFinite(d) ? Math.max(0, Math.round(d / 1000)) : 0; };
 
 // job: { name, status, conclusion, runner, steps: how many ran, failedStep, notes: [the reasons written on it], created, ended }.
-// null: it passed (or was left out on purpose); else { kind, say } — kind 'error' is the only one that is about the code,
+// null: it passed (or was left out on purpose); else { kind, say }. kind 'error' is the only one that is about the code,
 // 'follow' was stopped because of another job.
 export function causeOf(job) {
   const end = String(job.conclusion || '').toLowerCase();
@@ -114,7 +114,7 @@ const whatOf = (k) => (Object.hasOwn(WHAT, k) ? WHAT[k] : WHAT.unknown);
 const nextOf = (k) => (Object.hasOwn(NEXT, k) ? NEXT[k] : NEXT.unknown);
 const where = (x) => [x.job.id && `job_id ${x.job.id}`, x.run?.id && `run_id ${x.run.id}`, x.job.url || x.run?.url].filter(Boolean).join(', ');
 const quoted = (s) => (s ? `: “${String(s).replace(/\s+/g, ' ').slice(0, 240)}”` : '');
-const line = (x) => `- ${x.job.name}${x.job.failedStep ? `, step “${x.job.failedStep}”` : ''} — ${x.why.kind === 'error' ? 'failed' : whatOf(x.why.kind)}${quoted(x.why.say)} (${where(x)})`;
+const line = (x) => `- ${x.job.name}${x.job.failedStep ? `, step “${x.job.failedStep}”` : ''}${x.why.kind === 'error' ? ', failed' : `: ${whatOf(x.why.kind)}`}${quoted(x.why.say)} (${where(x)})`;
 const names = (list) => [...new Set(list.map((x) => x.job.name))].slice(0, 6).join(', ');
 
 export const CI_HEAD = 'CI result: ';

@@ -17,7 +17,21 @@
 
 最新の機能のラウンド、Comedy Harness がどう作られたか、そして Local AI Studio から引き継いだものです。
 
-**目次：** [2026 年 12 月の新機能：コードモード、ACP 経由の IDE、オフラインのお知らせ、更新ボタン、環境のピン留め](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [これまでの新機能](#earlier-additions) · [どう作られたか](#how-it-was-built) · [Local AI Studio から](#from-local-ai-studio)
+**目次：** [2027 年 1 月の新機能：AI が作るツール、ターミナルのメッセージボックス、ベンチマーク、長いファイル](#new-in-january-2027) · [2026 年 12 月の新機能：コードモード、ACP 経由の IDE、オフラインのお知らせ、更新ボタン、環境のピン留め](#new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins) · [これまでの新機能](#earlier-additions) · [どう作られたか](#how-it-was-built) · [Local AI Studio から](#from-local-ai-studio)
+
+<a id="new-in-january-2027"></a>
+
+## 2027 年 1 月の新機能：AI が作るツール、ターミナルのメッセージボックス、ベンチマーク、長いファイル
+
+- **AI が自分のツールを作ります**（`public/owntools.js`、`lib/ownstore.js`）：必要なことができるツールがなければ作り、どのモデルでも使ったり直したりできます。使うたびに確認します。[AI が作るツール](tools.md#tools-an-ai-makes) をご覧ください。
+- **ターミナルにメッセージボックスができました**（`lib/cli/messagebox.js`）：Shift+Enter で改行、`/` と `@` のメニュー、候補の表示、AI の作業中の入力ができます。`comedy` はきれいな画面から始まります。[ターミナル CLI](cli.md#terminal-cli) をご覧ください。
+- **ベンチマーク**（`lib/benchmark.js`、`/benchmark`）：どちらのコマンドが速いか、変更の前と後、ページが開くまでの時間、モデルが 1 秒に書くトークン数を測ります。[ベンチマーク](tools.md#benchmark-is-it-faster-now) をご覧ください。
+- **Web 検索は言いたいことを探します**（`public/searchwords.js`、`lib/exactplaces.js`、`lib/exactnow.js`）：AI は文をそのままコピーせず、自分の言葉でいくつかの方向から検索し、続きの質問でも何の話かがわかります。バージョン、天気、為替レートは正確に知っている場所から取ります。
+- **長いファイルと大きな表**（`public/attachedtext.js`、`lib/readlines.js`）：長い添付ファイルはエラーにならずに中が検索され、大きなファイルで何かを数えるコードはその全体を見ます。
+- **GitHub、GitLab、Gitea、Forgejo**：AI はクローンせずにリポジトリを読み、リリースを書き、あなたを待っているものを確認します（`lib/hostcode.js`）。[Git と GitHub](git.md#git-and-github-branches-pull-requests-issues-actions-and-pr-watch) をご覧ください。
+- **確認が減りました**（`public/approval.js`）：内蔵ブラウザー、メモリ、ヘルパーのように Comedy Harness の中で済むことは、もう確認しません。Web サイトでの購入、送信、削除は引き続き確認します。
+- **Comedy Chat は 1 つの言語で話し、更新は一度だけです**（`lib/phoneupdate.js`、`MainActivity.java`）：アプリ内で Android が表示する文字も選んだ言語になり、新しいバージョンはアプリの中でダウンロードされるので、ブラウザーのタブが再び尋ねることはありません。
+- **修正：モデルが回答に残していたもの**（`public/leaks.js`、`public/steer.js`）：ぽつんと残った `>`、モデルだけに向けたメモ、空の報告。チャットモードは 3 分の 1 のトークンで始まるので、小さなモデルがより多くを覚えていられます。「スクリーンショットを撮って」や「5 分後に知らせて」のような短い頼みごとにも、どの言語でも必要なツールが用意されます。ツールを使えないモデルも、ターミナルのチャットモードで答えます。時間がかかりすぎた Web サイトには、もう一度問い合わせられます。
 
 <a id="new-in-december-2026-code-mode-ides-over-acp-the-offline-note-the-update-button-environment-pins"></a>
 

@@ -560,6 +560,7 @@ async function runTerminalReplTest() {
     track('/about-me'),
     track('/memory'),
     track('/tools'),
+    track('/benchmark'),
     track('/new'),
     '/clear',
     track('/exit'),
@@ -831,6 +832,7 @@ async function runIdeStreamJsonTest() {
     // Studio commands in stream-json: direct answer, zero model calls (plus ask-back /roll -> d20)
     const calcR = await runNoModel('/calc 15% of 240');
     assert.match(calcR.assistant, /\*\*36\*\*/);
+    assert.match((await runNoModel('/benchmark')).assistant, /node a\.js vs node b\.js/); // (what it can measure)
     const flipR = await runNoModel('/flip 3');
     assert.match(flipR.assistant, /3 flips/);
     const rollAsk = await runNoModel('/roll');

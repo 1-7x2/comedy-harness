@@ -53,7 +53,7 @@ and report only advisories that reach code this project actually uses.
 Only findings with a concrete exploit path. Most severe first:
 
 ```
-[critical] server/files.js:88 — path traversal in GET /download
+[critical] server/files.js:88: path traversal in GET /download
 Exploit: GET /download?name=../../.ssh/id_rsa returns any file the server can read.
 Fix: const p = path.resolve(ROOT, name); if (!p.startsWith(ROOT + path.sep)) return 403;
 ```

@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**目录：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [内置网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**目录：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI 制作的工具](#tools-an-ai-makes) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [基准测试：现在更快了吗？](#benchmark-is-it-faster-now) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [内置网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -63,6 +63,17 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **按需启动。** 服务器会先启动一次来读取它的工具列表（缓存在数据文件夹的 `mcp-catalog.json` 中），之后只有在它的某个工具被调用时才启动；安静 20 分钟后以及应用关闭时它会停止。第一次启动就要下载的服务器会等待 **连接**。自定义 → MCP 和本地模型 会显示每个服务器的状态（已连接、就绪、尚未连接、失败及原因、等待你的同意），带有 连接 / 重新加载工具、编辑、关闭 和 移除。
 - **终端 CLI：** `run` 和 REPL 中有同样的工具和询问；`comedy mcp` 列出服务器，`comedy mcp connect <name>` 启动一个（或者允许项目的那个）。
 
+<a id="tools-an-ai-makes"></a>
+
+## AI 制作的工具
+
+当没有工具能完成你需要的事情时，AI 会自己做一个（`make_tool`）。从那时起，无论在应用、终端还是 Comedy Chat 中，每个聊天里的每个模型都能使用它（`public/owntools.js`、`lib/ownstore.js`）。它可以是封闭沙箱里的 JavaScript、你电脑上的程序，或者网上或你网络中的一个地址：一座通向 Comedy Harness 还不认识的东西的桥梁。
+
+- **总是先问你：** 制作工具之前会问，每次使用时也会问，不管它做什么。
+- **由你决定：** **工具** 在 **由 AI 制作** 下列出它们，位于 **内置** 之上。用复选框可以关闭，用按钮可以删除。删除的工具可以恢复。在终端里，`comedy tools` 可以做同样的事。
+- **会修理，而不是丢掉：** 任何模型都能读取另一个模型制作的工具，修好后继续使用。改动会先试运行再生效，你也可以退回到之前的版本。
+- 通过 **全部导出** 和 **全部导入** **一起带走**。
+
 <a id="the-browser-tab-shared-with-the-ai"></a>
 
 ## 浏览器标签页，与 AI 共享
@@ -73,7 +84,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **实时页面，就在面板里**（桌面应用）：你可以像在任何浏览器里一样在其中滚动、点击和输入，右键菜单有后退、前进、重新加载、复制、粘贴、复制链接、在新标签页中打开链接、检查。地址栏可以输入地址，或者输入要搜索的词（不带 AI 回答的 DuckDuckGo；可在 **更多 → 搜索引擎…** 中更改）；`localhost:3000` 或者只输入 `3000` 就会打开你的本地服务器。后退、前进、重新加载/停止、加载进度条、网站图标，以及 Ctrl+L、Ctrl+T、Ctrl+W、Ctrl+R/F5、Alt+←/→。浏览器所在的面板更宽，可以拖动它的左边缘调整大小（双击重置）。当应用的菜单或对话框在页面上方打开时，页面会以静止的图片显示在它下面。AI 正在使用的标签页始终保持 AI 自己的页面尺寸（1280 × 820），并缩小显示以适应面板，所以你打开面板或调整它的大小时，AI 看到的内容不会改变。
 - **登录信息会保留**（`persist:comedy-browser` 分区），所以你登录过的网站在重启之后仍然是已登录状态。⋯ → **清除登录信息和网站数据…** 会把它们清掉。
 - **你能看到 AI 何时在某个标签页中工作**：页面周围有一圈粉色边框，标签页上有一个圆点，还有一个写着“AI 正在使用此标签页”的栏，带有 **停止**。AI 的点击和输入不会从你的消息框里抢走键盘。当 AI 开始使用浏览器时，面板会自动打开。
-- **每个网站只询问一次，就像 Claude 的浏览器。** 读取页面（快照、文本、截图、滚动）从不询问。点击和输入在每个聊天中对每个网站询问一次（“在此聊天中允许 github.com”），运行 AI 自己的 JavaScript 的页面则单独询问。你的电脑上的页面不会询问（**每次都询问** 除外）；Turbo 从不询问；无法确定网站的页面总是询问。地址栏中的网站图标显示连接情况和 AI 在那里可以做什么，带有 **重新询问**。服务器在运行任何东西之前会检查同样的规则（`public/approval.js`）。
+- **不会为一次点击询问你。** 浏览器标签页是应用的一部分，所以打开页面、读取、点击和输入都会直接进行。有三件事仍会询问：影响超出页面的操作（购买、发送、永久删除、接受条款、注册、填有你数据的表单）、上传你的文件，以及运行 AI 自己的 JavaScript。后两项在每个聊天中对每个网站询问一次（“在此聊天中允许 github.com”）。**每次都询问** 会询问所有操作。地址栏中的网站图标显示连接情况和 AI 在那里可以做什么，带有 **重新询问**。服务器在运行任何东西之前会检查同样的规则（`public/approval.js`）。
 - **AI 怎么用它**（`web_interact`）：`snapshot` 把页面读成带引用的无障碍树（`[ref=e3]`）；`click`、`type`、`select`、`check`、`press`、`hover` 作用于一个引用（CSS 选择器、可见文本或旧的 `[3]` 编号仍然可用），使用真实的鼠标和键盘输入，结果会带回一份新的快照。还有 `tabs`/`open`/`focus`/`close`、`navigate`、`back`/`forward`/`reload`、`find`、`wait`、`scroll`、`screenshot`、`extract`、`evaluate`、`console`、`network` 和 `dialog`（alert/confirm/prompt）。过期的引用会失败，而不是点错东西。模型熟悉的 Playwright 风格的名称（`browser_click`、`browser_navigate`……）会被映射到它。
 - **你自己已登录的浏览器。** **设置 → 你的浏览器…** 只需点击几下即可设置 Comedy Harness Bridge 扩展。之后 AI 就能使用该浏览器（`user_browser`），并在每次操作前询问你。它只能在基于 Chromium 的浏览器中使用：Chrome、Edge、Brave、Opera、Vivaldi 等，不支持 Firefox 和 Safari。在终端中：`comedy browser setup chrome`。
 - **⋯ 菜单：** 在你自己的浏览器中打开页面、复制地址、读取页面的文本（在阅读视图中显示主要文字，可以复制或添加到聊天）、把截图加入你的消息、开发者工具、清除登录信息、关闭所有标签页。十字准星可以在页面上选取一个元素，并把它放进你的消息。
@@ -97,6 +108,15 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **它们随聊天保存**，重新启动后也在：每个聊天最新的 300 项，存放在数据文件夹的 `tasks/` 中。你为 `ask_secret` 输入的内容绝不会写在那里。**清除** 删除已结束的任务，设置 → 通用 → **存储与追踪…** 中的清理会移除旧的，而永久删除的聊天会连同它的任务一起消失。
 - **每个模型都能再次读取它们**，用 `read_tasks`：列表、搜索，或其中一项的输出，可以是这个聊天，也可以是其他聊天。它在每种模式下都可用，而且从不询问，因为它只是查看。你的电脑上的模型，或无法调用工具的模型，会在你问起时（“构建通过了吗？”）随你的问题一起收到运行过的内容。
 - **`/tasks`** 打开这个标签页。终端和 IDE 没有标签页，所以在那里会显示列表：`/tasks id` 显示其中一项的输出，`/tasks stop id` 停止它（在终端中，AI 工作时也可以），`/tasks clear` 清除已结束的任务。
+
+<a id="benchmark-is-it-faster-now"></a>
+
+## 基准测试：现在更快了吗？
+
+`benchmark` 是实际测量，而不是猜测（`lib/benchmark.js`）。当你问哪个更快时，AI 会自己使用它；你也可以用 `/benchmark`，或在终端里用 `comedy benchmark`。
+
+- **它能测量：** 一条命令；两条命令的对比（`/benchmark node a.js vs node b.js`）；与你改动之前的同一条命令对比（`/benchmark node a.js against last commit`）；打开一个页面或程序需要多久；以及一个模型：到第一个词的时间和每秒 token 数（`/benchmark model`）。
+- **公平：** 双方轮流进行，各测多次；如果差别只是偶然，它会说明。需要花钱的模型只有在你同意后才会测量。
 
 <a id="computer-use-the-ai-works-on-your-windows-desktop"></a>
 
@@ -216,6 +236,7 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 - **试用 API**（`http_request`）：任何方法、请求头和 JSON，以及完整的响应。每个网站询问一次；Turbo 模式下，以及从你自己电脑上的服务器读取时，不会询问。
 - **索取密码或密钥**（`ask_secret`）：你在隐藏的输入框中输入，AI 永远看不到。在你关闭应用之前，聊天的命令会以变量形式得到它；如果你同意，它也会写入项目的 `.env` 文件。
 - **管理自动化**（`manage_automations`）：在聊天中提出要求，即可查看、修改、暂停、运行或删除。
+- **很长的附件**（`read_attachment`、`public/attachedtext.js`）：文件比模型一次能读的更长时，也不会以错误告终。模型会得到开头以及与你的问题相关的部分，例如第 200 页，其余部分由它自己查找或阅读。
 
 <a id="language-servers-auto-format-and-a-map-of-the-project"></a>
 
@@ -245,6 +266,8 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
 
 - **只要相关的。** 有些引擎会给它不信任的程序返回一份完全无关的列表，甚至是成人网站。所以一份列表必须整体上与问题相关，其中的内容才会被采用；返回这种列表、拒绝请求或要求机器人验证的引擎，会先放一段时间不去打扰。机器人验证绝不会被绕过。
 - **它会读网页。** 最好的网页会立即打开，模型得到的是回答问题的段落，而不是一行摘要。这部分用 Rust 编写（`rust/pages.rs`）。只会打开公开网页；选择**仅允许的网站**时，只打开这些网站。
+- **从知道答案的地方获取准确答案**（`lib/exactplaces.js`、`lib/exactnow.js`）：程序的最新版本来自 endoflife.date 或 npm，天气来自 Open-Meteo，汇率来自欧洲中央银行（通过 Frankfurter）。只有在问到这类问题时才会查询，不需要密钥，发送的只有程序、地点或货币的名称。
+- **只询问你是不是机器人的页面：** AI 会被告知它什么都没读到，而不会把那个页面当成答案。Stack Overflow 上的问题和 npm 上的包会通过两者为程序开放的途径读取（`lib/robotcheck.js`）。
 - **多少条结果。** **设置 → 模型和密钥 → 网页搜索** 有一个带两个手柄的滑块，从 1 到 50：每次搜索至少带来最少的数量，一个回答的所有搜索加起来最多不超过最多的数量。**自定义数量** 可填 500 以内的任意数字。不能为 0；若不想再搜索，请关闭网页搜索。它适用于所有模型，在应用、终端（`comedy settings web-min 5`、`comedy settings web-max 20`）和你的 IDE 中都有效。如果网上相关的内容更少，得到的结果也会更少。
 - **你自己的提供商。** 会先询问其中一个，不足的部分由内置搜索补上：**SearXNG**（`settings.json` 中的 `searxngUrl`：你自己实例的地址，需要开启 JSON 输出），然后是 Tavily、Brave、**Exa**、**Kagi**（一个 Bot 令牌）和 **Perplexity**。它们的密钥放在 `searchKeys` 中（`exa`、`kagi`、`perplexity`，与 `tavily` 和 `brave` 相同），和其他密钥一样会被密封，并且绝不会导出。
 

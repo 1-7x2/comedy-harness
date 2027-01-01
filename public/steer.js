@@ -10,6 +10,8 @@
 // And it steps in when the model stalls: prose with a pending task, an announced step it did not take, an apology
 // after an error, or "done" with changed files that were never run (stallReason / NUDGE).
 
+import { searchList } from './searchwords.js';
+
 // Replies that only say "go on": the task is still the one before them.
 export const CONTINUE_RE = /^\s*(continue|go on|go ahead|keep going|carry on|proceed|next|resume|yes|yeah|yep|y|ok(ay)?|sure|do it|try again|retry|again|fix it|lanjut(kan)?|terus(kan)?|gas|ya|iya|oke|sip|coba lagi)\b[\s.!,]*$/i;
 
@@ -52,7 +54,7 @@ export function crumb(name, args = {}, content = '', ok, stale = false, ranAs = 
       return `[run_command \`${short(a.command, 70)}\`: ${code === null ? (bad ? 'failed' : 'done') : `exit code ${code}`}${tail ? `; last line: ${short(tail, 120)}` : ''}${ranAs ? `; all it printed: read_tasks with task_id ${ranAs}` : ''}]`;
     }
     case 'web_fetch': return `[web_fetch ${short(a.url, 70)}: ${bad ? 'failed' : `page shown earlier (${short((/^Title: (.+)$/m.exec(content) || [])[1] || '', 60)})`}]`;
-    case 'web_search': return `[web_search "${short(a.query, 60)}": results shown earlier.]`;
+    case 'web_search': return `[web_search ${searchList(a).map((q) => `"${short(q, 60)}"`).join(', ')}: results shown earlier.]`;
     case 'find_images': return `[find_images "${short(a.query, 60)}": pictures found earlier; the ones shown are in the reply.]`;
     case 'find_guide': case 'use_skill': return `[${name} ${short(a.query || a.name, 40)}: guide shown earlier. Load it again if you need its steps.]`;
     default: return `[${name}: ${bad ? 'failed' : 'done'}: ${short(firstLine(content), 140)}]`;
@@ -63,7 +65,7 @@ export function crumb(name, args = {}, content = '', ok, stale = false, ranAs = 
 export function doneSoFar(calls) {
   const items = calls.map((c) => {
     const a = c.args || {};
-    const what = c.name === 'run_command' ? `run_command \`${short(a.command, 50)}\`` : `${c.name}${a.path ? ` ${a.path}` : a.query ? ` "${short(a.query, 30)}"` : ''}`;
+    const what = c.name === 'run_command' ? `run_command \`${short(a.command, 50)}\`` : `${c.name}${a.path ? ` ${a.path}` : a.query || a.queries ? ` "${short(a.query || searchList(a).join('; '), 40)}"` : ''}`;
     const code = c.name === 'run_command' ? exitCodeOf(c.content) : null;
     return `${what}${failed(c.content, c.ok) ? ` (failed${code !== null && code !== '0' ? `, exit ${code}` : ''})` : ''}`;
   });
@@ -124,12 +126,14 @@ const DONE_RE = /\b(all (the )?tests (now )?pass(ed)?|tests? (are )?passing|(tas
 // Only what a made-up result contains (a real summary may quote output, "[exit code 0]" or a file name).
 export const ECHO_RE = /<\/?tool_(?:response|result|output)>|^\s*Edit(?:ed)? [A-Za-z]:\\[^\n]*: \d+ changes?\b|Now around line \d+:/m;
 // The harness's own notes copied back into a reply (small models repeat what they read last): taken out before the
-// reply is shown or kept.
+// reply is shown or kept. Each is a line of its own, and begins with words no answer begins with: "Repeated tool call: this exact
+// call ran 6 times in a row already ..." was once all that a user saw (qwen2.5vl:7b).
+const OWN_NOTE = /^[ \t>*_]*(?:SYSTEM: |\(Comedy Harness: |Repeated tool call: this exact call|You already (?:ran|made) this (?:exact )?call|Not run: |Not run, and not needed: |\[?From Comedy Harness, not from the user|\[Comedy Harness (?:checked|already)|\[Web search results fetched just now by Comedy Harness|\[Note from the user['’]s hooks|The step budget is used up\. Answer now|You keep making the same calls and they change nothing).*$/gm;
 export function cleanEcho(text) {
   return String(text || '')
     .replace(/\[Comedy Harness, not part of the tool output[\s\S]*?give a short summary\.\]\s*/g, '')
     .replace(/\[Comedy Harness, not part of the tool output[\s\S]*?submit_plan\.\]\s*/g, '')
-    .split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/).map((t, i) => (i % 2 ? t : t.replace(/^\s*SYSTEM: .*$/gm, '').replace(/^\s*\(Comedy Harness: .*$/gm, '').replace(/\n{3,}/g, '\n\n'))).join('') // (code keeps its lines, the empty ones too)
+    .split(/(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/).map((t, i) => (i % 2 ? t : t.replace(OWN_NOTE, '').replace(/\n{3,}/g, '\n\n'))).join('') // (code keeps its lines, the empty ones too)
     .trim();
 }
 export function stallReason(reply, { lastFailed = false, open = [], steps = 0, names = [], echoed = false } = {}) {
@@ -144,7 +148,10 @@ export function stallReason(reply, { lastFailed = false, open = [], steps = 0, n
   if (named) return 'intent';
   if (lastFailed && (APOLOGY_RE.test(t) || !t)) return 'apology';
   if (open.length && !DONE_RE.test(tail)) return 'todo';
-  if (INTENT_RE.test(tail) && !DONE_RE.test(tail) && t.length < 1500) return 'intent';
+  // (without a tool call so far, only what the answer ends with is an announcement: "I'm going to write a poem for you, you trivial
+  // little thing?" stood above the finished poem)
+  const ends = steps > 0 ? tail : t.split(/\n\s*\n/).filter((x) => x.trim()).at(-1)?.slice(-500) || '';
+  if (INTENT_RE.test(ends) && !DONE_RE.test(tail) && t.length < 1500) return 'intent';
   if (lastFailed && steps > 0 && !DONE_RE.test(tail) && t.length < 1200) return 'prose';
   return null;
 }

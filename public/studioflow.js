@@ -180,7 +180,7 @@ export function createStudioFlow({
         // In the language it was asked in, with its numbers written that way ("1.500 + 2.000 = 3.500").
         if (rest.length <= 12) {
           const sums = solved.map((r) => ({ kind: 'calc', ...showCalc(r, r.lang, (x) => localize(x, r.lang === 'zh' ? 'zh-CN' : r.lang)) }));
-          return done([...sums.map((x) => studioReply(x)), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'), { ...own, only: true, exact: sums.flatMap((x) => exactOf(x)) });
+          return done([...sums.map((x, i) => studioReply(x, solved[i].lang === 'zh' ? 'zh-CN' : solved[i].lang)), readAsNote(solved, solved[0].lang)].filter(Boolean).join('\n\n'), { ...own, only: true, exact: sums.flatMap((x) => exactOf(x)) });
         }
         if (!/\d/.test(rest)) run.skipTools = new Set([...(run.skipTools || []), 'calculate']); // (more numbers in the rest of the message: the calculator stays)
         return !(needsFacts(rest) || needsWeb(rest));

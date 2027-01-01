@@ -22,7 +22,8 @@ const NEEDS_PC = new Set(['web_interact', 'read_clipboard', 'write_clipboard', '
   'create_video', 'create_3d', 'read_image_text']);
 // What makes files: told to the AI in full only for a message that asks for one, or once it calls one by name. The five are 16,000
 // characters, more than all its other tools there, and on a phone most people pay a provider for each of them, with every message.
-export const PHONE_LATER = new Set(['create_presentation', 'create_document', 'create_spreadsheet', 'create_image', 'create_sound']);
+// (And make_tool, the sixth: for a message that asks for a tool.)
+export const PHONE_LATER = new Set(['create_presentation', 'create_document', 'create_spreadsheet', 'create_image', 'create_sound', 'make_tool']);
 export const phoneLater = (s, names) => (onPhone() ? names.filter((n) => PHONE_LATER.has(n) && !(s.activeTools || []).includes(n)) : []);
 // In its Tools window: of what the AI can't use now, only what it could have on a phone, too (web search that is off, a chat without a video).
 export const phoneOff = (off) => (onPhone() ? off.filter((t) => !NEEDS_PC.has(t.name) && /^(web search is off|only while the chat has|the app does these itself)/.test(t.why)) : off);
@@ -204,6 +205,7 @@ export function setUpPhone({ T, topLayer, newChat, stopEditing, openTools, toolC
     const menu = [...document.querySelectorAll('.menu')].some((m) => m.getClientRects().length); const find = $('#find-bar');
     if (menu || find || topLayer()) { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); return true; }
     if (side.classList.contains('open')) { side.classList.remove('open'); return true; }
+    const marked = getSelection(); if (marked && !marked.isCollapsed) { marked.removeAllRanges(); return true; } // (highlighted text, and Android's bar with it)
     if (document.documentElement.classList.contains('editing-message')) { stopEditing(); return true; }
     return false;
   };

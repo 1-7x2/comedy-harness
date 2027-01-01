@@ -609,7 +609,7 @@
 631	: toujours demander une confirmation explicite avant de télécharger quoi que ce soit ou d’installer des paquets.
 632	Règle pour les Fichiers Externes
 633	Règle Internet / Navigateur
-634	— un espace de travail pour les modèles d’IA locaux et cloud, avec des projets, des personnalisations, les autorisations à côté de la discussion, un navigateur interactif, Reverse Engineer Anything (REA) et une version pour le terminal.
+634	Un espace de travail pour les modèles d’IA locaux et cloud, avec des projets, des personnalisations, les autorisations à côté de la discussion, un navigateur interactif, Reverse Engineer Anything (REA) et une version pour le terminal.
 635	Pas de compte. Vos discussions et paramètres sont de simples fichiers JSON sur ce PC :
 636	La CLI du terminal est intégrée : cliquez sur
 637	en bas de la barre latérale, tapez
@@ -1214,7 +1214,6 @@
 1256	Règles Globales des Commandes et Domaines
 1257	En-Têtes Nécessaires, Facultatif (Authorization: Bearer … ; séparés par
 1258	Variables Nécessaires, Facultatif (KEY=value ; séparées par
-1259	Remplit presque le contexte de ce modèle ; les réponses peuvent en manquer une partie
 1260	Lancer des dés : /roll d20, /roll 2d6+3 (sans type = demande quel dé)
 1261	Épinglez une discussion pour la garder ici
 1262	{0} mots
@@ -4189,7 +4188,7 @@
 4313	Les pages de ce PDF n’ont pas pu être ouvertes.
 4314	Les pages de ce PDF n’ont pas pu être ouvertes : {0}
 4315	Ce PDF est une numérisation. Lire ses pages sous Linux demande poppler. Installez-le (Debian et Ubuntu : sudo apt install poppler-utils, Fedora : sudo dnf install poppler-utils, Arch : sudo pacman -S poppler), puis réessayez.
-4316	Trop long pour ce modèle (environ {0}k sur {1}k tokens) ; la fin sera coupée
+4316	Trop long pour être lu en une fois (environ {0}k sur {1}k tokens) : l’IA reçoit le début et ce qui correspond à votre question, et consulte le reste
 4318	Clic droit pour l’épingler en haut
 4319	Préparation de l’installation…
 4320	Ce fichier d’installation est endommagé. Téléchargez-le à nouveau.
@@ -6231,7 +6230,7 @@
 6360	Ce n’est pas une adresse de votre propre réseau.
 6361	Comedy Chat {0} est disponible sur GitHub Releases
 6362	Chercher sur GitHub une version plus récente de Comedy Chat. Quand il y en a une, le bouton Mettre à Jour apparaît en haut.
-6363	Votre navigateur télécharge la nouvelle version depuis GitHub. Ouvrez le fichier, et Android l’installe par-dessus celle-ci. Vos discussions restent.
+6363	Comedy Chat télécharge la nouvelle version depuis GitHub. Android vous demande votre accord, puis l’installe par-dessus celle-ci. La première fois, il demande aussi si Comedy Chat peut installer des applications. Vos discussions restent.
 6364	Touchez pour choisir les fichiers
 6365	Toucher : tourner · Glisser : déplacer · Glisser vite vers le bas : lâcher · Toucher En Réserve : réserver
 6366	Pendant que l’IA travaille : elle le lit à sa prochaine étape, sans l’arrêter
@@ -6335,3 +6334,80 @@
 6464	… {0} caractères de plus : lisez-les dans Comedy Harness …
 6465	Un conteneur a besoin de cette image, et elle n’est pas encore sur ce PC. Cela peut peser plusieurs gigaoctets et prendre du temps.
 6466	Le fichier .tgz est endommagé.
+6467	Oui, **{0}** est juste.
+6468	Non. **{0} = {1}**, et non {2}.
+6469	Non, **{0}** n’est pas juste. Le côté gauche vaut {1} et le côté droit {2}.
+6470	Pas de réponse : le modèle s’est arrêté sans répondre. Envoyez « continue » pour qu’il reprenne, ou essayez un autre modèle.
+6471	Pas de réponse : le modèle s’est arrêté sans répondre, juste après l’échec d’un outil (voir plus haut). Envoyez « continue » pour qu’il reprenne, ou essayez un autre modèle.
+6472	Non vérifié : {0} ne figure pas dans les sources que j’ai trouvées, c’est donc peut-être faux.
+6473	Non vérifié : {0} ne figurent pas dans les sources que j’ai trouvées, c’est donc peut-être faux.
+6474	Choix des termes de recherche…
+6475	Créés par l’IA
+6476	Outils créés par vos modèles, chaque utilisation vous est demandée
+6477	Aucun outil créé pour l’instant. Demandez quelque chose qu’aucun outil ne sait faire, et l’IA en crée un. On vous demande d’abord.
+6478	Créé par {0}, {1}
+6479	Modifié par {0}, {1}
+6480	une IA
+6481	utilisé une fois
+6482	utilisé {0} fois
+6483	pas encore utilisé
+6484	son dernier appel a échoué : {0}
+6485	Utiliser l’outil « {0} »
+6486	Afficher Son Fonctionnement
+6487	Masquer Son Fonctionnement
+6488	Annuler la Dernière Modification
+6489	Supprimer Celui Qui Est Désactivé
+6490	Supprimer les {0} Désactivés
+6491	Rétablir {0}
+6492	Supprimer l’outil « {0} » ?
+6493	Supprimer {0} outils ?
+6494	{0} outils supprimés
+6495	{0} est de retour
+6496	{0} est revenu à la version précédente
+6497	Cet outil a été créé par une IA, il attend donc toujours votre oui, quoi qu’il fasse.
+6498	Créer son propre outil ou en réparer un
+6499	créer ou modifier son propre outil
+6500	créer l’outil « {0} »
+6501	modifier l’outil « {0} »
+6502	supprimer l’outil « {0} »
+6503	remettre l’outil « {0} » à une version antérieure
+6504	essayer l’outil « {0} »
+6505	activer l’outil « {0} »
+6506	désactiver l’outil « {0} »
+6507	utiliser l’outil « {0} », créé par une IA
+6508	l’outil « {0} »
+6509	un outil
+6512	1 outil créé par l’IA
+6513	{0} outils créés par l’IA
+6514	Modifié par vous, {0}
+6515	Lister, chercher, cloner, créer ou dupliquer (fork) des dépôts sur GitHub
+6516	Lire un dépôt sur GitHub sans le cloner : fichiers, code et commits
+6517	Voir, rédiger et publier des versions sur GitHub
+6518	Voir ce qui vous attend sur GitHub
+6519	Lister, chercher, cloner, créer ou dupliquer (fork) des dépôts sur GitLab, Gitea, Forgejo ou GitHub
+6520	Lire un dépôt sur GitLab, Gitea ou Forgejo sans le cloner : fichiers, code et commits
+6521	Voir, rédiger et publier des versions sur GitLab, Gitea ou Forgejo
+6522	Voir ce qui vous attend sur GitLab, Gitea ou Forgejo
+6523	Mesurer la vitesse de quelque chose, avant et après un changement
+6524	arrêter des vérifications en cours
+6525	créer un nouveau dépôt
+6526	dupliquer (fork) un dépôt
+6527	publier une version
+6528	modifier une version
+6529	ajouter un fichier à une version
+6530	supprimer une version
+6531	regarder les versions
+6532	marquer vos notifications comme lues
+6533	regarder vos notifications
+6534	lire un dépôt
+6535	mesurer la vitesse de quelque chose
+6536	sur les versions
+6537	vos notifications
+6538	un dépôt
+6539	mesure de la vitesse
+6540	Est-ce rapide ? /benchmark node a.js vs node b.js, /benchmark model, /benchmark https://…
+6541	Que faut-il mesurer ? Une commande qui se termine seule (`node a.js`), deux à comparer (`node a.js vs node b.js`), la même avant vos changements (`node a.js against last commit`), une adresse (`https://…`), un programme (`open notepad`) ou des modèles (`model`, `model gemma4:e4b`). `x20` à la fin : 20 passages.
+6542	La nouvelle version est déjà téléchargée. Android vous demande votre accord, puis l’installe par-dessus celle-ci. Vos discussions restent.
+6543	Comedy Chat n’a pas pu la télécharger. Votre navigateur essaie maintenant.
+6544	Continuer la lecture d’un long fichier que vous avez joint, ou y chercher des mots
+6545	une commande, une adresse ou model

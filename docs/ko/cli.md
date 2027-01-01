@@ -25,7 +25,9 @@
 
 `comedy`는 터미널에서 쓰는 같은 에이전트이며, 이제 앱과 훨씬 비슷해졌습니다:
 
-- 답변을 쓰는 대로 **스트리밍**하고(먼저 "Thinking… 1.2k tokens"가 나옵니다), **Ctrl+C로** 답변과 실행 중인 명령을 **멈춥니다**. 실행 중인 것이 없을 때 Ctrl+C를 두 번 누르면 종료됩니다.
+- 답변을 쓰는 대로 **스트리밍**합니다(먼저 "Thinking… 1.2k tokens"가 나옵니다). **Esc나 Ctrl+C로** 답변과 실행 중인 명령을 **멈춥니다**. 실행 중인 것이 없을 때 Ctrl+C를 두 번 누르면 종료됩니다.
+- **앱과 같은 메시지 상자** (`lib/cli/messagebox.js`)가 깨끗한 화면 맨 아래에 있습니다. **Enter**로 보내고, **Shift+Enter**(또는 Ctrl+J, 또는 `\`와 Enter)로 줄을 바꾸며, 화살표 키로 글과 이전 메시지를 오갈 수 있습니다. `/`와 `@`는 메뉴를 열고, **Tab**은 회색 제안을 받아들입니다. 길게 붙여넣은 글은 짧은 표시 하나가 됩니다. **Ctrl+G**는 글을 편집기에서 열고, **Shift+Tab**은 모드를, **Alt+P**는 권한을 바꿉니다.
+- **AI가 일하는 동안에도 쓸 수 있습니다:** 메시지는 지금 단계가 끝나면 읽히고, 답변은 상자 위에서 계속됩니다.
 - **채팅은 앱과 같은 곳에 저장되므로**(`sessions/`) 앱의 사이드바에도 보이고, 어느 쪽에서든 이어서 할 수 있습니다. `comedy -c`는 폴더에서 가장 최근 채팅을 이어가고, `comedy --resume [id]`는 하나를 골라 이어가며, `comedy sessions`는 목록을 보여 주고, `/resume <id>`는 채팅을 전환합니다.
 - 앱과 **같은 규칙, 메모리, 사용자 지침, 권한 규칙, 훅, Sandbox, 체크포인트**를 쓰고, 앱의 도구도 그대로 씁니다: `manage_task`, `read_tasks`, `notebook_edit`, `create_artifact`, `create_skill`, `todo_write`, `ask_user`, `remember`, `search_chats`, `delegate_task`(도우미는 한 번에 하나씩 실행), 주사위, 동전 던지기, 계산기, Office 파일, Obsidian 노트.
 - `comedy "why do the tests fail?"`는 질문하고 그 채팅에 남아 있습니다. `-p "<prompt>"`(또는 `run`)는 답하고 종료합니다. `echo "…" | comedy run -`은 파이프에서 프롬프트를 읽습니다. 스크립트용으로는 `--output-format json`(결과 객체 하나) 또는 `stream-json`(한 줄에 이벤트 하나)이 있고, 그 밖에 `--max-turns`, `--effort`, `--yes`(Turbo와 비슷하지만 다운로드는 여전히 물어봄), `--perm sandbox`, `--no-save`가 있습니다. 알 수 없는 옵션은 무시하지 않고 오류로 처리합니다.

@@ -566,22 +566,25 @@
         if (f[1][0] === fence[0] && f[1].length >= fence.length && !line.slice(f[0].length).trim()) { fence = ''; return line; }
       }
       if (fence) return line;
-      return line.replace(/^([ \t]*#{1,6})[ \t]+#{1,6}[ \t]+/, '$1 ')
+      return line.replace(/^([ \t]*#{1,6})[ \t]+#{1,6}[ \t]+/, '$1 ').replace(/`(<\/?[a-z][\w-]*)`>/gi, '`$1>`')
         .replace(/(\*\*[^*\n]{1,60}?:\*\*|\*\*[^*\n]{1,60}?\*\*:)[ \t]+\*\*([^*\n]+?)\*\*(?=[\s.,;:!?)]|$)/g, '$1 $2');
     }).join('\n');
   }
+  // Kaomoji and a singing "~" stay as they were written: (>_<) is no italics, >///< no quote (public/faces.js).
+  const hidden = (text) => window.FACES?.hideFaces(text) ?? text;
+  const shown = (html) => window.FACES?.showFaces(html, esc) ?? html;
   // Emoji the AI writes are shown as they are, in colour (the user's choice, 2026-11-29; they used to be greyed).
   // The app's own icons stay line icons.
   function render(src) {
     const text = String(src || '').replace(/\r\n/g, '\n');
     if (!text.trim()) return '';
     const outer = msg; fresh(text); // (a ```ui block in a message draws its own texts while the message is being drawn)
-    try { const html = marked.parse(tidy(text)); return html + closeTags() + notesHtml(); } catch (e) { console.warn('Markdown render failed:', e); return basicRender(text); } finally { msg = outer; }
+    try { const html = marked.parse(tidy(hidden(text))); return shown(html + closeTags() + notesHtml()); } catch (e) { console.warn('Markdown render failed:', e); return basicRender(text); } finally { msg = outer; }
   }
   function renderInline(src) {
     const text = String(src ?? '').replace(/\r?\n+/g, ' ');
     const outer = msg; fresh(text);
-    try { const html = marked.parseInline(text); return html + closeTags(); } catch { return basicInline(text); } finally { msg = outer; }
+    try { const html = marked.parseInline(hidden(text)); return shown(html + closeTags()); } catch { return basicInline(text); } finally { msg = outer; }
   }
 
   // A footnote's number goes to its note and back, and a link to "#heading" goes to that heading, inside the same message.

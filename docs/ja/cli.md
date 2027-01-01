@@ -25,7 +25,9 @@
 
 `comedy`は、ターミナルで動く同じエージェントで、いまではアプリにずっと近づいています：
 
-- 返信を書かれるそばから**ストリーミング**し（最初に「Thinking… 1.2k tokens」）、**Ctrl+C で**回答と実行中のコマンドが**止まります**。何も実行されていないときに Ctrl+C を 2 回押すと終了します。
+- 返信を書かれるそばから**ストリーミング**します（最初に「Thinking… 1.2k tokens」）。**Esc か Ctrl+C で**回答と実行中のコマンドが**止まります**。何も実行されていないときに Ctrl+C を 2 回押すと終了します。
+- **アプリと同じようなメッセージボックス**（`lib/cli/messagebox.js`）が、きれいな画面の一番下にあります。**Enter** で送信、**Shift+Enter**（または Ctrl+J、または `\` と Enter）で改行、矢印キーで文章と以前のメッセージの中を移動できます。`/` と `@` でメニューが開き、**Tab** で灰色の候補を使えます。長い貼り付けは短い印になります。**Ctrl+G** は文章をエディターで開き、**Shift+Tab** はモード、**Alt+P** は権限を切り替えます。
+- **AI の作業中にも書けます：** メッセージは今の手順が終わると読まれ、回答はボックスの上で続きます。
 - **チャットはアプリのものと同じ場所に保存される**（`sessions/`）ので、アプリのサイドバーに表示され、どちらからでも続けられます：`comedy -c` はフォルダー内の最新のチャットを続け、`comedy --resume [id]` はひとつを選び、`comedy sessions` は一覧し、`/resume <id>` は切り替えます。
 - アプリと**同じルール、メモリー、カスタム指示、権限ルール、フック、Sandbox、チェックポイント**、そしてアプリのツール：`manage_task`、`read_tasks`、`notebook_edit`、`create_artifact`、`create_skill`、`todo_write`、`ask_user`、`remember`、`search_chats`、`delegate_task`（ヘルパーは 1 つずつ実行されます）、サイコロ、コイン、電卓、Office ファイル、Obsidian ノート。
 - `comedy "why do the tests fail?"` は、質問して、チャットにとどまります。`-p "<prompt>"`（または `run`）は、回答して終了します。`echo "…" | comedy run -` は、パイプからプロンプトを読みます。スクリプト向けに `--output-format json`（結果オブジェクトがひとつ）または `stream-json`（1 行にイベントがひとつ）。`--max-turns`、`--effort`、`--yes`（Turbo のようなもの。ダウンロードは引き続き確認します）、`--perm sandbox`、`--no-save`。未知のオプションは、無視されずにエラーになります。

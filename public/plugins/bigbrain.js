@@ -219,7 +219,7 @@ export function bugSweepNote(files) {
 // After a reply: one that contradicts an exact fact gets the fact added (the model's numbers are not trusted over code).
 // Small models echo the note's label ("3 r's … Worked out exactly by Comedy Harness"): a line that is only the
 // label goes (the facts it vouches for are in the reply or come back below when missing).
-const ECHO = /^[ \t]*[[(*_]*\s*worked out exactly by comedy harness\b[^\n\w]*(?:\(correct[^)\n]*\))?[^\n\w]*$/gim;
+const ECHO = /[ \t]*[[(*_]*[ \t]*worked out exactly by comedy harness\b[^\n\w]*(?:\(correct[^)\n]*\))?[^\n\w]*$/gim; // (also behind a sentence: "It closes at 15:40. Worked out exactly by Comedy Harness", gemma4:e4b, 2027-01-02)
 export function brainFix(text, reply, { now } = {}) {
   let out = String(reply || '');
   if (!out.trim()) return out;

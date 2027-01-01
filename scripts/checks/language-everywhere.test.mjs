@@ -10,6 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { missing, textsIn, purpose } from '../i18n/missing.mjs';
 import { LANGS, usePack, t, tr, tIn, num, many, spanText, dateLocale } from '../../public/i18n.js';
+import { momentFor } from '../../public/datenote.js';
+import { recallAnswer } from '../../public/turnloop.js';
 import { traceTime } from '../../public/traceview.js';
 import { noteReply } from '../../public/notes.js';
 import { plainJoke } from '../../public/plugins/jokes.js';
@@ -136,4 +138,11 @@ test('a thing that runs is not said to be doing something: its state has its own
   const DOING = /return (?:\[|l \? \[)|(?:'\w+'|\w+): \['|case '/; const wrong = [];
   for (const f of [...fs.readdirSync(path.join(ROOT, 'public')).filter((x) => x.endsWith('.js')).map((x) => `public/${x}`), 'scripts/comedy-agent/ui/client.js']) fs.readFileSync(path.join(ROOT, f), 'utf8').split(/\r?\n/).forEach((l, i) => { if (/['`">](?:Running|Waiting)['`"<]/.test(l.replace(/\/\/ .*$/, '')) && !DOING.test(l)) wrong.push(`${f}:${i + 1} ${l.trim().slice(0, 120)}`); });
   assert.deepEqual(wrong, [], "use tl('running') or tl('waiting')");
+});
+
+// An English app on a system in another language: "Kam, 31 Des" stood between English words (2027-01-01).
+test('English dates are in English words on every system, in the style of its country; what an AI reads is the same everywhere', () => {
+  const d = new Date(2026, 11, 31, 18, 5); const at = (locale, hourCycle) => inLang('en', () => d.toLocaleString(dateLocale({ locale, hourCycle }), { dateStyle: 'medium', timeStyle: 'short' }));
+  assert.match(at('id-ID', 'h23'), /^31 Dec 2026, 18[.:]05$/); assert.match(at('de-DE', 'h23'), /^31 Dec 2026, 18:05$/); assert.match(at('ko-KR', 'h12'), /^Dec 31, 2026, 6:05\sPM$/); assert.deepEqual(inLang('en', () => dateLocale({ locale: 'en-GB', hourCycle: 'h23' })), []); assert.equal(inLang('id', () => dateLocale({ locale: 'de-DE', hourCycle: 'h23' })), 'id');
+  assert.equal(momentFor(d), 'Thu Dec 31 2026, 18:05'); assert.match(recallAnswer([{ title: 'A', updated: d.getTime(), snippet: 'x' }]), /\(Thu, Dec 31\)/); for (const f of ['public/app.js', 'cli.js', 'public/turnloop.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /toLocale(?:Date|Time)?String\((?:\)|\[\]|undefined)/, f);
 });

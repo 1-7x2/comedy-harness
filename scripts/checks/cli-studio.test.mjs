@@ -1,4 +1,4 @@
-// Checks for Step 30.2: the CLI's direct studio slash commands (lib/clistudio.js) — /roll /flip /calc /palette
+// Checks for Step 30.2: the CLI's direct studio slash commands (lib/clistudio.js): /roll /flip /calc /palette
 // /ocr answered instantly by the harness (real dice/coin/math from lib/studio.js and public/calc.js), /ppt /doc
 // /sheet with one model pass writing the content JSON, and the ask-back pending flow. No server, no real model,
 // no network. Run: node --test scripts/checks/cli-studio.test.mjs.

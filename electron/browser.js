@@ -449,7 +449,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
     try {
       const { text, refs } = await ops.snapshot(tab.cdp, { maxChars });
       tab.refs = refs;
-      return `Page: ${tab.wc.getTitle()} — ${tab.wc.getURL()}   (tab ${tab.id})\n${text}`;
+      return `Page: ${tab.wc.getTitle()} · ${tab.wc.getURL()}   (tab ${tab.id})\n${text}`;
     } catch { return null; }
   }
 
@@ -564,7 +564,7 @@ export function setupBrowser({ appWindows = new Set(), partition } = {}) {
           const maxChars = Number(args.maxChars) > 0 ? Number(args.maxChars) : 25000;
           const { text, refs } = await ops.snapshot(tab.cdp, { maxChars });
           tab.refs = refs;
-          const snap = `Page: ${tab.wc.getTitle()} — ${tab.wc.getURL()}   (tab ${tab.id})\n${text}`;
+          const snap = `Page: ${tab.wc.getTitle()} · ${tab.wc.getURL()}   (tab ${tab.id})\n${text}`;
           return opResult(tab, 'Accessibility snapshot of the page. Act on elements with their ref.', { snapshot: snap });
         }
         case 'find': {

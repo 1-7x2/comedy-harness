@@ -4,7 +4,7 @@ import { paintCarousels } from '/genuiview.js';
 
 export function createTypewriter({
   $, $$, messageInner, paintLinks, paintPaths, refreshChatFind, renderLiveHint, renderMessages, renderRail,
-  restoreSelection, saveSelection, state, syncLine, toBottom, typed, typedThink, updateJumpButtons,
+  restoreSelection, saveSelection, state, syncLine, toBottom, typed, typedThink, updateJumpButtons, waitsForUser = () => false,
 }) {
   const typingOwner = new Map(); // assistant message -> its session
   let typeFrame = 0;
@@ -41,6 +41,9 @@ export function createTypewriter({
       const backlog = total - at;
       if (backlog <= 0 && thinkLeft <= 0 && !m.streaming) { typed.delete(m); typedThink.delete(m); typingOwner.delete(m); updateMessageEl(s, m); continue; }
       if (backlog <= 0 && thinkLeft <= 0) continue;
+      // A card waits for the user's yes: everything above it is there at once. Written out at its pace, it pushed the card down for a
+      // second, and "Allow Once" wasn't under the mouse any more.
+      if (waitsForUser(s, m)) { typedThink.set(m, thinkTotal); typed.set(m, total); updateMessageEl(s, m); continue; }
       // About 90 characters a second at rest, speeding up smoothly so it never lags far behind the model.
       if (thinkLeft > 0) typedThink.set(m, Math.min(thinkTotal, thinkAt + Math.max(0.09, thinkLeft / (m.streaming && !total ? 900 : 250)) * dt));
       else if (backlog > 0) typed.set(m, Math.min(total, at + Math.max(0.09, backlog / (m.streaming ? 900 : 350)) * dt));

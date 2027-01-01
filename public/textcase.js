@@ -37,7 +37,7 @@ export function titleCase(text, lang = 'en') {
   const s = String(text ?? '');
   if (!/\p{Ll}/u.test(s) || /^(?:zh|ja|ko)\b/.test(lang)) return s;
   // Brackets and code are left alone; each part between " · ", ":" or "→" starts anew.
-  return s.split(/(\([^()]*\)?|`[^`]*`|“[^”]*”)/).map((chunk, at, all) => (at % 2 ? chunk : chunk.split(/(\s[·→—]\s|:\s)/).map((part, i, parts) => {
+  return s.split(/(\([^()]*\)?|`[^`]*`|“[^”]*”)/).map((chunk, at, all) => (at % 2 ? chunk : chunk.split(/(\s[·→\u2014]\s|:\s)/).map((part, i, parts) => {
     if (i % 2) return part;
     const toks = part.split(/(\s+)/); const own = toks.map((t, k) => (k % 2 === 0 && /\p{L}|\{\d/u.test(t) ? k : -1)).filter((k) => k >= 0);
     const starts = i > 0 || at === 0; const ends = i < parts.length - 1 || at === all.length - 1 || /^\(/.test(all[at + 1] || '');

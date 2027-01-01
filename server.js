@@ -1,4 +1,4 @@
-// Comedy Harness — local server.
+// Comedy Harness: the local server.
 // Zero dependencies: only Node.js built-ins. Serves the UI, stores conversations
 // as plain JSON files, proxies model APIs (DeepSeek + Ollama) and runs agent tools.
 
@@ -17,7 +17,7 @@ import { studioTools, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
 import { fileAndDataTools } from './lib/tools/index.js'; // move_file, edit_document, create_pdf, http_request…
-import { chatOf, dropSecrets, hideSecrets, secretEnv, secretEnvWsl } from './lib/chatsecrets.js'; // what the user typed for ask_secret
+import { chatOf, dropSecrets, fillSecrets, hideSecrets, secretEnv, secretEnvWsl } from './lib/chatsecrets.js'; // what the user typed for ask_secret
 import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
 import { harmlessRequest } from './public/filetools.js';
 import { sweepOldCopies, BACKUPS_FOLDER } from './lib/oldcopies.js';
@@ -44,6 +44,7 @@ import { forgetFailure } from './lib/mcpservers.js';
 import { createOAuth } from './lib/mcpoauth.js';
 import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, slugOf, setSessionMcpServers } from './lib/mcpservers.js';
 import { sumInSearch, sumInSearchText } from './public/calc.js';
+import { resultsText, sameSearchText, searchList, searchesText } from './public/searchwords.js';
 import { setNumberLang } from './public/numbers.js';
 import { obsidianTools, useRea } from './lib/obsidian.js';
 import { shipState, detectApp } from './lib/ship.js';
@@ -79,6 +80,7 @@ import { openAddress, pageText } from './lib/webread.js'; // what an address ans
 import { createBrowserEngine } from './lib/browserengine.js';
 import { lspStatus, ensureServers, stopLsp, systemNode } from './lib/lsp.js';
 import { createCodeRunner } from './lib/coderun.js';
+import { createPhoneCodeRunner } from './lib/coderunphone.js'; // the same where no Node is: Comedy Chat
 import { createPrivacy } from './lib/codemode.js';
 import { createTerms, stopPtyHost } from './lib/terms.js';
 import * as gitx from './lib/git.js';
@@ -97,7 +99,7 @@ import { isDocker, parseDocker, toDockerUrl, dockerInside, DOCKER_TOOLS } from '
 import { normalizeEnvironment, discoverEnvironments, testEnvironment, environmentProcessEnv, runSetupScript, findEnvironmentForWorkspace } from './lib/environments.js';
 import { createPrWatcher } from './lib/prwatch.js';
 import { createPreviewManager, saveLaunchConfig, VIEWPORT_PRESETS } from './lib/previewmcp.js';
-import { runDoctor } from './lib/desktoptools.js';
+import { listWindows, runDoctor } from './lib/desktoptools.js';
 import { screenCaptureWhere } from './lib/computer/look.js';
 import { builtinTools } from './lib/builtintools.js';
 import { commandEnv, sandboxStatus, cleanupSandboxGrants } from './lib/sandbox.js';
@@ -122,7 +124,7 @@ import { limitMinutes } from './public/schedule.js';
 import { approvalDecision, approvalKey, DONTASK_DENIED, READ_TOOLS } from './public/approval.js';
 import { createApprovals } from './lib/approvals.js';
 import { startBg } from './lib/bgagents.js';
-import { llmComplete } from './lib/llm.js';
+import { llmComplete, parseModelRef } from './lib/llm.js';
 import { spawnNodeScript, runCliScript } from './lib/nodeproc.js';
 import { STUDIO_TOOLS } from './public/studio.js';
 import { NOTE_TOOLS } from './public/notes.js';
@@ -130,6 +132,10 @@ import { sanitizeSession } from './lib/sanitize.js';
 import { exportHtml, exportMarkdown } from './lib/exporthtml.js';
 import { discoverModes, modeToolProblem } from './lib/modes.js';
 import { createExtensionManager } from './lib/extensions.js';
+import { createOwnTools } from './lib/ownstore.js'; // tools the AIs made
+import { createBenchmark, modelClock, pageClock } from './lib/benchmark.js';
+import { benchCommands, benchModels } from './public/benchtool.js';
+import { isOwn } from './public/owntools.js';
 import { createSdkApi } from './lib/sdkapi.js';
 import { createNetProxyPool, hostMatchesAllowlist } from './lib/netproxy.js';
 import { configureTrust } from './lib/trust.js';
@@ -843,7 +849,7 @@ function ownProgram(file) {
 // ---- terminals for the Terms pane (lib/terms.js): only the user types in them; the AI reads recent output.
 const terminals = createTerms(DATA, { persistentHost: settings.persistentTerminals === true, host: () => ownProgram('lib/ptyhost.mjs') });
 // ---- code mode (lib/coderun.js): one locked-down Node per chat, and the tools its code may call.
-const codeRunner = createCodeRunner({ nodeBin: () => systemNode(), hostDir: path.join(DATA, 'coderun') });
+const codeRunner = process.env.COMEDY_PHONE === '1' ? createPhoneCodeRunner() : createCodeRunner({ nodeBin: () => systemNode(), hostDir: path.join(DATA, 'coderun') });
 const userBrowser = createUserBrowser();
 // How the extension's Open app starts the desktop app while it is closed (lib/bridgehost.mjs): this program (an AppImage
 // by its own file), and from source its main script too. Only the desktop app: the browser version opens as a page.
@@ -853,7 +859,7 @@ const codePrivacy = new Map(); // sessionId -> lib/codemode.js createPrivacy()
 const privacyOf = (sessionId, on) => { const k = String(sessionId || 'cli'); if (on && !codePrivacy.has(k)) codePrivacy.set(k, createPrivacy()); return codePrivacy.get(k) || null; };
 // the tools code mode may call: lib/codecalls.js
 const { codeCatalog, codeTool, nestedPreview } = createCodeTools({
-  codePrivacy, envToolFor: (...a) => envToolFor(...a), finishToolOutput, reaToolList, serverApproval,
+  codePrivacy, envToolFor: (...a) => envToolFor(...a), hintsFor: (...a) => hintsFor(...a), reaToolList, serverApproval,
   toolLimits: (...a) => toolLimits(...a),
   live: { get settings() { return settings; }, get tools() { return tools; } },
 });
@@ -1088,7 +1094,7 @@ function approvalCtx(toolName, args, ws, { preset, addedFolders, grants, hook, m
     rule: ruleFor(toolName, args, ws), grants: Array.isArray(grants) ? grants.map(String) : [], hook: ['allow', 'ask'].includes(hook) ? hook : '', mode: mode || 'agent',
     download: (isCommand && isDownloadCommand(args?.command, (remote || wsl || docker) ? os.homedir() : args?.cwd ? resolveIn(ws, args.cwd) : ws)) || (toolName === 'manage_mcp' && mcpWouldDownload(args, ws)) || (toolName === 'edit_media' && !findFfmpeg()),
     inside, inAdded, isMcp: (n) => n.startsWith('mcp_') && n !== 'mcp_resources', reaRisky: (n) => REA_RISKY.test(n.replace(/^rea_/, '')), reaOutside: (a) => reaOut(a),
-    siteOf: (a) => browserSiteOf(sessionId, a), wantsUndo: wantsUndo === true,
+    siteOf: (a) => browserSiteOf(sessionId, a), wantsUndo: wantsUndo === true, ownFolder: !!root && insideDir(outputRoot(), root) && !projectOf(ws), // (no project: what is made lands in Comedy Harness's own folder)
     // rename_branch: a pushed branch needs the user's OK (public/approval.js); a local one runs freely.
     ...(toolName === 'rename_branch' && root ? { renamePushed: pushedSync(root, String(args?.branch || '') || currentBranchSync(root)) } : {}),
   };
@@ -1915,9 +1921,12 @@ function finishToolOutput(toolName, args, raw, ws, sessionId) {
     } catch { /* below */ }
   }
   if (toolName === 'run_command') text = clipEnds(text, MAX_OUT); // no folder to save it in
+  return text + hintsFor(toolName, args, ws, sessionId);
+}
+// What an AI is told once about a file or folder it touched: the folder's own rules, a guide made for it, its documentation.
+function hintsFor(toolName, args, ws, sessionId) {
   const touched = ['list_dir', 'read_file', 'write_file', 'edit_file', 'multi_edit', 'search_files', 'find_files'].includes(toolName) ? (args?.path || (toolName === 'list_dir' ? '.' : '')) : '';
-  if (touched) text += (workspaceTrusted(ws) ? folderRules(sessionId, ws, touched, rulesOf(ws).filter((r) => r.paths)) : '') + skillPathHints(sessionId, ws, touched) + docsHint(sessionId, ws, touched);
-  return text;
+  return touched ? (workspaceTrusted(ws) ? folderRules(sessionId, ws, touched, rulesOf(ws).filter((r) => r.paths)) : '') + skillPathHints(sessionId, ws, touched) + docsHint(sessionId, ws, touched) : '';
 }
 // A guide made for some files ("paths:" in its front matter) is pointed to the first time a chat touches one.
 const skillHintSeen = new Map(); // chat -> guide names already pointed to
@@ -2096,11 +2105,12 @@ const tools = {
     });
   },
 
-  async web_search({ query, type, count } = {}, ws, ctx) {
-    if (!query) throw new Error('query is required');
+  async web_search({ query: one, queries, type, count } = {}, ws, ctx) {
+    const searches = searchList({ queries, query: one }); const query = searches[0]; // (several, each from another side: public/searchwords.js)
+    if (!query) throw new Error('queries is required: a list of 1 to 4 searches, like ["dense bread causes", "how long to knead dough"]');
     // A sum ("236x231 equals") is worked out here, not looked up: small models search for one all the same.
     const sum = type ? null : sumInSearch(query);
-    if (sum) return sumInSearchText(sum);
+    if (sum && searches.length === 1) return sumInSearchText(sum);
     // Pictures (references for a design, what something looks like): an image search in the built-in browser, its
     // results page photographed for a model that can see (lib/browsersearch.js).
     if (/^(images?|pictures?|photos?)$/i.test(String(type || '').trim())) {
@@ -2113,18 +2123,21 @@ const tools = {
       if (!b.images.length) throw new Error(`No pictures found for "${query}" (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no search engine answered'}).`);
       return { text: formatImageResults(query, b), meta: { browserState: b.state, ...(b.screenshot ? { image: b.screenshot } : {}) } };
     }
-    const r = await webSearch(query, { count, turn: ctx?.turn?.answer || '', signal: ctx?.signal, mayRead: searchReads(ws, ctx?.preset) });
+    const r = await webSearch(searches.length > 1 ? searches : query, { count, turn: ctx?.turn?.answer || '', signal: ctx?.signal, mayRead: searchReads(ws, ctx?.preset), fresh: true });
+    if (r.same) return sameSearchText(r.same.again, r.same.before, r.same.found);
+    const again = r.known?.length ? `\n\nFound again, and already in this answer: ${r.known.slice(0, 6).map((x) => `${x.title} (${x.url})`).join('; ')}.` : ''; const without = r.empty?.length && r.results.length ? ` Nothing was found for ${searchesText(r.empty)}.` : ''; const twice = r.skipped?.length ? ` Not searched again, nearly the same was looked for twice already: ${searchesText(r.skipped)}.` : '';
     const last = r.full ? ` This answer now has the ${r.limits.max} web results the user allows for one answer, so don't search again: answer with these, or read one of the pages with web_fetch.` : '';
-    if (r.results.length) return `${r.results.map((x, i) => `[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n')}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.${last})`;
+    if (r.results.length) return `${resultsText(r.results)}${again}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.${without}${twice}${last})`;
+    if (again) return `Nothing new.${again}\n\n(Answer with what you have, read one of these pages with web_fetch, or search with other words.${last})`;
     if (r.full) return `Not searched.${last}`;
     // Nothing from the search sources (no key, DuckDuckGo's robot check, a blocked network…): the same search on a
     // real search engine page in the built-in browser.
     const failed = Object.keys(r.errors).length ? ` Providers failed: ${Object.entries(r.errors).map(([k, v]) => `${k} (${v})`).join(', ')}` : '';
-    if (process.env.COMEDY_PHONE === '1') return `No results for "${query}".${failed}`; // (no built-in browser to try next)
+    const what = searches.length > 1 ? searchesText(searches) : `"${query}"`; if (process.env.COMEDY_PHONE === '1') return `No results for ${what}.${failed}`; // (no built-in browser to try next)
     const b = await browserSearchFor(query, ctx).catch((e) => ({ error: e.message }));
     if (b.results?.length) return { text: formatWebResults(query, b), meta: { browserState: b.state } };
     const why = b.error ? ` The built-in browser could not search either: ${b.error}.` : b.tried?.length ? ` The built-in browser found nothing either (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ')}).` : '';
-    return `No results for "${query}".${failed}${why}`;
+    return `No results for ${what}.${failed}${why}`;
   },
 
 };
@@ -2155,6 +2168,32 @@ const mcpCatalogTool = (ws, exposed) => mcpLookup(settings, ws, exposed)?.tool |
 // adding an MCP server, and the lists of them in words: lib/mcpconfig.js
 const { mcpConfigFromArgs, mcpConnectedText, mcpListText, mcpOAuthConnect, mcpWouldDownload } = createMcpConfig({ getSettings: () => settings, isDownloadCommand, mcpCatalogTool, mcpOAuth, openInUserBrowser, waitOAuthCallback });
 // Studio tools (dice, coin, calculator, text in images, PowerPoint / Word / Excel files). See lib/studio.js.
+// Tools the AIs made (lib/ownstore.js). What no OK lifts holds for them, too: the denylist, "deny" rules, the allowed sites.
+const ownTools = createOwnTools({
+  dir: path.join(DATA, 'own-tools'), phone: process.env.COMEDY_PHONE === '1',
+  runCode: (code, ws, ctx, { timeout }) => codeRunner.run(`own-${String(ctx?.sessionId || 'cli')}`, code, { reset: true, timeout, onCall: (name, a) => codeTool(name, a, ws, { ...ctx, codeGrants: new Set(), mcpSeen: new Set() }) }),
+  request: (a, ws, ctx) => tools.http_request(a, ws, ctx),
+  refuse: (call, ws, ctx) => {
+    const program = call.kind === 'program'; const lim = toolLimits(program ? 'run_command' : 'http_request', program ? { command: call.line } : { method: call.method, url: call.url, json: call.json }, ws, { preset: ctx?.preset, addedFolders: ctx?.addedFolders, confirmed: true });
+    return lim?.refuse || (program && policyFor(ws, ctx?.preset).preset === 'sandbox' ? 'A program of such a tool can’t be kept inside the folder, so it doesn’t run with the Sandbox permission.' : '');
+  },
+  folder: (ws) => { if (ws && localWs(ws)) return resolveIn(ws, '.'); const out = outputRoot(); fs.mkdirSync(out, { recursive: true }); return out; },
+  env: (ctx) => ({ ...commandEnv(process.env, settings.commandSecrets), ...secretEnv(chatOf(ctx)) }), fill: (ctx, call) => fillSecrets(chatOf(ctx), call), stop: (child) => killProcessTree(child),
+  changed: (name) => publishEvent('own.changed', { name }),
+});
+tools.make_tool = (args, ws, ctx) => ownTools.make(args, ws, ctx);
+// How fast is it, before and after a change (lib/benchmark.js). Its commands are held to the rules of run_command.
+const benchmark = createBenchmark({
+  file: path.join(DATA, 'benchmarks.json'),
+  env: (ctx) => ({ ...commandEnv(process.env, settings.commandSecrets), ...secretEnv(chatOf(ctx)) }), stop: (child) => killProcessTree(child),
+  folder: (ws) => { if (ws && localWs(ws)) return resolveIn(ws, '.'); if (ws) throw new Error('A benchmark of a command only works in a folder on this PC.'); const out = outputRoot(); fs.mkdirSync(out, { recursive: true }); return out; },
+  refuse: (command, ws, ctx) => commandPolicy(command, ws, ctx) || commandProblem({ id: ctx?.sessionId, ws, turn: ctx?.turn, command, cwd: '' }),
+  sandboxRun: (ws, ctx) => (policyFor(ws, ctx?.preset).preset === 'sandbox' ? async (command) => { const r = await tools.run_command({ command, timeout_seconds: 600 }, ws, { ...ctx, structured: true }); const code = r?.code ?? r?.meta?.code ?? r?.exitCode ?? 0; if (code) throw Object.assign(new Error(`it ended with exit code ${code}`), { out: String(r?.text || r?.stdout || '') }); } : null),
+  scratch: (ctx) => scratchDirFor(ctx?.sessionId || 'cli'), shellCommand: (c) => toPowerShell(c).command,
+  listWindows: async () => listWindows({ helper: (await computerUse()).c.helperCall }), browser: pageClock({ createBrowser: createCdpBrowser }),
+  models: modelClock({ srv: () => ({ settings, cloudTarget, providerHeaders }), parse: parseModelRef }),
+});
+tools.benchmark = (args, ws, ctx) => benchmark.run({ ...args, models: benchModels(args).map((m) => (/^(?:this|you|yourself|me|self|current)$/i.test(m) && ctx?.by ? String(ctx.by).replace(/ /, ':') : m)), commands: benchCommands(args) }, ws, ctx);
 Object.assign(tools, studioTools({ resolveIn, before: beforeChange, after: afterChange }));
 // Built-in vision, colour palettes and text in images (EveryInk's tools, ported). See lib/vision/.
 Object.assign(tools, visionTools({ resolveIn }));
@@ -2189,7 +2228,7 @@ const rewindWorld = createRewindWorld({
 let everythingP = null;
 const everythingUse = () => (everythingP ||= loadRoutes().then(({ createEverything }) => createEverything({
   dataDir: DATA, version: APP_VERSION, filesRoot: outputRoot, shared: sharedFoldersMine, getSettings: () => settings, defaults: DEFAULT_SETTINGS, replaceSettings, saveSettings,
-  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, registerMedia, mediaKnown, foldersReady: setUpWorkFolders,
+  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, ownTools, registerMedia, mediaKnown, foldersReady: setUpWorkFolders,
 })));
 // the saved screenshots: lib/shotstore.js
 const { dropShots, saveShot, withShotKept } = createShotStore({ dataDir: DATA, logLine, registerMedia, sharedFoldersMine });
@@ -2592,7 +2631,7 @@ async function handleApi(req, res, url) {
     answerElicitation, blockedAddress, dataDir: DATA, discoverCustomizations, extensions, getSettings: () => settings,
     hooksOf, listMods, localRules, managedPolicy, matchGuides, mcpConfigFromArgs, mcpOAuth, mcpToolList,
     pendingElicitations, pluginConfig, pluginReg, pluginsChanged, readBody, resolveIn, saveSettings, send,
-    skillListCache, stagedPlugins, takeChannelNotes, tools, unreadableKeys,
+    skillListCache, stagedPlugins, ownTools, takeChannelNotes, tools, unreadableKeys,
   });
   if (await handleAddonRoutes(req, res, url) !== false) return; // customizations, plugins, mods, hooks and MCP servers (lib/routes/addons.js)
   handleChatRoutes ||= createChatRoutes({
@@ -2901,7 +2940,8 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? async (a, ws, c) => { const out = await mcpCall(settings, ws, toolName, a, { signal: c?.signal }); return /screen_?shot|screen_?capture/i.test(toolName) ? withShotKept(out, 'Screenshot') : out; } : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, sight, toolCallId, runId, needs } = await readBody(req);
+    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, sight, toolCallId, runId, needs, by } = await readBody(req);
+    if (!fn && isOwn(toolName)) fn = (a, w, c) => ownTools.run(toolName, a, w, c);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
       if (extTool) fn = (a, w, c) => extensions.runTool(toolName, a, w, c);
@@ -2945,7 +2985,7 @@ async function handleApi(req, res, url) {
     // process tree).
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableFinished && !durableRun) ac.abort(); });
-    const ctx = { sessionId, turn: clean, signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, sight: sight && typeof sight === 'object' ? sight : null, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
+    const ctx = { sessionId, by: String(by || '').slice(0, 120), turn: clean, signal: ac.signal, preset: limits.preset, addedFolders: limits.addedFolders, mode: typeof mode === 'string' ? mode : '', grants: Array.isArray(grants) ? grants : [], approved: approved || (Array.isArray(grants) && grants.includes(toolName)), local: local === true, sight: sight && typeof sight === 'object' ? sight : null, toolCallId: typeof toolCallId === 'string' ? toolCallId.slice(0, 80) : '' };
     // Code mode's privacy (lib/codemode.js): a token like [EMAIL_1] the AI passes on becomes the real value for the tool.
     const priv = toolName !== 'run_code' ? codePrivacy.get(String(sessionId || '')) : null;
     const runArgs = priv ? priv.untokenize(args) : args;
@@ -3015,7 +3055,7 @@ async function handleApi(req, res, url) {
   }
 
   // !command shell escape (the composer's and the CLI's): the user's own command, through exactly the same guards
-  // as run_command (permission rules, denylist, Sandbox, Download Guard), but structured — raw stdout/stderr/exit
+  // as run_command (permission rules, denylist, Sandbox, Download Guard), but structured: raw stdout/stderr/exit
   // code for the shell card and the context note. No model call happens here.
   if (p === '/api/shell-escape' && m === 'POST') {
     const body = await readBody(req);
@@ -3225,6 +3265,7 @@ export {
   setSessionPinned,
   setSessionArchived,
   tools,
+  ownTools,
   github,
   forge,
   extensions,

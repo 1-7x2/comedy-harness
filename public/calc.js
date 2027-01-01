@@ -306,7 +306,7 @@ function wordsToNumbers(text) {
 const N = String.raw`(-?\d+(?:\.\d+)?)`; // a number, after normalizing
 function normalize(raw) {
   let s = ` ${String(raw)} `.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
-  s = s.replace(/[×⋅·∙✕]/g, '*').replace(/[÷∕]/g, '/').replace(/[−–—]/g, '-').replace(/²/g, '^2').replace(/³/g, '^3').replace(/π/g, ' pi ').replace(/√\s*\(/g, 'sqrt(').replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/°/g, ' degrees ').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≠/g, '!=');
+  s = s.replace(/[×⋅·∙✕]/g, '*').replace(/[÷∕]/g, '/').replace(/[−–\u2014]/g, '-').replace(/²/g, '^2').replace(/³/g, '^3').replace(/π/g, ' pi ').replace(/√\s*\(/g, 'sqrt(').replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/°/g, ' degrees ').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≠/g, '!=');
   s = s.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?![\d.]*\d)/g, (m) => m.replace(/\./g, '')) // 1.500.000: two points are never a decimal
     .replace(/(?:[$€£¥₹]|\brp\.?\s*|\busd\s*)(?=\d)/g, '');
   // 0xff, 0b1010 and 0o17 are numbers in another base ("0x10" stays 0 times 10, unless a letter says it is hexadecimal)
@@ -701,7 +701,7 @@ export function calculate(question) {
     if (rel) {
       const b = right[0]; const c = cmp(a, b);
       const yes = { '=': c === 0, '<': c < 0, '>': c > 0, '<=': c <= 0, '>=': c >= 0, '!=': c !== 0 }[rel];
-      return { ok: true, kind: 'comparison', input: pretty(expr), result: yes ? 'True' : 'False', steps: [`Left side = ${fmt(a)}`, `Right side = ${fmt(b)}`] };
+      return { ok: true, kind: 'comparison', input: pretty(expr), result: yes ? 'True' : 'False', check: { yes, rel, left: fmt(a), right: fmt(b) }, steps: [`Left side = ${fmt(a)}`, `Right side = ${fmt(b)}`] };
     }
     const result = left.pct ? `${fmt(mul(a, HUNDRED))}%` : fmt(a);
     return { ok: true, kind: 'arithmetic', input: pretty(expr), result, exact: isQ(a), ...(around ? { around } : {}), steps: [...trigNote, `${pretty(expr)} = ${result}`] };
@@ -719,7 +719,7 @@ const NOT_MATH = /```|https?:\/\/|\b\d{4}-\d{2}-\d{2}\b|\bv?\d+\.\d+\.\d+\b|\b\d
 // it: "12-1", "what is 12-1", "= 12-1", "(5-3)*2", "100-37 minus 5". Ranges are written "1 to 12" before a message is
 // read as math, so they are never worked out ("store months as numbers 1-12" was given "1-12 = -11"). A run like
 // "10-2-3" or a date is left as it is.
-const RANGE = /(?<![\w.,]|\d[-–—])(\d+(?:\.\d+)?)([-–—])(\d+(?:\.\d+)?)(?![\d_]|[.,]\d|[-–—]\d)/g;
+const RANGE = /(?<![\w.,]|\d[-–\u2014])(\d+(?:\.\d+)?)([-–\u2014])(\d+(?:\.\d+)?)(?![\d_]|[.,]\d|[-–\u2014]\d)/g;
 const MATH_BEFORE = new Set(['is', 'are', 'was', 'were', 'be', 'whats', "what's", 'calculate', 'calc', 'compute', 'evaluate', 'solve', 'simplify', 'out', 'find', 'determine', 'much', 'equals', 'equal', 'plus', 'minus', 'times']);
 const MATH_AFTER = new Set(['is', 'are', 'was', 'equals', 'equal', 'plus', 'minus', 'times', 'divided', 'multiplied', 'over', 'mod', 'modulo', 'squared', 'cubed', 'and', 'then', 'please', 'pls', 'thanks', 'exactly', 'again']);
 // The other ways a message asks for a sum: "what is 236x231 equals", "sin(30)", "what is 5!", "x^2 = 9", "255 in binary".
@@ -779,9 +779,12 @@ function inEnglish(p, app) {
 }
 // Every math question in a message (it may hold more than one sentence), worked out. Each result says in `lang` which
 // language it was asked in, and in `unsure` which numbers could have been read another way.
+// ("[Loop loop-mydecorw-pcrq · run 2/20] say hi" is the head of a loop's message, no sum. With a name without digits it was answered "2÷20 = 0.1",
+// and the loop never did its work: one loop in fifteen, 2027-01-02.)
+const LOOP_HEAD = /^\s*\[Loop [\w.-]+ · run \d+\/\d+\]\s*/;
 export function solveAll(text, { app = numberLang() } = {}) {
   const out = [];
-  for (const part of String(text || '').split(/(?<=[?!])\s+|(?<=[？！。])\s*|\n+|(?<=[a-z\d)])\.\s+(?=[A-Z])|;\s+|\b(?:and also|also|and then|then)\b[,:]?\s+/i)) {
+  for (const part of String(text || '').replace(LOOP_HEAD, '').split(/(?<=[?!])\s+|(?<=[？！。])\s*|\n+|(?<=[a-z\d)])\.\s+(?=[A-Z])|;\s+|\b(?:and also|also|and then|then)\b[,:]?\s+/i)) {
     if (out.length >= 4) break;
     const p = (part || '').trim();
     if (!p) continue;

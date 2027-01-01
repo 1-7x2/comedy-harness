@@ -988,7 +988,7 @@ async function commandStrata(flags, positionals) {
     out(`  ${dim('Server')}      ${payload.running ? green(`running (${payload.models.join(', ')})`) : yellow('stopped')}`);
     out(`  ${dim('CLI')}         ${payload.cliFound ? green('found') : yellow('not found')}`);
     out(`  ${dim('Profiles')}    ${payload.profiles.length ? payload.profiles.map((p) => `${p.id} (${p.model || '?'} @ ${p.url})`).join(', ') : 'none'}`);
-    out(`  ${dim('Background')}  ${background.installed ? green(`${background.name} — ${background.atLogon ? 'starts at sign-in + wake' : background.state}`) : yellow('not installed')}`);
+    out(`  ${dim('Background')}  ${background.installed ? green(`${background.name}: ${background.atLogon ? 'starts at sign-in + wake' : background.state}`) : yellow('not installed')}`);
     return 0;
   }
 
