@@ -73,7 +73,8 @@ static class AddressBar
         return found;
     }
 
-    // A folder in Windows' short form (C:\Users\RUNNER~1\...) in full, the way Windows names the program of a window.
+    // A name in Windows' short form (C:\Users\RUNNER~1\...) in full. The folder can come that way, and a program too: Windows names it exactly as it
+    // was started, so one and the same browser has two names. Both are compared in full.
     static string Full(string p) { var s = new StringBuilder(1024); int n = GetLongPathName(p, s, 1024); return n > 0 && n < 1024 ? s.ToString() : p; }
 
     // Whether a program of this browser runs, with or without a window.
@@ -93,7 +94,7 @@ static class AddressBar
     {
         IntPtr h = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
         if (h == IntPtr.Zero) return "";
-        try { var s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageName(h, 0, s, ref n) ? s.ToString() : ""; }
+        try { var s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageName(h, 0, s, ref n) ? Full(s.ToString()) : ""; }
         finally { CloseHandle(h); }
     }
 

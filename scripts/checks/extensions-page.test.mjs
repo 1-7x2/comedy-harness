@@ -156,14 +156,15 @@ test('a browser that starts slowly still gets there, and one that doesn’t star
   assert.equal(asked([{ pid: 1 }]), true); assert.equal(asked([{ pid: 1 }, { pid: 42 }]), false); kid.exitCode = 0; assert.equal(asked([{ pid: 1 }]), false, 'the browser was open already and took the tab');
 });
 
-test('Windows: the same with the real helper, on a desktop nobody sees', { skip: !findCsc() && 'Windows with .NET only', timeout: 90000 }, async () => {
+test('Windows: the same with the real helper, on a desktop nobody sees', { skip: !findCsc() && 'Windows with .NET only', timeout: 90000 }, async (t) => {
   const wpf = path.join(path.dirname(findCsc()), 'WPF'); const build = (name, file, flags) => compileCsharpHelper({ prefix: name, sources: [file], flags: ['/nologo', '/target:winexe', ...flags], outDir: path.join(tmp, name) });
   const [helper, played] = await Promise.all([build('comedy-addressbar', path.join(ROOT, 'lib', 'addressbar.cs'), ['UIAutomationClient.dll', 'UIAutomationTypes.dll', 'WindowsBase.dll'].map((n) => `/r:${path.join(wpf, n)}`)), build('slow-browser', path.join(ROOT, 'scripts', 'checks', 'fixtures', 'slowbrowser.cs'), [])]);
   const place = (name) => { const dir = path.join(tmp, name); fs.mkdirSync(dir); const exe = path.join(dir, 'slow.exe'); fs.copyFileSync(played, exe); return { dir, exe }; };
   const go = ({ exe }, folder, after, ...times) => new Promise((done) => { const t0 = Date.now(); const p = spawn(played, ['on', exe, String(after), helper, folder, 'chrome://extensions', ...times.map(String)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('exit', (code) => done({ code, out: out.trim(), ms: Date.now() - t0 })); });
-  // The folder also in Windows' short form, as a temp folder often is (C:\\Users\\RUNNER~1): Windows names a running program in full.
+  // The folder also in Windows' short form, as a temp folder often is (C:\Users\RUNNER~1). Windows names a running program as it was started, so the
+  // same browser can be both: GitHub's PC has such a folder, and there the helper didn't know its own browser (2027-01-02).
   const [slow, other, third] = [place('Slow Browser'), place('Another Browser'), place('No Browser')]; const short = spawnSync('cmd.exe', ['/d', '/s', '/c', `"for %I in ("${other.dir}") do @echo %~sI"`], { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true }).stdout.trim(); assert.ok(fs.existsSync(short), short);
-  const [late, brief, none] = await Promise.all([go(slow, fs.realpathSync.native(slow.dir), 4000, 2500, 30000), go(other, short, 2500, 1500, 30000), go(third, third.dir, 'never', 700, 30000)]);
+  const [late, brief, none] = await Promise.all([go(slow, fs.realpathSync.native(slow.dir), 4000, 2500, 30000), go(other, short, 2500, 1500, 30000), go(third, third.dir, 'never', 700, 30000)]); t.diagnostic(`started as ${slow.exe}, short ${short}: ${JSON.stringify({ late, brief, none })}`);
   assert.deepEqual([late.code, late.out], [0, 'shown'], 'its window comes after 4 seconds, and the helper has 2.5 once it is there'); assert.deepEqual([brief.code, brief.out], [0, 'shown'], short); assert.equal(none.code, 1); assert.match(none.out, /^no window/); assert.ok(none.ms < 15000, `nothing starts, so it doesn't wait half a minute: ${none.ms} ms`);
 });
 
