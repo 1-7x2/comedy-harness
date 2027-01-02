@@ -7001,7 +7001,7 @@ function bindEvents() {
           const here = () => !!$('#modal h2[data-ub]');
           miss = null;
           if (!here()) await show();
-          el.querySelectorAll('[data-open]').forEach((x) => { x.disabled = true; });
+          el.querySelectorAll('[data-open]').forEach((x) => { x.disabled = true; if (x.dataset.open === b.dataset.open) x.textContent = T('Opening {0}', b.dataset.open); }); // (a browser's first start can take a while)
           const r = await api('/api/userbrowser/open', { method: 'POST', body: JSON.stringify({ browser: b.dataset.open }) }).catch((err) => ({ error: err.message }));
           miss = !r.error && !r.shown ? { browser: b.dataset.open, page: r.page } : null;
           if (r.error) toast(r.error, true);

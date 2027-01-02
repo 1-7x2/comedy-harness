@@ -146,6 +146,24 @@ test('Windows: the address bar helper builds, and says so when there is no such 
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'lib', 'addressbar.cs'), 'utf8'), /SendInput|keybd_event/, 'no key is pressed for the whole desktop');
 });
 
+// A browser's first start can take 40 seconds on a slow PC (GitHub's Windows, 2027-01-02), and the app gave up after 12: it said that the page
+// doesn't open by itself while the browser was still on its way. Now the time counts from the browser's first window.
+test('a browser that starts slowly still gets there, and one that doesn’t start isn’t waited for', async () => {
+  const desk = (after) => { let n = 0; const w = { hwnd: 7, pid: 42, title: 'about:blank - Chromium' }; const open = () => n >= after; return { rounds: () => n, foreground: async () => { n++; return open() ? { ...w } : { hwnd: 1, pid: 1, title: 'Mail' }; }, windows: async () => (open() ? [{ hwnd: 1, pid: 1, title: 'Mail' }, { ...w }] : [{ hwnd: 1, pid: 1, title: 'Mail' }]), window: async () => {}, key: async ({ keys }) => { if (keys.includes('enter')) w.title = 'Extensions - Chromium'; }, type: async () => {} }; };
+  const starting = (open) => !open.some((w) => w.pid === 42); const slow = desk(400); assert.equal(await typeAddress(slow, 'chrome://extensions', async () => {}, starting), true, '40 seconds until its window'); const never = desk(1e9); assert.equal(await typeAddress(never, 'x', async () => {}, starting), false); assert.ok(never.rounds() > 590 && never.rounds() < 730, `after a minute it is enough: ${never.rounds()}`); const gone = desk(1e9); assert.equal(await typeAddress(gone, 'x', async () => {}, () => false), false); assert.equal(gone.rounds(), 100, 'nothing starts: 10 seconds, as before');
+  // What counts as starting: the program that was opened runs, and no window is its own yet.
+  let asked = null; const kid = { pid: 42, exitCode: null, signalCode: null, on: () => kid, unref() {} }; await showExtensionsPage('Opera GX', { browsers: LIST, platform: 'linux', run: () => kid, hands: async () => async (b, still) => { asked = still; return true; } });
+  assert.equal(asked([{ pid: 1 }]), true); assert.equal(asked([{ pid: 1 }, { pid: 42 }]), false); kid.exitCode = 0; assert.equal(asked([{ pid: 1 }]), false, 'the browser was open already and took the tab');
+});
+
+test('Windows: the same with the real helper, on a desktop nobody sees', { skip: !findCsc() && 'Windows with .NET only', timeout: 90000 }, async () => {
+  const wpf = path.join(path.dirname(findCsc()), 'WPF'); const build = (name, file, flags) => compileCsharpHelper({ prefix: name, sources: [file], flags: ['/nologo', '/target:winexe', ...flags], outDir: path.join(tmp, name) });
+  const [helper, played] = await Promise.all([build('comedy-addressbar', path.join(ROOT, 'lib', 'addressbar.cs'), ['UIAutomationClient.dll', 'UIAutomationTypes.dll', 'WindowsBase.dll'].map((n) => `/r:${path.join(wpf, n)}`)), build('slow-browser', path.join(ROOT, 'scripts', 'checks', 'fixtures', 'slowbrowser.cs'), [])]);
+  const home = path.join(tmp, 'Slow Browser'); fs.mkdirSync(home); const exe = path.join(home, 'slow.exe'); fs.copyFileSync(played, exe);
+  const go = (after, ...times) => new Promise((done) => { const t0 = Date.now(); const p = spawn(played, ['on', exe, String(after), helper, home, 'chrome://extensions', ...times.map(String)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('exit', (code) => done({ code, out: out.trim(), ms: Date.now() - t0 })); });
+  const late = await go(4000, 2500, 30000); assert.deepEqual([late.code, late.out], [0, 'shown'], 'its window comes after 4 seconds, and the helper has 2.5 once it is there'); const none = await go('never', 700, 30000); assert.equal(none.code, 1); assert.match(none.out, /^no window/); assert.ok(none.ms < 15000, `nothing starts, so it doesn't wait half a minute: ${none.ms} ms`);
+});
+
 // The real thing: every Chromium browser that GitHub's machine has, closed and with a page open that must stay as it is.
 const real = process.env.GITHUB_ACTIONS === 'true' && process.platform !== 'linux';
 test('real browsers land on their extensions page, and the tab that was open stays', { skip: !real && 'opens real browser windows: on GitHub only (Windows and macOS)', timeout: 180000 }, async (t) => {

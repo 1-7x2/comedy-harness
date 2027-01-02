@@ -6,7 +6,9 @@
 // way, so it gets the letters one by one, sent to that window, too. No key is pressed: whatever the user types meanwhile
 // goes where they type it, and no tab but the empty one is ever changed.
 //
-// addressbar.exe <the browser's folder> <address> <milliseconds>: says "shown" and ends with 0, or says why not and ends with 1.
+// addressbar.exe <the browser's folder> <address> <milliseconds> <milliseconds for its start>: says "shown" and ends with 0, or says why not
+// and ends with 1. The first time counts from the browser's first window. Until there is one it waits up to the second time, as long as a program
+// of that browser runs: the first start on a slow PC took 40 seconds.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -32,11 +34,13 @@ static class AddressBar
 
     static int Main(string[] a)
     {
-        string folder = Path.GetFullPath(a[0]).TrimEnd('\\') + "\\"; string page = a[1]; int ms = int.Parse(a[2]);
-        var time = Stopwatch.StartNew(); string why = "no window with the empty tab";
+        string folder = Path.GetFullPath(a[0]).TrimEnd('\\') + "\\"; string page = a[1]; int ms = int.Parse(a[2]); int start = a.Length > 3 ? int.Parse(a[3]) : 0;
+        var time = Stopwatch.StartNew(); var all = Stopwatch.StartNew(); string why = "no window with the empty tab";
         while (time.ElapsedMilliseconds < ms)
         {
-            foreach (IntPtr win in WindowsOf(folder)) // the one in front comes first
+            List<IntPtr> wins = WindowsOf(folder);
+            if (wins.Count == 0 && all.ElapsedMilliseconds < start && Runs(folder)) { Thread.Sleep(150); time.Restart(); continue; } // it is still starting
+            foreach (IntPtr win in wins) // the one in front comes first
             {
                 // A browser that calls its empty tab something else is known by its address bar, looked at when no title says so.
                 bool named = Title(win).Contains(Empty);
@@ -68,11 +72,21 @@ static class AddressBar
         return found;
     }
 
+    // Whether a program of this browser runs, with or without a window.
+    static bool Runs(string folder)
+    {
+        if (!Directory.Exists(folder)) return false;
+        foreach (string exe in Directory.GetFiles(folder, "*.exe"))
+            foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+                using (p) if (FileOf(p.Id).StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
     static string Title(IntPtr win) { var s = new StringBuilder(512); GetWindowText(win, s, 512); return s.ToString(); }
 
-    static string ProgramOf(IntPtr win)
+    static string ProgramOf(IntPtr win) { int pid; GetWindowThreadProcessId(win, out pid); return FileOf(pid); }
+    static string FileOf(int pid)
     {
-        int pid; GetWindowThreadProcessId(win, out pid);
         IntPtr h = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
         if (h == IntPtr.Zero) return "";
         try { var s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageName(h, 0, s, ref n) ? s.ToString() : ""; }
