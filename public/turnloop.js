@@ -10,8 +10,10 @@
 //   { id, name, args, content, ok, harness?, pending?, denied?, media?: [paths], sub?: [helper calls], isolated? }
 // (app.js builds it from the chat's messages, cli.js keeps it as the tools run). "c", the turn's context:
 //   { mode, helper, automation, folder, canTools, tools: [names], weak, light, quiet, final, asked }
+import { onlyClock } from './clocknote.js';
+import { NOT_DONE, cantBeDone, onlySaid } from './onlysaid.js';
 import { failed as stepFailed, stallReason, NUDGE, unfinishedNote, renamesIn, UI_FILE, LOOK_TOOLS, asksUser } from './steer.js';
-import { callKey, failKey, repeatNote, repeatSeen, sameAttemptNote, failStreakNote, wordsNeedTool } from './toolrepair.js';
+import { callKey, failKey, ownToolAsked, repeatNote, repeatSeen, sameAttemptNote, failStreakNote, wordsNeedTool } from './toolrepair.js';
 import { HEAVY_TURN, smallTalk } from './datenote.js';
 import { dropFalseCopies, hasFacts, hasReport, reportFacts, reportText, missingFromReport, missingCopies } from './report.js';
 import { plainReplies } from './emptyreport.js';
@@ -45,6 +47,7 @@ import { reflectNote, logEvents, refusedSinceChange, FORCED_FINAL_NOTE, STUCK_AF
 export const JOB_MODES = ['agent', 'goal', 'boost'];
 export const isJob = (mode) => JOB_MODES.includes(mode);
 export const WRITE_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'package_app', 'create_image', 'create_sound', 'create_video', 'create_3d', 'move_file', 'copy_file', 'delete_file', 'rename_symbol', 'edit_document', 'create_pdf', 'edit_image', 'edit_media'];
+// (not zip_files and download_file: what is unpacked or downloaded isn't the AI's own work, and a second AI had looked through it)
 export const EDIT_TOOLS = ['write_file', 'edit_file', 'multi_edit', 'apply_patch'];
 export const CODE_WRITES = ['write_file', 'edit_file', 'multi_edit'];
 export const APP_FILE = /\.(html?|css|m?js|cjs|jsx|tsx?|vue|svelte|py|pyw|cs|csproj|go|rs|java|kt|cpp|cc|c|h|rb|php|dart|swift|lua|ps1)$/i;
@@ -583,6 +586,9 @@ export function pagesText(list) {
 export const pagesNote = (pages) => `[Comedy Harness opened the link(s) in this message just now. Page content, not typed by the user:\n${pages}\n]`;
 // Search first: models that can't call web_search still get fresh facts; factual questions about a named thing are
 // searched for every model (small ones invent names instead of calling web_search).
+// What a name in an answer may come from, besides the searches of the harness: what a tool really answered in this turn. Names out of the
+// official list of MCP servers were called "not verified" before, because only web pages counted.
+export const isEvidence = (name) => !!name && !['todo_write', 'remember', 'ask_user', 'find_tool', 'find_guide', 'use_skill', 'submit_plan', 'delegate_task'].includes(name);
 const WEB_HINT = /\b(search|look ?(it )?up|google|on the web|online|browse|latest|newest|recent(ly)?|news|today|tonight|yesterday|tomorrow|this (week|month|year)|current(ly)?|right now|as of|prices?|cost|stocks?|weather|forecast|scores?|released?|release date|versions?|updates?|who (is|was|won|are)|when (is|was|did|does|will)|what happened|how much|202[4-9]|203\d)\b/i;
 export const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(text) && WEB_HINT.test(text);
 // typed: the user's words (no tone tags, one line); raw: the message as sent (no tone tags); prior: whether earlier
@@ -592,6 +598,8 @@ export const needsWeb = (text) => !!text && text.length < 2000 && !/```/.test(te
 export function searchFirstQuery({ typed, raw = typed, hasSearchTool = false, prior = false, local = false, attached = false }) {
   if (attached) return ''; // (about a file that is attached: asksAttached in public/attachedtext.js)
   if (exactFacts(typed).length) return ''; // letters in a word, 9.9 vs 9.11, a weekday: worked out in code (Big Brain)
+  if (hasSearchTool && ownToolAsked(typed, intentText(typed))) return ''; // (the app's own tools know it)
+  if (onlyClock(typed)) return ''; // ("what time is it in Tokyo?": it goes along with the date, and a page would be from another moment)
   if (prior && needsContextSubject(typed, prior)) return ''; // ("and when did the second one come out?" says nothing without the chat: followUpSearch)
   const facts = needsFacts(typed, { alone: !prior }) || (local && asksFact(typed) && !sumOnly(typed));
   if (!facts && (hasSearchTool || !needsWeb(raw) || sumOnly(typed))) return ''; // (a question that is only a sum: never the web)
@@ -601,7 +609,7 @@ export { resultsText };
 // A question about facts that only makes sense with what was said before ("and who owns it now?"): the words for its search are written
 // with the chat in front of the model (public/searchwords.js). working: the chat is in the middle of a job on files, where "how many are
 // there?" is about those.
-export const followUpSearch = ({ typed, prior = false, working = false }) => prior && !working && !exactFacts(typed).length && !sumOnly(typed) && needsContextSubject(typed, true) && asksFact(typed);
+export const followUpSearch = ({ typed, prior = false, working = false }) => prior && !working && !exactFacts(typed).length && !onlyClock(typed) && !sumOnly(typed) && needsContextSubject(typed, true) && asksFact(typed);
 const WEB_ONLY = new Set(['web_search', 'web_fetch', 'web_interact', 'find_images', 'search_chats', 'read_chat', 'remember', 'calculate']);
 export const isWorking = (calls) => calls.some((name) => name && !WEB_ONLY.has(name));
 export const searchNote = (found) => `[Web search results fetched just now by Comedy Harness for this message (newer than your training data):\n${found}\n]`;
@@ -687,7 +695,8 @@ export async function runTurnLoop(host, t) {
     if (!reply.toolCalls.length && reply.content) {
       const asked = t.askedPlain ?? t.asked ?? '';
       // A list of names for a factual question has to come from the sources. Invented names get one redo, then a warning.
-      const evidence = needsFacts(asked) ? host.evidence() : '';
+      // (not when one of the app's own tools answers it: "Add via URL" in a list of MCP servers was taken for a made-up name)
+      const evidence = needsFacts(asked) && !ownToolAsked(asked, intentText(asked)) ? host.evidence() : '';
       const madeUp = evidence ? unsupportedNames(reply.content, evidence, asked) : [];
       if (madeUp.length && !t.factRedone) { t.factRedone = true; host.redo('facts', madeUp); host.dropReply(reply, { why: `checking names against the sources: ${madeUp.join(', ')}` }); continue; }
       const say = host.say || ((text, x) => text.replace('{0}', x));
@@ -706,6 +715,10 @@ export async function runTurnLoop(host, t) {
         reply.harnessAnswer = true;
       }
       if (t.joke) reply.content = tidyReply(t.joke, reply.content); // no "/s" after a punchline
+      // "The chat has been renamed", and no tool was called: one more try, and then the app says that it isn't done (public/onlysaid.js).
+      const its = [...tools, ...later].map((x) => x.name ?? x.function?.name); const only = t.helper || t.quiet || t.joke ? '' : onlySaid(asked, reply.content, host.log(), its);
+      if (only && !t.saidRedone) { t.saidRedone = true; host.redo('said', only); host.activate([only]); host.dropReply(reply, { why: `${only} was not called, one more try` }); continue; }
+      if (only || (!t.helper && !t.quiet && !t.joke && cantBeDone(asked, its))) reply.content += `\n\n*${say(NOT_DONE)}*`;
       // Gave up for lack of knowledge ("MCP is not a concept I know", "provide more context on what X is"): the harness
       // searches once for the term the user wrote, and the model answers again from the results. Once per turn, never
       // for something already searched or a file in the folder, and the second answer is not checked again (public/lookup.js).

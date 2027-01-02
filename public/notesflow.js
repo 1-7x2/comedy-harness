@@ -178,6 +178,8 @@ export function createNotesFlow({
       }
     }
     const vaultName = st.vault.name;
+    // ---- correcting, renaming, moving or deleting one: every model does that itself with note_edit, which asks first
+    if (intent.kind === 'edit') { run.noteTurn = 'edit'; return; }
     // ---- link, search and folders: exact work, no model needed (any model)
     if (link) {
       const pair = (intent.pair || []).filter(Boolean);

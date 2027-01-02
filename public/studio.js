@@ -158,7 +158,7 @@ export function studioReply(st, lang = 'en') {
   return '';
 }
 const TOOL_LOOK = { roll_dice: ['dice', 'Dice Roll'], flip_coin: ['coin', 'Coin Flip'], calculate: ['calc', 'Calculator'], detect_palette: ['palette', 'Color Palette'], read_image_text: ['text', 'Text in Image'], look_at_image: ['eye', 'Built-In Vision'], pick_color: ['palette', 'Color Picker'], create_presentation: ['slides', 'Presentation'], create_document: ['file', 'Word Document'], create_spreadsheet: ['table', 'Spreadsheet'],
-  note_create: ['note', 'New Note'], note_append: ['note', 'Add to Note'], note_link: ['note', 'Link Notes'], note_read: ['note', 'Read Note'], note_search: ['search', 'Search Notes'], note_folders: ['folder', 'Vault Folders'] };
+  note_create: ['note', 'New Note'], note_append: ['note', 'Add to Note'], note_link: ['note', 'Link Notes'], note_edit: ['note', 'Change Note'], note_read: ['note', 'Read Note'], note_search: ['search', 'Search Notes'], note_folders: ['folder', 'Vault Folders'] };
 // A studio tool the model called, while it runs or when it failed: the same card as the results, not a raw tool row.
 export function studioToolCard(name, state, message) {
   const [icon, label] = TOOL_LOOK[name] || ['sliders', name];

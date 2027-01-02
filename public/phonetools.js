@@ -6,6 +6,7 @@ import { onPhone } from './phone.js';
 const CUT = ''; // (taken out)
 // name -> { say: [[the PC's words, the phone's]], not: [parameters a phone doesn't have], params: { name: its description }, picks: { name: [what can be chosen] } }
 export const PHONE_SAYS = {
+  app_help: { say: [['the guide of Comedy Harness, the app you run in', 'the guide of Comedy Chat, the app you run in'], ['where to click, what a button or a setting does, how to pair a phone, add a key, install or update it', 'where to tap, how to add a key, use the models of a PC, update it, or take the chats to another device']] },
   web_search: { say: [[' Follow up with web_fetch or web_interact when you need full page interaction.', ' Read a page in full with web_fetch.']] },
   web_fetch: { say: [[' To send data to an API use http_request.', CUT]] },
   search_chats: { say: [['earlier chats in Comedy Harness', 'earlier chats'], ['project, tag, archived, from and to narrow it further', 'tag, archived, from and to narrow it further']], not: ['project'] },

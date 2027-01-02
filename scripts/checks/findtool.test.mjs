@@ -23,7 +23,7 @@ const WANT = [
   ['wait for a build to finish', 'sleep_timer'], ['click a button on a web page', 'web_interact'], ['open a pull request', 'github_prs'], ['make a pdf', 'create_pdf'], ['apply a patch to several files', 'apply_patch'], ['run a server in the background', 'manage_task'], ['make an installer', 'package_app'],
   ['delete a folder', 'delete_file'], ['move a file to another folder', 'move_file'], ['copy a file', 'copy_file'], ['rename a file', 'move_file'], ['undo my last changes', 'undo_changes'], ['edit a cell in an excel file', 'edit_document'], ['change text in a word document', 'edit_document'], ['create a powerpoint', 'create_presentation'], ['make an excel spreadsheet', 'create_spreadsheet'],
   ['take a screenshot of the desktop', ['screen_capture', 'computer']], ['take a screenshot of my website', 'web_interact'], ['read text from an image', 'read_image_text'], ['what color is this pixel', 'pick_color'], ['draw a logo', 'create_image'], ['generate a sound effect', 'create_sound'], ['make a gif animation', 'create_video'], ['make a 3d model', 'create_3d'], ['trim a video', 'edit_media'], ['convert png to jpg', 'edit_image'], ['compress a video', 'edit_media'], ['extract the sound from a video', 'edit_media'],
-  ['send a POST request to an api', 'http_request'], ['ask the user for an api key', 'ask_secret'], ['remind me tomorrow', 'schedule_task'], ['run something every day', 'schedule_task'], ['continue this chat in an hour', 'schedule_task'], ['repeat a prompt every 5 minutes in this chat', ['cron_create', 'schedule_task']],
+  ['send a POST request to an api', 'http_request'], ['ask the user for an api key', 'ask_secret'], ['remind me tomorrow', 'remind_me'], ['run something every day', 'schedule_task'], ['continue this chat in an hour', 'schedule_task'], ['repeat a prompt every 5 minutes in this chat', ['cron_create', 'schedule_task']],
   ['search old conversations', 'search_chats'], ['save something about the user', 'remember'], ['forget a memory', 'memory_forget'], ['show my memories', 'memory_list'], ['find where a function is used', 'lsp'], ['show compiler errors', 'lsp'], ['overview of the codebase', 'repo_map'], ['find files by name', 'find_files'], ['search text in files', 'search_files'],
   ['start the dev server', 'preview_server'], ['see the logs of the dev server', 'preview_server'], ['check on mobile size', 'web_interact'], ['inspect css of an element', 'web_interact'], ['browser console errors', 'web_interact'], ['use my chrome browser where I am logged in', 'user_browser'], ['run end to end tests', 'run_e2e'],
   ['open spotify', 'open_application'], ['list open windows', 'list_windows'], ['copy to clipboard', 'write_clipboard'], ['read the clipboard', 'read_clipboard'], ['send a desktop notification', 'push_notification'], ['connect an mcp server', 'manage_mcp'], ['why did ci fail', 'github_checks'], ['create a github issue', 'github_issues'], ['clone a repository', 'github_repos'],
@@ -35,6 +35,35 @@ test(`the right tool comes first for ${WANT.length} everyday requests`, () => {
   const wrong = [];
   for (const [q, want] of WANT) { const r = searchTools(q, items, { held }); if (want ? ![].concat(want).includes(r.picks[0]) : r.picks.length) wrong.push(`${q}: ${r.picks.join(', ') || 'nothing'} instead of ${want || 'nothing'}`); }
   assert.deepEqual(wrong, []);
+});
+
+// Roadmap item T64 (2027-01-02): for these it brought a tool that can't do the job ("compare two files": listening to sounds, "change a setting":
+// drawing a picture, "delete a note": deleting a file), or none at all. Before, 30 of them found theirs.
+const JOBS = [
+  ['compare two files', ['batch_tools', 'run_command', 'read_file']], ['show the difference between two files', ['batch_tools', 'run_command', 'read_file']], ['change a setting', 'change_setting'], ['use at most 20 web results', 'change_setting'],
+  ['switch to another model', 'change_setting'], ['think harder in this chat', 'change_setting'], ['turn off notifications', 'change_setting'], ['change the language of the app', 'change_setting'],
+  ['delete a note', 'note_edit'], ['rename a note', 'note_edit'], ['fix a typo in my note', 'note_edit'], ['move a note to another folder', 'note_edit'],
+  ['delete a chat', 'manage_chats'], ['rename this chat', 'manage_chats'], ['archive old chats', 'manage_chats'], ['pin this chat', 'manage_chats'],
+  ['tag my chats', 'manage_chats'], ['tidy up my chats', 'manage_chats'], ['move this chat into a project', 'manage_chats'], ['restore a deleted chat', 'manage_chats'],
+  ['make a gif from a video', 'edit_media'], ['turn a video into a gif', 'edit_media'], ['convert miles to km', 'calculate'], ['convert euros to dollars', ['calculate', 'web_search']],
+  ['how many cups is 500 ml', 'calculate'], ['convert mp4 to mp3', 'edit_media'], ['remind me at 5 pm to call mom', 'remind_me'], ['set a reminder', 'remind_me'],
+  ['set an alarm for 7', 'remind_me'], ['list my reminders', 'remind_me'], ['cancel a reminder', 'remind_me'], ['unzip a file', 'zip_files'],
+  ['make a zip of a folder', 'zip_files'], ['extract an archive', 'zip_files'], ['download a pdf from a website', 'download_file'], ['save a file from the internet', 'download_file'],
+  ['download an installer', 'download_file'], ['how much memory does my pc have', 'system_info'], ['which graphics card do I have', 'system_info'], ['free disk space', 'system_info'],
+  ['what uses my ram', 'system_info'], ['how do I pair my phone', 'app_help'], ['where do I click to add an api key', 'app_help'], ['help with this app', 'app_help'],
+  ['what does the turbo permission do', 'app_help'], ['find an mcp server for notion', 'manage_mcp'], ['search inside pdf files', 'search_files'], ['what is in this zip', 'zip_files'],
+  ['check the battery', 'system_info'],
+];
+const ELSEWHERE = [ // (the same in the app's other languages)
+  ['benachrichtige mich um 17 Uhr', 'remind_me'], ['erinnere mich morgen an den Zahnarzt', 'remind_me'], ['diesen Chat umbenennen', 'manage_chats'], ['renombra este chat', 'manage_chats'],
+  ['cambia un ajuste', 'change_setting'], ['rappelle-moi demain', 'remind_me'], ['supprime cette discussion', 'manage_chats'], ['ingatkan saya jam 5', 'remind_me'],
+  ['hapus obrolan ini', 'manage_chats'], ['ubah pengaturan', 'change_setting'], ['напомни мне завтра', 'remind_me'], ['переименуй этот чат', 'manage_chats'],
+  ['このチャットの名前を変えて', 'manage_chats'], ['リマインドして', 'remind_me'], ['设置提醒', 'remind_me'], ['重命名这个聊天', 'manage_chats'],
+  ['이 채팅 이름 바꿔 줘', 'manage_chats'], ['설정 바꿔 줘', 'change_setting'], ['descomprime este zip', 'zip_files'], ['baixar um arquivo da internet', 'download_file'],
+  ['lösche die Notiz', 'note_edit'], ['elimina la nota', 'note_edit'], ['Datei herunterladen', 'download_file'], ['cuánta memoria tiene mi pc', 'system_info'],
+];
+test(`${JOBS.length + ELSEWHERE.length} more jobs, ${ELSEWHERE.length} of them in other languages`, () => {
+  const wrong = []; for (const [q, want] of [...JOBS, ...ELSEWHERE]) { const r = searchTools(q, items, { held }); if (![].concat(want).includes(r.picks[0])) wrong.push(`${q}: ${r.picks.join(', ') || 'nothing'} instead of ${want}`); } assert.deepEqual(wrong, []);
 });
 
 test('every tool that is offered can be found, and no words are left for a tool that is gone', () => {

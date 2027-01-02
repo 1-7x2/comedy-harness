@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Статус сборки" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 126" src="https://img.shields.io/badge/built--in_tools-126-ED2553?style=flat-square"></a>
+  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -84,6 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 - **Встроенные Инструменты**: [REA](docs/ru/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/ru/tools.md#codegraph-built-in-a-map-of-the-projects-code), [MCP-серверы](docs/ru/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [вкладка «Браузер»](docs/ru/tools.md#the-browser-tab-shared-with-the-ai), общая с ИИ, [фоновые задачи](docs/ru/tools.md#background-tasks-what-runs-and-ran-in-a-chat), которые может перечитать любая модель, [управление компьютером](docs/ru/tools.md#computer-use-the-ai-works-on-your-windows-desktop) и [медиастудия](docs/ru/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) для картинок, звуков, видео и 3D
 - **[Инструменты, которые он делает сам](docs/ru/tools.md#tools-an-ai-makes)**: если ни один не умеет того, что вам нужно, ИИ сделает новый. Он спрашивает вас при каждом использовании, и любая модель может им пользоваться и чинить его
 - **Встроенный веб-поиск**: [сразу несколько поисковых систем](docs/ru/tools.md#web-search-more-providers), без ключа и без установки, и вы сами решаете, сколько результатов приносит один ответ
+- **Спрашивайте о самом приложении**: [ваши чаты, настройка, напоминание или как что-то работает](docs/ru/tools.md#comedy-harness-itself), в приложении и в терминале
 - **Скрытые плагины** для любой модели: [встроенное зрение](docs/ru/plugins.md#hidden-plugin-built-in-vision), [пипетка цвета](docs/ru/plugins.md#hidden-plugin-the-colour-picker), [кадры видео](docs/ru/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [слух](docs/ru/plugins.md#hidden-plugin-hearing) и [игра слов и шутки](docs/ru/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Персонализация](docs/ru/features.md#personalization)**: тон, пользовательские инструкции, ваше прозвище и местоимения, которых каждая модель держится в каждом чате
 - **Память** из трёх частей, у каждой свой переключатель: [«Сводка Памяти», «Из Чатов» и «Память Проекта»](docs/ru/features.md#memory)

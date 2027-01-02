@@ -113,3 +113,5 @@ free 6348 6350 6352 6379 6386
 free 6470 6471
 # Tools the AIs made (public/toolsview.js): what a tick is read out as, and what was done
 talk 6485 6493 6494 6495 6496 6514
+# An example of a reminder, and where a download goes
+talk 6557 6565

@@ -1,4 +1,4 @@
-// Which files of the project are in the Android app: the server, the page and the skills. Paths below the project's folder.
+// Which files of the project are in the Android app: the server, the page, the skills and the guide's page about Comedy Chat. Paths below the project's folder.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,9 @@ export const SIGNED_BY = '06bbc28235e5ec1ce5ff28dec89a96476f05482fb3407e40cc45c5
 const LEFT_OUT = /(^|\/)(node_modules|\.git)(\/|$)|\.(cs|ps1|swift|exe|dll|node|map)$/i; // (helpers for Windows and the Mac)
 export function appFiles(root = ROOT) {
   const out = {}; const walk = (rel) => { for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) { const r = `${rel}/${e.name}`; if (LEFT_OUT.test(r)) continue; if (e.isDirectory()) walk(r); else out[r] = fs.statSync(path.join(root, r)).size; } };
-  for (const f of ['server.js', 'package.json']) out[f] = fs.statSync(path.join(root, f)).size; for (const d of ['lib', 'public', 'skills']) if (fs.existsSync(path.join(root, d))) walk(d); return out;
+  for (const f of ['server.js', 'package.json']) out[f] = fs.statSync(path.join(root, f)).size; for (const d of ['lib', 'public', 'skills']) if (fs.existsSync(path.join(root, d))) walk(d);
+  for (const l of fs.existsSync(path.join(root, 'docs')) ? fs.readdirSync(path.join(root, 'docs')) : []) { const f = `docs/${l}/install.md`; if (fs.existsSync(path.join(root, f))) out[f] = fs.statSync(path.join(root, f)).size; } // (what the guide says about Comedy Chat: lib/apphelp.js)
+  return out;
 }
 // The two files of the page that aren't just the ones in public/: index.html, with the phone's side first (page.js), and
 // the router, which the page and the server share (serveStatic in lib/pagefiles.js does the same).

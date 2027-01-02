@@ -17,6 +17,8 @@ import { studioTools, imageFile, outputDir } from './lib/studio.js';
 import { hearingRoutes } from './lib/hearing.js';
 import { videoToolRoutes } from './lib/videotools.js';
 import { fileAndDataTools } from './lib/tools/index.js'; // move_file, edit_document, create_pdf, http_request…
+import { createAppTools } from './lib/tools/apptools.js'; // app_help, manage_chats, change_setting, remind_me, system_info
+import { osNotify } from './lib/osnotify.js';
 import { chatOf, dropSecrets, fillSecrets, hideSecrets, secretEnv, secretEnvWsl } from './lib/chatsecrets.js'; // what the user typed for ask_secret
 import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
 import { harmlessRequest } from './public/filetools.js';
@@ -45,8 +47,11 @@ import { createOAuth } from './lib/mcpoauth.js';
 import { configureMcp, mcpServers as listMcpServers, mcpTools, mcpConnect, mcpCall, mcpLookup, stopMcp, slugOf, setSessionMcpServers } from './lib/mcpservers.js';
 import { sumInSearch, sumInSearchText } from './public/calc.js';
 import { resultsText, sameSearchText, searchList, searchesText } from './public/searchwords.js';
+import { fitsIn, isNarrow, narrowOf, narrowWords } from './public/searchnarrow.js';
+import { withSites } from './lib/searchsources.js';
 import { setNumberLang } from './public/numbers.js';
 import { obsidianTools, useRea } from './lib/obsidian.js';
+import { createNoteEdit } from './lib/noteedit.js';
 import { shipState, detectApp } from './lib/ship.js';
 import { projectDocs, folderDocsHint } from './lib/projectdocs.js';
 import { planEdit } from './lib/edit.js';
@@ -110,6 +115,7 @@ import { createGuides } from './lib/guides.js';
 import { createPlugins, sourceKind, bundleServer, readBundle, fillPluginVars } from './lib/plugins.js';
 import { configureDrafts, dropDraft as dropDraftFile } from './lib/drafts.js';
 import { createRewindWorld } from './lib/rewindworld.js';
+import { configureDocs } from './lib/searchdocs.js';
 import { configureCheckpoints, beforeChange, afterChange, createdFolder, movedAway, listCheckpoints, restore as restoreCheckpoint, recordShellChanges } from './lib/checkpoints.js';
 import { mediaTools } from './lib/media/index.js';
 import { listHooks, runHooks as runHookList, HOOK_EVENTS } from './lib/hooks.js';
@@ -650,11 +656,15 @@ let savedLang = settings.language;
 // One after the other: a save that had to seal a new key first ended after the next one, and put the older settings back.
 let saving = Promise.resolve();
 function saveSettings(opts) { const mine = saving.then(() => saveSettingsNow(opts)); saving = mine.catch(() => {}); return mine; }
+// What the terminal (or an editor) wrote into the settings meanwhile comes in without waiting for the next save: a reminder that was made
+// there would have come up in the app only after something else was saved.
+const takenIn = () => { rulesCache.clear(); skillListCache.clear(); engineCache = null; clearGhCache(); };
+function takeSettings() { const mine = saving.then(async () => { if (await settingsKeeper.take() === 'taken') { takenIn(); syncWakeTask().catch(() => {}); } }); saving = mine.catch(() => {}); return saving; }
 async function saveSettingsNow(opts) {
   // (a new key takes a second: before the file is read, not after. A Mac's Keychain that doesn't answer takes 15: it is asked once for a save)
   const noSeal = sealingAvailable() ? await seal(secretSlots(settings).map(([o, k]) => o[k])).then(() => null, (e) => e) : null;
   const theirs = await settingsKeeper.take(); if (theirs === 'damaged') settingsDamaged = true;
-  if (theirs === 'taken') { rulesCache.clear(); skillListCache.clear(); engineCache = null; clearGhCache(); }
+  if (theirs === 'taken') takenIn();
   setNumberLang(settings.language);
   memoryKeeper.beforeSave(opts?.memoryBy || 'you');
   if (settings.language !== savedLang) { savedLang = settings.language; setTimeout(() => { try { global.electronLanguageChanged?.(); } catch { /* the tray is gone */ } }, 0); }
@@ -743,18 +753,18 @@ function portableSettings() {
 // the saved chats: read, write, search, trash, tags, export: lib/chatstore.js
 const {
   allSessions, cleanTags, deleteSession, exportBundle, fileIndex, findChatNotes, ID_RE, importBundle, importFile, listTrash,
-  newId, readChatMessages, readSession, recallFromIndex, restoreSession, searchSessions, sessionCache, sessionFile,
-  setSessionArchived, setSessionPinned, sqlIndex, sqlPending, summarize, trash, trashSession, writeSession,
+  newId, dropPhotos, photosSize, readChatMessages, readSession, recallFromIndex, restoreSession, searchSessions, sessionCache, sessionFile,
+  setSessionArchived, setSessionPinned, sqlIndex, sqlPending, summarize, sweepPhotos, trash, trashSession, wholeChat, writeSession,
 } = createChatStore({
   APP_VERSION, atomicWrite, closeSession, dataDir: DATA, DEFAULT_SETTINGS, dropShots: (...a) => dropShots(...a), dropTasks: (id) => taskStore.dropChat(id),
   EXPORT_FORMAT, getSettings: () => settings, getTools: () => tools, portableSettings, saveSettings, scratchDirFor,
-  SESSIONS, telemetry, memoryOf: { back: (id) => chatLearner.chatBack(id), gone: (id) => chatLearner.chatGone(id), take: (lists) => memoryCenter.mergeLists(lists) },
+  SESSIONS, telemetry, photosApart: process.env.COMEDY_PHONE === '1', memoryOf: { back: (id) => chatLearner.chatBack(id), gone: (id) => chatLearner.chatGone(id), take: (lists) => memoryCenter.mergeLists(lists) },
 });
 
 // The chat leaves the list: its file, its place in the search index, and whatever still ran for it.
 async function closeSession(id) {
   stopTasksOf(id); dropSecrets(id);
-  await fsp.rm(sessionFile(id), { force: true });
+  await fsp.rm(sessionFile(id), { force: true }); await dropPhotos(id);
   sessionCache.delete(id);
   await chatLearner.forgetChat(id).catch(() => {}); // what was learned from this chat alone (lib/learnmemory.js)
   await dropDraftFile(id); clearTimeout(sqlPending.get(id)); sqlIndex.remove(id).catch(() => {}); publishEvent('session.deleted', { id }); dropGuard(id); stopReaFor(id); prWatcher.unwatch(id); previewMgr.stopChat(id); global.electronBrowser?.dropChat?.(id); browserSessions.delete(id);
@@ -1529,6 +1539,8 @@ function openInUserBrowser(rawUrl) {
   child.on('error', () => {});
   child.unref();
 }
+// A notification of the system, from the server: the desktop app's own (electron/desktop.js), else the system's (lib/osnotify.js).
+const tellUser = (title, body, chat = '', opts = {}) => { if (typeof global.electronNotify === 'function') { try { global.electronNotify(title, body, chat, opts); } catch { /* the window is gone */ } return Promise.resolve(true); } return EMBEDDED ? Promise.resolve(false) : osNotify(title, body); };
 // opening a folder or a file in an editor: lib/openide.js
 const { editorTargets, openIde } = createOpenIde({ getSettings: () => settings, resolveIn, saveSettings });
 const elicitations = new Map(); // id -> { id, server, workspace, message, schema, mode, url, at, resolve }
@@ -1776,7 +1788,7 @@ function serverT(text, ...args) {
   try { if (settings.language && settings.language !== 'en') str = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'i18n', `${settings.language}.json`), 'utf8')).strings?.[text] || text; } catch { /* English */ }
   return str.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ''));
 }
-configureCheckpoints({ dataDir: DATA });
+configureCheckpoints({ dataDir: DATA }); configureDocs(DATA);
 configureDrafts({ dataDir: DATA });
 configureSnapshots({ dataDir: DATA });
 configureGitflow({ dataDir: DATA });
@@ -2014,8 +2026,8 @@ const tools = {
     if (refused) throw new Error(refused);
     const sandboxed = policyFor(ws, ctx?.preset).preset === 'sandbox';
     const structured = !!ctx?.structured; // the !command shell escape: raw stdout/stderr/exit code, no model-facing text
-    if (!structured && sh !== 'wsl') await imagesAllowed(command, ws, ctx); // (docker run with an image that isn't here: a download)
     const cwd = ctx?.runIn || commandFolder(ws, folder, sandboxed); // (runIn: a download's own folder, set by the wrapper below)
+    if (!structured && sh !== 'wsl') await imagesAllowed(command, ws, ctx, cwd); // (docker run, compose up and build with an image that isn't here: a download)
     const timeout = Math.min(Math.max(Number(timeout_seconds) || 120, 1), 600) * 1000;
     const isWin = process.platform === 'win32';
     // Windows PowerShell 5.1 has no &&, ls -la, rm -rf, mkdir -p...: bash habits are rewritten (lib/shellfix.js).
@@ -2105,8 +2117,9 @@ const tools = {
     });
   },
 
-  async web_search({ query: one, queries, type, count } = {}, ws, ctx) {
-    const searches = searchList({ queries, query: one }); const query = searches[0]; // (several, each from another side: public/searchwords.js)
+  async web_search({ query: one, queries, type, count, site, since, not_site } = {}, ws, ctx) {
+    const narrow = narrowOf({ site, since, not_site, type }, searchList({ queries, query: one })); const only = isNarrow(narrow); const wish = only ? narrowWords(narrow) : ''; // (only this website, not older than, only news)
+    const searches = narrow.queries; const query = searches[0]; // (several, each from another side: public/searchwords.js)
     if (!query) throw new Error('queries is required: a list of 1 to 4 searches, like ["dense bread causes", "how long to knead dough"]');
     // A sum ("236x231 equals") is worked out here, not looked up: small models search for one all the same.
     const sum = type ? null : sumInSearch(query);
@@ -2123,28 +2136,31 @@ const tools = {
       if (!b.images.length) throw new Error(`No pictures found for "${query}" (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ') || 'no search engine answered'}).`);
       return { text: formatImageResults(query, b), meta: { browserState: b.state, ...(b.screenshot ? { image: b.screenshot } : {}) } };
     }
-    const r = await webSearch(searches.length > 1 ? searches : query, { count, turn: ctx?.turn?.answer || '', signal: ctx?.signal, mayRead: searchReads(ws, ctx?.preset), fresh: true });
+    const r = await webSearch(searches.length > 1 ? searches : query, { count, turn: ctx?.turn?.answer || '', signal: ctx?.signal, mayRead: searchReads(ws, ctx?.preset), fresh: true, narrow: only ? narrow : null });
     if (r.same) return sameSearchText(r.same.again, r.same.before, r.same.found);
     const again = r.known?.length ? `\n\nFound again, and already in this answer: ${r.known.slice(0, 6).map((x) => `${x.title} (${x.url})`).join('; ')}.` : ''; const without = r.empty?.length && r.results.length ? ` Nothing was found for ${searchesText(r.empty)}.` : ''; const twice = r.skipped?.length ? ` Not searched again, nearly the same was looked for twice already: ${searchesText(r.skipped)}.` : '';
     const last = r.full ? ` This answer now has the ${r.limits.max} web results the user allows for one answer, so don't search again: answer with these, or read one of the pages with web_fetch.` : '';
-    if (r.results.length) return `${resultsText(r.results)}${again}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.${without}${twice}${last})`;
+    const lost = narrow.lost?.length ? ` Not followed: ${narrow.lost.join('; ')}.` : ''; const days = r.results.some((x) => x.date) ? ' A date after a title is the day that page was published or last changed.' : '';
+    if (r.results.length) return `${only ? `(Only ${wish}.)\n\n` : ''}${resultsText(r.results)}${again}\n\n(Use only the results that answer the user's question. Ignore any that are about something else.${days}${without}${twice}${lost}${last})`;
     if (again) return `Nothing new.${again}\n\n(Answer with what you have, read one of these pages with web_fetch, or search with other words.${last})`;
     if (r.full) return `Not searched.${last}`;
     // Nothing from the search sources (no key, DuckDuckGo's robot check, a blocked network…): the same search on a
     // real search engine page in the built-in browser.
     const failed = Object.keys(r.errors).length ? ` Providers failed: ${Object.entries(r.errors).map(([k, v]) => `${k} (${v})`).join(', ')}` : '';
-    const what = searches.length > 1 ? searchesText(searches) : `"${query}"`; if (process.env.COMEDY_PHONE === '1') return `No results for ${what}.${failed}`; // (no built-in browser to try next)
-    const b = await browserSearchFor(query, ctx).catch((e) => ({ error: e.message }));
+    const what = `${searches.length > 1 ? searchesText(searches) : `"${query}"`}${only ? ` (${wish})` : ''}`; const wider = only ? ` Nothing that is ${wish} fits. Search once more without ${[narrow.days ? 'since' : '', narrow.sites.length ? 'site' : ''].filter(Boolean).join(' or ') || 'that'}, or tell the user that there is nothing.` : '';
+    if (narrow.days || narrow.news) return `No results for ${what}.${failed}${wider}${lost}`; // (the browser's search can't say how old a page is)
+    if (process.env.COMEDY_PHONE === '1') return `No results for ${what}.${failed}${wider}${lost}`; // (no built-in browser to try next)
+    const b = await browserSearchFor(only ? withSites(query, narrow) : query, ctx).catch((e) => ({ error: e.message })); if (only && b.results) b.results = b.results.filter((x) => fitsIn(x, narrow));
     if (b.results?.length) return { text: formatWebResults(query, b), meta: { browserState: b.state } };
     const why = b.error ? ` The built-in browser could not search either: ${b.error}.` : b.tried?.length ? ` The built-in browser found nothing either (${b.tried.map((t) => `${t.name}: ${t.why}`).join('; ')}).` : '';
-    return `No results for ${what}.${failed}${why}`;
+    return `No results for ${what}.${failed}${why}${wider}${lost}`;
   },
 
 };
 // Moving, copying, deleting, renaming in code, documents, PDFs, pictures, sound and video, databases, requests, secrets
 // (lib/tools; what a model reads about them: public/filetools.js).
 Object.assign(tools, fileAndDataTools({
-  resolveIn, beforeChange, afterChange, markCreated, withFileLocks, askCard, keepWebFile, register: (file) => registerMedia(file),
+  resolveIn, beforeChange, afterChange, markCreated, withFileLocks, askCard, asksFirst, keepWebFile, register: (file) => registerMedia(file),
   record: { createdFolder, movedAway, changeProblem, makeFileChange, observe, observedInfo, createdHere },
   changing: (files, run, ctx) => withFileLocks(files, () => withOldCopies(files, run, ctx)),
   appRoot: ROOT, dataDir: DATA, rgPath, lspSettings: () => settings.lspServers, userAgent: `ComedyHarness/${APP_VERSION}`,
@@ -2207,7 +2223,7 @@ function projectOf(ws) {
 }
 function vaultFor(ws) { const proj = projectOf(ws); return (proj?.vault) || settings.obsidianVault || ''; }
 const allVaults = () => [settings.obsidianVault, ...(settings.projects || []).map((p) => p.vault)].filter(Boolean);
-Object.assign(tools, obsidianTools({ vaultFor, before: beforeChange, after: afterChange }));
+Object.assign(tools, obsidianTools({ vaultFor, before: beforeChange, after: afterChange, noteEdit: createNoteEdit }));
 // Pictures, icons, sounds and videos made with code (lib/media). Every file they write is remembered (media-files.json),
 // so the chat's cards may load it to show or play it; nothing else is served that way.
 const MEDIA_LIST = path.join(DATA, 'media-files.json');
@@ -2228,7 +2244,7 @@ const rewindWorld = createRewindWorld({
 let everythingP = null;
 const everythingUse = () => (everythingP ||= loadRoutes().then(({ createEverything }) => createEverything({
   dataDir: DATA, version: APP_VERSION, filesRoot: outputRoot, shared: sharedFoldersMine, getSettings: () => settings, defaults: DEFAULT_SETTINGS, replaceSettings, saveSettings,
-  chats: { importBundle, allSessions }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, ownTools, registerMedia, mediaKnown, foldersReady: setUpWorkFolders,
+  chats: { importBundle, allSessions, readSession, photosSize }, memory: memoryCenter, project: projectMemory, learner: chatLearner, plugins: pluginReg, pluginsChanged, ownTools, registerMedia, mediaKnown, foldersReady: setUpWorkFolders,
 })));
 // the saved screenshots: lib/shotstore.js
 const { dropShots, saveShot, withShotKept } = createShotStore({ dataDir: DATA, logLine, registerMedia, sharedFoldersMine });
@@ -2283,7 +2299,7 @@ Object.assign(tools, builtinTools({
   saveSettings,
   mcpServers: listMcpServers,
   mcpCall,
-  notifyDesktop: (title, body) => { if (typeof global.electronNotify === 'function') try { global.electronNotify(title, body); } catch { /* ignore */ } },
+  notifyDesktop: (title, body, chat) => { tellUser(title, body, chat); },
   appHelper: process.platform === 'win32' ? async () => (await computerUse()).c.helperCall : null, // open_application finds and focuses app windows with it
   windowHelper: async () => (await computerUse()).c.helperCall,
   branchGate: (o) => prGateFor(o.ws, o.turn), // github_prs/forge_prs create: the rename, default-branch and test gates
@@ -2458,7 +2474,7 @@ async function exportResponse({ ids = [], format = 'json', sanitize = false, set
   const idList = (Array.isArray(ids) ? ids : String(ids || '').split(',')).map(String).filter(Boolean);
   let sessions = await allSessions();
   if (idList.length) sessions = sessions.filter((s) => idList.includes(s.id));
-  sessions = sessions.sort((a, b) => a.created - b.created);
+  sessions = (await Promise.all(sessions.map(wholeChat))).sort((a, b) => a.created - b.created);
   const stamp = new Date().toISOString().slice(0, 10);
   const base = idList.length === 1 ? `comedy-harness-chat-${stamp}` : `comedy-harness-export-${stamp}`;
   if (format === 'html') return { body: exportHtml(sessions, { sanitize, diagrams }), headers: { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="${base}.html"` } };
@@ -2638,7 +2654,7 @@ async function handleApi(req, res, url) {
     allSessions, applyTidy, approvals, chatInsights, cleanDiagrams, cleanTags, deleteSession, exportBundle,
     exportResponse, findChatNotes, foldCommandChanges, getSettings: () => settings, ID_RE, importBundle, importFile, readBody,
     readChatMessages, readSession, resolveIn, restoreSession, scratchDirFor, searchSessions, send, setSessionArchived,
-    snapshotsOn, summarize, tidyMemories, trash, trashSession, writeSession,
+    snapshotsOn, summarize, tidyMemories, trash, trashSession, wholeChat, writeSession,
   });
   if (await handleChatRoutes(req, res, url) !== false) return; // the saved chats: lists, trash, drafts, checkpoints, search, export, notes (lib/routes/chats.js)
   handleMemoryRoutes ||= createMemoryRoutes({ center: memoryCenter, learner: chatLearner, project: projectMemory, send, readBody });
@@ -2770,7 +2786,7 @@ async function handleApi(req, res, url) {
           const toggled = a.enabled !== cur.enabled || a.every !== cur.every || a.cron !== cur.cron || a.at !== cur.at || a.time !== cur.time;
           return { ...a, lastRun: toggled ? Math.max(a.lastRun || 0, cur.lastRun || 0) : (cur.lastRun || a.lastRun), lastResult: cur.lastResult, history: cur.history };
         });
-        setTimeout(() => syncWakeTask().catch(() => {}), 500); // the wake-up task follows the next automation
+        setTimeout(() => { syncWakeTask().catch(() => {}); reminders.arm(); }, 500); // the wake-up task follows the next automation
         continue;
       }
       if (k === 'permissionPreset') {
@@ -3303,7 +3319,7 @@ export {
   pcTools,
   cleanTurn,
   listGuides,
-  webSearch, searchReads, callApi, everythingUse, engineKeeper,
+  webSearch, searchReads, callApi, everythingUse, engineKeeper, reminders, onRemind,
   ollamaLimits,
   ollamaModels,
   ollamaPull,
@@ -3446,6 +3462,7 @@ const automationFolderGone = (a) => !!String(a?.workspace || '').trim() && !fold
 async function runAutomationNow(id, { wait = false } = {}) {
   const a = (settings.automations || []).find((x) => x.id === id);
   if (!a) return { ok: false, error: 'That automation isn’t there anymore.' };
+  if (a.remind) { await reminders.ringNow(a); return { ok: true, result: a.lastResult }; } // (a reminder only rings: lib/reminders.js)
   if (autoRuns.has(id)) return { ok: false, error: 'This automation is running already.' };
   // Its own folder or none: a run whose folder was moved or deleted used to go on in the default or the home folder,
   // where its prompt ("clean up the old builds") means something else.
@@ -3513,9 +3530,17 @@ async function runAutomationNow(id, { wait = false } = {}) {
 }
 // Automations: turning them on and off, keeping the PC awake for them, and the task that wakes it, moved out of server.js: lib/automationtimer.js
 const { syncWakeTask, automationsView, setAutomationEnabled, deleteAutomation, keepAwake, checkAutomationsNow } = createAutomationTimer({
-  ROOT, autoRuns, automationFolderGone, runAutomationNow, saveSettings,
+  ROOT, autoRuns, automationFolderGone, runAutomationNow, saveSettings, takeSettings, ring: () => reminders.check(),
   live: { get settings() { return settings; } },
 });
+// What the AI does in Comedy Harness itself: its guide, the chats, a setting, reminders, and what this PC is. lib/tools/apptools.js
+let onReminder = null; const onRemind = (fn) => { onReminder = fn; }; // (an open terminal shows it, too)
+const { appTools, reminders } = createAppTools({
+  root: ROOT, dataDir: DATA, phone: process.env.COMEDY_PHONE === '1', terminal: process.env.COMEDY_NO_LISTEN === '1', api: callApi, newId, projectOf, modelCatalog, askCard, saveSettings, takeSettings, say: serverT, language: () => settings.language || 'en',
+  store: { allSessions, summarize, readSession, writeSession, cleanTags, trashSession, restoreSession, listTrash }, tell: (title, body, chat) => tellUser(title, body, chat, { always: true }), moved: () => { if (process.env.COMEDY_NO_LISTEN !== '1') syncWakeTask().catch(() => {}); },
+  rang: (a) => { publishEvent('automation.finished', { id: a.id, code: 0 }); try { onReminder?.(a); } catch { /* the terminal is gone */ } }, live: { get settings() { return settings; } },
+});
+Object.assign(tools, appTools);
 process.on('exit', () => { try { engineKeeper.leave(); } catch (e) { console.error(`[engines] not stopped: ${e.message}`); } runtimeStreams.stopAll(); runtimeTools.stopAll(); phoneBridge.stop().catch(() => {}); stopRea(); stopMcp(); stopBackgroundTasks(); stopLsp(); codeRunner.stopAll(); terminals.stopAll(); cdpBrowser?.destroy(); prWatcher.stopAll(); previewMgr.stopAll(); sandboxNetProxies.stopAllSync(); if (process.platform === 'win32') { try { cleanupSandboxGrants(DATA, { currentPid: process.pid }); } catch { /* ignore */ } } });
 // The browser version (node server.js): Ctrl+C or closing its window ends the process without the 'exit' handlers
 // unless the signal is caught. (Not in the CLI, which handles its own keys, nor in the desktop app.)
@@ -3555,7 +3580,7 @@ server.on('listening', () => {
   // desktop app, so the browser version and the test suite never write into the IDEs' settings.
   if (EMBEDDED) setTimeout(() => { ideAutoConnect(); }, 8000).unref?.();
   // Scratchpads of deleted chats, left over a week, are removed (lib/workfolders.js).
-  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) { trash.ids().then((waiting) => sweepScratch(DATA, [...ids, ...waiting])).catch(() => {}); sweepOldCopies(outputRoot()).catch(() => {}); } }, 20000).unref?.(); // and the copies of old files older than 30 days (lib/oldcopies.js)
+  setTimeout(() => { let ids = []; try { ids = fs.readdirSync(SESSIONS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ } if (sharedFoldersMine()) { trash.ids().then((waiting) => sweepScratch(DATA, [...ids, ...waiting])).catch(() => {}); sweepOldCopies(outputRoot()).catch(() => {}); } sweepPhotos().catch(() => {}); }, 20000).unref?.(); // and the copies of old files older than 30 days (lib/oldcopies.js)
   // Chats deleted more than 30 days ago go for good: a minute after the start, then twice a day.
   setTimeout(() => { const go = () => trash.sweep().catch((e) => console.error(`[recently deleted] ${e.message}`)); go(); setInterval(go, 432e5).unref?.(); }, 60000).unref?.();
   // What an Export All or Import All that was cut off left in the data folder (lib/everything.js).
@@ -3568,7 +3593,8 @@ function askAhead() { for (const f of [gitAvailable, () => reaStatus(settings)])
 // The part of the start that may use saved keys.
 function startWithKeys() {
   // Automations are checked every 30 seconds by the server (not the page), first a few seconds after the start.
-  if (!autoTimer) { autoTimer = setInterval(checkAutomationsNow, 30000); autoTimer.unref?.(); setTimeout(checkAutomationsNow, 5000).unref?.(); }
+  // (Not on a phone: the ones of a PC came along with Import All, for its next Export All, and are none of its own.)
+  if (!autoTimer && process.env.COMEDY_PHONE !== '1') { autoTimer = setInterval(checkAutomationsNow, 30000); autoTimer.unref?.(); setTimeout(checkAutomationsNow, 5000).unref?.(); }
   // Approved autoStart sidecars and optional webhook listener (off by default).
   if (settings.webhooks?.enabled) webhooks.start().catch((e) => console.error(`[webhooks] ${e.message}`));
   syncPhone().catch((e) => console.error(`[phone] ${e.message}`)); // Approve from your phone, when it is on (lib/phone.js)

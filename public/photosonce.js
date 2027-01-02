@@ -23,6 +23,15 @@ function shelf(room, sizeOf) {
   };
 }
 
+// A big picture in a request or a chat: { head: 'data:image/png;base64,' or '', text }, else null. (A long text changes while it is
+// written; not that of an attached file: public/attachedtext.js.)
+export function bigPart(v, key, holder) {
+  if (typeof v !== 'string' || v.length < BIG) return null;
+  const at = v.startsWith('data:') ? v.slice(0, 200).indexOf(';base64,') + 8 : 0; if (at === 7) return null; // ("data:image/png;base64," stays with it)
+  const text = at ? v.slice(at) : v; if (!/^[A-Za-z0-9+/]{200}/.test(text) && !(key === 'text' && holder?.kind === 'text' && holder.name)) return null;
+  return { head: v.slice(0, at), text };
+}
+
 // ---- the page
 export function createSender({ room = 32e6, newId = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) } = {}) {
   let known = shelf(room, (text) => text.length); // picture -> { id, there: the server has it }
@@ -30,9 +39,8 @@ export function createSender({ room = 32e6, newId = () => Math.random().toString
   function pack(value) {
     const brings = []; const leaves = new Set(); let odd = false;
     const body = JSON.stringify(value, function one(key, v) {
-      if (typeof v !== 'string') return v; if (v.startsWith(MARK)) { odd = true; return `${MARK}!${v}`; } if (v.length < BIG) return v;
-      const at = v.startsWith('data:') ? v.slice(0, 200).indexOf(';base64,') + 8 : 0; if (at === 7) return v; // ("data:image/png;base64," stays with it)
-      const head = v.slice(0, at); const text = at ? v.slice(at) : v; if (!/^[A-Za-z0-9+/]{200}/.test(text) && !(key === 'text' && this?.kind === 'text' && this.name)) return v; // (a long text changes while it is written; not that of an attached file: public/attachedtext.js)
+      if (typeof v !== 'string') return v; if (v.startsWith(MARK)) { odd = true; return `${MARK}!${v}`; }
+      const big = bigPart(v, key, this); if (!big) return v; const { head, text } = big;
       let photo = known.get(text); if (!photo) known.set(text, photo = { id: newId(), there: false });
       if (photo.there) { leaves.add(photo.id); return `${MARK}${photo.id}:${head}`; }
       brings.push(photo); return `${MARK}${photo.id}=${head.length}|${v}`;

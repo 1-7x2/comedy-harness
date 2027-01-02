@@ -67,3 +67,8 @@ test('when nothing was changed, one line that says what was run is report enough
   assert.equal(withReport(t, ran), t); assert.match(withReport('It takes 120 ms.', ran), /\(from the tool log\)\n- Ran: /, 'without it the app says it');
   const made = reportFacts([{ name: 'write_file', args: { path: 'a.js', content: 'x' }, content: 'Created a.js', ok: true }]); assert.match(withReport(t, made), /a\.js/, 'a changed file is always named');
 });
+
+test('a last line that only says there was no bug to tell about goes, one that names a bug stays', () => {
+  const answer = 'Go to **Settings** and turn on **Approve from Your Phone**.\n\n1. Scan the QR code.'; for (const end of ['\n\n***\n\n*Bug Notice: No bugs were found in the code or instructions.*', '\n\n**Bug Note:** None', '\n\n---\nBugs noticed: no issues.']) assert.equal(dropEmptyReport(answer + end), answer, end);
+  const real = `${answer}\n\n*Bug Notice: the loop in line 3 never ends.*`; assert.equal(dropEmptyReport(real), real); assert.equal(dropEmptyReport(real, { hold: true }), answer, 'it waits while it is written'); for (const whole of ['Bugs found: none.', 'I looked through it.\n\nNo bugs were found.', '```\n\nBug Notice: none\n```']) assert.equal(dropEmptyReport(whole), whole, 'an answer to “are there bugs in it?”');
+});

@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 백그라운드 작업, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**목차:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI가 만드는 도구](#tools-an-ai-makes) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [벤치마크: 이제 더 빠른가?](#benchmark-is-it-faster-now) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [내장 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**목차:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI가 만드는 도구](#tools-an-ai-makes) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [벤치마크: 이제 더 빠른가?](#benchmark-is-it-faster-now) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 자체: 안내서, 채팅, 설정, 리마인더](#comedy-harness-itself) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [내장 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -53,6 +53,7 @@ Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeG
 - **모든 전송 방식과 로그인.** 명령으로 시작하는 서버(stdio. Windows에서는 `npx`, `uvx`, 그 밖의 `.cmd` 실행기가 작동), URL로 접속하는 서버(Streamable HTTP, 수신 스트림 포함), 예전 HTTP+SSE 전송, WebSocket(`ws://`, `wss://`). OAuth 로그인이 필요한 서버는 카드에 **로그인**이 표시됩니다(브라우저에서 PKCE를 쓰는 OAuth 2.1). 토큰은 Windows의 DPAPI로 봉인되며 페이지에는 절대 전달되지 않습니다.
 - **프로토콜의 나머지.** 루트(그 서버를 쓴 채팅의 폴더), 샘플링(서버가 AI에게 답을 요청할 수 있음. 설정에서 끌 수 있음), 유도(elicitation: 서버의 질문이 앱에서는 양식, CLI에서는 프롬프트로 나옴), 채널(서버의 메모가 다음 턴에 들어감), `/mcp__server__prompt` 명령으로 쓰는 프롬프트, 그리고 **MCP Apps**: 도구 자체의 페이지가 카드 아래의 엄격한 정책의 프레임 안에 열리며, 검사하는 메시지 브리지로만 앱과 대화합니다. `alwaysLoad`는 서버의 도구를 계속 불러온 채 둡니다. `comedy mcp serve`는 Comedy Harness 자체의 파일, 검색, 명령 도구를 같은 승인 규칙에 따라 stdio로 다른 앱에 제공합니다.
 - **어떤 AI든 링크만으로 직접 연결할 수 있습니다.** `manage_mcp`는 서버 목록(도구와 상태 포함), 추가(URL, 또는 서버 README의 명령줄. 이름이 없으면 주소나 패키지에서 따옴), 연결(`url`을 주면 아직 없는 서버를 추가하고, 시작하거나 프로젝트의 `.mcp.json` 서버를 허용), 제거를 합니다.
+- **“Notion용도 있어?”** `manage_mcp`가 공식 목록(registry.modelcontextprotocol.io)을 살펴보고, 그 서비스가 직접 만든 서버를 맨 위에 보여 줍니다. 추가할 때는 여전히 묻습니다.
   - **메시지에 있는 서버 주소**(`https://mcp.context7.com/mcp`, `…/sse`, `mcp.` 호스트)는 웹 페이지로 여는 대신 MCP 서버로 확인합니다. 웹 페이지로 열면 오류 페이지(405, 401, 410)만 나와서 AI가 링크가 깨졌다고 생각했기 때문입니다. 채팅에는 "MCP 서버 링크: 호스트"가 표시되고, AI에게는 이를 연결하라고 알려 줍니다.
   - **전송 방식은 저절로 찾습니다**: 먼저 Streamable HTTP, 그다음 예전 HTTP+SSE. 폐기된 `/sse` 주소는 같은 서버의 `/mcp`로 되돌아가고, 통한 방식은 기억해 둡니다. `npx mcp-remote <url>` 줄은 URL 자체가 됩니다(Comedy Harness가 HTTP, SSE, OAuth를 직접 쓰므로 다운로드하는 것이 없습니다).
   - **로그인도 저절로 진행됩니다.** OAuth 로그인으로 답하는 서버는 브라우저에서 로그인 페이지를 엽니다. 도구 카드에는 내 로그인을 기다린다고 표시되고(최대 5분. 중지하면 끝남), 내가 돌아오는 즉시 서버가 연결됩니다. 내가 거절한 로그인은 그 서버의 대기만 끝냅니다.
@@ -220,6 +221,18 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 
 `git-github`는 이제 내장 GitHub 도구와 `manage_environment`도 다룹니다. CLI REPL에서는 새 가이드마다 명령이 있습니다(슬래시 명령 참고).
 
+<a id="comedy-harness-itself"></a>
+
+## Comedy Harness 자체: 안내서, 채팅, 설정, 리마인더
+
+평소에 클릭하던 일을 말로 부탁하세요. 앱과 터미널에서 모두 되고, 작은 로컬 모델에서도 됩니다.
+
+- **앱 자체 안내서** (`app_help`): “휴대폰은 어떻게 페어링하나요?”에 이 문서를 바탕으로, 실제 버튼 이름과 내 언어로 답합니다. Comedy Chat에도 있습니다.
+- **채팅** (`manage_chats`): 이름 바꾸기, 태그 달기, 고정, 보관, 프로젝트로 옮기기를 할 수 있습니다. 예를 들어 “30일 동안 쓰지 않은 채팅을 모두 보관해 줘”. 삭제는 매번 채팅 이름을 보여 주며 묻고, 채팅은 **최근 삭제된 항목**에 30일 동안 남아 있습니다.
+- **설정** (`change_setting`): “웹 결과는 최대 20개만 써 줘”, 또는 이 채팅의 모델이나 노력 수준 변경입니다. 매번 묻고 이전 값과 새 값을 보여 줍니다. 권한, 샌드박스, 키, 서버 주소는 이 방법으로 바꿀 수 없습니다. 웹사이트가 AI를 꾀려 할 수 있기 때문입니다.
+- **리마인더** (`remind_me`): “오후 5시에 엄마한테 전화하라고 알려 줘”. 그때 알림이 뜨고 AI는 쓰지 않습니다. 목록은 **자동화**에 있고, 거기서 만들고 바꾸고 삭제할 수도 있습니다. 터미널에서는 `comedy schedule`입니다. Comedy Harness가 실행 중이어야 합니다. Windows에서는 **자동화를 위해 PC 깨우기**가 이를 위해 앱을 시작합니다. 놓친 리마인더는 다음에 시작할 때 뜹니다.
+- **내 컴퓨터** (`system_info`): 메모리, 그래픽 카드, 남은 디스크 공간, 배터리, 그리고 메모리를 가장 많이 쓰는 프로그램을 알려 줍니다.
+
 <a id="files-documents-and-data"></a>
 
 ## 파일, 문서, 데이터
@@ -227,6 +240,9 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 이 도구들은 앱과 터미널 CLI에서 똑같이 작동합니다. 파일을 바꾸는 도구는 파일 쓰기와 같은 규칙(채팅의 권한, 샌드박스, 경로 규칙)을 따르며, `undo_changes`로 변경을 되돌릴 수 있습니다.
 
 - **이동, 복사, 삭제**(`move_file`, `copy_file`, `delete_file`): 모든 종류의 파일과 폴더 전체. 덮어쓰는 일은 없고, 삭제한 것은 휴지통으로 갑니다.
+- **ZIP 파일** (`zip_files`): 안에 무엇이 있는지 보고, 전체나 일부의 압축을 풀고, 새로 만듭니다. 덮어쓰지 않으며, 폴더 밖으로 나가게 될 이름은 제외합니다.
+- **파일 다운로드** (`download_file`): 이름, 웹사이트, 크기를 보여 주며 먼저 묻습니다. 덮어쓰지 않고, 받다 만 파일이 남지 않으며, 브라우저처럼 웹에서 온 파일이라고 표시됩니다.
+- **문서 안 검색** (`search_files`): PDF, Word, Excel, PowerPoint 파일도 찾습니다. 결과에 페이지, 시트, 슬라이드가 나오고, 읽은 글은 기억되어 두 번째 검색은 빠릅니다.
 - **코드에서 이름 바꾸기**(`rename_symbol`): 함수, 클래스, 변수를 실제로 쓰이는 모든 곳에서 프로젝트의 언어 서버로 바꿉니다.
 - **문서 변경**(`edit_document`): Word, PowerPoint, Excel 파일의 글, 단락, 표의 행, 슬라이드, 셀. 파일의 나머지는 그대로 남습니다.
 - **PDF 만들기**(`create_pdf`): Markdown 파일, 웹 페이지, 결과물, 이미지, 또는 AI가 쓴 글로 만듭니다.
@@ -266,6 +282,8 @@ AI가 코드를 이해하고 다듬는 데 쓰는 것들로, 모든 모델과 �
 
 - **맞는 것만.** 어떤 엔진은 믿지 않는 프로그램에 전혀 다른 주제의 목록을, 심지어 성인 사이트까지 보냅니다. 그래서 목록 전체가 질문에 관한 것이어야 그중 한 줄이라도 쓰입니다. 그런 목록을 보내거나, 거부하거나, 로봇 확인을 요구하는 엔진은 한동안 그대로 둡니다. 로봇 확인은 절대 우회하지 않습니다.
 - **페이지를 읽습니다.** 가장 좋은 페이지는 바로 열리고, 모델은 한 줄 대신 질문에 답하는 문단을 받습니다. 이 부분은 Rust로 작성되었습니다(`rust/pages.rs`). 공개된 페이지만 열리며, **허용한 사이트만**이면 그 사이트만 열립니다.
+- **한 웹사이트만, 새로운 것만** (`site`, `since`): “nodejs.org에서만 검색해 줘”나 “이번 주에 무슨 일이 있었어?”. 다른 사이트나 그 이전의 페이지는 빠지고, 날짜를 아는 결과에는 언제 것인지 나옵니다.
+- **페이지에 질문하기** (`web_fetch`와 `question`): 긴 페이지에서 모델은 앞부분만이 아니라 질문에 답하는 부분을 받습니다. 한 번에 6페이지까지 읽을 수 있습니다.
 - **정확한 답은 그것을 아는 곳에서** (`lib/exactplaces.js`, `lib/exactnow.js`): 프로그램의 최신 버전은 endoflife.date나 npm에서, 날씨는 Open-Meteo에서, 환율은 유럽중앙은행(Frankfurter를 통해)에서 가져옵니다. 그런 질문일 때만 키 없이 물어보며, 프로그램, 장소, 통화의 이름만 보냅니다.
 - **로봇인지만 묻는 페이지:** AI는 그 페이지를 답으로 여기지 않고, 아무것도 읽지 못했다는 것을 알게 됩니다. Stack Overflow의 질문과 npm의 패키지는 두 곳이 프로그램을 위해 열어 둔 방법으로 읽습니다(`lib/robotcheck.js`).
 - **결과 개수.** **설정 → 모델 및 키 → 웹 검색**에 1에서 50까지, 손잡이가 두 개인 슬라이더가 있습니다. 검색마다 적어도 최소 개수를 가져오고, 답변 하나의 모든 검색을 합쳐 최대 개수까지 가져옵니다. **직접 정한 개수**는 500까지 아무 숫자나 받습니다. 0은 안 됩니다. 검색을 멈추려면 웹 검색을 끄세요. 앱, 터미널(`comedy settings web-min 5`, `comedy settings web-max 20`), IDE에서 모든 모델에 적용됩니다. 웹에 맞는 것이 더 적으면 더 적게 받습니다.

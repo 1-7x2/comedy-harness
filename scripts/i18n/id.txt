@@ -6408,3 +6408,69 @@
 6543	Comedy Chat tidak bisa mengunduhnya. Browsermu mencobanya sekarang.
 6544	Lanjut membaca file panjang yang kamu lampirkan, atau mencari kata di dalamnya
 6545	perintah, alamat, atau model
+6546	Unduh {0} image ini?
+6547	Semuanya belum ada di PC ini: {0}. Jumlahnya bisa beberapa gigabyte dan butuh waktu.
+6548	Ya, Unduh Semua
+6549	Pengingat
+6550	Pengingat
+6551	Pengingat Baru
+6552	Edit Pengingat
+6553	Simpan Pengingat
+6554	Pengingat: {0}
+6555	untuk {0}
+6556	Yang Perlu Diingatkan
+6557	Telepon dokter gigi
+6558	Pada waktu itu muncul notifikasi dengan teks ini, tanpa AI. Comedy Harness harus sedang berjalan. Pengingat yang terlewat muncul saat dibuka lagi.
+6559	Tulis apa yang perlu diingatkan.
+6560	Waktu itu sudah lewat.
+6561	Ubah “{0}”?
+6562	AI ingin mengubah pengaturan ini dari {0} menjadi {1}.
+6563	Ya, Ubah
+6564	Ya, Hapus
+6565	Dari {0}, {1}, ke folder ini: {2}
+6566	ukuran tidak diketahui
+6567	Ini sebuah program. Setujui hanya jika kamu percaya situs ini.
+6568	Model Obrolan Ini
+6569	Upaya Obrolan Ini
+6570	Lihat isi file ZIP, ekstrak, atau buat yang baru
+6571	Unduh file dari web, setelah kamu setuju
+6572	Perbaiki, ganti nama, pindahkan, atau hapus catatan di Obsidian
+6573	Lihat spesifikasi komputermu: memori, kartu grafis, ruang disk kosong
+6574	Cari di panduan aplikasi ini
+6575	Ganti nama, beri tag, sematkan, arsipkan, pindahkan, atau hapus obrolanmu
+6576	Ubah pengaturan aplikasi ini, setelah kamu setuju
+6577	Mengingatkanmu akan sesuatu pada waktu tertentu, tanpa AI
+6578	melihat spesifikasi komputermu
+6579	melihat pengaturan
+6580	mengunduh file
+6581	mengganti nama obrolan
+6582	mengubah tag obrolan
+6583	menyematkan obrolan
+6584	melepas sematan obrolan
+6585	mengarsipkan obrolan
+6586	mengeluarkan obrolan dari arsip
+6587	memindahkan obrolan ke proyek
+6588	menghapus obrolan
+6589	mengembalikan obrolan yang dihapus
+6590	melihat daftar obrolanmu
+6591	membuat file ZIP
+6592	mengekstrak file ZIP
+6593	melihat isi file ZIP
+6594	mengganti nama catatan di Obsidian
+6595	memindahkan catatan di Obsidian
+6596	menghapus catatan di Obsidian
+6597	mengubah catatan di Obsidian
+6598	mengunduh file
+6599	mengunduh {0}
+6600	mengekstrak {0}
+6601	membuat file ZIP
+6602	panduan aplikasi ini
+6603	pada obrolanmu
+6604	pada pengaturan
+6605	pada pengingatmu
+6606	komputermu
+6607	Ubah Catatan
+6608	Dipindahkan
+6609	Obrolan ini menunggu 30 hari di Baru Dihapus, dan bisa dikembalikan dari sana.
+6610	Ini belum dikerjakan. Kirim sekali lagi, atau coba model lain.
+6611	Comedy Chat Itu Sendiri

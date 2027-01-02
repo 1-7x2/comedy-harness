@@ -32,7 +32,7 @@ function termsOf(ask) {
   all.forEach((w, i) => {
     if (CJK.test(w)) { for (let k = 0; k < Math.max(1, w.length - 1); k++) out.set(w.slice(k, k + 2), 1); return; }
     if (/^\d+/.test(w) && out.size && [...out.keys()].some((k) => k.endsWith(` ${w.replace(/\D+$/, '')}`))) return; if (/^\d+$/.test(w)) { const named = all[i - 1]; out.set(named && /^\p{L}{3,}$/u.test(named) ? `${named} ${w}` : w, named ? 3 : 1); return; } // ("page 200" is one thing)
-    if (w.length < 3 || ASKING.has(w) || LANGS.some((l) => isStopword(w, l))) return; out.set(w.length > 5 ? w.slice(0, Math.max(5, w.length - 3)) : w, 1); // (the beginning of a long word: "refunds" finds "refund")
+    if (w.length < 3 || ASKING.has(w) || LANGS.some((l) => isStopword(w, l))) return; out.set(w.length > 5 && !/\d/.test(w) ? w.slice(0, Math.max(5, w.length - 3)) : w, 1); // (the beginning of a long word: "refunds" finds "refund"; "call17" is not "call1")
   });
   return [...out].slice(0, 24);
 }
@@ -41,20 +41,25 @@ function placesOf(low, term) {
   const at = []; const free = CJK.test(term); const digits = /\d$/.test(term); const isWord = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
   for (let i = low.indexOf(term); i >= 0 && at.length < 20000; i = low.indexOf(term, i + term.length)) if ((free || !isWord(low[i - 1])) && !(digits && /\d/.test(low[i + term.length] || ''))) at.push(i); return at;
 }
+const onlyLinks = (line) => /\]\(/.test(line) && line.replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/[-*\s|·•,:;]+/g, '').length < line.replace(/\s+/g, '').length * 0.25;
+function withoutLinks(text, at) { let end = -1; let bad = false; return at.filter((p) => { if (p > end) { const a = text.lastIndexOf('\n', p - 1) + 1; end = text.indexOf('\n', p); if (end < 0) end = text.length; bad = onlyLinks(text.slice(a, Math.min(end, a + 4000))); } return !bad; }); }
+const isTitle = (text, p) => /^(?:#{1,6} |={2,} )/.test(text.slice(text.lastIndexOf('\n', p - 1) + 1, p + 1)); // "## fs.statfs(path)"
 function linesOf(text) { const starts = [0]; for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1); return starts; }
 const lineAt = (starts, pos) => { let a = 0; let b = starts.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (starts[m] <= pos) a = m; else b = m - 1; } return a; };
 
 // Pieces of about `size` letters, whole lines where there are lines, the best first: [{ from, to, score }] (places in the text).
-export function bestPlaces(text, ask, { size = 1200, skip = 0 } = {}) {
+// titles: a word in a heading counts three times (in a long manual, the part about fs.statfs is the one that is called so). links: false: a line
+// that is only links (a table of contents, a menu) has all the words and says nothing.
+export function bestPlaces(text, ask, { size = 1200, skip = 0, titles = false, links = true } = {}) {
   const terms = termsOf(ask); if (!terms.length) return []; const low = text.toLowerCase().normalize('NFC'); const src = low.length === text.length ? low : text.toLowerCase(); const count = Math.ceil(text.length / size); const found = new Map(); let sure = 0;
   for (const [term, weight] of terms) {
-    const at = placesOf(src, term); if (!at.length) continue; sure++; const per = new Map(); for (const p of at) { const k = Math.floor(p / size); const e = per.get(k) || { n: 0, first: p }; e.n++; per.set(k, e); }
-    const rare = Math.log(1 + count / per.size); for (const [k, e] of per) { const f = found.get(k) || { score: 0, first: e.first, hits: 0 }; f.score += weight * rare * (1 + Math.log(e.n)); f.hits += weight > 2 ? 2 : 1; f.first = Math.min(f.first, e.first); found.set(k, f); }
+    const at = links ? placesOf(src, term) : withoutLinks(text, placesOf(src, term)); if (!at.length) continue; sure++; const per = new Map(); for (const p of at) { const k = Math.floor(p / size); const e = per.get(k) || { n: 0, first: p }; e.n++; if (titles && !e.title && isTitle(text, p)) { e.title = true; e.first = p; } per.set(k, e); }
+    const rare = Math.log(1 + count / per.size); for (const [k, e] of per) { const f = found.get(k) || { score: 0, first: e.first, hits: 0 }; f.score += weight * rare * (1 + Math.log(e.n)) * (e.title ? 3 : 1); f.hits += weight > 2 || e.title ? 2 : 1; f.first = e.title ? e.first : f.title ? f.first : Math.min(f.first, e.first); f.title ||= !!e.title; found.set(k, f); }
   }
   const need = terms.length >= 4 && sure >= 2 ? 2 : 1; // (one word of a long question alone says little)
   return [...found.values()].filter((f) => f.hits >= need && f.first >= skip).map((f) => {
     const top = text.lastIndexOf('\n', f.first) + 1; if (text.startsWith('--- ', top)) { const next = text.indexOf('\n--- ', f.first); return { from: top, to: Math.min(next < 0 ? text.length : next, top + 6000), score: f.score }; } // (a whole page)
-    let from = text.lastIndexOf('\n', Math.max(0, f.first - size * 0.25)) + 1; if (f.first - from > size) from = Math.max(0, f.first - Math.round(size * 0.25)); let to = text.indexOf('\n', from + size); if (to < 0 || to - from > size * 2) to = Math.min(text.length, from + size); return { from, to, score: f.score };
+    let from = titles && f.title ? top : text.lastIndexOf('\n', Math.max(0, f.first - size * 0.25)) + 1; if (f.first - from > size) from = Math.max(0, f.first - Math.round(size * 0.25)); let to = text.indexOf('\n', from + size); if (to < 0 || to - from > size * 2) to = Math.min(text.length, from + size); return { from, to, score: f.score };
   }).sort((a, b) => b.score - a.score || a.from - b.from);
 }
 // The best places that fit into `room` letters, in the order of the text, each under its line numbers.
@@ -63,6 +68,12 @@ function placesText(text, places, room, starts) {
   took.sort((a, b) => a.from - b.from); return took.map((p) => `[${starts.length > 3 ? `lines ${lineAt(starts, p.from) + 1}-${lineAt(starts, Math.max(p.from, p.to - 1)) + 1}` : `letters ${p.from + 1}-${p.to}`}]\n${text.slice(p.from, p.to).replace(/\s+$/, '')}`).join('\n…\n');
 }
 const n = (x) => Number(x).toLocaleString('en-US');
+// The parts of a long page or document that a question is about, each under its line numbers, in the order of the text ('' when none fits).
+// What fits far less than the best place is left out.
+export function partsAbout(text, ask, room = 9000) {
+  let places = bestPlaces(text, ask, { titles: true, links: false }); if (!places.length) places = bestPlaces(text, ask, { titles: true });
+  places = places.filter((p) => p.score >= places[0].score * 0.35); return places.length ? placesText(text, places, room, linesOf(text)) : '';
+}
 
 // What of a text goes along: all of it, or what fits. ask: the message it is for. canRead: the model has read_attachment.
 export function fitText(text, room, { ask = '', canRead = false } = {}) {

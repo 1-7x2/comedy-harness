@@ -6,9 +6,9 @@ import { guardedRun } from '/turnloop.js';
 import { parseLoopInterval } from '/extra-tools.js';
 
 export function createToolCalls({
-  $, answerIds, api, artKey, branchChanged, chatLoops, chatOf, ensureLoaded, esc, executeTool, executeToolInner, ic,
+  $, answerIds, appChanged, api, artKey, branchChanged, chatLoops, chatOf, ensureLoaded, esc, executeTool, executeToolInner, ic,
   isRunning, modelFromRef, READ_TOOLS, readLines, renderAuxPane, renderHeader, runSubagent, scheduleUpdate,
-  sendPromptTo, sentMeanwhile, shownTitle, state, syncWatchState, toast, touch, turnUsed, uid, waitFor, waitForShot,
+  sendPromptTo, sentMeanwhile, showNotification, shownTitle, state, syncWatchState, toast, touch, turnUsed, uid, waitFor, waitForShot,
   live,
 }) {
   // A guide that was just loaded (find_guide's meta.skill, lib/skills.js): its tool lists hold for the rest of the turn;
@@ -156,6 +156,7 @@ export function createToolCalls({
       if (meta.branch.created && state.current?.id === chat.id) toast(T('New branch {0}: {1} stays as it was. Click the branch in the message box to rename it.', meta.branch.name, meta.branch.from || 'main'));
       branchChanged(chat).catch(() => {});
     }
+    if (meta.settingsChanged || meta.chatSet || meta.chatsChanged || meta.chatsGone || meta.reminders) appChanged(s, meta); // (something of the app itself: public/appchanged.js)
     if (meta.addDir) {
       s.addedFolders = [...new Set([...(s.addedFolders || []), meta.addDir])];
       touch(s);
@@ -175,7 +176,7 @@ export function createToolCalls({
     if (meta.notification && !s.subagent) {
       const n = meta.notification;
       const text = [n.title, n.body].filter(Boolean).join(': ');
-      if (text) toast(state.current?.id === s.id ? text : `${shownTitle(s.title)} · ${text}`);
+      if (text) { toast(state.current?.id === s.id ? text : `${shownTitle(s.title)} · ${text}`); if (!window.comedyDesktop?.notify) showNotification({ title: n.title || 'Comedy Harness', body: n.body || '', chat: s.id, tag: `note-${s.id}` }); } // (in a browser the page does it, once it may)
     }
     if (state.current?.id === s.id) renderAuxPane();
   }

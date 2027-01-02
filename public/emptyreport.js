@@ -54,7 +54,11 @@ export const maybeReport = (all, plain = false) => { const end = String(all).sli
 const HANGING = /\n\s*\n[ \t]*(?:#{1,6}[ \t]+[^\n]{1,80}|(?:\*\*|__)[^*_\n]{1,60}(?:[:：](?:\*\*|__)|(?:\*\*|__)[ \t]*[:：]))\s*$/;
 // The sentence about a kept copy (public/report.js) stands below the report: what is above it is whole, and looked at by itself.
 const COPY_BELOW = /\n[ \t*_>]*A copy of the old files? (?:is|are|was) [^\n]*(?:\n[ \t*_>]*(?:A copy of the old files? (?:is|are|was) [^\n]*)?)*$/i;
+// "***", and then "*Bug Notice: No bugs were found in the code or instructions.*", under an answer about the app's guide (gemma4:e4b). One that names a
+// bug stays; while it is being written, it waits.
+const BUG_LINE = /\n[ \t]*(?:(?:-{3,}|\*{3,}|_{3,})[ \t]*\n\s*)?[ \t>*_-]*(?:bug (?:notice|note|sweep)|bugs noticed)\b[^\n]*$/i; const NO_BUG = /[:：][*_ \t]*(?:none|nothing|no (?:bugs?|issues?|problems?)\b[^.\n]{0,70})[.*_ \t]*$/i;
 export function dropEmptyReport(text, { hold = false, plain = false } = {}) {
+  const bug = BUG_LINE.exec(String(text ?? '').trimEnd()); if (bug && (hold || NO_BUG.test(bug[0])) && !fenced(String(text).slice(0, bug.index).split('\n'))) return dropEmptyReport(String(text).slice(0, bug.index).trimEnd(), { hold, plain });
   const whole = String(text ?? ''); const at = whole.search(COPY_BELOW); if (at > 0) { const top = whole.slice(0, at); const kept = dropEmptyReport(top, { plain }); return kept === top ? whole : `${kept.trimEnd()}\n\n${whole.slice(at).trimStart()}`; }
   if (hold) { const cut = whole.lastIndexOf('\n'); const begun = whole.slice(cut + 1).replace(/^[ \t*_>]+/, ''); if (cut > 0 && begun && ['A copy of the old file is ', 'A copy of the old files are '].some((x) => x.startsWith(begun))) { const top = whole.slice(0, cut + 1); const kept = dropEmptyReport(top, { hold, plain }); if (kept !== top) return kept; } } // (its first words)
   const src = hold ? String(text ?? '') : String(text ?? '').replace(HANGING, (all, at, whole) => (fenced(whole.slice(0, at).split('\n')) ? all : '')); if (!hold && !/\n/.test(src)) return src;

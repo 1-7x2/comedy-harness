@@ -2,6 +2,7 @@
 // and take, the few words about each for find_tool, and which files a call reads and writes. The permission rules, the
 // Sandbox, custom modes and the lists of changed files all ask callFiles, so a new tool of this kind is described once.
 import { MANAGE_AUTOMATIONS } from './automationtool.js';
+import { APP_TOOL_NAMES, appToolReads } from './apptools.js';
 
 const text = (description) => ({ type: 'string', description }); const whole = (description) => ({ type: 'integer', description }); const num = (description) => ({ type: 'number', description });
 const tool = (name, hint, description, properties, required = []) => ({ name, hint, description, parameters: { type: 'object', properties, required } });
@@ -34,6 +35,10 @@ export const FILE_TOOLS = [
     json: { type: ['object', 'array'], description: 'Data to send as JSON', items: {} }, form: { type: 'object', description: 'Or as a form' }, body: text('Or as plain text'), all_headers: { type: 'boolean', description: 'Show every header of the answer' }, timeout_seconds: whole('Default 30') }, ['url']),
   tool('ask_secret', 'ask the user for a password or API key without seeing it', 'Ask the user for a password, API key or token. They type it into a hidden field and you never see it; you only hear that it is there. Commands of this chat then have it as an environment variable, and http_request and manage_mcp take it as {{NAME}}. Never ask for one in the chat.', {
     name: text('The variable, like OPENAI_API_KEY'), why: text('One sentence for the user: what it is for'), url: text('The page where they can get one'), save_to: text('Also write it into this .env file of the project') }, ['name', 'why']),
+  tool('download_file', 'download a file from the web and save it', 'Download a file from a web address and save it on the user\'s computer: a ZIP, a PDF, a picture, a program, data. The user is asked first, with its name, website and size. Nothing is written over. To read a web page use web_fetch.', {
+    url: text('The address of the file itself, not of a page about it'), path: text('Where to save it: a file or a folder. Default: the working folder') }, ['url']),
+  tool('zip_files', 'look into a ZIP file, unpack it, or make one', 'Look into a ZIP file, unpack it, or make one out of files and folders. Nothing is written over, and undo_changes takes it back. Use this, not a command.', {
+    action: { type: 'string', enum: ['list', 'extract', 'create'] }, path: text('The ZIP file'), files: { type: ['array', 'string'], items: { type: 'string' }, description: 'create: the files and folders that go in. list, extract: only these, like "docs/" or "*.txt"' }, to: text('extract: the folder it goes into. Default: a new one beside the ZIP') }, ['action', 'path']),
   { ...MANAGE_AUTOMATIONS, hint: 'list, change, pause, run or delete the user\'s automations' },
 ];
 export const FILE_TOOL_NAMES = FILE_TOOLS.map((t) => t.name);
@@ -55,6 +60,8 @@ export function callFiles(name, a) {
     case 'edit_image': { const from = list(args.source ?? args.image).filter(local); return { read: from, write: path.length ? path : from }; } // (without path: next to the source)
     case 'edit_media': { const from = list(args.sources ?? args.source ?? args.files); return { read: from, write: String(args.action || '').toLowerCase() === 'info' ? [] : path.length ? path : from.slice(0, 1) }; }
     case 'ask_secret': return { read: [], write: list(args.save_to) };
+    case 'download_file': return { read: [], write: list(args.path ?? args.to) };
+    case 'zip_files': { const act = String(args.action || 'list').toLowerCase(); const from = list(args.files ?? args.sources ?? args.source ?? []); if (/^(?:create|make|add|zip|pack|compress)$/.test(act)) return { read: from, write: path.length ? path : from.slice(0, 1).map((p) => `${p.replace(/[\\/]+$/, '')}.zip`) }; return /^(?:extract|unzip|unpack|open)$/.test(act) ? { read: path, write: to.length ? to : path } : { read: path, write: [] }; }
     case 'github_releases': case 'forge_releases': return String(args.action || '').toLowerCase() === 'upload' ? { read: path, write: [] } : null; // (the file that is published)
     default: return null;
   }
@@ -73,12 +80,13 @@ export function changedByCall(name, args) {
 export const onlyReads = (name, args) => {
   if (name === 'read_database') return true;
   if (name === 'manage_automations') return ['', 'list'].includes(String(args?.action || '').toLowerCase());
-  const f = ['edit_document', 'edit_media'].includes(name) ? callFiles(name, args) : null; return !!f && !f.write.length;
+  if (APP_TOOL_NAMES.includes(name)) return appToolReads(name, args);
+  const f = ['edit_document', 'edit_media', 'zip_files'].includes(name) ? callFiles(name, args) : null; return !!f && !f.write.length;
 };
 // A request that changes nothing, to a server on this PC (the project's own, usually).
 export const harmlessRequest = (args) => /^(GET|HEAD|OPTIONS)$/i.test(String(args?.method || (args?.json || args?.form || args?.body ? 'POST' : 'GET'))) && /^(https?:\/\/)?(localhost|127\.\d+\.\d+\.\d+|\[::1\])([:/?#]|$)/i.test(String(args?.url || '').trim());
 // A call that changes files here (a folder opened for reading only refuses it).
 export const changesFiles = (name, args) => { const f = callFiles(name, args); return !!f && !onlyReads(name, args) && (name !== 'ask_secret' || !!f.write.length); };
 // The web address a call opens, for the Internet policy and the rules about sites.
-export const addressOf = (name, args) => (name === 'http_request' ? String(args?.url || '') : name === 'create_pdf' ? list(args?.source ?? args?.file ?? args?.url).find((x) => /^https?:/i.test(x)) || '' : '');
+export const addressOf = (name, args) => (name === 'http_request' || name === 'download_file' ? String(args?.url || '') : name === 'manage_mcp' && ['find', 'search'].includes(String(args?.action || '').toLowerCase()) ? 'https://registry.modelcontextprotocol.io/' : name === 'create_pdf' ? list(args?.source ?? args?.file ?? args?.url).find((x) => /^https?:/i.test(x)) || '' : '');
 export const hostOf = (url) => { if (!url) return ''; try { return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase(); } catch { return ''; } };

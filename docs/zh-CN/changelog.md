@@ -23,6 +23,11 @@
 
 ## 2027 年 1 月新增：AI 制作的工具、终端里的消息框、基准测试、长文件
 
+- **直接让它处理应用本身的事**（`lib/tools/apptools.js`）：重命名、归档或删除聊天，更改设置，设置不需要 AI 的提醒，或者询问 Comedy Harness 里某个功能怎么用：AI 会在应用自己的指南里查找。见 [Comedy Harness 本身](tools.md#comedy-harness-itself)。
+- **网页搜索更进一步**（`public/searchnarrow.js`、`public/weburls.js`）：只查一个网站，只看新的，页面是什么时候的，向很长的页面提问，一次最多读六个页面。搜索文件时也会查看 PDF、Word、Excel 和 PowerPoint 里的内容（`lib/searchdocs.js`）。
+- **ZIP 文件、下载和笔记**（`lib/tools/zipfiles.js`、`lib/tools/download.js`、`lib/noteedit.js`）：查看、解压或制作 ZIP 文件，经你同意后下载文件，以及在 Obsidian 中修正、重命名、移动或删除笔记。AI 还会在官方列表中查找 MCP 服务器（`lib/mcpregistry.js`），并查看你的电脑配置（`lib/pcinfo.js`）。
+- **AI 知道现在几点**（`public/clocknote.js`），其他城市的时间也知道，不需要联网。
+- **已修复：** AI 的通知现在真的会出现在桌面上。带照片的长聊天不再拖慢手机（`lib/chatphotos.js`）。`docker compose up` 和 `docker build` 在下载镜像前只问一次（`lib/dockerneeds.js`）。终端里更改的设置会在 30 秒内传到正在运行的应用。如果小模型只是说自己给聊天改了名或设了提醒，就必须真的去做，否则应用会在回答下方写明还没有完成（`public/onlysaid.js`）。查找合适工具时，73 件日常事以前只能找到 30 件，现在十种语言都能全部找到。
 - **AI 会制作自己的工具**（`public/owntools.js`、`lib/ownstore.js`）：当没有工具能做你需要的事时，它会做一个，每个模型都能使用并修理它。每次使用都会先问你。请看 [AI 制作的工具](tools.md#tools-an-ai-makes)。
 - **终端有了消息框**（`lib/cli/messagebox.js`）：Shift+Enter 换行，`/` 和 `@` 有菜单，会给出建议，AI 工作时也可以输入。`comedy` 会从干净的屏幕开始。请看 [终端 CLI](cli.md#terminal-cli)。
 - **基准测试**（`lib/benchmark.js`、`/benchmark`）：哪条命令更快、改动前后的差别、页面打开需要多久，以及模型每秒写多少个 token。请看 [基准测试](tools.md#benchmark-is-it-faster-now)。

@@ -28,6 +28,7 @@ import { searchList, worthRewriting, writeSearches } from './public/searchwords.
 import { ownToolsCommand } from './lib/cli/owntools.js';
 import { BENCH_HELP, readBench } from './public/benchtool.js';
 import { canStayBelow, createMessageBox } from './lib/cli/messagebox.js';
+import { linksToRead } from './public/weburls.js';
 import { editOutside, ideas, mentionMenu, saidText, slashMenu } from './lib/cli/chatbox.js';
 import { cleanGhost, ghostMessages, ghostWanted } from './public/ghost.js';
 import { MAKE_TOOL, OWN, OWN_RULE, OWN_RULE_LEAN, changesTools, isOwn, ownDef, ownDetail, ownFor, ownName } from './public/owntools.js';
@@ -154,7 +155,7 @@ const { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } = await impo
 const { SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, NO_SHIP_RE, CODE_IN_CHAT_RE, CLAIMS_BUILT_RE, UI_REQUEST_RE } = await import('./public/textrules.js');
 const { shipState, detectApp } = await import('./lib/ship.js');
 // One turn loop for every surface (roadmap Step 19): the decisions the app and the CLI share.
-const { runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, followUpSearch, isWorking, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
+const { isEvidence, runTurnLoop, prepareTurn, isJob, shipRequest, reviewVerdict, withReport, hooksNote, factRedoNote, pageAt, findLinks, MAX_AUTO_LINKS, pagesText, pagesNote, needsWeb, searchFirstQuery, followUpSearch, isWorking, resultsText, searchNote, recallWanted, recallIsAnswer, recallYes, formatRecall, recallAnswer, recallNote } = await import('./public/turnloop.js');
 const { searchRule } = await import('./public/searchengines.js');
 const { fixNames, needsFacts } = await import('./public/textrules.js');
 const { coinIntent, diceIntent, langName, studioReply } = await import('./public/studio.js');
@@ -179,6 +180,8 @@ const { failed: stepFailed, stallReason, NUDGE, renamesIn, unfinishedNote, clean
 const { compactTools, schemaProfile } = await import('./public/schema.js');
 const { fitTools, sightOf } = await import('./public/pointing.js'); // the computer tool in the numbers a model points with
 const { quickAsk, quickMath } = await import('./public/quickask.js');
+const { cantNote, onlySaidNote } = await import('./public/onlysaid.js');
+const { guideNote } = await import('./public/ownask.js');
 const { isStaticServer, previewNote, previewRule, previewForFileUrl } = await import('./public/preview.js');
 const { asksAbout, abilityNote } = await import('./public/abilities.js');
 const { intentText } = await import('./public/plugins/intents.js'); // what a message asks for, in any language
@@ -300,7 +303,7 @@ const CLI_TOOL_DEFS = [
   { name: 'apply_patch', ...CORE.apply_patch },
   { name: 'find_tool', description: 'Every tool you have, and loading one. With no query (or "all"): the complete list by group, built-in ones and those of REA, MCP servers, plugins and extensions; "all github" or "all <server>" gives one group with what each does. Use that when the user asks what you can do or which tools you have. With words for what you want to do ("apply a patch to several files", "run a server in the background", "make an installer") or exact names separated by commas: the matching tools are added for this session, and the result shows how to call them.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'Leave out for the whole list' } } } },
   { name: 'find_guide', ...CORE.find_guide },
-  { name: 'manage_mcp', description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), add one (url alone is enough: the server\'s address, like "https://mcp.context7.com/mcp"; or command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory". name is optional: derived from the url or package when missing. env/headers for its variables), connect (start or restart one; with a url for a server not added yet, it adds it; also allows a project .mcp.json server), or remove one. A server that signs in with OAuth opens the user\'s browser automatically and waits for the sign-in. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'connect', 'remove'] }, name: { type: 'string', description: 'Short server name, like memory or github (optional: derived from the url or command)' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add or connect: the server\'s address (Streamable HTTP or SSE); alone it is enough' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' }, headers: { type: 'object', description: 'add: HTTP headers for a url server, like {"Authorization": "Bearer ..."}; only values the user gave you' } }, required: ['action'] } },
+  { name: 'manage_mcp', description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), find one for a service on the official list (query: "notion"), add one (url alone is enough: the server\'s address, like "https://mcp.context7.com/mcp"; or command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory". name is optional: derived from the url or package when missing. env/headers for its variables), connect (start or restart one; with a url for a server not added yet, it adds it; also allows a project .mcp.json server), or remove one. A server that signs in with OAuth opens the user\'s browser automatically and waits for the sign-in. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'find', 'add', 'connect', 'remove'] }, query: { type: 'string', description: 'find: the service, like notion or postgres' }, name: { type: 'string', description: 'Short server name, like memory or github (optional: derived from the url or command)' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add or connect: the server\'s address (Streamable HTTP or SSE); alone it is enough' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' }, headers: { type: 'object', description: 'add: HTTP headers for a url server, like {"Authorization": "Bearer ..."}; only values the user gave you' } }, required: ['action'] } },
   // Built-in vision and EveryInk's picture tools (lib/vision/): image files in the terminal.
   { name: 'look_at_image', ...PICTURE_FILES.look_at_image },
   { name: 'pick_color', ...PICTURE_FILES.pick_color },
@@ -503,7 +506,7 @@ const extraMode = () => !CLI_PROFILE && extraOn(srv.settings); // Extra Response
 // --permission-prompt-tool: approvals go to that tool (or to stdio), so the terminal draws no approval box of its own. Set
 // in main() like CLI_PROFILE: the turn loop has no opts of its own, and reading opts there threw for every approval box.
 let PERM_TOOL = '';
-const RESTRICTED_OFF = new Set(['run_command', 'manage_task', 'package_app', 'web_fetch', 'web_interact', 'web_search', 'find_images', 'delegate_task', 'manage_mcp', 'schedule_task', 'lsp']);
+const RESTRICTED_OFF = new Set(['download_file', 'change_setting', 'run_command', 'manage_task', 'package_app', 'web_fetch', 'web_interact', 'web_search', 'find_images', 'delegate_task', 'manage_mcp', 'schedule_task', 'lsp']);
 const profileTools = (list) => (CLI_PROFILE === 'restricted' ? list.filter((t) => !RESTRICTED_OFF.has(t.name) && !t.name.startsWith('rea_') && !t.name.startsWith('mcp_'))
   : CLI_PROFILE ? list.filter((t) => !t.name.startsWith('mcp_') && t.name !== 'manage_mcp') : list);
 // Your hooks, unless a profile turns them off.
@@ -1243,6 +1246,14 @@ let cliInteractive = false;
 let cliAsking = 0; // questions to the user that wait for an answer
 // Active only while an interactive `comedy chat` REPL is open ({ start, stop, list }); null in one-shot `comedy run`.
 let cliLoopsApi = null;
+// What a tool changed in the app itself (in the window: public/appchanged.js). This terminal holds the open chat in memory and would write the
+// old name or folder back. cliChatSet: the model and the effort of the open chat (set in main).
+let cliChatSet = null;
+async function cliAppChanged(meta, rec) {
+  const mine = (meta.chatsChanged || []).find((c) => c.id === rec?.id);
+  if (mine) { Object.assign(rec.session, mine.patch || {}); if (mine.project !== undefined) { const s = await srv.readSession(rec.id, { light: true }); for (const k of ['workspace', 'noProject', 'noFolder', 'addedFolders', 'envFolders', 'extraOf']) if (s && k in s) rec.session[k] = s[k]; else delete rec.session[k]; } await rec.save(); }
+  if (meta.chatSet) await cliChatSet?.(meta.chatSet);
+}
 // MCP servers' questions (elicitation): asked here in the terminal, sent as an elicitation_request event with
 // --input-format stream-json (answered by an {"type":"elicitation_response","id",…,"action","content"} line), or
 // declined when there is no one to ask (a piped run).
@@ -1453,7 +1464,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   // Links in the message are opened first (any model, tools or not), within the same limits as web_fetch.
   const openLinks = async () => {
     const seen = new Set();
-    const links = findLinks(typed).filter((l) => !seen.has(l.href) && seen.add(l.href)).slice(0, MAX_AUTO_LINKS);
+    const links = linksToRead(findLinks(typed), typed, said).filter((l) => !seen.has(l.href) && seen.add(l.href)).slice(0, MAX_AUTO_LINKS);
     if (!links.length) return false;
     const pages = [];
     for (const l of links) {
@@ -1609,7 +1620,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     ? { key: c.name, download: false }
     : srv.serverApprovalInfo(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
   const decide = (c, hook = '') => (srv.pageDecides(c.name)
-    ? (chatGrants().includes(c.name) ? 'run' : (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run'))
+    ? (chatGrants().includes(c.name) && !oneCallOnly(c.name, c.args) ? 'run' : (cliNeedsConfirm(perm, c.name, c.args, workspace) && hook !== 'allow' ? 'ask' : 'run'))
     : srv.serverApproval(c.name, c.args || {}, workspace, { preset: perm, hook, mode, addedFolders: extraDirs, grants: chatGrants(), sessionId: rec?.id || 'cli', wantsUndo: turn.wantsUndo }));
   const limited = (c) => srv.toolLimits(c.name, c.args || {}, workspace, { preset: perm, addedFolders: extraDirs });
   const announce = (tc) => { if (silent) return; console.log(formatToolCall(tc.name, tc.args || {})); emit({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args || {} }); };
@@ -1750,6 +1761,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
         // Code mode's privacy tokens ([EMAIL_1]) become the real values for the tool (lib/codemode.js).
         const priv = tc.name !== 'run_code' ? srv.codePrivacy?.get(rec?.id || 'cli') : null;
         const callCtx = toolCtx({ onChunk, onNested, toolCallId: tc.id, approved: !!reason || permHook?.decision === 'allow' });
+        if (tc.name === 'manage_chats') await rec?.save?.(); // (the chat as it is saved is what gets changed, and a new one isn't yet)
         let res = await fn(priv ? priv.untokenize(tc.args) : tc.args, workspace, callCtx);
         if (res?.meta?.skill) res = await applySkill(res, false);
         resMeta = callCtx.ranAs ? { ...res?.meta, ranAs: callCtx.ranAs } : res?.meta || null; // (its place on the list of what ran: recordCommand in lib/tasks.js)
@@ -1776,6 +1788,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
           else { out += rep ? shotVisionText(rep, { native: false, source: tc.name }) : '\n\n(This model cannot see images: answer from the page text above.)'; shot = ''; }
           if (tc.name !== 'computer') addVisionRule(native);
         }
+        if (res?.meta?.chatsChanged || res?.meta?.chatSet) await cliAppChanged(res.meta, rec);
         if (res?.meta?.mcp?.changed) { // a server was added or connected: its tools work from the next step on
           await loadCliMcp(workspace, 2000);
           allowed = (joke?.quiet ? [] : onlyThese(cliModeTools(mode, workspace, { helper, rec }))).filter((t) => !turnSkill.skip.has(t.name));
@@ -1845,7 +1858,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
   const dateTalk = mode === 'chat' || (dateSaid.length <= 240 && !hasAttachments && !HEAVY_TURN.test(dateSaid) && !HEAVY_TURN.test(intentText(dateSaid)));
   const wantsDate = helper || !!rec?.session?.automation || needsDate(dateSaid, { chat: dateTalk });
   const t = { maxSteps: maxTurns, helper, mode, quiet: !!joke?.quiet, joke, hb: !helper && isJob(mode) ? newHeartbeat() : null, asked: typed || '', askedPlain: dateSaid };
-  const redo = {}; // what the model gets with the user's message while a reply is done again: facts, joke, lookup
+  const redo = {}; // what the model gets with the user's message while a reply is done again: facts, joke, lookup, said
   const curSummary = () => (summaryRef ? summaryRef.value : cliSummary);
   let others = []; let live = null; let committed = null; let assistantMsg = null; let recMsg = null;
   const host = {
@@ -1884,7 +1897,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     request: ({ tools } = {}) => {
       const view = cliView(messages, model, log, mode === 'plan', curSummary(), summaryRef ? (summaryRef.kept || {}) : null);
       // Today's date goes with the newest user message (public/datenote.js), not the system prompt, so the prompt prefix stays stable.
-      const notes = [(wantsDate || t.found) && dateNote(new Date(), dateSaid), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts), redo.extra && extraRedoNote(redo.extra)].filter(Boolean);
+      const notes = [(wantsDate || t.found) && dateNote(new Date(), dateSaid), redo.lookup, redo.joke && redoNote(redo.joke), redo.facts && factRedoNote(redo.facts), redo.said && onlySaidNote(redo.said), !helper && ((mode === 'chat' && cantNote(typed, () => allowed.map((x) => x.name), 'terminal')) || guideNote(typed, () => allowed.map((x) => x.name))), redo.extra && extraRedoNote(redo.extra)].filter(Boolean);
       if (notes.length) addToLastUser(view, notes.join('\n\n'));
       const personal = helper || CLI_PROFILE ? '' : personalizationNote(srv.settings, { said: typed }); const end = view.at(-1); // (beside the newest message, as in the app)
       if (personal && end) view[view.length - 1] = { ...end, content: Array.isArray(end.content) ? [...end.content, { type: 'text', text: personal }] : `${end.content || ''}\n\n${personal}` };
@@ -2023,7 +2036,7 @@ async function runCliTurn({ model, messages, workspace, mode, perm, askFn, joke,
     },
     activate: (names) => { for (const n of names) cliActivate(n); },
     fixNames: (text) => keepToStyle(fixNames(text, [...messages.filter((m) => m.role === 'user' && !m.harness).map((m) => cliMsgText(m.content)), ...log.filter((c) => c.name === 'web_search').map((c) => c.content.slice(0, 3000)).slice(-4), redo.lookup || ''].join('\n')), helper || CLI_PROFILE ? {} : srv.settings, { asked: cliGoals }),
-    evidence: () => [t.found || '', ...log.filter((c) => ['web_search', 'web_fetch', 'web_interact'].includes(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].filter(Boolean).join('\n\n'),
+    evidence: () => [t.found || '', ...log.filter((c) => isEvidence(c.name) && c.ok !== false).map((c) => c.content), redo.lookup || ''].filter(Boolean).join('\n\n'),
     redo: (kind, v) => { redo[kind] = v; },
     recallLatest: () => t.recallLatest || null,
     webOn: () => cliWebOn(),
@@ -4737,6 +4750,12 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   };
   // Test-only override: COMEDY_LOOP_TICK_MS caps the loop timer interval in ms so automated checks don't wait 15s+ for a tick.
   const loopTickOverrideMs = Number(process.env.COMEDY_LOOP_TICK_MS) > 0 ? Math.max(20, Math.round(Number(process.env.COMEDY_LOOP_TICK_MS))) : 0;
+  cliChatSet = async ({ model: m, think }) => { // (change_setting: as /model and /effort do it; this answer goes on with the one it began with)
+    if (m) { model = { provider: m.provider, name: m.name }; cliNormalModel = null; cliLastRouted = null; cliCtx = 0; rec.session.model = { ...model }; emit({ type: 'system', subtype: 'model', model: `${m.provider}:${m.name}` }); }
+    if (think) { cliEffortSet = think; rec.session.think = cliEffort(); emit({ type: 'system', subtype: 'effort', effort: cliEffort() }); } await rec.save();
+  };
+  // Reminders come up here, too, when no app is running that does it (lib/reminders.js: a running one goes first).
+  const bells = replTty ? setInterval(() => srv.reminders.check().catch(() => {}), 30000) : null; bells?.unref?.(); if (replTty) { srv.onRemind((a) => console.log(`${C.bold}${C.accent}Reminder:${C.reset} ${a.name}`)); setTimeout(() => srv.reminders.check().catch(() => {}), 3000).unref?.(); }
   cliLoopsApi = {
     start(chatId, intervalStr, prompt, maxRuns = 20) {
       const ms = parseLoopInterval(intervalStr);
@@ -4874,7 +4893,7 @@ ${heard ? hiddenRules({ joking: true }).join('\n\n') : ''}${extras ? `\n\n${extr
   }
   replClosed = true;
   cliLoopsApi?.stop('all');
-  cliLoopsApi = null;
+  cliLoopsApi = null; cliChatSet = null; clearInterval(bells); srv.reminders.stop();
   if (turnBusy) { turnAc?.abort(); await acquireTurn(); releaseTurn(); }
   rl.close();
   await rec.save();

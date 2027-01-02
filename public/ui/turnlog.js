@@ -2,7 +2,7 @@
 // of app.js into public/ui/). Every reader looks at the messages since the user's latest one: the tool calls and their
 // results, the harness's own searches, opened pages and look-ups of earlier chats. The steps that use them are the
 // one turn loop's (public/turnloop.js); the CLI keeps the same log as its tools run.
-import { turnCalls as logCalls, pagesText, WRITE_TOOLS } from '../turnloop.js';
+import { isEvidence, turnCalls as logCalls, pagesText, WRITE_TOOLS } from '../turnloop.js';
 import { reportFacts } from '../report.js';
 import { searchList } from '../searchwords.js';
 
@@ -52,7 +52,7 @@ export const turnRecall = (s) => sinceUser(s).filter((m) => m.kind === 'recall' 
 // What ran before, looked up for a model that can't call read_tasks or runs on this PC (autoPastTasks in public/autolookup.js).
 export const turnPastTasks = (s) => sinceUser(s).filter((m) => m.kind === 'tasks' && m.ok).map((m) => m.summary).join('\n\n');
 // Everything this turn's searches and opened pages said: what a factual answer has to rest on.
-export const turnEvidence = (s) => sinceUser(s).filter((m) => (m.role === 'tool' && ['web_search', 'web_fetch', 'web_interact'].includes(m.toolName) && m.ok !== false) || (m.role === 'event' && m.ok && ['search', 'fetch'].includes(m.kind)))
+export const turnEvidence = (s) => sinceUser(s).filter((m) => (m.role === 'tool' && isEvidence(m.toolName) && m.ok !== false) || (m.role === 'event' && m.ok && ['search', 'fetch'].includes(m.kind)))
   .map((m) => String(m.role === 'tool' ? m.content : m.summary || '')).join('\n\n');
 // Did this turn already search for the term (a web_search call, or a search the harness made)?
 export function searchedThisTurn(s, term) {

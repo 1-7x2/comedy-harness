@@ -17,9 +17,10 @@ import { projectAction } from './memorykinds.js';
 import { parseShell, subcommandStrings } from './shellast.js';
 import { MAKE_TOOL, isOwn, ownAsks } from './owntools.js';
 import { benchCalls } from './benchtool.js';
+import { urlsOf } from './weburls.js';
 
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'start_chess', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'read_attachment', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'read_database']);
-export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'read_attachment', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_tasks', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter']);
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'start_chess', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'read_attachment', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'read_database', 'system_info']);
+export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'read_attachment', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_tasks', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter', 'app_help', 'remind_me']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
 const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
 const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map'];
@@ -92,11 +93,16 @@ export function planProblem(name, args = {}) { const changes = hostOnlyReads(nam
 //   its browser (below), its memory, its automations, helpers, code in the closed box and tests in a browser of their own (each tool they call
 //   is asked about itself), a program it started itself and now stops, and a new picture, sound or document in its own folder.
 // Still asked: a tool an AI made (above), what can't be undone (deleting an automation), and whatever tells it how to work from now on (skills, MCP servers).
+// These ask by themselves, in every permission preset, Turbo too, because only they know what a person has to see first: the old and the new
+// value of a setting, the names of the chats that go to Recently Deleted, a file's website and size. Asked here as well, it would be asked twice.
+const deletesChats = (name, args) => name === 'manage_chats' && /^(?:delete|remove|trash)$/i.test(String(args?.action || ''));
+const asksItself = (name, args, ctx) => (name === 'change_setting' && !onlyReads(name, args)) || deletesChats(name, args) || (name === 'download_file' && ctx.askBeforeDownload !== false);
 const STAYS_INSIDE = new Set(['remember', 'memory_write', 'memory_forget', 'read_chat_notes', 'delegate_task', 'hand_off_task', 'inspect_frame', 'scrub_clip', 'diff_frames', 'run_code', 'run_e2e']);
 const MAKES_NEW = new Set(['create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'create_artifact']);
 export function staysInside(name, args = {}, ctx = {}) {
   if (STAYS_INSIDE.has(name)) return !(name === 'run_e2e' && args.headed);
-  const act = String(args.action || '').toLowerCase(); if (name === 'manage_automations') return !['delete', 'remove'].includes(act); if (name === 'manage_task') return ['stop', 'clear'].includes(act);
+  const act = String(args.action || '').toLowerCase(); if (name === 'manage_automations') return !['delete', 'remove'].includes(act); if (name === 'manage_task') return ['stop', 'clear'].includes(act); if (name === 'manage_chats') return true; // (renamed, tagged, archived: it can be put back the same way)
+ 
   return MAKES_NEW.has(name) && !!ctx.ownFolder && !args.changes && (!args.path || /^scratchpad[\\/]/i.test(String(args.path)));
 }
 export function needsApproval(call, ctx) {
@@ -144,7 +150,7 @@ export function needsApproval(call, ctx) {
   // The user's own browser (signed in to their mail, bank, work): the same, every call asks but in Turbo.
   if (name === 'user_browser') return preset !== 'all' || !has(ctx, name);
   if (['read_clipboard', 'write_clipboard', 'open_application'].includes(name)) return preset !== 'all' && !has(ctx, name);
-  if (name === 'manage_mcp') return String(args.action || 'list') !== 'list' && preset !== 'all' && !has(ctx, name);
+  if (name === 'manage_mcp') return !['list', 'find', 'search'].includes(String(args.action || 'list').toLowerCase()) && preset !== 'all' && !has(ctx, name);
   // Renaming a local branch changes nothing outside the repo and runs freely; a pushed one needs the user's OK
   // (ctx.renamePushed, set by the server's approvalCtx from the origin remote).
   if (name === 'rename_branch') return !!ctx.renamePushed && preset !== 'all' && !has(ctx, name);
@@ -173,14 +179,16 @@ export function needsApproval(call, ctx) {
   }
   if (PATH_TOOLS.includes(name) && args.path && outside(ctx, args.path) && external === 'ask' && !(READ_PATH_TOOLS.includes(name) && ctx.inAdded?.(args.path))) return !has(ctx, `${name}:external`);
   if (name === 'package_app' && args.folder && outside(ctx, args.folder) && external === 'ask') return !has(ctx, 'package_app:external');
-  if (external === 'ask' && filesOutside(ctx, name, args)) return !has(ctx, `${name}:external`);
-  const address = WEB.includes(name) ? args.url : addressOf(name, args);
-  if (address && ctx.internetAccess === 'allowlist') {
+  if (external === 'ask' && !asksItself(name, args, ctx) && filesOutside(ctx, name, args)) return !has(ctx, `${name}:external`);
+  const addresses = name === 'web_fetch' ? urlsOf(args) : [WEB.includes(name) ? args.url : addressOf(name, args)].filter(Boolean);
+  if (ctx.internetAccess === 'allowlist') for (const address of addresses) {
     try {
       const host = new URL(address).hostname.toLowerCase();
       if (!(ctx.allowlistDomains || []).some((d) => host === String(d).toLowerCase() || host.endsWith(`.${String(d).toLowerCase()}`))) return true;
     } catch { return true; }
   }
+  if (asksItself(name, args, ctx)) return false;
+  if (name === 'note_edit' && /^(?:delete|remove|trash)$/i.test(String(args.action || ''))) return preset !== 'all'; // (a yes for one note says nothing about the next)
   if (isWebAct(name, args)) {
     if (preset === 'all') return false;
     // The built-in browser is a part of the app. What reaches past it still asks: buying, sending, deleting, accepting, signing up (webRisk,
@@ -237,5 +245,5 @@ export function approvalDecision(call, ctx) {
 // allow" is not offered for them there, in the app or in an IDE (lib/acp.js).
 export const asksEachTime = (name, preset) => (['screen_capture', 'user_browser', 'benchmark'].includes(name) && base(preset) !== 'all') || isOwn(name) || name === MAKE_TOOL; // (benchmark: a yes for these commands says nothing about the next)
 // Throwing a worktree away: a yes for one says nothing about the next.
-export const oneCallOnly = (name, args) => name === 'exit_worktree' && !!args?.discard;
+export const oneCallOnly = (name, args) => (name === 'exit_worktree' && !!args?.discard) || (name === 'note_edit' && /^(?:delete|remove|trash)$/i.test(String(args?.action || '')));
 export const DONTASK_DENIED = 'Not run: this chat uses the "Don’t Ask" permission preset, so anything that would need the user\'s OK is refused instead of asked. Do it another way that needs no approval, or tell the user what needs their OK.';
