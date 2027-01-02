@@ -125,6 +125,15 @@ test('8d. in that state a video with sound is made, too, with the sound the brow
   const r = await renderVideo({ ...o, code: deaf + o.code, format: 'mp4', audio: { left, right: left, sampleRate: rate } }); assert.equal(r.audioCodec, 'opus'); assert.ok(r.bytes.length > 3000, `${r.bytes.length} bytes`); assert.ok(!r.warnings.some((w) => /silent/.test(w)), String(r.warnings));
 });
 
+// The end of a video had no limit of its own: 8d ran out of its minute there on GitHub's Mac (2027-01-02), and in the app it would have been an
+// error after a minute, without the second try that every other step gets.
+test('8e. the encoders never hand over the end of a video: it is made again in a new browser, long before a minute is over', { timeout: 60000 }, async (t) => {
+  const { mediaBrowser, renderBrowser, renderVideo } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
+  await renderVideo(moving(1)); let hung = 0; const deaf = () => { const b = renderBrowser(); const send = b.cdp.send.bind(b.cdp); b.cdp.send = (m, p, ...a) => (m === 'Runtime.evaluate' && /CanvasFinish/.test(p?.expression) ? (hung++, new Promise(() => {})) : send(m, p, ...a)); return b; };
+  const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => real(f, ms >= 20000 && (ms === 20000 || ms % 10000) ? 800 : ms, ...a); // (the app's 20 seconds for it, shorter here)
+  try { const first = deaf(); const r = await renderVideo(moving(1)); assert.equal(hung, 1); assert.notEqual(renderBrowser(), first, 'in a new browser'); assert.ok(r.bytes.length > 1500, `${r.bytes.length} bytes`); assert.deepEqual(r.warnings, []); } finally { globalThis.setTimeout = real; }
+});
+
 test('8c. a browser that stops answering while a page is closed or opened: the job ends, and the next one is not held up', { timeout: 120000 }, async (t) => {
   const { mediaBrowser, renderBrowser, renderImage } = await import('../../lib/media/renderhost.js'); if (!mediaBrowser().ok) { t.skip('No Edge/Chrome/Chromium on this PC.'); return; }
   const picture = () => renderImage({ html: '<b>tomato</b>', width: 120, height: 60 }); await picture();

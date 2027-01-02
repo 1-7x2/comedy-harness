@@ -37,9 +37,10 @@ const LEX = {
     palette: 'palet~', colors: 'warna~', image: 'gambar~|foto~', screenshot: 'tangkapan layar',
     presentation: 'presentasi~|salindia', spreadsheet: 'lembar kerja|lembar sebar', document: 'dokumen~', note: 'catatan~|nota',
     memory: 'memori', access: 'akses~',
+    'this chat': '(obrolan|percakapan|chat) ini', 'my chats': '(obrolan|percakapan|chat)(ku|mu)? (saya|aku|lama)|(obrolan|percakapan)(?= tentang)|semua (obrolan|percakapan|chat)|obrolanku', rename: '(ganti|ubah|gantikan) nama(nya)?|namai ulang', setting: 'pengaturan~|setelan~', download: 'unduh~|mengunduh', unzip: 'ekstrak~|mengekstrak', archive: 'arsipkan|mengarsipkan',
   },
   es: {
-    'draw a picture': 'dib[uú]ja(me|nos|lo|la)?|dibujar|dibuje|p[ií]nta(me|nos)?', 'remind me': 'recu[eé]rda(me|nos)|recordatorio|av[ií]same', 'my pc': 'mi (pc|ordenador|computadora|compu|port[aá]til|laptop|disco duro|disco|bater[ií]a)',
+    'draw a picture': 'dib[uú]ja(me|nos|lo|la)?|dibujar|dibuje|p[ií]nta(me|nos)?', 'remind me': 'recu[eé]rda(me|nos)|recordar(me|nos)|(me|nos) recuerdas|recordatorio|av[ií]same', 'my pc': 'mi (pc|ordenador|computadora|compu|port[aá]til|laptop|disco duro|disco|bater[ií]a)',
     'what can you do': 'qu[eé] (puedes|sabes|pod[eé]s|puede usted) hacer|en qu[eé] (me )?(puedes|pod[eé]s) ayudar',
     'who are you': 'qui[eé]n eres|qui[eé]n sos',
     'heads or tails': 'cara o cruz|cara o sello|cara o ceca',
@@ -60,9 +61,10 @@ const LEX = {
     palette: 'paletas?( de colores)?', colors: 'colores', image: 'im[aá]gen(es)?|imagen|fotos?', screenshot: 'captura de pantalla|pantallazo',
     presentation: 'presentaci[oó]n|diapositivas', spreadsheet: 'hoja de c[aá]lculo', document: 'documento', note: 'notas?|apuntes?',
     memory: 'memoria', access: 'acceso',
+    'this chat': 'est[ae] (chat|conversaci[oó]n|charla)', 'my chats': 'mis? (chats?|conversaci[oó]n(es)?|charlas?)|(chats|conversaciones) (viejos|viejas|antiguos|antiguas)', rename: 'renombra(r|me|lo)?|(cambia(r)?|cambie) el nombre', setting: 'ajustes?|configuraci[oó]n', download: 'descarga(r|me|lo)?|b[aá]ja(te|me|lo)', unzip: 'descomprim(e|ir|elo|a)', archive: 'archivar|archiva',
   },
   pt: {
-    'draw a picture': 'desenh(a|e|ar)(-me)?|me desenh(a|e)|pint(e|a)', 'remind me': 'me lembr(e|a)|lembre-me|lembrete|me avis(e|a)|avise-me', 'my pc': 'meu (pc|computador|notebook|laptop|disco)|minha bateria',
+    'draw a picture': 'desenh(a|e|ar)(-me)?|me desenh(a|e)|pint(e|a)', 'remind me': '(?<=(pode|podes|poderia|consegue) (voc[eê] )?)(me|nos) lembrar|me lembr(e|a)|lembre-me|lembrete|me avis(e|a)|avise-me', 'my pc': 'meu (pc|computador|notebook|laptop|disco)|minha bateria',
     'what can you do': 'o que (voc[eê]|vc|tu) (pode|podes|consegue|sabe) fazer|em que (voc[eê] |vc )?pode ajudar',
     'who are you': 'quem [eé] (voc[eê]|vc)|quem [eé]s tu',
     'heads or tails': 'cara ou coroa',
@@ -83,9 +85,10 @@ const LEX = {
     palette: 'paleta( de cores)?', colors: 'cores', image: 'imagens?|imagem|fotos?', screenshot: 'captura de (tela|ecr[aã])',
     presentation: 'apresenta[cç][aã]o|apresenta[cç][oõ]es|slides', spreadsheet: 'planilha|folha de c[aá]lculo', document: 'documento', note: 'notas?|anota[cç][aã]o|anota[cç][oõ]es',
     memory: 'mem[oó]ria', access: 'acesso',
+    'this chat': '(est[ae]|ess[ae]) (chat|conversa)', 'my chats': '(minhas?|meus?) (conversas?|chats?)|conversas antigas', rename: 'renome(ar|ia|ie)|(mudar|muda|mude|trocar) o nome', setting: 'configura[cç][aã]o|configura[cç][oõ]es|ajustes?', download: 'baix(ar|a|e)|descarreg(ar|a|ue)', unzip: 'descompact(ar|a|e)|extra(ir|ia)', archive: 'arquivar|arquiva|arquive',
   },
   fr: {
-    'draw a picture': 'dessin(e|ez|er)(-moi|-nous)?|peins(-moi)?', 'remind me': 'rappel(le|ez)[- ]moi|un rappel|pr[eé]v(iens|enez)[- ]moi|avertis[- ]moi', 'my pc': 'mon (pc|ordinateur|ordi|portable|disque( dur)?)|ma batterie',
+    'draw a picture': 'dessin(e|ez|er)(-moi|-nous)?|peins(-moi)?', 'remind me': '(?<=(peux|pourrais|pouvez|pourriez)[- ](tu|vous) |(tu|vous) (peux|pourrais|pouvez|pourriez) )(me|nous) rappeler|tu (me|nous) rappelles|rappel(le|ez)[- ]moi|un rappel|pr[eé]v(iens|enez)[- ]moi|avertis[- ]moi', 'my pc': 'mon (pc|ordinateur|ordi|portable|disque( dur)?)|ma batterie',
     'what can you do': "qu['’]est-ce que (tu peux|vous pouvez) faire|que (peux-tu|pouvez-vous|sais-tu) faire|tu (peux|sais) faire quoi",
     'who are you': "qui es-tu|qui [eê]tes-vous|t['’]es qui|tu es qui",
     'heads or tails': 'pile ou face',
@@ -106,9 +109,10 @@ const LEX = {
     palette: 'palette de couleurs', colors: 'couleurs', screenshot: "capture d['’][eé]cran",
     presentation: 'pr[eé]sentation|diaporama', spreadsheet: 'tableur|feuille de calcul', note: 'prise de notes',
     memory: 'm[eé]moire', access: 'acc[eè]s',
+    'this chat': 'cette (discussion|conversation)|ce chat', 'my chats': 'mes (discussions|conversations|chats)|ma (discussion|conversation)|(vieilles|anciennes) (discussions|conversations)', rename: 'renomme(r|z)?|change(r|z)? le nom', setting: 'param[eè]tres?|r[eé]glages?', download: 't[eé]l[eé]charge(r|z)?', unzip: 'd[eé]compresse(r|z)?|d[eé]zippe(r|z)?', archive: 'archive(r|z)',
   },
   de: {
-    'draw a picture': 'zeichn(e|en|et)( mir| uns)?|male? (mir|uns|bitte|ein|eine|einen)|skizzier(e|en)', 'remind me': 'erinner(e|t)? (mich|uns)|erinnerung (an|in|um|f[uü]r)|benachrichtig(e|t) (mich|uns)|(sag|gib) mir bescheid', 'my pc': 'mein(e|em|en)? (pc|rechner|computer|laptop|notebook|festplatte|akku|grafikkarte)',
+    'draw a picture': 'zeichn(e|en|et)( mir| uns)?|male? (mir|uns|bitte|ein|eine|einen)|skizzier(e|en)', 'remind me': '(?<=(du|sie|bitte) (mich|uns) (.{0,80} )?)erinnern|erinner(e|t|st du)? (mich|uns)|erinnerung (an|in|um|f[uü]r)|benachrichtig(e|t) (mich|uns)|(sag|gib) mir bescheid', 'my pc': 'mein(e|em|en)? (pc|rechner|computer|laptop|notebook|festplatte|akku|grafikkarte)',
     'what can you do': 'was kannst du( alles)?( machen| tun)?|was k[oö]nnen sie|wobei kannst du (mir )?helfen',
     'who are you': 'wer bist du|wer sind sie',
     'heads or tails': 'kopf oder zahl',
@@ -131,9 +135,10 @@ const LEX = {
     palette: 'farbpalette', colors: 'farben', image: 'bild(er|es)?|fotos?', screenshot: 'bildschirmfotos?|bildschirmaufnahmen?',
     presentation: 'pr[aä]sentation(en)?|folien', spreadsheet: 'tabellenkalkulation|tabelle', document: 'dokument(e)?', note: 'notiz(en)?',
     memory: 'ged[aä]chtnis|speicher', access: 'zugriff',
+    'this chat': 'diese[nsr]? (chat|gespr[aä]ch|unterhaltung)', 'my chats': '(meine?|alle|alte)n? (alten )?(chats|gespr[aä]che|unterhaltungen)|(mein|meinen|meine) (chat|gespr[aä]ch|unterhaltung)', rename: 'umbenenn(en|e)|benenn(e|en)?(?= .{1,60} um)', setting: 'einstellung(en)?', download: 'herunterladen|runterladen|(he)?runter zu laden|lade?(?= .{1,60} (he)?runter)', unzip: 'entpack(e|en|t)|entzipp(e|en)', archive: 'archivier(e|en)',
   },
   ru: {
-    'draw a picture': 'нарису(й|йте)|нарисовать|рисуй|изобрази(те)?', 'remind me': 'напомни(те)?|напоминани~|сообщи(те)? мне когда|уведоми(те)?', 'my pc': 'мо(й|ем|ём|его|ему) (пк|комп~|ноутбук~|диск~)|моя батарея',
+    'draw a picture': 'нарису(й|йте)|нарисовать|рисуй|изобрази(те)?', 'remind me': 'напомнить (мне|нам)|(мне|нам) напомнить|напомни(те)?|напоминани~|сообщи(те)? мне когда|уведоми(те)?', 'my pc': 'мо(й|ем|ём|его|ему) (пк|комп~|ноутбук~|диск~)|моя батарея',
     'what can you do': 'что (ты|вы) (умеешь|можешь|умеете|можете)( делать)?|чем (ты |вы )?(можешь|можете) помочь', 'who are you': 'кто (ты|вы)( такой)?',
     'heads or tails': 'ор[её]л или решка', 'read the text': 'прочитай текст|текст (на|с) (картинк~|изображени~|фото~)', 'remember that': 'запомни,? что',
     'last time': 'в прошлый раз|прошлом разговоре|предыдущ~ (чат~|разговор~)', 'reverse engineer': 'реверс-?инжиниринг~|обратн~ разработк~',
@@ -145,9 +150,10 @@ const LEX = {
     project: 'проект~', error: 'ошибк~', dice: 'кубик~|кости|кость', throw: 'брось|бросить|кинь|подбрось', sided: 'гранн~', times: 'раз', coin: 'монет~',
     palette: 'палитр~', colors: 'цвет~', image: 'изображени~|картинк~|фото~|снимк~', screenshot: 'скриншот~|снимок экрана', presentation: 'презентаци~',
     spreadsheet: 'таблиц~', document: 'документ~', note: 'заметк~', memory: 'памят~', access: 'доступ~',
+    'this chat': 'эт(от|у) (чат|беседу|разговор)', 'my chats': '(мои|старые|все) (чаты|беседы|разговоры)|(мой|мою) (чат|беседу|разговор)', rename: 'переименуй(те)?|переименовать', setting: 'настройк~', download: 'скача(й|йте|ть)|загрузи(ть|те)?', unzip: 'распаку(й|йте)|распаковать|разархивируй(те)?', archive: '(за)?архивируй(те)?|(за)?архивировать',
   },
   ja: {
-    'draw a picture': '(絵を|絵|イラストを)?描(いて|け|いてください|いてくれ)', 'remind me': 'リマインド|思い出させて|後に(知らせて|教えて)|通知して', 'my pc': '(私の|僕の|俺の|この|自分の)(パソコン|PC|ノートパソコン)|パソコン(が|の)',
+    'draw a picture': '(絵を|絵|イラストを)?描(いて|け|いてください|いてくれ)', 'remind me': 'リマインド|(?<=[時分]に)(知らせて|教えて)|思い出させて|後に(知らせて|教えて)|通知して', 'my pc': '(私の|僕の|俺の|この|自分の)(パソコン|PC|ノートパソコン)|パソコン(が|の)',
     'what can you do': '何ができ|なにができ|何が出来|どんなことができ', 'who are you': 'あなたは(誰|だれ)|君は(誰|だれ)', 'heads or tails': '表か裏|表裏',
     'read the text': '文字を読|テキストを読|画像の文字|文字起こし', 'remember that': '覚えておいて|覚えといて', 'last time': '前回|この前の(会話|チャット)|以前の(会話|チャット)',
     'reverse engineer': 'リバースエンジニアリング|リバエン|逆解析', 'can you': 'できますか|できる[?？]', 'do you have': 'ありますか', your: 'あなたの|君の',
@@ -158,9 +164,10 @@ const LEX = {
     dice: 'サイコロ|さいころ|ダイス', throw: '振って|振る|転がして|投げて', sided: '面', times: '回', coin: 'コイン|硬貨', palette: 'パレット|配色', colors: '色',
     image: '画像|写真', screenshot: 'スクリーンショット|スクショ', presentation: 'プレゼン(テーション)?|スライド', spreadsheet: 'スプレッドシート|表計算',
     document: 'ドキュメント|文書', note: 'ノート|メモ', memory: 'メモリ|記憶',
+    'this chat': 'この(チャット|会話)', 'my chats': '(私の|古い|全部の)(チャット|会話)|(?<=について(の)?)(チャット|会話)', rename: '(の)?名前を(変え|変更)(て|る)?|(?<=名前を.{1,30})(変えて|変更して)|改名|リネーム', setting: '設定', download: 'ダウンロード', unzip: '解凍|展開', archive: 'アーカイブ',
   },
   zh: {
-    'draw a picture': '(帮我|幫我|请|請|给我|給我)?(?<![动動漫油版壁绘繪国國])(画|畫)(一|个|個|张|張|幅|只|隻|条|條|出)|(帮我|幫我|请|請|给我|給我)(画|畫)', 'remind me': '提醒我|通知我', 'my pc': '我的?(电脑|電腦|笔记本|筆電|硬盘|硬碟|电池|電池)',
+    'draw a picture': '(帮我|幫我|请|請|给我|給我)?(?<![动動漫油版壁绘繪国國])(画|畫)(一|个|個|张|張|幅|只|隻|条|條|出)|(帮我|幫我|请|請|给我|給我)(画|畫)', 'remind me': '提醒我|通知我|(设置|設定|添加|新建)提醒|提醒一下', 'my pc': '我的?(电脑|電腦|笔记本|筆電|硬盘|硬碟|电池|電池)',
     'what can you do': '你(能|可以|会|會)(做|干|幹)(什么|什麼|啥)', 'who are you': '你是(谁|誰)', 'heads or tails': '正面(还是|還是)反面|正反面',
     'read the text': '(识别|識別|读取|讀取|提取)文字|图片里的字|圖片裡的字', 'remember that': '(记住|記住)', 'last time': '上次|之前的(对话|對話|聊天)',
     'reverse engineer': '逆向工程|逆向', 'can you': '你(能|可以|会|會)|能不能|可不可以', 'do you have': '你有', your: '你的', what: '什么|什麼|哪些',
@@ -172,9 +179,10 @@ const LEX = {
     sided: '面', times: '次', coin: '硬币|硬幣', palette: '调色板|調色盤|配色', colors: '颜色|顏色', image: '图片|圖片|图像|圖像|照片',
     screenshot: '截图|截圖|屏幕截图|螢幕截圖', presentation: '演示文稿|簡報|幻灯片|幻燈片', spreadsheet: '电子表格|電子表格', document: '文档|文檔',
     note: '笔记|筆記', memory: '记忆|記憶',
+    'this chat': '(这个|這個|此|本)(聊天|对话|對話)', 'my chats': '(我的|旧的?|舊的?|所有)(聊天|对话|對話)|(?<=(关于|關於).{1,20}的)(聊天|对话|對話)', rename: '重命名|改名|重新命名', setting: '设置(?!提醒)|設定(?!提醒)', download: '下载|下載', unzip: '解压|解壓', archive: '归档|歸檔',
   },
   ko: {
-    'draw a picture': '그려\\s*(줘|주세요|줄래|봐|라)|그림\\s*(을\\s*)?그려', 'remind me': '리마인드|상기시켜|(분|시간|시|초)\\s*(뒤|후)에\\s*알려|알림\\s*(설정|맞춰|보내)', 'my pc': '(내|제|이)\\s*(컴퓨터|피시|노트북|PC)',
+    'draw a picture': '그려\\s*(줘|주세요|줄래|봐|라)|그림\\s*(을\\s*)?그려', 'remind me': '리마인드|(?<=(시|분)에\\s*(.{0,30}라고\\s*)?)알려\\s*(줘|주세요|줄래|주실래)|상기시켜|(분|시간|시|초)\\s*(뒤|후)에\\s*알려|알림\\s*(설정|맞춰|보내)', 'my pc': '(내|제|이)\\s*(컴퓨터|피시|노트북|PC)',
     'what can you do': '(뭘|무엇을|뭐) (할|해 줄|해줄) 수 있', 'who are you': '(너는|넌|당신은) 누구', 'heads or tails': '앞면(이나| 아니면)? ?뒷면',
     'read the text': '(글자|텍스트|글씨)(를)? 읽', 'remember that': '기억해 ?(둬|줘)', 'last time': '지난번|저번에|이전 대화', 'reverse engineer': '리버스 엔지니어링|역공학',
     'can you': '할 수 있(어|나요|니)|해 ?줄 수 있', your: '너의|당신의', what: '어떤|무슨', tools: '도구|툴', features: '기능', plugins: '플러그인|확장 프로그램',
@@ -183,12 +191,13 @@ const LEX = {
     app: '앱|애플리케이션|어플', website: '웹사이트|사이트', project: '프로젝트', error: '오류|에러', dice: '주사위', throw: '굴려|던져', sided: '면체',
     times: '번', coin: '동전', palette: '팔레트|색상표', colors: '색상|색깔', image: '이미지|사진|그림', screenshot: '스크린샷|화면 캡처',
     presentation: '프레젠테이션|발표 자료|슬라이드', spreadsheet: '스프레드시트|엑셀', document: '문서', note: '노트|메모', memory: '메모리',
+    'this chat': '이\\s*(채팅|대화)', 'my chats': '(내|오래된|모든)\\s*(채팅|대화)|(?<=(에 대한|에 관한) )(채팅|대화)', rename: '이름(을)?\\s*(바꿔|바꾸|변경)|(?<=이름(을|를)?\\s.{0,30})(바꿔|바꾸|변경)', setting: '설정', download: '다운로드|내려받', unzip: '압축\\s*(을\\s*)?(풀|해제)', archive: '보관(해|하)',
   },
 };
 // Written without spaces between words (or with particles stuck to them): matched anywhere in the text.
 const ANYWHERE = new Set(['ja', 'zh', 'ko']);
 // The order the English is tried in: phrases before the single words inside them.
-const FIRST = ['draw a picture', 'remind me', 'my pc', 'what can you do', 'who are you', 'heads or tails', 'read the text', 'remember that', 'last time', 'reverse engineer', 'throw dice', 'can you', 'do you have'];
+const FIRST = ['draw a picture', 'remind me', 'my pc', 'this chat', 'my chats', 'rename', 'what can you do', 'who are you', 'heads or tails', 'read the text', 'remember that', 'last time', 'reverse engineer', 'throw dice', 'can you', 'do you have'];
 
 // Each rule in two forms. exact: with whole words, written in every alphabet's letters; building one takes about a
 // millisecond, and there are over 500. rough: only the words themselves, quick to build; where it finds nothing, exact

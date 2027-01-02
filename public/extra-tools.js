@@ -5,6 +5,7 @@
 import { LOOK_WORDS, POINT_WORDS } from './pointing.js';
 import { RATIOS } from './mediaratio.js';
 import { FILE_TOOLS } from './filetools.js';
+import { APP_TOOLS } from './apptools.js';
 import { PREVIEW_SERVER } from './toolchoice.js';
 
 // The shape of a picture or video (public/mediaratio.js): the model picks it from the subject when the user did not.
@@ -876,6 +877,8 @@ export const EXTRA_TOOL_DEFS = [
   // Moving, copying and deleting files, renaming in code, documents, PDFs, pictures, sound and video, databases, requests,
   // secrets and automations (public/filetools.js).
   ...FILE_TOOLS.map(({ hint, ...t }) => t),
+  // The app's own guide, the user's chats, a setting, reminders and what this computer is (public/apptools.js).
+  ...APP_TOOLS.map(({ hint, ...t }) => t),
 ];
 
 // Tools safe to expose in read-only Plan mode (in addition to core read tools).
@@ -883,7 +886,7 @@ export const EXTRA_PLAN_TOOLS = new Set([
   'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'github_code', 'github_releases', 'github_inbox', 'forge_code', 'forge_releases', 'forge_inbox', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
   'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'computer', 'screen_capture',
-  'list_agents', 'cron_list', 'exit_plan_mode', 'read_database',
+  'list_agents', 'cron_list', 'exit_plan_mode', 'read_database', 'app_help', 'system_info',
 ]);
 
 // Parse a human interval string ("30s", "5m", "1h", "1m30s") into milliseconds (clamped 15s .. 24h).

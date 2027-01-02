@@ -17,7 +17,7 @@
 
 Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、バックグラウンドタスク、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
 
-**目次：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI が作るツール](#tools-an-ai-makes) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [ベンチマーク：速くなった？](#benchmark-is-it-faster-now) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [組み込みのウェブ検索と、さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
+**目次：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI が作るツール](#tools-an-ai-makes) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [ベンチマーク：速くなった？](#benchmark-is-it-faster-now) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 自体：ガイド、チャット、設定、リマインダー](#comedy-harness-itself) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [組み込みのウェブ検索と、さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -53,6 +53,7 @@ Comedy Harness のすべての AI が使える大きめのツール：REA、Code
 - **すべてのトランスポートと、サインイン。** コマンドで起動されるサーバー（stdio。Windows では `npx`、`uvx` とそのほかの `.cmd` ランチャーが動作します）、URL で接続するサーバー（Streamable HTTP とその待ち受けストリーム）、より古い HTTP+SSE トランスポート、そして WebSocket（`ws://`、`wss://`）。OAuth サインインが必要なサーバーでは、そのカードに**サインイン**が表示されます（ブラウザーでの PKCE を使った OAuth 2.1）。そのトークンは Windows の DPAPI で封印され、ページに届くことはありません。
 - **プロトコルのそのほかの部分。** ルート（そのサーバーを使ったチャットのフォルダー）、サンプリング（サーバーが AI に回答を求めることがあります。設定でオフにできます）、引き出し（サーバーの質問を、アプリではフォーム、CLI ではプロンプトとして表示）、チャンネル（サーバーからのメモが次のターンに入ります）、`/mcp__server__prompt` コマンドとしてのプロンプト、そして **MCP Apps**：ツール自身のページが、そのカードの下の、厳格なポリシーのフレーム内に表示され、検査されたメッセージブリッジだけを通じてアプリと通信します。`alwaysLoad` は、サーバーのツールを読み込んだままにします。`comedy mcp serve` は、Comedy Harness 自身のファイル、検索、コマンドのツールを、同じ承認ルールのもとで、stdio 経由でほかのアプリに提供します。
 - **どの AI も、リンクだけで自分で接続できます。** `manage_mcp` は、サーバーを一覧し（ツールと状態付き）、追加し（URL、またはサーバーの README にあるコマンドライン。名前がなければ、アドレスかパッケージから名前が付けられます）、接続し（`url` を渡すと、まだないサーバーを追加します。起動するか、プロジェクトの `.mcp.json` のサーバーを許可します）、削除します。
+- **「Notion 用はある？」** `manage_mcp` が公式の一覧（registry.modelcontextprotocol.io）を調べ、そのサービス自身のサーバーを先頭に示します。追加するときはこれまでどおり確認します。
   - **メッセージ内のサーバーのアドレス**（`https://mcp.context7.com/mcp`、`…/sse`、`mcp.` で始まるホスト）は、ウェブページとして開かれるのではなく、MCP サーバーとして確認されます。ウェブページとして開くと、エラーページ（405、401、410）しか返らず、AI がリンクが壊れていると思い込んでいたためです。チャットには「MCP server link: host」と表示され、AI はそれを接続するよう指示されます。
   - **トランスポートは自動で見つかります**：まず Streamable HTTP、次に古い HTTP+SSE。廃止された `/sse` アドレスは、同じサーバーの `/mcp` にフォールバックし、うまくいったものは記憶されます。`npx mcp-remote <url>` の行は、その URL そのものになります（Comedy Harness は HTTP、SSE、OAuth を自分で扱うので、何もダウンロードされません）。
   - **サインインは自動で行われます。** OAuth サインインで応答するサーバーは、そのサインインページをブラウザーで開きます。ツールカードはあなたを待っていると表示し（最大 5 分。停止で終了）、あなたが戻るとすぐにサーバーが接続されます。サインインを拒否しても、そのサーバーの待機が終わるだけです。
@@ -220,6 +221,18 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 
 `git-github` は、組み込みの GitHub ツールと `manage_environment` も扱うようになりました。CLI REPL では、各新ガイドにコマンドがあります（スラッシュコマンドを参照）。
 
+<a id="comedy-harness-itself"></a>
+
+## Comedy Harness 自体：ガイド、チャット、設定、リマインダー
+
+ふだんクリックで行うことを、言葉で頼めます。アプリでもターミナルでも、小さなローカルモデルでも動きます。
+
+- **アプリ自身のガイド**（`app_help`）：「スマホをペアリングするには？」には、このドキュメントをもとに、実際のボタン名を使ってあなたの言語で答えます。Comedy Chat にもあります。
+- **チャット**（`manage_chats`）：名前の変更、タグ付け、ピン留め、アーカイブ、プロジェクトへの移動ができます。たとえば「30 日間使っていないチャットを全部アーカイブして」。削除のときは毎回、チャット名を示して確認し、30 日間は**最近削除した項目**に残ります。
+- **設定**（`change_setting`）：「ウェブの結果は最大 20 件にして」や、このチャットのモデルや推論量の変更です。毎回確認し、前の値と新しい値を示します。権限、サンドボックス、キー、サーバーのアドレスは、この方法では変更できません。ウェブサイトが AI をそそのかすおそれがあるからです。
+- **リマインダー**（`remind_me`）：「17 時に母に電話するようリマインドして」。その時刻に通知が表示され、AI は使いません。一覧は**オートメーション**にあり、そこで作成、変更、削除もできます。ターミナルでは `comedy schedule` です。Comedy Harness が動いている必要があります。Windows では**オートメーションのために PC を起こす**がそのために起動します。逃したリマインダーは次の起動時に表示されます。
+- **お使いのコンピューター**（`system_info`）：メモリ、グラフィックカード、ディスクの空き容量、バッテリー、メモリを多く使っているプログラムがわかります。
+
 <a id="files-documents-and-data"></a>
 
 ## ファイル、ドキュメント、データ
@@ -227,6 +240,9 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 これらのツールは、アプリでもターミナルの CLI でも同じように動きます。ファイルを変えるツールは、ファイルの書き込みと同じルール（チャットの権限、サンドボックス、パスのルール）に従い、`undo_changes` で変更を元に戻せます。
 
 - **移動、コピー、削除**（`move_file`、`copy_file`、`delete_file`）：あらゆる種類のファイルとフォルダー全体。上書きは決してせず、削除したものはごみ箱に入ります。
+- **ZIP ファイル**（`zip_files`）：中身を見る、全部または一部を展開する、新しく作る。上書きはせず、フォルダーの外に出てしまう名前は除かれます。
+- **ファイルのダウンロード**（`download_file`）：名前、サイト、サイズを示して先に確認します。上書きはせず、途中までのファイルが残ることもなく、ブラウザと同じようにウェブから来たファイルとして印が付きます。
+- **文書の中を検索**（`search_files`）：PDF、Word、Excel、PowerPoint のファイルも対象です。結果にはページ、シート、スライドが示され、読んだ文章は記憶されるので、2 回目の検索は速くなります。
 - **コード内の名前の変更**（`rename_symbol`）：関数、クラス、変数を、実際に使われているすべての場所で、プロジェクトの言語サーバーを使って変更します。
 - **ドキュメントの変更**（`edit_document`）：Word、PowerPoint、Excel のファイルの文章、段落、表の行、スライド、セル。ファイルのほかの部分は元のままです。
 - **PDF の作成**（`create_pdf`）：Markdown ファイル、ウェブページ、アーティファクト、画像、または AI が書いた文章から作ります。
@@ -266,6 +282,8 @@ AI がコードを理解し、整えるために使うもので、すべての�
 
 - **合うものだけ。** 信用していないプログラムに、まったく別の話題のリストを、成人向けサイトさえ送ってくるエンジンがあります。そのため、リスト全体が質問に合っていなければ 1 行も使いません。そのようなリストを送る、拒否する、またはロボットチェックを求めるエンジンは、しばらくそっとしておきます。ロボットチェックを回避することは決してありません。
 - **ページを読みます。** 良いページはすぐに開かれ、モデルは 1 行の説明ではなく、質問に答える段落を受け取ります。この部分は Rust で書かれています（`rust/pages.rs`）。開くのは公開ページだけで、**許可したサイトのみ**ならそのサイトだけです。
+- **1 つのサイトだけ、新しいものだけ**（`site`、`since`）：「nodejs.org だけを検索して」や「今週何があった？」。ほかのサイトのページや、それより古いページは除かれ、日付がわかる結果にはいつのものかが付きます。
+- **ページへの質問**（`web_fetch` と `question`）：長いページでは、冒頭だけでなく質問に答える部分をモデルが受け取ります。一度に 6 ページまで読めます。
 - **正確な答えは、それを知っている場所から**（`lib/exactplaces.js`、`lib/exactnow.js`）：プログラムの最新バージョンは endoflife.date か npm、天気は Open-Meteo、為替レートは欧州中央銀行（Frankfurter 経由）から取ります。そのような質問のときだけキーなしで問い合わせ、送るのはプログラム名、場所、通貨の名前だけです。
 - **ロボットかどうかを確認するだけのページ：** AI はそのページを答えだと思い込まず、何も読めなかったことを知らされます。Stack Overflow の質問と npm のパッケージは、どちらもプログラム向けに開放している方法で読みます（`lib/robotcheck.js`）。
 - **結果の数。** **設定 → モデルとキー → ウェブ検索**に、1 から 50 までのつまみが 2 つあるスライダーがあります。どの検索も少なくとも最小の数を持ってきて、1 つの回答の検索すべてを合わせても最大の数までです。**数を自分で決める**なら 500 までの好きな数にできます。0 にはできません。検索をやめるにはウェブ検索をオフにしてください。すべてのモデルに、アプリでも、ターミナル（`comedy settings web-min 5`、`comedy settings web-max 20`）でも、IDE でも適用されます。合うものがウェブに少ないときは、結果も少なくなります。

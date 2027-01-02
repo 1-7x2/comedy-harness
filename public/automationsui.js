@@ -48,28 +48,30 @@ export function createAutomationsUi({
     if (edit !== undefined) {
       const cur = state.current;
       const chatModel = activeModel() ? { provider: activeModel().provider, name: activeModel().name } : null;
-      const a = list[edit] || from || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', model: chatModel, enabled: true };
+      const a = list[edit] || (from?.remind && !from.name ? { remind: true, name: '', prompt: '', every: 'once', time: '09:00', cron: '0 9 * * 1-5', at: new Date(Math.ceil((Date.now() + 30 * 60e3) / 300e3) * 300e3).toISOString(), enabled: true, ...(cur?.messages?.length ? { chat: cur.id } : {}) } : from) || { name: '', prompt: '', every: '60', time: '09:00', cron: '0 9 * * 1-5', at: '', workspace: cur?.workspace || state.info.home, permission: 'reads', model: chatModel, enabled: true };
       const week = a.every === 'cron' ? weeklyOf(a.cron) : null; const everyNow = week ? 'weekly' : String(a.every);
       const weekTime = week?.time || a.time || '09:00'; const days = week?.days || [1, 2, 3, 4, 5];
+      const remind = !!a.remind; // (only a text and a time: lib/reminders.js)
       const atMs = a.at ? new Date(a.at).getTime() : NaN;
       const atLocal = Number.isFinite(atMs) ? new Date(atMs - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-      openModal(`<h2>${list[edit] ? 'Edit Automation' : 'New Automation'}</h2><p class="sub">Runs a prompt on a schedule in a fresh chat. Comedy Harness’s server runs it, so it keeps going while the page is closed or reloaded.</p>
+      openModal(`${remind ? `<h2>${esc(T(list[edit] ? 'Edit Reminder' : 'New Reminder'))}</h2><p class="sub">${esc(T('A notification with this text comes up at that time, without an AI. Comedy Harness has to be running. A reminder it missed comes up at the next start.'))}</p>
+      <div class="field"><label>${esc(T('What to Remind You Of'))}</label><input type="text" id="a-name" maxlength="200" value="${esc(a.name)}" placeholder="${esc(T('Call the dentist'))}"></div>` : `<h2>${list[edit] ? 'Edit Automation' : 'New Automation'}</h2><p class="sub">Runs a prompt on a schedule in a fresh chat. Comedy Harness’s server runs it, so it keeps going while the page is closed or reloaded.</p>
       <div class="field"><label>Name</label><input type="text" id="a-name" value="${esc(a.name)}" placeholder="Morning repo check"></div>
-      <div class="field"><label>Prompt</label><textarea id="a-prompt" placeholder="What should the agent do each time?">${esc(a.prompt)}</textarea></div>
+      <div class="field"><label>Prompt</label><textarea id="a-prompt" placeholder="What should the agent do each time?">${esc(a.prompt)}</textarea></div>`}
       <div class="field-row"><div class="field"><label>Schedule</label><select id="a-every">${SCHEDULES.map(([k, l]) => `<option value="${k}" ${everyNow === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></div>
       <div class="field" data-for="daily weekly"><label>${esc(T('Time'))}</label><input type="time" id="a-time" value="${esc(weekTime)}"></div>
       <div class="field" data-for="once"><label>Date and Time</label><input type="datetime-local" id="a-at" value="${esc(atLocal)}"></div>
       <div class="field" data-for="cron"><label>Cron (minute hour day month weekday)</label><input type="text" id="a-cron" class="mono notranslate" value="${esc(a.cron || '0 9 * * 1-5')}" placeholder="*/30 9-17 * * MON-FRI" spellcheck="false"></div></div>
       <div class="field" data-for="weekly"><label>${esc(T('Days'))}</label><div class="day-row" id="a-days">${weekDays().map(([d, n]) => `<label><input type="checkbox" value="${d}" ${days.includes(d) ? 'checked' : ''}><span class="notranslate">${esc(n)}</span></label>`).join('')}</div></div>
       <div class="help" id="a-next"></div>
-      <div class="field-row"><div class="field"><label>${esc(T('Model'))}</label>${modelSelect('a-model', pickModels(), a.model?.name ? `${a.model.provider}:${a.model.name}` : '', pickOpts(T('The Default Model')))}</div>
+      ${remind ? '' : `<div class="field-row"><div class="field"><label>${esc(T('Model'))}</label>${modelSelect('a-model', pickModels(), a.model?.name ? `${a.model.provider}:${a.model.name}` : '', pickOpts(T('The Default Model')))}</div>
         <div class="field"><label>${esc(T('Thinking Level'))}</label><select id="a-think"><option value="">${esc(T('As in a New Chat'))}</option>${EFFORTS.map(([k, l]) => `<option value="${k}" ${a.think === k ? 'selected' : ''}>${esc(T(l))}</option>`).join('')}</select></div>
         <div class="field"><label>${esc(T('Time Limit'))}</label><select id="a-limit">${[...new Set([...TIME_LIMITS, limitMinutes(a)])].sort((x, y) => x - y).map((n) => `<option value="${n}" ${limitMinutes(a) === n ? 'selected' : ''}>${esc(limitText(n))}</option>`).join('')}</select></div></div>
       <div class="help">${esc(T('A run that takes longer than its time limit is stopped.'))}</div>
       <div class="field"><label>Working Folder</label><div style="display:flex;gap:8px"><input type="text" id="a-ws" value="${esc(a.workspace || '')}"><button class="btn" data-browse="#a-ws">Browse…</button></div></div>
       <div class="field"><label>Permissions</label><select id="a-perm">${['reads', 'workspace', 'sandbox', 'dontask', 'auto', 'all'].map((k) => `<option value="${k}" ${a.permission === k ? 'selected' : ''}>${PERMS[k].label}</option>`).join('')}</select>
-        <div class="help">Nobody is watching when it runs: anything that would need approval is answered no, so pick the permission it needs. Downloads never run.</div></div>
-      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">Save Automation</button></div>`, (el) => {
+        <div class="help">Nobody is watching when it runs: anything that would need approval is answered no, so pick the permission it needs. Downloads never run.</div></div>`}
+      <div class="modal-actions"><button class="btn" data-x="back">Back</button><button class="btn primary" data-x="save">${remind ? esc(T('Save Reminder')) : 'Save Automation'}</button></div>`, (el) => {
         const every = $('#a-every', el);
         const readNext = () => {
           const atVal = $('#a-at', el).value;
@@ -92,14 +94,15 @@ export function createAutomationsUi({
         const saveBtn = el.querySelector('[data-x=save]');
         saveBtn.onclick = async () => {
           const name = $('#a-name', el).value.trim();
-          const prompt = $('#a-prompt', el).value.trim();
-          if (!name || !prompt) { toast('Give it a name and a prompt.', true); return; }
+          const prompt = remind ? '' : $('#a-prompt', el).value.trim();
+          if (remind && !name) { toast(T('Write what to remind you of.'), true); return; }
+          if (!remind && (!name || !prompt)) { toast('Give it a name and a prompt.', true); return; }
           const { item: sched, bad, noDay } = readNext();
           if (noDay) { toast(T('Pick at least one day.'), true); return; }
           if (bad) { toast(T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.'), true); return; }
           if (sched.every === 'once' && !sched.at) { toast(T('Pick a date and time.'), true); return; }
-          const ref = modelFromRef($('#a-model', el).value); const think = $('#a-think', el).value;
-          const item = { ...a, id: a.id || uid(), created: a.created || Date.now(), name, prompt, every: sched.every, time: $('#a-time', el).value || '09:00', cron: sched.cron, at: sched.at, workspace: $('#a-ws', el).value.trim(), permission: $('#a-perm', el).value, model: ref ? { provider: ref.provider, name: ref.name } : null, think: think || undefined, limitMin: +$('#a-limit', el).value, enabled: true };
+          const ref = remind ? null : modelFromRef($('#a-model', el).value); const think = remind ? '' : $('#a-think', el).value; if (remind && sched.every === 'once' && Date.parse(sched.at) <= Date.now()) { toast(T('That time is over already.'), true); return; }
+          const item = remind ? { ...a, id: a.id || uid(), created: a.created || Date.now(), name, prompt: '', every: sched.every, time: $('#a-time', el).value || '09:00', cron: sched.cron, at: sched.at, enabled: true } : { ...a, id: a.id || uid(), created: a.created || Date.now(), name, prompt, every: sched.every, time: $('#a-time', el).value || '09:00', cron: sched.cron, at: sched.at, workspace: $('#a-ws', el).value.trim(), permission: $('#a-perm', el).value, model: ref ? { provider: ref.provider, name: ref.name } : null, think: think || undefined, limitMin: +$('#a-limit', el).value, enabled: true };
           askNotifications(); // (the browser version, once: so it can say when a run is done)
           if (!list[edit] || a.every !== item.every || a.cron !== item.cron || a.at !== item.at || a.time !== item.time) item.lastRun = Date.now(); // the next run counts from now
           const next = [...list];
@@ -116,7 +119,11 @@ export function createAutomationsUi({
     }
     const fmt = (t) => new Date(t).toLocaleString(timeLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' });
     const last = (x) => (x.running ? T('running now') : x.folderGone ? '' : x.lastResult?.status === 'done' ? T('last run done {0}', agoText(x.lastResult.at)) : x.lastResult?.status === 'failed' ? T('last run failed: {0}', autoWhy(x).slice(0, 80)) : '');
-    const rows = full.map((x, i) => `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
+    const mine = full.map((x, i) => (x.remind ? `<div class="model-row" data-i="${i}">${ic('bell')}<div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
+      <div class="mr-info">${esc(scheduleText(x))}${x.every === 'once' && x.enabled ? '' : ` · ${esc(x.enabled ? (x.nextRun ? T('next {0}', fmt(x.nextRun)) : T('done')) : x.lastResult?.at && x.every === 'once' ? T('done') : T('paused'))}`}</div></div>
+    ${x.every === 'once' && x.lastResult?.at ? '' : `<input type="checkbox" class="switch" data-k="on" ${x.enabled ? 'checked' : ''} title="Enabled">`}
+    <button class="btn small" data-k="edit">Edit</button><button class="btn small danger" data-k="del">Delete</button></div>` : '')).join('');
+    const rows = full.map((x, i) => x.remind ? '' : `<div class="model-row" data-i="${i}"><div class="grow"><div class="mr-name notranslate">${esc(x.name)}</div>
       <div class="mr-info">${esc(scheduleText(x))} · ${x.enabled ? (x.nextRun ? esc(T('next {0}', fmt(x.nextRun))) : esc(x.cronError ? T('Not a cron schedule. Use 5 parts: minute hour day month weekday, like 0 9 * * MON-FRI.') : T('done'))) : esc(T('paused'))}${last(x) ? ` · ${esc(last(x))}` : ''} · <span class="notranslate">${esc(wsName(x.workspace))}${x.model ? ` · ${esc(x.model.name)}` : ''}</span></div>
       ${x.folderGone ? `<div class="auto-gone">${ic('alert', 'inl')}<span>${esc(T('The folder is gone, so it doesn’t run:'))} <span class="notranslate">${esc(x.workspace)}</span></span><button class="btn small" data-k="folder">${esc(T('Pick a Folder…'))}</button></div>` : ''}</div>
     <input type="checkbox" class="switch" data-k="on" ${x.enabled ? 'checked' : ''} title="Enabled">
@@ -125,7 +132,8 @@ export function createAutomationsUi({
     openModal(`<h2>Automations</h2><p class="sub">Scheduled prompts. Each run opens its own chat in the sidebar. Comedy Harness’s server runs them: they keep going while the page is closed or reloaded, as long as Comedy Harness itself runs.</p>
     ${win ? `<label class="mm-row" style="border:0;padding:0 0 12px"><span>${esc(T('Wake the PC for automations'))}<small>${esc(T('A Windows scheduled task of yours wakes the PC (and starts Comedy Harness) for the next automation, even when Comedy Harness is closed. It follows the automations and is removed when this is off.'))}</small></span><input type="checkbox" class="switch" id="auto-wake" ${state.settings.automationWake ? 'checked' : ''}></label>` : ''}
     ${rows || '<p class="empty-note">No automations yet</p>'}
-    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn primary" data-x="new">New Automation</button></div>`, (el) => {
+    ${mine ? `<div class="auto-part">${esc(T('Reminders'))}</div>${mine}` : ''}
+    <div class="modal-actions"><button class="btn" data-x="close">Close</button><button class="btn" data-x="remind">${esc(T('New Reminder'))}</button><button class="btn primary" data-x="new">New Automation</button></div>`, (el) => {
       el.querySelector('[data-x=close]').onclick = closeModal;
       $('#auto-wake', el)?.addEventListener('change', async (e) => {
         const want = e.target.checked;
@@ -136,13 +144,14 @@ export function createAutomationsUi({
         else if (el.isConnected) e.target.checked = !want;
         toast(r.ok ? (r.at ? T('The PC wakes for the next automation: {0}', new Date(r.at).toLocaleString(timeLocale(), { dateStyle: 'medium', timeStyle: 'short' })) : T('Waking the PC is off.')) : r.error, !r.ok);
       });
-      el.querySelector('[data-x=new]').onclick = () => openAutomations(-1);
+      el.querySelector('[data-x=new]').onclick = () => openAutomations(-1); el.querySelector('[data-x=remind]').onclick = () => openAutomations(-1, { remind: true });
       el.querySelectorAll('.model-row').forEach((row) => {
         const i = +row.dataset.i;
         row.querySelector('[data-k=on]').onchange = async (e) => {
           try { await putSettings({ automations: list.map((x, j) => (j === i ? { ...x, enabled: e.target.checked, lastRun: Date.now() } : x)) }); if (el.isConnected) openAutomations(); }
           catch (err) { toast(err.message, true); if (el.isConnected) e.target.checked = !e.target.checked; }
         };
+        if (list[i].remind) { row.querySelector('[data-k=edit]').onclick = () => openAutomations(i); row.querySelector('[data-k=del]').onclick = async () => { try { await putSettings({ automations: list.filter((_, j) => j !== i) }); } catch (err) { toast(err.message, true); return; } openAutomations(); }; return; }
         row.querySelector('[data-k=run]').onclick = () => { closeModal(); runAutomation(list[i].id); };
         row.querySelector('[data-k=open]')?.addEventListener('click', async () => { const sid = full[i]?.lastResult?.sessionId; if (!sid) return; closeModal(); await refreshSessions().catch(() => {}); openSession(sid); });
         row.querySelector('[data-k=edit]').onclick = () => openAutomations(i);

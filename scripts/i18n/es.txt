@@ -6410,3 +6410,69 @@
 6543	Comedy Chat no pudo descargarla. Tu navegador lo intenta ahora.
 6544	Seguir leyendo un archivo largo que adjuntaste o buscar palabras en él
 6545	un comando, una dirección o model
+6546	¿Descargar estas {0} imágenes?
+6547	Aún no están en este PC: {0}. Juntas pueden pesar varios gigabytes y tardar un rato.
+6548	Sí, Descargarlas
+6549	Recordatorio
+6550	Recordatorios
+6551	Recordatorio Nuevo
+6552	Editar Recordatorio
+6553	Guardar Recordatorio
+6554	Recordatorio: {0}
+6555	era para {0}
+6556	Qué Recordarte
+6557	Llamar al dentista
+6558	A esa hora aparece una notificación con este texto, sin ninguna IA. Comedy Harness tiene que estar abierto. Un recordatorio perdido aparece la próxima vez que se abra.
+6559	Escribe qué quieres que te recuerde.
+6560	Esa hora ya pasó.
+6561	¿Cambiar “{0}”?
+6562	La IA quiere cambiar esta configuración de {0} a {1}.
+6563	Sí, Cambiarlo
+6564	Sí, Eliminar
+6565	De {0}, {1}, a esta carpeta: {2}
+6566	tamaño desconocido
+6567	Es un programa. Di que sí solo si confías en este sitio web.
+6568	Modelo de Este Chat
+6569	Esfuerzo de Este Chat
+6570	Ver qué hay en un archivo ZIP, descomprimirlo o crear uno
+6571	Descargar un archivo de la web, con tu permiso
+6572	Corregir, renombrar, mover o eliminar una nota en Obsidian
+6573	Ver cómo es tu computadora: memoria, tarjeta gráfica, espacio libre en disco
+6574	Consultar la guía de esta app
+6575	Renombrar, etiquetar, fijar, archivar, mover o eliminar tus chats
+6576	Cambiar una configuración de esta app, con tu permiso
+6577	Recordarte algo a una hora, sin ninguna IA
+6578	ver cómo es tu computadora
+6579	ver la configuración
+6580	descargar un archivo
+6581	cambiar el nombre de un chat
+6582	cambiar las etiquetas de un chat
+6583	fijar un chat
+6584	desfijar un chat
+6585	archivar un chat
+6586	sacar un chat del archivo
+6587	mover un chat a un proyecto
+6588	eliminar un chat
+6589	recuperar un chat eliminado
+6590	ver la lista de tus chats
+6591	crear un archivo ZIP
+6592	descomprimir un archivo ZIP
+6593	ver qué hay en un archivo ZIP
+6594	cambiar el nombre de una nota en Obsidian
+6595	mover una nota en Obsidian
+6596	eliminar una nota en Obsidian
+6597	cambiar una nota en Obsidian
+6598	descargando un archivo
+6599	descargando {0}
+6600	descomprimiendo {0}
+6601	creando un archivo ZIP
+6602	la guía de esta app
+6603	en tus chats
+6604	en una configuración
+6605	en tus recordatorios
+6606	tu computadora
+6607	Cambiar Nota
+6608	Movida
+6609	Espera 30 días en Eliminados Recientemente, donde puedes recuperarlo.
+6610	Esto aún no está hecho. Envíalo otra vez, o prueba otro modelo.
+6611	El Propio Comedy Chat

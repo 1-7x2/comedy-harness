@@ -8,7 +8,7 @@ import { onPhone } from './phone.js';
 import { OWN, toolText } from './owntools.js';
 
 // The groups of built-in tools as headings (toollist.js has them as the model reads them).
-export const GROUP_TITLES = { files: 'Files', code: 'Commands and Code', web: 'Web and Browser', github: 'GitHub and Other Code Hosts', media: 'Pictures, Sound, Video and Office Files', notes: 'Notes, Memory and Earlier Chats', computer: 'This PC', plan: 'Planning, Helpers and Timing', fun: 'Sums and Games', tools: 'Tools and Guides', other: 'Other' };
+export const GROUP_TITLES = { files: 'Files', code: 'Commands and Code', web: 'Web and Browser', github: 'GitHub and Other Code Hosts', media: 'Pictures, Sound, Video and Office Files', notes: 'Notes, Memory and Earlier Chats', computer: 'This PC', app: 'Comedy Harness Itself', plan: 'Planning, Helpers and Timing', fun: 'Sums and Games', tools: 'Tools and Guides', other: 'Other' };
 // Why a tool isn't here, as the screen says it (the list's own words are written for the model: toolsOff in app.js).
 const WHY = {
   'web search is off in Settings': 'web search is off in Settings', 'your browser is not set up in Settings': 'your browser isn’t set up in Settings yet', 'it needs a project folder': 'needs a project folder',

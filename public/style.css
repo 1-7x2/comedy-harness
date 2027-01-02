@@ -737,7 +737,7 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .field .help { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 .set-h + .help { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
 select { padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); color: var(--text); outline: none; }
-.field input[type=text], .field input[type=password], .field input[type=number], .field input[type=url], .field input[type=time], .field select, .field textarea {
+.field input[type=text], .field input[type=password], .field input[type=number], .field input[type=url], .field input[type=time], .field input[type=datetime-local], .field select, .field textarea {
   width: 100%; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--bg); outline: none; }
 .field textarea { min-height: 96px; resize: vertical; }
 select:focus, .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -778,6 +778,7 @@ select:focus, .field input:focus, .field select:focus, .field textarea:focus { b
 .model-row .mr-name.mono { font-family: var(--mono); font-size: 13px; }
 .model-row .mr-info { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
 .model-row .grow { flex: 1; min-width: 0; }
+.auto-part { margin: 18px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); } /* the reminders below the automations (public/automationsui.js) */
 /* Signing in to GitHub from a chat: the one-time code. */
 .ask-card a.btn, .ask-card a.btn:hover { text-decoration: none; }
 .gh-code { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; } .gh-code code { font-size: 20px; letter-spacing: .08em; padding: 6px 12px; border-radius: 9px; background: var(--raise); }
@@ -1847,8 +1848,9 @@ html.desktop #topbar { padding-right: 150.4px; }
 
 /* Dialog fields: 14.5px text on a normal line, 9 screen px above and below, 1 px border: 45 px (odd, like the text),
    and a button stretched beside a field gets the same 45 px. */
-.field input[type=text], .field input[type=password], .field input[type=number], .field input[type=url], .field input[type=time], .field select {
+.field input[type=text], .field input[type=password], .field input[type=number], .field input[type=url], .field input[type=time], .field input[type=datetime-local], .field select {
   line-height: normal; padding-top: 7.2px; padding-bottom: 7.2px; }
+.field input[type=time], .field input[type=datetime-local] { height: 36px; } /* (by itself a time field is 2 px taller than the field beside it) */
 
 /* Side panel: the head holds two rows of tabs (33 + 2 + 33 px plus the 2 px inset = 72 px, even), so the close button
    is even too; rows below start on whole screen pixels. */

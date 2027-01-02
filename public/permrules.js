@@ -12,6 +12,7 @@
 // allow rule never lifts the Sandbox or the denylist.
 
 import { searchList } from './searchwords.js';
+import { allUrls } from './weburls.js';
 import { parseShell, subcommandStrings } from './shellast.js';
 import { addressOf, callFiles } from './filetools.js';
 
@@ -58,7 +59,8 @@ const PATCHED = /^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)
 const inside = (p, ws) => { const full = norm(p); const root = norm(ws).toLowerCase(); return root && full.toLowerCase().startsWith(`${root}/`) ? full.slice(root.length + 1) : full; };
 function subjects(toolName, args = {}, ws = '') {
   if (toolName === 'run_command' || toolName === 'manage_task') return [String(args.command || '')];
-  if (toolName === 'web_fetch' || toolName === 'web_interact') return [String(args.url || '')];
+  if (toolName === 'web_fetch') { const list = allUrls(args); return list.length ? list : ['']; }
+  if (toolName === 'web_interact') return [String(args.url || '')];
   if (toolName === 'web_search') { const list = searchList(args); return list.length ? list : ['']; }
   if (toolName === 'find_images') return [String(args.query || '')];
   if (toolName === 'http_request') return [String(args.url || '')];

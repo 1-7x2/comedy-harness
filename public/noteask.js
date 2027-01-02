@@ -1,0 +1,6 @@
+// Does a message ask to change an Obsidian note that is there: "rename my note A to B", "move the Baking note into Recipes", "in my Garden note,
+// replace …", "delete the note Old Ideas"? The model does that with note_edit. ("Make a note to delete the old files" is a new note, so the
+// request begins with what is done, or with the note it is done in.) For the notes flow (public/notes.js) and the words that load a tool.
+const EDITS = /^(?:(?:please|pls|can you|could you|would you|hey|hi|ok(?:ay)?|now|and|also|then|so|i (?:want|need|would like)(?: you)? to)[, ]+)*(?:rename|re-?title|delete|remove|trash|move|correct|fix|replace|change|set|edit|clean up)\b[^.?!]{0,200}\bnotes?\b(?! to (?:self|my))|\b(?:in|of|on) (?:my|the|our|this|that) (?:[^.?!\n]{0,60} )?note\b[^.?!\n]{0,80}\b(?:replace|change|correct|fix|delete|remove|set|rename)\b|\bnotes? [^.?!\n]{0,80}\b(?:should be (?:called|named|renamed|moved|deleted)|has a typo)\b/i;
+const OTHER_NOTES = /\.(?:txt|js|ts|py|json|html|css|docx?|pdf)\b|\b(?:release|patch|speaker|sticky) notes?\b|\bnotes? (?:folder|file|app|tool)\b/i;
+export const editsNote = (text) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); return t.length < 2000 && EDITS.test(t) && !OTHER_NOTES.test(t); };

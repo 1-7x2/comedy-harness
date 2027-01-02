@@ -6410,3 +6410,69 @@
 6543	Comedy Chat konnte sie nicht herunterladen. Dein Browser versucht es jetzt.
 6544	In einer langen angehängten Datei weiterlesen oder Wörter darin finden
 6545	ein Befehl, eine Adresse oder model
+6546	Diese {0} Images herunterladen?
+6547	Sie sind noch nicht auf diesem PC: {0}. Zusammen können sie mehrere Gigabyte groß sein und eine Weile dauern.
+6548	Ja, Alle Herunterladen
+6549	Reminder
+6550	Reminder
+6551	Neuer Reminder
+6552	Reminder Bearbeiten
+6553	Reminder Speichern
+6554	Reminder: {0}
+6555	war für {0}
+6556	Woran Erinnern
+6557	Beim Zahnarzt anrufen
+6558	Zu dieser Zeit erscheint eine Mitteilung mit diesem Text, ganz ohne KI. Comedy Harness muss dann laufen. Ein verpasster Reminder erscheint beim nächsten Start.
+6559	Schreib, woran du erinnert werden möchtest.
+6560	Diese Zeit ist schon vorbei.
+6561	„{0}“ ändern?
+6562	Die KI möchte diese Einstellung von {0} auf {1} ändern.
+6563	Ja, Ändern
+6564	Ja, Löschen
+6565	Von {0}, {1}, in diesen Ordner: {2}
+6566	Größe unbekannt
+6567	Es ist ein Programm. Sag nur ja, wenn du dieser Website vertraust.
+6568	Modell Dieses Chats
+6569	Aufwand Dieses Chats
+6570	In eine ZIP-Datei schauen, sie entpacken oder eine erstellen
+6571	Eine Datei aus dem Internet herunterladen, nach deinem OK
+6572	Eine Notiz in Obsidian korrigieren, umbenennen, verschieben oder löschen
+6573	Sehen, was für ein Computer es ist: Arbeitsspeicher, Grafikkarte, freier Speicherplatz
+6574	In der Anleitung dieser App nachsehen
+6575	Deine Chats umbenennen, mit Tags versehen, anheften, archivieren, verschieben oder löschen
+6576	Eine Einstellung dieser App ändern, nach deinem OK
+6577	Dich zu einer Uhrzeit an etwas erinnern, ganz ohne KI
+6578	sehen, was für ein Computer es ist
+6579	die Einstellungen ansehen
+6580	eine Datei herunterladen
+6581	einen Chat umbenennen
+6582	die Tags eines Chats ändern
+6583	einen Chat anheften
+6584	einen Chat lösen
+6585	einen Chat archivieren
+6586	einen Chat aus dem Archiv holen
+6587	einen Chat in ein Projekt verschieben
+6588	einen Chat löschen
+6589	einen gelöschten Chat zurückholen
+6590	die Liste deiner Chats ansehen
+6591	eine ZIP-Datei erstellen
+6592	eine ZIP-Datei entpacken
+6593	in eine ZIP-Datei schauen
+6594	eine Notiz in Obsidian umbenennen
+6595	eine Notiz in Obsidian verschieben
+6596	eine Notiz in Obsidian löschen
+6597	eine Notiz in Obsidian ändern
+6598	lädt eine Datei herunter
+6599	lädt {0} herunter
+6600	entpackt {0}
+6601	erstellt eine ZIP-Datei
+6602	die Anleitung dieser App
+6603	an deinen Chats
+6604	an einer Einstellung
+6605	an deinen Remindern
+6606	auf deinen Computer
+6607	Notiz Ändern
+6608	Verschoben
+6609	Er bleibt 30 Tage unter „Zuletzt Gelöscht“ und lässt sich dort zurückholen.
+6610	Das ist noch nicht erledigt. Schick es noch einmal, oder probiere ein anderes Modell.
+6611	Comedy Chat Selbst

@@ -23,6 +23,11 @@
 
 ## 2027년 1월의 새 기능: AI가 만드는 도구, 터미널의 메시지 상자, 벤치마크, 긴 파일
 
+- **앱 자체에 대해 부탁하기** (`lib/tools/apptools.js`): 채팅 이름 바꾸기, 보관, 삭제, 설정 변경, AI가 필요 없는 리마인더, 그리고 Comedy Harness 사용 방법 질문까지 됩니다. 사용 방법은 AI가 앱의 안내서에서 찾아봅니다. [Comedy Harness 자체](tools.md#comedy-harness-itself)를 보세요.
+- **웹 검색이 더 많은 것을 합니다** (`public/searchnarrow.js`, `public/weburls.js`): 한 웹사이트만, 새로운 것만, 페이지가 언제 것인지, 긴 페이지에 질문하기, 한 번에 6페이지까지. 파일 검색은 PDF, Word, Excel, PowerPoint 안도 찾습니다 (`lib/searchdocs.js`).
+- **ZIP 파일, 다운로드, 노트** (`lib/tools/zipfiles.js`, `lib/tools/download.js`, `lib/noteedit.js`): ZIP 파일의 내용을 보고, 압축을 풀고, 새로 만들고, 허락을 받은 뒤 파일을 다운로드하고, Obsidian 노트를 고치고, 이름을 바꾸고, 옮기고, 삭제합니다. AI는 공식 목록에서 MCP 서버를 찾고 (`lib/mcpregistry.js`) 컴퓨터 사양도 봅니다 (`lib/pcinfo.js`).
+- **AI가 지금 몇 시인지 압니다** (`public/clocknote.js`). 다른 도시의 시간도 인터넷 없이 압니다.
+- **수정:** AI의 알림이 이제 정말로 데스크톱에 뜹니다. 사진이 많은 긴 채팅이 더는 휴대폰을 느리게 하지 않습니다 (`lib/chatphotos.js`). `docker compose up`과 `docker build`는 이미지를 다운로드하기 전에 한 번 묻습니다 (`lib/dockerneeds.js`). 터미널에서 바꾼 설정이 실행 중인 앱에 30초 안에 전달됩니다. 작은 모델이 채팅 이름을 바꿨다거나 리마인더를 설정했다고 말만 하면, 실제로 하게 합니다. 그래도 하지 않으면 앱이 답변 아래에 아직 처리되지 않았다고 적습니다 (`public/onlysaid.js`). 알맞은 도구 찾기는 일상적인 일 73가지 중 30가지만 찾았지만, 이제 열 개 언어로 모두 찾습니다. **설정 → 내 브라우저**의 **Chrome에서 설정**(다른 브라우저도)은 이제 늦게 열리는 브라우저를 기다립니다. 전에는 12초 만에 포기했습니다 (`lib/extensionspage.js`).
 - **AI가 자기 도구를 만듭니다** (`public/owntools.js`, `lib/ownstore.js`): 필요한 일을 할 도구가 없으면 만들고, 모든 모델이 쓰고 고칠 수 있습니다. 쓸 때마다 먼저 묻습니다. [AI가 만드는 도구](tools.md#tools-an-ai-makes)를 보세요.
 - **터미널에 메시지 상자가 생겼습니다** (`lib/cli/messagebox.js`): Shift+Enter로 줄 바꿈, `/`와 `@` 메뉴, 제안, AI가 일하는 동안의 입력이 됩니다. `comedy`는 깨끗한 화면에서 시작합니다. [터미널 CLI](cli.md#terminal-cli)를 보세요.
 - **벤치마크** (`lib/benchmark.js`, `/benchmark`): 어느 명령이 더 빠른지, 변경 전과 후, 페이지가 열리는 시간, 모델이 초당 쓰는 토큰 수를 잽니다. [벤치마크](tools.md#benchmark-is-it-faster-now)를 보세요.

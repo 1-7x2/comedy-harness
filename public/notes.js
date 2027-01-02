@@ -7,8 +7,10 @@ const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`
 // ------------------------------------------------------------------ tools (for models that call tools themselves)
 import { t as T, many, inBrackets } from './i18n.js';
 import { moreList } from './morelist.js';
+import { editsNote } from './noteask.js';
 export const NOTE_READ = ['note_read', 'note_search', 'note_folders'];
-export const NOTE_WRITE = ['note_create', 'note_append', 'note_link'];
+export const NOTE_WRITE = ['note_create', 'note_append', 'note_link', 'note_edit'];
+export const NOTE_CHANGE = ['note_search', 'note_read', 'note_edit']; // what a model on this PC gets for changing one
 export const NOTE_TOOLS = new Set([...NOTE_WRITE, ...NOTE_READ]);
 export const NOTE_TOOL_DEFS = {
   note_create: { description: 'Create a note in the user\'s Obsidian vault. Pass the body only: the YAML frontmatter (tags, created date) and the # title are added for you. Never overwrites: if the name is taken it stops and says so.', parameters: { type: 'object', properties: { title: { type: 'string', description: 'Short note name, 2 to 6 words' }, content: { type: 'string', description: 'The note body in Markdown (## headings, lists, callouts, [[links]])' }, folder: { type: 'string', description: 'Folder inside the vault (from note_folders). Leave out for the default.' }, tags: { type: 'array', items: { type: 'string' }, description: '2 to 5 lowercase tags, no #' }, links: { type: 'array', items: { type: 'string' }, description: 'Names of existing notes to list under ## Related' }, if_exists: { type: 'string', enum: ['append', 'new', 'replace'], description: 'Only after the user chose what to do with an existing note of the same name' } }, required: ['title', 'content'] } },
@@ -17,6 +19,7 @@ export const NOTE_TOOL_DEFS = {
   note_search: { description: 'Search the vault: note names and text (all words must match), or a tag like "#garden".', parameters: { type: 'object', properties: { query: { type: 'string' }, tag: { type: 'string', description: 'Optional tag, no #' } }, required: ['query'] } },
   note_folders: { description: 'List the vault\'s folders with how many notes each holds, and where new notes go.', parameters: { type: 'object', properties: {} } },
   note_link: { description: 'Link two existing notes: adds [[to]] under "## Related" in "from", and the link back unless both is false.', parameters: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, both: { type: 'boolean', description: 'Default true: link both ways' } }, required: ['from', 'to'] } },
+  note_edit: { description: 'Change an existing note: correct or replace a text in it, set a property, rename it, move it to another folder, or delete it. Links in other notes follow a new name. A deleted note goes to the vault\'s trash, after the user\'s OK.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['change', 'property', 'rename', 'move', 'delete'] }, note: { type: 'string', description: 'The note\'s name (or path in the vault)' }, old_text: { type: 'string', description: 'change: the text as it stands in the note' }, new_text: { type: 'string', description: 'change: what replaces it. Empty takes it out' }, all: { type: 'boolean', description: 'change: every place, not only one' }, property: { type: 'string', description: 'property: its name, like "status"' }, value: { type: 'string', description: 'property: its new value. Empty removes it' }, to: { type: 'string', description: 'rename: the new name' }, folder: { type: 'string', description: 'move: the folder in the vault' } }, required: ['action', 'note'] } },
 };
 // The guide a model with tools gets, only when the message is about notes or the vault.
 export const NOTE_GUIDE = `Obsidian notes: the user's vault is connected. For notes always use the note_* tools, never write_file or create_artifact.
@@ -24,12 +27,15 @@ export const NOTE_GUIDE = `Obsidian notes: the user's vault is connected. For no
 - Body: ## headings, short paragraphs, - lists. Callouts: a line "> [!tip] Title" (also note, info, warning, example, question, quote) followed by lines that start with "> ".
 - Links: [[Note name]] or [[Note name|shown text]], only to notes that exist (check with note_search). note_link links two notes both ways under "## Related".
 - Tags: 2 to 5, lowercase, no spaces (use-hyphens), no # in the tags list.
-- To change a note use note_append (add text, or under a heading). Never recreate a note to edit it. If note_create says the name is taken, ask the user: add to it, save a new note, or replace it, then call it again with if_exists.
+- To add to a note use note_append (at the end, or under a heading); to correct, rename, move or delete one, or to set a property, use note_edit. Never recreate a note to edit it. If note_create says the name is taken, ask the user: add to it, save a new note, or replace it, then call it again with if_exists.
 - If the request has no topic, or which note is meant is unclear, ask one short question instead of guessing.
 Example: "Make a note about sourdough starters and link it to my Baking note"
 1. note_search {"query": "Baking"} finds the note "Baking".
 2. note_create {"title": "Sourdough Starter", "tags": ["baking", "sourdough"], "links": ["Baking"], "content": "## Feeding\\n- Feed equal weights of flour, water and starter.\\n\\n> [!tip] Ready to bake\\n> It doubles within 4 to 8 hours."}
 3. Tell the user it is saved and where, in one or two sentences. Don't paste the note again.`;
+
+// The same for a model on this PC that only has to change a note (the other steps the harness does for it): short, it reads all of it.
+export const NOTE_EDIT_GUIDE = 'Obsidian notes: the user\'s vault is connected. To correct a text in a note, set a property, rename, move or delete a note, call note_edit with the note\'s name. To see the exact words in it first, call note_read; to find a note, note_search. Say in one sentence what was changed.';
 
 // ------------------------------------------------------------------ what a message asks for
 const STRONG = /\b(obsidian|vault)\b|\[\[[^\]\n]+\]\]/i;
@@ -64,7 +70,7 @@ export function linkPair(t) {
 }
 // "Add a note to project memory", "save this in the Memory Summary": the AI's own memory (public/memorykinds.js), not the vault.
 const OF_MEMORY = /\b(?:project|repo|your|long[- ]term)(?:['’]s)? memory\b|\bsaved info\b/i;
-// { kind: 'create' | 'append' | 'link' | 'search' | 'read' | 'folders', ... } or null when the message is not about notes.
+// { kind: 'create' | 'append' | 'link' | 'search' | 'read' | 'folders' | 'edit', ... } or null when the message is not about notes.
 export function noteIntent(text, { vault = false } = {}) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
   if (!t || t.length > 6000 || /```/.test(t)) return null;
@@ -84,6 +90,7 @@ export function noteIntent(text, { vault = false } = {}) {
     const q = searchy[1].replace(/\b(?:in|from) (?:my |the )?(?:obsidian )?(?:vault|notes)\b/gi, '').replace(/^(?:that |which )?(?:mentions?|mentioning|contains?|containing|has|have|talks? about|says?|with|about|on)\s+/i, '').replace(/^["“]|["”.?!]+$/g, '').trim();
     return { kind: 'search', query: q || (t.match(/#[\p{L}][\p{L}\p{N}_/-]*/u)?.[0] || '') };
   }
+  if (editsNote(t)) return { kind: 'edit' };
   const target = noteTarget(t);
   const q = quoted(t).filter((x) => cleanNoteName(x).toLowerCase() !== target.toLowerCase());
   const heading = t.match(/\bunder (?:the )?["“]?([^"”\n]{1,60}?)["”]? (?:heading|section|header)\b/i)?.[1] || '';
@@ -153,13 +160,13 @@ const acts = (p) => `<div class="made-acts"><button class="btn small primary" da
 export function noteCard(st) {
   if (st.kind === 'note') {
     const linked = st.action === 'linked';
-    const VERBS = { created: 'Created', appended: 'Added to', replaced: 'Replaced', linked: 'Linked', read: 'Read' };
+    const VERBS = { created: 'Created', appended: 'Added to', replaced: 'Replaced', linked: 'Linked', read: 'Read', changed: 'Changed', renamed: 'Renamed', moved: 'Moved', deleted: 'Deleted' };
     const verb = Object.hasOwn(VERBS, st.action) ? VERBS[st.action] : 'Saved';
     const extra = [st.words ? many(st.words, '1 word', '{0} words') : '', st.heading ? T('under “{0}”', st.heading) : ''].filter(Boolean).join(' · ');
     const more = [st.tags?.length ? `<div class="note-tags">${st.tags.map((x) => `<span>#${esc(x)}</span>`).join('')}</div>` : '', st.links?.length ? `<div class="note-links">${st.links.map((x) => `<span>[[${esc(x)}]]</span>`).join('')}</div>` : ''].join('');
     return `<div class="studio made note"><div class="made-row"><span class="made-ic">${ic('note')}<i>MD</i></span>
       <div class="made-text"><b class="notranslate">${esc(linked ? `${st.title} ↔ ${String(st.other || '').replace(/^.*\//, '').replace(/\.md$/i, '')}` : st.title)}</b><span>${esc(verb)} · ${esc(where(st))}${extra ? ` · ${esc(extra)}` : ''}</span><span class="made-path" data-tip="${esc(st.path)}">${esc(st.path)}</span></div>
-      ${acts(st.path)}</div>${more ? `<div class="note-more">${more}</div>` : ''}</div>`;
+      ${st.action === 'deleted' ? '' : acts(st.path)}</div>${more ? `<div class="note-more">${more}</div>` : ''}</div>`;
   }
   if (st.kind === 'note-exists') {
     return `<div class="studio made note"><div class="made-row"><span class="made-ic">${ic('note')}<i>MD</i></span>

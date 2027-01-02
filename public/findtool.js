@@ -2,6 +2,7 @@
 // it does, and the search behind find_tool. scripts/checks/findtool.test.mjs asks it for about 70 usual jobs, so a new
 // tool that gets in the way of another one is noticed.
 import { FILE_TOOL_HINTS } from './filetools.js';
+import { APP_TOOL_HINTS } from './apptools.js';
 import { paramList } from './coretools.js';
 import { mcpName, REA_WORDS, TOOL_ALIASES, TOOL_TRIGGERS } from './toolrepair.js';
 import { intentText } from './plugins/intents.js';
@@ -25,7 +26,7 @@ const ABOUT = {
   multi_edit: ['several places in one file', 'edits replace many changes same file'],
   apply_patch: ['change, move or add several files at once', 'patch diff hunks unified many files'],
   notebook_edit: ['Jupyter notebook cells', 'ipynb python cell'],
-  batch_tools: ['several reads at once', 'parallel together many files'],
+  batch_tools: ['several reads at once', 'parallel together many files compare difference between'],
   manage_task: ['background programs: start, output, stop', 'background process server running long job kill stop restart log output daemon watcher'],
   read_tasks: ['what ran before in this chat (or another one) and what it printed', 'earlier previous past finished commands background tasks history output log result build test run again'],
   undo_changes: ['undo or redo what this chat changed (put files back)', 'revert restore rollback rewind back before'],
@@ -45,7 +46,7 @@ const ABOUT = {
   memory_forget: ['delete a memory', 'forget remove memories'],
   project_memory: ['your notes about this project, kept for later chats here', 'project notes notebook knowledge decisions lessons conventions why how repository'],
   roll_dice: ['dice', 'roll die d20 random number'], flip_coin: ['coin', 'heads tails toss random'], start_chess: ['play chess', 'game board'],
-  calculate: ['exact math', 'sum percent percentage convert calculator equation add multiply'],
+  calculate: ['exact math, and converting units', 'sum percent percentage convert calculator equation add multiply miles kilometers km meters feet inches cm pounds kg ounces celsius fahrenheit cups ml liters gallons hours minutes euros dollars currency'],
   detect_palette: ['the main colors of a picture', 'palette colour scheme'], read_image_text: ['text in a picture', 'ocr read scan extract words screenshot'],
   look_at_image: ['see or measure a picture: built-in vision, zoom, compare', 'describe analyze picture photo image look png jpg screenshot what is in'],
   read_attachment: ['more of a long file attached to this chat: words in it, or from a line on', 'attached document pdf book search read rest page'],
@@ -91,22 +92,27 @@ const ABOUT = {
   cron_create: ['a loop in this chat while it is open (/loop)', 'repeat again every minutes recurring interval check'], cron_list: ['the loops running in this chat', 'active'], cron_delete: ['stop a loop of this chat', 'cancel end'],
   list_agents: ['running helpers and background agents', 'subagents team'], send_message: ['message a teammate or the lead agent', 'team helper tell'], task_board: ['the team\'s shared task list', 'claim'], enter_plan_mode: ['switch to read-only Plan mode', 'planning'], exit_plan_mode: ['show your plan and leave Plan mode', 'planning'],
   sleep_timer: ['wait: for a task, a time, a command\'s output or a file; wakes at once when it is there', 'sleep timer pause until finish monitor watch poll build ready appears'],
+  note_edit: ['correct, rename, move or delete an Obsidian note, or set a property', 'note notes vault fix typo replace change edit property frontmatter remove trash'],
   note_create: ['make an Obsidian note', 'vault markdown'], note_append: ['add to an Obsidian note', 'vault'], note_read: ['read an Obsidian note', 'vault'], note_search: ['search the Obsidian vault', 'notes'], note_folders: ['the folders of the Obsidian vault', ''], note_link: ['link Obsidian notes', ''],
 };
 // More words for the tools of public/filetools.js, whose hints are there.
 const SAYS = {
   move_file: 'mv relocate put into folder organize', copy_file: 'cp duplicate backup', delete_file: 'rm remove trash bin erase clean up',
   rename_symbol: 'refactor method every occurrence', edit_document: 'docx xlsx pptx update cell slide paragraph modify existing', create_pdf: 'export print convert save as',
-  edit_image: 'resize crop rotate flip compress shrink smaller convert jpg png webp photo screenshot thumbnail', edit_media: 'cut trim join merge convert compress shrink audio mp3 mp4 wav clip extract song recording ffmpeg mute',
+  edit_image: 'resize crop rotate flip compress shrink smaller convert jpg png webp photo screenshot thumbnail', edit_media: 'cut trim join merge convert compress shrink audio mp3 mp4 wav clip extract song recording ffmpeg mute gif from video turn into',
   read_database: 'sqlite sql query db tables select rows', http_request: 'api post put rest endpoint curl headers json webhook call', ask_secret: 'credential token login api key',
   manage_automations: 'automation automations list show change edit pause resume stop delete scheduled my jobs',
+  download_file: 'download save get file from web internet url zip pdf picture installer dataset wget curl', zip_files: 'zip unzip unpack extract compress archive pack packed rar tar folder',
+  app_help: 'help guide manual documentation comedy harness app how button menu click where feature explain pair phone turbo permission permissions preset sidebar', manage_chats: 'chat chats conversation title name rename tag label pin archive unarchive organize tidy clean up delete remove trash recently deleted restore project move',
+  change_setting: 'setting settings option options preference preferences configure configuration language model effort thinking reasoning context length web results notifications spending cap limit switch turn on off', remind_me: 'remind reminder reminders alarm bell alert later tomorrow tonight appointment dentist medicine birthday call clock',
+  system_info: 'pc computer system hardware specs ram memory vram gpu graphics card cpu processor cores disk drive storage space free full battery operating windows version slow process processes',
 };
-export const TOOL_HINTS = { ...Object.fromEntries(Object.entries(ABOUT).map(([n, [hint]]) => [n, hint])), ...FILE_TOOL_HINTS };
+export const TOOL_HINTS = { ...Object.fromEntries(Object.entries(ABOUT).map(([n, [hint]]) => [n, hint])), ...FILE_TOOL_HINTS, ...APP_TOOL_HINTS };
 const hintOf = (n) => (Object.hasOwn(TOOL_HINTS, n) ? TOOL_HINTS[n] : '');
 const extraWords = (n) => (Object.hasOwn(ABOUT, n) ? ABOUT[n][1] : Object.hasOwn(SAYS, n) ? SAYS[n] : '');
 
 // ---- the search
-const SMALL = new Set('the and for with tool tools want need some that this a an my me to of in on it its is are be how can could do does i you from into please use using something anything user users have has would like get got make so then there what which when was will at by or as if out up let lets one help why did does'.split(' '));
+const SMALL = new Set('the and for with tool tools want need some that this a an my me to of in on it its is are be how can could do does i you from into please use using something anything user users have has would like get got make so then there what which when was will at by or as if out up let lets one two help why did does'.split(' '));
 // A word in its plain form: images -> imag, resizing -> resiz, queries -> query, running -> run.
 export function stem(word) {
   let w = String(word).toLowerCase(); if (w.length < 4) return w;
@@ -128,13 +134,13 @@ function searchWords(query, items, { held = new Map() } = {}) {
   const known = (x) => { const n = x.toLowerCase(); if (has.has(x)) return x; if (has.has(n)) return n; const to = Object.hasOwn(TOOL_ALIASES, n) ? TOOL_ALIASES[n] : ''; if (to && has.has(to)) return to; if (has.has(`rea_${x}`)) return `rea_${x}`; return mcpName(x, names); };
   // Names: "select:a,b", "a, b", one word, or a name with _ in a sentence. A plain word in a sentence ("open a file",
   // "list my automations") is a word, not the tool other programs call "open" or "list".
-  const parts = q.replace(/^select:/i, '').split(/[\s,]+/).filter(Boolean); const byName = parts.map((p) => (parts.length === 1 || /^select:/i.test(q) || /_/.test(p) || parts.every((x) => known(x)) ? known(p) : '')).filter(Boolean);
+  const parts = q.replace(/^select:/i, '').split(/[\s,]+/).filter(Boolean); const byName = parts.map((p) => (parts.length === 1 || /^select:/i.test(q) || /_/.test(p) || (parts.some((x) => has.has(x)) && parts.every((x) => known(x))) ? known(p) : '')).filter(Boolean);
   if (byName.length) return { picks: [...new Set(byName.map((n) => (parts.includes(n) ? n : held.get(n) || n)))], near: [] };
 
   const words = [...new Set(q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SMALL.has(w)).map(stem))]; if (!words.length) return { picks: [], near: [] };
   const shown = items.filter((t) => !held.has(t.name)); const sheets = shown.map((t) => ({ t, name: new Set(wordsOf(t.name)), said: new Set(wordsOf(`${t.hint || hintOf(t.name)} ${extraWords(t.name)}`)), told: new Set(wordsOf(t.description)) }));
   const rare = (w) => { const n = sheets.filter((s) => s.name.has(w) || s.said.has(w)).length; return Math.log(1 + sheets.length / (n + 0.5)) / Math.log(1 + sheets.length / 0.5); }; // 1: no tool is about it, near 0: all are
-  const weight = new Map(words.map((w) => [w, rare(w)])); const all = [...weight.values()].reduce((a, b) => a + b, 0); const low = q.toLowerCase(); const rea = REA_WORDS.test(q); const first = new Set(rea ? TOOL_TRIGGERS.filter(([n, re]) => n.startsWith('rea_') && re === REA_WORDS).map(([n]) => n) : []);
+  const weight = new Map(words.map((w) => [w, rare(w)])); const all = [...weight.values()].reduce((a, b) => a + b, 0); const low = q.toLowerCase(); const rea = REA_WORDS.test(q); const first = new Set(TOOL_TRIGGERS.filter(([n, re]) => (n.startsWith('rea_') ? rea && re === REA_WORDS : re.test(q))).map(([n]) => n)); // (the words that call for a tool in a message call for it here, too)
   const scored = sheets.map(({ t, name, said, told }) => {
     let score = 0; let strong = 0; const server = String(t.source?.name || '').toLowerCase(); const named = server.length > 2 && low.includes(server);
     for (const w of words) {

@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/id/tools.md"><img alt="Alat bawaan: 126" src="https://img.shields.io/badge/built--in_tools-126-ED2553?style=flat-square"></a>
+  <a href="docs/id/tools.md"><img alt="Alat bawaan: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -84,6 +84,7 @@ Kerja tim selalu aktif: pembantu bekerja pada saat yang sama, kamu bisa menulis 
 - **Alat bawaan**: [REA](docs/id/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/id/tools.md#codegraph-built-in-a-map-of-the-projects-code), [server MCP](docs/id/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), [tab Browser](docs/id/tools.md#the-browser-tab-shared-with-the-ai) yang kamu pakai bersama AI, [tugas latar belakang](docs/id/tools.md#background-tasks-what-runs-and-ran-in-a-chat) yang bisa dibaca lagi oleh setiap model, [computer use](docs/id/tools.md#computer-use-the-ai-works-on-your-windows-desktop) dan [studio media](docs/id/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) untuk gambar, suara, video, dan 3D
 - **[Alat yang dibuatnya sendiri](docs/id/tools.md#tools-an-ai-makes)**: kalau tidak ada yang bisa melakukan yang kamu butuhkan, AI membuatnya. Alat itu bertanya kepadamu setiap kali dipakai, dan semua model bisa memakai serta memperbaikinya
 - **Pencarian web bawaan**: [beberapa mesin pencari sekaligus](docs/id/tools.md#web-search-more-providers), tanpa kunci dan tanpa memasang apa pun, dan kamu yang menentukan berapa hasil yang dibawa satu jawaban
+- **Minta soal aplikasinya sendiri**: [obrolanmu, pengaturan, pengingat, atau cara kerja sesuatu](docs/id/tools.md#comedy-harness-itself), di aplikasi dan di terminal
 - **Plugin tersembunyi** untuk setiap model: [penglihatan bawaan](docs/id/plugins.md#hidden-plugin-built-in-vision), [pemilih warna](docs/id/plugins.md#hidden-plugin-the-colour-picker), [frame video](docs/id/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [pendengaran](docs/id/plugins.md#hidden-plugin-hearing) dan [permainan kata dan lelucon](docs/id/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Personalisasi](docs/id/features.md#personalization)**: nada, instruksi kustom, nama panggilan dan kata gantimu, dipatuhi setiap model di setiap obrolan
 - **Memori** dalam tiga bagian, masing-masing dengan sakelarnya sendiri: [Ringkasan Memori, Dari Obrolan, dan Memori Proyek](docs/id/features.md#memory)

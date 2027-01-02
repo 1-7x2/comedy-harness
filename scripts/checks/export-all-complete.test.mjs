@@ -37,6 +37,7 @@ test('every file and folder in the data folder is taken along, or stands here wi
   const TAKEN = ['settings.json', 'plugins.json', 'plugins', 'codemode', 'own-tools', 'memory', 'project-memory', 'sessions', 'deleted-chats', 'drafts', 'tasks', 'screenshots', 'sounds', 'media-files.json'];
   const LEFT_OUT = {
     'downloaded or made again by itself': ['tools', 'lsp', 'bin', 'coderun', 'support', 'browser-extension', 'browser-bridge', 'browser-bridge.json', 'rea-catalog.json', 'mcp-catalog.json', 'models-catalog.json', 'acp-models.json', 'web-images', 'recall-vectors.json', 'chat-index.sqlite', 'chat-index.json', 'engines.json', 'version.json', 'marketplaces', 'workfolders.json'],
+    'a phone’s photos, which go along in their chats (lib/chatphotos.js)': ['chat-photos'], 'the words of documents on this PC, read again when they are searched (lib/searchdocs.js)': ['doc-text'],
     'about a run on this PC, or about the files on it': ['running', 'runtime', 'guard', 'pty', 'pty-host.json', 'sdk-token', 'ssh', 'waits.json', 'gitflow.json', 'testgate.json', 'checkpoints', 'snapshots', 'scratch', 'updates', 'self-update.json', 'sandbox', 'export', 'import', 'setup.json', 'computer-portal.json', 'bg'],
     'how fast this PC was': ['benchmarks.json'], 'a log': ['logs', 'telemetry', 'approvals.jsonl'], 'what this PC decided about itself': ['trust.json', 'phones.json'], 'a copy from before a change': ['settings-before-import.json'],
   };

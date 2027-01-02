@@ -19,6 +19,7 @@ export const TOOL_ABOUT = {
   move_file: 'Move or rename a file or a folder',
   copy_file: 'Copy a file or a folder',
   delete_file: 'Delete a file or a folder (it can be undone)',
+  zip_files: 'Look into a ZIP file, unpack it or make one',
   // Commands and code
   run_command: 'Run a command',
   manage_task: 'Start background programs, read what they print and stop them',
@@ -43,6 +44,7 @@ export const TOOL_ABOUT = {
   web_search: 'Search the web',
   web_fetch: 'Read a web page',
   http_request: 'Send a request to an API',
+  download_file: 'Download a file from the web, after your OK',
   find_images: 'Find pictures on the web and show them with their source',
   web_interact: 'Open pages in the built-in browser, click and fill in forms',
   user_browser: 'Use your own browser, where you are signed in',
@@ -93,6 +95,7 @@ export const TOOL_ABOUT = {
   note_search: 'Search your Obsidian vault',
   note_folders: 'List the folders of your Obsidian vault',
   note_link: 'Link notes in Obsidian',
+  note_edit: 'Correct, rename, move or delete a note in Obsidian',
   remember: 'Save a memory or change one',
   memory_list: 'List the saved memories',
   memory_read: 'Read one saved memory',
@@ -109,6 +112,12 @@ export const TOOL_ABOUT = {
   read_clipboard: 'Read the clipboard',
   write_clipboard: 'Copy text to the clipboard',
   push_notification: 'Send you a desktop notification',
+  system_info: 'See what your computer is: memory, graphics card, free disk space',
+  // Comedy Harness itself
+  app_help: 'Look things up in the guide of this app',
+  manage_chats: 'Rename, tag, pin, archive, move or delete your chats',
+  change_setting: 'Change a setting of this app, after your OK',
+  remind_me: 'Remind you of something at a time, without an AI',
   // Planning, helpers and timing
   todo_write: 'Keep a task list',
   ask_user: 'Ask you a question',

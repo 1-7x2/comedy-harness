@@ -23,6 +23,11 @@
 
 ## 2027 年 1 月の新機能：AI が作るツール、ターミナルのメッセージボックス、ベンチマーク、長いファイル
 
+- **アプリのことも頼めます**（`lib/tools/apptools.js`）：チャットの名前の変更、アーカイブ、削除、設定の変更、AI を使わないリマインダー、Comedy Harness の使い方の質問ができます。使い方はアプリのガイドを調べて答えます。[Comedy Harness 自体](tools.md#comedy-harness-itself)を見てください。
+- **ウェブ検索でできることが増えました**（`public/searchnarrow.js`、`public/weburls.js`）：1 つのサイトだけ、新しいものだけ、ページがいつのものか、長いページへの質問、一度に 6 ページまで。ファイルの検索は PDF、Word、Excel、PowerPoint の中も探します（`lib/searchdocs.js`）。
+- **ZIP ファイル、ダウンロード、ノート**（`lib/tools/zipfiles.js`、`lib/tools/download.js`、`lib/noteedit.js`）：ZIP ファイルの中身を見る、展開する、作る。許可を得てからファイルをダウンロードする。Obsidian のノートを直す、名前を変える、移動する、削除する。公式の一覧から MCP サーバーを探し（`lib/mcpregistry.js`）、コンピューターの性能も確認できます（`lib/pcinfo.js`）。
+- **AI が今の時刻を知っています**（`public/clocknote.js`）。ほかの都市の時刻も、インターネットなしでわかります。
+- **修正：** AI からの通知が、実際にデスクトップに表示されるようになりました。写真の多い長いチャットでスマホが遅くなることがなくなりました（`lib/chatphotos.js`）。`docker compose up` と `docker build` は、イメージをダウンロードする前に一度だけ確認します（`lib/dockerneeds.js`）。ターミナルで変えた設定が、起動中のアプリに 30 秒以内に届きます。小さなモデルが、チャットの名前を変えた、リマインダーを設定したと言うだけのときは、実際に行わせます。それでも行わなければ、まだ実行されていないことをアプリが回答の下に書きます（`public/onlysaid.js`）。日常的な 73 の用事のうち 30 しか合うツールが見つかりませんでしたが、今は 10 言語ですべて見つかります。**設定 → あなたのブラウザー** の **Chrome でセットアップ**（ほかのブラウザーでも）は、起動に時間がかかるブラウザーを待つようになりました。これまでは 12 秒であきらめていました（`lib/extensionspage.js`）。
 - **AI が自分のツールを作ります**（`public/owntools.js`、`lib/ownstore.js`）：必要なことができるツールがなければ作り、どのモデルでも使ったり直したりできます。使うたびに確認します。[AI が作るツール](tools.md#tools-an-ai-makes) をご覧ください。
 - **ターミナルにメッセージボックスができました**（`lib/cli/messagebox.js`）：Shift+Enter で改行、`/` と `@` のメニュー、候補の表示、AI の作業中の入力ができます。`comedy` はきれいな画面から始まります。[ターミナル CLI](cli.md#terminal-cli) をご覧ください。
 - **ベンチマーク**（`lib/benchmark.js`、`/benchmark`）：どちらのコマンドが速いか、変更の前と後、ページが開くまでの時間、モデルが 1 秒に書くトークン数を測ります。[ベンチマーク](tools.md#benchmark-is-it-faster-now) をご覧ください。

@@ -11,7 +11,7 @@ const TOOL_ICONS = {
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
   search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat: 'file', read_chat_notes: 'note',
   inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', benchmark: 'clock', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
-  move_file: 'arrow-right', copy_file: 'copy', delete_file: 'trash', rename_symbol: 'pencil', edit_document: 'file', create_pdf: 'file', edit_image: 'image', edit_media: 'film', read_database: 'table', http_request: 'globe', ask_secret: 'lock', manage_automations: 'clock',
+  move_file: 'arrow-right', copy_file: 'copy', delete_file: 'trash', rename_symbol: 'pencil', edit_document: 'file', create_pdf: 'file', edit_image: 'image', edit_media: 'film', read_database: 'table', http_request: 'globe', ask_secret: 'lock', manage_automations: 'clock', zip_files: 'box', download_file: 'download', system_info: 'cpu', app_help: 'help', manage_chats: 'chat', change_setting: 'sliders', remind_me: 'bell',
   remember: 'brain', memory_write: 'brain', memory_list: 'brain', memory_read: 'brain', memory_forget: 'brain', project_memory: 'brain',
 };
 export const toolIcon = (name) => { const n = String(name || ''); return (Object.hasOwn(TOOL_ICONS, n) && TOOL_ICONS[n]) || (n.startsWith('rea_') ? 'cpu' : isOwn(n) ? 'sliders' : n.startsWith('mcp_') || n === 'manage_mcp' ? 'layers' : 'sliders'); };
@@ -32,6 +32,7 @@ const WANTS = {
   web_search: 'search the web', find_images: 'find pictures on the web', user_browser: 'use your own browser', github_watch_pr: 'watch a pull request',
   create_image: 'draw a picture', create_sound: 'make a sound', create_video: 'make a video', create_3d: 'make something in 3D', create_artifact: 'make an artifact',
   note_create: 'make a note in Obsidian', note_append: 'add to a note in Obsidian', note_read: 'read a note in Obsidian', note_search: 'search your Obsidian vault', note_folders: 'list the folders of your Obsidian vault', note_link: 'link notes in Obsidian',
+  system_info: 'look at what your computer is', change_setting: 'look at the settings', download_file: 'download a file',
   computer: 'see your screen and use your mouse and keyboard', screen_capture: 'take a screenshot of your screen', open_application: 'open an app, a file or a web address', list_windows: 'list the open windows', read_clipboard: 'read the clipboard', write_clipboard: 'copy text to the clipboard',
   delegate_task: 'give a part of the work to a helper agent', calculate: 'do exact math', roll_dice: 'roll dice', flip_coin: 'flip a coin', start_chess: 'start a game of chess', mcp_resources: 'look at what an MCP server offers',
   preview_start: 'start the project’s dev server', preview_stop: 'stop the project’s dev server', preview_list: 'look at the project’s dev server', preview_logs: 'look at the project’s dev server',
@@ -46,6 +47,9 @@ const REPOSITORIES = { clone: 'clone a repository', create: 'make a new reposito
 const RELEASES = { create: 'publish a release', update: 'change a release', upload: 'add a file to a release', delete: 'delete a release', _: 'look at releases' };
 const INBOX = { read: 'mark your notifications as read', done: 'mark your notifications as read', _: 'look at your notifications' }; const REPO_CODE = { _: 'read a repository' };
 const BY_ACTION = {
+  manage_chats: { rename: 'rename a chat', tag: 'change the tags of a chat', untag: 'change the tags of a chat', pin: 'pin a chat', unpin: 'unpin a chat', archive: 'archive a chat', unarchive: 'take a chat out of the archive', move: 'move a chat into a project', delete: 'delete a chat', restore: 'bring a deleted chat back', _: 'look at the list of your chats' },
+  zip_files: { create: 'make a ZIP file', extract: 'unpack a ZIP file', _: 'look into a ZIP file' },
+  note_edit: { rename: 'rename a note in Obsidian', move: 'move a note in Obsidian', delete: 'delete a note in Obsidian', _: 'change a note in Obsidian' },
   manage_automations: { change: 'change an automation', pause: 'pause an automation', resume: 'turn an automation back on', run: 'run an automation now', delete: 'delete an automation', remove: 'delete an automation', _: 'look at your automations' },
   manage_environment: { create: 'add an environment', update: 'change an environment', delete: 'delete an environment', run_setup: 'run an environment’s setup script', set_default: 'change an environment', add_dir: 'read another folder too', _: 'look at your environments' },
   github_prs: PULL_REQUESTS, forge_prs: PULL_REQUESTS, github_issues: ISSUES, forge_issues: ISSUES, github_checks: CHECKS, forge_checks: CHECKS, github_repos: REPOSITORIES, forge_repos: REPOSITORIES,
@@ -102,6 +106,8 @@ export function fileToolDoing(name, a = {}) {
     case 'http_request': return ['Browsing', hostOf(a.url)];
     case 'ask_secret': return ['Waiting', 'for your answer'];
     case 'manage_automations': return ['Working', 'on your automations'];
+    case 'download_file': return ['Working', onFile('downloading', String(a.url || '').split(/[?#]/)[0]) || 'downloading a file'];
+    case 'zip_files': return onlyReads(name, a) ? ['Analyzing', onFile('reading', a.path)] : ['Working', String(a.action || '').toLowerCase() === 'create' ? 'making a ZIP file' : onFile('unpacking', a.path)];
     default: return null;
   }
 }
@@ -118,7 +124,8 @@ const DOING = {
   test_copy: ['Working', 'making a copy of the project for testing'], benchmark: ['Working', 'measuring how fast it is'], enter_worktree: ['Working', 'in a separate Git worktree'], exit_worktree: ['Working', 'in a separate Git worktree'], manage_environment: ['Working', 'on your environments'],
   github_prs: PULLS, forge_prs: PULLS, github_watch_pr: PULLS, github_issues: ISSUE, forge_issues: ISSUE, github_repos: REPOS, forge_repos: REPOS,
   github_releases: RELEASE, forge_releases: RELEASE, github_inbox: WAITING, forge_inbox: WAITING, github_code: REPO_READ, forge_code: REPO_READ,
-  note_create: NOTES, note_append: NOTES, note_read: NOTES, note_search: NOTES, note_folders: NOTES, note_link: NOTES,
+  note_create: NOTES, note_append: NOTES, note_read: NOTES, note_search: NOTES, note_folders: NOTES, note_link: NOTES, note_edit: NOTES,
+  app_help: ['Reading', 'the guide of this app'], manage_chats: ['Working', 'on your chats'], change_setting: ['Working', 'on a setting'], remind_me: ['Working', 'on your reminders'], system_info: ['Looking', 'at your computer'],
   memory_list: MEMORIES, memory_read: MEMORIES, memory_forget: ['Working', 'deleting a memory'],
   present_files: ['Working', 'showing you a file'], push_notification: ['Working', 'sending you a notification'], ask_user: ['Waiting', 'for your answer'],
   enter_plan_mode: ['Planning', ''], exit_plan_mode: ['Planning', ''], mark_chapter: ['Planning', ''], wrap_up: ['Working', 'finishing the job'],
@@ -148,6 +155,9 @@ const lines = (...x) => x.filter(Boolean).join('\n');
 export function callDetail(name, a = {}) {
   if (name === 'move_file' || name === 'copy_file') return lines(a.path, `→ ${a.to || ''}`);
   if (name === 'delete_file') return lines(...(Array.isArray(a.path) ? a.path : [a.path]).map((p) => `- ${p}`));
+  if (name === 'manage_chats') return lines([a.chats, a.chat].flat().filter(Boolean).join(', ') || a.query || '', a.title && `→ ${a.title}`, a.tags && `# ${[a.tags].flat().join(', ')}`, a.project && `→ ${a.project}`, a.older_than && `> ${a.older_than} d`);
+  if (name === 'zip_files') return lines(a.path, ...[a.files ?? []].flat().map((f) => `- ${f}`), a.to && `→ ${a.to}`);
+  if (name === 'note_edit') return lines(a.note, a.old_text && `- ${String(a.old_text).slice(0, 2000)}`, a.new_text !== undefined && `+ ${String(a.new_text).slice(0, 2000)}`, a.property && `${a.property}: ${a.value ?? ''}`, (a.to || a.folder) && `→ ${a.to || a.folder}`);
   if (name === 'rename_symbol') return lines(`${a.symbol || `${a.path}:${a.line || '?'}`} → ${a.new_name || ''}`, a.symbol && a.path);
   if (name === 'http_request') {
     const data = a.json !== undefined ? JSON.stringify(a.json, null, 2) : a.form ? JSON.stringify(a.form, null, 2) : String(a.body ?? '');

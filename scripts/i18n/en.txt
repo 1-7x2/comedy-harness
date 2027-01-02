@@ -6424,3 +6424,69 @@
 6543	Comedy Chat couldn’t download it. Your browser tries it now.
 6544	Read on in a long file you attached, or find words in it
 6545	a command, an address or model
+6546	Download these {0} images?
+6547	They aren’t on this PC yet: {0}. Together they can be several gigabytes and take a while.
+6548	Yes, Download Them
+6549	Reminder
+6550	Reminders
+6551	New Reminder
+6552	Edit Reminder
+6553	Save Reminder
+6554	Reminder: {0}
+6555	it was for {0}
+6556	What to Remind You Of
+6557	Call the dentist
+6558	A notification with this text comes up at that time, without an AI. Comedy Harness has to be running. A reminder it missed comes up at the next start.
+6559	Write what to remind you of.
+6560	That time is over already.
+6561	Change “{0}”?
+6562	The AI wants to change this setting from {0} to {1}.
+6563	Yes, Change It
+6564	Yes, Delete
+6565	From {0}, {1}, into this folder: {2}
+6566	size not known
+6567	It is a program. Say yes only if you trust this website.
+6568	Model of This Chat
+6569	Effort of This Chat
+6570	Look into a ZIP file, unpack it or make one
+6571	Download a file from the web, after your OK
+6572	Correct, rename, move or delete a note in Obsidian
+6573	See what your computer is: memory, graphics card, free disk space
+6574	Look things up in the guide of this app
+6575	Rename, tag, pin, archive, move or delete your chats
+6576	Change a setting of this app, after your OK
+6577	Remind you of something at a time, without an AI
+6578	look at what your computer is
+6579	look at the settings
+6580	download a file
+6581	rename a chat
+6582	change the tags of a chat
+6583	pin a chat
+6584	unpin a chat
+6585	archive a chat
+6586	take a chat out of the archive
+6587	move a chat into a project
+6588	delete a chat
+6589	bring a deleted chat back
+6590	look at the list of your chats
+6591	make a ZIP file
+6592	unpack a ZIP file
+6593	look into a ZIP file
+6594	rename a note in Obsidian
+6595	move a note in Obsidian
+6596	delete a note in Obsidian
+6597	change a note in Obsidian
+6598	downloading a file
+6599	downloading {0}
+6600	unpacking {0}
+6601	making a ZIP file
+6602	the guide of this app
+6603	on your chats
+6604	on a setting
+6605	on your reminders
+6606	at your computer
+6607	Change Note
+6608	Moved
+6609	It waits in Recently Deleted for 30 days, where you can bring it back.
+6610	This wasn’t done yet. Send it once more, or try another model.
+6611	Comedy Chat Itself

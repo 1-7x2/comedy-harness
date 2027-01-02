@@ -4137,7 +4137,7 @@
 4258	Épingler en Haut
 4259	L’IA y travaille encore. Supprimer la discussion l’arrête.
 4260	« {0} » est dans Supprimés Récemment
-4261	Ils restent 30 jours dans Supprimés Récemment, où vous pouvez les récupérer.
+4261	Elles restent 30 jours dans Supprimés Récemment, où vous pouvez les récupérer.
 4262	Supprimés Récemment ({0})
 4263	Supprimés Récemment
 4264	Toutes les Discussions avec #{0}
@@ -6411,3 +6411,69 @@
 6543	Comedy Chat n’a pas pu la télécharger. Votre navigateur essaie maintenant.
 6544	Continuer la lecture d’un long fichier que vous avez joint, ou y chercher des mots
 6545	une commande, une adresse ou model
+6546	Télécharger ces {0} images ?
+6547	Elles ne sont pas encore sur ce PC : {0}. Ensemble, elles peuvent peser plusieurs gigaoctets et prendre du temps.
+6548	Oui, les Télécharger
+6549	Rappel
+6550	Rappels
+6551	Nouveau Rappel
+6552	Modifier le Rappel
+6553	Enregistrer le Rappel
+6554	Rappel : {0}
+6555	c’était pour {0}
+6556	Texte du Rappel
+6557	Appeler le dentiste
+6558	À ce moment-là, une notification avec ce texte s’affiche, sans aucune IA. Comedy Harness doit être ouvert. Un rappel manqué s’affiche au prochain démarrage.
+6559	Écrivez ce qu’il faut vous rappeler.
+6560	Ce moment est déjà passé.
+6561	Modifier « {0} » ?
+6562	L’IA veut faire passer ce paramètre de {0} à {1}.
+6563	Oui, le Modifier
+6564	Oui, Supprimer
+6565	Depuis {0}, {1}, dans ce dossier : {2}
+6566	taille inconnue
+6567	C’est un programme. N’acceptez que si vous faites confiance à ce site.
+6568	Modèle de Cette Discussion
+6569	Effort de Cette Discussion
+6570	Voir ce que contient un fichier ZIP, le décompresser ou en créer un
+6571	Télécharger un fichier du web, après votre accord
+6572	Corriger, renommer, déplacer ou supprimer une note dans Obsidian
+6573	Voir ce qu’est votre ordinateur : mémoire, carte graphique, espace disque libre
+6574	Chercher dans le guide de cette application
+6575	Renommer, épingler, archiver, déplacer ou supprimer vos discussions, ou changer leurs tags
+6576	Modifier un paramètre de cette application, après votre accord
+6577	Vous rappeler quelque chose à une heure donnée, sans IA
+6578	voir ce qu’est votre ordinateur
+6579	consulter les paramètres
+6580	télécharger un fichier
+6581	renommer une discussion
+6582	modifier les tags d’une discussion
+6583	épingler une discussion
+6584	désépingler une discussion
+6585	archiver une discussion
+6586	sortir une discussion des archives
+6587	déplacer une discussion dans un projet
+6588	supprimer une discussion
+6589	récupérer une discussion supprimée
+6590	consulter la liste de vos discussions
+6591	créer un fichier ZIP
+6592	décompresser un fichier ZIP
+6593	voir ce que contient un fichier ZIP
+6594	renommer une note dans Obsidian
+6595	déplacer une note dans Obsidian
+6596	supprimer une note dans Obsidian
+6597	modifier une note dans Obsidian
+6598	téléchargement d’un fichier
+6599	téléchargement de {0}
+6600	décompression de {0}
+6601	création d’un fichier ZIP
+6602	du guide de cette application
+6603	sur vos discussions
+6604	sur un paramètre
+6605	sur vos rappels
+6606	de votre ordinateur
+6607	Modifier la Note
+6608	Déplacée
+6609	Elle reste 30 jours dans Supprimés Récemment, où vous pouvez la récupérer.
+6610	Ce n’est pas encore fait. Envoyez-le encore une fois, ou essayez un autre modèle.
+6611	Comedy Chat Lui-Même

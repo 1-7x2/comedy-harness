@@ -3,6 +3,7 @@ import { MAX_AUTO_LINKS, findLinks } from '/turnloop.js';
 import { MCP_URL_RE, SHOT_WORDS } from '/toolrepair.js';
 import { mcpLinkNote } from '/lookup.js';
 import { intentText } from '/plugins/intents.js';
+import { linksToRead } from '/weburls.js';
 
 export function createOpenLinks({
   activeModel, api, appendMessageEl, domainAllowed, dropMessageEl, effectivePerm, hasCap, hostOf, linkState,
@@ -12,7 +13,7 @@ export function createOpenLinks({
     const lastUser = [...s.messages].reverse().find((m) => m.role === 'user');
     if (!lastUser || s.messages.at(-1) !== lastUser) return false;
     const seen = new Set();
-    const links = findLinks(lastUser.content).filter((l) => !seen.has(l.href) && seen.add(l.href)).slice(0, MAX_AUTO_LINKS);
+    const links = linksToRead(findLinks(lastUser.content), live.userWords(lastUser), intentText(live.userWords(lastUser))).filter((l) => !seen.has(l.href) && seen.add(l.href)).slice(0, MAX_AUTO_LINKS);
     if (!links.length) return false;
     const eff = effectivePerm(s);
     let opened = false;

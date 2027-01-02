@@ -4,6 +4,7 @@
 // explain, compare…), has code or several numbers to work out, an attachment, or more than a short line still gets
 // thinking. Shared by the app and the CLI.
 import { solveAll } from './calc.js';
+import { askedFor } from './onlysaid.js';
 const WORK = new RegExp(String.raw`(?<!\p{L})(?:${[
   // English
   'build', 'create', 'make', 'write', 'code', 'script', 'program', 'app', 'fix', 'debug', 'refactor', 'implement',
@@ -35,5 +36,5 @@ export function quickAsk(text, { attachments = 0 } = {}) {
   if (!t || attachments > 0 || t.length > 120 || /\n/.test(t) || /[`{}<>;=\\|$]|https?:\/\//.test(t)) return false;
   if (t.split(/\s+/).length > 14) return false;
   if ((t.match(/\d+/g) || []).filter((n) => n.length >= 2).length >= 2) return false; // 17 x 23: worth working out
-  return !WORK.test(t);
+  return !WORK.test(t) && !askedFor(t); // ("rename this chat to …": without thinking, a small model only said that it did)
 }

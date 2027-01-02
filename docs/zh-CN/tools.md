@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**目录：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI 制作的工具](#tools-an-ai-makes) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [基准测试：现在更快了吗？](#benchmark-is-it-faster-now) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [内置网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**目录：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI 制作的工具](#tools-an-ai-makes) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [基准测试：现在更快了吗？](#benchmark-is-it-faster-now) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 本身：指南、聊天、设置和提醒](#comedy-harness-itself) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [内置网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -53,6 +53,7 @@ Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 
 - **所有传输方式，以及登录。** 用命令启动的服务器（stdio；`npx`、`uvx` 和其他 `.cmd` 启动器在 Windows 上也能用）、通过 URL 访问的服务器（Streamable HTTP，带它的监听流）、较旧的 HTTP+SSE 传输，以及 WebSocket（`ws://`、`wss://`）。需要 OAuth 登录的服务器，它的卡片上会显示 **登录**（在你的浏览器中使用带 PKCE 的 OAuth 2.1）；它的令牌用 Windows 的 DPAPI 加密保存，永远不会到达页面。
 - **协议的其余部分。** 根目录（使用该服务器的聊天所在的文件夹）、采样（服务器可以向 AI 要一个答案；可在设置中关闭）、征询（服务器的问题在应用中显示为表单，在 CLI 中显示为提示）、频道（服务器的通知会进入下一轮）、以 `/mcp__server__prompt` 命令形式出现的提示，以及 **MCP Apps**：工具自己的页面显示在它的卡片下面，放在带严格策略的框架中，只通过经过检查的消息桥与应用通信。`alwaysLoad` 让一个服务器的工具始终保持加载。`comedy mcp serve` 通过 stdio 把 Comedy Harness 自己的文件、搜索和命令工具提供给另一个应用，适用同样的批准规则。
 - **任何 AI 都能自己连接一个，只需要一个链接。** `manage_mcp` 会列出服务器（带它们的工具和状态）、添加一个（一个 URL，或者服务器 README 里的命令行；不给名称时，名称取自地址或软件包）、连接一个（给出 `url` 时，会添加一个还不存在的服务器；它会启动它，或者允许项目 `.mcp.json` 中的服务器），以及移除一个。
+- **“有没有 Notion 的？”** `manage_mcp` 会查看官方列表（registry.modelcontextprotocol.io），服务自己的服务器排在最前。添加时仍会询问你。
   - **你消息里的服务器地址**（`https://mcp.context7.com/mcp`、`…/sse`、一个 `mcp.` 主机）会被当作 MCP 服务器检查，而不是当作网页打开；那样只会得到一个错误页面（405、401 或 410），让 AI 以为这个链接坏了。聊天会显示“MCP server link: host”，并告诉 AI 去连接它。
   - **传输方式会自动找出**：先 Streamable HTTP，再是较旧的 HTTP+SSE；已弃用的 `/sse` 地址会退回到同一个服务器的 `/mcp`，成功的方式会被记住。一行 `npx mcp-remote <url>` 会变成 URL 本身（Comedy Harness 自己就会 HTTP、SSE 和 OAuth，所以不会下载任何东西）。
   - **登录会自动进行。** 用 OAuth 登录来应答的服务器，会在你的浏览器中打开它的登录页面；工具卡片会说明它在等你（最多 5 分钟；停止会结束它），你一回来服务器就会连接。你拒绝的登录只会结束那个服务器的等待。
@@ -220,6 +221,18 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 
 `git-github` 现在涵盖了内置的 GitHub 工具和 `manage_environment`。在 CLI REPL 中，每份新指南都有一个命令（见斜杠命令）。
 
+<a id="comedy-harness-itself"></a>
+
+## Comedy Harness 本身：指南、聊天、设置和提醒
+
+平时要点击才能做的事，直接说就行。应用和终端里都可以，小型本地模型也能用。
+
+- **自带的指南**（`app_help`）：“怎么配对我的手机？”会根据这份文档回答，用按钮的真实名称，并使用你的语言。Comedy Chat 里也有。
+- **你的聊天**（`manage_chats`）：重命名、加标签、置顶、归档，或移到项目中，例如“把 30 天没用过的聊天都归档”。删除时每次都会列出聊天名称并询问，它们会在**最近删除**中保留 30 天。
+- **设置**（`change_setting`）：“最多使用 20 条网页结果”，或者为此聊天换一个模型或思考强度。每次都会询问，并显示原来的值和新的值。权限、沙盒、密钥和服务器地址不能这样更改，因为网站可能会试图说服 AI 去做。
+- **提醒**（`remind_me`）：“下午 5 点提醒我给妈妈打电话”。到时会弹出通知，不使用 AI。它们列在**自动化**中，你也可以在那里新建、更改和删除，在终端里则用 `comedy schedule`。Comedy Harness 必须正在运行。在 Windows 上，**为自动化唤醒电脑**会为此启动它。错过的提醒会在下次启动时出现。
+- **你的电脑**（`system_info`）：内存、显卡、可用磁盘空间、电池，以及哪些程序占用内存最多。
+
 <a id="files-documents-and-data"></a>
 
 ## 文件、文档和数据
@@ -227,6 +240,9 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 这些工具在应用和终端 CLI 中的用法相同。会更改文件的工具遵循与写入文件相同的规则（聊天的权限、沙箱、路径规则），`undo_changes` 可以撤销它们的更改。
 
 - **移动、复制和删除**（`move_file`、`copy_file`、`delete_file`）：任何类型的文件和整个文件夹。绝不会覆盖任何内容，删除的内容会进入回收站。
+- **ZIP 文件**（`zip_files`）：查看里面有什么，全部或部分解压，或制作一个。不会覆盖任何文件，会跑到文件夹之外的名称会被略过。
+- **下载文件**（`download_file`）：会先询问，并显示名称、网站和大小。不会覆盖任何文件，不会留下下载到一半的文件，并像浏览器一样标记为来自网络。
+- **在文档里搜索**（`search_files`）：也包括 PDF、Word、Excel 和 PowerPoint 文件。结果会注明页码、工作表或幻灯片，读过的文字会被记住，所以第二次搜索很快。
 - **在代码中重命名**（`rename_symbol`）：用项目的语言服务器，在真正用到的每一处重命名函数、类或变量。
 - **修改文档**（`edit_document`）：Word、PowerPoint 或 Excel 文件的文字、段落、表格行、幻灯片和单元格。文件中的其他内容保持不变。
 - **制作 PDF**（`create_pdf`）：来自 Markdown 文件、网页、制品、图片，或 AI 写的文字。
@@ -266,6 +282,8 @@ AI 用来理解和整理代码的东西，对每个模型、应用和 CLI 都适
 
 - **只要相关的。** 有些引擎会给它不信任的程序返回一份完全无关的列表，甚至是成人网站。所以一份列表必须整体上与问题相关，其中的内容才会被采用；返回这种列表、拒绝请求或要求机器人验证的引擎，会先放一段时间不去打扰。机器人验证绝不会被绕过。
 - **它会读网页。** 最好的网页会立即打开，模型得到的是回答问题的段落，而不是一行摘要。这部分用 Rust 编写（`rust/pages.rs`）。只会打开公开网页；选择**仅允许的网站**时，只打开这些网站。
+- **只查一个网站，只看新的**（`site`、`since`）：“只在 nodejs.org 上搜索”或“这周发生了什么”。其他网站或更早的页面会被去掉，知道日期的结果会注明时间。
+- **向页面提问**（`web_fetch` 加 `question`）：页面很长时，模型得到的是能回答问题的部分，而不只是开头。一次最多可以读六个页面。
 - **从知道答案的地方获取准确答案**（`lib/exactplaces.js`、`lib/exactnow.js`）：程序的最新版本来自 endoflife.date 或 npm，天气来自 Open-Meteo，汇率来自欧洲中央银行（通过 Frankfurter）。只有在问到这类问题时才会查询，不需要密钥，发送的只有程序、地点或货币的名称。
 - **只询问你是不是机器人的页面：** AI 会被告知它什么都没读到，而不会把那个页面当成答案。Stack Overflow 上的问题和 npm 上的包会通过两者为程序开放的途径读取（`lib/robotcheck.js`）。
 - **多少条结果。** **设置 → 模型和密钥 → 网页搜索** 有一个带两个手柄的滑块，从 1 到 50：每次搜索至少带来最少的数量，一个回答的所有搜索加起来最多不超过最多的数量。**自定义数量** 可填 500 以内的任意数字。不能为 0；若不想再搜索，请关闭网页搜索。它适用于所有模型，在应用、终端（`comedy settings web-min 5`、`comedy settings web-max 20`）和你的 IDE 中都有效。如果网上相关的内容更少，得到的结果也会更少。

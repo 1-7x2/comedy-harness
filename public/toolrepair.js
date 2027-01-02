@@ -8,12 +8,17 @@
 // argument names (filePath, oldString, cmd), and small models send numbers or booleans as text.
 
 import { searchList } from './searchwords.js';
+import { sameWishes } from './searchnarrow.js';
+import { APP_TOOL_NAMES, fitAppCall } from './apptools.js';
+import { oneOrMore } from './weburls.js';
 import { MAKE_TOOL, OWN_ASK, makeAction, nameOf } from './owntools.js';
 import { wantsPictures } from './webpics.js';
 import { undoAsked } from './undo.js';
 import { realCall } from './toolchoice.js';
 import { asksAboutMemory } from './memorykinds.js';
 import { asksAboutTasks } from './pasttasks.js';
+import { editsNote } from './noteask.js';
+import { aboutElsewhere, asksApp, ownAnswer } from './ownask.js';
 
 // Other harnesses' tool names -> Comedy Harness's tools.
 export const TOOL_ALIASES = {
@@ -67,7 +72,15 @@ export const TOOL_ALIASES = {
   edit_docx: 'edit_document', edit_excel: 'edit_document', edit_spreadsheet: 'edit_document', edit_presentation: 'edit_document',
   save_memory: 'remember', update_memory: 'remember', add_memory: 'remember', memory: 'remember', delete_memory: 'memory_forget', forget: 'memory_forget', recall: 'memory_list', list_memories: 'memory_list', read_memory: 'memory_read',
   project_notes: 'project_memory', save_note: 'project_memory', write_memory: 'project_memory', update_project_memory: 'project_memory', save_project_memory: 'project_memory', read_project_memory: 'project_memory',
-  list_automations: 'manage_automations', automations: 'manage_automations', schedule: 'schedule_task', reminder: 'schedule_task', set_reminder: 'schedule_task', automation_create: 'schedule_task',
+  list_automations: 'manage_automations', automations: 'manage_automations', schedule: 'schedule_task', automation_create: 'schedule_task',
+  reminder: 'remind_me', reminders: 'remind_me', set_reminder: 'remind_me', create_reminder: 'remind_me', add_reminder: 'remind_me', new_reminder: 'remind_me', make_reminder: 'remind_me', remind: 'remind_me', list_reminders: 'remind_me', delete_reminder: 'remind_me', set_alarm: 'remind_me', alarm: 'remind_me',
+  rename_chat: 'manage_chats', archive_chat: 'manage_chats', delete_chat: 'manage_chats', pin_chat: 'manage_chats', tag_chat: 'manage_chats', move_chat: 'manage_chats', list_chats: 'manage_chats', chats: 'manage_chats', manage_conversations: 'manage_chats', list_conversations: 'manage_chats', rename_conversation: 'manage_chats', delete_conversation: 'manage_chats',
+  settings: 'change_setting', setting: 'change_setting', set_setting: 'change_setting', update_setting: 'change_setting', update_settings: 'change_setting', change_settings: 'change_setting', get_settings: 'change_setting', list_settings: 'change_setting', set_model: 'change_setting', switch_model: 'change_setting', change_model: 'change_setting', set_effort: 'change_setting', configure: 'change_setting',
+  help: 'app_help', get_help: 'app_help', app_guide: 'app_help', search_docs: 'app_help', read_docs: 'app_help', documentation: 'app_help', manual: 'app_help',
+  get_system_info: 'system_info', system_information: 'system_info', sysinfo: 'system_info', hardware_info: 'system_info', pc_info: 'system_info', computer_info: 'system_info', get_disk_space: 'system_info', disk_usage: 'system_info', memory_usage: 'system_info', gpu_info: 'system_info', battery: 'system_info', system_status: 'system_info',
+  zip: 'zip_files', unzip: 'zip_files', unzip_file: 'zip_files', zip_file: 'zip_files', extract_zip: 'zip_files', create_zip: 'zip_files', extract_archive: 'zip_files', create_archive: 'zip_files', unpack: 'zip_files', compress: 'zip_files', archive: 'zip_files', list_zip: 'zip_files', extract: 'zip_files',
+  download: 'download_file', wget: 'download_file', save_url: 'download_file', download_url: 'download_file', file_download: 'download_file', save_from_web: 'download_file', download_image: 'download_file',
+  edit_note: 'note_edit', update_note: 'note_edit', rename_note: 'note_edit', delete_note: 'note_edit', move_note: 'note_edit', note_rename: 'note_edit', note_delete: 'note_edit', note_move: 'note_edit', note_update: 'note_edit', set_note_property: 'note_edit',
   finish_plan: 'submit_plan', present_plan: 'submit_plan', plan_exit: 'submit_plan', submit_plan: 'exit_plan_mode', monitor_task: 'sleep_timer', wait_for: 'sleep_timer', await: 'sleep_timer', watch: 'sleep_timer',
   dev_server: 'preview_server', start_server: 'preview_server', browser: 'web_interact', browser_action: 'web_interact', screenshot: 'web_interact', notify: 'push_notification', clipboard: 'read_clipboard', get_password: 'ask_secret', request_secret: 'ask_secret',
   undo: 'undo_changes', revert: 'undo_changes', revert_changes: 'undo_changes', rollback: 'undo_changes', roll_back: 'undo_changes', rewind: 'undo_changes',
@@ -185,7 +198,10 @@ export function repairToolCall(tc, defs, later = []) {
   if (name === 'web_search' && own(props, 'queries')) {
     const list = searchList({ queries: args.queries, query: args.query ?? args.q ?? args.search_query ?? args.search_queries ?? args.search ?? args.searches ?? args.search_term ?? args.keywords ?? args.question });
     if (list.length) { args.queries = list; for (const k of ['query', 'q', 'search_query', 'search_queries', 'search', 'searches', 'search_term', 'keywords', 'question']) delete args[k]; }
+    sameWishes(args); // (allowed_domains, recency … -> site, since)
   }
+  if (name === 'web_fetch') oneOrMore(args); // (url, urls, a question)
+  { const fit = fitAppCall(name, args); for (const k of Object.keys(args)) delete args[k]; Object.assign(args, fit); } // (the tools about the app itself: public/apptools.js)
   for (const k of Object.keys(args)) {
     if (own(props, k)) continue;
     const to = own(ARG_ALIASES, k) || own(ARG_ALIASES, snake(k)) || (own(props, snake(k)) ? snake(k) : null);
@@ -222,11 +238,12 @@ export function repairToolCall(tc, defs, later = []) {
 // that its command ran in the folder it named (public/turnloop.js). What models only say beside a call is left alone.
 // Settings a tool takes although its description leaves them out (scripts/checks/toolcalls.test.mjs compares this with the tools).
 export const TAKES_TOO = {
-  web_search: ['query'], roll_dice: ['expression'], calculate: ['expressions', 'question'], look_at_image: ['findText'], pick_color: ['findText'], create_presentation: ['filename'], create_document: ['filename'], create_spreadsheet: ['filename'],
+  web_search: ['query', 'not_site'], web_fetch: ['pages', 'sheet'], roll_dice: ['expression'], calculate: ['expressions', 'question'], look_at_image: ['findText'], pick_color: ['findText'], create_presentation: ['filename'], create_document: ['filename'], create_spreadsheet: ['filename'],
   github_prs: ['branch', 'commit_title', 'commit_message', 'comments', 'side'], github_issues: ['limit', 'assignees'], github_checks: ['status', 'limit', 'inputs'], github_repos: ['limit', 'org', 'readme'], github_code: ['branch', 'query', 'sha', 'author', 'since'], github_releases: ['version', 'limit'], github_inbox: ['limit'], forge_code: ['forge', 'remote_url', 'branch', 'query', 'sha', 'author', 'since'], forge_releases: ['forge', 'remote_url', 'version', 'limit'], forge_inbox: ['forge', 'remote_url', 'limit'], forge_prs: ['branch', 'commit_title', 'commit_message'], forge_issues: ['limit'], forge_checks: ['status', 'limit'], forge_repos: ['limit', 'org', 'readme', 'description'],
   manage_environment: ['internet_policy', 'default_permission', 'new_name', 'archived', 'path'], preview_stop: ['serverId'], preview_logs: ['serverId'], preview_resize: ['mobile', 'reset'], preview_fill: ['target', 'text'], preview_eval: ['code', 'expression'],
   read_terminal: ['id'], read_tasks: ['query'], open_application: ['path', 'app', 'name', 'application'], present_files: ['path'], push_notification: ['message'], find_guide: ['name'],
   // The editing tools of public/filetools.js know other spellings of theirs (callFiles).
+  note_edit: ['title', 'name', 'old_string', 'new_string', 'find', 'replace', 'content', 'replace_all', 'new_name', 'new_title'], zip_files: ['sources', 'source', 'folder'], download_file: ['to'], manage_chats: ['with_tag'], remind_me: ['every', 'days'],
   move_file: ['destination', 'new_path'], copy_file: ['destination', 'new_path'], edit_document: ['edits', 'change'], create_pdf: ['file', 'url'], edit_image: ['image'], edit_media: ['sources', 'files'],
 };
 const MCP_LIKE = /^(?:mcp|rea)_/; const SAID_ASIDE = /^(?:_.*|description|explanation|reason|reasoning|rationale|thoughts?|thinking|purpose|intent|comment|summary|tool_?(?:action|summary|name|call_id)|requires_?approval|safe_?to_?auto_?run)$/i;
@@ -376,6 +393,7 @@ export const REA_WORDS = /\b(rea|reverse[- ]?engineer\w*|decompil\w*|disassembl\
 // finding manage_task. Everything else stays one find_tool away.
 // "draw me a dragon", "paint a sunset": a picture asked for without naming one (not "draw a diagram", "draw attention").
 export const DRAW_WORDS = /\b(draw|paint|sketch|illustrate)\s+(me\s+|us\s+)?(an?\s+|the\s+|some\s+|my\s+)?(?!(diagram|chart|graph|flowchart|table|line|border|box|attention|conclusion|blood|card|lot|straw|breath|near|back|up|out|on|from|upon)s?\b)[a-z]{3,}/i;
+const ours = (re) => ({ test: (t) => re.test(t) && !aboutElsewhere(t) }); // ("archive a chat in Telegram" is none of this app's: public/ownask.js)
 export const TOOL_TRIGGERS = [
   // "make yourself a tool that …", "connect Home Assistant to Comedy Harness", "fix the tool own_x" (public/owntools.js)
   ['make_tool', new RegExp(`${OWN_ASK.source}|${/\b(?:make|create|build|write|add|give|invent|need|fix|repair|change|improve)\b[^.!?\n]{0,40}\b(?:own|new|custom|missing|ai|made|better) tools?\b(?![ -]?(?:bars?|kits?|tips?|box|sheds?|belts?|chains?))|\b(?:make|create|build|give)\b (?:me |us |you |it |yourself )?(?:an? |your own )?tools? (?:that|to|for|which|called|named)\b/.source}`, 'i')],
@@ -387,6 +405,16 @@ export const TOOL_TRIGGERS = [
   ['rename_symbol', /\brename\b[^.!?\n]{0,60}\b(everywhere|function|class|method|variable|symbol|every (place|occurrence)|all (places|occurrences|uses))\b/i],
   ['run_e2e', /\b(e2e|end[- ]to[- ]end|run_e2e)\b|\.test\.md\b/i],
   ['manage_automations', /\b(my|the|which|what|list|show|pause|stop|delete|change)\b[^.!?\n]{0,20}\bautomations?\b/i],
+  // The tools about the app itself (public/apptools.js). "Remind me what we decided" asks for an earlier chat, not for a bell.
+  ['remind_me', ours(/\b(?:set|make) (?:me )?an alarm (?:for|at|in)\b|\bremind (?:me|us)\b(?! (?:what|how|why|who|where|which|whether|when (?:we|i|did|was|is))\b)|\breminders?\b/i)],
+  ['note_edit', { test: editsNote }], // (public/noteask.js)
+  ['app_help', { test: asksApp }], // (public/ownask.js)
+  ['manage_chats', ours(/\b(?:this chat|my chats)\s+(?:bitte\s+)?(?:rename|delete|archive)\b|(?=[^\n]*[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af])[^\n]*(?:\bthis chat\b|\bmy chats\b)[^.!?\n]{0,40}\b(?:rename|delete|archive)\b|\b(?:rename|re-?title|tag|untag|pin|unpin|archive|unarchive|delete|remove|clean up|tidy(?: up)?|organi[sz]e|sort|restore|bring back|list|show)\b[^.!?\n]{0,40}\b(?:chats?|conversations?)\b|\bmove\b[^.!?\n]{0,40}\b(?:chats?|conversations?)\b|\b(?:title|name) (?:of|for) (?:this|the|my) (?:chat|conversation)\b|\b(?:name|call) (?:this|the) (?:chat|conversation)\b/i)],
+  ['edit_media', /\b(?:gif|mp3|audio|sound|frame|still)s?\b[^.!?\n]{0,20}\b(?:from|out of|of)\b[^.!?\n]{0,20}\b(?:videos?|clips?|movies?|recordings?|mp4|webm)\b|\b(?:turn|convert|change|make|save)\b[^.!?\n]{0,40}\b(?:videos?|clips?|movies?|mp[34]|mov|webm|mkv|avi|wav|m4a|recordings?)\b[^.!?\n]{0,12}\b(?:to|into|as)\b[^.!?\n]{0,12}\b(?:gif|mp[34]|webm|wav|ogg|flac|mov)\b/i],
+  ['change_setting', ours(/\b(?:change|edit|set|turn (?:on|off)|switch|enable|disable|increase|decrease|lower|raise|reset|adjust|use)\b[^.!?\n]{0,60}\b(?:settings?|turbo(?: mode)?|permission (?:preset|mode)|web results?|search results?|app language|language of (?:the|this) app|notifications?|context (?:length|window|size)|output style|thinking(?: level| effort)?|reasoning effort|effort|(?:spending|daily|per-chat) (?:cap|limit)|comedy flavou?r|loading screen|fast model|fallback models?)\b|\b(?:change|switch|set)\b (?:to )?(?:the |my |your |this )?(?:ai |chat'?s? )?(?:model|llm)\b|\bthink (?:harder|more|less|longer|deeper)\b|\b(?:switch|change|move|set)(?: (?:this|the|my) chat| it| me| over)* to (?:the )?(?:gemma|qwen|llama|mistral|deepseek|gpt|claude|gemini|phi|granite|grok|glm|kimi|sonnet|opus|haiku)|\buse (?:the )?(?:gemma|qwen|llama|mistral|deepseek|gpt|claude|gemini|phi|granite|grok|glm|kimi)\S*(?: \S+){0,3} (?:in|for) (?:this|the) chat\b|\bwhat(?:['’]s| is)\b[^.!?\n]{0,24}\b(?:my|our|this chat['’]?s?|the current|set)\b[^.!?\n]{0,24}\b(?:settings?|turbo(?: mode)?|permission (?:preset|mode)|web results?|search results?|app language|language of (?:the|this) app|notifications?|context (?:length|window|size)|output style|thinking(?: level| effort)?|reasoning effort|effort|(?:spending|daily|per-chat) (?:cap|limit)|comedy flavou?r|loading screen|fast model|fallback models?)\b|\bwhat(?:['’]s| is)\b[^.!?\n]{0,24}\b(?:settings?|turbo(?: mode)?|permission (?:preset|mode)|web results?|search results?|app language|language of (?:the|this) app|notifications?|context (?:length|window|size)|output style|thinking(?: level| effort)?|reasoning effort|effort|(?:spending|daily|per-chat) (?:cap|limit)|comedy flavou?r|loading screen|fast model|fallback models?)\b[^.!?\n]{0,16}\b(?:set to|of this chat|in this chat|right now|at the moment|here)\b/i)],
+  ['system_info', /\b(?:how (?:much|many|full|fast|old)|what|which|is|are)\b[^.!?\n]{0,40}\b(?:ram|vram|memory|disks?|ssd|storage|drives?|space|cores?|cpu|processor|gpu|graphics card|operating system|hardware|specs?|battery)\b[^.!?\n]{0,24}\b(?:do i have|have i got|i have|is (?:this|free|left|used|full|in (?:here|this|my))|are (?:free|left|used|full)|free|left|full|does (?:this|my|the) (?:pc|computer|laptop|machine))\b|\buses? (?:the |so )?(?:most |much )?(?:ram|memory)\b|\b(?:pc|computer|system|laptop|machine)['’]?s? (?:specs?|info(?:rmation)?|hardware)\b|\b(?:specs?|hardware) of (?:my|this|the) (?:pc|computer|laptop|machine)\b|\b(?:free|left)\b[^.!?\n]{0,20}\b(?:disk|storage|memory|ram|space)\b|\b(?:disk|storage) space\b|\b(?:my|this) (?:pc|computer|laptop)\b[^.!?\n]{0,30}\b(?:slow|hot|old|good enough|strong enough|run|ram|memory|disks?|storage|space|cores?|cpu|processor|gpu|graphics card|battery)\b|\b(?:memory|ram|disks?|storage|gpu|graphics card|cpu|processor|cores?|battery|operating system)\b[^.!?\n]{0,30}\b(?:my|this) (?:pc|computer|laptop|machine)\b|\b(?:my|this) (?:disks?|ssd|hard drive|ram|gpu|graphics card|cpu|processor|battery)\b/i],
+  ['zip_files', /\b(?:un)?zip(?:ped|s|ping)?\b(?![ -]?(?:codes?|ties?|lines?|lining|drives?|hoodies?|up|plus)\b)|\.zip\b|\bunpack\b|\b(?:extract|compress|pack)\b[^.!?\n]{0,30}\b(?:archive|folders?|files?)\b/i],
+  ['download_file', /\bdownload\b(?! (?:folder|guard|speed|page|link|button|manager)\b)[^.!?\n]{0,80}(?:https?:|\bwww\.|\b(?:files?|zip|pdf|pictures?|images?|photos?|installer|program|dataset|csv|it|this|that|from)\b)|\bsave\b[^.!?\n]{0,30}https?:\/\/\S+\.(?:zip|pdf|png|jpe?g|csv|json|mp3|mp4|exe|msi|dmg|txt)\b/i],
   ['package_app', /\b(installer|setup\.exe|update\.bat|package (it|the app)|ship it)\b/i],
   ['web_interact', /\b(click|fill( in| out)?|log ?in|sign ?in|submit|scroll)\b[^.!?\n]{0,40}\b(page|site|form|button|website|link)\b/i],
   ['create_artifact', /\b(artifact|mermaid|flowchart|diagram|html (page|prototype|report|mockup))\b/i],
@@ -428,7 +456,7 @@ export const TOOL_TRIGGERS = [
   ['create_sound', /\b(sound effects?|sfx|gunshot|beep|alarm sound|timer sound|chime|jingle|soundtrack|background music|(make|create|compose|generate|write) (me )?(an? |the |some )?([a-z]+ )?(sound|music|song|melody|tune|beat|audio|ringtone)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   // A line to speak with the computer's own voice (not an app's speech feature, nor "say it in French").
   ['create_sound', /\b(voice[- ]?overs?|voice lines?|narrat(e|ion)|spoken (line|lines|words?|message|audio)|(say|read|speak) (it|this|that|[^.!?\n]{1,80}?) (out loud|aloud)|(text[- ]to[- ]speech|tts) (file|audio|clip|wav|of|for this))\b/i],
-  ['create_video', /\b(animated gif|\.mp4|\.webm|video with (sound|music)|(make|create|render|generate|animate) (me )?(an? |the |some )?([a-z]+ )?(video|animation|gif|mp4|clip|intro|outro|trailer)(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
+  ['create_video', /\b(animated gif|\.mp4|\.webm|video with (sound|music)|(make|create|render|generate|animate) (me )?(an? |the |some )?([a-z]+ )?(video|animation|gif|mp4|clip|intro|outro|trailer)(?! (?:from|out of|of) (?:an? |the |my |this |that )?(?:video|clip|movie|recording|mp4))(?![ -]?(upload|uploader|picker|gallery|viewer|component|field|input|tag|element|slider|carousel|player|editor|button|page)s?\b))\b/i],
   // 3D: a model file, or a picture or video that is 3D (not a 3D-looking button in an app's CSS, nor a 3D game).
   ['create_3d', /(\.glb|\.gltf|\.stl)\b|\b(three\.?js scene|(3d|three[ -]dimensional)[ -]?(model|render|rendering|printable|print|scene|logo|title|text|animation|character|creature|object|asset|mesh|sculpture|figure|shot|video|picture|image)s?(?![ -]?(upload|uploader|picker|gallery|viewer|loader|component|field|input|element|editor|button|page|library|engine)s?\b)|(make|create|render|generate|model|build|design|sculpt) (me )?(an? |the |some )?([a-z]+ )?(3d|three[ -]dimensional)\b(?![ -]?(button|card|effect|css|transform|hover|shadow|flip|carousel|looking|style|game|engine|website|site|app)s?\b)|(model|file) (for|to) (3d[ -]?print|my 3d printer|blender|unity|godot|unreal))\b/i],
   ['cron_create', /\b(\/loop|every \d+\s*(s|sec|m|min|h|hr)|keep checking every|recurring loop)\b/i],
@@ -443,6 +471,10 @@ const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'find_imag
 // "Take a screenshot", "remind me in 5 minutes", "is my PC slow?" are short, too, but words alone don't do them: with only the web tools the
 // model said that it can't (2027-01-01, in the window and the terminal).
 const PC_WORDS = /\bscreen ?(?:shots?|captures?)\b|\bon (?:my|the) screen\b|\bremind(?:er)?s?\b|\bnotif(?:y|ications?)\b|\b(?:my|this) (?:pc|computer|laptop|machine|disk|drive|battery|cpu|gpu|ram|wi-?fi)\b|\bport \d{2,5}\b|\b(?:close|minimi[sz]e|maximi[sz]e|move|switch to) (?:the |this |that |my )?(?:window|app)\b|\b(?:volume|brightness) (?:up|down)\b|\bturn (?:up|down) the (?:volume|brightness)\b|\bturn the (?:volume|brightness)\b/i;
+// A message that one of the app's own tools answers: how the app works, a setting, the chats, a reminder, this computer, MCP servers, a ZIP. The
+// web is not searched before the model starts then: "is there an MCP server for Notion?" got three web searches in front of the official list.
+const ANSWERS_ITSELF = new Set([...APP_TOOL_NAMES, 'manage_mcp', 'manage_automations', 'zip_files', 'download_file', 'note_edit']);
+export const ownToolAsked = (text, said = '') => ownAnswer(text, said, () => TOOL_TRIGGERS.some(([n, re]) => ANSWERS_ITSELF.has(n) && (re.test(text) || (!!said && re.test(said)))));
 export const wordsNeedTool = (text, said = '') => PC_WORDS.test(text) || (!!said && PC_WORDS.test(said)) || TOOL_TRIGGERS.some(([n, re]) => !LIGHT_HAS.has(n) && (re.test(text) || (!!said && re.test(said))));
 
 // A picture, a video or 3D asked for: the guides that teach how to make it look good (skills/picture-craft,

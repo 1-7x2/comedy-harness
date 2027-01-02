@@ -91,7 +91,7 @@ export function nearSearch(a, b) {
 }
 // What the third such search is answered with. before: the earlier ones; found: [{ title, url }] of this answer.
 export const sameSearchText = (again, before, found) => `Not searched: this answer has looked for nearly the same twice already (${searchesText(before.slice(-3))}), and other words for the same thing bring the same pages. ${found.length ? 'Read one of the pages it found with web_fetch, search' : 'Search'} for something clearly different, or answer with what you have and say plainly what you did not find.${found.length ? `\n\nFound before: ${found.slice(0, 6).map((x) => `${x.title} (${x.url})`).join('; ')}.` : ''}`;
-export const resultsText = (results) => { const several = new Set(results.map((x) => x.search || '')).size > 1; return results.map((x, i) => `${several && x.search !== results[i - 1]?.search ? `Search “${x.search}”:\n` : ''}[${i + 1}] ${x.title}\n${x.url}\n${x.snippet}`).join('\n\n'); };
+export const resultsText = (results) => { const several = new Set(results.map((x) => x.search || '')).size > 1; return results.map((x, i) => `${several && x.search !== results[i - 1]?.search ? `Search “${x.search}”:\n` : ''}[${i + 1}] ${x.title}${x.date ? ` (${x.date})` : ''}\n${x.url}\n${x.snippet}`).join('\n\n'); }; // (the day the page was published or changed last, where it is known)
 // That text again as one part for each search: [{ query, text }]. searches: what was searched, in order.
 export function partsOf(text, searches) {
   const src = String(text || ''); if (searches.length < 2) return [{ query: searches[0] || '', text: src }];

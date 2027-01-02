@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Estado de la compilación" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/es/tools.md"><img alt="Herramientas integradas: 126" src="https://img.shields.io/badge/built--in_tools-126-ED2553?style=flat-square"></a>
+  <a href="docs/es/tools.md"><img alt="Herramientas integradas: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -84,6 +84,7 @@ El trabajo en equipo siempre está activo: los ayudantes trabajan al mismo tiemp
 - **Herramientas integradas**: [REA](docs/es/tools.md#rea-reverse-engineer-anything-built-in) (Reverse Engineer Anything), [CodeGraph](docs/es/tools.md#codegraph-built-in-a-map-of-the-projects-code), [servidores MCP](docs/es/tools.md#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects), una [pestaña Navegador](docs/es/tools.md#the-browser-tab-shared-with-the-ai) que compartes con la IA, [tareas en segundo plano](docs/es/tools.md#background-tasks-what-runs-and-ran-in-a-chat) que cualquier modelo puede volver a leer, [uso de la computadora](docs/es/tools.md#computer-use-the-ai-works-on-your-windows-desktop) y un [estudio multimedia](docs/es/tools.md#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) para imágenes, sonidos, vídeos y 3D
 - **[Herramientas que hace ella misma](docs/es/tools.md#tools-an-ai-makes)**: cuando ninguna puede hacer lo que necesitas, la IA hace una. Te pregunta en cada uso, y cualquier modelo puede usarla y repararla
 - **Búsqueda web integrada**: [varios buscadores a la vez](docs/es/tools.md#web-search-more-providers), sin clave y sin instalar nada, y tú eliges cuántos resultados trae una respuesta
+- **Pregunta por la propia app**: [tus chats, la configuración, un recordatorio o cómo funciona algo](docs/es/tools.md#comedy-harness-itself), en la app y en la terminal
 - **Plugins ocultos** para todos los modelos: [visión integrada](docs/es/plugins.md#hidden-plugin-built-in-vision), [el selector de color](docs/es/plugins.md#hidden-plugin-the-colour-picker), [fotogramas de vídeo](docs/es/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [oído](docs/es/plugins.md#hidden-plugin-hearing) y [juegos de palabras y chistes](docs/es/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Toque Personal](docs/es/features.md#personalization)**: tono, instrucciones personalizadas, tu apodo y tus pronombres, que cada modelo respeta en todos los chats
 - **Memoria** en tres partes, cada una con su interruptor: [Resumen de la Memoria, De los Chats y Memoria del Proyecto](docs/es/features.md#memory)

@@ -1,7 +1,9 @@
 // Today's date for the AI, sent with the newest message only when the answer could need it. It used to come with every
 // message as "[Today: …]", so even a "hi" was answered with "you're setting today as Wednesday, December 16, 2026": the
 // model took it for something the user had typed. Now it is left out of greetings, thanks and small talk, and where it
-// does go along, it says who wrote it and that it is not worth a mention by itself.
+// does go along, it says who wrote it and that it is not worth a mention by itself. The time of day goes with it only when
+// a message is about that (public/clocknote.js).
+import { asksClock, clockNote } from './clocknote.js';
 const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 const SMALL = [
   // longest first, so "how are you today" goes as a whole and "today" isn't left over
@@ -43,7 +45,7 @@ export function needsDate(text, { chat = false } = {}) {
   const t = String(text || '');
   if (smallTalk(t)) return false;
   if (!chat) return true; // work on files: a changelog line, a copyright year, a file name may need it
-  if (/\d/.test(t) || TIME.test(t)) return true;
+  if (/\d/.test(t) || TIME.test(t) || asksClock(t)) return true;
   return ASKS.test(t) && (cjk.test(t) ? t.length >= 6 : t.trim().split(/\s+/).length >= 4);
 }
 // Words that mark a message as work on files, code, the web or the PC (not plain talk): shared by the app
@@ -61,4 +63,4 @@ const NEAR = [
   [-7, /(?<!\p{L})(?:last week|la semana pasada|semana passada|la semaine derni[èe]re|letzte woche|minggu lalu|(?:на )?прошлой неделе)(?!\p{L})|先週|上周|上週|지난주/iu, 'a week ago was'],
 ];
 const nearDays = (said, now) => NEAR.filter(([, re]) => re.test(String(said || ''))).map(([n, , words]) => `, ${words} ${new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).toDateString()}`).join('');
-export const dateNote = (now = new Date(), said = '') => `[From Comedy Harness, not typed by the user: today is ${now.toDateString()}${nearDays(said, now)}. It is only here for when the answer depends on the date. Otherwise don't mention it, and don't say you were told it.]`;
+export const dateNote = (now = new Date(), said = '') => { const clock = clockNote(now, said); return `[From Comedy Harness, not typed by the user: today is ${now.toDateString()}${nearDays(said, now)}.${clock ? ` ${clock}` : ''} It is only here for when the answer depends on the date${clock ? ' or the time' : ''}. Otherwise don't mention it, and don't say you were told it.]`; };

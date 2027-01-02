@@ -74,7 +74,7 @@ import { MAX_TEXT, cutText } from '/cuttext.js';
 import { UI_RULE, UI_RULE_LEAN, UI_NOTE, asksForUi, withoutUi } from '/genui.js'; // interactive replies: ```ui blocks
 import { setupUiView, withMessage, paintCarousels, learnPictures, learnFromChat, pictureInfo, pictureSheet } from '/genuiview.js';
 import { FIND_IMAGES_TOOL, FIND_IMAGES_DESCRIPTION, FIND_IMAGES_PARAMS, PICTURES_RULE, PICTURES_RULE_LEAN, WITH_PICTURES_NOTE, picturesForEach, wantsPictures, plainPictures, picturesNote } from '/webpics.js';
-import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
+import { NOTE_TOOLS, NOTE_READ, NOTE_WRITE, NOTE_TOOL_DEFS, NOTE_CHANGE, NOTE_EDIT_GUIDE, NOTE_GUIDE, noteIntent, noteTopic, messagePath, notePrompt, appendPrompt, noteReply, NOTE_WORKING, NOTE_ASK, EXISTS_CHOICES, existsChoice, asksForNote, vaultLabels } from '/notes.js';
 import { solveAll, readAsNote, CALC_RULE, CALC_RULE_LEAN } from '/calc.js';
 import { showCalc } from '/calclang.js';
 import { fixNames, NAMES_RULE, SEARCH_RULE, RECALL_RULE, SEARCH_CHATS_DESCRIPTION, READ_CHAT_DESCRIPTION, needsFacts, FACTS_RULE, NO_RESULTS_RULE, HONESTY_RULE, UNDERSTAND_RULE, FOCUS_RULE, SWITCH_RULE, SWITCH_RULE_LEAN, LANGUAGE_RULE, SHIP_RULE, SHIP_RULE_LEAN, SHIP_PLAN_RULE, SHIP_CHAT_RULE, BUILD_APP_RE, UI_REQUEST_RE } from '/textrules.js';
@@ -103,6 +103,8 @@ import { isVirtualModel, virtualModelsFromSettings, routeTurn, createTurnRouter 
 import { astIsDownload } from '/shellast.js';
 import { approvalKey, DONTASK_DENIED, asksEachTime, oneCallOnly, planProblem } from '/approval.js';
 import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, leaveBrowserPane, toAddress } from '/browserpane.js';
+import { cantNote, onlySaidNote } from '/onlysaid.js';
+import { guideNote } from '/ownask.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
 import { ansiToHtml } from '/term.js';
@@ -190,6 +192,7 @@ import { createPromptParts } from '/promptparts.js';
 import { createModelPictures } from '/modelpictures.js';
 import { createToolPermit } from '/toolpermit.js';
 import { createToolCalls } from '/toolcalls.js';
+import { askWords, createAppChanged } from '/appchanged.js';
 import { createChessChat } from '/chesschat.js';
 import { createSlashMenu } from '/slashmenu.js';
 import { createModes } from '/modes.js';
@@ -2242,7 +2245,10 @@ new MutationObserver(() => { if (!mcpAppFrame) mcpAppFrame = requestAnimationFra
 // MCP servers' questions for you (elicitation): a small form, or a page to open. They come while a reply runs (a
 // server's tool asks in the middle of its work); the server waits for the answer, Decline or Cancel. Your
 // Elicitation hooks may answer first, and ElicitationResult hooks see what was answered.
-const askImageDownload = (image) => confirmDialog(T('Download “{0}”?', image), T('A container needs this image, and it isn’t on this PC yet. It can be several gigabytes and take a while.'), T('Yes, Download It'), T('Cancel'));
+// image: its name, or the names of several that are needed together (docker compose up, docker build: lib/dockerneeds.js)
+const askImageDownload = (image) => (Array.isArray(image) && image.length > 1
+  ? confirmDialog(T('Download these {0} images?', image.length), T('They aren’t on this PC yet: {0}. Together they can be several gigabytes and take a while.', image.join(', ')), T('Yes, Download Them'), T('Cancel'))
+  : confirmDialog(T('Download “{0}”?', image), T('A container needs this image, and it isn’t on this PC yet. It can be several gigabytes and take a while.'), T('Yes, Download It'), T('Cancel')));
 const elicitSeen = new Set();
 let elicitBusy = false;
 async function pollElicitations() {
@@ -2257,7 +2263,13 @@ async function pollElicitations() {
     return;
   }
   if (e.kind === 'image') { // a container needs an image that isn't here (lib/dockerimages.js)
-    const yes = await askImageDownload(e.name);
+    const yes = await askImageDownload(e.names || e.name);
+    try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, action: yes ? 'accept' : 'decline' }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
+    return;
+  }
+  const own = askWords(e, T, many); // a setting, chats to delete, a file from the web (public/appchanged.js)
+  if (own) {
+    const yes = await confirmDialog(own.title, own.body, own.yes, T('Cancel'));
     try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, action: yes ? 'accept' : 'decline' }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
     return;
   }
@@ -2319,7 +2331,7 @@ const TOOL_DEFS = {
   multi_edit: { ...CORE.multi_edit },
   apply_patch: { ...CORE.apply_patch },
   batch_tools: { ...CORE.batch_tools },
-  manage_mcp: { description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), add one (url alone is enough: the server\'s address, like "https://mcp.context7.com/mcp"; or command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory". name is optional: derived from the url or package when missing. env/headers for its variables), connect (start or restart one; with a url for a server not added yet, it adds it; also allows a project .mcp.json server), or remove one. A server that signs in with OAuth opens the user\'s browser automatically and waits for the sign-in. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'add', 'connect', 'remove'] }, name: { type: 'string', description: 'Short server name, like memory or github (optional: derived from the url or command)' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add or connect: the server\'s address (Streamable HTTP or SSE); alone it is enough' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' }, headers: { type: 'object', description: 'add: HTTP headers for a url server, like {"Authorization": "Bearer ..."}; only values the user gave you' } }, required: ['action'] } },
+  manage_mcp: { description: 'MCP (Model Context Protocol) servers: list them (with their tools and state), find one for a service on the official list (query: "notion"), add one (url alone is enough: the server\'s address, like "https://mcp.context7.com/mcp"; or command: the command line from the server\'s README, like "npx -y @modelcontextprotocol/server-memory". name is optional: derived from the url or package when missing. env/headers for its variables), connect (start or restart one; with a url for a server not added yet, it adds it; also allows a project .mcp.json server), or remove one. A server that signs in with OAuth opens the user\'s browser automatically and waits for the sign-in. The user approves before a server starts, and a download asks first. Its tools then work as mcp_<server>_<tool>.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'find', 'add', 'connect', 'remove'] }, query: { type: 'string', description: 'find: the service, like notion or postgres' }, name: { type: 'string', description: 'Short server name, like memory or github (optional: derived from the url or command)' }, command: { type: 'string', description: 'add: the command line that starts it' }, args: { type: 'array', items: { type: 'string' }, description: 'add: arguments, if not in command' }, url: { type: 'string', description: 'add or connect: the server\'s address (Streamable HTTP or SSE); alone it is enough' }, env: { type: 'object', description: 'add: variables, like {"API_KEY": "..."}; only values the user gave you' }, headers: { type: 'object', description: 'add: HTTP headers for a url server, like {"Authorization": "Bearer ..."}; only values the user gave you' } }, required: ['action'] } },
   find_tool: { description: 'Every tool you have, and loading one. With no query (or "all"): the complete list by group, built-in ones and those of REA, MCP servers, plugins and extensions; "all github" or "all <server>" gives one group with what each does. Use that when the user asks what you can do or which tools you have. With words for what you want to do ("apply a patch to several files", "run a server in the background", "make an installer") or exact names separated by commas: the matching tools are added for the rest of this chat, and the result shows how to call them.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'Leave out for the whole list' } } } },
   run_e2e: { description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   user_browser: { description: "Use the user's own browser (Chrome, Edge, Brave, Opera, Vivaldi or another one based on Chromium, with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, browser: { type: 'string', description: 'Chrome, Edge…: only when more than one is connected (default: the one used last)' }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
@@ -2485,7 +2497,8 @@ function toolCatalog(s, model, skip, light, notes) {
   }
   const web = webOn() ? WEB_TOOLS : [];
   // Obsidian note tools only for a message about notes (run.noteTurn), and never for local models: the harness does those steps (autoNotes).
-  const noteNames = notes && model.provider !== 'ollama' && s.mode !== 'plan' ? [...NOTE_READ, ...NOTE_WRITE] : notes && s.mode === 'plan' && model.provider !== 'ollama' ? NOTE_READ : [];
+  // (Changing a note is the one thing they do themselves: what to put where is in the user's words.)
+  const noteNames = !notes ? [] : model.provider === 'ollama' ? (notes === 'edit' && s.mode !== 'plan' ? NOTE_CHANGE : []) : [...NOTE_READ, ...(s.mode !== 'plan' ? NOTE_WRITE : [])];
   let names = s.mode === 'chat' ? [...web, ...CHAT_MODE_BASE, ...memoryNames(s), ...(ranHere(s) || wantsPastTasks(s.messages, userWords(lastUserMsg(s) || {})) ? ['read_tasks'] : []), ...(chatHasImages(s) ? VISION_TOOLS : []), ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]
     : s.mode === 'plan'
       ? ['list_dir', 'read_file', 'search_files', 'find_files', 'find_tool', 'find_guide', 'batch_tools', 'lsp', 'repo_map', ...web, 'search_chats', 'read_chat', 'read_chat_notes', ...memoryNames(s), ...STUDIO_READ, ...VISION_TOOLS, ...EXTRA_PLAN_NAMES, 'ask_user', 'submit_plan']
@@ -2670,6 +2683,7 @@ function hiddenTurn(s) {
   return lastUser && !s.subagent ? hiddenRead(s, lastUser).turn : null;
 }
 const jokeRedo = new Map(); // session id -> what the first reply to a joke missed, while it is being redone
+const saidRedo = new Map(); // session id -> the tool the first draft only claimed to have used (public/onlysaid.js)
 const extraRedo = new Map(); // session id -> the exact result the first reply left out (Extra Response Mode)
 
 // Local models get a short agent prompt, the way OpenCode builds its own: a small base plus one line of guidance for
@@ -2791,7 +2805,7 @@ ${craft(w)}`);
   if (!s.subagent && state.running.get(s.id)?.chessOffer) p.push(CG.CHESS_OFFER_RULE);
   else if (!s.subagent && !chessM && CG.chessTalk(asked, intentText(asked)) && !tools.some((t) => t.function.name === 'start_chess')) p.push(CG.CHESS_TEXT_RULE);
   if (tools.some((t) => t.function.name === 'create_presentation')) p.push(STUDIO_MAKE_PROMPT);
-  if (tools.some((t) => t.function.name === 'note_search')) p.push(NOTE_GUIDE); // only offered for a message about notes
+  if (tools.some((t) => t.function.name === 'note_search')) p.push(tools.some((t) => t.function.name === 'note_create') ? NOTE_GUIDE : NOTE_EDIT_GUIDE); // only offered for a message about notes
   if (turnStudio(s)) p.push(STUDIO_RESULT_RULE);
   const hasNativeVision = hasCap(model, 'vision');
   const hasBlindSight = !hasNativeVision && (s.messages.some((m) => m.role === 'user' && (m.attachments || []).some((a) => a.sight)) || s.messages.some((m) => m.shotSight));
@@ -3061,6 +3075,8 @@ function buildMessages(s, model, sys) {
       if (found && idx === lastUser) text += `\n\n${searchNote(found)}`;
       if (idx === lastUser) for (const ev of s.messages.slice(s.messages.indexOf(m) + 1)) if (ev.kind === 'pictures' && ev.ok) text += `\n\n${picturesNote(ev.summary)}${ev.shot && hasCap(model, 'vision') ? `\n${SHEET_NOTE}` : ''}`;
       if (idx === lastUser && factRedo.has(s.id)) text += `\n\n${factRedoNote(factRedo.get(s.id))}`;
+      if (idx === lastUser && saidRedo.has(s.id)) text += `\n\n${onlySaidNote(saidRedo.get(s.id))}`;
+      if (idx === lastUser && !s.subagent) { const its = () => toolCatalog(s, model); const own = (s.mode === 'chat' && cantNote(userWords(m), its, onPhone() ? 'phone' : 'window')) || guideNote(userWords(m), its, appName()); if (own) text += `\n\n${own}`; } // ("remind me at 5" where there is no tool for it, "what does Turbo do?")
       if (recalled && idx === lastUser) text += `\n\n${recallNote(recalled, !!turnRecallLatest(s))}`;
       if (ranEarlier && idx === lastUser) text += `\n\n${pastTasksNote(ranEarlier)}`;
       if (m.harnessSaid && idx === lastUser) text += `\n\n${m.harnessSaid}${extraRedo.has(s.id) ? `\n\n${extraRedoNote(extraRedo.get(s.id))}` : ''}`; // Extra Response Mode: what the harness found, for the model to say
@@ -3560,7 +3576,7 @@ async function runTurn(s, opts = {}) {
       activate: (names) => activateTools(s, names),
       fixNames: (text) => keepToStyle(fixNames(text, nameSources(s)), state.settings, { asked: s.messages.filter((m) => m.role === 'user').map(userWords) }),
       evidence: () => turnEvidence(s),
-      redo: (kind, v) => ({ facts: factRedo, extra: extraRedo }[kind] || jokeRedo).set(s.id, v),
+      redo: (kind, v) => ({ facts: factRedo, extra: extraRedo, said: saidRedo }[kind] || jokeRedo).set(s.id, v),
       recallLatest: () => turnRecallLatest(s),
       webOn: () => webOn(),
       localNote: () => String(lastUserMsg(s)?.localNote || ''), // a file in the folder: read, not searched
@@ -3612,7 +3628,7 @@ async function runTurn(s, opts = {}) {
     if (!s.subagent && run.durable) runtimeEnd(s.id, run.ac.signal.aborted ? 'stopped' : current?.error ? 'error' : 'done');
     // The turn's own span: the model and tool spans the server recorded for it (x-comedy-turn) hang under it in /insights.
     if (!s.subagent && run.telTurn) api('/api/telemetry', { method: 'POST', body: JSON.stringify({ sessionId: s.id, span: { name: 'turn', kind: 'turn', turnId: run.telTurn, startMs: run.telStart, endMs: Date.now(), status: current?.error ? 'error' : 'ok', attributes: { model: `${model.provider}:${model.name}`, stopped: run.ac.signal.aborted } } }) }).catch(() => {});
-    factRedo.delete(s.id);
+    factRedo.delete(s.id); saidRedo.delete(s.id);
     jokeRedo.delete(s.id);
     extraRedo.delete(s.id);
     lookupRedo.delete(s.id);
@@ -3797,13 +3813,19 @@ const {
   askGitHubCli, ghAskCard, recordToolMeta, startSessionLoop, stopSessionLoop, telemetryHeaders, toolPost, turnFor,
   useSkill,
 } = createToolCalls({
-  $, answerIds, api, artKey: (...a) => artKey(...a), branchChanged: (...a) => branchChanged(...a), chatLoops, chatOf,
+  $, answerIds, api, appChanged: (...a) => appChanged(...a), artKey: (...a) => artKey(...a), branchChanged: (...a) => branchChanged(...a), chatLoops, chatOf,
   ensureLoaded, esc, executeTool, executeToolInner, ic, isRunning, modelFromRef: (...a) => modelFromRef(...a),
   READ_TOOLS, readLines, renderAuxPane, renderHeader, runSubagent, scheduleUpdate, sendPromptTo, sentMeanwhile,
-  shownTitle, state, syncWatchState, toast, touch, turnUsed, uid, waitFor: (...a) => waitFor(...a), waitForShot,
+  showNotification: (...a) => showNotification(...a), shownTitle, state, syncWatchState, toast, touch, turnUsed, uid, waitFor: (...a) => waitFor(...a), waitForShot,
   live: {
     get artVer() { return artVer; }, get downloadsBar() { return downloadsBar; }, get userWords() { return userWords; },
   },
+});
+// what a tool changed in the app itself: public/appchanged.js
+const appChanged = createAppChanged({
+  api, chatOf, countTrash: (...a) => countTrash(...a), keepBootChoice, loadModels, moveChatOutOfProjects: (...a) => moveChatOutOfProjects(...a),
+  moveChatToProject: (...a) => moveChatToProject(...a), noteModelPicked, patchChatMeta, refreshSessions, refreshUpdateButton, renderAll, renderHeader,
+  renderModelButton, renderStatus: (...a) => renderStatus(...a), state, touch, trashChats, watchAutomations: (...a) => watchAutomations(...a),
 });
 function listSessionLoops(chatId = '') {
   return [...chatLoops.values()].filter((v) => !chatId || v.chatId === chatId).map(({ timer: _t, ...rest }) => rest);
@@ -3984,7 +4006,7 @@ async function executeToolInner(s, tc, run, asst) {
   if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name)) && !(s.mode === 'plan' && !READ_TOOLS.has(tc.name))) return runStudioTool(s, tc, run, asst);
   if (NOTE_TOOLS.has(tc.name) && !(s.mode === 'plan' && NOTE_WRITE.includes(tc.name))) return runNoteTool(s, tc, run, asst);
   if (s.mode === 'plan') { const why = planProblem(tc.name, a); if (why) return { ok: false, output: `Error: ${why}` }; }
-  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && tc.name !== MAKE_TOOL && !isOwn(tc.name) && ![...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', 'read_tasks', ...CHAT_MODE_MEDIA].includes(tc.name))
+  if (!TOOL_DEFS[tc.name] || (s.mode === 'plan' && !READ_TOOLS.has(tc.name) && !EXTRA_PLAN_TOOLS.has(tc.name) && !(tc.name.startsWith('rea_') && !REA_RISKY_SET.has(tc.name)) && !MCP_INFO.get(tc.name)?.readOnly) || (s.mode === 'chat' && !WEB_TOOLS.includes(tc.name) && tc.name !== MAKE_TOOL && !isOwn(tc.name) && ![...CHAT_MODE_BASE, ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', 'read_tasks', ...CHAT_MODE_MEDIA].includes(tc.name))
     || (WEB_TOOLS.includes(tc.name) && !webOn())) return { ok: false, output: `Error: tool ${tc.name} is not available${WEB_TOOLS.includes(tc.name) && !webOn() ? ' (web search is turned off)' : ` in ${s.mode} mode`}.` };
   // A web server started only to look at a plain page (npx http-server, python -m http.server…) is not needed: the
   // folder is served already. The command is not run (so nothing downloads and no one is asked); the model gets the
@@ -4030,6 +4052,7 @@ async function executeToolInner(s, tc, run, asst) {
     // was approved here (lib/accessrules.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
     const base = { args: a, by: [physicalModelFor(s)?.provider, physicalModelFor(s)?.name].filter(Boolean).join(' '), workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), sight: sightOf(physicalModelFor(s), hasCap(physicalModelFor(s), 'vision'), isLocalModel(physicalModelFor(s))), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
+    if (tc.name === 'manage_chats') await saveNow(chatOf(s.id) || s); // (the server changes the chat as it is saved, and a new one isn't yet)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needs) tc.needs = res.needs; // (a program the tool works with, to download first)
     if (res.needsConfirmation && (!approval || res.needs)) { // the server wants an OK the page did not ask for (a download, a rule, the allowlist)
@@ -6140,6 +6163,7 @@ async function watchAutomations() {
     for (const x of list) {
       const before = autoSeen.split('|').find((p) => p.startsWith(`${x.id}:`));
       if (before && before !== `${x.id}:${x.lastResult?.status}:${x.lastResult?.at}` && ['done', 'failed'].includes(x.lastResult?.status)) {
+        if (x.remind) { toast(T('Reminder: {0}', x.name)); continue; } // (the notification itself comes from the server: lib/reminders.js)
         const ok = x.lastResult.status === 'done'; const title = ok ? T('Automation “{0}” finished.', x.name) : T('Automation “{0}” failed: {1}', x.name, autoWhy(x));
         toast(title, !ok);
         // A real notification too, when you are not looking at Comedy Harness: a click opens the run's chat.
@@ -6152,6 +6176,7 @@ async function watchAutomations() {
   state.settings.automations = list.map(({ nextRun: _n, running: _r, cronError: _c, folderGone: _g, ...x }) => x);
   $('#auto-count').textContent = list.filter((x) => x.enabled).length || '';
   // While one runs, look every 5 seconds instead of 30, so its chat shows up as soon as it is done.
+  const bell = Math.min(...list.filter((x) => x.remind && x.nextRun).map((x) => x.nextRun - Date.now())); if (bell < 31000 && !autoSoon) autoSoon = setTimeout(() => { autoSoon = null; watchAutomations(); }, Math.max(0, bell) + 1200); // (a reminder that comes up before the next look)
   if (list.some((x) => x.running) && !autoSoon) autoSoon = setTimeout(() => { autoSoon = null; watchAutomations(); }, 5000);
 }
 let autoSoon = null;
@@ -6976,7 +7001,7 @@ function bindEvents() {
           const here = () => !!$('#modal h2[data-ub]');
           miss = null;
           if (!here()) await show();
-          el.querySelectorAll('[data-open]').forEach((x) => { x.disabled = true; });
+          el.querySelectorAll('[data-open]').forEach((x) => { x.disabled = true; if (x.dataset.open === b.dataset.open) x.textContent = T('Opening {0}', b.dataset.open); }); // (a browser's first start can take a while)
           const r = await api('/api/userbrowser/open', { method: 'POST', body: JSON.stringify({ browser: b.dataset.open }) }).catch((err) => ({ error: err.message }));
           miss = !r.error && !r.shown ? { browser: b.dataset.open, page: r.page } : null;
           if (r.error) toast(r.error, true);

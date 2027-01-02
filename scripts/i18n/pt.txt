@@ -4136,7 +4136,7 @@
 4258	Fixar no Topo
 4259	A IA ainda está trabalhando nela. Excluir a conversa a interrompe.
 4260	“{0}” está em Excluídos Recentemente
-4261	Eles ficam 30 dias em Excluídos Recentemente, onde você pode trazê-los de volta.
+4261	Elas ficam 30 dias em Excluídos Recentemente, onde você pode trazê-las de volta.
 4262	Excluídos Recentemente ({0})
 4263	Excluídos Recentemente
 4264	Todas as Conversas com #{0}
@@ -6410,3 +6410,69 @@
 6543	O Comedy Chat não conseguiu baixá-la. Seu navegador tenta agora.
 6544	Continuar lendo um arquivo longo que você anexou, ou achar palavras nele
 6545	um comando, um endereço ou model
+6546	Baixar estas {0} imagens?
+6547	Elas ainda não estão neste PC: {0}. Juntas podem ter vários gigabytes e demorar.
+6548	Sim, Baixar Todas
+6549	Lembrete
+6550	Lembretes
+6551	Novo Lembrete
+6552	Editar Lembrete
+6553	Salvar Lembrete
+6554	Lembrete: {0}
+6555	era para {0}
+6556	O Que Lembrar
+6557	Ligar para o dentista
+6558	Nesse horário aparece uma notificação com este texto, sem nenhuma IA. O Comedy Harness precisa estar aberto. Um lembrete perdido aparece na próxima vez que ele abrir.
+6559	Escreva o que lembrar.
+6560	Esse horário já passou.
+6561	Alterar “{0}”?
+6562	A IA quer mudar esta configuração de {0} para {1}.
+6563	Sim, Alterar
+6564	Sim, Excluir
+6565	De {0}, {1}, para esta pasta: {2}
+6566	tamanho desconhecido
+6567	É um programa. Só aceite se você confia neste site.
+6568	Modelo Desta Conversa
+6569	Esforço Desta Conversa
+6570	Ver o que há em um arquivo ZIP, extrair ou criar um
+6571	Baixar um arquivo da web, depois do seu OK
+6572	Corrigir, renomear, mover ou excluir uma nota no Obsidian
+6573	Ver como é seu computador: memória, placa de vídeo, espaço livre em disco
+6574	Consultar o guia deste app
+6575	Renomear, marcar com tags, fixar, arquivar, mover ou excluir suas conversas
+6576	Alterar uma configuração deste app, depois do seu OK
+6577	Lembrar você de algo em um horário, sem nenhuma IA
+6578	ver como é seu computador
+6579	ver as configurações
+6580	baixar um arquivo
+6581	renomear uma conversa
+6582	alterar as tags de uma conversa
+6583	fixar uma conversa
+6584	desafixar uma conversa
+6585	arquivar uma conversa
+6586	tirar uma conversa do arquivo
+6587	mover uma conversa para um projeto
+6588	excluir uma conversa
+6589	recuperar uma conversa excluída
+6590	ver a lista das suas conversas
+6591	criar um arquivo ZIP
+6592	extrair um arquivo ZIP
+6593	ver o que há em um arquivo ZIP
+6594	renomear uma nota no Obsidian
+6595	mover uma nota no Obsidian
+6596	excluir uma nota no Obsidian
+6597	alterar uma nota no Obsidian
+6598	baixando um arquivo
+6599	baixando {0}
+6600	extraindo {0}
+6601	criando um arquivo ZIP
+6602	o guia deste app
+6603	nas suas conversas
+6604	em uma configuração
+6605	nos seus lembretes
+6606	o seu computador
+6607	Alterar Nota
+6608	Movida
+6609	Ela fica 30 dias em Excluídos Recentemente, onde você pode trazê-la de volta.
+6610	Isto ainda não foi feito. Envie mais uma vez, ou tente outro modelo.
+6611	O Próprio Comedy Chat

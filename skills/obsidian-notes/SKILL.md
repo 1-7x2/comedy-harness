@@ -22,6 +22,7 @@ When no vault is connected, Comedy Harness looks up the vaults the Obsidian app 
 | `note_read` | read one note | `note` (name or path) |
 | `note_create` | make a new note | `title`, `content`, optional `folder`, `tags`, `links`, `if_exists` |
 | `note_append` | add text to the end of a note, or under one of its headings | `note`, `content`, optional `heading` |
+| `note_edit` | change a note that is there: correct a text in it, set a property, rename, move or delete it (links in other notes follow a new name) | `action`, `note`, and `old_text` + `new_text`, `property` + `value`, `to`, or `folder` |
 | `note_link` | link two existing notes (both ways by default) under `## Related` | `from`, `to`, optional `both` |
 
 Never use `write_file`, `edit_file` or `create_artifact` for notes.
@@ -44,7 +45,7 @@ Never use `write_file`, `edit_file` or `create_artifact` for notes.
 
 1. If the request has no topic ("make a note"), ask what it should be about in one short question.
 2. If it is unclear which note is meant, run `note_search` and ask the user to pick.
-3. To change a note use `note_append`. Never recreate a note to edit it.
+3. To add to a note use `note_append`; to correct, rename, move or delete one use `note_edit`. Never recreate a note to edit it.
 4. If `note_create` answers that the name is taken, ask the user: add to it, save a new note next to it, or replace it. Then call `note_create` again with `if_exists` set to `append`, `new` or `replace`.
 5. Write real, accurate content. Don't invent facts, numbers, quotes or sources.
 6. Afterwards say in one or two sentences what was saved and where. Don't paste the note again; the app shows a card with Open in Obsidian.
