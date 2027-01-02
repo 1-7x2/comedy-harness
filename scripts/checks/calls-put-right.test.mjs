@@ -25,6 +25,7 @@ import { fromOutside } from '../../public/filetools.js';
 import { cleanLeaks } from '../../public/leaks.js';
 import { shotComes, shotHead } from '../../public/plugins/vision.js';
 import { createCodeRunner } from '../../lib/coderun.js';
+import { namedArgs } from '../../lib/codemode.js';
 import { wrongArithmetic } from '../../public/calc.js';
 import { brainFix } from '../../public/plugins/bigbrain.js';
 
@@ -87,6 +88,15 @@ test('the code’s own fs writes a file of the project through the app’s tool,
 test('a file that is only numbers says which number is the line’s, and the reviewer knows it, too', async () => {
   // (n1.txt with "1" in it was shown as "1  1": gemma4:e4b as the reviewer said that it contains "1 1", and the agent "repaired" it for two minutes)
   assert.match(reviewTask({ workspace: 'x', asked: 'y', files: ['n1.txt'] }), /the number in front of each line is its line number, and is not in the file/); assert.match(onlyNumbers('1\n2\n'), /not in the file/); assert.equal(onlyNumbers('1,5\nbread'), ''); assert.equal(onlyNumbers(''), ''); assert.equal(onlyNumbers(Array.from({ length: 200 }, (_, i) => i).join('\n')), '', 'a long list shows it by itself');
+});
+
+test('tools.write_file("a.txt", "1") gives the tool both, by name; a tool that got nothing says so instead of "Created"', { timeout: 30000 }, async () => {
+  // (gemma4:e4b, 2027-01-02: three of these in a row, each ticked off as done, "Files n1.txt, n2.txt, and n3.txt have been created", and no file was there)
+  const list = (...l) => ({ $list: l }); for (const [n, a, want] of [['write_file', list('n1.txt', '1'), { path: 'n1.txt', content: '1' }], ['read_file', list('a.txt', { limit: 5 }), { path: 'a.txt', limit: 5 }], ['run_command', list('npm test'), { command: 'npm test' }], ['edit_file', list('a.js', 'x', 'y'), { path: 'a.js', old_string: 'x', new_string: 'y' }], ['web_search', { query: 'rice' }, { query: 'rice' }], ['list_dir', {}, {}], ['write_file', { path: 'new/' }, { path: 'new/' }], ['mcp_shop_add', { item: 'rice' }, { item: 'rice' }]]) assert.deepEqual(namedArgs(n, a), want, n);
+  assert.throws(() => namedArgs('write_file', {}), /^Error: write_file needs "path" and "content": tools\.write_file\(\{ path, content \}\)$/); assert.throws(() => namedArgs('mcp_shop_add', list('rice')), /takes one object with names/); assert.throws(() => namedArgs('read_image_text', list('a', 'b')), /got too much\. Write it like this: tools\.read_image_text\(\{ path \}\)/);
+  const run = createCodeRunner({ nodeBin: () => process.execPath }); const got = []; const go = (code) => run.run('a', code, { timeout: 9000, onCall: async (n, a) => { got.push([n, a]); return 'ok'; } });
+  try { assert.equal((await go("await tools.write_file('n1.txt', '1'); await tools.write_file({ path: 'n2.txt', content: '2' }); await tools.list_dir(); await servers.shop.add('rice'); return 'ok'")).ok, true); assert.deepEqual(got, [['write_file', { $list: ['n1.txt', '1'] }], ['write_file', { path: 'n2.txt', content: '2' }], ['list_dir', {}], ['shop/add', { $list: ['rice'] }]]); } finally { run.stopAll(); }
+  assert.match(fs.readFileSync(new URL('../../lib/codecalls.js', import.meta.url), 'utf8'), /args = fromOutside\(name, namedArgs\(name, args\)\);/);
 });
 
 test('fs.write takes { path, content } like every tool', { timeout: 30000 }, async () => {
