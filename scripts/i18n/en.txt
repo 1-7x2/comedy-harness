@@ -6490,3 +6490,40 @@
 6609	It waits in Recently Deleted for 30 days, where you can bring it back.
 6610	This wasn’t done yet. Send it once more, or try another model.
 6611	Comedy Chat Itself
+6612	The code above asks for this, and waits for your answer.
+6613	Background helper {0} stopped
+6614	only you see it
+6615	Save it now, in a password manager for example. Comedy Harness doesn’t keep it, and the AI doesn’t know it.
+6616	This password isn’t here anymore. Ask for a new one.
+6617	Passphrase
+6618	PIN
+6619	Count and Sort
+6620	Counted exactly
+6621	Words
+6622	Letters
+6623	Characters with Spaces
+6624	Characters Without Spaces
+6625	Sentences
+6626	Lines of Text
+6627	Sorted
+6628	In a random order
+6629	Without doubles
+6630	Picked at random
+6631	List
+6633	Find old packages of a project, and ones with a known security hole
+6634	Make a QR code
+6635	List the helpers that are running, and how far they are
+6636	Stop a helper that works in the background
+6637	Calculate with a small program, without files or internet
+6638	Count words, sort a list or pick from it at random
+6639	Make a password that only you see
+6640	check the packages of the project
+6641	make a QR code
+6642	Counting
+6643	stopping a helper
+6644	a password
+6645	a QR code
+6646	with a small program
+6647	the packages of the project
+6648	Checking packages
+6649	Which packages of a project are old or have a security hole is asked at OSV.dev and the public registries.

@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/en/tools.md"><img alt="Built-in tools: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
+  <a href="docs/en/tools.md"><img alt="Built-in tools: 140" src="https://img.shields.io/badge/built--in_tools-140-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -85,6 +85,7 @@ Teamwork is always on: helpers work at the same time, you can write your own hel
 - **[Tools it makes itself](docs/en/tools.md#tools-an-ai-makes)**: when none can do what you need, the AI makes one. It asks you at every use, and every model can use and repair it
 - **Built-in web search**: [several search engines at once](docs/en/tools.md#web-search-more-providers), no key and nothing to install, and you choose how many results an answer brings in
 - **Ask for the app itself**: [your chats, a setting, a reminder, or how something works](docs/en/tools.md#comedy-harness-itself), in the app and in the terminal
+- **Small jobs, done exactly**: [Word to PDF, text on a photo, hidden faces](docs/en/tools.md#files-documents-and-data), [counted words, passwords and QR codes](docs/en/tools.md#exact-answers)
 - **Hidden plugins** for every model: [built-in vision](docs/en/plugins.md#hidden-plugin-built-in-vision), [the color picker](docs/en/plugins.md#hidden-plugin-the-colour-picker), [video frames](docs/en/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [hearing](docs/en/plugins.md#hidden-plugin-hearing) and [wordplay and jokes](docs/en/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Personalization](docs/en/features.md#personalization)**: tone, custom instructions, your nickname and pronouns, kept by every model in every chat
 - **Memory** in three parts, each with its own switch: [Memory Summary, From Chats and Project Memory](docs/en/features.md#memory)

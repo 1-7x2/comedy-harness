@@ -1434,9 +1434,14 @@ html.desktop .prompt-rail { -webkit-app-region: no-drag; }
 .studio-total span { color: var(--muted); font-size: 12.5px; }
 .calc-expr { font: 13px/20px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 .calc-res { font-size: 24px; line-height: 32px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; cursor: copy; margin-top: -8px; font-variant-numeric: tabular-nums; }
+.studio-body > .calc-res:only-child { margin-top: 0; } /* (a number on its own: in the middle) */
 .studio-body.calc-list { gap: 4px; }
 .calc-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 20px; }
 .calc-line b { color: var(--accent); cursor: copy; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.list-out { margin: 0; max-height: 288px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/20px var(--mono); color: var(--text); cursor: copy; } /* count_and_sort: a list in order */
+.pw-row { display: flex; align-items: center; gap: 8px; }
+.pw-row .pw { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 15px/24px var(--mono); color: var(--text); background: none; padding: 0; border: 0; }
+.pw-note { font-size: 12.5px; line-height: 20px; color: var(--muted); }
 .studio-more { font-size: 13px; color: var(--muted); }
 .studio-more summary { cursor: pointer; font-weight: 600; font-size: 12.5px; list-style: none; color: var(--muted); display: flex; align-items: center; line-height: normal; min-height: var(--odd-23); } /* 23 px: 12.5px capitals take odd rows */
 .studio-more summary::-webkit-details-marker { display: none; }

@@ -10,7 +10,7 @@ import { callsOf, noText, timesNo } from '/saidno.js';
 
 export function createToolPermit({
   activeModel, api, approveCall, askAboutCall, chatOf, CLIENT_TOOLS, complete, effectivePerm, grantsOf, inAddedFolder,
-  isDownloadToolCall, MCP_INFO, modelInfo, permOf, projectForWs, REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords, isNoProject = () => false,
+  isDownloadToolCall, MCP_INFO, modelInfo, permOf, projectForWs, REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords, attachedHere, isNoProject = () => false,
   wsKey,
 }) {
   function insideWorkspace(s, p) {
@@ -65,7 +65,7 @@ export function createToolPermit({
   // server, so nobody is asked about it first.
   function sandboxOutside(s, tc) {
     if (permOf(s) !== 'sandbox') return false;
-    const f = callFiles(tc.name, tc.args); // (public/filetools.js)
+    const f = callFiles(tc.name, { ...tc.args, attached: attachedHere(s, tc) }); // (public/filetools.js)
     if (f && tc.name !== 'ask_secret') return f.write.some((p) => !insideWorkspace(s, p)) || f.read.some((p) => !insideWorkspace(s, p) && !inAddedFolder(s, p));
     const p = tc.args?.path || tc.args?.folder;
     if (!p || insideWorkspace(s, p)) return false;
@@ -74,7 +74,7 @@ export function createToolPermit({
   function needsApproval(s, tc) {
     if (CLIENT_TOOLS.has(tc.name) && !RUNS_HERE.has(tc.name)) return false;
     if (sandboxOutside(s, tc) && !isDownloadToolCall(tc)) return false; // the server refuses it, so nobody is asked
-    return sharedNeeds({ name: tc.name, args: tc.args || {} }, approvalContext(s, tc));
+    return sharedNeeds({ name: tc.name, args: { ...tc.args, attached: attachedHere(s, tc) } }, approvalContext(s, tc));
   }
 
   // The Auto preset's safety check (public/classify.js), with the chat's model.
@@ -127,5 +127,5 @@ export function createToolPermit({
     return { approval };
   }
 
-  return { approvalContext, extraPermsFor, gateCall, needsApproval, permRule };
+  return { approvalContext, autoCheck, extraPermsFor, gateCall, needsApproval, permRule };
 }

@@ -3,6 +3,8 @@
 // android/web/page.js marks the page (html.phone) before anything else of it runs. On a PC nothing here does anything.
 import { useWords } from './i18n.js';
 import { APP_TOOL_NAMES, PHONE_APP_TOOLS } from './apptools.js';
+import { CALC_CODE } from './codebox.js';
+import { EXACT_NAMES } from './exactwords.js';
 
 export const onPhone = () => !!globalThis.document?.documentElement?.classList.contains('phone');
 
@@ -19,12 +21,12 @@ export const phoneSkills = (list) => (onPhone() ? list.filter((k) => k.source !=
 
 // Chat Mode's tools that need a PC: its screen, its programs, a browser that draws pictures and videos, or files made on it.
 // (Word, Excel and PowerPoint files, sounds and pictures it makes itself: lib/media/renderphone.js.)
-const NEEDS_PC = new Set([...APP_TOOL_NAMES.filter((n) => !PHONE_APP_TOOLS.includes(n)), 'download_file', 'web_interact', 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'read_tasks',
-  'create_video', 'create_3d', 'read_image_text']);
+const NEEDS_PC = new Set([...APP_TOOL_NAMES.filter((n) => !PHONE_APP_TOOLS.includes(n)), 'download_file', 'check_packages', 'web_interact', 'read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'computer', 'screen_capture', 'read_tasks',
+  'create_video', 'create_3d', 'read_image_text', 'edit_image', 'create_pdf']);
 // What makes files: told to the AI in full only for a message that asks for one, or once it calls one by name. The five are 16,000
 // characters, more than all its other tools there, and on a phone most people pay a provider for each of them, with every message.
 // (And make_tool, the sixth: for a message that asks for a tool.)
-export const PHONE_LATER = new Set(['create_presentation', 'create_document', 'create_spreadsheet', 'create_image', 'create_sound', 'make_tool', ...PHONE_APP_TOOLS]);
+export const PHONE_LATER = new Set(['create_presentation', 'create_document', 'create_spreadsheet', 'create_image', 'create_sound', 'make_tool', ...PHONE_APP_TOOLS, ...EXACT_NAMES, CALC_CODE]);
 export const phoneLater = (s, names) => (onPhone() ? names.filter((n) => PHONE_LATER.has(n) && !(s.activeTools || []).includes(n)) : []);
 // In its Tools window: of what the AI can't use now, only what it could have on a phone, too (web search that is off, a chat without a video).
 export const phoneOff = (off) => (onPhone() ? off.filter((t) => !NEEDS_PC.has(t.name) && /^(web search is off|only while the chat has|the app does these itself)/.test(t.why)) : off);

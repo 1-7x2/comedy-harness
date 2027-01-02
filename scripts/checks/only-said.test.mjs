@@ -51,3 +51,11 @@ test('a claim gets one more try, with the tool loaded; a second claim gets the t
   const c = host([{ content: 'Paris.' }]); await runTurnLoop(c, turn({ asked: 'What is the capital of France?', askedPlain: 'What is the capital of France?' })); assert.deepEqual(c.ev.filter((e) => ['redo', 'drop'].includes(e[0])), []); assert.match(onlySaidNote('remind_me'), /remind_me was not called, so nothing was done/);
   for (const f of ['public/app.js', 'cli.js']) assert.match(fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /onlySaidNote\((?:saidRedo\.get|redo\.said)/, `${f} passes the note on`);
 });
+
+// "The sum of 12 is rolled 50,911 times out of 100,000 rolls", with the program in the answer (gemma4:e4b in the window, 2027-01-02).
+test('a simulation that nobody ran is asked for once more, and an expected number is none', () => {
+  const ask = 'Roll two dice 100000 times. How often is the sum 12?'; const names = ['calculate', 'calculate_with_code']; const code = '```javascript\nlet n = 0;\nfor (let i = 0; i < 100000; i++) if (Math.random() < 0.1) n++;\nreturn n;\n```'; const go = (reply, log = [], asked = ask, have = names) => onlySaid(asked, reply, log, have);
+  assert.equal(go(`The sum of 12 is rolled 50,911 times, which is 50.91%.\n${code}`), 'calculate_with_code'); assert.equal(go('The simulation shows 2,801 times.'), 'calculate_with_code'); assert.equal(go('Die Simulation ergab 2.801 Mal.', [], 'Wirf zwei Würfel 10000 mal, wie oft ist die Summe 12?'), 'calculate_with_code'); assert.match(onlySaidNote('calculate_with_code'), /No program ran, and the numbers in it are made up/);
+  assert.equal(go(`2,761 times.\n${code}`, [{ name: 'calculate_with_code', args: {}, content: '2761', ok: true }]), '', 'it ran'); assert.equal(go('About 2,778 times can be expected, 1 in 36.'), '', 'no run is claimed'); assert.equal(go('I did not run a simulation: 2,778 is the expected number.'), ''); assert.equal(go(code, [], ask, ['calculate']), '', 'no such tool here');
+  assert.equal(go(code, [], 'Write a script that simulates 100000 dice rolls'), '', 'the program itself was asked for'); assert.equal(go(code, [], 'How does Math.random work?'), ''); assert.equal(go('The simulation is nice.', [], 'Is SimCity a good simulation?'), '');
+});

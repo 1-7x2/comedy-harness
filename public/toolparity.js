@@ -5,6 +5,8 @@
 import { STUDIO_READ, STUDIO_MAKE, officeIntent } from './studio.js'; // (relative: the terminal imports this file too)
 import { TOOL_TRIGGERS } from './toolrepair.js';
 import { APP_TOOL_NAMES } from './apptools.js';
+import { CALC_CODE } from './codebox.js';
+import { EXACT_NAMES } from './exactwords.js';
 
 // In the app, not in the terminal.
 export const APP_ONLY = {
@@ -47,19 +49,21 @@ export const CHAT_MODE_BASE = [
   ...STUDIO_READ, 'start_chess', ...STUDIO_MAKE, // the studio's tools (public/studio.js), the same lists the app spreads
   'make_tool', // and the tools made with it, own_… (public/owntools.js)
   ...APP_TOOL_NAMES, // the app's guide, the chats, a setting, reminders, this computer (public/apptools.js)
+  ...EXACT_NAMES, CALC_CODE, // counting, sorting, a password, a QR code; code that only calculates
 ];
 export const CHAT_MODE_VISION = ['look_at_image', 'pick_color'];
 // Only when the message is about what is remembered (asksAboutMemory), and the notes only where a project has some: they
 // would make every "hello" longer.
 export const CHAT_MODE_MEMORY = ['memory_list', 'memory_read', 'memory_forget'];
 // (read_tasks the same way: once something ran in the chat, or when the message asks about it: wantsPastTasks.)
-export const CHAT_MODE_DESKTOP = ['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'download_file'];
-export const CHAT_MODE_MEDIA = ['create_image', 'create_sound', 'create_video', 'create_3d'];
+export const CHAT_MODE_DESKTOP = ['read_clipboard', 'write_clipboard', 'list_windows', 'open_application', 'push_notification', 'download_file', 'check_packages']; // ("is lodash 4.17.15 safe?" is asked in a chat, too)
+// (edit_image and create_pdf: a photo that was attached, and "as a PDF", are wished for in a chat as often as anywhere)
+export const CHAT_MODE_MEDIA = ['create_image', 'create_sound', 'create_video', 'create_3d', 'edit_image', 'create_pdf'];
 
 // Chat Mode starts with the everyday ones. These wait: the text of one comes when a message is about it, or when the model calls it by its name,
 // which it reads in one line of its prompt. All of them together were 9,400 tokens in front of every "hello" (2027-01-01), more than a third of
 // what a model on a PC starts with. Comedy Chat has a shorter list of its own (PHONE_LATER in public/phone.js).
-export const CHAT_MODE_WAITS = new Set(['web_interact', 'read_chat_notes', ...STUDIO_READ.filter((n) => n !== 'calculate'), ...STUDIO_MAKE, 'make_tool', ...APP_TOOL_NAMES, ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]);
+export const CHAT_MODE_WAITS = new Set(['web_interact', 'read_chat_notes', ...STUDIO_READ.filter((n) => n !== 'calculate'), ...STUDIO_MAKE, 'make_tool', ...APP_TOOL_NAMES, ...EXACT_NAMES, CALC_CODE, ...CHAT_MODE_DESKTOP, 'computer', 'screen_capture', ...CHAT_MODE_MEDIA]);
 const WITH_PICTURES = new Set(['detect_palette', 'read_image_text']); // (there from the start once the chat has a picture)
 export const chatWaits = (names, loaded = []) => names.filter((n) => CHAT_MODE_WAITS.has(n) && !loaded.includes(n) && !(WITH_PICTURES.has(n) && names.includes('look_at_image')));
 // Those of them a message calls for. said: the same words in English (intentText); held: what waits (the phone's own list there).

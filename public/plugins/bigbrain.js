@@ -12,6 +12,7 @@
 // message is worked out exactly and put in the note, so the model neither calls a tool nor thinks it through, and the
 // sums a reply writes out ("1425 × 5 = 7135") are checked, with the right result added under a wrong one.
 import { solveAll, findExpressions, resultValue, wrongArithmetic } from '../calc.js';
+import { countFacts } from '../exactly.js';
 import { appName } from '../phone.js';
 import { showCalc } from '../calclang.js';
 import { allNumbers } from '../numbers.js';
@@ -74,8 +75,8 @@ const clean = (s) => String(s || '').replace(/[?!.]+$/, '').replace(/^["'“‘]
 
 // Every exact fact this message asks for: [{ text, check }] where check(reply) says whether a reply agrees.
 export function exactFacts(text, { now = new Date() } = {}) {
-  const t = String(text || '');
-  if (!t.trim() || t.length > 600 || /```/.test(t)) return [];
+  const t = String(text || ''); const counted = countFacts(t); // "how many words are in this text?", however long it is, in every app language
+  if (!t.trim() || t.length > 600 || /```/.test(t)) return counted;
   const out = [];
   const has = (reply, ...vals) => vals.some((v) => new RegExp(`(?<![\\p{L}\\p{N}.])${String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}]|\\.\\d)`, 'iu').test(String(reply || '')));
   const numVals = (n) => [n, NUM_WORDS[n], ID_WORDS[n]].filter((x) => x !== undefined);
@@ -100,7 +101,7 @@ export function exactFacts(text, { now = new Date() } = {}) {
   if (wc) {
     const n = wc[1].trim().split(/\s+/).filter(Boolean).length;
     out.push({ text: `"${wc[1].trim()}" has ${n} words.`, check: (r) => has(r, ...numVals(n)) });
-  }
+  } else out.push(...counted);
   // Backwards: "spell lollipop backwards", "reverse 'hello world'"
   const rv = new RegExp(`(?:spell|write|say|type) ${Q}([\\p{L}\\p{N}]{2,30})${Q} backwards?`, 'iu').exec(t) || /\breverse (?:the )?(?:word|string|text)?\s*["“'‘]([^"”'’]{1,60})["”'’]/i.exec(t);
   if (rv) {
@@ -184,7 +185,7 @@ export function thinkingAid(text) {
 export function brainNote(text, { weak = false, now } = {}) {
   const facts = exactFacts(text, { now });
   const parts = [];
-  if (facts.length) parts.push(`[Worked out exactly by Comedy Harness (correct; use as is, do not redo it, and do not mention this note): ${facts.map((f) => f.text).join(' ')}]`);
+  if (facts.length) parts.push(`[Worked out exactly by Comedy Harness (correct; use as is, do not redo it. The user can't see this note: say the result itself, and do not mention the note): ${facts.map((f) => f.text).join(' ')}]`);
   if (weak) { const aid = thinkingAid(text); if (aid) parts.push(aid); }
   return parts.join('\n');
 }
@@ -220,8 +221,9 @@ export function bugSweepNote(files) {
 // Small models echo the note's label ("3 r's … Worked out exactly by Comedy Harness"): a line that is only the
 // label goes (the facts it vouches for are in the reply or come back below when missing).
 const ECHO = /[ \t]*[[(*_]*[ \t]*worked out exactly by comedy harness\b[^\n\w]*(?:\(correct[^)\n]*\))?[^\n\w]*$/gim; // (also behind a sentence: "It closes at 15:40. Worked out exactly by Comedy Harness", gemma4:e4b, 2027-01-02)
+const LABEL = /(^|[.!?]\s+)[[(*_]*worked out exactly by comedy (?:harness|chat)\b[ \t]*(?:\(correct[^)\n]*\))?[\])*_]*[ \t]*:[ \t]*/gim; // (in front of the fact itself: the fact stays)
 export function brainFix(text, reply, { now } = {}) {
-  let out = String(reply || '');
+  let out = String(reply || '').replace(LABEL, '$1');
   if (!out.trim()) return out;
   const cut = out.replace(ECHO, ''); if (cut !== out && cut.trim()) out = cut.replace(/\n{3,}/g, '\n\n').trim(); // (nothing taken out: code keeps its empty lines)
   try {

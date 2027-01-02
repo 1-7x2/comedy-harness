@@ -13,8 +13,8 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildLaunchArgs, connectCdp, createCdpBrowser } from '../../lib/cdpbrowser.js';
-import { findBrowser, ONE_PROCESS } from '../../lib/shot.js';
+import { addressIn, buildLaunchArgs, connectCdp, createCdpBrowser } from '../../lib/cdpbrowser.js';
+import { findBrowser, ONE_PROCESS, portIn } from '../../lib/shot.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -196,6 +196,15 @@ test('cdpbrowser: the headless launch command uses a throwaway profile and a ran
   assert.ok(fixed.includes('--window-size=800,600'));
 });
 
+// "every screen" on Linux, GitHub 2027-01-02: "The browser didn’t start in time", 1.3 seconds after the start. Its address had come in two pieces.
+test('the browser’s address counts once its line is complete, however it arrives', async () => {
+  const line = 'DevTools listening on ws://127.0.0.1:43127/devtools/browser/0c5a-9\n'; for (let i = 0; i < line.length; i++) assert.equal(addressIn(line.slice(0, i)), '', JSON.stringify(line.slice(0, i))); assert.equal(addressIn(`[1:2:ERROR] no bus\n\n${line}`), 'ws://127.0.0.1:43127/devtools/browser/0c5a-9'); assert.equal(addressIn(line.replace('\n', '\r\n')), 'ws://127.0.0.1:43127/devtools/browser/0c5a-9');
+  assert.deepEqual(['', '431', '43127', '43127\n', '43127\n/devtools/browser/0c5a-9', '43127\r\n/devtools'].map(portIn), [0, 0, 0, 43127, 43127, 43127], 'the same for the port in its profile');
+  const mock = await startMockCdp(); const asked = []; class Socket extends globalThis.WebSocket { constructor(url) { super(url); asked.push(String(url)); } }
+  const inPieces = (exe, args) => { const child = fakeSpawnFor(mock)(exe, args); child.stderr.removeAllListeners(); const emit = child.stderr.emit.bind(child.stderr); child.stderr.emit = (what, d) => { const t = String(d); const cut = t.indexOf('devtools') + 5; emit(what, Buffer.from(t.slice(0, cut))); setTimeout(() => emit(what, Buffer.from(t.slice(cut))), 60); return true; }; return child; };
+  const engine = createCdpBrowser({ findExe: () => 'C:/fake/edge.exe', spawnImpl: inPieces, WebSocketImpl: Socket, profileRoot: path.join(tmp, 'pieces') }); try { await engine.op('a', 'open', { url: 'https://example.com/' }).catch(() => {}); assert.deepEqual(asked, [`ws://127.0.0.1:${mock.port}/devtools/browser/mock`]); } finally { await Promise.resolve(engine.destroy()).catch(() => {}); }
+});
+
 // Edge 159 on Windows started itself a second time, and the process we started ended with 0 before its page was there.
 test('a browser we start stays the process we started, and everything that starts one sees to that', { timeout: 60000 }, async (t) => {
   assert.ok(buildLaunchArgs({ profileDir: path.join(tmp, 'p') }).includes(ONE_PROCESS));
@@ -205,7 +214,7 @@ test('a browser we start stays the process we started, and everything that start
   const exe = findBrowser(); if (!exe) return t.diagnostic('no Edge, Chrome or Chromium here');
   const profileDir = path.join(tmp, 'one-process'); fs.mkdirSync(profileDir);
   const child = spawn(exe, buildLaunchArgs({ profileDir }), { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }); const ended = new Promise((r) => { child.on('exit', () => r('')); });
-  let said = ''; const url = new Promise((r) => { child.stderr.on('data', (d) => { said += d; const m = /DevTools listening on (ws:\S+)/.exec(said); if (m) r(m[1]); }); });
+  let said = ''; const url = new Promise((r) => { child.stderr.on('data', (d) => { said += d; const at = addressIn(said); if (at) r(at); }); });
   try {
     const at = await Promise.race([url, ended]);
     if (!at && process.platform !== 'win32') return t.diagnostic(`the browser would not start here: ${said.slice(-300)}`);

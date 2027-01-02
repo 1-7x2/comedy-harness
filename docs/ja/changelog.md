@@ -23,6 +23,12 @@
 
 ## 2027 年 1 月の新機能：AI が作るツール、ターミナルのメッセージボックス、ベンチマーク、長いファイル
 
+- **Word、Excel、PowerPoint を PDF に**（`lib/officepdf.js`、`lib/officehtml.js`、`lib/slidehtml.js`）：Word、Excel、PowerPoint、LibreOffice のどれかがあれば、それが PDF を作ります。なければ Comedy Harness が自分でレイアウトします。チャットに添付したファイルでも使えます。[ファイル、ドキュメント、データ](tools.md#files-documents-and-data)を参照。
+- **写真**（`lib/tools/picturemarks.js`、`lib/vision/faces.js`）：文字を書く、顔やナンバープレートや名前を隠す、複数をまとめる、AI が描く画像に自分の写真を入れる。
+- **正確な答え**（`public/exactly.js`、`lib/tools/small.js`、`public/codebox.js`）：単語を数え、リストを並べ替えます。推測ではありません。あなただけに見えるパスワード、QR コード、小さなプログラムでの計算もできます。[正確な答え](tools.md#exact-answers)を参照。
+- **古いパッケージと危険なパッケージ**（`lib/packagefiles.js`、`lib/packageholes.js`）：プロジェクトのどのパッケージが古いか、既知の脆弱性があるか、どのバージョンで直るかを、10 のプログラミング言語で調べます。
+- **コードがあなたの許可を待つ**（`lib/codecalls.js`）：許可が必要な `run_code` のスクリプトは、失敗する代わりに、いつものカードを出して待ちます。AI は自分が始めたヘルパーを止めたり、進み具合を伝えたりすることもできます（`public/helpers.js`）。
+- **修正：** 間違った数式が 1 つあるだけで Excel ファイル全体が開けなくなることはなくなりました（`lib/sheetformulas.js`、Excel 自体で確認済み）。XLOOKUP や TEXTJOIN などの新しい関数が AI の作るファイルで動き、列全体の数式は各行のセルを使います。「この Word ファイルを PDF にして」で新しい Word ファイルが作られることもなくなりました。閉じた箱の中のコードは、Node のバージョンにかかわらず、ほかのプログラムを終了させたりインターネットに接続したりできません。5 つ目のチャットがコードを実行しても、1 つ目のチャットのコードは止まりません。傾いた写真の文字も正しい場所で見つかります。「1 / 36 = 2.78%」のような正しい答えが「訂正」されることはなくなり、AI への隠れたメモが答えの最後に出ることもなくなりました。AI がターミナルで作る Excel ファイルは、行と列が正しくなりました。これまで小さなモデルには、そのファイルの形が伝えられていませんでした。Windows で「:」の入ったファイル名が、ファイル全体を空のファイルの中に隠してしまうこともなくなりました（`lib/pathguard.js`）。Mac のブラウザーが作った PDF を読むとき、1 行の単語がばらばらになることはなくなりました（`lib/pdftext.js`）。
 - **アプリのことも頼めます**（`lib/tools/apptools.js`）：チャットの名前の変更、アーカイブ、削除、設定の変更、AI を使わないリマインダー、Comedy Harness の使い方の質問ができます。使い方はアプリのガイドを調べて答えます。[Comedy Harness 自体](tools.md#comedy-harness-itself)を見てください。
 - **ウェブ検索でできることが増えました**（`public/searchnarrow.js`、`public/weburls.js`）：1 つのサイトだけ、新しいものだけ、ページがいつのものか、長いページへの質問、一度に 6 ページまで。ファイルの検索は PDF、Word、Excel、PowerPoint の中も探します（`lib/searchdocs.js`）。
 - **ZIP ファイル、ダウンロード、ノート**（`lib/tools/zipfiles.js`、`lib/tools/download.js`、`lib/noteedit.js`）：ZIP ファイルの中身を見る、展開する、作る。許可を得てからファイルをダウンロードする。Obsidian のノートを直す、名前を変える、移動する、削除する。公式の一覧から MCP サーバーを探し（`lib/mcpregistry.js`）、コンピューターの性能も確認できます（`lib/pcinfo.js`）。

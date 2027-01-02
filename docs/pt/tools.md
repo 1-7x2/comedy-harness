@@ -17,7 +17,7 @@
 
 As ferramentas maiores que toda IA no Comedy Harness pode usar: REA, CodeGraph, servidores MCP, a aba Navegador compartilhada, tarefas em segundo plano, uso do computador, o estúdio de mídia, prévias de servidor de desenvolvimento, servidores de linguagem, pesquisa na web e RTK.
 
-**Conteúdo:** [REA (Reverse Engineer Anything), integrado](#rea-reverse-engineer-anything-built-in) · [CodeGraph, integrado: um mapa do código do projeto](#codegraph-built-in-a-map-of-the-projects-code) · [Servidores MCP: os seus, os do seu projeto e os que uma IA conecta](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Ferramentas que uma IA faz](#tools-an-ai-makes) · [A aba Navegador, compartilhada com a IA](#the-browser-tab-shared-with-the-ai) · [Tarefas em segundo plano: o que roda e rodou em uma conversa](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: agora está mais rápido?](#benchmark-is-it-faster-now) · [Uso do computador: a IA trabalha na sua área de trabalho](#computer-use-the-ai-works-on-your-windows-desktop) · [Estúdio de mídia: imagens, ícones, sons, vídeos e 3D feitos com código](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Prévia do servidor de desenvolvimento, auxiliares do desktop, loops de sessão e novos guias](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [O próprio Comedy Harness: o guia, suas conversas, configurações e lembretes](#comedy-harness-itself) · [Arquivos, documentos e dados](#files-documents-and-data) · [Servidores de linguagem, formatação automática e um mapa do projeto](#language-servers-auto-format-and-a-map-of-the-project) · [Pesquisa na web integrada, e mais provedores](#web-search-more-providers) · [Respostas com interface e imagens da web](#replies-with-interface-and-web-pictures) · [RTK: saída de comandos mais curta para a IA](#rtk-shorter-command-output-for-the-ai)
+**Conteúdo:** [REA (Reverse Engineer Anything), integrado](#rea-reverse-engineer-anything-built-in) · [CodeGraph, integrado: um mapa do código do projeto](#codegraph-built-in-a-map-of-the-projects-code) · [Servidores MCP: os seus, os do seu projeto e os que uma IA conecta](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Ferramentas que uma IA faz](#tools-an-ai-makes) · [A aba Navegador, compartilhada com a IA](#the-browser-tab-shared-with-the-ai) · [Tarefas em segundo plano: o que roda e rodou em uma conversa](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: agora está mais rápido?](#benchmark-is-it-faster-now) · [Uso do computador: a IA trabalha na sua área de trabalho](#computer-use-the-ai-works-on-your-windows-desktop) · [Estúdio de mídia: imagens, ícones, sons, vídeos e 3D feitos com código](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Prévia do servidor de desenvolvimento, auxiliares do desktop, loops de sessão e novos guias](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [O próprio Comedy Harness: o guia, suas conversas, configurações e lembretes](#comedy-harness-itself) · [Respostas exatas: contar, ordenar, sortear e calcular](#exact-answers) · [Arquivos, documentos e dados](#files-documents-and-data) · [Servidores de linguagem, formatação automática e um mapa do projeto](#language-servers-auto-format-and-a-map-of-the-project) · [Pesquisa na web integrada, e mais provedores](#web-search-more-providers) · [Respostas com interface e imagens da web](#replies-with-interface-and-web-pictures) · [RTK: saída de comandos mais curta para a IA](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Quatro ferramentas criam mídia a partir de código, sem nada baixado, gravado o
 - `present_files`: um cartão sob a sua chamada de ferramenta para cada arquivo que a IA entrega (o nome e o tamanho, ou *Não encontrado*), com **Mostrar na Pasta**.
 - `push_notification`: uma notificação do desktop quando um trabalho longo termina.
 - `mcp_resources`: lista ou lê os recursos de todos os servidores MCP conectados de uma vez.
-- `list_agents`: os ajudantes e agentes em segundo plano em execução para a conversa.
+- `list_agents`, `stop_agent`: os ajudantes e agentes em segundo plano em execução para a conversa e em que ponto cada um está, e parar um que segue o caminho errado.
 - `enter_plan_mode` / `exit_plan_mode`: a IA muda a conversa para o modo Plano para explorar, depois mostra o plano para o seu OK.
-- As ferramentas de área de transferência, janelas, apps e notificações funcionam também no modo Chat. A CLI de terminal tem todas essas ferramentas, exceto os loops de sessão, o `list_agents` e as trocas para o modo Plano.
+- As ferramentas de área de transferência, janelas, apps e notificações funcionam também no modo Chat. O terminal também tem todas essas ferramentas.
 
 **Loops de sessão** (`/loop`, e o `cron_create`, `cron_list`, `cron_delete` da IA). `/loop 5m check the build`, ou pedir à IA para “verificar a compilação a cada 5 minutos”, cria um loop nesta conversa:
 
@@ -233,6 +233,18 @@ Peça o que você faria com cliques. Funciona no app e no terminal, também com 
 - **Lembretes** (`remind_me`): “me lembre às 17:00 de ligar para a mãe”. Nessa hora aparece uma notificação, sem nenhuma IA. Eles ficam em **Automações**, onde você também os cria, altera e exclui, e no terminal com `comedy schedule`. O Comedy Harness precisa estar aberto. No Windows, **Acordar o PC para as automações** o abre para isso. Um lembrete perdido aparece na próxima vez que ele abrir.
 - **Seu computador** (`system_info`): memória, placa de vídeo, espaço livre em disco, bateria e quais programas usam mais memória.
 
+<a id="exact-answers"></a>
+
+## Respostas exatas: contar, ordenar, sortear e calcular
+
+Um modelo adivinha quando conta. Essas tarefas o próprio Comedy Harness faz: no modo Chat e no modo Agente, no app e no terminal, e também com modelos locais pequenos. O Comedy Chat também as tem.
+
+- **Contar** (`count_and_sort`): “quantas palavras tem este texto?” Palavras, letras, caracteres, frases e linhas, também de um arquivo de texto que você anexou.
+- **Ordenar, embaralhar e sortear** (`count_and_sort`): ordenar uma lista, tirar os repetidos, colocá-la em ordem aleatória ou sortear nomes ou números dela. Quem sorteia é o computador, não o modelo.
+- **Uma senha que só você vê** (`make_password`): uma senha, uma frase secreta ou um PIN. Ela espera atrás de pontos em um cartão com **Mostrar** e **Copiar**. A IA não a recebe, e ela não é salva com a conversa.
+- **Um código QR** (`make_qr`): para um endereço da web, um texto ou o Wi-Fi em que seus convidados entram ao escaneá-lo.
+- **Calcular com código** (`calculate_with_code`): “jogue dois dados 100.000 vezes, quantas vezes dá 12?” A IA escreve um pequeno programa, e ele roda em uma caixa fechada: sem arquivos, sem internet, sem outras ferramentas. Ele pode ler os arquivos de texto que você anexou, por exemplo uma tabela CSV.
+
 <a id="files-documents-and-data"></a>
 
 ## Arquivos, documentos e dados
@@ -245,8 +257,9 @@ Estas ferramentas funcionam igual no app e na CLI do terminal. As que alteram ar
 - **Pesquisar dentro de documentos** (`search_files`): também em arquivos PDF, Word, Excel e PowerPoint. O resultado diz a página, a planilha ou o slide, e o texto é lembrado, então a segunda pesquisa é rápida.
 - **Renomear no código** (`rename_symbol`): uma função, classe ou variável em todos os lugares onde é mesmo usada, com o servidor de linguagem do projeto.
 - **Alterar um documento** (`edit_document`): texto, parágrafos, linhas de tabela, slides e células de um arquivo do Word, PowerPoint ou Excel. O resto do arquivo fica como estava.
-- **Criar um PDF** (`create_pdf`): de um arquivo Markdown, uma página da web, um artefato, uma imagem ou um texto que a IA escreve.
-- **Alterar uma imagem** (`edit_image`): cortar, girar, espelhar, redimensionar, converter para PNG, JPEG ou WebP, ou diminuir o arquivo. É salva como um arquivo novo.
+- **Criar um PDF** (`create_pdf`): de um arquivo do Word, Excel ou PowerPoint, um arquivo Markdown, uma página da web, um artefato, uma imagem ou um texto que a IA escreve. O Word, o Excel, o PowerPoint ou o LibreOffice o cria se algum deles estiver instalado. Sem eles, o Comedy Harness monta o arquivo por conta própria, com suas tabelas, imagens, gráficos e slides, e avisa que alguns detalhes podem parecer diferentes. Também funciona com um arquivo anexado à conversa.
+- **Alterar uma imagem** (`edit_image`): escrever nela, esconder rostos, uma placa de carro ou um nome, juntar várias imagens, cortar, girar, espelhar, redimensionar, converter para PNG, JPEG ou WebP, ou diminuir o arquivo. É salva como um arquivo novo, e o que foi escondido ali não pode ser recuperado. Os rostos são encontrados sem internet no Windows e no macOS. No Linux, diga onde eles estão.
+- **Pacotes antigos e inseguros** (`check_packages`): “meus pacotes são seguros?” lê os arquivos de pacotes de um projeto (JavaScript, Python, Rust, Go, Ruby, PHP, .NET, Java, Dart e Elixir) e diz quais pacotes têm uma falha de segurança conhecida, qual versão a corrige e quais são antigos. Pergunta ao OSV.dev e aos registros públicos, e envia a eles só nomes e versões de pacotes públicos. Nada é instalado nem alterado.
 - **Alterar som e vídeo** (`edit_media`): cortar, juntar, converter, diminuir, tirar o som ou um quadro. Precisa do FFmpeg: se ele não estiver no PC, você é consultado antes do download.
 - **Olhar dentro de um banco de dados** (`read_database`): as tabelas de um arquivo SQLite, ou a resposta de um `SELECT`. Ele nunca grava.
 - **Testar uma API** (`http_request`): qualquer método, cabeçalhos e JSON, e a resposta inteira. Ele pergunta uma vez por site, menos no Turbo e ao ler de um servidor no seu próprio PC.

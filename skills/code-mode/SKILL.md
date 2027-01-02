@@ -24,9 +24,11 @@ const info = await servers.rea.binary_overview({ path: 'app.exe' });
 ```
 
 - `tools.<name>` takes every tool by its full name too (`tools.mcp_github_list_issues`, `tools.rea_list_strings`).
-- A call that needs the user's OK in this chat fails inside code. MCP tools the code names by name are different:
-  the whole run is shown to the user once, and their OK covers those tools for that run. So name them plainly in
-  the code (`servers.github.create_issue(…)`), not through a variable.
+- A call that needs the user's OK in this chat asks them, and the code waits (its time limit stands still). A no is an
+  error in the code: catch it when the rest can go on without that call, and don't try the same again. Ask for as
+  little as you can: one command for many files is one question, a loop over them is many.
+- MCP tools the code names by name are asked once for the whole run, before it starts. So name them plainly in the
+  code (`servers.github.create_issue(…)`), not through a variable.
 
 ## Finding tools (progressive disclosure)
 

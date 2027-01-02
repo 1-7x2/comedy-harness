@@ -17,7 +17,7 @@
 
 Alat-alat besar yang bisa dipakai setiap AI di Comedy Harness: REA, CodeGraph, server MCP, tab Browser bersama, tugas latar belakang, computer use, studio media, pratinjau dev-server, server bahasa, pencarian web, dan RTK.
 
-**Daftar isi:** [REA (Reverse Engineer Anything), bawaan](#rea-reverse-engineer-anything-built-in) · [CodeGraph, bawaan: peta kode proyek](#codegraph-built-in-a-map-of-the-projects-code) · [Server MCP: milikmu, milik proyekmu, dan yang dihubungkan AI](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Alat yang dibuat AI](#tools-an-ai-makes) · [Tab Browser, dibagikan dengan AI](#the-browser-tab-shared-with-the-ai) · [Tugas latar belakang: yang sedang dan pernah berjalan di sebuah obrolan](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: apakah sekarang lebih cepat?](#benchmark-is-it-faster-now) · [Computer use: AI bekerja di desktopmu](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio media: gambar, ikon, suara, video, dan 3D yang dibuat dengan kode](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Pratinjau dev-server, helper desktop, loop sesi, dan panduan baru](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness itu sendiri: panduannya, obrolanmu, pengaturan, dan pengingat](#comedy-harness-itself) · [File, dokumen, dan data](#files-documents-and-data) · [Server bahasa, format otomatis, dan peta proyek](#language-servers-auto-format-and-a-map-of-the-project) · [Pencarian web bawaan, dan lebih banyak penyedia](#web-search-more-providers) · [Balasan dengan antarmuka dan gambar dari web](#replies-with-interface-and-web-pictures) · [RTK: output perintah yang lebih pendek untuk AI](#rtk-shorter-command-output-for-the-ai)
+**Daftar isi:** [REA (Reverse Engineer Anything), bawaan](#rea-reverse-engineer-anything-built-in) · [CodeGraph, bawaan: peta kode proyek](#codegraph-built-in-a-map-of-the-projects-code) · [Server MCP: milikmu, milik proyekmu, dan yang dihubungkan AI](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Alat yang dibuat AI](#tools-an-ai-makes) · [Tab Browser, dibagikan dengan AI](#the-browser-tab-shared-with-the-ai) · [Tugas latar belakang: yang sedang dan pernah berjalan di sebuah obrolan](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: apakah sekarang lebih cepat?](#benchmark-is-it-faster-now) · [Computer use: AI bekerja di desktopmu](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio media: gambar, ikon, suara, video, dan 3D yang dibuat dengan kode](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Pratinjau dev-server, helper desktop, loop sesi, dan panduan baru](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness itu sendiri: panduannya, obrolanmu, pengaturan, dan pengingat](#comedy-harness-itself) · [Jawaban persis: dihitung, diurutkan, diundi, dan dikalkulasi](#exact-answers) · [File, dokumen, dan data](#files-documents-and-data) · [Server bahasa, format otomatis, dan peta proyek](#language-servers-auto-format-and-a-map-of-the-project) · [Pencarian web bawaan, dan lebih banyak penyedia](#web-search-more-providers) · [Balasan dengan antarmuka dan gambar dari web](#replies-with-interface-and-web-pictures) · [RTK: output perintah yang lebih pendek untuk AI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Empat alat membuat media dari kode, tanpa apa pun yang diunduh, direkam, atau di
 - `present_files`: kartu di bawah panggilan alatnya untuk setiap file yang diserahkan AI (nama dan ukurannya, atau *Tidak ditemukan*), dengan **Tampilkan di Folder**.
 - `push_notification`: notifikasi desktop saat pekerjaan panjang selesai.
 - `mcp_resources`: mendaftar atau membaca resource dari setiap server MCP yang terhubung sekaligus.
-- `list_agents`: pembantu dan agen latar belakang yang berjalan untuk obrolan.
+- `list_agents`, `stop_agent`: pembantu dan agen latar belakang yang berjalan untuk obrolan dan sejauh mana kemajuannya, dan menghentikan yang salah arah.
 - `enter_plan_mode` / `exit_plan_mode`: AI mengalihkan obrolan ke mode Rencana untuk melihat-lihat, lalu menampilkan rencananya untuk disetujui.
-- Alat clipboard, jendela, aplikasi, dan notifikasi berfungsi juga di mode Obrolan. CLI terminal punya semua alat ini kecuali loop sesi, `list_agents`, dan pengalih mode Rencana.
+- Alat clipboard, jendela, aplikasi, dan notifikasi berfungsi juga di mode Obrolan. Terminal juga punya semua alat ini.
 
 **Loop sesi** (`/loop`, serta `cron_create`, `cron_list`, `cron_delete` milik AI). `/loop 5m check the build`, atau meminta AI untuk "periksa build setiap 5 menit", membuat loop di obrolan ini:
 
@@ -233,6 +233,18 @@ Minta saja apa yang biasanya kamu klik. Ini berfungsi di aplikasi dan di termina
 - **Pengingat** (`remind_me`): “ingatkan aku jam 5 sore untuk menelepon ibu”. Saat itu muncul notifikasi, tanpa AI. Semuanya ada di **Otomatisasi**, tempat kamu juga membuat, mengubah, dan menghapusnya, dan di terminal dengan `comedy schedule`. Comedy Harness harus sedang berjalan. Di Windows, **Bangunkan PC untuk otomatisasi** membukanya untuk itu. Pengingat yang terlewat muncul saat dibuka lagi.
 - **Komputermu** (`system_info`): memori, kartu grafis, ruang disk kosong, baterai, dan program yang paling banyak memakai memori.
 
+<a id="exact-answers"></a>
+
+## Jawaban persis: dihitung, diurutkan, diundi, dan dikalkulasi
+
+Model menebak saat menghitung. Untuk tugas ini, Comedy Harness mengerjakannya sendiri: di mode Obrolan dan mode Agen, di aplikasi dan di terminal, juga dengan model lokal kecil. Comedy Chat juga memilikinya.
+
+- **Menghitung** (`count_and_sort`): “berapa kata dalam teks ini?” Kata, huruf, karakter, kalimat, dan baris, juga dari file teks yang kamu lampirkan.
+- **Mengurutkan, mengacak, dan mengundi** (`count_and_sort`): urutkan daftar, buang yang ganda, acak urutannya, atau undi nama atau angka darinya. Yang mengundi komputer, bukan model.
+- **Kata sandi yang hanya kamu lihat** (`make_password`): kata sandi, frasa sandi, atau PIN. Ia menunggu di balik titik-titik di kartu dengan **Tampilkan** dan **Salin**. AI tidak menerimanya, dan tidak disimpan bersama obrolan.
+- **Kode QR** (`make_qr`): untuk alamat web, teks, atau Wi-Fi yang bisa dimasuki tamumu dengan memindainya.
+- **Menghitung dengan kode** (`calculate_with_code`): “lempar dua dadu 100.000 kali, seberapa sering hasilnya 12?” AI menulis program kecil, dan program itu berjalan di kotak tertutup: tanpa file, tanpa internet, tanpa alat lain. Ia bisa membaca file teks yang kamu lampirkan, misalnya tabel CSV.
+
 <a id="files-documents-and-data"></a>
 
 ## File, dokumen, dan data
@@ -245,8 +257,9 @@ Alat-alat ini bekerja sama di aplikasi dan di CLI terminal. Alat yang mengubah f
 - **Mencari di dalam dokumen** (`search_files`): juga di file PDF, Word, Excel, dan PowerPoint. Hasilnya menyebut halaman, sheet, atau slide, dan teksnya diingat, jadi pencarian kedua cepat.
 - **Ganti nama di kode** (`rename_symbol`): fungsi, kelas, atau variabel di semua tempat yang benar-benar memakainya, dengan server bahasa proyek.
 - **Ubah dokumen** (`edit_document`): teks, paragraf, baris tabel, slide, dan sel dari file Word, PowerPoint, atau Excel. Sisanya di file tetap seperti semula.
-- **Buat PDF** (`create_pdf`): dari file Markdown, halaman web, artefak, gambar, atau teks yang ditulis AI.
-- **Ubah gambar** (`edit_image`): potong, putar, balik, ubah ukuran, ubah ke PNG, JPEG, atau WebP, atau perkecil filenya. Disimpan sebagai file baru.
+- **Buat PDF** (`create_pdf`): dari file Word, Excel, atau PowerPoint, file Markdown, halaman web, artefak, gambar, atau teks yang ditulis AI. Word, Excel, PowerPoint, atau LibreOffice yang membuatnya kalau salah satunya terpasang. Tanpa itu, Comedy Harness menata filenya sendiri, dengan tabel, gambar, grafik, dan slide-nya, dan memberi tahu bahwa detailnya bisa tampak berbeda. File yang kamu lampirkan ke obrolan juga bisa.
+- **Ubah gambar** (`edit_image`): tulis di atasnya, samarkan wajah, pelat nomor, atau nama, gabungkan beberapa gambar, potong, putar, balik, ubah ukuran, ubah ke PNG, JPEG, atau WebP, atau perkecil filenya. Disimpan sebagai file baru, dan yang disamarkan di sana tidak bisa dikembalikan. Wajah ditemukan tanpa internet di Windows dan macOS. Di Linux, katakan letaknya.
+- **Paket lama dan tidak aman** (`check_packages`): “apakah paketku aman?” membaca file paket sebuah proyek (JavaScript, Python, Rust, Go, Ruby, PHP, .NET, Java, Dart, dan Elixir) dan mengatakan paket mana yang punya celah keamanan yang sudah diketahui, versi mana yang memperbaikinya, dan mana yang sudah lama. Yang ditanya adalah OSV.dev dan registri publik, dan mereka hanya menerima nama dan versi paket publik. Tidak ada yang dipasang atau diubah.
 - **Ubah suara dan video** (`edit_media`): potong, gabung, konversi, perkecil, ambil suaranya atau satu frame. Ini membutuhkan FFmpeg: kalau tidak ada di komputer, kamu ditanya sebelum diunduh.
 - **Lihat isi database** (`read_database`): tabel sebuah file SQLite, atau jawaban satu `SELECT`. Alat ini tidak pernah menulis.
 - **Coba API** (`http_request`): metode apa pun, header dan JSON, dan jawaban lengkapnya. Alat ini bertanya sekali per situs web, kecuali di Turbo dan saat membaca dari server di komputermu sendiri.

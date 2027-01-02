@@ -86,7 +86,7 @@ import { outputLine, mapScratch, scratchDirOf, scratchRule } from '/scratchpad.j
 import { NOTES_RULE, NOTES_RULE_LEAN, READ_NOTES_DESCRIPTION, compactExtras } from '/chatnotes.js';
 import { RATIOS, ratioInfo, parseRatio, chatShape, ratioPromptLine } from '/mediaratio.js';
 import { hiddenRules, redoNote, weakModel, brainRule } from '/plugins/index.js';
-import { visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, shotVisionText, visionFocus } from '/plugins/vision.js';
+import { visionRule, VISION_WORDS, VISION_PRECISION_WORDS, VISION_ASK, visionOn, shotVisionText, shotHead, shotComes, visionFocus } from '/plugins/vision.js';
 import { videoFramesOn, frameTimes, sameFrame, FRAME_SIDE, FRAME_QUALITY, SIG_W, SIG_H, OLD_VIDEO_FRAMES, SHEET_GAP, frameTag, numberedFrames, framesForModel, VIDEO_FRAMES_RULE } from '/plugins/videoframes.js';
 import { numberImages, pictureRefs, pictureRefsNote, IMAGE_TAGS_RULE } from '/plugins/imagetags.js';
 import { colorPickIntent, colorPartAsk, colorPickRule, colorPickNote } from '/plugins/colorpick.js'; // the hidden colour picker
@@ -105,6 +105,12 @@ import { approvalKey, DONTASK_DENIED, asksEachTime, oneCallOnly, planProblem } f
 import { initBrowserPane, renderBrowser, syncBrowserView, loadBrowserState, browserEngineOn, leaveBrowserPane, toAddress } from '/browserpane.js';
 import { cantNote, onlySaidNote } from '/onlysaid.js';
 import { guideNote } from '/ownask.js';
+import { CALC_CODE, attachedFor } from '/codebox.js';
+import { picturesFor } from '/drawnpictures.js';
+import { keepOffice, officeFor, officeOf } from '/attachedoffice.js';
+import { COUNT_AND_SORT, countAndSort } from '/exactly.js';
+import { listAgents, stopAgent } from '/helpers.js';
+import { passwordClick } from '/madepassword.js';
 import { quickAsk, quickMath } from '/quickask.js';
 import { createMods, chatView, callView } from '/mods.js';
 import { ansiToHtml } from '/term.js';
@@ -1865,9 +1871,9 @@ function messageInner(s, m) {
   return h;
 }
 
-const READ_TOOLS = new Set(['lsp', 'repo_map', 'read_database', 'read_tasks', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, READ_ATTACHMENT, ...VIDEO_TOOLS]);
+const READ_TOOLS = new Set(['lsp', 'repo_map', 'check_packages', 'read_database', 'read_tasks', 'list_dir', 'read_file', 'search_files', 'find_files', 'web_fetch', 'web_search', 'web_interact', FIND_IMAGES_TOOL, 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'read_chat_notes', 'roll_dice', 'flip_coin', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', VIEW_IMAGE_TOOL, READ_ATTACHMENT, COUNT_AND_SORT, CALC_CODE, ...VIDEO_TOOLS]);
 // (The video tools only read the chat's own attachments again: never asked about, like search_chats.)
-const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', ...MEMORY_TOOLS, 'send_message', 'task_board', 'schedule_wakeup', 'manage_automations', VIEW_IMAGE_TOOL, READ_ATTACHMENT, ...VIDEO_TOOLS]);
+const CLIENT_TOOLS = new Set(['start_session', 'wrap_up', 'mark_chapter', 'hand_off_task', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_chat_notes', 'find_tool', ...MEMORY_TOOLS, 'send_message', 'task_board', 'schedule_wakeup', 'manage_automations', VIEW_IMAGE_TOOL, READ_ATTACHMENT, COUNT_AND_SORT, ...VIDEO_TOOLS]);
 const VIDEO_TOOL_SET = new Set(VIDEO_TOOLS); // the hidden video tools (public/plugins/videotools.js, runVideoTool)
 // (Updates download too: npm update, git pull, cargo update… A script that downloads, like an update.bat that runs
 // npm install, is caught by the server, which reads the script, and then asked about the same way.)
@@ -2059,7 +2065,7 @@ function toolCard(s, tc) {
   if (tc.name === 'delegate_task') {
     const subs = tc.subCalls || [];
     const st = res ? (res.ok === false ? `<span class="t-status bad">${esc(Tl('failed'))}</span>` : `<span class="t-status ok">${esc(Tl('done'))}</span>`) : run ? `<span class="t-status wait">${esc(Tl('working…'))}</span>` : `<span class="t-status bad">${esc(Tl('stopped'))}</span>`;
-    const lines = subs.map((c) => (run?.pending.get(c.id) ? toolCard(s, c)
+    const lines = subs.map((c) => (run?.pending.get(c.id) || c.asks?.some((q) => run?.pending.get(q.id)) ? toolCard(s, c)
       : `<div class="sub-line"><span class="t-name">${esc(c.name)}</span><span class="t-arg">${esc(c.preview || '')}</span>${c.done ? (c.ok === false ? `<span class="t-status bad">${esc(Tl('failed'))}</span>` : `<span class="t-status ok">${esc(Tl('done'))}</span>`) : '<span class="t-status wait">…</span>'}</div>`)).join('');
     return `<details class="tool team" ${res ? '' : 'open'}><summary>${ic('cpu', 'inl')} <span class="t-name">${esc(T(a.review ? 'reviewer' : 'helper agent'))}</span><span class="t-arg">${esc(a.review ? T('checking the changed files before the agent finishes') : a.task || '')}</span>${st}</summary>
       <div class="sub-list">${lines || '<div class="sub-line muted">Getting started…</div>'}</div>${res ? `<div class="md team-answer">${md(res.content)}</div>` : ''}</details>`;
@@ -2072,7 +2078,7 @@ function toolCard(s, tc) {
   }
 
   if (FILE_TOOL_NAMES.includes(tc.name) && !pending && res?.studio) return studioCard(res.studio); // the file edit_document or create_pdf saved
-  if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name) || NOTE_TOOLS.has(tc.name)) && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
+  if ((STUDIO_TOOLS.has(tc.name) || VISION_TOOLS.includes(tc.name) || NOTE_TOOLS.has(tc.name) || tc.name === COUNT_AND_SORT || tc.name === 'make_password') && !pending) return res?.studio ? studioCard(res.studio) : studioToolCard(tc.name, res ? (res.ok === false ? 'bad' : '') : run ? 'run' : 'stop', res ? res.content : '');
 
   let status = `<span class="t-status wait">${esc(Tl('running…'))}</span>`;
   if (pending) status = `<span class="t-status wait">${esc(Tl('needs approval'))}</span>`;
@@ -2108,10 +2114,11 @@ function toolCard(s, tc) {
       ${dlWarn ? '<div class="muted" style="font-size:12px;margin-bottom:6px">Download Guard is enabled: external downloads or package installs always require your explicit OK.</div>' : ''}
       ${dlWarn && tc.needs ? `<div class="a-why">${ic('download', 'inl')}<span>${esc(T('This needs FFmpeg, a free program for sound and video. It is downloaded once (about {0} MB) and kept in Comedy Harness’s folder.', tc.needs.megabytes))}</span></div>` : ''}
       ${dlWarn && isFileFetch(a.command) ? `<div class="a-why">${ic('folder', 'inl')}<span>${esc(T('What it downloads goes into a new folder of its own in this chat’s scratchpad, not into your project.'))}</span></div>` : ''}
+      ${tc.fromCode ? `<div class="a-why">${ic('code', 'inl')}<span>${esc(T('The code above asks for this, and waits for your answer.'))}</span></div>` : ''}
       ${tc.mustAsk || isOwn(tc.name) ? `<div class="a-why">${ic('alert', 'inl')}<span>${esc(T(MUST_ASK_TEXT[tc.mustAsk || 'own'] || MUST_ASK_TEXT.form))}</span></div>` : ''}
       ${detail}
       <div class="a-actions"><button class="btn primary small" data-approve="once">Allow Once</button>
-      ${dlWarn || site === '?' || tc.mustAsk || oneCallOnly(tc.name, a) || asksEachTime(tc.name, permOf(s)) ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
+      ${dlWarn || site === '?' || tc.mustAsk || tc.each || oneCallOnly(tc.name, a) || asksEachTime(tc.name, permOf(s)) ? '' : `<button class="btn small" data-approve="always">${esc(always)}</button>`}
       <button class="btn small danger" data-approve="deny">Deny</button></div></div>`;
   }
   // A command still running shows what it has printed so far; a finished change shows the real diff of the file
@@ -2124,7 +2131,7 @@ function toolCard(s, tc) {
   return `<details class="tool"${live || (nestedHtml && !res) ? ' open' : ''}><summary>${iconHtml} <span class="t-name">${esc(tc.name)}</span><span class="t-arg">${esc(argPreview(tc))}</span>${status}</summary>
     ${shownDetail}${live}${nestedHtml}
     ${res?.shot && VIDEO_TOOL_SET.has(tc.name) ? `<img class="tool-shot" src="${esc(res.shot)}" alt="${esc(videoArgPreview(tc) || tc.name)}">` : ''}
-    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${checksHtml(tc, res)}${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
+    ${res ? `<pre>${esc(res.content)}</pre>` : ''}</details>${codeAsks(s, tc, run)}${checksHtml(tc, res)}${appView}${presentedFilesHtml(res?.presentedFiles)}${mediaCardsHtml(res?.media)}`;
 }
 // "12 passing · 1 failing · 0 pending" under a test run (public/checks.js reads what the test runner printed).
 function checksHtml(tc, res) {
@@ -2255,7 +2262,7 @@ async function pollElicitations() {
   if (elicitBusy || !state.running?.size || !$('#modal-backdrop')?.classList.contains('hidden')) return;
   let list = [];
   try { list = (await api('/api/mcp/elicitations')).elicitations || []; } catch { return; }
-  const e = list.find((x) => !elicitSeen.has(x.id));
+  const e = list.find((x) => !elicitSeen.has(x.id) && (x.kind !== 'call' || (state.running.has(x.session) && Date.now() - x.at > 4000))); // ('call': the AI's code asks, askForCode; here only after a reload)
   if (!e) return;
   elicitSeen.add(e.id); elicitBusy = true;
   if (e.kind === 'secret') { // ask_secret: a password or a key. No hook sees it, and it is not kept in the page.
@@ -2267,7 +2274,7 @@ async function pollElicitations() {
     try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, action: yes ? 'accept' : 'decline' }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
     return;
   }
-  const own = askWords(e, T, many); // a setting, chats to delete, a file from the web (public/appchanged.js)
+  const own = e.kind === 'call' ? { title: T('The agent wants to {0}', wantsTo(e.name, e.args || {}, MCP_INFO.get(e.name))), body: (callDetail(e.name, e.args || {}) || JSON.stringify(e.args || {})).slice(0, 600), yes: T('Allow Once') } : askWords(e, T, many); // a setting, chats to delete, a file from the web (public/appchanged.js)
   if (own) {
     const yes = await confirmDialog(own.title, own.body, own.yes, T('Cancel'));
     try { await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: e.id, action: yes ? 'accept' : 'decline' }) }); } catch { /* the server cancels it after a while */ } finally { elicitBusy = false; }
@@ -2335,7 +2342,7 @@ const TOOL_DEFS = {
   find_tool: { description: 'Every tool you have, and loading one. With no query (or "all"): the complete list by group, built-in ones and those of REA, MCP servers, plugins and extensions; "all github" or "all <server>" gives one group with what each does. Use that when the user asks what you can do or which tools you have. With words for what you want to do ("apply a patch to several files", "run a server in the background", "make an installer") or exact names separated by commas: the matching tools are added for the rest of this chat, and the result shows how to call them.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'Leave out for the whole list' } } } },
   run_e2e: { description: "Run the project's end-to-end tests: plain-language specs in .comedy/tests/<name>.test.md, each step a line like - open /login, - type \"ada@example.com\" into \"Email\", - click \"Sign in\", - see \"Welcome\", - not see \"Error\", - url contains /home, - press Enter, - select \"Red\" in \"Colour\", - check \"I agree\", - wait for \"Done\", - screenshot, - js <expression that must be true>. Header lines: base: http://localhost:PORT, allow: hosts the page may reach (only this PC by default), viewport: 390x844; ## Name starts another test. They run in a headless Chrome or Edge with a throwaway profile; a failed step gives the reason and a screenshot. Start the dev server first (manage_task).", parameters: { type: 'object', properties: { spec: { type: 'string', description: 'One spec (its name, or its file); default: all' }, base: { type: 'string', description: 'Where relative addresses go, when the spec has no base:' }, headed: { type: 'boolean', description: 'Show the browser window' } } } },
   user_browser: { description: "Use the user's own browser (Chrome, Edge, Brave, Opera, Vivaldi or another one based on Chromium, with the Comedy Harness Bridge extension), where they are signed in. The user is asked before every call. action: tabs (list open tabs), open (url in a new tab), navigate (tab to url), back, read (a tab's text and its numbered elements), click (index from read, or selector, or target_text), type (text into index/selector/target_text; submit: true sends the form), scroll (amount in pixels), screenshot (for a model that can see images), eval (JavaScript in the page; returns its value), close. tab: the tab id (default: the active tab). It never types into password fields: the user signs in.", parameters: { type: 'object', properties: { action: { type: 'string', enum: ['tabs', 'open', 'navigate', 'back', 'read', 'click', 'type', 'scroll', 'screenshot', 'eval', 'close'] }, browser: { type: 'string', description: 'Chrome, Edge…: only when more than one is connected (default: the one used last)' }, tab: { type: 'number', description: 'Tab id from tabs or open (default: the active tab)' }, url: { type: 'string' }, index: { type: 'number', description: 'Element number from read' }, selector: { type: 'string', description: 'CSS selector' }, target_text: { type: 'string', description: 'Visible text of the element' }, text: { type: 'string', description: 'What to type' }, submit: { type: 'boolean' }, amount: { type: 'number' }, code: { type: 'string', description: 'JavaScript for eval' }, max: { type: 'number', description: 'Most characters of text for read (default 12000)' } }, required: ['action'] } },
-  run_code: { description: "Code mode: JavaScript that does many steps in one go by calling tools; big results stay in the code and only what you console.log or return comes back to you. The app's tools: `await tools.read_file({ path })` (also list_dir, search_files, find_files, write_file, edit_file, multi_edit, apply_patch, run_command, lsp, web_search, web_fetch, look_at_image, github_prs…; they return text). Every MCP and REA tool: `await servers.<server>.<tool>(input)` (JSON answers come back as objects to filter). Find tools without loading them all: `await listServers()`, `await searchTools('spreadsheet', 'name' | 'description' | 'full')`, `await describeTool(name)`, or `await fs.ls('servers/<server>')` and `await fs.read('servers/<server>/<tool>.js')`. Keep files between runs in workspace/ (`fs.write`, `fs.read`, `fs.readJson`, `fs.ls`), small values with `store(key, value)` / `load(key)`, and reusable functions with `saveSkill(name, code, description)` then `const m = await importSkill(name)`. A call that needs the user's OK fails inside code (call that tool directly), but MCP tools the code names are asked once for the whole run. No file, network or program access except through these. The last expression (or what code with await returns) is the result; names stay between runs in this chat; reset: true starts fresh. private: true shows emails, phone and card numbers to you as tokens like [EMAIL_1] (pass a token to a tool as it is). workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, private: { type: 'boolean', description: 'Hide personal data (emails, phone and card numbers) from you as tokens' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
+  run_code: { description: "Code mode: JavaScript that does many steps in one go by calling tools; big results stay in the code and only what you console.log or return comes back to you. The app's tools: `await tools.read_file({ path })` (also list_dir, search_files, find_files, write_file, edit_file, multi_edit, apply_patch, run_command, lsp, web_search, web_fetch, look_at_image, github_prs…; they return text). Every MCP and REA tool: `await servers.<server>.<tool>(input)` (JSON answers come back as objects to filter). Find tools without loading them all: `await listServers()`, `await searchTools('spreadsheet', 'name' | 'description' | 'full')`, `await describeTool(name)`, or `await fs.ls('servers/<server>')` and `await fs.read('servers/<server>/<tool>.js')`. Keep files between runs in workspace/ (`fs.write`, `fs.read`, `fs.readJson`, `fs.ls`), small values with `store(key, value)` / `load(key)`, and reusable functions with `saveSkill(name, code, description)` then `const m = await importSkill(name)`. A call that needs the user's OK asks them, and the code waits for the answer; a no is an error in the code. MCP tools the code names are asked once for the whole run. No file, network or program access except through these. The last expression (or what code with await returns) is the result; names stay between runs in this chat; reset: true starts fresh. private: true shows emails, phone and card numbers to you as tokens like [EMAIL_1] (pass a token to a tool as it is). workflow: run a saved workflow (.comedy/workflows/<name>.js) with input; workflow 'list' lists them.", parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript to run' }, workflow: { type: 'string', description: 'A saved workflow to run instead of code ("list" lists them)' }, input: { type: 'object', description: 'The workflow\'s input (it sees it as input)' }, timeout: { type: 'number', description: 'Seconds before it is stopped (default 60, at most 300)' }, private: { type: 'boolean', description: 'Hide personal data (emails, phone and card numbers) from you as tokens' }, reset: { type: 'boolean', description: 'Forget the variables of earlier runs' } } } },
   lsp: { ...CORE.lsp },
   find_guide: { ...CORE.find_guide },
   run_command: { ...CORE.run_command },
@@ -2819,7 +2826,7 @@ ${craft(w)}`);
   if (hasNativeVision && videoFramesOn(state.settings) && sentAtts.some((a) => a.kind === 'video' && a.fps && a.frames?.length)) p.push(VIDEO_FRAMES_RULE);
   if (sentAtts.some((a) => a.hearing)) p.push(HEARING_RULE); // the hidden hearing plugin (public/plugins/hearing.js)
   if (tools.some((t) => VIDEO_TOOL_SET.has(t.function.name))) p.push(videoToolsRule({ vision: hasNativeVision })); // the hidden video tools (videotools.js)
-  if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create', 'create_image', 'create_sound', 'create_video', 'create_3d'].includes(t.function.name)) && !turnMadeFile(s) && !(onPhone() && hasCap(model, 'tools'))) p.push(NO_FILES_RULE); // (a phone: PHONE_NOTE says how a file is made)
+  if (!tools.some((t) => STUDIO_MAKE.includes(t.function.name) || ['write_file', 'create_artifact', 'note_create', 'create_image', 'make_qr', 'create_sound', 'create_video', 'create_3d'].includes(t.function.name)) && !turnMadeFile(s) && !(onPhone() && hasCap(model, 'tools'))) p.push(NO_FILES_RULE); // (a phone: PHONE_NOTE says how a file is made)
   // The short prompt keeps only what a tool-using turn needs; the guides come back when the message calls for them
   // (a tone tag, a pun or a joke). The hidden plugins' notes still go next to each message that has one.
   const heard = lastUser && !s.subagent ? hiddenRead(s, lastUser) : null;
@@ -3155,7 +3162,7 @@ function buildMessages(s, model, sys) {
         const note = shotMsg.shotNote ? `[${shotMsg.shotNote}]`
           : shotMsg.soundShot
           ? '[The picture of the sound that listen_to_sound drew just now, from Comedy Harness, not typed by the user: waveform, spectrogram with the pitch line, loudness over time, times along the bottom.]'
-          : `[The screenshot ${shotMsg.toolName || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows. The user sees it under your answer by itself: write no tag, file name or placeholder for it.]${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
+          : `${shotHead(shotMsg.toolName, { shown: true })}${shotMsg.shotSight ? shotVisionText(shotMsg.shotSight, { native: true, source: shotMsg.toolName || 'screenshot' }) : ''}`;
         const b64 = String(shotMsg.shot).replace(/^data:[^,]*,/, '');
         out.push(model.provider === 'ollama' ? { role: 'user', content: note, images: [b64] } : { role: 'user', content: [{ type: 'text', text: note }, { type: 'image_url', image_url: { url: shotMsg.shot } }] });
       }
@@ -3467,7 +3474,7 @@ async function runTurn(s, opts = {}) {
       if (result.shot && result.soundShot) result.output = `${result.output}\n\n(The picture of it comes with the next message.)`;
       else if (result.shot && !result.shotNote) { // (a picture with its own note, from the video tools, already says it comes next)
         result.output = hasCap(curModel, 'vision')
-          ? `${result.output}\n\n(The screenshot itself comes with the next message.)`
+          ? `${result.output}${shotComes(tc.name)}`
           : result.shotSight
             ? `${result.output}${shotVisionText(result.shotSight, { native: false, source: tc.name })}`
             : `${result.output}\n\n(This model cannot see images: answer from the page text above.)`;
@@ -3805,6 +3812,7 @@ async function executeTool(s, tc, run, asst) {
     hooks.emit('tool:end', { chat: s, call: tc, ok: r?.ok !== false, ms: Date.now() - t0 });
   }
 }
+document.addEventListener('click', (e) => { passwordClick(e.target, { ask: async (id) => (await api('/api/made-password', { method: 'POST', body: JSON.stringify({ id }) }).catch(() => null))?.value || '', copy: copyPlain, toast }); });
 document.addEventListener('click', async (e) => { const b = e.target.closest?.('[data-gh-copy]'); if (b) { if (await copyPlain(b.dataset.ghCopy)) toast(T('Copied')); else toast(T('Couldn’t copy'), true); } });
 // Session-scoped recurring loops (cron_create / /loop): stay alive while this chat exists.
 const chatLoops = new Map(); // loopId -> { id, chatId, interval, ms, prompt, runs, maxRuns, timer, createdAt }
@@ -3842,15 +3850,36 @@ async function askAboutCall(s, tc, run, asst) {
   if (decision === 'always' && !isDownloadToolCall(tc) && !tc.mustAsk) { const key = grantKey(s, tc); (s.allowedTools ||= []).includes(key) || s.allowedTools.push(key); }
   return decision === 'once' || decision === 'always' ? approve(decision) : null;
 }
+// The AI's code needs the user's OK for one call: the usual card comes up under the code, which waits. Your PermissionRequest hooks may answer.
+async function askForCode(s, tc, run, asst, ask) {
+  if (elicitSeen.has(ask.id)) return; elicitSeen.add(ask.id); // (a window that was reloaded hears everything of the run again, also what is answered already)
+  if (!(await api('/api/mcp/elicitations').catch(() => null))?.elicitations?.some((x) => x.id === ask.id)) return;
+  const q = { id: ask.id, name: ask.name, args: ask.args || {}, each: ask.each, fromCode: true }; (tc.asks ||= []).push(q); let how = ''; let reason = '';
+  try {
+    const v = ask.check ? await autoCheck(s, q, run) : null; // (the Auto permission: its safety check first, as for a direct call)
+    if (v?.decision === 'deny') { how = 'no'; reason = v.reason; } else if (v?.decision === 'allow') how = 'once'; else {
+      const pr = await runHooksFor(s, 'PermissionRequest', { tool_name: q.name, tool_input: q.args });
+      how = pr?.decision === 'allow' ? 'once' : pr?.decision === 'block' ? 'deny' : await waitFor(s, q, run, asst);
+    }
+  } catch { /* Stop */ } finally { tc.asks = tc.asks.filter((x) => x !== q); if (!tc.asks.length) delete tc.asks; scheduleUpdate(s, asst); }
+  const said = ['once', 'always', 'no'].includes(how); if (how === 'always' && !q.each) (s.allowedTools ||= []).includes(ask.key) || s.allowedTools.push(ask.key);
+  await api('/api/mcp/elicitations', { method: 'POST', body: JSON.stringify({ id: ask.id, action: said ? 'accept' : 'decline', content: { how, reason } }) }).catch(() => {}); // (the run is over)
+}
+const codeAsks = (s, tc, run) => (tc.asks || []).filter((q) => run?.pending.get(q.id)).map((q) => toolCard(s, q)).join('');
 // Tools this page runs itself that change something that stays (memories, automations, the chat's worktree). They follow
 // the same rules as the tools the server runs.
 const RUNS_HERE = new Set(['remember', 'memory_write', 'memory_forget', 'project_memory', 'schedule_task', 'schedule_wakeup', 'manage_automations', 'enter_worktree', 'exit_worktree']);
 // whether a tool may run: public/toolpermit.js
-const { approvalContext, extraPermsFor, gateCall, needsApproval, permRule } = createToolPermit({
+const { approvalContext, autoCheck, extraPermsFor, gateCall, needsApproval, permRule } = createToolPermit({
   activeModel, api, approveCall, askAboutCall, chatOf, CLIENT_TOOLS, complete, effectivePerm, grantsOf,
   inAddedFolder: (...a) => inAddedFolder(...a), isDownloadToolCall, MCP_INFO, modelInfo, permOf, projectForWs,
-  REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords: (...a) => userWords(...a), wsKey, isNoProject,
+  REA_RISKY_SET, RUNS_HERE, state, turnFor, userWords: (...a) => userWords(...a), wsKey, isNoProject, attachedHere,
 });
+// What the chat has attached and this call names, by name: text files for the closed box, pictures, a Word file (only its name here: officeFor reads it).
+function attachedHere(s, tc) {
+  const chat = chatOf(s.id) || s; const a = tc.args || {}; if (tc.name === CALC_CODE) return attachedFor(chat.messages, a.code); if (['edit_image', 'create_image'].includes(tc.name)) return picturesFor(tc.name, a, picturesOf(chat));
+  const f = tc.name === 'create_pdf' ? officeOf(a, chat.messages) : null; return f ? { [f.name]: '' } : {};
+}
 async function executeToolInner(s, tc, run, asst) {
   const a = tc.args || {};
   if (a._raw !== undefined) return { ok: false, output: `Invalid call: the arguments were not valid JSON. Expected: ${signature({ name: tc.name, ...TOOL_DEFS[tc.name] })}` };
@@ -3906,13 +3935,13 @@ async function executeToolInner(s, tc, run, asst) {
     if (!title) return { ok: false, output: 'Error: mark_chapter needs a title (a short noun phrase).' };
     return { ok: true, output: CHAPTER_DONE(title) };
   }
-  if (tc.name === 'list_agents') {
+  if (tc.name === 'stop_agent') return executeToolInner(s, { ...tc, name: 'list_agents', ends: true }, run, asst);
+  if (tc.name === 'list_agents') { // (public/helpers.js; a helper's own calls carry the chat's id)
     // This chat's helpers, as runSubagentCore records them (in older chats its Git copy's branch is in its first step).
-    const helpers = (s.subagentLogs || []).map((h) => { const branch = h.branch || (h.steps || []).map((x) => /own Git copy on branch (\S+)/.exec(String(x))?.[1]).find(Boolean); return `- helper "${h.role || h.id}" [${h.status || 'running'}]${branch ? ` (branch ${branch})` : ''}: ${String(h.task || '').slice(0, 100)}`; });
-    let bg = [];
-    try { bg = ((await api('/api/bg'))?.agents || []).map((b) => `- background ${b.id} [${b.status}]: ${String(b.prompt || '').slice(0, 100)}`); } catch { /* ignore */ }
-    const all = [...helpers, ...bg];
-    return { ok: true, output: all.length ? all.join('\n') : 'No helper or background agents running right now.' };
+    if (s.subagent) s = chatOf(s.id) || s; const live = () => rewindAll.helpersOf(s.id);
+    const list = (s.subagentLogs || []).map((h) => { const on = live().get(h.id); return { id: h.id, name: on?.name || h.role || h.id, task: h.task, status: h.status || 'running', background: !!on, branch: h.branch || (h.steps || []).map((x) => /own Git copy on branch (\S+)/.exec(String(x))?.[1]).find(Boolean), steps: h.steps || [], started: h.started, finished: h.finished, stop: on?.end, running: () => live().has(h.id) }; });
+    const others = ((await api('/api/bg').catch(() => null))?.agents || []).map((b) => ({ id: b.id, status: b.status, about: b.prompt }));
+    return tc.ends ? stopAgent(list, others, { agent: a.agent }) : listAgents(list, others, { agent: a.agent });
   }
   if (tc.name === 'find_tool') return findTool(s, String(a.query ?? a.name ?? ''), run);
   if (tc.name === 'search_chats') {
@@ -3999,6 +4028,7 @@ async function executeToolInner(s, tc, run, asst) {
   if (VIDEO_TOOL_SET.has(tc.name)) return runVideoTool(s, tc, run); // read in this page, in every mode
   if (tc.name === 'listen_to_sound') return listenToSound(s, tc);
   if (tc.name === VIEW_IMAGE_TOOL) return viewChatImage(s, tc, run);
+  if (tc.name === COUNT_AND_SORT) return countAndSort((chatOf(s.id) || s).messages, a);
   if (tc.name === READ_ATTACHMENT) return readAttachment((chatOf(s.id) || s).messages, tc.args, contextLimit(modelInfo(s.model) || activeModel()));
   // (look_at_image and pick_color read the chat's own pictures here; before 2026-12-09 look_at_image went to the
   // server's file-path tool and could not see an attached picture)
@@ -4044,14 +4074,16 @@ async function executeToolInner(s, tc, run, asst) {
   // A command's output shows in its card while it runs (the last few thousand characters).
   const live = ['run_command', 'manage_mcp', 'edit_media'].includes(tc.name) ? (t) => { tc.live = `${tc.live || ''}${t}`.slice(-3000); scheduleUpdate(s, asst); } : null; // (manage_mcp: its sign-in link)
   // run_code: each tool call its script makes, listed under its card as it starts and ends (kept with the chat).
-  const nestedLive = tc.name === 'run_code' ? (call) => { const list = (tc.nested ||= []); const i = list.findIndex((x) => x.id === call.id); if (i >= 0) list[i] = call; else if (list.length < 200) list.push(call); scheduleUpdate(s, asst); } : null;
-  if (nestedLive) tc.nested = [];
+  // A call in it that needs a yes asks with the usual card, right there (lib/codecalls.js); a tool an AI made can ask the same way.
+  const nestedLive = tc.name === 'run_code' || isOwn(tc.name) ? (call) => { if (call.ask) { askForCode(s, tc, run, asst, call.ask); return; } if (tc.name !== 'run_code') return; const list = (tc.nested ||= []); const i = list.findIndex((x) => x.id === call.id); if (i >= 0) list[i] = call; else if (list.length < 200) list.push(call); scheduleUpdate(s, asst); } : null;
+  if (nestedLive && tc.name === 'run_code') tc.nested = [];
   try {
     const turn = turnFor(s);
     // The chat's preset and added folders go along: the server holds the Sandbox and the other hard limits whatever
     // was approved here (lib/accessrules.js toolLimits).
     // grants, hook and mode let the server apply the same rules (public/approval.js) as needsApproval did here.
     const base = { args: a, by: [physicalModelFor(s)?.provider, physicalModelFor(s)?.name].filter(Boolean).join(' '), workspace: s.workspace, sessionId: (s.subagent ? chatOf(s.id) || s : s).id, turn, preset: permOf(s), addedFolders: addedFolders(s), grants: grantsOf(s), hook: tc.hookAllow ? 'allow' : tc.hookAsk ? 'ask' : '', mode: s.mode, local: isLocalModel(physicalModelFor(s)), sight: sightOf(physicalModelFor(s), hasCap(physicalModelFor(s), 'vision'), isLocalModel(physicalModelFor(s))), toolCallId: tc.id, needs: tc.needs?.name || '', runId: !s.subagent && run?.durable ? runIdFor(s.id, asst?.id, tc.again ? `${tc.id}-r${tc.again}` : tc.id) : '' }; // (runId: the server keeps the run going when this window goes away)
+    { const given = tc.name === 'create_pdf' ? await officeFor(a, (chatOf(s.id) || s).messages, async (f) => `data:application/octet-stream;base64,${await fileToBase64(f)}`) : attachedHere(s, tc); if (Object.keys(given).length) base.attached = given; }
     if (tc.name === 'manage_chats') await saveNow(chatOf(s.id) || s); // (the server changes the chat as it is saved, and a new one isn't yet)
     let res = await toolPost(tc.name, { ...base, approval }, run.ac.signal, live, nestedLive);
     if (res.needs) tc.needs = res.needs; // (a program the tool works with, to download first)
@@ -5395,7 +5427,7 @@ async function addFiles(files) {
         if (file.size > 60e6) throw new Error('document over 60 MB');
         const { text, scan, found, pictures } = await api('/api/extract', { method: 'POST', body: JSON.stringify({ name: file.name, data: await fileToBase64(file) }) });
         if (!scan && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) && !String(text || '').trim()) throw new Error('no text to read in it');
-        a.kind = 'text'; Object.assign(a, cutText(text));
+        a.kind = 'text'; Object.assign(a, cutText(text)); keepOffice(a, file);
         // A scan (lib/pdfpages.js): its pages go along as pictures too, made light enough for a chat.
         if (scan) a.scan = { ...scan, found };
         if (pictures?.length) a.pages = await Promise.all(pictures.map(async (p) => ({ page: p.page, ...(await lightPicture(p.data, p.mime).catch(() => ({ mime: p.mime, data: p.data }))) })));
@@ -6222,19 +6254,21 @@ async function runSubagent(s, tc, run, asst) {
   // the helper's report comes back as a note on its next step (or with the next message, after the turn ended).
   if (tc.args?.background && !tc.bgStarted) {
     tc.bgStarted = true;
-    const name = String(tc.args?.agent || tc.args?.role || 'helper'); let back = false;
+    const name = String(tc.args?.agent || tc.args?.role || 'helper'); let back = false; let ended = false;
     const bgAc = new AbortController();
     const onParentAbort = () => bgAc.abort();
     if (run.ac.signal.aborted) bgAc.abort(); else run.ac.signal.addEventListener('abort', onParentAbort, { once: true });
     const bgRun = { ...run, ac: bgAc };
-    rewindAll.helperStarted(s.id, tc.id, { name, stop: () => { back = true; bgAc.abort(); } });
+    const gone = () => { s.messages.push({ id: uid(), role: 'event', kind: 'helper', content: T('Background helper {0} stopped', name), summary: '', ts: Date.now() }); touch(s); if (state.current?.id === s.id) renderMessages(); };
+    rewindAll.helperStarted(s.id, tc.id, { name, stop: () => { back = true; bgAc.abort(); }, end: () => { ended = true; bgAc.abort(); } }); // (end: stop_agent)
     runSubagent(s, tc, bgRun, asst).finally(() => { run.ac.signal.removeEventListener('abort', onParentAbort); rewindAll.helperEnded(s.id, tc.id); }).then((r) => {
       if (back) return; // (Rewind took it back: nobody asked for its report)
+      if (ended) { gone(); return; }
       (s.bgDone ||= []).push({ name, ok: r?.ok !== false, output: String(r?.output || '').slice(0, 12000) });
       s.messages.push({ id: uid(), role: 'event', kind: 'helper', content: T('Background helper {0} finished', name), summary: String(r?.output || '').slice(0, 20000), ts: Date.now() });
       touch(s); if (state.current?.id === s.id) renderMessages();
-    }).catch(() => {});
-    return { ok: true, output: `Started the background helper "${name}". It works while you go on; its report comes back as a note when it is done. Do not wait for it or start it again.` };
+    }).catch(() => { if (ended) gone(); });
+    return { ok: true, output: `Started the background helper "${name}". It works while you go on; its report comes back as a note when it is done. Do not wait for it or start it again. (list_agents with agent "${name}" shows how far it is, stop_agent ends it.)` };
   }
   let def = null;
   const wanted = String(tc.args?.agent || '').trim();
@@ -6270,7 +6304,7 @@ async function runSubagent(s, tc, run, asst) {
 }
 async function runSubagentCore(s, tc, run, asst, { def = null, model = modelInfo(s.model) || activeModel(), wt = null, modelNote = '' } = {}) {
   const task = String(tc.args?.task || '').trim();
-  const logEntry = { id: tc.id, role: def?.name || tc.args?.role || 'Helper Agent', task, status: 'running', ok: null, ...(wt ? { branch: wt.branch } : {}), steps: [...(wt ? [`→ ${T('works in its own Git copy, on the branch {0}', wt.branch)}`] : []), ...(modelNote ? [`→ ${modelNote}`] : [])] };
+  const logEntry = { id: tc.id, role: def?.name || tc.args?.role || 'Helper Agent', task, status: 'running', ok: null, started: Date.now(), ...(wt ? { branch: wt.branch } : {}), steps: [...(wt ? [`→ ${T('works in its own Git copy, on the branch {0}', wt.branch)}`] : []), ...(modelNote ? [`→ ${modelNote}`] : [])] };
   (s.subagentLogs ||= []).push(logEntry);
   if (state.current?.id === s.id) renderAuxPane();
   // (A helper in its own Git copy works there, and its files are not checkpointed: the copy is removed afterwards.)
@@ -6423,14 +6457,14 @@ ${def?.body ? `\n\nYour own instructions as the "${def.name}" helper:\n${def.bod
   try {
     const { done } = await runTurnLoop(host, t);
     if (!done) {
-      logEntry.status = 'stopped'; logEntry.ok = false;
+      logEntry.status = 'stopped'; logEntry.ok = false; logEntry.finished = Date.now();
       return { ok: false, output: `The helper stopped before finishing.${said ? ` Its last note: ${said}` : ''}` };
     }
-    logEntry.status = 'done'; logEntry.ok = true;
+    logEntry.status = 'done'; logEntry.ok = true; logEntry.finished = Date.now();
     const out = String(final?.content || '').trim(); // (an empty last reply: its earlier words, then the note that says so)
     return { ok: true, output: (finalSaid ? out : [said, out].filter(Boolean).join('\n\n')) || '(the helper returned nothing)' };
   } catch (e) {
-    logEntry.status = 'failed'; logEntry.ok = false;
+    logEntry.status = run.ac.signal.aborted ? 'stopped' : 'failed'; logEntry.ok = false; logEntry.finished = Date.now();
     if (run.ac.signal.aborted || e.name === 'AbortError') throw e;
     return { ok: false, output: `The helper failed: ${e.message}` };
   } finally {

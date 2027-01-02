@@ -17,7 +17,7 @@
 
 Les outils plus conséquents que toute IA de Comedy Harness peut utiliser : REA, CodeGraph, les serveurs MCP, l’onglet Navigateur partagé, les tâches en arrière-plan, l’utilisation de l’ordinateur, le studio multimédia, les aperçus de serveur de développement, les serveurs de langage, la recherche web et RTK.
 
-**Sommaire :** [REA (Reverse Engineer Anything), intégré](#rea-reverse-engineer-anything-built-in) · [CodeGraph, intégré : une carte du code du projet](#codegraph-built-in-a-map-of-the-projects-code) · [Serveurs MCP : les vôtres, ceux de votre projet, et ceux qu’une IA connecte](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Les outils qu’une IA crée](#tools-an-ai-makes) · [L’onglet Navigateur, partagé avec l’IA](#the-browser-tab-shared-with-the-ai) · [Tâches en arrière-plan : ce qui tourne et a tourné dans une discussion](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark : est-ce plus rapide maintenant ?](#benchmark-is-it-faster-now) · [Utilisation de l’ordinateur : l’IA travaille sur votre bureau](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio multimédia : images, icônes, sons, vidéos et 3D créés avec du code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Aperçu du serveur de développement, assistants de bureau, boucles de session et nouveaux guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness lui-même : son guide, vos discussions, les paramètres et les rappels](#comedy-harness-itself) · [Fichiers, documents et données](#files-documents-and-data) · [Serveurs de langage, mise en forme automatique et carte du projet](#language-servers-auto-format-and-a-map-of-the-project) · [Recherche web intégrée, et plus de fournisseurs](#web-search-more-providers) · [Réponses avec interface et images du Web](#replies-with-interface-and-web-pictures) · [RTK : une sortie de commande plus courte pour l’IA](#rtk-shorter-command-output-for-the-ai)
+**Sommaire :** [REA (Reverse Engineer Anything), intégré](#rea-reverse-engineer-anything-built-in) · [CodeGraph, intégré : une carte du code du projet](#codegraph-built-in-a-map-of-the-projects-code) · [Serveurs MCP : les vôtres, ceux de votre projet, et ceux qu’une IA connecte](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Les outils qu’une IA crée](#tools-an-ai-makes) · [L’onglet Navigateur, partagé avec l’IA](#the-browser-tab-shared-with-the-ai) · [Tâches en arrière-plan : ce qui tourne et a tourné dans une discussion](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark : est-ce plus rapide maintenant ?](#benchmark-is-it-faster-now) · [Utilisation de l’ordinateur : l’IA travaille sur votre bureau](#computer-use-the-ai-works-on-your-windows-desktop) · [Studio multimédia : images, icônes, sons, vidéos et 3D créés avec du code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Aperçu du serveur de développement, assistants de bureau, boucles de session et nouveaux guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness lui-même : son guide, vos discussions, les paramètres et les rappels](#comedy-harness-itself) · [Réponses exactes : compter, trier, tirer au sort et calculer](#exact-answers) · [Fichiers, documents et données](#files-documents-and-data) · [Serveurs de langage, mise en forme automatique et carte du projet](#language-servers-auto-format-and-a-map-of-the-project) · [Recherche web intégrée, et plus de fournisseurs](#web-search-more-providers) · [Réponses avec interface et images du Web](#replies-with-interface-and-web-pictures) · [RTK : une sortie de commande plus courte pour l’IA](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Quatre outils créent des médias à partir de code, sans rien télécharger, en
 - `present_files` : une carte sous son appel d’outil pour chaque fichier que l’IA remet (son nom et sa taille, ou *Introuvable*), avec **Afficher dans le Dossier**.
 - `push_notification` : une notification de bureau quand une longue tâche se termine.
 - `mcp_resources` : liste ou lit les ressources de tous les serveurs MCP connectés à la fois.
-- `list_agents` : les assistants et agents d’arrière-plan qui tournent pour la discussion.
+- `list_agents`, `stop_agent` : les assistants et agents d’arrière-plan qui tournent pour la discussion et où en est chacun, et arrêter celui qui fait fausse route.
 - `enter_plan_mode` / `exit_plan_mode` : l’IA passe la discussion en mode Plan pour regarder autour d’elle, puis montre son plan pour votre accord.
-- Les outils de presse-papiers, de fenêtres, d’applications et de notifications fonctionnent aussi en mode Chat. La CLI du terminal a tous ces outils sauf les boucles de session, `list_agents` et les bascules en mode Plan.
+- Les outils de presse-papiers, de fenêtres, d’applications et de notifications fonctionnent aussi en mode Chat. Le terminal a aussi tous ces outils.
 
 **Boucles de session** (`/loop`, et les `cron_create`, `cron_list`, `cron_delete` de l’IA). `/loop 5m check the build`, ou demander à l’IA de « vérifier la compilation toutes les 5 minutes », crée une boucle dans cette discussion :
 
@@ -233,6 +233,18 @@ Demandez ce que vous feriez sinon en cliquant. Cela marche dans l’application 
 - **Rappels** (`remind_me`) : « rappelle-moi à 17 h d’appeler maman ». Une notification s’affiche alors, sans IA. Ils sont dans **Automatisations**, où vous pouvez aussi les créer, les modifier et les supprimer, et dans le terminal avec `comedy schedule`. Comedy Harness doit être ouvert. Sous Windows, **Réveiller le PC pour les automatisations** l’ouvre pour eux. Un rappel manqué s’affiche au prochain démarrage.
 - **Votre ordinateur** (`system_info`) : mémoire, carte graphique, espace disque libre, batterie, et les programmes qui utilisent le plus de mémoire.
 
+<a id="exact-answers"></a>
+
+## Réponses exactes : compter, trier, tirer au sort et calculer
+
+Un modèle devine quand il compte. Pour ces tâches, Comedy Harness fait le travail lui-même : en mode Chat et en mode Agent, dans l’application et dans le terminal, et aussi avec de petits modèles locaux. Comedy Chat les a également.
+
+- **Compter** (`count_and_sort`) : « combien de mots a ce texte ? » Mots, lettres, caractères, phrases et lignes, aussi dans un fichier texte que vous avez joint.
+- **Trier, mélanger et tirer au sort** (`count_and_sort`) : trier une liste, enlever les doublons, la mettre dans un ordre aléatoire, ou y tirer au sort des noms ou des nombres. C’est l’ordinateur qui tire, pas le modèle.
+- **Un mot de passe que vous seul voyez** (`make_password`) : un mot de passe, une phrase secrète ou un code PIN. Il attend derrière des points sur une carte avec **Afficher** et **Copier**. L’IA ne le reçoit pas, et il n’est pas enregistré avec la discussion.
+- **Un QR code** (`make_qr`) : pour une adresse web, un texte ou le Wi-Fi que vos invités rejoignent en le scannant.
+- **Calculer avec du code** (`calculate_with_code`) : « lance deux dés 100 000 fois, combien de fois fait-on 12 ? » L’IA écrit un petit programme, qui s’exécute dans une boîte fermée : ni fichiers, ni internet, ni autres outils. Il peut lire les fichiers texte que vous avez joints, par exemple un tableau CSV.
+
 <a id="files-documents-and-data"></a>
 
 ## Fichiers, documents et données
@@ -245,8 +257,9 @@ Ces outils fonctionnent de la même façon dans l’application et dans la CLI d
 - **Chercher dans les documents** (`search_files`) : aussi dans les fichiers PDF, Word, Excel et PowerPoint. Un résultat indique sa page, sa feuille ou sa diapositive, et le texte est gardé, la deuxième recherche est donc rapide.
 - **Renommer dans le code** (`rename_symbol`) : une fonction, une classe ou une variable partout où elle est vraiment utilisée, avec le serveur de langage du projet.
 - **Modifier un document** (`edit_document`) : le texte, les paragraphes, les lignes de tableau, les diapositives et les cellules d’un fichier Word, PowerPoint ou Excel. Tout le reste du fichier reste comme il était.
-- **Créer un PDF** (`create_pdf`) : à partir d’un fichier Markdown, d’une page web, d’un artefact, d’une image ou d’un texte écrit par l’IA.
-- **Modifier une image** (`edit_image`) : recadrer, tourner, retourner, redimensionner, convertir en PNG, JPEG ou WebP, ou alléger le fichier. Elle est enregistrée dans un nouveau fichier.
+- **Créer un PDF** (`create_pdf`) : à partir d’un fichier Word, Excel ou PowerPoint, d’un fichier Markdown, d’une page web, d’un artefact, d’une image ou d’un texte écrit par l’IA. Word, Excel, PowerPoint ou LibreOffice le crée si l’un d’eux est installé. Sans eux, Comedy Harness met le fichier en page lui-même, avec ses tableaux, ses images, ses graphiques et ses diapositives, et vous dit que des détails peuvent être différents. Cela marche aussi avec un fichier joint à la discussion.
+- **Modifier une image** (`edit_image`) : écrire dessus, masquer des visages, une plaque d’immatriculation ou un nom, assembler plusieurs images, recadrer, tourner, retourner, redimensionner, convertir en PNG, JPEG ou WebP, ou alléger le fichier. Elle est enregistrée dans un nouveau fichier, et ce qui y est masqué ne peut pas être retrouvé. Les visages sont trouvés sans internet sous Windows et macOS. Sous Linux, dites où ils sont.
+- **Paquets vieux ou peu sûrs** (`check_packages`) : « mes paquets sont-ils sûrs ? » lit les fichiers de paquets d’un projet (JavaScript, Python, Rust, Go, Ruby, PHP, .NET, Java, Dart et Elixir) et dit quels paquets ont une faille de sécurité connue, quelle version la corrige et lesquels sont vieux. OSV.dev et les registres publics sont interrogés, et ne reçoivent que les noms et les versions de paquets publics. Rien n’est installé ni modifié.
 - **Modifier du son et de la vidéo** (`edit_media`) : couper, assembler, convertir, alléger, extraire le son ou une image. Il faut FFmpeg : s’il n’est pas sur le PC, on vous demande avant de le télécharger.
 - **Regarder dans une base de données** (`read_database`) : les tables d’un fichier SQLite, ou la réponse à un `SELECT`. Il n’écrit jamais.
 - **Essayer une API** (`http_request`) : toute méthode, des en-têtes et du JSON, et la réponse entière. Il demande une fois par site, sauf en Turbo et pour lire depuis un serveur sur votre propre ordinateur.

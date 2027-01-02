@@ -28,7 +28,7 @@ export const PHONE_SAYS = {
   create_spreadsheet: { not: ['path'] },
   create_image: {
     say: [['html with css: a page (layout, text, gradients; libs adds chart, mermaid, katex, gridjs)', 'html with css (layout, text, gradients; no scripts and no libraries: draw a chart or a diagram as svg)'], ['; icon: true saves a Windows .ico with every size plus its 256 px PNG', CUT], ['with what Comedy Harness found wrong', 'with what Comedy Chat found wrong'], ['; a real object with depth and light → create_3d', CUT],
-      [' Drafts: path scratchpad/name.png. Without path it goes in media/images of the working folder.', CUT], ['follow find_guide picture-craft (plan, palette, one light, layers back to front, shading, detail, a worked example): a first try', 'plan it first (palette, one light, layers back to front, shading, detail): a first try'], ['a path ending in .svg (or format svg)', 'format svg']],
+      [' Drafts: path scratchpad/name.png. Without path it goes in media/images of the working folder.', CUT], ['follow find_guide picture-craft (plan, palette, one light, layers back to front, shading, detail, a worked example): a first try', 'plan it first (palette, one light, layers back to front, shading, detail): a first try'], ['a path ending in .svg (or format svg)', 'format svg'], ['in this chat or its file', 'in this chat'], ['href="photo.jpg"', 'href="Image 1"']],
     not: ['path', 'icon', 'sizes', 'libs'], params: { source: 'Instead of svg: the path of a picture made from svg, to change (with changes).', name: 'A name for the file.' },
   },
   create_sound: {

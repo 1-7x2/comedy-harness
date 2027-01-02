@@ -1,6 +1,6 @@
 // Parts of what a model is told: how to work in the folder, the download rules, notes of a mode, and the guides that fit
 // a message. Moved out of public/app.js.
-import { TOOL_TRIGGERS, mcpWanted, REA_WORDS, craftGuidesFor } from '/toolrepair.js';
+import { TOOL_TRIGGERS, mcpWanted, namedTools, REA_WORDS, craftGuidesFor } from '/toolrepair.js';
 import { readMessage } from '/plugins/index.js';
 import { VISION_WORDS, VISION_PRECISION_WORDS } from '/plugins/vision.js';
 import { colorPickIntent } from '/plugins/colorpick.js';
@@ -73,6 +73,7 @@ export function createPromptParts({
     const all = [...toolCatalog(s, model, run?.skipTools, run?.light, run?.noteTurn), ...(hasCap(model, 'tools') ? [] : REACT_MORE)];
     const said = intentText(asked); // the same words in English, for a message in another language
     const want = TOOL_TRIGGERS.filter(([, re]) => re.test(asked) || re.test(said)).map(([n]) => n);
+    want.push(...namedTools(asked, all)); { const kind = officeIntent(asked) || officeIntent(said); if (kind && Object.hasOwn(OFFICE_TOOL, kind)) want.push(OFFICE_TOOL[kind][0]); } // (an Excel file: a model that doesn't see the tool says it can't make one)
     if (buildRequest(s)) want.push('package_app');
     // A model asked about a picture (blind model on any picture question; vision model on precision/diff/zoom/measurement): built-in vision comes loaded.
     const hasPicRef = chatHasImages(s) || /\.(png|jpe?g|gif|bmp|webp|tiff?|heic|avif)\b/i.test(asked);

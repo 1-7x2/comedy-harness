@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { connectCdp } from '../../lib/cdpbrowser.js';
+import { addressIn, connectCdp } from '../../lib/cdpbrowser.js';
 import { ONE_PROCESS, findBrowser } from '../../lib/shot.js';
 
 const file = (f) => fs.readFileSync(new URL(`../../${f}`, import.meta.url));
@@ -32,7 +32,7 @@ test('at 125%: a number alone in a round shape is found by itself and stands in 
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const child = spawn(exe, ['--headless=new', ONE_PROCESS, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-gpu', '--force-device-scale-factor=1.25', '--window-size=1200,800', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
   try {
-    const wsUrl = await new Promise((ok, no) => { let said = ''; const timer = setTimeout(() => no(new Error('the browser did not start')), 40000); child.stderr.on('data', (d) => { said += d; const m = /DevTools listening on (ws:\S+)/.exec(said); if (m) { clearTimeout(timer); ok(m[1]); } }); child.on('exit', (c) => no(new Error(`the browser ended (${c})`))); });
+    const wsUrl = await new Promise((ok, no) => { let said = ''; const timer = setTimeout(() => no(new Error('the browser did not start')), 40000); child.stderr.on('data', (d) => { said += d; const at = addressIn(said); if (at) { clearTimeout(timer); ok(at); } }); child.on('exit', (c) => no(new Error(`the browser ended (${c})`))); });
     const cdp = connectCdp(wsUrl, { timeoutMs: 30000 }); await cdp.ready;
     const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' }); const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     const js = async (code) => { const r = await cdp.send('Runtime.evaluate', { expression: `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`, awaitPromise: true, returnByValue: true }, sessionId); assert.ok(!r.exceptionDetails, r.exceptionDetails?.exception?.description); return r.result.value; };

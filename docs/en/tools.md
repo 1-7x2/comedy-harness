@@ -17,7 +17,7 @@
 
 The bigger tools every AI in Comedy Harness can use: REA, CodeGraph, MCP servers, the shared Browser tab, background tasks, computer use, the media studio, dev-server previews, language servers, web search and RTK.
 
-**Contents:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Tools an AI makes](#tools-an-ai-makes) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Background tasks: what runs and ran in a chat](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: is it faster now?](#benchmark-is-it-faster-now) · [Computer use: the AI works on your desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness itself: its guide, your chats, settings and reminders](#comedy-harness-itself) · [Files, documents and data](#files-documents-and-data) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Built-in web search, and more providers](#web-search-more-providers) · [Replies with interface and web pictures](#replies-with-interface-and-web-pictures) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
+**Contents:** [REA (Reverse Engineer Anything), built in](#rea-reverse-engineer-anything-built-in) · [CodeGraph, built in: a map of the project's code](#codegraph-built-in-a-map-of-the-projects-code) · [MCP servers: yours, your project's, and the ones an AI connects](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Tools an AI makes](#tools-an-ai-makes) · [The Browser tab, shared with the AI](#the-browser-tab-shared-with-the-ai) · [Background tasks: what runs and ran in a chat](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: is it faster now?](#benchmark-is-it-faster-now) · [Computer use: the AI works on your desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Media studio: pictures, icons, sounds, videos and 3D made with code](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Dev-server preview, desktop helpers, session loops and new guides](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness itself: its guide, your chats, settings and reminders](#comedy-harness-itself) · [Exact answers: counted, sorted, drawn and calculated](#exact-answers) · [Files, documents and data](#files-documents-and-data) · [Language servers, auto-format and a map of the project](#language-servers-auto-format-and-a-map-of-the-project) · [Built-in web search, and more providers](#web-search-more-providers) · [Replies with interface and web pictures](#replies-with-interface-and-web-pictures) · [RTK: shorter command output for the AI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Four tools make media from code, with nothing downloaded, recorded or generated 
 - `present_files`: a card under its tool call for each file the AI hands over (its name and size, or *Not found*), with **Show in Folder**.
 - `push_notification`: a desktop notification when a long job finishes.
 - `mcp_resources`: list or read the resources of every connected MCP server at once.
-- `list_agents`: the helpers and background agents running for the chat.
+- `list_agents`, `stop_agent`: the helpers and background agents running for the chat and how far each one is, and stopping one that goes the wrong way.
 - `enter_plan_mode` / `exit_plan_mode`: the AI switches the chat to Plan mode to look around, then shows its plan for your OK.
-- The clipboard, window, app and notification tools work in Chat mode too. The terminal CLI has all of these tools except session loops, `list_agents` and the Plan mode switches.
+- The clipboard, window, app and notification tools work in Chat mode too. The terminal has all of these tools as well.
 
 **Session loops** (`/loop`, and the AI's `cron_create`, `cron_list`, `cron_delete`). `/loop 5m check the build`, or asking the AI to "check the build every 5 minutes", makes a loop in this chat:
 
@@ -233,6 +233,18 @@ Ask for what you would click otherwise. It works in the app and in the terminal,
 - **Reminders** (`remind_me`): “remind me at 5 pm to call mom”. A notification comes up then, without an AI. They are listed under **Automations**, where you also make, change and delete them, and in the terminal with `comedy schedule`. Comedy Harness has to be running. On Windows, **Wake the PC for automations** starts it for them. A reminder it missed comes up at the next start.
 - **Your computer** (`system_info`): memory, graphics card, free disk space, battery, and which programs use the most memory.
 
+<a id="exact-answers"></a>
+
+## Exact answers: counted, sorted, drawn and calculated
+
+A model guesses when it counts. For these jobs, Comedy Harness does the work itself: in Chat mode and Agent mode, in the app and in the terminal, and with small local models, too. Comedy Chat has them as well.
+
+- **Count** (`count_and_sort`): “how many words does this text have?” Words, letters, characters, sentences and lines, also of a text file you attached.
+- **Sort, shuffle and draw** (`count_and_sort`): sort a list, take out doubles, put it in a random order, or draw names or numbers from it. The computer draws, not the model.
+- **A password only you see** (`make_password`): a password, a passphrase or a PIN. It waits behind dots on a card with **Show** and **Copy**. The AI doesn’t get it, and it isn’t saved with the chat.
+- **A QR code** (`make_qr`): for a web address, a text, or the Wi-Fi your guests join by scanning it.
+- **Calculate with code** (`calculate_with_code`): “roll two dice 100,000 times, how often is it 12?” The AI writes a small program, and it runs in a closed box: no files, no internet, no other tools. It can read the text files you attached, a CSV table for example.
+
 <a id="files-documents-and-data"></a>
 
 ## Files, documents and data
@@ -245,8 +257,9 @@ These tools work the same in the app and the terminal CLI. The tools that change
 - **Search inside documents** (`search_files`): PDF, Word, Excel and PowerPoint files, too. A hit names its page, sheet or slide, and the text is remembered, so the second search is fast.
 - **Rename in the code** (`rename_symbol`): a function, class or variable everywhere it is really used, with the project's language server.
 - **Change a document** (`edit_document`): text, paragraphs, table rows, slides and cells of a Word, PowerPoint or Excel file. Everything else in the file stays as it was.
-- **Make a PDF** (`create_pdf`): of a Markdown file, a web page, an artifact, a picture, or a text the AI writes.
-- **Change a picture** (`edit_image`): crop, rotate, flip, resize, convert to PNG, JPEG or WebP, or make the file smaller. It is saved as a new file.
+- **Make a PDF** (`create_pdf`): of a Word, Excel or PowerPoint file, a Markdown file, a web page, an artifact, a picture, or a text the AI writes. Word, Excel, PowerPoint or LibreOffice makes it when one of them is installed. Without them, Comedy Harness lays the file out itself, with its tables, pictures, charts and slides, and tells you that details can look different. A file you attached to the chat works, too.
+- **Change a picture** (`edit_image`): write on it, hide faces, a number plate or a name, put several pictures together, crop, rotate, flip, resize, convert to PNG, JPEG or WebP, or make the file smaller. It is saved as a new file, and what was hidden there can’t be brought back. Faces are found without the internet on Windows and macOS. On Linux, say where they are.
+- **Old and unsafe packages** (`check_packages`): “are my packages safe?” reads the package files of a project (JavaScript, Python, Rust, Go, Ruby, PHP, .NET, Java, Dart and Elixir) and says which packages have a known security hole, which version fixes it, and which are old. It asks OSV.dev and the public registries, and sends them only the names and versions of public packages. Nothing is installed or changed.
 - **Change sound and video** (`edit_media`): cut, join, convert, make smaller, take out the sound or one frame. It needs FFmpeg: when it isn't on the computer, you are asked before it is downloaded.
 - **Look into a database** (`read_database`): the tables of an SQLite file, or the answer to one `SELECT`. It never writes.
 - **Try an API** (`http_request`): any method, headers and JSON, and the whole answer. It asks once per website, except in Turbo and for reading from a server on your own computer.

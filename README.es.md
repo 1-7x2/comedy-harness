@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Estado de la compilación" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/es/tools.md"><img alt="Herramientas integradas: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
+  <a href="docs/es/tools.md"><img alt="Herramientas integradas: 140" src="https://img.shields.io/badge/built--in_tools-140-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -85,6 +85,7 @@ El trabajo en equipo siempre está activo: los ayudantes trabajan al mismo tiemp
 - **[Herramientas que hace ella misma](docs/es/tools.md#tools-an-ai-makes)**: cuando ninguna puede hacer lo que necesitas, la IA hace una. Te pregunta en cada uso, y cualquier modelo puede usarla y repararla
 - **Búsqueda web integrada**: [varios buscadores a la vez](docs/es/tools.md#web-search-more-providers), sin clave y sin instalar nada, y tú eliges cuántos resultados trae una respuesta
 - **Pregunta por la propia app**: [tus chats, la configuración, un recordatorio o cómo funciona algo](docs/es/tools.md#comedy-harness-itself), en la app y en la terminal
+- **Tareas pequeñas, hechas con exactitud**: [Word a PDF, texto en una foto, caras ocultas](docs/es/tools.md#files-documents-and-data), [palabras contadas, contraseñas y códigos QR](docs/es/tools.md#exact-answers)
 - **Plugins ocultos** para todos los modelos: [visión integrada](docs/es/plugins.md#hidden-plugin-built-in-vision), [el selector de color](docs/es/plugins.md#hidden-plugin-the-colour-picker), [fotogramas de vídeo](docs/es/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [oído](docs/es/plugins.md#hidden-plugin-hearing) y [juegos de palabras y chistes](docs/es/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Toque Personal](docs/es/features.md#personalization)**: tono, instrucciones personalizadas, tu apodo y tus pronombres, que cada modelo respeta en todos los chats
 - **Memoria** en tres partes, cada una con su interruptor: [Resumen de la Memoria, De los Chats y Memoria del Proyecto](docs/es/features.md#memory)

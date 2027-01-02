@@ -20,6 +20,14 @@ const WORDS = {
   '': ['fix main.js', 'update main.js', 'the main page is broken', 'put the button in the main menu', 'write it in the main file', 'work on the main page', 'apply this to main.js', 'open a pull request to main', 'push it and make a PR into main', 'why did you push to main?', 'is this on main?', 'change the loop in main', 'fix the main function', 'add a test for main()', 'the main thing is speed', 'make the main color green', 'what branch am I on?', 'the main window is too small, fix it', 'update the main heading'],
 };
 
+// The server comes before the first check: with a top-level await between two of them, Node runs the clean-up below as soon as the ones above it are
+// through, and the folder was gone in the middle of the next one (2027-01-02, depending on how fast the server loads).
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-main-branch-'));
+Object.assign(process.env, { COMEDY_DATA: path.join(tmp, 'data'), COMEDY_OUTPUT_DIR: path.join(tmp, 'out'), COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_NO_LISTEN: '1', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_IDE_AUTO: '0' });
+const srv = await import(pathToFileURL(path.join(ROOT, 'server.js')).href);
+await srv.ready;
+test.after(() => { srv.stopMcp(); srv.stopRea(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
 test('which words mean main, in ten languages: for the chat, for one message, a branch after all, or nothing', () => {
   for (const [want, list] of Object.entries(WORDS)) for (const t of list) assert.equal(mainWord(t), want, t);
 });
@@ -52,12 +60,6 @@ test('the model is told to work on main, and no longer that a branch is made for
   assert.match(read('skills/git-github/SKILL.md'), /When the user tells you to work on main, do it/);
 });
 
-// ---------------------------------------------------------------- the server
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'comedy-main-branch-'));
-Object.assign(process.env, { COMEDY_DATA: path.join(tmp, 'data'), COMEDY_OUTPUT_DIR: path.join(tmp, 'out'), COMEDY_OBSIDIAN_DATA_BASE: path.join(tmp, 'obs'), COMEDY_NO_LISTEN: '1', COMEDY_CODETOOLS_AUTO: '0', COMEDY_LSP_AUTO: '0', COMEDY_ENGINE_AUTO: '0', COMEDY_NO_OLLAMA_START: '1', COMEDY_IDE_AUTO: '0' });
-const srv = await import(pathToFileURL(path.join(ROOT, 'server.js')).href);
-await srv.ready;
-test.after(() => { srv.stopMcp(); srv.stopRea(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const git = (cwd, ...args) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }); assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr || r.stdout}`); return r.stdout.trim(); };
 const repoWithOrigin = (name) => {

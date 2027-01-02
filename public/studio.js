@@ -6,12 +6,14 @@ import { CALC_TOOL_DESCRIPTION } from './calc.js'; // (relative: the CLI imports
 import { moreList } from './morelist.js';
 import { numberLang } from './numbers.js';
 import { showCalc } from './calclang.js';
-import { t as T, tl as Tl, tr, tIn, many, localize, inBrackets } from './i18n.js';
+import { t as T, tl as Tl, tr, tIn, many, num, localize, inBrackets } from './i18n.js';
 import { osWords, systemOf } from './os.js';
 import { onPhone } from './phone.js';
 import { phoneFileButtons } from './phoneways.js';
 import { phoneGuide } from './phonetools.js';
 import { noteCard } from './notes.js';
+import { passwordCard } from './madepassword.js';
+import { manyTries } from './codebox.js';
 import { isStopword, anyStopword, LANG_NAMES } from './plugins/lang.js';
 import { writtenIn } from './plugins/intents.js';
 
@@ -44,7 +46,7 @@ export function studioToolDefs(guides = {}) {
     pick_color: { description: 'Colour picker: exact colours measured from an image\'s pixels, never guessed by eye. HEX and RGB by default (formats "all" adds HSL, HSV, HWB, CMYK, OKLCH, OKLab, Lab, LCH, SwiftUI, UIKit, Flutter, Unity, terminal and WCAG contrast). JPEG and other compression noise is cleaned out: each point is measured over the flat area around it, and a design colour (Tailwind, CSS names) is named when the file can only have moved it that far. Give points to read colours at ("x,y; x,y" in the picture\'s pixels), find_text for the colour of a text and of what it sits on, or neither for the picture\'s colour roles (background, surfaces, accents, text, gradients) with ready CSS variables, for making something in the same colours. Works on attached images (leave "image" out for the newest) or image file paths.', parameters: { type: 'object', properties: { image: { type: 'string', description: 'Attachment name (or "image 2") or file path. Leave out for the newest attached image.' }, points: { type: 'string', description: 'Exact colours at points: "x,y; x,y" in pixels' }, find_text: { type: 'string', description: 'A text in the image: its colour and the colour of what it sits on (a button, a bar)' }, region: { type: 'string', description: 'Only this part: "x,y,width,height", "top 20%", "bottom-right"…' }, formats: { type: 'string', enum: ['main', 'all'], description: 'main (default): HEX and RGB; all: every colour format' } } } },
     create_presentation: { description: `Build a real PowerPoint file (.pptx, 16:9) and save it for the user. Write real, specific content; start with a "title" slide and end with "closing". Use charts, stats, tables and dashboards whenever there are numbers.\n${guides.layouts || ''}`, parameters: { type: 'object', properties: { deck: { type: 'object', description: 'The deck', properties: { title: { type: 'string' }, subtitle: { type: 'string' }, author: { type: 'string' }, theme: { type: 'string' }, language: { type: 'string', description: LANG_PARAM }, slides: { type: 'array', items: { type: 'object' }, description: 'Slides, each { layout, title, ...fields for that layout, notes }' } }, required: ['title', 'slides'] }, path: { type: 'string', description: 'Optional: where to save. Left out = Documents\\Comedy Harness.' } }, required: ['deck'] } },
     create_document: { description: `Build a real Word file (.docx) and save it for the user. Write the full text, not an outline.\n${guides.doc || ''}`, parameters: { type: 'object', properties: { document: { type: 'object', properties: { title: { type: 'string' }, subtitle: { type: 'string' }, author: { type: 'string' }, type: { type: 'string' }, style: { type: 'string' }, cover: { type: 'boolean' }, toc: { type: 'boolean' }, to: { type: 'string' }, from: { type: 'string' }, subject: { type: 'string' }, language: { type: 'string', description: LANG_PARAM }, summary: { type: 'array', items: { type: 'string' } }, content: { type: 'string', description: 'The whole document as Markdown' } }, required: ['title', 'content'] }, path: { type: 'string', description: 'Optional: where to save. Left out = Documents\\Comedy Harness.' } }, required: ['document'] } },
-    create_spreadsheet: { description: `Build a real Excel file (.xlsx) with formatting, formulas and totals, and save it for the user.\n${guides.sheet || ''}`, parameters: { type: 'object', properties: { workbook: { type: 'object', properties: { title: { type: 'string' }, subtitle: { type: 'string' }, style: { type: 'string' }, accent: { type: 'string' }, currency: { type: 'string', description: 'Currency symbol, default $' }, language: { type: 'string', description: LANG_PARAM }, sheets: { type: 'array', items: { type: 'object' } } }, required: ['title', 'sheets'] }, path: { type: 'string', description: 'Optional: where to save. Left out = Documents\\Comedy Harness.' } }, required: ['workbook'] } },
+    create_spreadsheet: { description: `Build a real Excel file (.xlsx) with formatting, formulas and totals, and save it for the user.\n${guides.sheet || ''}`, parameters: { type: 'object', properties: { workbook: { type: 'object', properties: { title: { type: 'string' }, subtitle: { type: 'string' }, style: { type: 'string' }, accent: { type: 'string' }, currency: { type: 'string', description: 'Currency symbol, default $' }, language: { type: 'string', description: LANG_PARAM }, sheets: { type: 'array', description: '[{"name": ..., "columns": [...], "rows": [[...], ...]}, ...]', items: { type: 'object' } } }, required: ['title', 'sheets'] }, path: { type: 'string', description: 'Optional: where to save. Left out = Documents\\Comedy Harness.' } }, required: ['workbook'] } },
   };
 }
 export const STUDIO_PROMPT = 'Built-in tools you should use instead of guessing: roll_dice and flip_coin for anything random (never invent a roll or a flip); calculate for any math (never work numbers out in your head; it reads English, so translate first if the user wrote in another language); read_image_text to read text in an image; detect_palette for the colors of an image; look_at_image to see an image when you cannot or to measure exact pixel coordinates, margins, zoomed text, or visual diffs between two images; pick_color for exact colours in an image (HEX, RGB and more, cleaned of compression noise), and for a picture\'s colours when making something in the same colours.';
@@ -157,7 +159,7 @@ export function studioReply(st, lang = 'en') {
   if (st.kind === 'error') { const why = own(st.message); return `${say(st.title || 'That didn’t work.').replace(/[.。]$/, '')}${COLON[lang] || ': '}${why}${/[.!?…。！？]$/.test(why) ? '' : COMMA[lang] ? '。' : '.'}`; }
   return '';
 }
-const TOOL_LOOK = { roll_dice: ['dice', 'Dice Roll'], flip_coin: ['coin', 'Coin Flip'], calculate: ['calc', 'Calculator'], detect_palette: ['palette', 'Color Palette'], read_image_text: ['text', 'Text in Image'], look_at_image: ['eye', 'Built-In Vision'], pick_color: ['palette', 'Color Picker'], create_presentation: ['slides', 'Presentation'], create_document: ['file', 'Word Document'], create_spreadsheet: ['table', 'Spreadsheet'],
+const TOOL_LOOK = { roll_dice: ['dice', 'Dice Roll'], flip_coin: ['coin', 'Coin Flip'], calculate: ['calc', 'Calculator'], count_and_sort: ['text', 'Count and Sort'], make_password: ['lock', 'Password'], detect_palette: ['palette', 'Color Palette'], read_image_text: ['text', 'Text in Image'], look_at_image: ['eye', 'Built-In Vision'], pick_color: ['palette', 'Color Picker'], create_presentation: ['slides', 'Presentation'], create_document: ['file', 'Word Document'], create_spreadsheet: ['table', 'Spreadsheet'],
   note_create: ['note', 'New Note'], note_append: ['note', 'Add to Note'], note_link: ['note', 'Link Notes'], note_edit: ['note', 'Change Note'], note_read: ['note', 'Read Note'], note_search: ['search', 'Search Notes'], note_folders: ['folder', 'Vault Folders'] };
 // A studio tool the model called, while it runs or when it failed: the same card as the results, not a raw tool row.
 export function studioToolCard(name, state, message) {
@@ -172,18 +174,22 @@ export const NO_FILES_RULE = 'You cannot create or save files in this chat. Neve
 const ABOUT_CODE = /```|\b(code|function|script|program|class|python|javascript|java|c\+\+|c#|lua|rust|algorithm|simulator?|simulate|probabilit|chance|odds|expected value|how (do|does|to|can|would)|why|explain|what (is|are) (a|an|the)\b)/i;
 export function coinIntent(text) {
   const t = String(text || '');
-  if (t.length > 160 || ABOUT_CODE.test(t)) return 0;
+  if (t.length > 160 || ABOUT_CODE.test(t) || countsTries(t)) return 0;
   // (the verb after the coin too: "コインを投げて", "सिक्का उछालो" read as "coin を throw", "coin throw")
   if (!/\b(flip|toss|throw)\b[^.?!]{0,20}\bcoins?\b|\bcoins?\b[^.?!]{0,12}\b(flip|toss|throw)\b|\bcoin ?(flip|toss)\b|\bheads or tails\b/i.test(t)) return 0;
   const n = t.match(/\b(\d{1,3})\s+(?:coins?|times)\b/i)?.[1] || { two: 2, three: 3, four: 4, five: 5, ten: 10, twice: 2 }[(t.match(/\b(two|three|four|five|ten)\s+(?:coins?|times)\b|\b(twice)\b/i) || []).slice(1).find(Boolean)?.toLowerCase()];
   return Math.min(Number(n) || 1, 100);
 }
+// "Roll two dice 100000 times. How often is the sum 12?" is a calculation, and the model gets a tool for it (public/codebox.js). The window asked which
+// die to roll, and for "flip a coin 1,000 times" it flipped one.
+const HOW_OFTEN = /\b(?:how (?:often|likely|many)|probabilit\w*|chances?|odds|on average|average|distribution|histogram|simulat\w*|percent\w*)\b/i; const TRIES = /\b(?:\d+|ten|twenty|fifty|hundred|thousand|million)\s+(?:times|rolls|flips|throws|tosses|tries)\b/i;
+function countsTries(t) { return manyTries(t) || (HOW_OFTEN.test(t) && TRIES.test(t)); }
 const NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const SIDE_WORDS = { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20, hundred: 100 };
 // Dice notation for a message that asks for a roll, or '' when it doesn't.
 export function diceIntent(text) {
   const t = String(text || '').toLowerCase();
-  if (t.length > 200 || ABOUT_CODE.test(t)) return '';
+  if (t.length > 200 || ABOUT_CODE.test(t) || countsTries(t)) return '';
   const notation = t.match(/\b(\d{0,3})d(\d{1,5}|%)(?:\s*(kh|kl)\s*(\d+))?(?:\s*([+-])\s*(\d+))?(?![a-z])/);
   const asked = /\b(roll|throw|toss|cast)\b/.test(t);
   if (notation && (asked || t.replace(notation[0], '').trim().length < 24)) {
@@ -206,10 +212,15 @@ export const paletteIntent = (text) => /\b(colou?r palettes?|palettes?|dominant 
 export const readTextIntent = (text) => /\b(ocr|transcribe|read (this|the|it|that|what)|what does (it|this|that|the [a-z ]{1,20}) say|what('s| is) written|text (in|on|from|of) (this|the|that|my)|extract (the )?text|copy (the )?text|image to text|type (this|it) out)\b/i.test(String(text || ''));
 const MAKE = /\b(make|create|build|generate|prepare|design|write|draft|produce|put together|need|want|give me|can you do|turn (this|it|that|these)|convert (this|it|that|these)|export)\b/i;
 const HOWTO = /\b(how (do|to|can|would|does)|what is|what's|formula for|vlookup|xlookup|pivot table|macro|vba|shortcut|keyboard|tips? for|difference between)\b/i;
+// "Make a PDF of this Word file": the Office file is there already, and a PDF is wanted (create_pdf). "from a PDF" is the other way round, and with
+// "make a presentation and a PDF of it" a new one is wanted, too.
+const PDF_WANTED = /(?<!\b(?:from|of|about|with|using|on|de|dari) )\b(?:an?|one|as|to|into|in|un|um|ein|sebuah|als|en|em|ke|jadi) (?:an?|un|um|ein)?\s?pdfs?\b|\b(?:make|create|generate|export|save|print|need|want|build|produce|get|give)(?: me| us)? pdfs?\b/i; const NEW_OFFICE = /\b(?:make|create|build|generate|prepare|design|write|draft|produce|need|want|give me)(?: me| us)? (?:an?|another|one|some|new)\b(?:(?!\bpdfs?\b)[^.?!]){0,40}\b(?:presentations?|slides?(?:how)?|deck|power ?point|pptx|spreadsheets?|excel|xlsx|workbook|word|docx?|documents?|report|letter|memo|essay|resume|cv)\b/i;
 // 'pptx' | 'docx' | 'xlsx' | '' : does the message ask for an Office file to be made?
+// "Put my budget into Excel: rent 800, food 300" makes one, too, when what goes in stands in the same message ("put this into Excel" means something from before)
+const PUT_IN = /^\s*(?:please |can you |could you )?(?:put|enter|list|save) (?!(?:this|that|these|those|it|them)\b)[^.?!]{2,80}? (?:in|into|to|as) (?:an? |a new )?(?:ms |microsoft )?(?:excel|xlsx|spreadsheet|word|docx|power ?point|pptx)\b/i; const putIn = (t) => PUT_IN.test(t) && (t.match(/\d+/g) || []).length > 1;
 export function officeIntent(text) {
   const t = String(text || '');
-  if (!t || t.length > 6000 || !MAKE.test(t) || HOWTO.test(t.slice(0, 200))) return '';
+  if (!t || t.length > 6000 || !(MAKE.test(t) || putIn(t)) || HOWTO.test(t.slice(0, 200)) || (PDF_WANTED.test(t) && !NEW_OFFICE.test(t))) return '';
   if (/\b(presentations?|slide ?decks?|slides|power ?point|pptx|pitch deck|slideshow|deck)\b/i.test(t)) return 'pptx';
   if (/\b(spreadsheets?|excel|xlsx|workbook|(budget|expense|sales|inventory|grade|attendance|time) ?sheet|tracker)\b/i.test(t) && !/\b(google sheets?|csv)\b/i.test(t)) return 'xlsx';
   if (/\b(make|create|write|draft|build|generate|prepare|produce|need|want)\b[^.?!]{0,24}\b(documents?|docs?)\b|\bword (doc(ument)?s?|files?)\b|\bdocx\b|\b(as|in|into|to) (a |an )?(ms |microsoft )?word\b|\b(report|letter|memo|essay|proposal|resume|cv|article|handbook|manual)\b[^.?!]{0,40}\b(document|file|doc)\b|\b(document|doc)\b[^.?!]{0,30}\b(report|letter|memo|essay|proposal)\b/i.test(t)) return 'docx';
@@ -286,6 +297,17 @@ export function studioCard(st) {
     return `<div class="studio calc"><div class="studio-head">${ic('calc')}<span>Calculated exactly</span><span class="studio-sub">${esc(st.type || 'math')}</span></div>
       <div class="studio-body"><div class="calc-expr">${esc(c.input)}</div><div class="calc-res" data-copy="${code(c.result)}" title="${esc(T('Click to copy'))}">${esc(c.result)}</div>
       ${steps.length ? `<details class="studio-more"><summary>How It Was Worked Out</summary><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
+  }
+  if (st.kind === 'password') return passwordCard(st, ic('lock'));
+  if (st.kind === 'count') { // count_and_sort (public/exactly.js)
+    const c = st.counts || {}; const rows = [['Words', c.words], ['Letters', c.letters], ['Characters with Spaces', c.characters], ['Characters Without Spaces', c.dense], ['Sentences', c.sentences], ['Lines of Text', c.lines]];
+    return `<div class="studio calc"><div class="studio-head">${ic('text')}<span>Counted exactly</span></div><div class="studio-body calc-list"><div class="calc-expr notranslate">${esc(st.sample || '')}</div>${rows.map(([k, n]) => `<div class="calc-line"><span>${esc(T(k))}</span><b data-copy="${esc(n)}" title="${esc(T('Click to copy'))}">${esc(num(n))}</b></div>`).join('')}</div></div>`;
+  }
+  if (st.kind === 'list') {
+    const items = (Array.isArray(st.items) ? st.items : []).map(String); const all = esc(items.join('\n')); const head = { sort: 'Sorted', shuffle: 'In a random order', unique: 'Without doubles', pick: 'Picked at random' }[st.what] || 'List';
+    const sub = st.what === 'pick' && st.range ? `${num(st.range[0])}–${num(st.range[1])}` : many(st.what === 'pick' ? st.of : items.length, '1 entry', '{0} entries');
+    return `<div class="studio calc"><div class="studio-head">${ic(st.what === 'sort' || st.what === 'unique' ? 'list-check' : 'dice')}<span>${esc(T(head))}</span><span class="studio-sub">${esc(sub)}</span></div>
+      <div class="studio-body">${items.length === 1 ? `<div class="calc-res notranslate" data-copy="${all}" title="${esc(T('Click to copy'))}">${esc(items[0])}</div>` : `<pre class="list-out notranslate" data-copy="${all}" title="${esc(T('Click to copy'))}">${items.map((x, i) => `${String(i + 1).padStart(String(items.length).length)}. ${esc(x)}`).join('\n')}</pre>`}</div></div>`;
   }
   if (st.kind === 'palette') {
     const colors = Array.isArray(st.colors) ? st.colors : [];

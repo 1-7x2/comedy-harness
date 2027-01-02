@@ -19,6 +19,8 @@ function shares(lengths, room) {
   while (open.length) { const [n, i] = open[0]; const each = Math.floor(left / open.length); out[i] = Math.min(n, each); left -= out[i]; open = open.slice(1); } return out;
 }
 const textsOf = (m) => (m?.attachments || []).filter((a) => (a.kind === 'text' || a.kind === 'folder') && typeof a.text === 'string');
+// Every text file of a chat as it is, newest first: for what counts and calculates (public/exactly.js, public/codebox.js).
+export const rawTexts = (messages) => [...(messages || [])].reverse().filter((m) => m.role === 'user').flatMap((m) => textsOf(m).filter((a) => a.kind === 'text').map((a) => ({ name: a.name, text: a.text })));
 
 // ---- the places a question is about
 const WORDS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]+|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])[\p{L}\p{M}\p{N}])+/gu;

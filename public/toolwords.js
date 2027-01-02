@@ -7,7 +7,8 @@ import { searchList } from './searchwords.js';
 // The icon of a tool, on its card and in the trace.
 const TOOL_ICONS = {
   list_dir: 'folder', read_file: 'file', read_attachment: 'file', write_file: 'file', edit_file: 'pencil', multi_edit: 'pencil', apply_patch: 'code',
-  lsp: 'code', repo_map: 'layers', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', read_tasks: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
+  lsp: 'code', repo_map: 'layers', check_packages: 'shield', run_code: 'code', screen_capture: 'eye', computer: 'monitor', create_image: 'image', create_sound: 'music', create_video: 'film', create_3d: 'box', user_browser: 'globe', run_e2e: 'check', batch_tools: 'zap', manage_task: 'terminal', read_tasks: 'terminal', create_artifact: 'sparkles', use_skill: 'box', find_guide: 'box', find_tool: 'search', create_skill: 'box',
+  count_and_sort: 'text', make_password: 'lock', make_qr: 'image', calculate_with_code: 'calc', stop_agent: 'stop',
   roll_dice: 'dice', flip_coin: 'coin', calculate: 'calc', detect_palette: 'palette', read_image_text: 'text', look_at_image: 'eye', pick_color: 'palette', listen_to_sound: 'music', view_chat_image: 'image', create_presentation: 'slides', create_document: 'file', create_spreadsheet: 'table',
   search_files: 'search', find_files: 'search', run_command: 'terminal', web_fetch: 'globe', web_interact: 'compass', web_search: 'search', find_images: 'image', search_chats: 'search', read_chat: 'file', read_chat_notes: 'note',
   inspect_frame: 'eye', scrub_clip: 'film', diff_frames: 'layers', test_copy: 'layers', benchmark: 'clock', rename_branch: 'git-branch', undo_changes: 'undo', sleep_timer: 'clock',
@@ -28,9 +29,9 @@ const WANTS = {
   create_pdf: 'save a PDF', edit_image: 'change a picture', read_database: 'look into a database file',
   remember: 'change a memory', memory_write: 'change a memory', memory_forget: 'delete a memory', project_memory: 'delete a note about this project', enter_worktree: 'work in a separate Git worktree',
   notebook_edit: 'change a Jupyter notebook', batch_tools: 'read several files and pages at once', monitor: 'wait for something', read_terminal: 'read what your terminal shows',
-  run_code: 'run JavaScript that uses its tools', run_e2e: 'test a web app from start to finish', lsp: 'look something up in the code', repo_map: 'look at how the project is laid out', package_app: 'make an installer for an app',
+  run_code: 'run JavaScript that uses its tools', run_e2e: 'test a web app from start to finish', lsp: 'look something up in the code', repo_map: 'look at how the project is laid out', check_packages: 'check the packages of the project', package_app: 'make an installer for an app',
   web_search: 'search the web', find_images: 'find pictures on the web', user_browser: 'use your own browser', github_watch_pr: 'watch a pull request',
-  create_image: 'draw a picture', create_sound: 'make a sound', create_video: 'make a video', create_3d: 'make something in 3D', create_artifact: 'make an artifact',
+  create_image: 'draw a picture', make_qr: 'make a QR code', create_sound: 'make a sound', create_video: 'make a video', create_3d: 'make something in 3D', create_artifact: 'make an artifact',
   note_create: 'make a note in Obsidian', note_append: 'add to a note in Obsidian', note_read: 'read a note in Obsidian', note_search: 'search your Obsidian vault', note_folders: 'list the folders of your Obsidian vault', note_link: 'link notes in Obsidian',
   system_info: 'look at what your computer is', change_setting: 'look at the settings', download_file: 'download a file',
   computer: 'see your screen and use your mouse and keyboard', screen_capture: 'take a screenshot of your screen', open_application: 'open an app, a file or a web address', list_windows: 'list the open windows', read_clipboard: 'read the clipboard', write_clipboard: 'copy text to the clipboard',
@@ -120,7 +121,7 @@ const DOING = {
   computer: ['Working', 'on your screen'], screen_capture: ['Looking', 'at your screen'], list_windows: ['Looking', 'at the open windows'], open_application: ['Working', 'opening an app'],
   read_clipboard: ['Reading', 'the clipboard'], write_clipboard: ['Working', 'copying text to the clipboard'], read_terminal: ['Reading', 'your terminal'],
   user_browser: ['Browsing', 'in your browser'], preview_server: ['Working', 'on the project’s dev server'], run_e2e: ['Working', 'testing the app from start to finish'], run_code: ['Working', 'running JavaScript'],
-  lsp: ['Analyzing', 'looking something up in the code'], repo_map: ['Analyzing', 'how the project is laid out'], mcp_resources: ['Reading', 'what an MCP server offers'],
+  lsp: ['Analyzing', 'looking something up in the code'], repo_map: ['Analyzing', 'how the project is laid out'], check_packages: ['Checking', 'the packages of the project'], mcp_resources: ['Reading', 'what an MCP server offers'],
   test_copy: ['Working', 'making a copy of the project for testing'], benchmark: ['Working', 'measuring how fast it is'], enter_worktree: ['Working', 'in a separate Git worktree'], exit_worktree: ['Working', 'in a separate Git worktree'], manage_environment: ['Working', 'on your environments'],
   github_prs: PULLS, forge_prs: PULLS, github_watch_pr: PULLS, github_issues: ISSUE, forge_issues: ISSUE, github_repos: REPOS, forge_repos: REPOS,
   github_releases: RELEASE, forge_releases: RELEASE, github_inbox: WAITING, forge_inbox: WAITING, github_code: REPO_READ, forge_code: REPO_READ,
@@ -129,7 +130,8 @@ const DOING = {
   memory_list: MEMORIES, memory_read: MEMORIES, memory_forget: ['Working', 'deleting a memory'],
   present_files: ['Working', 'showing you a file'], push_notification: ['Working', 'sending you a notification'], ask_user: ['Waiting', 'for your answer'],
   enter_plan_mode: ['Planning', ''], exit_plan_mode: ['Planning', ''], mark_chapter: ['Planning', ''], wrap_up: ['Working', 'finishing the job'],
-  send_message: ['Writing', 'a message to another helper'], task_board: ['Working', 'on the team’s task list'], list_agents: ['Looking', 'at the running helpers'],
+  send_message: ['Writing', 'a message to another helper'], task_board: ['Working', 'on the team’s task list'], list_agents: ['Looking', 'at the running helpers'], stop_agent: ['Working', 'stopping a helper'],
+  count_and_sort: ['Counting', ''], make_password: ['Creating', 'a password'], make_qr: ['Creating', 'a QR code'], calculate_with_code: ['Calculating', 'with a small program'],
   start_session: ['Working', 'starting another chat'], hand_off_task: ['Working', 'starting another chat'],
   cron_create: ['Scheduling', 'a prompt that repeats'], cron_list: REPEATS, cron_delete: REPEATS,
 };
@@ -158,6 +160,7 @@ export function callDetail(name, a = {}) {
   if (name === 'manage_chats') return lines([a.chats, a.chat].flat().filter(Boolean).join(', ') || a.query || '', a.title && `→ ${a.title}`, a.tags && `# ${[a.tags].flat().join(', ')}`, a.project && `→ ${a.project}`, a.older_than && `> ${a.older_than} d`);
   if (name === 'zip_files') return lines(a.path, ...[a.files ?? []].flat().map((f) => `- ${f}`), a.to && `→ ${a.to}`);
   if (name === 'note_edit') return lines(a.note, a.old_text && `- ${String(a.old_text).slice(0, 2000)}`, a.new_text !== undefined && `+ ${String(a.new_text).slice(0, 2000)}`, a.property && `${a.property}: ${a.value ?? ''}`, (a.to || a.folder) && `→ ${a.to || a.folder}`);
+  if (name === 'make_qr') return lines(a.text, a.wifi?.name && `Wi-Fi: ${a.wifi.name}`, a.path && `→ ${a.path}`);
   if (name === 'rename_symbol') return lines(`${a.symbol || `${a.path}:${a.line || '?'}`} → ${a.new_name || ''}`, a.symbol && a.path);
   if (name === 'http_request') {
     const data = a.json !== undefined ? JSON.stringify(a.json, null, 2) : a.form ? JSON.stringify(a.form, null, 2) : String(a.body ?? '');

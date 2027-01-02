@@ -6476,3 +6476,40 @@
 6609	Er bleibt 30 Tage unter „Zuletzt Gelöscht“ und lässt sich dort zurückholen.
 6610	Das ist noch nicht erledigt. Schick es noch einmal, oder probiere ein anderes Modell.
 6611	Comedy Chat Selbst
+6612	Der Code oben fragt danach und wartet auf deine Antwort.
+6613	Hintergrund-Helfer {0} wurde gestoppt
+6614	nur du siehst es
+6615	Speichere es jetzt, zum Beispiel in einem Passwort-Manager. Comedy Harness bewahrt es nicht auf, und die KI kennt es nicht.
+6616	Dieses Passwort ist nicht mehr hier. Bitte um ein neues.
+6617	Passphrase
+6618	PIN
+6619	Zählen und Sortieren
+6620	Exakt gezählt
+6621	Wörter
+6622	Buchstaben
+6623	Zeichen mit Leerzeichen
+6624	Zeichen Ohne Leerzeichen
+6625	Sätze
+6626	Textzeilen
+6627	Sortiert
+6628	In zufälliger Reihenfolge
+6629	Ohne Doppelte
+6630	Zufällig ausgewählt
+6631	Liste
+6633	Alte Pakete eines Projekts finden und solche mit einer bekannten Sicherheitslücke
+6634	Einen QR-Code erstellen
+6635	Zeigen, welche Helfer gerade laufen und wie weit sie sind
+6636	Einen Helfer stoppen, der im Hintergrund arbeitet
+6637	Mit einem kleinen Programm rechnen, ohne Dateien und ohne Internet
+6638	Wörter zählen, eine Liste sortieren oder zufällig etwas daraus wählen
+6639	Ein Passwort erstellen, das nur du siehst
+6640	die Pakete des Projekts prüfen
+6641	einen QR-Code erstellen
+6642	Zählt
+6643	stoppt einen Helfer
+6644	ein Passwort
+6645	einen QR-Code
+6646	mit einem kleinen Programm
+6647	die Pakete des Projekts
+6648	Pakete prüfen
+6649	Welche Pakete eines Projekts alt sind oder eine Sicherheitslücke haben, wird bei OSV.dev und den öffentlichen Registern nachgefragt.

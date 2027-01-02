@@ -24,6 +24,7 @@ export function chatPictures(messages = [], numbers = new Map()) {
   const out = [];
   let shot = 0;
   const said = new Map(); // tool call id -> the tool's name
+  const newest = [...(messages || [])].reverse().find((m) => m?.role === 'user');
   for (const m of messages || []) for (const tc of m?.toolCalls || []) said.set(tc.id, tc.name);
   for (const m of messages || []) {
     if (m?.role === 'user') {
@@ -31,7 +32,7 @@ export function chatPictures(messages = [], numbers = new Map()) {
         if (a?.kind !== 'image' || !a.data) continue;
         const n = numbers.get(a);
         if (!n) continue;
-        out.push({ ref: `Image ${n}`, kind: 'attached', n, name: a.name || `image ${n}`, mime: a.mime || 'image/png', data: a.data, msg: m.id, said: clip(m.memText ?? m.content, 80), a });
+        out.push({ ref: `Image ${n}`, kind: 'attached', n, name: a.name || `image ${n}`, mime: a.mime || 'image/png', data: a.data, msg: m.id, now: m === newest, said: clip(m.memText ?? m.content, 80), a });
       }
     } else if (m?.role === 'tool') {
       const tool = m.toolName || said.get(m.toolCallId) || 'a tool';

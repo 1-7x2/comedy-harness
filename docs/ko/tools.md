@@ -17,7 +17,7 @@
 
 Comedy Harness의 모든 AI가 쓸 수 있는 큰 도구들입니다: REA, CodeGraph, MCP 서버, 함께 쓰는 브라우저 탭, 백그라운드 작업, 컴퓨터 사용, 미디어 스튜디오, 개발 서버 미리 보기, 언어 서버, 웹 검색, RTK.
 
-**목차:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI가 만드는 도구](#tools-an-ai-makes) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [벤치마크: 이제 더 빠른가?](#benchmark-is-it-faster-now) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 자체: 안내서, 채팅, 설정, 리마인더](#comedy-harness-itself) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [내장 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
+**목차:** [내장 REA(Reverse Engineer Anything)](#rea-reverse-engineer-anything-built-in) · [내장 CodeGraph: 프로젝트 코드 지도](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 서버: 내 것, 프로젝트의 것, AI가 연결하는 것](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI가 만드는 도구](#tools-an-ai-makes) · [AI와 함께 쓰는 브라우저 탭](#the-browser-tab-shared-with-the-ai) · [백그라운드 작업: 채팅에서 실행 중인 것과 이전에 실행한 것](#background-tasks-what-runs-and-ran-in-a-chat) · [벤치마크: 이제 더 빠른가?](#benchmark-is-it-faster-now) · [컴퓨터 사용: AI가 내 데스크톱에서 일합니다](#computer-use-the-ai-works-on-your-windows-desktop) · [미디어 스튜디오: 코드로 만드는 이미지, 아이콘, 소리, 동영상, 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [개발 서버 미리 보기, 데스크톱 도우미, 세션 루프, 새 가이드](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 자체: 안내서, 채팅, 설정, 리마인더](#comedy-harness-itself) · [정확한 답: 세기, 정렬, 추첨, 계산](#exact-answers) · [파일, 문서, 데이터](#files-documents-and-data) · [언어 서버, 자동 포맷, 프로젝트 지도](#language-servers-auto-format-and-a-map-of-the-project) · [내장 웹 검색과 더 많은 제공업체](#web-search-more-providers) · [인터페이스가 있는 답변과 웹 이미지](#replies-with-interface-and-web-pictures) · [RTK: AI를 위한 더 짧은 명령 출력](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 - `present_files`: AI가 넘겨주는 파일마다 도구 호출 아래에 카드(이름과 크기, 또는 *찾을 수 없음*)가 나타나며 **폴더에서 보기**가 있습니다.
 - `push_notification`: 긴 작업이 끝나면 데스크톱 알림을 보냅니다.
 - `mcp_resources`: 연결된 모든 MCP 서버의 리소스를 한꺼번에 나열하거나 읽습니다.
-- `list_agents`: 이 채팅에서 실행 중인 도우미와 백그라운드 에이전트.
+- `list_agents`, `stop_agent`: 이 채팅에서 실행 중인 도우미와 백그라운드 에이전트, 각각의 진행 상황, 그리고 잘못된 방향으로 가는 도우미 중지.
 - `enter_plan_mode` / `exit_plan_mode`: AI가 채팅을 계획 모드로 바꿔 살펴본 뒤, 계획을 보여 주고 내 승인을 받습니다.
-- 클립보드, 창, 앱, 알림 도구는 채팅 모드에서도 작동합니다. 터미널 CLI에는 세션 루프, `list_agents`, 계획 모드 전환을 뺀 이 모든 도구가 있습니다.
+- 클립보드, 창, 앱, 알림 도구는 채팅 모드에서도 작동합니다. 터미널에도 이 모든 도구가 있습니다.
 
 **세션 루프**(`/loop`, 그리고 AI의 `cron_create`, `cron_list`, `cron_delete`). `/loop 5m check the build`, 또는 AI에게 "5분마다 빌드를 확인해 줘"라고 부탁하면 이 채팅에 루프가 만들어집니다:
 
@@ -233,6 +233,18 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 - **리마인더** (`remind_me`): “오후 5시에 엄마한테 전화하라고 알려 줘”. 그때 알림이 뜨고 AI는 쓰지 않습니다. 목록은 **자동화**에 있고, 거기서 만들고 바꾸고 삭제할 수도 있습니다. 터미널에서는 `comedy schedule`입니다. Comedy Harness가 실행 중이어야 합니다. Windows에서는 **자동화를 위해 PC 깨우기**가 이를 위해 앱을 시작합니다. 놓친 리마인더는 다음에 시작할 때 뜹니다.
 - **내 컴퓨터** (`system_info`): 메모리, 그래픽 카드, 남은 디스크 공간, 배터리, 그리고 메모리를 가장 많이 쓰는 프로그램을 알려 줍니다.
 
+<a id="exact-answers"></a>
+
+## 정확한 답: 세기, 정렬, 추첨, 계산
+
+모델은 셀 때 추측합니다. 이런 일은 Comedy Harness가 직접 합니다. 채팅 모드와 에이전트 모드, 앱과 터미널에서, 작은 로컬 모델로도 됩니다. Comedy Chat에도 있습니다.
+
+- **세기**(`count_and_sort`): “이 글은 몇 단어야?” 단어, 글자, 문자, 문장, 줄을 셉니다. 첨부한 텍스트 파일도 됩니다.
+- **정렬, 섞기, 추첨**(`count_and_sort`): 목록 정렬, 중복 제거, 무작위 순서로 섞기, 이름이나 숫자 뽑기. 모델이 아니라 컴퓨터가 뽑습니다.
+- **본인에게만 보이는 비밀번호**(`make_password`): 비밀번호, 암호 문구 또는 PIN. **보기**와 **복사**가 있는 카드에서 점 뒤에 가려져 있습니다. AI는 받지 않으며, 채팅과 함께 저장되지도 않습니다.
+- **QR 코드**(`make_qr`): 웹 주소, 글, 또는 손님이 스캔해서 접속하는 Wi-Fi용입니다.
+- **코드로 계산**(`calculate_with_code`): “주사위 두 개를 10만 번 던지면 12가 몇 번 나와?” AI가 작은 프로그램을 쓰고, 그 프로그램은 닫힌 상자에서 실행됩니다. 파일도, 인터넷도, 다른 도구도 쓸 수 없습니다. CSV 표처럼 첨부한 텍스트 파일은 읽을 수 있습니다.
+
 <a id="files-documents-and-data"></a>
 
 ## 파일, 문서, 데이터
@@ -245,8 +257,9 @@ Comedy Harness의 모든 AI(클라우드와 로컬, 도구가 있는 모든 모�
 - **문서 안 검색** (`search_files`): PDF, Word, Excel, PowerPoint 파일도 찾습니다. 결과에 페이지, 시트, 슬라이드가 나오고, 읽은 글은 기억되어 두 번째 검색은 빠릅니다.
 - **코드에서 이름 바꾸기**(`rename_symbol`): 함수, 클래스, 변수를 실제로 쓰이는 모든 곳에서 프로젝트의 언어 서버로 바꿉니다.
 - **문서 변경**(`edit_document`): Word, PowerPoint, Excel 파일의 글, 단락, 표의 행, 슬라이드, 셀. 파일의 나머지는 그대로 남습니다.
-- **PDF 만들기**(`create_pdf`): Markdown 파일, 웹 페이지, 결과물, 이미지, 또는 AI가 쓴 글로 만듭니다.
-- **이미지 변경**(`edit_image`): 자르기, 회전, 뒤집기, 크기 조절, PNG, JPEG, WebP로 변환, 파일 용량 줄이기. 새 파일로 저장됩니다.
+- **PDF 만들기**(`create_pdf`): Word, Excel, PowerPoint 파일, Markdown 파일, 웹 페이지, 결과물, 이미지, 또는 AI가 쓴 글로 만듭니다. Word, Excel, PowerPoint, LibreOffice 중 하나가 설치되어 있으면 그 프로그램이 만듭니다. 없으면 Comedy Harness가 표, 이미지, 차트, 슬라이드까지 직접 배치하고, 세부 모양이 다를 수 있다고 알려 줍니다. 채팅에 첨부한 파일도 됩니다.
+- **이미지 변경**(`edit_image`): 글자 쓰기, 얼굴이나 번호판이나 이름 가리기, 여러 이미지를 하나로 합치기, 자르기, 회전, 뒤집기, 크기 조절, PNG, JPEG, WebP로 변환, 파일 용량 줄이기. 새 파일로 저장되며, 거기서 가린 부분은 되돌릴 수 없습니다. 얼굴은 Windows와 macOS에서 인터넷 없이 찾습니다. Linux에서는 위치를 알려 주세요.
+- **오래되거나 안전하지 않은 패키지**(`check_packages`): “내 패키지는 안전해?”라고 물으면 프로젝트의 패키지 파일(JavaScript, Python, Rust, Go, Ruby, PHP, .NET, Java, Dart, Elixir)을 읽고, 알려진 보안 취약점이 있는 패키지와 이를 고친 버전, 오래된 패키지를 알려 줍니다. OSV.dev와 공개 레지스트리에 물어보며, 공개 패키지의 이름과 버전만 보냅니다. 아무것도 설치하거나 바꾸지 않습니다.
 - **소리와 동영상 변경**(`edit_media`): 자르기, 이어 붙이기, 변환, 용량 줄이기, 소리나 한 프레임 꺼내기. FFmpeg이 필요하며, PC에 없으면 다운로드하기 전에 물어봅니다.
 - **데이터베이스 살펴보기**(`read_database`): SQLite 파일의 테이블, 또는 `SELECT` 하나의 결과. 절대 쓰지 않습니다.
 - **API 시험하기**(`http_request`): 모든 메서드, 헤더, JSON과 응답 전체. Turbo이거나 내 PC의 서버에서 읽을 때를 빼고는 웹사이트마다 한 번 물어봅니다.

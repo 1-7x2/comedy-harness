@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="最新リリース" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="ビルドの状態" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT ライセンス" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/ja/tools.md"><img alt="組み込みツール：134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
+  <a href="docs/ja/tools.md"><img alt="組み込みツール：140" src="https://img.shields.io/badge/built--in_tools-140-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -85,6 +85,7 @@ Comedy Harness には、メッセージ欄の横で切り替えられる 5 つ�
 - **[自分で作るツール](docs/ja/tools.md#tools-an-ai-makes)**：必要なことができるツールがなければ、AI が作ります。使うたびに確認し、どのモデルでも使ったり直したりできます
 - **組み込みのウェブ検索**：[複数の検索エンジンに同時に](docs/ja/tools.md#web-search-more-providers)聞きます。キーもインストールも不要で、1 つの回答に使う結果の数を選べます
 - **アプリのことも頼めます**：[チャット、設定、リマインダー、使い方](docs/ja/tools.md#comedy-harness-itself)を、アプリでもターミナルでも
+- **小さな作業を正確に**：[Word を PDF に、写真に文字、顔を隠す](docs/ja/tools.md#files-documents-and-data)、[単語数、パスワード、QR コード](docs/ja/tools.md#exact-answers)
 - **隠しプラグイン**（すべてのモデルで動作）：[内蔵ビジョン](docs/ja/plugins.md#hidden-plugin-built-in-vision)、[カラーピッカー](docs/ja/plugins.md#hidden-plugin-the-colour-picker)、[動画フレーム](docs/ja/plugins.md#hidden-plugins-video-frames-and-picture-numbers)、[聴覚](docs/ja/plugins.md#hidden-plugin-hearing)、[言葉遊びとジョーク](docs/ja/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[パーソナライズ](docs/ja/features.md#personalization)**：口調、カスタム指示、ニックネーム、代名詞。どのチャットでも、すべてのモデルが守ります
 - 3 つに分かれ、それぞれにスイッチがある**メモリー**：[メモリーの要約、チャットから、プロジェクトメモリー](docs/ja/features.md#memory)

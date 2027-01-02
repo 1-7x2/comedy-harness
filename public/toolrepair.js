@@ -10,6 +10,11 @@
 import { searchList } from './searchwords.js';
 import { sameWishes } from './searchnarrow.js';
 import { APP_TOOL_NAMES, fitAppCall } from './apptools.js';
+import { wantsPackages } from './packagetool.js';
+import { CALC_CODE, looksProgram, wantsBox } from './codebox.js';
+import { pictureNames } from './drawnpictures.js';
+import { asksExact } from './exactly.js';
+import { wantsPassword, wantsPdf, wantsPhotoEdit, wantsQr } from './exactwords.js';
 import { oneOrMore } from './weburls.js';
 import { MAKE_TOOL, OWN_ASK, makeAction, nameOf } from './owntools.js';
 import { wantsPictures } from './webpics.js';
@@ -54,6 +59,7 @@ export const TOOL_ALIASES = {
   push_notification: 'push_notification', pushnotification: 'push_notification',
   kill_shell: 'manage_task', kill_bash: 'manage_task', task_stop: 'manage_task',
   task_output: 'read_tasks', bash_output: 'read_tasks', shell_output: 'read_tasks', command_output: 'read_tasks', get_task_output: 'read_tasks', read_task: 'read_tasks', list_tasks: 'read_tasks', background_tasks: 'read_tasks', task_history: 'read_tasks', command_history: 'read_tasks',
+  audit_packages: 'check_packages', audit_dependencies: 'check_packages', check_dependencies: 'check_packages', dependency_check: 'check_packages', dependency_audit: 'check_packages', npm_audit: 'check_packages', npm_outdated: 'check_packages', pip_audit: 'check_packages', security_audit: 'check_packages', check_vulnerabilities: 'check_packages', scan_dependencies: 'check_packages', outdated_packages: 'check_packages', package_check: 'check_packages', check_package: 'check_packages',
   bench: 'benchmark', measure: 'benchmark', measure_time: 'benchmark', measure_speed: 'benchmark', measure_performance: 'benchmark', time_command: 'benchmark', hyperfine: 'benchmark', performance_test: 'benchmark', speed_test: 'benchmark', profile: 'benchmark', token_speed: 'benchmark', tokens_per_second: 'benchmark',
   github_pr: 'github_prs', pull_request: 'github_prs', pull_requests: 'github_prs',
   github_issue: 'github_issues', github_ci: 'github_checks', github_actions: 'github_checks',
@@ -83,6 +89,10 @@ export const TOOL_ALIASES = {
   edit_note: 'note_edit', update_note: 'note_edit', rename_note: 'note_edit', delete_note: 'note_edit', move_note: 'note_edit', note_rename: 'note_edit', note_delete: 'note_edit', note_move: 'note_edit', note_update: 'note_edit', set_note_property: 'note_edit',
   finish_plan: 'submit_plan', present_plan: 'submit_plan', plan_exit: 'submit_plan', submit_plan: 'exit_plan_mode', monitor_task: 'sleep_timer', wait_for: 'sleep_timer', await: 'sleep_timer', watch: 'sleep_timer',
   dev_server: 'preview_server', start_server: 'preview_server', browser: 'web_interact', browser_action: 'web_interact', screenshot: 'web_interact', notify: 'push_notification', clipboard: 'read_clipboard', get_password: 'ask_secret', request_secret: 'ask_secret',
+  count_words: 'count_and_sort', word_count: 'count_and_sort', count: 'count_and_sort', count_characters: 'count_and_sort', sort_list: 'count_and_sort', sort: 'count_and_sort', shuffle: 'count_and_sort', shuffle_list: 'count_and_sort', random_choice: 'count_and_sort', pick_random: 'count_and_sort', random_number: 'count_and_sort', random: 'count_and_sort',
+  generate_password: 'make_password', create_password: 'make_password', password: 'make_password', password_generator: 'make_password', random_password: 'make_password', generate_qr: 'make_qr', generate_qr_code: 'make_qr', create_qr: 'make_qr', create_qr_code: 'make_qr', make_qr_code: 'make_qr', qr_code: 'make_qr', qrcode: 'make_qr',
+  run_code: 'calculate_with_code', python: 'calculate_with_code', run_python: 'calculate_with_code', code_interpreter: 'calculate_with_code', execute_code: 'calculate_with_code', code_execution: 'calculate_with_code', run_javascript: 'calculate_with_code', javascript: 'calculate_with_code', calculate_code: 'calculate_with_code',
+  cancel_agent: 'stop_agent', kill_agent: 'stop_agent', stop_helper: 'stop_agent', stop_subagent: 'stop_agent', task_stop: 'stop_agent',
   undo: 'undo_changes', revert: 'undo_changes', revert_changes: 'undo_changes', rollback: 'undo_changes', roll_back: 'undo_changes', rewind: 'undo_changes',
 };
 // Other harnesses' argument names -> ours. Used only when the tool has the target and not the alias itself.
@@ -155,6 +165,8 @@ export function repairToolCall(tc, defs, later = []) {
   let browserFix = null;
   const bAction = own(BROWSER_TOOL_ACTIONS, snake(name));
   if (!known(name) && known('web_interact') && bAction) { browserFix = bAction; name = 'web_interact'; }
+  // A whole program given to "calculate" runs where programs run (public/codebox.js): gemma4:e4b wrote a good one, and got "Unexpected /" for it.
+  if (name === 'calculate' && known(CALC_CODE) && looksProgram(tc.args?.expression ?? tc.args?.code)) { name = CALC_CODE; tc = { ...tc, args: { code: String(tc.args.expression ?? tc.args.code) } }; }
   const activate = !byName.has(name) && lazy.has(name) && !lazy.get(name).old ? name : undefined; // (an older name of a pair runs, but isn't loaded)
   const def = byName.get(name) || lazy.get(name);
   // Errors are one line with the exact call to make: small models act on a signature, not on an essay.
@@ -172,6 +184,7 @@ export function repairToolCall(tc, defs, later = []) {
   // A model that wraps everything in one object ({"arguments": {...}} or {"input": {...}}) gets it unwrapped.
   const wrapped = Object.keys(args).length === 1 && ['arguments', 'args', 'input', 'parameters', 'params'].includes(Object.keys(args)[0]) && !own(props, Object.keys(args)[0]);
   if (wrapped) { const inner = args[Object.keys(args)[0]]; delete args[Object.keys(args)[0]]; Object.assign(args, typeof inner === 'string' ? (parseLooseJson(inner) || {}) : inner || {}); }
+  for (const k of Object.keys(args)) args[k] = outOfFields(args[k], own(props, k));
   if (name === 'write_file' && MAKES_EMPTY.test(tc.name) && args.content === undefined) { args.content = ''; const k = ['path', ...Object.keys(args)].find((x) => typeof args[x] === 'string' && args[x]); if (k && !/^touch$/i.test(tc.name)) args[k] = `${args[k].replace(/[\\/]+$/, '')}/`; } // (a folder is made by writing nothing to its name)
   if (browserFix) { const mapped = browserFix(args); for (const k of Object.keys(args)) delete args[k]; Object.assign(args, mapped); }
   if (name === 'web_interact' && !args.action && args.url) args.action = 'navigate'; // (an address alone: open it)
@@ -193,6 +206,8 @@ export function repairToolCall(tc, defs, later = []) {
     };
     fixComp(args);
   }
+  if (name === 'edit_image') { const s = pictureNames(typeof args.source === 'string' ? args.source : typeof args.image === 'string' ? args.image : ''); if (s.length > 1) { delete args.image; args.source = s[0]; args.join = [...s.slice(1), ...(Array.isArray(args.join) ? args.join : args.join ? [args.join] : [])]; } if (typeof args.join === 'string' && !/^\s*\[/.test(args.join)) args.join = pictureNames(args.join); }
+  if (Object.hasOwn(BOX, name)) boxed(args, props, ...BOX[name]);
   if (name === MAKE_TOOL) { if (!args.action) args.action = makeAction(args); if (!args.name) { const n = nameOf(args); if (n) args.name = n; } } // (the card names the tool, so it has a name from here on)
   // One search or several, under whatever name a model knows from elsewhere: always the list (public/searchwords.js).
   if (name === 'web_search' && own(props, 'queries')) {
@@ -227,6 +242,7 @@ export function repairToolCall(tc, defs, later = []) {
     if (v === undefined || v === null) continue;
     args[k] = coerce(v, spec, k);
   }
+  if ('attached' in args && !Object.hasOwn(props, 'attached')) delete args.attached; // (what the chat has attached comes from the app, never from a model: drawnpictures.js, codebox.js)
   const missing = (def.parameters?.required || []).filter((k) => args[k] === undefined || args[k] === null || (args[k] === '' && k !== 'new_string' && k !== 'content'));
   if (missing.length) return { ...tc, name, args, error: `Invalid call: ${name} needs ${missing.map((k) => `"${k}"`).join(' and ')}. Expected: ${signature(def)}` };
   const ignored = MCP_LIKE.test(name) || def.server || def.parameters?.additionalProperties === true ? [] : Object.keys(args).filter((k) => !own(props, k) && !SAID_ASIDE.test(k) && !own(TAKES_TOO, name)?.includes(k) && said(args[k]));
@@ -237,6 +253,14 @@ export function repairToolCall(tc, defs, later = []) {
 // Settings a tool doesn't have are not dropped in silence: the answer starts with this, so the model does not believe
 // that its command ran in the folder it named (public/turnloop.js). What models only say beside a call is left alone.
 // Settings a tool takes although its description leaves them out (scripts/checks/toolcalls.test.mjs compares this with the tools).
+// A part too deep to spell out stands in a small model's definition as "fields: a, b" (public/schema.js), and gemma4:e4b sent { "fields": { "a": …, "b": … } } in ten of ten answers (2027-01-02).
+function outOfFields(v, sc, n = 0) {
+  if (!v || typeof v !== 'object' || !sc || typeof sc !== 'object' || n > 8) return v;
+  if (Array.isArray(v)) return sc.items ? v.map((x) => outOfFields(x, sc.items, n + 1)) : v;
+  const props = sc.properties; if (!props) return v; const f = Array.isArray(v.fields) && v.fields.length === 1 ? v.fields[0] : v.fields;
+  if (f && typeof f === 'object' && !Array.isArray(f) && !own(props, 'fields') && Object.keys(f).some((k) => own(props, k))) { const { fields, ...rest } = v; v = { ...f, ...rest }; }
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, outOfFields(x, own(props, k), n + 1)]));
+}
 export const TAKES_TOO = {
   web_search: ['query', 'not_site'], web_fetch: ['pages', 'sheet'], roll_dice: ['expression'], calculate: ['expressions', 'question'], look_at_image: ['findText'], pick_color: ['findText'], create_presentation: ['filename'], create_document: ['filename'], create_spreadsheet: ['filename'],
   github_prs: ['branch', 'commit_title', 'commit_message', 'comments', 'side'], github_issues: ['limit', 'assignees'], github_checks: ['status', 'limit', 'inputs'], github_repos: ['limit', 'org', 'readme'], github_code: ['branch', 'query', 'sha', 'author', 'since'], github_releases: ['version', 'limit'], github_inbox: ['limit'], forge_code: ['forge', 'remote_url', 'branch', 'query', 'sha', 'author', 'since'], forge_releases: ['forge', 'remote_url', 'version', 'limit'], forge_inbox: ['forge', 'remote_url', 'limit'], forge_prs: ['branch', 'commit_title', 'commit_message'], forge_issues: ['limit'], forge_checks: ['status', 'limit'], forge_repos: ['limit', 'org', 'readme', 'description'],
@@ -244,10 +268,20 @@ export const TAKES_TOO = {
   read_terminal: ['id'], read_tasks: ['query'], open_application: ['path', 'app', 'name', 'application'], present_files: ['path'], push_notification: ['message'], find_guide: ['name'],
   // The editing tools of public/filetools.js know other spellings of theirs (callFiles).
   note_edit: ['title', 'name', 'old_string', 'new_string', 'find', 'replace', 'content', 'replace_all', 'new_name', 'new_title'], zip_files: ['sources', 'source', 'folder'], download_file: ['to'], manage_chats: ['with_tag'], remind_me: ['every', 'days'],
+  count_and_sort: ['items', 'list', 'source', 'order', 'min', 'max', 'n', 'amount', 'operation', 'mode'], make_password: ['type', 'words', 'digits', 'size'], make_qr: ['url', 'content', 'data', 'ssid', 'password'], list_agents: ['name'], stop_agent: ['name', 'id'], calculate_with_code: ['script', 'javascript', 'attached'],
   move_file: ['destination', 'new_path'], copy_file: ['destination', 'new_path'], edit_document: ['edits', 'change'], create_pdf: ['file', 'url'], edit_image: ['image'], edit_media: ['sources', 'files'],
 };
 const MCP_LIKE = /^(?:mcp|rea)_/; const SAID_ASIDE = /^(?:_.*|description|explanation|reason|reasoning|rationale|thoughts?|thinking|purpose|intent|comment|summary|tool_?(?:action|summary|name|call_id)|requires_?approval|safe_?to_?auto_?run)$/i;
 const said = (v) => v !== undefined && v !== null && v !== '' && v !== false && !(typeof v === 'object' && !Object.keys(v).length);
+// A whole workbook, document or deck without the box around it: { title, sheets: […] }. And what stands beside the box belongs into it. (qwen3.5:4b gave
+// title and sheets beside workbook: the file was made, it heard "this was done without them", wrote over it, and deleted it in the end, 2027-01-02.)
+const BOX = { create_spreadsheet: ['workbook', ['sheets', 'columns', 'rows', 'data']], create_document: ['document', ['content', 'markdown', 'text', 'sections', 'body']], create_presentation: ['deck', ['slides']] };
+const opened = (v) => { if (typeof v !== 'string' || !/^\s*[{[]/.test(v)) return v; const o = parseLooseJson(v); return o && typeof o === 'object' ? o : v; };
+function boxed(args, props, box, holds) {
+  if (!Object.hasOwn(props, box)) return; const out = Object.keys(args).filter((k) => k !== box && !Object.hasOwn(props, k)); let in1 = opened(args[box]); if (Array.isArray(in1)) in1 = { [holds[0]]: in1 };
+  if (!in1 || typeof in1 !== 'object' || !Object.keys(in1).length) { if (!out.some((k) => holds.includes(k)) || (in1 && typeof in1 === 'string')) return; in1 = {}; }
+  args[box] = { ...in1 }; for (const k of ['sheets', 'slides', 'rows', 'columns', 'data']) args[box][k] = opened(args[box][k]); for (const k of Object.keys(args[box])) if (args[box][k] === undefined) delete args[box][k]; for (const k of out) { const v = opened(args[k]); if (args[box][k] === undefined || args[box][k] === '') args[box][k] = v; delete args[k]; }
+}
 const ignoredNote = (name, keys, props) => `(${name} has no setting ${keys.map((k) => `"${k}"`).join(' or ')}: this was done without ${keys.length === 1 ? 'it' : 'them'}. It takes ${Object.keys(props).join(', ') || 'no settings'}.)`;
 
 // The call as one line: edit_file(path, new_string, old_string?, replace_all?: boolean, start_line?: integer).
@@ -413,6 +447,10 @@ export const TOOL_TRIGGERS = [
   ['edit_media', /\b(?:gif|mp3|audio|sound|frame|still)s?\b[^.!?\n]{0,20}\b(?:from|out of|of)\b[^.!?\n]{0,20}\b(?:videos?|clips?|movies?|recordings?|mp4|webm)\b|\b(?:turn|convert|change|make|save)\b[^.!?\n]{0,40}\b(?:videos?|clips?|movies?|mp[34]|mov|webm|mkv|avi|wav|m4a|recordings?)\b[^.!?\n]{0,12}\b(?:to|into|as)\b[^.!?\n]{0,12}\b(?:gif|mp[34]|webm|wav|ogg|flac|mov)\b/i],
   ['change_setting', ours(/\b(?:change|edit|set|turn (?:on|off)|switch|enable|disable|increase|decrease|lower|raise|reset|adjust|use)\b[^.!?\n]{0,60}\b(?:settings?|turbo(?: mode)?|permission (?:preset|mode)|web results?|search results?|app language|language of (?:the|this) app|notifications?|context (?:length|window|size)|output style|thinking(?: level| effort)?|reasoning effort|effort|(?:spending|daily|per-chat) (?:cap|limit)|comedy flavou?r|loading screen|fast model|fallback models?)\b|\b(?:change|switch|set)\b (?:to )?(?:the |my |your |this )?(?:ai |chat'?s? )?(?:model|llm)\b|\bthink (?:harder|more|less|longer|deeper)\b|\b(?:switch|change|move|set)(?: (?:this|the|my) chat| it| me| over)* to (?:the )?(?:gemma|qwen|llama|mistral|deepseek|gpt|claude|gemini|phi|granite|grok|glm|kimi|sonnet|opus|haiku)|\buse (?:the )?(?:gemma|qwen|llama|mistral|deepseek|gpt|claude|gemini|phi|granite|grok|glm|kimi)\S*(?: \S+){0,3} (?:in|for) (?:this|the) chat\b|\bwhat(?:['’]s| is)\b[^.!?\n]{0,24}\b(?:my|our|this chat['’]?s?|the current|set)\b[^.!?\n]{0,24}\b(?:settings?|turbo(?: mode)?|permission (?:preset|mode)|web results?|search results?|app language|language of (?:the|this) app|notifications?|context (?:length|window|size)|output style|thinking(?: level| effort)?|reasoning effort|effort|(?:spending|daily|per-chat) (?:cap|limit)|comedy flavou?r|loading screen|fast model|fallback models?)\b|\bwhat(?:['’]s| is)\b[^.!?\n]{0,24}\b(?:settings?|turbo(?: mode)?|permission (?:preset|mode)|web results?|search results?|app language|language of (?:the|this) app|notifications?|context (?:length|window|size)|output style|thinking(?: level| effort)?|reasoning effort|effort|(?:spending|daily|per-chat) (?:cap|limit)|comedy flavou?r|loading screen|fast model|fallback models?)\b[^.!?\n]{0,16}\b(?:set to|of this chat|in this chat|right now|at the moment|here)\b/i)],
   ['system_info', /\b(?:how (?:much|many|full|fast|old)|what|which|is|are)\b[^.!?\n]{0,40}\b(?:ram|vram|memory|disks?|ssd|storage|drives?|space|cores?|cpu|processor|gpu|graphics card|operating system|hardware|specs?|battery)\b[^.!?\n]{0,24}\b(?:do i have|have i got|i have|is (?:this|free|left|used|full|in (?:here|this|my))|are (?:free|left|used|full)|free|left|full|does (?:this|my|the) (?:pc|computer|laptop|machine))\b|\buses? (?:the |so )?(?:most |much )?(?:ram|memory)\b|\b(?:pc|computer|system|laptop|machine)['’]?s? (?:specs?|info(?:rmation)?|hardware)\b|\b(?:specs?|hardware) of (?:my|this|the) (?:pc|computer|laptop|machine)\b|\b(?:free|left)\b[^.!?\n]{0,20}\b(?:disk|storage|memory|ram|space)\b|\b(?:disk|storage) space\b|\b(?:my|this) (?:pc|computer|laptop)\b[^.!?\n]{0,30}\b(?:slow|hot|old|good enough|strong enough|run|ram|memory|disks?|storage|space|cores?|cpu|processor|gpu|graphics card|battery)\b|\b(?:memory|ram|disks?|storage|gpu|graphics card|cpu|processor|cores?|battery|operating system)\b[^.!?\n]{0,30}\b(?:my|this) (?:pc|computer|laptop|machine)\b|\b(?:my|this) (?:disks?|ssd|hard drive|ram|gpu|graphics card|cpu|processor|battery)\b/i],
+  // Counting, lists and chance, a password, a QR code, and what takes a small program (public/exactly.js, exactwords.js, codebox.js)
+  ['count_and_sort', { test: asksExact }], ['make_password', { test: wantsPassword }], ['make_qr', { test: wantsQr }], ['calculate_with_code', { test: wantsBox }],
+  ['edit_image', { test: (t) => wantsPhotoEdit(t) }], ['create_pdf', { test: wantsPdf }],
+  ['stop_agent', /\b(?:stop|cancel|end|kill|abort)\b[^.!?\n]{0,30}\b(?:helpers?|sub-?agents?|agents?)\b/i],
   ['zip_files', /\b(?:un)?zip(?:ped|s|ping)?\b(?![ -]?(?:codes?|ties?|lines?|lining|drives?|hoodies?|up|plus)\b)|\.zip\b|\bunpack\b|\b(?:extract|compress|pack)\b[^.!?\n]{0,30}\b(?:archive|folders?|files?)\b/i],
   ['download_file', /\bdownload\b(?! (?:folder|guard|speed|page|link|button|manager)\b)[^.!?\n]{0,80}(?:https?:|\bwww\.|\b(?:files?|zip|pdf|pictures?|images?|photos?|installer|program|dataset|csv|it|this|that|from)\b)|\bsave\b[^.!?\n]{0,30}https?:\/\/\S+\.(?:zip|pdf|png|jpe?g|csv|json|mp3|mp4|exe|msi|dmg|txt)\b/i],
   ['package_app', /\b(installer|setup\.exe|update\.bat|package (it|the app)|ship it)\b/i],
@@ -427,7 +465,7 @@ export const TOOL_TRIGGERS = [
   ['manage_mcp', MCP_ASKED], // add, connect or list MCP servers: the words, or an MCP-looking link
   ['web_interact', SHOT_WORDS], // take a screenshot of a page
   ['find_images', { test: wantsPictures }], // "show me a frog wearing a hat" (public/webpics.js, in every app language)
-  ['benchmark', /\bbenchmark|\btokens? ?(?:per|a|\/) ?s(?:ec(?:ond)?)?\b|\btok\/s\b|\bhow (?:fast|slow|quick|long)\b(?:[^.?!\n]|\.(?=\w)){0,60}\b(?:scripts?|apps?|pages?|(?:web)?sites?|programs?|models?|functions?|code|builds?|tests?|commands?|servers?|games?|quer(?:y|ies)|algorithms?|node|python3?|npm|npx|pnpm|yarn|deno|bun|cargo|dotnet|\w+\.(?:js|mjs|cjs|py|ts|exe|sh|ps1|bat|rb|go|rs|com|org|net|io|dev))\b|\b(?:speed|performance) (?:of|test|comparison)\b|\b(?:faster|slower|quicker)\b(?:[^.?!\n]|\.(?=\w)){0,40}\b(?:than|before|now|or|version|after)\b|\b(?:measure|time|compare)\b(?:[^.?!\n]|\.(?=\w)){0,40}\b(?:speed|time|performance|fast(?:er)?|slow(?:er)?|before|after)\b|\b(?:seberapa cepat|berapa lama)\b(?:[^.?!\n]|\.(?=\w)){0,60}\b(?:scripts?|apps?|pages?|(?:web)?sites?|programs?|models?|functions?|code|builds?|tests?|commands?|servers?|games?|quer(?:y|ies)|algorithms?|node|python3?|npm|npx|pnpm|yarn|deno|bun|cargo|dotnet|\w+\.(?:js|mjs|cjs|py|ts|exe|sh|ps1|bat|rb|go|rs|com|org|net|io|dev)|skrip|aplikasi|situs|kode)\b|\blebih (?:cepat|lambat)\b/i],
+  ['check_packages', { test: wantsPackages }], ['benchmark', /\bbenchmark|\btokens? ?(?:per|a|\/) ?s(?:ec(?:ond)?)?\b|\btok\/s\b|\bhow (?:fast|slow|quick|long)\b(?:[^.?!\n]|\.(?=\w)){0,60}\b(?:scripts?|apps?|pages?|(?:web)?sites?|programs?|models?|functions?|code|builds?|tests?|commands?|servers?|games?|quer(?:y|ies)|algorithms?|node|python3?|npm|npx|pnpm|yarn|deno|bun|cargo|dotnet|\w+\.(?:js|mjs|cjs|py|ts|exe|sh|ps1|bat|rb|go|rs|com|org|net|io|dev))\b|\b(?:speed|performance) (?:of|test|comparison)\b|\b(?:faster|slower|quicker)\b(?:[^.?!\n]|\.(?=\w)){0,40}\b(?:than|before|now|or|version|after)\b|\b(?:measure|time|compare)\b(?:[^.?!\n]|\.(?=\w)){0,40}\b(?:speed|time|performance|fast(?:er)?|slow(?:er)?|before|after)\b|\b(?:seberapa cepat|berapa lama)\b(?:[^.?!\n]|\.(?=\w)){0,60}\b(?:scripts?|apps?|pages?|(?:web)?sites?|programs?|models?|functions?|code|builds?|tests?|commands?|servers?|games?|quer(?:y|ies)|algorithms?|node|python3?|npm|npx|pnpm|yarn|deno|bun|cargo|dotnet|\w+\.(?:js|mjs|cjs|py|ts|exe|sh|ps1|bat|rb|go|rs|com|org|net|io|dev)|skrip|aplikasi|situs|kode)\b|\blebih (?:cepat|lambat)\b/i],
   ['github_prs', /github\.com\/\S+\/pull\/\d+|\b(pull request|pr\s*#?\d+|open a pr|create a pr|merge (the )?pr|auto[- ]?merge|review comment|github pr)\b/i],
   ['github_checks', /\b(ci checks?|github actions?|workflow runs?|failing checks?|check runs?|job logs?|auto[- ]?fix)\b/i],
   ['github_issues', /github\.com\/\S+\/issues\/\d+|\b(github issues?|issue\s*#?\d+|file an issue|create an issue|open issues?)\b/i],
@@ -473,7 +511,9 @@ const LIGHT_HAS = new Set(['web_search', 'web_fetch', 'web_interact', 'find_imag
 const PC_WORDS = /\bscreen ?(?:shots?|captures?)\b|\bon (?:my|the) screen\b|\bremind(?:er)?s?\b|\bnotif(?:y|ications?)\b|\b(?:my|this) (?:pc|computer|laptop|machine|disk|drive|battery|cpu|gpu|ram|wi-?fi)\b|\bport \d{2,5}\b|\b(?:close|minimi[sz]e|maximi[sz]e|move|switch to) (?:the |this |that |my )?(?:window|app)\b|\b(?:volume|brightness) (?:up|down)\b|\bturn (?:up|down) the (?:volume|brightness)\b|\bturn the (?:volume|brightness)\b/i;
 // A message that one of the app's own tools answers: how the app works, a setting, the chats, a reminder, this computer, MCP servers, a ZIP. The
 // web is not searched before the model starts then: "is there an MCP server for Notion?" got three web searches in front of the official list.
-const ANSWERS_ITSELF = new Set([...APP_TOOL_NAMES, 'manage_mcp', 'manage_automations', 'zip_files', 'download_file', 'note_edit']);
+const ANSWERS_ITSELF = new Set([...APP_TOOL_NAMES, 'check_packages', 'manage_mcp', 'manage_automations', 'zip_files', 'download_file', 'note_edit']);
+// A tool the user names ("use run_code to …") is there from the start.
+export const namedTools = (text, names) => [...new Set(String(text || '').match(/(?<![\w./\\-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w/\\(-]|\.\w)/g) || [])].filter((n) => names.includes(n));
 export const ownToolAsked = (text, said = '') => ownAnswer(text, said, () => TOOL_TRIGGERS.some(([n, re]) => ANSWERS_ITSELF.has(n) && (re.test(text) || (!!said && re.test(said)))));
 export const wordsNeedTool = (text, said = '') => PC_WORDS.test(text) || (!!said && PC_WORDS.test(said)) || TOOL_TRIGGERS.some(([n, re]) => !LIGHT_HAS.has(n) && (re.test(text) || (!!said && re.test(said))));
 

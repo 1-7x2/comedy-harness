@@ -34,7 +34,7 @@ const privateWord = (all, inner) => { const [kind, a = ''] = inner.split('\uE202
 // Is there anything here that could be one of all these? (Most answers: no, and that is all it takes.)
 const LEAKY = /[<◁【▁ĠĊ\uE200-\uE206âðï]|[\s~♡♥♪]>[ \t]*$|\[\/?[A-Z]|\[(?:cite|oai|e~)|\][<~]|:contentR|citeturn|^analysis[A-Z]|^[ \t]*[[(]/m;
 // Notes the harness wrote for the model, never for the user (public/plugins/vision.js, app.js buildMessages).
-const NOTES = /^[ \t]*\[(?:Silent (?:pixel measurements|summary)|Built-in vision measured|The screenshot \w+ took just now)[^\]]*\][ \t]*$|^[ \t]*\((?:The screenshot itself comes with the next message|The picture of it comes with the next message)\.\)[ \t]*$/gm;
+const NOTES = /^[ \t]*\[(?:Silent (?:pixel measurements|summary)|Built-in vision measured|The screenshot \w+ took just now|The picture \w+ made just now)[^\]]*\][ \t]*$|^[ \t]*\((?:The (?:screenshot|picture) itself comes with the next message|The picture of it comes with the next message)\.\)[ \t]*$/gm;
 const CODE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|``[^\n]*?``|`[^`\n]*`)/;
 // Half of a mark at the end of what is written so far: it waits until it is whole.
 const HALF = /(?<=[\s~♡♥♪])>[ \t]*$|(?:<\|im_start\|>|<start_of_turn>|<\|turn>|<\|start\|>|<\|start_header_id\|>|<\|start_of_role\|>|<\|channel\|?>|<\|constrain\|>)\s*[\w.= ]{0,40}(?:<[^<>\n]{0,40}>?[ \t]*\w{0,20}){0,3}$|<[/|｜]?[A-Za-z_｜|][\w|｜:▁-]*$|<[/|｜]?$|<[|｜][^<>\n]{0,40}$|<<\/?S?Y?S?>?$|\[\/?[A-Z_]{0,20}$|\[c(?:i(?:t(?:e[^\]\n]{0,40})?)?)?$|\[oai[^\]\n]{0,20}$|◁[^▷\n]{0,12}$|[ \t]*【(?:\d[^】\n]{0,120})?$|[ \t]*\uE200[^\uE201]{0,400}$|[ \t]*:(?:c[a-zA-Z]{0,15}(?:\[[^\]\n]{0,20}\]?)?(?:\{[^}\n]{0,12})?)?$|[▁ĠĊ]+$|[ \t]*\bcite(?:t|tu|tur|turn[\da-z]*)?$|[âðï][\u0122-\u0143\u00a1-\u00bf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–\u2014˜™š›œžŸ]{0,2}$/;
@@ -124,7 +124,17 @@ function tickedTags(t, hold) {
   if (!t.includes('`')) return t; const s = /`<\/?[A-Za-z]/.test(t) ? t.split(FENCED).map((p, k) => (k % 2 ? p : p.replace(TICKED, '`$1>`'))).join('') : t; if (!hold) return s;
   const line = s.slice(s.lastIndexOf('\n') + 1); const m = TICK_NEAR.exec(line); return m && line.slice(0, m.index).split('`').length % 2 && !s.slice(0, -line.length || undefined).split(FENCED).at(-1)?.startsWith('```') ? s.slice(0, s.length - line.length + m.index) : s;
 }
-export const cleanLeaks = (text, names = [], { hold = false, plain = false } = {}) => plainDashes(noTag(dropEmptyReport(takeOut(tickedTags(String(text ?? ''), hold), names, hold), { hold, plain }), hold), hold); // (and a report that only says "None")
+// Whole notes the harness wrote for the model beside the user's message or a result (public/plugins/*.js, turnloop.js, app.js, cli.js): a small model
+// repeats one now and then, on a line of its own or behind its last sentence. qwen3.5:4b, 2027-01-02: "This text has **30 words**." and then all of
+// "[Worked out exactly by Comedy Harness (correct; use as is, …): The text in this message …]". Being written: it waits from its first word on.
+const APP = 'Comedy (?:Harness|Chat)'; const MAY_BEGIN = '(?:^[ \\t]*|(?<=[.!?…)”"*:。！？][ \\t]*))\\[';
+const SAID_BY_US = `(?:Silent (?:pixel (?:measurements|& text)|summary of)|Built-in vision(?: measured| comparison|,)|The screenshot \\w+ took just now|The picture (?:\\w+ made just now|of the sound that)|Worked out exactly by ${APP}|(?:Joke guide|Wordplay check|Reading guide) added by ${APP}|(?:System reminder f|F)rom ${APP}, not |${APP}(?:: |, not |[’']s colou?r picker| (?:check|checked|ran its|searched the web|opened the link|wrote this request|asked the user)\\b)|Thinking aid: |Colou?rs picked earlier from|What ran before, looked up by|Web search results fetched just now by|The user's latest earlier chats|Parts of the user's earlier chats)`;
+const WHOLE_NOTE = new RegExp(`${MAY_BEGIN}${SAID_BY_US}[\\s\\S]*?\\](?=[ \\t]*$)`, 'gm'); const OPEN_NOTE = new RegExp(`${MAY_BEGIN}${SAID_BY_US}[\\s\\S]*$`, 'm'); const BEGINNINGS = ['Silent pixel ', 'Silent summary ', 'Built-in vision ', 'The screenshot ', 'The picture ', 'Worked out exactly by Comedy ', 'Joke guide added', 'Wordplay check added', 'Reading guide added', 'System reminder from Comedy ', 'From Comedy ', 'Comedy Harness', 'Comedy Chat', 'Thinking aid: ', 'Colours picked', 'What ran before, ', 'Web search results fetched', 'The user\'s latest', 'Parts of the user\'s'];
+function notesOut(text, hold) {
+  if (!text.includes('[')) return text; const parts = text.split(FENCED); const last = parts.length - 1;
+  const out = parts.map((p, i) => { if (i % 2) return p; let t = p.replace(WHOLE_NOTE, ''); if (hold && i === last) { const at = t.search(OPEN_NOTE); if (at >= 0) t = t.slice(0, at); else { const m = /\[([A-Z][\w ,:'-]{0,40})?$/.exec(t); if (m && BEGINNINGS.some((b) => b.startsWith(m[1] || '') || (m[1] || '').startsWith(b))) t = t.slice(0, m.index); } } return t === p ? p : t.replace(/\n{3,}/g, '\n\n').replace(/[ \t]+(?=\n|$)/g, ''); }).join(''); return out === text ? text : out.replace(/^\n+|\s+$/g, '');
+}
+export const cleanLeaks = (text, names = [], { hold = false, plain = false } = {}) => plainDashes(noTag(dropEmptyReport(takeOut(tickedTags(notesOut(String(text ?? ''), hold), hold), names, hold), { hold, plain }), hold), hold); // (and a report that only says "None")
 function takeOut(text, names, hold) {
   const src = joinLetters(joinBytes(text, { hold }));
   if (!LEAKY.test(src) && !(hold && HALF.test(src.slice(-200)))) return src;
@@ -211,7 +221,7 @@ export function leakStream(write, names = []) {
   };
   return {
     push(t) {
-      if (!t) return; all += t; if (held || TICK_NEAR.test(all.slice(-160)) || all.includes(LONG) || LEAKY.test(t) || HALF.test(all.slice(-200)) || TAG_COMING.test(all.slice(-40)) || 'analysis'.startsWith(all.trim()) || maybeReport(all)) { show(true); return; }
+      if (!t) return; all += t; if (held || /\[[^\]]{0,60}$/.test(all.slice(-64)) || TICK_NEAR.test(all.slice(-160)) || all.includes(LONG) || LEAKY.test(t) || HALF.test(all.slice(-200)) || TAG_COMING.test(all.slice(-40)) || 'analysis'.startsWith(all.trim()) || maybeReport(all)) { show(true); return; }
       const more = all.slice(sent.length).replace(/[ \t]+$/, ''); if (more) { write(more); sent += more; }
     },
     end() { if (all) show(false); all = ''; sent = ''; held = false; },

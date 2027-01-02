@@ -115,3 +115,5 @@ free 6470 6471
 talk 6485 6493 6494 6495 6496 6514
 # An example of a reminder, and where a download goes
 talk 6557 6565
+# What was counted, sorted or picked, a helper that was stopped, and the packages of a project
+talk 6613 6620 6627 6628 6629 6630 6634 6648

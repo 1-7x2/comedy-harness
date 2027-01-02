@@ -1,0 +1,37 @@
+// calculate_with_code (roadmap item T93): code only for calculating, in Chat Mode, too. Before, a model there worked out an average over a table
+// or a chance over 10,000 tries in its head, because code needed Agent Mode, a folder and a yes. The box is closed (lib/coderun-host.mjs on a
+// PC, lib/coderunphone.js on a phone): no files, no internet, no other tools, so nobody is asked. What a model reads, and what goes along.
+import { rawTexts } from './attachedtext.js';
+
+export const CALC_CODE = 'calculate_with_code';
+export const CALC_CODE_DESCRIPTION = 'Work something out with a short JavaScript program, in a closed box: no files, no internet, no other tools, so nobody is asked. For what takes many steps: statistics over a list or a table, dates, combinations, chances, simulations, checking your own result. console.log what you need, or return it. A text file attached to this chat is there as attached["name"], and rows("name") gives a table (CSV) in it as a list of objects. For one sum calculate is enough, for counting and sorting count_and_sort.';
+export const CALC_CODE_PARAMS = { type: 'object', properties: { code: { type: 'string', description: 'The JavaScript (not Python). Example: const a = [3, 5, 9]; return a.reduce((x, y) => x + y) / a.length;' } }, required: ['code'] };
+
+// The words that bring it along (public/toolrepair.js), in the app's ten languages: statistics, chances, simulations, combinations, dates in bulk.
+const MATHS = /(?<!\p{L})(?:simulat\w*|monte[- ]carlo|probabilit\w*|odds|(?:what|how big)(?: are|'s| is)? the chances?|standard deviation|variance|median|average|mean of|percentile\w*|quartile\w*|correlat\w*|regression|histogram|combinations?|permutations?|prime numbers?|fibonacci|compound(?:ed)? interest|amorti[sz]\w*|(?:every|all) (?:possible|the) \w+|brute[- ]force|simulier\w*|wahrscheinlich(?:keit\w*)|durchschnitt\w*|mittelwert\w*|standardabweichung|varianz|primzahl\w*|zinseszins\w*|kombinationen|simula(?:r|ci[óo]n|ç[ãa]o)|probabilidad\w*|promedio|media|desviaci[óo]n|varianza|n[úu]meros primos|inter[ée]s compuesto|combinaciones|simule[rz]?|probabilit[ée]s?|moyenne|m[ée]diane|[ée]cart[- ]type|nombres premiers|int[ée]r[êe]ts compos[ée]s|combinaisons|simulasi\w*|peluang|rata[- ]rata|simpangan baku|bilangan prima|bunga majemuk|kombinasi|probabilidades?|m[ée]dia|mediana|desvio[- ]padr[ãa]o|juros compostos|combina[çc][õo]es)(?!\p{L})|смоделир|вероятност|средн(?:ее|его|юю)|медиан|стандартн\p{L}+ отклонен|дисперси|прост\p{L}+ чис|сложн\p{L}+ процент|комбинаци|シミュ|確率|平均|中央値|標準偏差|分散|素数|複利|組み合わせ|시뮬레이션|확률|평균|중앙값|표준편차|분산|소수를|복리|조합|模拟|概率|平均|中位数|标准差|方差|质数|复利|组合/iu;
+// "Roll two dice 100000 times": chance, and many tries. (qwen3.5:4b made a tool of its own for it, and then a result of its own.)
+const CHANCE = /(?<![\p{L}\p{N}])(?:\d{0,3}d(?:4|6|8|10|12|20|100)|dice|die|coins?|cards?|wheel|roulette|lotter(?:y|ies)|w[üu]rfel\p{L}*|m[üu]nzen?|karten?|dados?|monedas?|cartas?|dés?|pi[èe]ces?|cartes?|dadu|koin|kartu|moedas?|(?:кубик|кост|монет|карт)\p{L}*)(?!\p{L})|サイコロ|さいころ|コイン|カード|주사위|동전|카드|骰子|色子|硬币|纸牌/iu;
+const MANY_TRIES = /(?:\d{3,}|\d{1,3}(?:[., ]\d{3})+|(?<!\p{L})(?:hundreds?|thousands?|millions?|tausend\p{L}*|millionen|mil|mille|millones|milh[õo]es|ribu|juta|тысяч\p{L}*|миллион\p{L}*)|[千万百천만백])\s*(?:(?:times|rolls?|flips?|tries|throws?|toss(?:es)?|runs?|rounds?|mal|w[üu]rfe|versuche|veces|tiradas|lanzamientos|fois|lancers?|essais|kali|lemparan|percobaan|vezes|lan[çc]amentos|jogadas|раз\p{L}*|бросков|попыток)(?!\p{L})|回|번|次)/iu;
+// More tries than anybody wants to see one by one (a hundred coins are still flipped and shown: public/studio.js).
+export const manyTries = (text) => { const t = String(text || ''); const m = CHANCE.test(t) && MANY_TRIES.exec(t); if (!m) return false; const n = /^\d[\d., ]*/.exec(m[0]); return !n || Number(n[0].replace(/\D/g, '')) > 100; };
+export function wantsBox(text, hasFiles = false) { const t = String(text || '').slice(0, 3000); return (CHANCE.test(t) && MANY_TRIES.test(t)) || (MATHS.test(t) && (hasFiles || /\d/.test(t) || /[\p{L}]{3,}\s*[,;]\s*[\p{L}]{3,}/u.test(t))); }
+
+const MOST = 24 * 1024 * 1024; // of attached text, together
+// The attached texts a program names: { name: text }. They go along with the call and are not kept with it.
+export function attachedFor(messages, code) {
+  if (!/\b(?:attached|rows)\b/.test(String(code || ''))) return {}; const out = {}; let room = MOST;
+  for (const a of rawTexts(messages)) if (!Object.hasOwn(out, a.name) && a.text.length <= room) { out[a.name] = a.text; room -= a.text.length; }
+  return out;
+}
+
+// In front of the program, on its first line, so an error names the line the model wrote.
+const HELP = `const __n = (v, s) => { const t = v.trim(); if (/^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?$/i.test(t) && !/^[-+]?0\\d/.test(t)) return Number(t); if (s !== ',' && /^-?\\d+,\\d+$/.test(t)) return Number(t.replace(',', '.')); return v; };
+const rows = (what, by) => { const k = Object.keys(attached); const name = k.find((x) => x === what) ?? k.find((x) => x.toLowerCase().includes(String(what ?? '').toLowerCase())); const t = name !== undefined ? attached[name] : String(what ?? ''); if (name === undefined && !/[\\r\\n]/.test(t)) throw new Error('no attached file is called "' + what + '". Attached: ' + (k.join(', ') || 'none')); const first = t.replace(/^\\uFEFF/, '').split(/\\r?\\n/, 1)[0]; const sep = by || [',', ';', '\\t', '|'].map((s) => [s, first.split(s).length]).sort((a, b) => b[1] - a[1])[0][0]; const all = [[]]; let cell = ''; let inside = false; const s = t.replace(/^\\uFEFF/, ''); for (let i = 0; i < s.length; i++) { const c = s[i]; if (inside) { if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else inside = false; } else cell += c; } else if (c === '"' && !cell) inside = true; else if (c === sep) { all.at(-1).push(cell); cell = ''; } else if (c === '\\n') { all.at(-1).push(cell.replace(/\\r$/, '')); cell = ''; all.push([]); } else cell += c; } if (cell || all.at(-1).length) all.at(-1).push(cell.replace(/\\r$/, '')); const [head, ...rest] = all.filter((r) => r.some((x) => x.trim())); return (rest || []).map((r) => Object.fromEntries((head || []).map((h, i) => [h.trim() || 'column ' + (i + 1), __n(r[i] ?? '', sep)]))); };`.replace(/\n/g, ' ');
+export function boxCode(code, attached = {}) {
+  let c = String(code || '').trim(); const fence = /^```[\w-]*\r?\n([\s\S]*?)\r?\n```$/.exec(c); if (fence) c = fence[1];
+  return `const attached = ${JSON.stringify(attached).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}; ${HELP} ${c}`;
+}
+// A program where a calculation belongs: "let n = 0; for (…) { … } n". (Not "2 * (3 + 4)", "f(x) = x^2" or "let x = 3".)
+export const looksProgram = (s) => { const t = String(s || ''); return /(?:^|[\s;{(])(?:for\s*\(|while\s*\(|function\b|(?:const|let|var)\s+\w+\s*=[^;\n]*[;\n]|console\.log|return\b)|=>|Math\.\w+\s*\(|\+\+|\bimport \w+|\bdef \w+\(|\bprint\(|\bfor \w+ in /.test(t) && /[;\n{]|=>|Math\.random|for \w+ in/.test(t); };
+// Python, which a model writes out of habit: said before it fails with a riddle ("Unexpected identifier 'statistics'").
+export const looksPython = (code) => /^\s*(?:import \w+(?:\.\w+)*(?:\s+as \w+)?\s*$|from \w+(?:\.\w+)* import |def \w+\([^)]*\)\s*(?:->[^:]+)?:\s*$|print\(|for \w+ in [^{]*:\s*$|if [^{]*:\s*$)/m.test(String(code || '')) && !/\b(?:const|let|var|function|=>)\b|console\.log/.test(String(code || ''));

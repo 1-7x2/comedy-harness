@@ -21,7 +21,7 @@ import { createAppTools } from './lib/tools/apptools.js'; // app_help, manage_ch
 import { osNotify } from './lib/osnotify.js';
 import { chatOf, dropSecrets, fillSecrets, hideSecrets, secretEnv, secretEnvWsl } from './lib/chatsecrets.js'; // what the user typed for ask_secret
 import { ffmpegMegabytes, findFfmpeg } from './lib/media/ffmpeg.js';
-import { harmlessRequest } from './public/filetools.js';
+import { fromOutside, harmlessRequest } from './public/filetools.js';
 import { sweepOldCopies, BACKUPS_FOLDER } from './lib/oldcopies.js';
 import { createRunning } from './lib/runningjobs.js';
 import { outputRoot, scratchRoot, scratchDir, sweepScratch, ensureWorkFolders, SHOTS_FOLDER, tidyWorkFolders, moveOldScratch, WORK_FOLDERS } from './lib/workfolders.js';
@@ -184,7 +184,7 @@ import { createFolderWindow } from './lib/folderwindow.js';
 import { createMcpConfig } from './lib/mcpconfig.js';
 import { createProviderCalls } from './lib/providercalls.js';
 import { createDownloadCheck } from './lib/downloadcheck.js';
-import { createPathGuard } from './lib/pathguard.js';
+import { createPathGuard, hiddenName } from './lib/pathguard.js';
 import { createInsights } from './lib/insights.js';
 import { createShotStore } from './lib/shotstore.js';
 import { createTasks } from './lib/tasks.js';
@@ -869,7 +869,7 @@ const codePrivacy = new Map(); // sessionId -> lib/codemode.js createPrivacy()
 const privacyOf = (sessionId, on) => { const k = String(sessionId || 'cli'); if (on && !codePrivacy.has(k)) codePrivacy.set(k, createPrivacy()); return codePrivacy.get(k) || null; };
 // the tools code mode may call: lib/codecalls.js
 const { codeCatalog, codeTool, nestedPreview } = createCodeTools({
-  codePrivacy, envToolFor: (...a) => envToolFor(...a), hintsFor: (...a) => hintsFor(...a), reaToolList, serverApproval,
+  codePrivacy, envToolFor: (...a) => envToolFor(...a), hintsFor: (...a) => hintsFor(...a), reaToolList, serverApproval, serverApprovalInfo,
   toolLimits: (...a) => toolLimits(...a),
   live: { get settings() { return settings; }, get tools() { return tools; } },
 });
@@ -967,7 +967,7 @@ function resolveIn(ws, p) {
   const base = ws && fs.existsSync(ws) ? ws : os.homedir();
   if (!p) return base;
   if (p === '~' || /^~[\\/]/.test(p)) p = path.join(os.homedir(), p.slice(1));
-  return path.resolve(base, p);
+  const full = path.resolve(base, p); const why = hiddenName(full); if (why) throw new Error(why); return full;
 }
 // A text file's text and format, for the tools that change part of it.
 async function textOf(file, p) { const buf = await fsp.readFile(file); const d = decodeText(buf); if (!d) throw new Error(notText(p, buf)); return d; }
@@ -1545,14 +1545,22 @@ const tellUser = (title, body, chat = '', opts = {}) => { if (typeof global.elec
 const { editorTargets, openIde } = createOpenIde({ getSettings: () => settings, resolveIn, saveSettings });
 const elicitations = new Map(); // id -> { id, server, workspace, message, schema, mode, url, at, resolve }
 // ask_secret's card (lib/tools/asksecret.js): the app or the terminal asks, like an MCP server's question.
-function askCard({ signal, ...card }) {
+function askCard({ signal, tell, ...card }) {
   return new Promise((resolve) => {
     const id = newId(); const cancel = () => { if (elicitations.delete(id)) end({ action: 'cancel' }); };
     const timer = setTimeout(cancel, 10 * 60000); const end = (r) => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); resolve(r); };
     elicitations.set(id, { ...card, id, server: 'Comedy Harness', workspace: '', message: `${card.name}: ${card.why}`, mode: 'form', at: Date.now(), resolve: end, schema: card.schema || { type: 'object', properties: { value: { type: 'string', title: card.name, format: 'password' } }, required: ['value'] } });
-    signal?.addEventListener('abort', cancel, { once: true }); if (signal?.aborted) cancel();
+    signal?.addEventListener('abort', cancel, { once: true }); if (signal?.aborted) cancel(); else tell?.(id);
   });
 }
+// The AI's code needs a yes for one call (lib/codecalls.js). The window hears it with the run's own news and shows the usual card under the code;
+// one that was reloaded meanwhile finds it with the other open questions. -> 'once', 'always', '', or { no: what the safety check of Auto said }
+const shortArgs = (a) => Object.fromEntries(Object.entries(a || {}).map(([k, v]) => [k, typeof v === 'string' && v.length > 20000 ? `${v.slice(0, 20000)}\n…` : v]));
+const askInChat = (onNested, signal, session) => async ({ name, args, key, each, why, download, check }) => {
+  const about = { name, args: shortArgs(args), key, each: !!each, why: why || '', download: !!download, check: !!check };
+  const r = await askCard({ kind: 'call', ...about, why: about.why || name, session, schema: { type: 'object', properties: {} }, signal, tell: (id) => onNested?.({ ask: { id, ...about } }) });
+  const how = r?.action === 'accept' ? r.content?.how : ''; return how === 'always' || how === 'once' ? how : how === 'no' ? { no: String(r.content.reason || 'The safety check said no.').slice(0, 600) } : '';
+};
 // An image of docker or podman that isn't on this PC: asked before it is downloaded (lib/dockerimages.js)
 const asksFirst = (ws) => (projectOf(ws)?.permissions?.askBeforeDownload ?? settings.permissions?.askBeforeDownload) !== false;
 const { mayPull, imagesAllowed } = createImageAsk({ asksFirst, askCard });
@@ -2187,7 +2195,7 @@ const { mcpConfigFromArgs, mcpConnectedText, mcpListText, mcpOAuthConnect, mcpWo
 // Tools the AIs made (lib/ownstore.js). What no OK lifts holds for them, too: the denylist, "deny" rules, the allowed sites.
 const ownTools = createOwnTools({
   dir: path.join(DATA, 'own-tools'), phone: process.env.COMEDY_PHONE === '1',
-  runCode: (code, ws, ctx, { timeout }) => codeRunner.run(`own-${String(ctx?.sessionId || 'cli')}`, code, { reset: true, timeout, onCall: (name, a) => codeTool(name, a, ws, { ...ctx, codeGrants: new Set(), mcpSeen: new Set() }) }),
+  runCode: (code, ws, ctx, { timeout }) => codeRunner.run(`own-${String(ctx?.sessionId || 'cli')}`, code, { reset: true, timeout, onCall: (name, a, asked) => codeTool(name, a, ws, { ...ctx, codeGrants: new Set(), mcpSeen: new Set(), said: (ctx ||= {}).said ||= { yes: new Set(), no: new Set(), line: Promise.resolve() }, asked }) }),
   request: (a, ws, ctx) => tools.http_request(a, ws, ctx),
   refuse: (call, ws, ctx) => {
     const program = call.kind === 'program'; const lim = toolLimits(program ? 'run_command' : 'http_request', program ? { command: call.line } : { method: call.method, url: call.url, json: call.json }, ws, { preset: ctx?.preset, addedFolders: ctx?.addedFolders, confirmed: true });
@@ -2956,7 +2964,10 @@ async function handleApi(req, res, url) {
     // On an SSH project (lib/remote.js) the file and command tools run over ssh.
     let fn = ((REMOTE_TOOLS.has(toolName) || WSL_TOOLS.has(toolName) || DOCKER_TOOLS.has(toolName)) && ((a, w, c) => { const ef = envToolFor(toolName, w, c); return ef ? ef(a, c) : tools[toolName](a, w, c); })) || tools[toolName] || (toolName.startsWith('rea_') ? (a, ws, c) => reaCall(toolName.slice(4), a, ws, settings, undefined, chatOfRea(c?.sessionId))
       : toolName.startsWith('mcp_') ? async (a, ws, c) => { const out = await mcpCall(settings, ws, toolName, a, { signal: c?.signal }); return /screen_?shot|screen_?capture/i.test(toolName) ? withShotKept(out, 'Screenshot') : out; } : null);
-    const { args = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, sight, toolCallId, runId, needs, by } = await readBody(req);
+    const { args: given = {}, workspace, sessionId, confirmed, approval, grants, hook, mode, turn, stream, preset, addedFolders, local, sight, toolCallId, runId, needs, by, attached } = await readBody(req); const args = fromOutside(toolName, given);
+    // What the chat has attached and this call names (the pictures of edit_image and create_image, the texts of calculate_with_code): from the window,
+    // never from the AI, which could reach a file that way without a yes.
+    const seen = attached && typeof attached === 'object' ? { ...args, attached } : args;
     if (!fn && isOwn(toolName)) fn = (a, w, c) => ownTools.run(toolName, a, w, c);
     if (!fn) {
       const extTool = await extensions.getTool(toolName, workspace || '').catch(() => null);
@@ -2970,7 +2981,7 @@ async function handleApi(req, res, url) {
     if (joinRun && joinRun.status !== 'stopped' && joinRun.tool === toolName) return joinToolRun(res, joinRun, !!stream);
     if (joinRun && joinRun.status !== 'stopped') durableRun = ''; // (the same id for another tool: not the same call)
     if (!workspace) { // No project: no working folder (noFolderProblem)
-      const why = noFolderProblem(toolName, args);
+      const why = noFolderProblem(toolName, seen);
       if (why) return send(res, 200, { ok: false, output: `Error: ${why}` });
     }
     // Approved: a one-time approval for exactly this call (lib/approvals.js). Studio and note tools keep their asks in
@@ -2978,7 +2989,7 @@ async function handleApi(req, res, url) {
     const approved = PAGE_DECIDES.has(toolName) ? !!confirmed : approvals.use(approval, { sessionId, tool: toolName, args });
     const limits = { preset: PERMISSION_PRESETS.has(preset) ? preset : undefined, addedFolders, confirmed: approved };
     // The limits that hold even when the user approved (permission limits on the server, above).
-    const lim = toolLimits(toolName, args, workspace, limits);
+    const lim = toolLimits(toolName, seen, workspace, limits);
     if (lim?.refuse) return send(res, 200, { ok: false, output: `Error: ${lim.refuse}` });
     if (lim?.ask) return send(res, 200, { ok: false, needsConfirmation: true, output: `Error: ${lim.ask}` });
     // A custom mode's own limits (lib/modes.js): its tool allow-list and editPaths, above the user's approval.
@@ -2987,7 +2998,7 @@ async function handleApi(req, res, url) {
     // Whether this call needs the user's OK, decided here from the same rules the page uses (public/approval.js).
     // wantsUndo: the user's own latest message asks for an undo, so undo_changes runs without asking again.
     const clean = cleanTurn(turn);
-    const decision = serverApproval(toolName, args, workspace, { preset: limits.preset, addedFolders, grants, hook, mode, sessionId, wantsUndo: clean.wantsUndo });
+    const decision = serverApproval(toolName, seen, workspace, { preset: limits.preset, addedFolders, grants, hook, mode, sessionId, wantsUndo: clean.wantsUndo });
     if (decision === 'deny') return send(res, 200, { ok: false, denied: true, output: `Error: ${DONTASK_DENIED}` });
     // edit_media without FFmpeg: a yes counts only when the card said that it is downloaded first.
     if (decision !== 'run' && approved && toolName === 'edit_media' && needs !== 'FFmpeg' && !findFfmpeg()) return send(res, 200, { ok: false, needsConfirmation: true, needs: { name: 'FFmpeg', megabytes: ffmpegMegabytes() }, output: 'Error: FFmpeg has to be downloaded first. Explicit user confirmation is required before downloading anything.' });
@@ -3043,13 +3054,13 @@ async function handleApi(req, res, url) {
     // One run of the tool. A durable run gets the run's own signal (Stop, from any window) and keeps what it prints.
     const runOnce = async (c) => {
       let out;
-      try { out = finishVal(await fn(runArgs, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${hideSecrets(null, toolError(toolName, args, e, workspace))}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
+      try { out = finishVal(await fn(seen === args ? runArgs : { ...runArgs, attached }, workspace, c)); } catch (e) { out = { ok: false, output: `Error: ${hideSecrets(null, toolError(toolName, args, e, workspace))}`, meta: e?.meta || null, ...(e?.code === 'GH_CLI_SETUP_REQUIRED' ? { code: e.code, ghSetup: { installed: !!e.ghSetup?.installed } } : {}) }; } // (the page asks the user about GitHub CLI: askGitHubCli)
       if (c.ranAs) out.meta = { ...out.meta, ranAs: c.ranAs }; // (its place on the list of what ran: recordCommand in lib/tasks.js)
       recordToolSpan(out.ok);
       return out;
     };
     const runMeta = { sessionId: sessionId || '', turnId: ctx.turn?.id || '', tool: toolName, toolCallId: ctx.toolCallId };
-    const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, hideSecrets(null, t)), onNested: (call) => runtimeTools.nested(run, call) }));
+    const startDurable = () => runtimeTools.start(durableRun, runMeta, (signal, run) => runOnce({ ...ctx, signal, onChunk: (t) => runtimeTools.chunk(run, hideSecrets(null, t)), onNested: (call) => runtimeTools.nested(run, call), askInChat: askInChat((call) => runtimeTools.nested(run, call), signal, sessionId) }));
     if (stream) {
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
       res.flushHeaders(); // a tool that prints nothing while it works (sleep_timer) still answers at once, not only at its result
@@ -3062,7 +3073,7 @@ async function handleApi(req, res, url) {
         const { promise } = startDurable();
         const off = runtimeTools.listen(durableRun, { chunk: onChunk, nested: onNested });
         out = await promise; off();
-      } else out = await runOnce({ ...ctx, onChunk, onNested });
+      } else out = await runOnce({ ...ctx, onChunk, onNested, askInChat: askInChat(onNested, ctx.signal, sessionId) });
       clearTimeout(timer); flush();
       if (!res.writableEnded) res.end(`${JSON.stringify({ type: 'result', ...out })}\n`);
       return;

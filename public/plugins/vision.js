@@ -72,6 +72,14 @@ export function shotVisionText(sight, { native = false, source = 'screenshot' } 
   return `\n\n[Built-in vision measured this ${source} from its pixels (not 100% accurate; cannot recognise objects or people):\n${sight}\n]`;
 }
 
+// What stands beside a picture that a tool gives back. One that a tool made was called a screenshot, too: after "put these two pictures side by side"
+// gemma4:e4b took the result for one more picture of the user's, and asked whether to join them again. Shared by the window and the terminal.
+const MADE_BY = new Set(['create_image', 'edit_image', 'edit_media', 'create_sound', 'create_video', 'create_3d']);
+export const shotComes = (tool) => `\n\n(The ${MADE_BY.has(tool) ? 'picture' : 'screenshot'} itself comes with the next message.)`;
+export const shotHead = (tool, { shown = false } = {}) => (MADE_BY.has(tool)
+  ? `[The picture ${tool} made just now, from Comedy Harness: it is the result, not a picture the user sent. Look whether it is right.${shown ? ' The user sees it under your answer by itself: write no tag or placeholder for it.' : ''}]`
+  : `[The screenshot ${tool || 'web_interact'} took just now, from Comedy Harness, not typed by the user. Look at it for what it shows.${shown ? ' The user sees it under your answer by itself: write no tag, file name or placeholder for it.' : ''}]`);
+
 // Small models lose a fact that sits thousands of characters back (qwen2.5:3b said it could not tell the colour of a
 // shape the report named). So a question about the pictures also gets, right after it, the report lines that answer it.
 const TOPICS = [

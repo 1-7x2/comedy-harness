@@ -17,7 +17,7 @@
 
 Comedy Harness のすべての AI が使える大きめのツール：REA、CodeGraph、MCP サーバー、共有のブラウザータブ、バックグラウンドタスク、コンピューター操作、メディアスタジオ、開発サーバーのプレビュー、言語サーバー、ウェブ検索、RTK です。
 
-**目次：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI が作るツール](#tools-an-ai-makes) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [ベンチマーク：速くなった？](#benchmark-is-it-faster-now) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 自体：ガイド、チャット、設定、リマインダー](#comedy-harness-itself) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [組み込みのウェブ検索と、さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
+**目次：** [REA（Reverse Engineer Anything）、組み込み](#rea-reverse-engineer-anything-built-in) · [CodeGraph、組み込み：プロジェクトのコードの地図](#codegraph-built-in-a-map-of-the-projects-code) · [MCP サーバー：あなたの、プロジェクトの、そして AI が接続するもの](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI が作るツール](#tools-an-ai-makes) · [AI と共有するブラウザータブ](#the-browser-tab-shared-with-the-ai) · [バックグラウンドタスク：チャットで実行中のものと以前に実行したもの](#background-tasks-what-runs-and-ran-in-a-chat) · [ベンチマーク：速くなった？](#benchmark-is-it-faster-now) · [コンピューター操作：AI があなたのデスクトップで作業する](#computer-use-the-ai-works-on-your-windows-desktop) · [メディアスタジオ：コードで作る画像、アイコン、サウンド、動画、3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [開発サーバーのプレビュー、デスクトップのヘルパー、セッションループ、新しいガイド](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 自体：ガイド、チャット、設定、リマインダー](#comedy-harness-itself) · [正確な答え：数える、並べ替える、抽選する、計算する](#exact-answers) · [ファイル、ドキュメント、データ](#files-documents-and-data) · [言語サーバー、自動フォーマット、プロジェクトの地図](#language-servers-auto-format-and-a-map-of-the-project) · [組み込みのウェブ検索と、さらに多くのプロバイダー](#web-search-more-providers) · [インターフェース付きの返信とウェブの画像](#replies-with-interface-and-web-pictures) · [RTK：AI 向けに短くしたコマンド出力](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 - `present_files`：AI が渡す各ファイルについて、そのツール呼び出しの下にカード（名前とサイズ、または*見つかりません*）と**フォルダーで表示**。
 - `push_notification`：長いジョブが終わったときのデスクトップ通知。
 - `mcp_resources`：接続されているすべての MCP サーバーのリソースを、一度に一覧または読み取り。
-- `list_agents`：そのチャットで実行中のヘルパーとバックグラウンドエージェント。
+- `list_agents`、`stop_agent`：そのチャットで実行中のヘルパーとバックグラウンドエージェント、それぞれの進み具合、そして間違った方向に進んでいるものの停止。
 - `enter_plan_mode` / `exit_plan_mode`：AI が、まわりを調べるためにチャットをプランモードに切り替え、あなたの OK のために計画を示します。
-- クリップボード、ウィンドウ、アプリ、通知のツールは、チャットモードでも動作します。ターミナル CLI には、セッションループ、`list_agents`、プランモードの切り替えを除く、これらすべてのツールがあります。
+- クリップボード、ウィンドウ、アプリ、通知のツールは、チャットモードでも動作します。ターミナルにも、これらすべてのツールがあります。
 
 **セッションループ**（`/loop`、そして AI の `cron_create`、`cron_list`、`cron_delete`）。`/loop 5m check the build`、あるいは AI に「5 分おきにビルドを確認して」と頼むと、このチャットにループが作られます：
 
@@ -233,6 +233,18 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 - **リマインダー**（`remind_me`）：「17 時に母に電話するようリマインドして」。その時刻に通知が表示され、AI は使いません。一覧は**オートメーション**にあり、そこで作成、変更、削除もできます。ターミナルでは `comedy schedule` です。Comedy Harness が動いている必要があります。Windows では**オートメーションのために PC を起こす**がそのために起動します。逃したリマインダーは次の起動時に表示されます。
 - **お使いのコンピューター**（`system_info`）：メモリ、グラフィックカード、ディスクの空き容量、バッテリー、メモリを多く使っているプログラムがわかります。
 
+<a id="exact-answers"></a>
+
+## 正確な答え：数える、並べ替える、抽選する、計算する
+
+モデルは数えるとき、推測します。こうした作業は Comedy Harness が自分で行います。チャットモードでもエージェントモードでも、アプリでもターミナルでも、小さなローカルモデルでも使えます。Comedy Chat にもあります。
+
+- **数える**（`count_and_sort`）：「この文章は何単語？」単語、文字、文、行を数えます。添付したテキストファイルでも使えます。
+- **並べ替え、シャッフル、抽選**（`count_and_sort`）：リストの並べ替え、重複の削除、ランダムな順番への並べ替え、名前や数字の抽選。選ぶのはモデルではなくコンピューターです。
+- **あなただけに見えるパスワード**（`make_password`）：パスワード、パスフレーズ、または PIN。**表示**と**コピー**のあるカードで、点の後ろに隠れています。AI には渡されず、チャットと一緒に保存されることもありません。
+- **QR コード**（`make_qr`）：Web アドレス、文章、または来客がスキャンして接続できる Wi-Fi 用。
+- **コードで計算する**（`calculate_with_code`）：「サイコロを 2 つ 10 万回振ったら、12 は何回出る？」AI が小さなプログラムを書き、閉じた箱の中で動かします。ファイルもインターネットもほかのツールも使えません。添付したテキストファイル（CSV の表など）は読めます。
+
 <a id="files-documents-and-data"></a>
 
 ## ファイル、ドキュメント、データ
@@ -245,8 +257,9 @@ Comedy Harness のすべての AI（クラウドとローカル、ツールの�
 - **文書の中を検索**（`search_files`）：PDF、Word、Excel、PowerPoint のファイルも対象です。結果にはページ、シート、スライドが示され、読んだ文章は記憶されるので、2 回目の検索は速くなります。
 - **コード内の名前の変更**（`rename_symbol`）：関数、クラス、変数を、実際に使われているすべての場所で、プロジェクトの言語サーバーを使って変更します。
 - **ドキュメントの変更**（`edit_document`）：Word、PowerPoint、Excel のファイルの文章、段落、表の行、スライド、セル。ファイルのほかの部分は元のままです。
-- **PDF の作成**（`create_pdf`）：Markdown ファイル、ウェブページ、アーティファクト、画像、または AI が書いた文章から作ります。
-- **画像の変更**（`edit_image`）：切り抜き、回転、反転、サイズ変更、PNG、JPEG、WebP への変換、ファイルサイズの縮小。新しいファイルとして保存されます。
+- **PDF を作る**（`create_pdf`）：Word、Excel、PowerPoint のファイル、Markdown ファイル、Web ページ、アーティファクト、画像、または AI が書いた文章から作ります。Word、Excel、PowerPoint、LibreOffice のどれかがインストールされていれば、それが作ります。なければ Comedy Harness が、表、画像、グラフ、スライドも含めて自分でレイアウトし、細部が違って見えることがあると伝えます。チャットに添付したファイルでも使えます。
+- **画像を変更する**（`edit_image`）：文字を書く、顔やナンバープレートや名前を隠す、複数の画像を 1 枚にまとめる、切り抜き、回転、反転、サイズ変更、PNG、JPEG、WebP への変換、ファイルの縮小。新しいファイルとして保存され、そこで隠した部分は元に戻せません。顔は Windows と macOS ではインターネットなしで見つかります。Linux では場所を伝えてください。
+- **古いパッケージと危険なパッケージ**（`check_packages`）：「パッケージは安全？」と聞くと、プロジェクトのパッケージファイル（JavaScript、Python、Rust、Go、Ruby、PHP、.NET、Java、Dart、Elixir）を読み、既知の脆弱性があるもの、それが直るバージョン、古いものを教えます。OSV.dev と公開レジストリに問い合わせ、送るのは公開パッケージの名前とバージョンだけです。何もインストールせず、何も変更しません。
 - **音声と動画の変更**（`edit_media`）：カット、結合、変換、縮小、音声や 1 フレームの取り出し。FFmpeg が必要です。PC にないときは、ダウンロードの前に確認します。
 - **データベースの中を見る**（`read_database`）：SQLite ファイルのテーブル、または 1 つの `SELECT` の結果。書き込みは決してしません。
 - **API を試す**（`http_request`）：あらゆるメソッド、ヘッダー、JSON と、応答の全体。Turbo のときと、自分の PC のサーバーから読むとき以外は、サイトごとに 1 回確認します。

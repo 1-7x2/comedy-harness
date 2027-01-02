@@ -14,6 +14,7 @@ export const NEEDS_INTERNET = [
   { id: 'user-browser', name: 'Your browser on websites', note: 'The extension still connects, but websites won’t load.' },
   { id: 'mcp', name: 'Online MCP servers and sign-ins', note: 'Servers reached over the web and their sign-ins. MCP servers on this PC, REA and CodeGraph keep working.' },
   { id: 'downloads', name: 'Downloads and installs', note: 'Ollama model downloads, plugin installs and updates, language servers, and packages the AI installs.' },
+  { id: 'packages', name: 'Checking packages', note: 'Which packages of a project are old or have a security hole is asked at OSV.dev and the public registries.' },
   { id: 'ssh', name: 'SSH folders and environments', note: 'Unless the other computer is on your local network.' },
   { id: 'automations', name: 'Automations on cloud models', note: 'They run again when you’re back online. Ones on a local model keep running.' },
   { id: 'extra-response', name: 'Extra Response Mode on cloud models', note: 'Dice, math and the other quick answers then come from that model too. With a model on this PC they keep working.' },
