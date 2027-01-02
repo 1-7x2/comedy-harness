@@ -30,11 +30,12 @@ static class AddressBar
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr win, uint msg, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetLongPathName(string path, StringBuilder s, int n);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder s, ref int n);
 
     static int Main(string[] a)
     {
-        string folder = Path.GetFullPath(a[0]).TrimEnd('\\') + "\\"; string page = a[1]; int ms = int.Parse(a[2]); int start = a.Length > 3 ? int.Parse(a[3]) : 0;
+        string folder = Full(Path.GetFullPath(a[0])).TrimEnd('\\') + "\\"; string page = a[1]; int ms = int.Parse(a[2]); int start = a.Length > 3 ? int.Parse(a[3]) : 0;
         var time = Stopwatch.StartNew(); var all = Stopwatch.StartNew(); string why = "no window with the empty tab";
         while (time.ElapsedMilliseconds < ms)
         {
@@ -71,6 +72,9 @@ static class AddressBar
         }, IntPtr.Zero);
         return found;
     }
+
+    // A folder in Windows' short form (C:\Users\RUNNER~1\...) in full, the way Windows names the program of a window.
+    static string Full(string p) { var s = new StringBuilder(1024); int n = GetLongPathName(p, s, 1024); return n > 0 && n < 1024 ? s.ToString() : p; }
 
     // Whether a program of this browser runs, with or without a window.
     static bool Runs(string folder)
