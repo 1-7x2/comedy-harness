@@ -28,7 +28,7 @@
 - **精确的答案**（`public/exactly.js`、`lib/tools/small.js`、`public/codebox.js`）：字数是数出来的，列表是排出来的，不是猜的。还有只有你能看到的密码、二维码，以及用一小段代码计算。见[精确的答案](tools.md#exact-answers)。
 - **过旧和不安全的软件包**（`lib/packagefiles.js`、`lib/packageholes.js`）：项目中哪些软件包过旧或有已知安全漏洞，哪个版本修复了它，支持十种编程语言。
 - **代码会等你同意**（`lib/codecalls.js`）：`run_code` 里需要你许可的脚本会显示平常的卡片并等待，而不是失败。AI 还可以停止它启动的助手，或说明其进度（`public/helpers.js`）。
-- **修复：** 一个写错的公式不再让整个 Excel 文件打不开（`lib/sheetformulas.js`，已用 Excel 本身核对）。XLOOKUP、TEXTJOIN 等较新的函数在 AI 生成的文件里能用了，整列的公式会使用各行自己的单元格。“把这个 Word 文件做成 PDF”不再生成新的 Word 文件。封闭盒子里的代码无论在哪个 Node 版本上都不能结束其他程序或联网，第五个聊天运行代码也不再中断第一个聊天的代码。倾斜照片上的文字能在正确的位置找到。像“1 / 36 = 2.78%”这样正确的回答不再被“更正”，给 AI 的隐藏提示也不会再出现在回答的末尾。AI 在终端里生成的 Excel 文件现在行列正确：以前那里没有告诉小模型这种文件是什么样子。在 Windows 上，带“:”的文件名不再把整个文件藏进一个空文件里（`lib/pathguard.js`）。
+- **修复：** 一个写错的公式不再让整个 Excel 文件打不开（`lib/sheetformulas.js`，已用 Excel 本身核对）。XLOOKUP、TEXTJOIN 等较新的函数在 AI 生成的文件里能用了，整列的公式会使用各行自己的单元格。“把这个 Word 文件做成 PDF”不再生成新的 Word 文件。封闭盒子里的代码无论在哪个 Node 版本上都不能结束其他程序或联网，第五个聊天运行代码也不再中断第一个聊天的代码。倾斜照片上的文字能在正确的位置找到。像“1 / 36 = 2.78%”这样正确的回答不再被“更正”，给 AI 的隐藏提示也不会再出现在回答的末尾。AI 在终端里生成的 Excel 文件现在行列正确：以前那里没有告诉小模型这种文件是什么样子。在 Windows 上，带“:”的文件名不再把整个文件藏进一个空文件里（`lib/pathguard.js`）。读取 Mac 上浏览器生成的 PDF 时，同一行的词不再被拆开（`lib/pdftext.js`）。
 - **直接让它处理应用本身的事**（`lib/tools/apptools.js`）：重命名、归档或删除聊天，更改设置，设置不需要 AI 的提醒，或者询问 Comedy Harness 里某个功能怎么用：AI 会在应用自己的指南里查找。见 [Comedy Harness 本身](tools.md#comedy-harness-itself)。
 - **网页搜索更进一步**（`public/searchnarrow.js`、`public/weburls.js`）：只查一个网站，只看新的，页面是什么时候的，向很长的页面提问，一次最多读六个页面。搜索文件时也会查看 PDF、Word、Excel 和 PowerPoint 里的内容（`lib/searchdocs.js`）。
 - **ZIP 文件、下载和笔记**（`lib/tools/zipfiles.js`、`lib/tools/download.js`、`lib/noteedit.js`）：查看、解压或制作 ZIP 文件，经你同意后下载文件，以及在 Obsidian 中修正、重命名、移动或删除笔记。AI 还会在官方列表中查找 MCP 服务器（`lib/mcpregistry.js`），并查看你的电脑配置（`lib/pcinfo.js`）。

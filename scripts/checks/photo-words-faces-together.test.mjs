@@ -66,7 +66,7 @@ test('pictures together: all of each one is there', { timeout: 120000 }, async (
   assert.match((await call('edit_image', { source: 'r.png', join: ['nope.png'] })).output, /nope\.png is not there/);
 });
 
-test('a hidden face, name and number plate are gone for good; one that isn’t found is an error', { timeout: 180000 }, async (t) => {
+test('a hidden face, name and number plate are gone for good; one that isn’t found is an error', { timeout: 360000 }, async (t) => { // (97 seconds alone on GitHub’s Mac)
   if (!(await some(t))) return; const reads = await canReadText(); app.file('people.png', await render(photo(1200, 800, `${face(330, 330, 110)}${face(800, 360, 80, dark, '#15100c')}${plate('B XY 1234', 960, 640)}<text x="60" y="740" font-family="Arial, Helvetica, sans-serif" font-size="34" fill="#111">Peter Smith</text>`), 1200, 800)); const was = open('people.png');
   const area = await call('edit_image', { source: 'people.png', hide: '20%,20%,20%,40%', path: 'area.png' }); assert.equal(area.ok, true, area.output); let i = open('area.png'); assert.ok(far(px(i, 1000, 100), px(was, 1000, 100)) < 4, 'the rest stays'); const spread = (img, x0, y0, x1, y1) => { let n = 0; let d = 0; for (let y = y0; y < y1; y += 3) for (let x = x0; x < x1; x += 3) { d += far(px(img, x, y), px(img, x + 3, y)); n++; } return d / n; }; assert.ok(spread(i, 260, 200, 460, 440) < spread(was, 260, 200, 460, 440) / 2, 'no edges are left in it');
   const later = []; for (const way of ['blur', 'pixels', 'black']) { const r = await call('edit_image', { source: 'people.png', hide: [[940, 620, 230, 90]], hide_with: way, path: `p-${way}.png` }); assert.equal(r.ok, true, r.output); later.push([`p-${way}.png`, /1234|XY/i, /Smith/]); } // (all of them are read together at the end)
