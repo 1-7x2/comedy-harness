@@ -6,6 +6,9 @@ import { LOOK_WORDS, POINT_WORDS } from './pointing.js';
 import { RATIOS } from './mediaratio.js';
 import { FILE_TOOLS } from './filetools.js';
 import { APP_TOOLS } from './apptools.js';
+import { CALC_CODE, CALC_CODE_DESCRIPTION, CALC_CODE_PARAMS } from './codebox.js';
+import { EXACT_TOOLS } from './exactwords.js';
+import { PACKAGE_TOOLS } from './packagetool.js';
 import { PREVIEW_SERVER } from './toolchoice.js';
 
 // The shape of a picture or video (public/mediaratio.js): the model picks it from the subject when the user did not.
@@ -565,6 +568,7 @@ export const EXTRA_TOOL_DEFS = [
     name: 'create_image',
     description: 'Make a picture with code: an app icon or logo, a banner, an illustration, a chart or a diagram. '
       + 'svg: a whole <svg> document (best for icons and logos), or html with css: a page (layout, text, gradients; libs adds chart, mermaid, katex, gridjs). '
+      + 'The user\'s own photo goes into it by its name in this chat or its file: <img src="Image 1">, or <image href="photo.jpg"> in an svg. Nothing is loaded from the web. '
       + 'Saves a PNG (or jpeg, webp); a path ending in .svg (or format svg) saves the drawing itself as a real .svg file, sharp at any size and animated if it has animation; icon: true saves a Windows .ico with every size plus its 256 px PNG. '
       + 'To change a part of a picture made from svg, never send the whole svg again: source (the .svg file, or the picture) and changes: [{part: "wing", svg: "<g id=\\"wing\\">...</g>"}], [{part: "wing", set: {fill: "#c33"}}] or [{find: "old text", replace: "new text"}]. So give each main part an id. '
       + 'ratio sets the shape (1:1, 16:9, 9:16, 4:3, 3:4, 3:2, 2:3, 4:5, 21:9); an svg\'s viewBox must have the same shape. '
@@ -838,8 +842,13 @@ export const EXTRA_TOOL_DEFS = [
   },
   {
     name: 'list_agents',
-    description: 'List currently active helper agents, background agents, and teammates in this chat.',
-    parameters: { type: 'object', properties: {} },
+    description: 'List currently active helper agents, background agents, and teammates in this chat. With agent: how far that one is, with the last steps it took.',
+    parameters: { type: 'object', properties: { agent: { type: 'string', description: 'Only this helper: its name or id' } } },
+  },
+  {
+    name: 'stop_agent',
+    description: 'Stop a helper agent you started in the background: it goes the wrong way, or isn\'t needed any more. What it changed until then stays. list_agents shows their names and how far each is.',
+    parameters: { type: 'object', properties: { agent: { type: 'string', description: 'The helper\'s name or id. Leave it out when only one is running' } } },
   },
   {
     name: 'enter_plan_mode',
@@ -879,6 +888,9 @@ export const EXTRA_TOOL_DEFS = [
   ...FILE_TOOLS.map(({ hint, ...t }) => t),
   // The app's own guide, the user's chats, a setting, reminders and what this computer is (public/apptools.js).
   ...APP_TOOLS.map(({ hint, ...t }) => t),
+  // Counting, sorting, picking at random, a password, a QR code (public/exactwords.js), and code that only calculates (public/codebox.js).
+  ...EXACT_TOOLS, { name: CALC_CODE, description: CALC_CODE_DESCRIPTION, parameters: CALC_CODE_PARAMS },
+  ...PACKAGE_TOOLS, // old and unsafe packages (public/packagetool.js)
 ];
 
 // Tools safe to expose in read-only Plan mode (in addition to core read tools).
@@ -886,7 +898,7 @@ export const EXTRA_PLAN_TOOLS = new Set([
   'github_prs', 'github_issues', 'github_checks', 'github_repos', 'forge_prs', 'forge_issues', 'forge_checks', 'forge_repos', 'github_code', 'github_releases', 'github_inbox', 'forge_code', 'forge_releases', 'forge_inbox', 'manage_environment',
   'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot',
   'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'computer', 'screen_capture',
-  'list_agents', 'cron_list', 'exit_plan_mode', 'read_database', 'app_help', 'system_info',
+  'list_agents', 'cron_list', 'exit_plan_mode', 'read_database', 'app_help', 'system_info', 'count_and_sort', 'calculate_with_code', 'check_packages',
 ]);
 
 // Parse a human interval string ("30s", "5m", "1h", "1m30s") into milliseconds (clamped 15s .. 24h).

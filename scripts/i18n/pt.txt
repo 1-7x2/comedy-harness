@@ -6476,3 +6476,40 @@
 6609	Ela fica 30 dias em Excluídos Recentemente, onde você pode trazê-la de volta.
 6610	Isto ainda não foi feito. Envie mais uma vez, ou tente outro modelo.
 6611	O Próprio Comedy Chat
+6612	O código acima pede isto e espera a sua resposta.
+6613	O ajudante em segundo plano {0} foi parado
+6614	só você a vê
+6615	Salve-a agora, por exemplo em um gerenciador de senhas. O Comedy Harness não a guarda, e a IA não a conhece.
+6616	Esta senha não está mais aqui. Peça uma nova.
+6617	Frase Secreta
+6618	PIN
+6619	Contar e Ordenar
+6620	Contado com exatidão
+6621	Palavras
+6622	Letras
+6623	Caracteres com Espaços
+6624	Caracteres Sem Espaços
+6625	Frases
+6626	Linhas de Texto
+6627	Ordenado
+6628	Em ordem aleatória
+6629	Sem repetidos
+6630	Escolhido ao acaso
+6631	Lista
+6633	Encontrar pacotes antigos de um projeto e os que têm uma falha de segurança conhecida
+6634	Criar um código QR
+6635	Ver quais ajudantes estão trabalhando e em que ponto estão
+6636	Parar um ajudante que trabalha em segundo plano
+6637	Calcular com um pequeno programa, sem arquivos nem internet
+6638	Contar palavras, ordenar uma lista ou escolher algo dela ao acaso
+6639	Criar uma senha que só você vê
+6640	verificar os pacotes do projeto
+6641	criar um código QR
+6642	Contando
+6643	parando um ajudante
+6644	uma senha
+6645	um código QR
+6646	com um pequeno programa
+6647	os pacotes do projeto
+6648	Verificar pacotes
+6649	Quais pacotes de um projeto são antigos ou têm uma falha de segurança é consultado no OSV.dev e nos registros públicos.

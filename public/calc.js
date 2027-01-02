@@ -857,15 +857,16 @@ export function wrongArithmetic(reply, { app = numberLang() } = {}) {
   const t = String(reply || '').replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ');
   const bad = [];
   for (const m of t.matchAll(new RegExp(`(?<![\\w.,^_{}\\\\/:-])(${ANYEXPR})=\\s*(-?${ANYNUM})(?![\\w^/]|[.,]\\d|\\s*(?:${OP})\\s*\\d)`, 'g'))) {
-    const checked = ['en', 'id'].map((lang) => checkSum(readNumbers(m[1], { lang, app: lang }).text, m[2], lang));
+    const percent = /^\s?%/.test(t.slice(m.index + m[0].length)); const checked = ['en', 'id'].map((lang) => checkSum(readNumbers(m[1], { lang, app: lang }).text, m[2], lang, percent));
     if (!checked.some(Boolean) || checked.some((c) => c?.ok)) continue; // not a sum, or right when read one of the ways
     const c = checked[commaDecimal(app) ? 1 : 0] || checked.find(Boolean);
-    if (bad.length < 4) bad.push({ input: writeNumbers(c.input, app), result: writeNumbers(c.result, app), said: m[2] });
+    if (bad.length < 4) bad.push({ input: writeNumbers(c.input, app), result: writeNumbers(c.result, app), said: percent ? `${m[2]}%` : m[2] });
   }
   return bad;
 }
-// One written sum, its numbers read one way: { ok, input, result }, or null when it is not a sum that can be checked.
-function checkSum(expr, answer, lang) {
+// One written sum, its numbers read one way: { ok, input, result }, or null when it is not a sum that can be checked. percent: a % stands behind
+// the answer. ("1 / 36 = 2.78%" and "45 / 60 = 75%" are right, and were corrected to 0.0277 and 0.75; "6+6 = 2.78%" is the chance of it, no sum.)
+function checkSum(expr, answer, lang, percent = false) {
   const left = unwrap(expr);
     if (SCREENS.test(left.replace(/[\s,]/g, ''))) return null; // ("1920x1080 = 16:9")
     const ops = left.replace(/\d[\d,.]*/g, ' ').match(/\*\*|\\times|\\cdot|\\div|[-+*/^×÷·⋅x]/g) || [];
@@ -876,8 +877,10 @@ function checkSum(expr, answer, lang) {
     const said = (answer.startsWith('-') ? -1 : 1) * Number(plain);
     if (!Number.isFinite(want) || !Number.isFinite(said)) return null;
     const places = (plain.split('.')[1] || '').length;
-    const slack = (places ? 10 ** -places : Number.isInteger(want) ? 0 : 1) + Math.abs(want) * 1e-9; // rounded or cut off at the last digit shown
-    return { ok: Math.abs(said - want) <= slack, input: r.input, result: r.result };
+    const near = (v) => Math.abs(said - v) <= (places ? 10 ** -places : Number.isInteger(v) ? 0 : 1) + Math.abs(v) * 1e-9; // rounded or cut off at the last digit shown
+    if (!percent || near(want)) return { ok: near(want), input: r.input, result: r.result };
+    if (!near(want * 100) && Math.abs(want) > 1 && !ops.some((o) => /[/÷]|div/.test(o))) return null;
+    return { ok: near(want * 100), input: r.input, result: `${Number((Math.abs(want) > 1 ? want : want * 100).toPrecision(6))}%` };
 }
 // Is a number in the text this one, however it is written ("3.500", "3,500" and "3500" are all 3500)?
 export const saysNumber = (raw, want, near = 1e-9) => numberReadings(raw).some((v) => Math.abs(v - want) <= near);

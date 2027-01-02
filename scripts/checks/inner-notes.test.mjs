@@ -66,3 +66,13 @@ test('a tag in code keeps its ">", also while it is written, and everything else
 test('no text at all is no text', () => {
   for (const none of [undefined, null, '']) { assert.equal(cleanLeaks(none), ''); assert.equal(cleanLeaks(none, [], { hold: true, plain: true }), ''); assert.equal(cleanAnswer(none), ''); }
 });
+
+// "This text has **30 words**." and then all of Big Brain's hidden note, in its brackets (qwen3.5:4b, 2027-01-02). Only the label alone was taken out before.
+test('a whole hidden note that a model repeats is never shown, not even while it is written', () => {
+  const brain = '[Worked out exactly by Comedy Harness (correct; use as is, do not redo it, and do not mention this note): The text in this message ("The baker … the street.") has 30 words, 122 letters.]'; const live = (t, n) => { let out = ''; const all = []; const s = leakStream((x) => { out += x; all.push(out); }); for (let i = 0; i < t.length; i += n) s.push(t.slice(i, i + n)); s.end(); return [out.trim(), all]; };
+  for (const [t, want] of [[`This text has **30 words**.\n\n${brain}`, 'This text has **30 words**.'], [`It closes at 15:40. ${brain}`, 'It closes at 15:40.'], [`${brain}\n\nIt has 30 words.`, 'It has 30 words.'], ['[Comedy Harness: the pictures this message points at. Image 1]\nDone.', 'Done.'], ['[Comedy Chat checked your first reply: it gave away the answer.]\nWhat has keys?', 'What has keys?'], ['[Thinking aid: this is a word problem. Write the numbers.]\n\n42', '42'], ['[Joke guide added by Comedy Harness, not typed by the user: a pun.]\nHa!', 'Ha!']]) {
+    assert.equal(cleanAnswer(t), want); for (const n of [1, 3, 8]) { const [out, all] = live(t, n); assert.equal(out, want); assert.ok(all.every((x) => !/Worked out|Comedy|Thinking aid|guide/.test(x)), 'not for a moment'); }
+  }
+  for (const t of ['See [Comedy Harness](https://x.y) and [The picture](a.png).', 'a[0] and [1, 2]', '```\n[Thinking aid: x]\n```', '- [x] The picture is done\n- [ ] Thinking', '[The user wants tea]', 'Use `[Thinking aid: ]` here.']) { assert.equal(cleanAnswer(t), t); for (const n of [1, 5]) assert.equal(live(t, n)[0], t); }
+  assert.equal(brainFix('how many?', 'Worked out exactly by Comedy Harness (correct; use as is): The text has 30 words.'), 'The text has 30 words.', 'in front of the fact, only the label goes');
+});

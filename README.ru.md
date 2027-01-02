@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Статус сборки" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
+  <a href="docs/ru/tools.md"><img alt="Встроенные инструменты: 140" src="https://img.shields.io/badge/built--in_tools-140-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -85,6 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/1-7x2/comedy-harness/main/install.s
 - **[Инструменты, которые он делает сам](docs/ru/tools.md#tools-an-ai-makes)**: если ни один не умеет того, что вам нужно, ИИ сделает новый. Он спрашивает вас при каждом использовании, и любая модель может им пользоваться и чинить его
 - **Встроенный веб-поиск**: [сразу несколько поисковых систем](docs/ru/tools.md#web-search-more-providers), без ключа и без установки, и вы сами решаете, сколько результатов приносит один ответ
 - **Спрашивайте о самом приложении**: [ваши чаты, настройка, напоминание или как что-то работает](docs/ru/tools.md#comedy-harness-itself), в приложении и в терминале
+- **Небольшие дела, сделанные точно**: [Word в PDF, текст на фото, скрытые лица](docs/ru/tools.md#files-documents-and-data), [подсчитанные слова, пароли и QR-коды](docs/ru/tools.md#exact-answers)
 - **Скрытые плагины** для любой модели: [встроенное зрение](docs/ru/plugins.md#hidden-plugin-built-in-vision), [пипетка цвета](docs/ru/plugins.md#hidden-plugin-the-colour-picker), [кадры видео](docs/ru/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [слух](docs/ru/plugins.md#hidden-plugin-hearing) и [игра слов и шутки](docs/ru/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Персонализация](docs/ru/features.md#personalization)**: тон, пользовательские инструкции, ваше прозвище и местоимения, которых каждая модель держится в каждом чате
 - **Память** из трёх частей, у каждой свой переключатель: [«Сводка Памяти», «Из Чатов» и «Память Проекта»](docs/ru/features.md#memory)

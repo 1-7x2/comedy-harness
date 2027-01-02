@@ -6477,3 +6477,40 @@
 6609	Elle reste 30 jours dans Supprimés Récemment, où vous pouvez la récupérer.
 6610	Ce n’est pas encore fait. Envoyez-le encore une fois, ou essayez un autre modèle.
 6611	Comedy Chat Lui-Même
+6612	Le code ci-dessus le demande et attend votre réponse.
+6613	L’assistant en arrière-plan {0} a été arrêté
+6614	vous seul le voyez
+6615	Enregistrez-le maintenant, par exemple dans un gestionnaire de mots de passe. Comedy Harness ne le garde pas, et l’IA ne le connaît pas.
+6616	Ce mot de passe n’est plus ici. Demandez-en un nouveau.
+6617	Phrase Secrète
+6618	Code PIN
+6619	Compter et Trier
+6620	Compté exactement
+6621	Mots
+6622	Lettres
+6623	Caractères avec Espaces
+6624	Caractères Sans Espaces
+6625	Phrases
+6626	Lignes de Texte
+6627	Trié
+6628	Dans un ordre aléatoire
+6629	Sans doublons
+6630	Choisi au hasard
+6631	Liste
+6633	Trouver les vieux paquets d’un projet et ceux qui ont une faille de sécurité connue
+6634	Créer un QR code
+6635	Voir quels assistants travaillent et où ils en sont
+6636	Arrêter un assistant qui travaille en arrière-plan
+6637	Calculer avec un petit programme, sans fichiers ni internet
+6638	Compter des mots, trier une liste ou y choisir au hasard
+6639	Créer un mot de passe que vous seul voyez
+6640	vérifier les paquets du projet
+6641	créer un QR code
+6642	Comptage
+6643	arrêt d’un assistant
+6644	d’un mot de passe
+6645	d’un QR code
+6646	avec un petit programme
+6647	des paquets du projet
+6648	Vérifier les paquets
+6649	Les vieux paquets d’un projet et ceux qui ont une faille de sécurité sont cherchés auprès d’OSV.dev et des registres publics.

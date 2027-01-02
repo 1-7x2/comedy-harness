@@ -1,0 +1,20 @@
+// check_packages (roadmap item T103): which packages of a project are old, and which have a known security hole. What the AI reads about it, and the
+// words that bring it along, in the app's ten languages. The work is done in lib/tools/packages.js.
+export const CHECK_PACKAGES = 'check_packages';
+export const PACKAGE_TOOLS = [{
+  name: CHECK_PACKAGES,
+  description: 'Which packages (dependencies) of a project have a known security hole, which are old, and what fixes it. Reads package-lock.json, requirements.txt, poetry.lock, Cargo.lock, go.mod, Gemfile.lock, composer.lock, NuGet, Maven, Gradle and more, and asks OSV.dev and the public registries. Installs and changes nothing. Use it instead of npm audit, npm outdated or pip-audit. For one package: package "lodash@4.17.15".',
+  parameters: { type: 'object', properties: {
+    path: { type: 'string', description: 'The project folder, or one file like package-lock.json. Default: the working folder' },
+    package: { type: 'string', description: 'Only this one, with its version: "lodash@4.17.15" or "django==3.2"' },
+    ecosystem: { type: 'string', enum: ['npm', 'PyPI', 'crates.io', 'Go', 'RubyGems', 'Packagist', 'NuGet', 'Maven', 'Pub', 'Hex'], description: 'With package: where it is from, when it is known' },
+    only: { type: 'string', enum: ['all', 'holes', 'old'], description: 'Default all' },
+  } },
+}];
+// "are my packages up to date", "any vulnerable dependencies?", "run npm audit". (A package that the post brings is another matter.)
+const THINGS = /(?<!\p{L})(?:(?:npm|pip|cargo|composer|nuget|maven|gradle|python|node|ruby|go|rust|php)[- ]?(?:packages?|modules?|librar(?:y|ies)|deps?)|packages?|dependenc(?:y|ies)|deps|librar(?:y|ies)|modules?|package(?:-lock)?\.json|requirements\.txt|cargo\.(?:toml|lock)|go\.mod|gemfile|composer\.json|pakete?n?|abh[äa]ngigkeiten|bibliotheken|paquetes?|dependencias?|librer[íi]as?|bibliotecas?|paquets?|d[ée]pendances?|biblioth[èe]ques?|paket(?:nya)?|dependensi|pustaka|pacotes?|depend[êe]ncias?|пакет\p{L}*|зависимост\p{L}*|библиотек\p{L}*)(?!\p{L})|パッケージ|依存関係|依存|ライブラリ|패키지|의존성|라이브러리|依赖|软件包|包/iu;
+const ASK = /(?<!\p{L})(?:outdated|out of date|up[- ]to[- ]date|old|newer|newest|latest versions?|vulnerab\w*|security|secure|unsafe|safe|insecure|cves?|holes?|audit|advisor(?:y|ies)|deprecated|(?:un)?maintained|exploits?|malicious|malware|veraltet\w*|aktuell|alte?|sicherheitsl[üu]cken?|sicher|unsicher|anf[äa]llig|desactualizad\w*|obsolet\w*|actualizad\w*|vulnerabilidad\w*|segur\w*|antigu\w*|obsol[èe]tes?|p[ée]rim[ée]e?s?|[àa] jour|vuln[ée]rabilit[ée]s?|vuln[ée]rables?|failles?|s[ûu]re?s?|usang|kedaluwarsa|terbaru|kerentanan|rentan|aman|celah|desatualizad\w*|atualizad\w*|vulnerabilidades?|vulner[áa]ve(?:l|is)|falhas? de seguran[çc]a|устарел\p{L}*|уязвим\p{L}*|безопасн\p{L}*|актуальн\p{L}*|свеж\p{L}*)(?!\p{L})|古い|最新|脆弱性|安全|오래된|최신|취약점|취약|안전|过时|最新|漏洞|安全/iu;
+const COMMANDS = /\b(?:npm (?:audit|outdated)|yarn (?:audit|outdated)|pnpm (?:audit|outdated)|pip-audit|cargo (?:audit|outdated)|bundler?[- ]audit|composer (?:audit|outdated)|govulncheck|dependabot|osv(?:\.dev|-scanner)?)\b/i; const POST = /\b(?:deliver\w*|ship\w*|parcel|ups|fedex|dhl|usps|amazon|tracking|courier|mail(?:box|ed)|holiday|tour|package deal)\b/i;
+// "is lodash 4.17.15 safe?": a name with a version. (Not "is iOS 17.1 safe?")
+const ONE = /(?<![\w.@/])(@?[a-z][\w@/.-]*?)(?:@|==| )(?:version |v)?\d+\.\d+(?:\.\d+)*(?![\w.]*\w)/i; const SAFE = /\b(?:safe|secure|vulnerab\w*|cves?|security|holes?|outdated|up to date|sicher|veraltet|segur[oa]|s[ûu]re?|aman|безопас\p{L}*)\b/iu; const NOT_ONE = /^(?:i(?:pad)?os|mac ?os|windows|android|version|chrome|firefox|safari|edge|ubuntu|linux|debian|bluetooth|usb|wi-?fi|hdmi|python|java|php|node|ruby|go|rust|at|to|of|and|or|from|than|about|with|is|are|was|does|do|the|this|that|my|our|an?|it|will|can|if|for|on|in)$/i;
+export const wantsPackages = (text) => { const t = String(text || '').slice(0, 1500); const one = ONE.exec(t); return COMMANDS.test(t) || (THINGS.test(t) && ASK.test(t) && !POST.test(t)) || (!!one && SAFE.test(t) && !NOT_ONE.test(one[1])); };

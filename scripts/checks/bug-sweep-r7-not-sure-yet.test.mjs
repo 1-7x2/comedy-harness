@@ -249,13 +249,15 @@ test('Not sure yet #4 (macOS Keychain hang & plaintext downgrade): unresponsive 
   const env = { PATH: binDir };
 
   // Step 1: While Keychain works, seal an existing key, cached in memory.
-  const [existingSealed] = await seal(['sk-existing-good'], { platform: 'darwin', env, timeout: 500 });
+  // (15 s, as the app gives it: a busy PC needed more than half a second only to start the played one)
+  const [existingSealed] = await seal(['sk-existing-good'], { platform: 'darwin', env, timeout: 15000 });
   assert.ok(existingSealed.startsWith(KEYCHAIN_PREFIX) && isSealed(existingSealed));
 
   // Step 2: Keychain stops answering (locked/headless Mac). First attempt with a new key times out ONCE.
   fs.writeFileSync(modeFile, 'hang', 'utf8');
   fs.writeFileSync(countFile, '', 'utf8');
-  await assert.rejects(() => seal(['sk-existing-good', 'sk-brand-new'], { platform: 'darwin', env, timeout: 300 }), /timed out/i);
+  // (4 s: on a busy PC the played one was ended before it had even started, and no call was counted)
+  await assert.rejects(() => seal(['sk-existing-good', 'sk-brand-new'], { platform: 'darwin', env, timeout: 4000 }), /timed out/i);
   const callsAfterFirst = fs.readFileSync(countFile, 'utf8').trim().split(/\r?\n/).filter(Boolean).length;
   assert.equal(callsAfterFirst, 1);
 

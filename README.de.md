@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Neueste Version" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="Build-Status" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT-Lizenz" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/de/tools.md"><img alt="Eingebaute Werkzeuge: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
+  <a href="docs/de/tools.md"><img alt="Eingebaute Werkzeuge: 140" src="https://img.shields.io/badge/built--in_tools-140-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -85,6 +85,7 @@ Teamarbeit ist immer an: Helfer arbeiten gleichzeitig, du kannst eigene Helfer-A
 - **[Werkzeuge, die es selbst macht](docs/de/tools.md#tools-an-ai-makes)**: Kann keines, was du brauchst, macht die KI eines. Es fragt dich bei jeder Benutzung, und jedes Modell kann es benutzen und reparieren
 - **Eingebaute Websuche**: [mehrere Suchmaschinen auf einmal](docs/de/tools.md#web-search-more-providers), ohne Schlüssel und ohne Installation, und du bestimmst, wie viele Ergebnisse eine Antwort holt
 - **Frag nach der App selbst**: [deine Chats, eine Einstellung, ein Reminder oder wie etwas geht](docs/de/tools.md#comedy-harness-itself), in der App und im Terminal
+- **Kleine Aufgaben, genau erledigt**: [Word als PDF, Text auf einem Foto, unkenntliche Gesichter](docs/de/tools.md#files-documents-and-data), [gezählte Wörter, Passwörter und QR-Codes](docs/de/tools.md#exact-answers)
 - **Versteckte Plugins** für jedes Modell: [eingebaute Bilderkennung](docs/de/plugins.md#hidden-plugin-built-in-vision), [der Farbwähler](docs/de/plugins.md#hidden-plugin-the-colour-picker), [Videoframes](docs/de/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [Hören](docs/de/plugins.md#hidden-plugin-hearing) sowie [Wortspiele und Witze](docs/de/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Personalisierung](docs/de/features.md#personalization)**: Ton, eigene Anweisungen, dein Spitzname und deine Pronomen, an die sich jedes Modell in jedem Chat hält
 - **Gedächtnis** in drei Teilen, jeder mit eigenem Schalter: [Gedächtnis-Zusammenfassung, Aus Chats und Projektgedächtnis](docs/de/features.md#memory)

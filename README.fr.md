@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="Dernière version" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="État de la compilation" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/fr/tools.md"><img alt="Outils intégrés : 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
+  <a href="docs/fr/tools.md"><img alt="Outils intégrés : 140" src="https://img.shields.io/badge/built--in_tools-140-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -85,6 +85,7 @@ Le travail d’équipe est toujours actif : des assistants travaillent en même 
 - **[Des outils qu’elle crée elle-même](docs/fr/tools.md#tools-an-ai-makes)** : quand aucun ne sait faire ce qu’il vous faut, l’IA en crée un. Il vous demande à chaque utilisation, et chaque modèle peut s’en servir et le réparer
 - **Recherche web intégrée** : [plusieurs moteurs de recherche à la fois](docs/fr/tools.md#web-search-more-providers), sans clé et sans rien à installer, et vous choisissez combien de résultats une réponse rapporte
 - **Demandez à propos de l’application** : [vos discussions, un paramètre, un rappel, ou comment marche quelque chose](docs/fr/tools.md#comedy-harness-itself), dans l’application et dans le terminal
+- **De petites tâches, faites exactement** : [Word en PDF, texte sur une photo, visages masqués](docs/fr/tools.md#files-documents-and-data), [mots comptés, mots de passe et QR codes](docs/fr/tools.md#exact-answers)
 - **Plugins cachés** pour tous les modèles : [la vision intégrée](docs/fr/plugins.md#hidden-plugin-built-in-vision), [le sélecteur de couleur](docs/fr/plugins.md#hidden-plugin-the-colour-picker), [les images de vidéo](docs/fr/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [l’ouïe](docs/fr/plugins.md#hidden-plugin-hearing) et [les jeux de mots et les blagues](docs/fr/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[Touche Personnelle](docs/fr/features.md#personalization)** : ton, instructions personnalisées, votre surnom et vos pronoms, respectés par chaque modèle dans chaque discussion
 - **Mémoire** en trois parties, chacune avec son interrupteur : [Résumé de la Mémoire, Tiré des Discussions et Mémoire du Projet](docs/fr/features.md#memory)

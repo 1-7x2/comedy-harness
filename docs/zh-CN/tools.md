@@ -17,7 +17,7 @@
 
 Comedy Harness 中每个 AI 都能使用的大型工具：REA、CodeGraph、MCP 服务器、共享的浏览器标签页、后台任务、电脑操控、媒体工作室、开发服务器预览、语言服务器、网页搜索和 RTK。
 
-**目录：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI 制作的工具](#tools-an-ai-makes) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [基准测试：现在更快了吗？](#benchmark-is-it-faster-now) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 本身：指南、聊天、设置和提醒](#comedy-harness-itself) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [内置网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
+**目录：** [REA（Reverse Engineer Anything），内置](#rea-reverse-engineer-anything-built-in) · [CodeGraph，内置：项目代码的地图](#codegraph-built-in-a-map-of-the-projects-code) · [MCP 服务器：你的、项目的，以及 AI 自己连接的](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [AI 制作的工具](#tools-an-ai-makes) · [浏览器标签页，与 AI 共享](#the-browser-tab-shared-with-the-ai) · [后台任务：聊天中正在运行和以前运行过的内容](#background-tasks-what-runs-and-ran-in-a-chat) · [基准测试：现在更快了吗？](#benchmark-is-it-faster-now) · [电脑操控：AI 在你的桌面上工作](#computer-use-the-ai-works-on-your-windows-desktop) · [媒体工作室：用代码制作的图片、图标、声音、视频和 3D](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [开发服务器预览、桌面助手、会话循环和新指南](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness 本身：指南、聊天、设置和提醒](#comedy-harness-itself) · [精确的答案：统计、排序、抽签和计算](#exact-answers) · [文件、文档和数据](#files-documents-and-data) · [语言服务器、自动格式化和项目地图](#language-servers-auto-format-and-a-map-of-the-project) · [内置网页搜索，以及更多提供商](#web-search-more-providers) · [带界面的回复和网络图片](#replies-with-interface-and-web-pictures) · [RTK：为 AI 缩短命令输出](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 - `present_files`：AI 交给你的每个文件，在它的工具调用下面都有一张卡片（它的名称和大小，或者 *未找到*），带有 **在文件夹中显示**。
 - `push_notification`：一个耗时较长的工作完成时的桌面通知。
 - `mcp_resources`：一次列出或读取所有已连接 MCP 服务器的资源。
-- `list_agents`：为这个聊天运行的助手和后台代理。
+- `list_agents`、`stop_agent`：为这个聊天运行的助手和后台代理，各自的进度，以及停止走错方向的助手。
 - `enter_plan_mode` / `exit_plan_mode`：AI 把聊天切换到计划模式去四处查看，然后把它的计划展示给你，等你同意。
-- 剪贴板、窗口、应用和通知工具在聊天模式中也能用。终端 CLI 拥有所有这些工具，除了会话循环、`list_agents` 和计划模式的切换。
+- 剪贴板、窗口、应用和通知工具在聊天模式中也能用。终端里也有所有这些工具。
 
 **会话循环**（`/loop`，以及 AI 的 `cron_create`、`cron_list`、`cron_delete`）。`/loop 5m check the build`，或者让 AI “check the build every 5 minutes”，都会在这个聊天中建立一个循环：
 
@@ -233,6 +233,18 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 - **提醒**（`remind_me`）：“下午 5 点提醒我给妈妈打电话”。到时会弹出通知，不使用 AI。它们列在**自动化**中，你也可以在那里新建、更改和删除，在终端里则用 `comedy schedule`。Comedy Harness 必须正在运行。在 Windows 上，**为自动化唤醒电脑**会为此启动它。错过的提醒会在下次启动时出现。
 - **你的电脑**（`system_info`）：内存、显卡、可用磁盘空间、电池，以及哪些程序占用内存最多。
 
+<a id="exact-answers"></a>
+
+## 精确的答案：统计、排序、抽签和计算
+
+模型数数时靠猜。这些事由 Comedy Harness 自己来做：聊天模式和代理模式、应用和终端里都可以，小型本地模型也行。Comedy Chat 里也有。
+
+- **统计**（`count_and_sort`）：“这段文字有多少个词？”统计词、文字、字符、句子和行，你附加的文本文件也可以。
+- **排序、打乱和抽签**（`count_and_sort`）：给列表排序、去掉重复、打乱顺序，或从中抽出名字或数字。抽签的是电脑，不是模型。
+- **只有你能看到的密码**（`make_password`）：密码、密码短语或 PIN 码。它藏在卡片上的圆点后面，卡片上有**显示**和**复制**。AI 拿不到它，它也不会随聊天保存。
+- **二维码**（`make_qr`）：用于网址、文字，或让客人扫一扫就能连接的 Wi-Fi。
+- **用代码计算**（`calculate_with_code`）：“掷两个骰子 10 万次，有多少次是 12？”AI 写一小段代码，在封闭的盒子里运行：没有文件，没有网络，也没有其他工具。它可以读取你附加的文本文件，比如 CSV 表格。
+
 <a id="files-documents-and-data"></a>
 
 ## 文件、文档和数据
@@ -245,8 +257,9 @@ Comedy Harness 中的每个 AI（云端和本地的、每种带工具的模式�
 - **在文档里搜索**（`search_files`）：也包括 PDF、Word、Excel 和 PowerPoint 文件。结果会注明页码、工作表或幻灯片，读过的文字会被记住，所以第二次搜索很快。
 - **在代码中重命名**（`rename_symbol`）：用项目的语言服务器，在真正用到的每一处重命名函数、类或变量。
 - **修改文档**（`edit_document`）：Word、PowerPoint 或 Excel 文件的文字、段落、表格行、幻灯片和单元格。文件中的其他内容保持不变。
-- **制作 PDF**（`create_pdf`）：来自 Markdown 文件、网页、制品、图片，或 AI 写的文字。
-- **修改图片**（`edit_image`）：裁剪、旋转、翻转、调整大小、转换为 PNG、JPEG 或 WebP，或缩小文件。会另存为新文件。
+- **生成 PDF**（`create_pdf`）：来源可以是 Word、Excel 或 PowerPoint 文件、Markdown 文件、网页、成果、图片，或 AI 写的文字。装有 Word、Excel、PowerPoint 或 LibreOffice 之一时，由它来生成。没有的话，Comedy Harness 会自己排版，表格、图片、图表和幻灯片都在，并告诉你细节可能不一样。附加到聊天里的文件也可以。
+- **修改图片**（`edit_image`）：在上面写字，遮住人脸、车牌或名字，把几张图片拼成一张，裁剪、旋转、翻转、调整大小，转换为 PNG、JPEG 或 WebP，或缩小文件。会另存为新文件，其中被遮住的内容无法恢复。在 Windows 和 macOS 上，不联网就能找到人脸。在 Linux 上，请说明人脸的位置。
+- **过旧和不安全的软件包**（`check_packages`）：问“我的软件包安全吗？”，它会读取项目的软件包文件（JavaScript、Python、Rust、Go、Ruby、PHP、.NET、Java、Dart 和 Elixir），告诉你哪些软件包有已知安全漏洞、哪个版本修复了它，以及哪些已经过旧。它会查询 OSV.dev 和公共注册表，只发送公开软件包的名称和版本。不会安装或更改任何东西。
 - **修改音频和视频**（`edit_media`）：剪切、合并、转换、缩小、提取声音或某一帧。这需要 FFmpeg：如果电脑上没有，下载前会先问你。
 - **查看数据库**（`read_database`）：SQLite 文件的表，或一条 `SELECT` 的结果。它从不写入。
 - **试用 API**（`http_request`）：任何方法、请求头和 JSON，以及完整的响应。每个网站询问一次；Turbo 模式下，以及从你自己电脑上的服务器读取时，不会询问。

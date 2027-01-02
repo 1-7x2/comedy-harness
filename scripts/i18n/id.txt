@@ -6474,3 +6474,40 @@
 6609	Obrolan ini menunggu 30 hari di Baru Dihapus, dan bisa dikembalikan dari sana.
 6610	Ini belum dikerjakan. Kirim sekali lagi, atau coba model lain.
 6611	Comedy Chat Itu Sendiri
+6612	Kode di atas memintanya dan menunggu jawabanmu.
+6613	Pembantu latar belakang {0} dihentikan
+6614	hanya kamu yang melihatnya
+6615	Simpan sekarang, misalnya di pengelola kata sandi. Comedy Harness tidak menyimpannya, dan AI tidak mengetahuinya.
+6616	Kata sandi ini sudah tidak ada di sini. Minta yang baru.
+6617	Frasa Sandi
+6618	PIN
+6619	Hitung dan Urutkan
+6620	Dihitung persis
+6621	Kata
+6622	Huruf
+6623	Karakter dengan Spasi
+6624	Karakter Tanpa Spasi
+6625	Kalimat
+6626	Baris Teks
+6627	Diurutkan
+6628	Dalam urutan acak
+6629	Tanpa duplikat
+6630	Dipilih secara acak
+6631	Daftar
+6633	Temukan paket lama sebuah proyek dan yang punya celah keamanan yang sudah diketahui
+6634	Buat kode QR
+6635	Lihat pembantu yang sedang berjalan dan sejauh mana kemajuannya
+6636	Hentikan pembantu yang bekerja di latar belakang
+6637	Hitung dengan program kecil, tanpa file atau internet
+6638	Hitung kata, urutkan daftar, atau pilih secara acak darinya
+6639	Buat kata sandi yang hanya kamu lihat
+6640	memeriksa paket proyek
+6641	membuat kode QR
+6642	Menghitung
+6643	menghentikan pembantu
+6644	kata sandi
+6645	kode QR
+6646	dengan program kecil
+6647	paket proyek
+6648	Memeriksa paket
+6649	Paket proyek mana yang lama atau punya celah keamanan ditanyakan ke OSV.dev dan registri publik.

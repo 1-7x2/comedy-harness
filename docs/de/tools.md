@@ -17,7 +17,7 @@
 
 Die größeren Werkzeuge, die jede KI in Comedy Harness nutzen kann: REA, CodeGraph, MCP-Server, der geteilte Browser-Tab, Hintergrundaufgaben, Computersteuerung, das Medienstudio, Vorschauen von Entwicklungsservern, Sprachserver, Websuche und RTK.
 
-**Inhalt:** [REA (Reverse Engineer Anything), eingebaut](#rea-reverse-engineer-anything-built-in) · [CodeGraph, eingebaut: eine Karte des Projektcodes](#codegraph-built-in-a-map-of-the-projects-code) · [MCP-Server: deine, die deines Projekts und die, die eine KI verbindet](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Werkzeuge, die eine KI macht](#tools-an-ai-makes) · [Der Browser-Tab, mit der KI geteilt](#the-browser-tab-shared-with-the-ai) · [Hintergrundaufgaben: was in einem Chat läuft und lief](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: Ist es jetzt schneller?](#benchmark-is-it-faster-now) · [Computersteuerung: die KI arbeitet auf deinem Desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Medienstudio: Bilder, Icons, Klänge, Videos und 3D, mit Code gemacht](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Vorschau des Entwicklungsservers, Desktop-Helfer, Sitzungsschleifen und neue Anleitungen](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness selbst: die Anleitung, deine Chats, Einstellungen und Reminder](#comedy-harness-itself) · [Dateien, Dokumente und Daten](#files-documents-and-data) · [Sprachserver, automatisches Formatieren und eine Karte des Projekts](#language-servers-auto-format-and-a-map-of-the-project) · [Eingebaute Websuche und weitere Anbieter](#web-search-more-providers) · [Antworten mit Bedienelementen und Bildern aus dem Web](#replies-with-interface-and-web-pictures) · [RTK: kürzere Befehlsausgabe für die KI](#rtk-shorter-command-output-for-the-ai)
+**Inhalt:** [REA (Reverse Engineer Anything), eingebaut](#rea-reverse-engineer-anything-built-in) · [CodeGraph, eingebaut: eine Karte des Projektcodes](#codegraph-built-in-a-map-of-the-projects-code) · [MCP-Server: deine, die deines Projekts und die, die eine KI verbindet](#mcp-servers-yours-your-projects-and-the-ones-an-ai-connects) · [Werkzeuge, die eine KI macht](#tools-an-ai-makes) · [Der Browser-Tab, mit der KI geteilt](#the-browser-tab-shared-with-the-ai) · [Hintergrundaufgaben: was in einem Chat läuft und lief](#background-tasks-what-runs-and-ran-in-a-chat) · [Benchmark: Ist es jetzt schneller?](#benchmark-is-it-faster-now) · [Computersteuerung: die KI arbeitet auf deinem Desktop](#computer-use-the-ai-works-on-your-windows-desktop) · [Medienstudio: Bilder, Icons, Klänge, Videos und 3D, mit Code gemacht](#media-studio-pictures-icons-sounds-videos-and-3d-made-with-code) · [Vorschau des Entwicklungsservers, Desktop-Helfer, Sitzungsschleifen und neue Anleitungen](#dev-server-preview-desktop-helpers-session-loops-and-new-guides) · [Comedy Harness selbst: die Anleitung, deine Chats, Einstellungen und Reminder](#comedy-harness-itself) · [Genaue Antworten: gezählt, sortiert, gezogen und berechnet](#exact-answers) · [Dateien, Dokumente und Daten](#files-documents-and-data) · [Sprachserver, automatisches Formatieren und eine Karte des Projekts](#language-servers-auto-format-and-a-map-of-the-project) · [Eingebaute Websuche und weitere Anbieter](#web-search-more-providers) · [Antworten mit Bedienelementen und Bildern aus dem Web](#replies-with-interface-and-web-pictures) · [RTK: kürzere Befehlsausgabe für die KI](#rtk-shorter-command-output-for-the-ai)
 
 <a id="rea-reverse-engineer-anything-built-in"></a>
 
@@ -195,9 +195,9 @@ Vier Werkzeuge machen Medien aus Code, ohne dass etwas heruntergeladen, aufgenom
 - `present_files`: eine Karte unter seinem Werkzeugaufruf für jede Datei, die die KI übergibt (ihr Name und ihre Größe oder *Nicht gefunden*), mit **Im Ordner Zeigen**.
 - `push_notification`: eine Desktop-Benachrichtigung, wenn eine lange Aufgabe fertig ist.
 - `mcp_resources`: die Ressourcen aller verbundenen MCP-Server auf einmal auflisten oder lesen.
-- `list_agents`: die für den Chat laufenden Helfer und Hintergrund-Agenten.
+- `list_agents`, `stop_agent`: die für den Chat laufenden Helfer und Hintergrund-Agenten und wie weit jeder ist, und einen stoppen, der in die falsche Richtung läuft.
 - `enter_plan_mode` / `exit_plan_mode`: Die KI schaltet den Chat in den Plan-Modus, um sich umzusehen, und zeigt dann ihren Plan für dein OK.
-- Die Werkzeuge für Zwischenablage, Fenster, Apps und Benachrichtigungen funktionieren auch im Chat-Modus. Die Terminal-CLI hat alle diese Werkzeuge außer Sitzungsschleifen, `list_agents` und den Plan-Modus-Schaltern.
+- Die Werkzeuge für Zwischenablage, Fenster, Apps und Benachrichtigungen funktionieren auch im Chat-Modus. Das Terminal hat alle diese Werkzeuge ebenfalls.
 
 **Sitzungsschleifen** (`/loop` und `cron_create`, `cron_list`, `cron_delete` der KI). `/loop 5m check the build` oder die Bitte an die KI, „den Build alle 5 Minuten zu prüfen“, macht eine Schleife in diesem Chat:
 
@@ -233,6 +233,18 @@ Frag einfach nach dem, was du sonst anklicken würdest. Das geht in der App und 
 - **Reminder** (`remind_me`): „erinnere mich um 17 Uhr daran, Mama anzurufen“. Dann erscheint eine Mitteilung, ganz ohne KI. Sie stehen unter **Automatisierungen**, wo du sie auch anlegst, änderst und löschst, und im Terminal mit `comedy schedule`. Comedy Harness muss dann laufen. Unter Windows startet **Den PC für Automatisierungen aufwecken** es dafür. Ein verpasster Reminder erscheint beim nächsten Start.
 - **Dein Computer** (`system_info`): Arbeitsspeicher, Grafikkarte, freier Speicherplatz, Akku und welche Programme am meisten Arbeitsspeicher brauchen.
 
+<a id="exact-answers"></a>
+
+## Genaue Antworten: gezählt, sortiert, gezogen und berechnet
+
+Ein Modell rät, wenn es zählt. Diese Aufgaben erledigt Comedy Harness selbst: im Chat-Modus und im Agent-Modus, in der App und im Terminal, auch mit kleinen lokalen Modellen. Comedy Chat hat sie ebenfalls.
+
+- **Zählen** (`count_and_sort`): „Wie viele Wörter hat dieser Text?“ Wörter, Buchstaben, Zeichen, Sätze und Zeilen, auch von einer Textdatei, die du angehängt hast.
+- **Sortieren, mischen und ziehen** (`count_and_sort`): eine Liste sortieren, Doppelte entfernen, in eine zufällige Reihenfolge bringen oder Namen oder Zahlen daraus ziehen. Es zieht der Computer, nicht das Modell.
+- **Ein Passwort, das nur du siehst** (`make_password`): ein Passwort, eine Passphrase oder eine PIN. Es wartet hinter Punkten auf einer Karte mit **Anzeigen** und **Kopieren**. Die KI bekommt es nicht, und es wird nicht mit dem Chat gespeichert.
+- **Ein QR-Code** (`make_qr`): für eine Webadresse, einen Text oder das WLAN, dem deine Gäste durch Scannen beitreten.
+- **Mit Code rechnen** (`calculate_with_code`): „Wirf 100.000-mal zwei Würfel, wie oft ist es 12?“ Die KI schreibt ein kleines Programm, und es läuft in einer geschlossenen Box: keine Dateien, kein Internet, keine anderen Werkzeuge. Es kann die Textdateien lesen, die du angehängt hast, zum Beispiel eine CSV-Tabelle.
+
 <a id="files-documents-and-data"></a>
 
 ## Dateien, Dokumente und Daten
@@ -245,8 +257,9 @@ Diese Werkzeuge arbeiten in der App und in der Terminal-CLI gleich. Werkzeuge, d
 - **In Dokumenten suchen** (`search_files`): auch in PDF-, Word-, Excel- und PowerPoint-Dateien. Ein Treffer nennt Seite, Tabellenblatt oder Folie, und der Text wird gemerkt, damit die zweite Suche schnell ist.
 - **Im Code umbenennen** (`rename_symbol`): eine Funktion, Klasse oder Variable überall, wo sie wirklich benutzt wird, mit dem Sprachserver des Projekts.
 - **Ein Dokument ändern** (`edit_document`): Text, Absätze, Tabellenzeilen, Folien und Zellen einer Word-, PowerPoint- oder Excel-Datei. Alles andere in der Datei bleibt, wie es war.
-- **Ein PDF erstellen** (`create_pdf`): aus einer Markdown-Datei, einer Webseite, einem Artefakt, einem Bild oder einem Text, den die KI schreibt.
-- **Ein Bild ändern** (`edit_image`): zuschneiden, drehen, spiegeln, Größe ändern, in PNG, JPEG oder WebP umwandeln oder die Datei kleiner machen. Es wird als neue Datei gespeichert.
+- **Ein PDF erstellen** (`create_pdf`): aus einer Word-, Excel- oder PowerPoint-Datei, einer Markdown-Datei, einer Webseite, einem Artefakt, einem Bild oder einem Text, den die KI schreibt. Word, Excel, PowerPoint oder LibreOffice erstellt es, wenn eines davon installiert ist. Ohne sie gestaltet Comedy Harness die Datei selbst, mit ihren Tabellen, Bildern, Diagrammen und Folien, und sagt dir, dass Einzelheiten anders aussehen können. Es klappt auch mit einer Datei, die du an den Chat angehängt hast.
+- **Ein Bild ändern** (`edit_image`): etwas darauf schreiben, Gesichter, ein Kennzeichen oder einen Namen unkenntlich machen, mehrere Bilder zusammensetzen, zuschneiden, drehen, spiegeln, Größe ändern, in PNG, JPEG oder WebP umwandeln oder die Datei kleiner machen. Es wird als neue Datei gespeichert, und was dort unkenntlich ist, lässt sich nicht zurückholen. Gesichter werden unter Windows und macOS ohne Internet gefunden. Unter Linux sagst du, wo sie sind.
+- **Alte und unsichere Pakete** (`check_packages`): „Sind meine Pakete sicher?“ liest die Paketdateien eines Projekts (JavaScript, Python, Rust, Go, Ruby, PHP, .NET, Java, Dart und Elixir) und sagt, welche Pakete eine bekannte Sicherheitslücke haben, welche Version sie behebt und welche alt sind. Gefragt werden OSV.dev und die öffentlichen Register, und sie bekommen nur Namen und Versionen öffentlicher Pakete. Nichts wird installiert oder geändert.
 - **Ton und Video ändern** (`edit_media`): schneiden, verbinden, umwandeln, kleiner machen, den Ton oder ein Einzelbild herausholen. Dafür wird FFmpeg gebraucht: Fehlt es auf dem PC, wirst du vor dem Herunterladen gefragt.
 - **In eine Datenbank sehen** (`read_database`): die Tabellen einer SQLite-Datei oder die Antwort auf ein `SELECT`. Es schreibt nie.
 - **Eine API ausprobieren** (`http_request`): jede Methode, Header und JSON, und die ganze Antwort. Es fragt einmal pro Website, außer in Turbo und beim Lesen von einem Server auf deinem eigenen PC.

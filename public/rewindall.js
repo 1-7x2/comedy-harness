@@ -21,6 +21,7 @@ export function createRewindAll({ api, state, isRunning, stopRun, trashChats, se
   const post = (p, body) => api(p, { method: 'POST', body: JSON.stringify(body) }); const quiet = (p) => Promise.resolve(p).catch(() => null); const NOTHING = { tasks: [], memory: [], automations: [] };
   // Helpers that go on by themselves after the answer (delegate_task in the background): chat -> Map(call -> { name, stop })
   const helpers = new Map();
+  const helpersOf = (chat) => helpers.get(chat) || new Map(); // (list_agents and stop_agent: public/helpers.js)
   const helperStarted = (chat, id, h) => { (helpers.get(chat) || helpers.set(chat, new Map()).get(chat)).set(id, h); }; const helperEnded = (chat, id) => { helpers.get(chat)?.delete(id); };
 
   // (A message sent while the AI worked is in the middle of a turn: what that turn brought is told apart by its time alone.)
@@ -81,5 +82,5 @@ export function createRewindAll({ api, state, isRunning, stopRun, trashChats, se
     if (x.watch) { await quiet(api(`/api/github/watch/${encodeURIComponent(s.id)}`, { method: 'DELETE' })); syncWatch(s.id, null); }
     chatBack(x); state.tasks = (await quiet(api('/api/tasks?rows=1')))?.tasks || state.tasks || []; touch(s, true); renderHeader(); renderAuxPane();
   }
-  return { look, sure, undo, helperStarted, helperEnded };
+  return { look, sure, undo, helperStarted, helperEnded, helpersOf };
 }

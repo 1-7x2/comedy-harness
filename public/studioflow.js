@@ -236,19 +236,21 @@ export function createStudioFlow({
     // twice: in the prompt and again after the material.
     const lang = (previous?.language && !askedLanguage(text) && previous.language) || docLanguage(words, sayLangs.get(s.id) || uiLang());
     const ev = await studioStep(s, run, kind, '', async () => {
-      let spec = null;
-      for (let attempt = 0; attempt < 2 && !spec; attempt++) {
-        const reply = await complete(model, [{ role: 'system', content: specPrompt(kind, getStudioGuides(), previous, lang) }, { role: 'user', content: `${material}\n\nWrite it in ${docLangName(lang)}.${attempt ? '\n\n(Your last reply was not valid JSON. Reply with the JSON object only.)' : ''}` }], { json: true, signal: run.ac.signal });
-        spec = extractJson(reply);
+      let spec = null; let res = null; let why = '';
+      for (let attempt = 0; attempt < 2 && !res?.ok; attempt++) {
+        const reply = await complete(model, [{ role: 'system', content: specPrompt(kind, getStudioGuides(), previous, lang) }, { role: 'user', content: `${material}\n\nWrite it in ${docLangName(lang)}.${attempt ? `\n\n(${why || 'Your last reply was not valid JSON.'} Reply with the JSON object only.)` : ''}` }], { json: true, signal: run.ac.signal });
+        res = null; why = ''; spec = extractJson(reply); if (!spec) continue;
+        if (spec[key] && typeof spec[key] === 'object' && !Array.isArray(spec[key])) spec = spec[key]; // (the box the tool has around it)
+        spec.language = lang; // the builder's own words ("Key insights", "Page 1 of 3", "Total") follow it
+        // The look is picked for the topic unless the user asked for one in words.
+        if (!/\b(theme|style|dark|light|colou?r|look)\b/i.test(text)) { delete spec.theme; delete spec.style; delete spec.accent; }
+        // Same for the kind of document: "guide" or "letter" only when the user said so.
+        if (kind === 'docx' && spec.type && !request.toLowerCase().includes(String(spec.type).toLowerCase())) spec.type = 'report';
+        res = await studioTool(tool, { [key]: spec }, s, run); if (res.ok) break;
+        // Nothing in it that can be read: the model hears why and tries once more. Anything else (a disk that is full) is said as it is.
+        const said = String(res.output).replace(/^Error: /, ''); if (!/no file was made|^The (?:document|deck) needs/.test(said)) throw new Error(said); why = `Your last reply could not be used: ${said}`;
       }
-      if (!spec) throw new Error(`${model.name} didn’t return usable content. Try again, or pick a larger model for long files`);
-      spec.language = lang; // the builder's own words ("Key insights", "Page 1 of 3", "Total") follow it
-      // The look is picked for the topic unless the user asked for one in words.
-      if (!/\b(theme|style|dark|light|colou?r|look)\b/i.test(text)) { delete spec.theme; delete spec.style; delete spec.accent; }
-      // Same for the kind of document: "guide" or "letter" only when the user said so.
-      if (kind === 'docx' && spec.type && !request.toLowerCase().includes(String(spec.type).toLowerCase())) spec.type = 'report';
-      const res = await studioTool(tool, { [key]: spec }, s, run);
-      if (!res.ok) throw new Error(String(res.output).replace(/^Error: /, ''));
+      if (!res?.ok) throw new Error(`${model.name} didn’t return usable content. Try again, or pick a larger model for long files`);
       return { studio: res.meta?.studio, spec, note: res.output };
     });
     const said = sayLangs.get(s.id); harnessSay(s, run, `${ev.ok && previous ? `${tIn(said)('Updated.')}\n\n` : ''}${studioReply(ev.studio, said)}`, { own: true, only: true });

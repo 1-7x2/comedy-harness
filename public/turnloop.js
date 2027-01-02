@@ -280,18 +280,25 @@ export function justTalk(asked, said = '') {
   const t = String(asked || ''); if (smallTalk(t)) return true;
   return t.length <= 240 && !LOOKS_UP.test(String(said).slice(-500)) && ![t, intentText(t)].some((x) => HEAVY_TURN.test(x)) && !wordsNeedTool(t, intentText(t));
 }
+// What only works something out for the answer. When such a call fails and the answer is there all the same, nothing is left to do: qwen3.5:4b counted
+// four words right, its sum "a + o + e + i = 4" had failed, and it was told three times to go on, so the same answer stood there four times (2027-01-02).
+const WORKS_OUT = new Set(['calculate', 'calculate_with_code', 'count_and_sort', 'roll_dice', 'flip_coin', 'ask_user']); // (ask_user: nobody answered)
+// A step of the task list that is the answer itself: "Present final result to user". (qwen3.5:4b gave the result, heard that this step is open, and gave it again.)
+const TELLS = /^\W*(?:present|show|tell|report|give|share|deliver|provide|summari[sz]e|explain|answer|display|inform|respond|reply|pr[äa]sentier\p{L}*|zeig\p{L}*|bericht\p{L}*|antwort\p{L}*|erkl[äa]r\p{L}*|present(?:ar|er)|mostrar|informar|resumir|explicar|responder|montrer|pr[ée]senter|r[ée]sumer|expliquer|r[ée]pondre|sajikan|tampilkan|beri ?tahu|laporkan|jelaskan|jawab|apresentar|relatar|представ\p{L}*|показ\p{L}*|сообщ\p{L}*|ответ\p{L}*|объясн\p{L}*)(?!\p{L})|(?:結果|答え).{0,8}(?:伝え|報告|提示|見せ|まとめ)|(?:결과|답).{0,8}(?:알려|보여|보고|설명)|(?:展示|告诉|报告|汇报|说明).{0,8}(?:结果|用户|答案)/iu; const inFile = /[\w-]+\.[a-z]\w{1,4}\b|\b(?:file|folder|commit|pull request|branch)\b/i;
+const saidWords = (t) => new Set(String(t || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []); const sameAnswer = (a, b) => { const x = saidWords(a); const y = saidWords(b); let both = 0; for (const w of x) if (y.has(w)) both++; return both >= 3 && both / Math.min(x.size, y.size) >= 0.8; };
 export async function steerCheck(c, log, reply, st, { workCheck, pageAddress = () => '', open = [] } = {}) {
-  const calls = turnCalls(log);
+  const calls = turnCalls(log); if (String(reply.content || '').trim().length > 30) open = open.filter((t) => { const s = typeof t === 'string' ? t : t?.content || ''; return !TELLS.test(s) || inFile.test(s); });
   if (!calls.length && !open.length && !reply.echoed && justTalk(c.asked, reply.content)) return null;
   const last = calls.at(-1);
   // The user said no: that is no mistake to try again. What the model says to it is the answer. (It was told up to three times to "call the
   // next tool", and answered that in the chat, 2027-01-01.)
   if (deniedEnd(log) && !calls.some((x) => EDIT_TOOLS.includes(x.name) && !stepFailed(x.content, x.ok))) return null;
-  const lastFailed = !!last && stepFailed(last.content, last.ok) && !deniedEnd(log);
+  const lastFailed = !!last && stepFailed(last.content, last.ok) && !deniedEnd(log) && !(WORKS_OUT.has(last.name) && String(reply.content || '').trim().length > 20);
   st.nudges ||= 0; st.stalls ||= 0;
   // (a model that hasn't called one tool in this turn hears it once: after the second time it only argued with the note, in the chat)
   if (st.stalls < (calls.length ? 3 : 1)) {
     const why = stallReason(reply.content, { lastFailed, open, steps: calls.length, names: c.tools, echoed: !!reply.echoed });
+    if (why === 'prose') { if (st.prose && sameAnswer(st.prose, reply.content)) return null; st.prose = reply.content; } // (the same answer again: that is its answer)
     if (why) { st.stalls++; st.nudges++; return why === 'todo' ? NUDGE.todo(open) : NUDGE[why]; }
   }
   // Changed code is checked before the turn ends: leftovers of a rename, then a run of the project's check.
@@ -341,12 +348,16 @@ export function sweepFiles(log) {
 
 // Teamwork (always on): before the agent calls it done, a reviewer helper checks the files it changed this turn (reads
 // them, runs them) and the agent fixes what it reports. Pictures and sounds alone: nothing for a code review to read.
-export const reviewDue = (c, log) => isJob(c.mode) && !c.helper && !c.automation && c.canTools && changedFiles(log).some((f) => !MEDIA_FILE.test(f));
+// The same for a file that a tool hands over finished, and for one that was only moved: a small model as the reviewer said "no script was written to
+// convert it" about a PDF that was there, and the agent began to install packages (2027-01-02).
+const HANDS_OVER = new Set(['edit_image', 'create_pdf', 'edit_media', 'make_qr', 'edit_document', 'create_image', 'create_sound', 'create_video', 'create_3d', 'create_document', 'create_spreadsheet', 'create_presentation', 'zip_files', 'download_file']); const NO_CODE = /\.(?:pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|csv|zip|7z|rar|gz|tar|epub|heic|avif|bmp|tiff?|svg|mov|mkv|m4a|flac)$/i; const MOVES = new Set(['move_file', 'copy_file', 'delete_file']);
+const toReview = (log) => changedFiles(log.filter((x) => !HANDS_OVER.has(x.name))).filter((f) => !MEDIA_FILE.test(f) && !NO_CODE.test(f)); const wrote = (log) => turnCalls(log).some((x) => !MOVES.has(x.name) && !HANDS_OVER.has(x.name) && WRITE_TOOLS.includes(x.name) && !stepFailed(x.content, x.ok)) || log.some((x) => (x.sub || []).some((y) => WRITE_TOOLS.includes(y.name) && !MOVES.has(y.name) && !HANDS_OVER.has(y.name)));
+export const reviewDue = (c, log) => isJob(c.mode) && !c.helper && !c.automation && c.canTools && wrote(log) && toReview(log).length > 0;
 export const reviewTask = ({ workspace, asked, files, preview = '' }) => `Review the work another agent just did in ${workspace}.
 The user asked: ${String(asked || '').slice(0, 1500)}
 Files it created or changed: ${files.join(', ')}
 
-1. Read each of those files with read_file. Look for bugs, missing pieces, and anything that would stop it from running or from doing what the user asked. Also look for other bugs in those files, even ones the user did not ask about (code that does not do what its comment or name says, a typo, a crash waiting to happen), and mark each of those "(outside the task)".
+1. Read each of those files with read_file (the number in front of each line is its line number, and is not in the file). Look for bugs, missing pieces, and anything that would stop it from running or from doing what the user asked. Also look for other bugs in those files, even ones the user did not ask about (code that does not do what its comment or name says, a typo, a crash waiting to happen), and mark each of those "(outside the task)".
 2. If it can be run (a script, tests, a server), run it with run_command and look at what happens. A server is moved to the background and you get its address: open it with web_fetch, then stop it with manage_task kill. If the agent already left a server running (manage_task list), open its address instead of starting a second copy.${preview ? ` A plain web page needs no server: open ${preview}index.html (Comedy Harness serves the folder).` : ''}
 3. Check it is fast and light, as you check it works: work repeated on every frame, keystroke or loop pass that could be done once (element look-ups, new images or sounds, added listeners), animation on setInterval instead of requestAnimationFrame, busy-wait loops or synchronous requests, a game loop with no frame cap, needless nested loops over big lists, huge images. Mark each "(speed)".
 4. Do not change any files.
@@ -457,12 +468,12 @@ export async function guardedRun(holder, tc, exec, { readOnly = false } = {}) {
   if (tc.name === 'sleep_timer' || isCiWait(tc)) return noteFailure(holder, tc, await exec(), false);
   const key = callKey(tc);
   holder.failed ||= new Map(); holder.attempts ||= new Map();
-  if (holder.failed.has(key)) return noteFailure(holder, tc, { ok: false, output: repeatNote(holder.failed.get(key)) }, true);
+  if (holder.failed.has(key)) return noteFailure(holder, tc, { ok: false, output: repeatNote(holder.failed.get(key)), ours: true }, true);
   const fk = failKey(tc);
   const tries = fk ? holder.attempts.get(fk) : null;
-  if (tries && tries.count >= 2) return noteFailure(holder, tc, { ok: false, output: sameAttemptNote(tc, tries.count, tries.output) }, true);
+  if (tries && tries.count >= 2) return noteFailure(holder, tc, { ok: false, output: sameAttemptNote(tc, tries.count, tries.output), ours: true }, true);
   const again = repeatSeen(holder, key, readOnly && tc.name !== 'read_tasks'); // (a task that still runs has printed more by the next look)
-  if (again?.skip) return { ok: true, output: again.note };
+  if (again?.skip) return { ok: true, output: again.note, ours: true };
   const r = await exec();
   const bad = r.ok === false || (tc.name === 'run_command' && stepFailed(r.output));
   const shaky = holder.shaky ||= new Map(); if (bad && holder.lastOk?.key === key) holder.lastOk = null; // ("the last one worked" is only true of one that did)
@@ -940,7 +951,7 @@ async function finishChecks(host, t, reply, tools) {
   // the agent fixes what it reports. A second pair of eyes that works with any model.
   if (!t.reviewed && live() && reviewDue(c, host.log())) {
     t.reviewed = true;
-    const v = await host.review(reviewTask({ workspace: host.workspace(), asked: t.asked, files: changedFiles(host.log()), preview: await host.preview() }));
+    const v = await host.review(reviewTask({ workspace: host.workspace(), asked: t.asked, files: toReview(host.log()), preview: await host.preview() }));
     if (v?.problems) { host.leave(reply); return 'again'; } // problems found: one more pass to fix them
   }
   // Your Stop hooks: "block" sends the agent back to work, with the reason as its next instruction (3 times a turn).
@@ -1020,8 +1031,8 @@ async function runCalls(host, t, reply) {
   const failedPaths = new Set();
   const result = async (tc, r) => {
     // Outside data that reads like instructions to the AI (public/safety.js): the model gets a note with it, the user
-    // sees it on the card.
-    const signs = !r.skipped && checksResult(tc.name, tc.args || {}) ? injectionSigns(r.output) : [];
+    // sees it on the card. (ours: the app's own "You called the identical command…", whose error was looked at the first time)
+    const signs = !r.skipped && !r.ours && checksResult(tc.name, tc.args || {}) ? injectionSigns(r.output) : [];
     if (signs.length) { r.output = `${r.output}\n\n${dataNote(signs, tc.name)}`; r.flagged = signs; }
     if (tc.ignored && !r.skipped && !r.denied && typeof r.output === 'string') r.output = `${tc.ignored}\n${r.output}`; // a setting the tool doesn't have (public/toolrepair.js)
     await host.toolResult(tc, r, reply);

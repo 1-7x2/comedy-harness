@@ -106,6 +106,7 @@ async function stand(handler) {
   return `http://127.0.0.1:${srv.address().port}`;
 }
 const PROMPT_MS = 1200; const GAP_MS = 30; const TOKENS = 21;
+const took = {}; // how long the played server really needed: on a busy PC a pause of 30 ms takes 50, and then it does write more slowly
 const ENGINES = {
   // Strata: owned_by "strata", llama.cpp's timings with a prompt speed 60 times the writing speed.
   strata: { models: { data: [{ id: 'qwen4-35b', object: 'model', owned_by: 'strata', status: { value: 'loaded' }, max_model_len: 32768 }] }, end: { timings: { prompt_n: 2880, prompt_ms: 1200, prompt_per_second: 2400, predicted_n: TOKENS, predicted_ms: 508.5, predicted_per_second: 41.3 } }, want: 41.3 },
@@ -126,8 +127,9 @@ async function engine(kind) {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
     const chunk = (j) => res.write(`data: ${JSON.stringify({ id: 'c1', object: 'chat.completion.chunk', model: p.model, ...j })}\n\n`);
     chunk({ choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] });
-    await sleep(PROMPT_MS); // reading the prompt
+    const t0 = Date.now(); await sleep(PROMPT_MS); const t1 = Date.now(); // reading the prompt
     for (let i = 0; i < TOKENS; i++) { if (i) await sleep(GAP_MS); chunk({ choices: [{ index: 0, delta: { content: i ? ` w${i}` : 'Done' }, finish_reason: null }] }); }
+    took[kind] = { wait: t1 - t0, write: Date.now() - t1 };
     chunk({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], ...e.end });
     if (p.stream_options?.include_usage) chunk({ choices: [], usage: { prompt_tokens: 2880, completion_tokens: TOKENS, total_tokens: 2880 + TOKENS } });
     res.end('data: [DONE]\n\n');
@@ -170,10 +172,10 @@ test('the terminal keeps the writing speed of Strata, llama.cpp, LM Studio and v
   for (const kind of ['strata', 'llamacpp']) assert.equal(got[kind].usage.completion, TOKENS);
   // Timed by the terminal: 20 tokens after the first, 30 ms apart, about 33 tok/s (Windows timers run a little late,
   // so a range). Counting the 1.2 s prompt wait would give under 12.
-  const nominal = (TOKENS - 1) / ((TOKENS - 1) * GAP_MS / 1000);
   for (const kind of ['lmstudio', 'vllm']) {
+    const { wait, write } = took[kind]; const nominal = (TOKENS - 1) / (write / 1000);
     const { tps } = got[kind].usage;
     assert.ok(tps > nominal * 0.5 && tps < nominal * 1.6, `${kind}: ${tps} tok/s, about ${nominal.toFixed(1)} expected`);
-    assert.ok(tps > (TOKENS / ((PROMPT_MS + TOKENS * GAP_MS) / 1000)) * 2, `${kind}: the prompt wait is not counted (${tps})`);
+    assert.ok(tps > (TOKENS / ((wait + write) / 1000)) * 1.25, `${kind}: the prompt wait is not counted (${tps}, it waited ${wait} ms and wrote for ${write} ms)`);
   }
 });

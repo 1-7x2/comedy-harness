@@ -13,7 +13,7 @@
   <a href="https://github.com/1-7x2/comedy-harness/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/1-7x2/comedy-harness?style=flat-square&label=release"></a>
   <a href="https://github.com/1-7x2/comedy-harness/actions/workflows/build.yml"><img alt="빌드 상태" src="https://img.shields.io/github/actions/workflow/status/1-7x2/comedy-harness/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="LICENSE"><img alt="MIT 라이선스" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
-  <a href="docs/ko/tools.md"><img alt="내장 도구: 134" src="https://img.shields.io/badge/built--in_tools-134-ED2553?style=flat-square"></a>
+  <a href="docs/ko/tools.md"><img alt="내장 도구: 140" src="https://img.shields.io/badge/built--in_tools-140-ED2553?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -85,6 +85,7 @@ Comedy Harness에는 메시지 입력란 옆에서 전환하는 다섯 가지 �
 - **[스스로 만드는 도구](docs/ko/tools.md#tools-an-ai-makes)**: 필요한 일을 할 도구가 없으면 AI가 만듭니다. 쓸 때마다 먼저 묻고, 모든 모델이 쓰고 고칠 수 있습니다
 - **내장 웹 검색**: [여러 검색 엔진에 동시에](docs/ko/tools.md#web-search-more-providers) 묻습니다. 키도 설치도 필요 없고, 답변 하나에 결과를 몇 개 가져올지 고를 수 있습니다
 - **앱 자체에 대해 부탁하기**: [채팅, 설정, 리마인더, 사용 방법](docs/ko/tools.md#comedy-harness-itself)을 앱과 터미널에서
+- **작은 일을 정확하게**: [Word를 PDF로, 사진에 글자 쓰기, 얼굴 가리기](docs/ko/tools.md#files-documents-and-data), [단어 수, 비밀번호, QR 코드](docs/ko/tools.md#exact-answers)
 - 모든 모델에서 작동하는 **숨은 플러그인**: [내장 비전](docs/ko/plugins.md#hidden-plugin-built-in-vision), [색 선택기](docs/ko/plugins.md#hidden-plugin-the-colour-picker), [동영상 프레임](docs/ko/plugins.md#hidden-plugins-video-frames-and-picture-numbers), [듣기](docs/ko/plugins.md#hidden-plugin-hearing), [말장난과 농담](docs/ko/plugins.md#hidden-plugins-wordplay-and-jokes)
 - **[개인 맞춤](docs/ko/features.md#personalization)**: 말투, 사용자 지정 지침, 별명과 대명사를 모든 모델이 모든 채팅에서 지킵니다
 - 각각 스위치가 있는 세 부분의 **메모리**: [메모리 요약, 채팅에서, 프로젝트 메모리](docs/ko/features.md#memory)

@@ -19,15 +19,15 @@ import { MAKE_TOOL, isOwn, ownAsks } from './owntools.js';
 import { benchCalls } from './benchtool.js';
 import { urlsOf } from './weburls.js';
 
-export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'start_chess', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'read_attachment', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'read_database', 'system_info']);
-export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'read_attachment', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_tasks', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter', 'app_help', 'remind_me']);
+export const READ_TOOLS = new Set(['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'check_packages', 'web_fetch', 'web_search', 'find_images', 'web_interact', 'batch_tools', 'use_skill', 'find_guide', 'find_tool', 'search_chats', 'read_chat', 'roll_dice', 'flip_coin', 'start_chess', 'calculate', 'detect_palette', 'read_image_text', 'look_at_image', 'pick_color', 'listen_to_sound', 'view_chat_image', 'read_attachment', 'count_and_sort', 'calculate_with_code', 'lsp', 'monitor', 'sleep_timer', 'preview_list', 'preview_logs', 'preview_console_logs', 'preview_network', 'preview_snapshot', 'preview_screenshot', 'preview_inspect', 'preview_resize', 'list_windows', 'read_terminal', 'read_tasks', 'mcp_resources', 'read_database', 'system_info']);
+export const NO_ASK_TOOLS = new Set(['listen_to_sound', 'ask_secret', 'view_chat_image', 'read_attachment', 'todo_write', 'ask_user', 'submit_plan', 'remember', 'schedule_task', 'search_chats', 'read_chat', 'read_tasks', 'find_tool', 'find_guide', 'use_skill', 'memory_list', 'memory_read', 'task_board', 'send_message', 'schedule_wakeup', 'sleep_timer', 'list_agents', 'enter_plan_mode', 'exit_plan_mode', 'cron_create', 'cron_list', 'cron_delete', 'present_files', 'push_notification', 'wrap_up', 'mark_chapter', 'app_help', 'remind_me', 'count_and_sort', 'make_password', 'calculate_with_code', 'stop_agent']);
 export const PRESETS = ['ask', 'reads', 'workspace', 'sandbox', 'all', 'dontask', 'auto'];
-const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
-const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map'];
+const PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'check_packages', 'write_file', 'edit_file', 'multi_edit', 'notebook_edit'];
+const READ_PATH_TOOLS = ['list_dir', 'read_file', 'search_files', 'find_files', 'repo_map', 'check_packages'];
 // (run_code: its own code can reach nothing; each tool it calls is checked by these same rules on the server.)
 // (run_e2e: opens the project's own pages in a throwaway headless browser whose network is fenced to this PC, and
 // saves screenshots in .comedy/tests/results.)
-const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'remember', 'project_memory', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d', 'undo_changes'];
+const EDIT_IN_FOLDER = ['write_file', 'edit_file', 'multi_edit', 'notebook_edit', 'create_artifact', 'package_app', 'memory_write', 'remember', 'project_memory', 'enter_worktree', 'exit_worktree', 'run_code', 'run_e2e', 'create_image', 'create_sound', 'create_video', 'create_3d', 'make_qr', 'undo_changes'];
 const WEB = ['web_fetch', 'web_interact'];
 // The Browser tab (web_interact): reading pages, opening them and moving between them runs like web_fetch, and so does acting on
 // one (clicking, typing, keys, choices, answering its dialogs). Uploading a file and running the AI's own JavaScript on a page ask
@@ -98,11 +98,12 @@ export function planProblem(name, args = {}) { const changes = hostOnlyReads(nam
 const deletesChats = (name, args) => name === 'manage_chats' && /^(?:delete|remove|trash)$/i.test(String(args?.action || ''));
 const asksItself = (name, args, ctx) => (name === 'change_setting' && !onlyReads(name, args)) || deletesChats(name, args) || (name === 'download_file' && ctx.askBeforeDownload !== false);
 const STAYS_INSIDE = new Set(['remember', 'memory_write', 'memory_forget', 'read_chat_notes', 'delegate_task', 'hand_off_task', 'inspect_frame', 'scrub_clip', 'diff_frames', 'run_code', 'run_e2e']);
-const MAKES_NEW = new Set(['create_image', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'create_artifact']);
+const MAKES_NEW = new Set(['create_image', 'make_qr', 'create_sound', 'create_video', 'create_3d', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'create_artifact']);
 export function staysInside(name, args = {}, ctx = {}) {
   if (STAYS_INSIDE.has(name)) return !(name === 'run_e2e' && args.headed);
   const act = String(args.action || '').toLowerCase(); if (name === 'manage_automations') return !['delete', 'remove'].includes(act); if (name === 'manage_task') return ['stop', 'clear'].includes(act); if (name === 'manage_chats') return true; // (renamed, tagged, archived: it can be put back the same way)
  
+  if (name === 'edit_image' && !callFiles(name, args).read.length) return !!ctx.ownFolder && !args.path; // (pictures of the chat, and it always makes a new file)
   return MAKES_NEW.has(name) && !!ctx.ownFolder && !args.changes && (!args.path || /^scratchpad[\\/]/i.test(String(args.path)));
 }
 export function needsApproval(call, ctx) {

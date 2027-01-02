@@ -30,6 +30,10 @@ test('each part of a command is read for itself, and words in quotes stay togeth
   assert.equal(ps('curl -s http://127.0.0.1'), 'curl.exe -s http://127.0.0.1'); assert.equal(ps('curl http://127.0.0.1 -UseBasicParsing'), 'curl http://127.0.0.1 -UseBasicParsing');
 });
 
+test('the way of the old command window, too: dir "x" /b (PowerShell takes /b for a folder, qwen3.5:4b 2027-01-02)', () => {
+  for (const [c, want] of [['dir "C:\\my dir\\Documents" /b', 'Get-ChildItem "C:\\my dir\\Documents" -Name'], ['dir /b', 'Get-ChildItem -Name'], ['dir /s /b *.js', 'Get-ChildItem *.js -Recurse | ForEach-Object { $_.FullName }'], ['dir src /a', 'Get-ChildItem src -Force'], ['dir /b | findstr js', 'Get-ChildItem -Name | findstr js'], ['dir', 'dir'], ['dir C:\\x', 'dir C:\\x'], ['dir /home', 'dir /home']]) assert.equal(ps(c), want, c);
+});
+
 const BASH = 'C:/Program Files/Git/bin/bash.exe';
 const LIST = [
   'node -e "process.exit(1)" && echo ok || echo failed', 'node -e "process.exit(0)" || echo fallback && echo next', 'node -e "process.exit(3)" && echo ok', 'false && true && echo x || false', 'node -e "process.exit(1)" || true',

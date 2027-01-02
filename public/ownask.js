@@ -1,6 +1,7 @@
 // Is a message about this app and this computer, or about something else? The words that call for a tool (TOOL_TRIGGERS in
 // public/toolrepair.js) may be wide, because they only lay it within reach. They must not decide alone that the web isn't searched: "how much
 // memory does the PS5 have?", "what's the zip code of Beverly Hills?" and "where can I find good pizza in Berlin?" have the same words in them.
+import { wantsPackages } from './packagetool.js';
 
 // Another product: "how do I turn off notifications on Instagram?", "archive a chat in Telegram". ("Switch this chat to Claude" is ours.)
 const PRODUCT = 'whats ?app|instagram|telegram|signal|discord|slack|(?:ms |microsoft )?teams|messenger|facebook|twitter|tik ?tok|snap ?chat|you ?tube|netflix|disney\\+?|spotify|reddit|linked ?in|pinterest|gmail|outlook|google(?: \\w+)?|bing|chrome|firefox|safari|edge|brave|opera|i ?phones?|i ?pads?|mac ?books?|macs?|mac ?os|ios|android|windows(?: \\d+)?|linux|ubuntu|samsung|galaxy|pixel|xiaomi|huawei|ps ?[1-9]|play ?station|x ?box|nintendo(?: switch)?|steam(?: deck)?|minecraft|roblox|fortnite|valorant|photoshop|lightroom|premiere|excel|word|powerpoint|one ?note|notion|evernote|vs ?code|alexa|siri|apple|amazon|zoom|viber|line|we ?chat|kakao ?talk';
@@ -34,5 +35,5 @@ const MCP = /\b(?:is|are) there\b[^.!?\n]{0,30}\bmcp\b|\b(?:find|search|look|get
 // such a tool within reach for it?
 export function ownAnswer(text, said, fits) {
   const all = `${text}\n${said || ''}`; if (NAMED.test(all) || MCP.test(all)) return true;
-  return !ELSEWHERE.test(all) && (HERE.test(all) || (MINE.test(all) && !ENOUGH.test(all))) && fits();
+  return !ELSEWHERE.test(all) && (HERE.test(all) || (MINE.test(all) && !ENOUGH.test(all)) || wantsPackages(text) || wantsPackages(said)) && fits(); // (packages: check_packages has the lists themselves, a search only pages about them)
 }
